@@ -10,6 +10,7 @@ import { provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
 import { restricted } from './exchange-rates-restricted.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { withReleaseInspection } from './release-inspection.test-support';
 import { quoteIdentifier } from './rls-test-connection';
 import { assertRuntimeAcl } from './runtime-grants.manifest';
 
@@ -29,16 +30,17 @@ test('E2E provisioning and reprovisioning match the journaled runtime grants', a
     await admin`alter table unrestricted_fixture_table enable row level security`;
     const provision = () =>
       provisionE2eRuntimeRole({ adminUrl: scratchUrl.toString(), env: {}, role });
+    const inspect = () => withReleaseInspection(admin, sql => inspectReleaseRuntimeAcl(sql, role));
     try {
       await provision();
-      assertRuntimeAcl(await inspectReleaseRuntimeAcl(admin, role), role, [ordinary]);
+      assertRuntimeAcl(await inspect(), role, [ordinary]);
       await admin.unsafe(`grant insert, update, delete, truncate on
         public.exchange_rate_verifications, public.exchange_rate_verification_limits,
         public.exchange_rate_check_events, public.exchange_rate_check_windows,
         public.claim_correspondence, public.claim_authorities, public.claim_case_fields,
         public.claim_correspondence_documents, public.${ordinary} to ${quotedRole}`);
       await provision();
-      assertRuntimeAcl(await inspectReleaseRuntimeAcl(admin, role), role, [ordinary]);
+      assertRuntimeAcl(await inspect(), role, [ordinary]);
 
       const asTenant = <T>(run: (tx: postgres.TransactionSql) => Promise<T>) =>
         restricted(admin, 'e2e-grants-tenant', run, role);

@@ -8,6 +8,7 @@ import { runtimeGrantsMigrationTags } from '../../src/release-runtime-grants-mig
 import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
 import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
+import { withReleaseInspection } from '../release-inspection.test-support';
 import { assertRuntimeAcl } from '../runtime-grants.manifest';
 import {
   createRuntimeLogin,
@@ -245,7 +246,7 @@ test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs com
         }
         assertRuntimeAcl(final.evidence.acl, role);
         await fixture.withOwner(async owner => {
-          assertRuntimeAcl(await inspectReleaseRuntimeAcl(owner), role);
+          assertRuntimeAcl(await withReleaseInspection(owner, inspectReleaseRuntimeAcl), role);
           await assertLedger(owner, fixture.journal, 117);
           await assertCatalog(owner);
         });
