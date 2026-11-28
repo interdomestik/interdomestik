@@ -26,6 +26,14 @@ Sponsor term approvals and new roster provisioning check `pilot/new_sales` in th
 
 The billing `test:rls` lane runs the sponsor opt-out and held-delivery proofs through `src/sponsors/sponsor-privacy.rls.test.ts` using the same scratch database and restricted login.
 
+### WP-09 2B prior-paid CSV
+
+`./prior-paid-import` exposes `parsePriorPaidImportCsv(bytes, asOfEpochMs)`. The caller supplies the evaluation instant in epoch milliseconds. The parser derives the inclusive Skopje civil day using Billing's calendar. It accepts the exact nine-column UTF-8 CSV and reports sheet positions as one-based physical line numbers. It enforces file, record and cell bounds before admitting parsed rows.
+
+A parsed result carries canonical rows for private server-side use. A refused result carries only file or row codes and applicable line numbers. Use only the refusals as preview diagnostics. Keep the raw file, parsed names and canonical mailboxes out of preview facts, logs and telemetry. A syntactically clean file is input to authorization and evidence checks before a receipt can be issued.
+
+Later orchestration verifies office mailbox ownership, resolves the authorized individual source or exact collective target and agreement year, compares the collective name and paid-through day, checks exact Finance evidence, probes hidden identity reservations with the neutral code, and checks capacity. The parser checks the collective name's length and carries an empty name as `null` so absence can be reported as `COMPANY_NAME_MISMATCH` after authorized resolution. Name comparison uses the design's pinned locale-independent fold, NFC, trim and ordinary-space collapse at that stage. The contract-reference alphabet and length are the proposed office format, pending confirmation and a synthetic sample export. A collective reference can recur across distinct mailboxes.
+
 ## Owned tables
 
 `subscriptions`, `membership_plans`, `billing` (invoices and ledger), `sponsors`, `sponsor_roster`, `sponsor_handover`, `sponsor_mail_outbox`, the commission tables (`packages/database/src/schema/subscriptions.ts`, `membership-plans.ts`, `billing.ts`, `sponsors.ts`, `sponsor-roster.ts`, `sponsor-handover.ts`). Written from outside the owner: R1 measured 237 Drizzle call sites in the membership-billing stratum — 206 hand-scoped, 31 with no tenant token, 0 using the scoped helper (`A/modules/tenancy.md:90`); the count of those sites that live outside this package is `NOT MEASURED` here. `docs/engineering/DIRECTION.md:53` records that 124 of 348 write sites overall sit in the web app and 24 of 81 written tables have more than one writer (MAIN-07).

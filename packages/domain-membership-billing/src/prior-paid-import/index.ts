@@ -1,0 +1,102 @@
+import { types } from 'node:util';
+
+import { skopjeDate } from '../port/calendar';
+import { CSV_WIDTH, physicalRecords, PRIOR_PAID_CSV_HEADER, readCsvRecord } from './csv';
+import {
+  checkImportFields,
+  type PriorPaidImportFieldCode,
+  type PriorPaidImportRow,
+} from './fields';
+
+export type { PriorPaidImportRow } from './fields';
+
+const MAX_FILE_BYTES = (3 * 1024 * 1024) / 2;
+const MAX_DATA_RECORDS = 2_000;
+const MAX_DATA_CELLS = MAX_DATA_RECORDS * CSV_WIDTH;
+
+export type PriorPaidImportRowCode = PriorPaidImportFieldCode | 'EMAIL_DUPLICATE_IN_SHEET';
+export type PriorPaidImportRowRefusal = Readonly<{
+  line: number;
+  codes: readonly PriorPaidImportRowCode[];
+}>;
+export type PriorPaidImportFileRefusal = Readonly<{
+  code: 'FILE_INVALID' | 'FILE_LIMIT';
+  line?: number;
+}>;
+
+export type PriorPaidImportResult =
+  | { readonly kind: 'parsed'; readonly rows: readonly PriorPaidImportRow[] }
+  | { readonly kind: 'file-refused'; readonly refusal: PriorPaidImportFileRefusal }
+  | { readonly kind: 'rows-refused'; readonly refusals: readonly PriorPaidImportRowRefusal[] };
+
+type CheckedRow = {
+  line: number;
+  email: string | null;
+  row: PriorPaidImportRow | null;
+  codes: PriorPaidImportRowCode[];
+};
+
+function finishRows(checkedRows: CheckedRow[], emailCounts: ReadonlyMap<string, number>) {
+  const refusals: PriorPaidImportRowRefusal[] = [];
+  const rows: PriorPaidImportRow[] = [];
+
+  for (const { line, email, row, codes } of checkedRows) {
+    if (email && (emailCounts.get(email) ?? 0) > 1) codes.push('EMAIL_DUPLICATE_IN_SHEET');
+    if (codes.length) refusals.push({ line, codes });
+    else if (row) rows.push(row);
+  }
+  return refusals.length
+    ? ({ kind: 'rows-refused', refusals } as const)
+    : ({ kind: 'parsed', rows } as const);
+}
+
+/** Canonical rows are private request data. Only the refused variants are preview diagnostics. */
+export function parsePriorPaidImportCsv(
+  bytes: Uint8Array,
+  asOfEpochMs: number
+): PriorPaidImportResult {
+  if (!types.isUint8Array(bytes) || bytes.byteLength === 0) {
+    return { kind: 'file-refused', refusal: { code: 'FILE_INVALID' } };
+  }
+  if (bytes.byteLength > MAX_FILE_BYTES) {
+    return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT' } };
+  }
+
+  const today = skopjeDate(new Date(asOfEpochMs));
+  const checkedRows: CheckedRow[] = [];
+  const emailCounts = new Map<string, number>();
+  let dataCells = 0;
+
+  for (const record of physicalRecords(bytes)) {
+    const { line } = record;
+    if (line > MAX_DATA_RECORDS + 1) {
+      return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT', line } };
+    }
+    if (record.kind === 'invalid-encoding') {
+      return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line } };
+    }
+    if (line === 1) {
+      const header = record.text.startsWith('\uFEFF') ? record.text.slice(1) : record.text;
+      if (header !== PRIOR_PAID_CSV_HEADER) {
+        return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line } };
+      }
+      continue;
+    }
+
+    const { cells, cellCount } = readCsvRecord(record.text, record.byteLength);
+    dataCells += cellCount;
+    if (dataCells > MAX_DATA_CELLS) {
+      return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT', line } };
+    }
+    const checked = cells
+      ? checkImportFields(line, cells, today)
+      : { email: null, row: null, codes: ['ROW_SHAPE_INVALID'] as const };
+    checkedRows.push({ line, ...checked, codes: [...checked.codes] });
+    if (checked.email) emailCounts.set(checked.email, (emailCounts.get(checked.email) ?? 0) + 1);
+  }
+
+  if (checkedRows.length === 0) {
+    return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line: 2 } };
+  }
+  return finishRows(checkedRows, emailCounts);
+}
