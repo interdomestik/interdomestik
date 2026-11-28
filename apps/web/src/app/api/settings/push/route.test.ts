@@ -1,4 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import {
   hoistedMocks,
   mockSelectChain,
@@ -27,6 +28,7 @@ function authenticatedSession(tenantId: string | null = 'tenant_mk') {
 function postRequest(body: unknown = validPushBody): Request {
   return new Request('http://localhost:3000/api/settings/push', {
     method: 'POST',
+    headers: sameOriginWriteHeaders('application/json'),
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 }
@@ -83,6 +85,12 @@ function mockRacedInsertSubscription(error: unknown, owner = sameEndpointOwner) 
 const returningUpdate = vi.fn();
 
 describe('POST /api/settings/push', () => {
+  testWriteRefusals({
+    route: '/api/settings/push',
+    handle: POST,
+    effects: [hoistedMocks.getSession, hoistedMocks.enforceRateLimit, mockWithTenantContext],
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSelectChain.from.mockReturnThis();

@@ -55,7 +55,7 @@ function exportTable(sf) {
   return { named, stars, decls };
 }
 
-export function createExportResolver(root, parse) {
+export function createExportResolver(root, parse, resolveSource = resolveModule) {
   const tables = new Map();
   const table = file => {
     if (!tables.has(file)) {
@@ -75,14 +75,14 @@ export function createExportResolver(root, parse) {
     if (entry?.from) return follow(file, entry.from, entry.name, seen);
     if (entry?.local) return resolveLocal(file, t, entry.local, seen);
     for (const star of t.stars) {
-      const target = resolveModule(root, file, star);
+      const target = resolveSource(root, file, star);
       const hit = target && resolve(target, name, seen);
       if (hit) return hit;
     }
     return null;
   }
   function follow(file, specifier, name, seen) {
-    const target = resolveModule(root, file, specifier);
+    const target = resolveSource(root, file, specifier);
     return target ? resolve(target, name, seen) : { external: `${specifier}#${name}` };
   }
   function resolveLocal(file, t, local, seen) {
@@ -102,7 +102,7 @@ export function createExportResolver(root, parse) {
       out.add(name);
     }
     for (const star of t.stars) {
-      const target = resolveModule(root, file, star);
+      const target = resolveSource(root, file, star);
       if (target) for (const name of names(target, seen)) if (name !== 'default') out.add(name);
     }
     return [...out].sort(byCodeUnit);
