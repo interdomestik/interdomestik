@@ -88,7 +88,7 @@ Existing-member service and new sales have separate opening decisions. Payment w
 - The owner asks the office whether staff use vehicle-case negotiation. The synthetic rehearsal exercises the staff entry point with the required valuation and signed consent. Inbound filing stays closed until stage-1 evidence exists. The office reports by 21 December.
 - Counsel and the DPO receive the privacy questions and the separate membership opinion request. The opinion is a condition of service unless both confirm in writing that it can move to the first payment. The owner names each operational approver and role before that person's duty starts.
 
-**Your WP-19 decision of 2026-11-28.** The new production door is `https://interdomestik.com` and the staging door is `https://staging.interdomestik.com`. Each environment uses one origin for the public pages and member portal. Implementation and qualification are pending. The owner controls promotion and rollout under [WP-19](#wp-19--the-one-entry-door).
+**Your WP-19 decision of 2026-11-28.** The new production door is `https://interdomestik.com` and the staging door is `https://staging.interdomestik.com`. Each environment uses one origin for the public pages and member portal. Implementation and qualification are pending. The owner controls promotion and rollout under [WP-19](./DIRECTION.md#wp-19--the-one-entry-door).
 
 ## 13. Not verified, not measured
 
