@@ -28,7 +28,7 @@ The billing `test:rls` lane runs the sponsor opt-out and held-delivery proofs th
 
 ### WP-09 2B prior-paid CSV
 
-`./prior-paid-import` exposes `parsePriorPaidImportCsv(bytes, asOfEpochMs)`. The caller supplies the evaluation instant in epoch milliseconds. The parser derives the inclusive Skopje civil day using Billing's calendar. It accepts the exact nine-column UTF-8 CSV and reports sheet positions as one-based physical line numbers. It enforces file, record and cell bounds before admitting parsed rows.
+`./prior-paid-import` exposes `parsePriorPaidImportCsv(bytes, asOfEpochMs)`. The caller supplies the evaluation instant in epoch milliseconds. The parser derives the inclusive Skopje civil day using Billing's calendar. It accepts the exact nine-column UTF-8 CSV and reports sheet positions as one-based physical line numbers. It enforces file, record and cell bounds before admitting parsed rows. Records with a different cell count contribute to the file cell budget and receive only `ROW_SHAPE_INVALID` when the file-wide limits permit row diagnostics. Field validation and duplicate counting require nine cells.
 
 A parsed result carries canonical rows for private server-side use. A refused result carries only file or row codes and applicable line numbers. Use only the refusals as preview diagnostics. Keep the raw file, parsed names and canonical mailboxes out of preview facts, logs and telemetry. A syntactically clean file is input to authorization and evidence checks before a receipt can be issued.
 

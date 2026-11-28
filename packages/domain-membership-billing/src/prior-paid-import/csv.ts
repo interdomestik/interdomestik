@@ -12,10 +12,6 @@ export const CSV_WIDTH = headers.length;
 
 export type CsvCell = { value: string | null; nonblank: boolean };
 
-export function isImportLanguage(value: string | null | undefined): value is 'mk' | 'sq' {
-  return value === 'mk' || value === 'sq';
-}
-
 /** Decode each physical line independently to report the line of an encoding failure. */
 export function* physicalRecords(bytes: Uint8Array) {
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -74,29 +70,24 @@ function readCell(raw: string): CsvCell {
   return { value: trimmed.replaceAll('""', '"'), nonblank };
 }
 
-function hasRecognizableColumns(cells: CsvCell[], cellCount: number) {
-  if (cellCount === CSV_WIDTH) return !cells.every(({ value }, index) => value === headers[index]);
-  // The exact member type directly after the mailbox anchors its position on a wrong-width row.
-  const memberType = cells[3]?.value;
-  return memberType === 'individual' || memberType === 'collective';
-}
-
 /** Count recognizable cells even when a record exceeds a row limit. */
 export function readCsvRecord(record: string, byteLength: number, remainingCells: number) {
   const withinRecordLimit = byteLength <= MAX_RECORD_BYTES;
-  const cells: CsvCell[] = [];
+  const cellSpans: [start: number, end: number][] = [];
   let cellCount = 0;
   for (let start = 0; start <= record.length;) {
     const end = cellEnd(record, start);
     if (end === -1) return { cellCount, cells: null };
     cellCount += 1;
     if (cellCount > remainingCells) return { cellCount, cells: null };
-    if (withinRecordLimit && cellCount <= CSV_WIDTH) cells.push(readCell(record.slice(start, end)));
+    if (withinRecordLimit && cellCount <= CSV_WIDTH) cellSpans.push([start, end]);
     start = end + 1;
   }
 
-  if (!withinRecordLimit || !hasRecognizableColumns(cells, cellCount)) {
+  if (!withinRecordLimit || cellCount !== CSV_WIDTH) return { cellCount, cells: null };
+
+  const cells = cellSpans.map(([start, end]) => readCell(record.slice(start, end)));
+  if (cells.every(({ value }, index) => value === headers[index]))
     return { cellCount, cells: null };
-  }
   return { cellCount, cells };
 }

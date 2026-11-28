@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { normalizeRosterEmail } from '../sponsors/roster-crypto';
-import { isImportLanguage, type CsvCell } from './csv';
+import type { CsvCell } from './csv';
 
 export type PriorPaidImportFieldCode =
   | 'ROW_SHAPE_INVALID'
@@ -120,24 +120,17 @@ function checkPaidUntil(
   else if (paidUntil < today) codes.push('PAID_UNTIL_PAST');
 }
 
-export function checkImportFields(
-  line: number,
-  cells: readonly CsvCell[],
-  today: string,
-  wrongWidth: boolean
-) {
-  const [first, last, mailbox, memberType, code, name, contract, paidThrough, locale] = cells;
-  const paidUntil = paidThrough?.value ?? null;
-  const language = locale?.value ?? null;
-  // On a wrong-width row the expected date or language confirms the later columns' alignment.
-  if (wrongWidth && !isImportLanguage(language) && !civilDate.safeParse(paidUntil).success) {
-    const codes: PriorPaidImportFieldCode[] = ['ROW_SHAPE_INVALID'];
-    return { email: readEmail(mailbox?.value ?? null, codes), row: null, codes };
-  }
+function isImportLanguage(value: string | null): value is 'mk' | 'sq' {
+  return value === 'mk' || value === 'sq';
+}
 
+export function checkImportFields(line: number, cells: readonly CsvCell[], today: string) {
+  const [first, last, mailbox, memberType, code, name, contract, paidThrough, locale] = cells;
   const { value: contractNumber } = contract;
+  const { value: paidUntil } = paidThrough;
+  const { value: language } = locale;
   const codes: PriorPaidImportFieldCode[] = [];
-  if (wrongWidth || cells.some(cell => cell.value === null)) codes.push('ROW_SHAPE_INVALID');
+  if (cells.some(cell => cell.value === null)) codes.push('ROW_SHAPE_INVALID');
 
   const firstName = readName(first.value);
   const lastName = readName(last.value);

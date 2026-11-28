@@ -98,53 +98,30 @@ describe('prior-paid CSV structure', () => {
     });
   });
 
+  const matchingRow = record({ email: ' Fixture@EXAMPLE.TEST ' });
+  const withoutLanguage = matchingRow.slice(0, -3);
   it.each([
-    ['2026-06-15', []],
-    ['2026-06-14', ['PAID_UNTIL_PAST']],
-  ])(
-    'retains duplicate and field diagnostics before a surplus trailing comma (%s)',
-    (paidUntil, codes) => {
-      const individual = record({ email: ' Fixture+Dup@EXAMPLE.TEST ' });
-      const collective = record({
-        email: 'fixture+dup@example.test',
-        memberType: 'collective',
-        companyCode: '001',
-        companyName: 'Synthetic Company',
-        paidUntil,
-      });
-      expect(parseRows(individual, `${collective},`)).toEqual({
-        kind: 'rows-refused',
-        refusals: [
-          { line: 2, codes: ['EMAIL_DUPLICATE_IN_SHEET'] },
-          { line: 3, codes: ['ROW_SHAPE_INVALID', ...codes, 'EMAIL_DUPLICATE_IN_SHEET'] },
-        ],
-      });
-    }
-  );
-
-  it.each([
-    ['populated surplus cell', ',mk,unused', []],
-    ['missing final language', '', []],
-    ['unsupported language and surplus delimiter', ',en,', ['LANGUAGE_UNSUPPORTED']],
-  ])('reports a duplicate despite %s', (_case, suffix, codes) => {
-    const prefix = record({ email: ' Fixture@EXAMPLE.TEST ' }).slice(0, -3);
-    expect(parseRows(record(), prefix + suffix)).toEqual({
+    ['eight cells', withoutLanguage],
+    ['ten cells with populated surplus', `${matchingRow},unused`],
+    ['ten cells with empty surplus', `${matchingRow},`],
+    ['ten cells with unsupported language', `${withoutLanguage},en,`],
+    [
+      'eleven cells with two plausible alignments',
+      'A,B,fixture@example.test,individual,other@example.test,individual,,,REF,2026-06-15,mk',
+    ],
+  ])('reports only row shape for %s', (_case, malformed) => {
+    expect(parseRows(record(), malformed)).toEqual({
       kind: 'rows-refused',
-      refusals: [
-        { line: 2, codes: ['EMAIL_DUPLICATE_IN_SHEET'] },
-        { line: 3, codes: ['ROW_SHAPE_INVALID', ...codes, 'EMAIL_DUPLICATE_IN_SHEET'] },
-      ],
+      refusals: [{ line: 3, codes: ['ROW_SHAPE_INVALID'] }],
     });
   });
 
-  it('keeps the anchored mailbox when only later columns are shifted', () => {
-    const cells = record().split(',');
-    cells.splice(4, 0, 'unused');
-    expect(parseRows(record(), cells.join(','))).toEqual({
+  it('reports both duplicates when each row has exactly nine cells', () => {
+    expect(parseRows(record(), matchingRow)).toEqual({
       kind: 'rows-refused',
       refusals: [
         { line: 2, codes: ['EMAIL_DUPLICATE_IN_SHEET'] },
-        { line: 3, codes: ['ROW_SHAPE_INVALID', 'EMAIL_DUPLICATE_IN_SHEET'] },
+        { line: 3, codes: ['EMAIL_DUPLICATE_IN_SHEET'] },
       ],
     });
   });

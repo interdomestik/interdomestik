@@ -76,7 +76,7 @@ function parseDataRecords(
       return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT', line } };
     }
     const checked = cells
-      ? checkImportFields(line, cells, today, cellCount !== CSV_WIDTH)
+      ? checkImportFields(line, cells, today)
       : { email: null, row: null, codes: ['ROW_SHAPE_INVALID'] as const };
     checkedRows.push({ line, ...checked, codes: [...checked.codes] });
     if (checked.email) emailCounts.set(checked.email, (emailCounts.get(checked.email) ?? 0) + 1);
