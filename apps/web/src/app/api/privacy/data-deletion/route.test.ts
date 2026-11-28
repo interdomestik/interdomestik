@@ -81,6 +81,23 @@ describe('POST /api/privacy/data-deletion', () => {
     expect(hoisted.requestDataDeletionCore).not.toHaveBeenCalled();
   });
 
+  it('refuses a denied origin before reading an untyped non-empty body', async () => {
+    const headers = sameOriginWriteHeaders();
+    headers.set('Origin', 'null');
+    const req = new NextRequest('http://localhost:3000/api/privacy/data-deletion', {
+      method: 'POST',
+      headers,
+      body: new TextEncoder().encode('{}'),
+    });
+
+    expect(req.headers.has('Content-Type')).toBe(false);
+    expect((await POST(req)).status).toBe(403);
+    expect(req.bodyUsed).toBe(false);
+    expect(req.body?.locked).toBe(false);
+    expect(hoisted.getSession).not.toHaveBeenCalled();
+    expect(hoisted.requestDataDeletionCore).not.toHaveBeenCalled();
+  });
+
   it('returns 401 before body parsing when unauthenticated', async () => {
     hoisted.getSession.mockResolvedValue(null);
 

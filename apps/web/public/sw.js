@@ -201,6 +201,9 @@ globalThis.addEventListener('message', event => {
 });
 
 globalThis.addEventListener('fetch', event => {
+  const { method } = event.request;
+  // Let the browser send writes with the initiating page's Origin and Fetch Metadata.
+  if (method !== 'GET' && method !== 'HEAD') return;
   if (isLegacyHelpNowDownload(event.request)) {
     // Cache.addAll rejects atomically on a network error. Remove its already-opened
     // v1 cache as well, without a caches.keys scan or waiting for another event.

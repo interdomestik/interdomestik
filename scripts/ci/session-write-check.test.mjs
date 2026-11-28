@@ -85,6 +85,34 @@ test('follows JavaScript route re-exports and namespace aliases to the handler',
   assert.match(errors[1], /DELETE .*\/api\/js\/route\.js requires/u);
 });
 
+for (const [name, handler] of [
+  [
+    'a wrapper call',
+    `const wrap = handler => request => handler(request);
+    export const PATCH = wrap(write);`,
+  ],
+  [
+    'a conditional export',
+    `const useWriter = process.env.USE_WRITER === 'true';
+    const methodNotAllowed = () => new Response(null, { status: 405 });
+    export const PATCH = useWriter ? write : methodNotAllowed;`,
+  ],
+]) {
+  test(`fails an unguarded session write behind ${name}`, t => {
+    const root = tree(t, {
+      [fixture]: `${defineRoute}
+        import { write } from './_core';
+        ${handler}
+      `,
+      [core]: unguarded,
+    });
+    const { exit, errors } = result(root);
+    assert.equal(exit, 1);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /PATCH .*\/api\/fixture\/route\.ts has an unclassified handler export/u);
+  });
+}
+
 test('passes direct, preflight and defineRoute guards while recognizing non-session writes', t => {
   const root = tree(t, {
     [fixture]: `${defineRoute}\nexport { PATCH, DELETE } from './_core';`,

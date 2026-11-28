@@ -177,7 +177,7 @@ function hasFunctionBody(declaration) {
   return Boolean(value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value)));
 }
 
-export function inspectRouteEffects(declaration, lookup) {
+export function hasSessionWriteEffects(handler, lookup) {
   const visited = new Set();
   const result = { session: false, mutation: false };
 
@@ -247,6 +247,6 @@ export function inspectRouteEffects(declaration, lookup) {
     node.forEachChild(visit);
   }
 
-  visit(declaration);
-  return result;
+  visit(handler);
+  return result.session && result.mutation;
 }

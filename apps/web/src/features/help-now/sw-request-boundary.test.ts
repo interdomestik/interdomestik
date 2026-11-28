@@ -9,12 +9,31 @@ const exclusions: RequestInit[] = [
     header => ({ headers: { [header]: 'synthetic' } })
   ),
   { cache: 'no-store' },
-  { method: 'POST' },
   { headers: { 'Cache-Control': 'private' } },
   { headers: { Accept: 'text/x-component' } },
 ];
 
 describe('consistent network-only exclusions', () => {
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND'])(
+    'leaves %s navigations and fetches to the browser',
+    async method => {
+      const h = await workerHarness();
+      const requests = [
+        h.navigate(HELP_NOW_PATH, { method }),
+        h.request(HELP_NOW_PATH, { method }),
+      ];
+
+      for (const request of requests) {
+        const { response, done } = h.startDispatch('fetch', { request });
+        expect(response).toBeUndefined();
+        await done;
+      }
+      expect(h.fetch).not.toHaveBeenCalled();
+      expect(h.caches.keys).not.toHaveBeenCalled();
+      expect(h.caches.open).not.toHaveBeenCalled();
+    }
+  );
+
   it.each([
     ...FLIGHT_HEADERS.map(header => ({ headers: { [header]: 'synthetic' } })),
     { headers: { 'Next-Url': HELP_NOW_PATH } },
@@ -38,6 +57,7 @@ describe('consistent network-only exclusions', () => {
     const responses = await Promise.all(requests.map(request => h.dispatch('fetch', { request })));
     expect(responses.map(response => response?.status)).toEqual([200, 200, 200, 200]);
     expect(h.fetch).toHaveBeenCalledTimes(requests.length);
+    expect(h.fetch).toHaveBeenCalledWith(requests[0], { cache: 'no-store' });
     expect(h.caches.open).not.toHaveBeenCalled();
   });
   it.each(exclusions)('blocks pack and navigation cache reads for %j', async init => {

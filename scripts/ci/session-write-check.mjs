@@ -16,7 +16,7 @@ import { methodFunction } from './server-mutation/chk26-routes.mjs';
 import { createExportResolver } from './server-mutation/units.mjs';
 import {
   createRouteBindings,
-  inspectRouteEffects,
+  hasSessionWriteEffects,
   MEMBER_ACCEPTANCE,
   resolveSessionWriteModule,
 } from './session-write-effects.mjs';
@@ -50,6 +50,7 @@ function resolveAlias(declaration, lookup) {
     if (!ts.isVarConst(declaration)) {
       throw new ScanError(`Unstable route export at ${location}`);
     }
+    if (!ts.isIdentifier(declaration.name)) break;
     seen.add(declaration);
     const value = unwrap(declaration.initializer);
     if (
@@ -113,16 +114,27 @@ function directGuard(fn, lookup) {
   );
 }
 
-function protectedHandler(declaration, fn, method, lookup) {
-  if (directGuard(fn, lookup)) return true;
-  if (!ts.isVariableDeclaration(declaration) || !ts.isVarConst(declaration)) return false;
+function classifyHandler(declaration, method, lookup) {
+  if (ts.isVariableDeclaration(declaration) && !ts.isIdentifier(declaration.name)) {
+    return 'unclassified';
+  }
+  const fn = methodFunction({ decl: declaration });
+  if (fn) {
+    if (directGuard(fn, lookup)) return 'guarded';
+    return hasSessionWriteEffects(fn, lookup) ? 'unguarded' : 'non-session-write';
+  }
+
+  // Only these known factories establish the behavior of the handler they return.
+  if (!ts.isVariableDeclaration(declaration)) return 'unclassified';
   const call = unwrap(declaration.initializer);
-  if (!call || !ts.isCallExpression(call) || call.questionDotToken) return false;
+  if (!call || !ts.isCallExpression(call) || call.questionDotToken) return 'unclassified';
   const binding = lookup(call.expression).name;
-  if (binding === MEMBER_ACCEPTANCE) return guardedPreflight(call, lookup);
-  if (binding !== DEFINE_ROUTE) return false;
+  if (binding === MEMBER_ACCEPTANCE) return guardedPreflight(call, lookup) ? 'guarded' : 'unguarded';
+  if (binding !== DEFINE_ROUTE) return 'unclassified';
   const definedMethod = literalProperties(call.arguments[0]).props?.get('method');
-  return definedMethod && ts.isStringLiteralLike(definedMethod) && definedMethod.text === method;
+  return definedMethod && ts.isStringLiteralLike(definedMethod) && definedMethod.text === method
+    ? 'guarded'
+    : 'unclassified';
 }
 
 export function scanSessionWrites(root) {
@@ -143,18 +155,15 @@ export function scanSessionWrites(root) {
       const target = resolver.resolve(file, method);
       if (!target && !resolver.table(file).named.has(method)) continue;
       if (!target?.decl) throw new ScanError(`Unresolved route export: ${id}`);
-      const declaration = resolveAlias(target.decl, lookup);
-      const fn = methodFunction({ decl: declaration });
-      if (protectedHandler(declaration, fn, method, lookup)) {
-        candidates += 1;
-        continue;
-      }
-      const { session, mutation } = inspectRouteEffects(fn ?? declaration, lookup);
-      if (!session || !mutation) continue;
+      const classification = classifyHandler(resolveAlias(target.decl, lookup), method, lookup);
+      if (classification === 'non-session-write') continue;
       candidates += 1;
-      findings.push(
-        `${target.file}:${lineOf(target.decl)}: ${method} ${file} requires defineRoute or guardSessionWrite before effects`
-      );
+      if (classification === 'guarded') continue;
+      const problem =
+        classification === 'unclassified'
+          ? 'has an unclassified handler export. Export a direct function or use defineRoute.'
+          : 'requires defineRoute or guardSessionWrite before effects';
+      findings.push(`${target.file}:${lineOf(target.decl)}: ${method} ${file} ${problem}`);
     }
   }
 

@@ -180,7 +180,7 @@ describe('PWA cache privacy policy', () => {
     expect(h.stores.size).toBe(0);
   });
 
-  it('uses no Cache Storage for online workspace, API, RSC, signed URLs or mutations', async () => {
+  it('uses no Cache Storage for online workspace, API, RSC or signed URLs', async () => {
     const h = await workerHarness();
     await Promise.all(
       [
@@ -188,7 +188,6 @@ describe('PWA cache privacy policy', () => {
         h.request('/api/data'),
         h.request('/en/help-now?_rsc=synthetic'),
         h.request('/document?signature=synthetic'),
-        h.request('/api/mutation', { method: 'POST', body: 'synthetic' }),
       ].map(async request => {
         const response = await h.dispatch('fetch', { request });
         expect(response?.status).toBe(200);
