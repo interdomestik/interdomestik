@@ -9,8 +9,8 @@ before(async () => {
   harness = await startLedgerHarness();
 });
 after(async () => {
-  const receipt = await harness.close();
-  assert(receipt.removedAt);
+  const receipt = await harness?.close();
+  if (harness) assert(receipt?.removedAt);
 });
 
 async function waitForBlockedReader(): Promise<void> {

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import postgres from 'postgres';
-
-import { readMigrationCallbackPlanState } from '../src/migration-callback-plan-capability';
-import { buildCanonicalMigrationCallbackPlan } from '../src/migration-callback-plan';
-import type { MigrationLedgerResult } from '../src/migration-ledger-contracts';
-import { inspectMigrationLedger } from '../src/migration-ledger-inspection';
+import { frozenMigrationModules } from './migration-frozen-corpus.support';
 import { authenticCorpus } from './migration-callback.support';
+
+import type { MigrationLedgerResult } from '../src/migration-ledger-contracts';
 import {
   startAdminFixture,
   type AdminFixture,
@@ -16,15 +14,16 @@ export type LedgerHarness = Awaited<ReturnType<typeof startLedgerHarness>>;
 export type LedgerSetup = 'schema_absent' | 'table_absent' | 'table';
 
 export async function startLedgerHarness() {
-  const fixture = await startAdminFixture();
-  const setup = postgres(fixture.ownerEnv.DATABASE_URL, { max: 1, onnotice: () => {} });
-  const corpus = await authenticCorpus();
-  const plan = await buildCanonicalMigrationCallbackPlan(corpus);
+  const modules = await frozenMigrationModules();
+  const plan = await modules.callback.buildCanonicalMigrationCallbackPlan(await authenticCorpus());
   assert.equal(plan.ok, true);
   if (!plan.ok) throw new Error('CANONICAL_CALLBACK_PLAN_UNAVAILABLE');
   const capability = plan.capability;
+  const { readMigrationCallbackPlanState } = modules.callbackCapability;
   const state = readMigrationCallbackPlanState(capability);
   assert.ok(state);
+  const fixture = await startAdminFixture();
+  const setup = postgres(fixture.ownerEnv.DATABASE_URL, { max: 1, onnotice: () => {} });
   let setupClosed = false;
 
   const reset = async (kind: LedgerSetup): Promise<void> => {
@@ -76,7 +75,7 @@ export async function startLedgerHarness() {
       signal,
       fixture.authority,
       async (reserved, sameSignal) => {
-        inspection = await inspectMigrationLedger(value, reserved, sameSignal);
+        inspection = await modules.inspection.inspectMigrationLedger(value, reserved, sameSignal);
       }
     );
     return Object.freeze({ outer, inspection });
