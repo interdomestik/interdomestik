@@ -157,6 +157,18 @@ function inspectRouteWrite(file, method, resolver, lookup) {
   return { finding: `${target.file}:${lineOf(target.decl)}: ${method} ${file} ${problem}` };
 }
 
+function* namedRuntimeReexportSpecifiers(table) {
+  let imports;
+  for (const entry of table.named.values()) {
+    let specifier = entry.from;
+    if (entry.local && !table.decls.has(entry.local)) {
+      imports ??= importsOf(table.sf);
+      specifier = imports.get(entry.local)?.specifier;
+    }
+    if (specifier) yield specifier;
+  }
+}
+
 function validateWildcardInputs(root, file, resolver, visited) {
   if (visited.has(file)) return;
   visited.add(file);
@@ -181,14 +193,7 @@ function validateWildcardInputs(root, file, resolver, visited) {
   }
 
   // Named re-exports can expose a handler before the resolver sees its module's wildcards.
-  let imports;
-  for (const entry of table.named.values()) {
-    let specifier = entry.from;
-    if (entry.local && !table.decls.has(entry.local)) {
-      imports ??= importsOf(table.sf);
-      specifier = imports.get(entry.local)?.specifier;
-    }
-    if (!specifier) continue;
+  for (const specifier of namedRuntimeReexportSpecifiers(table)) {
     const target = resolveSessionWriteModule(root, file, specifier);
     if (target) validateWildcardInputs(root, target, resolver, visited);
   }
