@@ -11,7 +11,10 @@ interface CreateBranchParams {
 }
 
 export class BranchesApi {
-  constructor(private readonly request: APIRequestContext) {}
+  constructor(
+    private readonly request: APIRequestContext,
+    private readonly origin: string
+  ) {}
 
   private get headers() {
     const secret = process.env.E2E_API_SECRET;
@@ -20,32 +23,31 @@ export class BranchesApi {
     }
     return {
       'x-e2e-secret': secret,
+      Origin: this.origin,
+      'Sec-Fetch-Site': 'same-origin',
     };
   }
 
-  async createBranch(params: CreateBranchParams) {
-    const res = await this.request.post('api/e2e/branches', {
+  async createBranch({ name, code, isActive, tenantId }: CreateBranchParams) {
+    const res = await this.request.post(new URL('/api/e2e/branches', this.origin).href, {
       headers: this.headers,
       data: {
-        action: 'create',
-        ...params,
+        operation: { action: 'create', name, code, isActive, expectedTenant: tenantId },
       },
     });
-    const body = await res.text().catch(() => '');
+    const body = await res.text();
     expect(
       res.ok(),
       `Create Branch API failed: status=${res.status()} url=${res.url()} body=${body || '<empty>'}`
     ).toBeTruthy();
-    return await res.json();
+    expect(JSON.parse(body)).toMatchObject({ success: true, id: expect.any(String) });
   }
 
   async updateBranch(code: string, name: string) {
-    const res = await this.request.post('api/e2e/branches', {
+    const res = await this.request.post(new URL('/api/e2e/branches', this.origin).href, {
       headers: this.headers,
       data: {
-        action: 'update',
-        code,
-        name,
+        operation: { action: 'update', code, name },
       },
     });
     expect(res.ok(), `Update Branch API failed: ${await res.text()}`).toBeTruthy();

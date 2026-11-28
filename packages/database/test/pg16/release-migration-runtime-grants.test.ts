@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import type postgres from 'postgres';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import {
   expandWithRuntimeGrants,
@@ -67,7 +68,10 @@ async function throughRateCheckContract(fixture: ReleaseFixture) {
 
 class RollbackAclProbe extends Error {}
 
-async function probePins(fixture: ReleaseFixture, verifyProtectedRoutinePin = false) {
+async function probePins(
+  fixture: ReleaseFixture,
+  verifyRoutinePin?: (tx: postgres.TransactionSql) => Promise<unknown>
+) {
   return fixture.withOwner(async owner => {
     let pins: { baseline: string; final: string } | undefined;
     await assert.rejects(
@@ -77,7 +81,6 @@ async function probePins(fixture: ReleaseFixture, verifyProtectedRoutinePin = fa
           .flatMap(item => item.sql))
           await tx.unsafe(statement);
         await tx`set local search_path = pg_catalog, pg_temp`;
-        if (verifyProtectedRoutinePin) await tx`create role b1_routine_acl_probe nologin`;
         const inspect = async (sql: typeof tx) => {
           const releaseSql = sql as unknown as MigrationExecutionSql;
           return sha256(
@@ -89,11 +92,10 @@ async function probePins(fixture: ReleaseFixture, verifyProtectedRoutinePin = fa
         };
         const probe = async () => {
           const pin = await inspect(tx);
-          if (verifyProtectedRoutinePin) {
+          if (verifyRoutinePin) {
             await assert.rejects(
               tx.savepoint(async sp => {
-                await sp`grant execute on function public.claim_inbound_decision_actor_scope_guard_fn()
-                  to b1_routine_acl_probe`;
+                await verifyRoutinePin(sp);
                 assert.notEqual(await inspect(sp), pin);
                 throw new RollbackAclProbe();
               }),
@@ -377,8 +379,22 @@ test('PG16 CLI keeps the 0113 receipt recoverable until the 0116 ACL boundary co
         // Authority must be checked at the new boundary before attesting the integrated suffix.
         assertRefusal(await fixture.run('expand'), 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED');
         await t.test('a protected routine ACL change changes both release pins', async () => {
-          await probePins(fixture, true);
+          await probePins(fixture, async tx => {
+            await tx`create role b1_routine_acl_probe nologin`;
+            await tx`grant execute on function public.claim_inbound_decision_actor_scope_guard_fn()
+                to b1_routine_acl_probe`;
+          });
         });
+        for (const guard of ['sponsor_reject_update_fn', 'exchange_rate_reject_mutation_fn']) {
+          await t.test(`a body change in ${guard} changes both release pins`, async () => {
+            await probePins(
+              fixture,
+              tx => tx`create or replace function public.${tx(guard)}()
+                returns trigger language plpgsql security invoker
+                set search_path = pg_catalog, public as $$ begin return null; end; $$`
+            );
+          });
+        }
         await assertLedger(client, fixture.journal, throughContract);
       }
     );

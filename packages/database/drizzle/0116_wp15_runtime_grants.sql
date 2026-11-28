@@ -306,6 +306,24 @@ BEGIN
     RAISE EXCEPTION 'Sale routine must not grant execution with grant option';
   END IF;
 
+  -- The lock-only UPDATE(id) privileges depend on the original 0099 and 0101 trigger bodies.
+  FOR guard IN
+    SELECT * FROM (VALUES
+      ('public.sponsor_reject_update_fn()', 'efe18a2091ea8d0d5a244ca0f9ef091a12cb54954e48b978521ab45956e1c486'),
+      ('public.exchange_rate_reject_mutation_fn()', 'd8f9c4528a443a7aed81250b993c450349b62788c88b16fa83e2e866fda9609a')
+    ) AS g(signature, body_sha256)
+  LOOP
+    IF NOT EXISTS (
+      SELECT FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
+      WHERE p.oid = to_regprocedure(guard.signature) AND p.proowner = owner_oid
+        AND l.lanname = 'plpgsql' AND NOT p.prosecdef
+        AND p.proconfig = ARRAY['search_path=pg_catalog, public']
+        AND encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') = guard.body_sha256
+    ) THEN
+      RAISE EXCEPTION 'Runtime row-lock guard function rejected: %', guard.signature;
+    END IF;
+  END LOOP;
+
   FOR guard IN
     SELECT * FROM (VALUES
       ('sponsors', 'wp16_sponsors_runtime_id_guard'),

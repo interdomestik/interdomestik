@@ -1,5 +1,10 @@
 import { sponsorRuntimeRole, type ReleaseSql } from './release-sponsor-checkpoint';
 
+const lockGuardRoutines = [
+  'public.sponsor_reject_update_fn()',
+  'public.exchange_rate_reject_mutation_fn()',
+];
+
 const routines = [
   'public.membership_individual_sale_hash(text, text, text, text, text, bigint, text)',
   'public.membership_try_insert_individual_sale(jsonb)',
@@ -15,6 +20,7 @@ const routines = [
   'public.claim_inbound_decision_visible(text, text, text, text, text, text, varchar, varchar)',
   'public.claim_inbound_decision_deadline(timestamptz)',
   'public.interdomestik_apply_runtime_grants(name)',
+  ...lockGuardRoutines,
   // The seven ownership transfers in 0114, in migration order.
   'public.claim_inbound_lock_staff_branch(text, text)',
   'public.claim_inbound_document_home_guard_fn()',
@@ -40,6 +46,7 @@ type RoutineAcl = {
   routine: string;
   owner: string;
   prosecdef: boolean;
+  definitionSha256: string | null;
   acl: AclEntry[];
   effectiveExecute: boolean;
   effectiveGrantOption: boolean;
@@ -87,6 +94,9 @@ export async function inspectReleaseRuntimeAcl(sql: ReleaseSql, role = sponsorRu
   `;
   const executions = await sql<RoutineAcl[]>`
     select names.signature as routine, pg_get_userbyid(p.proowner) as owner, p.prosecdef,
+      case when names.signature = any(${lockGuardRoutines}::text[])
+        then encode(sha256(convert_to(pg_get_functiondef(p.oid), 'UTF8')), 'hex')
+      end as "definitionSha256",
       coalesce((select jsonb_agg(jsonb_build_object(
         'grantee', case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
         'grantor', pg_get_userbyid(a.grantor), 'privilege', a.privilege_type, 'grantable', a.is_grantable

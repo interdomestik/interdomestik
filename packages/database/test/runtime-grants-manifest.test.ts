@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { assertTransactionalMigration } from '../src/release-migration-sql';
@@ -8,6 +9,7 @@ import {
   runtimeGrantsMigrationTags,
 } from '../src/release-runtime-grants-migrations';
 import {
+  lockGuardRoutines,
   runtimeGrantRelations,
   runtimeGrantRoutines,
   sensitiveRuntimeRelations,
@@ -79,6 +81,19 @@ test('runtime relation FORCE RLS expectations match the journal', () => {
   assert.deepEqual(new Set([...list[1].matchAll(/'([^']+)'/gu)].map(match => match[1])), expected);
 });
 
+test('the lock-guard body pins match the reviewed journal definitions', () => {
+  const sql = migration('0116_wp15_runtime_grants');
+  for (const [tag, name] of [
+    ['0099_acq3b_sponsor_seats', 'sponsor_reject_update_fn'],
+    ['0101_wp07_exchange_rates', 'exchange_rate_reject_mutation_fn'],
+  ]) {
+    const body = migration(tag).split(`${name}()\n`)[1]?.split('$$')[1];
+    assert.ok(body);
+    const hash = createHash('sha256').update(body).digest('hex');
+    assert.ok(sql.includes(`('public.${name}()', '${hash}')`));
+  }
+});
+
 test('the release ACL evidence and final EXECUTE denial cover every 0114 ownership transfer', () => {
   const transfers = [
     ...migration('0114_wp12_1_inbound_documents').matchAll(
@@ -101,6 +116,7 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
     [
       ...runtimeGrantRoutines,
       ...protectedRoutines,
+      ...lockGuardRoutines,
       'public.interdomestik_apply_runtime_grants(name)',
     ].sort()
   );

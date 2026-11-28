@@ -124,6 +124,11 @@ async function proveRoleGuards(
       /row-lock guard rejected/u,
     ],
     [
+      'a lock guard owned by another role',
+      'alter function public.sponsor_reject_update_fn() owner to current_user',
+      /Runtime row-lock guard function rejected: public\.sponsor_reject_update_fn\(\)$/u,
+    ],
+    [
       'a schema grant option',
       `grant usage on schema public to ${runtime} with grant option`,
       /Grant option on public schema/u,
@@ -231,6 +236,21 @@ test('direct provisioning refuses drift before granting to a late role', async t
       [{ ...before[0] }],
       [{ schema_grant: false, sale: false, claim: false, agent_clients: false }]
     );
+    const aclBeforeDrift = await readRuntimeAcl(sql);
+    for (const guard of ['sponsor_reject_update_fn', 'exchange_rate_reject_mutation_fn']) {
+      await t.test(`refuses drift in ${guard} without committing any runtime grants`, async () => {
+        await assert.rejects(
+          sql.begin(async tx => {
+            await tx`create or replace function public.${tx(guard)}()
+              returns trigger language plpgsql security invoker
+              set search_path = pg_catalog, public as $$ begin return null; end; $$`;
+            await provision(tx);
+          }),
+          new RegExp(`Runtime row-lock guard function rejected: public\\.${guard}\\(\\)$`, 'u')
+        );
+        assert.deepEqual(await readRuntimeAcl(sql), aclBeforeDrift);
+      });
+    }
     for (const [label, drift, reason] of [
       [
         'a SECURITY DEFINER sale routine',

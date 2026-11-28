@@ -15,7 +15,6 @@ const ROLE_FLAGS = 'LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATER
 // PG <16 lets only superusers name SUPERUSER/BYPASSRLS/REPLICATION in ALTER ROLE (Supabase's admin
 // is not one); an existing role keeps them and assertRoleState fails closed if any is set.
 const ALTER_ROLE_FLAGS = 'LOGIN NOINHERIT NOCREATEDB NOCREATEROLE';
-const TENANT_GUCS = ['app.current_tenant_id', 'app.current_access_tenant_id', 'app.user_role'];
 
 /** Errors whose message is safe to print: they never carry SQL text or credentials. */
 export class RuntimeRoleError extends Error {}
@@ -122,6 +121,7 @@ async function provisionRole(sql, role, password) {
     await tx.unsafe(`GRANT CONNECT ON DATABASE ${db} TO ${role}`);
     await tx.unsafe(`GRANT USAGE ON SCHEMA public TO ${role}`);
     await grantE2eRuntimePrivileges(tx, role);
+    await assertRolePosture(tx, role);
   });
 }
 
@@ -134,7 +134,18 @@ async function assertRoleState(sql, role) {
         (select count(*)::int from pg_namespace s where s.nspowner = r.oid) +
         (select count(*)::int from pg_proc p where p.proowner = r.oid) +
         (select count(*)::int from pg_database d where d.datdba = r.oid) as owned,
-      (select count(*)::int from pg_db_role_setting g where g.setrole = r.oid) as settings,
+      exists (
+        select from pg_db_role_setting s
+        cross join lateral unnest(s.setconfig) as entry(setting)
+        cross join pg_database d
+        where d.datname = current_database()
+          and ((s.setrole = r.oid and not (
+            s.setdatabase in (0, d.oid) and entry.setting in (
+              'statement_timeout=15s', 'lock_timeout=5s', 'idle_in_transaction_session_timeout=15s'
+            )
+          )) or (s.setrole = 0 and s.setdatabase in (0, d.oid)
+            and split_part(entry.setting, '=', 1) ~ '^(session_replication_role$|role$|app[.])'))
+      ) as "unsafeSettings",
       has_schema_privilege(r.oid, 'public', 'CREATE') as "schemaCreate",
       has_database_privilege(r.oid, current_database(), 'CREATE') as "databaseCreate"
     from pg_roles r where rolname = ${role}`;
@@ -149,7 +160,7 @@ async function assertRoleState(sql, role) {
     !state.rolcanlogin ||
     state.memberships !== 0 ||
     state.owned !== 0 ||
-    state.settings !== 0 ||
+    state.unsafeSettings ||
     state.schemaCreate ||
     state.databaseCreate;
   if (unsafe) throw new RuntimeRoleError(`${role} posture is not restricted`);
@@ -179,8 +190,13 @@ async function findRowSecurityBypasses(sql, role) {
             || ':' || md5(pg_get_viewdef(c.oid)) end = any(${REVIEWED_EXTENSION_OBJECTS}))
       and (
         (c.relkind in ('r', 'p') and not c.relrowsecurity and (n.nspname = 'public'
-          or has_any_column_privilege(${role}, c.oid, 'SELECT, INSERT, UPDATE')
-          or has_table_privilege(${role}, c.oid, 'DELETE')))
+          or has_any_column_privilege(${role}, c.oid, 'INSERT, UPDATE')
+          or has_table_privilege(${role}, c.oid, 'DELETE')
+          or (has_any_column_privilege(${role}, c.oid, 'SELECT') and not (
+            c.relkind = 'r' and (n.nspname, c.relname) in (
+              ('runtime_attestation', 'backend_marker'), ('drizzle', '__drizzle_migrations')
+            )
+          ))))
         or (c.relkind in ('r', 'p', 'v', 'm', 'f') and (
           has_table_privilege(${role}, c.oid, 'TRUNCATE, TRIGGER')
           or has_any_column_privilege(${role}, c.oid, 'REFERENCES')))
@@ -217,8 +233,12 @@ async function assertRuntimeSession(runtimeUrl, role) {
     const [session] = await sql`
       select session_user as "sessionUser", current_user as "currentUser",
         current_database() as database, rolsuper, rolbypassrls,
-        concat(current_setting(${TENANT_GUCS[0]}, true), current_setting(${TENANT_GUCS[1]}, true),
-          current_setting(${TENANT_GUCS[2]}, true)) as preset
+        current_setting('session_replication_role') as "replicationRole",
+        concat(current_setting('app.current_tenant_id', true),
+          current_setting('app.current_access_tenant_id', true),
+          current_setting('app.user_role', true), current_setting('app.current_actor_id', true),
+          current_setting('app.current_actor_role', true),
+          current_setting('app.current_actor_branch_id', true)) as preset
       from pg_roles where rolname = current_user`;
     const restricted =
       session?.sessionUser === role &&
@@ -226,6 +246,7 @@ async function assertRuntimeSession(runtimeUrl, role) {
       session.database === expectedDatabase &&
       !session.rolsuper &&
       !session.rolbypassrls &&
+      session.replicationRole === 'origin' &&
       session.preset === '';
     if (!restricted)
       throw new RuntimeRoleError('E2E runtime connection is not the restricted role');
@@ -266,7 +287,6 @@ export async function provisionE2eRuntimeRole({
   const sql = await openGuardedClient(adminUrl, 'interdomestik_e2e_runtime_provision');
   try {
     await provisionRoleWithRetry(sql, role, password);
-    await assertRolePosture(sql, role);
   } finally {
     await sql.end({ timeout: 1 });
   }

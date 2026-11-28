@@ -7,6 +7,7 @@ import { openDisposableClient, withDisposableClient } from '../src/disposable-cl
 import { insertClaim, seedActors } from './claim-correspondence.fixture';
 import { migrateJournal } from './pg16/scratch-database';
 import { provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
+import { readRuntimeAcl } from './runtime-grants-fixture';
 
 const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
 const required = process.env.REQUIRE_RLS_INTEGRATION === '1';
@@ -206,6 +207,66 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
       await runtime.end({ timeout: 1 });
     }
     assert.equal(await provision(), runtimeUrl, 'reprovisioning keeps the same credential');
+
+    await t.test('accepts the reviewed role timeouts and enrolled reads', async () => {
+      await admin.unsafe(`
+        alter role ${ROLE} set statement_timeout = '15s';
+        alter role ${ROLE} in database ${DATABASE} set lock_timeout = '5s';
+        alter role ${ROLE} set idle_in_transaction_session_timeout = '15s';
+        create schema runtime_attestation;
+        create table runtime_attestation.backend_marker (marker text not null);
+        insert into runtime_attestation.backend_marker values ('enrolled');
+        grant usage on schema runtime_attestation, drizzle to ${ROLE};
+        grant select on runtime_attestation.backend_marker, drizzle.__drizzle_migrations to ${ROLE};
+      `);
+      assert.equal(await provision(), runtimeUrl);
+      await withDisposableClient(
+        runtimeUrl,
+        { applicationName: 'runtime_enrolled_probe' },
+        async sql => {
+          const [settings] = await sql`
+          select current_setting('statement_timeout') as statement,
+            current_setting('lock_timeout') as lock,
+            current_setting('idle_in_transaction_session_timeout') as idle`;
+          assert.deepEqual({ ...settings }, { statement: '15s', lock: '5s', idle: '15s' });
+          const [{ marker }] = await sql`select marker from runtime_attestation.backend_marker`;
+          assert.equal(marker, 'enrolled');
+          const [entry] = await sql`select hash from drizzle.__drizzle_migrations limit 1`;
+          assert.ok(entry?.hash);
+        }
+      );
+      // The adversarial cases below each begin with the default settings.
+      await admin.unsafe(`
+        alter role ${ROLE} reset all;
+        alter role ${ROLE} in database ${DATABASE} reset all;
+      `);
+    });
+
+    await t.test('wrapper catalog refusal rolls back the grant reconciliation', async () => {
+      await admin.unsafe(`
+        grant select on public.t1 to ${ROLE};
+        create table public.open_rows(id int);
+      `);
+      try {
+        const before = await readRuntimeAcl(admin, ROLE);
+        const previousGrant = before.relations.find(({ relation }) => relation === 't1');
+        assert.deepEqual(previousGrant?.effectiveTable, ['SELECT']);
+        // 0116 removes the stale grant. The wrapper's public-table check then rejects open_rows.
+        await assert.rejects(
+          provision(),
+          new RegExp(`^${ROLE} can bypass row security on: public\\.open_rows$`, 'u')
+        );
+        assert.deepEqual(await readRuntimeAcl(admin, ROLE), before);
+      } finally {
+        await admin`drop table public.open_rows`;
+      }
+      await provision();
+      const after = await readRuntimeAcl(admin, ROLE);
+      assert.deepEqual(
+        after.relations.find(({ relation }) => relation === 't1')?.effectiveTable,
+        []
+      );
+    });
 
     await t.test('late provisioning preserves the rate verification ACLs', async () => {
       await admin.unsafe(`

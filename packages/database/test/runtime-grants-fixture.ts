@@ -42,10 +42,10 @@ export async function seedGoldenRuntimeRows(admin: postgres.Sql) {
   return at();
 }
 
-export async function readRuntimeAcl(client: postgres.Sql) {
+export async function readRuntimeAcl(client: postgres.Sql, role: string = runtime) {
   const handle = await client.reserve();
   try {
-    return await inspectReleaseRuntimeAcl(handle);
+    return await inspectReleaseRuntimeAcl(handle, role);
   } finally {
     handle.release();
   }

@@ -49,6 +49,10 @@ export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =
 export const runtimeGrantRoutines = tableRows(routines).map(
   ([signature]) => `public.${signature.slice(1, -1)}`
 );
+export const lockGuardRoutines = [
+  'public.exchange_rate_reject_mutation_fn()',
+  'public.sponsor_reject_update_fn()',
+];
 
 type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
 export function assertRuntimeRelationAcl(
@@ -82,20 +86,32 @@ export function assertRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: 
     [...runtimeGrantRelations.keys(), ...extraRelations].sort()
   );
   acl.relations.forEach(assertRuntimeRelationAcl);
+  const attestedGuards = acl.routines.filter(({ routine }) => lockGuardRoutines.includes(routine));
+  assert.deepEqual(attestedGuards.map(({ routine }) => routine).sort(), lockGuardRoutines);
+  const migrationOwner = acl.relations.find(({ relation }) => relation === 'branches')?.owner;
+  for (const guard of attestedGuards) {
+    assert.match(guard.definitionSha256 ?? '', /^[a-f0-9]{64}$/u);
+    assert.equal(guard.owner, migrationOwner);
+    assert.equal(guard.prosecdef, false);
+  }
+  // Trigger functions can inherit PUBLIC EXECUTE. They receive no direct runtime grants.
+  const executionRoutines = acl.routines.filter(
+    ({ routine }) => !lockGuardRoutines.includes(routine)
+  );
   assert.deepEqual(
-    acl.routines
+    executionRoutines
       .filter(routine => routine.effectiveExecute)
       .map(routine => routine.routine)
       .sort(),
     [...runtimeGrantRoutines].sort()
   );
-  assert.equal(acl.routines.length, runtimeGrantRoutines.length + 8);
+  assert.equal(executionRoutines.length, runtimeGrantRoutines.length + 8);
   for (const routine of acl.routines) {
     if (routine.effectiveExecute) assert.equal(routine.prosecdef, false, routine.routine);
     assert.equal(routine.effectiveGrantOption, false, routine.routine);
     assert.deepEqual(
       routine.acl.filter(grant => grant.grantee === role),
-      routine.effectiveExecute
+      runtimeGrantRoutines.includes(routine.routine)
         ? [{ grantee: role, grantor: routine.owner, privilege: 'EXECUTE', grantable: false }]
         : [],
       routine.routine

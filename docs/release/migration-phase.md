@@ -102,6 +102,10 @@ tag maps to an object with `baseline` and `final` SHA-256 pins. Each pin hashes
 the UTF-8 bytes of `JSON.stringify({ posture, acl })` in that field order, using
 `inspectReleaseRuntime` and `inspectReleaseRuntimeAcl` with
 `search_path = pg_catalog, pg_temp`. Routine evidence includes `prosecdef`.
+The two lock-only trigger functions, `sponsor_reject_update_fn()` and
+`exchange_rate_reject_mutation_fn()`, also record the SHA-256 of their full
+definitions alongside their owners and ACLs. Regenerate both pins with the
+reviewed runner when preparing the 0116 expand.
 Use the runner's `registrySha256` from `inspect`, which binds the contract policy
 and the ordered runtime-grants registry. The runner refuses an unknown pin tag
 or a pending unregistered migration that references the provisioner with
