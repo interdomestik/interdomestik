@@ -1,5 +1,6 @@
 import { E2E_USERS } from '@interdomestik/database';
 import { expect, request as playwrightRequest, test } from '@playwright/test';
+import { sessionWriteHeaders } from '../fixtures/session-write-headers';
 import {
   DEFAULT_UPLOAD,
   hasProjectStorageState,
@@ -61,6 +62,7 @@ test.describe('upload cross-tenant authorization @security', () => {
 
     try {
       const response = await api.post('/api/uploads', {
+        headers: sessionWriteHeaders(projectBaseOrigin(testInfo)),
         data: {
           ...DEFAULT_UPLOAD,
           claimId: foreignClaim.id,
@@ -110,6 +112,7 @@ test.describe('upload cross-tenant authorization @security', () => {
       const response = await api.post('/api/uploads', {
         data: DEFAULT_UPLOAD,
         headers: {
+          ...sessionWriteHeaders(projectBaseOrigin(testInfo)),
           'x-tenant-id': injectedTenantId,
         },
       });

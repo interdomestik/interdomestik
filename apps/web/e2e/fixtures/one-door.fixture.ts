@@ -4,6 +4,7 @@ import { resolvePlaywrightNetwork } from '../../playwright-network';
 import { waitForTestSignal } from '../gate/signal-wait.fixture';
 import { gotoApp } from '../utils/navigation';
 import { requireDoorActor } from './one-door-data.fixture';
+import { sessionWriteHeaders } from './session-write-headers';
 
 export function doorLocation(info: TestInfo, secure = false): { origin: string; locale: string } {
   const baseUrl = new URL(info.project.use.baseURL?.toString() ?? 'http://localhost:3000');
@@ -145,7 +146,7 @@ export function directDoorUpload(
   headers: Record<string, string> = {}
 ) {
   return page.request.post(`${origin}/api/claims/evidence-upload`, {
-    headers,
+    headers: { ...sessionWriteHeaders(origin), ...headers },
     maxRedirects: 0,
     multipart: {
       claimId,

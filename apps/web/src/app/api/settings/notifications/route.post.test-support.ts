@@ -1,10 +1,12 @@
 import '@/test/tenant-transaction.test-support';
+import { sameOriginWriteHeaders } from '@/test/session-write.test-support';
 import { type TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { expect, vi } from 'vitest';
 
 // Hoisted mocks
 const hoistedMocks = vi.hoisted(() => ({
   getSession: vi.fn(),
+  enforceRateLimit: vi.fn().mockResolvedValue(null),
   dbSelect: vi.fn(),
   dbInsert: vi.fn(),
   dbUpdate: vi.fn(),
@@ -18,6 +20,10 @@ vi.mock('@/lib/auth', () => ({
       getSession: hoistedMocks.getSession,
     },
   },
+}));
+
+vi.mock('@/lib/rate-limit', () => ({
+  enforceRateLimit: hoistedMocks.enforceRateLimit,
 }));
 
 // Mock database
@@ -97,6 +103,7 @@ export const samplePreferences = {
 export function notificationPostRequest(body = samplePreferences): Request {
   return new Request('http://localhost:3000/api/settings/notifications', {
     method: 'POST',
+    headers: sameOriginWriteHeaders('application/json'),
     body: JSON.stringify(body),
   });
 }
