@@ -50,24 +50,15 @@ function finishRows(checkedRows: CheckedRow[], emailCounts: ReadonlyMap<string, 
     : ({ kind: 'parsed', rows } as const);
 }
 
-/** Canonical rows are private request data. Only the refused variants are preview diagnostics. */
-export function parsePriorPaidImportCsv(
-  bytes: Uint8Array,
-  asOfEpochMs: number
+function parseDataRecords(
+  records: ReturnType<typeof physicalRecords>,
+  today: string
 ): PriorPaidImportResult {
-  if (!types.isUint8Array(bytes) || bytes.byteLength === 0) {
-    return { kind: 'file-refused', refusal: { code: 'FILE_INVALID' } };
-  }
-  if (bytes.byteLength > MAX_FILE_BYTES) {
-    return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT' } };
-  }
-
-  const today = skopjeDate(new Date(asOfEpochMs));
   const checkedRows: CheckedRow[] = [];
   const emailCounts = new Map<string, number>();
   let dataCells = 0;
 
-  for (const record of physicalRecords(bytes)) {
+  for (const record of records) {
     const { line } = record;
     if (line > MAX_DATA_RECORDS + 1) {
       return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT', line } };
@@ -75,14 +66,6 @@ export function parsePriorPaidImportCsv(
     if (record.kind === 'invalid-encoding') {
       return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line } };
     }
-    if (line === 1) {
-      const header = record.text.startsWith('\uFEFF') ? record.text.slice(1) : record.text;
-      if (header !== PRIOR_PAID_CSV_HEADER) {
-        return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line } };
-      }
-      continue;
-    }
-
     const { cells, cellCount } = readCsvRecord(record.text, record.byteLength);
     dataCells += cellCount;
     if (dataCells > MAX_DATA_CELLS) {
@@ -99,4 +82,31 @@ export function parsePriorPaidImportCsv(
     return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line: 2 } };
   }
   return finishRows(checkedRows, emailCounts);
+}
+
+/** Canonical rows are private request data. Only the refused variants are preview diagnostics. */
+export function parsePriorPaidImportCsv(
+  bytes: Uint8Array,
+  asOfEpochMs: number
+): PriorPaidImportResult {
+  if (!types.isUint8Array(bytes) || bytes.byteLength === 0) {
+    return { kind: 'file-refused', refusal: { code: 'FILE_INVALID' } };
+  }
+  if (bytes.byteLength > MAX_FILE_BYTES) {
+    return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT' } };
+  }
+
+  const today = skopjeDate(new Date(asOfEpochMs));
+  const records = physicalRecords(bytes);
+  const headerRecord = records.next().value;
+  if (headerRecord?.kind !== 'record') {
+    return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line: 1 } };
+  }
+  const header = headerRecord.text.startsWith('\uFEFF')
+    ? headerRecord.text.slice(1)
+    : headerRecord.text;
+  if (header !== PRIOR_PAID_CSV_HEADER) {
+    return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line: 1 } };
+  }
+  return parseDataRecords(records, today);
 }
