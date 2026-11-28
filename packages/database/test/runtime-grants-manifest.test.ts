@@ -130,72 +130,158 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
   );
 });
 
-test('every replacement is registered and later migrations grant through that body', () => {
-  const registered = [];
-  for (const { idx, tag } of journal.entries) {
-    if (idx < 116) continue;
-    if (checkRuntimeGrantInventory(migration(tag), tag)) registered.push(tag);
-  }
+const registeredRuntimeGrantsTag = '0116_wp15_runtime_grants';
+const migrationPath = (tag: string) => `packages/database/drizzle/${tag}.sql`;
+const registeredPath = migrationPath(registeredRuntimeGrantsTag);
+const nextPath = migrationPath('0117_inventory_fixture');
+const directGrant = `${nextPath}: direct grant to interdomestik_runtime_rls`;
+const unsupportedExecute = `${nextPath}: EXECUTE requires one ordinary SQL string literal`;
+const ordinary = (value: string) => `'${value.replaceAll("'", "''")}'`;
+const wrapped = (command: string) => `DO $block$ BEGIN ${command}; END; $block$;`;
+const runtimeGrant = 'GRANT SELECT ON public.referrals TO interdomestik_runtime_rls';
+
+test('every journaled replacement is registered and post-0116 SQL passes the inventory', () => {
+  const initial = journal.entries.findIndex(({ tag }) => tag === registeredRuntimeGrantsTag);
+  assert.ok(initial >= 0);
+  const registered = journal.entries
+    .slice(initial)
+    .filter(({ tag }) => checkRuntimeGrantInventory(migration(tag), migrationPath(tag)))
+    .map(({ tag }) => tag);
   assert.deepEqual(registered, [...runtimeGrantsMigrationTags]);
 });
 
-const registeredRuntimeGrantsTag = '0116_wp15_runtime_grants';
+const granteeLists = [
+  'interdomestik_runtime_rls, reader, writer',
+  'reader, INTERDOMESTIK_RUNTIME_RLS, writer',
+  'reader, writer, interdomestik_runtime_rls',
+  '"interdomestik_runtime_rls", reader, writer',
+  `"O'Reilly, analyst", /* next role */ GROUP "interdomestik_runtime_rls", writer`,
+  'reader, writer, "interdomestik_runtime_rls"',
+];
 
-test('the grant inventory rejects the runtime role in every grantee position', () => {
-  const granteeLists = [
-    'interdomestik_runtime_rls, reader, writer',
-    'reader, INTERDOMESTIK_RUNTIME_RLS, writer',
-    'reader, writer, interdomestik_runtime_rls',
-    '"interdomestik_runtime_rls", reader, writer',
-    '"reader, writer", /* next role */ "interdomestik_runtime_rls", analyst',
-    'reader, writer, "interdomestik_runtime_rls"',
-  ];
+test('the grant inventory rejects runtime grants in direct SQL and each EXECUTE literal form', () => {
+  const operands = [
+    ['ordinary', ordinary, directGrant],
+    ['escape E', (sql: string) => `E${ordinary(sql)}`, unsupportedExecute],
+    ['escape e', (sql: string) => `e${ordinary(sql)}`, unsupportedExecute],
+    ['untagged dollar', (sql: string) => `$$${sql}$$`, unsupportedExecute],
+    ['tagged dollar', (sql: string) => `$command$${sql}$command$`, unsupportedExecute],
+  ] as const;
   for (const grantees of granteeLists) {
+    const sql = `GRANT SELECT ON public.referrals TO ${grantees}`;
+    assert.throws(() => checkRuntimeGrantInventory(`${sql};`, nextPath), { message: directGrant });
+    for (const [label, operand, message] of operands) {
+      assert.throws(
+        () => checkRuntimeGrantInventory(wrapped(`EXECUTE ${operand(sql)}`), nextPath),
+        { message },
+        `${label}: ${grantees}`
+      );
+    }
+  }
+});
+
+test('the grant inventory refuses unsupported EXECUTE expressions even without grant text', () => {
+  for (const operand of [
+    "E'SELECT 1'",
+    "e'SELECT 1'",
+    String.raw`E'\x47RANT SELECT ON public.referrals TO interdomestik_runtime_rls'`,
+    String.raw`e'GRANT SELECT ON public.referrals TO \x69nterdomestik_runtime_rls'`,
+    '$$SELECT 1$$',
+    '$command$SELECT $value$1;$value$$command$',
+    "'SELECT ' || '1'",
+    "('SELECT 1')",
+    "pg_catalog.format('SELECT %L', value)",
+    'command_text',
+    "'SELECT 1'::text",
+    "'SELECT '\n'1'",
+  ]) {
     assert.throws(
-      () => checkRuntimeGrantInventory(`GRANT SELECT ON public.referrals TO ${grantees};`, '0117'),
-      { message: '0117: direct grant to interdomestik_runtime_rls' },
-      grantees
+      () => checkRuntimeGrantInventory(wrapped(`EXECUTE ${operand}`), nextPath),
+      { message: unsupportedExecute },
+      operand
     );
   }
 });
 
-test('the grant inventory rejects fixed EXECUTE grants and ignores diagnostic text', () => {
-  const grantees = [
-    'interdomestik_runtime_rls, reader',
-    `"O'Reilly, analyst", "interdomestik_runtime_rls", writer`,
-    'reader, writer, interdomestik_runtime_rls',
-  ];
-  for (const roles of grantees) {
-    const command = `GRANT SELECT ON public.referrals TO ${roles}`;
-    const sql = `DO $$ BEGIN EXECUTE '${command.replaceAll("'", "''")}'; END; $$;`;
-    assert.throws(() => checkRuntimeGrantInventory(sql, '0117'), {
-      message: '0117: direct grant to interdomestik_runtime_rls',
-    });
+test('the grant inventory inspects nested executable bodies and rejects malformed boundaries', () => {
+  const fixedSql = `SELECT 1; ${runtimeGrant};`;
+  const command = `EXECUTE ${ordinary(fixedSql)};`;
+  const body = `BEGIN ${command} END;`;
+  for (const sql of [
+    `DO LANGUAGE plpgsql ${ordinary(body)};`,
+    `DO $outer$ BEGIN DO $inner$${body}$inner$; END; $outer$;`,
+    `CREATE OR REPLACE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $routine$${body}$routine$;`,
+    `CREATE PROCEDURE p() AS $routine$${body}$routine$ LANGUAGE plpgsql;`,
+    `DO $outer$ BEGIN RETURN QUERY EXECUTE ${ordinary(runtimeGrant)}; END; $outer$;`,
+  ]) {
+    assert.throws(() => checkRuntimeGrantInventory(sql, nextPath), { message: directGrant });
   }
+  assert.throws(
+    () =>
+      checkRuntimeGrantInventory(
+        `ALTER DEFAULT PRIVILEGES ${runtimeGrant.replace('public.referrals', 'TABLES')};`,
+        nextPath
+      ),
+    { message: directGrant }
+  );
+  for (const sql of [
+    "DO $outer$ BEGIN EXECUTE 'SELECT 1; END; $outer$;",
+    "DO $outer$ BEGIN EXECUTE E'no close; END; $outer$;",
+    'DO $outer$ BEGIN EXECUTE $inner$SELECT 1; END; $outer$;',
+    'SELECT $outer$unterminated$OUTER$;',
+    '/* outer /* inner */',
+    `DO LANGUAGE plpgsql 'BEGIN NULL; END;'\n${ordinary(body)};`,
+  ]) {
+    assert.throws(
+      () => checkRuntimeGrantInventory(sql, nextPath),
+      /unterminated|unsupported DO/u,
+      sql
+    );
+  }
+  let nested = runtimeGrant;
+  for (let index = 0; index < 8; index++)
+    nested = `DO $d${index}$ BEGIN ${nested}; END; $d${index}$`;
+  assert.throws(
+    () => checkRuntimeGrantInventory(nested, nextPath),
+    /nesting exceeds inventory limit/u
+  );
+});
 
-  const diagnostic = `DO $$ BEGIN
-    RAISE NOTICE 'EXECUTE ''GRANT SELECT ON public.referrals TO interdomestik_runtime_rls''';
-    -- EXECUTE 'GRANT SELECT ON public.referrals TO interdomestik_runtime_rls';
-    /* EXECUTE 'GRANT SELECT ON public.referrals TO interdomestik_runtime_rls'; */
-    EXECUTE 'SELECT ''GRANT SELECT ON public.referrals TO interdomestik_runtime_rls''';
+test('the grant inventory leaves comments, diagnostic literals and static uses opaque', () => {
+  const diagnostic = `DO $block$ BEGIN
+    RAISE NOTICE 'EXECUTE ''${runtimeGrant}''';
+    RAISE NOTICE $message$EXECUTE E'${runtimeGrant}';$message$;
+    -- EXECUTE '${runtimeGrant}';
+    /* outside /* EXECUTE format('something'); */ ${runtimeGrant}; */
+    EXECUTE /* comment /* nested */ */ ${ordinary(`SELECT '${runtimeGrant};', $text$${runtimeGrant};$text$`)};
     EXECUTE 'GRANT SELECT ON public.referrals TO reader, "INTERDOMESTIK_RUNTIME_RLS", writer';
-  END; $$;`;
-  assert.equal(checkRuntimeGrantInventory(diagnostic, '0117'), false);
+    INSERT INTO public.referrals VALUES (1) ON CONFLICT DO NOTHING;
+  END; $block$;
+  SELECT $command$EXECUTE '${runtimeGrant}';$command$;
+  SELECT E'EXECUTE ${runtimeGrant};';
+  GRANT EXECUTE ON FUNCTION f() TO reader;
+  CREATE TRIGGER report AFTER INSERT ON a FOR EACH STATEMENT EXECUTE FUNCTION f();`;
+  assert.equal(checkRuntimeGrantInventory(diagnostic, nextPath), false);
 });
 
-test('the grant inventory rejects a stray grant alongside a registered replacement', () => {
-  const sql = `${migration(registeredRuntimeGrantsTag)}\nGRANT SELECT ON public.referrals TO reader, "interdomestik_runtime_rls";`;
-  assert.throws(() => checkRuntimeGrantInventory(sql, registeredRuntimeGrantsTag), {
-    message: `${registeredRuntimeGrantsTag}: direct grant to interdomestik_runtime_rls`,
-  });
-});
-
-test('the grant inventory accepts unrelated grantees and a registered reapplication', () => {
-  const unrelated =
-    'GRANT SELECT ON public.referrals TO reader, "INTERDOMESTIK_RUNTIME_RLS", writer;';
-  assert.equal(checkRuntimeGrantInventory(unrelated, '0117'), false);
-  const valid = `${migration(registeredRuntimeGrantsTag)}\n${unrelated}`;
-  assert.equal(checkRuntimeGrantInventory(valid, registeredRuntimeGrantsTag), true);
+test('the grant inventory accepts only the exact registered historical provisioner', () => {
+  const sql = migration(registeredRuntimeGrantsTag);
+  assert.equal(checkRuntimeGrantInventory(sql, registeredPath), true);
+  for (const addition of [runtimeGrant, wrapped(`EXECUTE ${ordinary(runtimeGrant)}`)]) {
+    assert.throws(
+      () => checkRuntimeGrantInventory(`${sql}\n${addition};`, registeredPath),
+      /registered provisioner bytes changed/u
+    );
+  }
+  assert.throws(() => checkRuntimeGrantInventory(sql, nextPath));
+  assert.throws(
+    () =>
+      checkRuntimeGrantInventory(
+        "SELECT public.interdomestik_apply_runtime_grants('interdomestik_runtime_rls');",
+        nextPath
+      ),
+    /unregistered runtime grant provisioner/u
+  );
 });
 
 test('the runner refuses unknown runtime-grants pins, calls and replacements', () => {
