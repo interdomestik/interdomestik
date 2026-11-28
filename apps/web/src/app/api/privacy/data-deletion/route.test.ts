@@ -105,6 +105,7 @@ describe('POST /api/privacy/data-deletion', () => {
     const response = await POST(request('{'));
 
     expect(response.status).toBe(401);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
     await expect(response.json()).resolves.toEqual({ success: false, error: 'Unauthorized' });
     expect(hoisted.requestDataDeletionCore).not.toHaveBeenCalled();
   });
@@ -124,6 +125,7 @@ describe('POST /api/privacy/data-deletion', () => {
     const response = await POST(req);
 
     expect(response.status).toBe(401);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
     await expect(response.json()).resolves.toEqual({ success: false, error: 'Unauthorized' });
     expect(hoisted.getSession).toHaveBeenCalledTimes(1);
     expect(getReader).not.toHaveBeenCalled();

@@ -6,6 +6,7 @@ import ts from 'typescript';
 
 import {
   createParser,
+  importsOf,
   lineOf,
   listSourceFiles,
   ScanError,
@@ -159,9 +160,11 @@ function inspectRouteWrite(file, method, resolver, lookup) {
 function validateWildcardInputs(root, file, resolver, visited) {
   if (visited.has(file)) return;
   visited.add(file);
+  const table = resolver.table(file);
+  if (!table) return;
 
   // A successful method lookup can leave other wildcard sources unvisited.
-  for (const specifier of resolver.table(file).stars) {
+  for (const specifier of table.stars) {
     if (
       !specifier.startsWith('.') &&
       !specifier.startsWith('@/') &&
@@ -175,6 +178,19 @@ function validateWildcardInputs(root, file, resolver, visited) {
       throw new ScanError(`Empty wildcard input: ${target}`);
     }
     validateWildcardInputs(root, target, resolver, visited);
+  }
+
+  // Named re-exports can expose a handler before the resolver sees its module's wildcards.
+  let imports;
+  for (const entry of table.named.values()) {
+    let specifier = entry.from;
+    if (entry.local && !table.decls.has(entry.local)) {
+      imports ??= importsOf(table.sf);
+      specifier = imports.get(entry.local)?.specifier;
+    }
+    if (!specifier) continue;
+    const target = resolveSessionWriteModule(root, file, specifier);
+    if (target) validateWildcardInputs(root, target, resolver, visited);
   }
 }
 
