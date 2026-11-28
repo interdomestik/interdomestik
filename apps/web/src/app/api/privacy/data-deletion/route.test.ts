@@ -50,18 +50,24 @@ describe('POST /api/privacy/data-deletion', () => {
     effects: [hoisted.getSession, hoisted.requestDataDeletionCore],
   });
 
-  it.each([null, new Blob()])('accepts an empty request without a media type', async body => {
-    const req = new NextRequest('http://localhost:3000/api/privacy/data-deletion', {
-      method: 'POST',
-      headers: sameOriginWriteHeaders(),
-      body,
-    });
-    const response = await POST(req);
-    expect(response.status).toBe(202);
-    expect(hoisted.requestDataDeletionCore).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: undefined })
-    );
-  });
+  // Raw bytes preserve an empty stream across jsdom and Node's Request implementation.
+  it.each([null, new Uint8Array(0)])(
+    'accepts an empty request without a media type',
+    async body => {
+      const req = new NextRequest('http://localhost:3000/api/privacy/data-deletion', {
+        method: 'POST',
+        headers: sameOriginWriteHeaders(),
+        body,
+      });
+      expect(req.headers.has('Content-Type')).toBe(false);
+      expect(req.body === null).toBe(body === null);
+      const response = await POST(req);
+      expect(response.status).toBe(202);
+      expect(hoisted.requestDataDeletionCore).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: undefined })
+      );
+    }
+  );
 
   it('refuses a bodyless request without Origin before session lookup', async () => {
     const headers = sameOriginWriteHeaders();

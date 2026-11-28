@@ -61,8 +61,9 @@ export function testWriteRefusals({
     const request = new NextRequest(new URL(route, origin), {
       method,
       headers,
-      body: new Blob(['{}']),
+      body: new TextEncoder().encode('{}'),
     });
+    expect(request.headers.get('Content-Type')).toBe(headers.get('Content-Type'));
     const readers = [
       vi.spyOn(request, 'json'),
       vi.spyOn(request, 'text'),
