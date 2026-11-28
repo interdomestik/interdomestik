@@ -50,16 +50,20 @@ function expectNoPushWriteOrAudit() {
 }
 
 function expectValidPushUpdate() {
-  expect(mockUpdateChain.set).toHaveBeenCalledWith(
-    expect.objectContaining({
-      ...sameEndpointOwner,
-      endpoint: validPushBody.endpoint,
-      p256dh: 'p256',
-      auth: 'auth',
-      userAgent: 'UA',
-      updatedAt: expect.any(Date),
-    })
-  );
+  expect(mockUpdateChain.set).toHaveBeenCalledWith({
+    p256dh: 'p256',
+    auth: 'auth',
+    userAgent: 'UA',
+    updatedAt: expect.any(Date),
+  });
+  expect(mockUpdateChain.where).toHaveBeenCalledWith({
+    type: 'and',
+    conditions: [
+      { type: 'eq', field: 'endpoint', value: validPushBody.endpoint },
+      { type: 'eq', field: 'tenant_id', value: sameEndpointOwner.tenantId },
+      { type: 'eq', field: 'user_id', value: sameEndpointOwner.userId },
+    ],
+  });
 }
 
 function mockExistingSubscription(owner = sameEndpointOwner) {
@@ -71,6 +75,8 @@ function mockRacedInsertSubscription(owner = sameEndpointOwner) {
   mockInsertChain.values.mockRejectedValueOnce(uniqueViolation);
 }
 
+const returningUpdate = vi.fn();
+
 describe('POST /api/settings/push', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -79,7 +85,8 @@ describe('POST /api/settings/push', () => {
     mockSelectChain.limit.mockResolvedValue([]);
     mockInsertChain.values.mockResolvedValue(undefined);
     mockUpdateChain.set.mockReturnThis();
-    mockUpdateChain.where.mockResolvedValue(undefined);
+    mockUpdateChain.where.mockReturnValue({ returning: returningUpdate });
+    returningUpdate.mockResolvedValue([{ id: 'sub-1' }]);
   });
 
   it('refuses before protected work when acceptance is missing', async () => {
@@ -149,6 +156,16 @@ describe('POST /api/settings/push', () => {
     const response = await POST(postRequest());
     await expectJsonResponse(response, 200, { success: true });
     expectValidPushUpdate();
+  });
+
+  it('refuses a lost update before auditing', async () => {
+    hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
+    mockExistingSubscription();
+    returningUpdate.mockResolvedValueOnce([]);
+
+    await expectJsonResponse(await POST(postRequest()), 409, endpointConflict);
+    expectValidPushUpdate();
+    expect(hoistedMocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
   it.each([

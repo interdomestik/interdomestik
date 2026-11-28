@@ -1,4 +1,5 @@
 import { APIRequestContext, expect } from '@playwright/test';
+import { openGuardedClient } from '../../../../scripts/e2e-runtime-role.mjs';
 
 interface CreateBranchParams {
   name: string;
@@ -20,11 +21,6 @@ export class BranchesApi {
     };
   }
 
-  /**
-   * Creates a branch via internal API (Server Action wrapper or direct DB helper if exposed).
-   * Since we don't have a public REST API, we use a test-only route or assume one exists.
-   * If not, we'll need to create one. For now, I'll assume we can use the `e2e/api` route I will create.
-   */
   async createBranch(params: CreateBranchParams) {
     const res = await this.request.post('api/e2e/branches', {
       headers: this.headers,
@@ -53,28 +49,23 @@ export class BranchesApi {
     expect(res.ok(), `Update Branch API failed: ${await res.text()}`).toBeTruthy();
   }
 
-  async deleteBranch(code: string) {
-    const res = await this.request.post('api/e2e/branches', {
-      headers: this.headers,
-      data: {
-        action: 'delete',
-        code,
-      },
-    });
-    if (res.status() === 404) return; // Already deleted
-    expect(res.ok(), `Delete Branch API failed: ${await res.text()}`).toBeTruthy();
+  private async deleteFixtureBranch(code: string) {
+    const fixture = await openGuardedClient(
+      process.env.E2E_DATABASE_URL?.trim() || process.env.DATABASE_URL || '',
+      'playwright_branch_fixture'
+    );
+    try {
+      return (await fixture`delete from public.branches where code = ${code}`).count;
+    } finally {
+      await fixture.end({ timeout: 5 });
+    }
   }
 
-  async cleanup(codePrefix: string) {
-    // This requires a "list" or "delete by pattern" capability.
-    // For now, we'll delete the specific code if known.
-    // If we need bulk cleanup, the API route should support it.
-    await this.request.post('api/e2e/branches', {
-      headers: this.headers,
-      data: {
-        action: 'cleanup',
-        pattern: codePrefix,
-      },
-    });
+  async deleteBranch(code: string) {
+    expect(await this.deleteFixtureBranch(code), 'one fixture branch was deleted').toBe(1);
+  }
+
+  async cleanup(code: string) {
+    await this.deleteFixtureBranch(code);
   }
 }

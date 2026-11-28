@@ -33,14 +33,17 @@ const frozenScope = { code: 'P1212' };
 const frozenOwner = { code: 'P1213' };
 
 async function withPeerEnrollmentHidden<T>(
-  { admin, role }: Connection,
+  { admin, peer, role, peerRole }: Connection,
   claimId: string,
   run: () => Promise<T>
 ) {
+  const [{ name }] = await peer<
+    { name: string }[]
+  >`select current_setting('application_name') as name`;
   await admin.unsafe(`create policy wp12_test_hidden_enrollment on claim_inbound_pilot_cases
-    as restrictive for select to ${quoteIdentifier(role)}
+    as restrictive for select to ${quoteIdentifier(peerRole ?? role)}
     using (claim_id <> ${quoteSqlLiteral(claimId)}
-      or current_setting('application_name') <> 'wp12_register_peer')`);
+      or current_setting('application_name') <> ${quoteSqlLiteral(name)})`);
   try {
     return await run();
   } finally {
@@ -81,7 +84,7 @@ async function proveHiddenEnrollmentRefusal(connections: Connection) {
 
 export async function provePublishedScope(connections: Connection) {
   await proveHiddenEnrollmentRefusal(connections);
-  const { admin, runtime, peer, role } = connections;
+  const { admin, runtime, peer, role, peerRole } = connections;
   const classifications = ['intended-for-member', 'approved-to-show'] as const;
 
   await runSequentially(classifications, async classification => {
@@ -110,10 +113,17 @@ export async function provePublishedScope(connections: Connection) {
       reserved
     );
     await restricted(runtime, tx => publish(tx, document, explicitHome));
+    const rename = (tx: postgres.TransactionSql) =>
+      tx`update claim_documents set name = 'Synthetic rename',
+      category = category, uploaded_by = uploaded_by, access_tenant_id = access_tenant_id
+      where id = ${document.id} returning id`;
+    if (peerRole) {
+      await assert.rejects(restricted(runtime, rename), { code: '42501' });
+    }
     const frozen = [ownerB, explicitHome ? null : homeTenant, 'legal'] as const;
     await assert.rejects(
       restricted(
-        runtime,
+        peer,
         tx => tx`update claim_documents set uploaded_by = ${frozen[0]}
       where id = ${document.id}`
       ),
@@ -121,7 +131,7 @@ export async function provePublishedScope(connections: Connection) {
     );
     await assert.rejects(
       restricted(
-        runtime,
+        peer,
         tx => tx`update claim_documents set access_tenant_id = ${frozen[1]}
       where id = ${document.id}`
       ),
@@ -129,23 +139,20 @@ export async function provePublishedScope(connections: Connection) {
     );
     await assert.rejects(
       restricted(
-        runtime,
+        peer,
         tx => tx`update claim_documents set category = ${frozen[2]}
       where id = ${document.id}`
       ),
       frozenScope
     );
-    await restricted(
-      runtime,
-      tx => tx`update claim_documents set name = 'Synthetic rename',
-      category = category, uploaded_by = uploaded_by, access_tenant_id = access_tenant_id where id = ${document.id}`
-    );
+    assert.deepEqual([...(await restricted(peer, rename))], [{ id: document.id }]);
     const [published] =
-      await admin`select uploaded_by, access_tenant_id, category from claim_documents
+      await admin`select name, uploaded_by, access_tenant_id, category from claim_documents
       where id = ${document.id}`;
     assert.deepEqual(
       { ...published },
       {
+        name: 'Synthetic rename',
         uploaded_by: homeActor,
         access_tenant_id: explicitHome ? homeTenant : null,
         category: 'evidence',
@@ -154,10 +161,10 @@ export async function provePublishedScope(connections: Connection) {
     await admin`delete from claim_inbound_pilot_cases where claim_id = ${claim.id}`;
     // Hide only the document. The home claim must still be writable by this restricted role.
     await admin.unsafe(`create policy wp12_test_hidden_document on claim_documents as restrictive
-      for select to ${quoteIdentifier(role)} using (id <> ${quoteSqlLiteral(document.id)})`);
+      for select to ${quoteIdentifier(peerRole ?? role)} using (id <> ${quoteSqlLiteral(document.id)})`);
     try {
       await assert.rejects(
-        restricted(runtime, async tx => {
+        restricted(peer, async tx => {
           assert.equal((await tx`select id from claim where id = ${claim.id}`).length, 1);
           assert.equal(
             (await tx`select id from claim_documents where id = ${document.id}`).length,
@@ -180,6 +187,10 @@ export async function provePublishedScope(connections: Connection) {
   const claim = await enrolledCase(admin);
   const document = await approve(connections, claim, 'intended-for-member');
   assert.equal(await attest(admin, document), true);
+  const unpublished = await enrolledCase(admin);
+  await restricted(peer, tx => changeOwner(tx, unpublished));
+  const [before] = await admin`select "updatedAt" from claim where id = ${claim.id}`;
+
   // Hold an older repeatable-read snapshot in one connection and publish in the other.
   await restricted(
     peer,
@@ -194,6 +205,20 @@ export async function provePublishedScope(connections: Connection) {
     { isolation: 'repeatable read' }
   );
 
+  await assert.rejects(
+    restricted(peer, tx => changeOwner(tx, claim)),
+    frozenOwner
+  );
+  if (peerRole) {
+    await assert.rejects(
+      restricted(runtime, tx => changeOwner(tx, claim)),
+      { code: '42501' }
+    );
+  }
+  const [after] = await admin`select "updatedAt", "userId" from claim where id = ${claim.id}`;
+  assert.deepEqual(after.updatedAt, before.updatedAt);
+  assert.equal(after.userId, ownerA);
+
   const [grants] = await admin`select
     has_table_privilege(${role}, 'public.claim_inbound_pilot_cases', 'INSERT') as enroll,
     has_table_privilege(${role}, 'public.claim_inbound_upload_decisions', 'UPDATE') as edit,
@@ -202,14 +227,25 @@ export async function provePublishedScope(connections: Connection) {
   assert.deepEqual({ ...grants }, { enroll: false, edit: false, date: false, lookup: false });
 }
 
-type EnrollmentRace = 'first enrollment' | 'hidden staged activation' | 'hidden joined activation';
+type EnrollmentRace =
+  | 'first enrollment'
+  | 'hidden staged activation'
+  | 'hidden joined activation'
+  | 'foreign-home joined activation';
 
 async function proveEnrollmentRace(connections: Connection, race: EnrollmentRace) {
   const { admin, runtime, peer } = connections;
   const claim = await insertClaim(admin);
   const legacyForeign = race === 'hidden staged activation';
   const hideJoinedEnrollment = race === 'hidden joined activation';
-  const writer = legacyForeign ? { ...claim, tenant: foreignTenant, user: foreignActor } : claim;
+  const foreignHome = race === 'foreign-home joined activation';
+  const writer = {
+    ...claim,
+    tenant: legacyForeign ? foreignTenant : claim.tenant,
+    user: legacyForeign || foreignHome ? foreignActor : claim.user,
+  };
+  const home = foreignHome ? foreignTenant : writer.tenant;
+  const access = foreignHome ? claim.tenant : home;
   const staleDocument = documentInput(writer);
   const freshDocument = documentInput(claim);
   const readEnrollment = async (sql: postgres.Sql | postgres.TransactionSql) => [
@@ -263,7 +299,7 @@ async function proveEnrollmentRace(connections: Connection, race: EnrollmentRace
         );
         return freshView;
       },
-      { home: writer.tenant, isolation: 'repeatable read' }
+      { home, access, isolation: 'repeatable read' }
     );
 
   const active = hideJoinedEnrollment
@@ -294,7 +330,8 @@ export async function proveEnrollmentSnapshot(connections: Connection) {
     await proveEnrollmentRace(legacy, 'first enrollment');
     await proveEnrollmentRace(legacy, 'hidden staged activation');
   });
-  await runSequentially(['first enrollment', 'hidden joined activation'] as const, race =>
-    proveEnrollmentRace(connections, race)
+  await runSequentially(
+    ['first enrollment', 'hidden joined activation', 'foreign-home joined activation'] as const,
+    race => proveEnrollmentRace(connections, race)
   );
 }

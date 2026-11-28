@@ -93,3 +93,36 @@ REQUIRE_JOURNAL_SCHEMA_PARITY=1 REQUIRE_RELEASE_PHASE_WP07=1 \
   RELEASE_PHASE_WP07_CANDIDATE="$candidate_drizzle" RELEASE_PHASE_WP07_COMMIT="$candidate_commit" \
   "$mac_job" run pre-check release-phase-pg16 "$PWD" "$runner_head" -- pnpm db:journal:parity
 ```
+
+### Runtime grant boundaries
+
+For an expand that crosses `0116_wp15_runtime_grants` or a later registered
+replacement, provide `runtimeGrantsAclSha256` in the owner config. Each migration
+tag maps to an object with `baseline` and `final` SHA-256 pins. Each pin hashes
+the UTF-8 bytes of `JSON.stringify({ posture, acl })` in that field order, using
+`inspectReleaseRuntime` and `inspectReleaseRuntimeAcl` with
+`search_path = pg_catalog, pg_temp`. Routine evidence includes `prosecdef`.
+Use the runner's `registrySha256` from `inspect`, which binds the contract policy
+and the ordered runtime-grants registry. The runner refuses an unknown pin tag
+or a pending unregistered migration that references the provisioner with
+`RUNTIME_GRANTS_BOUNDARY_UNREGISTERED`.
+
+The runner records both boundaries under
+the migration tag and the expand transaction ID. A missing or wrong pin, or a
+failure to record the evidence, rolls back the expand. A role-less scratch can
+apply the journal without ACL pins.
+
+Apply 0116 only on a verified unused first build with an empty writer inventory,
+or on a serving target where the compatible push, notification preference, CRM
+task and billing writers are already deployed. For a serving target, drain and
+fence all predecessor deployments and jobs, then keep the target closed through
+final attestation. After 0116, application rollback requires a build with the
+compatible writers. Grant recovery uses a new registered migration that replaces
+the provisioning function with the corrected complete list and reapplies it.
+On staging option 1, the owner calls the journaled provisioner after creating
+the runtime role in the same transaction.
+
+The release CLI rehearsal uses PostgreSQL 16. Release of the integrated suffix
+requires the release runner to admit the five dedicated function owners from 0114. PostgreSQL 17 production release also requires WP-15 runner admission.
+The PostgreSQL 17 database proofs cover journal application and provisioning
+after role creation.

@@ -251,7 +251,10 @@ export function releaseFixture(
     };
   }
 
-  return { config, files, live, livePath, journal, run, expand, approval, receipt };
+  const withOwner = <T>(work: (owner: ScratchClient) => Promise<T>) =>
+    withDisposableClient(url.toString(), { applicationName: 'release_phase_acl_probe' }, work);
+
+  return { config, files, live, livePath, journal, run, expand, approval, receipt, withOwner };
 }
 
 export function assertRefusal(

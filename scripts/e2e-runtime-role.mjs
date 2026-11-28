@@ -5,8 +5,6 @@
 import { createHmac } from 'node:crypto';
 import { grantE2eRuntimePrivileges } from './e2e-runtime-role-grants.mjs';
 
-export { NARROWED_TABLE_GRANTS } from './e2e-runtime-role-grants.mjs';
-
 export const E2E_RUNTIME_ROLE = 'interdomestik_e2e_runtime';
 // Probe suites pass a suffixed role so their adversarial catalog edits never touch the lane role.
 const ROLE_PATTERN = /^interdomestik_e2e_runtime(?:_[a-z\d]{1,24})?$/u;
@@ -279,6 +277,8 @@ export async function provisionE2eRuntimeRole({
 /** Prints only messages we authored; driver errors are reduced to their SQLSTATE. */
 export function describeRuntimeRoleFailure(error) {
   if (error instanceof RuntimeRoleError) return error.message;
+  const unsupportedVersion = 'interdomestik_apply_runtime_grants requires PostgreSQL 16 or later';
+  if (error?.code === 'P0001' && error.message === unsupportedVersion) return unsupportedVersion;
   const code = typeof error?.code === 'string' && /^[\dA-Z]{5}$/u.test(error.code);
   return `database error ${code ? error.code : 'unknown'}`;
 }

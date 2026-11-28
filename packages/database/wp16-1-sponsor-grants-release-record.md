@@ -56,3 +56,8 @@ env -u DATABASE_URL_RLS -u E2E_DATABASE_URL -u E2E_SERVER_DATABASE_URL_RLS \
   CI=true DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test \
   node scripts/ci/db-lanes/run.mjs pg16
 ```
+
+The final sponsor ACL pin records the historical 0111 boundary. The serving ACL
+after migration 0116 is attested separately with the tag-specific
+`runtimeGrantsAclSha256` pins at the 0116 expand.
+See the [migration phase release runbook](../../docs/release/migration-phase.md).

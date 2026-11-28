@@ -83,15 +83,12 @@ async function updatePushSubscription(args: {
   const { endpoint, authority, userId, p256dh, authKey, userAgent } = args;
   const { tenantId } = readTenantAuthority(authority);
 
-  await withTenantAuthority(
+  const updated = await withTenantAuthority(
     authority,
     async tx =>
       await tx
         .update(pushSubscriptions)
         .set({
-          tenantId,
-          userId,
-          endpoint,
           p256dh,
           auth: authKey,
           userAgent,
@@ -104,7 +101,9 @@ async function updatePushSubscription(args: {
             eq(pushSubscriptions.userId, userId)
           )
         )
+        .returning({ id: pushSubscriptions.id })
   );
+  return updated.length === 1;
 }
 
 export async function upsertPushSubscriptionCore(args: {
@@ -143,7 +142,7 @@ export async function upsertPushSubscriptionCore(args: {
       return pushEndpointConflict();
     }
 
-    await updatePushSubscription(updateArgs);
+    if (!(await updatePushSubscription(updateArgs))) return pushEndpointConflict();
   } else {
     try {
       // db-access-guard: tenant-scoped -- reason: tenantId from validated route context before push subscription insert
@@ -172,7 +171,7 @@ export async function upsertPushSubscriptionCore(args: {
         return pushEndpointConflict();
       }
 
-      await updatePushSubscription(updateArgs);
+      if (!(await updatePushSubscription(updateArgs))) return pushEndpointConflict();
     }
   }
 

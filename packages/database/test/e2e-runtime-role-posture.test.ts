@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import postgres from 'postgres';
+import { openDisposableClient, withDisposableClient } from '../src/disposable-client';
+import { insertClaim, seedActors } from './claim-correspondence.fixture';
+import { migrateJournal } from './pg16/scratch-database';
 import { provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
 
+const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
 const required = process.env.REQUIRE_RLS_INTEGRATION === '1';
 const suffix = randomBytes(6).toString('hex');
 const ROLE = `interdomestik_e2e_runtime_p${suffix}`;
@@ -15,6 +19,7 @@ const DATABASE = `e2e_role_probe_${suffix}`;
 // non-superuser admin (local Supabase) skips them by name; a required run fails instead.
 const BYPASSES: {
   name: string;
+  prepare?: string;
   setup: string;
   undo: string;
   message: RegExp;
@@ -30,26 +35,26 @@ const BYPASSES: {
     name: 'a definer-rights view granted to the role',
     setup: `create view public.owner_view as select * from t1; grant select on owner_view to ${ROLE}`,
     undo: 'drop view public.owner_view',
-    message: /bypass row security on: public\.owner_view/u,
+    message: /Runtime grant target can bypass row security/u,
   },
   {
     name: 'a column grant on a definer-rights view to PUBLIC',
     setup:
       'create view public.owner_view as select * from t1; grant select (tenant_id) on owner_view to public',
     undo: 'drop view public.owner_view',
-    message: /bypass row security on: public\.owner_view/u,
+    message: /Runtime grant target can bypass row security/u,
   },
   {
     name: 'a definer-rights view granted only DELETE',
-    setup: `create view public.owner_view as select * from t1; grant delete on owner_view to ${ROLE}`,
+    setup: `create view public.owner_view as select * from t1; grant delete on owner_view to public`,
     undo: 'drop view public.owner_view',
-    message: /bypass row security on: public\.owner_view/u,
+    message: /Unexpected effective runtime (?:DELETE|UPDATE) on public\.owner_view/u,
   },
   {
     name: 'a column UPDATE grant on a definer-rights view',
-    setup: `create view public.owner_view as select * from t1; grant update (tenant_id) on owner_view to ${ROLE}`,
+    setup: `create view public.owner_view as select * from t1; grant update (tenant_id) on owner_view to public`,
     undo: 'drop view public.owner_view',
-    message: /bypass row security on: public\.owner_view/u,
+    message: /Unexpected effective runtime (?:DELETE|UPDATE) on public\.owner_view/u,
   },
   {
     name: 'a definer function in an unusable schema behind an invoker view',
@@ -58,7 +63,7 @@ const BYPASSES: {
       create view public.peek_view with (security_invoker = true) as select hidden.peek();
       grant select on public.peek_view to ${ROLE}`,
     undo: 'drop schema hidden cascade',
-    message: /bypass row security on: hidden\.peek/u,
+    message: /Runtime grant target can bypass row security/u,
   },
   {
     name: 'a table without row security in an unusable schema behind an invoker view',
@@ -72,11 +77,14 @@ const BYPASSES: {
     name: 'an extension member outside the reviewed objects',
     setup: 'create extension pg_stat_statements',
     undo: 'drop extension pg_stat_statements',
-    message: /bypass row security on: public\.pg_stat_statements/u,
+    message: /Runtime grant target can bypass row security/u,
   },
   {
     name: 'a table without row security added to a reviewed extension',
+    // View definitions vary with the PostgreSQL build. Keep the unrelated stats views
+    // unreachable so this case specifically exercises the unexpected table.
     setup: `create schema extensions; create extension pg_stat_statements schema extensions;
+      revoke select on extensions.pg_stat_statements, extensions.pg_stat_statements_info from public;
       create table public.open_rows(id int);
       alter extension pg_stat_statements add table public.open_rows`,
     undo: 'drop extension pg_stat_statements; drop table if exists public.open_rows; drop schema extensions',
@@ -85,77 +93,78 @@ const BYPASSES: {
   },
   {
     name: 'a SECURITY DEFINER function added to a reviewed extension',
-    setup: `create schema extensions; create extension pg_stat_statements schema extensions;
-      create function public.peek() returns bigint language sql security definer as $$ select count(*) from t1 $$;
+    prepare: `create schema extensions; create extension pg_stat_statements schema extensions;
+      revoke select on extensions.pg_stat_statements, extensions.pg_stat_statements_info from public`,
+    setup: `create function public.peek() returns bigint language sql security definer as $$ select count(*) from t1 $$;
       alter extension pg_stat_statements add function public.peek()`,
     undo: 'drop extension pg_stat_statements; drop schema extensions',
-    message: /bypass row security on: .*public\.peek/u,
+    message: /Runtime grant target can bypass row security on: public\.peek$/u,
     superuser: true,
   },
   {
     name: 'a materialized view',
-    setup: `create materialized view public.snapshot as select * from t1; grant select on snapshot to ${ROLE}`,
+    setup: `create materialized view public.snapshot as select * from t1; grant select on snapshot to public`,
     undo: 'drop materialized view public.snapshot',
-    message: /bypass row security on: public\.snapshot/u,
+    message: /Unexpected effective runtime SELECT on public\.snapshot/u,
   },
   {
     name: 'TRUNCATE on a protected table',
-    setup: `grant truncate on t1 to ${ROLE}`,
-    undo: `revoke truncate on t1 from ${ROLE}`,
-    message: /bypass row security on: public\.t1/u,
+    setup: `grant truncate on t1 to public`,
+    undo: `revoke truncate on t1 from public`,
+    message: /Unexpected effective runtime (?:TRUNCATE|REFERENCES) on public\.t1/u,
   },
   {
     name: 'a column REFERENCES grant',
-    setup: `grant references (id) on t1 to ${ROLE}`,
-    undo: `revoke references (id) on t1 from ${ROLE}`,
-    message: /bypass row security on: public\.t1/u,
+    setup: `grant references (id) on t1 to public`,
+    undo: `revoke references (id) on t1 from public`,
+    message: /Unexpected effective runtime (?:TRUNCATE|REFERENCES) on public\.t1/u,
   },
   {
     name: 'an executable SECURITY DEFINER function',
     setup:
       'create function public.peek() returns bigint language sql security definer as $$ select count(*) from t1 $$',
     undo: 'drop function public.peek()',
-    message: /bypass row security on: public\.peek/u,
+    message: /Runtime grant target can bypass row security/u,
   },
   {
     name: 'a role membership',
     setup: `grant pg_read_all_data to ${ROLE}`,
     undo: `revoke pg_read_all_data from ${ROLE}`,
-    message: /posture is not restricted/u,
+    message: /unsafe role membership/u,
   },
   {
     name: 'ownership of a protected table',
     setup: `alter table t1 owner to ${ROLE}`,
     undo: 'alter table t1 owner to current_user',
-    message: /posture is not restricted/u,
+    message: /owns an object/u,
     superuser: true,
   },
   {
     name: 'BYPASSRLS set on the existing role',
     setup: `alter role ${ROLE} bypassrls`,
     undo: `alter role ${ROLE} nobypassrls`,
-    message: /posture is not restricted/u,
+    message: /unsafe role attributes/u,
     superuser: true,
   },
   {
     name: 'a role-level tenant GUC',
     setup: `alter role ${ROLE} set app.current_access_tenant_id = 'tenant_b'`,
     undo: `alter role ${ROLE} reset all`,
-    message: /posture is not restricted/u,
+    message: /Unsafe database or runtime role settings/u,
     superuser: true,
   },
   {
     name: 'a database-level tenant GUC',
     setup: `alter database ${DATABASE} set app.current_access_tenant_id = 'tenant_b'`,
     undo: `alter database ${DATABASE} reset all`,
-    message: /not the restricted role/u,
+    message: /Unsafe database or runtime role settings/u,
     superuser: true,
   },
   {
     name: 'CREATE on the public schema',
     setup: `grant create on schema public to ${ROLE}`,
     undo: `revoke create on schema public from ${ROLE}`,
-    message: /posture is not restricted/u,
+    message: /can create objects/u,
   },
 ];
 
@@ -167,11 +176,20 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
     return;
   }
   const scratchUrl = Object.assign(new URL(adminUrl), { pathname: `/${DATABASE}` }).toString();
-  const cluster = postgres(adminUrl, { max: 1, onnotice: () => {} });
+  const cluster = openDisposableClient(adminUrl, { applicationName: 'runtime_posture_cluster' });
   await cluster.unsafe(`create database ${DATABASE}`);
-  const admin = postgres(scratchUrl, { max: 1, onnotice: () => {} });
+  const admin = openDisposableClient(scratchUrl, { applicationName: 'runtime_posture_fixture' });
   const provision = () => provisionE2eRuntimeRole({ adminUrl: scratchUrl, env: {}, role: ROLE });
   try {
+    await withDisposableClient(
+      scratchUrl,
+      { applicationName: 'runtime_posture_journal' },
+      async sql => {
+        await migrateJournal(sql, migrations);
+        await seedActors(sql);
+        await insertClaim(sql);
+      }
+    );
     await admin.unsafe(`
       create table public.t1(id int primary key, tenant_id text not null);
       alter table public.t1 enable row level security;
@@ -180,9 +198,9 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
       insert into public.t1 values (1, 'tenant_a'), (2, 'tenant_b');`);
 
     const runtimeUrl = await provision();
-    const runtime = postgres(runtimeUrl, { max: 1 });
+    const runtime = openDisposableClient(runtimeUrl, { applicationName: 'runtime_posture_probe' });
     try {
-      const [{ count }] = await runtime`select count(*)::int as count from t1`;
+      const [{ count }] = await runtime`select count(*)::int as count from claim`;
       assert.equal(count, 0, 'without a tenant context the role sees no rows');
     } finally {
       await runtime.end({ timeout: 1 });
@@ -191,10 +209,6 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
 
     await t.test('late provisioning preserves the rate verification ACLs', async () => {
       await admin.unsafe(`
-        create table public.exchange_rate_verifications(id text);
-        create table public.exchange_rate_verification_limits(tenant_id text);
-        alter table public.exchange_rate_verifications enable row level security;
-        alter table public.exchange_rate_verification_limits enable row level security;
         grant insert, update, delete, truncate on public.exchange_rate_verifications,
           public.exchange_rate_verification_limits to ${ROLE};`);
       await provision();
@@ -226,8 +240,12 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
       const skip = unbuildable && !required && 'building this state needs a superuser admin';
       await t.test(`rejects ${bypass.name}`, { skip }, async () => {
         if (unbuildable) assert.fail('REQUIRE_RLS_INTEGRATION=1 needs a superuser admin here');
-        await admin.unsafe(bypass.setup);
         try {
+          if (bypass.prepare) {
+            await admin.unsafe(bypass.prepare);
+            assert.equal(await provision(), runtimeUrl, 'provisions with the extension present');
+          }
+          await admin.unsafe(bypass.setup);
           await assert.rejects(provision(), bypass.message);
         } finally {
           await admin.unsafe(bypass.undo);
@@ -253,9 +271,18 @@ test('concurrent provisioning across sibling databases converges on one credenti
   }
   const role = `interdomestik_e2e_runtime_c${suffix}`;
   const databases = [0, 1, 2, 3].map(index => `e2e_role_race_${suffix}_${index}`);
-  const cluster = postgres(adminUrl, { max: 1, onnotice: () => {} });
+  const cluster = openDisposableClient(adminUrl, { applicationName: 'runtime_posture_cluster' });
   try {
-    for (const database of databases) await cluster.unsafe(`create database ${database}`);
+    for (const database of databases) {
+      await cluster.unsafe(`create database ${database}`);
+      const scratch = new URL(adminUrl);
+      scratch.pathname = `/${database}`;
+      await withDisposableClient(
+        scratch.toString(),
+        { applicationName: 'runtime_race_journal' },
+        sql => migrateJournal(sql, migrations)
+      );
+    }
     const urls = await Promise.all(
       databases.map(database =>
         provisionE2eRuntimeRole({
@@ -268,7 +295,7 @@ test('concurrent provisioning across sibling databases converges on one credenti
     const credentials = new Set(urls.map(url => new URL(url).password));
     assert.equal(credentials.size, 1, 'every lane derives the same cluster credential');
     for (const [index, url] of urls.entries()) {
-      const runtime = postgres(url, { max: 1 });
+      const runtime = openDisposableClient(url, { applicationName: 'runtime_race_probe' });
       try {
         const [row] = await runtime`select current_user as role, current_database() as db`;
         assert.deepEqual({ ...row }, { role, db: databases[index] });

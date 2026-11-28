@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 import type { inspectReleaseSponsorAcl } from '../../src/release-sponsor-acl';
 import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { runSequentially } from '../in-order';
+import { assertRuntimeRelationAcl } from '../runtime-grants.manifest';
 import { insert, row, TABLES, uid, type Scope } from '../sponsor-seed.test-support';
 import type { ScratchClient } from './scratch-database';
 
@@ -62,25 +63,31 @@ function proveColumnAcl(
   }
 }
 
-export function proveSponsorRuntimeAcl(acl: SponsorAcl, owner: string) {
+export function proveSponsorRuntimeAcl(acl: SponsorAcl, owner: string, journaled = false) {
   const sponsorTables = new Set<string>(TABLES);
   assert.deepEqual(
     new Set(acl.map(table => table.relation)),
     new Set([...TABLES, ...sponsorCheckpointGrants.map(([relation]) => relation)])
   );
   for (const table of acl) {
-    assert.deepEqual(table.effectiveTable, [], table.relation);
     const sponsor = sponsorTables.has(table.relation);
-    if (sponsor) assert.equal(table.forcedRls, true, table.relation);
-    for (const column of table.columns) {
-      proveColumnAcl(table.relation, column, sponsor, owner);
+    if (!sponsor && journaled) {
+      assertRuntimeRelationAcl(table);
+    } else {
+      assert.deepEqual(table.effectiveTable, [], table.relation);
+      if (sponsor) assert.equal(table.forcedRls, true, table.relation);
+      for (const column of table.columns) {
+        proveColumnAcl(table.relation, column, sponsor, owner);
+      }
     }
     if (guards.has(table.relation)) {
       const guard = table.triggers.find(t => t.name === `wp16_${table.relation}_runtime_id_guard`);
       assert.equal(guard?.enabled, 'O');
       assert.match(
         guard.definition,
-        /BEFORE UPDATE OF id .* FOR EACH STATEMENT .*CURRENT_USER.*interdomestik_runtime_rls.*sponsor_reject_update_fn\(\)/iu
+        journaled
+          ? /BEFORE UPDATE OF id .* FOR EACH STATEMENT .*CURRENT_USER.*interdomestik_\(runtime_rls\|e2e_runtime.*sponsor_reject_update_fn\(\)/iu
+          : /BEFORE UPDATE OF id .* FOR EACH STATEMENT .*CURRENT_USER.*interdomestik_runtime_rls.*sponsor_reject_update_fn\(\)/iu
       );
     }
   }
@@ -118,15 +125,12 @@ export async function proveSponsorRuntimeDenials(client: ScratchClient, a: Scope
     });
   });
 
-  // Read dependencies for the two non-sponsor locks belong to WP-15. This transaction uses
-  // scratch-only read ACLs to exercise the 0111 trigger behavior without a release ACL manifest.
   const claim = uid();
   const evidence = uid();
   await client`insert into claim (id, tenant_id, "userId", title, category, "companyName", case_lifecycle_state)
     values (${claim}, ${a.tenant}, ${a.user}, 'Test', 'vehicle', 'Test', 'submitted')`;
   await client`insert into claim_transition_evidence (id, tenant_id, claim_id, evidence_type, evidence_status)
     values (${evidence}, ${a.tenant}, ${claim}, 'human_review', 'reviewed')`;
-  await client`grant select (id) on membership_plans, claim_transition_evidence to ${client(sponsorRuntimeRole)}`;
   await asRuntime(client, a.tenant, async tx => {
     const guardedRows = [
       ['sponsors', a.sponsors],

@@ -169,7 +169,7 @@ export BETTER_AUTH_TRUSTED_ORIGINS
 # Priority for Playwright runtime:
 #   1) E2E_DATABASE_URL
 #   2) Explicitly inherited DATABASE_URL from caller shell
-#   3) Local Supabase default
+#   3) Local Supabase default (PG15, refused by the journaled runtime grant function)
 # DATABASE_URL_RLS is then the restricted runtime role on it (scripts/e2e-runtime-role.mjs).
 if [[ "${PLAYWRIGHT:-}" == "1" ]]; then
 	if [[ -n "${E2E_DATABASE_URL:-}" ]]; then
