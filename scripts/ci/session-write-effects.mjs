@@ -137,6 +137,23 @@ export function createRouteBindings(root, resolver) {
     return { name: `${module}#${parts.join('.')}` };
   }
 
+  function lookupLocalAlias(declaration, source, members, seen) {
+    if (seen.has(declaration)) return null;
+    const alias = aliasInitializer(declaration);
+    if (!alias) return null;
+    seen.add(declaration);
+
+    const { value, keys } = alias;
+    const path = [...keys, ...members];
+    if (expressionPath(value)) return lookup(value, path, seen);
+    if (!ts.isCallExpression(value) || value.expression.kind !== ts.SyntaxKind.ImportKeyword)
+      return null;
+
+    const [specifier] = value.arguments;
+    if (!specifier || !ts.isStringLiteralLike(specifier)) return null;
+    return importedBinding(source, { imported: '*', specifier: specifier.text }, path);
+  }
+
   function lookup(expression, extraMembers = [], seen = new Set()) {
     const parts = expression && expressionPath(expression);
     if (!parts) return {};
@@ -148,20 +165,11 @@ export function createRouteBindings(root, resolver) {
     const [name, ...members] = [...parts, ...extraMembers];
     const local = scopeDeclaration(expression, name);
     if (local && !isImport(local)) {
-      const alias = seen.has(local) ? null : aliasInitializer(local);
-      if (alias) {
-        seen.add(local);
-        const { value, keys } = alias;
-        const path = [...keys, ...members];
-        if (expressionPath(value)) return lookup(value, path, seen);
-        if (ts.isCallExpression(value) && value.expression.kind === ts.SyntaxKind.ImportKeyword) {
-          const [specifier] = value.arguments;
-          if (specifier && ts.isStringLiteralLike(specifier)) {
-            return importedBinding(source, { imported: '*', specifier: specifier.text }, path);
-          }
+      return (
+        lookupLocalAlias(local, source, members, seen) ?? {
+          declaration: members.length ? undefined : local,
         }
-      }
-      return { declaration: members.length ? undefined : local };
+      );
     }
     const imported = sources.get(source).get(name);
     if (imported) return importedBinding(source, imported, members);

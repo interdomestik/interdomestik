@@ -129,12 +129,31 @@ function classifyHandler(declaration, method, lookup) {
   const call = unwrap(declaration.initializer);
   if (!call || !ts.isCallExpression(call) || call.questionDotToken) return 'unclassified';
   const binding = lookup(call.expression).name;
-  if (binding === MEMBER_ACCEPTANCE) return guardedPreflight(call, lookup) ? 'guarded' : 'unguarded';
+  if (binding === MEMBER_ACCEPTANCE)
+    return guardedPreflight(call, lookup) ? 'guarded' : 'unguarded';
   if (binding !== DEFINE_ROUTE) return 'unclassified';
   const definedMethod = literalProperties(call.arguments[0]).props?.get('method');
   return definedMethod && ts.isStringLiteralLike(definedMethod) && definedMethod.text === method
     ? 'guarded'
     : 'unclassified';
+}
+
+function inspectRouteWrite(file, method, resolver, lookup) {
+  const id = `${file}#${method}`;
+  if (EXCLUSIONS.has(id)) return null;
+  const target = resolver.resolve(file, method);
+  if (!target && !resolver.table(file).named.has(method)) return null;
+  if (!target?.decl) throw new ScanError(`Unresolved route export: ${id}`);
+
+  const classification = classifyHandler(resolveAlias(target.decl, lookup), method, lookup);
+  if (classification === 'non-session-write') return null;
+  if (classification === 'guarded') return {};
+
+  const problem =
+    classification === 'unclassified'
+      ? 'has an unclassified handler export. Export a direct function or use defineRoute.'
+      : 'requires defineRoute or guardSessionWrite before effects';
+  return { finding: `${target.file}:${lineOf(target.decl)}: ${method} ${file} ${problem}` };
 }
 
 export function scanSessionWrites(root) {
@@ -150,20 +169,10 @@ export function scanSessionWrites(root) {
   for (const file of files) {
     if (!parse(file)?.statements.length) throw new ScanError(`Empty route input: ${file}`);
     for (const method of WRITES) {
-      const id = `${file}#${method}`;
-      if (EXCLUSIONS.has(id)) continue;
-      const target = resolver.resolve(file, method);
-      if (!target && !resolver.table(file).named.has(method)) continue;
-      if (!target?.decl) throw new ScanError(`Unresolved route export: ${id}`);
-      const classification = classifyHandler(resolveAlias(target.decl, lookup), method, lookup);
-      if (classification === 'non-session-write') continue;
+      const result = inspectRouteWrite(file, method, resolver, lookup);
+      if (!result) continue;
       candidates += 1;
-      if (classification === 'guarded') continue;
-      const problem =
-        classification === 'unclassified'
-          ? 'has an unclassified handler export. Export a direct function or use defineRoute.'
-          : 'requires defineRoute or guardSessionWrite before effects';
-      findings.push(`${target.file}:${lineOf(target.decl)}: ${method} ${file} ${problem}`);
+      if (result.finding) findings.push(result.finding);
     }
   }
 
