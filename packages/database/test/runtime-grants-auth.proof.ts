@@ -91,8 +91,12 @@ export async function proveAuthenticatedRuntimeEntries(
         (await admin`select id from legal_acceptances where subject_user_id = ${actor.id}`).length,
         2
       );
+      const { sessionRouteOrigins } = await import('../../../apps/web/src/lib/safe-route.origins');
+      const [origin] = sessionRouteOrigins();
+      assert.ok(origin, 'the authenticated route proof needs a configured origin');
+      const fetchMetadata = { Origin: origin, 'Sec-Fetch-Site': 'same-origin' };
       const { POST } = await import('../../../apps/web/src/app/api/settings/push/route');
-      await provePushEndpointCollisions(owner, admin, actor, POST);
+      await provePushEndpointCollisions(owner, admin, actor, POST, origin);
 
       const evidenceClaimId = `b1-evidence-${randomUUID()}`;
       await admin`insert into claim (id, tenant_id, "userId", branch_id, title, category,
@@ -134,8 +138,9 @@ export async function proveAuthenticatedRuntimeEntries(
         role: 'tenant_admin',
       };
       const route = await POST(
-        new Request('http://localhost/api/settings/push', {
+        new Request(new URL('/api/settings/push', origin), {
           method: 'POST',
+          headers: { ...fetchMetadata, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             endpoint,
             keys: { p256dh: 'fixture-key', auth: 'fixture-auth' },
@@ -230,8 +235,9 @@ export async function proveAuthenticatedRuntimeEntries(
         evidence.set(name, value);
       evidence.set('file', pdf);
       const uploaded = await uploadEvidence(
-        new Request('http://localhost/api/claims/evidence-upload', {
+        new Request(new URL('/api/claims/evidence-upload', origin), {
           method: 'POST',
+          headers: fetchMetadata,
           body: evidence,
         })
       );

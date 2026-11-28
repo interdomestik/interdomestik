@@ -13,7 +13,8 @@ async function proveCollision(
   admin: postgres.Sql,
   actor: Actor,
   winnerUserId: string,
-  post: PostPush
+  post: PostPush,
+  origin: string
 ) {
   const id = randomUUID();
   const endpoint = `https://example.test/push-collision/${id}`;
@@ -32,8 +33,13 @@ async function proveCollision(
 
       // The first lookup cannot see the uncommitted winner. The unique index then blocks the insert.
       const response = post(
-        new Request('http://localhost/api/settings/push', {
+        new Request(new URL('/api/settings/push', origin), {
           method: 'POST',
+          headers: {
+            Origin: origin,
+            'Sec-Fetch-Site': 'same-origin',
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({ endpoint, keys: retryKeys, userAgent: retryAgent }),
         })
       );
@@ -86,13 +92,14 @@ export async function provePushEndpointCollisions(
   owner: postgres.Sql,
   admin: postgres.Sql,
   actor: Actor,
-  post: PostPush
+  post: PostPush,
+  origin: string
 ) {
   const [other] = await owner<{ id: string }[]>`
     select id from "user" where tenant_id = ${actor.tenantId} and id <> ${actor.id}
       and role = 'member' order by id limit 1`;
   assert.ok(other, 'golden seed includes a second member in the same tenant');
   await runSequentially([actor.id, other.id], userId =>
-    proveCollision(owner, admin, actor, userId, post)
+    proveCollision(owner, admin, actor, userId, post, origin)
   );
 }
