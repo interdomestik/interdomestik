@@ -3,7 +3,7 @@ import type postgres from 'postgres';
 import type { inspectReleaseSponsorAcl } from '../../src/release-sponsor-acl';
 import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { runSequentially } from '../in-order';
-import { assertRuntimeRelationAcl } from '../runtime-grants.manifest';
+import { assertRuntimeRelationAcl, compareCodeUnits } from '../runtime-grants.manifest';
 import { insert, row, TABLES, uid, type Scope } from '../sponsor-seed.test-support';
 import type { ScratchClient } from './scratch-database';
 
@@ -36,8 +36,6 @@ const updates: Record<string, string> = {
 
 type SponsorAcl = Awaited<ReturnType<typeof inspectReleaseSponsorAcl>>;
 
-const compareAclCodes = (a: string, b: string) => a.codePointAt(0)! - b.codePointAt(0)!;
-
 function proveColumnAcl(
   relation: string,
   column: SponsorAcl[number]['columns'][number],
@@ -52,15 +50,26 @@ function proveColumnAcl(
   assert.deepEqual(column.effective, expected, `${relation}.${column.name}`);
   const codes = expected
     .map(p => ({ SELECT: 'r', INSERT: 'a', UPDATE: 'w' })[p])
-    .sort(compareAclCodes);
+    .sort(compareCodeUnits);
   if (expected.length) {
     const direct = column.acl?.match(/interdomestik_runtime_rls=([raw*]+)\/([^,}]+)/u);
     assert.ok(direct, `${relation}.${column.name} direct ACL`);
-    assert.deepEqual([...direct[1]].sort(compareAclCodes), codes);
+    assert.deepEqual([...direct[1]].sort(compareCodeUnits), codes);
     assert.equal(direct[2], owner);
   } else {
     assert.ok(!column.acl?.includes(`${sponsorRuntimeRole}=`));
   }
+}
+
+function proveSponsorIdGuard(table: SponsorAcl[number], journaled: boolean) {
+  const guard = table.triggers.find(t => t.name === `wp16_${table.relation}_runtime_id_guard`);
+  assert.equal(guard?.enabled, 'O');
+  assert.match(
+    guard.definition,
+    journaled
+      ? /BEFORE UPDATE OF id .* FOR EACH STATEMENT .*CURRENT_USER.*interdomestik_\(runtime_rls\|e2e_runtime.*sponsor_reject_update_fn\(\)/iu
+      : /BEFORE UPDATE OF id .* FOR EACH STATEMENT .*CURRENT_USER.*interdomestik_runtime_rls.*sponsor_reject_update_fn\(\)/iu
+  );
 }
 
 export function proveSponsorRuntimeAcl(acl: SponsorAcl, owner: string, journaled = false) {
@@ -81,14 +90,7 @@ export function proveSponsorRuntimeAcl(acl: SponsorAcl, owner: string, journaled
       }
     }
     if (guards.has(table.relation)) {
-      const guard = table.triggers.find(t => t.name === `wp16_${table.relation}_runtime_id_guard`);
-      assert.equal(guard?.enabled, 'O');
-      assert.match(
-        guard.definition,
-        journaled
-          ? /BEFORE UPDATE OF id .* FOR EACH STATEMENT .*CURRENT_USER.*interdomestik_\(runtime_rls\|e2e_runtime.*sponsor_reject_update_fn\(\)/iu
-          : /BEFORE UPDATE OF id .* FOR EACH STATEMENT .*CURRENT_USER.*interdomestik_runtime_rls.*sponsor_reject_update_fn\(\)/iu
-      );
+      proveSponsorIdGuard(table, journaled);
     }
   }
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
+import { runSequentially } from './in-order';
 import { quoteIdentifier as ident } from './rls-test-connection';
 import {
   type Data,
@@ -11,7 +12,12 @@ import {
   snapshot,
   table,
 } from './runtime-grants-matrix.catalog';
-import { type Fixture, type Scope, withFixtureOwner, writeFixture } from './runtime-grants-matrix-fixture';
+import {
+  type Fixture,
+  type Scope,
+  withFixtureOwner,
+  writeFixture,
+} from './runtime-grants-matrix-fixture';
 import {
   type Factory,
   type Known,
@@ -65,11 +71,12 @@ async function proveRead(
   const name = relation.name;
   const key = rowKey(relation, known.row, projection);
   const baseline = await snapshot(owner, name);
-  for (const [label, tenant] of [
+  const scopes = [
     ['correct', known.scope.tenant],
     ['absent', null],
     ['wrong', other.scope.tenant],
-  ] as const) {
+  ] as const;
+  await runSequentially(scopes, async ([label, tenant]) => {
     const rows = await scoped(
       login,
       known,
@@ -87,7 +94,7 @@ async function proveRead(
       baseline,
       `${name} SELECT ${lock} persisted state`
     );
-  }
+  });
 }
 
 async function proveAclDenials(
@@ -131,7 +138,7 @@ async function proveAclDenials(
   if (!grants.DELETE)
     probes.push(['DELETE', `delete from ${table(name)} target where ${where}`, params]);
   probes.push(['TRUNCATE', `truncate ${table(name)}`, []]);
-  for (const [operation, statement, parameters] of probes) {
+  await runSequentially(probes, async ([operation, statement, parameters]) => {
     await assert.rejects(
       scoped(login, known, tx => tx.unsafe(statement, parameters)),
       denied,
@@ -142,7 +149,7 @@ async function proveAclDenials(
       baseline,
       `${name} non-granted ${operation} persisted state`
     );
-  }
+  });
 }
 
 async function proveDelete(
@@ -156,11 +163,12 @@ async function proveDelete(
   const name = relation.name;
   const key = rowKey(relation, known.row, selectable);
   const baseline = await snapshot(owner, name);
-  for (const [label, tenant] of [
+  const scopes = [
     ['absent', null],
     ['wrong', other.scope.tenant],
     ['correct', known.scope.tenant],
-  ] as const) {
+  ] as const;
+  await runSequentially(scopes, async ([label, tenant]) => {
     const result = await scoped(login, known, tx => deleteKnown(tx, name, key), tenant);
     assert.equal(result.count, label === 'correct' ? 1 : 0, `${name} DELETE with ${label} tenant`);
     assert.deepEqual(
@@ -168,7 +176,7 @@ async function proveDelete(
       label === 'correct' ? rowsExcept(baseline, known.row) : baseline,
       `${name} DELETE with ${label} tenant persisted state`
     );
-  }
+  });
 }
 
 export async function exerciseRelation(
@@ -201,8 +209,9 @@ export async function exerciseRelation(
     // All strengths share the same PostgreSQL ACL requirements. Test each on
     // relations that have both privileges so a new caller needs no test allowlist.
     if (grants.UPDATE) {
-      for (const lock of strengths)
-        await proveRead(owner, login, relation, projection, known, other, lock);
+      await runSequentially(strengths, lock =>
+        proveRead(owner, login, relation, projection, known, other, lock)
+      );
     }
   }
   await proveAclDenials(owner, login, relation, grants, known, projection);

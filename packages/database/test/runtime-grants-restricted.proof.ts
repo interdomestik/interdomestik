@@ -11,6 +11,7 @@ import {
   insertDocument,
   seedActors,
 } from './claim-correspondence.fixture';
+import { runSequentially } from './in-order';
 import { quoteIdentifier } from './rls-test-connection';
 import { seedSponsorScope, uid } from './sponsor-seed.test-support';
 
@@ -103,9 +104,9 @@ export async function proveRuntimeLockGuards(
     [...(await runtime`select session_user as session, current_user as role`)],
     [{ session: expectedRole, role: expectedRole }]
   );
-  for (const { name, id, tenant, locks, writable } of fixtures) {
+  await runSequentially(fixtures, async ({ name, id, tenant, locks, writable }) => {
     const table = `public.${quoteIdentifier(name)}`;
-    for (const strength of locks) {
+    await runSequentially(locks, async strength => {
       const probe = (scope: string | null) =>
         asTenant(runtime, scope, tx =>
           rows(tx, `select id from ${table} where id = $1 ${strength}`, [id])
@@ -113,9 +114,9 @@ export async function proveRuntimeLockGuards(
       assert.deepEqual(await probe(tenant), [{ id }], `${name} ${strength}`);
       assert.deepEqual(await probe(null), [], `${name} absent context`);
       assert.deepEqual(await probe(foreignTenant), [], `${name} foreign context`);
-    }
+    });
     const denial = writable ? '42501' : '23514';
-    for (const predicate of ['where id = $1', 'where false']) {
+    await runSequentially(['where id = $1', 'where false'], async predicate => {
       await assert.rejects(
         asTenant(runtime, tenant, tx =>
           tx.unsafe(
@@ -126,8 +127,8 @@ export async function proveRuntimeLockGuards(
         { code: denial },
         `${name} ${predicate}`
       );
-    }
-  }
+    });
+  });
 }
 
 export async function provePushTenantOperations(owner: postgres.Sql, login: postgres.Sql) {
@@ -152,7 +153,7 @@ export async function provePushTenantOperations(owner: postgres.Sql, login: post
       [{ id: otherId }]
     );
   });
-  for (const tenant of [null, foreignTenant]) {
+  await runSequentially([null, foreignTenant], async tenant => {
     await asTenant(login, tenant, async tx => {
       assert.deepEqual([...(await tx`select id from push_subscriptions where id = ${id}`)], []);
       assert.deepEqual(
@@ -170,7 +171,7 @@ export async function provePushTenantOperations(owner: postgres.Sql, login: post
       asTenant(login, tenant, tx => insert(tx, homeTenant, homeActor, uid())),
       { code: '42501' }
     );
-  }
+  });
   await asTenant(login, homeTenant, async tx => {
     assert.deepEqual(
       [...(await tx`select id from push_subscriptions where id in ${tx(ids)}`)],

@@ -6,7 +6,12 @@ import {
   unregisteredRuntimeGrantsBoundary,
 } from './release-runtime-grants-migrations';
 import { sponsorRuntimeRole } from './release-sponsor-checkpoint';
-import { inspectTarget, type ApplySponsorRange, type Target } from './release-sponsor-sequence';
+import {
+  inspectTarget,
+  runSequentially,
+  type ApplySponsorRange,
+  type Target,
+} from './release-sponsor-sequence';
 
 export type RuntimeGrantsPins = Record<string, { baseline: string; final: string }>;
 
@@ -84,12 +89,12 @@ export async function expandWithRuntimeGrants(
   };
 
   let current = first;
-  for (const { idx, tag } of boundaries) {
+  await runSequentially(boundaries, async ({ idx, tag }) => {
     if (idx > current) await apply(current, idx);
     await attest(tag, 'baseline');
     await apply(idx, idx + 1);
     await attest(tag, 'final');
     current = idx + 1;
-  }
+  });
   if (through > current) await apply(current, through);
 }

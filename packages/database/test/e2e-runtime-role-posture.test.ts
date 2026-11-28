@@ -99,10 +99,9 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
         const previousGrant = before.relations.find(({ relation }) => relation === 't1');
         assert.deepEqual(previousGrant?.effectiveTable, ['SELECT']);
         // 0116 removes the stale grant. The wrapper's public-table check then rejects open_rows.
-        await assert.rejects(
-          provision(),
-          new RegExp(`^${ROLE} can bypass row security on: public\\.open_rows$`, 'u')
-        );
+        await assert.rejects(provision(), {
+          message: `${ROLE} can bypass row security on: public.open_rows`,
+        });
         assert.deepEqual(await readRuntimeAcl(admin, ROLE), before);
       } finally {
         await admin`drop table public.open_rows`;

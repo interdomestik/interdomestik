@@ -11,6 +11,7 @@ import * as schema from '../src/schema';
 import { runSeedGoldenSteps } from '../src/seed-golden/index';
 import { createSeedConfig } from '../src/seed-types';
 import { homeActor, homeTenant, seedActors } from './claim-correspondence.fixture';
+import { runSequentially } from './in-order';
 import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
@@ -53,9 +54,9 @@ export async function readRuntimeAcl(client: postgres.Sql, role: string = runtim
 
 async function checkpoint(sql: postgres.Sql) {
   await migrateJournalBeforeNotificationDeliveries(sql, folder);
-  for (const [relation, column] of sponsorCheckpointGrants) {
+  await runSequentially(sponsorCheckpointGrants, async ([relation, column]) => {
     await sql`grant update (${sql(column)}) on public.${sql(relation)} to ${sql(runtime)}`;
-  }
+  });
 }
 
 const retained = new Set([
@@ -118,14 +119,14 @@ export async function withMigrationOwner<T>(
       );
       return withDisposableCleanup(
         async () => {
-          for (const name of wp12) {
+          await runSequentially(wp12, async name => {
             const [existing] = await maintenance`select 1 from pg_roles where rolname = ${name}`;
             // An earlier disposable build may have created the shared installation roles.
             if (existing) {
               await maintenance`grant ${maintenance(name)} to ${maintenance(role)}
               with admin true, inherit false, set false`;
             }
-          }
+          });
           return withScratchDatabase(
             'b1_runtime',
             (admin, _maintenance, url) =>

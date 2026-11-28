@@ -54,7 +54,10 @@ export const lockGuardRoutines = [
   'public.sponsor_reject_update_fn()',
 ];
 
-export const compareCodeUnits = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export function compareCodeUnits(a: string, b: string) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
 
 type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
 export function assertRuntimeRelationAcl(
@@ -89,7 +92,10 @@ export function assertRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: 
   );
   acl.relations.forEach(assertRuntimeRelationAcl);
   const attestedGuards = acl.routines.filter(({ routine }) => lockGuardRoutines.includes(routine));
-  assert.deepEqual(attestedGuards.map(({ routine }) => routine).sort(compareCodeUnits), lockGuardRoutines);
+  assert.deepEqual(
+    attestedGuards.map(({ routine }) => routine).sort(compareCodeUnits),
+    lockGuardRoutines
+  );
   const migrationOwner = acl.relations.find(({ relation }) => relation === 'branches')?.owner;
   for (const guard of attestedGuards) {
     assert.match(guard.definitionSha256 ?? '', /^[a-f0-9]{64}$/u);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
+import { runSequentially } from './in-order';
 import { quoteIdentifier } from './rls-test-connection';
 import { provision, runtime } from './runtime-grants-fixture';
 
@@ -18,7 +19,10 @@ async function assertProvisionRefuses(
     admin.begin(async tx => {
       await setup(tx);
       await tx`set local role ${tx(owner)}`;
-      await assert.rejects(tx.savepoint(sp => provision(sp, target)), reason);
+      await assert.rejects(
+        tx.savepoint(sp => provision(sp, target)),
+        reason
+      );
       throw new RollbackProbe();
     }),
     RollbackProbe
@@ -32,18 +36,19 @@ export async function proveRoleGuards(
   database: string
 ) {
   const [{ owner }] = await sql<{ owner: string }[]>`select current_user as owner`;
-  for (const flag of ['SUPERUSER', 'BYPASSRLS', 'CREATEROLE', 'CREATEDB', 'REPLICATION']) {
-    await t.test(`refuses a runtime target with ${flag}`, () =>
+  const unsafeFlags = ['SUPERUSER', 'BYPASSRLS', 'CREATEROLE', 'CREATEDB', 'REPLICATION'];
+  await runSequentially(unsafeFlags, flag =>
+    t.test(`refuses a runtime target with ${flag}`, () =>
       assertProvisionRefuses(
         admin,
         owner,
         tx => tx.unsafe(`alter role ${quoteIdentifier(runtime)} ${flag}`),
         /unsafe role attributes/u
       )
-    );
-  }
+    )
+  );
   await assert.rejects(provision(sql, 'invalid_runtime_name'), /Invalid runtime grant target/u);
-  for (const [label, setup, reason] of [
+  const unsafeSetups = [
     ['ownership', `create schema b1_owned authorization ${runtime}`, /owns an object/u],
     ['membership', `grant pg_read_all_data to ${runtime}`, /unsafe role membership/u],
     [
@@ -122,16 +127,18 @@ export async function proveRoleGuards(
       "alter role all set app.current_tenant_id = 'b1_forbidden'",
       /Unsafe database or runtime role settings/u,
     ],
-  ] as const) {
-    await t.test(`refuses ${label}`, () =>
+  ] as const;
+  await runSequentially(unsafeSetups, ([label, setup, reason]) =>
+    t.test(`refuses ${label}`, () =>
       assertProvisionRefuses(admin, owner, tx => tx.unsafe(setup), reason)
-    );
-  }
-  for (const [grant, statement] of [
+    )
+  );
+  const grants = [
     ['schema', 'usage on schema public'],
     ['relation', 'select on public.claim'],
-  ]) {
-    await t.test(`refuses a second grantor on a ${grant}`, () =>
+  ];
+  await runSequentially(grants, ([grant, statement]) =>
+    t.test(`refuses a second grantor on a ${grant}`, () =>
       assertProvisionRefuses(
         admin,
         owner,
@@ -145,8 +152,8 @@ export async function proveRoleGuards(
       `),
         /Unexpected runtime ACL grantor/u
       )
-    );
-  }
+    )
+  );
   const [{ version }] = await sql<{ version: number }[]>`
     select current_setting('server_version_num')::int as version`;
   if (version >= 170000) {

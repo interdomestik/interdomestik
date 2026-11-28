@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
+import { runSequentially } from './in-order';
 import { asTenant } from './runtime-grants-restricted.proof';
 import {
   type Data,
@@ -37,11 +38,14 @@ export type FixtureContext = {
 
 export async function writeFixture(tx: Query, fixture: Fixture) {
   let count = 0;
-  for (const row of fixture.before ?? []) await insertRow(tx, row.name, row.values);
+  const writeCompanion = async (row: Insert) => {
+    await insertRow(tx, row.name, row.values);
+  };
+  await runSequentially(fixture.before ?? [], writeCompanion);
   if (!fixture.triggered) {
     count = (await insertRow(tx, fixture.target.name, fixture.target.values)).count;
   }
-  for (const row of fixture.after ?? []) await insertRow(tx, row.name, row.values);
+  await runSequentially(fixture.after ?? [], writeCompanion);
   return count;
 }
 
@@ -71,8 +75,9 @@ export function createRowFactory(relations: Map<string, Relation>) {
     }
     const relation = relations.get(name);
     assert.ok(relation, name);
+    const { columns } = relation;
     const values: Data = { ...supplied };
-    for (const column of relation.columns) {
+    for (const column of columns) {
       if (column.name === 'tenant_id' || column.name === 'access_tenant_id') {
         values[column.name] ??= scope.tenant;
       }
@@ -99,13 +104,13 @@ export function createRowFactory(relations: Map<string, Relation>) {
 
     const context: FixtureContext = { tx, scope, values, parent };
     const details = await fixtureOverrides[name]?.(context);
-    for (const fk of relation.references) {
+    async function resolveReference(fk: Relation['references'][number]) {
       // A nullable member left unset makes a MATCH SIMPLE foreign key inactive.
       const active = fk.source.every(key => {
-        const column = relation.columns.find(item => item.name === key)!;
+        const column = columns.find(item => item.name === key)!;
         return values[key] === undefined ? column.required : values[key] !== null;
       });
-      if (!active) continue;
+      if (!active) return;
       const requested: Data = {};
       for (const [index, key] of fk.source.entries()) {
         if (values[key] !== undefined) requested[fk.target[index]] = values[key];
@@ -126,7 +131,8 @@ export function createRowFactory(relations: Map<string, Relation>) {
       const resolved = companion?.values ?? (await parent(fk.parent, requested, reuse));
       for (const [index, key] of fk.source.entries()) values[key] = resolved[fk.target[index]];
     }
-    for (const column of relation.columns) {
+    await runSequentially(relation.references, resolveReference);
+    for (const column of columns) {
       if (column.required && values[column.name] === undefined) {
         values[column.name] = sample(column, rowNumber);
       }

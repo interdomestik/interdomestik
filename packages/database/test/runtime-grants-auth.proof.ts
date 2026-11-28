@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 import { withDomainPools } from './claim-correspondence-domain.fixture';
+import { runSequentially } from './in-order';
 import { quoteSqlLiteral } from './rls-test-connection';
 
 /** Supply a verified session at Better Auth's API seam and stub object storage.
@@ -67,13 +68,13 @@ export async function proveAuthenticatedRuntimeEntries(admin: postgres.Sql, logi
     if (needsUploadSecret) process.env.CLAIM_UPLOAD_INTENT_SECRET = randomBytes(32).toString('hex');
     await withDomainPools(admin, login, async () => {
       const { currentLegalVersions } = await import('../../domain-privacy/src/acceptance');
-      for (const [kind, version] of Object.entries(currentLegalVersions)) {
+      await runSequentially(Object.entries(currentLegalVersions), async ([kind, version]) => {
         await admin`insert into legal_acceptances
           (id, tenant_id, subject_user_id, document_kind, document_version, locale, text_sha256, source_surface)
           select gen_random_uuid()::text, ${actor.tenantId}, ${actor.id}, kind, version, locale, text_sha256, 'member_activation'
           from legal_document_versions where kind = ${kind} and version = ${version} and locale = 'en'
           on conflict (tenant_id, subject_user_id, document_kind, document_version) do nothing`;
-      }
+      });
       assert.equal(
         (await admin`select id from legal_acceptances where subject_user_id = ${actor.id}`).length,
         2

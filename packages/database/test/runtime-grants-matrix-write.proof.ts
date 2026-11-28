@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
+import { runSequentially } from './in-order';
 import {
   type Data,
   type Query,
@@ -105,7 +106,9 @@ export async function proveInsert(
       scoped(login, principal, async tx => {
         // Some companions must precede the target but cannot commit without it.
         // Put them before the savepoints so every probe sees the same rows.
-        for (const row of fixture.before ?? []) await insertRow(tx, row.name, row.values);
+        await runSequentially(fixture.before ?? [], async row => {
+          await insertRow(tx, row.name, row.values);
+        });
         await assert.rejects(
           tx.savepoint(async sp => {
             const count = await writeFixture(sp, { ...fixture, before: undefined });
@@ -118,10 +121,11 @@ export async function proveInsert(
             throw error;
           }
         );
-        for (const [label, tenant] of [
+        const scopes = [
           ['absent', ''],
           ['wrong', other.tenant],
-        ] as const) {
+        ] as const;
+        await runSequentially(scopes, async ([label, tenant]) => {
           await assert.rejects(
             tx.savepoint(async sp => {
               await sp`select set_config('app.current_tenant_id', ${tenant}, true),
@@ -131,7 +135,7 @@ export async function proveInsert(
             fixture.insertDenial ?? { ...denied, message: /row-level security/u },
             `${name} INSERT with ${label} tenant`
           );
-        }
+        });
         // Roll back the companions as well before the committing home-tenant proof.
         throw rollback;
       }),
@@ -173,12 +177,13 @@ export async function proveUpdate(
   if (granted.length === 1 && granted[0] === 'id') {
     const baseline = await snapshot(owner, name);
     const where = rowPredicate(name, Object.keys(key));
-    for (const [tenant, predicate, params] of [
+    const probes = [
       [known.scope.tenant, where, [JSON.stringify(key)]],
       [null, where, [JSON.stringify(key)]],
       [other.scope.tenant, where, [JSON.stringify(key)]],
       [known.scope.tenant, 'false', []],
-    ] as const) {
+    ] as const;
+    await runSequentially(probes, async ([tenant, predicate, params]) => {
       await assert.rejects(
         scoped(
           login,
@@ -195,14 +200,14 @@ export async function proveUpdate(
         baseline,
         `${name} guarded UPDATE(id) persisted state`
       );
-    }
+    });
     return;
   }
 
   const updates = await withFixtureOwner(owner, known.scope, known.actor, tx =>
     changesFor(tx, relation, known.row, known.scope, granted, factory)
   );
-  for (const { changes, serverTimestamp } of updates) {
+  await runSequentially(updates, async ({ changes, serverTimestamp }) => {
     const names = Object.keys(changes);
     const label = `${name} UPDATE(${names.join(', ')})`;
     assert.ok(
@@ -216,10 +221,11 @@ export async function proveUpdate(
       const [row] = await locate(tx, name, key);
       return row;
     });
-    for (const [scopeLabel, tenant] of [
+    const scopes = [
       ['absent', null],
       ['wrong', other.scope.tenant],
-    ] as const) {
+    ] as const;
+    await runSequentially(scopes, async ([scopeLabel, tenant]) => {
       const result = await scoped(login, known, tx => updateRow(tx, name, key, changes), tenant);
       assert.equal(result.count, 0, `${label} with ${scopeLabel} tenant`);
       assert.deepEqual(
@@ -227,7 +233,7 @@ export async function proveUpdate(
         baseline,
         `${label} with ${scopeLabel} tenant persisted state`
       );
-    }
+    });
     const started = Date.now();
     const result = await scoped(login, known, tx => updateRow(tx, name, key, changes));
     assert.equal(result.count, 1, label);
@@ -250,5 +256,5 @@ export async function proveUpdate(
       rowsExcept(baseline, before),
       `${label} preserved other rows`
     );
-  }
+  });
 }

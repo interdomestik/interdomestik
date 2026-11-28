@@ -70,6 +70,14 @@ export function tenantScoped(relation: Relation, relations: Map<string, Relation
   );
 }
 
+function sampleText({ name, type }: Column, token: string) {
+  if (name === 'email') return `${token}@example.test`;
+  if (name === 'country_code') return 'MK';
+  if (name === 'currency_code' || name === 'currency') return 'EUR';
+  const limit = /\((\d+)\)$/u.exec(type);
+  return limit ? token.slice(-Number(limit[1])) : token;
+}
+
 export function sample(column: Column, serial: number): Value {
   const { name, type, enumValues } = column;
   const token = `matrix-${randomUUID()}`;
@@ -81,13 +89,7 @@ export function sample(column: Column, serial: number): Value {
   if (type === 'date') return '2024-01-01';
   if (type.startsWith('timestamp')) return '2024-01-01T12:00:00';
   if (/int|numeric|real|double precision/u.test(type)) return serial;
-  if (/text|character|varchar/u.test(type)) {
-    if (name === 'email') return `${token}@example.test`;
-    if (name === 'country_code') return 'MK';
-    if (name === 'currency_code' || name === 'currency') return 'EUR';
-    const limit = /\((\d+)\)$/u.exec(type);
-    return limit ? token.slice(-Number(limit[1])) : token;
-  }
+  if (/text|character|varchar/u.test(type)) return sampleText(column, token);
   throw new FixtureUnavailable(`no catalog sample for ${name} (${type})`);
 }
 

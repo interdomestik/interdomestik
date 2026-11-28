@@ -10,6 +10,7 @@ import { inspectReleaseRuntimeAcl } from '../../src/release-runtime-acl';
 import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
 import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
+import { runSequentially } from '../in-order';
 import type { Fixture } from './release-foreign-owner.fixture';
 
 export const tag = '0116_wp15_runtime_grants';
@@ -64,11 +65,13 @@ export async function proveTwoGrantBoundaries(fixture: Fixture) {
           const tx = handle as unknown as MigrationExecutionSql;
           const apply = async (from: number, through: number) => {
             await tx`set local search_path = public, pg_temp`;
-            for (const migration of journal.migrations.slice(from, through)) {
-              for (const statement of migration.sql) await tx.unsafe(statement);
+            await runSequentially(journal.migrations.slice(from, through), async migration => {
+              await runSequentially(migration.sql, async statement => {
+                await tx.unsafe(statement);
+              });
               await tx`insert into drizzle.__drizzle_migrations (hash, created_at)
               values (${migration.hash}, ${migration.folderMillis})`;
-            }
+            });
             await tx`set local search_path = pg_catalog, pg_temp`;
           };
           await apply(throughContract, 116);
@@ -86,11 +89,11 @@ export async function proveTwoGrantBoundaries(fixture: Fixture) {
             acl: await inspectReleaseRuntimeAcl(tx),
           })
         );
-      for (const entry of journal.entries.slice(116)) {
+      await runSequentially(journal.entries.slice(116), async entry => {
         const baseline = await pin();
         await apply(entry.idx, entry.idx + 1);
         pins[entry.tag] = { baseline, final: await pin() };
-      }
+      });
     });
     const pending = pendingRuntimeGrantsBoundaries(
       journal,

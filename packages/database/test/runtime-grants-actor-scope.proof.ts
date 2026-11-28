@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
-import { foreignActor, foreignTenant, homeActor, homeTenant, insertClaim } from './claim-correspondence.fixture';
+import {
+  foreignActor,
+  foreignTenant,
+  homeActor,
+  homeTenant,
+  insertClaim,
+} from './claim-correspondence.fixture';
+import { runSequentially } from './in-order';
 import { asTenant } from './runtime-grants-restricted.proof';
 import { uid } from './sponsor-seed.test-support';
 
@@ -30,20 +37,21 @@ export async function proveCaseGrantScope(admin: postgres.Sql, login: postgres.S
     );
   };
   await verifyStoredGrant();
-  for (const scope of [null, unrelated, foreignTenant]) {
+  await runSequentially([null, unrelated, foreignTenant], async scope => {
     await assert.rejects(
       asTenant(login, scope, tx => insert(tx, uid())),
       { code: '42501' }
     );
     await verifyStoredGrant();
-  }
-  for (const [tenant, access, visible] of [
+  });
+  const scopes = [
     [homeTenant, homeTenant, true],
     [homeTenant, foreignTenant, true],
     [foreignTenant, foreignTenant, true],
     [unrelated, unrelated, false],
     [null, null, false],
-  ] as const) {
+  ] as const;
+  await runSequentially(scopes, async ([tenant, access, visible]) => {
     const rows = await asTenant(
       login,
       tenant,
@@ -53,7 +61,7 @@ export async function proveCaseGrantScope(admin: postgres.Sql, login: postgres.S
     );
     assert.deepEqual(rows, visible ? [{ id }] : []);
     await verifyStoredGrant();
-  }
+  });
 }
 
 export async function proveLegalActorScope(
@@ -99,16 +107,17 @@ export async function proveLegalActorScope(
   assert.deepEqual(await read(homeTenant, { id: otherMember, role: 'staff' }), []);
   assert.deepEqual(await read(foreignTenant, { id: foreignActor, role: 'tenant_admin' }), []);
   assert.deepEqual(await read(null, subject), []);
-  for (const scenario of [
+  const scenarios = [
     { tenant: homeTenant, actor: { id: otherMember, role: 'member' } },
     { tenant: homeTenant, actor: { id: homeActor, role: 'staff' } },
     { tenant: foreignTenant, actor: subject },
-  ]) {
-    await assert.rejects(
+  ];
+  await runSequentially(scenarios, scenario =>
+    assert.rejects(
       asTenant(login, scenario.tenant, tx => insert(tx, uid()), scenario.tenant, scenario.actor),
       { code: '42501' }
-    );
-  }
+    )
+  );
   assert.deepEqual(
     [
       ...(await admin`select id, tenant_id, subject_user_id
