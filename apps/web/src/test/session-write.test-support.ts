@@ -24,6 +24,7 @@ type Boundary = {
   contentType?: string;
   handle: (request: NextRequest) => Promise<Response>;
   effects: readonly unknown[];
+  sessionLookupForUntypedBody?: ReturnType<typeof vi.fn>;
 };
 
 export function testWriteRefusals({
@@ -32,6 +33,7 @@ export function testWriteRefusals({
   contentType = 'application/json',
   handle,
   effects,
+  sessionLookupForUntypedBody,
 }: Boundary) {
   it.each([
     ['sibling origin', 'untrusted_origin'],
@@ -41,7 +43,7 @@ export function testWriteRefusals({
     ['text/plain', null],
     ['conflicting Content-Type values', null],
     ['missing Content-Type with a body', null],
-  ] as const)('refuses %s before admission, parsing, or effects', async (input, reason) => {
+  ] as const)('refuses %s without parsing or write effects', async (input, reason) => {
     const headers = sameOriginWriteHeaders(contentType);
     const origin = trustedOrigin();
     if (input === 'sibling origin') {
@@ -79,6 +81,15 @@ export function testWriteRefusals({
         code: reason ? 'FORBIDDEN' : 'UNSUPPORTED_MEDIA_TYPE',
       });
       for (const effect of [...readers, ...effects]) expect(effect).not.toHaveBeenCalled();
+      if (sessionLookupForUntypedBody) {
+        if (input === 'missing Content-Type with a body') {
+          expect(sessionLookupForUntypedBody).toHaveBeenCalledTimes(1);
+          expect(request.bodyUsed).toBe(true);
+          expect(request.body?.locked).toBe(false);
+        } else {
+          expect(sessionLookupForUntypedBody).not.toHaveBeenCalled();
+        }
+      }
       if (reason) {
         expect(warn).toHaveBeenCalledExactlyOnceWith('[SafeRoute] origin refused', {
           route,

@@ -1,6 +1,6 @@
 import { FLIGHT_HEADERS } from 'next/dist/client/components/app-router-headers';
 import { describe, expect, it } from 'vitest';
-import { PACK, workerHarness } from './sw-test-utils';
+import { LEGACY_CACHE, PACK, PACK_CACHE, STATIC_CACHE, workerHarness } from './sw-test-utils';
 
 const HELP_NOW_PATH = '/en/help-now';
 
@@ -14,7 +14,7 @@ const exclusions: RequestInit[] = [
 ];
 
 describe('consistent network-only exclusions', () => {
-  it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND'])(
+  it.each(['PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND'])(
     'leaves %s navigations and fetches to the browser',
     async method => {
       const h = await workerHarness();
@@ -33,6 +33,34 @@ describe('consistent network-only exclusions', () => {
       expect(h.caches.open).not.toHaveBeenCalled();
     }
   );
+
+  it('leaves an ordinary POST to the browser without sweeping caches', async () => {
+    const h = await workerHarness();
+    const request = h.request(HELP_NOW_PATH, { method: 'POST' });
+    const { response, done } = h.startDispatch('fetch', { request });
+    expect(response).toBeUndefined();
+    await done;
+    expect(h.fetch).not.toHaveBeenCalled();
+    expect(h.caches.keys).not.toHaveBeenCalled();
+    expect(h.caches.open).not.toHaveBeenCalled();
+    expect(h.caches.delete).not.toHaveBeenCalled();
+  });
+
+  it('leaves POST navigation to the browser while waiting for legacy cache cleanup', async () => {
+    const h = await workerHarness();
+    await Promise.all([LEGACY_CACHE, PACK_CACHE, STATIC_CACHE].map(name => h.caches.open(name)));
+    h.caches.open.mockClear();
+
+    const request = h.navigate(HELP_NOW_PATH, { method: 'POST' });
+    const { response, done } = h.startDispatch('fetch', { request });
+    expect(response).toBeUndefined();
+    await expect(done).resolves.toEqual([true]);
+
+    expect(h.fetch).not.toHaveBeenCalled();
+    expect(h.caches.open).not.toHaveBeenCalled();
+    expect(h.caches.delete).toHaveBeenCalledExactlyOnceWith(LEGACY_CACHE);
+    expect(new Set(h.stores.keys())).toEqual(new Set([PACK_CACHE, STATIC_CACHE]));
+  });
 
   it.each([
     ...FLIGHT_HEADERS.map(header => ({ headers: { [header]: 'synthetic' } })),

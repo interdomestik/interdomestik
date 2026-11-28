@@ -156,6 +156,28 @@ function inspectRouteWrite(file, method, resolver, lookup) {
   return { finding: `${target.file}:${lineOf(target.decl)}: ${method} ${file} ${problem}` };
 }
 
+function validateWildcardInputs(root, file, resolver, visited) {
+  if (visited.has(file)) return;
+  visited.add(file);
+
+  // A successful method lookup can leave other wildcard sources unvisited.
+  for (const specifier of resolver.table(file).stars) {
+    if (
+      !specifier.startsWith('.') &&
+      !specifier.startsWith('@/') &&
+      !specifier.startsWith('@interdomestik/')
+    ) {
+      continue;
+    }
+    const target = resolveSessionWriteModule(root, file, specifier);
+    if (!target) throw new ScanError(`Unresolved wildcard re-export: ${specifier} from ${file}`);
+    if (!resolver.table(target)?.sf.statements.length) {
+      throw new ScanError(`Empty wildcard input: ${target}`);
+    }
+    validateWildcardInputs(root, target, resolver, visited);
+  }
+}
+
 export function scanSessionWrites(root) {
   if (typeof root !== 'string' || !root.trim()) throw new ScanError('Repository root is required');
   const files = listSourceFiles(root, [APP]).filter(file => /\/route\.[jt]sx?$/u.test(file));
@@ -163,11 +185,13 @@ export function scanSessionWrites(root) {
   const parse = createParser(root);
   const resolver = createExportResolver(root, parse, resolveSessionWriteModule);
   const lookup = createRouteBindings(root, resolver);
+  const visited = new Set();
   const findings = [];
   let candidates = 0;
 
   for (const file of files) {
     if (!parse(file)?.statements.length) throw new ScanError(`Empty route input: ${file}`);
+    validateWildcardInputs(root, file, resolver, visited);
     for (const method of WRITES) {
       const result = inspectRouteWrite(file, method, resolver, lookup);
       if (!result) continue;

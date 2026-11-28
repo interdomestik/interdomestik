@@ -47,7 +47,8 @@ describe('POST /api/privacy/data-deletion', () => {
   testWriteRefusals({
     route: '/api/privacy/data-deletion',
     handle: POST,
-    effects: [hoisted.getSession, hoisted.requestDataDeletionCore],
+    effects: [hoisted.requestDataDeletionCore],
+    sessionLookupForUntypedBody: hoisted.getSession,
   });
 
   // Raw bytes preserve an empty stream across jsdom and Node's Request implementation.
@@ -105,6 +106,28 @@ describe('POST /api/privacy/data-deletion', () => {
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ success: false, error: 'Unauthorized' });
+    expect(hoisted.requestDataDeletionCore).not.toHaveBeenCalled();
+  });
+
+  it('returns 401 without acquiring a reader for an unauthenticated untyped stream', async () => {
+    hoisted.getSession.mockResolvedValue(null);
+    const req = new NextRequest('http://localhost:3000/api/privacy/data-deletion', {
+      method: 'POST',
+      headers: sameOriginWriteHeaders(),
+      body: new TextEncoder().encode('{}'),
+    });
+    const body = req.body;
+    if (!body) throw new Error('Expected a request body stream');
+    const getReader = vi.spyOn(body, 'getReader');
+
+    expect(req.headers.has('Content-Type')).toBe(false);
+    const response = await POST(req);
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ success: false, error: 'Unauthorized' });
+    expect(hoisted.getSession).toHaveBeenCalledTimes(1);
+    expect(getReader).not.toHaveBeenCalled();
+    expect(req.bodyUsed).toBe(false);
     expect(hoisted.requestDataDeletionCore).not.toHaveBeenCalled();
   });
 

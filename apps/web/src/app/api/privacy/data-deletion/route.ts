@@ -18,22 +18,19 @@ const requestBodySchema = z.preprocess(
   z.object({ reason: z.string().nullable().optional() }).passthrough()
 );
 
-async function requireDeletionContentType(request: Request): Promise<Response | null> {
-  const refusal = requireRouteContentType(request, 'application/json');
-  if (!refusal || request.headers.has('Content-Type')) return refusal;
-
+async function isUntypedBodyEmpty(request: Request): Promise<boolean> {
   const { body } = request;
-  if (!body) return null;
-  if (request.bodyUsed || body.locked) return refusal;
+  if (!body) return true;
+  if (request.bodyUsed || body.locked) return false;
   const reader = body.getReader();
   try {
     for (;;) {
       const chunk = await reader.read();
-      if (chunk.done) return null;
-      if (chunk.value.byteLength > 0) return refusal;
+      if (chunk.done) return true;
+      if (chunk.value.byteLength > 0) return false;
     }
   } catch {
-    return refusal;
+    return false;
   } finally {
     reader.releaseLock();
   }
@@ -43,8 +40,9 @@ export async function POST(request: NextRequest) {
   const refused = guardSessionWrite(request, '/api/privacy/data-deletion');
   if (refused) return refused;
 
-  const unsupportedMedia = await requireDeletionContentType(request);
-  if (unsupportedMedia) return unsupportedMedia;
+  const hasContentType = request.headers.has('Content-Type');
+  const unsupportedMedia = requireRouteContentType(request, 'application/json');
+  if (hasContentType && unsupportedMedia) return unsupportedMedia;
 
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
@@ -52,7 +50,7 @@ export async function POST(request: NextRequest) {
   }
 
   let reason: string | null | undefined;
-  if (request.headers.has('Content-Type')) {
+  if (hasContentType) {
     const parsed = await safeJson(request, requestBodySchema, {
       allowEmptyBody: true,
       emptyBody: {},
@@ -60,6 +58,8 @@ export async function POST(request: NextRequest) {
     });
     if (!parsed.ok) return parsed.response;
     reason = parsed.data.reason;
+  } else if (unsupportedMedia && !(await isUntypedBodyEmpty(request))) {
+    return unsupportedMedia;
   }
 
   const clientMetadata = getClientMetadata(request.headers);
