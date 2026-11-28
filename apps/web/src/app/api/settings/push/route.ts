@@ -2,6 +2,8 @@ import { resolveTenantBoundary } from '@/app/api/tenant-boundary';
 import { logAuditEvent } from '@/lib/audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
+import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { NextResponse } from 'next/server';
 
 import {
@@ -10,7 +12,7 @@ import {
   upsertPushSubscriptionCore,
 } from './_core';
 
-export const POST = withMemberAcceptance(async (authorized, request) => {
+async function saveSubscription(authorized: AuthorizedSession, request: Request) {
   const limited = await enforceRateLimit({
     name: 'api/settings/push:post',
     limit: 20,
@@ -60,9 +62,13 @@ export const POST = withMemberAcceptance(async (authorized, request) => {
     console.error('Error saving push subscription:', error);
     return NextResponse.json({ error: 'Failed to save push subscription' }, { status: 500 });
   }
+}
+
+export const POST = withMemberAcceptance(saveSubscription, {
+  preflight: request => guardSessionWrite(request, '/api/settings/push', 'application/json'),
 });
 
-export const DELETE = withMemberAcceptance(async (authorized, request) => {
+async function deleteSubscription(authorized: AuthorizedSession, request: Request) {
   const limited = await enforceRateLimit({
     name: 'api/settings/push:delete',
     limit: 30,
@@ -113,4 +119,8 @@ export const DELETE = withMemberAcceptance(async (authorized, request) => {
     console.error('Error deleting push subscription:', error);
     return NextResponse.json({ error: 'Failed to delete push subscription' }, { status: 500 });
   }
+}
+
+export const DELETE = withMemberAcceptance(deleteSubscription, {
+  preflight: request => guardSessionWrite(request, '/api/settings/push', 'application/json'),
 });
