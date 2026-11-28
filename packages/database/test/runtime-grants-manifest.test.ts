@@ -9,6 +9,7 @@ import {
   runtimeGrantsMigrationTags,
 } from '../src/release-runtime-grants-migrations';
 import {
+  compareCodeUnits,
   lockGuardRoutines,
   runtimeGrantRelations,
   runtimeGrantRoutines,
@@ -45,7 +46,7 @@ test('the integrated SQL and inventory describe the same complete runtime grants
   const signatures = sql.match(/granted_routines constant regprocedure\[\] := ARRAY\[([^\]]+)\]/u);
   assert.ok(signatures);
   const routines = [...signatures[1].matchAll(/'([^']+)'/gu)].map(match => match[1]);
-  assert.deepEqual(routines.sort(), [...runtimeGrantRoutines].sort());
+  assert.deepEqual(routines.sort(compareCodeUnits), [...runtimeGrantRoutines].sort(compareCodeUnits));
   assert.deepEqual(
     granted,
     new Map([...runtimeGrantRelations].filter(([, grants]) => Object.keys(grants).length > 0))
@@ -108,8 +109,8 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
   );
   assert.ok(denial);
   const signatures = (source: string) =>
-    [...source.matchAll(/'(public\.[^']+\))'/gu)].map(([, signature]) => signature).sort();
-  assert.deepEqual(signatures(denial[1]), [...protectedRoutines].sort());
+    [...source.matchAll(/'(public\.[^']+\))'/gu)].map(([, signature]) => signature).sort(compareCodeUnits);
+  assert.deepEqual(signatures(denial[1]), [...protectedRoutines].sort(compareCodeUnits));
   const evidence = readFileSync(new URL('../src/release-runtime-acl.ts', import.meta.url), 'utf8');
   assert.deepEqual(
     signatures(evidence),
@@ -118,7 +119,7 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
       ...protectedRoutines,
       ...lockGuardRoutines,
       'public.interdomestik_apply_runtime_grants(name)',
-    ].sort()
+    ].sort(compareCodeUnits)
   );
 });
 

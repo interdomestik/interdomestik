@@ -54,27 +54,29 @@ export const lockGuardRoutines = [
   'public.sponsor_reject_update_fn()',
 ];
 
+export const compareCodeUnits = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
 export function assertRuntimeRelationAcl(
   relation: Pick<RuntimeAcl['relations'][number], 'relation' | 'effectiveTable' | 'columns'>
 ) {
   const expected = runtimeGrantRelations.get(relation.relation) ?? {};
   assert.deepEqual(
-    [...relation.effectiveTable].sort(),
+    [...relation.effectiveTable].sort(compareCodeUnits),
     Object.keys(expected)
       .filter(privilege => expected[privilege] === '*')
-      .sort(),
+      .sort(compareCodeUnits),
     relation.relation
   );
   for (const column of relation.columns) {
     assert.deepEqual(
-      [...column.effective].sort(),
+      [...column.effective].sort(compareCodeUnits),
       Object.keys(expected)
         .filter(privilege => {
           const grant = expected[privilege];
           return privilege !== 'DELETE' && (grant === '*' || grant.includes(column.name));
         })
-        .sort(),
+        .sort(compareCodeUnits),
       `${relation.relation}.${column.name}`
     );
   }
@@ -82,12 +84,12 @@ export function assertRuntimeRelationAcl(
 
 export function assertRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: string[] = []) {
   assert.deepEqual(
-    acl.relations.map(row => row.relation).sort(),
-    [...runtimeGrantRelations.keys(), ...extraRelations].sort()
+    acl.relations.map(row => row.relation).sort(compareCodeUnits),
+    [...runtimeGrantRelations.keys(), ...extraRelations].sort(compareCodeUnits)
   );
   acl.relations.forEach(assertRuntimeRelationAcl);
   const attestedGuards = acl.routines.filter(({ routine }) => lockGuardRoutines.includes(routine));
-  assert.deepEqual(attestedGuards.map(({ routine }) => routine).sort(), lockGuardRoutines);
+  assert.deepEqual(attestedGuards.map(({ routine }) => routine).sort(compareCodeUnits), lockGuardRoutines);
   const migrationOwner = acl.relations.find(({ relation }) => relation === 'branches')?.owner;
   for (const guard of attestedGuards) {
     assert.match(guard.definitionSha256 ?? '', /^[a-f0-9]{64}$/u);
@@ -102,8 +104,8 @@ export function assertRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: 
     executionRoutines
       .filter(routine => routine.effectiveExecute)
       .map(routine => routine.routine)
-      .sort(),
-    [...runtimeGrantRoutines].sort()
+      .sort(compareCodeUnits),
+    [...runtimeGrantRoutines].sort(compareCodeUnits)
   );
   assert.equal(executionRoutines.length, runtimeGrantRoutines.length + 8);
   for (const routine of acl.routines) {

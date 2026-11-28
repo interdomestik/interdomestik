@@ -6,11 +6,7 @@ import {
   observeReleasePublicSchema,
 } from './release-foreign-owner-admissions';
 import { consumeReleaseAttempt, verifyBackend } from './release-migration-catalog';
-import {
-  readReleaseJournal as readJournal,
-  sha256,
-  type JournalEntry,
-} from './release-migration-journal';
+import { sha256, type JournalEntry } from './release-migration-journal';
 import { verifyReleaseShape } from './release-migration-shape';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { assertTransactionalMigration } from './release-migration-sql';
@@ -22,24 +18,11 @@ import {
 } from './release-runtime-grants-expand';
 import {
   assertKnownRuntimeGrantsPins,
-  runtimeGrantsMigrationTags,
+  readReleaseJournal,
   unregisteredRuntimeGrantsBoundary,
 } from './release-runtime-grants-migrations';
 
-export { sha256 };
-
-export function readReleaseJournal(...args: Parameters<typeof readJournal>) {
-  const journal = readJournal(...args);
-  return {
-    ...journal,
-    registrySha256: sha256(
-      JSON.stringify({
-        contractRegistrySha256: journal.registrySha256,
-        runtimeGrantsMigrationTags,
-      })
-    ),
-  };
-}
+export { readReleaseJournal, sha256 };
 
 type Plan = {
   backendMarkerSha256: string;

@@ -2,14 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import type postgres from 'postgres';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
-import {
-  expandWithRuntimeGrants,
-  pendingRuntimeGrantsBoundaries,
-  type RuntimeGrantsPins,
-} from '../../src/release-runtime-grants-expand';
-import { runtimeGrantsMigrationTags } from '../../src/release-runtime-grants-migrations';
 import { inspectReleaseRuntimeAcl } from '../../src/release-runtime-acl';
 import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
@@ -24,12 +17,17 @@ import {
 import { assertCatalog, candidate, type Fixture } from './release-foreign-owner.fixture';
 import { assertLedger, assertRefusal } from './release-migration-fixture';
 import { folder, policy } from './release-migration-journal.fixture';
+import {
+  nextTag,
+  proveTwoGrantBoundaries,
+  RollbackAclProbe,
+  tag,
+  throughContract,
+} from './release-migration-runtime-grants-boundaries.proof';
 import type { ScratchClient } from './scratch-database';
 
 const role = sponsorRuntimeRole;
-const tag = '0116_wp15_runtime_grants';
-const nextTag = '0117_test_runtime_grants_recovery';
-const throughContract = 114;
+type ScratchTransaction = Parameters<Parameters<ScratchClient['begin']>[1]>[0];
 
 async function throughRateCheckContract(fixture: Fixture) {
   const plan = await fixture.expand();
@@ -42,11 +40,9 @@ async function throughRateCheckContract(fixture: Fixture) {
   await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
 }
 
-class RollbackAclProbe extends Error {}
-
 async function probePins(
   fixture: Fixture,
-  verifyRoutinePin?: (tx: postgres.TransactionSql) => Promise<unknown>
+  verifyRoutinePin?: (tx: ScratchTransaction) => Promise<unknown>
 ) {
   return fixture.withOwner(async owner => {
     let pins: { baseline: string; final: string } | undefined;
@@ -92,115 +88,6 @@ async function probePins(
     );
     assert.ok(pins);
     return pins;
-  });
-}
-
-async function proveTwoGrantBoundaries(fixture: Fixture) {
-  const original = fixture.journal.migrations[116];
-  const replacement = original.sql.find(statement =>
-    /^\s*CREATE OR REPLACE FUNCTION public\.interdomestik_apply_runtime_grants/u.test(statement)
-  );
-  assert.ok(replacement);
-  const modified = replacement.replace(
-    'GRANT SELECT ON public.referrals TO %I',
-    'GRANT SELECT (id) ON public.referrals TO %I'
-  );
-  assert.notEqual(modified, replacement);
-  const replacementSql = [modified, `select public.interdomestik_apply_runtime_grants('${role}')`];
-  const newEntry = {
-    tag: nextTag,
-    idx: 117,
-    when: original.folderMillis + 1,
-    hash: sha256(replacementSql.join('\n')),
-  };
-  const journal = {
-    ...fixture.journal,
-    entries: [...fixture.journal.entries, newEntry],
-    migrations: [
-      ...fixture.journal.migrations,
-      {
-        sql: replacementSql,
-        hash: newEntry.hash,
-        folderMillis: newEntry.when,
-      },
-    ],
-  };
-
-  await fixture.withOwner(async owner => {
-    const rehearse = (
-      work: (
-        tx: MigrationExecutionSql,
-        apply: (from: number, through: number) => Promise<void>
-      ) => Promise<void>
-    ) =>
-      assert.rejects(
-        owner.begin(async handle => {
-          const tx = handle as unknown as MigrationExecutionSql;
-          const apply = async (from: number, through: number) => {
-            await tx`set local search_path = public, pg_temp`;
-            for (const migration of journal.migrations.slice(from, through)) {
-              for (const statement of migration.sql) await tx.unsafe(statement);
-              await tx`insert into drizzle.__drizzle_migrations (hash, created_at)
-              values (${migration.hash}, ${migration.folderMillis})`;
-            }
-            await tx`set local search_path = pg_catalog, pg_temp`;
-          };
-          await apply(throughContract, 116);
-          await work(tx, apply);
-          throw new RollbackAclProbe();
-        }),
-        RollbackAclProbe
-      );
-    const pins: RuntimeGrantsPins = {};
-    await rehearse(async (tx, apply) => {
-      const pin = async () =>
-        sha256(
-          JSON.stringify({
-            posture: await inspectReleaseRuntime(tx),
-            acl: await inspectReleaseRuntimeAcl(tx),
-          })
-        );
-      for (const entry of journal.entries.slice(116)) {
-        const baseline = await pin();
-        await apply(entry.idx, entry.idx + 1);
-        pins[entry.tag] = { baseline, final: await pin() };
-      }
-    });
-    const pending = pendingRuntimeGrantsBoundaries(
-      journal,
-      { beforeCount: 116, expandCount: 118 },
-      [...runtimeGrantsMigrationTags, nextTag]
-    );
-    assert.deepEqual(
-      pending.map(entry => entry.tag),
-      [tag, nextTag]
-    );
-    await rehearse(async (tx, apply) => {
-      const records: string[] = [];
-      const transactions = new Set<string>();
-      await expandWithRuntimeGrants(
-        tx,
-        journal,
-        pending,
-        118,
-        true,
-        {
-          pins,
-          record(transaction, event) {
-            records.push(`${event.tag} ${event.type} ${event.evidence.target.ledger.length}`);
-            transactions.add(transaction);
-          },
-        },
-        apply
-      );
-      assert.deepEqual(records, [
-        `${tag} runtime-grants-baseline 116`,
-        `${tag} runtime-grants-final 117`,
-        `${nextTag} runtime-grants-baseline 117`,
-        `${nextTag} runtime-grants-final 118`,
-      ]);
-      assert.equal(transactions.size, 1);
-    });
   });
 }
 
