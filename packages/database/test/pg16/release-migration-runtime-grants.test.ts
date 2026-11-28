@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import type postgres from 'postgres';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import {
@@ -12,51 +12,26 @@ import {
 import { runtimeGrantsMigrationTags } from '../../src/release-runtime-grants-migrations';
 import { inspectReleaseRuntimeAcl } from '../../src/release-runtime-acl';
 import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
-import { readReleaseJournal, sha256 } from '../../src/release-migrations';
+import { sha256 } from '../../src/release-migrations';
 import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { assertRuntimeAcl } from '../runtime-grants.manifest';
-import { assertLedger, assertRefusal, withReleaseDatabase } from './release-migration-fixture';
-import { folder, policy, workspace } from './release-migration-journal.fixture';
-import { withGrantsRole } from './wp16-1-runtime-grants.test-support';
+import {
+  createRuntimeLogin,
+  proveRuntimeDenials,
+  withCapabilityDatabase,
+  withForeignOwnerCluster,
+} from './release-foreign-owner-cluster.fixture';
+import { assertCatalog, candidate, type Fixture } from './release-foreign-owner.fixture';
+import { assertLedger, assertRefusal } from './release-migration-fixture';
+import { folder, policy } from './release-migration-journal.fixture';
+import type { ScratchClient } from './scratch-database';
 
 const role = sponsorRuntimeRole;
 const tag = '0116_wp15_runtime_grants';
 const nextTag = '0117_test_runtime_grants_recovery';
 const throughContract = 114;
-const fullJournal = readReleaseJournal(folder, policy, {
-  candidateRoot: folder,
-  policyRoot: folder,
-});
 
-function candidateWithoutOwnershipTransfer(t: TestContext) {
-  const dir = workspace(t);
-  mkdirSync(join(dir, 'meta'));
-  copyFileSync(join(folder, 'meta/_journal.json'), join(dir, 'meta/_journal.json'));
-  for (const { tag } of fullJournal.entries) {
-    const source = join(folder, `${tag}.sql`);
-    const dest = join(dir, `${tag}.sql`);
-    if (tag === '0114_wp12_1_inbound_documents') {
-      const original = readFileSync(source, 'utf8');
-      const statements = original.split('--> statement-breakpoint');
-      const kept = statements.filter(
-        sql => !sql.includes('ALTER FUNCTION public.claim_inbound_lock_staff_branch')
-      );
-      assert.equal(
-        kept.length,
-        statements.length - 1,
-        'only the 0114 ownership transfer is omitted'
-      );
-      writeFileSync(dest, kept.join('--> statement-breakpoint'));
-    } else {
-      copyFileSync(source, dest);
-    }
-  }
-  return dir;
-}
-
-type ReleaseFixture = Parameters<Parameters<typeof withReleaseDatabase>[2]>[1];
-
-async function throughRateCheckContract(fixture: ReleaseFixture) {
+async function throughRateCheckContract(fixture: Fixture) {
   const plan = await fixture.expand();
   assert.equal(plan.expand.tag, '0112_wp07_rate_check_expand');
   assert.equal(plan.contract?.tag, '0113_wp07_rate_check_contract');
@@ -64,18 +39,20 @@ async function throughRateCheckContract(fixture: ReleaseFixture) {
   const result = await fixture.run('contract', fixture.approval());
   assert.equal(result.code, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).status, 'contracted');
+  await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
 }
 
 class RollbackAclProbe extends Error {}
 
 async function probePins(
-  fixture: ReleaseFixture,
+  fixture: Fixture,
   verifyRoutinePin?: (tx: postgres.TransactionSql) => Promise<unknown>
 ) {
   return fixture.withOwner(async owner => {
     let pins: { baseline: string; final: string } | undefined;
     await assert.rejects(
       owner.begin(async tx => {
+        await tx`set local search_path = public, pg_temp`;
         for (const statement of fixture.journal.migrations
           .slice(throughContract, 116)
           .flatMap(item => item.sql))
@@ -105,7 +82,9 @@ async function probePins(
           return pin;
         };
         const baseline = await probe();
+        await tx`set local search_path = public, pg_temp`;
         for (const statement of fixture.journal.migrations[116].sql) await tx.unsafe(statement);
+        await tx`set local search_path = pg_catalog, pg_temp`;
         pins = { baseline, final: await probe() };
         throw new RollbackAclProbe();
       }),
@@ -116,7 +95,7 @@ async function probePins(
   });
 }
 
-async function proveTwoGrantBoundaries(fixture: ReleaseFixture) {
+async function proveTwoGrantBoundaries(fixture: Fixture) {
   const original = fixture.journal.migrations[116];
   const replacement = original.sql.find(statement =>
     /^\s*CREATE OR REPLACE FUNCTION public\.interdomestik_apply_runtime_grants/u.test(statement)
@@ -225,28 +204,32 @@ async function proveTwoGrantBoundaries(fixture: ReleaseFixture) {
   });
 }
 
-type Prepare = NonNullable<Parameters<typeof withReleaseDatabase>[1]['prepare']>;
-
-const prepareRole: Prepare = async owner => {
-  await owner`grant usage on schema public to ${owner(role)}`;
-};
+async function prepareRuntimeLogin(client: ScratchClient, fixture: Fixture) {
+  // The fixture's database identity lookup opens a session. The release target must be idle.
+  await client.end({ timeout: 5 });
+  return fixture.withOwner(async owner => {
+    const url = await createRuntimeLogin(owner);
+    await owner`grant usage on schema public to ${owner(role)}`;
+    return url;
+  });
+}
 
 test('PG16 CLI refuses unknown runtime-grants boundaries before the suffix commits', async t => {
-  await withGrantsRole(t, async () => {
-    const dir = candidateWithoutOwnershipTransfer(t);
-    const path = join(dir, 'meta/_journal.json');
-    const journal = JSON.parse(readFileSync(path, 'utf8'));
-    const previous = journal.entries.at(-1);
-    journal.entries.push({ ...previous, idx: 117, when: previous.when + 1, tag: nextTag });
-    writeFileSync(path, JSON.stringify(journal));
+  await withForeignOwnerCluster(async () => {
+    const { dir, entries, writeJournal } = candidate(t, 116);
+    const previous = entries[116];
+    writeJournal([...entries, { ...previous, idx: 117, when: previous.when + 1, tag: nextTag }]);
     writeFileSync(
       join(dir, `${nextTag}.sql`),
       `select public.interdomestik_apply_runtime_grants('${role}')`
     );
-    await withReleaseDatabase(
-      'interdomestik_admin_config_b1_unknown',
-      { t, dir, registry: policy, prepare: prepareRole },
+    await withCapabilityDatabase(
+      {
+        t,
+        dir,
+      },
       async (client, fixture) => {
+        await prepareRuntimeLogin(client, fixture);
         await throughRateCheckContract(fixture);
         const pin = { baseline: 'a'.repeat(64), final: 'b'.repeat(64) };
         writeFileSync(
@@ -254,7 +237,7 @@ test('PG16 CLI refuses unknown runtime-grants boundaries before the suffix commi
           JSON.stringify({ ...fixture.config, runtimeGrantsAclSha256: { [tag]: pin } })
         );
         assertRefusal(await fixture.run('expand'), 'RUNTIME_GRANTS_BOUNDARY_UNREGISTERED');
-        await assertLedger(client, fixture.journal, throughContract);
+        await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
         writeFileSync(
           fixture.files('config.json'),
           JSON.stringify({
@@ -268,21 +251,40 @@ test('PG16 CLI refuses unknown runtime-grants boundaries before the suffix commi
           })
         );
         assertRefusal(await fixture.run('expand'), 'CANDIDATE_PIN_MISMATCH');
-        await assertLedger(client, fixture.journal, throughContract);
+        await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
       }
     );
   });
 });
 
-test('PG16 CLI keeps the 0113 receipt recoverable until the 0116 ACL boundary commits', async t => {
-  await withGrantsRole(t, async () => {
-    const dir = candidateWithoutOwnershipTransfer(t);
-    await withReleaseDatabase(
-      'interdomestik_admin_config_b1_acl',
-      { t, dir, registry: policy, prepare: prepareRole },
+test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs commit', async t => {
+  await withForeignOwnerCluster(async () => {
+    await withCapabilityDatabase(
+      {
+        t,
+        dir: folder,
+      },
       async (client, fixture) => {
+        const runtimeUrl = await prepareRuntimeLogin(client, fixture);
         await throughRateCheckContract(fixture);
         const pins = await probePins(fixture);
+        await t.test('a protected routine ACL change changes both release pins', async () => {
+          await probePins(fixture, async tx => {
+            await tx`create role b1_routine_acl_probe nologin`;
+            await tx`grant execute on function public.claim_inbound_decision_actor_scope_guard_fn()
+                to b1_routine_acl_probe`;
+          });
+        });
+        for (const guard of ['sponsor_reject_update_fn', 'exchange_rate_reject_mutation_fn']) {
+          await t.test(`a body change in ${guard} changes both release pins`, async () => {
+            await probePins(
+              fixture,
+              tx => tx`create or replace function public.${tx(guard)}()
+                returns trigger language plpgsql security invoker
+                set search_path = pg_catalog, public as $$ begin return null; end; $$`
+            );
+          });
+        }
         await proveTwoGrantBoundaries(fixture);
         writeFileSync(
           fixture.files('config.json'),
@@ -329,7 +331,10 @@ test('PG16 CLI keeps the 0113 receipt recoverable until the 0116 ACL boundary co
         );
         const result = await fixture.run('expand');
         assert.equal(result.code, 0, result.stderr);
-        const { sponsorEvidence: reference } = JSON.parse(result.stdout);
+        const { plan, sponsorEvidence: reference, status } = JSON.parse(result.stdout);
+        assert.equal(status, 'expanded');
+        assert.equal(plan.beforeCount, throughContract);
+        assert.equal(plan.expandCount, 117);
         const raw = readFileSync(join(fixture.config.attemptDirectory, reference.file), 'utf8');
         assert.equal(reference.sha256, sha256(raw));
         const [baseline, final] = raw
@@ -343,9 +348,20 @@ test('PG16 CLI keeps the 0113 receipt recoverable until the 0116 ACL boundary co
         assert.equal(baseline.transactionId, final.transactionId);
         assert.equal(baseline.evidence.target.ledger.length, 116);
         assert.equal(final.evidence.target.ledger.length, 117);
+        for (const [event, expected] of [
+          [baseline, pins.baseline],
+          [final, pins.final],
+        ] as const) {
+          const { target, acl } = event.evidence;
+          assert.equal(sha256(JSON.stringify({ posture: target.posture, acl })), expected);
+        }
         assertRuntimeAcl(final.evidence.acl, role);
-        assertRuntimeAcl(await inspectReleaseRuntimeAcl(client), role);
-        await assertLedger(client, fixture.journal, 117);
+        await fixture.withOwner(async owner => {
+          assertRuntimeAcl(await inspectReleaseRuntimeAcl(owner), role);
+          await assertLedger(owner, fixture.journal, 117);
+          await assertCatalog(owner);
+        });
+        await proveRuntimeDenials(runtimeUrl);
 
         writeFileSync(
           fixture.files('config.json'),
@@ -355,47 +371,7 @@ test('PG16 CLI keeps the 0113 receipt recoverable until the 0116 ACL boundary co
           })
         );
         assertRefusal(await fixture.run('expand'), 'RUNTIME_GRANTS_BOUNDARY_UNREGISTERED');
-        await assertLedger(client, fixture.journal, 117);
-      }
-    );
-
-    await withReleaseDatabase(
-      'interdomestik_admin_config_b1_unadmitted',
-      {
-        t,
-        dir: folder,
-        registry: policy,
-        prepare: prepareRole,
-      },
-      async (client, fixture) => {
-        await throughRateCheckContract(fixture);
-        writeFileSync(
-          fixture.files('config.json'),
-          JSON.stringify({
-            ...fixture.config,
-            runtimeGrantsAclSha256: { [tag]: { baseline: 'a'.repeat(64), final: 'b'.repeat(64) } },
-          })
-        );
-        // Authority must be checked at the new boundary before attesting the integrated suffix.
-        assertRefusal(await fixture.run('expand'), 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED');
-        await t.test('a protected routine ACL change changes both release pins', async () => {
-          await probePins(fixture, async tx => {
-            await tx`create role b1_routine_acl_probe nologin`;
-            await tx`grant execute on function public.claim_inbound_decision_actor_scope_guard_fn()
-                to b1_routine_acl_probe`;
-          });
-        });
-        for (const guard of ['sponsor_reject_update_fn', 'exchange_rate_reject_mutation_fn']) {
-          await t.test(`a body change in ${guard} changes both release pins`, async () => {
-            await probePins(
-              fixture,
-              tx => tx`create or replace function public.${tx(guard)}()
-                returns trigger language plpgsql security invoker
-                set search_path = pg_catalog, public as $$ begin return null; end; $$`
-            );
-          });
-        }
-        await assertLedger(client, fixture.journal, throughContract);
+        await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 117));
       }
     );
   });
