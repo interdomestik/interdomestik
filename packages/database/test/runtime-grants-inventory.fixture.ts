@@ -6,6 +6,14 @@ function isRuntimeGrantee(grantee: string | undefined): boolean {
   return grantee?.toLowerCase() === runtimeRole || grantee === `"${runtimeRole}"`;
 }
 
+function grantToIndex(tokens: string[], grantIndex: number): number {
+  let index = grantIndex;
+  do {
+    index++;
+  } while (index < tokens.length && !['to', ';'].includes(tokens[index].toLowerCase()));
+  return index;
+}
+
 function directlyGrantsToRuntime(sql: string): boolean {
   // Keep quoted names intact so commas and keywords within them cannot split a grantee list.
   const tokens = [
@@ -16,9 +24,7 @@ function directlyGrantsToRuntime(sql: string): boolean {
 
   for (let index = 0; index < tokens.length; index++) {
     if (tokens[index].toLowerCase() !== 'grant') continue;
-    do {
-      index++;
-    } while (index < tokens.length && !['to', ';'].includes(tokens[index].toLowerCase()));
+    index = grantToIndex(tokens, index);
     if (tokens[index]?.toLowerCase() !== 'to') continue;
 
     do {
