@@ -44,7 +44,9 @@ export function testWriteRefusals({
     ['conflicting Content-Type values', null],
     ['missing Content-Type with a body', null],
   ] as const)('refuses %s without parsing or write effects', async (input, reason) => {
-    onTestFinished(() => vi.unstubAllEnvs());
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('VERCEL', undefined);
     vi.stubEnv('VERCEL_URL', undefined);
