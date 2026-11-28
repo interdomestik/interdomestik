@@ -15,7 +15,7 @@ import {
 } from './safe-action.types';
 import { methodNotAllowed, routeResponse } from './safe-route.http';
 import { readBody, readParams, readQuery, readQuerySubject } from './safe-route.input';
-import { sessionRouteOrigins } from './safe-route.origins';
+import { sessionWriteOriginRefusal } from './safe-route.origins';
 import type { RouteBasis, RouteContext, WritingMethod } from './safe-route';
 
 type CapturedRoute<Input> = Readonly<{
@@ -30,14 +30,6 @@ type CapturedRoute<Input> = Readonly<{
   guard: InputGuard;
   handler: (input: Input, ctx: ProtectedActionContext) => Promise<unknown>;
 }>;
-
-const ORIGIN = /^https?:\/\/[^/?#@\s]+$/u;
-
-function sameOrigin(headers: Headers): boolean {
-  if (headers.get('Sec-Fetch-Site') !== 'same-origin') return false;
-  const origin = headers.get('Origin');
-  return origin !== null && ORIGIN.test(origin) && sessionRouteOrigins().has(origin);
-}
 
 async function limitRoute(
   route: Pick<CapturedRoute<never>, 'name' | 'basis' | 'subject' | 'rateLimit'>,
@@ -98,7 +90,7 @@ async function authorizeRoute<Input>(
 > {
   let actor: RefusalActor | null = null;
   try {
-    if (!sameOrigin(headers)) return { failure: actionFailure('FORBIDDEN'), actor };
+    if (sessionWriteOriginRefusal(headers)) return { failure: actionFailure('FORBIDDEN'), actor };
     const limited = await limitRoute(route, headers);
     assertPristineObjectPrototype();
     if (limited) return { failure: limited, actor };

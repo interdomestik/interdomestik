@@ -1,3 +1,4 @@
+import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
@@ -22,12 +23,11 @@ vi.mock('./_core', () => ({
 function request(body?: string, headers: HeadersInit = {}): NextRequest {
   return new NextRequest('http://localhost:3000/api/privacy/data-deletion', {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
+    headers: sameOriginWriteHeaders('application/json', {
       'user-agent': ' privacy-agent ',
       'x-forwarded-for': ' 203.0.113.10, 198.51.100.7 ',
       ...headers,
-    },
+    }),
     body,
   });
 }
@@ -42,6 +42,37 @@ describe('POST /api/privacy/data-deletion', () => {
       status: 202,
       body: { success: true, requestId: 'req-1', alreadyPending: false },
     });
+  });
+
+  testWriteRefusals({
+    route: '/api/privacy/data-deletion',
+    handle: POST,
+    effects: [hoisted.getSession, hoisted.requestDataDeletionCore],
+  });
+
+  it.each([null, new Blob()])('accepts an empty request without a media type', async body => {
+    const req = new NextRequest('http://localhost:3000/api/privacy/data-deletion', {
+      method: 'POST',
+      headers: sameOriginWriteHeaders(),
+      body,
+    });
+    const response = await POST(req);
+    expect(response.status).toBe(202);
+    expect(hoisted.requestDataDeletionCore).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: undefined })
+    );
+  });
+
+  it('refuses a bodyless request without Origin before session lookup', async () => {
+    const headers = sameOriginWriteHeaders();
+    headers.delete('Origin');
+    const req = new NextRequest('http://localhost:3000/api/privacy/data-deletion', {
+      method: 'POST',
+      headers,
+    });
+    expect((await POST(req)).status).toBe(403);
+    expect(hoisted.getSession).not.toHaveBeenCalled();
+    expect(hoisted.requestDataDeletionCore).not.toHaveBeenCalled();
   });
 
   it('returns 401 before body parsing when unauthenticated', async () => {

@@ -109,8 +109,8 @@ export function unwrap(node) {
 }
 
 const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx', ''];
-function firstExisting(root, base) {
-  for (const ext of EXTENSIONS) {
+function firstExisting(root, base, extensions) {
+  for (const ext of extensions) {
     const rel = path.posix.normalize(base + ext);
     const abs = path.join(root, rel);
     if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return rel;
@@ -120,10 +120,11 @@ function firstExisting(root, base) {
 
 // Resolves a module specifier to a repo-relative source path: relative, `@/` (apps/web/src) and
 // `@interdomestik/<pkg>[/sub]` through the package's `exports`. Anything else is external (null).
-export function resolveModule(root, fromRel, specifier) {
+export function resolveModule(root, fromRel, specifier, extensions = EXTENSIONS) {
   if (specifier.startsWith('.'))
-    return firstExisting(root, path.posix.join(path.posix.dirname(fromRel), specifier));
-  if (specifier.startsWith('@/')) return firstExisting(root, `apps/web/src/${specifier.slice(2)}`);
+    return firstExisting(root, path.posix.join(path.posix.dirname(fromRel), specifier), extensions);
+  if (specifier.startsWith('@/'))
+    return firstExisting(root, `apps/web/src/${specifier.slice(2)}`, extensions);
   const match = /^@interdomestik\/([^/]+)(\/.*)?$/u.exec(specifier);
   if (!match) return null;
   const pkgJson = path.join(root, 'packages', match[1], 'package.json');
@@ -134,7 +135,8 @@ export function resolveModule(root, fromRel, specifier) {
   if (typeof target !== 'string') return null;
   return firstExisting(
     root,
-    path.posix.join('packages', match[1], target.replace(/\.(ts|tsx|js)$/u, ''))
+    path.posix.join('packages', match[1], target.replace(/\.(ts|tsx|js)$/u, '')),
+    extensions
   );
 }
 
