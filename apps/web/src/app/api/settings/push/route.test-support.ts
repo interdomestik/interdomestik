@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 const hoistedMocks = vi.hoisted(() => ({
   getSession: vi.fn(),
+  enforceRateLimit: vi.fn().mockResolvedValue(null),
   headers: vi.fn(),
   logAuditEvent: vi.fn().mockResolvedValue(undefined),
   eq: vi.fn((field: unknown, value: unknown) => ({ type: 'eq', field, value })),
@@ -20,7 +21,7 @@ vi.mock('@/lib/audit', () => ({
   logAuditEvent: hoistedMocks.logAuditEvent,
 }));
 vi.mock('@/lib/rate-limit', () => ({
-  enforceRateLimit: vi.fn().mockResolvedValue(null),
+  enforceRateLimit: hoistedMocks.enforceRateLimit,
 }));
 const mockSelectChain = {
   from: vi.fn().mockReturnThis(),

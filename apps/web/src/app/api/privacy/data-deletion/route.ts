@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { getClientMetadata, safeJson } from '@/app/api/request-guard';
 import { auth } from '@/lib/auth';
+import { guardSessionWrite, requireRouteContentType } from '@/lib/safe-route.origins';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { MissingTenantError } from '@interdomestik/shared-auth';
@@ -17,18 +18,52 @@ const requestBodySchema = z.preprocess(
   z.object({ reason: z.string().nullable().optional() }).passthrough()
 );
 
+async function isUntypedBodyEmpty(request: Request): Promise<boolean> {
+  const { body } = request;
+  if (!body) return true;
+  if (request.bodyUsed || body.locked) return false;
+  const reader = body.getReader();
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return true;
+      if (chunk.value.byteLength > 0) return false;
+    }
+  } catch {
+    return false;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function POST(request: NextRequest) {
+  const refused = guardSessionWrite(request, '/api/privacy/data-deletion');
+  if (refused) return refused;
+
+  const hasContentType = request.headers.has('Content-Type');
+  const unsupportedMedia = requireRouteContentType(request, 'application/json');
+  if (hasContentType && unsupportedMedia) return unsupportedMedia;
+
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 
-  const parsed = await safeJson(request, requestBodySchema, {
-    allowEmptyBody: true,
-    emptyBody: {},
-    invalidJsonData: {},
-  });
-  if (!parsed.ok) return parsed.response;
+  let reason: string | null | undefined;
+  if (hasContentType) {
+    const parsed = await safeJson(request, requestBodySchema, {
+      allowEmptyBody: true,
+      emptyBody: {},
+      invalidJsonData: {},
+    });
+    if (!parsed.ok) return parsed.response;
+    reason = parsed.data.reason;
+  } else if (unsupportedMedia && !(await isUntypedBodyEmpty(request))) {
+    return unsupportedMedia;
+  }
 
   const clientMetadata = getClientMetadata(request.headers);
   const user = session.user as {
@@ -48,7 +83,7 @@ export async function POST(request: NextRequest) {
     userId: user.id || '',
     authority,
     actorRole: user.role ?? null,
-    reason: parsed.data.reason,
+    reason,
     ipAddress: clientMetadata.ipAddress,
     userAgent: clientMetadata.userAgent,
   });
