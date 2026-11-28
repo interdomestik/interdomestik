@@ -1,6 +1,6 @@
 import { sessionRouteOrigins } from '@/lib/safe-route.origins';
 import { NextRequest } from 'next/server';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 
 export const MULTIPART = 'multipart/form-data; boundary=fixture';
 
@@ -44,13 +44,18 @@ export function testWriteRefusals({
     ['conflicting Content-Type values', null],
     ['missing Content-Type with a body', null],
   ] as const)('refuses %s without parsing or write effects', async (input, reason) => {
+    onTestFinished(() => vi.unstubAllEnvs());
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('VERCEL', undefined);
+    vi.stubEnv('VERCEL_URL', undefined);
+    vi.stubEnv('BETTER_AUTH_URL', 'https://app.example.test');
+    vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', undefined);
+    vi.stubEnv('INTERDOMESTIK_AUTOMATED', undefined);
+    vi.stubEnv('PLAYWRIGHT', undefined);
+
     const headers = sameOriginWriteHeaders(contentType);
     const origin = trustedOrigin();
-    if (input === 'sibling origin') {
-      const sibling = new URL(origin);
-      sibling.hostname = `sibling.${sibling.hostname}`;
-      headers.set('Origin', sibling.origin);
-    }
+    if (input === 'sibling origin') headers.set('Origin', 'https://sibling.example.test');
     if (input === 'missing Origin') headers.delete('Origin');
     if (input === 'null Origin') headers.set('Origin', 'null');
     if (input === 'same-site fetch metadata') headers.set('Sec-Fetch-Site', 'same-site');
