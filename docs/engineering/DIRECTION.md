@@ -391,6 +391,10 @@ The same three tests are the detection of suspension trigger (c) (part 6.4): a m
 
 **The order, as you decided it on 2026-11-16.** Build the new pilot screens new: they have no predecessor. Rebuild the member's screens next, because members see them from the first day. Let staff and administrator screens follow during phase 1. The pilot does not wait for the full rebuild: its three success criteria do not depend on the visual design, and real personal data makes correctness the first need. The cost of this order is a mixed interface for staff during phase 1.
 
+#### WP-19 — The one entry door: the new production opens on `ida.*`
+
+**Superseded history.** The 2026-11-28 decision below supersedes the `ida.*` opening host.
+
 #### WP-19 — The one entry door
 
 | | |
