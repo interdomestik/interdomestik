@@ -29,7 +29,7 @@ const TESTS = [
   'migration-ledger-inspection.support.ts', 'migration-execution-kernel.test.ts', 'migration-frozen-corpus.support.ts',
   'migration-execution-faults.test.ts', 'migration-execution.support.ts',
   'migration-execution-boundary.test.ts',
-  'migration-ledger-lock-order.test.ts',
+  'migration-ledger-lock-order.test.ts', 'migration-plan-harness.support.ts',
 ] as const;
 
 test('plan authority is private, redacted and rejects lookalikes', async () => {
@@ -82,7 +82,7 @@ test('imports, consumers, unsafe sink and package exports keep the boundary clos
       }
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const module = node.moduleSpecifier.text;
-        const fixture = /migration-(?:ledger-inspection|execution)\.support\.ts$/.test(path);
+        const fixture = /migration-(?:ledger-inspection|plan-harness)\.support\.ts$/.test(path);
         const boundary = path.endsWith('migration-execution-boundary.test.ts');
         const permittedPostgres =
           module === 'postgres' && (node.importClause?.isTypeOnly || fixture || boundary);
@@ -110,9 +110,8 @@ test('imports, consumers, unsafe sink and package exports keep the boundary clos
     join(ROOT, 'src', 'migration-ledger-inspection.ts'),
     join(ROOT, 'src', 'migration-execution-plan.ts'),
     join(ROOT, 'test', 'migration-callback-boundary.test.ts'),
-    join(ROOT, 'test', 'migration-ledger-inspection.support.ts'),
     join(ROOT, 'test', 'migration-frozen-corpus.support.ts'),
-    join(ROOT, 'test', 'migration-execution.support.ts'),
+    join(ROOT, 'test', 'migration-plan-harness.support.ts'),
   ]);
   assert.deepEqual(consumers.get('readMigrationCorpusState'), [
     join(ROOT, 'src', 'migration-callback-plan.ts'),
@@ -136,7 +135,7 @@ test('all exact files retain their accepted physical ceilings', async () => {
   // prettier-ignore
   const ceilings = [
     125, 80, 149, 149, 125, 125, 110, 125, 149, 149, 149, 149, 149, 149,
-    149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149,
+    149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149,
   ];
   const files = [...PRODUCTION, ...TESTS];
   for (let index = 0; index < files.length; index += 1) {

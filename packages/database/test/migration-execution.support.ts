@@ -1,12 +1,9 @@
-import assert from 'node:assert/strict';
-import postgres from 'postgres';
-import { frozenMigrationModules } from './migration-frozen-corpus.support';
-import { authenticCorpus } from './migration-callback.support';
 import type {
   MigrationExecutionResult,
   MigrationExecutionSql,
 } from '../src/migration-execution-contracts';
-import { startAdminFixture, type FixtureReceipt } from './admin-connection-preflight.support';
+import type { FixtureReceipt } from './admin-connection-preflight.support';
+import { startFrozenMigrationPlanHarness } from './migration-plan-harness.support';
 export type MigrationExecutionHarness = Awaited<ReturnType<typeof startMigrationExecutionHarness>>;
 export type MigrationExecutionSetup = 'schema_absent' | 'table_absent' | 'table';
 export type MigrationRunOptions = Readonly<{
@@ -60,16 +57,7 @@ function instrument(
 }
 
 export async function startMigrationExecutionHarness() {
-  const modules = await frozenMigrationModules();
-  const plan = await modules.callback.buildCanonicalMigrationCallbackPlan(await authenticCorpus());
-  assert.equal(plan.ok, true);
-  if (!plan.ok) throw new Error('CANONICAL_CALLBACK_PLAN_UNAVAILABLE');
-  const capability = plan.capability;
-  const { readMigrationCallbackPlanState } = modules.callbackCapability;
-  const state = readMigrationCallbackPlanState(capability);
-  assert.ok(state);
-  const fixture = await startAdminFixture();
-  const setup = postgres(fixture.ownerEnv.DATABASE_URL, { max: 1, onnotice: () => {} });
+  const { modules, capability, state, fixture, setup } = await startFrozenMigrationPlanHarness();
   const owner = new URL(fixture.ownerEnv.DATABASE_URL).username;
   const nonowner = new URL(fixture.nonownerEnv.DATABASE_URL).username;
   const reset = async (kind: MigrationExecutionSetup): Promise<void> => {

@@ -88,5 +88,6 @@ export function assertMigrationPhysicalLines(path: string, bytes: Buffer, normal
 }
 
 export function frozenMigrationModules(): Promise<FrozenMigrationModules> {
-  return (fixture ??= prepareFrozenMigrationModules());
+  fixture ??= prepareFrozenMigrationModules();
+  return fixture;
 }
