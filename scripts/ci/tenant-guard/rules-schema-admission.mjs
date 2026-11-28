@@ -136,10 +136,7 @@ function schemaUseProblem(
   after,
   anchor,
   added,
-  accumulated,
-  role,
-  inventoryOf,
-  transition
+  { accumulated, role, inventoryOf, transition }
 ) {
   const reject = reason => `${role}: ${reason}`;
   const oldInventory = inventoryOf(before, accumulated ? 'anchor' : 'base');
@@ -161,7 +158,7 @@ function schemaUseProblem(
   return additions ? reject(additions) : null;
 }
 
-function compare(before, after, anchor, role, inventoryOf, record, rateBook, floor) {
+function compare(before, after, anchor, { role, inventoryOf, record, rateBook, floor }) {
   const accumulated = role !== 'candidate';
   const sequence = inboundSequenceProblem(before.transition, after.transition, accumulated);
   if (sequence) return `${role}: ${sequence}`;
@@ -174,28 +171,20 @@ function compare(before, after, anchor, role, inventoryOf, record, rateBook, flo
     const historical = appendedTargets(floor, after, true);
     if (historical.reason) return `${role}: ${historical.reason}`;
     const { checks } = rateBookTransition(null, 'inbound', true, rateBook);
-    const problem = schemaUseProblem(
-      floor,
-      after,
-      floor,
-      historical.added,
-      true,
+    const problem = schemaUseProblem(floor, after, floor, historical.added, {
+      accumulated: true,
       role,
       inventoryOf,
-      { checks }
-    );
+      transition: { checks },
+    });
     if (problem) return problem;
   }
-  return schemaUseProblem(
-    before,
-    after,
-    floor ?? anchor,
-    added,
+  return schemaUseProblem(before, after, floor ?? anchor, added, {
     accumulated,
     role,
     inventoryOf,
-    transition
-  );
+    transition,
+  });
 }
 
 function matchesPins({ walks }, pins) {
@@ -229,36 +218,42 @@ function checkoutProblem(candidate, scanGraph, sources) {
   return null;
 }
 
-export function proveSchemaAdmission(
+function prepareAdmissionImages(
   input,
   pins,
-  scanGraph,
-  sources,
-  record,
-  transitionRecord = RATE_BOOK_TRANSITION,
-  inboundRecord = INBOUND_TRANSITION,
-  settledRecord = SETTLED_IMAGE
+  {
+    transitionRecord = RATE_BOOK_TRANSITION,
+    inboundRecord = INBOUND_TRANSITION,
+    settledRecord = SETTLED_IMAGE,
+  }
 ) {
+  const rateBook = parseRateBookTransition(transitionRecord);
+  if (rateBook.reason) return rateBook;
+  const inbound = parseInboundTransition(inboundRecord);
+  if (inbound.reason) return inbound;
+  const anchor = image(input?.anchor, 'anchor');
+  if (anchor.reason) return anchor;
+  if (!matchesPins(anchor, pins)) return { reason: 'anchor: v2 kernel digest mismatch' };
+  const settled = schemaTransitionImage(anchor, rateBook, inbound) === 'inbound';
+  const floor = settled ? settledFloor(anchor, input?.floor, settledRecord) : null;
+  if (floor?.reason) return floor;
+  const base = image(input?.base, 'base');
+  if (base.reason) return base;
+  const candidate = image(input?.candidate, 'candidate');
+  if (candidate.reason) return candidate;
+  for (const tree of [base, candidate])
+    tree.transition = settled ? null : schemaTransitionImage(tree, rateBook, inbound);
+  return { anchor, floor, base, candidate, rateBook, settled };
+}
+
+export function proveSchemaAdmission(input, pins, scanGraph, sources, record, options = {}) {
   const fail = reason => ({ version: 2, ok: false, reason });
   if (input?.reason) return fail(input.reason);
   const recordProblem = resolverRecordProblem(record);
   if (recordProblem) return fail(recordProblem);
-  const rateBook = parseRateBookTransition(transitionRecord);
-  if (rateBook.reason) return fail(rateBook.reason);
-  const inbound = parseInboundTransition(inboundRecord);
-  if (inbound.reason) return fail(inbound.reason);
-  const anchor = image(input?.anchor, 'anchor');
-  if (anchor.reason) return fail(anchor.reason);
-  if (!matchesPins(anchor, pins)) return fail('anchor: v2 kernel digest mismatch');
-  const settled = schemaTransitionImage(anchor, rateBook, inbound) === 'inbound';
-  const floor = settled ? settledFloor(anchor, input?.floor, settledRecord) : null;
-  if (floor?.reason) return fail(floor.reason);
-  const base = image(input?.base, 'base');
-  if (base.reason) return fail(base.reason);
-  const candidate = image(input?.candidate, 'candidate');
-  if (candidate.reason) return fail(candidate.reason);
-  for (const tree of [base, candidate])
-    tree.transition = settled ? null : schemaTransitionImage(tree, rateBook, inbound);
+  const images = prepareAdmissionImages(input, pins, options);
+  if (images.reason) return fail(images.reason);
+  const { anchor, floor, base, candidate, rateBook, settled } = images;
   const inventories = new Map();
   const inventoryOf = (tree, role) => {
     if (!inventories.has(tree.allSources))
@@ -268,11 +263,12 @@ export function proveSchemaAdmission(
       ? { reason: inventory.reason.replace(/^inventory:/u, `${role}:`) }
       : inventory;
   };
+  const comparison = { inventoryOf, record, rateBook, floor };
   const reason =
-    compare(anchor, base, anchor, 'base', inventoryOf, record, rateBook, floor) ??
-    compare(base, candidate, anchor, 'candidate', inventoryOf, record, rateBook, floor) ??
+    compare(anchor, base, anchor, { ...comparison, role: 'base' }) ??
+    compare(base, candidate, anchor, { ...comparison, role: 'candidate' }) ??
     (rateBookTransition(null, base.transition, true, rateBook) &&
-      compare(anchor, candidate, anchor, 'next base', inventoryOf, record, rateBook, null)) ??
+      compare(anchor, candidate, anchor, { ...comparison, role: 'next base', floor: null })) ??
     checkoutProblem(candidate, scanGraph, sources);
   if (reason) return fail(reason);
   const storageReceiptBase =

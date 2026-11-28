@@ -44,9 +44,7 @@ function proof(
     candidate.graph,
     candidate.sources,
     undefined,
-    undefined,
-    undefined,
-    record
+    { settledRecord: record }
   );
 }
 

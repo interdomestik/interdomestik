@@ -61,7 +61,7 @@ function prove(base, candidate, { checkout = candidate, transitionRecord } = {})
     checkout.graph,
     checkout.sources,
     undefined,
-    transitionRecord
+    { transitionRecord }
   );
 }
 

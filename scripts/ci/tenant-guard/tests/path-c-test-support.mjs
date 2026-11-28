@@ -130,8 +130,7 @@ export function prove(base, candidate, { checkout = candidate, inboundRecord } =
     checkout.graph,
     checkout.sources,
     undefined,
-    undefined,
-    inboundRecord
+    { inboundRecord }
   );
 }
 
