@@ -14,14 +14,16 @@ function grantToIndex(tokens: string[], grantIndex: number): number {
   return index;
 }
 
-function directlyGrantsToRuntime(sql: string): boolean {
-  // Keep quoted names intact so commas and keywords within them cannot split a grantee list.
-  const tokens = [
+function tokenizeSql(sql: string): string[] {
+  // Keep quoted identifiers and literals intact, and discard comments.
+  return [
     ...sql.matchAll(
-      /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|("(?:[^"]|"")*"|[\w$\u0080-\u{10ffff}]+|[,;])/gu
+      /--[^\r\n]*|\/\*[\s\S]*?\*\/|('(?:[^']|'')*'|"(?:[^"]|"")*"|[\w$\u0080-\u{10ffff}]+|[,;])/gu
     ),
   ].flatMap(([, token]) => (token ? [token] : []));
+}
 
+function directlyGrantsToRuntime(tokens: string[]): boolean {
   for (let index = 0; index < tokens.length; index++) {
     if (tokens[index].toLowerCase() !== 'grant') continue;
     index = grantToIndex(tokens, index);
@@ -36,12 +38,25 @@ function directlyGrantsToRuntime(sql: string): boolean {
   return false;
 }
 
+function fixedExecuteGrantsToRuntime(tokens: string[]): boolean {
+  return tokens.some((token, index) => {
+    const literal = tokens[index + 1];
+    if (token.toLowerCase() !== 'execute' || !literal?.startsWith("'")) return false;
+    const command = literal.slice(1, -1).replaceAll("''", "'");
+    return directlyGrantsToRuntime(tokenizeSql(command));
+  });
+}
+
 export function checkRuntimeGrantInventory(sql: string, tag: string): boolean {
   const replacement = sql.match(
     /CREATE OR REPLACE FUNCTION public\.interdomestik_apply_runtime_grants\([\s\S]+?AS (\$\w*\$)[\s\S]+?\1;/iu
   );
   const outside = replacement ? sql.replace(replacement[0], '') : sql;
-  assert.ok(!directlyGrantsToRuntime(outside), `${tag}: direct grant to ${runtimeRole}`);
+  const tokens = tokenizeSql(outside);
+  assert.ok(
+    !directlyGrantsToRuntime(tokens) && !fixedExecuteGrantsToRuntime(tokens),
+    `${tag}: direct grant to ${runtimeRole}`
+  );
   const reapplies =
     /PERFORM public\.interdomestik_apply_runtime_grants\('interdomestik_runtime_rls'\)/iu.test(
       outside

@@ -159,6 +159,30 @@ test('the grant inventory rejects the runtime role in every grantee position', (
   }
 });
 
+test('the grant inventory rejects fixed EXECUTE grants and ignores diagnostic text', () => {
+  const grantees = [
+    'interdomestik_runtime_rls, reader',
+    `"O'Reilly, analyst", "interdomestik_runtime_rls", writer`,
+    'reader, writer, interdomestik_runtime_rls',
+  ];
+  for (const roles of grantees) {
+    const command = `GRANT SELECT ON public.referrals TO ${roles}`;
+    const sql = `DO $$ BEGIN EXECUTE '${command.replaceAll("'", "''")}'; END; $$;`;
+    assert.throws(() => checkRuntimeGrantInventory(sql, '0117'), {
+      message: '0117: direct grant to interdomestik_runtime_rls',
+    });
+  }
+
+  const diagnostic = `DO $$ BEGIN
+    RAISE NOTICE 'EXECUTE ''GRANT SELECT ON public.referrals TO interdomestik_runtime_rls''';
+    -- EXECUTE 'GRANT SELECT ON public.referrals TO interdomestik_runtime_rls';
+    /* EXECUTE 'GRANT SELECT ON public.referrals TO interdomestik_runtime_rls'; */
+    EXECUTE 'SELECT ''GRANT SELECT ON public.referrals TO interdomestik_runtime_rls''';
+    EXECUTE 'GRANT SELECT ON public.referrals TO reader, "INTERDOMESTIK_RUNTIME_RLS", writer';
+  END; $$;`;
+  assert.equal(checkRuntimeGrantInventory(diagnostic, '0117'), false);
+});
+
 test('the grant inventory rejects a stray grant alongside a registered replacement', () => {
   const sql = `${migration(registeredRuntimeGrantsTag)}\nGRANT SELECT ON public.referrals TO reader, "interdomestik_runtime_rls";`;
   assert.throws(() => checkRuntimeGrantInventory(sql, registeredRuntimeGrantsTag), {
