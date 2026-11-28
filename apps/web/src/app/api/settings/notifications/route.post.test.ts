@@ -1,4 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -32,6 +33,7 @@ function signInTenantMember(): void {
 function rawPostRequest(body: unknown): Request {
   return new Request('http://localhost:3000/api/settings/notifications', {
     method: 'POST',
+    headers: sameOriginWriteHeaders('application/json'),
     body: JSON.stringify(body),
   });
 }
@@ -54,6 +56,12 @@ async function postSilencingErrors(): Promise<{ response: Response; data: unknow
 }
 
 describe('POST /api/settings/notifications', () => {
+  testWriteRefusals({
+    route: '/api/settings/notifications',
+    handle: POST,
+    effects: [hoistedMocks.getSession, hoistedMocks.enforceRateLimit, mockWithTenantContext],
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSelectChain.from.mockReturnThis();
@@ -158,6 +166,7 @@ describe('POST /api/settings/notifications', () => {
     const { response, data } = await postAndRead(
       new Request('http://localhost:3000/api/settings/notifications', {
         method: 'POST',
+        headers: sameOriginWriteHeaders('application/json'),
         body: 'invalid json',
       })
     );

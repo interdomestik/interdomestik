@@ -1162,8 +1162,8 @@
   },
   "app/api/ai/reviews/[id]/route.ts#POST": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/app/api/ai/reviews/[id]/route.ts:40",
-    "proof": "d58385b55023"
+    "evidence": "apps/web/src/app/api/ai/reviews/[id]/route.ts:44",
+    "proof": "83e361e922c5"
   },
   "app/api/ai/runs/[id]/route.ts#GET": {
     "disposition": "checked",
@@ -1504,7 +1504,7 @@
   "app/api/privacy/data-deletion/route.ts#POST": {
     "disposition": "exempt",
     "reason": "Legacy data-subject right before acceptance",
-    "evidence": "apps/web/src/app/api/privacy/data-deletion/route.ts:20"
+    "evidence": "apps/web/src/app/api/privacy/data-deletion/route.ts:42"
   },
   "app/api/public/nps/route.ts#GET": {
     "disposition": "exempt",
@@ -1575,7 +1575,7 @@
   "app/api/share-pack/route.ts#GET": {
     "disposition": "exempt",
     "reason": "Public recipient access via the independently verified share-pack capability",
-    "evidence": "apps/web/src/app/api/share-pack/route.ts:92"
+    "evidence": "apps/web/src/app/api/share-pack/route.ts:104"
   },
   "app/api/share-pack/route.ts#POST": {
     "disposition": "checked",

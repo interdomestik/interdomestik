@@ -1,4 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import {
   hoistedMocks,
   mockDeleteChain,
@@ -18,6 +19,7 @@ function authenticatedSession(tenantId: string | null = 'tenant_mk') {
 function deleteRequest(body: unknown = validDeleteBody): Request {
   return new Request('http://localhost:3000/api/settings/push', {
     method: 'DELETE',
+    headers: sameOriginWriteHeaders('application/json'),
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 }
@@ -32,6 +34,13 @@ async function expectJsonResponse(
 }
 
 describe('DELETE /api/settings/push', () => {
+  testWriteRefusals({
+    route: '/api/settings/push',
+    method: 'DELETE',
+    handle: DELETE,
+    effects: [hoistedMocks.getSession, hoistedMocks.enforceRateLimit, mockWithTenantContext],
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockDeleteChain.where.mockResolvedValue(undefined);
