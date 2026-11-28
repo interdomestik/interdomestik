@@ -3,6 +3,7 @@
 import ts from 'typescript';
 import { FLOOR_PINS, LEGACY } from './manifest.mjs';
 import { hasParallelTarget } from './modules.mjs';
+import { byCodeUnit } from './rules-digest.mjs';
 import { schemaDestructuringExports } from './rules-schema-destructuring.mjs';
 import { resolverComparison, resolverRecordProblem } from './rules-resolver-state.mjs';
 import { forwardInventory } from './rules-schema-public.mjs';
@@ -212,7 +213,9 @@ function settledFloor(anchor, input, record) {
   if (floor.reason) return floor;
   if (!matchesPins(floor, FLOOR_PINS)) return { reason: 'floor: v2 kernel digest mismatch' };
   if ([...floor.reachable].some(file => !anchor.reachable.has(file))) return invalid;
-  const admitted = [...anchor.reachable].filter(file => !floor.reachable.has(file)).sort();
+  const admitted = [...anchor.reachable]
+    .filter(file => !floor.reachable.has(file))
+    .sort(byCodeUnit);
   return same(admitted, settled.admitted) ? floor : invalid;
 }
 

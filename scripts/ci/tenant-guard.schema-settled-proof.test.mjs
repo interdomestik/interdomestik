@@ -7,6 +7,7 @@ import {
   KERNEL_ANCHOR,
   LEGACY_PINS,
 } from './tenant-guard/manifest.mjs';
+import { byCodeUnit } from './tenant-guard/rules-digest.mjs';
 import { kernelAnchorPins, proveSchemaAdmission } from './tenant-guard/rules-schema-admission.mjs';
 import { comparePublicExports, forwardInventory } from './tenant-guard/rules-schema-public.mjs';
 import { kernelWalk } from './tenant-guard/rules-trust.mjs';
@@ -229,8 +230,8 @@ for (const [label, record] of [
   ['unsorted', withPaths([...admitted].reverse())],
   ['duplicate', withPaths([admitted[0], ...admitted])],
   ['omission', withPaths(admitted.slice(1))],
-  ['overlap', withPaths([...admitted, overlap].sort())],
-  ['equal-cardinality substitution', withPaths([...admitted.slice(1), overlap].sort())],
+  ['overlap', withPaths([...admitted, overlap].sort(byCodeUnit))],
+  ['equal-cardinality substitution', withPaths([...admitted.slice(1), overlap].sort(byCodeUnit))],
 ]) {
   test(`N13 rejects a ${label} settled record and ignores it on the historical path`, () => {
     refuses(proof(anchor, prior, { record }), 'anchor: invalid settled image record');
@@ -271,7 +272,7 @@ test('N15 the authenticated floor, anchor and workflow bind the exact partition'
     [...old].filter(file => !current.has(file)),
     []
   );
-  assert.deepEqual([...current].filter(file => !old.has(file)).sort(), admitted);
+  assert.deepEqual([...current].filter(file => !old.has(file)).sort(byCodeUnit), admitted);
   for (const file of [
     'packages/database/src/db.ts',
     'apps/web/src/lib/safe-action.owner-keys.ts',
