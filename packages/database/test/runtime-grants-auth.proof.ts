@@ -28,9 +28,10 @@ export async function proveAuthenticatedRuntimeEntries(
   const endpoint = 'https://example.test/runtime-identity';
   const title = 'Journal runtime authority probe';
   const fixturePrefix = 'file:///runtime-grants-auth-test/';
+  const authSessionUrl = `${fixturePrefix}auth-session.json`;
   const webSource = new URL('../../../apps/web/src/', import.meta.url);
   const shims: Record<string, string> = {
-    auth: `exports.auth = { api: { getSession: async () => (${JSON.stringify(session)}) } };`,
+    auth: "exports.auth = { api: { getSession: async () => (await import('./auth-session.json', { with: { type: 'json' } })).default } };",
     'next/headers': 'exports.headers = async () => new Headers();',
     'next/cache': 'exports.revalidatePath = () => {}; exports.revalidateTag = () => {};',
     'next/server':
@@ -47,6 +48,9 @@ export async function proveAuthenticatedRuntimeEntries(
   };
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
+      if (specifier === './auth-session.json' && context.parentURL === `${fixturePrefix}auth`) {
+        return { url: authSessionUrl, format: 'json', shortCircuit: true };
+      }
       let seam = specifier;
       if (
         specifier === '@/lib/auth' ||
@@ -64,6 +68,9 @@ export async function proveAuthenticatedRuntimeEntries(
       return nextResolve(specifier, context);
     },
     load(url, context, nextLoad) {
+      if (url === authSessionUrl) {
+        return { format: 'json', source: JSON.stringify(session), shortCircuit: true };
+      }
       return url.startsWith(fixturePrefix)
         ? { format: 'commonjs', source: shims[url.slice(fixturePrefix.length)], shortCircuit: true }
         : nextLoad(url, context);
