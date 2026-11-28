@@ -79,6 +79,33 @@ test('runtime relation FORCE RLS expectations match the journal', () => {
   assert.deepEqual(new Set([...list[1].matchAll(/'([^']+)'/gu)].map(match => match[1])), expected);
 });
 
+test('the release ACL evidence and final EXECUTE denial cover every 0114 ownership transfer', () => {
+  const transfers = [
+    ...migration('0114_wp12_1_inbound_documents').matchAll(
+      /ALTER FUNCTION (public\.\w+\([^)]*\))\s+OWNER TO (interdomestik_wp12_\w+);/gu
+    ),
+  ];
+  assert.equal(transfers.length, 7);
+  assert.equal(new Set(transfers.map(([, , owner]) => owner)).size, 2);
+  const protectedRoutines = transfers.map(([, signature]) => signature);
+  const denial = migration('0116_wp15_runtime_grants').match(
+    /unnest\(ARRAY\[([^\]]+)\]::regprocedure\[\] \|\| provision_function\) AS protected/u
+  );
+  assert.ok(denial);
+  const signatures = (source: string) =>
+    [...source.matchAll(/'(public\.[^']+\))'/gu)].map(([, signature]) => signature).sort();
+  assert.deepEqual(signatures(denial[1]), [...protectedRoutines].sort());
+  const evidence = readFileSync(new URL('../src/release-runtime-acl.ts', import.meta.url), 'utf8');
+  assert.deepEqual(
+    signatures(evidence),
+    [
+      ...runtimeGrantRoutines,
+      ...protectedRoutines,
+      'public.interdomestik_apply_runtime_grants(name)',
+    ].sort()
+  );
+});
+
 test('every replacement is registered and later migrations grant through that body', () => {
   const registered = [];
   for (const { idx, tag } of journal.entries) {

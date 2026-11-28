@@ -219,7 +219,7 @@ test('direct provisioning refuses drift before granting to a late role', async t
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 
-  await withMigrationOwner('late-unprovisioned', async sql => {
+  await withMigrationOwner('late-unprovisioned', async (sql, _admin, url, password) => {
     const readGrants = () => sql`
       select exists (select from pg_namespace n cross join lateral aclexplode(n.nspacl) a
           where n.nspname = 'public' and a.grantee = ${runtime}::regrole) as schema_grant,
@@ -259,8 +259,49 @@ test('direct provisioning refuses drift before granting to a late role', async t
         assert.deepEqual([...(await readGrants())], [...before]);
       });
     }
-    await provision(sql);
-    assertRuntimeAcl(await readRuntimeAcl(sql), runtime);
+    await sql`create schema b1_external`;
+    await sql`create table b1_external.tenant_rows (id integer)`;
+    await sql`grant usage on schema b1_external to ${sql(runtime)}`;
+    const aclBefore = await readRuntimeAcl(sql);
+    for (const privilege of ['SELECT (id)', 'INSERT']) {
+      await t.test(
+        `refuses pre-existing ${privilege} outside public without committing grants`,
+        async () => {
+          await sql.unsafe(`grant ${privilege} on b1_external.tenant_rows to ${runtime}`);
+          await assert.rejects(
+            provision(sql),
+            /Runtime grant target can bypass row security on: b1_external\.tenant_rows$/u
+          );
+          assert.deepEqual(await readRuntimeAcl(sql), aclBefore);
+          assert.deepEqual([...(await readGrants())], [...before]);
+          await sql.unsafe(`revoke ${privilege} on b1_external.tenant_rows from ${runtime}`);
+        }
+      );
+    }
+
+    await t.test('admits the enrolled marker and journal ledger reads', async () => {
+      await sql.begin(async tx => {
+        await tx`create schema runtime_attestation`;
+        await tx`create table runtime_attestation.backend_marker (
+          marker text primary key check (marker = 'b1-marker'))`;
+        await tx`insert into runtime_attestation.backend_marker values ('b1-marker')`;
+        await tx`grant usage on schema runtime_attestation, drizzle to ${tx(runtime)}`;
+        await tx`grant select on runtime_attestation.backend_marker, drizzle.__drizzle_migrations
+          to ${tx(runtime)}`;
+        await provision(tx);
+      });
+      assertRuntimeAcl(await readRuntimeAcl(sql), runtime);
+      await withDisposableClient(
+        credential(url, runtime, password),
+        { applicationName: 'runtime_grants_attestation_reader' },
+        async login => {
+          const [{ marker }] = await login`select marker from runtime_attestation.backend_marker`;
+          assert.equal(marker, 'b1-marker');
+          const [entry] = await login`select hash from drizzle.__drizzle_migrations limit 1`;
+          assert.ok(entry?.hash);
+        }
+      );
+    });
   });
 });
 

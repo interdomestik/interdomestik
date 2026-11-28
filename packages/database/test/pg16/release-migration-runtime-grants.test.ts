@@ -67,7 +67,7 @@ async function throughRateCheckContract(fixture: ReleaseFixture) {
 
 class RollbackAclProbe extends Error {}
 
-async function probePins(fixture: ReleaseFixture) {
+async function probePins(fixture: ReleaseFixture, verifyProtectedRoutinePin = false) {
   return fixture.withOwner(async owner => {
     let pins: { baseline: string; final: string } | undefined;
     await assert.rejects(
@@ -77,16 +77,34 @@ async function probePins(fixture: ReleaseFixture) {
           .flatMap(item => item.sql))
           await tx.unsafe(statement);
         await tx`set local search_path = pg_catalog, pg_temp`;
-        const inspect = async () =>
-          sha256(
+        if (verifyProtectedRoutinePin) await tx`create role b1_routine_acl_probe nologin`;
+        const inspect = async (sql: typeof tx) => {
+          const releaseSql = sql as unknown as MigrationExecutionSql;
+          return sha256(
             JSON.stringify({
-              posture: await inspectReleaseRuntime(tx),
-              acl: await inspectReleaseRuntimeAcl(tx),
+              posture: await inspectReleaseRuntime(releaseSql),
+              acl: await inspectReleaseRuntimeAcl(releaseSql),
             })
           );
-        const baseline = await inspect();
+        };
+        const probe = async () => {
+          const pin = await inspect(tx);
+          if (verifyProtectedRoutinePin) {
+            await assert.rejects(
+              tx.savepoint(async sp => {
+                await sp`grant execute on function public.claim_inbound_decision_actor_scope_guard_fn()
+                  to b1_routine_acl_probe`;
+                assert.notEqual(await inspect(sp), pin);
+                throw new RollbackAclProbe();
+              }),
+              RollbackAclProbe
+            );
+          }
+          return pin;
+        };
+        const baseline = await probe();
         for (const statement of fixture.journal.migrations[116].sql) await tx.unsafe(statement);
-        pins = { baseline, final: await inspect() };
+        pins = { baseline, final: await probe() };
         throw new RollbackAclProbe();
       }),
       RollbackAclProbe
@@ -358,6 +376,9 @@ test('PG16 CLI keeps the 0113 receipt recoverable until the 0116 ACL boundary co
         );
         // Authority must be checked at the new boundary before attesting the integrated suffix.
         assertRefusal(await fixture.run('expand'), 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED');
+        await t.test('a protected routine ACL change changes both release pins', async () => {
+          await probePins(fixture, true);
+        });
         await assertLedger(client, fixture.journal, throughContract);
       }
     );

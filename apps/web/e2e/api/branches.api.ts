@@ -1,5 +1,7 @@
-import { APIRequestContext, expect } from '@playwright/test';
+import { APIRequestContext, expect, test } from '@playwright/test';
 import { openGuardedClient } from '../../../../scripts/e2e-runtime-role.mjs';
+import { getTenantFromTestInfo } from '../fixtures/auth.project';
+import { getUserForTenant } from '../fixtures/auth-users';
 
 interface CreateBranchParams {
   name: string;
@@ -49,23 +51,37 @@ export class BranchesApi {
     expect(res.ok(), `Update Branch API failed: ${await res.text()}`).toBeTruthy();
   }
 
-  private async deleteFixtureBranch(code: string) {
-    const fixture = await openGuardedClient(
-      process.env.E2E_DATABASE_URL?.trim() || process.env.DATABASE_URL || '',
-      'playwright_branch_fixture'
-    );
+  private async deleteFixtureBranch(code: string, operation: 'delete' | 'cleanup') {
+    const { tenantId } = getUserForTenant('admin', getTenantFromTestInfo(test.info()));
+    if (!tenantId) throw new Error('Tenant ID not found for admin user');
+
+    const fixture: typeof import('@interdomestik/database/db').dbRls.$client =
+      await openGuardedClient(
+        process.env.E2E_DATABASE_URL?.trim() || process.env.DATABASE_URL || '',
+        'playwright_branch_fixture'
+      );
     try {
-      return (await fixture`delete from public.branches where code = ${code}`).count;
+      await fixture.begin(async tx => {
+        if (operation === 'cleanup') {
+          // Setup can run on a clean database. Lock any leftover row until it is deleted.
+          const [existing] = await tx`select 1 from public.branches
+            where tenant_id = ${tenantId} and code = ${code} for update`;
+          if (!existing) return;
+        }
+        const deleted = await tx`delete from public.branches
+          where tenant_id = ${tenantId} and code = ${code}`;
+        expect(deleted.count, `one fixture branch was deleted during ${operation}`).toBe(1);
+      });
     } finally {
       await fixture.end({ timeout: 5 });
     }
   }
 
   async deleteBranch(code: string) {
-    expect(await this.deleteFixtureBranch(code), 'one fixture branch was deleted').toBe(1);
+    await this.deleteFixtureBranch(code, 'delete');
   }
 
   async cleanup(code: string) {
-    await this.deleteFixtureBranch(code);
+    await this.deleteFixtureBranch(code, 'cleanup');
   }
 }

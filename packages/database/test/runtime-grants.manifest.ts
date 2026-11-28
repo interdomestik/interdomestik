@@ -89,7 +89,7 @@ export function assertRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: 
       .sort(),
     [...runtimeGrantRoutines].sort()
   );
-  assert.equal(acl.routines.length, runtimeGrantRoutines.length + 6);
+  assert.equal(acl.routines.length, runtimeGrantRoutines.length + 8);
   for (const routine of acl.routines) {
     if (routine.effectiveExecute) assert.equal(routine.prosecdef, false, routine.routine);
     assert.equal(routine.effectiveGrantOption, false, routine.routine);

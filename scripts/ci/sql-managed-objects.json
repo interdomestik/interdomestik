@@ -423,7 +423,7 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "e0970ce50450dc1ab5f5b318557997d6",
+      "value": "ce1e8cfe9de4cde42a167d0c4833aa83",
       "migration": "0116_wp15_runtime_grants"
     },
     {

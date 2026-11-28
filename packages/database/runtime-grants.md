@@ -242,12 +242,15 @@ Each routine below receives owner-issued EXECUTE without a grant option.
 | `claim_inbound_decision_visible(text, text, text, text, text, text, varchar, varchar)` | The restrictive decision `SELECT` policy calls it. The object-verification read policy reaches it through its decision subquery. `packages/database/drizzle/0114_wp12_1_inbound_documents.sql:250–298,730,745,780`                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `claim_inbound_decision_deadline(timestamptz)`                                         | Directly in both expiry expressions in `loadInboundUploadDecision` and nested in the publication guard. The verifier command also calls it under its dedicated owner. `packages/domain-claims/src/claims/inbound-upload.ts:239–248`, `packages/database/drizzle/0114_wp12_1_inbound_documents.sql:289–292,349–355,538–542,731,745,781`                                                                                                                                                                                                                                                                                                                               |
 
-The provisioning function and the five protected 0114 routines are denied to
-runtime: `record_claim_inbound_object_verification`,
+Runtime EXECUTE is denied on the provisioning function and all seven protected
+0114 routines. `interdomestik_wp12_guard` owns
 `claim_inbound_lock_staff_branch`, `claim_inbound_document_home_guard_fn`,
-`claim_inbound_staff_scope_guard_fn`, and `claim_inbound_owner_guard_fn`.
-The dedicated owners and verifier grants are recorded in
-`packages/database/drizzle/0114_wp12_1_inbound_documents.sql:719–768,819–824`.
+`claim_inbound_decision_actor_scope_guard_fn`, `claim_inbound_staff_scope_guard_fn`,
+`claim_inbound_owner_guard_fn`, and `claim_received_document_actor_scope_guard_fn`.
+`interdomestik_wp12_receipt_writer` owns `record_claim_inbound_object_verification`.
+The integrated suffix requires WP-15 release-runner admission for 0114's seven
+function ownership transfers to two roles.
+See `packages/database/drizzle/0114_wp12_1_inbound_documents.sql:867–874`.
 
 ## Restricted-login matrix
 
@@ -259,11 +262,12 @@ the scratch administration connection after each operation. It tests all four ro
 support locks. The legal-acceptance, delegated case access and authenticated
 entry-point proofs also run in the posture suite.
 
-The expected UNPROVEN list is empty. Static inspection counts 102 tenant-scoped
-relations with grants, including `claim_inbound_object_verifications` through
-its decision foreign key. `legal_document_versions`, `membership_sale_channels`
-and `membership_sale_kinds` are shared lookups. The membership ledger INSERT
-runs through the sale's invoker trigger, which creates the only charge allowed
-for that sale. Correspondence sets and membership sale claims use their
+The expected UNPROVEN count is 1/102. The sale's invoker trigger already creates
+the only charge allowed for the sale, leaving direct INSERT on
+`membership_ledger_entries` without a home-tenant control. Static inspection
+counts 102 tenant-scoped relations with grants, including
+`claim_inbound_object_verifications` through its decision foreign key.
+`legal_document_versions`, `membership_sale_channels` and `membership_sale_kinds`
+are shared lookups. Correspondence sets and membership sale claims use their
 required companion inserts in the same transaction. A fixture or proof
 failure prints the relation in UNPROVEN and fails its subtest.

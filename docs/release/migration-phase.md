@@ -123,6 +123,7 @@ On staging option 1, the owner calls the journaled provisioner after creating
 the runtime role in the same transaction.
 
 The release CLI rehearsal uses PostgreSQL 16. Release of the integrated suffix
-requires the release runner to admit the five dedicated function owners from 0114. PostgreSQL 17 production release also requires WP-15 runner admission.
+requires WP-15 release-runner admission for 0114's seven function ownership transfers to two roles.
+PostgreSQL 17 production release also requires WP-15 runner admission.
 The PostgreSQL 17 database proofs cover journal application and provisioning
 after role creation.

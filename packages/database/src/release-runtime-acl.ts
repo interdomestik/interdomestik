@@ -15,11 +15,14 @@ const routines = [
   'public.claim_inbound_decision_visible(text, text, text, text, text, text, varchar, varchar)',
   'public.claim_inbound_decision_deadline(timestamptz)',
   'public.interdomestik_apply_runtime_grants(name)',
-  'public.record_claim_inbound_object_verification(uuid, text, text, integer, text)',
+  // The seven ownership transfers in 0114, in migration order.
   'public.claim_inbound_lock_staff_branch(text, text)',
   'public.claim_inbound_document_home_guard_fn()',
+  'public.claim_inbound_decision_actor_scope_guard_fn()',
   'public.claim_inbound_staff_scope_guard_fn()',
   'public.claim_inbound_owner_guard_fn()',
+  'public.claim_received_document_actor_scope_guard_fn()',
+  'public.record_claim_inbound_object_verification(uuid, text, text, integer, text)',
 ];
 
 type AclEntry = { grantee: string; grantor: string; privilege: string; grantable: boolean };

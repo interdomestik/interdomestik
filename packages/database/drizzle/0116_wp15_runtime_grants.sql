@@ -259,21 +259,47 @@ BEGIN
   IF FOUND THEN
     RAISE EXCEPTION 'Runtime grant target can bypass row security on: %.%', routine.nspname, routine.proname;
   END IF;
-  IF EXISTS (
-    SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND c.relkind = 'v'
-      AND NOT 'security_invoker=true' = ANY(coalesce(c.reloptions, '{}'))
-      AND has_any_column_privilege(target_role.oid, c.oid, 'SELECT')
+  -- An invoker object can reach a relation even without schema USAGE. The final
+  -- ACL comparison covers public; apply the E2E bypass criteria outside public.
+  SELECT n.nspname, c.relname INTO mismatch
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast'
       AND NOT EXISTS (
         SELECT FROM pg_depend d JOIN pg_extension e ON e.oid = d.refobjid
         WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
-          AND e.extname || ':' || n.nspname || '.' || c.relname || ':' || md5(pg_get_viewdef(c.oid)) IN (
+          AND CASE WHEN c.relkind = 'v' THEN
+            e.extname || ':' || n.nspname || '.' || c.relname || ':' || md5(pg_get_viewdef(c.oid))
+          END IN (
             'pg_stat_statements:extensions.pg_stat_statements:661b00d2ddc8ad2a8196b0327b2f07da',
             'pg_stat_statements:extensions.pg_stat_statements_info:8f5de7048de1fca9f5a545d88d7c3968'
           )
       )
-  ) THEN
-    RAISE EXCEPTION 'Runtime grant target can bypass row security';
+      AND CASE WHEN n.nspname = 'public' THEN
+        c.relkind = 'v' AND NOT 'security_invoker=true' = ANY(coalesce(c.reloptions, '{}'))
+          AND has_any_column_privilege(target_role.oid, c.oid, 'SELECT')
+      ELSE
+        (c.relkind IN ('r', 'p') AND NOT c.relrowsecurity AND (
+          has_any_column_privilege(target_role.oid, c.oid, 'INSERT, UPDATE')
+          OR has_table_privilege(target_role.oid, c.oid, 'DELETE')
+          OR (has_any_column_privilege(target_role.oid, c.oid, 'SELECT') AND NOT (
+            c.relkind = 'r' AND (n.nspname, c.relname) IN (
+              ('runtime_attestation', 'backend_marker'), ('drizzle', '__drizzle_migrations')
+            )
+          ))
+        ))
+        OR (c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (
+          has_table_privilege(target_role.oid, c.oid, 'TRUNCATE, TRIGGER')
+          OR has_any_column_privilege(target_role.oid, c.oid, 'REFERENCES')
+        ))
+        OR (c.relkind = 'm' AND has_any_column_privilege(target_role.oid, c.oid, 'SELECT'))
+        OR (c.relkind IN ('v', 'f')
+          AND (c.relkind = 'f' OR NOT 'security_invoker=true' = ANY(coalesce(c.reloptions, '{}')))
+          AND (has_any_column_privilege(target_role.oid, c.oid, 'SELECT, INSERT, UPDATE')
+            OR has_table_privilege(target_role.oid, c.oid, 'DELETE')))
+      END
+    ORDER BY n.nspname, c.relname LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'Runtime grant target can bypass row security on: %.%', mismatch.nspname, mismatch.relname;
   END IF;
 
   IF has_function_privilege(target_role.oid, sale_function, 'EXECUTE WITH GRANT OPTION') THEN
@@ -696,12 +722,15 @@ BEGIN
     SELECT FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
     WHERE p.oid = sale_function AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'
   ) OR EXISTS (
+    -- The seven ownership transfers in 0114, in migration order.
     SELECT FROM unnest(ARRAY[
-      'public.record_claim_inbound_object_verification(uuid, text, text, integer, text)',
       'public.claim_inbound_lock_staff_branch(text, text)',
       'public.claim_inbound_document_home_guard_fn()',
+      'public.claim_inbound_decision_actor_scope_guard_fn()',
       'public.claim_inbound_staff_scope_guard_fn()',
-      'public.claim_inbound_owner_guard_fn()'
+      'public.claim_inbound_owner_guard_fn()',
+      'public.claim_received_document_actor_scope_guard_fn()',
+      'public.record_claim_inbound_object_verification(uuid, text, text, integer, text)'
     ]::regprocedure[] || provision_function) AS protected(routine_oid)
     WHERE has_function_privilege(target_role.oid, protected.routine_oid, 'EXECUTE')
   ) OR EXISTS (
