@@ -13,7 +13,7 @@ test.describe('Branch Management', () => {
     const branchName = `Test Branch ${testInfo.project.name} CRUD`;
     const branchCode = `TB-${testInfo.project.name}-CRUD`;
 
-    const screen = page.getByTestId('branches-screen');
+    const screen = page.getByTestId('role-shell').getByTestId('branches-screen');
     const card = screen.getByTestId(`branch-card-${branchCode}`);
     await gotoApp(page, routes.adminBranches(testInfo), testInfo);
     await expect(screen).toBeVisible();
