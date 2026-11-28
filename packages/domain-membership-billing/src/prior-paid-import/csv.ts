@@ -16,7 +16,8 @@ export type CsvCell = { value: string | null; nonblank: boolean };
 export function* physicalRecords(bytes: Uint8Array) {
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   let start = 0;
-  for (let line = 1; start < bytes.length; line += 1) {
+  let line = 1;
+  while (start < bytes.length) {
     const lf = bytes.indexOf(0x0a, start);
     const end = lf === -1 ? bytes.length : lf;
     const recordEnd = lf !== -1 && bytes[end - 1] === 0x0d ? end - 1 : end;
@@ -35,6 +36,7 @@ export function* physicalRecords(bytes: Uint8Array) {
       byteLength: record.byteLength,
     } as const;
     start = end + 1;
+    line += 1;
   }
 }
 
