@@ -1,7 +1,8 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
-import { openGuardedClient } from '../../../../scripts/e2e-runtime-role.mjs';
 import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { getUserForTenant } from '../fixtures/auth-users';
+
+const RUNTIME_ROLE_MODULE: string = '../../../../scripts/e2e-runtime-role.mjs';
 
 interface CreateBranchParams {
   name: string;
@@ -57,6 +58,10 @@ export class BranchesApi {
     const { tenantId } = getUserForTenant('admin', getTenantFromTestInfo(test.info()));
     if (!tenantId) throw new Error('Tenant ID not found for admin user');
 
+    // Playwright loads this helper as CommonJS; resolve the guarded client through native ESM.
+    const { openGuardedClient } = (await import(
+      RUNTIME_ROLE_MODULE
+    )) as typeof import('../../../../scripts/e2e-runtime-role.mjs');
     const fixture: typeof import('@interdomestik/database/db').dbRls.$client =
       await openGuardedClient(
         process.env.E2E_DATABASE_URL?.trim() || process.env.DATABASE_URL || '',
