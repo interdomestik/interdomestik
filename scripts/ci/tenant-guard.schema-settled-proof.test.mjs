@@ -141,10 +141,7 @@ test('N6 rejects forbidden builder syntax in an ordinary append', () => {
 test('N8 an edited inbound anchor with matching replacement pins stays historical', () => {
   const edited = edit(anchor, [[INBOUND, anchor.sources.get(INBOUND) + ' ']]);
   const options = { start: edited, pins: kernelAnchorPins(edited), record: null };
-  refuses(
-    proof(anchor, prior, options),
-    `base: changed kernel module ${INBOUND}`
-  );
+  refuses(proof(anchor, prior, options), `base: changed kernel module ${INBOUND}`);
   refuses(
     proof(edited, edit(prior, [[INBOUND, edited.sources.get(INBOUND)]]), options),
     'base: partial or changed inbound schema image'
