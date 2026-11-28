@@ -164,3 +164,111 @@ export function checkRuntimeGrantInventory(sql: string, path: string): boolean {
   inspectSql(sql, path, exception !== undefined);
   return false;
 }
+
+export const ordinary = (value: string) => `'${value.replaceAll("'", "''")}'`;
+export const wrapped = (command: string) => `DO $block$ BEGIN ${command}; END; $block$;`;
+export const runtimeGrant = 'GRANT SELECT ON public.referrals TO interdomestik_runtime_rls';
+
+const granteeLists = [
+  'interdomestik_runtime_rls, reader, writer',
+  'reader, INTERDOMESTIK_RUNTIME_RLS, writer',
+  'reader, writer, interdomestik_runtime_rls',
+  '"interdomestik_runtime_rls", reader, writer',
+  `"O'Reilly, analyst", /* next role */ GROUP "interdomestik_runtime_rls", writer`,
+  'reader, writer, "interdomestik_runtime_rls"',
+];
+
+export const unsupportedOperands = [
+  "E'SELECT 1'",
+  "e'SELECT 1'",
+  String.raw`E'\x47RANT SELECT ON public.referrals TO interdomestik_runtime_rls'`,
+  String.raw`e'GRANT SELECT ON public.referrals TO \x69nterdomestik_runtime_rls'`,
+  '$$SELECT 1$$',
+  '$command$SELECT $value$1;$value$$command$',
+  "'SELECT ' || '1'",
+  "('SELECT 1')",
+  "pg_catalog.format('SELECT %L', value)",
+  'command_text',
+  "'SELECT 1'::text",
+  "'SELECT '\n'1'",
+];
+
+const fixedSql = `SELECT 1; ${runtimeGrant};`;
+const command = `EXECUTE ${ordinary(fixedSql)};`;
+const body = `BEGIN ${command} END;`;
+export const nestedGrantBodies = [
+  `DO LANGUAGE plpgsql ${ordinary(body)};`,
+  `DO $outer$ BEGIN DO $inner$${body}$inner$; END; $outer$;`,
+  `CREATE OR REPLACE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $routine$${body}$routine$;`,
+  `CREATE PROCEDURE p() AS $routine$${body}$routine$ LANGUAGE plpgsql;`,
+  `DO $outer$ BEGIN RETURN QUERY EXECUTE ${ordinary(runtimeGrant)}; END; $outer$;`,
+];
+
+export const malformedBodies = [
+  "DO $outer$ BEGIN EXECUTE 'SELECT 1; END; $outer$;",
+  "DO $outer$ BEGIN EXECUTE E'no close; END; $outer$;",
+  'DO $outer$ BEGIN EXECUTE $inner$SELECT 1; END; $outer$;',
+  'SELECT $outer$unterminated$OUTER$;',
+  '/* outer /* inner */',
+  `DO LANGUAGE plpgsql 'BEGIN NULL; END;'\n${ordinary(body)};`,
+];
+
+let nested = runtimeGrant;
+for (let index = 0; index < 8; index++) nested = `DO $d${index}$ BEGIN ${nested}; END; $d${index}$`;
+export const deeplyNestedBody = nested;
+
+export const diagnosticSql = `DO $block$ BEGIN
+    RAISE NOTICE 'EXECUTE ''${runtimeGrant}''';
+    RAISE NOTICE $message$EXECUTE E'${runtimeGrant}';$message$;
+    -- EXECUTE '${runtimeGrant}';
+    /* outside /* EXECUTE format('something'); */ ${runtimeGrant}; */
+    EXECUTE /* comment /* nested */ */ ${ordinary(`SELECT '${runtimeGrant};', $text$${runtimeGrant};$text$`)};
+    EXECUTE 'GRANT SELECT ON public.referrals TO reader, "INTERDOMESTIK_RUNTIME_RLS", writer';
+    INSERT INTO public.referrals VALUES (1) ON CONFLICT DO NOTHING;
+  END; $block$;
+  SELECT $command$EXECUTE '${runtimeGrant}';$command$;
+  SELECT E'EXECUTE ${runtimeGrant};';
+  GRANT EXECUTE ON FUNCTION f() TO reader;
+  CREATE TRIGGER report AFTER INSERT ON a FOR EACH STATEMENT EXECUTE FUNCTION f();`;
+
+export function verifyLiteralMatrix(nextPath: string) {
+  const directGrant = `${nextPath}: direct grant to interdomestik_runtime_rls`;
+  const unsupportedExecute = `${nextPath}: EXECUTE requires one ordinary SQL string literal`;
+  const operands = [
+    ['ordinary', ordinary, directGrant],
+    ['escape E', (sql: string) => `E${ordinary(sql)}`, unsupportedExecute],
+    ['escape e', (sql: string) => `e${ordinary(sql)}`, unsupportedExecute],
+    ['untagged dollar', (sql: string) => `$$${sql}$$`, unsupportedExecute],
+    ['tagged dollar', (sql: string) => `$command$${sql}$command$`, unsupportedExecute],
+  ] as const;
+  for (const grantees of granteeLists) {
+    const sql = `GRANT SELECT ON public.referrals TO ${grantees}`;
+    assert.throws(() => checkRuntimeGrantInventory(`${sql};`, nextPath), { message: directGrant });
+    for (const [label, operand, message] of operands) {
+      assert.throws(
+        () => checkRuntimeGrantInventory(wrapped(`EXECUTE ${operand(sql)}`), nextPath),
+        { message },
+        `${label}: ${grantees}`
+      );
+    }
+  }
+}
+
+export function verifyRegisteredProvisioner(sql: string, registeredPath: string, nextPath: string) {
+  assert.equal(checkRuntimeGrantInventory(sql, registeredPath), true);
+  for (const addition of [runtimeGrant, wrapped(`EXECUTE ${ordinary(runtimeGrant)}`)]) {
+    assert.throws(
+      () => checkRuntimeGrantInventory(`${sql}\n${addition};`, registeredPath),
+      /registered provisioner bytes changed/u
+    );
+  }
+  assert.throws(() => checkRuntimeGrantInventory(sql, nextPath));
+  assert.throws(
+    () =>
+      checkRuntimeGrantInventory(
+        "SELECT public.interdomestik_apply_runtime_grants('interdomestik_runtime_rls');",
+        nextPath
+      ),
+    /unregistered runtime grant provisioner/u
+  );
+}
