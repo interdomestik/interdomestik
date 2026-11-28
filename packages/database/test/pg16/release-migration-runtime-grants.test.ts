@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import { inspectReleaseRuntimeAcl } from '../../src/release-runtime-acl';
+import { runtimeGrantsMigrationTags } from '../../src/release-runtime-grants-migrations';
 import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
 import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';

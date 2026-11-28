@@ -215,12 +215,14 @@ describe('subscription confirmation dispatch', () => {
     }));
     const membershipConfirmationDelivery = {
       claimExisting: vi.fn().mockResolvedValue({ kind: 'not_found' }),
-      claim: vi.fn(async ({ snapshot }) => ({
-        kind: 'claimed' as const,
-        deliveryId: 'delivery_123',
-        requiresEffects: true,
-        snapshot,
-      })),
+      claim: vi.fn(({ snapshot }) =>
+        Promise.resolve({
+          kind: 'claimed' as const,
+          deliveryId: 'delivery_123',
+          requiresEffects: true,
+          snapshot,
+        })
+      ),
       ready: vi.fn(),
       complete: vi.fn(),
       skip: vi.fn(),

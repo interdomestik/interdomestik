@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { handleE2EBranchOperation } from './_core';
 import { POST } from './route';
 
-vi.mock('next/navigation', async importOriginal => importOriginal());
+vi.mock('next/navigation', importOriginal => importOriginal());
 vi.mock('./_core', async importOriginal => {
   const core = await importOriginal<typeof import('./_core')>();
   return { ...core, handleE2EBranchOperation: vi.fn(core.handleE2EBranchOperation) };
