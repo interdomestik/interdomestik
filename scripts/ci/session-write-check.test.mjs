@@ -109,7 +109,10 @@ for (const [name, handler] of [
     const { exit, errors } = result(root);
     assert.equal(exit, 1);
     assert.equal(errors.length, 1);
-    assert.match(errors[0], /PATCH .*\/api\/fixture\/route\.ts has an unclassified handler export/u);
+    assert.match(
+      errors[0],
+      /PATCH .*\/api\/fixture\/route\.ts has an unclassified handler export/u
+    );
   });
 }
 
