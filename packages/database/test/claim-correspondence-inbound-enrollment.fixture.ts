@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
 
-import { enroll, enrolledCase, ownerA, setActor } from './claim-correspondence-inbound-pilot.fixture';
+import {
+  enroll,
+  enrolledCase,
+  ownerA,
+  setActor,
+} from './claim-correspondence-inbound-pilot.fixture';
 import { withInboundJournal114 } from './claim-correspondence-inbound-reservation.fixture';
 import {
   documentInput,

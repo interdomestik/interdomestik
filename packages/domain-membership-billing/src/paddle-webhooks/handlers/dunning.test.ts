@@ -73,14 +73,16 @@ describe('handleSubscriptionPastDue', () => {
       name: 'Member',
     });
     where.mockImplementation(({ conditions }) => ({
-      returning: async () =>
-        liveRow &&
-        conditions.every(
-          ({ left, right }: { left: keyof NonNullable<typeof liveRow>; right: string }) =>
-            liveRow[left] === right
-        )
-          ? [{ id: liveRow.id_col }]
-          : [],
+      returning: () =>
+        Promise.resolve(
+          liveRow &&
+            conditions.every(
+              ({ left, right }: { left: keyof NonNullable<typeof liveRow>; right: string }) =>
+                liveRow[left] === right
+            )
+            ? [{ id: liveRow.id_col }]
+            : []
+        ),
     }));
     const deps = { logAuditEvent: vi.fn(), sendPaymentFailedEmail: vi.fn() };
     await expect(handleSubscriptionPastDue(createPastDueSubscriptionEvent(), deps)).rejects.toThrow(
@@ -105,7 +107,7 @@ describe('handleSubscriptionPastDue', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValue({ id: 'sub_raced', tenantId: 'tenant_abc', userId: 'user_123' });
     const { mockWhere } = mockRacedSubscriptionInsert(hoisted);
-    mockWhere.mockReturnValue({ returning: async () => [] });
+    mockWhere.mockReturnValue({ returning: () => Promise.resolve([]) });
     const deps = { logAuditEvent: vi.fn(), sendPaymentFailedEmail: vi.fn() };
     await expect(handleSubscriptionPastDue(createPastDueSubscriptionEvent(), deps)).rejects.toThrow(
       RetryablePaddleWebhookError

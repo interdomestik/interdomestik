@@ -23,6 +23,7 @@ import {
   type Connection,
 } from './claim-correspondence.fixture';
 import { runSequentially } from './in-order';
+import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 
 export { proveEnrollmentSnapshot } from './claim-correspondence-inbound-enrollment.fixture';
 
