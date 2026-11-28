@@ -3,111 +3,153 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { git, tmp, writeFile } from './db-access-required-git.mjs';
-import { KERNEL_ANCHOR, LEGACY_PINS } from './tenant-guard/manifest.mjs';
+import { ADMISSION_FLOOR, FLOOR_PINS, KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
 import { TRUSTED } from './tenant-guard/trusted.mjs';
 import {
   adminRead,
   assertFailed,
   ATTACK,
   fixture,
+  HISTORICAL_RATE_BOOK_BASE,
+  HISTORICAL_RATE_BOOK_SOURCE,
   HISTORICAL_SCHEMA_BASE,
   openPullRequest,
   route,
   skip,
 } from './tenant-guard-s2-workflow-test-support.mjs';
 
-test(
-  'a clean candidate passes with the approved source against the pinned comparator',
-  { skip },
-  () => {
-    const pr = openPullRequest(repo =>
-      writeFile(repo, 'apps/web/src/lib/s2-benign.ts', ['export const benign = 1;'])
-    );
-    const result = route(pr);
-    assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
-    assert.match(
-      result.stdout,
-      new RegExp(`source=${fixture.main} tree=[0-9a-f]{40} role=approved-guard`, 'u')
-    );
-    assert.match(result.stdout, new RegExp(`trusted=${TRUSTED.commit} tree=${TRUSTED.tree}`, 'u'));
-    assert.match(result.stdout, /Protected tenant guard S2 passed .*files=\d+ .*violations=0/u);
-    assert.deepEqual(result.report.trusted, TRUSTED);
-    assert.deepEqual(result.report.identity, {
-      merge: { commit: pr.merge, tree: git(pr.ws, 'rev-parse', `${pr.merge}^{tree}`) },
-      base: { commit: pr.base, tree: git(pr.ws, 'rev-parse', `${pr.base}^{tree}`) },
-      anchor: KERNEL_ANCHOR,
-    });
-    assert.equal(result.report.schemaAdmission.version, 2);
-    assert.equal(result.report.schemaAdmission.ok, true);
-    assert.match(
-      result.stdout,
-      new RegExp(`anchor=${KERNEL_ANCHOR.commit} tree=${KERNEL_ANCHOR.tree}`, 'u')
-    );
-    // Nothing is written into the candidate workspace.
-    assert.equal(git(pr.ws, 'status', '--porcelain=v1', '--untracked-files=all'), '');
-  }
-);
-
-function appendFixtureTable(repo) {
+function appendFixtureTable(repo, previous = false) {
   const schema = 'packages/database/src/schema';
-  writeFile(repo, `${schema}/s2-admission-fixture.ts`, [
+  const name = previous ? 's2-prior-admission-fixture' : 's2-admission-fixture';
+  const binding = previous ? 's2PriorAdmissionFixture' : 's2AdmissionFixture';
+  writeFile(repo, `${schema}/${name}.ts`, [
     "import { pgTable, text } from 'drizzle-orm/pg-core';",
-    "export const s2AdmissionFixture = pgTable('s2_admission_fixture', " +
+    `export const ${binding} = pgTable('${name.replaceAll('-', '_')}', ` +
       "{ id: text('id').primaryKey() }).enableRLS();",
   ]);
-  fs.appendFileSync(
-    path.join(repo, `${schema}/index.ts`),
-    "export * from './s2-admission-fixture';\n"
+  fs.appendFileSync(path.join(repo, `${schema}/index.ts`), `export * from './${name}';\n`);
+}
+
+const priorAppend = { prior: repo => appendFixtureTable(repo, true) };
+
+test('N0 the settled S2 workflow admits the exact anchor tree', { skip }, () => {
+  const pr = openPullRequest(undefined, { base: KERNEL_ANCHOR.commit });
+  const result = route(pr);
+  assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
+  assert.equal(pr.base, KERNEL_ANCHOR.commit);
+  assert.equal(new Set([pr.merge, pr.base, pr.head]).size, 3);
+  assert.equal(git(pr.ws, 'show', '-s', '--format=%P', pr.merge), `${pr.base} ${pr.head}`);
+  assert.equal(git(pr.ws, 'rev-parse', `${pr.head}^{tree}`), KERNEL_ANCHOR.tree);
+  assert.deepEqual(result.report.identity, {
+    merge: { commit: pr.merge, tree: KERNEL_ANCHOR.tree },
+    base: KERNEL_ANCHOR,
+    anchor: KERNEL_ANCHOR,
+  });
+  assert.deepEqual(result.report.trusted, TRUSTED);
+  assert.deepEqual(result.report.schemaAdmission, {
+    version: 2,
+    ok: true,
+    reason: 'anchor and protected base verified',
+    storageReceiptBase: true,
+    storageReceiptCandidate: true,
+  });
+  assert.deepEqual(result.report.violations, []);
+  assert.equal(git(pr.ws, 'status', '--porcelain=v1', '--untracked-files=all'), '');
+});
+
+for (const [suffix, options] of [
+  ['', {}],
+  [' after a prior append', priorAppend],
+]) {
+  test(
+    `a clean candidate passes with the approved source against the pinned comparator${suffix}`,
+    { skip },
+    () => {
+      const pr = openPullRequest(
+        repo => writeFile(repo, 'apps/web/src/lib/s2-benign.ts', ['export const benign = 1;']),
+        options
+      );
+      const result = route(pr);
+      assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
+      const sourceTree = git(pr.ws, 'rev-parse', `${fixture.main}^{tree}`);
+      assert.match(
+        result.stdout,
+        new RegExp(`source=${fixture.main} tree=${sourceTree} role=approved-guard`, 'u')
+      );
+      assert.match(
+        result.stdout,
+        new RegExp(`trusted=${TRUSTED.commit} tree=${TRUSTED.tree}`, 'u')
+      );
+      assert.match(result.stdout, /Protected tenant guard S2 passed .*files=\d+ .*violations=0/u);
+      assert.deepEqual(result.report.trusted, TRUSTED);
+      assert.deepEqual(result.report.identity, {
+        merge: { commit: pr.merge, tree: git(pr.ws, 'rev-parse', `${pr.merge}^{tree}`) },
+        base: { commit: pr.base, tree: git(pr.ws, 'rev-parse', `${pr.base}^{tree}`) },
+        anchor: KERNEL_ANCHOR,
+      });
+      assert.equal(result.report.schemaAdmission.version, 2);
+      assert.equal(result.report.schemaAdmission.ok, true);
+      assert.match(
+        result.stdout,
+        new RegExp(`anchor=${KERNEL_ANCHOR.commit} tree=${KERNEL_ANCHOR.tree}`, 'u')
+      );
+      // Nothing is written into the candidate workspace.
+      assert.equal(git(pr.ws, 'status', '--porcelain=v1', '--untracked-files=all'), '');
+    }
+  );
+
+  test(`a changed outside-root loader blocks a table append${suffix}`, { skip }, () => {
+    const file = 'scripts/pilot/import-pilot-database.ts';
+    const result = route(
+      openPullRequest(repo => {
+        appendFixtureTable(repo);
+        fs.appendFileSync(path.join(repo, file), ' ');
+      }, options)
+    );
+    assertFailed(result, /protected report is not a passing scan/u);
+    assert.deepEqual(result.report.schemaAdmission, {
+      version: 2,
+      ok: false,
+      reason: `candidate: schema forward outside scan roots ${file}`,
+    });
+  });
+
+  test(
+    `an exact synthetic merge admits a new table after the settled anchor${suffix}`,
+    { skip },
+    () => {
+      const result = route(openPullRequest(appendFixtureTable, options));
+      assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
+      assert.equal(result.report.schemaAdmission.ok, true);
+      assert.deepEqual(result.report.violations, []);
+    }
   );
 }
 
-test('a changed outside-root loader blocks a table append', { skip }, () => {
-  const file = 'scripts/pilot/import-pilot-database.ts';
-  const result = route(
-    openPullRequest(repo => {
-      appendFixtureTable(repo);
-      fs.appendFileSync(path.join(repo, file), ' ');
-    })
-  );
-  assertFailed(result, /protected report is not a passing scan/u);
-  assert.deepEqual(result.report.schemaAdmission, {
-    version: 2,
-    ok: false,
-    // WP-12.1 puts the dark inbound schema image on the base, so any synthetic table append is
-    // refused first as a partial inbound image. The outside-root refusal is unreachable here until guard
-    // Option R, which must restore the original expectation: the candidate schema forward outside
-    // the scan roots for the changed pilot loader.
-    reason: 'candidate: partial or changed inbound schema image',
-  });
-});
-
 test('an exact synthetic merge admits a new table with the historical consumers', { skip }, () => {
   const pr = openPullRequest(appendFixtureTable, { base: HISTORICAL_SCHEMA_BASE });
-  const result = route(pr, { source: HISTORICAL_SCHEMA_BASE });
+  const result = route(pr, { source: HISTORICAL_SCHEMA_BASE, historical: true });
   assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
   assert.equal(result.report.schemaAdmission.ok, true);
-  assert.deepEqual(result.report.identity.anchor, KERNEL_ANCHOR);
+  assert.deepEqual(result.report.identity.anchor, ADMISSION_FLOOR);
   assert.equal(result.report.identity.base.commit, pr.base);
   assert.equal(result.report.identity.merge.commit, pr.merge);
-  assert.deepEqual(result.report.legacyDigests, Object.fromEntries(LEGACY_PINS));
+  assert.deepEqual(result.report.legacyDigests, Object.fromEntries(FLOOR_PINS));
   assert.notDeepEqual(result.report.legacyExactDigests, result.report.legacyDigests);
   assert.deepEqual(result.report.violations, []);
 });
 
 test(
-  'an exact synthetic merge refuses a new table after the rate-book transition',
+  'an exact synthetic merge refuses a new table after the historical rate-book transition',
   { skip },
   () => {
-    const result = route(openPullRequest(appendFixtureTable));
+    const pr = openPullRequest(appendFixtureTable, { base: HISTORICAL_RATE_BOOK_BASE });
+    const result = route(pr, { source: HISTORICAL_RATE_BOOK_SOURCE, historical: true });
     assertFailed(result, /protected report is not a passing scan/u);
     assert.deepEqual(result.report.schemaAdmission, {
       version: 2,
       ok: false,
-      // WP-12.1 puts the dark inbound schema image on the base, so any synthetic table append is
-      // refused first as a partial inbound image. The next-base refusal is unreachable here until guard
-      // Option R, which must restore the original expectation: the next base's changed kernel module,
-      // the exchange-rates schema.
-      reason: 'candidate: partial or changed inbound schema image',
+      reason: 'next base: changed kernel module packages/database/src/schema/exchange-rates.ts',
     });
   }
 );
@@ -177,7 +219,7 @@ test(
       );
       writeFile(repo, ATTACK, adminRead('db-alias'));
       fs.appendFileSync(path.join(repo, 'apps/web/next.config.mjs'), '\n// candidate edit\n');
-    });
+    }, priorAppend);
     const result = route(pr);
     assertFailed(result, /protected report is not a passing scan/u);
     assert.match(
@@ -188,5 +230,10 @@ test(
       result.stderr,
       /pin packages\/database\/src\/db\.ts:0 \[db\] .*candidate: resolver input changed apps\/web\/next\.config\.mjs/u
     );
+    assert.deepEqual(result.report.schemaAdmission, {
+      version: 2,
+      ok: false,
+      reason: 'candidate: resolver input changed apps/web/next.config.mjs',
+    });
   }
 );

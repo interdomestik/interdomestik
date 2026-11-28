@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { KERNEL_ANCHOR, LEGACY_PINS } from './tenant-guard/manifest.mjs';
+import { ADMISSION_FLOOR, FLOOR_PINS } from './tenant-guard/manifest.mjs';
 import { kernelAnchorPins, proveSchemaAdmission } from './tenant-guard/rules-schema-admission.mjs';
 import { RATE_BOOK_TRANSITION } from './tenant-guard/schema-rate-book-transition.mjs';
 import { gitIdentity, readSchemaTree, schemaTreeFromBlobs } from './tenant-guard/sources.mjs';
@@ -13,7 +13,7 @@ import './tenant-guard/tests/path-c-storage-scan.test.mjs';
 const ROOT = new URL('../../', import.meta.url);
 const SCHEMA = 'packages/database/src/schema';
 const FIXTURES = new URL('./tests/fixtures/wp07-rate-book/', import.meta.url);
-const anchor = readSchemaTree(ROOT, KERNEL_ANCHOR, 'anchor');
+const anchor = readSchemaTree(ROOT, ADMISSION_FLOOR, 'anchor');
 const predecessor = readSchemaTree(ROOT, gitIdentity(ROOT, '7a461f277'), 'base');
 const rateBookFiles = new Map(
   [
@@ -57,7 +57,7 @@ function appendTable(tree, physicalName) {
 function prove(base, candidate, { checkout = candidate, transitionRecord } = {}) {
   return proveSchemaAdmission(
     { anchor, base, candidate },
-    LEGACY_PINS,
+    FLOOR_PINS,
     checkout.graph,
     checkout.sources,
     undefined,
