@@ -4,15 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { assertTransactionalMigration } from '../src/release-migration-sql';
 import { pendingRuntimeGrantsBoundaries } from '../src/release-runtime-grants-expand';
-import {
-  assertKnownRuntimeGrantsPins,
-  runtimeGrantsMigrationTags,
-} from '../src/release-runtime-grants-migrations';
-import {
-  checkRuntimeGrantInventory,
-  keywordPlacements,
-  keywordWitnesses,
-} from './runtime-grants-inventory.fixture';
+import { assertKnownRuntimeGrantsPins } from '../src/release-runtime-grants-migrations';
+import { registerRuntimeGrantInventoryProofs } from './runtime-grants-inventory.fixture';
 import {
   compareCodeUnits,
   lockGuardRoutines,
@@ -135,61 +128,7 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
   );
 });
 
-const registeredRuntimeGrantsTag = '0116_wp15_runtime_grants';
-const migrationPath = (tag: string) => `packages/database/drizzle/${tag}.sql`;
-const registeredPath = migrationPath(registeredRuntimeGrantsTag);
-const nextPath = migrationPath('0117_inventory_fixture');
-const checkInventory = (sql: string) => checkRuntimeGrantInventory(Buffer.from(sql), nextPath);
-const unregisteredKeyword = /unregistered migration keyword/iu;
-
-for (const [name, keyword] of Object.entries(keywordWitnesses)) {
-  for (const [placement, wrap] of Object.entries(keywordPlacements)) {
-    test(`the grant inventory refuses ${name} in raw SQL (${placement})`, () => {
-      assert.throws(() => checkInventory(wrap(keyword)), unregisteredKeyword);
-    });
-  }
-}
-
-test('every journaled replacement is registered and post-0116 SQL passes the inventory', () => {
-  const initial = journal.entries.findIndex(({ tag }) => tag === registeredRuntimeGrantsTag);
-  assert.ok(initial >= 0);
-  const registered = journal.entries
-    .slice(initial)
-    .filter(({ tag }) => checkRuntimeGrantInventory(migrationBytes(tag), migrationPath(tag)))
-    .map(({ tag }) => tag);
-  assert.deepEqual(registered, [...runtimeGrantsMigrationTags]);
-});
-
-test('the grant inventory refuses a direct grant in an unregistered file or appended to 0116', () => {
-  const directGrant = 'GRANT SELECT ON public.referrals TO reader, "interdomestik_runtime_rls";';
-  assert.throws(() => checkInventory(directGrant), unregisteredKeyword);
-  const changed = Buffer.concat([
-    migrationBytes(registeredRuntimeGrantsTag),
-    Buffer.from(`\n${directGrant}`),
-  ]);
-  assert.throws(
-    () => checkRuntimeGrantInventory(changed, registeredPath),
-    /registered migration bytes changed/u
-  );
-});
-
-test('the grant inventory accepts a clean migration and DO inside longer words', () => {
-  assert.equal(checkInventory('SELECT 1;'), false);
-  assert.equal(checkInventory('SELECT 1 AS undo, 2 AS domain, 3 AS do_more, 4 AS do2;'), false);
-});
-
-test('the grant inventory accepts matching bytes only at the registered path', () => {
-  const sql = migrationBytes(registeredRuntimeGrantsTag);
-  assert.equal(checkRuntimeGrantInventory(sql, registeredPath), true);
-  assert.throws(() => checkRuntimeGrantInventory(sql, nextPath), unregisteredKeyword);
-});
-
-test('the grant inventory refuses changed bytes at a registered path even without keywords', () => {
-  assert.throws(
-    () => checkRuntimeGrantInventory(Buffer.from('SELECT 1;'), registeredPath),
-    /registered migration bytes changed/u
-  );
-});
+registerRuntimeGrantInventoryProofs(journal.entries, migrationBytes);
 
 test('the runner refuses unknown runtime-grants pins, calls and replacements', () => {
   const tag = '0117_unregistered_runtime_grants';
