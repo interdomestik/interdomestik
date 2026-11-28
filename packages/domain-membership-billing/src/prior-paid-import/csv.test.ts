@@ -80,8 +80,8 @@ describe('prior-paid CSV structure', () => {
       record({ firstName: '"closed"tail' }),
       record({ firstName: '"closed" ' }),
       record({ firstName: '"broken\nvalue"' }),
-      record().split(',').slice(0, 8).join(','),
-      `${record()},`,
+      record({ email: 'short@example.test' }).split(',').slice(0, 8).join(','),
+      `extra,${record()}`,
       record({ firstName: 'bare\rreturn', email: 'bare-cr@example.test' }),
       record({ email: 'last@example.test' })
     );
@@ -95,6 +95,71 @@ describe('prior-paid CSV structure', () => {
     expect(parseRows(record(), '', '')).toEqual({
       kind: 'rows-refused',
       refusals: [{ line: 3, codes: ['ROW_SHAPE_INVALID'] }],
+    });
+  });
+
+  it.each([
+    ['2026-06-15', []],
+    ['2026-06-14', ['PAID_UNTIL_PAST']],
+  ])(
+    'retains duplicate and field diagnostics before a surplus trailing comma (%s)',
+    (paidUntil, codes) => {
+      const individual = record({ email: ' Fixture+Dup@EXAMPLE.TEST ' });
+      const collective = record({
+        email: 'fixture+dup@example.test',
+        memberType: 'collective',
+        companyCode: '001',
+        companyName: 'Synthetic Company',
+        paidUntil,
+      });
+      expect(parseRows(individual, `${collective},`)).toEqual({
+        kind: 'rows-refused',
+        refusals: [
+          { line: 2, codes: ['EMAIL_DUPLICATE_IN_SHEET'] },
+          { line: 3, codes: ['ROW_SHAPE_INVALID', ...codes, 'EMAIL_DUPLICATE_IN_SHEET'] },
+        ],
+      });
+    }
+  );
+
+  it.each([
+    ['populated surplus cell', ',mk,unused', []],
+    ['missing final language', '', []],
+    ['unsupported language and surplus delimiter', ',en,', ['LANGUAGE_UNSUPPORTED']],
+  ])('reports a duplicate despite %s', (_case, suffix, codes) => {
+    const prefix = record({ email: ' Fixture@EXAMPLE.TEST ' }).slice(0, -3);
+    expect(parseRows(record(), prefix + suffix)).toEqual({
+      kind: 'rows-refused',
+      refusals: [
+        { line: 2, codes: ['EMAIL_DUPLICATE_IN_SHEET'] },
+        { line: 3, codes: ['ROW_SHAPE_INVALID', ...codes, 'EMAIL_DUPLICATE_IN_SHEET'] },
+      ],
+    });
+  });
+
+  it('keeps the anchored mailbox when only later columns are shifted', () => {
+    const cells = record().split(',');
+    cells.splice(4, 0, 'unused');
+    expect(parseRows(record(), cells.join(','))).toEqual({
+      kind: 'rows-refused',
+      refusals: [
+        { line: 2, codes: ['EMAIL_DUPLICATE_IN_SHEET'] },
+        { line: 3, codes: ['ROW_SHAPE_INVALID', 'EMAIL_DUPLICATE_IN_SHEET'] },
+      ],
+    });
+  });
+
+  it('withholds mailbox diagnostics when the row ends before the mailbox or is shifted or malformed', () => {
+    const shifted = record({ lastName: 'fixture@example.test', email: 'other@example.test' });
+    const short = record().split(',').slice(0, 2).join(',');
+    const malformed = `${record()},bad"quote`;
+    expect(parseRows(record(), short, `extra,${shifted}`, malformed)).toEqual({
+      kind: 'rows-refused',
+      refusals: [
+        { line: 3, codes: ['ROW_SHAPE_INVALID'] },
+        { line: 4, codes: ['ROW_SHAPE_INVALID'] },
+        { line: 5, codes: ['ROW_SHAPE_INVALID'] },
+      ],
     });
   });
 
@@ -139,6 +204,24 @@ describe('prior-paid CSV bounds', () => {
     expect(parseRows(...rows)).toEqual({
       kind: 'file-refused',
       refusal: { code: 'FILE_LIMIT', line: 2001 },
+    });
+  });
+
+  it('counts the ten recognizable cells of an overlong physical record toward the file cap', () => {
+    const rows = Array.from({ length: 1999 }, (_, index) => uniqueRecord(index));
+    const overlong = `${uniqueRecord(1999, ' '.repeat(2048))},extra`;
+    expect(Buffer.byteLength(overlong)).toBeGreaterThan(2048);
+    expect(parseRows(...rows, overlong)).toEqual({
+      kind: 'file-refused',
+      refusal: { code: 'FILE_LIMIT', line: 2001 },
+    });
+  });
+
+  it('refuses an overlong physical record by row shape within the file cell cap', () => {
+    const overlong = `${uniqueRecord(0, ' '.repeat(2048))},extra`;
+    expect(parseRows(overlong)).toEqual({
+      kind: 'rows-refused',
+      refusals: [{ line: 2, codes: ['ROW_SHAPE_INVALID'] }],
     });
   });
 

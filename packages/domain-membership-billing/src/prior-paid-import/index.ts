@@ -66,13 +66,17 @@ function parseDataRecords(
     if (record.kind === 'invalid-encoding') {
       return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line } };
     }
-    const { cells, cellCount } = readCsvRecord(record.text, record.byteLength);
+    const { cells, cellCount } = readCsvRecord(
+      record.text,
+      record.byteLength,
+      MAX_DATA_CELLS - dataCells
+    );
     dataCells += cellCount;
     if (dataCells > MAX_DATA_CELLS) {
       return { kind: 'file-refused', refusal: { code: 'FILE_LIMIT', line } };
     }
     const checked = cells
-      ? checkImportFields(line, cells, today)
+      ? checkImportFields(line, cells, today, cellCount !== CSV_WIDTH)
       : { email: null, row: null, codes: ['ROW_SHAPE_INVALID'] as const };
     checkedRows.push({ line, ...checked, codes: [...checked.codes] });
     if (checked.email) emailCounts.set(checked.email, (emailCounts.get(checked.email) ?? 0) + 1);

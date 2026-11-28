@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { normalizeRosterEmail } from '../sponsors/roster-crypto';
+import { isImportLanguage, type CsvCell } from './csv';
 
 export type PriorPaidImportFieldCode =
   | 'ROW_SHAPE_INVALID'
@@ -10,6 +11,7 @@ export type PriorPaidImportFieldCode =
   | 'EMAIL_INVALID'
   | 'COMPANY_CODE_REQUIRED'
   | 'COMPANY_FIELDS_FOR_INDIVIDUAL'
+  | 'COMPANY_NAME_MISMATCH'
   | 'COMPANY_NOT_AVAILABLE'
   | 'PAID_UNTIL_INVALID'
   | 'PAID_UNTIL_PAST'
@@ -18,7 +20,7 @@ export type PriorPaidImportFieldCode =
 
 type CompanyFields =
   | { memberType: 'individual'; companyCode: null; companyName: null }
-  | { memberType: 'collective'; companyCode: string; companyName: string | null };
+  | { memberType: 'collective'; companyCode: string; companyName: string };
 
 export type PriorPaidImportRow = Readonly<
   CompanyFields & {
@@ -66,14 +68,26 @@ function readEmail(value: string | null, codes: PriorPaidImportFieldCode[]): str
   return null;
 }
 
+function readCompanyName(name: CsvCell, codes: PriorPaidImportFieldCode[]): string | null {
+  if (!name.nonblank) {
+    codes.push('COMPANY_NAME_MISMATCH');
+    return null;
+  }
+  const companyName = name.value?.normalize('NFC') ?? null;
+  if (companyName && [...companyName].length > 160 && !codes.includes('ROW_SHAPE_INVALID')) {
+    codes.push('ROW_SHAPE_INVALID');
+  }
+  return companyName;
+}
+
 function readCompany(
   memberType: string | null,
-  code: string | null,
-  name: string | null,
+  code: CsvCell,
+  name: CsvCell,
   codes: PriorPaidImportFieldCode[]
 ): CompanyFields | null {
   if (memberType === 'individual') {
-    if (code || name) codes.push('COMPANY_FIELDS_FOR_INDIVIDUAL');
+    if (code.nonblank || name.nonblank) codes.push('COMPANY_FIELDS_FOR_INDIVIDUAL');
     return { memberType, companyCode: null, companyName: null };
   }
   if (memberType !== 'collective') {
@@ -81,40 +95,62 @@ function readCompany(
     return null;
   }
 
-  const companyName = name?.normalize('NFC') || null;
-  if (companyName && [...companyName].length > 160 && !codes.includes('ROW_SHAPE_INVALID')) {
-    codes.push('ROW_SHAPE_INVALID');
-  }
-  if (code === null) return null;
-  if (code === '') {
+  const companyName = readCompanyName(name, codes);
+  if (code.value === null) return null;
+  if (code.value === '') {
     codes.push('COMPANY_CODE_REQUIRED');
     return null;
   }
-  if (!COMPANY_CODE.test(code)) {
+  if (!COMPANY_CODE.test(code.value)) {
     codes.push('COMPANY_NOT_AVAILABLE');
     return null;
   }
-  return { memberType, companyCode: code.toUpperCase(), companyName };
+  return companyName === null
+    ? null
+    : { memberType, companyCode: code.value.toUpperCase(), companyName };
 }
 
-export function checkImportFields(line: number, cells: readonly (string | null)[], today: string) {
-  const [first, last, mailbox, memberType, code, name, contractNumber, paidUntil, language] = cells;
-  const codes: PriorPaidImportFieldCode[] = [];
-  if (cells.includes(null)) codes.push('ROW_SHAPE_INVALID');
+function checkPaidUntil(
+  paidUntil: string | null,
+  today: string,
+  codes: PriorPaidImportFieldCode[]
+) {
+  if (paidUntil === null) return;
+  if (!civilDate.safeParse(paidUntil).success) codes.push('PAID_UNTIL_INVALID');
+  else if (paidUntil < today) codes.push('PAID_UNTIL_PAST');
+}
 
-  const firstName = readName(first);
-  const lastName = readName(last);
-  if ((first !== null && !firstName) || (last !== null && !lastName)) codes.push('NAME_INVALID');
-  const email = readEmail(mailbox, codes);
-  const company = readCompany(memberType, code, name, codes);
+export function checkImportFields(
+  line: number,
+  cells: readonly CsvCell[],
+  today: string,
+  wrongWidth: boolean
+) {
+  const [first, last, mailbox, memberType, code, name, contract, paidThrough, locale] = cells;
+  const paidUntil = paidThrough?.value ?? null;
+  const language = locale?.value ?? null;
+  // On a wrong-width row the expected date or language confirms the later columns' alignment.
+  if (wrongWidth && !isImportLanguage(language) && !civilDate.safeParse(paidUntil).success) {
+    const codes: PriorPaidImportFieldCode[] = ['ROW_SHAPE_INVALID'];
+    return { email: readEmail(mailbox?.value ?? null, codes), row: null, codes };
+  }
+
+  const { value: contractNumber } = contract;
+  const codes: PriorPaidImportFieldCode[] = [];
+  if (wrongWidth || cells.some(cell => cell.value === null)) codes.push('ROW_SHAPE_INVALID');
+
+  const firstName = readName(first.value);
+  const lastName = readName(last.value);
+  if ((first.value !== null && !firstName) || (last.value !== null && !lastName)) {
+    codes.push('NAME_INVALID');
+  }
+  const email = readEmail(mailbox.value, codes);
+  const company = readCompany(memberType.value, code, name, codes);
   if (contractNumber !== null && !CONTRACT_NUMBER.test(contractNumber)) {
     codes.push('CONTRACT_PROOF_INVALID');
   }
-  if (paidUntil !== null) {
-    if (!civilDate.safeParse(paidUntil).success) codes.push('PAID_UNTIL_INVALID');
-    else if (paidUntil < today) codes.push('PAID_UNTIL_PAST');
-  }
-  if (language !== null && language !== 'mk' && language !== 'sq') {
+  checkPaidUntil(paidUntil, today, codes);
+  if (language !== null && !isImportLanguage(language)) {
     codes.push('LANGUAGE_UNSUPPORTED');
   }
 
@@ -126,7 +162,7 @@ export function checkImportFields(line: number, cells: readonly (string | null)[
     company &&
     contractNumber &&
     paidUntil &&
-    (language === 'mk' || language === 'sq')
+    isImportLanguage(language)
       ? { line, firstName, lastName, email, ...company, contractNumber, paidUntil, language }
       : null;
   return { email, row, codes };

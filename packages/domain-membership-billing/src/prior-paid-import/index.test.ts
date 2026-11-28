@@ -88,17 +88,28 @@ describe('prior-paid CSV field validation', () => {
     );
   });
 
-  it('enforces collective code and name limits and preserves a missing name for target resolution', () => {
+  it.each([{ companyCode: '=1' }, { companyName: '" @synthetic"' }])(
+    'reports forbidden individual company content by presence only',
+    fields => {
+      expect(parseRows(record(fields))).toEqual(
+        refusedRow('ROW_SHAPE_INVALID', 'COMPANY_FIELDS_FOR_INDIVIDUAL')
+      );
+    }
+  );
+
+  it.each(['', '"   "'])('refuses a blank collective company name %j', companyName => {
+    expect(
+      parseRows(record({ memberType: 'collective', companyCode: '001', companyName }))
+    ).toEqual(refusedRow('COMPANY_NAME_MISMATCH'));
+  });
+
+  it('enforces collective code and name limits', () => {
     const memberType = 'collective';
     const companyCode = '0' + 'a'.repeat(31);
     const companyName = '😀'.repeat(160);
     expect(parseRows(record({ memberType, companyCode, companyName }))).toMatchObject({
       kind: 'parsed',
       rows: [{ companyCode: companyCode.toUpperCase(), companyName }],
-    });
-    expect(parseRows(record({ memberType, companyCode }))).toMatchObject({
-      kind: 'parsed',
-      rows: [{ companyName: null }],
     });
     expect(parseRows(record({ memberType, companyName }))).toEqual(
       refusedRow('COMPANY_CODE_REQUIRED')
