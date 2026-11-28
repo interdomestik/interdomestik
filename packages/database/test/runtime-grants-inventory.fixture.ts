@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 
 const runtimeRole = 'interdomestik_runtime_rls';
 
+function isRuntimeGrantee(grantee: string | undefined): boolean {
+  return grantee?.toLowerCase() === runtimeRole || grantee === `"${runtimeRole}"`;
+}
+
 function directlyGrantsToRuntime(sql: string): boolean {
   // Keep quoted names intact so commas and keywords within them cannot split a grantee list.
   const tokens = [
@@ -20,7 +24,7 @@ function directlyGrantsToRuntime(sql: string): boolean {
     do {
       let grantee = tokens[++index];
       if (grantee?.toLowerCase() === 'group') grantee = tokens[++index];
-      if (grantee?.toLowerCase() === runtimeRole || grantee === `"${runtimeRole}"`) return true;
+      if (isRuntimeGrantee(grantee)) return true;
     } while (tokens[++index] === ',');
   }
   return false;
