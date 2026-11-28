@@ -9,6 +9,7 @@ import {
   validPushBody,
 } from './route.test-support';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
+import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 
@@ -128,6 +129,36 @@ describe('POST /api/settings/push', () => {
 
     const response = await POST(postRequest({ endpoint: '' }));
     await expectJsonResponse(response, 400, { error: 'Invalid subscription data' });
+  });
+
+  it('reports only safe diagnostics when saving fails', async () => {
+    const label = 'Error saving push subscription:';
+    const rawDetail = 'synthetic push insert detail';
+    const error = Object.assign(new Error(rawDetail, { cause: new Error(rawDetail) }), {
+      name: 'SyntheticStorageError',
+      code: 'SYNTHETIC_FAILURE',
+      detail: rawDetail,
+    });
+    hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
+    mockInsertChain.values.mockRejectedValueOnce(error);
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const response = await POST(postRequest());
+
+      await expectJsonResponse(response, 500, { error: 'Failed to save push subscription' });
+      expect(errorLog.mock.calls).toEqual([[label, expect.any(Error)]]);
+      expect(inspect(errorLog.mock.calls, { depth: null })).not.toContain(rawDetail);
+      const [[, loggedError]] = errorLog.mock.calls;
+      expect(loggedError).not.toBe(error);
+      expect(loggedError.message).toBe(label);
+      expect(loggedError.cause).toStrictEqual({
+        name: 'SyntheticStorageError',
+        code: 'SYNTHETIC_FAILURE',
+      });
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it('creates a new subscription when none exists', async () => {
