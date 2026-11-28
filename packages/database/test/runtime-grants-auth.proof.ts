@@ -6,10 +6,15 @@ import type postgres from 'postgres';
 import { withDomainPools } from './claim-correspondence-domain.fixture';
 import { runSequentially } from './in-order';
 import { quoteSqlLiteral } from './rls-test-connection';
+import { provePushEndpointCollisions } from './runtime-grants-push-collision.proof';
 
 /** Supply a verified session at Better Auth's API seam and stub object storage.
  * App admission, tenant contexts, commands and PostgreSQL writes are real. */
-export async function proveAuthenticatedRuntimeEntries(admin: postgres.Sql, login: postgres.Sql) {
+export async function proveAuthenticatedRuntimeEntries(
+  owner: postgres.Sql,
+  admin: postgres.Sql,
+  login: postgres.Sql
+) {
   const [actor] = await admin<
     { id: string; email: string; name: string; branchId: string; tenantId: string }[]
   >`
@@ -79,6 +84,9 @@ export async function proveAuthenticatedRuntimeEntries(admin: postgres.Sql, logi
         (await admin`select id from legal_acceptances where subject_user_id = ${actor.id}`).length,
         2
       );
+      const { POST } = await import('../../../apps/web/src/app/api/settings/push/route');
+      await provePushEndpointCollisions(owner, admin, actor, POST);
+
       const evidenceClaimId = `b1-evidence-${randomUUID()}`;
       await admin`insert into claim (id, tenant_id, "userId", branch_id, title, category,
         "companyName", case_lifecycle_state, recovery_lifecycle_state)
@@ -118,7 +126,6 @@ export async function proveAuthenticatedRuntimeEntries(admin: postgres.Sql, logi
         tenantId: 'request-tenant',
         role: 'tenant_admin',
       };
-      const { POST } = await import('../../../apps/web/src/app/api/settings/push/route');
       const route = await POST(
         new Request('http://localhost/api/settings/push', {
           method: 'POST',

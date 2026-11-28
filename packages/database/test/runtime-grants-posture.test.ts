@@ -269,7 +269,7 @@ test('fresh runtime and E2E logins exercise the guarded locks and tenant scopes'
         await proveLegalActorScope(owner, admin, login);
         await proveRuntimeIndividualSale(admin, login);
         await seedGoldenRuntimeRows(admin);
-        await proveAuthenticatedRuntimeEntries(admin, login);
+        await proveAuthenticatedRuntimeEntries(owner, admin, login);
       }
     );
 

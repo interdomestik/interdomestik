@@ -4,7 +4,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { pushSubscriptionSchema } from '@interdomestik/domain-communications/notifications/schemas';
-import { and, eq } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
@@ -44,9 +44,8 @@ function pushEndpointConflict(): CoreErrorResult {
 }
 
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505'
-  );
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+  return typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '23505';
 }
 
 function isOwnedSubscription(

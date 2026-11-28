@@ -8,6 +8,7 @@ import {
   assertKnownRuntimeGrantsPins,
   runtimeGrantsMigrationTags,
 } from '../src/release-runtime-grants-migrations';
+import { checkRuntimeGrantInventory } from './runtime-grants-inventory.fixture';
 import {
   compareCodeUnits,
   lockGuardRoutines,
@@ -133,22 +134,44 @@ test('every replacement is registered and later migrations grant through that bo
   const registered = [];
   for (const { idx, tag } of journal.entries) {
     if (idx < 116) continue;
-    const sql = migration(tag);
-    const match = sql.match(
-      /CREATE OR REPLACE FUNCTION public\.interdomestik_apply_runtime_grants\([\s\S]+?AS (\$\w*\$)[\s\S]+?\1;/iu
-    );
-    const outside = match ? sql.replace(match[0], '') : sql;
-    assert.doesNotMatch(outside, /\bGRANT\b[^;]*\bTO\s+"?interdomestik_runtime_rls\b/iu, tag);
-    const reapplies =
-      /PERFORM public\.interdomestik_apply_runtime_grants\('interdomestik_runtime_rls'\)/iu.test(
-        outside
-      );
-    if (match || reapplies) {
-      assert.ok(match && reapplies, tag);
-      registered.push(tag);
-    }
+    if (checkRuntimeGrantInventory(migration(tag), tag)) registered.push(tag);
   }
   assert.deepEqual(registered, [...runtimeGrantsMigrationTags]);
+});
+
+const registeredRuntimeGrantsTag = '0116_wp15_runtime_grants';
+
+test('the grant inventory rejects the runtime role in every grantee position', () => {
+  const granteeLists = [
+    'interdomestik_runtime_rls, reader, writer',
+    'reader, INTERDOMESTIK_RUNTIME_RLS, writer',
+    'reader, writer, interdomestik_runtime_rls',
+    '"interdomestik_runtime_rls", reader, writer',
+    '"reader, writer", /* next role */ "interdomestik_runtime_rls", analyst',
+    'reader, writer, "interdomestik_runtime_rls"',
+  ];
+  for (const grantees of granteeLists) {
+    assert.throws(
+      () => checkRuntimeGrantInventory(`GRANT SELECT ON public.referrals TO ${grantees};`, '0117'),
+      { message: '0117: direct grant to interdomestik_runtime_rls' },
+      grantees
+    );
+  }
+});
+
+test('the grant inventory rejects a stray grant alongside a registered replacement', () => {
+  const sql = `${migration(registeredRuntimeGrantsTag)}\nGRANT SELECT ON public.referrals TO reader, "interdomestik_runtime_rls";`;
+  assert.throws(() => checkRuntimeGrantInventory(sql, registeredRuntimeGrantsTag), {
+    message: `${registeredRuntimeGrantsTag}: direct grant to interdomestik_runtime_rls`,
+  });
+});
+
+test('the grant inventory accepts unrelated grantees and a registered reapplication', () => {
+  const unrelated =
+    'GRANT SELECT ON public.referrals TO reader, "INTERDOMESTIK_RUNTIME_RLS", writer;';
+  assert.equal(checkRuntimeGrantInventory(unrelated, '0117'), false);
+  const valid = `${migration(registeredRuntimeGrantsTag)}\n${unrelated}`;
+  assert.equal(checkRuntimeGrantInventory(valid, registeredRuntimeGrantsTag), true);
 });
 
 test('the runner refuses unknown runtime-grants pins, calls and replacements', () => {
