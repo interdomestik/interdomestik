@@ -7,6 +7,10 @@ module.exports = {
     './app/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
     '../../packages/ui/src/**/*.{ts,tsx}',
+    '!./src/**/*.{test,spec}.{ts,tsx}',
+    '!./app/**/*.{test,spec}.{ts,tsx}',
+    '!./components/**/*.{test,spec}.{ts,tsx}',
+    '!../../packages/ui/src/**/*.{test,spec}.{ts,tsx}',
   ],
   theme: {
     container: {

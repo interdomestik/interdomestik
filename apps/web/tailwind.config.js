@@ -1,8 +1,13 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  presets: [require('../../packages/ui/tailwind.config.js')],
-  content: ['./src/**/*.{ts,tsx}', '../../packages/ui/src/**/*.{ts,tsx}'],
+  presets: [require('@interdomestik/ui/tailwind-preset')],
+  content: [
+    './src/**/*.{ts,tsx}',
+    '../../packages/ui/src/**/*.{ts,tsx}',
+    '!./src/**/*.{test,spec}.{ts,tsx}',
+    '!../../packages/ui/src/**/*.{test,spec}.{ts,tsx}',
+  ],
   theme: {
     extend: {
       colors: {

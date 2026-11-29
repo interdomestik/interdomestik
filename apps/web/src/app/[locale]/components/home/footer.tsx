@@ -11,10 +11,7 @@ export function Footer() {
 
   return (
     <footer className="border-t border-border bg-[hsl(var(--surface))] font-sans text-sm">
-      <ul
-        role="list"
-        className="container mx-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 py-2"
-      >
+      <ul className="container mx-auto flex list-disc flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 py-2 marker:text-transparent">
         <li>
           <Link href="/legal/privacy" className={linkClassName}>
             {t('privacy')}
