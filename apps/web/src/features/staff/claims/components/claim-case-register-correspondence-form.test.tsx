@@ -139,16 +139,16 @@ describe('correspondence form', () => {
       enterContact();
       set(copy.authorities.kinds.recovery_agreement, recovery.id);
       set(copy.authorities.kinds.power_of_attorney, representation.id);
-      fireEvent.click(screen.getByRole('checkbox', { name: last.name }));
+      fireEvent.click(screen.getByLabelText(last.name, { exact: true }));
       set(copy.authorities.kinds.consent_or_lawful_basis, consent.id);
-      fireEvent.click(screen.getByRole('checkbox', { name: copy.entry.attestSharing }));
+      fireEvent.click(screen.getByLabelText(copy.entry.attestSharing, { exact: true }));
 
       view.rerender(form([{ id: 'doc-new', name: 'New evidence' }, ...options.slice(0, 99)]));
 
-      expect(screen.getByRole('checkbox', { name: 'New evidence' })).not.toBeChecked();
+      expect(screen.getByLabelText('New evidence', { exact: true })).not.toBeChecked();
       const unlisted = screen.getByRole('group', { name: 'Evidence 100 is no longer listed.' });
       expect(unlisted).toBeVisible();
-      expect(screen.getByRole('checkbox', { name: copy.entry.attestSharing })).toBeChecked();
+      expect(screen.getByLabelText(copy.entry.attestSharing, { exact: true })).toBeChecked();
       const save = screen.getByRole('button', { name: copy.entry.record });
       expect(save).toBeDisabled();
       fireEvent.submit(screen.getByRole('form', { name: copy.entry.title }));
@@ -156,7 +156,7 @@ describe('correspondence form', () => {
 
       if (choice === 'keep') {
         fireEvent.click(
-          within(unlisted).getByRole('checkbox', { name: copy.entry.keepUnlistedDocument })
+          within(unlisted).getByLabelText(copy.entry.keepUnlistedDocument, { exact: true })
         );
       } else {
         fireEvent.click(
