@@ -15,6 +15,9 @@ export async function generateViewport(): Promise<Viewport> {
     width: 'device-width',
     initialScale: 1,
     maximumScale: 5,
-    themeColor: '#ffffff',
+    // Edge-to-edge with safe-area padding and browser chrome that matches the page background.
+    viewportFit: 'cover',
+    colorScheme: 'light',
+    themeColor: '#fafafa',
   };
 }

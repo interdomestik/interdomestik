@@ -4,31 +4,36 @@
 
 @layer base {
   :root {
-    /* Interdomestik Brand Colors - Professional Blue/Teal palette */
-    --primary: 200 85% 28%; /* Ratio 5.75:1 with white */
-    --primary-foreground: 0 0% 100%;
-    --primary-soft: 200 65% 92%;
+    /* Foundation palette: near-achromatic neutrals, a teal action colour, and solid and soft
+       status pairs. Contrast is covered by apps/web/src/test/design-tokens-contrast.test.ts. */
+    color-scheme: light;
 
-    --secondary: 220 70% 30%; /* Ratio 7:1 with white */
+    --primary: 185 78% 25%; /* teal, 6.4:1 with white */
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 184 40% 93%;
+
+    --secondary: 220 6% 18%;
     --secondary-foreground: 0 0% 100%;
 
-    --accent: 175 70% 30%; /* Ratio 6.5:1 with white */
-    --accent-foreground: 0 0% 100%;
+    --accent: 220 5% 95%;
+    --accent-foreground: 220 8% 12%;
 
-    /* Neutrals */
-    --foreground: 220 15% 14%;
-    --muted-900: 220 15% 14%;
-    --muted-700: 220 10% 28%;
-    --muted-500: 220 8% 44%;
-    --muted-400: 220 8% 56%;
-    --muted-300: 220 10% 70%;
-    --muted-200: 220 20% 82%;
-    --muted-100: 220 30% 94%;
+    /* Neutrals (saturation <= 8 %) */
+    --foreground: 220 8% 12%;
+    --muted: 220 5% 95%;
+    --muted-foreground: 220 4% 38%;
+    --muted-900: 220 8% 12%;
+    --muted-700: 220 5% 28%;
+    --muted-500: 220 4% 42%;
+    --muted-400: 220 4% 52%;
+    --muted-300: 220 4% 66%;
+    --muted-200: 220 4% 82%;
+    --muted-100: 220 5% 94%;
 
     /* Backgrounds */
-    --background: 210 33% 98%;
+    --background: 220 5% 98%;
     --surface: 0 0% 100%;
-    --surface-strong: 220 25% 96%;
+    --surface-strong: 220 5% 96%;
 
     /* Card/Popover */
     --card: var(--surface);
@@ -36,39 +41,46 @@
     --popover: var(--surface);
     --popover-foreground: var(--foreground);
 
-    /* Borders */
-    --border: 220 20% 88%;
-    --border-strong: 220 20% 75%;
-    --input: var(--border);
+    /* Borders: hairline dividers; control edges >= 3:1 */
+    --border: 220 5% 90%;
+    --border-strong: 220 4% 56%;
+    --input: 220 4% 56%;
     --ring: var(--primary);
 
-    /* Semantic Colors */
-    --success: 142 70% 45%;
+    /* Semantic colours: solid (white or black text >= 4.5:1) and soft container pairs */
+    --success: 152 62% 26%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
+    --success-soft: 145 45% 93%;
+    --success-soft-foreground: 152 62% 20%;
+    --warning: 36 92% 46%;
     --warning-foreground: 0 0% 0%;
-    --destructive: 0 72% 52%;
+    --warning-soft: 40 90% 92%;
+    --warning-soft-foreground: 32 90% 24%;
+    --destructive: 0 70% 44%;
     --destructive-foreground: 0 0% 100%;
-    --info: 200 85% 50%;
+    --destructive-soft: 0 80% 95%;
+    --destructive-soft-foreground: 0 66% 32%;
+    --info: 207 80% 36%;
     --info-foreground: 0 0% 100%;
+    --info-soft: 210 80% 94%;
+    --info-soft-foreground: 210 75% 28%;
 
-    /* Sidebar */
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 220 15% 14%;
+    /* Sidebar: one step quieter than content */
+    --sidebar-background: 220 5% 96%;
+    --sidebar-foreground: 220 5% 28%;
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: 220 25% 96%;
+    --sidebar-accent: 220 5% 92%;
     --sidebar-accent-foreground: var(--foreground);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--ring);
 
     /* Radius */
-    --radius: 0.75rem;
+    --radius: 0.625rem;
 
-    /* Typography */
-    --font-display: 'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-    --font-serif: 'Instrument Serif', serif;
+    /* Typography: Geist for UI and headings (next/font sets the variables on <body>) */
+    --font-display: 'Geist', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
 
     /* Font Sizes */
     --fs-12: 0.75rem;
@@ -82,8 +94,8 @@
     --fs-56: 3.5rem;
 
     /* Line Heights */
-    --lh-tight: 1.1;
-    --lh-snug: 1.25;
+    --lh-tight: 1.2;
+    --lh-snug: 1.3;
     --lh-base: 1.5;
     --lh-loose: 1.7;
   }
@@ -154,36 +166,67 @@
     font-family: var(--font-sans);
   }
 
+  /* Fable §3 heading scale: page title 24/30, section 18/24, row or card title 16/22.
+     Fine-pointer desktop reduces section titles to 17/24 and row or card titles to 15/20. */
   h1,
   h2,
   h3,
   h4 {
     font-family: var(--font-display);
-    font-weight: 700;
-    line-height: var(--lh-tight);
-    letter-spacing: -0.02em;
+    font-weight: 600;
   }
 
   h1 {
-    font-size: var(--fs-40);
-  } /* Adjusted for better dashboard feel */
+    font-size: 1.5rem;
+    line-height: 1.875rem;
+    letter-spacing: -0.015em;
+  }
   h2 {
-    font-size: var(--fs-32);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    letter-spacing: -0.01em;
   }
-  h3 {
-    font-size: var(--fs-24);
-  }
+  h3,
   h4 {
-    font-size: var(--fs-20);
+    font-size: 1rem;
+    line-height: 1.375rem;
   }
 
-  p,
-  span,
-  li,
-  input,
-  button {
+  @media (min-width: 768px) and (pointer: fine) {
+    h2 {
+      font-size: 1.0625rem;
+    }
+    h3,
+    h4 {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+    }
+  }
+
+  /* No global per-element size: text inherits. 16 px on touch (no iOS focus zoom, readable on
+     phones); 14 px body on desktop with a fine pointer. Form fields stay 16 px on touch. */
+  body {
+    font-size: var(--fs-16);
     line-height: var(--lh-base);
-    font-size: var(--fs-14); /* Standard UI size is usually 14px */
+  }
+
+  @media (min-width: 768px) and (pointer: fine) {
+    body {
+      font-size: var(--fs-14);
+      line-height: 1.25rem; /* §3 body desktop 14/20 */
+    }
+  }
+
+  /* Touch: text-entry controls never below 16px (no iOS focus zoom). Only small authored sizes
+     are lifted; larger ones (text-lg, …) and non-text inputs keep theirs. */
+  @media (any-pointer: coarse) {
+    :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+      select,
+      textarea
+    ):is(.text-xs, .text-sm, [class~='md:text-sm'], [class~='sm:text-sm']) {
+      font-size: 1rem;
+    }
   }
 
   /* Accessibility: Focus visible styles */
@@ -205,6 +248,33 @@
   }
 }
 
+/* Fable §4.9: the app shell does not rubber-band under its fixed bars on phones. */
+html:has([data-testid='role-shell']) {
+  overscroll-behavior-y: none;
+}
+
+/* Fable §4.6: app screens appear immediately inside the role shell. */
+[data-testid='role-shell']
+  :is(.animate-fade-in, .animate-slide-up, .animate-slide-in-left, .animate-slide-in-right) {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+/* Fable §4.10 small tells + §4.6 tap feedback: controls are not text-selectable, show no grey tap
+   flash and respond without the double-tap delay. */
+@layer base {
+  :where(button, [role='button'], [role='tab'], summary, a[data-sidebar='menu-button']) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :where(a, button, [role='button'], [role='tab'], summary, label, input, select, textarea) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -217,80 +287,66 @@
 }
 
 @layer utilities {
+  /* Keep the existing utility names for callers and render flat, solid surfaces. */
   .bg-mesh {
     background-color: hsl(var(--background));
-    background-image:
-      radial-gradient(at 0% 0%, hsla(200, 85%, 45%, 0.15) 0, transparent 50%),
-      radial-gradient(at 100% 0%, hsla(220, 70%, 50%, 0.1) 0, transparent 50%),
-      radial-gradient(at 100% 100%, hsla(175, 70%, 42%, 0.1) 0, transparent 50%),
-      radial-gradient(at 0% 100%, hsla(200, 85%, 45%, 0.05) 0, transparent 50%);
+    background-image: none;
   }
 
   .shadow-premium {
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.03),
-      0 2px 4px rgba(0, 0, 0, 0.05),
-      0 12px 24px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 1px 2px rgba(16, 24, 32, 0.04);
   }
 
   .shadow-premium-hover {
-    box-shadow:
-      0 0 0 1px hsla(200, 85%, 45%, 0.1),
-      0 10px 20px rgba(0, 0, 0, 0.08),
-      0 20px 40px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 1px 2px rgba(16, 24, 32, 0.04);
   }
 
   .glass {
-    @apply bg-white/70 backdrop-blur-md border border-white/20;
+    @apply bg-[hsl(var(--surface))] border border-[hsl(var(--border))];
   }
 
   .dark .glass {
-    @apply bg-black/40 backdrop-blur-md border border-white/10;
+    @apply bg-[hsl(var(--surface))] border border-[hsl(var(--border))];
   }
 }
 
 @layer components {
-  /* Glass Card Effect */
   .glass-card {
-    @apply bg-[hsl(var(--surface))] backdrop-blur-sm border border-[hsl(var(--border))] shadow-lg;
+    @apply bg-[hsl(var(--surface))] border border-[hsl(var(--border))];
   }
 
-  /* Brand Gradients */
+  /* Former gradients: one solid brand colour. */
   .brand-gradient {
-    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--secondary)) 100%);
+    background: hsl(var(--primary));
   }
 
   .brand-gradient-light {
-    background: linear-gradient(
-      135deg,
-      hsla(var(--primary), 0.12) 0%,
-      hsla(var(--secondary), 0.12) 100%
-    );
+    background: hsl(var(--primary-soft));
   }
 
   .accent-gradient {
-    background: linear-gradient(135deg, hsl(var(--accent)) 0%, hsl(var(--primary)) 100%);
+    background: hsl(var(--primary));
   }
 
-  /* Animations */
+  /* Entrances: short and subtle (<= 200 ms, 4 px); reduced motion removes them (rule above). */
   .animate-fade-in {
-    animation: fadeIn 0.6s ease-out forwards;
+    animation: fadeIn 0.2s ease-out forwards;
   }
 
   .animate-slide-up {
-    animation: slideUp 0.8s ease-out forwards;
+    animation: slideUp 0.2s ease-out forwards;
   }
 
   .animate-slide-in-left {
-    animation: slideInLeft 0.8s ease-out forwards;
+    animation: slideInLeft 0.2s ease-out forwards;
   }
 
   .animate-slide-in-right {
-    animation: slideInRight 0.8s ease-out forwards;
+    animation: slideInRight 0.2s ease-out forwards;
   }
 
   .animate-pulse-soft {
-    animation: pulseSoft 2s ease-in-out infinite;
+    animation: none;
   }
 }
 
@@ -298,18 +354,16 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(20px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 @keyframes slideUp {
   from {
     opacity: 0;
-    transform: translateY(40px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -320,7 +374,7 @@
 @keyframes slideInLeft {
   from {
     opacity: 0;
-    transform: translateX(-40px);
+    transform: translateX(-4px);
   }
   to {
     opacity: 1;
@@ -331,7 +385,7 @@
 @keyframes slideInRight {
   from {
     opacity: 0;
-    transform: translateX(40px);
+    transform: translateX(4px);
   }
   to {
     opacity: 1;
@@ -344,83 +398,45 @@
   100% {
     opacity: 1;
   }
-  50% {
-    opacity: 0.7;
-  }
 }
 
-/* Interactive Micro-animations */
-.hover-lift {
-  transition: all 0.3s ease;
-}
-
-.hover-lift:hover {
-  transform: translateY(-4px);
-  box-shadow:
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
+/* Interaction: immediate pressed feedback only; nothing lifts, glows or moves on hover. */
+.hover-lift,
+.card-lift,
+.badge-glow,
+.cta-press {
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .interactive-press {
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease;
-  will-change: transform;
+    background-color 0.15s ease,
+    opacity 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .interactive-press:active {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
+  opacity: 0.85;
 }
 
-.badge-glow {
-  transition:
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
-}
-
-.badge-glow:hover {
-  box-shadow: 0 8px 20px hsla(200, 85%, 50%, 0.25);
-  transform: translateY(-1px);
-}
-
-.card-lift {
-  transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
-}
-
-.card-lift:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.18);
-}
-
-.cta-press {
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.25s ease;
-}
-
-.cta-press:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 20px 35px -10px hsla(200, 85%, 45%, 0.3);
-}
-
-.cta-press:active {
-  transform: translateY(0);
-  box-shadow: 0 10px 18px -8px hsla(200, 85%, 45%, 0.25);
-}
-
-/* Status Colors */
+/* Status colours: soft container + dark text (>= 4.5:1). */
 .status-pending {
-  @apply bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300;
+  background-color: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
 }
 .status-active {
-  @apply bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300;
+  background-color: hsl(var(--info-soft));
+  color: hsl(var(--info-soft-foreground));
 }
 .status-resolved {
-  @apply bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300;
+  background-color: hsl(var(--success-soft));
+  color: hsl(var(--success-soft-foreground));
 }
 .status-closed {
-  @apply bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300;
+  background-color: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
 }
