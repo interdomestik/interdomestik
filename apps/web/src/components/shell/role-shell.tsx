@@ -133,23 +133,21 @@ export function RoleShell(props: RoleShellProps): ReactNode {
           {isDrawer && mobileNavigationControl}
           <div
             data-testid="portal-surface-indicator"
-            className={`min-w-0 flex-1 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] dark:text-muted-300${isDrawer ? '' : ' sr-only md:not-sr-only'}`}
+            className="min-w-0 flex-1 text-sm font-medium text-muted-foreground max-md:truncate md:[overflow-wrap:anywhere] dark:text-muted-300"
           >
             {context ?? activeItem?.shortTitle ?? activeItem?.title ?? labels.navigation}
           </div>
           <div
-            className={`flex min-w-0 items-center justify-end gap-2 [&_button]:min-h-11 [&_button]:min-w-11 ${isDrawer ? 'max-w-[65%]' : 'flex-1 md:flex-none'}`}
+            className={`flex min-w-0 items-center justify-end gap-2 [&_button]:min-h-11 [&_button]:min-w-11 ${isDrawer ? 'max-w-[65%]' : 'shrink-0'}`}
           >
             {tools}
             {account}
           </div>
         </header>
         <main
-          className={
-            mobileNavigation === 'bottom'
-              ? 'min-w-0 flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-8 md:pt-6'
-              : 'min-w-0 flex-1 md:p-8 md:pt-6'
-          }
+          className={`${styles.content} min-w-0 flex-1 md:p-8 md:pt-6${
+            isDrawer ? '' : ' pb-[calc(7rem+env(safe-area-inset-bottom))]'
+          }`}
         >
           {children}
         </main>

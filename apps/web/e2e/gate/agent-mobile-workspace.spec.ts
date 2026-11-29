@@ -3,6 +3,7 @@ import { credsFor } from '../fixtures/auth-users';
 import { getProjectUrlInfo, ipForRole } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { expectPhoneShellHeader } from '../utils/phone-shell-header';
 import { withAgentMessageFixture } from './agent-message-visibility.fixture';
 
 // Real synthetic session; this gate uses the same public/internal adversarial rows as S8.
@@ -122,6 +123,7 @@ test('mobile agent case selection, focus, refresh and public-only conversation',
     };
     for (const width of [390, 320, 360, 430]) {
       await page.setViewportSize({ width, height: 844 });
+      if (width === 320) await expectPhoneShellHeader(page);
       await assertReflow();
       const nav = page.getByTestId('role-shell-bottom-nav');
       for (const target of await nav.locator('a, button').all()) {

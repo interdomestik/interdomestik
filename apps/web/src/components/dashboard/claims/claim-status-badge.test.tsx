@@ -1,3 +1,4 @@
+import { claimStatusCases, expectStatusPill } from '@/test/status-pill-cases';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ClaimStatusBadge } from './claim-status-badge';
@@ -8,6 +9,7 @@ vi.mock('next-intl', () => ({
     const translations: Record<string, string> = {
       draft: 'Draft',
       submitted: 'Submitted',
+      submitted_to_airline: 'Submitted to airline',
       verification: 'Verification',
       evaluation: 'Evaluation',
       processing: 'Processing',
@@ -22,6 +24,11 @@ vi.mock('next-intl', () => ({
 }));
 
 describe('ClaimStatusBadge', () => {
+  it.each(claimStatusCases)('renders %s with the %s colors and icon', (status, tone) => {
+    const { container } = render(<ClaimStatusBadge status={status} />);
+    expectStatusPill(container.firstElementChild, tone);
+  });
+
   it('renders submitted status', () => {
     render(<ClaimStatusBadge status="submitted" />);
     expect(screen.getByText('Submitted')).toBeInTheDocument();
@@ -48,8 +55,9 @@ describe('ClaimStatusBadge', () => {
   });
 
   it('renders unknown for null status', () => {
-    render(<ClaimStatusBadge status={null} />);
+    const { container } = render(<ClaimStatusBadge status={null} />);
     expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expectStatusPill(container.firstElementChild, 'neutral');
   });
 
   it('renders unknown status key for undefined status', () => {

@@ -4,6 +4,7 @@ import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
+import { expectPhoneShellHeader } from '../utils/phone-shell-header';
 
 const SURFACES = [
   { path: 'claims', marker: 'member-claims-filter-region' },
@@ -102,7 +103,10 @@ test.describe('Member pages reflow inside the role shell', () => {
         if ('ready' in surface) {
           await expect(memberContent(page).locator(surface.ready).first()).toBeVisible();
         }
-        if (surface.path === 'claims') await expectClaimsSettled(page);
+        if (surface.path === 'claims') {
+          await expectClaimsSettled(page);
+          await expectPhoneShellHeader(page);
+        }
         await expectReflow(page, path);
       }
     });

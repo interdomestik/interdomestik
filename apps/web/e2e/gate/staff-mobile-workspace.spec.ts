@@ -5,6 +5,7 @@ import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
+import { expectPhoneShellHeader } from '../utils/phone-shell-header';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -52,6 +53,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   const shellMain = page.getByTestId('role-shell').getByRole('main');
   for (const width of [360, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
+    if (width === 320) await expectPhoneShellHeader(page);
     const nav = page.getByTestId('role-shell-bottom-nav');
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('link')).toHaveCount(2);

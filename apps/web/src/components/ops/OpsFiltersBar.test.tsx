@@ -133,19 +133,20 @@ describe('OpsFiltersBar', () => {
     expect(onTabChange).not.toHaveBeenCalled();
   });
 
-  it('names the search by its placeholder when no visible label is given (unchanged default)', () => {
+  it('keeps the default search label visible with a filled query', () => {
     render(
       <OpsFiltersBar
         tabs={tabs}
         activeTab="all"
         onTabChange={vi.fn()}
-        searchQuery=""
+        searchQuery="Pristina"
         onSearchChange={vi.fn()}
         searchPlaceholder="Search branches..."
       />
     );
 
-    expect(screen.getByRole('searchbox', { name: 'Search branches...' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'search' })).toHaveValue('Pristina');
+    expect(screen.getByText('search', { selector: 'label' })).toBeVisible();
   });
 
   it('shows a persistent visible label that names the search when one is given', () => {

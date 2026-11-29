@@ -103,7 +103,7 @@ export function ShellNavigation({
                             setOpenMobile(false);
                         }}
                       >
-                        <item.icon aria-hidden="true" className="size-4 shrink-0" />
+                        <item.icon aria-hidden="true" />
                         <span className="min-w-0 leading-5 group-data-[state=collapsed]:sr-only">
                           {item.title}
                         </span>

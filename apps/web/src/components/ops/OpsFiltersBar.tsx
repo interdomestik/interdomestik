@@ -2,6 +2,7 @@
 
 import { Button, Input } from '@interdomestik/ui';
 import { Search } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import { OPS_TEST_IDS } from './testids';
@@ -21,7 +22,7 @@ interface OpsFiltersBarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   searchPlaceholder: string;
-  /** Optional persistent visible label; when absent the placeholder names the field (today's behaviour). */
+  /** Overrides the localized search label. */
   searchLabel?: string;
   /**
    * Optional appearance for the non-link tabs (concept A screens). When set, tabs use the ghost
@@ -60,6 +61,7 @@ export function OpsFiltersBar({
   isPending = false,
   searchDisabled = false,
 }: Readonly<OpsFiltersBarProps>) {
+  const t = useTranslations('common');
   const searchInputId = useId();
   const containerClasses = [
     appearance === 'bare'
@@ -147,11 +149,9 @@ export function OpsFiltersBar({
           className="relative w-full min-w-0 sm:w-auto sm:min-w-[280px]"
           data-testid={OPS_TEST_IDS.FILTERS.SEARCH_GROUP}
         >
-          {searchLabel ? (
-            <label htmlFor={searchInputId} className="mb-1 block text-sm font-medium">
-              {searchLabel}
-            </label>
-          ) : null}
+          <label htmlFor={searchInputId} className="mb-1 block text-sm font-medium">
+            {searchLabel || t('search')}
+          </label>
           <div className="relative">
             <Search
               aria-hidden="true"
@@ -170,7 +170,6 @@ export function OpsFiltersBar({
               }
               data-testid={searchInputTestId ?? OPS_TEST_IDS.FILTERS.SEARCH}
               id={searchInputId}
-              aria-label={searchLabel ? undefined : searchPlaceholder}
             />
           </div>
         </div>

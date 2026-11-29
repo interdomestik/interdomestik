@@ -37,8 +37,8 @@
 }
 
 .shell :global([data-testid='shell-navigation'] [data-sidebar='menu-button'] > svg) {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.5rem;
+  height: 1.5rem;
   stroke-width: 1.75;
 }
 
@@ -52,6 +52,13 @@
 
 .shell :global([data-state='collapsed'] [data-testid='shell-navigation'] [data-sidebar='menu']) {
   align-items: center;
+}
+
+@media (any-pointer: coarse) {
+  .shell :global([data-testid='shell-navigation'] [data-sidebar='menu-button']) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 
 @media not all and (min-width: 768px) {
@@ -94,12 +101,16 @@
   }
 }
 
-/* Screen entrances finish immediately while sheet transitions retain their own timing. */
-.shell
+/* The animate-in class starts the Tailwind fade and slide animations. */
+.content
   :global(
-    :is(.animate-fade-in, .animate-slide-up, .animate-slide-in-left, .animate-slide-in-right)
+    :is(
+      .animate-in,
+      .animate-fade-in,
+      .animate-slide-up,
+      .animate-slide-in-left,
+      .animate-slide-in-right
+    ):not([role='dialog'], [role='dialog'] *, dialog, dialog *)
   ) {
   animation: none;
-  opacity: 1;
-  transform: none;
 }

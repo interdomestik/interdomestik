@@ -8,11 +8,11 @@ export function SidebarBrandLink({ href, label }: Readonly<{ href: string; label
   const name = t('companyName');
 
   return (
-    <SidebarHeader className="min-h-14 justify-center border-b border-sidebar-border px-3 py-1">
+    <SidebarHeader className="min-h-14 justify-center border-b border-sidebar-border px-3 py-1 [@media(any-pointer:coarse)]:group-data-[state=collapsed]:px-2">
       <Link
         href={href}
         aria-label={`${name}, ${label}`}
-        className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-2 group-data-[state=collapsed]:justify-center group-data-[state=collapsed]:px-0"
+        className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-2 group-data-[state=collapsed]:justify-center group-data-[state=collapsed]:px-0 [@media(any-pointer:coarse)]:min-w-11"
       >
         <div className="flex size-8 shrink-0 items-center justify-center rounded-[0.625rem] bg-primary text-primary-foreground">
           <Shield aria-hidden="true" className="size-[1.125rem]" strokeWidth={1.75} />

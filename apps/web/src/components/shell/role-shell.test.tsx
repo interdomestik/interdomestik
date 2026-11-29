@@ -29,7 +29,6 @@ const shell = (pathname = '/workspace', mobileNavigation: 'bottom' | 'drawer' = 
     labels={labels}
     mobileNavigation={mobileNavigation}
     brand={<span>Brand</span>}
-    context={<span>Workspace</span>}
     tools={<button>Search</button>}
     account={<button>Account</button>}
     sidebarAccount={<button>Existing account control</button>}
@@ -43,6 +42,15 @@ beforeEach(() => {
 });
 
 describe('RoleShell', () => {
+  it('keeps the active section visible in the phone header', () => {
+    render(shell('/workspace/cases'));
+    const indicator = within(screen.getByRole('banner')).getByTestId('portal-surface-indicator');
+    expect(indicator).toHaveTextContent(/^Cases$/);
+    expect(indicator).toBeVisible();
+    expect(indicator).not.toHaveClass('sr-only');
+    expect(indicator).not.toHaveClass('hidden');
+  });
+
   it.each(['bottom', 'drawer'] as const)(
     'returns focus to the %s drawer trigger after a Safari-style click from body focus',
     async mode => {
