@@ -171,6 +171,9 @@ export async function observeSeedWire(target: URL, onStatement?: StatementHook) 
 
   const server = createServer(client => {
     const upstream = createConnection({ host: target.hostname, port: Number(target.port || 5432) });
+    // Relay writes individual frames; disable Nagle to avoid delayed-ACK stalls on Linux.
+    client.setNoDelay(true);
+    upstream.setNoDelay(true);
     sockets.add(client);
     sockets.add(upstream);
     const session: WireSession = { id: ++connectionCount };
