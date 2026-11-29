@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 import type { SessionDTO } from '@/app/api/documents/document-access-model';
+import { buildEvidenceStoragePath } from '@/features/claims/upload/server/storage-path';
+import { resolveEvidenceBucketName } from '@/lib/storage/evidence-bucket';
 
 type DocumentFixture = {
   accessTenant: string;
@@ -30,6 +32,8 @@ export async function proveOfficeDocumentRead(fixture: DocumentFixture) {
   } = fixture;
   const documentId = `${claimId}-document`;
   const linkId = `${claimId}-agent-link`;
+  const bucket = resolveEvidenceBucketName();
+  const name = 'Office synthetic evidence.pdf';
 
   const read = (tenantId: string, userId: string, role: 'staff' | 'agent' | 'member') => {
     const session: SessionDTO = { user: { id: userId, tenantId, role } };
@@ -60,8 +64,16 @@ export async function proveOfficeDocumentRead(fixture: DocumentFixture) {
       tenantId: accessTenant,
       accessTenantId: accessTenant,
       claimId,
-      name: 'Office synthetic evidence.pdf',
-      filePath: `pii/tenants/${accessTenant}/claims/${claimId}/${documentId}.pdf`,
+      name,
+      bucket,
+      filePath: buildEvidenceStoragePath({
+        bucket,
+        claimId,
+        fileId: documentId,
+        fileName: name,
+        shape: 'assigned',
+        tenantId: accessTenant,
+      }),
       fileType: 'application/pdf',
       fileSize: 32,
       uploadedBy: ownerId,

@@ -19,6 +19,7 @@ import {
   withDisposableCleanup,
   withDisposableClient,
 } from '../../../../packages/database/src/disposable-client';
+import { buildEvidenceStoragePath } from '../../src/features/claims/upload/server/storage-path';
 import { resolveEvidenceBucketName } from '../../src/lib/storage/evidence-bucket';
 
 type SignedOfficeObject = { origin: string; pathname: string };
@@ -108,7 +109,14 @@ async function withOfficeRows<T>(
   const linkId = `${prefix}-link`;
   const name = 'Synthetic evidence.pdf';
   const bucket = resolveEvidenceBucketName();
-  const path = `pii/tenants/${tenantId}/claims/${claimId}/${docId}.pdf`;
+  const path = buildEvidenceStoragePath({
+    bucket,
+    claimId,
+    fileId: docId,
+    fileName: name,
+    shape: 'assigned',
+    tenantId,
+  });
   const bytes = Buffer.from('%PDF-1.4\nWP-16 synthetic MK document\n%%EOF\n');
   const downloadBytes = storageOrigin ? bytes : Buffer.from('deterministic-e2e-storage-object');
   const storage = storageOrigin ? createAdminClient().storage.from(bucket) : null;
