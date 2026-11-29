@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { bundlerClosure } from '../bundler-closure.mjs';
 import { C1_ADMISSIONS } from '../c1-admissions.mjs';
-import { CONNECTION_CONTROL, KERNEL_ANCHOR, LEGACY, LEGACY_PINS } from '../manifest.mjs';
+import { CONNECTION_CONTROL, ADMISSION_FLOOR, LEGACY, FLOOR_PINS } from '../manifest.mjs';
 import { installAdmission } from '../rules-admission.mjs';
 import { proveSchemaAdmission } from '../rules-schema-admission.mjs';
 import { kernelWalk } from '../rules-trust.mjs';
@@ -64,7 +64,7 @@ export const readerRecord = C1_ADMISSIONS.find(
   ({ id }) => id === 'storage-read-and-inbound-receipt'
 );
 const readerEdits = [READER, MODEL, SPLITTER];
-export const anchor = focusedTree(KERNEL_ANCHOR, 'anchor');
+export const anchor = focusedTree(ADMISSION_FLOOR, 'anchor');
 export const main = focusedTree(gitIdentity(ROOT, '2dc457070'), 'base', [
   ...readerRecord.files.map(({ file }) => file).filter(file => !readerEdits.includes(file)),
   READER,
@@ -126,12 +126,11 @@ export const storage = edit(dark, [
 export function prove(base, candidate, { checkout = candidate, inboundRecord } = {}) {
   return proveSchemaAdmission(
     { anchor, base, candidate },
-    LEGACY_PINS,
+    FLOOR_PINS,
     checkout.graph,
     checkout.sources,
     undefined,
-    undefined,
-    inboundRecord
+    { inboundRecord }
   );
 }
 

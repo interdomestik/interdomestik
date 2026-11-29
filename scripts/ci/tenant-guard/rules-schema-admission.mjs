@@ -1,8 +1,9 @@
 // Authenticate the versioned kernel projection through the protected base and candidate.
 
 import ts from 'typescript';
-import { LEGACY } from './manifest.mjs';
+import { FLOOR_PINS, LEGACY } from './manifest.mjs';
 import { hasParallelTarget } from './modules.mjs';
+import { byCodeUnit } from './rules-digest.mjs';
 import { schemaDestructuringExports } from './rules-schema-destructuring.mjs';
 import { resolverComparison, resolverRecordProblem } from './rules-resolver-state.mjs';
 import { forwardInventory } from './rules-schema-public.mjs';
@@ -10,16 +11,17 @@ import { tableAdmissionProblem } from './rules-schema-tables.mjs';
 import { kernelWalk } from './rules-trust.mjs';
 import { SCHEMA_DIR } from './schema-builder-imports.mjs';
 import { provenanceProblem } from './schema-builder-provenance.mjs';
+import { closureProblem, retainedKernelProblem } from './schema-kernel-comparison.mjs';
 import {
   INBOUND_TRANSITION,
   inboundSequenceProblem,
-  isRateBookImport,
   parseInboundTransition,
   parseRateBookTransition,
   RATE_BOOK_TRANSITION,
   rateBookTransition,
   schemaTransitionImage,
 } from './schema-rate-book-transition.mjs';
+import { parseSettledImage, SETTLED_IMAGE } from './settled-schema-image.mjs';
 import { hasReceiptMigration } from './storage-receipt-prerequisite.mjs';
 
 const BARREL = `${SCHEMA_DIR}index.ts`;
@@ -116,104 +118,27 @@ function appendedTargets(before, after, accumulated) {
   return { added: [...added] };
 }
 
-function moduleSpecifier(node) {
-  if (node.moduleSpecifier) return node.moduleSpecifier;
-  if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference))
-    return node.moduleReference.expression;
-  return null;
-}
-
-function initialization(walk, tree, key, prior) {
-  const ordered = new Set();
-  const stack = new Set();
-  let newCycle = false;
-  function visit(file) {
-    if (stack.has(file) && [...stack].some(member => !prior.has(member))) newCycle = true;
-    if (ordered.has(file)) return;
-    ordered.add(file);
-    stack.add(file);
-    const source = tree.graph.sourceFileOf(file);
-    for (const node of source?.statements ?? []) {
-      const specifier = moduleSpecifier(node);
-      if (
-        !specifier ||
-        !ts.isStringLiteral(specifier) ||
-        node.isTypeOnly ||
-        node.importClause?.isTypeOnly
-      )
-        continue;
-      for (const target of tree.graph.resolveSpecifier(file, specifier.text).files)
-        if (walk.seen.has(target)) visit(target);
-    }
-    stack.delete(file);
-  }
-  visit(key.split('#')[0]);
-  return { ordered: [...ordered].filter(file => prior.has(file)), newCycle };
-}
-
-function closureEdgesProblem(left, right, transition) {
-  if (left.problems.length || right.problems.length)
-    return `kernel closure incomplete ${left.problems[0] ?? right.problems[0]}`;
-  for (const [file, edges] of left.resolutions) {
-    const next = right.resolutions.get(file);
-    if (!next) return `kernel edge changed ${file}`;
-    const retained =
-      file === transition?.import[0]
-        ? next.filter(edge => !isRateBookImport(edge, transition.import))
-        : next;
-    if (!same(edges, file === BARREL ? retained.slice(0, edges.length) : retained))
-      return `kernel edge changed ${file}`;
-  }
-  return null;
-}
-
-function closureProblem(before, after, added, transition) {
-  const targets = new Set(added);
-  for (const [key, left] of before.walks) {
-    const right = after.walks.get(key);
-    const problem = closureEdgesProblem(left, right, transition);
-    if (problem) return problem;
-    const extra = [...right.seen].filter(file => !left.seen.has(file));
-    if (extra.length !== targets.size || extra.some(file => !targets.has(file)))
-      return `unexpected kernel module for ${key}`;
-    const { ordered, newCycle } = initialization(right, after, key, left.seen);
-    if (newCycle) return `new kernel initialization cycle for ${key}`;
-    if (!same(ordered, initialization(left, before, key, left.seen).ordered))
-      return `kernel initialization order changed for ${key}`;
-  }
-  return null;
-}
-
-function retainedKernelProblem(before, after, transition) {
-  for (const file of before.reachable) {
-    if (
-      file !== BARREL &&
-      !transition?.retainedChanges.has(file) &&
-      before.sources.get(file) !== after.sources.get(file)
-    )
-      return `changed kernel module ${file}`;
-    if (!after.sources.has(file) || after.graph.sourceFileOf(file).parseDiagnostics.length)
-      return `unparseable kernel module ${file}`;
-  }
-  return null;
-}
-
-function compare(before, after, anchor, role, inventoryOf, record, rateBook) {
-  const reject = reason => `${role}: ${reason}`;
-  const accumulated = role === 'base' || role === 'next base';
-  const sequence = inboundSequenceProblem(before.transition, after.transition, accumulated);
-  if (sequence) return reject(sequence);
-  const transition = rateBookTransition(before.transition, after.transition, accumulated, rateBook);
+function compareKernel(before, after, accumulated, record, transition, settled) {
   const retained = retainedKernelProblem(before, after, transition);
-  if (retained) return reject(retained);
-  const { reason, added } = appendedTargets(before, after, accumulated);
-  if (reason) return reject(reason);
+  if (retained) return { reason: retained };
+  const { reason, added } = appendedTargets(before, after, accumulated && !settled);
+  if (reason) return { reason };
   const closure = closureProblem(before, after, added, transition);
-  if (closure) return reject(closure);
+  if (closure) return { reason: closure };
   if (after.resolution.violations.length)
-    return reject(`unmodeled resolver input ${after.resolution.violations[0].file}`);
+    return { reason: `unmodeled resolver input ${after.resolution.violations[0].file}` };
   const resolver = resolverComparison(before, after, accumulated, record);
-  if (resolver) return reject(resolver);
+  return resolver ? { reason: resolver } : { added };
+}
+
+function schemaUseProblem(
+  before,
+  after,
+  anchor,
+  added,
+  { accumulated, role, inventoryOf, transition }
+) {
+  const reject = reason => `${role}: ${reason}`;
   const oldInventory = inventoryOf(before, accumulated ? 'anchor' : 'base');
   const newInventory = inventoryOf(after, role);
   if (oldInventory.reason || newInventory.reason) return oldInventory.reason ?? newInventory.reason;
@@ -233,6 +158,56 @@ function compare(before, after, anchor, role, inventoryOf, record, rateBook) {
   return additions ? reject(additions) : null;
 }
 
+function compare(before, after, anchor, { role, inventoryOf, record, rateBook, floor }) {
+  const accumulated = role !== 'candidate';
+  const sequence = inboundSequenceProblem(before.transition, after.transition, accumulated);
+  if (sequence) return `${role}: ${sequence}`;
+  const transition = rateBookTransition(before.transition, after.transition, accumulated, rateBook);
+  const { reason, added } = compareKernel(before, after, accumulated, record, transition, !!floor);
+  if (reason) return `${role}: ${reason}`;
+  if (floor) {
+    // Re-prove the historical tables and their retained consumers against the original floor.
+    // The exact rate-book checks form supplies identities only after the kernel proof above.
+    const historical = appendedTargets(floor, after, true);
+    if (historical.reason) return `${role}: ${historical.reason}`;
+    const { checks } = rateBookTransition(null, 'inbound', true, rateBook);
+    const problem = schemaUseProblem(floor, after, floor, historical.added, {
+      accumulated: true,
+      role,
+      inventoryOf,
+      transition: { checks },
+    });
+    if (problem) return problem;
+  }
+  return schemaUseProblem(before, after, floor ?? anchor, added, {
+    accumulated,
+    role,
+    inventoryOf,
+    transition,
+  });
+}
+
+function matchesPins({ walks }, pins) {
+  return (
+    pins?.size === LEGACY.size &&
+    [...walks].every(([key, walk]) => pins.get(key) === walk.versioned)
+  );
+}
+
+function settledFloor(anchor, input, record) {
+  const invalid = { reason: 'anchor: invalid settled image record' };
+  const settled = parseSettledImage(record);
+  if (!settled) return invalid;
+  const floor = image(input, 'floor');
+  if (floor.reason) return floor;
+  if (!matchesPins(floor, FLOOR_PINS)) return { reason: 'floor: v2 kernel digest mismatch' };
+  if ([...floor.reachable].some(file => !anchor.reachable.has(file))) return invalid;
+  const admitted = [...anchor.reachable]
+    .filter(file => !floor.reachable.has(file))
+    .sort(byCodeUnit);
+  return same(admitted, settled.admitted) ? floor : invalid;
+}
+
 function checkoutProblem(candidate, scanGraph, sources) {
   for (const file of new Set([...sources.keys(), ...candidate.sources.keys()]))
     if (sources.get(file) !== candidate.sources.get(file))
@@ -243,36 +218,42 @@ function checkoutProblem(candidate, scanGraph, sources) {
   return null;
 }
 
-export function proveSchemaAdmission(
+function prepareAdmissionImages(
   input,
   pins,
-  scanGraph,
-  sources,
-  record,
-  transitionRecord = RATE_BOOK_TRANSITION,
-  inboundRecord = INBOUND_TRANSITION
+  {
+    transitionRecord = RATE_BOOK_TRANSITION,
+    inboundRecord = INBOUND_TRANSITION,
+    settledRecord = SETTLED_IMAGE,
+  }
 ) {
+  const rateBook = parseRateBookTransition(transitionRecord);
+  if (rateBook.reason) return rateBook;
+  const inbound = parseInboundTransition(inboundRecord);
+  if (inbound.reason) return inbound;
+  const anchor = image(input?.anchor, 'anchor');
+  if (anchor.reason) return anchor;
+  if (!matchesPins(anchor, pins)) return { reason: 'anchor: v2 kernel digest mismatch' };
+  const settled = schemaTransitionImage(anchor, rateBook, inbound) === 'inbound';
+  const floor = settled ? settledFloor(anchor, input?.floor, settledRecord) : null;
+  if (floor?.reason) return floor;
+  const base = image(input?.base, 'base');
+  if (base.reason) return base;
+  const candidate = image(input?.candidate, 'candidate');
+  if (candidate.reason) return candidate;
+  for (const tree of [base, candidate])
+    tree.transition = settled ? null : schemaTransitionImage(tree, rateBook, inbound);
+  return { anchor, floor, base, candidate, rateBook, settled };
+}
+
+export function proveSchemaAdmission(input, pins, scanGraph, sources, record, options = {}) {
   const fail = reason => ({ version: 2, ok: false, reason });
   if (input?.reason) return fail(input.reason);
   const recordProblem = resolverRecordProblem(record);
   if (recordProblem) return fail(recordProblem);
-  const rateBook = parseRateBookTransition(transitionRecord);
-  if (rateBook.reason) return fail(rateBook.reason);
-  const inbound = parseInboundTransition(inboundRecord);
-  if (inbound.reason) return fail(inbound.reason);
-  const anchor = image(input?.anchor, 'anchor');
-  if (anchor.reason) return fail(anchor.reason);
-  const base = image(input?.base, 'base');
-  if (base.reason) return fail(base.reason);
-  const candidate = image(input?.candidate, 'candidate');
-  if (candidate.reason) return fail(candidate.reason);
-  if (
-    pins?.size !== LEGACY.size ||
-    [...anchor.walks].some(([key, walk]) => pins.get(key) !== walk.versioned)
-  )
-    return fail('anchor: v2 kernel digest mismatch');
-  for (const tree of [base, candidate])
-    tree.transition = schemaTransitionImage(tree, rateBook, inbound);
+  const images = prepareAdmissionImages(input, pins, options);
+  if (images.reason) return fail(images.reason);
+  const { anchor, floor, base, candidate, rateBook, settled } = images;
   const inventories = new Map();
   const inventoryOf = (tree, role) => {
     if (!inventories.has(tree.allSources))
@@ -282,14 +263,17 @@ export function proveSchemaAdmission(
       ? { reason: inventory.reason.replace(/^inventory:/u, `${role}:`) }
       : inventory;
   };
+  const comparison = { inventoryOf, record, rateBook, floor };
   const reason =
-    compare(anchor, base, anchor, 'base', inventoryOf, record, rateBook) ??
-    compare(base, candidate, anchor, 'candidate', inventoryOf, record, rateBook) ??
+    compare(anchor, base, anchor, { ...comparison, role: 'base' }) ??
+    compare(base, candidate, anchor, { ...comparison, role: 'candidate' }) ??
     (rateBookTransition(null, base.transition, true, rateBook) &&
-      compare(anchor, candidate, anchor, 'next base', inventoryOf, record, rateBook)) ??
+      compare(anchor, candidate, anchor, { ...comparison, role: 'next base', floor: null })) ??
     checkoutProblem(candidate, scanGraph, sources);
   if (reason) return fail(reason);
-  const storageReceiptBase = base.transition === 'inbound' && hasReceiptMigration(base);
+  const storageReceiptBase =
+    (settled ? hasReceiptMigration(anchor) : base.transition === 'inbound') &&
+    hasReceiptMigration(base);
   const storageReceiptCandidate = storageReceiptBase && hasReceiptMigration(candidate);
   return {
     version: 2,

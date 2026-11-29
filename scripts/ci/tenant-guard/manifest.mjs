@@ -33,12 +33,35 @@ export const LEGACY = new Map([
 
 /** Exact reviewed Git identity and per-entry v2 digests of its full kernel closure. */
 export const KERNEL_ANCHOR = Object.freeze({
+  commit: 'fad43a1e7928b2f636aaf962a267bed582a36e2b',
+  tree: 'aa92a8adb62b1509d74883d7d8655b0efc41bf51',
+});
+export const LEGACY_PINS = new Map([
+  [
+    `${DB}/tenant.ts#withTenantContext`,
+    'v2:716fb33d032f9501720dec5f8cc0582e60c80661ec1e1454c9a79e27c14d62e9',
+  ],
+  [
+    `${DB}/tenant.ts#withTenantDb`,
+    'v2:776dbb415a8e6407ad8feeefdf5b9b2c0c9dfc03b35b55dd1c52db31efde5fe0',
+  ],
+  [`${DB}/db.ts#db`, 'v2:c7c3640d4316b625e72b9b6c0b4d0d249e28e470687ebc9814b9099a2a95d1a3'],
+]);
+
+/** Historical schema-use baseline. The settled kernel must contain its full reachable set. */
+export const ADMISSION_FLOOR = Object.freeze({
   commit: '127ebe483bc075a91aa202c915f04bd25aadf2aa',
   tree: '09035328e2fcdd0713493cee89f3ccbf8512e107',
 });
-export const LEGACY_PINS = new Map([
-  [`${DB}/tenant.ts#withTenantContext`, 'v2:28386bc3ebe2bad1cb2d8d516ca100a3a5727da907e5c3cf4a75ba698415ab1b'],
-  [`${DB}/tenant.ts#withTenantDb`, 'v2:eaee086a7379cff84171a17d3cf33004bba15a840cb021659a3cd8bb10263c26'],
+export const FLOOR_PINS = new Map([
+  [
+    `${DB}/tenant.ts#withTenantContext`,
+    'v2:28386bc3ebe2bad1cb2d8d516ca100a3a5727da907e5c3cf4a75ba698415ab1b',
+  ],
+  [
+    `${DB}/tenant.ts#withTenantDb`,
+    'v2:eaee086a7379cff84171a17d3cf33004bba15a840cb021659a3cd8bb10263c26',
+  ],
   [`${DB}/db.ts#db`, 'v2:9b35f9dc83e37b59bb1e21b63e0f92e7ed4771be2c6a8e0510b622a0ad046cb2'],
 ]);
 
