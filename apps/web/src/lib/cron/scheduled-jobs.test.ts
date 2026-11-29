@@ -38,6 +38,9 @@ it('declares every cron route exactly once and matches the public-entry methods'
 
 it('runs no Vercel cron and keeps forecast snapshots dormant', () => {
   expect(vercel.crons).toEqual([]);
+  expect(jobs.routes.filter(job => String(job.state) === 'scheduled' || 'schedule' in job)).toEqual(
+    vercel.crons
+  );
   expect(jobs.routes).toContainEqual({
     path: '/api/cron/crm/forecast-snapshots',
     method: 'GET',
