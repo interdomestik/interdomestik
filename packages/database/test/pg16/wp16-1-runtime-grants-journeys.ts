@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { mintTestTenantAuthority } from '../../src/testing/tenant-authority';
-import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { END, MID, START, type Scope, uid } from '../sponsor-seed.test-support';
 import type { ScratchClient } from './scratch-database';
 
@@ -9,19 +8,7 @@ function result<T>(value: { ok: true; value: T } | { ok: false; error: string })
   return value.value;
 }
 
-/**
- * Exercise the domain commands with the migration's sponsor ACLs. Supplemental read and audit
- * grants here belong only to the disposable fixture pending the approved WP-15 release baseline.
- */
 export async function proveSponsorJourneys(owner: ScratchClient, a: Scope) {
-  const role = owner(sponsorRuntimeRole);
-  await owner`grant select (id, tenant_id, branch_id, agent_id, lead_kind, status),
-    update (id) on public.member_leads to ${role}`;
-  await owner`grant select (id, tenant_id, tier) on public.membership_plans to ${role}`;
-  await owner`grant select (id, tenant_id, email, role) on public."user" to ${role}`;
-  await owner`grant select on public.subscriptions to ${role}`;
-  await owner`grant select (tenant_id, category, key, value), update (id)
-    on public.tenant_settings to ${role}`;
   await owner`insert into tenant_settings (id, tenant_id, category, key, value)
     values (${uid()}, ${a.tenant}, 'pilot', 'new_sales', '{"enabled":true,"revision":1}'::jsonb)`;
   await owner`update public."user" set role = 'member' where id = ${a.user}`;

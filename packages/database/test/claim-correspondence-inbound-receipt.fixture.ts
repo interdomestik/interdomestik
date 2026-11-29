@@ -189,7 +189,7 @@ export async function proveUnenrolledSeals({ admin, runtime }: Connection) {
 }
 
 export async function proveRollbackPause(connections: Connection) {
-  const { admin, runtime, peer } = connections;
+  const { admin, runtime } = connections;
   const claim = await insertClaim(admin);
   await admin`update claim set "userId" = ${ownerA} where id = ${claim.id}`;
   const self = actor(ownerA, 'member', homeTenant, null);
@@ -226,7 +226,7 @@ export async function proveRollbackPause(connections: Connection) {
   await assert.rejects(restricted(runtime, write), { code: 'P1203' });
   await enroll(admin, claim);
   await restricted(
-    peer,
+    runtime,
     async tx => {
       const [{ paused }] =
         await tx`select paused from claim_inbound_pilot_cases where claim_id = ${claim.id}`;

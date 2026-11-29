@@ -813,6 +813,13 @@
       "when": 1795798261577,
       "tag": "0115_case_tenant_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1795857568630,
+      "tag": "0116_wp15_runtime_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,11 @@ const hoisted = vi.hoisted(() => {
     eq: vi.fn((left: unknown, right: unknown) => ({ op: 'eq', left, right })),
     returning,
     set,
-    subscriptions: { id: 'subscriptions.id', tenantId: 'subscriptions.tenant_id' },
+    subscriptions: {
+      id: 'subscriptions.id',
+      tenantId: 'subscriptions.tenant_id',
+      userId: 'subscriptions.user_id',
+    },
     tx,
     where,
   };
@@ -70,10 +74,18 @@ describe('upsertSubscription tenant-scoped update guard', () => {
           provider: 'paddle',
           status: mappedStatus,
           providerSubscriptionId: 'sub_paddle',
-          tenantId: 'tenant_abc',
-          userId: 'user_123',
         })
       );
+      expect(hoisted.set.mock.calls[0][0]).not.toHaveProperty('tenantId');
+      expect(hoisted.set.mock.calls[0][0]).not.toHaveProperty('userId');
+      expect(hoisted.where).toHaveBeenCalledExactlyOnceWith({
+        op: 'and',
+        args: [
+          { op: 'eq', left: hoisted.subscriptions.id, right: 'sub_anchor' },
+          { op: 'eq', left: hoisted.subscriptions.tenantId, right: 'tenant_abc' },
+          { op: 'eq', left: hoisted.subscriptions.userId, right: 'user_123' },
+        ],
+      });
       expect(hoisted.tx.insert).not.toHaveBeenCalled();
     }
   );
@@ -92,10 +104,14 @@ describe('upsertSubscription tenant-scoped update guard', () => {
         authority,
         userId: 'user_123',
       })
-    ).rejects.toThrow('update matched no tenant-scoped row');
+    ).rejects.toMatchObject({
+      name: 'RetryablePaddleWebhookError',
+      message: 'Paddle subscription sub_paddle_456 update requires one row for the resolved owner',
+    });
 
     expect(hoisted.withTenantContext).toHaveBeenCalledWith(authority, expect.any(Function));
     expect(hoisted.set).toHaveBeenCalled();
+    expect(hoisted.returning).toHaveBeenCalledExactlyOnceWith({ id: hoisted.subscriptions.id });
     expect(hoisted.appendEvent).not.toHaveBeenCalled();
   });
 

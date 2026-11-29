@@ -212,31 +212,37 @@ function assignmentValues(assignedTo: CrmTaskAssignmentTarget) {
   };
 }
 
-export function taskValues(task: CrmTask) {
+export function taskUpdateValues(task: CrmTask) {
   return {
     ...assignmentValues(task.assignedTo),
-    branchId: task.branchId,
     cancelledAt: toDate(task.cancelledAt),
     cancellationReasonCode: task.cancellationReasonCode,
     completedAt: toDate(task.completedAt),
     completionReasonCode: task.completionReasonCode,
-    createReasonCode: task.createReasonCode,
-    createdAt: new Date(task.createdAt),
-    createdByBranchId: task.createdBy.branchId ?? null,
-    createdById: task.createdBy.actorId,
-    createdByRole: task.createdBy.role,
     dueAt: toDate(task.dueAt),
-    id: task.taskId,
-    idempotencyKey: task.idempotencyKey,
     lifecycleVersion: task.lifecycleVersion,
     priority: task.priority,
     reopenedAt: toDate(task.reopenedAt),
     reopenReasonCode: task.reopenReasonCode,
     status: task.status,
+    updatedAt: new Date(task.updatedAt),
+  };
+}
+
+export function taskValues(task: CrmTask) {
+  return {
+    ...taskUpdateValues(task),
+    branchId: task.branchId,
+    createReasonCode: task.createReasonCode,
+    createdAt: new Date(task.createdAt),
+    createdByBranchId: task.createdBy.branchId ?? null,
+    createdById: task.createdBy.actorId,
+    createdByRole: task.createdBy.role,
+    id: task.taskId,
+    idempotencyKey: task.idempotencyKey,
     subjectId: task.subjectReference.id,
     subjectKind: task.subjectReference.kind,
     tenantId: task.tenantId,
-    updatedAt: new Date(task.updatedAt),
   };
 }
 
