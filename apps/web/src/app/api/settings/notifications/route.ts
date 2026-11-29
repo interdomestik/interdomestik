@@ -2,6 +2,8 @@ import { resolveTenantBoundary } from '@/app/api/tenant-boundary';
 import { notificationPreferencesSchema } from '@interdomestik/domain-users/user-settings/types';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
+import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { NextResponse } from 'next/server';
 
 import { getNotificationPreferencesCore, upsertNotificationPreferencesCore } from './_core';
@@ -35,7 +37,7 @@ export const GET = withMemberAcceptance(async (authorized, request) => {
   }
 });
 
-export const POST = withMemberAcceptance(async (authorized, request) => {
+async function savePreferences(authorized: AuthorizedSession, request: Request) {
   const limited = await enforceRateLimit({
     name: 'api/settings/notifications:post',
     limit: 15,
@@ -77,4 +79,9 @@ export const POST = withMemberAcceptance(async (authorized, request) => {
     console.error('Error saving notification preferences:', error);
     return NextResponse.json({ error: 'Failed to save preferences' }, { status: 500 });
   }
+}
+
+export const POST = withMemberAcceptance(savePreferences, {
+  preflight: request =>
+    guardSessionWrite(request, '/api/settings/notifications', 'application/json'),
 });

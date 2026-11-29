@@ -1,12 +1,14 @@
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
 import { resolveEvidenceBucketName } from '@/lib/storage/evidence-bucket';
 import { signedUrlResponseInit } from '@/lib/storage/signed-url-exposure';
+import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { NextResponse } from 'next/server';
 
 import { createSignedUploadCore, uploadRequestSchema } from './_core';
 
-export const POST = withMemberAcceptance(async (authorized, req) => {
+async function createUpload(authorized: AuthorizedSession, req: Request) {
   const limited = await enforceRateLimit({
     name: 'api/uploads',
     limit: 10,
@@ -55,4 +57,8 @@ export const POST = withMemberAcceptance(async (authorized, req) => {
   }
 
   return NextResponse.json(result.body, signedUrlResponseInit({ status: result.status }));
+}
+
+export const POST = withMemberAcceptance(createUpload, {
+  preflight: request => guardSessionWrite(request, '/api/uploads', 'application/json'),
 });

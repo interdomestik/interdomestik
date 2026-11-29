@@ -21,14 +21,61 @@ const SOURCE_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
 // The default sort order (UTF-16 code units), written out.
 export const byCodeUnit = (a, b) => Number(a > b) - Number(a < b);
 
+function requireRelative(rel) {
+  if (/^(?:[a-z]:|[/\\])/iu.test(rel)) {
+    throw new ScanError('Scan path must be repository-relative');
+  }
+}
+
+function normalizeRelative(rel) {
+  requireRelative(rel);
+  const normalized = path.normalize(rel);
+  if (normalized === '..' || normalized.startsWith('..' + path.sep)) {
+    throw new ScanError('Scan path is outside the repository');
+  }
+  return normalized;
+}
+
+function realPathIfPresent(absolute) {
+  try {
+    return fs.realpathSync(absolute);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw new ScanError(`Cannot resolve scan path (${error.code ?? 'unknown error'})`);
+  }
+}
+
+function canonicalRoot(root) {
+  const absolute = path.resolve(root);
+  return realPathIfPresent(absolute) ?? absolute;
+}
+
+export function confinedPath(root, rel) {
+  const normalized = normalizeRelative(rel);
+  const absolute = path.resolve(root, normalized);
+  const real = realPathIfPresent(absolute);
+  if (real === null) {
+    // A missing leaf can still have an ancestor symlink that leaves the tree.
+    if (normalized !== '.') confinedPath(root, path.dirname(normalized));
+    return null;
+  }
+  const relative = path.relative(root, real);
+  if (relative.startsWith('..' + path.sep) || relative === '..' || path.isAbsolute(relative)) {
+    throw new ScanError('Scan path resolves outside the repository');
+  }
+  return real;
+}
+
 export function listSourceFiles(root, prefixes) {
+  const repo = canonicalRoot(root);
   const out = [];
   const walk = rel => {
-    const abs = path.join(root, rel);
-    if (!fs.existsSync(abs)) return;
+    const abs = confinedPath(repo, rel);
+    if (abs === null) return;
     for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
       if (SKIP_DIRS.has(entry.name)) continue;
       const child = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink()) confinedPath(repo, child);
       if (entry.isDirectory()) walk(child);
       else if (SOURCE_RE.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(child);
     }
@@ -38,11 +85,15 @@ export function listSourceFiles(root, prefixes) {
 }
 
 export function scanRoots(root) {
+  const repo = canonicalRoot(root);
   const roots = ['apps/web/src'];
-  const packages = path.join(root, 'packages');
-  if (fs.existsSync(packages))
-    for (const name of fs.readdirSync(packages).sort(byCodeUnit))
-      if (fs.existsSync(path.join(packages, name, 'src'))) roots.push(`packages/${name}/src`);
+  const packages = confinedPath(repo, 'packages');
+  if (packages !== null) {
+    for (const name of fs.readdirSync(packages).sort(byCodeUnit)) {
+      const source = `packages/${name}/src`;
+      if (confinedPath(repo, source) !== null) roots.push(source);
+    }
+  }
   return roots;
 }
 
@@ -58,11 +109,12 @@ function scriptKind(rel) {
 }
 
 export function createParser(root) {
+  const repo = canonicalRoot(root);
   const cache = new Map();
   return function parse(rel) {
     if (cache.has(rel)) return cache.get(rel);
-    const abs = path.join(root, rel);
-    if (!fs.existsSync(abs)) return null;
+    const abs = confinedPath(repo, rel);
+    if (abs === null) return null;
     const text = fs.readFileSync(abs, 'utf8');
     const kind = scriptKind(rel);
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, kind);
@@ -109,32 +161,46 @@ export function unwrap(node) {
 }
 
 const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx', ''];
-function firstExisting(root, base) {
-  for (const ext of EXTENSIONS) {
+function firstExisting(root, base, extensions) {
+  normalizeRelative(base);
+  for (const ext of extensions) {
     const rel = path.posix.normalize(base + ext);
-    const abs = path.join(root, rel);
-    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return rel;
+    const abs = confinedPath(root, rel);
+    if (abs !== null && fs.statSync(abs).isFile()) return rel;
   }
   return null;
 }
 
 // Resolves a module specifier to a repo-relative source path: relative, `@/` (apps/web/src) and
 // `@interdomestik/<pkg>[/sub]` through the package's `exports`. Anything else is external (null).
-export function resolveModule(root, fromRel, specifier) {
-  if (specifier.startsWith('.'))
-    return firstExisting(root, path.posix.join(path.posix.dirname(fromRel), specifier));
-  if (specifier.startsWith('@/')) return firstExisting(root, `apps/web/src/${specifier.slice(2)}`);
+export function resolveModule(root, fromRel, specifier, extensions = EXTENSIONS) {
+  requireRelative(specifier);
+  if (specifier.startsWith('.')) {
+    normalizeRelative(fromRel);
+    const base = path.posix.join(path.posix.dirname(fromRel), specifier);
+    return firstExisting(canonicalRoot(root), base, extensions);
+  }
+  if (specifier.startsWith('@/')) {
+    const target = specifier.slice(2);
+    requireRelative(target);
+    return firstExisting(canonicalRoot(root), `apps/web/src/${target}`, extensions);
+  }
   const match = /^@interdomestik\/([^/]+)(\/.*)?$/u.exec(specifier);
   if (!match) return null;
-  const pkgJson = path.join(root, 'packages', match[1], 'package.json');
-  if (!fs.existsSync(pkgJson)) return null;
+  const repo = canonicalRoot(root);
+  const name = match[1];
+  if (name === '.' || name === '..') throw new ScanError('Invalid scanner package name');
+  const pkgJson = confinedPath(repo, `packages/${name}/package.json`);
+  if (pkgJson === null) return null;
   const exportsMap = JSON.parse(fs.readFileSync(pkgJson, 'utf8')).exports ?? {};
   const key = `.${match[2] ?? ''}`;
   const target = typeof exportsMap[key] === 'string' ? exportsMap[key] : exportsMap[key]?.default;
   if (typeof target !== 'string') return null;
+  normalizeRelative(target);
   return firstExisting(
-    root,
-    path.posix.join('packages', match[1], target.replace(/\.(ts|tsx|js)$/u, ''))
+    repo,
+    path.posix.join('packages', name, target.replace(/\.(ts|tsx|js)$/u, '')),
+    extensions
   );
 }
 

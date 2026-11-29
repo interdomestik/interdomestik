@@ -9,7 +9,15 @@ import {
 
 const hoisted = await vi.hoisted(async () => {
   const { createHoistedPaddleHandlerMocks } = await import('./test-support');
-  return createHoistedPaddleHandlerMocks();
+  const mocks = createHoistedPaddleHandlerMocks();
+  return {
+    ...mocks,
+    subscriptions: {
+      ...mocks.subscriptions,
+      tenantId: 'subscriptions.tenant_id',
+      userId: 'subscriptions.user_id',
+    },
+  };
 });
 
 vi.mock('@interdomestik/database', async () =>
@@ -133,7 +141,7 @@ describe('subscription confirmation dispatch', () => {
   });
 
   it('uses the existing subscription user when provider custom data omits userId', async () => {
-    const returning = vi.fn().mockResolvedValue([{ id: 'mock_sub_existing' }]);
+    const returning = vi.fn().mockResolvedValue([{ id: 'sub_existing' }]);
     const where = vi.fn().mockReturnValue({ returning });
     const set = vi.fn().mockReturnValue({ where });
     hoisted.tx.update.mockReturnValue({ set });
@@ -155,7 +163,7 @@ describe('subscription confirmation dispatch', () => {
         delivery: TEST_PADDLE_DELIVERY,
         eventType: 'subscription.updated',
         data: {
-          id: 'sub_existing',
+          id: 'sub_paddle_456',
           status: 'active',
           customData: { tenantId: 'tenant_abc' },
           items: [
@@ -169,9 +177,93 @@ describe('subscription confirmation dispatch', () => {
       { logAuditEvent, sendThankYouLetter }
     );
 
-    expect(set).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: 'tenant_abc', userId: 'user_canonical' })
+    expect(set).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ provider: 'paddle', providerSubscriptionId: 'sub_paddle_456' })
     );
-    expect(where).toHaveBeenCalled();
+    expect(set.mock.calls[0][0]).not.toHaveProperty('tenantId');
+    expect(set.mock.calls[0][0]).not.toHaveProperty('userId');
+    expect(where).toHaveBeenCalledExactlyOnceWith({
+      op: 'and',
+      conditions: [
+        { op: 'eq', left: hoisted.subscriptions.id, right: 'sub_existing' },
+        { op: 'eq', left: hoisted.subscriptions.tenantId, right: 'tenant_abc' },
+        { op: 'eq', left: hoisted.subscriptions.userId, right: 'user_canonical' },
+      ],
+    });
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        entityId: 'sub_paddle_456',
+        metadata: expect.objectContaining({ userId: 'user_canonical' }),
+      })
+    );
+  });
+
+  it('rejects a zero-row update before recording events, auditing or sending confirmation', async () => {
+    mockSubscriptionOwner(hoisted, { subscriptionId: 'sub_existing', tenantId: 'tenant_mk' });
+    hoisted.db.query.subscriptions.findFirst.mockResolvedValue({
+      id: 'sub_existing',
+      tenantId: 'tenant_mk',
+      userId: 'user_123',
+    });
+    const returning = vi.fn().mockResolvedValue([]);
+    hoisted.updatedUserValues.mockReturnValue({ where: vi.fn().mockReturnValue({ returning }) });
+    const prepareThankYouLetter = vi.fn(({ email }) => ({
+      to: email,
+      subject: 'Membership confirmed',
+      html: '<p>Membership confirmed</p>',
+      text: 'Membership confirmed',
+    }));
+    const membershipConfirmationDelivery = {
+      claimExisting: vi.fn().mockResolvedValue({ kind: 'not_found' }),
+      claim: vi.fn(({ snapshot }) =>
+        Promise.resolve({
+          kind: 'claimed' as const,
+          deliveryId: 'delivery_123',
+          requiresEffects: true,
+          snapshot,
+        })
+      ),
+      ready: vi.fn(),
+      complete: vi.fn(),
+      skip: vi.fn(),
+      fail: vi.fn(),
+    };
+    await expect(
+      handleSubscriptionChanged(
+        {
+          delivery: TEST_PADDLE_DELIVERY,
+          eventType: 'subscription.created',
+          providerEventId: 'evt_provider_1',
+          webhookPayloadHash: 'payload_hash_1',
+          data: {
+            id: 'sub_paddle_456',
+            status: 'active',
+            customData: { userId: 'user_123', tenantId: 'tenant_mk', locale: 'en' },
+            items: [
+              {
+                price: {
+                  id: 'pri_123',
+                  name: 'Annual membership',
+                  unitPrice: { amount: '2000', currencyCode: 'EUR' },
+                },
+              },
+            ],
+            billingCycle: { frequency: 1, interval: 'year' },
+            currentBillingPeriod: { startsAt: '2026-01-01', endsAt: '2027-01-01' },
+          },
+        },
+        { logAuditEvent, membershipConfirmationDelivery, prepareThankYouLetter, sendThankYouLetter }
+      )
+    ).rejects.toMatchObject({
+      name: 'RetryablePaddleWebhookError',
+      message: 'Paddle subscription sub_paddle_456 update requires one row for the resolved owner',
+    });
+
+    expect(membershipConfirmationDelivery.claim).toHaveBeenCalledOnce();
+    expect(returning).toHaveBeenCalledExactlyOnceWith({ id: hoisted.subscriptions.id });
+    expect(hoisted.appendEvent).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(membershipConfirmationDelivery.ready).not.toHaveBeenCalled();
+    expect(sendThankYouLetter).not.toHaveBeenCalled();
   });
 });

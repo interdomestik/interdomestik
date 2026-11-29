@@ -10,10 +10,11 @@ export function buildAgentSettingsToSeed() {
     { agentId: 'ks_b_agent_1', tenantId: TENANTS.KS, tier: 'office' },
     { agentId: 'ks_c_agent_1', tenantId: TENANTS.KS, tier: 'pro' },
     { agentId: 'agent_balkan_1', tenantId: TENANTS.MK, tier: 'office' },
-  ];
+  ] as const;
 }
 
-export async function seedAgentSettings({ at, db, schema }: SeedGoldenContext) {
+export async function seedAgentSettings(context: SeedGoldenContext) {
+  const { db, schema } = context;
   console.log('⚙️ Seeding Agent Settings...');
   const agentSettingsTargets = buildAgentSettingsToSeed();
 
@@ -23,7 +24,13 @@ export async function seedAgentSettings({ at, db, schema }: SeedGoldenContext) {
       agentSettingsTargets.map(t => goldenId(t.agentId))
     )
   );
+  await insertAgentSettings(context, agentSettingsTargets);
+}
 
+export async function insertAgentSettings(
+  { at, db, schema }: SeedGoldenContext,
+  agentSettingsTargets = buildAgentSettingsToSeed()
+) {
   await db.insert(schema.agentSettings).values(
     agentSettingsTargets.map(t => ({
       id: goldenId(`${t.agentId}_settings`),
@@ -34,6 +41,6 @@ export async function seedAgentSettings({ at, db, schema }: SeedGoldenContext) {
       status: 'active',
       createdAt: at(),
       updatedAt: at(),
-    })) as any
+    }))
   );
 }

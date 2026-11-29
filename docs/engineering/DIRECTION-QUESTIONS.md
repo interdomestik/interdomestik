@@ -75,6 +75,21 @@ Two more decisions of the closing pass. **The size of `AGENTS.md`:** the limit m
 5. The exchange rate of a sale: the latest weekly NBRM rate in force at the moment of the sale, stored with its date and the MKD amount (check 23).
 7. Injury cases in phase 1: only the medical approvals may be met by keeping injury cases switched off; the company-membership approvals are unconditional; the bank's approval is required before the opening (gate lines 17 to 19).
 
+## Service-phase decisions, 2026-11-27 and 2026-11-28
+
+Existing-member service and new sales have separate opening decisions. Payment work continues in parallel. The production door is `https://interdomestik.com` under WP-19. Gates below apply to the named milestone and each has its own release evidence.
+
+- Stage 1 uses synthetic records to find bugs. One staging account per staff member uses that person's actual role in the Skopje entity. The triager uses a private channel. Stage 2 records only scripted WP-17 journeys on named merged heads. Before the briefing, the owner names the sheet approver and confirms the roster. The owner acts as triager for the dry-run. The approved synthetic recipients are only the numbered aliases from `pilot-test+m0001@interdomestik.com` through `pilot-test+m1400@interdomestik.com`. They route to the dedicated pilot mailbox; the owner verified plus-address delivery.
+- Use one UTF-8 comma-separated CSV in this order: `first_name, last_name, email, member_type, company_code, company_name, contract_number, paid_until, language`. Require a valid and individually confirmed address, a Finance-verified beneficiary and proof reference, and an end date valid in Skopje. An end date equal to today's date is valid. A company row requires the scoped code and approved agreement. One upload with a clean preview and one independent approval authorizes the import. Each refusal blocks the whole receipt.
+- Deliver a separate imported-eligibility unit before import. The approved import record, Finance proof, prior-paid service eligibility and stored end date determine eligibility. If the office confirms a need for renewals before sales open, route a reviewed successor-period command with an independent approval. That command creates zero sales or payment rows.
+- Invite in Macedonian or Albanian using a single-use, setup-only link valid for up to seven days while eligibility holds. Resending invalidates the prior link. Password reset remains valid for one hour. Record both terms and privacy acceptance versions on activation. Record each failed send so staff can retry or close it. A provider receipt means accepted for delivery.
+- Run B before import rechecks the pilot-blocker closure on the exact release candidate and prepares counsel's privacy facts on fields, processors, transfers and retention. Before invitations, review Help Now and the public service promises. The rest of B follows the opening as planned.
+- Run C keeps WP-17's formal proof. Before invitations, exercise activation bursts at 1,400 and 2,000 using the shared office IP. Record pool-of-one timeouts during the dry-run. Office IT measures hourly mail limits before invitation waves are sized.
+- The owner asks the office whether staff use vehicle-case negotiation. The synthetic rehearsal exercises the staff entry point with the required valuation and signed consent. Inbound filing stays closed until stage-1 evidence exists. The office reports by 21 December.
+- Counsel and the DPO receive the privacy questions and the separate membership opinion request. The opinion is a condition of service unless both confirm in writing that it can move to the first payment. The owner names each operational approver and role before that person's duty starts.
+
+**Your WP-19 decision of 2026-11-28.** The new production door is `https://interdomestik.com` and the staging door is `https://staging.interdomestik.com`. Each environment uses one origin for the public pages and member portal. Implementation and qualification are pending. The owner controls promotion and rollout under [WP-19](./DIRECTION.md#wp-19--the-one-entry-door).
+
 ## 13. Not verified, not measured
 
 - The effort of every package in hours. Sizes are file counts from R1, or estimates from a list of missing parts.
@@ -89,3 +104,19 @@ Two more decisions of the closing pass. **The size of `AGENTS.md`:** the limit m
 - The database: every setting that no query shows (`DB-BASELINE.md`, part 10); the right numbers for the three time limits; whether a role setting reaches a connection through the provider's pooler, and whether storage works with the Data API off (both proven in phase 0); whether staging or today's production carry the effects of the four migration files outside the journal. DATA-13 is traced and not reproduced: one local run with one connection per pool settles it.
 - Delivery speed: the time of each step inside a job, the time a job waits for a machine, and the overlap of jobs; every expected effect of `CI-GATE-PROPOSALS.md`, part 3, rests on check medians until the step times are read. Which of the 282 tooling tests read product files. The run time that 127 unexecuted database test files add when they join CI.
 - The size of WP-19, and of every package for new work.
+
+## Superseded service gate lines (2026-11-28)
+
+The following lines are retained verbatim from the earlier service gate. The current phase gates are in DIRECTION.
+
+~~~text
+| 4 | Cash and company payments reconcile | WP-08: one journey test per channel; a daily close | — |
+| 9 | The one-month notice is sent once, and its job is scheduled | WP-14 | MAIN-11 |
+| 13 | Every journey ran in phase 0 | WP-17 | — |
+| 14 | The lawyer's written opinion on the membership model | The opinion, before the first payment | — |
+| 16 | The fiscal document for each payment channel | The accountant's determination | — |
+| 17 | The bank's written approval of one-time online card payments in MKD, **before the opening**. The card journey rehearsed in the bank's test environment is a gate of its own, before the first card payment, not a condition of the opening (your answer of 2026-11-23). Card payments by members may begin later than the opening; that does not change the approval | The bank's letter; the card rehearsal record, before the first card payment | — |
+| 18 | The approvals for company memberships, with consent, revocation and reporting. **Unconditional:** nothing replaces them | The approvals | — |
+| 21 | The four proofs of the business owner: activation only after payment; the one-month notice; reconciliation of the three channels, shown for cash and company invoices at the opening and for the card channel at the card gate (your answer of 2026-11-23); one new Green Card case followed by hand under Skopje's mandate | The rehearsal record | — |
+| 22 | The repository is private: after a dated cost and capability check (Actions minutes, private-repository rulesets, CodeQL, Sonar), before the earlier of the pilot opening or the first import of real member data (your decision 6 of 2026-11-18). A cost problem waives neither R-10 nor this line. No signed evidence and no export has entered the repository since 2026-11-16, and privacy never permits a personal document in it; the ten scans are out of the tree together with the change of the release-evidence check; the people on the published scans are informed; the lawyer has seen the disclosure. Rewriting history for the scans stays a separate decision | The dated check; the repository setting with its date; the merged PR; the record | MAIN-15 |
+~~~

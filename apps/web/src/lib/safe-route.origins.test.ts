@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { sessionRouteOrigins } from './safe-route.origins';
+import { guardSessionWrite, sessionRouteOrigins } from './safe-route.origins';
 
 beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'test');
@@ -50,4 +50,37 @@ it('refuses malformed hosted trust configuration through the auth check', () => 
   vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'https://ida.interdomestik.com/path');
   expect(sessionRouteOrigins).toThrow('this deployment does not trust');
+});
+
+it('logs the configuration error for a legacy write and returns a generic 500', async () => {
+  vi.stubEnv('VERCEL', '1');
+  vi.stubEnv('VERCEL_ENV', 'production');
+  vi.stubEnv('VERCEL_TARGET_ENV', 'production');
+  vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'https://foreign.example.test');
+  const route = '/api/uploads';
+  const origin = 'https://ida.interdomestik.com';
+  const request = new Request(new URL(route, origin), {
+    method: 'POST',
+    headers: { Origin: origin, 'Sec-Fetch-Site': 'same-origin' },
+  });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const response = guardSessionWrite(request, route, 'application/json');
+    expect(response?.status).toBe(500);
+    expect(response?.headers.get('Cache-Control')).toBe('no-store');
+    await expect(response?.json()).resolves.toEqual({
+      success: false,
+      code: 'INTERNAL_SERVER_ERROR',
+      error: 'Internal Server Error',
+    });
+    expect(log).toHaveBeenCalledExactlyOnceWith('[SafeRoute] trusted origin configuration failed', {
+      route,
+      method: 'POST',
+      error: new Error(
+        'BETTER_AUTH_TRUSTED_ORIGINS names 1 origin(s) this deployment does not trust'
+      ),
+    });
+  } finally {
+    log.mockRestore();
+  }
 });

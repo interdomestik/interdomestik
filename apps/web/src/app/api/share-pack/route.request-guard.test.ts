@@ -1,4 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { sameOriginWriteHeaders } from '@/test/session-write.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 
@@ -31,8 +32,7 @@ vi.mock('next/headers', () => ({
 type SharePackPostRequest = Parameters<typeof POST>[0];
 
 function request(body: string): SharePackPostRequest {
-  const headers = new Headers();
-  headers.set('content-type', 'application/json');
+  const headers = sameOriginWriteHeaders('application/json');
   headers.set('user-agent', ' vitest-agent ');
   headers.set('x-forwarded-for', ' 203.0.113.10, 198.51.100.7 ');
 

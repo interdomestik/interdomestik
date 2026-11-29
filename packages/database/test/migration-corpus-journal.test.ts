@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { appendFile, writeFile } from 'node:fs/promises';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { EXCLUDED_MIGRATION_FILES, MIGRATION_FILE_HASHES } from '../src/migration-corpus-manifest';
 import { NODE_FS_OPS } from '../src/migration-corpus-node-fs';
-import { CANONICAL_ROOT } from '../src/migration-corpus-root';
 import { verifyMigrationCorpusRoot } from '../src/migration-corpus-validator';
+import { assertMigrationPhysicalLines } from './migration-frozen-corpus.support';
 import { makeTempCorpus } from './migration-corpus.support';
 
 function errorCode(result: Awaited<ReturnType<typeof verifyMigrationCorpusRoot>>) {
@@ -16,22 +14,24 @@ function errorCode(result: Awaited<ReturnType<typeof verifyMigrationCorpusRoot>>
   return result.ok ? null : result.error.code;
 }
 
-test('manifest binds all 100 canonical files in journal-plus-orphan order', async () => {
+test('manifest binds all 100 canonical files in journal-plus-orphan order', async context => {
+  const corpus = await makeTempCorpus(context);
   assert.equal(MIGRATION_FILE_HASHES.length, 100);
   for (const hash of MIGRATION_FILE_HASHES) assert.match(hash, /^[a-f0-9]{64}$/);
-  const journal = JSON.parse(await readFile(join(CANONICAL_ROOT, 'meta', '_journal.json'), 'utf8'));
+  const journal = JSON.parse(await readFile(corpus.journal, 'utf8'));
   const names = [
     ...journal.entries.map((entry: { tag: string }) => `${entry.tag}.sql`),
     ...EXCLUDED_MIGRATION_FILES,
   ];
   for (let index = 0; index < names.length; index += 1) {
-    const bytes = await readFile(join(CANONICAL_ROOT, names[index]));
+    const bytes = await readFile(corpus.file(names[index]));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), MIGRATION_FILE_HASHES[index]);
   }
 });
 
-test('journal schema, order and sole timestamp inversion are exact', async () => {
-  const journal = JSON.parse(await readFile(join(CANONICAL_ROOT, 'meta', '_journal.json'), 'utf8'));
+test('journal schema, order and sole timestamp inversion are exact', async context => {
+  const corpus = await makeTempCorpus(context);
+  const journal = JSON.parse(await readFile(corpus.journal, 'utf8'));
   assert.deepEqual(Object.keys(journal).sort(), ['dialect', 'entries', 'version']);
   assert.equal(journal.version, '7');
   assert.equal(journal.dialect, 'postgresql');
@@ -64,6 +64,24 @@ test('journal schema, order and sole timestamp inversion are exact', async () =>
       ['0014_webhook_events_tenant_nullable', 1767469552201],
     ]
   );
+});
+
+test('the 151-line allowance requires the exact historical validator bytes', async () => {
+  const name = 'src/migration-corpus-validator.ts';
+  const fixture = new URL('./fixtures/migration-corpus-validator.ts.fixture', import.meta.url);
+  const exact = await readFile(fixture);
+  assert.equal(exact.toString('utf8').split('\n').length - 1, 151);
+  const changed = Buffer.from(exact);
+  changed.writeUInt8(changed.readUInt8(0) ^ 1, 0);
+  const compliant = Buffer.from('// Fewer validator lines\n'.repeat(149));
+  for (const cap of [149, 150]) {
+    assert.doesNotThrow(() => assertMigrationPhysicalLines(name, exact, cap));
+    assert.doesNotThrow(() => assertMigrationPhysicalLines(name, compliant, cap));
+    assert.throws(
+      () => assertMigrationPhysicalLines(name, changed, cap),
+      new RegExp(`151 > ${cap}`)
+    );
+  }
 });
 
 test('clean copied corpus verifies before journal tamper', async context => {

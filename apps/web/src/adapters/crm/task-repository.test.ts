@@ -65,6 +65,28 @@ describe('crmTaskRepository', () => {
       })
     ).rejects.toMatchObject({ reason: 'lifecycle_conflict' });
 
+    const update = fake.calls.find(
+      call => typeof call === 'object' && call !== null && 'action' in call && call.action === 'set'
+    );
+    expect(update).toMatchObject({
+      values: expect.objectContaining({ lifecycleVersion: 2, updatedAt: expect.any(Date) }),
+    });
+    expect(update).toMatchObject({ values: expect.not.objectContaining({ id: fake.task.taskId }) });
+    for (const key of [
+      'tenantId',
+      'branchId',
+      'subjectId',
+      'subjectKind',
+      'idempotencyKey',
+      'createdAt',
+      'createdById',
+      'createdByRole',
+      'createdByBranchId',
+      'createReasonCode',
+    ]) {
+      expect(update).not.toHaveProperty(`values.${key}`);
+    }
+
     expect(fake.calls).toEqual([
       { action: 'update', table: crmTasks },
       expect.objectContaining({ action: 'set', table: crmTasks }),
