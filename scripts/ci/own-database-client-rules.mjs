@@ -1,5 +1,4 @@
-// CHK-13 (R-13), part (b): the predicates and per-kind checks for the reviewed inventory.
-// The checker is excluded by its exact path and loads no driver (tested).
+// CHK-13 (R-13): inventories client scripts; this checker is excluded by path and loads no driver.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
