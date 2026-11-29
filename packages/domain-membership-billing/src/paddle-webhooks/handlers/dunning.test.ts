@@ -1,18 +1,31 @@
 import { hoisted } from './dunning.test-support';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { RetryablePaddleWebhookError } from '../errors';
 import { handleSubscriptionPastDue } from './dunning';
 import {
   TEST_PADDLE_DELIVERY,
   createPastDueSubscriptionEvent,
+  mockRacedSubscriptionInsert,
   mockSubscriptionOwner,
   mockUserOwner,
 } from './test-support';
 
 describe('handleSubscriptionPastDue', () => {
-  it('takes over the sponsored anchor in the same unordered past-due update', async () => {
-    const set = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
+  const returning = vi.fn();
+  const where = vi.fn();
+  const set = vi.fn();
+  const columns = { id: 'id_col', tenantId: 'tenant_col', userId: 'user_col' };
+  Object.assign(hoisted.subscriptions, columns);
+
+  beforeEach(() => {
+    returning.mockReset().mockResolvedValue([{ id: 'sub_existing' }]);
+    where.mockReset().mockReturnValue({ returning });
+    set.mockReset().mockReturnValue({ where });
     hoisted.db.update.mockReturnValue({ set });
+  });
+
+  it('takes over the sponsored anchor in the same unordered past-due update', async () => {
     mockSubscriptionOwner(hoisted, { subscriptionId: 'sub_anchor', tenantId: 'tenant_abc' });
     hoisted.db.query.subscriptions.findFirst.mockResolvedValue({
       id: 'sub_anchor',
@@ -38,6 +51,77 @@ describe('handleSubscriptionPastDue', () => {
       })
     );
     expect(hoisted.db.insert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['lost row', null],
+    ['changed owner', { id_col: 'sub_existing', tenant_col: 'tenant_abc', user_col: 'other' }],
+    ['changed tenant', { id_col: 'sub_existing', tenant_col: 'other', user_col: 'user_123' }],
+  ] as const)('refuses a %s before audit and email', async (_race, liveRow) => {
+    mockSubscriptionOwner(hoisted, { subscriptionId: 'sub_existing', tenantId: 'tenant_abc' });
+    hoisted.db.query.subscriptions.findFirst.mockResolvedValue({
+      id: 'sub_existing',
+      tenantId: 'tenant_abc',
+      userId: 'user_123',
+      dunningAttemptCount: 0,
+    });
+    mockUserOwner(hoisted, 'tenant_abc');
+    hoisted.db.query.user.findFirst.mockResolvedValue({
+      id: 'user_123',
+      tenantId: 'tenant_abc',
+      email: 'member@example.com',
+      name: 'Member',
+    });
+    where.mockImplementation(({ conditions }) => ({
+      returning: () =>
+        Promise.resolve(
+          liveRow &&
+            conditions.every(
+              ({ left, right }: { left: keyof NonNullable<typeof liveRow>; right: string }) =>
+                liveRow[left] === right
+            )
+            ? [{ id: liveRow.id_col }]
+            : []
+        ),
+    }));
+    const deps = { logAuditEvent: vi.fn(), sendPaymentFailedEmail: vi.fn() };
+    await expect(handleSubscriptionPastDue(createPastDueSubscriptionEvent(), deps)).rejects.toThrow(
+      RetryablePaddleWebhookError
+    );
+    expect(where).toHaveBeenCalledOnce();
+    expect(set.mock.calls[0][0]).not.toHaveProperty('userId');
+    expect(set.mock.calls[0][0]).not.toHaveProperty('tenantId');
+    expect(deps.logAuditEvent).not.toHaveBeenCalled();
+    expect(deps.sendPaymentFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it('requires the owner predicate after an insert race', async () => {
+    mockUserOwner(hoisted, 'tenant_abc');
+    hoisted.db.query.user.findFirst.mockResolvedValue({
+      id: 'user_123',
+      tenantId: 'tenant_abc',
+      email: 'member@example.com',
+      name: 'Member',
+    });
+    hoisted.db.query.subscriptions.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ id: 'sub_raced', tenantId: 'tenant_abc', userId: 'user_123' });
+    const { mockWhere } = mockRacedSubscriptionInsert(hoisted);
+    mockWhere.mockReturnValue({ returning: () => Promise.resolve([]) });
+    const deps = { logAuditEvent: vi.fn(), sendPaymentFailedEmail: vi.fn() };
+    await expect(handleSubscriptionPastDue(createPastDueSubscriptionEvent(), deps)).rejects.toThrow(
+      RetryablePaddleWebhookError
+    );
+    expect(mockWhere).toHaveBeenCalledWith({
+      op: 'and',
+      conditions: [
+        { op: 'eq', left: columns.id, right: 'sub_raced' },
+        { op: 'eq', left: columns.tenantId, right: 'tenant_abc' },
+        { op: 'eq', left: columns.userId, right: 'user_123' },
+      ],
+    });
+    expect(deps.logAuditEvent).not.toHaveBeenCalled();
+    expect(deps.sendPaymentFailedEmail).not.toHaveBeenCalled();
   });
 
   it.each([

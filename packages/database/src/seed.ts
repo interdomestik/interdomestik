@@ -1,4 +1,3 @@
-import { execSync } from 'child_process';
 import { config as loadEnv } from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -12,9 +11,24 @@ import {
   importSeedDatabase,
   exitSeed,
 } from './seed-target-guard';
+import { getGitSha, SeedRunFailure } from './seed-first-build';
+import {
+  decideFirstBuild,
+  parseMode,
+  refuseHostedRlsIntegration,
+  reportLegacyResetDecision,
+  reportSeedFailure,
+  type LegacyResetDecision,
+  type SeedCliDependencies,
+} from './seed-first-build/cli';
+import type { SeedTargetClassification } from './seed-target-classification';
 import { seedFull } from './seed-full';
 import { seedGolden } from './seed-golden';
-import { cleanSeededLegalAcceptance, seedLegalAcceptance } from './seed-golden/index';
+import {
+  cleanSeededLegalAcceptance,
+  runGoldenFirstBuild,
+  seedLegalAcceptance,
+} from './seed-golden/index';
 import { runSeedMode } from './seed-mode';
 import { TENANTS } from './seed-golden/constants';
 import { seedAgentPack } from './seed-packs/agent-pack';
@@ -26,48 +40,39 @@ import { seedWorkload } from './seed-workload';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const isMain = process.argv[1] === __filename;
+let cliTarget: SeedTargetClassification | undefined;
+type SeedDatabase = Awaited<ReturnType<typeof importSeedDatabase>>['db'];
+
+export { getGitSha };
+export type { SeedCliDependencies } from './seed-first-build/cli';
 
 function loadEnvFromRoot() {
+  if (!isMain) return;
   const rootDir = path.resolve(__dirname, '../../..');
   const envFiles = ['.env', '.env.local'];
 
   for (const file of envFiles) {
     const filePath = path.join(rootDir, file);
     if (fs.existsSync(filePath)) {
-      loadEnv({ path: filePath });
+      loadEnv({ path: filePath, quiet: true });
     }
-  }
-
-  if (!process.env.DATABASE_URL) {
-    console.warn('⚠️  DATABASE_URL not found in environment variables. DB connection might fail.');
   }
 }
 
-// Force load .env
 loadEnvFromRoot();
 
 /** Deterministic base time for seeding (ensures reproducible timestamps). */
 const E2E_SEED_BASE_TIME = new Date('2026-01-01T00:00:00Z');
 
 /**
- * Get current git SHA (short) if available
- */
-function getGitSha(): string | null {
-  try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Check existing seed meta and determine if reset is needed
  */
 async function checkSeedMeta(
-  db: any,
+  db: SeedDatabase,
   mode: SeedMode,
   forceReset: boolean
-): Promise<{ action: 'seed' | 'skip' | 'block'; reason: string }> {
+): Promise<LegacyResetDecision> {
   const existingMeta = await readSeedMeta(db);
   if (existingMeta) {
     if (mode === 'e2e') {
@@ -115,7 +120,7 @@ async function checkSeedMeta(
   return { action: 'seed', reason: 'Fresh seed (seed_meta missing, no data found).' };
 }
 
-async function readSeedMeta(db: any): Promise<any | null> {
+async function readSeedMeta(db: SeedDatabase) {
   try {
     return await db.query.seedMeta.findFirst();
   } catch {
@@ -123,7 +128,7 @@ async function readSeedMeta(db: any): Promise<any | null> {
   }
 }
 
-async function hasExistingData(db: any): Promise<boolean> {
+async function hasExistingData(db: SeedDatabase): Promise<boolean> {
   try {
     const user = await db.query.user.findFirst({ columns: { id: true } });
     if (user) return true;
@@ -134,37 +139,15 @@ async function hasExistingData(db: any): Promise<boolean> {
   }
 }
 
-/**
- * Write seed meta to database
- */
-async function writeSeedMeta(db: any, schema: any, receipt: SeedReceipt): Promise<void> {
-  try {
-    // Upsert (id=1 is singleton)
-    await db
-      .insert(schema.seedMeta)
-      .values({
-        id: 1,
-        version: receipt.version,
-        mode: receipt.mode,
-        gitSha: receipt.gitSha,
-        seedBaseTime: receipt.seedBaseTime,
-        runAt: receipt.runAt,
-        runBy: receipt.runBy,
-      })
-      .onConflictDoUpdate({
-        target: schema.seedMeta.id,
-        set: {
-          version: receipt.version,
-          mode: receipt.mode,
-          gitSha: receipt.gitSha,
-          seedBaseTime: receipt.seedBaseTime,
-          runAt: receipt.runAt,
-          runBy: receipt.runBy,
-        },
-      });
-  } catch (error) {
-    console.warn('⚠️  Could not write seed_meta (table may not exist):', error);
-  }
+async function writeSeedMeta(
+  db: SeedDatabase,
+  { seedMeta }: typeof import('./schema'),
+  receipt: SeedReceipt
+): Promise<void> {
+  await db
+    .insert(seedMeta)
+    .values({ id: 1, ...receipt })
+    .onConflictDoUpdate({ target: seedMeta.id, set: receipt });
 }
 
 /**
@@ -181,14 +164,11 @@ async function writeSeedMeta(db: any, schema: any, receipt: SeedReceipt): Promis
  *   --reset: Force reset for golden/full/workload modes
  */
 function resolveSeedBaseTime(mode: SeedMode): Date {
-  if (mode === 'e2e') {
-    return new Date(E2E_SEED_BASE_TIME);
-  }
-  return new Date();
+  return mode === 'e2e' ? new Date(E2E_SEED_BASE_TIME) : new Date();
 }
 
 async function seedOpenPilotSwitches(
-  db: Awaited<ReturnType<typeof importSeedDatabase>>['db'],
+  db: SeedDatabase,
   { tenantSettings }: typeof import('./schema')
 ) {
   const tenantIds = [
@@ -217,45 +197,57 @@ async function seedOpenPilotSwitches(
 
 async function main() {
   const targetClassification = assertSeedTargetAllowed(process.env);
-  const args = process.argv.slice(2);
-  const mode = (args.find(a => !a.startsWith('--')) || 'e2e') as SeedMode;
-  const forceReset = args.includes('--reset');
+  cliTarget = targetClassification;
+  await runSeedCli(process.argv.slice(2), process.env, {
+    assertSeedTargetAllowed: () => targetClassification,
+    runGoldenFirstBuild,
+    exitSeed,
+    console,
+  });
+}
 
-  if (!['e2e', 'golden', 'full', 'workload'].includes(mode)) {
-    console.error(`❌ Unknown mode: '${mode}'. Supported: e2e, golden, full, workload`);
-    await exitSeed(1);
-  }
+async function seedCliStatus(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  deps: SeedCliDependencies
+): Promise<number> {
+  const { console: output } = deps;
+  const targetClassification =
+    deps.runGoldenFirstBuild === runGoldenFirstBuild
+      ? assertSeedTargetAllowed(process.env)
+      : deps.assertSeedTargetAllowed(env);
+  const hosted = targetClassification === 'confirmed-non-local';
+  const mode = parseMode(argv, output);
+  const forceReset = argv.includes('--reset');
+  if (!mode) return 1;
   assertSeedModeAllowed(mode, targetClassification);
-  if (mode === 'e2e') {
-    assertDisposableTarget(process.env);
-  }
+  if (mode === 'e2e') assertDisposableTarget(env);
+  if (refuseHostedRlsIntegration(env, hosted, output)) return 1;
 
   const seedBaseTime = resolveSeedBaseTime(mode);
+  const config = createSeedConfig(mode, seedBaseTime);
+  if (mode === 'golden' && !forceReset) {
+    return decideFirstBuild(config, env, targetClassification, deps, output);
+  }
+  if (assertSeedTargetAllowed(process.env) !== targetClassification) {
+    throw new SeedRunFailure('classify');
+  }
+  if (refuseHostedRlsIntegration(process.env, hosted, output)) return 1;
+  if (mode === 'e2e') assertDisposableTarget(process.env);
   const receipt = buildReceipt(mode, seedBaseTime, getGitSha());
-  logReceipt(receipt);
-
-  // Dynamic imports after env is loaded
+  if (!hosted) logReceipt(receipt);
   const { db } = await importSeedDatabase();
   const schema = await import('./schema');
 
-  // Check if reset is needed
-  const { action, reason } = await checkSeedMeta(db, mode, forceReset);
-  console.log(`🔍 Reset check: ${reason}`);
+  // Hosted golden with --reset always seeds. A legacy read cannot change that decision.
+  const resetDecision = hosted
+    ? ({ action: 'seed', reason: 'seed' } as const)
+    : await checkSeedMeta(db, mode, forceReset);
+  const resetStatus = reportLegacyResetDecision(resetDecision, output);
+  if (resetStatus !== undefined) return resetStatus;
 
-  if (action === 'skip') {
-    console.log('⚠️  Skipping seed - data already exists. Use --reset to force.');
-    await exitSeed(0);
-  }
-
-  if (action === 'block') {
-    console.error('❌ Seed blocked. Refusing to modify existing data without explicit reset.');
-    await exitSeed(1);
-  }
-
-  console.log(`🌱 Unified Seeder: Running mode '${mode}'...\n`);
-
-  const config = createSeedConfig(mode, seedBaseTime);
-
+  output.log(`🌱 Unified Seeder: Running mode '${mode}'...
+`);
   try {
     await runSeedMode(
       config,
@@ -267,22 +259,41 @@ async function main() {
         seedOpenPilotSwitches: () => seedOpenPilotSwitches(db, schema),
         seedWorkload,
       },
-      targetClassification === 'confirmed-non-local'
-        ? undefined
-        : { clean: cleanSeededLegalAcceptance, seed: seedLegalAcceptance }
+      hosted ? undefined : { clean: cleanSeededLegalAcceptance, seed: seedLegalAcceptance }
     );
-
-    // Write receipt to database
-    await writeSeedMeta(db, schema, receipt);
-
-    console.log(`\n✅ Seed Complete [${mode}]`);
-    await exitSeed(0);
   } catch (error) {
-    console.error(`\n❌ Seed Failed [${mode}]:`, error);
-    await exitSeed(1);
+    throw new SeedRunFailure('seed', error);
   }
+
+  try {
+    await writeSeedMeta(db, schema, receipt);
+  } catch (error) {
+    throw new SeedRunFailure('receipt', error);
+  }
+  output.log(`
+✅ Seed Complete [${mode}]`);
+  return 0;
 }
 
-if (process.argv[1] === __filename) {
-  main().catch(error => exitSeed(1, error));
+export async function runSeedCli(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  deps: SeedCliDependencies
+) {
+  let status: number;
+  try {
+    status = await seedCliStatus(argv, env, deps);
+  } catch (error) {
+    reportSeedFailure(error, deps.console);
+    status = 1;
+  }
+  await deps.exitSeed(status);
+}
+
+if (isMain) {
+  main().catch(() => {
+    console.error('SEED_FAILED stage=run');
+    if (cliTarget === 'confirmed-non-local') process.exit(1);
+    return exitSeed(1);
+  });
 }

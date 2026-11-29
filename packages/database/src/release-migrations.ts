@@ -1,11 +1,26 @@
 import { bootstrapMigrationLedger, validatePublicSchema } from './migration-execution-bootstrap';
 import { inspectMigrationLedgerCatalog } from './migration-ledger-catalog';
+import {
+  checkReleaseOwnerAnchor,
+  checkReleaseOwnerPrefix,
+  observeReleasePublicSchema,
+} from './release-foreign-owner-admissions';
 import { consumeReleaseAttempt, verifyBackend } from './release-migration-catalog';
-import { readReleaseJournal, sha256, type JournalEntry } from './release-migration-journal';
+import { sha256, type JournalEntry } from './release-migration-journal';
 import { verifyReleaseShape } from './release-migration-shape';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { assertTransactionalMigration } from './release-migration-sql';
 import { expandWithSponsor, type SponsorExpandOptions } from './release-sponsor-expand';
+import {
+  expandWithRuntimeGrants,
+  pendingRuntimeGrantsBoundaries,
+  type RuntimeGrantsExpandOptions,
+} from './release-runtime-grants-expand';
+import {
+  assertKnownRuntimeGrantsPins,
+  readReleaseJournal,
+  unregisteredRuntimeGrantsBoundary,
+} from './release-runtime-grants-migrations';
 
 export { readReleaseJournal, sha256 };
 
@@ -23,7 +38,7 @@ type Plan = {
 };
 
 type Request =
-  | { mode: 'expand'; sponsor?: SponsorExpandOptions }
+  | { mode: 'expand'; sponsor?: SponsorExpandOptions; runtimeGrants?: RuntimeGrantsExpandOptions }
   | { mode: 'recover'; plan: Plan }
   | {
       mode: 'contract';
@@ -149,6 +164,8 @@ export async function runReleaseMigrations(
   request: Request,
   scratch: boolean
 ) {
+  const containsAdmission = checkReleaseOwnerAnchor(journal.entries);
+  if (request.mode === 'expand') assertKnownRuntimeGrantsPins(request.runtimeGrants?.pins);
   const plan =
     request.mode === 'expand'
       ? null
@@ -166,13 +183,23 @@ export async function runReleaseMigrations(
   const [{ pid }] = await sql<{ pid: number }[]>`
     SELECT pg_catalog.pg_advisory_lock(673167055, -773281837), pg_catalog.pg_backend_pid() AS pid
   `;
+  const [{ major }] = await sql<{ major: number }[]>`
+    SELECT pg_catalog.current_setting('server_version_num')::int / 10000 AS major
+  `;
+  if (major !== 16 && (major !== 15 || containsAdmission))
+    throw new Error('ADMIN_DB_PREFLIGHT_VERSION_REJECTED');
+
   const verifyAuthority = async () => {
     await verifyBackend(sql, backendMarkerSha256);
+    if (major === 16) return observeReleasePublicSchema(sql, pid);
     await validatePublicSchema(sql, pid);
+    return null;
   };
   const inspect = async (readOnly = false) => {
-    await verifyAuthority();
-    return readLedger(sql, journal.entries, readOnly);
+    const identities = await verifyAuthority();
+    const ledger = await readLedger(sql, journal.entries, readOnly);
+    if (identities !== null) checkReleaseOwnerPrefix(identities, ledger.count);
+    return ledger;
   };
   const checkShape = (count: number) =>
     runSequentially(journal.contracts, async idx => {
@@ -198,6 +225,11 @@ export async function runReleaseMigrations(
           WHERE database = pg_catalog.current_database()) AS present
       `;
       if (prepared.present) throw new Error('PREPARED_TRANSACTIONS_PRESENT');
+      const boundaries = pendingRuntimeGrantsBoundaries(journal, {
+        beforeCount: plan.expandCount,
+        expandCount: plan.finalCount,
+      });
+      if (boundaries.length) throw new Error(unregisteredRuntimeGrantsBoundary);
       await verifyLive();
       checkFresh(expiresAt);
       await apply(sql, journal, plan.expandCount, plan.finalCount);
@@ -227,17 +259,31 @@ export async function runReleaseMigrations(
     const ledger = await inspect();
     await checkShape(ledger.count);
     const expand = planFrom(journal, backendMarkerSha256, ledger.count);
+    const boundaries = pendingRuntimeGrantsBoundaries(journal, expand);
     await bootstrapMigrationLedger(sql, ledger.catalog);
     const applyRange = (from: number, through: number) => apply(sql, journal, from, through);
+    const beforeRuntimeGrants = boundaries[0]?.idx ?? expand.expandCount;
     const usedSponsor = await expandWithSponsor(
       sql,
       journal,
-      expand,
+      { beforeCount: expand.beforeCount, expandCount: beforeRuntimeGrants },
       scratch,
       request.mode === 'expand' ? request.sponsor : undefined,
       applyRange
     );
-    if (!usedSponsor) await applyRange(ledger.count, expand.expandCount);
+    if (!usedSponsor) await applyRange(ledger.count, beforeRuntimeGrants);
+    if (boundaries.length > 0) {
+      await verifyAuthority();
+      await expandWithRuntimeGrants(
+        sql,
+        journal,
+        boundaries,
+        expand.expandCount,
+        scratch,
+        request.mode === 'expand' ? request.runtimeGrants : undefined,
+        applyRange
+      );
+    }
     if ((await inspect()).count !== expand.expandCount) throw new Error('LEDGER_WRITE_MISMATCH');
     await checkShape(expand.expandCount);
     return { plan: expand, status: 'expanded' };

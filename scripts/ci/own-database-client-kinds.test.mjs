@@ -205,6 +205,32 @@ test('the pinned guarded files require both their reviewed bytes and the guarded
   const dir = 'packages/database/test/pg16';
   const cases = [
     [
+      'seed-golden-first-build-admission.test.ts',
+      source => source.replace('loopbackOnly: true', 'loopbackOnly: false'),
+      /imports the guarded factory/u,
+    ],
+    [
+      'seed-golden-first-build-baseline.test.ts',
+      source =>
+        source.replace('drizzle(client, { schema })', 'drizzle(url.toString(), { schema })'),
+    ],
+    [
+      'seed-golden-first-build-sessions.test.ts',
+      source =>
+        source.replace(
+          'const db = drizzle(other);',
+          'const db = drizzle(process.env.SEED_B2_OTHER_URL);'
+        ),
+    ],
+    [
+      'seed-golden-first-build.fixture.ts',
+      source =>
+        source.replace(
+          'drizzle(client, { schema })',
+          'drizzle(process.env.DATABASE_URL, { schema })'
+        ),
+    ],
+    [
       'wp16-1-runtime-grants-opt-out.ts',
       source => source.replace('import type postgres', 'import postgres'),
     ],
@@ -213,7 +239,7 @@ test('the pinned guarded files require both their reviewed bytes and the guarded
       source => source.replace('drizzle(sql)', 'drizzle(url)'),
     ],
   ];
-  for (const [file, change] of cases) {
+  for (const [file, change, guardedFailure = /loads no driver/u] of cases) {
     const path = `${dir}/${file}`;
     const kind = entry('pinned-guarded', { path });
     const source = readFileSync(join(root, path), 'utf8');
@@ -225,7 +251,7 @@ test('the pinned guarded files require both their reviewed bytes and the guarded
       () => checkEntry(entry('pinned-guarded'), source),
       /not a pinned guarded script/u
     );
-    assert.throws(() => checkEntry(entry('guarded', { path }), source), /loads no driver/u);
+    assert.throws(() => checkEntry(entry('guarded', { path }), source), guardedFailure);
   }
 });
 

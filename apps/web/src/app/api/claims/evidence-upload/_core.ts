@@ -1,3 +1,5 @@
+import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
+import { isInboundPilotCase } from '@interdomestik/domain-claims/claims/inbound-upload';
 import {
   resolveStorageUploadContentType,
   resolveUploadMimeType,
@@ -15,6 +17,7 @@ import {
 import { resolveEvidenceBucketName } from '@/lib/storage/evidence-bucket';
 
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import {
   readTenantAuthority,
@@ -93,6 +96,25 @@ function captureConfirmFailure(params: {
   });
 }
 
+// WP-12.1 cutover: a paused case refuses its channel; staff never self-upload to a pilot case.
+async function isEvidenceUploadClosed(
+  authority: AuthorizedSession['authority'],
+  tenantId: string,
+  claimId: string,
+  isAdminSurface: boolean
+) {
+  if (
+    await isClaimUploadPaused(
+      authority,
+      tenantId,
+      claimId,
+      isAdminSurface ? 'staff' : 'self-supply'
+    )
+  )
+    return true;
+  return isAdminSurface && (await isInboundPilotCase(authority, claimId));
+}
+
 async function uploadEvidence(authorized: AuthorizedSession, request: Request) {
   const { session, authority } = authorized;
   const { tenantId } = readTenantAuthority(authority);
@@ -119,6 +141,10 @@ async function uploadEvidence(authorized: AuthorizedSession, request: Request) {
       claimAccess.status === 404 ? 'Claim not found' : 'Unauthorized',
       claimAccess.status
     );
+  }
+
+  if (await isEvidenceUploadClosed(authority, tenantId, claimId, claimAccess.isAdminSurface)) {
+    return jsonError('Forbidden', 403);
   }
 
   if (informationRequestId && claimAccess.isAdminSurface) {
@@ -223,6 +249,8 @@ async function uploadEvidence(authorized: AuthorizedSession, request: Request) {
 }
 
 export const POST = withMemberAcceptance(uploadEvidence, {
+  preflight: request =>
+    guardSessionWrite(request, '/api/claims/evidence-upload', 'multipart/form-data'),
   authenticationRefusal: () => jsonError('Unauthorized', 401),
   onError: error => {
     Sentry.captureException(error);

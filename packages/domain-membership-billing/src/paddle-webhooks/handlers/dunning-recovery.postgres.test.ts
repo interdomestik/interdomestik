@@ -73,6 +73,7 @@ it.skipIf(process.env.RUN_DUNNING_POSTGRES !== '1')(
       const { deliverPastDueEffects } = await import('./dunning-effects');
       const buildState = (row: { dunningAttemptCount: number | null }) => ({
         values: {
+          userId,
           status: 'past_due' as const,
           dunningAttemptCount: (row.dunningAttemptCount ?? 0) + 1,
         },

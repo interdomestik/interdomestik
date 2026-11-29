@@ -42,7 +42,6 @@ export async function proveSponsorOptOut(
         url.toString(),
         { applicationName: 'wp16_opt_out_runtime' },
         async runtime => {
-          await owner`grant insert on public.audit_log to ${owner(sponsorRuntimeRole)}`;
           await runtime`set statement_timeout = '8s'`;
           await runtime`set role ${runtime(sponsorRuntimeRole)}`;
 

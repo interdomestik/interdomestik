@@ -1,4 +1,5 @@
 import { fixtureSessionAuthority, refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { MULTIPART, sameOriginWriteHeaders } from '@/test/session-write.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -8,6 +9,10 @@ const m = vi.hoisted(() => ({
   upload: vi.fn(),
   intent: vi.fn(),
   confirm: vi.fn(),
+}));
+vi.mock('@interdomestik/domain-claims/claims/inbound-upload', () => ({
+  isInboundPilotCase: () => Promise.resolve(false),
+  readClaimUploadPaused: () => Promise.resolve(false),
 }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: m.authorize }));
 vi.mock('@/lib/storage/evidence-bucket', () => ({
@@ -30,7 +35,11 @@ import { POST } from './route';
 const request = () =>
   new Request('https://ida.localhost/api/claims/evidence-upload', {
     method: 'POST',
-    headers: { host: 'ida.localhost', 'x-tenant-id': 'tenant_ks', cookie: 'tenantId=tenant_ks' },
+    headers: sameOriginWriteHeaders(MULTIPART, {
+      host: 'ida.localhost',
+      'x-tenant-id': 'tenant_ks',
+      cookie: 'tenantId=tenant_ks',
+    }),
   });
 describe('canonical direct upload authority', () => {
   beforeEach(() => {

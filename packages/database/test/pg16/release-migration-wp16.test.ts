@@ -9,7 +9,12 @@ import {
   sponsorTrailingTag,
 } from '../../src/release-sponsor-checkpoint';
 import type { SponsorExpandOptions } from '../../src/release-sponsor-expand';
-import { assertLedger, assertRefusal, withReleaseDatabase } from './release-migration-fixture';
+import {
+  assertLedger,
+  assertRefusal,
+  releasePhaseDatabaseUrl,
+  withReleaseDatabase,
+} from './release-migration-fixture';
 import { folder, policy, workspace } from './release-migration-journal.fixture';
 import { prefix, stageJournal, withGrantsRole } from './wp16-1-runtime-grants.test-support';
 
@@ -77,7 +82,7 @@ function assertCheckpoint(records: EvidenceRecord[]) {
 }
 
 test('PG16 owner expand runs the WP-16.1 checkpoint and retains rollback evidence', async t => {
-  await withGrantsRole(t, async () => {
+  async function checkOwnerExpand() {
     await t.test(
       'fresh target supplies missing 0105 grants at the verified checkpoint',
       async t => {
@@ -101,7 +106,16 @@ test('PG16 owner expand runs the WP-16.1 checkpoint and retains rollback evidenc
     await t.test('forward target retains the ACL on both sides of 0111', async t => {
       await withReleaseDatabase(
         'interdomestik_admin_config_wp16_forward',
-        { t, dir: folder, registry: policy, prepare: runner => stageJournal(runner, 'legacy') },
+        {
+          t,
+          dir: folder,
+          registry: policy,
+          prepare: async runner => {
+            await stageJournal(runner, 'legacy');
+            // This historical comparison verifies the existing grant is preserved at 0111.
+            await runner`grant update ("updatedAt") on public.claim to ${runner(sponsorRuntimeRole)}`;
+          },
+        },
         async (client, fixture) => {
           const { manifest, records, before, after, trailing } = await expandWithTrailing(fixture);
           assert.equal(manifest.plan.beforeCount, trailing);
@@ -199,5 +213,7 @@ test('PG16 owner expand runs the WP-16.1 checkpoint and retains rollback evidenc
         }
       );
     }
-  });
+  }
+
+  await withGrantsRole(t, checkOwnerExpand, releasePhaseDatabaseUrl());
 });

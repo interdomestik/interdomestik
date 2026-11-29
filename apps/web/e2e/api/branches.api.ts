@@ -1,4 +1,8 @@
-import { APIRequestContext, expect } from '@playwright/test';
+import { APIRequestContext, expect, test } from '@playwright/test';
+import { getTenantFromTestInfo } from '../fixtures/auth.project';
+import { getUserForTenant } from '../fixtures/auth-users';
+
+const RUNTIME_ROLE_MODULE: string = '../../../../scripts/e2e-runtime-role.mjs';
 
 interface CreateBranchParams {
   name: string;
@@ -8,7 +12,10 @@ interface CreateBranchParams {
 }
 
 export class BranchesApi {
-  constructor(private readonly request: APIRequestContext) {}
+  constructor(
+    private readonly request: APIRequestContext,
+    private readonly origin: string
+  ) {}
 
   private get headers() {
     const secret = process.env.E2E_API_SECRET;
@@ -17,64 +24,71 @@ export class BranchesApi {
     }
     return {
       'x-e2e-secret': secret,
+      Origin: this.origin,
+      'Sec-Fetch-Site': 'same-origin',
     };
   }
 
-  /**
-   * Creates a branch via internal API (Server Action wrapper or direct DB helper if exposed).
-   * Since we don't have a public REST API, we use a test-only route or assume one exists.
-   * If not, we'll need to create one. For now, I'll assume we can use the `e2e/api` route I will create.
-   */
-  async createBranch(params: CreateBranchParams) {
-    const res = await this.request.post('api/e2e/branches', {
+  async createBranch({ name, code, isActive, tenantId }: CreateBranchParams) {
+    const res = await this.request.post(new URL('/api/e2e/branches', this.origin).href, {
       headers: this.headers,
       data: {
-        action: 'create',
-        ...params,
+        operation: { action: 'create', name, code, isActive, expectedTenant: tenantId },
       },
     });
-    const body = await res.text().catch(() => '');
+    const body = await res.text();
     expect(
       res.ok(),
       `Create Branch API failed: status=${res.status()} url=${res.url()} body=${body || '<empty>'}`
     ).toBeTruthy();
-    return await res.json();
+    expect(JSON.parse(body)).toMatchObject({ success: true, id: expect.any(String) });
   }
 
   async updateBranch(code: string, name: string) {
-    const res = await this.request.post('api/e2e/branches', {
+    const res = await this.request.post(new URL('/api/e2e/branches', this.origin).href, {
       headers: this.headers,
       data: {
-        action: 'update',
-        code,
-        name,
+        operation: { action: 'update', code, name },
       },
     });
     expect(res.ok(), `Update Branch API failed: ${await res.text()}`).toBeTruthy();
   }
 
-  async deleteBranch(code: string) {
-    const res = await this.request.post('api/e2e/branches', {
-      headers: this.headers,
-      data: {
-        action: 'delete',
-        code,
-      },
-    });
-    if (res.status() === 404) return; // Already deleted
-    expect(res.ok(), `Delete Branch API failed: ${await res.text()}`).toBeTruthy();
+  private async deleteFixtureBranch(code: string, operation: 'delete' | 'cleanup') {
+    const { tenantId } = getUserForTenant('admin', getTenantFromTestInfo(test.info()));
+    if (!tenantId) throw new Error('Tenant ID not found for admin user');
+
+    // Playwright loads this helper as CommonJS; resolve the guarded client through native ESM.
+    const { openGuardedClient } = (await import(
+      RUNTIME_ROLE_MODULE
+    )) as typeof import('../../../../scripts/e2e-runtime-role.mjs');
+    const fixture: typeof import('@interdomestik/database/db').dbRls.$client =
+      await openGuardedClient(
+        process.env.E2E_DATABASE_URL?.trim() || process.env.DATABASE_URL || '',
+        'playwright_branch_fixture'
+      );
+    try {
+      await fixture.begin(async tx => {
+        if (operation === 'cleanup') {
+          // Setup can run on a clean database. Lock any leftover row until it is deleted.
+          const [existing] = await tx`select 1 from public.branches
+            where tenant_id = ${tenantId} and code = ${code} for update`;
+          if (!existing) return;
+        }
+        const deleted = await tx`delete from public.branches
+          where tenant_id = ${tenantId} and code = ${code}`;
+        expect(deleted.count, `one fixture branch was deleted during ${operation}`).toBe(1);
+      });
+    } finally {
+      await fixture.end({ timeout: 5 });
+    }
   }
 
-  async cleanup(codePrefix: string) {
-    // This requires a "list" or "delete by pattern" capability.
-    // For now, we'll delete the specific code if known.
-    // If we need bulk cleanup, the API route should support it.
-    await this.request.post('api/e2e/branches', {
-      headers: this.headers,
-      data: {
-        action: 'cleanup',
-        pattern: codePrefix,
-      },
-    });
+  async deleteBranch(code: string) {
+    await this.deleteFixtureBranch(code, 'delete');
+  }
+
+  async cleanup(code: string) {
+    await this.deleteFixtureBranch(code, 'cleanup');
   }
 }

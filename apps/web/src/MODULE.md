@@ -48,7 +48,11 @@ The cash verification action returns the committed decision with `notice: 'pendi
 
 **WP-02 part 1b-2.** `apps/web/src/lib/safe-route.ts` exports `defineRoute` for session-backed POST, PUT, PATCH and DELETE handlers. Export the method directly from a literal definition with the matching method, a role or self basis, a refusal subject and strict schemas for the input parts it accepts. The wrapper checks browser origin and fetch metadata, optional rate limiting, session and basis, then parses params, query and bounded JSON. The handler receives the established protected action context and returns data, a branded action failure or an explicit `routeReply`. Responses use `Cache-Control: no-store`. Authenticated refusals use the action refusal writer. CHK-04 recognizes this form for session writes.
 
-The origin check protects browsers against cross-site writes. Every client needs a valid session and the declared basis. Handlers must return typed failures for errors derived from submitted data and reserve throws for errors from server code and dependencies.
+`defineRoute` and the legacy `guardSessionWrite` helper share the origin check in `lib/safe-route.origins.ts`. The check requires an exact configured origin and `Sec-Fetch-Site: same-origin` before session lookup, rate limits, or body reads. `defineRoute` records origin refusals through the action refusal writer. The legacy handlers require JSON or multipart according to their body contract. Data deletion also accepts an empty body without a content type. Every client needs a valid session and the declared basis. Handlers must return typed failures for errors derived from submitted data and reserve throws for errors from server code and dependencies.
+
+Exercise browser writes locally on a configured origin that the browser treats as trustworthy, such as the `ida.localhost` origin in the Chromium gate. Browsers omit Fetch Metadata on plain HTTP `nip.io` aliases.
+
+`node scripts/ci/session-write-check.mjs .` scans writing route exports and their re-exports for cookie-session mutations without `defineRoute` or an early `guardSessionWrite` call. The existing entry-point check reports these findings pending the R-10 trial on the last 20 merged PRs.
 
 ### Scheduled work (WP-14 PR 1)
 
@@ -139,3 +143,9 @@ A domain package's deep path from a route handler or an action, rather than its 
 ## Open findings
 
 SEC-01 to SEC-13 (`A/modules/security.md:141-149`; SEC-10 to SEC-13 added in R2b; SEC-12 is S3 since R3), SCTX-01 to SCTX-17 as far as each has a record of its own (`A/modules/server-context-and-diagnosability.md:207-218`; SCTX-04, SCTX-08 and SCTX-12 are recorded as CASE-07, MAIN-11 and BIL-13), MAIN-06, MAIN-07, DATA-13. Work packages: WP-01 (the unvalidated body, the unguarded exported actions, the two nested transactions), WP-02 (the wrapper with a declared basis and a schema), WP-10 (the closed pilot and the entry registry).
+
+## WP-12.1 pilot evidence and member claim detail
+
+The `e2e/gate/claim-correspondence-inbound.spec.ts` pre-check covers PDF publication, member access and rollback. The `e2e/gate/claim-correspondence-cutover.spec.ts` gate covers provider credential expiry, with staff action capture and replay in `claim-correspondence-cutover-actions.fixture.ts`. The inbound member fixture holds member setup, access and rollback helpers for these gate specs.
+
+Pilot uploads use a committed visibility decision and a signed create-only form capped at 1 MiB. The staff register presents received citations through the ordinary audited download route. The mounted MK member detail rechecks the authenticated owner in the evidence statement. The unmounted older member claim detail `_core.ts` still splits its owner and document reads and needs the same current-owner binding before reuse.

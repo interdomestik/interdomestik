@@ -4,9 +4,12 @@ import type postgres from 'postgres';
 import { quoteIdentifier } from './rls-test-connection';
 
 type ProvisionInput = { adminUrl: string; env: Record<string, string>; role: string };
-type RuntimeRoleModule = { provisionE2eRuntimeRole(input: ProvisionInput): Promise<string> };
+type RuntimeRoleModule = {
+  provisionE2eRuntimeRole(input: ProvisionInput): Promise<string>;
+  assertRoleState(sql: postgres.TransactionSql, role: string): Promise<void>;
+};
 type RuntimeGrantsModule = {
-  grantE2eRuntimePrivileges(tx: postgres.TransactionSql, quotedRole: string): Promise<void>;
+  grantE2eRuntimePrivileges(tx: postgres.TransactionSql, role: string): Promise<void>;
 };
 // The root scripts are untyped ESM. Non-literal specifiers keep package type-checks from
 // resolving them. The suites exercise their contracts.
@@ -14,6 +17,12 @@ const RUNTIME_ROLE_MODULE: string = '../../../scripts/e2e-runtime-role.mjs';
 const RUNTIME_GRANTS_MODULE: string = '../../../scripts/e2e-runtime-role-grants.mjs';
 export const provisionE2eRuntimeRole = async (input: ProvisionInput): Promise<string> =>
   ((await import(RUNTIME_ROLE_MODULE)) as RuntimeRoleModule).provisionE2eRuntimeRole(input);
+
+export const assertE2eRuntimeRoleState = async (
+  sql: postgres.TransactionSql,
+  role: string
+): Promise<void> =>
+  ((await import(RUNTIME_ROLE_MODULE)) as RuntimeRoleModule).assertRoleState(sql, role);
 
 export async function withE2eRuntimeGrants(
   admin: postgres.Sql,
@@ -28,7 +37,7 @@ export async function withE2eRuntimeGrants(
   try {
     await admin.begin(async tx => {
       await tx.unsafe(`grant usage on schema public to ${role}`);
-      await grantE2eRuntimePrivileges(tx, role);
+      await grantE2eRuntimePrivileges(tx, roleName);
     });
     await run(roleName);
   } finally {

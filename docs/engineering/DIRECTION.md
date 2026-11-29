@@ -15,7 +15,7 @@
 **It is safe to keep building on this foundation. It is not yet safe to put real members on it.** No finding calls for a rewrite or another architecture. The destination you fixed — front door, proxy, authentication boundary, tenant context, domain packages, PostgreSQL with row-level security — is the shape the code already has. The weak points are where a rule sits outside its layer: in an entry point, in one provider's integration, in a memory note.
 
 What changed since the first draft (R1, A13 and A14):
-- **The pilot is defined.** One entity (Interdomestik DOOEL Skopje), by invitation, about 1,400 existing members imported, cash and company invoices first, five roles, three phases.
+- **The pilot is defined.** Interdomestik DOOEL Skopje opens by invitation for service to the existing members of one approved import sheet, about 1,400 people. Registration and new sales stay closed. Cash and company invoices open first at the later sales milestone, which starts the 90-day sales clock. The pilot covers five roles in three phases.
 - **The payment provider is open.** No work goes into the Paddle integration. R1's first package, the repair of the Paddle event handling, is replaced by a provider-neutral payment port.
 - **Production starts fresh.** The production findings are requirements of the first setup of a new project.
 - **The interface is rebuilt.** Rules and packages are written for the new screens.
@@ -26,7 +26,7 @@ What changed since the first draft (R1, A13 and A14):
 
 The route has 19 work packages:
 - **Six before any new feature** (WP-01 to WP-06): close the two S0 findings and the trusted-host list; make the one wrapper mandatory for new code; adopt the rules; close the dangerous database commands; switch on the checks of the screen contract; shorten the path of a PR.
-- **Thirteen before the pilot** (WP-07 to WP-19): the payment port and its three channels; the import; the controls of a closed pilot; claim rules and notifications; the case fields and the correspondence register; privacy; the member-relationship minimum; the first production setup; the tests; the rehearsal; the pilot screens; the one entry door on `ida.*`.
+- **Thirteen before the pilot** (WP-07 to WP-19): the payment port and its three channels; the import; the controls of a closed pilot; claim rules and notifications; the case fields and the correspondence register; privacy; the member-relationship minimum; the first production setup; the tests; the rehearsal; the pilot screens; the one entry door for each environment. The WP-19 opening scope follows the dated service-phase decision below.
 - **Later**: a provisional list (part 5, group 3). Run B completes it.
 
 Numbers, by script (`A/raw/R3/findings-reconcile-R3.json`): 116 active findings: S0 2, S1 11, S2 70, S3 33. Fifty-seven have two skeptic passes, among them every S0 and S1 finding. R2b added seven findings (SEC-11 and DATA-13 at S1; MAIN-21, SEC-10, DATA-14, SEC-12 and SEC-13 at S2) and corrected four records without changing a level. R3 lowered one level after the independent review (SEC-12, to S3), wrote your decisions of 2026-11-17 into nineteen records without changing a level, recorded one **unverified lead**, which is counted in no total (CASE-13, part 13), and added one finding of its own at S3 (MAIN-22: three required checks pin the wording of the instruction files; WP-03).
@@ -34,20 +34,22 @@ Numbers, by script (`A/raw/R3/findings-reconcile-R3.json`): 116 active findings:
 **Your answers of 2026-11-16** to the five decisions the first version asked for (`inputs/R2b-owner-input.md`), all applied below:
 1. **The repository becomes private**, after a dated check of what GitHub Actions and SonarCloud cost for a private repository. Until then no signed evidence and no data export enter it; the held PR that removes the ten scans changes the release-evidence check in the same merge; the names in `production-evidence.yaml` fall under the same decision. Rewriting history stays a separate decision of yours. **The deadline is your decision of 2026-11-18** (part 12): private before the earlier of the pilot opening or the first import of real member data. (MAIN-15, S0; WP-01.)
 2. **Phase 1 opens with only the new pilot screens built new.** It does not wait for the full rebuild. (WP-18.)
-3. **The new production opens on `ida.*` from its first day.** The remaining cutover work is planned into phase 0. (WP-19, new.)
+3. **The new production opens on one door from its first day.** The 2026-11-16 answer named `ida.*`. The 2026-11-28 decision below gives the exact origins and updates the WP-19 opening sequence.
 4. **The dispositions of part 4 are accepted.** The tracker stops being a statement of state; state is kept per item.
 5. **A sale uses the latest weekly NBRM rate in force at the moment of the sale**, and stores the rate, the rate's date and the amount in MKD. The business owner's wording is read this way; one line of confirmation from the business owner is an owner check, not a condition of the design. (WP-07, WP-08.)
 
-You also settled the gate question that the independent review raised: **the bank's written approval is required before opening**, and the card journey is rehearsed in the bank's test environment in phase 0; the approvals for company memberships are unconditional; only the medical approvals may be met by keeping injury cases switched off (part 6.2). The rehearsal of the card journey has moved since, by your answer of 2026-11-23 (below).
+Earlier decisions required company-membership approvals and allowed injury cases to stay off in place of medical approvals. The service and sales milestones below set their timing.
 
 **Your answer of 2026-11-23** ("Accept all", to the lead's recommendations on the fast-pilot review; its decisions D4 and D5), applied below:
-- **The card rehearsal has its own gate.** The bank's written approval stays a condition of the opening (gate line 17). The card journey rehearsed in the bank's test environment moves out of phase 0 to a gate of its own, before the first card payment; no card payment is taken before it. Phase 0 can end with cash and company invoices, and the reconciliation of the card channel is shown at the card gate (WP-08; part 6.1; gate lines 17 and 21).
+- **The card rehearsal has its own gate.** Use the bank's test environment before the first card payment and reconcile the card channel at that gate. The bank's written approval was required “before the opening”.
 - **Five pieces of work move behind the opening**, each with a control until it lands:
   - WP-10 unit U2, the static closure predicate of the public-entry registry: the registry check and the tests of the closed entries stand in.
   - WP-13b-1, the software for privacy requests: the written, rehearsed procedure for deletion and export serves every request (gate line 12). The stored acceptance stays before the opening.
   - The alias redirects of WP-19 and the move of the E2E projects to the door: before the opening only the door is attached to the new staging and the new production, no country host exists there, and each moved journey is listed with its replacement.
   - The remainder of WP-06 and the follow-up checks of WP-03 (CHK-01, CHK-02, CHK-03, the hooks): no gate line names them; the reviews of R-01 and R-02 stand in. The throughput changes accepted in the same answer still come before the opening.
-  - Run B: it completes the group "later" after the opening. The load measurement of run C moves into phase 0.
+  - Run B and C use the scope below, updated by your decision of 2026-11-28.
+
+**Service-phase decisions, 2026-11-27 and 2026-11-28.** The [recorded decisions](./DIRECTION-QUESTIONS.md#service-phase-decisions-2026-11-27-and-2026-11-28) move written bank approval to before new sales open (Part 6.2a).
 
 **Your direction of 2026-11-17** (`inputs/R3-owner-input.md`, §1) governs every recommendation below. Everything that exists today is a test environment and may be deleted. The goal is resilient, professional development: by one person with agents today, by more people later. The infrastructure may be reorganised, and setting up the new environment correctly comes before inspecting or repairing the old one. A defect in the code is still a defect. A finding whose level depends only on how an old test environment is configured becomes a rule for the new one. Two limits: what is already published stays published (the scans of MAIN-15), and the brand domain with its mail records is real.
 
@@ -71,7 +73,7 @@ The owner questions that remain open are in part 12.
 
 | Layer | What exists today | Rules that move the code there | Packages |
 |---|---|---|---|
-| Front door `ida.*` | Recognised as a neutral host. The country hosts still resolve to tenants through a table in code. The single-login cutover sits behind a flag that is off, and that appears in no environment example and no workflow (`apps/web/src/lib/feature-flags.ts:17-21`; ADR-12) | R-34, R-17, R-30 | WP-19 |
+| Front door at the review baseline | The baseline recognized `ida.*` as a neutral host pattern. Country hosts resolved to tenants through a table in code. The single-login cutover sat behind an off flag, absent from environment examples and workflows (`apps/web/src/lib/feature-flags.ts:17-21`; ADR-12) | R-34, R-17, R-30 | WP-19 |
 | Proxy | `apps/web/src/proxy.ts` (10 lines) hands over to `apps/web/src/lib/proxy-logic.ts`. Its matcher covers pages and excludes `/api`. It is the routing authority for pages and the session gate of the portals; it is not the tenant boundary | R-34, R-04 (tier T5: the owner approves), R-23h | WP-10, WP-19 |
 | Authentication boundary | Better Auth through `@interdomestik/shared-auth`: one authority (R1, A8) | R-30 | keep |
 | Tenant context | The tenant-authority capability: 523 call sites use it, and it fails closed (A8). Two values reach the database: the home tenant and the access tenant | R-17, R-06 | WP-15 |
@@ -119,7 +121,7 @@ You asked that the pilot platform carries forward only what the evidence shows i
 **What the code shows.** "Done" in the tracker means that a slice was merged. For three milestones the exit criterion, as the program words it, does not hold at the pinned commit:
 - M2 ("two machines authoritative"): `domain-case` is two files of types, `domain-recovery` is 12 files imported only from `domain-claims`, and `domain-claims` has 160 files and implements both.
 - M3 ("one resolver is the only producer of tenant truth; the host never implies the tenant"): the four-context resolver (`apps/web/src/lib/tenant/tenant-context.ts:77`) is imported by tests only; the host resolves to a tenant through a table in code (`apps/web/src/lib/tenant/tenant-host-aliases.ts:22-43`).
-- M5 ("`ida.*` is the sole login"): the cutover flag is off and absent from the environment examples and from CI.
+- M5 ("`ida.*` is the sole login", historical wording): at the review commit, the cutover flag was off and absent from the environment examples and from CI.
 
 This is not a defect of the code. It is a status record that says more than the code does. **You accepted on 2026-11-16** that the tracker stops being a statement of state and that the state is kept per item: here, and in the `MODULE.md` drafts (the six `MODULE.md` files), which say for each area what is live and what is not.
 
@@ -130,7 +132,7 @@ This is not a defect of the code. It is a status record that says more than the 
 | 3 | **Split of `tenants`** into legal entities, marketing hosts and booking links | **Keep** `legal_entities` (it is read). **Defer** the two tables that nothing reads | All customers | `marketing_hosts` and `default_booking_links` have no runtime reader |
 | 4 | **Domain events** | **Keep** the event table as the case history: the member timeline reads it. Build nothing new on the relay until a scheduler runs it | Pilot: the table. Relay: all customers | 9 writers, 13 allowed event names. The relay, the audit projection and the cache relay have no runtime caller. Pilot notifications use a delivery record (WP-11), not the relay |
 | 5 | **Audit derived from events** | **Defer**, and decide in run B which is the audit authority: the direct audit rows or the projection | All customers | The projection is uncalled. Audit rows are written directly, and they can be changed or deleted (DATA-06) |
-| 6 | **`ida.*` single-login cutover** | **Keep, and do it before the pilot**: the new production opens on `ida.*` from its first day (your decision of 2026-11-16). The open steps are work package WP-19, in phase 0 | Pilot | A fresh production has no existing members to move; opening on a country host would mean moving about 1,400 activated members later. The cost stays what it was: proxy and authentication work (tier T5), the aliases still underpin required gates (ADR-12), and the size of ADR-12's open steps is `NOT MEASURED` |
+| 6 | **One-door sign-in cutover** | **Keep.** Open the new production on the exact door selected on 2026-11-28. WP-19 sets the pre-data, service opening and post-opening sequence | Pilot | The review assumed a fresh production and recorded the cost of moving about 1,400 accounts if first activated on a country host. Its estimate for the remaining proxy and authentication work (tier T5) was `NOT MEASURED`. Keep alias-based required gates until their replacements qualify |
 | 7 | **Host and tenant literals** | **Change** before the second entity: host-to-tenant and the `host_id` constraint read the registry | All customers | Literal tenant ids stand in about 30 runtime files and one CHECK constraint (`packages/database/drizzle/0089_domain_events_host_id.sql:12`). A new entity is a code change and a migration today. The business owner considers the next entity after six months of production |
 | 8 | **Case and recovery as two packages** | **Defer** the package split. **Keep** the two lifecycle states and the single transition command | Enterprise | Recovery with a success fee is outside the pilot. The split is real only at the type boundary |
 | 9 | **Product model** (offer, proof, workspace; disclosures) | **Change**: the pilot needs a small catalogue without provider names, and a stored record of each sale: what was shown and accepted. **Keep** the type-level split | Pilot: sale record. Persisted disclosures in general: all customers | Plans carry `paddle_price_id` and `paddle_product_id` (`packages/database/src/schema/membership-plans.ts:32-33`). The disclosure is derived when a page is read; nothing stores what a member was shown. The owner asks that each sale stores rate, date and amount |
@@ -270,7 +272,7 @@ The same three tests are the detection of suspension trigger (c) (part 6.4): a m
 | **Resolves** | The payment channels of your input (§3) and the business owner's cash rules. The data for suspension trigger (b) |
 | **Touches** | **Cash:** the states paid, held by the collector, handed over, deposited, reconciled; numbered receipts; one account per collector; a daily close. The staff verification moves from `apps/web/src/features/admin/verification/server/mutations/verify-attempt.ts` into the port's command (R-16). **Company:** a numbered invoice with a unique payment reference; matching against the bank statement. **Card:** the adapter boundary only (redirect to the bank's page, and the handling of its answer under R-07 with a sequence test); it is filled in when the bank answers. **Price:** the amount in MKD from the latest stored weekly NBRM rate in force at the moment of the sale; the sale stores the rate, the rate's date and the MKD amount; the rate is fetched outside the sale request, and a sale is refused when the stored rate is older than the allowed age |
 | **Effort, risk** | L. High: money, and fiscal rules that are outside the repository |
-| **Needs first** | WP-07. From the business: the accountant's determination of the fiscal document per channel; the bank's written approval of one-time online card payments in MKD, **which is required before the opening** (gate line 17), and the bank's test environment for the card rehearsal, which is a gate of its own before the first card payment (your answer of 2026-11-23). Card payments by members may start later than the opening; the approval may not |
+| **Needs first** | WP-07. From the business: the accountant's determination of the fiscal document per channel; the bank's written approval of one-time online card payments in MKD, **required before new sales open** (Part 6.2a), and the bank's test environment for the card rehearsal, which is a gate of its own before the first card payment (your answer of 2026-11-23). Card payments may begin after new sales open; the approval is required before that opening |
 | **Done when** | One journey test per channel on a real database: sale, payment, verification, activation, reconciliation; for the card channel, at the card gate before the first card payment (your answer of 2026-11-23). A cash payment cannot activate a membership before staff verify it, and its recorder cannot verify it. The daily close lists every payment that is not reconciled |
 
 #### WP-09 — Import of existing members and the company roster
@@ -391,14 +393,25 @@ The same three tests are the detection of suspension trigger (c) (part 6.4): a m
 
 #### WP-19 — The one entry door: the new production opens on `ida.*`
 
+**Superseded history.** The 2026-11-28 decision below supersedes the `ida.*` opening host.
+
+#### WP-19 — The one entry door
+
 | | |
 |---|---|
-| **Goal** | One door per environment. The new production serves on `ida.*` from its first day (your decision of 2026-11-16; ADR-12, accepted 2026-11-11). A country host only redirects, or does not exist in the new project. Nothing takes authority from a host name |
+| **Goal** | The new production opens on `https://interdomestik.com` and staging uses `https://staging.interdomestik.com` (your decision of 2026-11-28). Each project attaches only its own exact host. Public and member routes share one app and origin per environment. Verified session identity supplies authenticated authority |
 | **Resolves** | Part 4, item 6, and the part of item 7 that the first entity needs. Part of TEN-05 (three generations of tenant entry) |
-| **Touches** | The steps that ADR-12 lists as open (`docs/architecture/adr-12-one-entry-door.md:195-205`, read by the main session as evidence). **Dependencies:** the two admin evidence-upload paths and the ownership of an anonymous lead, which still take a tenant from the host (`:65-67`). **Destinations:** generated links, e-mail flows, callbacks and the address a payment returns to. **Admission:** the proxy admits the one configured door; an alias redirects on GET and refuses every other method, and that rule must reach `/api` and static paths, which the matcher excludes today (`:63`; `apps/web/src/proxy.ts:8-10`). **Tests:** the E2E projects and their stored sessions are built on the country hosts and underpin required gates (`:175-185`); they move to the door with sessions created by a real sign-in on it. The flag `FEATURE_IDA_LIVE_LOGIN_CUTOVER` and `IDA_HOST` enter the environment schema of WP-15: the flag is in no environment example and no workflow today |
+| **Touches** | [ADR-12](../architecture/adr-12-one-entry-door.md) records the decision. Later bounded PRs cover document and evidence safeguards, exclusive ingress, exact trust, document journeys, service links, shared-origin browser controls and closed referral issuance. PR 5 owns A1 in `apps/web/src/lib/auth/deployment-hosts.ts`, with A9 (PR 4) and A10 (PR 7a) as prerequisites. WP-15 release validation uses the existing `IDA_HOST` and `FEATURE_IDA_LIVE_LOGIN_CUTOVER` names. Runtime work remains pending and follows the separate lead approval process |
 | **Effort, risk** | L, and `NOT MEASURED`: ADR-12 names the steps, not their size. High: proxy and authentication (tier T5); every proxy change needs your approval, one at a time (R-34); the required E2E gates depend on the hosts that are being replaced |
 | **Needs first** | WP-02 (a refusal is recorded in one place), WP-10 (the closed public paths are specified for the door). Your approval for each proxy change |
-| **Done when** | In phase 0 on staging: every pilot journey of the five roles runs on the one door, with sessions created by sign-in on that door. Only the door is attached to the new staging and the new production: no country host exists there, and you check the attached domains before a project holds data. Every link and e-mail produced in the rehearsal points at the door. Each gate journey that ran on a country host is listed with its replacement. **After the opening** (your answer of 2026-11-23): the alias redirects — a request on a country host changes nothing on the server, a GET is redirected and any other method is refused, by tests that include `/api` — and the move of the E2E projects and their stored sessions to the door. The production environment names exactly one host, and that host is the whole list of trusted sign-in hosts of production (SEC-11; the mechanism is WP-01) |
+| **Done when** | The milestone proofs below pass on their exact release bindings. Required staging journeys use fresh role-scoped sessions from real sign-in on the staging door. Rehearsal links and application destinations in email point to that door. Record the replacement for each required journey that ran on a country host. Each hosted project trusts exactly its own door for sign-in (SEC-11) |
+
+**Promotion hold.** The owner confirms the hold at the existing environment or project release gate before 19-D merges, because a documentation merge can still trigger staging CD. Approval of the wording is a separate T6 decision. The owner controls the release and opening decisions under the existing gates.
+
+- **Before staging seed or fixtures.** Qualify exclusive ingress (G-ING) for the exact data-free staging candidate with PRs 7a, 4 and 5 in that order, and the separately controlled fallback if needed. Keep the traffic and writer fence in place for a seed-only build. Complete the browser and referral safeguards in 6 and 6r and repeat G-ING before interactive use. Qualify 3d and 3 before member document and evidence journeys.
+- **Before the first real import.** Require the exact production binding and eligible revert, G-ING, PRs 7a, 4, 5, 6 and 6r, and the existing A38 safeguards. These include the WP-09 preview, prior-payment evidence, existing expiry dates, WP-15 production controls and restore, the repository-private gate and the WP-10 closed-entry tests. If 3d or 3 is pending, the import requires a proven owner-only access fence. The owner runs the import through the approved upload screen after the applicable proof.
+- **Before invitations.** Qualify 3d, 3 and 6 on the exact 7b staging candidate and the admitted production release. Repeat G-ING and retain the A38 activation-failure tracking, scheduled expiry notice and staff-readiness gates. The owner controls invitations for the existing-member service phase. New enrolments and sales stay closed during this phase.
+- **After opening.** Alias redirects and the full migration of alias-based E2E projects and stored sessions follow the separate WP-19 sequence. Retain required checks until their replacements qualify and the owner approves the switch. Payment returns, full referrals and the sales rehearsals belong to the later new-sales milestone. The sales clock starts when new sales open.
 
 ### Group 3 — later (provisional; run B completes it)
 
@@ -426,10 +439,13 @@ The same three tests are the detection of suspension trigger (c) (part 6.4): a m
 
 ### 6.1 The three phases
 
+For WP-19, the 2026-11-27 A38 decision puts invitation-only service for existing members first. The later new-sales milestone owns payment enablement and the start of the 90-day sales clock described in the earlier phase plan below. See [WP-19](#wp-19--the-one-entry-door) for the pre-data, import and invitation gates.
+
 | Phase | What it is | Gate to enter |
 |---|---|---|
-| **0. Rehearsal** | On staging, with synthetic data. Staff and agents run every journey: the import of a sheet, a cash sale, a company invoice, case intake. The card rehearsal, **a card payment in the bank's test environment**, is required, not conditional (your answer of 2026-11-16; business owner, gate list); it is a gate of its own before the first card payment, not a part of phase 0 (your answer of 2026-11-23): if the bank offers no test environment, no card payment is taken and the matter returns to you. The load measurement of run C runs in phase 0 (your answer of 2026-11-23). The restore drill and the release rehearsal run here, and every journey runs on the one door (WP-19) | WP-01 to WP-05 merged. WP-07 to WP-14, WP-16 and WP-19 on staging |
-| **1. Closed pilot** | In the new production, by invitation. The imported members, one or two company agreements, staff and agents. Public registration and Free Start stay off. Cash and company invoices first, then card for a few. 90 days from the official opening; a check on day 30; the CEO decides at the end | Part 6.2 |
+| **0. Rehearsal** | On staging with synthetic data, staff and agents exercise sheet import, case intake and the service journeys on the one door (WP-19). Run the restore and release rehearsals and the designated run C measurements. Rehearse cash, company invoices and agent sales in parallel and record them for Part 6.2a. The first-card rehearsal has its own gate. | WP-01 to WP-05 merged. The service portions of WP-07 to WP-14, WP-16 and WP-19 on staging |
+| **1a. Service phase** | In the new production, by invitation to existing members of one approved import sheet, about 1,400. Staff and agents provide existing-member service. Public registration, Free Start and all sale paths remain closed. Review service results on day 30. | Part 6.2 |
+| **1b. New sales open** | Open cash and company invoices first, then cards for a limited group at the first-card gate. The 90-day sales clock begins on this opening date. Review on day 30. The CEO decides at the end. | Part 6.2a |
 | **2. Open online in North Macedonia** | Public registration and public sale | Part 6.5 |
 
 ### 6.1a Public entry points, and what closes each in phase 1
@@ -443,9 +459,9 @@ The same three tests are the detection of suspension trigger (c) (part 6.4): a m
 | Entry | Today | A switch on the server today | In phase 1 |
 |---|---|---|---|
 | Password sign-up, `POST /api/auth/sign-up/email` | Open to a direct call. The guard before the library tests the tenant context of the request, not an invitation (`apps/web/src/app/api/auth/[...all]/route.ts:133-145`; `sign-up-tenant-guard.ts:22-38`). No screen offers it: `/register` redirects to the pricing page | None | **Closed** by the library option for password sign-up; the library then refuses before it reads the body (`better-auth` 1.6.33, `dist/api/routes/sign-up.mjs:144`). Sign-in and password reset are not touched by that option |
-| Sign-in by e-mailed code on the neutral door: `POST /api/auth/email-otp/send-verification-otp`, then `POST /api/auth/sign-in/email-otp` | **Creates the account when the address is unknown** (`apps/web/src/lib/auth/providers.ts:72-86`, `disableSignUp: false`; library `dist/plugins/email-otp/routes.mjs:410-430`). Offered on the home page (Free Start, "save"), on the pricing page before checkout, and on the sign-in page. Accepted only on the `ida.*` host or the configured door (`neutral-otp-boundary.ts:54-67`) — which is where the new production opens | None | **Closed** by the same option of the code plugin: an unknown address gets the same answer and no mail (`routes.mjs:102-106`), and a verify for an unknown address is refused (`:411-412`). A known address is still served by the library; whether an imported member's code sign-in passes the door's own session check is `UNVERIFIED` (the unit infers that it does not, `neutral-otp-session.ts:79-86`), so password sign-in is the path that phase 1 relies on |
+| Sign-in by e-mailed code on the neutral door: `POST /api/auth/email-otp/send-verification-otp`, then `POST /api/auth/sign-in/email-otp` | **Creates the account when the address is unknown** (`apps/web/src/lib/auth/providers.ts:72-86`, `disableSignUp: false`; library `dist/plugins/email-otp/routes.mjs:410-430`). Offered on the home page (Free Start, "save"), on the pricing page before checkout, and on the sign-in page. The review baseline admitted the historical `ida.*` pattern or the configured door (`neutral-otp-boundary.ts:54-67`). The WP-19 hosted requirement is the exact configured door | None | **Closed** by the same option of the code plugin: an unknown address gets the same answer and no mail (`routes.mjs:102-106`), and a verify for an unknown address is refused (`:411-412`). A known address is still served by the library; whether an imported member's code sign-in passes the door's own session check is `UNVERIFIED` (the unit infers that it does not, `neutral-otp-session.ts:79-86`), so password sign-in is the path that phase 1 relies on |
 | GitHub sign-in, `POST /api/auth/sign-in/social` and its callback | Exists only when two variables are set (`providers.ts:36-40,89-95`) | The two variables | **Closed**: the environment schema of the new production refuses both variables (part 8, line 8) |
-| Password reset, `POST /api/auth/request-password-reset` and `/reset-password` | Open; creates no account | — | **Kept.** It is the activation of an imported or staff-created member: the invitation is this link (`apps/web/src/lib/member-activation-invite.ts:17-31`). There is no invitation record of its own. The request lets the caller name where the link ends, among the trusted hosts; WP-01 restricts that to the door itself (SEC-11) |
+| Password reset, `POST /api/auth/request-password-reset` and `/reset-password` | Open; creates no account | — | **Kept** for ordinary password reset (one hour, exact door). Activation of an imported or staff-created member uses the separate D7 invitation setup link (single use, up to seven days) |
 | Sign-in by password, `POST /api/auth/sign-in/email` | Open; existing accounts only | — | **Kept**; its limits are part of WP-15 |
 | Accounts created by server code: the agent's sale, the conversion of a lead, the provisioning of a roster, the reconciliation of a checkout | Four direct inserts; none goes through the sign-up endpoint (`apps/web/src/lib/actions/agent/register-member.core.ts:95`; `packages/domain-leads/src/convert.ts:123`; `packages/domain-membership-billing/src/sponsors/provisioning-identity.ts:163`; `…/paddle-webhooks/handlers/utils/reconcile-checkout-user.ts:144`) | A session with a role; the roster path also the per-tenant import setting | **Kept**, behind the setting `new sales`. Closing sign-up does not break them |
 
@@ -476,9 +492,20 @@ The same three tests are the detection of suspension trigger (c) (part 6.4): a m
 
 **What is not protected by a layout.** No layout under `apps/web/src/app` checks a session (the unit's search over ten layouts). The portals are protected by the proxy alone: a request is "protected" when its first segment after the locale is `member`, `admin`, `staff` or `agent` (`apps/web/src/lib/proxy-resolve.ts:6-10,42`), and it is then sent to the sign-in page without a valid session (`proxy-gate.ts:111-123`). Every other page is public unless its own code refuses. That is rule R-34's reason, and it is why the closure above is in server actions and route handlers.
 
-**Activation in phase 1** is by an e-mailed link that sets a password. The link is the ordinary password-reset link, and nothing records an invitation as such; WP-13 stores the acceptance at that step.
+**Activation in the service phase** requires an invitation tied to the approved imported member and current eligibility. The member sets a password and records both acceptance versions. The invitation and notice schedule, send result and staff handling are recorded separately from password reset. WP-14 PR 2 schedules the one-month notice before the first invitation.
+
+<details>
+<summary>Superseded headings (2026-11-28)</summary>
 
 ### 6.2 The gate to open phase 1
+
+### 6.3 The success criteria, and what must exist to measure them
+
+[Superseded gate lines](./DIRECTION-QUESTIONS.md#superseded-service-gate-lines-2026-11-28)
+
+</details>
+
+### 6.2 The gate to open the service phase
 
 Nothing below is an approval to open. Each line names its proof. The software lines are met by the packages; the business lines are the business owner's own list (§3a, "to verify before opening"), kept as the business owner wrote them: lines 17 to 19 were corrected after the independent review (comment R2a-C04) and your answer of 2026-11-16, because the first version had moved the bank's approval behind the opening and had let the injury switch stand in for the company-membership approvals.
 
@@ -488,31 +515,37 @@ Nothing below is an approval to open. Each line names its proof. The software li
 | 1 | Both S0 findings are closed; production trusts no host but its own as the target of a sign-in or reset link; no pilot request opens a second database transaction inside the first | WP-01, with its tests; the list of trusted hosts read from the production configuration; the tenant and role tests on a pool of one connection | SEC-02, MAIN-15, SEC-11, DATA-13 |
 | 2 | No access across tenants or roles | The allow-and-deny matrix of the five roles on the release candidate, on a real database under the restricted role | SEC-06, TEST-07 |
 | 3 | A membership is active only when it meets the eligibility test of its kind — individual: a verified payment; company employee: the company's verified payment **and** the approved, verified list; imported: the approved import record with its proving reference and preserved end date — and it ends on its date | WP-07: the three tests, one daily query per kind that returns zero, a negative test for an approved company term without a payment, a real-database test of the end date | BIL-06, BIL-05 |
-| 4 | Cash and company payments reconcile | WP-08: one journey test per channel; a daily close | — |
+| 4 | New sale paths stay closed during service | The WP-10 refusal proof in line 6. The payment reconciliation proof moves to Part 6.2a. | — |
 | 5 | The import is proven on synthetic sheets in the real layout | WP-09, in the rehearsal record | — |
 | 6 | Nobody without an invitation can create an account, submit an intake or start a purchase, through a screen or by a direct call; new sales can be stopped while service continues; the three triggers fire on seeded cases | WP-10: the nine tests of its completion line; CHK-26 | TEN-02, POPS-07, POPS-08, MAIN-21, SEC-10 |
 | 7 | Members and staff are notified, in the recipient's language, with a stored result | WP-11 | CASE-03, CASE-02, CASE-06, CASE-07, SCTX-03 |
 | 8 | Acceptance of the terms and the privacy notice is stored at activation | WP-13 | POPS-05 |
-| 9 | The one-month notice is sent once, and its job is scheduled | WP-14 | MAIN-11 |
+| 9 | The one-month notice job is scheduled and proved before the first invitation | WP-14 PR 2. Evidence shows one notice for each eligible end date and one notice across a retry. | MAIN-11 |
 | 10 | No destructive script exists outside the guarded path, and the guard accepts only a loopback database and the CI container; schema changes travel one road | WP-04: the refusal tests (an arbitrary remote target, staging, an unknown project), the deleted scripts, the deleted push commands | DATA-04, DATA-05, DATA-02 |
 | **Operations** | | | |
 | 11 | The first production setup is complete | Part 8, line by line | MAIN-14, DATA-03, POPS-03, POPS-04, MAIN-05, TEN-01 |
 | 12 | Procedures exist and were rehearsed: deletion and export; the daily cash close; staff hours and substitutes; who owns an incident | The rehearsal records | POPS-01, POPS-02, POPS-06 |
-| 13 | Every journey ran in phase 0 | WP-17 | — |
+| 13 | Every service journey ran in phase 0 on the one door | WP-17. The cash, invoice and agent-sale journeys are recorded in Part 6.2a. | — |
 | **Business** | | | |
-| 14 | The lawyer's written opinion on the membership model | The opinion, before the first payment | — |
+| 14 | The lawyer's written opinion on the membership model | Written opinion before service. Counsel and the DPO may jointly agree in writing to defer it to the first payment. | — |
 | 15 | Client terms, privacy notice, and retention periods per document type in writing | The signed texts | POPS-06 |
-| 16 | The fiscal document for each payment channel | The accountant's determination | — |
-| 17 | The bank's written approval of one-time online card payments in MKD, **before the opening**. The card journey rehearsed in the bank's test environment is a gate of its own, before the first card payment, not a condition of the opening (your answer of 2026-11-23). Card payments by members may begin later than the opening; that does not change the approval | The bank's letter; the card rehearsal record, before the first card payment | — |
-| 18 | The approvals for company memberships, with consent, revocation and reporting. **Unconditional:** nothing replaces them | The approvals | — |
+| 16 | Fiscal documents for the new payment channels are assessed at the new-sales gate | Part 6.2a. | — |
+| 17 | The bank's written approval and first-card rehearsal are assessed at their new-sales and first-card milestones | Part 6.2a. | — |
+| 18 | The approvals for company memberships, with consent, revocation and reporting, are required if the import contains company-agreement rows | The approvals at this gate when the import contains those rows. Otherwise, the approvals at Part 6.2a. | — |
 | 19 | The approvals for medical data, with consent for the specific purpose, revocation and reporting — or injury cases stay switched off on the platform. This is the only line that a switch can satisfy | The approvals, or the switch of WP-12 set to off and a test that an injury case cannot be opened | — |
 | 20 | The columns and duplicates of the lists are verified, and each list is approved by the entity administrator | The approval record per list | — |
-| 21 | The four proofs of the business owner: activation only after payment; the one-month notice; reconciliation of the three channels, shown for cash and company invoices at the opening and for the card channel at the card gate (your answer of 2026-11-23); one new Green Card case followed by hand under Skopje's mandate | The rehearsal record | — |
-| 22 | The repository is private: after a dated cost and capability check (Actions minutes, private-repository rulesets, CodeQL, Sonar), before the earlier of the pilot opening or the first import of real member data (your decision 6 of 2026-11-18). A cost problem waives neither R-10 nor this line. No signed evidence and no export has entered the repository since 2026-11-16, and privacy never permits a personal document in it; the ten scans are out of the tree together with the change of the release-evidence check; the people on the published scans are informed; the lawyer has seen the disclosure. Rewriting history for the scans stays a separate decision | The dated check; the repository setting with its date; the merged PR; the record | MAIN-15 |
+| 21 | Activation only on an approved import record with proof reference and preserved end date, the one-month notice, and one new Green Card case followed by hand under Skopje's mandate | Rehearsal records. The payment form of activation and the channel reconciliations move to Part 6.2a. | — |
+| 22 | The repository is private: after a dated cost and capability check (Actions minutes, private-repository rulesets, CodeQL, Sonar), after the completed synthetic pilot and at least one week before the earlier of opening or the first import of real member data, with green private hosted CI and one green M4 gate before import (your decisions of 2026-11-18 and 2026-11-28). A cost problem waives neither R-10 nor this line. No signed evidence and no export has entered the repository since 2026-11-16, and privacy never permits a personal document in it; the ten scans are out of the tree together with the change of the release-evidence check; the people on the published scans are informed; the lawyer has seen the disclosure. Rewriting history for the scans stays a separate decision | The dated check; the repository setting with its date; the merged PR; the record | MAIN-15 |
 | **Release evidence** | | | |
 | 23 | The release record names the deployed commit; that commit has its review record; a signed approval names the tenant, the country, the offer and the scope | The three records | MAIN-09, MAIN-05 |
 
-### 6.3 The success criteria, and what must exist to measure them
+### 6.2a The gate to open new sales
+
+Before new sales open, record the WP-17 cash, invoice and agent-sale journeys, payment-based activation, the channel reconciliations, required company approvals, the accountant's fiscal documents and the bank's written approval for one-time MKD cards. WP-08 PRs 1–3 prove the channels. Use the bank's test environment and reconcile the card channel before the first card payment. If that environment is unavailable, hold card payments and take the decision to the owner.
+
+### 6.3 The new-sales success criteria and their evidence
+
+The 90-day measurement below starts when new sales open.
 
 | Criterion (90 days) | What must be stored | Package |
 |---|---|---|
@@ -522,9 +555,24 @@ Nothing below is an approval to open. Each line names its proof. The software li
 
 Today none of the three can be computed from stored data. No operator is notified of a request (CASE-02), and the ledger holds Paddle events only.
 
+### 6.3a Service-phase criteria
+
+Measure each invitation wave from the recorded invitation dates. Proposed targets are 60% activated by day 14 and 80% by day 30. Activation requires a set password and both acceptance versions. Review on day 30 and report office-level aggregates.
+
+| Criterion | What counts |
+|---|---|
+| Invitation and notice outcomes | Each send has an accepted-for-delivery or failed outcome. Record observed bounces separately. Staff retry or close every failure by the end of the next working day. |
+| Staff response | At least 90% of requests are answered by the end of the next working day, separately for claims, member messages and Help Now, using the hours in Part 6.3. |
+| Imported eligibility | Zero active records fail the daily eligibility query. Each record ends on its stored date. |
+| One-month notices | Every eligible member is covered by one notice, with zero duplicates across retries. |
+| Access | Zero confirmed unauthorized case access incidents. Complete the weekly review. |
+| Availability | Measure critical member and staff journeys internally with synthetic probes. The proposed target is 99.9% in office hours. |
+
+Hold the next wave on timeouts or an open support queue. The triager verifies resolution before the owner releases it. Size waves from measured mail limits. Imports are excluded from the paid-sales count.
+
 ### 6.4 The three suspension triggers
 
-The business owner's rule: new registrations stop at once; service to existing members continues; a restart needs a verified correction and the CEO's approval. The switch is WP-10.
+The business owner's rule: new registrations stop at once; service to existing members continues; a restart needs a verified correction and the CEO's approval. The switch is WP-10. Apply unauthorized-access and eligibility triggers from the first invitation, including activation without an approved import record. The wrong-charge trigger applies when sales open.
 
 | Trigger | Can it be detected today? | What makes it detectable |
 |---|---|---|
@@ -534,7 +582,7 @@ The business owner's rule: new registrations stop at once; service to existing m
 
 ### 6.5 The gate to phase 2 (provisional)
 
-Phase 1 met its three criteria and the CEO decided to continue. In addition, because the public arrives: registration stores its consent in the self-service flow as well; sign-in is limited per address and per account, and no single variable can switch the limits off in production (SEC-03, SEC-05); Free Start places nobody in Kosovo by default and keeps an unassigned request unassigned — today a visitor who verifies an address on the door becomes a user of the default public tenant, which is Kosovo when one variable is unset, and the drafts follow (MAIN-21); it is rebuilt so that a draft is stored only for a determined entity, and the default has no value in code; the card channel is live and reconciles; a failure in production can be diagnosed from the logs and the error records (SCTX-05, SCTX-06); the front-door decision of part 4, item 6, is in effect. Run B and run C complete this gate.
+The service phase and the new-sales phase meet their criteria, and the CEO decides to continue. In addition, because the public arrives: registration stores its consent in the self-service flow as well; sign-in is limited per address and per account, and no single variable can switch the limits off in production (SEC-03, SEC-05); Free Start places nobody in Kosovo by default and keeps an unassigned request unassigned — today a visitor who verifies an address on the door becomes a user of the default public tenant, which is Kosovo when one variable is unset, and the drafts follow (MAIN-21); it is rebuilt so that a draft is stored only for a determined entity, and the default has no value in code; the card channel is live and reconciles; a failure in production can be diagnosed from the logs and the error records (SCTX-05, SCTX-06); the front-door decision of part 4, item 6, is in effect. Run B and run C complete this gate.
 
 ### 6.6 Pilot levels under your pilot definition
 
@@ -607,7 +655,7 @@ A new project, set up from what was validated on staging. Today's production is 
 | 10 | A failed scheduled job and a failed payment event raise an alert that reaches a person | One test alert each | BIL-07, SCTX-07 |
 | 11 | The release record names the deployed commit | The record | MAIN-05 |
 | 12 | The database of the new project meets the baseline. Its blocking controls: the Data API off and no privilege of its roles in `public` (DB-01, DB-02); row-level security and a policy on every table, none that passes without the tenant setting, shown by denied-operation tests under the runtime role and by a reviewed policy list (DB-09, DB-10); a statement, a lock and an idle-in-transaction limit on the application's roles (DB-12 to DB-14); run-time connections on the transaction pooler, and a rehearsal with concurrent sessions (DB-17, DB-19); database connections that verify the server certificate, before the import of members (DB-21); storage by service role and signed URL alone (DB-24); one build path whose result shows no unexplained difference from the declared schema and the registry of SQL-managed objects (DB-27, DB-28); only the pilot entity active (DB-32) | `DB-BASELINE.md`: the queries Q1 to Q9 of its part 11 with the limits of its part 11.1, the denied-operation tests, the phase 0 rehearsal, and the settings of its part 10, set when the project is created | TEN-01, DATA-03, POPS-03, DATA-13, DATA-14, SEC-12, SEC-13 |
-| 13 | The production environment names exactly one host, `ida.*`; no country host serves the application; the trusted sign-in hosts of production are that host and nothing else, with no name pattern, no generated hosting name and no staging host; staging and previews have lists of their own and sit behind the platform's deployment protection (your answer 28) | WP-19; WP-01; the environment schema; the list printed at start | SEC-11 |
+| 13 | Production serves on `https://interdomestik.com` and trusts only `interdomestik.com` for sign-in. Staging serves on `https://staging.interdomestik.com` and trusts only `staging.interdomestik.com` for sign-in. Country hosts, host patterns, generated deployment names and the other environment's host are excluded. Staging and isolated previews retain deployment protection (answer 28 and the 2026-11-28 door decision) | WP-19; WP-01; the environment schema; the list printed at start; the owner's exact-binding ingress record before data | SEC-11 |
 | 14 | No agent tool is connected to the production project; agent access to staging is read-only; no agent tool can merge or force-push; no checkout is linked to the production project. The DNS zone of the production domain is never moved without its mail records, and a release tag is never moved or pushed again (your answers 17, 30 and 27 g) | The connector and tool settings, checked by you before the project holds data; the registrar's record of the zone | — |
 
 ## 9. Proposed changes to the requirements baseline

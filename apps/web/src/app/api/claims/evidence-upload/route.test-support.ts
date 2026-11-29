@@ -1,4 +1,5 @@
 import { fixtureSessionAuthority } from '@/test/member-acceptance.test-support';
+import { MULTIPART, sameOriginWriteHeaders } from '@/test/session-write.test-support';
 import { vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -18,6 +19,10 @@ const hoisted = vi.hoisted(() => ({
 }));
 export const evidenceUploadMocks = hoisted;
 
+vi.mock('@interdomestik/domain-claims/claims/inbound-upload', () => ({
+  isInboundPilotCase: () => Promise.resolve(false),
+  readClaimUploadPaused: () => Promise.resolve(false),
+}));
 vi.mock('@/lib/tenant-authority.server', () => ({
   authorizeSessionTenant: () =>
     hoisted.getSession().then(
@@ -73,7 +78,8 @@ export function createEvidenceUploadRequest(
   if (informationRequestId) form.set('informationRequestId', informationRequestId);
 
   return {
-    headers: new Headers({
+    method: 'POST',
+    headers: sameOriginWriteHeaders(MULTIPART, {
       host: 'tenant.example.test',
       'x-forwarded-host': 'tenant.example.test',
     }),

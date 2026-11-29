@@ -6,9 +6,7 @@ import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-import { verifyCanonicalMigrationCorpus } from '../src/migration-corpus-capability';
-import { buildCanonicalMigrationCallbackPlan } from '../src/migration-callback-plan';
-import { readMigrationCallbackPlanState } from '../src/migration-callback-plan-capability';
+import { frozenMigrationModules } from './migration-frozen-corpus.support';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PRIVILEGED_SQL = /\/src\/migration-(?:ledger|execution)-/;
@@ -28,33 +26,28 @@ const TESTS = [
   'migration-callback-validation.test.ts', 'migration-callback-boundary.test.ts',
   'migration-callback.support.ts', 'migration-ledger-prefix.test.ts',
   'migration-ledger-inspection.test.ts', 'migration-ledger-inspection-faults.test.ts',
-  'migration-ledger-inspection.support.ts', 'migration-execution-kernel.test.ts',
+  'migration-ledger-inspection.support.ts', 'migration-execution-kernel.test.ts', 'migration-frozen-corpus.support.ts',
   'migration-execution-faults.test.ts', 'migration-execution.support.ts',
   'migration-execution-boundary.test.ts',
-  'migration-ledger-lock-order.test.ts',
+  'migration-ledger-lock-order.test.ts', 'migration-plan-harness.support.ts',
 ] as const;
 
 test('plan authority is private, redacted and rejects lookalikes', async () => {
-  const corpus = await verifyCanonicalMigrationCorpus();
+  const modules = await frozenMigrationModules();
+  const corpus = await modules.corpus.verifyCanonicalMigrationCorpus();
   assert.equal(corpus.ok, true);
-  if (!corpus.ok) return;
-  const result = await buildCanonicalMigrationCallbackPlan(corpus.capability);
+  const result = await modules.callback.buildCanonicalMigrationCallbackPlan(corpus.capability);
   assert.equal(result.ok, true);
-  if (!result.ok) return;
   const value = result.capability;
+  const { readMigrationCallbackPlanState } = modules.callbackCapability;
   const state = readMigrationCallbackPlanState(value);
   assert.ok(state);
   assert.equal(state.callbackItems.length, 869);
   const shown = `${inspect(value)} ${JSON.stringify(value)} ${String(value)}`;
   assert.equal(shown.includes('INSERT'), false);
   assert.equal(shown.includes(state.preCorpus.realRoot), false);
-  const clone = structuredClone(value);
-  for (const forgery of [
-    {},
-    clone,
-    new Proxy(value, {}),
-    Object.create(Object.getPrototypeOf(value)),
-  ])
+  const samePrototype = Object.create(Object.getPrototypeOf(value));
+  for (const forgery of [{}, structuredClone(value), new Proxy(value, {}), samePrototype])
     assert.equal(readMigrationCallbackPlanState(forgery), null);
   assert.ok(Object.isFrozen(state.callbackItems));
 });
@@ -73,11 +66,10 @@ test('imports, consumers, unsafe sink and package exports keep the boundary clos
   ]);
   const drizzleImports: string[] = [],
     unsafeSinks: string[] = [];
-  const paths = [
+  for (const path of [
     ...PRODUCTION.map(name => join(ROOT, 'src', name)),
     ...TESTS.map(name => join(ROOT, 'test', name)),
-  ];
-  for (const path of paths) {
+  ]) {
     const contents = await readFile(path, 'utf8');
     const source = ts.createSourceFile(path, contents, ts.ScriptTarget.Latest, true);
     if (path.includes('/src/') && contents.includes('.unsafe(')) unsafeSinks.push(path);
@@ -90,7 +82,7 @@ test('imports, consumers, unsafe sink and package exports keep the boundary clos
       }
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const module = node.moduleSpecifier.text;
-        const fixture = /migration-(?:ledger-inspection|execution)\.support\.ts$/.test(path);
+        const fixture = /migration-(?:ledger-inspection|plan-harness)\.support\.ts$/.test(path);
         const boundary = path.endsWith('migration-execution-boundary.test.ts');
         const permittedPostgres =
           module === 'postgres' && (node.importClause?.isTypeOnly || fixture || boundary);
@@ -105,6 +97,11 @@ test('imports, consumers, unsafe sink and package exports keep the boundary clos
         if (names && ts.isNamedImports(names))
           for (const item of names.elements) consumers.get(item.name.text)?.push(path);
       }
+      if (ts.isBindingElement(node))
+        consumers.get((node.propertyName ?? node.name).getText(source))?.push(path);
+      if (ts.isPropertyAccessExpression(node)) consumers.get(node.name.text)?.push(path);
+      if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression))
+        consumers.get(node.argumentExpression.text)?.push(path);
       ts.forEachChild(node, visit);
     };
     visit(source);
@@ -113,8 +110,8 @@ test('imports, consumers, unsafe sink and package exports keep the boundary clos
     join(ROOT, 'src', 'migration-ledger-inspection.ts'),
     join(ROOT, 'src', 'migration-execution-plan.ts'),
     join(ROOT, 'test', 'migration-callback-boundary.test.ts'),
-    join(ROOT, 'test', 'migration-ledger-inspection.support.ts'),
-    join(ROOT, 'test', 'migration-execution.support.ts'),
+    join(ROOT, 'test', 'migration-frozen-corpus.support.ts'),
+    join(ROOT, 'test', 'migration-plan-harness.support.ts'),
   ]);
   assert.deepEqual(consumers.get('readMigrationCorpusState'), [
     join(ROOT, 'src', 'migration-callback-plan.ts'),
@@ -138,7 +135,7 @@ test('all exact files retain their accepted physical ceilings', async () => {
   // prettier-ignore
   const ceilings = [
     125, 80, 149, 149, 125, 125, 110, 125, 149, 149, 149, 149, 149, 149,
-    149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149,
+    149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149, 149,
   ];
   const files = [...PRODUCTION, ...TESTS];
   for (let index = 0; index < files.length; index += 1) {

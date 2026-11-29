@@ -1,3 +1,4 @@
+import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 
@@ -26,7 +27,7 @@ vi.mock('./_core', () => ({
 function approveReviewRequest(): Request {
   return new Request('http://localhost:3000/api/ai/reviews/run-1', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: sameOriginWriteHeaders('application/json'),
     body: JSON.stringify({ action: 'approve' }),
   });
 }
@@ -35,6 +36,12 @@ describe('POST /api/ai/reviews/[id]', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.enforceRateLimit.mockResolvedValue(null);
+  });
+
+  testWriteRefusals({
+    route: '/api/ai/reviews/[id]',
+    handle: request => POST(request, { params: Promise.resolve({ id: 'run-1' }) }),
+    effects: [hoisted.getSession, hoisted.enforceRateLimit, hoisted.submitAiReview],
   });
 
   it('returns 401 when unauthenticated', async () => {
@@ -89,7 +96,7 @@ describe('POST /api/ai/reviews/[id]', () => {
 
     const request = new Request('http://localhost:3000/api/ai/reviews/run-1', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         action: 'correct',
         correctedExtraction: {

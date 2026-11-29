@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolverPair } from './tenant-guard/rules-resolver-state.mjs';
 import { kernelAnchorPins, proveSchemaAdmission } from './tenant-guard/rules-schema-admission.mjs';
-import { KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
+import { ADMISSION_FLOOR } from './tenant-guard/manifest.mjs';
 import { kernelWalk } from './tenant-guard/rules-trust.mjs';
 import { gitIdentity, readSchemaTree } from './tenant-guard/sources.mjs';
 
@@ -52,7 +52,7 @@ for (const [merge, parent, expected] of cases) {
 }
 
 test('the anchor db walk visits the reviewed set of 53 kernel modules', () => {
-  const anchor = readSchemaTree(ROOT, KERNEL_ANCHOR, 'anchor');
+  const anchor = readSchemaTree(ROOT, ADMISSION_FLOOR, 'anchor');
   const prefix = 'packages/database/src/';
   const root = [
     'constants.ts',

@@ -39,6 +39,7 @@ async function pinnedJournal(source: string): Promise<string> {
 
 export async function makeTempCorpus(context?: TestContext): Promise<TempCorpus> {
   const source = await realpath(fileURLToPath(new URL('../drizzle/', import.meta.url)));
+  const pinned = await pinnedJournal(source);
   const created = await mkdtemp(join(tmpdir(), 'ida-migration-corpus-'));
   const root = await realpath(created);
   let cleaned = false;
@@ -50,15 +51,21 @@ export async function makeTempCorpus(context?: TestContext): Promise<TempCorpus>
   context?.after(cleanup);
   const meta = join(root, 'meta');
   const journal = join(meta, '_journal.json');
-  await mkdir(meta);
-  const pinned = await pinnedJournal(source);
-  await writeFile(journal, pinned);
   const parsed = JSON.parse(pinned) as Journal;
   const journaled = parsed.entries.map(entry => `${entry.tag}.sql`);
   const names = Object.freeze([...journaled, ...EXCLUDED_MIGRATION_FILES]);
-  await Promise.all([
-    ...journaled.map(name => copyFile(join(source, name), join(root, name))),
-    ...EXCLUDED_MIGRATION_FILES.map(name => copyFile(join(FIXTURES, name), join(root, name))),
-  ]);
+  try {
+    await mkdir(meta);
+    await writeFile(journal, pinned);
+    const copies = await Promise.allSettled([
+      ...journaled.map(name => copyFile(join(source, name), join(root, name))),
+      ...EXCLUDED_MIGRATION_FILES.map(name => copyFile(join(FIXTURES, name), join(root, name))),
+    ]);
+    const failure = copies.find(copy => copy.status === 'rejected');
+    if (failure) throw failure.reason;
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
   return Object.freeze({ root, meta, journal, names, file: name => join(root, name), cleanup });
 }

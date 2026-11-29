@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -28,6 +30,7 @@ import {
 } from '../../src/release-sponsor-migrations';
 import { runSequentially } from '../in-order';
 import { scratchServerMissing, withScratchDatabase, type ScratchClient } from './scratch-database';
+import { workspace } from './release-migration-journal.fixture';
 import { proveSponsorRuntimeAcl } from './wp16-1-runtime-grants-access';
 
 export const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
@@ -37,11 +40,22 @@ export const sponsorGrantsIndex = journal.findIndex(entry => entry.tag === spons
 type ReleaseOptions = Parameters<typeof runSponsorReleaseMigrations>[1];
 type AbandonOptions = Parameters<typeof abandonSponsorCheckpoint>[1];
 
-export function scratchOptions(database: string) {
+export function sponsorHistoryFolder(t: TestContext) {
+  const folder = workspace(t);
+  mkdirSync(join(folder, 'meta'));
+  const metadata = JSON.parse(readFileSync(join(migrationsFolder, 'meta/_journal.json'), 'utf8'));
+  metadata.entries = metadata.entries.slice(0, sponsorGrantsIndex + 1);
+  writeFileSync(join(folder, 'meta/_journal.json'), JSON.stringify(metadata));
+  for (const entry of journal.slice(0, sponsorGrantsIndex + 1))
+    copyFileSync(join(migrationsFolder, `${entry.tag}.sql`), join(folder, `${entry.tag}.sql`));
+  return folder;
+}
+
+export function scratchOptions(database: string, folder = migrationsFolder) {
   const checkpoint: Parameters<ReleaseOptions['recordCheckpoint']>[0][] = [];
   const acl: Parameters<ReleaseOptions['recordAcl']>[0][] = [];
   const options: ReleaseOptions & AbandonOptions = {
-    migrationsFolder,
+    migrationsFolder: folder,
     database,
     path: 'fresh',
     createMigrationSession: sql => drizzle(sql)._.session,
@@ -67,8 +81,8 @@ export function scratchOptions(database: string) {
     async recordAcl(evidence) {
       acl.push(evidence);
     },
-    async attestFinal(sql, { owner }) {
-      proveSponsorRuntimeAcl(await inspectReleaseSponsorAcl(sql), owner);
+    async attestFinal(sql, { owner, ledger }) {
+      proveSponsorRuntimeAcl(await inspectReleaseSponsorAcl(sql), owner, ledger.length > 116);
     },
   };
   return { options, checkpoint, acl };
@@ -118,8 +132,6 @@ export async function stageJournal(
       );
       assert.equal((await verifiedReleaseLedger(sql, journal)).length, prefix);
     } else {
-      // One replacement was independently present before 0111. Rollback must retain it.
-      await sql`grant update ("updatedAt") on public.claim to ${sql(sponsorRuntimeRole)}`;
       assert.ok(sponsorGrantsIndex > prefix, 'the sponsor grants migration follows the checkpoint');
       await applyReleaseJournal(
         drizzle(sql)._.session,
@@ -135,13 +147,14 @@ export async function stageJournal(
 
 export async function withGrantsRole(
   t: TestContext,
-  work: (maintenance: DisposableClient) => Promise<void>
+  work: (maintenance: DisposableClient) => Promise<void>,
+  adminUrl = process.env.DATABASE_URL ?? ''
 ): Promise<void> {
-  const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
+  const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY', adminUrl);
   if (missing) return t.skip(missing);
 
   await withDisposableClient(
-    process.env.DATABASE_URL!,
+    adminUrl,
     { applicationName: 'wp16_grants_role' },
     async maintenance => {
       // Other journal-parity files run serially and must have a role-less cluster. Never drop a

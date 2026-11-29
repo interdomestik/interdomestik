@@ -5,6 +5,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 
+import { RetryablePaddleWebhookError } from '../errors';
 import { persistPastDueEffects, type PastDueEffectInput } from './dunning-effects';
 import {
   lockSubscriptionEventOrder,
@@ -71,29 +72,42 @@ export async function persistOrderedPastDueSubscription<
       .from(subscriptions)
       .where(rowScope);
     if (!locked) {
-      throw new Error(`Paddle subscription ${args.providerSubscriptionId} lost its locked row`);
+      throw new RetryablePaddleWebhookError(
+        `Paddle subscription ${args.providerSubscriptionId} lost its locked row`
+      );
     }
     if (locked.tenantId !== tenantId) {
-      throw new Error(
+      throw new RetryablePaddleWebhookError(
         `Paddle subscription ${args.providerSubscriptionId} tenant conflict: locked=${locked.tenantId} authority=${tenantId}`
       );
     }
 
     const state = args.buildState(locked);
+    const { userId: resolvedOwner, tenantId: stateTenant, ...updates } = state.values;
+    if (stateTenant !== undefined && stateTenant !== tenantId) {
+      throw new RetryablePaddleWebhookError(
+        `Paddle subscription ${args.providerSubscriptionId} past_due tenant conflict`
+      );
+    }
+    if (!resolvedOwner || locked.userId !== resolvedOwner) {
+      throw new RetryablePaddleWebhookError(
+        `Paddle subscription ${args.providerSubscriptionId} locked owner changed`
+      );
+    }
     // db-access-guard: tenant-scoped -- reason: tenantId from canonical Paddle context constrains dunning update.
     const updatedRows = await tx
       .update(subscriptions)
       .set({
-        ...state.values,
+        ...updates,
         provider: 'paddle',
         providerEventOccurredAt: args.order.occurredAt,
         providerEventId: args.order.providerEventId,
       })
-      .where(rowScope)
+      .where(and(rowScope, eq(subscriptions.userId, resolvedOwner)))
       .returning({ id: subscriptions.id });
     if (updatedRows.length !== 1) {
-      throw new Error(
-        `Paddle subscription ${args.providerSubscriptionId} dunning update matched no tenant-scoped row`
+      throw new RetryablePaddleWebhookError(
+        `Paddle subscription ${args.providerSubscriptionId} dunning update requires one row for the resolved owner`
       );
     }
     const effects = args.effects(state);

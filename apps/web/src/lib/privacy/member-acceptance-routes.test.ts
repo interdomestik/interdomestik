@@ -10,6 +10,7 @@ import {
 import { DELETE as deletePush, POST as savePush } from '@/app/api/settings/push/route';
 import { POST as createSharePack } from '@/app/api/share-pack/route';
 import { POST as createUpload } from '@/app/api/uploads/route';
+import { MULTIPART, sameOriginWriteHeaders } from '@/test/session-write.test-support';
 
 const protectedCalls = vi.hoisted(() => ({
   evidence: vi.fn(),
@@ -25,6 +26,10 @@ const protectedCalls = vi.hoisted(() => ({
   audit: vi.fn(),
 }));
 
+vi.mock('@interdomestik/domain-claims/claims/inbound-upload', () => ({
+  isInboundPilotCase: () => Promise.resolve(false),
+  readClaimUploadPaused: () => Promise.resolve(false),
+}));
 vi.mock('@/features/claims/upload/server/access', () => ({
   findOwnedMemberUploadClaim: protectedCalls.evidence,
   findOwnedMemberInformationRequest: protectedCalls.informationRequest,
@@ -49,18 +54,19 @@ vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: () => Promise.resolve(nul
 
 describe('member acceptance on public routes', () => {
   it.each([
-    ['POST', '/api/claims/evidence-upload', evidenceUpload],
-    ['POST', '/api/policies/analyze', policyAnalysis],
-    ['GET', '/api/settings/notifications', getNotifications],
-    ['POST', '/api/settings/notifications', saveNotifications],
-    ['POST', '/api/settings/push', savePush],
-    ['DELETE', '/api/settings/push', deletePush],
-    ['POST', '/api/share-pack', createSharePack],
-    ['POST', '/api/uploads', createUpload],
+    ['POST', '/api/claims/evidence-upload', evidenceUpload, MULTIPART],
+    ['POST', '/api/policies/analyze', policyAnalysis, MULTIPART],
+    ['GET', '/api/settings/notifications', getNotifications, null],
+    ['POST', '/api/settings/notifications', saveNotifications, 'application/json'],
+    ['POST', '/api/settings/push', savePush, 'application/json'],
+    ['DELETE', '/api/settings/push', deletePush, 'application/json'],
+    ['POST', '/api/share-pack', createSharePack, 'application/json'],
+    ['POST', '/api/uploads', createUpload, 'application/json'],
   ] as const)(
     '%s %s refuses before body parsing or protected work',
-    async (method, path, route) => {
-      const request = new Request(`https://example.test${path}`, { method });
+    async (method, path, route, contentType) => {
+      const headers = contentType ? sameOriginWriteHeaders(contentType) : new Headers();
+      const request = new Request(`https://example.test${path}`, { method, headers });
       const parseJson = vi.spyOn(request, 'json');
       const parseForm = vi.spyOn(request, 'formData');
       const response = await route(request);

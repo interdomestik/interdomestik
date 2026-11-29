@@ -1,5 +1,5 @@
 {
-  "id": "a756d291-16f7-4002-98c6-344536c49371",
+  "id": "727b527c-d4e0-40bd-b258-205aaaf1301e",
   "prevId": "e1126061-3a85-4aa0-9521-027cab740d41",
   "version": "7",
   "dialect": "postgresql",
@@ -22633,92 +22633,66 @@
       },
       "isRLSEnabled": true
     },
-    "public.membership_import_assignments": {
-      "name": "membership_import_assignments",
+    "public.claim_correspondence_received_documents": {
+      "name": "claim_correspondence_received_documents",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
         "tenant_id": {
           "name": "tenant_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
+        "claim_id": {
+          "name": "claim_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "staff_user_id": {
-          "name": "staff_user_id",
+        "correspondence_id": {
+          "name": "correspondence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claim_document_id": {
+          "name": "claim_document_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "capacity": {
-          "name": "capacity",
-          "type": "text",
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
           "primaryKey": false,
-          "notNull": true
-        },
-        "source_key": {
-          "name": "source_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sponsor_id": {
-          "name": "sponsor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "evidence_ref": {
-          "name": "evidence_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_from": {
-          "name": "valid_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_until": {
-          "name": "valid_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_by": {
-          "name": "revoked_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "membership_import_assignments_staff_idx": {
-          "name": "membership_import_assignments_staff_idx",
+        "claim_received_documents_entry_document_uq": {
+          "name": "claim_received_documents_entry_document_uq",
+          "columns": [
+            {
+              "expression": "correspondence_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claim_document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "claim_received_documents_case_idx": {
+          "name": "claim_received_documents_case_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -22727,13 +22701,40 @@
               "nulls": "last"
             },
             {
-              "expression": "staff_user_id",
+              "expression": "claim_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "legal_entity_id",
+              "expression": "correspondence_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "claim_received_documents_document_idx": {
+          "name": "claim_received_documents_document_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claim_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claim_document_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -22746,73 +22747,79 @@
         }
       },
       "foreignKeys": {
-        "membership_import_assignments_entity_fk": {
-          "name": "membership_import_assignments_entity_fk",
-          "tableFrom": "membership_import_assignments",
-          "tableTo": "legal_entities",
+        "claim_received_documents_entry_fk": {
+          "name": "claim_received_documents_entry_fk",
+          "tableFrom": "claim_correspondence_received_documents",
+          "tableTo": "claim_correspondence",
           "columnsFrom": [
             "tenant_id",
-            "legal_entity_id"
+            "claim_id",
+            "correspondence_id"
           ],
           "columnsTo": [
             "tenant_id",
+            "claim_id",
             "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "claim_received_documents_tenant": {
+          "name": "claim_received_documents_tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"claim_correspondence_received_documents\".\"tenant_id\" = (select current_setting('app.current_tenant_id', true))::text\n        and \"claim_correspondence_received_documents\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text",
+          "withCheck": "\"claim_correspondence_received_documents\".\"tenant_id\" = (select current_setting('app.current_tenant_id', true))::text\n        and \"claim_correspondence_received_documents\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.claim_correspondence_received_seals": {
+      "name": "claim_correspondence_received_seals",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
-        "membership_import_assignments_sponsor_fk": {
-          "name": "membership_import_assignments_sponsor_fk",
-          "tableFrom": "membership_import_assignments",
-          "tableTo": "sponsors",
+        "claim_id": {
+          "name": "claim_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "correspondence_id": {
+          "name": "correspondence_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "document_count": {
+          "name": "document_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "claim_received_seals_claim_fk": {
+          "name": "claim_received_seals_claim_fk",
+          "tableFrom": "claim_correspondence_received_seals",
+          "tableTo": "claim",
           "columnsFrom": [
             "tenant_id",
-            "sponsor_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_import_assignments_staff_fk": {
-          "name": "membership_import_assignments_staff_fk",
-          "tableFrom": "membership_import_assignments",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "staff_user_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_import_assignments_approver_fk": {
-          "name": "membership_import_assignments_approver_fk",
-          "tableFrom": "membership_import_assignments",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "approved_by"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_import_assignments_revoker_fk": {
-          "name": "membership_import_assignments_revoker_fk",
-          "tableFrom": "membership_import_assignments",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "revoked_by"
+            "claim_id"
           ],
           "columnsTo": [
             "tenant_id",
@@ -22825,175 +22832,120 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "membership_import_assignments_select": {
-          "name": "membership_import_assignments_select",
+        "claim_received_seals_tenant": {
+          "name": "claim_received_seals_tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"claim_correspondence_received_seals\".\"tenant_id\" = (select current_setting('app.current_tenant_id', true))::text\n        and \"claim_correspondence_received_seals\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text",
+          "withCheck": "\"claim_correspondence_received_seals\".\"tenant_id\" = (select current_setting('app.current_tenant_id', true))::text\n        and \"claim_correspondence_received_seals\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text"
+        }
+      },
+      "checkConstraints": {
+        "claim_received_seals_count_check": {
+          "name": "claim_received_seals_count_check",
+          "value": "\"claim_correspondence_received_seals\".\"document_count\" between 0 and 20"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.claim_inbound_object_verifications": {
+      "name": "claim_inbound_object_verifications",
+      "schema": "",
+      "columns": {
+        "decision_id": {
+          "name": "decision_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "verified_at": {
+          "name": "verified_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "claim_inbound_object_verifications_decision_fk": {
+          "name": "claim_inbound_object_verifications_decision_fk",
+          "tableFrom": "claim_inbound_object_verifications",
+          "tableTo": "claim_inbound_upload_decisions",
+          "columnsFrom": [
+            "decision_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "claim_inbound_object_verifications_read": {
+          "name": "claim_inbound_object_verifications_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
             "public"
           ],
-          "using": "\"membership_import_assignments\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and ((select current_setting('app.current_actor_role', true)) = 'tenant_admin'\n          or ((select current_setting('app.current_actor_role', true)) = 'staff'\n            and \"membership_import_assignments\".\"capacity\" = 'import'\n            and \"membership_import_assignments\".\"staff_user_id\" = (select current_setting('app.current_actor_id', true))))"
+          "using": "exists (select 1 from public.claim_inbound_upload_decisions as d where d.id = \"claim_inbound_object_verifications\".\"decision_id\")"
         }
       },
-      "checkConstraints": {
-        "membership_import_assignments_scope_ck": {
-          "name": "membership_import_assignments_scope_ck",
-          "value": "num_nonnulls(\"membership_import_assignments\".\"source_key\", \"membership_import_assignments\".\"sponsor_id\") = 1\n        and (\"membership_import_assignments\".\"source_key\" is null or \"membership_import_assignments\".\"source_key\" ~ '[^[:space:]]')\n        and \"membership_import_assignments\".\"capacity\" in ('import', 'decision')"
-        },
-        "membership_import_assignments_separation_ck": {
-          "name": "membership_import_assignments_separation_ck",
-          "value": "\"membership_import_assignments\".\"approved_by\" <> \"membership_import_assignments\".\"staff_user_id\""
-        },
-        "membership_import_assignments_validity_ck": {
-          "name": "membership_import_assignments_validity_ck",
-          "value": "isfinite(\"membership_import_assignments\".\"valid_from\") and isfinite(\"membership_import_assignments\".\"valid_until\")\n        and \"membership_import_assignments\".\"valid_from\" < \"membership_import_assignments\".\"valid_until\""
-        },
-        "membership_import_assignments_revocation_ck": {
-          "name": "membership_import_assignments_revocation_ck",
-          "value": "(\"membership_import_assignments\".\"revoked_at\" is null) = (\"membership_import_assignments\".\"revoked_by\" is null)\n        and (\"membership_import_assignments\".\"revoked_at\" is null or isfinite(\"membership_import_assignments\".\"revoked_at\"))"
-        },
-        "membership_import_assignments_evidence_ck": {
-          "name": "membership_import_assignments_evidence_ck",
-          "value": "\"membership_import_assignments\".\"evidence_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
-    "public.sponsor_contract_years": {
-      "name": "sponsor_contract_years",
+    "public.claim_inbound_pilot_cases": {
+      "name": "claim_inbound_pilot_cases",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
         "tenant_id": {
           "name": "tenant_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
+        "claim_id": {
+          "name": "claim_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "paused": {
+          "name": "paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "enrolled_at": {
+          "name": "enrolled_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legacy_credential_disposition": {
+          "name": "legacy_credential_disposition",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
-        },
-        "sponsor_id": {
-          "name": "sponsor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "term_id": {
-          "name": "term_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agreement_key": {
-          "name": "agreement_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_on": {
-          "name": "starts_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_before": {
-          "name": "ends_before",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fee_model": {
-          "name": "fee_model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fee_minor": {
-          "name": "fee_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "benefits": {
-          "name": "benefits",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "signed_ceiling": {
-          "name": "signed_ceiling",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "current_limit": {
-          "name": "current_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "signed_evidence_ref": {
-          "name": "signed_evidence_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verified_by": {
-          "name": "verified_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verified_at": {
-          "name": "verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
+          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "sponsor_contract_years_term_fk": {
-          "name": "sponsor_contract_years_term_fk",
-          "tableFrom": "sponsor_contract_years",
-          "tableTo": "sponsor_terms",
+        "claim_inbound_pilot_cases_claim_fk": {
+          "name": "claim_inbound_pilot_cases_claim_fk",
+          "tableFrom": "claim_inbound_pilot_cases",
+          "tableTo": "claim",
           "columnsFrom": [
             "tenant_id",
-            "term_id",
-            "sponsor_id",
-            "legal_entity_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id",
-            "sponsor_id",
-            "legal_entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "sponsor_contract_years_verifier_fk": {
-          "name": "sponsor_contract_years_verifier_fk",
-          "tableFrom": "sponsor_contract_years",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "verified_by"
+            "claim_id"
           ],
           "columnsTo": [
             "tenant_id",
@@ -23004,115 +22956,36 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "sponsor_contract_years_term_uq": {
-          "name": "sponsor_contract_years_term_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "term_id"
-          ]
-        },
-        "sponsor_contract_years_scope_uq": {
-          "name": "sponsor_contract_years_scope_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id"
-          ]
-        },
-        "sponsor_contract_years_company_uq": {
-          "name": "sponsor_contract_years_company_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id",
-            "sponsor_id",
-            "term_id"
-          ]
-        },
-        "sponsor_contract_years_agreement_uq": {
-          "name": "sponsor_contract_years_agreement_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id",
-            "agreement_key"
-          ]
-        },
-        "sponsor_contract_years_limit_uq": {
-          "name": "sponsor_contract_years_limit_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id",
-            "current_limit"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {
-        "sponsor_contract_years_select": {
-          "name": "sponsor_contract_years_select",
+        "claim_inbound_pilot_cases_read": {
+          "name": "claim_inbound_pilot_cases_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
             "public"
           ],
-          "using": "\"sponsor_contract_years\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and ((select current_setting('app.current_actor_role', true)) = 'tenant_admin'\n          or ((select current_setting('app.current_actor_role', true)) = 'staff' and exists (\n            select 1 from public.membership_import_assignments as assignment\n            where assignment.tenant_id = \"sponsor_contract_years\".\"tenant_id\"\n              and assignment.legal_entity_id = \"sponsor_contract_years\".\"legal_entity_id\"\n              and assignment.capacity = 'import'\n              and assignment.staff_user_id = (select current_setting('app.current_actor_id', true))\n              and assignment.sponsor_id = \"sponsor_contract_years\".\"sponsor_id\"\n              and assignment.revoked_at is null\n              and assignment.valid_from <= statement_timestamp()\n              and assignment.valid_until > statement_timestamp()\n          )))"
-        },
-        "sponsor_contract_years_insert": {
-          "name": "sponsor_contract_years_insert",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "public"
-          ],
-          "withCheck": "\"sponsor_contract_years\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'\n        and \"sponsor_contract_years\".\"verified_by\" = (select current_setting('app.current_actor_id', true))"
-        },
-        "sponsor_contract_years_limit_update": {
-          "name": "sponsor_contract_years_limit_update",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "public"
-          ],
-          "using": "\"sponsor_contract_years\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'",
-          "withCheck": "\"sponsor_contract_years\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'"
+          "using": "\"claim_inbound_pilot_cases\".\"tenant_id\" = (select current_setting('app.current_tenant_id', true))::text\n        or exists (select 1 from \"claim\" c where c.tenant_id = \"claim_inbound_pilot_cases\".\"tenant_id\" and c.id = \"claim_inbound_pilot_cases\".\"claim_id\"\n          and coalesce(c.access_tenant_id, c.tenant_id) = (select current_setting('app.current_access_tenant_id', true))::text)"
         }
       },
       "checkConstraints": {
-        "sponsor_contract_years_limit_ck": {
-          "name": "sponsor_contract_years_limit_ck",
-          "value": "1 <= \"sponsor_contract_years\".\"current_limit\" and \"sponsor_contract_years\".\"current_limit\" <= \"sponsor_contract_years\".\"signed_ceiling\"\n        and \"sponsor_contract_years\".\"signed_ceiling\" <= 500"
-        },
-        "sponsor_contract_years_window_ck": {
-          "name": "sponsor_contract_years_window_ck",
-          "value": "isfinite(\"sponsor_contract_years\".\"starts_on\") and isfinite(\"sponsor_contract_years\".\"ends_before\") and \"sponsor_contract_years\".\"starts_on\" < \"sponsor_contract_years\".\"ends_before\""
-        },
-        "sponsor_contract_years_fee_ck": {
-          "name": "sponsor_contract_years_fee_ck",
-          "value": "\"sponsor_contract_years\".\"fee_model\" in ('fixed_fee', 'per_seat') and \"sponsor_contract_years\".\"fee_minor\" >= 0 and \"sponsor_contract_years\".\"currency\" ~ '^[A-Z]{3}$'"
-        },
-        "sponsor_contract_years_evidence_ck": {
-          "name": "sponsor_contract_years_evidence_ck",
-          "value": "\"sponsor_contract_years\".\"agreement_key\" ~ '[^[:space:]]' and \"sponsor_contract_years\".\"signed_evidence_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'\n        and jsonb_typeof(\"sponsor_contract_years\".\"benefits\") = 'object' and isfinite(\"sponsor_contract_years\".\"verified_at\")"
+        "claim_inbound_pilot_cases_disposition_check": {
+          "name": "claim_inbound_pilot_cases_disposition_check",
+          "value": "(\"claim_inbound_pilot_cases\".\"legacy_credential_disposition\" is null and \"claim_inbound_pilot_cases\".\"enrolled_at\" is null)\n        or (\"claim_inbound_pilot_cases\".\"legacy_credential_disposition\" is not null\n          and \"claim_inbound_pilot_cases\".\"legacy_credential_disposition\" in ('expired', 'invalidated', 'none-issued'))"
         }
       },
       "isRLSEnabled": true
     },
-    "public.membership_import_lists": {
-      "name": "membership_import_lists",
+    "public.claim_inbound_upload_decisions": {
+      "name": "claim_inbound_upload_decisions",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
+          "type": "uuid",
           "primaryKey": true,
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         "tenant_id": {
           "name": "tenant_id",
@@ -23120,206 +22993,192 @@
           "primaryKey": false,
           "notNull": true
         },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
+        "claim_id": {
+          "name": "claim_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "origin": {
-          "name": "origin",
-          "type": "text",
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "source_key": {
-          "name": "source_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sponsor_id": {
-          "name": "sponsor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "term_id": {
-          "name": "term_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contract_year_id": {
-          "name": "contract_year_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "commercial_revision": {
-          "name": "commercial_revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "upload_key": {
-          "name": "upload_key",
+        "classification": {
+          "name": "classification",
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "upload_position": {
-          "name": "upload_position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "upload_anchor_position": {
-          "name": "upload_anchor_position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "upload_list_count": {
-          "name": "upload_list_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "upload_fingerprint": {
-          "name": "upload_fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template_version": {
-          "name": "template_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "canonicalization_version": {
-          "name": "canonicalization_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "digest": {
-          "name": "digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "row_count": {
-          "name": "row_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "submitted_by": {
-          "name": "submitted_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "submitted_at": {
-          "name": "submitted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verified_by": {
-          "name": "verified_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verified_at": {
-          "name": "verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employer_approver_ref": {
-          "name": "employer_approver_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "employer_approved_at": {
-          "name": "employer_approved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "employer_approval_ref": {
-          "name": "employer_approval_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "employer_approved_digest": {
-          "name": "employer_approved_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision": {
-          "name": "decision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "decided_by": {
           "name": "decided_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
+        },
+        "role_basis": {
+          "name": "role_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "decided_at": {
           "name": "decided_at",
-          "type": "timestamp with time zone",
+          "type": "timestamp (3) with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         },
-        "decided_digest": {
-          "name": "decided_digest",
+        "recipient_id": {
+          "name": "recipient_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
+        },
+        "uploader_id": {
+          "name": "uploader_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "office_receipt_ref": {
+          "name": "office_receipt_ref",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bucket": {
+          "name": "bucket",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_path": {
+          "name": "file_path",
+          "type": "varchar(768)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_size": {
+          "name": "file_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "claim_inbound_decisions_correlation_uq": {
+          "name": "claim_inbound_decisions_correlation_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "correlation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "claim_inbound_decisions_document_uq": {
+          "name": "claim_inbound_decisions_document_uq",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "claim_inbound_decisions_object_uq": {
+          "name": "claim_inbound_decisions_object_uq",
+          "columns": [
+            {
+              "expression": "bucket",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "file_path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "claim_inbound_decisions_case_idx": {
+          "name": "claim_inbound_decisions_case_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claim_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "membership_import_lists_upload_claim_fk": {
-          "name": "membership_import_lists_upload_claim_fk",
-          "tableFrom": "membership_import_lists",
-          "tableTo": "membership_import_lists",
+        "claim_inbound_decisions_claim_fk": {
+          "name": "claim_inbound_decisions_claim_fk",
+          "tableFrom": "claim_inbound_upload_decisions",
+          "tableTo": "claim",
           "columnsFrom": [
             "tenant_id",
-            "upload_key",
-            "upload_anchor_position",
-            "upload_fingerprint",
-            "upload_list_count"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "upload_key",
-            "upload_position",
-            "upload_fingerprint",
-            "upload_list_count"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_import_lists_entity_fk": {
-          "name": "membership_import_lists_entity_fk",
-          "tableFrom": "membership_import_lists",
-          "tableTo": "legal_entities",
-          "columnsFrom": [
-            "tenant_id",
-            "legal_entity_id"
+            "claim_id"
           ],
           "columnsTo": [
             "tenant_id",
@@ -23328,54 +23187,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "membership_import_lists_revision_fk": {
-          "name": "membership_import_lists_revision_fk",
-          "tableFrom": "membership_import_lists",
-          "tableTo": "sponsor_term_revisions",
-          "columnsFrom": [
-            "term_id",
-            "commercial_revision"
-          ],
-          "columnsTo": [
-            "term_id",
-            "revision"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_import_lists_submitter_fk": {
-          "name": "membership_import_lists_submitter_fk",
-          "tableFrom": "membership_import_lists",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "submitted_by"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_import_lists_verifier_fk": {
-          "name": "membership_import_lists_verifier_fk",
-          "tableFrom": "membership_import_lists",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "verified_by"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_import_lists_decider_fk": {
-          "name": "membership_import_lists_decider_fk",
-          "tableFrom": "membership_import_lists",
+        "claim_inbound_decisions_actor_fk": {
+          "name": "claim_inbound_decisions_actor_fk",
+          "tableFrom": "claim_inbound_upload_decisions",
           "tableTo": "user",
           "columnsFrom": [
             "tenant_id",
@@ -23390,931 +23204,31 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "membership_import_lists_origin_uq": {
-          "name": "membership_import_lists_origin_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id",
-            "origin"
-          ]
-        },
-        "membership_import_lists_year_uq": {
-          "name": "membership_import_lists_year_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id",
-            "contract_year_id"
-          ]
-        },
-        "membership_import_lists_digest_uq": {
-          "name": "membership_import_lists_digest_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "digest"
-          ]
-        },
-        "membership_import_lists_position_uq": {
-          "name": "membership_import_lists_position_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "upload_key",
-            "upload_position"
-          ]
-        },
-        "membership_import_lists_upload_claim_uq": {
-          "name": "membership_import_lists_upload_claim_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "upload_key",
-            "upload_position",
-            "upload_fingerprint",
-            "upload_list_count"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {
-        "membership_import_lists_select": {
-          "name": "membership_import_lists_select",
+        "claim_inbound_decisions_tenant": {
+          "name": "claim_inbound_decisions_tenant",
           "as": "PERMISSIVE",
-          "for": "SELECT",
+          "for": "ALL",
           "to": [
             "public"
           ],
-          "using": "\"membership_import_lists\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (((select current_setting('app.current_actor_role', true)) = 'tenant_admin' and exists (\n            select 1 from public.membership_import_assignments as assignment\n            where assignment.tenant_id = \"membership_import_lists\".\"tenant_id\"\n              and assignment.legal_entity_id = \"membership_import_lists\".\"legal_entity_id\"\n              and assignment.capacity = 'decision'\n              and assignment.staff_user_id = (select current_setting('app.current_actor_id', true))\n              and (assignment.source_key = \"membership_import_lists\".\"source_key\" or assignment.sponsor_id = \"membership_import_lists\".\"sponsor_id\")\n              and assignment.revoked_at is null\n              and assignment.valid_from <= statement_timestamp()\n              and assignment.valid_until > statement_timestamp()\n          ))\n          or ((select current_setting('app.current_actor_role', true)) = 'staff' and exists (\n            select 1 from public.membership_import_assignments as assignment\n            where assignment.tenant_id = \"membership_import_lists\".\"tenant_id\"\n              and assignment.legal_entity_id = \"membership_import_lists\".\"legal_entity_id\"\n              and assignment.capacity = 'import'\n              and assignment.staff_user_id = (select current_setting('app.current_actor_id', true))\n              and (assignment.source_key = \"membership_import_lists\".\"source_key\" or assignment.sponsor_id = \"membership_import_lists\".\"sponsor_id\")\n              and assignment.revoked_at is null\n              and assignment.valid_from <= statement_timestamp()\n              and assignment.valid_until > statement_timestamp()\n          )))"
-        },
-        "membership_import_lists_insert": {
-          "name": "membership_import_lists_insert",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "public"
-          ],
-          "withCheck": "\"membership_import_lists\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and \"membership_import_lists\".\"decision\" is null\n        and \"membership_import_lists\".\"submitted_by\" = (select current_setting('app.current_actor_id', true))\n        and \"membership_import_lists\".\"verified_by\" = \"membership_import_lists\".\"submitted_by\"\n        and (select current_setting('app.current_actor_role', true)) = 'staff'\n        and exists (\n            select 1 from public.membership_import_assignments as assignment\n            where assignment.tenant_id = \"membership_import_lists\".\"tenant_id\"\n              and assignment.legal_entity_id = \"membership_import_lists\".\"legal_entity_id\"\n              and assignment.capacity = 'import'\n              and assignment.staff_user_id = (select current_setting('app.current_actor_id', true))\n              and (assignment.source_key = \"membership_import_lists\".\"source_key\" or assignment.sponsor_id = \"membership_import_lists\".\"sponsor_id\")\n              and assignment.revoked_at is null\n              and assignment.valid_from <= statement_timestamp()\n              and assignment.valid_until > statement_timestamp()\n          )"
-        },
-        "membership_import_lists_decide": {
-          "name": "membership_import_lists_decide",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "public"
-          ],
-          "using": "\"membership_import_lists\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'\n        and \"membership_import_lists\".\"decision\" is null",
-          "withCheck": "\"membership_import_lists\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'\n        and \"membership_import_lists\".\"decided_by\" = (select current_setting('app.current_actor_id', true))\n        and \"membership_import_lists\".\"decision\" is not null\n        and \"membership_import_lists\".\"decided_by\" <> \"membership_import_lists\".\"submitted_by\"\n        and \"membership_import_lists\".\"decided_by\" <> \"membership_import_lists\".\"verified_by\"\n        and exists (\n            select 1 from public.membership_import_assignments as assignment\n            where assignment.tenant_id = \"membership_import_lists\".\"tenant_id\"\n              and assignment.legal_entity_id = \"membership_import_lists\".\"legal_entity_id\"\n              and assignment.capacity = 'decision'\n              and assignment.staff_user_id = (select current_setting('app.current_actor_id', true))\n              and (assignment.source_key = \"membership_import_lists\".\"source_key\" or assignment.sponsor_id = \"membership_import_lists\".\"sponsor_id\")\n              and assignment.revoked_at is null\n              and assignment.valid_from <= statement_timestamp()\n              and assignment.valid_until > statement_timestamp()\n          )"
+          "using": "\"claim_inbound_upload_decisions\".\"tenant_id\" = (select current_setting('app.current_tenant_id', true))::text\n        and \"claim_inbound_upload_decisions\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text",
+          "withCheck": "\"claim_inbound_upload_decisions\".\"tenant_id\" = (select current_setting('app.current_tenant_id', true))::text\n        and \"claim_inbound_upload_decisions\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text"
         }
       },
       "checkConstraints": {
-        "membership_import_lists_target_ck": {
-          "name": "membership_import_lists_target_ck",
-          "value": "(\"membership_import_lists\".\"origin\" = 'prior_paid_individual' and \"membership_import_lists\".\"source_key\" is not null\n        and \"membership_import_lists\".\"source_key\" ~ '[^[:space:]]'\n        and num_nonnulls(\"membership_import_lists\".\"sponsor_id\", \"membership_import_lists\".\"term_id\", \"membership_import_lists\".\"contract_year_id\", \"membership_import_lists\".\"commercial_revision\") = 0)\n        or (\"membership_import_lists\".\"origin\" in ('prior_paid_company', 'new_company') and \"membership_import_lists\".\"source_key\" is null\n          and num_nonnulls(\"membership_import_lists\".\"sponsor_id\", \"membership_import_lists\".\"term_id\", \"membership_import_lists\".\"contract_year_id\") = 3\n          and (\"membership_import_lists\".\"origin\" <> 'new_company' or \"membership_import_lists\".\"commercial_revision\" is not null))"
-        },
-        "membership_import_lists_upload_ck": {
-          "name": "membership_import_lists_upload_ck",
-          "value": "\"membership_import_lists\".\"upload_key\" ~ '[^[:space:]]' and \"membership_import_lists\".\"upload_anchor_position\" = 1\n        and \"membership_import_lists\".\"upload_position\" between 1 and \"membership_import_lists\".\"upload_list_count\"\n        and \"membership_import_lists\".\"upload_fingerprint\" ~ '^[0-9a-f]{64}$'\n        and \"membership_import_lists\".\"digest\" ~ '^[0-9a-f]{64}$' and \"membership_import_lists\".\"row_count\" > 0\n        and \"membership_import_lists\".\"template_version\" ~ '[^[:space:]]' and \"membership_import_lists\".\"canonicalization_version\" ~ '[^[:space:]]'"
-        },
-        "membership_import_lists_verification_ck": {
-          "name": "membership_import_lists_verification_ck",
-          "value": "isfinite(\"membership_import_lists\".\"submitted_at\") and isfinite(\"membership_import_lists\".\"verified_at\")\n        and \"membership_import_lists\".\"verified_at\" >= \"membership_import_lists\".\"submitted_at\""
-        },
-        "membership_import_lists_employer_approval_ck": {
-          "name": "membership_import_lists_employer_approval_ck",
-          "value": "(\"membership_import_lists\".\"origin\" <> 'new_company' and num_nonnulls(\"membership_import_lists\".\"employer_approver_ref\",\n        \"membership_import_lists\".\"employer_approved_at\", \"membership_import_lists\".\"employer_approval_ref\", \"membership_import_lists\".\"employer_approved_digest\") = 0)\n        or (num_nonnulls(\"membership_import_lists\".\"employer_approver_ref\", \"membership_import_lists\".\"employer_approved_at\",\n          \"membership_import_lists\".\"employer_approval_ref\", \"membership_import_lists\".\"employer_approved_digest\") = 4\n          and \"membership_import_lists\".\"employer_approver_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'\n          and \"membership_import_lists\".\"employer_approval_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'\n          and isfinite(\"membership_import_lists\".\"employer_approved_at\") and \"membership_import_lists\".\"employer_approved_at\" <= \"membership_import_lists\".\"verified_at\"\n          and \"membership_import_lists\".\"employer_approved_digest\" = \"membership_import_lists\".\"digest\")"
-        },
-        "membership_import_lists_decision_ck": {
-          "name": "membership_import_lists_decision_ck",
-          "value": "num_nonnulls(\"membership_import_lists\".\"decision\", \"membership_import_lists\".\"decided_by\", \"membership_import_lists\".\"decided_at\", \"membership_import_lists\".\"decided_digest\") = 0\n        or (num_nonnulls(\"membership_import_lists\".\"decision\", \"membership_import_lists\".\"decided_by\", \"membership_import_lists\".\"decided_at\", \"membership_import_lists\".\"decided_digest\") = 4\n          and \"membership_import_lists\".\"decision\" in ('approved', 'rejected') and isfinite(\"membership_import_lists\".\"decided_at\")\n          and \"membership_import_lists\".\"decided_at\" >= \"membership_import_lists\".\"verified_at\" and \"membership_import_lists\".\"decided_digest\" = \"membership_import_lists\".\"digest\"\n          and \"membership_import_lists\".\"decided_by\" <> \"membership_import_lists\".\"submitted_by\" and \"membership_import_lists\".\"decided_by\" <> \"membership_import_lists\".\"verified_by\")"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.membership_import_rows": {
-      "name": "membership_import_rows",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "list_id": {
-          "name": "list_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contract_year_id": {
-          "name": "contract_year_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_row": {
-          "name": "source_row",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "review_facts": {
-          "name": "review_facts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "stable_identity_namespace": {
-          "name": "stable_identity_namespace",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stable_identity_key": {
-          "name": "stable_identity_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email_alias_key": {
-          "name": "email_alias_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "member_user_id": {
-          "name": "member_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "member_verified_at": {
-          "name": "member_verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "evidence_class": {
-          "name": "evidence_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "evidence_ref": {
-          "name": "evidence_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_paid_through": {
-          "name": "source_paid_through",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fulfillment_state": {
-          "name": "fulfillment_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "period_origin_ref": {
-          "name": "period_origin_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "identity_released_at": {
-          "name": "identity_released_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "membership_import_rows_member_fk": {
-          "name": "membership_import_rows_member_fk",
-          "tableFrom": "membership_import_rows",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "member_user_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "membership_import_rows_scope_uq": {
-          "name": "membership_import_rows_scope_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id"
-          ]
-        },
-        "membership_import_rows_year_uq": {
-          "name": "membership_import_rows_year_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "id"
-          ]
-        },
-        "membership_import_rows_position_uq": {
-          "name": "membership_import_rows_position_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "list_id",
-            "source_row"
-          ]
-        }
-      },
-      "policies": {
-        "membership_import_rows_select": {
-          "name": "membership_import_rows_select",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"membership_import_rows\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and exists (\n          select 1 from public.membership_import_lists as import_list\n          where import_list.tenant_id = \"membership_import_rows\".\"tenant_id\"\n            and import_list.legal_entity_id = \"membership_import_rows\".\"legal_entity_id\"\n            and import_list.id = \"membership_import_rows\".\"list_id\"\n        )"
-        },
-        "membership_import_rows_insert": {
-          "name": "membership_import_rows_insert",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "public"
-          ],
-          "withCheck": "\"membership_import_rows\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and \"membership_import_rows\".\"fulfillment_state\" = 'pending'\n        and exists (\n          select 1 from public.membership_import_lists as import_list\n          where import_list.tenant_id = \"membership_import_rows\".\"tenant_id\"\n            and import_list.legal_entity_id = \"membership_import_rows\".\"legal_entity_id\"\n            and import_list.id = \"membership_import_rows\".\"list_id\"\n            and import_list.decision is null\n            and import_list.submitted_by = (select current_setting('app.current_actor_id', true))\n            and \"membership_import_rows\".\"source_row\" <= import_list.row_count\n            and exists (\n              select 1 from public.membership_import_assignments as assignment\n              where assignment.tenant_id = import_list.tenant_id\n                and assignment.legal_entity_id = import_list.legal_entity_id\n                and assignment.capacity = 'import'\n                and assignment.staff_user_id = (select current_setting('app.current_actor_id', true))\n                and (assignment.source_key = import_list.source_key\n                  or assignment.sponsor_id = import_list.sponsor_id)\n                and assignment.revoked_at is null\n                and assignment.valid_from <= statement_timestamp()\n                and assignment.valid_until > statement_timestamp()\n            )\n        )\n        and (select current_setting('app.current_actor_role', true)) = 'staff'"
-        }
-      },
-      "checkConstraints": {
-        "membership_import_rows_origin_ck": {
-          "name": "membership_import_rows_origin_ck",
-          "value": "(\"membership_import_rows\".\"origin\" = 'prior_paid_individual' and \"membership_import_rows\".\"contract_year_id\" is null)\n        or (\"membership_import_rows\".\"origin\" in ('prior_paid_company', 'new_company') and \"membership_import_rows\".\"contract_year_id\" is not null)"
-        },
-        "membership_import_rows_review_ck": {
-          "name": "membership_import_rows_review_ck",
-          "value": "\"membership_import_rows\".\"source_row\" > 0 and \"membership_import_rows\".\"review_facts\" = '{}'::jsonb"
-        },
-        "membership_import_rows_identity_ck": {
-          "name": "membership_import_rows_identity_ck",
-          "value": "num_nonnulls(\"membership_import_rows\".\"stable_identity_key\", \"membership_import_rows\".\"email_alias_key\", \"membership_import_rows\".\"member_user_id\") >= 1\n        and \"membership_import_rows\".\"stable_identity_key\" is null and \"membership_import_rows\".\"stable_identity_namespace\" is null\n        and (\"membership_import_rows\".\"email_alias_key\" is null or \"membership_import_rows\".\"email_alias_key\" ~ '^[0-9a-f]{64}$')\n        and (\"membership_import_rows\".\"member_user_id\" is null) = (\"membership_import_rows\".\"member_verified_at\" is null)\n        and (\"membership_import_rows\".\"member_verified_at\" is null or isfinite(\"membership_import_rows\".\"member_verified_at\"))"
-        },
-        "membership_import_rows_proof_ck": {
-          "name": "membership_import_rows_proof_ck",
-          "value": "(\"membership_import_rows\".\"evidence_class\" is null) = (\"membership_import_rows\".\"evidence_ref\" is null)\n        and (\"membership_import_rows\".\"evidence_ref\" is null or\n          (\"membership_import_rows\".\"evidence_class\" ~ '^[a-z][a-z0-9_-]{0,63}$' and \"membership_import_rows\".\"evidence_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'))\n        and (\"membership_import_rows\".\"source_paid_through\" is null or isfinite(\"membership_import_rows\".\"source_paid_through\"))\n        and (\"membership_import_rows\".\"origin\" = 'new_company'\n          or (\"membership_import_rows\".\"evidence_ref\" is not null and \"membership_import_rows\".\"source_paid_through\" is not null))"
-        },
-        "membership_import_rows_fulfillment_ck": {
-          "name": "membership_import_rows_fulfillment_ck",
-          "value": "\"membership_import_rows\".\"fulfillment_state\" in ('pending', 'fulfilled', 'rejected', 'withdrawn', 'expired')\n        and (\"membership_import_rows\".\"fulfillment_state\" = 'fulfilled') = (\"membership_import_rows\".\"period_origin_ref\" is not null)\n        and (\"membership_import_rows\".\"period_origin_ref\" is null or \"membership_import_rows\".\"period_origin_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$')\n        and (\"membership_import_rows\".\"identity_released_at\" is null\n          or (\"membership_import_rows\".\"fulfillment_state\" <> 'pending' and isfinite(\"membership_import_rows\".\"identity_released_at\")))"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.sponsor_contract_year_seats": {
-      "name": "sponsor_contract_year_seats",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contract_year_id": {
-          "name": "contract_year_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "import_row_id": {
-          "name": "import_row_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "slot": {
-          "name": "slot",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "year_current_limit": {
-          "name": "year_current_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reserved_at": {
-          "name": "reserved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "sponsor_contract_year_seats_slot_uq": {
-          "name": "sponsor_contract_year_seats_slot_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "contract_year_id",
-            "slot"
-          ]
-        },
-        "sponsor_contract_year_seats_row_uq": {
-          "name": "sponsor_contract_year_seats_row_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "import_row_id"
-          ]
-        },
-        "sponsor_contract_year_seats_scope_uq": {
-          "name": "sponsor_contract_year_seats_scope_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "id"
-          ]
-        },
-        "sponsor_contract_year_seats_subject_uq": {
-          "name": "sponsor_contract_year_seats_subject_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "id",
-            "import_row_id"
-          ]
-        }
-      },
-      "policies": {
-        "sponsor_contract_year_seats_select": {
-          "name": "sponsor_contract_year_seats_select",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"sponsor_contract_year_seats\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and exists (\n          select 1 from public.membership_import_rows as import_row\n          where import_row.tenant_id = \"sponsor_contract_year_seats\".\"tenant_id\"\n            and import_row.legal_entity_id = \"sponsor_contract_year_seats\".\"legal_entity_id\"\n            and import_row.id = \"sponsor_contract_year_seats\".\"import_row_id\"\n        )"
-        },
-        "sponsor_contract_year_seats_reserve": {
-          "name": "sponsor_contract_year_seats_reserve",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "public"
-          ],
-          "withCheck": "\"sponsor_contract_year_seats\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'staff'\n        and exists (\n          select 1 from public.membership_import_rows as import_row\n          join public.membership_import_lists as import_list\n            on import_list.tenant_id = import_row.tenant_id\n            and import_list.legal_entity_id = import_row.legal_entity_id\n            and import_list.id = import_row.list_id\n          where import_row.tenant_id = \"sponsor_contract_year_seats\".\"tenant_id\"\n            and import_row.legal_entity_id = \"sponsor_contract_year_seats\".\"legal_entity_id\"\n            and import_row.id = \"sponsor_contract_year_seats\".\"import_row_id\"\n            and import_list.decision is null\n            and import_list.submitted_by = (select current_setting('app.current_actor_id', true))\n            and exists (\n              select 1 from public.membership_import_assignments as assignment\n              where assignment.tenant_id = import_list.tenant_id\n                and assignment.legal_entity_id = import_list.legal_entity_id\n                and assignment.capacity = 'import'\n                and assignment.staff_user_id = (select current_setting('app.current_actor_id', true))\n                and (assignment.source_key = import_list.source_key\n                  or assignment.sponsor_id = import_list.sponsor_id)\n                and assignment.revoked_at is null\n                and assignment.valid_from <= statement_timestamp()\n                and assignment.valid_until > statement_timestamp()\n            )\n        )"
-        }
-      },
-      "checkConstraints": {
-        "sponsor_contract_year_seats_slot_ck": {
-          "name": "sponsor_contract_year_seats_slot_ck",
-          "value": "\"sponsor_contract_year_seats\".\"slot\" between 1 and \"sponsor_contract_year_seats\".\"year_current_limit\" and isfinite(\"sponsor_contract_year_seats\".\"reserved_at\")"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.sponsor_exit_events": {
-      "name": "sponsor_exit_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contract_year_id": {
-          "name": "contract_year_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agreement_key": {
-          "name": "agreement_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operation_id": {
-          "name": "operation_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_seat_id": {
-          "name": "employee_seat_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_at": {
-          "name": "recorded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "effective_at": {
-          "name": "effective_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "evidence_ref": {
-          "name": "evidence_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "sponsor_exit_events_actor_fk": {
-          "name": "sponsor_exit_events_actor_fk",
-          "tableFrom": "sponsor_exit_events",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "sponsor_exit_events_operation_uq": {
-          "name": "sponsor_exit_events_operation_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "operation_id"
-          ]
-        },
-        "sponsor_exit_events_scope_uq": {
-          "name": "sponsor_exit_events_scope_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "id",
-            "kind"
-          ]
-        },
-        "sponsor_exit_events_employee_uq": {
-          "name": "sponsor_exit_events_employee_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "id",
-            "employee_seat_id"
-          ]
-        }
-      },
-      "policies": {
-        "sponsor_exit_events_select": {
-          "name": "sponsor_exit_events_select",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"sponsor_exit_events\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'"
-        }
-      },
-      "checkConstraints": {
-        "sponsor_exit_events_target_ck": {
-          "name": "sponsor_exit_events_target_ck",
-          "value": "(\"sponsor_exit_events\".\"kind\" = 'agreement_termination' and \"sponsor_exit_events\".\"employee_seat_id\" is null)\n        or (\"sponsor_exit_events\".\"kind\" = 'employee_departure' and \"sponsor_exit_events\".\"employee_seat_id\" is not null)"
-        },
-        "sponsor_exit_events_evidence_ck": {
-          "name": "sponsor_exit_events_evidence_ck",
-          "value": "\"sponsor_exit_events\".\"operation_id\" ~ '[^[:space:]]' and \"sponsor_exit_events\".\"evidence_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'\n        and isfinite(\"sponsor_exit_events\".\"recorded_at\") and isfinite(\"sponsor_exit_events\".\"effective_at\")"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.membership_notice_obligations": {
-      "name": "membership_notice_obligations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "import_row_id": {
-          "name": "import_row_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purpose": {
-          "name": "purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "obligation_key": {
-          "name": "obligation_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient_ref": {
-          "name": "recipient_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contract_year_id": {
-          "name": "contract_year_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "seat_id": {
-          "name": "seat_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "exit_event_id": {
-          "name": "exit_event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "exit_kind": {
-          "name": "exit_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "employee_exit_seat_id": {
-          "name": "employee_exit_seat_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verified_paid_end": {
-          "name": "verified_paid_end",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "membership_notice_obligations_key_uq": {
-          "name": "membership_notice_obligations_key_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "obligation_key"
-          ]
-        },
-        "membership_notice_obligations_exit_subject_uq": {
-          "name": "membership_notice_obligations_exit_subject_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "exit_event_id",
-            "seat_id",
-            "purpose"
-          ]
-        },
-        "membership_notice_obligations_token_subject_uq": {
-          "name": "membership_notice_obligations_token_subject_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "seat_id",
-            "id",
-            "purpose"
-          ]
-        }
-      },
-      "policies": {
-        "membership_notice_obligations_select": {
-          "name": "membership_notice_obligations_select",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"membership_notice_obligations\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'"
-        },
-        "membership_notice_obligations_record": {
-          "name": "membership_notice_obligations_record",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "public"
-          ],
-          "withCheck": "\"membership_notice_obligations\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'"
-        }
-      },
-      "checkConstraints": {
-        "membership_notice_obligations_shape_ck": {
-          "name": "membership_notice_obligations_shape_ck",
-          "value": "(\"membership_notice_obligations\".\"seat_id\" is null) = (\"membership_notice_obligations\".\"contract_year_id\" is null)\n        and (\n          (\"membership_notice_obligations\".\"purpose\" = 'individual_notice'\n            and num_nonnulls(\"membership_notice_obligations\".\"exit_event_id\", \"membership_notice_obligations\".\"exit_kind\", \"membership_notice_obligations\".\"employee_exit_seat_id\", \"membership_notice_obligations\".\"verified_paid_end\") = 0)\n          or (\"membership_notice_obligations\".\"purpose\" = 'employer_exit'\n            and num_nonnulls(\"membership_notice_obligations\".\"seat_id\", \"membership_notice_obligations\".\"exit_event_id\", \"membership_notice_obligations\".\"exit_kind\") = 3\n            and ((\"membership_notice_obligations\".\"exit_kind\" = 'agreement_termination' and \"membership_notice_obligations\".\"employee_exit_seat_id\" is null)\n              or (\"membership_notice_obligations\".\"exit_kind\" = 'employee_departure' and \"membership_notice_obligations\".\"employee_exit_seat_id\" is not null\n                and \"membership_notice_obligations\".\"employee_exit_seat_id\" = \"membership_notice_obligations\".\"seat_id\")))\n        )"
-        },
-        "membership_notice_obligations_evidence_ck": {
-          "name": "membership_notice_obligations_evidence_ck",
-          "value": "\"membership_notice_obligations\".\"obligation_key\" ~ '[^[:space:]]' and \"membership_notice_obligations\".\"recipient_ref\" ~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'\n        and isfinite(\"membership_notice_obligations\".\"created_at\")\n        and (\"membership_notice_obligations\".\"verified_paid_end\" is null or isfinite(\"membership_notice_obligations\".\"verified_paid_end\"))"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.membership_opt_out_tokens": {
-      "name": "membership_opt_out_tokens",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legal_entity_id": {
-          "name": "legal_entity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contract_year_id": {
-          "name": "contract_year_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seat_id": {
-          "name": "seat_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notice_id": {
-          "name": "notice_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notice_purpose": {
-          "name": "notice_purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'individual_notice'"
-        },
-        "format_version": {
-          "name": "format_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "derivation_version": {
-          "name": "derivation_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issued_by": {
-          "name": "issued_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issued_at": {
-          "name": "issued_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "invalidated_at": {
-          "name": "invalidated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "membership_opt_out_tokens_notice_fk": {
-          "name": "membership_opt_out_tokens_notice_fk",
-          "tableFrom": "membership_opt_out_tokens",
-          "tableTo": "membership_notice_obligations",
-          "columnsFrom": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "seat_id",
-            "notice_id",
-            "notice_purpose"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "legal_entity_id",
-            "contract_year_id",
-            "seat_id",
-            "id",
-            "purpose"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "membership_opt_out_tokens_issuer_fk": {
-          "name": "membership_opt_out_tokens_issuer_fk",
-          "tableFrom": "membership_opt_out_tokens",
-          "tableTo": "user",
-          "columnsFrom": [
-            "tenant_id",
-            "issued_by"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "membership_opt_out_tokens_format_hash_uq": {
-          "name": "membership_opt_out_tokens_format_hash_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "format_version",
-            "token_hash"
-          ]
-        },
-        "membership_opt_out_tokens_notice_uq": {
-          "name": "membership_opt_out_tokens_notice_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "notice_id"
-          ]
-        }
-      },
-      "policies": {
-        "membership_opt_out_tokens_select": {
-          "name": "membership_opt_out_tokens_select",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"membership_opt_out_tokens\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'"
-        },
-        "membership_opt_out_tokens_issue": {
-          "name": "membership_opt_out_tokens_issue",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "public"
-          ],
-          "withCheck": "\"membership_opt_out_tokens\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))\n        and (select current_setting('app.current_access_tenant_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_id', true)) ~ '[^[:space:]]'\n        and (select current_setting('app.current_actor_role', true)) = 'tenant_admin'\n        and \"membership_opt_out_tokens\".\"issued_by\" = (select current_setting('app.current_actor_id', true))\n        and \"membership_opt_out_tokens\".\"invalidated_at\" is null"
-        }
-      },
-      "checkConstraints": {
-        "membership_opt_out_tokens_hash_ck": {
-          "name": "membership_opt_out_tokens_hash_ck",
-          "value": "\"membership_opt_out_tokens\".\"format_version\" > 0 and \"membership_opt_out_tokens\".\"derivation_version\" > 0\n        and \"membership_opt_out_tokens\".\"token_hash\" ~ '^[0-9a-f]{64}$' and \"membership_opt_out_tokens\".\"notice_purpose\" = 'individual_notice'"
-        },
-        "membership_opt_out_tokens_time_ck": {
-          "name": "membership_opt_out_tokens_time_ck",
-          "value": "isfinite(\"membership_opt_out_tokens\".\"issued_at\") and (\"membership_opt_out_tokens\".\"invalidated_at\" is null\n        or (isfinite(\"membership_opt_out_tokens\".\"invalidated_at\") and \"membership_opt_out_tokens\".\"invalidated_at\" >= \"membership_opt_out_tokens\".\"issued_at\"))"
+        "claim_inbound_decisions_basis_check": {
+          "name": "claim_inbound_decisions_basis_check",
+          "value": "(\"claim_inbound_upload_decisions\".\"classification\" = 'intended-for-member' and \"claim_inbound_upload_decisions\".\"role_basis\" = 'staff')\n        or (\"claim_inbound_upload_decisions\".\"classification\" = 'approved-to-show' and \"claim_inbound_upload_decisions\".\"role_basis\" = 'tenant_admin')"
+        },
+        "claim_inbound_decisions_file_check": {
+          "name": "claim_inbound_decisions_file_check",
+          "value": "\"claim_inbound_upload_decisions\".\"file_size\" between 1 and 1048576 and \"claim_inbound_upload_decisions\".\"mime_type\" = 'application/pdf'\n        and \"claim_inbound_upload_decisions\".\"sha256\" ~ '^[a-f0-9]{64}$' and \"claim_inbound_upload_decisions\".\"file_name\" ~ '\\S'\n        and \"claim_inbound_upload_decisions\".\"office_receipt_ref\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'"
+        },
+        "claim_inbound_decisions_key_check": {
+          "name": "claim_inbound_decisions_key_check",
+          "value": "\"claim_inbound_upload_decisions\".\"document_id\" ~ '^wp12-inbound-[a-f0-9]{32}$'\n        and \"claim_inbound_upload_decisions\".\"file_path\" = 'pii/tenants/' || \"claim_inbound_upload_decisions\".\"tenant_id\" || '/claims/' || \"claim_inbound_upload_decisions\".\"claim_id\" || '/' || \"claim_inbound_upload_decisions\".\"document_id\" || '.pdf'"
         }
       },
       "isRLSEnabled": true
