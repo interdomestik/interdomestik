@@ -55,11 +55,11 @@ export async function proveVaultRace(connections: Connection) {
     'domain-documents'
   );
   // Hold the former owner's real read transaction open after its first query.
-  await readWithMemberScope(peer, ownerA, async former => {
+  await readWithMemberScope(runtime, ownerA, async former => {
     const [first] = await former.execute<{ id: string }>(sql`
       select id from claim where id = ${claim.id} and "userId" = ${ownerA}`);
     assert.equal(first?.id, claim.id);
-    await restricted(runtime, tx => changeOwner(tx, claim));
+    await restricted(peer, tx => changeOwner(tx, claim));
     await assert.rejects(
       restricted(runtime, tx => publish(tx, stale)),
       { code: 'P1211' }
