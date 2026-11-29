@@ -1,5 +1,3 @@
-// v2.0.0-ops — Admin Claims lifecycle hardening
-import type { ClaimsListV2Dto } from '@/server/domains/claims/types';
 import { render, screen } from '@testing-library/react';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,15 +25,10 @@ vi.mock('@/i18n/routing', () => ({
   useRouter: vi.fn(() => ({ push: vi.fn() })),
 }));
 
-import { ClaimsList } from './claims-list';
+import { ClaimsList, type ClaimsListProps } from './claims-list';
 
 // Mock child components
 vi.mock('@interdomestik/ui', () => ({
-  Badge: ({ children, className }: ComponentPropsWithoutRef<'div'>) => (
-    <div data-testid="badge" className={className}>
-      {children}
-    </div>
-  ),
   Button: ({
     children,
     asChild: _asChild,
@@ -68,6 +61,12 @@ vi.mock('@interdomestik/ui', () => ({
 vi.mock('lucide-react', () => ({
   AlertTriangle: () => <span data-testid="alert-icon" />,
   Eye: () => <span data-testid="eye-icon" />,
+  // The shared StatusPill's tone icons (decorative).
+  AlertOctagon: () => <span aria-hidden="true" />,
+  CheckCircle2: () => <span aria-hidden="true" />,
+  Circle: () => <span aria-hidden="true" />,
+  Clock: () => <span aria-hidden="true" />,
+  Info: () => <span aria-hidden="true" />,
 }));
 
 // Mock translations
@@ -130,7 +129,7 @@ vi.mock('next-intl', () => ({
 }));
 
 describe('ClaimsList', () => {
-  const mockData: ClaimsListV2Dto = {
+  const mockData: ClaimsListProps['data'] = {
     rows: [
       {
         id: '1',

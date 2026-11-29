@@ -1,13 +1,13 @@
-import { getClaimStatusBadgeVariant } from '@/lib/claim-ui';
-import { Badge } from '@interdomestik/ui';
+import { StatusPill, claimStatusTone } from '@/components/ui/status-pill';
 import { useTranslations } from 'next-intl';
 
 export function ClaimStatusBadge({ status }: { status: string | null }) {
   const t = useTranslations('claims.status');
+  const tStatus = useTranslations('common.membershipStatus');
 
-  if (!status) return <Badge variant="outline">{t('unknown', { defaultValue: 'Unknown' })}</Badge>;
-
-  const variant = getClaimStatusBadgeVariant(status);
-
-  return <Badge variant={variant}>{t(status)}</Badge>;
+  return (
+    <StatusPill tone={claimStatusTone(status)}>
+      {status ? t(status) : tStatus('unknown')}
+    </StatusPill>
+  );
 }

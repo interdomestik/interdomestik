@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge } from '@interdomestik/ui/components/badge';
+import { StatusPill } from '@/components/ui/status-pill';
 import { cn } from '@interdomestik/ui/lib/utils';
 import { Shield } from 'lucide-react';
 import { useLocale } from 'next-intl';
@@ -41,28 +41,27 @@ export function AdminPageHeader({
         className
       )}
     >
-      <div className="space-y-0.5">
-        <div className="flex items-center gap-3">
-          <h1 id={headingId} className="text-2xl font-semibold tracking-tight text-slate-900">
+      <div className="min-w-0 space-y-0.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 id={headingId} className="text-foreground">
             {title}
           </h1>
           {tenantName && (
-            <Badge
-              variant="outline"
-              className="text-xs font-mono border-blue-500/20 text-blue-500 bg-blue-500/10"
-            >
-              <Shield className="mr-1 h-3 w-3" />
-              {tenantName}
-            </Badge>
+            <StatusPill tone="info" hideIcon className="font-medium">
+              <span className="inline-flex items-center gap-1">
+                <Shield aria-hidden="true" className="size-3 shrink-0" />
+                {tenantName}
+              </span>
+            </StatusPill>
           )}
         </div>
-        <p className="text-muted-foreground font-medium">
+        <p className="text-sm text-muted-foreground dark:text-muted-300">
           {formattedDate ? `${formattedDate} • ` : ''}
           {subtitle}
         </p>
       </div>
 
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap gap-2 md:shrink-0">{actions}</div>}
     </div>
   );
 }
