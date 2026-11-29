@@ -3,7 +3,11 @@ import { credsFor } from '../fixtures/auth-users';
 import { getProjectUrlInfo, ipForRole } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
-import { expectPhoneShellHeader } from '../utils/phone-shell-header';
+import {
+  expectPhoneShellHeader,
+  expectPhoneTabBarAtBottomAfterDismiss,
+  expectPhoneTabBarClearsConsentBanner,
+} from '../utils/phone-shell-header';
 import { withAgentMessageFixture } from './agent-message-visibility.fixture';
 
 // Real synthetic session; this gate uses the same public/internal adversarial rows as S8.
@@ -30,20 +34,9 @@ test('mobile agent case selection, focus, refresh and public-only conversation',
       marker: 'agent-claims-pro-page',
     });
     await page.setViewportSize({ width: 320, height: 844 });
-    const banner = page.getByTestId('cookie-consent-banner');
-    const bottomNav = page.getByTestId('role-shell-bottom-nav');
-    const firstTab = bottomNav.getByRole('link').first();
-    await expect(banner).toBeVisible();
-    await expect
-      .poll(async () => {
-        const [tab, consent] = await Promise.all([firstTab.boundingBox(), banner.boundingBox()]);
-        return tab !== null && consent !== null && tab.y + tab.height <= consent.y;
-      })
-      .toBe(true);
-    await firstTab.click({ trial: true });
+    await expectPhoneTabBarClearsConsentBanner(page);
     await page.getByTestId('cookie-consent-decline').click();
-    await expect(banner).toBeHidden();
-    await expect(bottomNav).toHaveCSS('bottom', '0px');
+    await expectPhoneTabBarAtBottomAfterDismiss(page);
     await page.setViewportSize({ width: 390, height: 844 });
 
     const workspace = page.locator('[data-testid="agent-claims-pro-page"]:visible');

@@ -86,6 +86,15 @@ const mockClaims = [
   },
 ];
 
+function mockLoadedClaims(claims = mockClaims, totalPages = 1) {
+  mockUseQuery.mockReturnValue({
+    data: { claims, totalPages },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  });
+}
+
 describe('AgentClaimsTable', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -119,51 +128,31 @@ describe('AgentClaimsTable', () => {
     expect(screen.getByText('Try Again')).toBeInTheDocument();
   });
 
-  it('renders claims table with data', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
+  it.each([
+    [
+      'renders claims table with data',
+      ['Claimant', 'Claim', 'Status', 'Amount', 'Date', 'Actions'],
+    ],
+    ['displays claimant information', ['John Doe', 'john@example.com', 'Jane Smith']],
+    [
+      'displays claim titles and companies',
+      ['Car Accident Claim', 'Insurance Co', 'Property Damage'],
+    ],
+    ['displays claim amounts', ['1000 EUR', '2500 EUR']],
+    ['shows unread message indicator for claims with new messages', ['New message (3)']],
+  ] as const)('%s', async (_name, expectedTexts) => {
+    mockLoadedClaims();
     render(<AgentClaimsTable />);
 
     await waitFor(() => {
-      expect(screen.getByText('Claimant')).toBeInTheDocument();
-      expect(screen.getByText('Claim')).toBeInTheDocument();
-      expect(screen.getByText('Status')).toBeInTheDocument();
-      expect(screen.getByText('Amount')).toBeInTheDocument();
-      expect(screen.getByText('Date')).toBeInTheDocument();
-      expect(screen.getByText('Actions')).toBeInTheDocument();
-    });
-  });
-
-  it('displays claimant information', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
-    render(<AgentClaimsTable />);
-
-    await waitFor(() => {
-      expect(screen.getByText('John Doe')).toBeInTheDocument();
-      expect(screen.getByText('john@example.com')).toBeInTheDocument();
-      expect(screen.getByText('Jane Smith')).toBeInTheDocument();
+      for (const text of expectedTexts) {
+        expect(screen.getByText(text)).toBeInTheDocument();
+      }
     });
   });
 
   it.each(claimStatusCases)('shows the shared claim badge for %s', (status, tone) => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: [{ ...mockClaims[0], status }], totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
+    mockLoadedClaims([{ ...mockClaims[0], status }]);
     render(<AgentClaimsTable userRole="agent" />);
 
     const badge = within(screen.getByTestId('claim-row')).getByTestId('ops-status-badge');
@@ -171,62 +160,8 @@ describe('AgentClaimsTable', () => {
     expectStatusPill(badge, tone);
   });
 
-  it('displays claim titles and companies', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
-    render(<AgentClaimsTable />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Car Accident Claim')).toBeInTheDocument();
-      expect(screen.getByText('Insurance Co')).toBeInTheDocument();
-      expect(screen.getByText('Property Damage')).toBeInTheDocument();
-    });
-  });
-
-  it('displays claim amounts', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
-    render(<AgentClaimsTable />);
-
-    await waitFor(() => {
-      expect(screen.getByText('1000 EUR')).toBeInTheDocument();
-      expect(screen.getByText('2500 EUR')).toBeInTheDocument();
-    });
-  });
-
-  it('shows unread message indicator for claims with new messages', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
-    render(<AgentClaimsTable />);
-
-    await waitFor(() => {
-      expect(screen.getByText('New message (3)')).toBeInTheDocument();
-    });
-  });
-
   it('shows "View Status" for agent role', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
+    mockLoadedClaims();
     render(<AgentClaimsTable userRole="agent" />);
 
     await waitFor(() => {
@@ -237,13 +172,7 @@ describe('AgentClaimsTable', () => {
   });
 
   it('shows empty state when no claims', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: [], totalPages: 0 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
+    mockLoadedClaims([], 0);
     render(<AgentClaimsTable />);
 
     await waitFor(() => {
@@ -252,13 +181,7 @@ describe('AgentClaimsTable', () => {
   });
 
   it('shows pagination when multiple pages exist', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 5 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-
+    mockLoadedClaims(mockClaims, 5);
     render(<AgentClaimsTable />);
 
     await waitFor(() => {

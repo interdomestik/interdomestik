@@ -5,7 +5,11 @@ import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
-import { expectPhoneShellHeader } from '../utils/phone-shell-header';
+import {
+  expectPhoneShellHeader,
+  expectPhoneTabBarAtBottomAfterDismiss,
+  expectPhoneTabBarClearsConsentBanner,
+} from '../utils/phone-shell-header';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -52,20 +56,9 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await page.context().clearCookies({ name: 'cookie_consent' });
   await page.evaluate(() => localStorage.removeItem('interdomestik_cookie_consent_v1'));
   await page.reload();
-  const banner = page.getByTestId('cookie-consent-banner');
-  const bottomNav = page.getByTestId('role-shell-bottom-nav');
-  const firstTab = bottomNav.getByRole('link').first();
-  await expect(banner).toBeVisible();
-  await expect
-    .poll(async () => {
-      const [tab, consent] = await Promise.all([firstTab.boundingBox(), banner.boundingBox()]);
-      return tab !== null && consent !== null && tab.y + tab.height <= consent.y;
-    })
-    .toBe(true);
-  await firstTab.click({ trial: true });
+  await expectPhoneTabBarClearsConsentBanner(page);
   await page.getByTestId('cookie-consent-decline').click();
-  await expect(banner).toBeHidden();
-  await expect(bottomNav).toHaveCSS('bottom', '0px');
+  await expectPhoneTabBarAtBottomAfterDismiss(page);
 
   await initializeConsent(page);
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });

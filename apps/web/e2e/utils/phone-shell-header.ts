@@ -32,3 +32,21 @@ export async function expectPhoneShellHeader(page: Page): Promise<void> {
     )
     .toBe(true);
 }
+
+export async function expectPhoneTabBarClearsConsentBanner(page: Page): Promise<void> {
+  const banner = page.getByTestId('cookie-consent-banner');
+  const firstTab = page.getByTestId('role-shell-bottom-nav').getByRole('link').first();
+  await expect(banner).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [tab, consent] = await Promise.all([firstTab.boundingBox(), banner.boundingBox()]);
+      return tab !== null && consent !== null && tab.y + tab.height <= consent.y;
+    })
+    .toBe(true);
+  await firstTab.click({ trial: true });
+}
+
+export async function expectPhoneTabBarAtBottomAfterDismiss(page: Page): Promise<void> {
+  await expect(page.getByTestId('cookie-consent-banner')).toBeHidden();
+  await expect(page.getByTestId('role-shell-bottom-nav')).toHaveCSS('bottom', '0px');
+}
