@@ -4,6 +4,8 @@
 // position. Substitutions ($(...), `...`, <(...)) are lexed as commands of their own.
 // Unterminated quotes or substitutions throw, so a blocking hook fails closed.
 
+import { readBodies, readDelimiter } from './heredoc.mjs';
+
 const OPERATOR_CHARS = new Set([';', '&', '|']);
 const SPACE = new Set([' ', '\t', '\r']);
 const PLACEHOLDER = '\u0000';
@@ -36,6 +38,7 @@ class Lexer {
       depth: 0,
       caseDepth: 0,
       casePattern: false,
+      caseHeader: false,
     };
     let i = start;
     while (i < this.src.length) {
@@ -75,6 +78,7 @@ class Lexer {
   }
 
   unquoted(state, c, next, i) {
+    if (c === '$' && next === '(' && this.src[i + 2] === '(') return this.arithmetic(state, i + 3);
     if (c === '$' && next === '(') return this.substitution(state, i + 2);
     if ((c === '<' || c === '>') && next === '(') return this.substitution(state, i + 2);
     if (c === '<' || c === '>' || (c === '&' && next === '>')) return this.redirect(state, i);
@@ -94,13 +98,17 @@ class Lexer {
     else {
       // A `case` pattern ends in `)`, which must not close an enclosing substitution.
       const commandPosition = state.words.every(w => COMPOUND_KEYWORDS.has(w));
-      if (commandPosition && state.word === 'case') state.caseDepth += 1;
+      if (commandPosition && state.word === 'case') {
+        state.caseDepth += 1;
+        state.caseHeader = true;
+      }
       if (commandPosition && state.word === 'esac') {
         state.caseDepth -= 1;
         state.casePattern = false;
       }
       // `case WORD in` is followed by the first pattern.
-      if (state.caseDepth > 0 && state.word === 'in' && state.words[0] === 'case') {
+      if (state.caseHeader && state.word === 'in') {
+        state.caseHeader = false;
         state.casePattern = true;
       }
       state.words.push(state.word);
@@ -110,6 +118,7 @@ class Lexer {
 
   endSegment(state) {
     this.endWord(state);
+    if (state.skipNext) this.fail('redirection without a target');
     if (state.words.length > 0) this.segments.push(state.words);
     state.words = [];
   }
@@ -117,8 +126,13 @@ class Lexer {
   newline(state, i) {
     this.endSegment(state);
     if (state.heredocs.length === 0) return i + 1;
-    const end = this.skipHeredocBodies(i + 1, state.heredocs);
+    const { end, expanding } = readBodies(this.src, i + 1, state.heredocs);
     state.heredocs = [];
+    for (const body of expanding) {
+      const lexer = new Lexer(body);
+      lexer.scanExpansions();
+      this.segments.push(...lexer.segments);
+    }
     return end;
   }
 
@@ -162,6 +176,20 @@ class Lexer {
     if (j >= this.src.length) this.fail('unterminated double quote');
     this.append(state, text);
     return j + 1;
+  }
+
+  // $(( … )): arithmetic, not commands (`1 << 4` is a shift, not a here-document).
+  arithmetic(state, start) {
+    let depth = 0;
+    for (let j = start; j < this.src.length; j += 1) {
+      if (this.src[j] === '(') depth += 1;
+      else if (this.src[j] === ')' && depth > 0) depth -= 1;
+      else if (this.src.startsWith('))', j)) {
+        this.append(state, PLACEHOLDER);
+        return j + 2;
+      }
+    }
+    return this.fail('unterminated arithmetic expansion');
   }
 
   // Lexes a substitution with a child lexer on the same source and collects its commands.
@@ -226,6 +254,7 @@ class Lexer {
     this.endSegment(state);
     if (c === '(') state.depth += 1;
     else if (state.depth > 0) state.depth -= 1;
+    else this.fail('unmatched )');
     return i + 1;
   }
 
@@ -243,61 +272,21 @@ class Lexer {
   }
 
   heredocStart(state, start) {
-    let j = start;
-    const stripTabs = this.src[j] === '-';
-    if (stripTabs) j += 1;
-    while (j < this.src.length && SPACE.has(this.src[j])) j += 1;
-    let delimiter = '';
-    while (j < this.src.length && !SPACE.has(this.src[j]) && !'\n;&|<>()'.includes(this.src[j])) {
-      const part = this.delimiterPart(j);
-      delimiter += part.text;
-      j = part.end;
-    }
-    if (delimiter === '') this.fail('here-document without a delimiter');
-    state.heredocs.push({ delimiter, stripTabs });
-    return j;
+    const { heredoc, end } = readDelimiter(this.src, start);
+    state.heredocs.push(heredoc);
+    return end;
   }
 
-  // One piece of a here-document delimiter: a quoted run or one (possibly escaped) character.
-  delimiterPart(j) {
-    const c = this.src[j];
-    if (c === '"') return this.doubleQuotedDelimiter(j);
-    if (c === "'") {
-      const end = this.src.indexOf(c, j + 1);
-      if (end === -1) this.fail('unterminated quote in a here-document delimiter');
-      return { text: this.src.slice(j + 1, end), end: end + 1 };
+  // An unquoted here-document body expands $(...) and backticks: lex those as commands.
+  scanExpansions() {
+    let j = 0;
+    while (j < this.src.length) {
+      const c = this.src[j];
+      if (c === '\\') j += 2;
+      else if (c === '$' && this.src[j + 1] === '(') j = new Lexer(this.src).lexInto(this, j + 2);
+      else if (c === '`') j = this.backtickBody(j);
+      else j += 1;
     }
-    const k = c === '\\' ? j + 1 : j;
-    return { text: this.src[k] ?? '', end: k + 1 };
-  }
-
-  // In double quotes a backslash escapes only $ ` " \\ and newline; elsewhere it stays.
-  doubleQuotedDelimiter(start) {
-    let j = start + 1;
-    let text = '';
-    while (j < this.src.length && this.src[j] !== '"') {
-      if (this.src[j] === '\\' && '$`"\\\n'.includes(this.src[j + 1] ?? '')) j += 1;
-      text += this.src[j] ?? '';
-      j += 1;
-    }
-    if (j >= this.src.length) this.fail('unterminated quote in a here-document delimiter');
-    return { text, end: j + 1 };
-  }
-
-  skipHeredocBodies(start, heredocs) {
-    let j = start;
-    for (const { delimiter, stripTabs } of heredocs) {
-      let found = false;
-      while (j < this.src.length && !found) {
-        const lineEnd = this.src.indexOf('\n', j);
-        const end = lineEnd === -1 ? this.src.length : lineEnd;
-        const line = this.src.slice(j, end);
-        found = (stripTabs ? line.replace(/^\t+/u, '') : line) === delimiter;
-        j = end + 1;
-      }
-      if (!found) this.fail(`here-document "${delimiter}" is not closed`);
-    }
-    return Math.min(j, this.src.length);
   }
 }
 

@@ -26,7 +26,9 @@ const WRAPPERS = new Map([
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
 const SHELL_VALUE_OPTIONS = new Set(['--rcfile', '--init-file']);
 const PACKAGE_MANAGERS = new Set(['pnpm', 'npm', 'yarn', 'bun']);
-const PM_VALUE_OPTIONS = new Set(['--filter', '-F', '-C', '--dir', '--prefix', '--workspace', '-w']);
+const PM_VALUE_OPTIONS = new Set(['--filter', '-F', '-C', '--dir', '--prefix', '--workspace']);
+// npm's -w names a workspace; pnpm's -w (--workspace-root) takes no value.
+const pmValueOption = (base, word) => PM_VALUE_OPTIONS.has(word) || (base === 'npm' && word === '-w');
 const PM_RUNNERS = new Set(['exec', 'dlx', 'x']);
 
 // The program a word names: its basename without a version selector, so that
@@ -126,11 +128,11 @@ function npxOptions(words, i, out) {
   return j;
 }
 
-function filterOf(words, j) {
+function filterOf(words, j, base) {
   const fused = /^--filter=(.*)$/su.exec(words[j]);
   if (fused) return { filter: fused[1], width: 1 };
   if (words[j] === '--filter' || words[j] === '-F') return { filter: words[j + 1] ?? '', width: 2 };
-  return { filter: null, width: PM_VALUE_OPTIONS.has(words[j]) ? 2 : 1 };
+  return { filter: null, width: pmValueOption(base, words[j]) ? 2 : 1 };
 }
 
 // pnpm / npm / yarn / bun: returns either a package script or the next program index.
@@ -138,7 +140,7 @@ function packageManager(words, i, base) {
   let j = i + 1;
   const filters = [];
   while (j < words.length && words[j].startsWith('-')) {
-    const { filter, width } = filterOf(words, j);
+    const { filter, width } = filterOf(words, j, base);
     if (filter !== null) filters.push(filter);
     j += width;
   }
@@ -149,7 +151,7 @@ function packageManager(words, i, base) {
   if (sub === 'run' || sub === 'run-script') {
     scriptIndex = j + 1;
     while (scriptIndex < words.length && words[scriptIndex].startsWith('-')) {
-      const { filter, width } = filterOf(words, scriptIndex);
+      const { filter, width } = filterOf(words, scriptIndex, base);
       if (filter !== null) filters.push(filter);
       scriptIndex += width;
     }

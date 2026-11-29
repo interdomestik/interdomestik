@@ -56,7 +56,8 @@ function schemaPush(inv) {
 
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
 
-const GIT_PUSH_LONG_FORCE = /^--force(?:-with-lease(?:=.*)?|-if-includes)?$/su;
+// --mirror force-updates every remote ref (git-push(1)), so it counts as a force push.
+const GIT_PUSH_LONG_FORCE = /^--(?:force(?:-with-lease(?:=.*)?|-if-includes)?|mirror)$/su;
 const GIT_PUSH_VALUE_OPTIONS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
 
 // A fused short group forces when `f` comes before `o` (whose value is the rest of the group).

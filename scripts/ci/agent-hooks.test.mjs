@@ -48,6 +48,9 @@ test('negative input fails closed', () => {
   assert.equal(verdict(COMMAND_LISTS, "cat <<'EOF'").code, 2, 'here-document without a body');
   assert.equal(verdict(COMMAND_LISTS, 'output=$(cat <<EOF)').code, 2, 'body missing in $(...)');
   assert.equal(verdict(COMMAND_LISTS, 'echo hello >').code, 2, 'redirection without a target');
+  assert.equal(verdict(COMMAND_LISTS, 'echo hello > ; echo done').code, 2, 'target before ;');
+  assert.equal(verdict(COMMAND_LISTS, 'printf ok)').code, 2, 'unmatched )');
+  assertAllowed(COMMAND_LISTS, 'echo $((1 << 4)) $(( (2 + 3) * 4 ))');
   assertAllowed(COMMAND_LISTS, 'echo hello > out.txt 2>&1');
 });
 
@@ -117,6 +120,12 @@ test('HOOK-01 ignores here-document bodies and comments', () => {
   assertAllowed(['supabase'], 'echo hi # supabase start');
   assertRefused(['supabase'], "cat <<'EOF'\ntext\nEOF\nsupabase start", /R-24/u);
   assertAllowed(['supabase'], "cat <<'END OF INPUT'\nsupabase status\nEND OF INPUT");
+  // An unquoted body expands substitutions; a quoted one is literal text.
+  assertRefused(['supabase'], 'cat <<EOF\n$(supabase status)\nEOF', /R-24/u);
+  assertRefused(['supabase'], 'cat <<EOF\nx `supabase status` y\nEOF', /R-24/u);
+  assertAllowed(['supabase'], "cat <<'EOF'\n$(supabase status)\nEOF");
+  assertAllowed(['supabase'], 'cat <<\\EOF\n$(supabase status)\nEOF');
+  assertAllowed(['supabase'], 'cat <<EOF\nsupabase status \\$(not run)\nEOF');
 });
 
 test('HOOK-02 refuses vercel', () => {
@@ -124,6 +133,7 @@ test('HOOK-02 refuses vercel', () => {
   assertRefused(['vercel'], 'npx vercel env pull', /R-24/u);
   assertRefused(['vercel'], 'sudo --user root vercel deploy', /R-24/u);
   assertRefused(['vercel'], 'npx vercel@latest --version', /R-24/u);
+  assertRefused(['vercel'], 'pnpm -w vercel --version', /R-24/u);
   assertRefused(['vercel'], "npx --package=vercel --call='vercel --version'", /R-24/u);
   assertRefused(['vercel'], "npx --cache .npm-cache --call='vercel --version'", /R-24/u);
   assertRefused(
@@ -150,6 +160,7 @@ test('HOOK-04 refuses schema pushes, allows the local push', () => {
     'turbo run db:push',
     'turbo run @interdomestik/database#push',
     'pnpm turbo run db:push',
+    'pnpm -w db:push',
     'turbo db:push',
     'turbo --ui stream run db:push',
     'drizzle-kit --config x push',
@@ -182,6 +193,7 @@ test('force-push refusal finds the flag behind git options', () => {
     'git -C . -c push.default=current push -- origin +HEAD:main',
     'git push -foreview=123 origin HEAD',
     'git push --repo=origin +main',
+    'git push --mirror origin',
   ]) {
     assertRefused(['force-push'], command, /Force-pushing/u);
   }
