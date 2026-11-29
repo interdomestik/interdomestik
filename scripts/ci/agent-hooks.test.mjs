@@ -50,7 +50,10 @@ test('negative input fails closed', () => {
   assert.equal(verdict(COMMAND_LISTS, 'echo hello >').code, 2, 'redirection without a target');
   assert.equal(verdict(COMMAND_LISTS, 'echo hello > ; echo done').code, 2, 'target before ;');
   assert.equal(verdict(COMMAND_LISTS, 'printf ok)').code, 2, 'unmatched )');
-  assertAllowed(COMMAND_LISTS, 'echo $((1 << 4)) $(( (2 + 3) * 4 ))');
+  assertAllowed(COMMAND_LISTS, 'echo $((1 << 4)) $(( (2 + 3) * 4 )) "$((1 << 4))"');
+  assert.equal(verdict(COMMAND_LISTS, 'printf ok > > out').code, 2, 'two redirections, one target');
+  assert.equal(verdict(COMMAND_LISTS, 'case "$x" in a) printf ok ;;').code, 2, 'case without esac');
+  assert.equal(verdict(COMMAND_LISTS, 'echo $((1) + 2))').code, 2, 'unmatched ) in arithmetic');
   assertAllowed(COMMAND_LISTS, 'echo hello > out.txt 2>&1');
 });
 
@@ -125,7 +128,10 @@ test('HOOK-01 ignores here-document bodies and comments', () => {
   assertRefused(['supabase'], 'cat <<EOF\nx `supabase status` y\nEOF', /R-24/u);
   assertAllowed(['supabase'], "cat <<'EOF'\n$(supabase status)\nEOF");
   assertAllowed(['supabase'], 'cat <<\\EOF\n$(supabase status)\nEOF');
-  assertAllowed(['supabase'], 'cat <<EOF\nsupabase status \\$(not run)\nEOF');
+  assertAllowed(['supabase'], 'cat <<EOF\nsupabase status \\$(supabase status)\nEOF');
+  assertAllowed(['supabase'], 'cat <<EOF\n$((1 << 4))\nEOF');
+  assertRefused(['supabase'], 'echo $((1 + $(supabase status)))', /R-24/u);
+  assertRefused(['supabase'], 'echo "$((1 + $(supabase status)))"', /R-24/u);
 });
 
 test('HOOK-02 refuses vercel', () => {

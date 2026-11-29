@@ -4,12 +4,12 @@
 // position. Substitutions ($(...), `...`, <(...)) are lexed as commands of their own.
 // Unterminated quotes or substitutions throw, so a blocking hook fails closed.
 
-import { readBodies, readDelimiter } from './heredoc.mjs';
+import { arithmeticEnd, readBodies, readDelimiter } from './heredoc.mjs';
+import { newLexState, trackCaseWord } from './shell-case.mjs';
 
 const OPERATOR_CHARS = new Set([';', '&', '|']);
 const SPACE = new Set([' ', '\t', '\r']);
 const PLACEHOLDER = '\u0000';
-const COMPOUND_KEYWORDS = new Set(['!', '{', 'then', 'do', 'else', 'elif', 'if', 'while', 'until']);
 const QUOTING = Object.freeze({
   '\\': 'escape',
   "'": 'singleQuoted',
@@ -30,16 +30,7 @@ class Lexer {
   // Lexes from index `start` until the end, or until the unquoted `)` that closes a
   // substitution when `closeParen` is true. Returns the index after the last character read.
   lex(start, closeParen) {
-    const state = {
-      words: [],
-      word: null,
-      skipNext: false,
-      heredocs: [],
-      depth: 0,
-      caseDepth: 0,
-      casePattern: false,
-      caseHeader: false,
-    };
+    const state = newLexState();
     let i = start;
     while (i < this.src.length) {
       const c = this.src[i];
@@ -63,6 +54,7 @@ class Lexer {
     this.endSegment(state);
     if (state.skipNext) this.fail('redirection without a target');
     if (state.heredocs.length > 0) this.fail('here-document without a body');
+    if (state.caseDepth > 0) this.fail('case without esac');
   }
 
   step(state, c, next, i) {
@@ -96,21 +88,7 @@ class Lexer {
     if (state.word === null) return;
     if (state.skipNext) state.skipNext = false;
     else {
-      // A `case` pattern ends in `)`, which must not close an enclosing substitution.
-      const commandPosition = state.words.every(w => COMPOUND_KEYWORDS.has(w));
-      if (commandPosition && state.word === 'case') {
-        state.caseDepth += 1;
-        state.caseHeader = true;
-      }
-      if (commandPosition && state.word === 'esac') {
-        state.caseDepth -= 1;
-        state.casePattern = false;
-      }
-      // `case WORD in` is followed by the first pattern.
-      if (state.caseHeader && state.word === 'in') {
-        state.caseHeader = false;
-        state.casePattern = true;
-      }
+      trackCaseWord(state, state.word);
       state.words.push(state.word);
     }
     state.word = null;
@@ -162,6 +140,9 @@ class Lexer {
       if (c === '\\' && j + 1 < this.src.length) {
         text += this.src[j + 1];
         j += 2;
+      } else if (this.src.startsWith('$((', j)) {
+        j = this.arithmeticInto(j + 3);
+        text += PLACEHOLDER;
       } else if (c === '$' && this.src[j + 1] === '(') {
         j = new Lexer(this.src).lexInto(this, j + 2);
         text += PLACEHOLDER;
@@ -178,18 +159,20 @@ class Lexer {
     return j + 1;
   }
 
-  // $(( … )): arithmetic, not commands (`1 << 4` is a shift, not a here-document).
+  // $(( … )): arithmetic, not commands (`1 << 4` is a shift), but a $(...) or backtick inside
+  // it still runs. Returns the index after the closing )).
+  arithmeticInto(start) {
+    const end = arithmeticEnd(this.src, start);
+    const inner = new Lexer(this.src.slice(start, end));
+    inner.scanExpansions();
+    this.segments.push(...inner.segments);
+    return end + 2;
+  }
+
   arithmetic(state, start) {
-    let depth = 0;
-    for (let j = start; j < this.src.length; j += 1) {
-      if (this.src[j] === '(') depth += 1;
-      else if (this.src[j] === ')' && depth > 0) depth -= 1;
-      else if (this.src.startsWith('))', j)) {
-        this.append(state, PLACEHOLDER);
-        return j + 2;
-      }
-    }
-    return this.fail('unterminated arithmetic expansion');
+    const end = this.arithmeticInto(start);
+    this.append(state, PLACEHOLDER);
+    return end;
   }
 
   // Lexes a substitution with a child lexer on the same source and collects its commands.
@@ -261,6 +244,7 @@ class Lexer {
   redirect(state, i) {
     if (state.word !== null && /^\d+$/u.test(state.word)) state.word = null;
     this.endWord(state);
+    if (state.skipNext) this.fail('redirection without a target');
     if (this.src.startsWith('<<', i) && !this.src.startsWith('<<<', i)) {
       return this.heredocStart(state, i + 2);
     }
@@ -283,6 +267,7 @@ class Lexer {
     while (j < this.src.length) {
       const c = this.src[j];
       if (c === '\\') j += 2;
+      else if (this.src.startsWith('$((', j)) j = this.arithmeticInto(j + 3);
       else if (c === '$' && this.src[j + 1] === '(') j = new Lexer(this.src).lexInto(this, j + 2);
       else if (c === '`') j = this.backtickBody(j);
       else j += 1;

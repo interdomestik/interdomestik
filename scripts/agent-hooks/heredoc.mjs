@@ -1,4 +1,4 @@
-// Here-documents for the agent-hook lexer (shell-words.mjs): the delimiter word after << or <<-,
+// Here-documents and arithmetic for the agent-hook lexer (shell-words.mjs): the delimiter word after << or <<-,
 // and the bodies that follow the next newline. A body whose delimiter is unquoted expands
 // $(...) and backticks, so the lexer scans that body for commands; a quoted one is literal.
 
@@ -87,4 +87,26 @@ function readBody(src, start, { delimiter, stripTabs }) {
     j = end + 1;
   }
   return fail(`here-document "${delimiter}" is not closed`);
+}
+
+/**
+ * The index of the `))` that closes an arithmetic expansion whose text starts at `start`
+ * (after `$((`). Inner parentheses nest; a quote is skipped whole.
+ */
+export function arithmeticEnd(src, start) {
+  let depth = 0;
+  for (let j = start; j < src.length; j += 1) {
+    const c = src[j];
+    if (c === "'" || c === '"') {
+      const close = src.indexOf(c, j + 1);
+      if (close === -1) break;
+      j = close;
+    } else if (c === '(') depth += 1;
+    else if (c === ')' && depth > 0) depth -= 1;
+    else if (c === ')') {
+      if (src[j + 1] !== ')') fail('unmatched ) in an arithmetic expansion');
+      return j;
+    }
+  }
+  return fail('unterminated arithmetic expansion');
 }
