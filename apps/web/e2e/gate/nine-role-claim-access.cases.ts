@@ -138,7 +138,7 @@ export const MK_ACTOR_CASES: readonly ActorCases[] = [
   {
     actor: 'MK_AGENT',
     rows: [
-      ['agent', FOREIGN, false],
+      ['agent', FOREIGN, true],
       ['agent', ANCHOR, false],
     ],
   },

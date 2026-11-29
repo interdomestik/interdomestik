@@ -28,8 +28,31 @@ import {
 } from './nine-role-document-access.cases';
 import { getRespectingRateLimit } from './rate-limit-aware-get';
 
-/** An authenticated denial; 401, redirects, rate limits and server errors prove nothing. */
-const DENIAL_STATUSES = [403, 404];
+// Metadata can contain an expiring storage credential. Keep it out of retained traces.
+test.use({ trace: 'off' });
+
+/** All three document reads use the same error-only response for authenticated denials. */
+const DENIAL_MESSAGES: Readonly<Record<number, string | undefined>> = {
+  403: 'Forbidden',
+  404: 'Document not found',
+};
+
+async function expectDenial(response: APIResponse, label: string) {
+  const status = response.status();
+  const message = DENIAL_MESSAGES[status];
+  expect(message !== undefined, `${label} returned status ${status}`).toBe(true);
+  const body: unknown = await response.json().catch(() => null);
+  const errorOnly =
+    body !== null &&
+    typeof body === 'object' &&
+    Object.keys(body).length === 1 &&
+    Object.hasOwn(body, 'error') &&
+    (body as { error: unknown }).error === message;
+  // Compare booleans so a failing assertion cannot print leaked fields, links or bytes.
+  expect(errorOnly, `${label} contains only the documented denial`).toBe(true);
+  const headers = response.headers();
+  expect(!headers.location && !headers['content-disposition'], label).toBe(true);
+}
 
 /** Metadata names the document and hands out the URL its delivery mode serves bytes from. */
 async function expectAllowedMetadata(
@@ -109,28 +132,9 @@ async function expectDocumentAccess(
     }
     return;
   }
-  expect(DENIAL_STATUSES, `${label} metadata ${metadata.status()}`).toContain(metadata.status());
-  const metadataText = await metadata.text();
-  expect(/https?:|\/download|\/storage\//i.test(metadataText), label).toBe(false);
-  const metadataBody = (await metadata.json().catch(() => null)) as { error?: unknown } | null;
-  const safeError =
-    metadataBody !== null &&
-    typeof metadataBody.error === 'string' &&
-    metadataBody.error.length <= 100 &&
-    !Object.hasOwn(metadataBody, 'url');
-  expect(safeError, label).toBe(true);
-  expect(DENIAL_STATUSES, `${label} download ${download.status()}`).toContain(download.status());
-  expect(DENIAL_STATUSES, `${label} preview ${preview.status()}`).toContain(preview.status());
-  expect(
-    [metadata, download, preview].every(
-      response => !response.headers().location && !response.headers()['content-disposition']
-    ),
-    label
-  ).toBe(true);
-  if (expectedBytes) {
-    expect((await download.body()).equals(expectedBytes), label).toBe(false);
-    expect((await preview.body()).equals(expectedBytes), label).toBe(false);
-  }
+  await expectDenial(metadata, `${label} metadata`);
+  await expectDenial(download, `${label} download`);
+  await expectDenial(preview, `${label} preview`);
 }
 
 function describeActors(project: (name: string) => boolean, cases: readonly DocumentActorCases[]) {
@@ -159,8 +163,6 @@ test.describe('nine-role document access matrix', () => {
   describeActors(isMkGateProject, MK_DOCUMENT_CASES);
 
   test.describe('isolated MK office evidence', () => {
-    // Metadata may carry an expiring storage credential. Keep it out of traces.
-    test.use({ trace: 'off' });
     test('MK assigned staff and an active agent can read evidence without opening foreign or unassigned access', async ({
       page,
     }, info) => {

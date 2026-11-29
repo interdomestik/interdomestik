@@ -4,6 +4,9 @@ import { getProjectUrlInfo, ipForRole } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 import { withBranchOverviewScopeFixture } from './branch-overview-scope.fixture';
+import { isMkGateProject } from './gate-project-identity';
+import { requireSeededHost, signInAs } from './nine-role-actor';
+import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-document.fixture';
 
 async function signIn(
   page: Page,
@@ -36,6 +39,32 @@ async function expectBranchTitle(page: Page, name: string): Promise<void> {
       .locator('[data-testid="dashboard-page-ready"]:visible')
       .getByTestId('branch-dashboard-title')
   ).toHaveText(name);
+}
+
+function profilePath(info: TestInfo, id: string, tenantId?: string): string {
+  const url = `${routes.adminUsers(info)}/${encodeURIComponent(id)}`;
+  return tenantId ? `${url}?${new URLSearchParams({ tenantId })}` : url;
+}
+
+async function expectProfile(
+  page: Page,
+  info: TestInfo,
+  id: string,
+  allowed: boolean,
+  tenantId?: string
+) {
+  await gotoApp(page, profilePath(info, id, tenantId), info, {
+    marker: allowed ? 'role-shell' : 'not-found-page',
+  });
+  const heading = page.getByRole('heading', { name: id, exact: true });
+  if (allowed) {
+    await expect(heading).toBeVisible();
+    return;
+  }
+  const boundary = page.getByTestId('not-found-page').filter({ visible: true });
+  await expect(boundary).toBeVisible();
+  await expect(boundary).not.toContainText('Something went wrong!');
+  await expect(heading).toHaveCount(0);
 }
 
 test.describe('S2 branch overview scope protection', () => {
@@ -143,19 +172,6 @@ test.describe('S2 branch overview scope protection', () => {
     page,
   }, info) => {
     await withBranchOverviewScopeFixture(info.project.name, async fixture => {
-      const path = (id: string) => `${routes.adminUsers(info)}/${encodeURIComponent(id)}`;
-      const denied = async (url: string, id: string) => {
-        await gotoApp(page, url, info, { marker: 'not-found-page' });
-        const boundary = page.getByTestId('not-found-page').filter({ visible: true });
-        await expect(boundary).toBeVisible();
-        await expect(boundary).not.toContainText('Something went wrong!');
-        await expect(page.getByRole('heading', { name: id, exact: true })).toHaveCount(0);
-      };
-      const admitted = async (id: string) => {
-        await gotoApp(page, path(id), info, { marker: 'role-shell' });
-        await expect(page.getByRole('heading', { name: id, exact: true })).toBeVisible();
-      };
-
       const { own, sibling, foreign } = fixture.profiles;
       await signIn(
         page,
@@ -163,9 +179,17 @@ test.describe('S2 branch overview scope protection', () => {
         { email: fixture.branchManager.email, password: fixture.password },
         'branch_manager'
       );
-      await admitted(own.id);
-      await denied(path(sibling.id), sibling.id);
-      await denied(path(foreign.id), foreign.id);
+      await expectProfile(page, info, own.id, true);
+      await expectProfile(page, info, sibling.id, false);
+      await expectProfile(page, info, foreign.id, false);
+
+      await signIn(
+        page,
+        info,
+        { email: fixture.missingBranchManager.email, password: fixture.password },
+        'branch_manager'
+      );
+      await expectProfile(page, info, own.id, false);
 
       await signIn(
         page,
@@ -173,8 +197,36 @@ test.describe('S2 branch overview scope protection', () => {
         { email: fixture.tenantAdmin.email, password: fixture.password },
         'admin'
       );
-      await admitted(sibling.id);
-      await denied(path(foreign.id), foreign.id);
+      await expectProfile(page, info, sibling.id, true);
+      await expectProfile(page, info, foreign.id, false);
+    });
+  });
+
+  test('mobile MK profiles honor only a super admin’s active tenant selection', async ({
+    page,
+  }, info) => {
+    requireSeededHost(info, isMkGateProject, 120_000);
+    const { origin } = getProjectUrlInfo(info, null);
+    info.skip(!isLocalOfficeHttpUrl(origin), 'Hosted checks read only pre-provisioned fixtures');
+    requireOfficeDatabase(origin);
+    await page.setViewportSize({ width: 393, height: 852 });
+    await withBranchOverviewScopeFixture(info.project.name, async fixture => {
+      const { own, foreign } = fixture.profiles;
+      const { foreignTenantId } = fixture;
+
+      await signInAs(page, info, 'MK_ADMIN', '10.0.78.11');
+      await expectProfile(page, info, own.id, true, foreignTenantId);
+      await expectProfile(page, info, foreign.id, false, foreignTenantId);
+
+      await signInAs(page, info, 'SUPER_ADMIN', '10.0.78.12');
+      await expectProfile(page, info, own.id, true);
+      await expectProfile(page, info, foreign.id, false);
+      await expectProfile(page, info, foreign.id, true, foreignTenantId);
+      await expectProfile(page, info, own.id, false, foreignTenantId);
+
+      await fixture.deactivateForeignTenant();
+      await expectProfile(page, info, own.id, true, foreignTenantId);
+      await expectProfile(page, info, foreign.id, false, foreignTenantId);
     });
   });
 });

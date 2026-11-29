@@ -42,7 +42,7 @@ export function isLocalOfficeHttpUrl(value: string) {
   );
 }
 
-function requireOfficeDatabase(origin: string): string {
+export function requireOfficeDatabase(origin: string): string {
   const env = process.env;
   const adminUrl = env.DATABASE_URL;
   const serverEnv = { ...env, DATABASE_URL_RLS: env.E2E_SERVER_DATABASE_URL_RLS };
@@ -52,7 +52,7 @@ function requireOfficeDatabase(origin: string): string {
     readDisposableTargetClass(env) !== 'local' ||
     readDisposableTargetClass(serverEnv) !== 'local'
   ) {
-    throw new Error('MK office fixtures need a loopback app and disposable database logins');
+    throw new Error('Office fixtures need a loopback app and disposable database logins');
   }
   const { admin, rls: worker } = classifySeedTarget(env).expected;
   const { rls: server } = classifySeedTarget(serverEnv).expected;
@@ -66,9 +66,7 @@ function requireOfficeDatabase(origin: string): string {
     (admin.database !== 'interdomestik_test' &&
       !(admin.database === 'postgres' && admin.port === 54322))
   ) {
-    throw new Error(
-      'MK office fixtures need distinct server logins on the same disposable database'
-    );
+    throw new Error('Office fixtures need distinct server logins on the same disposable database');
   }
   return adminUrl;
 }

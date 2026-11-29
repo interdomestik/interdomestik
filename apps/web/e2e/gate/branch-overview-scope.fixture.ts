@@ -21,6 +21,8 @@ type FixtureUser = {
 
 export type BranchOverviewScopeFixture = {
   tenantId: string;
+  foreignTenantId: string;
+  deactivateForeignTenant: () => Promise<void>;
   tenantAdmin: FixtureUser;
   agent: FixtureUser & { name: string };
   branchManager: FixtureUser;
@@ -256,6 +258,10 @@ export async function withBranchOverviewScopeFixture<T>(
 
     return await action({
       tenantId: targetTenantId,
+      foreignTenantId,
+      deactivateForeignTenant: async () => {
+        await db.update(tenants).set({ isActive: false }).where(eq(tenants.id, foreignTenantId));
+      },
       agent,
       branchManager,
       missingBranchManager,
