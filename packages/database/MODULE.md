@@ -8,6 +8,41 @@ Declares the schema (46 schema files, 99 `pgTable` calls — MEASURED, `rg -c 'p
 
 The seed runner uses the internal `src/seed-receipt.ts` module to build and print receipts. The module uses no database client.
 
+`runGoldenFirstBuild` in `src/seed-golden/index.ts` handles golden runs without `--reset`. It binds
+the admin and writer to one effective target and admits only the reviewed staging endpoint on hosted
+runs before importing the writer through the seed-target guard. The internal `src/seed-first-build/`
+modules receive the checked writer or its transaction. The golden entry point keeps claim issuance
+and validation private. Both transactions pin `search_path = public` locally before any session
+check or row probe.
+They verify the effective path, absence of a temporary schema, and public resolution of every
+inventory relation. Every no-reset decision requires a writer that can see all rows and uses the
+origin replication role. Before probing rows the runner verifies that the receipt, user, tenant, and
+claim counter relations are ordinary local tables, and refuses foreign tables and inheritance edges
+involving public tables. A full release ledger, the reviewed PostgreSQL-major schema fingerprint
+(including inheritance edges), and exact populated and empty table checks qualify the journal baseline
+in the claim transaction. The claim commits before
+fixtures start. The fixture transaction repeats the writer-session checks, locks and verifies the claim
+row, and commits the fixtures and the token-bound receipt update together.
+Both transactions set and verify `synchronous_commit = on` locally. The first build preserves the two
+journal tenants and runs no fixture cleanup. Every golden run without `--reset` that writes fixtures
+must verify the journal baseline. With no receipt, users, or tenants, the runner blocks with
+`not-journal-baseline` because migration 0008 establishes both journal tenants. An ordinary receipt
+qualifies for a skip only when a user row is visible.
+
+The baseline keeps deeply frozen row projections in `src/seed-first-build/baseline-rows.ts`.
+The PostgreSQL-major fingerprints and table metadata live in `src/seed-first-build/baseline.ts`.
+
+The hosted operation requires an exclusive writer from preflight through the final commit. Stop the
+app, keep the owner credential exclusive, and disable Data API exposure per the owner runbook.
+The claim coordinates cooperating seed processes. After an interruption or receipt failure, the
+owner reconciles the receipt and fixtures read-only before retrying, resetting, or using an older
+CLI. Roll back the code by reverting the change after that reconciliation. This introduces no schema
+migration.
+
+The golden no-reset decision blocks on read errors. The legacy path for golden with `--reset` and
+other modes still treats some receipt and data-read failures as empty on disposable targets. The CLI
+obtains the legacy receipt writer through the same process-bound guard as the fixture writers.
+
 The WP-16.1 release journal path splits the owner migration run at `0104_wp07_rate_verification_age` to verify the ten direct column grants required by migration 0105. Abandonment verifies the original checkpoint transaction and reads the reversal intents under the same target lock. It requires every prior reversal to be confirmed aborted. A committed reversal consumes the original attempt, and the runner publishes the reversal receipt after verifying the reversal's own commit.
 
 The WP-15 evidence store must durably append each pending intent before its reversal commits and retain all intents across retries, restarts and receipt publication. `readReversalIntents` must return all retained reversal IDs for the target and grant attempt, including delayed appends and intents retained after recorder errors. It must return an empty list only when no intents exist and propagate storage errors. The runner requires the current reversal ID in the returned list before committing.
