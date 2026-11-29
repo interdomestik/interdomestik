@@ -1,3 +1,4 @@
+import { expectStatusPill } from '@/test/status-pill-cases';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { RecentClaimsCard } from './recent-claims-card';
@@ -41,6 +42,9 @@ describe('RecentClaimsCard', () => {
     expect(screen.getByText('sections.recent_claims')).toBeInTheDocument();
     expect(screen.getByText('Claim 1')).toBeInTheDocument();
     expect(screen.getByText('100 EUR')).toBeInTheDocument();
+    const badge = screen.getByTestId('ops-status-badge');
+    expect(badge).toHaveTextContent('status.submitted');
+    expectStatusPill(badge, 'info');
   });
 
   it('renders empty state', async () => {

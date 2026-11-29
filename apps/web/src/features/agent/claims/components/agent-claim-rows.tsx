@@ -1,6 +1,7 @@
 'use client';
 
-import { OpsStatusBadge, toOpsBadgeVariant } from '@/components/ops';
+import { OpsStatusBadge } from '@/components/ops';
+import { claimStatusTone } from '@/components/ui/status-pill';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatPilotDate } from '@/lib/utils/date';
 
@@ -71,7 +72,7 @@ export function useAgentClaimRows(claims: AgentProClaim[], onSelect: (id: string
       <OpsStatusBadge
         key="status"
         label={translateClaimStatus(tClaims, claim.status)}
-        variant={toOpsBadgeVariant(claim.status)}
+        variant={claimStatusTone(claim.status)}
       />,
       // Member
       <div key="member">

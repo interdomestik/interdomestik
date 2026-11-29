@@ -1,7 +1,7 @@
 'use client';
 
-import { caseSummaryStatusPillClass } from '@/components/dashboard/case-summary/accident-case-summary';
 import type { OpsActionConfig } from '@/components/ops/adapters/claims';
+import { StatusPill, claimStatusTone } from '@/components/ui/status-pill';
 import { Link } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui';
 import { ArrowLeft, Upload } from 'lucide-react';
@@ -77,8 +77,8 @@ export function MemberClaimDetailHeader({
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                 <dt className="sr-only">{t('statusLabel')}</dt>
-                <dd className={caseSummaryStatusPillClass(status)} data-testid="ops-status-badge">
-                  {localizedStatusLabel}
+                <dd className="min-w-0 max-w-full" data-testid="ops-status-badge">
+                  <StatusPill tone={claimStatusTone(status)}>{localizedStatusLabel}</StatusPill>
                 </dd>
               </div>
             </dl>

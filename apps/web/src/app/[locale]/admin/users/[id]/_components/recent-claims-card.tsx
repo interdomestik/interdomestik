@@ -1,6 +1,6 @@
 import { OpsStatusBadge } from '@/components/ops/OpsStatusBadge';
 import { OpsTable } from '@/components/ops/OpsTable';
-import { toOpsBadgeVariant } from '@/components/ops/adapters/status';
+import { claimStatusTone } from '@/components/ui/status-pill';
 import { Link } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
@@ -68,7 +68,7 @@ export async function RecentClaimsCard({
       </div>,
       <OpsStatusBadge
         key="status"
-        variant={toOpsBadgeVariant(claim.status)}
+        variant={claimStatusTone(claim.status)}
         label={tClaims(`status.${claim.status}` as never)}
       />,
       <span key="created">

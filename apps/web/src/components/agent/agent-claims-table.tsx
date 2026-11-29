@@ -1,6 +1,7 @@
 'use client';
 
-import { OpsStatusBadge, OpsTable, toOpsBadgeVariant } from '@/components/ops';
+import { OpsStatusBadge, OpsTable } from '@/components/ops';
+import { claimStatusTone } from '@/components/ui/status-pill';
 import { Link } from '@/i18n/routing';
 import { fetchClaims, type ClaimsScope } from '@/lib/api/claims';
 import { Button } from '@interdomestik/ui';
@@ -152,7 +153,7 @@ export function AgentClaimsTable({
         </div>,
         <OpsStatusBadge
           key="status"
-          variant={toOpsBadgeVariant(claim.status)}
+          variant={claimStatusTone(claim.status)}
           label={t(`status.${claim.status}` as never)}
         />,
         <span

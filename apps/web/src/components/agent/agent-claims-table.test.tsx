@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { claimStatusCases, expectStatusPill } from '@/test/status-pill-cases';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentClaimsTable } from './agent-claims-table';
 
@@ -153,6 +154,21 @@ describe('AgentClaimsTable', () => {
       expect(screen.getByText('john@example.com')).toBeInTheDocument();
       expect(screen.getByText('Jane Smith')).toBeInTheDocument();
     });
+  });
+
+  it.each(claimStatusCases)('shows the shared claim badge for %s', (status, tone) => {
+    mockUseQuery.mockReturnValue({
+      data: { claims: [{ ...mockClaims[0], status }], totalPages: 1 },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+
+    render(<AgentClaimsTable userRole="agent" />);
+
+    const badge = within(screen.getByTestId('claim-row')).getByTestId('ops-status-badge');
+    expect(badge).toHaveTextContent(`status.${status}`);
+    expectStatusPill(badge, tone);
   });
 
   it('displays claim titles and companies', async () => {

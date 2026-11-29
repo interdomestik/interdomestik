@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OpsTable } from '@/components/ops/OpsTable';
 import { OpsTableCards } from '@/components/ops/OpsTableCards';
 import { RoleShell } from '@/components/shell/role-shell';
+import { claimStatusCases, expectStatusPill } from '@/test/status-pill-cases';
 import { AgentClaimsProPage, type AgentProClaim } from './AgentClaimsProPage';
 
 const state = vi.hoisted(() => ({ query: '', replace: vi.fn(), panel: vi.fn() }));
@@ -53,6 +54,14 @@ beforeEach(() => {
 });
 
 describe('agent workspace URL and mobile presentation', () => {
+  it.each(claimStatusCases)('shows the shared claim badge for %s', (status, tone) => {
+    render(page([{ ...claim, status }]));
+
+    const badge = within(screen.getByTestId('claim-row')).getByTestId('ops-status-badge');
+    expect(badge).toHaveTextContent(`status.${status}`);
+    expectStatusPill(badge, tone);
+  });
+
   it('shows the title without exposing internal identifiers when no claim number exists', () => {
     state.query = 'selected=GOLDEN_K_INTERNAL';
     render(page([{ ...claim, id: 'GOLDEN_K_INTERNAL', claimNumber: '', lastMessage: null }]));

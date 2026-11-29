@@ -1,3 +1,4 @@
+import { expectStatusPill } from '@/test/status-pill-cases';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -108,6 +109,7 @@ describe('MemberClaimDetailHeader', () => {
     expect(screen.getByTestId('ops-status-badge').textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Evaluation'
     );
+    expectStatusPill(screen.getByTestId('ops-status-badge').firstElementChild, 'warning');
 
     const navigation = screen.getByRole('navigation', { name: 'Case sections' });
     const sectionLinks = within(navigation).getAllByRole('link');
