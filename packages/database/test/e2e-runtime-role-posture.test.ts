@@ -156,7 +156,7 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
       }
     });
 
-    const bypasses = [
+    const bypasses: ReturnType<typeof runtimeRoleBypassCases> = [
       ...runtimeRoleBypassCases(ROLE, DATABASE),
       ...untrustedRuntimeDefaults(ROLE, DATABASE),
     ];
