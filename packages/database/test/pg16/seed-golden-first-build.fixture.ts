@@ -257,12 +257,10 @@ export async function setShadowPath(client: ScratchClient, url: URL) {
     set search_path = shadow, public`);
 }
 
-export const importModule = (name: string) =>
-  `((m) => m.default ?? m)(await import(${JSON.stringify(name)}))`;
 export const realCli = `
-  const { runSeedCli } = ${importModule('./src/seed.ts')};
-  const { assertSeedTargetAllowed, importSeedDatabase, exitSeed } = ${importModule('./src/seed-target-guard.ts')};
-  const { runGoldenFirstBuild } = ${importModule('./src/seed-golden/index.ts')};
+  const { runSeedCli } = ((m) => m.default ?? m)(await import('./src/seed.ts'));
+  const { assertSeedTargetAllowed, importSeedDatabase, exitSeed } = ((m) => m.default ?? m)(await import('./src/seed-target-guard.ts'));
+  const { runGoldenFirstBuild } = ((m) => m.default ?? m)(await import('./src/seed-golden/index.ts'));
 `;
 export const realCliCall = `
   await runSeedCli(['golden'], process.env, { assertSeedTargetAllowed, runGoldenFirstBuild, exitSeed, console });

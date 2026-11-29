@@ -10,7 +10,6 @@ import {
   assertNoWrites,
   assertOutput,
   contentHashes,
-  importModule,
   isClaim,
   isFixture,
   isReceipt,
@@ -45,10 +44,10 @@ test(
           import assert from 'node:assert/strict';
           import { sql } from 'drizzle-orm';
           import { drizzle } from 'drizzle-orm/postgres-js';
-          const { withDisposableClient } = ${importModule('./src/disposable-client.ts')};
-          const { createSeedConfig } = ${importModule('./src/seed-types.ts')};
-          const { runGoldenFirstBuild } = ${importModule('./src/seed-golden/index.ts')};
-          const { runSeedGoldenSteps, seedGoldenModules } = ${importModule('./src/seed-golden/index.ts')};
+          const { withDisposableClient } = ((m) => m.default ?? m)(await import('./src/disposable-client.ts'));
+          const { createSeedConfig } = ((m) => m.default ?? m)(await import('./src/seed-types.ts'));
+          const { runGoldenFirstBuild } = ((m) => m.default ?? m)(await import('./src/seed-golden/index.ts'));
+          const { runSeedGoldenSteps, seedGoldenModules } = ((m) => m.default ?? m)(await import('./src/seed-golden/index.ts'));
           await withDisposableClient(process.env.SEED_B2_OTHER_URL, { applicationName: 'seed_b2_other' }, async other => {
             const alternateWriter = drizzle(other);
             await alternateWriter.execute(sql\`select 1 as alternate_writer_control\`);
@@ -212,7 +211,7 @@ const legacyResetAlternateWriter = `
     import { sql } from 'drizzle-orm';
     import { drizzle } from 'drizzle-orm/postgres-js';
     ${realCli}
-    const { withDisposableClient } = ${importModule('./src/disposable-client.ts')};
+    const { withDisposableClient } = ((m) => m.default ?? m)(await import('./src/disposable-client.ts'));
     let status;
     await withDisposableClient(process.env.SEED_B2_OTHER_URL, { applicationName: 'seed_b2_alternate_receipt' }, async other => {
       const db = drizzle(other);

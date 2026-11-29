@@ -10,7 +10,6 @@ import {
   assertOutput,
   claim,
   contentHashes,
-  importModule,
   migrations,
   observedBlock,
   readReceipt,
@@ -253,7 +252,7 @@ test(
           import assert from 'node:assert/strict';
           import { sql } from 'drizzle-orm';
           ${realCli}
-          const { decideGoldenNoReset } = ${importModule('./src/seed-first-build/index.ts')};
+          const { decideGoldenNoReset } = ((m) => m.default ?? m)(await import('./src/seed-first-build/index.ts'));
           const { db } = await importSeedDatabase();
           const [row] = await db.execute(sql\`select count(*)::int as count from public.membership_sale_kinds\`);
           assert.equal(row.count, 0);

@@ -14,7 +14,6 @@ import { withScratchDatabase, type ScratchClient } from './scratch-database';
 import {
   approvedBaseline,
   assertOutput,
-  importModule,
   observedBlock,
   readReceipt,
   readUsers,
@@ -29,7 +28,7 @@ import {
 test('the seed child can initialize the guarded writer before connecting', async () => {
   const url = new URL('postgres://fixture@127.0.0.1:1/seed_b2_child_test');
   const source = `
-    const { importSeedDatabase, exitSeed } = ${importModule('./src/seed-target-guard.ts')};
+    const { importSeedDatabase, exitSeed } = ((m) => m.default ?? m)(await import('./src/seed-target-guard.ts'));
     await importSeedDatabase();
     console.log('SEED_CHILD_WRITER_INITIALIZED');
     await exitSeed(0);
@@ -112,7 +111,7 @@ test(
       );
       await withObserver(url, async observer => {
         const source = `
-          const { seedLegalAcceptance } = ${importModule('./src/seed-golden/index.ts')};
+          const { seedLegalAcceptance } = ((m) => m.default ?? m)(await import('./src/seed-golden/index.ts'));
           await seedLegalAcceptance([${JSON.stringify(member)}]);
           console.log('RAW_LEGAL_ACCEPTANCE_DONE');
         `;

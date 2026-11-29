@@ -192,13 +192,13 @@ export const PINNED_ADAPTERS = Object.freeze({
 const SEED_ADMISSION = 'packages/database/test/pg16/seed-golden-first-build-admission.test.ts';
 // The WP-16.1 role fixture accepts the dedicated PG16 release endpoint through the same guard.
 const PINNED_GUARDED = Object.freeze({
-  [SEED_ADMISSION]: '3a6e5bc8ee5cf6da85a9533be49c7bd00b2b815a5fe5141d4845ed534d84614a',
+  [SEED_ADMISSION]: 'a3ea98aaa3dc068fe1b6a693f7e56f87dec96609bdde32231a8bb027cdd219f7',
   'packages/database/test/pg16/seed-golden-first-build-baseline.test.ts':
-    'a7b9c95c9124b2ce8935defc7e6dc39817307f0402caa4f464b875f1309f7356',
+    '2370ae690c475c17033cb51f89307ae63ffedd453c84385144f6d79ff3e27087',
   'packages/database/test/pg16/seed-golden-first-build-sessions.test.ts':
-    '297d8be6cc014ddc06eb66706566cecb1e9b548200829f926bf11bcb68b3cc51',
+    '5ef4ee1cd90ad9a101ab4aa7b0409f5ad28cddee1064722c39201510fb7bc7b5',
   'packages/database/test/pg16/seed-golden-first-build.fixture.ts':
-    '2dbe3111bd2d5392fb86e4b5348e660f27fea13eaa48ef674402d746d750ea4e',
+    'bf4f6d998df566e6ab9f83b1e8541743bbda9e08621d02044cb1cec90a2937a6',
   'packages/database/test/pg16/wp16-1-runtime-grants-opt-out.ts':
     'def536f99940919683e3996d89be2fda35fd9a67949fd2ce6e314d2ff0787f9b',
   'packages/database/test/pg16/wp16-1-runtime-grants.test-support.ts':
