@@ -4,6 +4,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { guardSessionWrite } from '@/lib/safe-route.origins';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
+import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import { NextResponse } from 'next/server';
 
 import {
@@ -59,7 +60,7 @@ async function saveSubscription(authorized: AuthorizedSession, request: Request)
 
     return NextResponse.json(result.body);
   } catch (error) {
-    console.error('Error saving push subscription:', error);
+    reportServerError('Error saving push subscription:', error);
     return NextResponse.json({ error: 'Failed to save push subscription' }, { status: 500 });
   }
 }
@@ -116,7 +117,7 @@ async function deleteSubscription(authorized: AuthorizedSession, request: Reques
 
     return NextResponse.json(result.body);
   } catch (error) {
-    console.error('Error deleting push subscription:', error);
+    reportServerError('Error deleting push subscription:', error);
     return NextResponse.json({ error: 'Failed to delete push subscription' }, { status: 500 });
   }
 }

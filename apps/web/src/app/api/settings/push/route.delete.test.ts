@@ -7,6 +7,7 @@ import {
   validPushBody,
 } from './route.test-support';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
+import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELETE } from './route';
 
@@ -84,6 +85,33 @@ describe('DELETE /api/settings/push', () => {
 
     const response = await DELETE(deleteRequest({}));
     await expectJsonResponse(response, 400, { error: 'Invalid subscription' });
+  });
+
+  it('reports a nested provider code without exposing raw details', async ({ onTestFinished }) => {
+    const rawDetail = 'synthetic push delete detail';
+    const providerCause = Object.assign(new Error(rawDetail), {
+      code: 'SYNTHETIC_FAILURE',
+      detail: rawDetail,
+    });
+    const error = new Error(rawDetail, { cause: providerCause });
+    hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
+    mockDeleteChain.where.mockRejectedValueOnce(error);
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => {
+      errorLog.mockRestore();
+    });
+
+    const response = await DELETE(deleteRequest());
+
+    await expectJsonResponse(response, 500, { error: 'Failed to delete push subscription' });
+    expect(errorLog).toHaveBeenCalledTimes(1);
+    const [[label, loggedError]] = errorLog.mock.calls;
+    expect(label).toBe('Error deleting push subscription:');
+    expect(loggedError).toBeInstanceOf(Error);
+    expect(loggedError).not.toBe(error);
+    expect(loggedError).toMatchObject({ message: label });
+    expect(loggedError.cause).toStrictEqual({ name: 'Error', code: 'SYNTHETIC_FAILURE' });
+    expect(inspect(errorLog.mock.calls, { depth: null })).not.toContain(rawDetail);
   });
 
   it('deletes subscription by endpoint', async () => {
