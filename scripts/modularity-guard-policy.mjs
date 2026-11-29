@@ -65,6 +65,7 @@ const STRUCTURED_OWNERS = [
   [/^scripts\/(?:ci\/)?[^/]+\.json$/u, 'script-config-contract'],
   [/^(?:components|turbo|vercel)\.json$/u, 'repository-config-contract'],
   [/^\.codex\/config\.toml$/u, 'codex-config-contract'],
+  [/^\.claude\/settings\.json$/u, 'agent-hooks-contract'],
   [/^\.codex\/agents\/interdomestik-developer\.toml$/u, 'interdomestik-development-agent-contract'],
   [
     /^\.codex\/agents\/interdomestik-slice-director\.toml$/u,

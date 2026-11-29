@@ -1,0 +1,122 @@
+// Finds the program each simple command runs, behind assignments, wrappers and package runners.
+// `bash -c`, `sh -c`, `eval` and `npx -c` scripts are analysed as commands of their own.
+import { splitCommands } from './shell-words.mjs';
+
+const ASSIGNMENT = /^[A-Za-z_]\w*=/u;
+const KEYWORDS = new Set(['!', '{', '}', 'then', 'do', 'else', 'elif', 'if', 'while', 'until']);
+// Wrapper -> its options that take a value. `positional` wrappers also take one operand first.
+const WRAPPERS = new Map([
+  ['env', { values: ['-u', '-C', '-S', '--unset', '--chdir', '--split-string'] }],
+  ['command', { values: [] }],
+  ['builtin', { values: [] }],
+  ['exec', { values: ['-a'] }],
+  ['time', { values: ['-o', '-f'] }],
+  ['nohup', { values: [] }],
+  ['sudo', { values: ['-u', '-g', '-C', '-h', '-p', '-U', '-r', '-t', '-D'] }],
+  ['doas', { values: ['-u', '-C'] }],
+  ['nice', { values: ['-n'] }],
+  ['stdbuf', { values: ['-i', '-o', '-e'] }],
+  ['caffeinate', { values: ['-t', '-w'] }],
+  ['xargs', { values: ['-I', '-L', '-n', '-P', '-s', '-d', '-E', '-a'] }],
+  ['timeout', { values: ['-s', '-k', '--signal', '--kill-after'], positional: true }],
+]);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+const PACKAGE_MANAGERS = new Set(['pnpm', 'npm', 'yarn', 'bun']);
+const PM_VALUE_OPTIONS = new Set(['--filter', '-F', '-C', '--dir', '--prefix', '--workspace', '-w']);
+const PM_RUNNERS = new Set(['exec', 'dlx', 'x']);
+
+const basename = word => word.slice(word.lastIndexOf('/') + 1);
+
+// Skips options from index i; `values` lists the options whose value is the next word.
+function skipOptions(words, i, values) {
+  let j = i;
+  const valueSet = new Set(values);
+  while (j < words.length && words[j].startsWith('-') && words[j] !== '-') {
+    if (words[j] === '--') return j + 1;
+    j += valueSet.has(words[j]) ? 2 : 1;
+  }
+  return j;
+}
+
+function skipWrapper(words, i, wrapper) {
+  let j = skipOptions(words, i + 1, wrapper.values);
+  while (j < words.length && ASSIGNMENT.test(words[j])) j += 1;
+  return wrapper.positional ? j + 1 : j;
+}
+
+function shellScript(words, i, out) {
+  for (let j = i + 1; j < words.length && words[j].startsWith('-'); j += 1) {
+    if (/^-[A-Za-z]*c[A-Za-z]*$/u.test(words[j]) && j + 1 < words.length) {
+      out.push(...analyzeCommand(words[j + 1]));
+      return;
+    }
+  }
+}
+
+// pnpm / npm / yarn / bun: returns either a package script or the next program index.
+function packageManager(words, i, base) {
+  let j = i + 1;
+  const filters = [];
+  while (j < words.length && words[j].startsWith('-')) {
+    if (PM_VALUE_OPTIONS.has(words[j])) {
+      if (words[j] === '--filter' || words[j] === '-F') filters.push(words[j + 1] ?? '');
+      j += 2;
+    } else {
+      j += 1;
+    }
+  }
+  const sub = words[j];
+  if (sub === undefined) return { invocation: { program: base, args: [] } };
+  if (PM_RUNNERS.has(sub)) return { nextIndex: skipOptions(words, j + 1, ['--package']) };
+  const isRun = sub === 'run' || sub === 'run-script';
+  const scriptIndex = isRun ? skipOptions(words, j + 1, []) : j;
+  return {
+    invocation: {
+      program: base,
+      script: words[scriptIndex] ?? '',
+      filters,
+      args: words.slice(scriptIndex + 1),
+    },
+  };
+}
+
+function analyzeWords(words, out) {
+  let i = 0;
+  while (i < words.length) {
+    const word = words[i];
+    const base = basename(word);
+    if (ASSIGNMENT.test(word) || KEYWORDS.has(word)) {
+      i += 1;
+    } else if (WRAPPERS.has(base)) {
+      i = skipWrapper(words, i, WRAPPERS.get(base));
+    } else if (base === 'eval') {
+      out.push(...analyzeCommand(words.slice(i + 1).join(' ')));
+      return;
+    } else if (base === 'npx' || base === 'bunx') {
+      const call = words.findIndex((w, k) => k > i && (w === '-c' || w === '--call'));
+      if (call !== -1 && call + 1 < words.length) out.push(...analyzeCommand(words[call + 1]));
+      i = skipOptions(words, i + 1, ['-p', '--package', '-c', '--call']);
+    } else if (PACKAGE_MANAGERS.has(base)) {
+      const result = packageManager(words, i, base);
+      if (result.invocation) {
+        out.push(result.invocation);
+        return;
+      }
+      i = result.nextIndex;
+    } else {
+      if (SHELLS.has(base)) shellScript(words, i, out);
+      out.push({ program: base, args: words.slice(i + 1) });
+      return;
+    }
+  }
+}
+
+/**
+ * @param {string} src a shell command line
+ * @returns {{program: string, args: string[], script?: string, filters?: string[]}[]}
+ */
+export function analyzeCommand(src) {
+  const out = [];
+  for (const words of splitCommands(src)) analyzeWords(words, out);
+  return out;
+}
