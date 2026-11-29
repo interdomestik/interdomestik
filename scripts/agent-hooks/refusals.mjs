@@ -71,27 +71,37 @@ const RG_LONG_VALUE = new Set(
 const RG_REFUSAL =
   '`rg -r` rewrites every match in the output (AGENTS.md R-33); `rg` is recursive by default, so drop `-r` (or use `sed` for a replacement).';
 
-function shortGroupHasReplace(arg) {
-  for (const ch of arg.slice(1)) {
-    if (ch === 'r') return { replace: true };
-    if (RG_SHORT_VALUE.has(ch)) return { replace: false, takesNext: arg.endsWith(ch) };
+// Each rg word maps to { refuse, end, skip }: refuse the command, stop option parsing, or skip
+// that many following words (an option value). In a fused short group a value-taking flag
+// ends the group, and when it is the last character its value is the next word.
+const RG_PLAIN = Object.freeze({ refuse: false, end: false, skip: 0 });
+const RG_VALUE = Object.freeze({ refuse: false, end: false, skip: 1 });
+const RG_REFUSE = Object.freeze({ refuse: true, end: false, skip: 0 });
+const RG_END = Object.freeze({ refuse: false, end: true, skip: 0 });
+
+function shortGroup(arg) {
+  for (let k = 1; k < arg.length; k += 1) {
+    if (arg[k] === 'r') return RG_REFUSE;
+    if (RG_SHORT_VALUE.has(arg[k])) return k === arg.length - 1 ? RG_VALUE : RG_PLAIN;
   }
-  return { replace: false, takesNext: false };
+  return RG_PLAIN;
+}
+
+function rgArg(arg) {
+  if (arg === '--') return RG_END;
+  if (arg === '--replace' || arg.startsWith('--replace=')) return RG_REFUSE;
+  if (arg.startsWith('--')) return RG_LONG_VALUE.has(arg) ? RG_VALUE : RG_PLAIN;
+  if (arg.startsWith('-') && arg.length > 1) return shortGroup(arg);
+  return RG_PLAIN;
 }
 
 function rgReplace(inv) {
   if (inv.program !== 'rg') return null;
   for (let i = 0; i < inv.args.length; i += 1) {
-    const arg = inv.args[i];
-    if (arg === '--') return null;
-    if (arg === '--replace' || arg.startsWith('--replace=')) return RG_REFUSAL;
-    if (arg.startsWith('--')) {
-      if (RG_LONG_VALUE.has(arg)) i += 1;
-    } else if (arg.startsWith('-') && arg.length > 1) {
-      const group = shortGroupHasReplace(arg);
-      if (group.replace) return RG_REFUSAL;
-      if (group.takesNext) i += 1;
-    }
+    const kind = rgArg(inv.args[i]);
+    if (kind.end) return null;
+    if (kind.refuse) return RG_REFUSAL;
+    i += kind.skip;
   }
   return null;
 }

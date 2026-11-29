@@ -46,7 +46,7 @@ function skipWrapper(words, i, wrapper) {
 
 function shellScript(words, i, out) {
   for (let j = i + 1; j < words.length && words[j].startsWith('-'); j += 1) {
-    if (/^-[A-Za-z]*c[A-Za-z]*$/u.test(words[j]) && j + 1 < words.length) {
+    if (/^-[A-Za-z]+$/u.test(words[j]) && words[j].includes('c') && j + 1 < words.length) {
       out.push(...analyzeCommand(words[j + 1]));
       return;
     }
@@ -80,35 +80,36 @@ function packageManager(words, i, base) {
   };
 }
 
+// Reads the word at i: returns the index of the next word to read, or -1 when the
+// invocation was recorded (or handed to a nested analysis).
+function analyzeWord(words, i, out) {
+  const word = words[i];
+  const base = basename(word);
+  if (ASSIGNMENT.test(word) || KEYWORDS.has(word)) return i + 1;
+  if (WRAPPERS.has(base)) return skipWrapper(words, i, WRAPPERS.get(base));
+  if (base === 'eval') {
+    out.push(...analyzeCommand(words.slice(i + 1).join(' ')));
+    return -1;
+  }
+  if (base === 'npx' || base === 'bunx') {
+    const call = words.findIndex((w, k) => k > i && (w === '-c' || w === '--call'));
+    if (call !== -1 && call + 1 < words.length) out.push(...analyzeCommand(words[call + 1]));
+    return skipOptions(words, i + 1, ['-p', '--package', '-c', '--call']);
+  }
+  if (PACKAGE_MANAGERS.has(base)) {
+    const result = packageManager(words, i, base);
+    if (!result.invocation) return result.nextIndex;
+    out.push(result.invocation);
+    return -1;
+  }
+  if (SHELLS.has(base)) shellScript(words, i, out);
+  out.push({ program: base, args: words.slice(i + 1) });
+  return -1;
+}
+
 function analyzeWords(words, out) {
   let i = 0;
-  while (i < words.length) {
-    const word = words[i];
-    const base = basename(word);
-    if (ASSIGNMENT.test(word) || KEYWORDS.has(word)) {
-      i += 1;
-    } else if (WRAPPERS.has(base)) {
-      i = skipWrapper(words, i, WRAPPERS.get(base));
-    } else if (base === 'eval') {
-      out.push(...analyzeCommand(words.slice(i + 1).join(' ')));
-      return;
-    } else if (base === 'npx' || base === 'bunx') {
-      const call = words.findIndex((w, k) => k > i && (w === '-c' || w === '--call'));
-      if (call !== -1 && call + 1 < words.length) out.push(...analyzeCommand(words[call + 1]));
-      i = skipOptions(words, i + 1, ['-p', '--package', '-c', '--call']);
-    } else if (PACKAGE_MANAGERS.has(base)) {
-      const result = packageManager(words, i, base);
-      if (result.invocation) {
-        out.push(result.invocation);
-        return;
-      }
-      i = result.nextIndex;
-    } else {
-      if (SHELLS.has(base)) shellScript(words, i, out);
-      out.push({ program: base, args: words.slice(i + 1) });
-      return;
-    }
-  }
+  while (i !== -1 && i < words.length) i = analyzeWord(words, i, out);
 }
 
 /**

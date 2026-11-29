@@ -7,6 +7,12 @@
 const OPERATOR_CHARS = new Set([';', '&', '|']);
 const SPACE = new Set([' ', '\t', '\r']);
 const PLACEHOLDER = '\u0000';
+const QUOTING = Object.freeze({
+  '\\': 'escape',
+  "'": 'singleQuoted',
+  '"': 'doubleQuoted',
+  '`': 'backtick',
+});
 
 class Lexer {
   constructor(src) {
@@ -44,10 +50,12 @@ class Lexer {
     }
     if (c === '\n') return this.newline(state, i);
     if (c === '#' && state.word === null) return this.skipComment(i);
-    if (c === '\\') return this.escape(state, i);
-    if (c === "'") return this.singleQuoted(state, i);
-    if (c === '"') return this.doubleQuoted(state, i);
-    if (c === '`') return this.backtick(state, i);
+    const quoting = QUOTING[c];
+    if (quoting) return this[quoting](state, i);
+    return this.unquoted(state, c, next, i);
+  }
+
+  unquoted(state, c, next, i) {
     if (c === '$' && next === '(') return this.substitution(state, i + 2);
     if ((c === '<' || c === '>') && next === '(') return this.substitution(state, i + 2);
     if (c === '<' || c === '>' || (c === '&' && next === '>')) return this.redirect(state, i);
