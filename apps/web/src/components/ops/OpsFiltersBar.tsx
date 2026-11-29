@@ -78,15 +78,10 @@ export function OpsFiltersBar({
       >
         {tabs.map(tab => {
           const isActive = tab.id === activeTab;
+          const defaultVariant = isActive ? 'default' : 'outline';
 
           return tab.href ? (
-            <Button
-              key={tab.id}
-              asChild
-              variant={isActive ? 'default' : 'outline'}
-              size="sm"
-              className="gap-2"
-            >
+            <Button key={tab.id} asChild variant={defaultVariant} size="sm" className="gap-2">
               <Link
                 href={tab.href}
                 scroll={false}
@@ -115,7 +110,7 @@ export function OpsFiltersBar({
           ) : (
             <Button
               key={tab.id}
-              variant={tabClassName ? 'ghost' : isActive ? 'default' : 'outline'}
+              variant={tabClassName ? 'ghost' : defaultVariant}
               size="sm"
               type="button"
               disabled={isPending || isActive}
