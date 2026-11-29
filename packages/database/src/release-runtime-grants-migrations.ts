@@ -1,0 +1,26 @@
+import { readReleaseJournal as readJournal, sha256 } from './release-migration-journal';
+
+// Every migration that replaces and reapplies the complete grant list has its own ACL boundary.
+export const runtimeGrantsMigrationTags: readonly string[] = Object.freeze([
+  '0116_wp15_runtime_grants',
+]);
+
+export const unregisteredRuntimeGrantsBoundary = 'RUNTIME_GRANTS_BOUNDARY_UNREGISTERED';
+
+export function assertKnownRuntimeGrantsPins(pins: Readonly<Record<string, unknown>> = {}) {
+  if (Object.keys(pins).some(tag => !runtimeGrantsMigrationTags.includes(tag)))
+    throw new Error(unregisteredRuntimeGrantsBoundary);
+}
+
+export function readReleaseJournal(...args: Parameters<typeof readJournal>) {
+  const journal = readJournal(...args);
+  return {
+    ...journal,
+    registrySha256: sha256(
+      JSON.stringify({
+        contractRegistrySha256: journal.registrySha256,
+        runtimeGrantsMigrationTags,
+      })
+    ),
+  };
+}
