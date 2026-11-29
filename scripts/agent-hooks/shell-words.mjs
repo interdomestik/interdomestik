@@ -27,12 +27,13 @@ class Lexer {
   // Lexes from index `start` until the end, or until the unquoted `)` that closes a
   // substitution when `closeParen` is true. Returns the index after the last character read.
   lex(start, closeParen) {
-    const state = { words: [], word: null, skipNext: false, heredocs: [], depth: 0 };
+    const state = { words: [], word: null, skipNext: false, heredocs: [], depth: 0, caseDepth: 0 };
     let i = start;
     while (i < this.src.length) {
       const c = this.src[i];
       const next = this.src[i + 1];
-      if (c === ')' && state.depth === 0 && closeParen) {
+      if (c === ')') this.endWord(state); // so a closing `esac)` is counted first
+      if (c === ')' && state.depth === 0 && state.caseDepth === 0 && closeParen) {
         this.endSegment(state);
         return i + 1;
       }
@@ -72,7 +73,12 @@ class Lexer {
   endWord(state) {
     if (state.word === null) return;
     if (state.skipNext) state.skipNext = false;
-    else state.words.push(state.word);
+    else {
+      // A `case` pattern ends in `)`, which must not close an enclosing substitution.
+      if (state.words.length === 0 && state.word === 'case') state.caseDepth += 1;
+      if (state.words.length === 0 && state.word === 'esac') state.caseDepth -= 1;
+      state.words.push(state.word);
+    }
     state.word = null;
   }
 
@@ -202,10 +208,17 @@ class Lexer {
     while (j < this.src.length && SPACE.has(this.src[j])) j += 1;
     let delimiter = '';
     while (j < this.src.length && !SPACE.has(this.src[j]) && !'\n;&|<>()'.includes(this.src[j])) {
-      if (this.src[j] !== "'" && this.src[j] !== '"' && this.src[j] !== '\\') {
-        delimiter += this.src[j];
+      const c = this.src[j];
+      if (c === "'" || c === '"') {
+        const end = this.src.indexOf(c, j + 1);
+        if (end === -1) this.fail('unterminated quote in a here-document delimiter');
+        delimiter += this.src.slice(j + 1, end);
+        j = end + 1;
+      } else {
+        if (c === '\\') j += 1;
+        delimiter += this.src[j] ?? '';
+        j += 1;
       }
-      j += 1;
     }
     if (delimiter === '') this.fail('here-document without a delimiter');
     state.heredocs.push({ delimiter, stripTabs });

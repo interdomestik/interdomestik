@@ -33,12 +33,31 @@ function schemaPush(inv) {
 
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
 
-function isForceArg(arg) {
-  if (arg === '--force' || arg.startsWith('--force-with-lease') || arg === '--force-if-includes') {
-    return true;
+const GIT_PUSH_LONG_FORCE = /^--force(?:-with-lease(?:=.*)?|-if-includes)?$/su;
+const GIT_PUSH_VALUE_OPTIONS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
+
+// A fused short group forces when `f` comes before `o` (whose value is the rest of the group).
+function shortGroupForces(arg) {
+  for (const ch of arg.slice(1)) {
+    if (ch === 'f') return true;
+    if (ch === 'o') return false;
   }
-  if (/^-[A-Za-z]+$/u.test(arg)) return arg.includes('f');
-  return arg.startsWith('+');
+  return false;
+}
+
+// Options before `--`; every operand (also after `--`) is a refspec, and `+` forces it.
+function pushForces(args) {
+  let optionsEnded = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (!optionsEnded && arg === '--') optionsEnded = true;
+    else if (optionsEnded || !arg.startsWith('-')) {
+      if (arg.startsWith('+')) return true;
+    } else if (GIT_PUSH_LONG_FORCE.test(arg)) return true;
+    else if (GIT_PUSH_VALUE_OPTIONS.has(arg)) i += 1;
+    else if (!arg.startsWith('--') && shortGroupForces(arg)) return true;
+  }
+  return false;
 }
 
 function forcePush(inv) {
@@ -47,14 +66,8 @@ function forcePush(inv) {
   while (i < inv.args.length && inv.args[i].startsWith('-')) {
     i += GIT_VALUE_OPTIONS.has(inv.args[i]) ? 2 : 1;
   }
-  if (inv.args[i] !== 'push') return null;
-  const rest = inv.args.slice(i + 1);
-  const end = rest.indexOf('--');
-  const options = end === -1 ? rest : rest.slice(0, end);
-  if (options.some(isForceArg)) {
-    return 'Force-pushing is refused for agent tools (AGENTS.md R-24); push a new commit instead, or ask the owner.';
-  }
-  return null;
+  if (inv.args[i] !== 'push' || !pushForces(inv.args.slice(i + 1))) return null;
+  return 'Force-pushing is refused for agent tools (AGENTS.md R-24); push a new commit instead, or ask the owner.';
 }
 
 // ripgrep options whose value is the next word (so a fused group stops at them).

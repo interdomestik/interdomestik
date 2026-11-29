@@ -23,20 +23,28 @@ function assertAllowed(lists, command) {
 }
 
 test('negative input fails closed', () => {
-  for (const raw of ['', '   \n', '{not json', 'null']) {
-    const result = decide(COMMAND_LISTS, raw);
-    if (raw === 'null') assert.equal(result.code, 0, 'non-Bash input passes');
-    else assert.equal(result.code, 2, `refuses ${JSON.stringify(raw)}`);
+  const missing = [
+    '',
+    '   \n',
+    '{not json',
+    'null',
+    '{}',
+    '[]',
+    JSON.stringify({ tool_name: 'Bash', tool_input: {} }),
+    bash(''),
+    bash('  '),
+  ];
+  for (const raw of missing) {
+    assert.equal(decide(COMMAND_LISTS, raw).code, 2, `refuses ${JSON.stringify(raw)}`);
   }
-  assert.equal(decide(COMMAND_LISTS, JSON.stringify({ tool_name: 'Bash', tool_input: {} })).code, 2);
   assert.equal(decide([], bash('ls')).code, 2, 'no list is a misconfiguration');
   assert.equal(decide(['nope'], bash('ls')).code, 2, 'unknown list is a misconfiguration');
   assert.equal(verdict(COMMAND_LISTS, 'echo "unterminated').code, 2);
   assert.equal(verdict(COMMAND_LISTS, 'cat <<EOF\nnever closed').code, 2);
+  assert.equal(verdict(COMMAND_LISTS, "cat <<'EOF\nEOF").code, 2, 'unmatched delimiter quote');
 });
 
-test('valid but empty input passes', () => {
-  assertAllowed(COMMAND_LISTS, '');
+test('valid input for another tool passes', () => {
   const edit = JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: 'x' } });
   assert.deepEqual(decide(COMMAND_LISTS, edit), { code: 0 });
 });
@@ -57,6 +65,12 @@ test('HOOK-01 refuses supabase in command position only', () => {
     'echo "$(supabase status)"',
     'echo `supabase status`',
     'timeout 10 supabase start',
+    "env -S 'supabase status'",
+    'env --split-string=supabase',
+    'sudo --user root supabase start',
+    "printf '%s\\n' foo | xargs -J % supabase %",
+    "bash -o errexit -c 'supabase start'",
+    'printf "%s" "$(case "$a" in status) supabase status ;; esac)"',
   ]) {
     assertRefused(['supabase'], command, /R-24/u);
   }
@@ -67,6 +81,8 @@ test('HOOK-01 refuses supabase in command position only', () => {
     "git commit -m 'drop supabase usage'",
     'echo supabase',
     'pnpm --filter @supabase/supabase-js test',
+    'command -v supabase',
+    'command -V vercel',
   ]) {
     assertAllowed(['supabase'], command);
   }
@@ -77,11 +93,13 @@ test('HOOK-01 ignores here-document bodies and comments', () => {
   assertAllowed(['supabase'], 'git commit -F - <<-EOF\n\tsupabase start\n\tEOF');
   assertAllowed(['supabase'], 'echo hi # supabase start');
   assertRefused(['supabase'], "cat <<'EOF'\ntext\nEOF\nsupabase start", /R-24/u);
+  assertAllowed(['supabase'], "cat <<'END OF INPUT'\nsupabase status\nEND OF INPUT");
 });
 
 test('HOOK-02 refuses vercel', () => {
   assertRefused(['vercel'], 'vercel deploy --prod', /R-24/u);
   assertRefused(['vercel'], 'npx vercel env pull', /R-24/u);
+  assertRefused(['vercel'], 'sudo --user root vercel deploy', /R-24/u);
   assertAllowed(['vercel'], 'cat apps/web/vercel.json');
   assertAllowed(['vercel'], 'rg vercel package.json 2>/dev/null');
 });
@@ -92,6 +110,7 @@ test('HOOK-04 refuses schema pushes, allows the local push', () => {
     'pnpm run db:push',
     'npm run db:push',
     'pnpm --filter @interdomestik/database push',
+    'pnpm --filter=@interdomestik/database push',
     'pnpm --filter @interdomestik/database exec drizzle-kit push',
     'npx drizzle-kit push --force',
   ]) {
@@ -110,6 +129,8 @@ test('force-push refusal finds the flag behind git options', () => {
     'git -C /tmp/w push --force-with-lease',
     'git push origin +HEAD:main',
     'git push --force-if-includes origin x',
+    'git -C . -c push.default=current push -- origin +HEAD:main',
+    'git push -foreview=123 origin HEAD',
   ]) {
     assertRefused(['force-push'], command, /Force-pushing/u);
   }
@@ -119,6 +140,8 @@ test('force-push refusal finds the flag behind git options', () => {
     'git push --follow-tags',
     'git fetch --force',
     'echo git push --force',
+    'git push -o ci.skip origin x',
+    'git push -ofoo origin x',
   ]) {
     assertAllowed(['force-push'], command);
   }
@@ -131,6 +154,7 @@ test('HOOK-03 refuses rg -r and fused groups with r', () => {
     'rg --replace=x foo',
     'rg -n --replace x foo',
     'cd a && rg -nr foo',
+    "rg -g'*.png' -r x foo",
   ]) {
     assertRefused(['rg-replace'], command, /R-33/u);
   }
@@ -162,11 +186,16 @@ test('the hook entry points refuse through the process exit code', () => {
   assert.equal(run('refuse-rg-replace.mjs', [], bash('rg -n x')).status, 0);
 });
 
-test('.claude/settings.json wires every refusal list to the Bash matcher', () => {
+test('.claude/settings.json runs exactly the hook commands, with deny rules beside them', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude/settings.json'), 'utf8'));
   const bashHooks = settings.hooks.PreToolUse.filter(entry => entry.matcher === 'Bash');
-  const commands = bashHooks.flatMap(entry => entry.hooks.map(hook => hook.command)).join('\n');
-  for (const name of COMMAND_LISTS) assert.match(commands, new RegExp(`\\b${name}\\b`, 'u'));
-  assert.match(commands, /refuse-rg-replace\.mjs/u);
-  assert.ok(settings.permissions.deny.includes('Bash(supabase *)'));
+  const commands = bashHooks.flatMap(entry => entry.hooks.map(hook => [hook.type, hook.command]));
+  const script = name => `node "$CLAUDE_PROJECT_DIR/scripts/agent-hooks/${name}"`;
+  assert.deepEqual(commands, [
+    ['command', `${script('refuse-command.mjs')} ${COMMAND_LISTS.join(' ')}`],
+    ['command', script('refuse-rg-replace.mjs')],
+  ]);
+  for (const rule of ['Bash(supabase *)', 'Bash(npx supabase *)', 'Bash(vercel *)']) {
+    assert.ok(settings.permissions.deny.includes(rule), rule);
+  }
 });

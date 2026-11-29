@@ -5,22 +5,26 @@ import { splitCommands } from './shell-words.mjs';
 const ASSIGNMENT = /^[A-Za-z_]\w*=/u;
 const KEYWORDS = new Set(['!', '{', '}', 'then', 'do', 'else', 'elif', 'if', 'while', 'until']);
 // Wrapper -> its options that take a value. `positional` wrappers also take one operand first.
+const SUDO_VALUES = ['-u', '-g', '-C', '-h', '-p', '-U', '-r', '-t', '-D', '-T'].concat(
+  '--user --group --close-from --host --prompt --other-user --role --type --chdir --command-timeout'.split(' '),
+);
 const WRAPPERS = new Map([
-  ['env', { values: ['-u', '-C', '-S', '--unset', '--chdir', '--split-string'] }],
+  ['env', { values: ['-u', '-C', '-P', '--unset', '--chdir'] }],
   ['command', { values: [] }],
   ['builtin', { values: [] }],
   ['exec', { values: ['-a'] }],
   ['time', { values: ['-o', '-f'] }],
   ['nohup', { values: [] }],
-  ['sudo', { values: ['-u', '-g', '-C', '-h', '-p', '-U', '-r', '-t', '-D'] }],
+  ['sudo', { values: SUDO_VALUES }],
   ['doas', { values: ['-u', '-C'] }],
   ['nice', { values: ['-n'] }],
   ['stdbuf', { values: ['-i', '-o', '-e'] }],
   ['caffeinate', { values: ['-t', '-w'] }],
-  ['xargs', { values: ['-I', '-L', '-n', '-P', '-s', '-d', '-E', '-a'] }],
+  ['xargs', { values: '-I -J -L -n -P -R -S -s -d -E -a'.split(' ') }],
   ['timeout', { values: ['-s', '-k', '--signal', '--kill-after'], positional: true }],
 ]);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+const SHELL_VALUE_OPTIONS = new Set(['-o', '+o', '-O', '+O', '--rcfile', '--init-file']);
 const PACKAGE_MANAGERS = new Set(['pnpm', 'npm', 'yarn', 'bun']);
 const PM_VALUE_OPTIONS = new Set(['--filter', '-F', '-C', '--dir', '--prefix', '--workspace', '-w']);
 const PM_RUNNERS = new Set(['exec', 'dlx', 'x']);
@@ -38,6 +42,26 @@ function skipOptions(words, i, values) {
   return j;
 }
 
+// `env -S 'cmd args'` (also -Scmd, --split-string=cmd) runs its string as a command line.
+function envSplitString(words, i, out) {
+  for (let j = i + 1; j < words.length && words[j].startsWith('-'); j += 1) {
+    const word = words[j];
+    if (word === '-S' || word === '--split-string') {
+      out.push(...analyzeCommand(words[j + 1] ?? ''));
+      return true;
+    }
+    const fused = /^(?:-S|--split-string=)(.+)$/su.exec(word);
+    if (fused) {
+      out.push(...analyzeCommand(fused[1]));
+      return true;
+    }
+  }
+  return false;
+}
+
+// `command -v NAME` / `command -V NAME` only look a name up.
+const isLookup = (words, i) => basename(words[i]) === 'command' && /^-[a-zA-Z]*[vV]/u.test(words[i + 1] ?? '');
+
 function skipWrapper(words, i, wrapper) {
   let j = skipOptions(words, i + 1, wrapper.values);
   while (j < words.length && ASSIGNMENT.test(words[j])) j += 1;
@@ -45,12 +69,22 @@ function skipWrapper(words, i, wrapper) {
 }
 
 function shellScript(words, i, out) {
-  for (let j = i + 1; j < words.length && words[j].startsWith('-'); j += 1) {
-    if (/^-[A-Za-z]+$/u.test(words[j]) && words[j].includes('c') && j + 1 < words.length) {
-      out.push(...analyzeCommand(words[j + 1]));
+  let j = i + 1;
+  while (j < words.length && /^[-+]/u.test(words[j])) {
+    const word = words[j];
+    if (/^-[A-Za-z]+$/u.test(word) && word.includes('c')) {
+      if (j + 1 < words.length) out.push(...analyzeCommand(words[j + 1]));
       return;
     }
+    j += SHELL_VALUE_OPTIONS.has(word) ? 2 : 1;
   }
+}
+
+function filterOf(words, j) {
+  const fused = /^--filter=(.*)$/su.exec(words[j]);
+  if (fused) return { filter: fused[1], width: 1 };
+  if (words[j] === '--filter' || words[j] === '-F') return { filter: words[j + 1] ?? '', width: 2 };
+  return { filter: null, width: PM_VALUE_OPTIONS.has(words[j]) ? 2 : 1 };
 }
 
 // pnpm / npm / yarn / bun: returns either a package script or the next program index.
@@ -58,12 +92,9 @@ function packageManager(words, i, base) {
   let j = i + 1;
   const filters = [];
   while (j < words.length && words[j].startsWith('-')) {
-    if (PM_VALUE_OPTIONS.has(words[j])) {
-      if (words[j] === '--filter' || words[j] === '-F') filters.push(words[j + 1] ?? '');
-      j += 2;
-    } else {
-      j += 1;
-    }
+    const { filter, width } = filterOf(words, j);
+    if (filter !== null) filters.push(filter);
+    j += width;
   }
   const sub = words[j];
   if (sub === undefined) return { invocation: { program: base, args: [] } };
@@ -86,6 +117,8 @@ function analyzeWord(words, i, out) {
   const word = words[i];
   const base = basename(word);
   if (ASSIGNMENT.test(word) || KEYWORDS.has(word)) return i + 1;
+  if (isLookup(words, i)) return -1;
+  if (base === 'env' && envSplitString(words, i, out)) return -1;
   if (WRAPPERS.has(base)) return skipWrapper(words, i, WRAPPERS.get(base));
   if (base === 'eval') {
     out.push(...analyzeCommand(words.slice(i + 1).join(' ')));

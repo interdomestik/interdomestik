@@ -29,10 +29,13 @@ export function decide(lists, rawInput) {
   } catch {
     return { code: REFUSED, message: 'Hook input is not JSON, so the command was refused.' };
   }
-  if (input?.tool_name !== 'Bash') return { code: 0 };
+  if (typeof input?.tool_name !== 'string') {
+    return { code: REFUSED, message: 'Hook input names no tool, so the call was refused.' };
+  }
+  if (input.tool_name !== 'Bash') return { code: 0 };
   const command = input.tool_input?.command;
-  if (typeof command !== 'string') {
-    return { code: REFUSED, message: 'Hook input has no command string, so it was refused.' };
+  if (typeof command !== 'string' || command.trim() === '') {
+    return { code: REFUSED, message: 'Hook input has no command, so it was refused.' };
   }
   let invocations;
   try {
