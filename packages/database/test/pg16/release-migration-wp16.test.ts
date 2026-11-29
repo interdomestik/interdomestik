@@ -106,7 +106,16 @@ test('PG16 owner expand runs the WP-16.1 checkpoint and retains rollback evidenc
     await t.test('forward target retains the ACL on both sides of 0111', async t => {
       await withReleaseDatabase(
         'interdomestik_admin_config_wp16_forward',
-        { t, dir: folder, registry: policy, prepare: runner => stageJournal(runner, 'legacy') },
+        {
+          t,
+          dir: folder,
+          registry: policy,
+          prepare: async runner => {
+            await stageJournal(runner, 'legacy');
+            // This historical comparison verifies the existing grant is preserved at 0111.
+            await runner`grant update ("updatedAt") on public.claim to ${runner(sponsorRuntimeRole)}`;
+          },
+        },
         async (client, fixture) => {
           const { manifest, records, before, after, trailing } = await expandWithTrailing(fixture);
           assert.equal(manifest.plan.beforeCount, trailing);

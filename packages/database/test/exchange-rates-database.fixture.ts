@@ -30,27 +30,16 @@ async function withRuntimeLogin(
   run: (username: string, password: string) => Promise<void>
 ) {
   const role = quoteIdentifier(runtimeRole);
-  const [existing] = await admin`select 1 from pg_roles where rolname = ${runtimeRole}`;
-  if (!existing) await admin.unsafe(`create role ${role} nologin nosuperuser nobypassrls`);
+  const password = randomUUID();
+  await admin.unsafe(
+    `create role ${role} login noinherit nosuperuser nobypassrls password ${quoteSqlLiteral(password)}`
+  );
 
   try {
-    const username = `wp07_rates_${randomUUID().replaceAll('-', '')}`;
-    const login = quoteIdentifier(username);
-    const password = randomUUID();
-    await admin.begin(async tx => {
-      await tx.unsafe(`create role ${login} login noinherit password ${quoteSqlLiteral(password)}`);
-      await tx.unsafe(`grant ${role} to ${login}`);
-    });
-    try {
-      await run(username, password);
-    } finally {
-      await admin.unsafe(`drop role ${login}`);
-    }
+    await run(runtimeRole, password);
   } finally {
-    if (!existing) {
-      await admin.unsafe(`drop owned by ${role}`);
-      await admin.unsafe(`drop role ${role}`);
-    }
+    await admin.unsafe(`drop owned by ${role}`);
+    await admin.unsafe(`drop role ${role}`);
   }
 }
 
@@ -122,7 +111,7 @@ export async function withPaymentPortDatabase(
       rlsUrl.username = username;
       rlsUrl.password = password;
       process.env.DATABASE_URL_RLS = rlsUrl.toString();
-      process.env.DB_RLS_ROLE = runtimeRole;
+      delete process.env.DB_RLS_ROLE;
       const previousEnv = {
         DATABASE_URL: process.env.DATABASE_URL,
         DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS,

@@ -22,6 +22,7 @@ const hoisted = vi.hoisted(() => {
     subscriptions: {
       id: 'subscriptions.id',
       tenantId: 'subscriptions.tenant_id',
+      userId: 'subscriptions.user_id',
       status: 'subscriptions.status',
       providerSubscriptionId: 'subscriptions.provider_subscription_id',
       providerEventId: 'subscriptions.provider_event_id',
@@ -81,10 +82,19 @@ const hoisted = vi.hoisted(() => {
       }),
       update: () => ({
         set: (values: Partial<StoredRow>) => ({
-          where: () => ({
+          where: (condition: unknown) => ({
             returning: async () => {
-              staged.row = { ...store.row!, ...values };
-              return [{ id: store.row!.id }];
+              const row = store.row;
+              if (
+                !row ||
+                Object.entries(tables.subscriptions).some(([key, column]) => {
+                  const value = findRight(condition, column);
+                  return value !== undefined && row[key as keyof StoredRow] !== value;
+                })
+              )
+                return [];
+              staged.row = { ...row, ...values };
+              return [{ id: row.id }];
             },
           }),
         }),
@@ -133,7 +143,7 @@ vi.mock('@interdomestik/database', () => ({
 }));
 vi.mock('../../subscription', () => ({ findPaddleSubscriptionInTenant: vi.fn() }));
 
-import { PaddleEventOrderingError } from '../errors';
+import { PaddleEventOrderingError, RetryablePaddleWebhookError } from '../errors';
 import { upsertSubscription } from './subscription-upsert';
 
 const tenantKsAuthority = mintTestTenantAuthority('tenant_ks');
@@ -171,6 +181,29 @@ beforeEach(() => {
 });
 
 describe('upsertSubscription provider event order', () => {
+  it.each(['lost row', 'changed owner', 'changed tenant'] as const)(
+    'a final upsert refuses a %s before recording an event',
+    async failure => {
+      if (failure === 'lost row') hoisted.store.row = null;
+      else
+        Object.assign(
+          hoisted.store.row!,
+          failure === 'changed owner' ? { userId: 'other-user' } : { tenantId: 'other-tenant' }
+        );
+      await expect(
+        upsertSubscription({
+          existingSub: { id: 'sub_1', status: 'active', tenantId: 'tenant_ks', userId: 'user_1' },
+          mappedStatus: 'canceled',
+          planState: { planId: 'standard', planKey: null },
+          sub: { id: 'sub_1', status: 'canceled' },
+          authority: tenantKsAuthority,
+          userId: 'user_1',
+        })
+      ).rejects.toThrow(RetryablePaddleWebhookError);
+      expect(hoisted.store.events).toEqual([]);
+    }
+  );
+
   it('ignores an older event received after a newer verified snapshot', async () => {
     await expect(lifecycleEvent('canceled', T2, 'evt_newer')).resolves.toEqual({
       subscriptionId: 'sub_1',

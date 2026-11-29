@@ -194,21 +194,21 @@ export const PINNED_ADAPTERS = Object.freeze({
   'packages/database/test/pg16/journal-migrator.ts':
     '2fca263a0d67cf0b779f76ed6679c71f32ea5cace4e31c6611f4633b995d5ad4',
   'packages/database/test/pg16/wp16-1-runtime-grants-access.ts':
-    '059252a08e8a8f6fcde0eb4d97e01dbb7d56fdfae316763e246746d7b2064333',
+    '25940bc8290a3db56d439bea73a82264758b40035f5a57d1126a5d1fe2e14c9c',
   'packages/database/test/pg16/wp16-1-runtime-grants-rollback.ts':
-    '6258d2d74249ef7d2ded720aed02a4d00b4d5cf5f29721f67b3cd53726b4a2ce',
+    '854f4bd7fe285d119b1b4fa7de41d98356053b73809f5941d7a0355a5ed30deb',
 });
 // The WP-16.1 role fixture accepts the dedicated PG16 release endpoint through the same guard.
 const PINNED_GUARDED = Object.freeze({
   'packages/database/test/pg16/wp16-1-runtime-grants-opt-out.ts':
-    '0696b586fb32ff7921edce55a8c8924e3129c78b4070aa0f48e3b5101bd038b0',
+    'def536f99940919683e3996d89be2fda35fd9a67949fd2ce6e314d2ff0787f9b',
   'packages/database/test/pg16/wp16-1-runtime-grants.test-support.ts':
-    '8c4beff8123e1c8b80ace10eeb3492c6285bd08a8731ac17b15cfda75ff54c2c',
+    'b4085603dd244e073d4d43586b1c1437c70f8afdca5b534274dbcb80e964f6c4',
 });
 // The release entry point applies journaled migrations through admin connection preflight.
 const PINNED_RELEASE_MIGRATIONS = Object.freeze({
   'scripts/ci/migration-phase/run.mjs':
-    '8de6b27f4166911ee20ba72c372445b721cf6ec88468c0bfc750c1ff1f480852',
+    'b8834310d86d91aa8d676abe68c0006687336da16ee09753bc6c7da07a68ab29',
 });
 
 const pinnedCheck = (pins, what) => (entry, source) => {
