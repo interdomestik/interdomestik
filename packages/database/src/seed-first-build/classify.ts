@@ -51,7 +51,7 @@ export async function readPinnedRows(
   const validTime = timestamps.map(
     time => sql`isfinite(${time}) and ${time} <= transaction_timestamp()`
   );
-  return tx.execute<{
+  return await tx.execute<{
     projection: unknown;
     times: (string | null)[];
     ids: (string | null)[];

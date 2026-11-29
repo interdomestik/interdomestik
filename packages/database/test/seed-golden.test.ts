@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import childProcess, { execFileSync, spawnSync } from 'node:child_process';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import test from 'node:test';
 import { sql } from 'drizzle-orm';
 import type { SeedTransaction } from '../src/seed-first-build';
@@ -200,38 +197,51 @@ test('wire scanner sees the SELECT and DELETE after comments containing unmatche
   }
 });
 
-test('Git output is isolated, validated and timed out on real subprocess streams', () => {
-  const marker = 'B2_PRIVATE_MARKER';
-  const path = mkdtempSync(join(tmpdir(), 'seed-git-output-'));
-  try {
-    for (const [script, expected] of [
-      [`echo ${marker} >&2; exit 1`, 'null'],
-      [`echo ${marker}`, 'null'],
-      ['echo 123abcd', '123abcd'],
-      ['exec /bin/sleep 7', 'null'],
-    ]) {
-      writeFileSync(join(path, 'git'), '#!/bin/sh\n' + script + '\n', { mode: 0o700 });
-      const result = spawnSync(
-        process.execPath,
-        [
-          '--import',
-          'tsx',
-          '--eval',
-          'import("./src/seed.ts").then(({default: cjs, ...esm}) => console.log((cjs ?? esm).getGitSha()))',
-        ],
-        {
-          cwd: new URL('..', import.meta.url),
-          env: { PATH: path },
-          encoding: 'utf8',
-          timeout: 10_000,
-        }
-      );
-      assert.equal(result.status, 0);
-      assert.equal(result.stderr, '');
-      assert.equal(result.stdout.trim(), expected);
+test('Git receipt uses the checkout revision with an empty caller PATH', () => {
+  const cwd = new URL('..', import.meta.url);
+  const expected = execFileSync('/usr/bin/git', ['rev-parse', '--short', 'HEAD'], {
+    cwd,
+    encoding: 'utf8',
+  }).trim();
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--eval',
+      'import("./src/seed.ts").then(({default: cjs, ...esm}) => console.log((cjs ?? esm).getGitSha()))',
+    ],
+    {
+      cwd,
+      env: { PATH: '', NODE_ENV: 'test' },
+      encoding: 'utf8',
+      timeout: 10_000,
     }
+  );
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  assert.equal(result.stdout.trim(), expected);
+});
+
+test('Git receipt rejects malformed output and keeps subprocess diagnostics private', async t => {
+  const { getGitSha } = await import('../src/seed-first-build');
+  const execGit = t.mock.method(childProcess, 'execFileSync', () => 'malformed\n');
+  syncBuiltinESMExports();
+  try {
+    assert.equal(getGitSha(), null);
+    const [file, args, options] = execGit.mock.calls[0].arguments;
+    assert.equal(file, '/usr/bin/git');
+    assert.deepEqual(args, ['rev-parse', '--short', 'HEAD']);
+    assert.deepEqual(options?.stdio, ['ignore', 'pipe', 'ignore']);
+    assert.equal(options?.timeout, 5_000);
+    assert.equal(options?.killSignal, 'SIGKILL');
+    execGit.mock.mockImplementation(() => {
+      throw new Error('Git timed out');
+    });
+    assert.equal(getGitSha(), null);
   } finally {
-    rmSync(path, { recursive: true });
+    execGit.mock.restore();
+    syncBuiltinESMExports();
   }
 });
 

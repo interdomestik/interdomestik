@@ -65,7 +65,7 @@ async function writerSeesAllRows(tx: SeedTransaction) {
 }
 
 export async function readFirstBuildRelationInventory(tx: SeedTransaction) {
-  return tx.execute<{ relname: string; relkind: string }>(sql`
+  return await tx.execute<{ relname: string; relkind: string }>(sql`
     select relname, relkind from (${publicRelations}) r order by relname collate "C"
   `);
 }

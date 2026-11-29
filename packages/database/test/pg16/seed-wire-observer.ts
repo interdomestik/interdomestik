@@ -9,7 +9,7 @@ const DESTRUCTIVE = new Set(['delete', 'truncate']);
 function sqlTokens(query: string) {
   const tokens: string[] = [];
   const lexeme =
-    /--[^\r\n]*|\/\*|[eE]?'|"(?:[^"]|"")*"|\$(?:[a-zA-Z_][\w]*)?\$|[a-zA-Z_][\w$]*|[();]|\s+|./gy;
+    /--[^\r\n]*|\/\*|[eE]?'|"(?:[^"]|"")*"|\$(?:[a-zA-Z_][\w]*)?\$|[a-zA-Z_][\w$]*|[();]|\s+|./y;
   for (let next = lexeme.exec(query); next; next = lexeme.exec(query)) {
     const token = next[0];
     if (token.startsWith('--')) continue;
@@ -106,7 +106,7 @@ async function* frames(socket: Socket, startup = false): AsyncGenerator<WireFram
       const bytes = pending.subarray(0, length);
       pending = pending.subarray(length);
       yield {
-        type: startup ? undefined : String.fromCharCode(bytes[0]),
+        type: startup ? undefined : String.fromCodePoint(bytes[0]),
         bytes,
         body: bytes.subarray(offset + 4),
       };
