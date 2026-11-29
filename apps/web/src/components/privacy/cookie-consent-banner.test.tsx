@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { COOKIE_CONSENT_STORAGE_KEY } from '@/lib/cookie-consent';
+import { COOKIE_CONSENT_COOKIE_NAME, COOKIE_CONSENT_STORAGE_KEY } from '@/lib/cookie-consent';
 import { CookieConsentBanner } from './cookie-consent-banner';
 
 vi.mock('next-intl', () => ({
@@ -26,6 +28,8 @@ describe('CookieConsentBanner', () => {
 
   afterEach(() => {
     localStorage.clear();
+    document.cookie = `${COOKIE_CONSENT_COOKIE_NAME}=; Max-Age=0; Path=/`;
+    vi.restoreAllMocks();
   });
 
   it('renders when no consent has been stored', async () => {
@@ -53,5 +57,64 @@ describe('CookieConsentBanner', () => {
 
     expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBe('accepted');
     expect(screen.queryByTestId('cookie-consent-banner')).not.toBeInTheDocument();
+  });
+
+  it('tracks the open banner height and removes it when the banner closes', async () => {
+    const user = userEvent.setup();
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(180);
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    let resize = () => {};
+    vi.spyOn(globalThis, 'ResizeObserver').mockImplementation(
+      class {
+        observe = observe;
+        unobserve = vi.fn();
+        disconnect = disconnect;
+
+        constructor(callback: ResizeObserverCallback) {
+          resize = () => callback([], this);
+        }
+      }
+    );
+    const rootStyle = document.documentElement.style;
+    render(<CookieConsentBanner />);
+
+    const banner = await screen.findByTestId('cookie-consent-banner');
+    expect(rootStyle.getPropertyValue('--consent-banner-height')).toBe('180px');
+    expect(observe).toHaveBeenCalledWith(banner, { box: 'border-box' });
+
+    height.mockReturnValue(224);
+    act(resize);
+    expect(rootStyle.getPropertyValue('--consent-banner-height')).toBe('224px');
+
+    await user.click(screen.getByRole('button', { name: 'Necessary Only' }));
+    expect(screen.queryByTestId('cookie-consent-banner')).not.toBeInTheDocument();
+    expect(rootStyle.getPropertyValue('--consent-banner-height')).toBe('');
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('applies the same clearance to document padding and scroll padding while open', async () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(resolve(__dirname, 'cookie-consent-banner.css'), 'utf8');
+    document.head.append(style);
+
+    try {
+      const { unmount } = render(<CookieConsentBanner />);
+      await screen.findByTestId('cookie-consent-banner');
+
+      const rootStyle = getComputedStyle(document.documentElement);
+      expect(rootStyle.getPropertyValue('scroll-padding-bottom')).toBe(
+        'var(--consent-banner-clearance)'
+      );
+      expect(getComputedStyle(document.body).paddingBottom).toBe('var(--consent-banner-clearance)');
+
+      unmount();
+      expect(
+        getComputedStyle(document.documentElement).getPropertyValue('scroll-padding-bottom')
+      ).toBe('');
+      expect(getComputedStyle(document.body).paddingBottom).toBe('');
+    } finally {
+      style.remove();
+    }
   });
 });

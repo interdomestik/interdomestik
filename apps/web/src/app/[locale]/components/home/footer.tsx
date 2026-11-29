@@ -13,17 +13,17 @@ export function Footer() {
     <footer className="border-t border-border bg-[hsl(var(--surface))] font-sans text-sm">
       <ul className="container mx-auto flex list-disc flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 py-2 marker:text-transparent">
         <li>
-          <Link href="/legal/privacy" className={linkClassName}>
+          <Link href="/legal/privacy" prefetch={false} className={linkClassName}>
             {t('privacy')}
           </Link>
         </li>
         <li>
-          <Link href="/legal/terms" className={linkClassName}>
+          <Link href="/legal/terms" prefetch={false} className={linkClassName}>
             {t('terms')}
           </Link>
         </li>
         <li>
-          <Link href="/legal/cookies" className={linkClassName}>
+          <Link href="/legal/cookies" prefetch={false} className={linkClassName}>
             {t('cookies')}
           </Link>
         </li>

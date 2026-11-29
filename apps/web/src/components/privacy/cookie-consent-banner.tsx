@@ -3,12 +3,34 @@
 import { setCookieConsent, useCookieConsent } from '@/lib/cookie-consent';
 import { Button } from '@interdomestik/ui/components/button';
 import { useTranslations } from 'next-intl';
+import { useLayoutEffect, useRef } from 'react';
+import './cookie-consent-banner.css';
 
 export function CookieConsentBanner() {
   const t = useTranslations('common.cookie_consent');
   const { consent, ready } = useCookieConsent();
+  const bannerRef = useRef<HTMLElement>(null);
+  const visible = ready && !consent;
 
-  if (!ready || consent) return null;
+  useLayoutEffect(() => {
+    const banner = bannerRef.current;
+    if (!visible || !banner) return;
+
+    const rootStyle = document.documentElement.style;
+    const updateHeight = () => {
+      rootStyle.setProperty('--consent-banner-height', `${banner.offsetHeight}px`);
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(banner, { box: 'border-box' });
+
+    return () => {
+      observer.disconnect();
+      rootStyle.removeProperty('--consent-banner-height');
+    };
+  }, [visible]);
+
+  if (!visible) return null;
 
   const handleDecision = (value: 'accepted' | 'necessary') => {
     setCookieConsent(value);
@@ -16,8 +38,9 @@ export function CookieConsentBanner() {
 
   return (
     <section
+      ref={bannerRef}
       data-testid="cookie-consent-banner"
-      className="fixed bottom-4 left-4 right-4 z-50 rounded-xl border border-border bg-background/95 p-4 shadow-lg backdrop-blur sm:left-auto sm:max-w-xl"
+      className="cookie-consent-banner fixed left-4 right-4 z-50 rounded-xl border border-border bg-background/95 p-4 shadow-lg backdrop-blur sm:left-auto sm:max-w-xl"
       aria-live="polite"
     >
       <h2 className="text-base font-semibold text-foreground">{t('title')}</h2>
