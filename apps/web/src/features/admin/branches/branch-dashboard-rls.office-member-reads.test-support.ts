@@ -4,6 +4,7 @@ import { resolveAdminTenantAuthority } from '@/app/[locale]/admin/users/[id]/ten
 import { forEachInOrder } from '@/lib/in-order';
 import { getAgentMembersList } from '@interdomestik/domain-agent';
 import { getUsersCore } from '@interdomestik/domain-users/admin/get-users';
+import { ROLES } from '@interdomestik/shared-auth';
 import { expect } from 'vitest';
 import { officeActor, type OfficeTenant } from './branch-dashboard-rls.office-fixture';
 
@@ -16,35 +17,40 @@ export async function assertOfficeAdminMemberReads(
   const foreignMember = officeActor(foreign, 'member').id;
   const expectedMembers = [ownMember, home.peerMember, home.inactiveMember, home.siblingMember];
 
-  await forEachInOrder(['admin', 'tenant_admin', 'super_admin'] as const, async role => {
-    const actor = officeActor(home, role);
-    const args = { session: actor.session, authority: actor.authority };
-    const rows = await getUsersCore({ ...args, filters: { role: 'member' } });
-    expect(rows).toHaveLength(expectedMembers.length);
-    expect(rows.map(row => row.id)).toEqual(expect.arrayContaining(expectedMembers));
-    await expect(getUsersCore({ ...args, filters: { search: foreignMember } })).resolves.toEqual(
-      []
-    );
+  await forEachInOrder(
+    [ROLES.admin, ROLES.tenant_admin, ROLES.super_admin] as const,
+    async role => {
+      const actor = officeActor(home, role);
+      const args = { session: actor.session, authority: actor.authority };
+      const rows = await getUsersCore({ ...args, filters: { role: 'member' } });
+      expect(rows).toHaveLength(expectedMembers.length);
+      expect(rows.map(row => row.id)).toEqual(expect.arrayContaining(expectedMembers));
+      await expect(getUsersCore({ ...args, filters: { search: foreignMember } })).resolves.toEqual(
+        []
+      );
 
-    const profile = { authority: actor.authority, actor, recentClaimsLimit: 5 };
-    await expect(getAdminUserProfileCore({ ...profile, userId: ownMember })).resolves.toMatchObject(
-      {
+      const profile = { authority: actor.authority, actor, recentClaimsLimit: 5 };
+      await expect(
+        getAdminUserProfileCore({ ...profile, userId: ownMember })
+      ).resolves.toMatchObject({
         kind: 'ok',
         member: { id: ownMember, tenantId: home.tenantId },
-      }
-    );
-    await expect(getAdminUserProfileCore({ ...profile, userId: foreignMember })).resolves.toEqual({
-      kind: 'not_found',
-    });
-  });
+      });
+      await expect(getAdminUserProfileCore({ ...profile, userId: foreignMember })).resolves.toEqual(
+        {
+          kind: 'not_found',
+        }
+      );
+    }
+  );
 
   const deniedListRoles = [
-    'branch_manager',
-    'staff',
-    'agent',
-    'member',
-    'auditor',
-    'global_support',
+    ROLES.branch_manager,
+    ROLES.staff,
+    ROLES.agent,
+    ROLES.member,
+    ROLES.auditor,
+    ROLES.global_support,
   ] as const;
   await forEachInOrder(deniedListRoles, async role => {
     const actor = officeActor(home, role);
