@@ -2,7 +2,12 @@
 module.exports = {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   presets: [require('@interdomestik/ui/tailwind-preset')],
-  content: ['./src/**/*.{ts,tsx}', '../../packages/ui/src/**/*.{ts,tsx}'],
+  content: [
+    './src/**/*.{ts,tsx}',
+    '../../packages/ui/src/**/*.{ts,tsx}',
+    '!./src/**/*.{test,spec,stories}.{ts,tsx}',
+    '!../../packages/ui/src/**/*.{test,spec,stories}.{ts,tsx}',
+  ],
   theme: {
     extend: {
       colors: {
