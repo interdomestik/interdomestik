@@ -68,6 +68,23 @@ test('the integrated SQL and inventory describe the same complete runtime grants
   assert.deepEqual(created, new Set(runtimeGrantRelations.keys()));
 });
 
+test('P0001 changes only the database-local key predicate in the provisioner', () => {
+  const functionBody = (sql: string) =>
+    sql.match(
+      /CREATE OR REPLACE FUNCTION public\.interdomestik_apply_runtime_grants\(target name\)[\s\S]*?\$runtime_grants\$;/u
+    )?.[0];
+  const previous = functionBody(migration('0116_wp15_runtime_grants'));
+  const p0001 = migration('0117_p0001_platform_jwt_exp');
+  const replacement = functionBody(p0001);
+  assert.ok(previous && replacement);
+  assertTransactionalMigration(p0001);
+  const exception = `
+      AND NOT (s.setdatabase = database_row.oid
+        AND split_part(entry.setting, '=', 1) COLLATE pg_catalog."C" = 'app.settings.jwt_exp')`;
+  assert.ok(replacement.includes(exception));
+  assert.equal(replacement.replace(exception, ''), previous);
+});
+
 test('runtime relation FORCE RLS expectations match the journal', () => {
   const sql = migration('0116_wp15_runtime_grants');
   const list = sql.match(/forced_rls_relations constant text\[\] := ARRAY\[([^\]]+)\]/u);

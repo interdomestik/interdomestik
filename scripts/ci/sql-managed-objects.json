@@ -423,8 +423,8 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "4aabc28fcd393a698b3fe945d9603f07",
-      "migration": "0116_wp15_runtime_grants"
+      "value": "3bd79276ea50ae4dd79df0112c112d36",
+      "migration": "0117_p0001_platform_jwt_exp"
     },
     {
       "key": "function [\"public\",\"legal_acceptance_reject_mutation()\"]",

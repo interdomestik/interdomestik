@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import {
   expandWithRuntimeGrants,
@@ -11,7 +13,9 @@ import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
 import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { runSequentially } from '../in-order';
+import { assertRuntimeAcl } from '../runtime-grants.manifest';
 import type { Fixture } from './release-foreign-owner.fixture';
+import { assertLedger, assertRefusal } from './release-migration-fixture';
 
 export const tag = '0116_wp15_runtime_grants';
 export const nextTag = '0117_test_runtime_grants_recovery';
@@ -139,4 +143,49 @@ export async function proveTwoGrantBoundaries(fixture: Fixture) {
       assert.equal(transactions.size, 1);
     });
   });
+}
+
+export async function proveP0001GrantBoundary(
+  fixture: Fixture,
+  previousPins: RuntimeGrantsPins[string],
+  p0001Pins: RuntimeGrantsPins[string]
+) {
+  const p0001 = '0117_p0001_platform_jwt_exp';
+  assert.equal(fixture.journal.entries[117].tag, p0001);
+  const configure = (pins: RuntimeGrantsPins) => {
+    writeFileSync(
+      fixture.files('config.json'),
+      JSON.stringify({ ...fixture.config, runtimeGrantsAclSha256: pins })
+    );
+  };
+  const rejectedPins: RuntimeGrantsPins[] = [
+    { [tag]: previousPins },
+    { [tag]: previousPins, [p0001]: { ...p0001Pins, final: 'f'.repeat(64) } },
+  ];
+  await runSequentially(rejectedPins, async denied => {
+    configure(denied);
+    assertRefusal(await fixture.run('expand'), 'RUNTIME_GRANTS_ACL_PIN_MISMATCH');
+    await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
+  });
+  configure({ [tag]: previousPins, [p0001]: p0001Pins });
+  const result = await fixture.run('expand');
+  assert.equal(result.code, 0, result.stderr);
+  const { plan, status, sponsorEvidence } = JSON.parse(result.stdout);
+  assert.equal(status, 'expanded');
+  assert.equal(plan.expandCount, 118);
+  const events = readFileSync(join(fixture.config.attemptDirectory, sponsorEvidence.file), 'utf8')
+    .trimEnd()
+    .split('\n')
+    .map(line => JSON.parse(line))
+    .filter(event => event.tag === p0001);
+  assert.deepEqual(
+    events.map(event => [event.type, event.evidence.target.ledger.length]),
+    [
+      ['runtime-grants-baseline', 117],
+      ['runtime-grants-final', 118],
+    ]
+  );
+  assert.equal(events[0].transactionId, events[1].transactionId);
+  assertRuntimeAcl(events[1].evidence.acl, sponsorRuntimeRole);
+  await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 118));
 }

@@ -18,9 +18,10 @@ import {
 } from './release-foreign-owner-cluster.fixture';
 import { assertCatalog, candidate, type Fixture } from './release-foreign-owner.fixture';
 import { assertLedger, assertRefusal } from './release-migration-fixture';
-import { folder, policy } from './release-migration-journal.fixture';
+import { policy } from './release-migration-journal.fixture';
 import {
   nextTag,
+  proveP0001GrantBoundary,
   proveTwoGrantBoundaries,
   RollbackAclProbe,
   tag,
@@ -44,7 +45,8 @@ async function throughRateCheckContract(fixture: Fixture) {
 
 async function probePins(
   fixture: Fixture,
-  verifyRoutinePin?: (tx: ScratchTransaction) => Promise<unknown>
+  verifyRoutinePin?: (tx: ScratchTransaction) => Promise<unknown>,
+  index = 116
 ) {
   return fixture.withOwner(async owner => {
     let pins: { baseline: string; final: string } | undefined;
@@ -52,7 +54,7 @@ async function probePins(
       owner.begin(async tx => {
         await tx`set local search_path = public, pg_temp`;
         for (const statement of fixture.journal.migrations
-          .slice(throughContract, 116)
+          .slice(throughContract, index)
           .flatMap(item => item.sql))
           await tx.unsafe(statement);
         await tx`set local search_path = pg_catalog, pg_temp`;
@@ -81,7 +83,7 @@ async function probePins(
         };
         const baseline = await probe();
         await tx`set local search_path = public, pg_temp`;
-        for (const statement of fixture.journal.migrations[116].sql) await tx.unsafe(statement);
+        for (const statement of fixture.journal.migrations[index].sql) await tx.unsafe(statement);
         await tx`set local search_path = pg_catalog, pg_temp`;
         pins = { baseline, final: await probe() };
         throw new RollbackAclProbe();
@@ -151,7 +153,7 @@ test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs com
     await withCapabilityDatabase(
       {
         t,
-        dir: folder,
+        dir: candidate(t, 116).dir,
       },
       async (client, fixture) => {
         const runtimeUrl = await prepareRuntimeLogin(client, fixture);
@@ -263,5 +265,19 @@ test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs com
         await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 117));
       }
     );
+  });
+});
+
+test('PG16 CLI requires the separate P0001 ACL pins and admits the exact replacement', async t => {
+  await withForeignOwnerCluster(async () => {
+    await withCapabilityDatabase({ t, dir: candidate(t, 117).dir }, async (client, fixture) => {
+      await prepareRuntimeLogin(client, fixture);
+      await throughRateCheckContract(fixture);
+      await proveP0001GrantBoundary(
+        fixture,
+        await probePins(fixture),
+        await probePins(fixture, undefined, 117)
+      );
+    });
   });
 });

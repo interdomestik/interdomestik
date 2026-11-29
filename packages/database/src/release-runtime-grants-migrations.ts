@@ -3,6 +3,7 @@ import { readReleaseJournal as readJournal, sha256 } from './release-migration-j
 // Every migration that replaces and reapplies the complete grant list has its own ACL boundary.
 export const runtimeGrantsMigrationTags: readonly string[] = Object.freeze([
   '0116_wp15_runtime_grants',
+  '0117_p0001_platform_jwt_exp',
 ]);
 
 export const unregisteredRuntimeGrantsBoundary = 'RUNTIME_GRANTS_BOUNDARY_UNREGISTERED';
