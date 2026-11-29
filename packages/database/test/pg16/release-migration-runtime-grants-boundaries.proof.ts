@@ -162,11 +162,11 @@ export async function proveP0001GrantBoundary(
     { [tag]: previousPins },
     { [tag]: previousPins, [p0001]: { ...p0001Pins, final: 'f'.repeat(64) } },
   ];
-  for (const denied of rejectedPins) {
+  await runSequentially(rejectedPins, async denied => {
     configure(denied);
     assertRefusal(await fixture.run('expand'), 'RUNTIME_GRANTS_ACL_PIN_MISMATCH');
     await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
-  }
+  });
   configure({ [tag]: previousPins, [p0001]: p0001Pins });
   const result = await fixture.run('expand');
   assert.equal(result.code, 0, result.stderr);
