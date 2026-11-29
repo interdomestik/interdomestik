@@ -102,7 +102,7 @@ export function HeroSection({
             </p>
             <h1
               id="public-entry-title"
-              className="mt-8 max-w-[11ch] text-balance font-serif text-5xl font-semibold leading-[0.98] tracking-[-0.035em] text-[#001A33] sm:text-6xl lg:text-7xl xl:text-[5.25rem]"
+              className="mt-8 max-w-[11ch] text-balance font-display text-5xl font-semibold leading-[0.98] tracking-[-0.015em] text-[#001A33] sm:text-6xl lg:text-7xl xl:text-[5.25rem]"
             >
               {t('title')}
             </h1>
