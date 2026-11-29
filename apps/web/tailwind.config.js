@@ -5,8 +5,8 @@ module.exports = {
   content: [
     './src/**/*.{ts,tsx}',
     '../../packages/ui/src/**/*.{ts,tsx}',
-    '!./src/**/*.{test,spec,stories}.{ts,tsx}',
-    '!../../packages/ui/src/**/*.{test,spec,stories}.{ts,tsx}',
+    '!./src/**/*.{test,spec}.{ts,tsx}',
+    '!../../packages/ui/src/**/*.{test,spec}.{ts,tsx}',
   ],
   theme: {
     extend: {

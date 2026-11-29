@@ -15,6 +15,9 @@ it('builds app utilities without unresolved template interpolation', async () =>
   });
 
   expect(css).toContain('.animate-wiggle');
+  expect(css).toContain(String.raw`.w-\[350px\]`);
+  expect(css).toContain(String.raw`.sm\:max-w-\[425px\]`);
+  expect(css).toContain('.grid-cols-4');
   expect(css.match(/^.*\$\{.*$/gm)).toBeNull();
 });
 
@@ -25,10 +28,13 @@ it.each([
     configPath: uiConfigPath,
     roots: ['./src', './app', './components', '../../packages/ui/src'],
   },
-])('excludes test and story files from $name content', ({ configPath, roots }) => {
+])('includes stories and excludes test files from $name content', ({ configPath, roots }) => {
   const { content } = resolveConfig(loadConfig(configPath));
 
   expect(content).toMatchObject({
-    files: expect.arrayContaining(roots.map(root => `!${root}/**/*.{test,spec,stories}.{ts,tsx}`)),
+    files: [
+      ...roots.map(root => `${root}/**/*.{ts,tsx}`),
+      ...roots.map(root => `!${root}/**/*.{test,spec}.{ts,tsx}`),
+    ],
   });
 });
