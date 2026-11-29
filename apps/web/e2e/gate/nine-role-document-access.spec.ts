@@ -15,7 +15,7 @@ import {
 } from './catalogue-delivery';
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
 import { requireSeededHost, signInAs } from './nine-role-actor';
-import { withMkOfficeDocument } from './office-mk-document.fixture';
+import { isLocalOfficeHttpUrl, withMkOfficeDocument } from './office-mk-document.fixture';
 import {
   DOCUMENT_KEYS,
   KS_DOCUMENT_CASES,
@@ -41,18 +41,22 @@ async function expectAllowedMetadata(
 ) {
   expect(metadata.status(), label).toBe(200);
   const body = (await metadata.json()) as { url?: unknown; name?: unknown; delivery?: unknown };
-  expect(body.name, label).toBe(document.name);
+  expect(body.name === document.name, `${label} has the expected document name`).toBe(true);
   if (catalogueDelivery() === 'authenticated-proxy') {
-    expect(body, label).toMatchObject({
-      url: `/api/documents/${encodeURIComponent(document.id)}/download`,
-      delivery: 'authenticated-proxy',
-    });
+    expect(body.url === `/api/documents/${encodeURIComponent(document.id)}/download`, label).toBe(
+      true
+    );
+    expect(body.delivery === 'authenticated-proxy', label).toBe(true);
     return;
   }
   // The signed URL is a live credential: booleans and numbers only, read outside Playwright.
   const signed = typeof body.url === 'string' && URL.canParse(body.url) ? new URL(body.url) : null;
   expect(body.delivery, `${label} delivery`).toBeUndefined();
-  expect(signed?.protocol === 'https:', `${label} signed URL is https`).toBe(true);
+  const isLocalConfiguredStorage = catalogueDelivery() === 'unavailable';
+  const transportAllowed = isLocalConfiguredStorage
+    ? signed !== null && isLocalOfficeHttpUrl(signed.href)
+    : signed?.protocol === 'https:';
+  expect(transportAllowed, `${label} signed URL uses the approved transport`).toBe(true);
   const signedPrefix = `/storage/v1/object/sign/${document.bucket}/`;
   expect(signed?.pathname.startsWith(signedPrefix), `${label} signed object path`).toBe(true);
   const stored = await readSignedObject(String(signed), `${label} signed URL bytes`);
@@ -84,8 +88,8 @@ async function expectDocumentAccess(
     expect(preview.headers()['content-disposition'], label).toContain('inline');
     const previewed = await preview.body();
     if (expectedBytes) {
-      expect(downloaded, label).toEqual(expectedBytes);
-      expect(previewed, label).toEqual(expectedBytes);
+      expect(downloaded.equals(expectedBytes), label).toBe(true);
+      expect(previewed.equals(expectedBytes), label).toBe(true);
     } else {
       expect(downloaded.byteLength, label).toBeGreaterThan(0);
       expect(previewed.byteLength, label).toBeGreaterThan(0);
@@ -93,17 +97,26 @@ async function expectDocumentAccess(
     return;
   }
   expect(DENIAL_STATUSES, `${label} metadata ${metadata.status()}`).toContain(metadata.status());
-  expect(await metadata.text(), label).not.toContain('/download');
+  const metadataText = await metadata.text();
+  expect(/https?:|\/download|\/storage\//i.test(metadataText), label).toBe(false);
+  const metadataBody = (await metadata.json().catch(() => null)) as { error?: unknown } | null;
+  const safeError =
+    metadataBody !== null &&
+    typeof metadataBody.error === 'string' &&
+    metadataBody.error.length <= 100 &&
+    !Object.hasOwn(metadataBody, 'url');
+  expect(safeError, label).toBe(true);
   expect(DENIAL_STATUSES, `${label} download ${download.status()}`).toContain(download.status());
   expect(DENIAL_STATUSES, `${label} preview ${preview.status()}`).toContain(preview.status());
-  for (const response of [metadata, download, preview]) {
-    expect(response.headers().location, label).toBeUndefined();
-    expect(response.headers()['content-disposition'], label).toBeUndefined();
-  }
+  expect(
+    [metadata, download, preview].every(
+      response => !response.headers().location && !response.headers()['content-disposition']
+    ),
+    label
+  ).toBe(true);
   if (expectedBytes) {
-    expect(await download.body(), label).not.toEqual(expectedBytes);
-    expect(await preview.body(), label).not.toEqual(expectedBytes);
-    expect(await metadata.json(), label).not.toHaveProperty('url');
+    expect((await download.body()).equals(expectedBytes), label).toBe(false);
+    expect((await preview.body()).equals(expectedBytes), label).toBe(false);
   }
 }
 
@@ -132,29 +145,35 @@ test.describe('nine-role document access matrix', () => {
   describeActors(isKsGateProject, KS_DOCUMENT_CASES);
   describeActors(isMkGateProject, MK_DOCUMENT_CASES);
 
-  test('MK assigned staff and an active agent can read evidence without opening foreign or unassigned access', async ({
-    page,
-  }, info) => {
-    requireSeededHost(info, isMkGateProject, 90_000);
-    test.skip(catalogueDelivery() === 'unavailable', LOCAL_CONFIGURED_STORAGE_SKIP);
-    requireUntracedSignedLane(info.project.use.trace);
-    await withMkOfficeDocument(
-      catalogueDelivery() === 'storage-signed',
-      async (document, bytes, deactivate) => {
-        await signInAs(page, info, 'MK_STAFF', '10.0.76.11');
-        await expectDocumentAccess(page.request, info, document, true, bytes);
-        await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
+  test.describe('isolated MK office evidence', () => {
+    // Metadata may carry an expiring storage credential. Keep it out of traces.
+    test.use({ trace: 'off' });
+    test('MK assigned staff and an active agent can read evidence without opening foreign or unassigned access', async ({
+      page,
+    }, info) => {
+      requireSeededHost(info, isMkGateProject, 90_000);
+      requireUntracedSignedLane(info.project.use.trace);
+      const { origin } = getProjectUrlInfo(info, null);
+      info.skip(!isLocalOfficeHttpUrl(origin), 'Hosted checks read only pre-provisioned fixtures');
+      await withMkOfficeDocument(
+        origin,
+        catalogueDelivery() !== 'authenticated-proxy',
+        async (document, bytes, deactivate) => {
+          await signInAs(page, info, 'MK_STAFF', '10.0.76.11');
+          await expectDocumentAccess(page.request, info, document, true, bytes);
+          await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
 
-        await signInAs(page, info, 'MK_STAFF_2', '10.0.76.12');
-        await expectDocumentAccess(page.request, info, document, false, bytes);
+          await signInAs(page, info, 'MK_STAFF_2', '10.0.76.12');
+          await expectDocumentAccess(page.request, info, document, false, bytes);
 
-        await signInAs(page, info, 'MK_AGENT', '10.0.76.13');
-        await expectDocumentAccess(page.request, info, document, true, bytes);
-        await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
-        await deactivate();
-        await expectDocumentAccess(page.request, info, document, false, bytes);
-      }
-    );
+          await signInAs(page, info, 'MK_AGENT', '10.0.76.13');
+          await expectDocumentAccess(page.request, info, document, true, bytes);
+          await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
+          await deactivate();
+          await expectDocumentAccess(page.request, info, document, false, bytes);
+        }
+      );
+    });
   });
 
   test('covers each of the nine runtime roles with a seeded actor', () => {
