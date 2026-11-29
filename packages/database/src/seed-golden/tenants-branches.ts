@@ -63,36 +63,47 @@ export function buildBranchesToSeed() {
   return [...buildExistingBranchesToSeed(), buildInactiveBranchToSeed()];
 }
 
-export async function seedTenants({ db, schema, sql }: SeedGoldenContext) {
+export function buildTenantsToSeed() {
+  return [
+    {
+      id: TENANTS.MK,
+      name: 'North Macedonia',
+      contact: { email: e2eEmail('support.mk') },
+      legalName: 'Interdomestik MK DOOEL',
+      code: 'MK',
+      countryCode: 'MK',
+    },
+    {
+      id: TENANTS.PILOT,
+      name: 'Pilot Macedonia',
+      contact: { email: e2eEmail('support.pilot') },
+      legalName: 'Interdomestik Pilot MK',
+      code: 'MK-PILOT',
+      countryCode: 'MK',
+    },
+    {
+      id: TENANTS.KS,
+      name: 'Kosovo',
+      contact: { email: e2eEmail('support.ks') },
+      legalName: 'Interdomestik KS LLC',
+      code: 'KS',
+      countryCode: 'XK',
+    },
+  ];
+}
+
+export async function seedTenants(context: SeedGoldenContext) {
+  await seedTenantFixtures(context, buildTenantsToSeed());
+}
+
+export async function seedTenantFixtures(
+  { db, schema, sql }: SeedGoldenContext,
+  rows: ReturnType<typeof buildTenantsToSeed>
+) {
   console.log('🏢 Seeding Tenants...');
   await db
     .insert(schema.tenants)
-    .values([
-      {
-        id: TENANTS.MK,
-        name: 'North Macedonia',
-        contact: { email: e2eEmail('support.mk') },
-        legalName: 'Interdomestik MK DOOEL',
-        code: 'MK',
-        countryCode: 'MK',
-      },
-      {
-        id: TENANTS.PILOT,
-        name: 'Pilot Macedonia',
-        contact: { email: e2eEmail('support.pilot') },
-        legalName: 'Interdomestik Pilot MK',
-        code: 'MK-PILOT',
-        countryCode: 'MK',
-      },
-      {
-        id: TENANTS.KS,
-        name: 'Kosovo',
-        contact: { email: e2eEmail('support.ks') },
-        legalName: 'Interdomestik KS LLC',
-        code: 'KS',
-        countryCode: 'XK',
-      },
-    ])
+    .values(rows)
     .onConflictDoUpdate({
       target: schema.tenants.id,
       set: { name: schema.tenants.name, code: sql`excluded.code` },
