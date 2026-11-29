@@ -308,8 +308,8 @@
     },
     {
       "key": "function [\"public\",\"claim_inbound_document_publication_guard_fn()\"]",
-      "value": "4c4fec5c960408b8f012facab8f449e1",
-      "migration": "0114_wp12_1_inbound_documents"
+      "value": "4955ff8f590f4dd08ecc46b5b13dc35f",
+      "migration": "0116_wp15_runtime_grants"
     },
     {
       "key": "function [\"public\",\"claim_inbound_document_scope_guard_fn()\"]",
@@ -420,6 +420,11 @@
       "key": "function [\"public\",\"exchange_rate_verifications_require_check_fn()\"]",
       "value": "b01c5efcc9204ecef13c2df78f20df97",
       "migration": "0113_wp07_rate_check_contract"
+    },
+    {
+      "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
+      "value": "4aabc28fcd393a698b3fe945d9603f07",
+      "migration": "0116_wp15_runtime_grants"
     },
     {
       "key": "function [\"public\",\"legal_acceptance_reject_mutation()\"]",
@@ -2132,6 +2137,11 @@
       "migration": "0114_wp12_1_inbound_documents"
     },
     {
+      "key": "trigger [\"public\",\"claim_documents\",\"wp15_claim_documents_runtime_id_guard\"]",
+      "value": "CREATE TRIGGER wp15_claim_documents_runtime_id_guard BEFORE UPDATE OF id ON public.claim_documents FOR EACH STATEMENT WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION sponsor_reject_update_fn()",
+      "migration": "0116_wp15_runtime_grants"
+    },
+    {
       "key": "trigger [\"public\",\"claim_inbound_pilot_cases\",\"claim_inbound_enrollment_guard\"]",
       "value": "CREATE TRIGGER claim_inbound_enrollment_guard AFTER INSERT OR DELETE OR UPDATE ON public.claim_inbound_pilot_cases FOR EACH ROW EXECUTE FUNCTION claim_inbound_enrollment_guard_fn()",
       "migration": "0114_wp12_1_inbound_documents"
@@ -2153,13 +2163,18 @@
     },
     {
       "key": "trigger [\"public\",\"claim_transition_evidence\",\"wp16_claim_transition_evidence_runtime_id_guard\"]",
-      "value": "CREATE TRIGGER wp16_claim_transition_evidence_runtime_id_guard BEFORE UPDATE OF id ON public.claim_transition_evidence FOR EACH STATEMENT WHEN ((CURRENT_USER = 'interdomestik_runtime_rls'::name)) EXECUTE FUNCTION sponsor_reject_update_fn()",
-      "migration": "0111_wp16_1_sponsor_runtime_grants"
+      "value": "CREATE TRIGGER wp16_claim_transition_evidence_runtime_id_guard BEFORE UPDATE OF id ON public.claim_transition_evidence FOR EACH STATEMENT WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION sponsor_reject_update_fn()",
+      "migration": "0116_wp15_runtime_grants"
     },
     {
       "key": "trigger [\"public\",\"documents\",\"claim_inbound_polymorphic_guard\"]",
       "value": "CREATE TRIGGER claim_inbound_polymorphic_guard AFTER INSERT OR UPDATE ON public.documents FOR EACH ROW EXECUTE FUNCTION claim_inbound_polymorphic_guard_fn()",
       "migration": "0114_wp12_1_inbound_documents"
+    },
+    {
+      "key": "trigger [\"public\",\"domain_events\",\"wp15_domain_events_runtime_id_guard\"]",
+      "value": "CREATE TRIGGER wp15_domain_events_runtime_id_guard BEFORE UPDATE OF id ON public.domain_events FOR EACH STATEMENT WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION sponsor_reject_update_fn()",
+      "migration": "0116_wp15_runtime_grants"
     },
     {
       "key": "trigger [\"public\",\"exchange_rate_books\",\"exchange_rate_books_append_only\"]",
@@ -2237,6 +2252,11 @@
       "migration": "0101_wp07_exchange_rates"
     },
     {
+      "key": "trigger [\"public\",\"legal_entities\",\"wp15_legal_entities_runtime_id_guard\"]",
+      "value": "CREATE TRIGGER wp15_legal_entities_runtime_id_guard BEFORE UPDATE OF id ON public.legal_entities FOR EACH STATEMENT WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION sponsor_reject_update_fn()",
+      "migration": "0116_wp15_runtime_grants"
+    },
+    {
       "key": "trigger [\"public\",\"member_leads\",\"member_leads_legacy_consent_guard\"]",
       "value": "CREATE TRIGGER member_leads_legacy_consent_guard BEFORE INSERT OR UPDATE OF consent_captured_at ON public.member_leads FOR EACH ROW EXECUTE FUNCTION member_leads_legacy_consent_guard_fn()",
       "migration": "0097_member_leads_consent"
@@ -2258,8 +2278,8 @@
     },
     {
       "key": "trigger [\"public\",\"membership_plans\",\"wp16_membership_plans_runtime_id_guard\"]",
-      "value": "CREATE TRIGGER wp16_membership_plans_runtime_id_guard BEFORE UPDATE OF id ON public.membership_plans FOR EACH STATEMENT WHEN ((CURRENT_USER = 'interdomestik_runtime_rls'::name)) EXECUTE FUNCTION sponsor_reject_update_fn()",
-      "migration": "0111_wp16_1_sponsor_runtime_grants"
+      "value": "CREATE TRIGGER wp16_membership_plans_runtime_id_guard BEFORE UPDATE OF id ON public.membership_plans FOR EACH STATEMENT WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION sponsor_reject_update_fn()",
+      "migration": "0116_wp15_runtime_grants"
     },
     {
       "key": "trigger [\"public\",\"membership_sale_claims\",\"membership_claims_require_sale\"]",
@@ -2343,8 +2363,8 @@
     },
     {
       "key": "trigger [\"public\",\"sponsors\",\"wp16_sponsors_runtime_id_guard\"]",
-      "value": "CREATE TRIGGER wp16_sponsors_runtime_id_guard BEFORE UPDATE OF id ON public.sponsors FOR EACH STATEMENT WHEN ((CURRENT_USER = 'interdomestik_runtime_rls'::name)) EXECUTE FUNCTION sponsor_reject_update_fn()",
-      "migration": "0111_wp16_1_sponsor_runtime_grants"
+      "value": "CREATE TRIGGER wp16_sponsors_runtime_id_guard BEFORE UPDATE OF id ON public.sponsors FOR EACH STATEMENT WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION sponsor_reject_update_fn()",
+      "migration": "0116_wp15_runtime_grants"
     },
     {
       "key": "view-definition [\"public\",\"tenant_entity_boundaries\"]",

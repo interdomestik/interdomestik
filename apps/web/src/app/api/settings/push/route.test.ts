@@ -9,6 +9,7 @@ import {
   validPushBody,
 } from './route.test-support';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
@@ -16,6 +17,10 @@ import { POST } from './route';
 const sameEndpointOwner = { tenantId: 'tenant_mk', userId: 'user-123' };
 const endpointConflict = { error: 'Push subscription endpoint already registered' };
 const uniqueViolation = Object.assign(new Error('duplicate key'), { code: '23505' });
+const otherViolation = Object.assign(new Error('foreign key violation'), { code: '23503' });
+const queryError = (cause: Error) =>
+  new DrizzleQueryError('insert fixture', ['fixture-key'], cause);
+const wrappedUniqueViolation = queryError(uniqueViolation);
 
 function authenticatedSession(tenantId: string | null = 'tenant_mk') {
   return { user: { id: 'user-123', role: 'member', tenantId } };
@@ -53,26 +58,32 @@ function expectNoPushWriteOrAudit() {
 }
 
 function expectValidPushUpdate() {
-  expect(mockUpdateChain.set).toHaveBeenCalledWith(
-    expect.objectContaining({
-      ...sameEndpointOwner,
-      endpoint: validPushBody.endpoint,
-      p256dh: 'p256',
-      auth: 'auth',
-      userAgent: 'UA',
-      updatedAt: expect.any(Date),
-    })
-  );
+  expect(mockUpdateChain.set).toHaveBeenCalledWith({
+    p256dh: 'p256',
+    auth: 'auth',
+    userAgent: 'UA',
+    updatedAt: expect.any(Date),
+  });
+  expect(mockUpdateChain.where).toHaveBeenCalledWith({
+    type: 'and',
+    conditions: [
+      { type: 'eq', field: 'endpoint', value: validPushBody.endpoint },
+      { type: 'eq', field: 'tenant_id', value: sameEndpointOwner.tenantId },
+      { type: 'eq', field: 'user_id', value: sameEndpointOwner.userId },
+    ],
+  });
 }
 
 function mockExistingSubscription(owner = sameEndpointOwner) {
   mockSelectChain.limit.mockResolvedValue([subscriptionFor(owner)]);
 }
 
-function mockRacedInsertSubscription(owner = sameEndpointOwner) {
+function mockRacedInsertSubscription(error: unknown, owner = sameEndpointOwner) {
   mockSelectChain.limit.mockResolvedValueOnce([]).mockResolvedValueOnce([subscriptionFor(owner)]);
-  mockInsertChain.values.mockRejectedValueOnce(uniqueViolation);
+  mockInsertChain.values.mockRejectedValueOnce(error);
 }
+
+const returningUpdate = vi.fn();
 
 describe('POST /api/settings/push', () => {
   testWriteRefusals({
@@ -88,7 +99,8 @@ describe('POST /api/settings/push', () => {
     mockSelectChain.limit.mockResolvedValue([]);
     mockInsertChain.values.mockResolvedValue(undefined);
     mockUpdateChain.set.mockReturnThis();
-    mockUpdateChain.where.mockResolvedValue(undefined);
+    mockUpdateChain.where.mockReturnValue({ returning: returningUpdate });
+    returningUpdate.mockResolvedValue([{ id: 'sub-1' }]);
   });
 
   it('refuses before protected work when acceptance is missing', async () => {
@@ -190,6 +202,16 @@ describe('POST /api/settings/push', () => {
     expectValidPushUpdate();
   });
 
+  it('refuses a lost update before auditing', async () => {
+    hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
+    mockExistingSubscription();
+    returningUpdate.mockResolvedValueOnce([]);
+
+    await expectJsonResponse(await POST(postRequest()), 409, endpointConflict);
+    expectValidPushUpdate();
+    expect(hoistedMocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['another user in the same tenant', { tenantId: 'tenant_mk', userId: 'other-user' }],
     ['the same user in another tenant', { tenantId: 'tenant_other', userId: 'user-123' }],
@@ -203,9 +225,12 @@ describe('POST /api/settings/push', () => {
     expectNoPushWriteOrAudit();
   });
 
-  it('returns 409 when a raced insert finds another endpoint owner', async () => {
+  it.each([
+    ['another user in the same tenant', { tenantId: 'tenant_mk', userId: 'other-user' }],
+    ['the same user in another tenant', { tenantId: 'tenant_other', userId: 'user-123' }],
+  ])('returns 409 when a raced insert finds %s', async (_caseName, owner) => {
     hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
-    mockRacedInsertSubscription({ tenantId: 'tenant_other', userId: 'other-user' });
+    mockRacedInsertSubscription(wrappedUniqueViolation, owner);
 
     const response = await POST(postRequest());
 
@@ -216,13 +241,60 @@ describe('POST /api/settings/push', () => {
     expect(hoistedMocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it('updates when a raced insert finds the same endpoint owner', async () => {
+  it.each([
+    ['bare unique violation', uniqueViolation],
+    ['Drizzle unique violation', wrappedUniqueViolation],
+  ])('updates the same endpoint owner after a %s', async (_caseName, error) => {
     hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
-    mockRacedInsertSubscription();
+    mockRacedInsertSubscription(error);
 
     const response = await POST(postRequest());
     await expectJsonResponse(response, 200, { success: true });
     expect(mockInsertChain.values).toHaveBeenCalledTimes(1);
     expectValidPushUpdate();
+  });
+
+  it('returns 409 when the raced endpoint is invisible on reread', async () => {
+    hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
+    mockInsertChain.values.mockRejectedValueOnce(wrappedUniqueViolation);
+
+    await expectJsonResponse(await POST(postRequest()), 409, endpointConflict);
+    expect(mockSelectChain.limit).toHaveBeenCalledTimes(2);
+    expect(mockUpdateChain.set).not.toHaveBeenCalled();
+    expect(hoistedMocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 2])('returns 409 when the guarded retry updates %i rows', async count => {
+    hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
+    mockRacedInsertSubscription(wrappedUniqueViolation);
+    returningUpdate.mockResolvedValueOnce(Array.from({ length: count }, () => ({ id: 'sub-1' })));
+
+    await expectJsonResponse(await POST(postRequest()), 409, endpointConflict);
+    expectValidPushUpdate();
+    expect(hoistedMocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['unrelated bare code', otherViolation],
+    ['unrelated Drizzle cause', queryError(otherViolation)],
+    ['arbitrary wrapper', new Error('wrapper', { cause: uniqueViolation })],
+    ['deeper Drizzle cause', queryError(wrappedUniqueViolation)],
+    ['Drizzle error with no cause', new DrizzleQueryError('insert fixture', [])],
+    ['null rejection', null],
+  ])('leaves a %s on the unexpected-error path', async (_caseName, error) => {
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      hoistedMocks.getSession.mockResolvedValue(authenticatedSession());
+      mockInsertChain.values.mockRejectedValueOnce(error);
+
+      await expectJsonResponse(await POST(postRequest()), 500, {
+        error: 'Failed to save push subscription',
+      });
+      expect(mockSelectChain.limit).toHaveBeenCalledTimes(1);
+      expect(mockUpdateChain.set).not.toHaveBeenCalled();
+      expect(hoistedMocks.logAuditEvent).not.toHaveBeenCalled();
+    } finally {
+      logError.mockRestore();
+    }
   });
 });

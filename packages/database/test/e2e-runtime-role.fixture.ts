@@ -6,7 +6,7 @@ import { quoteIdentifier } from './rls-test-connection';
 type ProvisionInput = { adminUrl: string; env: Record<string, string>; role: string };
 type RuntimeRoleModule = { provisionE2eRuntimeRole(input: ProvisionInput): Promise<string> };
 type RuntimeGrantsModule = {
-  grantE2eRuntimePrivileges(tx: postgres.TransactionSql, quotedRole: string): Promise<void>;
+  grantE2eRuntimePrivileges(tx: postgres.TransactionSql, role: string): Promise<void>;
 };
 // The root scripts are untyped ESM. Non-literal specifiers keep package type-checks from
 // resolving them. The suites exercise their contracts.
@@ -28,7 +28,7 @@ export async function withE2eRuntimeGrants(
   try {
     await admin.begin(async tx => {
       await tx.unsafe(`grant usage on schema public to ${role}`);
-      await grantE2eRuntimePrivileges(tx, role);
+      await grantE2eRuntimePrivileges(tx, roleName);
     });
     await run(roleName);
   } finally {
