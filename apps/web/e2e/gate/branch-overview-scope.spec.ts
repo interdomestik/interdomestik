@@ -94,6 +94,14 @@ test.describe('S2 branch overview scope protection', () => {
         { email: fixture.tenantAdmin.email, password: fixture.password },
         'admin'
       );
+      const { origin } = getProjectUrlInfo(info, null);
+      const issuedSession = await page.request.get(`${origin}/api/auth/get-session`, {
+        headers: info.project.use.extraHTTPHeaders,
+      });
+      expect(issuedSession.status()).toBe(200);
+      const { user: issuedUser } = await issuedSession.json();
+      expect(issuedUser).toMatchObject({ tenantId: fixture.tenantId, role: 'tenant_admin' });
+      expect(issuedUser.accessTenantId ?? issuedUser.tenantId).toBe(fixture.tenantId);
       await gotoApp(page, routes.admin(info), info, { marker: 'admin-overview-kpis' });
       await expect(page).toHaveURL(/\/admin\/overview$/);
 

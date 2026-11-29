@@ -15,6 +15,7 @@ import {
 } from './catalogue-delivery';
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
 import { requireSeededHost, signInAs } from './nine-role-actor';
+import { withMkOfficeDocument } from './office-mk-document.fixture';
 import {
   DOCUMENT_KEYS,
   KS_DOCUMENT_CASES,
@@ -26,7 +27,10 @@ import { getRespectingRateLimit } from './rate-limit-aware-get';
 /** An authenticated denial; 401, redirects, rate limits and server errors prove nothing. */
 const DENIAL_STATUSES = [403, 404];
 
-type CatalogueDocument = (typeof E2E_DOCUMENT_FIXTURES)[(typeof DOCUMENT_KEYS)[number]];
+type CatalogueDocument = Pick<
+  (typeof E2E_DOCUMENT_FIXTURES)[(typeof DOCUMENT_KEYS)[number]],
+  'id' | 'name' | 'bucket'
+>;
 
 /** Metadata names the document and hands out the URL its delivery mode serves bytes from. */
 async function expectAllowedMetadata(
@@ -59,13 +63,13 @@ async function expectAllowedMetadata(
 async function expectDocumentAccess(
   request: APIRequestContext,
   info: TestInfo,
-  key: (typeof DOCUMENT_KEYS)[number],
-  allowed: boolean
+  document: CatalogueDocument,
+  allowed: boolean,
+  expectedBytes?: Buffer
 ) {
   const { origin } = getProjectUrlInfo(info, null);
-  const document = E2E_DOCUMENT_FIXTURES[key];
   const base = `${origin}/api/documents/${encodeURIComponent(document.id)}`;
-  const label = `${key} ${allowed ? 'allowed' : 'denied'}`;
+  const label = `${document.id} ${allowed ? 'allowed' : 'denied'}`;
   const read = (url: string) => getRespectingRateLimit(request, info, url, { maxRedirects: 0 });
 
   const metadata = await read(base);
@@ -75,16 +79,32 @@ async function expectDocumentAccess(
   if (allowed) {
     await expectAllowedMetadata(info, metadata, document, label);
     expect(download.status(), label).toBe(200);
-    expect((await download.body()).byteLength, label).toBeGreaterThan(0);
+    const downloaded = await download.body();
     expect(preview.status(), label).toBe(200);
     expect(preview.headers()['content-disposition'], label).toContain('inline');
-    expect((await preview.body()).byteLength, label).toBeGreaterThan(0);
+    const previewed = await preview.body();
+    if (expectedBytes) {
+      expect(downloaded, label).toEqual(expectedBytes);
+      expect(previewed, label).toEqual(expectedBytes);
+    } else {
+      expect(downloaded.byteLength, label).toBeGreaterThan(0);
+      expect(previewed.byteLength, label).toBeGreaterThan(0);
+    }
     return;
   }
   expect(DENIAL_STATUSES, `${label} metadata ${metadata.status()}`).toContain(metadata.status());
   expect(await metadata.text(), label).not.toContain('/download');
   expect(DENIAL_STATUSES, `${label} download ${download.status()}`).toContain(download.status());
   expect(DENIAL_STATUSES, `${label} preview ${preview.status()}`).toContain(preview.status());
+  for (const response of [metadata, download, preview]) {
+    expect(response.headers().location, label).toBeUndefined();
+    expect(response.headers()['content-disposition'], label).toBeUndefined();
+  }
+  if (expectedBytes) {
+    expect(await download.body(), label).not.toEqual(expectedBytes);
+    expect(await preview.body(), label).not.toEqual(expectedBytes);
+    expect(await metadata.json(), label).not.toHaveProperty('url');
+  }
 }
 
 function describeActors(project: (name: string) => boolean, cases: readonly DocumentActorCases[]) {
@@ -97,7 +117,12 @@ function describeActors(project: (name: string) => boolean, cases: readonly Docu
       requireUntracedSignedLane(info.project.use.trace);
       await signInAs(page, info, actor, `10.0.71.${index + 1}`);
       for (const key of DOCUMENT_KEYS) {
-        await expectDocumentAccess(page.request, info, key, allowed.includes(key));
+        await expectDocumentAccess(
+          page.request,
+          info,
+          E2E_DOCUMENT_FIXTURES[key],
+          allowed.includes(key)
+        );
       }
     });
   });
@@ -106,6 +131,31 @@ function describeActors(project: (name: string) => boolean, cases: readonly Docu
 test.describe('nine-role document access matrix', () => {
   describeActors(isKsGateProject, KS_DOCUMENT_CASES);
   describeActors(isMkGateProject, MK_DOCUMENT_CASES);
+
+  test('MK assigned staff and an active agent can read evidence without opening foreign or unassigned access', async ({
+    page,
+  }, info) => {
+    requireSeededHost(info, isMkGateProject, 90_000);
+    test.skip(catalogueDelivery() === 'unavailable', LOCAL_CONFIGURED_STORAGE_SKIP);
+    requireUntracedSignedLane(info.project.use.trace);
+    await withMkOfficeDocument(
+      catalogueDelivery() === 'storage-signed',
+      async (document, bytes, deactivate) => {
+        await signInAs(page, info, 'MK_STAFF', '10.0.76.11');
+        await expectDocumentAccess(page.request, info, document, true, bytes);
+        await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
+
+        await signInAs(page, info, 'MK_STAFF_2', '10.0.76.12');
+        await expectDocumentAccess(page.request, info, document, false, bytes);
+
+        await signInAs(page, info, 'MK_AGENT', '10.0.76.13');
+        await expectDocumentAccess(page.request, info, document, true, bytes);
+        await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
+        await deactivate();
+        await expectDocumentAccess(page.request, info, document, false, bytes);
+      }
+    );
+  });
 
   test('covers each of the nine runtime roles with a seeded actor', () => {
     const roles = [...KS_DOCUMENT_CASES, ...MK_DOCUMENT_CASES].map(

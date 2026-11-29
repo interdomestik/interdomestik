@@ -20,6 +20,7 @@ type FixtureUser = {
 };
 
 export type BranchOverviewScopeFixture = {
+  tenantId: string;
   tenantAdmin: FixtureUser;
   agent: FixtureUser & { name: string };
   branchManager: FixtureUser;
@@ -254,6 +255,7 @@ export async function withBranchOverviewScopeFixture<T>(
     ]);
 
     return await action({
+      tenantId: targetTenantId,
       agent,
       branchManager,
       missingBranchManager,

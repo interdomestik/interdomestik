@@ -11,7 +11,7 @@ vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }
 // presentation translation request out of the database and authorization proof.
 vi.mock('next-intl/server', async importOriginal => ({
   ...(await importOriginal<typeof import('next-intl/server')>()),
-  getTranslations: async () => (key: string) => key,
+  getTranslations: () => Promise.resolve((key: string) => key),
 }));
 vi.mock('@sentry/nextjs', () => ({
   captureException: mocks.captureException,
@@ -173,7 +173,12 @@ describe.skipIf(!enabled)('refusal audit with a restricted database role', () =>
       const home = mintTestTenantAuthority(homeTenant);
       const assignment = () =>
         dbAdmin
-          .select({ staffId: claims.staffId, assignedAt: claims.assignedAt })
+          .select({
+            staffId: claims.staffId,
+            assignedAt: claims.assignedAt,
+            assignedById: claims.assignedById,
+            updatedAt: claims.updatedAt,
+          })
           .from(claims)
           .where(eq(claims.id, claimId));
       const assignmentAudits = () =>
@@ -217,7 +222,9 @@ describe.skipIf(!enabled)('refusal audit with a restricted database role', () =>
           caseLifecycleState: 'submitted',
         });
         const before = await assignment();
-        expect(before).toEqual([{ assignedAt: null, staffId: null }]);
+        expect(before).toEqual([
+          { assignedAt: null, assignedById: null, staffId: null, updatedAt: expect.any(Date) },
+        ]);
 
         signIn(nonStaff, accessTenant);
         await expect(assignClaim(claimId)).resolves.toMatchObject({
@@ -250,7 +257,13 @@ describe.skipIf(!enabled)('refusal audit with a restricted database role', () =>
 
         signIn(staff);
         await expect(assignClaim(claimId)).resolves.toEqual({ success: true });
-        expect(await assignment()).toEqual([{ assignedAt: expect.any(Date), staffId: staff.id }]);
+        const [assigned] = await assignment();
+        expect(assigned).toMatchObject({
+          assignedAt: expect.any(Date),
+          assignedById: staff.id,
+          staffId: staff.id,
+        });
+        expect(assigned?.updatedAt).toEqual(assigned?.assignedAt);
         expect(await assignmentAudits()).toEqual([{ actorId: staff.id, tenantId: accessTenant }]);
         const { proveOfficeDocumentRead } = await import('./office-document-read.test-support');
         await proveOfficeDocumentRead({
