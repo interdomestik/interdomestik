@@ -47,6 +47,26 @@ async function expectMoreFocusReturn(page: Page, staff: boolean): Promise<void> 
 
 test('staff queues stay inside the shared mobile shell', async ({ staffPage: page }, info) => {
   test.setTimeout(180_000);
+  await page.setViewportSize({ width: 320, height: 844 });
+  // The saved staff session may already include a consent choice.
+  await page.context().clearCookies({ name: 'cookie_consent' });
+  await page.evaluate(() => localStorage.removeItem('interdomestik_cookie_consent_v1'));
+  await page.reload();
+  const banner = page.getByTestId('cookie-consent-banner');
+  const bottomNav = page.getByTestId('role-shell-bottom-nav');
+  const firstTab = bottomNav.getByRole('link').first();
+  await expect(banner).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [tab, consent] = await Promise.all([firstTab.boundingBox(), banner.boundingBox()]);
+      return tab !== null && consent !== null && tab.y + tab.height <= consent.y;
+    })
+    .toBe(true);
+  await firstTab.click({ trial: true });
+  await page.getByTestId('cookie-consent-decline').click();
+  await expect(banner).toBeHidden();
+  await expect(bottomNav).toHaveCSS('bottom', '0px');
+
   await initializeConsent(page);
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
   const claimsQueue = page.getByTestId('staff-claims-queue');

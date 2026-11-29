@@ -116,6 +116,26 @@ test.describe('Member pages reflow inside the role shell', () => {
     authenticatedPage: page,
   }, info) => {
     test.setTimeout(120_000);
+    await page.setViewportSize({ width: 320, height: 800 });
+    // The saved member session may already include a consent choice.
+    await page.context().clearCookies({ name: 'cookie_consent' });
+    await page.evaluate(() => localStorage.removeItem('interdomestik_cookie_consent_v1'));
+    await page.reload();
+    const banner = page.getByTestId('cookie-consent-banner');
+    const bottomNav = page.getByTestId('role-shell-bottom-nav');
+    const firstTab = bottomNav.getByRole('link').first();
+    await expect(banner).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [tab, consent] = await Promise.all([firstTab.boundingBox(), banner.boundingBox()]);
+        return tab !== null && consent !== null && tab.y + tab.height <= consent.y;
+      })
+      .toBe(true);
+    await firstTab.click({ trial: true });
+    await page.getByTestId('cookie-consent-decline').click();
+    await expect(banner).toBeHidden();
+    await expect(bottomNav).toHaveCSS('bottom', '0px');
+
     await initializeConsent(page);
     await page.setViewportSize({ width: 320, height: 800 });
     for (const locale of localesFor(info)) {

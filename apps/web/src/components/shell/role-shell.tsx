@@ -146,7 +146,7 @@ export function RoleShell(props: RoleShellProps): ReactNode {
         </header>
         <main
           className={`${styles.content} min-w-0 flex-1 md:p-8 md:pt-6${
-            isDrawer ? '' : ' pb-[calc(7rem+env(safe-area-inset-bottom))]'
+            isDrawer ? '' : ` ${styles.bottomNavigationContent}`
           }`}
         >
           {children}

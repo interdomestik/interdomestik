@@ -62,6 +62,16 @@
 }
 
 @media not all and (min-width: 768px) {
+  :global(html.consent-banner-open) .shell :global([data-role-shell-bottom-navigation]) {
+    bottom: var(--consent-banner-clearance);
+  }
+
+  .bottomNavigationContent {
+    padding-bottom: calc(
+      7rem + env(safe-area-inset-bottom, 0px) + var(--consent-banner-clearance, 0px)
+    );
+  }
+
   /* The full account control stays in the drawer. */
   .shell :global([data-role-shell-header] [data-testid='sidebar-user-menu-button']) {
     width: 3rem;

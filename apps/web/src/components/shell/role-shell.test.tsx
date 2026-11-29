@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Home } from 'lucide-react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoleShell } from './role-shell';
@@ -42,6 +44,15 @@ beforeEach(() => {
 });
 
 describe('RoleShell', () => {
+  it('lifts the shared phone navigation by the open consent banner clearance', () => {
+    const css = readFileSync(resolve(__dirname, 'role-shell.module.css'), 'utf8');
+    const navRule = css.match(
+      /:global\(html\.consent-banner-open\)\s+\.shell\s+:global\(\[data-role-shell-bottom-navigation\]\)\s*\{([^}]*)\}/
+    )?.[1];
+
+    expect(navRule).toMatch(/(?:^|;)\s*bottom:\s*var\(--consent-banner-clearance\);/);
+  });
+
   it('keeps the active section visible in the phone header', () => {
     render(shell('/workspace/cases'));
     const indicator = within(screen.getByRole('banner')).getByTestId('portal-surface-indicator');
