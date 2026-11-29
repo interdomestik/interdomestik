@@ -186,6 +186,6 @@ export async function proveP0001GrantBoundary(
     ]
   );
   assert.equal(events[0].transactionId, events[1].transactionId);
-  assertRuntimeAcl(events[1].evidence.acl, role);
+  assertRuntimeAcl(events[1].evidence.acl, sponsorRuntimeRole);
   await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 118));
 }
