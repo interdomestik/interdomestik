@@ -24,7 +24,7 @@ const WRAPPERS = new Map([
   ['timeout', { values: ['-s', '-k', '--signal', '--kill-after'], positional: true }],
 ]);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
-const SHELL_VALUE_OPTIONS = new Set(['-o', '+o', '-O', '+O', '--rcfile', '--init-file']);
+const SHELL_VALUE_OPTIONS = new Set(['--rcfile', '--init-file']);
 const PACKAGE_MANAGERS = new Set(['pnpm', 'npm', 'yarn', 'bun']);
 const PM_VALUE_OPTIONS = new Set(['--filter', '-F', '-C', '--dir', '--prefix', '--workspace', '-w']);
 const PM_RUNNERS = new Set(['exec', 'dlx', 'x']);
@@ -42,25 +42,31 @@ function skipOptions(words, i, values) {
   return j;
 }
 
-// `env -S 'cmd args'` (also -Scmd, --split-string=cmd) runs its string as a command line.
+// `env -S 'a b'` (also -Sa, --split-string=a) splits its string into words in place; the
+// words after it stay arguments. env does not interpret shell operators in that string.
 function envSplitString(words, i, out) {
   for (let j = i + 1; j < words.length && words[j].startsWith('-'); j += 1) {
     const word = words[j];
-    if (word === '-S' || word === '--split-string') {
-      out.push(...analyzeCommand(words[j + 1] ?? ''));
-      return true;
-    }
     const fused = /^(?:-S|--split-string=)(.+)$/su.exec(word);
-    if (fused) {
-      out.push(...analyzeCommand(fused[1]));
+    const separate = word === '-S' || word === '--split-string';
+    if (fused || separate) {
+      const split = splitCommands(fused ? fused[1] : (words[j + 1] ?? '')).flat();
+      const rest = words.slice(j + (separate ? 2 : 1));
+      analyzeWords([...words.slice(i, j), ...split, ...rest], out);
       return true;
     }
   }
   return false;
 }
 
-// `command -v NAME` / `command -V NAME` only look a name up.
-const isLookup = (words, i) => basename(words[i]) === 'command' && /^-[a-zA-Z]*[vV]/u.test(words[i + 1] ?? '');
+// `command -v NAME` / `command -V NAME` (also behind -p) only look a name up.
+function isLookup(words, i) {
+  if (basename(words[i]) !== 'command') return false;
+  for (let j = i + 1; j < words.length && /^-[A-Za-z]+$/u.test(words[j]); j += 1) {
+    if (/[vV]/u.test(words[j])) return true;
+  }
+  return false;
+}
 
 function skipWrapper(words, i, wrapper) {
   let j = skipOptions(words, i + 1, wrapper.values);
@@ -68,16 +74,25 @@ function skipWrapper(words, i, wrapper) {
   return wrapper.positional ? j + 1 : j;
 }
 
+// sh/bash/zsh: with -c (alone or grouped) the command string is the first operand after the
+// options; each o/O in a group takes the next word as its value (`-eo pipefail`).
 function shellScript(words, i, out) {
   let j = i + 1;
-  while (j < words.length && /^[-+]/u.test(words[j])) {
+  let sawC = false;
+  while (j < words.length && /^[-+]./u.test(words[j])) {
     const word = words[j];
-    if (/^-[A-Za-z]+$/u.test(word) && word.includes('c')) {
-      if (j + 1 < words.length) out.push(...analyzeCommand(words[j + 1]));
-      return;
+    if (word === '--' || word === '-') {
+      j += 1;
+      break;
     }
-    j += SHELL_VALUE_OPTIONS.has(word) ? 2 : 1;
+    if (word.startsWith('--')) {
+      j += SHELL_VALUE_OPTIONS.has(word) ? 2 : 1;
+    } else {
+      if (word.includes('c')) sawC = true;
+      j += 1 + (word.match(/[oO]/gu)?.length ?? 0);
+    }
   }
+  if (sawC && j < words.length) out.push(...analyzeCommand(words[j]));
 }
 
 function filterOf(words, j) {
@@ -99,8 +114,15 @@ function packageManager(words, i, base) {
   const sub = words[j];
   if (sub === undefined) return { invocation: { program: base, args: [] } };
   if (PM_RUNNERS.has(sub)) return { nextIndex: skipOptions(words, j + 1, ['--package']) };
-  const isRun = sub === 'run' || sub === 'run-script';
-  const scriptIndex = isRun ? skipOptions(words, j + 1, []) : j;
+  let scriptIndex = j;
+  if (sub === 'run' || sub === 'run-script') {
+    scriptIndex = j + 1;
+    while (scriptIndex < words.length && words[scriptIndex].startsWith('-')) {
+      const { filter, width } = filterOf(words, scriptIndex);
+      if (filter !== null) filters.push(filter);
+      scriptIndex += width;
+    }
+  }
   return {
     invocation: {
       program: base,

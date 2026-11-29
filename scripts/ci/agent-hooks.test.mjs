@@ -33,6 +33,7 @@ test('negative input fails closed', () => {
     JSON.stringify({ tool_name: 'Bash', tool_input: {} }),
     bash(''),
     bash('  '),
+    JSON.stringify({ tool_name: '' }),
   ];
   for (const raw of missing) {
     assert.equal(decide(COMMAND_LISTS, raw).code, 2, `refuses ${JSON.stringify(raw)}`);
@@ -71,6 +72,11 @@ test('HOOK-01 refuses supabase in command position only', () => {
     "printf '%s\\n' foo | xargs -J % supabase %",
     "bash -o errexit -c 'supabase start'",
     'printf "%s" "$(case "$a" in status) supabase status ;; esac)"',
+    'printf "%s" "$(if true; then case s in s) supabase status ;; esac; fi)"',
+    "env -S 'CI=1' supabase status",
+    "bash -eo pipefail -c 'supabase status'",
+    "bash -c -e 'supabase status'",
+    'cat <<"# END\\$"\ndata\n# END$\nsupabase status\n# END\\$',
   ]) {
     assertRefused(['supabase'], command, /R-24/u);
   }
@@ -83,6 +89,9 @@ test('HOOK-01 refuses supabase in command position only', () => {
     'pnpm --filter @supabase/supabase-js test',
     'command -v supabase',
     'command -V vercel',
+    'command -p -v supabase',
+    "env -S 'echo hello;supabase'",
+    'printf "%s" "$(case s in other) : ;; supabase) : ;; esac)"',
   ]) {
     assertAllowed(['supabase'], command);
   }
@@ -111,6 +120,7 @@ test('HOOK-04 refuses schema pushes, allows the local push', () => {
     'npm run db:push',
     'pnpm --filter @interdomestik/database push',
     'pnpm --filter=@interdomestik/database push',
+    'pnpm run --filter=@interdomestik/database push',
     'pnpm --filter @interdomestik/database exec drizzle-kit push',
     'npx drizzle-kit push --force',
   ]) {
@@ -131,6 +141,7 @@ test('force-push refusal finds the flag behind git options', () => {
     'git push --force-if-includes origin x',
     'git -C . -c push.default=current push -- origin +HEAD:main',
     'git push -foreview=123 origin HEAD',
+    'git push --repo=origin +main',
   ]) {
     assertRefused(['force-push'], command, /Force-pushing/u);
   }
@@ -142,6 +153,7 @@ test('force-push refusal finds the flag behind git options', () => {
     'echo git push --force',
     'git push -o ci.skip origin x',
     'git push -ofoo origin x',
+    'git push -- +backup HEAD',
   ]) {
     assertAllowed(['force-push'], command);
   }

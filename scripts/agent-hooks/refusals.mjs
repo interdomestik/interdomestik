@@ -45,14 +45,18 @@ function shortGroupForces(arg) {
   return false;
 }
 
-// Options before `--`; every operand (also after `--`) is a refspec, and `+` forces it.
+// Options come before `--`. The first operand names the remote; every later operand (also
+// after `--`) is a refspec, and a leading `+` forces it.
 function pushForces(args) {
   let optionsEnded = false;
+  // With --repo the remote is given as an option, so every operand is a refspec.
+  let operands = args.some(arg => arg === '--repo' || arg.startsWith('--repo=')) ? 1 : 0;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (!optionsEnded && arg === '--') optionsEnded = true;
     else if (optionsEnded || !arg.startsWith('-')) {
-      if (arg.startsWith('+')) return true;
+      operands += 1;
+      if (operands > 1 && arg.startsWith('+')) return true;
     } else if (GIT_PUSH_LONG_FORCE.test(arg)) return true;
     else if (GIT_PUSH_VALUE_OPTIONS.has(arg)) i += 1;
     else if (!arg.startsWith('--') && shortGroupForces(arg)) return true;

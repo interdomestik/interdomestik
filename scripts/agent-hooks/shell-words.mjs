@@ -7,6 +7,7 @@
 const OPERATOR_CHARS = new Set([';', '&', '|']);
 const SPACE = new Set([' ', '\t', '\r']);
 const PLACEHOLDER = '\u0000';
+const COMPOUND_KEYWORDS = new Set(['!', '{', 'then', 'do', 'else', 'elif', 'if', 'while', 'until']);
 const QUOTING = Object.freeze({
   '\\': 'escape',
   "'": 'singleQuoted',
@@ -75,8 +76,9 @@ class Lexer {
     if (state.skipNext) state.skipNext = false;
     else {
       // A `case` pattern ends in `)`, which must not close an enclosing substitution.
-      if (state.words.length === 0 && state.word === 'case') state.caseDepth += 1;
-      if (state.words.length === 0 && state.word === 'esac') state.caseDepth -= 1;
+      const commandPosition = state.words.every(w => COMPOUND_KEYWORDS.has(w));
+      if (commandPosition && state.word === 'case') state.caseDepth += 1;
+      if (commandPosition && state.word === 'esac') state.caseDepth -= 1;
       state.words.push(state.word);
     }
     state.word = null;
@@ -182,6 +184,12 @@ class Lexer {
   }
 
   paren(state, c, i) {
+    if (c === ')' && state.depth === 0 && state.caseDepth > 0) {
+      // Inside `case`, the words before `)` are a pattern (or the `case … in` header).
+      this.endWord(state);
+      state.words = [];
+      return i + 1;
+    }
     this.endSegment(state);
     if (c === '(') state.depth += 1;
     else if (state.depth > 0) state.depth -= 1;
@@ -208,21 +216,39 @@ class Lexer {
     while (j < this.src.length && SPACE.has(this.src[j])) j += 1;
     let delimiter = '';
     while (j < this.src.length && !SPACE.has(this.src[j]) && !'\n;&|<>()'.includes(this.src[j])) {
-      const c = this.src[j];
-      if (c === "'" || c === '"') {
-        const end = this.src.indexOf(c, j + 1);
-        if (end === -1) this.fail('unterminated quote in a here-document delimiter');
-        delimiter += this.src.slice(j + 1, end);
-        j = end + 1;
-      } else {
-        if (c === '\\') j += 1;
-        delimiter += this.src[j] ?? '';
-        j += 1;
-      }
+      const part = this.delimiterPart(j);
+      delimiter += part.text;
+      j = part.end;
     }
     if (delimiter === '') this.fail('here-document without a delimiter');
     state.heredocs.push({ delimiter, stripTabs });
     return j;
+  }
+
+  // One piece of a here-document delimiter: a quoted run or one (possibly escaped) character.
+  delimiterPart(j) {
+    const c = this.src[j];
+    if (c === '"') return this.doubleQuotedDelimiter(j);
+    if (c === "'") {
+      const end = this.src.indexOf(c, j + 1);
+      if (end === -1) this.fail('unterminated quote in a here-document delimiter');
+      return { text: this.src.slice(j + 1, end), end: end + 1 };
+    }
+    const k = c === '\\' ? j + 1 : j;
+    return { text: this.src[k] ?? '', end: k + 1 };
+  }
+
+  // In double quotes a backslash escapes only $ ` " \\ and newline; elsewhere it stays.
+  doubleQuotedDelimiter(start) {
+    let j = start + 1;
+    let text = '';
+    while (j < this.src.length && this.src[j] !== '"') {
+      if (this.src[j] === '\\' && '$`"\\\n'.includes(this.src[j + 1] ?? '')) j += 1;
+      text += this.src[j] ?? '';
+      j += 1;
+    }
+    if (j >= this.src.length) this.fail('unterminated quote in a here-document delimiter');
+    return { text, end: j + 1 };
   }
 
   skipHeredocBodies(start, heredocs) {
