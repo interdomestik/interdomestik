@@ -19,6 +19,14 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
       reason: 'Reviewed historical runtime grant provisioner and reapplication.',
     },
   ],
+  [
+    'packages/database/drizzle/0117_p0001_platform_jwt_exp.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'ce4b8c133d05ed7ea341463586615a8e618c63cc4ec9b1573ba84404953a9efc',
+      reason: 'P0001 preserves the complete grant list with one database-local platform default.',
+    },
+  ],
 ]);
 
 // The inventory matches raw text, including comments and literals.
