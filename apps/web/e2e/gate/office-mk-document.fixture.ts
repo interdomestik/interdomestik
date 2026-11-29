@@ -5,17 +5,29 @@ import {
   claimDocuments,
   claims,
   createAdminClient,
-  db,
   E2E_USER_IDS,
+  E2E_USERS,
   eq,
   user,
 } from '@interdomestik/database';
-import { readDisposableTargetClass } from '@interdomestik/database/seed-target-classification';
-import { withDisposableCleanup } from '../../../../packages/database/src/disposable-client';
+import {
+  classifySeedTarget,
+  readDisposableTargetClass,
+} from '@interdomestik/database/seed-target-classification';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import {
+  withDisposableCleanup,
+  withDisposableClient,
+} from '../../../../packages/database/src/disposable-client';
 import { resolveEvidenceBucketName } from '../../src/lib/storage/evidence-bucket';
-import { requireDoorActor } from '../fixtures/one-door-data.fixture';
 
-type OfficeDocument = { id: string; name: string; bucket: string };
+type SignedOfficeObject = { origin: string; pathname: string };
+type OfficeDocument = {
+  id: string;
+  name: string;
+  bucket: string;
+  signedObject?: SignedOfficeObject;
+};
 
 export function isLocalOfficeHttpUrl(value: string) {
   if (!URL.canParse(value)) return false;
@@ -30,55 +42,67 @@ export function isLocalOfficeHttpUrl(value: string) {
   );
 }
 
-function requireDisposableOfficeTarget(origin: string, realStorage: boolean) {
-  const adminUrl = process.env.DATABASE_URL;
-  const runtimeUrl = process.env.E2E_SERVER_DATABASE_URL_RLS;
-  const local = (DATABASE_URL: string) =>
-    readDisposableTargetClass({ ...process.env, DATABASE_URL }) === 'local';
+function requireOfficeDatabase(origin: string): string {
+  const env = process.env;
+  const adminUrl = env.DATABASE_URL;
+  const serverEnv = { ...env, DATABASE_URL_RLS: env.E2E_SERVER_DATABASE_URL_RLS };
   if (
     !isLocalOfficeHttpUrl(origin) ||
     !adminUrl ||
-    !runtimeUrl ||
-    !local(adminUrl) ||
-    !local(runtimeUrl)
+    readDisposableTargetClass(env) !== 'local' ||
+    readDisposableTargetClass(serverEnv) !== 'local'
   ) {
     throw new Error('MK office fixtures need a loopback app and disposable database logins');
   }
-  const admin = new URL(adminUrl);
-  const runtime = new URL(runtimeUrl);
+  const { admin, rls: worker } = classifySeedTarget(env).expected;
+  const { rls: server } = classifySeedTarget(serverEnv).expected;
+  const sameDatabase = (target: typeof admin) =>
+    target.host === admin.host && target.port === admin.port && target.database === admin.database;
   if (
-    admin.host !== runtime.host ||
-    admin.pathname !== runtime.pathname ||
-    admin.username === runtime.username ||
-    (admin.pathname !== '/interdomestik_test' &&
-      !(admin.pathname === '/postgres' && admin.port === '54322'))
+    !sameDatabase(worker) ||
+    !sameDatabase(server) ||
+    server.user === admin.user ||
+    ![admin.user, server.user].includes(worker.user) ||
+    (admin.database !== 'interdomestik_test' &&
+      !(admin.database === 'postgres' && admin.port === 54322))
   ) {
-    throw new Error('MK office fixtures need distinct logins on the same disposable database');
+    throw new Error(
+      'MK office fixtures need distinct server logins on the same disposable database'
+    );
   }
-  if (realStorage) {
-    const storage = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-    const serverStorage = process.env.SUPABASE_URL || storage;
-    if (!isLocalOfficeHttpUrl(storage) || !isLocalOfficeHttpUrl(serverStorage)) {
-      throw new Error('MK office fixtures require loopback storage for real object writes');
-    }
-  }
+  return adminUrl;
 }
 
-export async function withMkOfficeDocument<T>(
-  origin: string,
-  realStorage: boolean,
+function requireOfficeStorageOrigin(): string {
+  const client = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+  const server = process.env.SUPABASE_URL || client;
+  if (!isLocalOfficeHttpUrl(client) || !isLocalOfficeHttpUrl(server)) {
+    throw new Error('MK office fixtures require loopback storage for real object writes');
+  }
+  const clientUrl = new URL(client);
+  const serverUrl = new URL(server);
+  if ([clientUrl, serverUrl].some(url => url.href !== `${clientUrl.origin}/`)) {
+    throw new Error('MK office fixtures need one shared local storage origin');
+  }
+  return clientUrl.origin;
+}
+
+async function withOfficeRows<T>(
+  db: ReturnType<typeof drizzle>,
+  storageOrigin: string | null,
   prove: (document: OfficeDocument, bytes: Buffer, deactivate: () => Promise<void>) => Promise<T>
 ): Promise<T> {
-  requireDisposableOfficeTarget(origin, realStorage);
-  const [staff, agent] = await Promise.all([
-    requireDoorActor('MK_STAFF'),
-    requireDoorActor('MK_AGENT'),
-  ]);
-  if (staff.tenantId !== 'tenant_mk' || agent.tenantId !== staff.tenantId || !agent.branchId) {
-    throw new Error('The MK office actors must belong to the same tenant');
-  }
+  const readActor = async (name: 'MK_STAFF' | 'MK_AGENT') => {
+    const [actor] = await db.select().from(user).where(eq(user.id, E2E_USER_IDS[name]));
+    if (actor?.role !== E2E_USERS[name].dbRole || actor.tenantId !== 'tenant_mk') {
+      throw new Error('The expected MK office actor is missing');
+    }
+    return actor;
+  };
+  const [staff, agent] = await Promise.all([readActor('MK_STAFF'), readActor('MK_AGENT')]);
+  if (!agent.branchId) throw new Error('The MK office agent must belong to a branch');
 
-  const tenantId = staff.tenantId;
+  const tenantId = 'tenant_mk';
   const prefix = `office-doc-${randomUUID()}`;
   const ownerId = `${prefix}-owner`;
   const claimId = `${prefix}-claim`;
@@ -88,80 +112,105 @@ export async function withMkOfficeDocument<T>(
   const bucket = resolveEvidenceBucketName();
   const path = `pii/tenants/${tenantId}/claims/${claimId}/${docId}.pdf`;
   const bytes = Buffer.from('%PDF-1.4\nWP-16 synthetic MK document\n%%EOF\n');
-  const downloadBytes = realStorage ? bytes : Buffer.from('deterministic-e2e-storage-object');
-  const storage = realStorage ? createAdminClient().storage.from(bucket) : null;
-  let objectCreated = false;
+  const downloadBytes = storageOrigin ? bytes : Buffer.from('deterministic-e2e-storage-object');
+  const storage = storageOrigin ? createAdminClient().storage.from(bucket) : null;
+  const document: OfficeDocument = { id: docId, name, bucket };
+  if (storageOrigin) {
+    document.signedObject = {
+      origin: storageOrigin,
+      pathname:
+        '/storage/v1/object/sign/' + [bucket, ...path.split('/')].map(encodeURIComponent).join('/'),
+    };
+  }
+  let uploadAttempted = false;
 
   const run = async () => {
     const now = new Date();
-    await db.insert(user).values({
-      id: ownerId,
-      tenantId,
-      branchId: agent.branchId,
-      email: `${ownerId}@example.invalid`,
-      name: 'Synthetic evidence owner',
-      role: 'member',
-      emailVerified: true,
-      createdAt: now,
-      updatedAt: now,
-    });
-    await db.insert(agentClients).values({
-      id: linkId,
-      tenantId,
-      agentId: agent.id,
-      memberId: ownerId,
-      status: 'active',
-    });
-    await db.insert(claims).values({
-      id: claimId,
-      tenantId,
-      accessTenantId: tenantId,
-      branchId: agent.branchId,
-      userId: ownerId,
-      agentId: agent.id,
-      staffId: staff.id,
-      title: 'Synthetic office evidence witness',
-      category: 'vehicle',
-      companyName: 'Synthetic insurer',
-      caseLifecycleState: 'submitted',
-    });
     if (storage) {
+      uploadAttempted = true;
       const uploaded = await storage.upload(path, bytes, { contentType: 'application/pdf' });
       if (uploaded.error) throw new Error('Could not store the synthetic MK evidence fixture');
-      objectCreated = true;
     }
-    await db.insert(claimDocuments).values({
-      id: docId,
-      tenantId,
-      accessTenantId: tenantId,
-      claimId,
-      bucket,
-      name,
-      filePath: path,
-      fileSize: downloadBytes.length,
-      fileType: 'application/pdf',
-      uploadedBy: E2E_USER_IDS.MK_ADMIN,
+    await db.transaction(async tx => {
+      await tx.insert(user).values({
+        id: ownerId,
+        tenantId,
+        branchId: agent.branchId,
+        email: `${ownerId}@example.invalid`,
+        name: 'Synthetic evidence owner',
+        role: 'member',
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await tx.insert(agentClients).values({
+        id: linkId,
+        tenantId,
+        agentId: agent.id,
+        memberId: ownerId,
+        status: 'active',
+      });
+      await tx.insert(claims).values({
+        id: claimId,
+        tenantId,
+        accessTenantId: tenantId,
+        branchId: agent.branchId,
+        userId: ownerId,
+        agentId: agent.id,
+        staffId: staff.id,
+        title: 'Synthetic office evidence witness',
+        category: 'vehicle',
+        companyName: 'Synthetic insurer',
+        caseLifecycleState: 'submitted',
+      });
+      await tx.insert(claimDocuments).values({
+        id: docId,
+        tenantId,
+        accessTenantId: tenantId,
+        claimId,
+        bucket,
+        name,
+        filePath: path,
+        fileSize: downloadBytes.length,
+        fileType: 'application/pdf',
+        uploadedBy: E2E_USER_IDS.MK_ADMIN,
+      });
     });
 
-    return await prove({ id: docId, name, bucket }, downloadBytes, async () => {
+    return await prove(document, downloadBytes, async () => {
       await db.update(agentClients).set({ status: 'inactive' }).where(eq(agentClients.id, linkId));
     });
   };
   const cleanup = async () => {
-    const removal = storage && objectCreated ? await storage.remove([path]) : null;
-    try {
-      await db.delete(auditLog).where(eq(auditLog.entityId, docId));
-      await db.delete(claimDocuments).where(eq(claimDocuments.id, docId));
-      await db.delete(claims).where(eq(claims.id, claimId));
-      await db.delete(agentClients).where(eq(agentClients.id, linkId));
-      await db.delete(user).where(eq(user.id, ownerId));
-    } catch (error) {
-      if (removal?.error) {
-        throw new AggregateError([error], 'Could not clean up the MK evidence fixture or object');
-      }
-      throw error;
+    const [database, object] = await Promise.allSettled([
+      db.transaction(async tx => {
+        await tx.delete(auditLog).where(eq(auditLog.entityId, docId));
+        await tx.delete(claimDocuments).where(eq(claimDocuments.id, docId));
+        await tx.delete(claims).where(eq(claims.id, claimId));
+        await tx.delete(agentClients).where(eq(agentClients.id, linkId));
+        await tx.delete(user).where(eq(user.id, ownerId));
+      }),
+      Promise.resolve().then(() => (storage && uploadAttempted ? storage.remove([path]) : null)),
+    ]);
+    const objectFailed = object.status === 'rejected' || !!object.value?.error;
+    const databaseFailed = database.status === 'rejected';
+    if (objectFailed || databaseFailed) {
+      throw new Error(
+        `MK evidence cleanup failed (database=${databaseFailed}, object=${objectFailed})`
+      );
     }
-    if (removal?.error) throw new Error('Could not remove the MK evidence object');
   };
   return withDisposableCleanup(run, cleanup, 'MK office evidence proof and teardown both failed');
+}
+
+export async function withMkOfficeDocument<T>(
+  origin: string,
+  realStorage: boolean,
+  prove: (document: OfficeDocument, bytes: Buffer, deactivate: () => Promise<void>) => Promise<T>
+): Promise<T> {
+  const ownerUrl = requireOfficeDatabase(origin);
+  const storageOrigin = realStorage ? requireOfficeStorageOrigin() : null;
+  return withDisposableClient(ownerUrl, { applicationName: 'wp16_office_fixture' }, client =>
+    withOfficeRows(drizzle(client), storageOrigin, prove)
+  );
 }

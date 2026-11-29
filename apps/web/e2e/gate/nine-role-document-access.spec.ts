@@ -30,14 +30,14 @@ const DENIAL_STATUSES = [403, 404];
 type CatalogueDocument = Pick<
   (typeof E2E_DOCUMENT_FIXTURES)[(typeof DOCUMENT_KEYS)[number]],
   'id' | 'name' | 'bucket'
->;
+> & { signedObject?: { origin: string; pathname: string } };
 
 /** Metadata names the document and hands out the URL its delivery mode serves bytes from. */
 async function expectAllowedMetadata(
-  info: TestInfo,
   metadata: APIResponse,
   document: CatalogueDocument,
-  label: string
+  label: string,
+  expectedBytes?: Buffer
 ) {
   expect(metadata.status(), label).toBe(200);
   const body = (await metadata.json()) as { url?: unknown; name?: unknown; delivery?: unknown };
@@ -51,17 +51,31 @@ async function expectAllowedMetadata(
   }
   // The signed URL is a live credential: booleans and numbers only, read outside Playwright.
   const signed = typeof body.url === 'string' && URL.canParse(body.url) ? new URL(body.url) : null;
-  expect(body.delivery, `${label} delivery`).toBeUndefined();
-  const isLocalConfiguredStorage = catalogueDelivery() === 'unavailable';
-  const transportAllowed = isLocalConfiguredStorage
-    ? signed !== null && isLocalOfficeHttpUrl(signed.href)
-    : signed?.protocol === 'https:';
-  expect(transportAllowed, `${label} signed URL uses the approved transport`).toBe(true);
+  expect(body.delivery === undefined, `${label} delivery`).toBe(true);
+  const approved = document.signedObject;
   const signedPrefix = `/storage/v1/object/sign/${document.bucket}/`;
-  expect(signed?.pathname.startsWith(signedPrefix), `${label} signed object path`).toBe(true);
-  const stored = await readSignedObject(String(signed), `${label} signed URL bytes`);
+  const valid =
+    signed !== null &&
+    !signed.username &&
+    !signed.password &&
+    !signed.hash &&
+    (approved
+      ? signed.origin === approved.origin && signed.pathname === approved.pathname
+      : signed.protocol === 'https:' && signed.pathname.startsWith(signedPrefix));
+  expect(valid, `${label} signed URL names the approved object`).toBe(true);
+  if (!valid) return;
+  const stored = await readSignedObject(
+    signed.href,
+    `${label} signed URL bytes`,
+    fetch,
+    expectedBytes
+  );
   expect(stored.status, `${label} signed URL bytes`).toBe(200);
-  expect(stored.byteLength, `${label} signed URL bytes`).toBeGreaterThan(0);
+  if (expectedBytes) {
+    expect(stored.matchesExpectedBytes, `${label} signed URL serves the expected bytes`).toBe(true);
+  } else {
+    expect(stored.byteLength, `${label} signed URL bytes`).toBeGreaterThan(0);
+  }
 }
 
 async function expectDocumentAccess(
@@ -81,11 +95,11 @@ async function expectDocumentAccess(
   const preview = await read(`${base}/download?disposition=inline`);
 
   if (allowed) {
-    await expectAllowedMetadata(info, metadata, document, label);
+    await expectAllowedMetadata(metadata, document, label, expectedBytes);
     expect(download.status(), label).toBe(200);
     const downloaded = await download.body();
     expect(preview.status(), label).toBe(200);
-    expect(preview.headers()['content-disposition'], label).toContain('inline');
+    expect(preview.headers()['content-disposition']?.startsWith('inline'), label).toBe(true);
     const previewed = await preview.body();
     if (expectedBytes) {
       expect(downloaded.equals(expectedBytes), label).toBe(true);

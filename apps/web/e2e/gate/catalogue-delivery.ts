@@ -18,7 +18,11 @@ export const LOCAL_CONFIGURED_STORAGE_SKIP =
   'Local catalogue documents have no backing storage objects; run on deterministic E2E storage';
 
 /** Status and size of a stored object; never the URL, its token or a transport error's text. */
-export type SignedObjectRead = { status: number; byteLength: number };
+export type SignedObjectRead = {
+  status: number;
+  byteLength: number;
+  matchesExpectedBytes?: boolean;
+};
 
 /**
  * Reads a signed storage URL outside Playwright's request instrumentation, which would keep the
@@ -27,16 +31,22 @@ export type SignedObjectRead = { status: number; byteLength: number };
 export async function readSignedObject(
   signedUrl: string,
   label: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  expectedBytes?: Buffer
 ): Promise<SignedObjectRead> {
-  let response: Response;
   try {
-    response = await fetchImpl(signedUrl, { redirect: 'manual', cache: 'no-store' });
+    const response = await fetchImpl(signedUrl, { redirect: 'manual', cache: 'no-store' });
+    const bytes = response.ok ? Buffer.from(await response.arrayBuffer()) : Buffer.alloc(0);
+    return {
+      status: response.status,
+      byteLength: bytes.length,
+      ...(expectedBytes
+        ? { matchesExpectedBytes: response.ok && bytes.equals(expectedBytes) }
+        : {}),
+    };
   } catch {
     throw new Error(`${label}: signed object read failed before a response`);
   }
-  const byteLength = response.ok ? (await response.arrayBuffer()).byteLength : 0;
-  return { status: response.status, byteLength };
 }
 
 /**
