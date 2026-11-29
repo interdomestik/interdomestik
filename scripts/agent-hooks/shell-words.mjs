@@ -50,6 +50,7 @@ class Lexer {
     }
     if (closeParen) this.fail('unterminated substitution');
     if (state.depth > 0) this.fail('unterminated subshell');
+    if (state.heredocs.length > 0) this.fail('here-document without a body');
     this.endSegment(state);
     return i;
   }
@@ -213,6 +214,8 @@ class Lexer {
       state.casePattern = false;
       return i + 1;
     }
+    // `case x in (a|b) …`: the optional opening parenthesis of a pattern.
+    if (c === '(' && state.caseDepth > 0 && state.casePattern) return i + 1;
     this.endSegment(state);
     if (c === '(') state.depth += 1;
     else if (state.depth > 0) state.depth -= 1;

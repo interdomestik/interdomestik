@@ -25,11 +25,28 @@ function vercel(inv) {
 // manager or turbo; db:push:local is another name.
 const PUSH_SCRIPT = /^(?:\S+#)?(?:db:)?push$/u;
 
+// The first operand after the options (and their values) is the subcommand or the task list.
+function operands(args, valueOptions) {
+  const out = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--') break;
+    if (valueOptions.has(args[i])) i += 1;
+    else if (!args[i].startsWith('-')) out.push(args[i]);
+  }
+  return out;
+}
+
+const DRIZZLE_KIT_VALUES = new Set(['--config']);
+const TURBO_VALUES = new Set(['--filter', '-F', '--cwd', '--concurrency', '--output-logs']);
+
 function schemaPush(inv) {
-  if (runs(inv, 'drizzle-kit') && inv.args.some(a => /^push(?::|$)/u.test(a))) {
+  const kitArgs = inv.program === 'drizzle-kit' ? inv.args : inv.script === 'drizzle-kit' && inv.args;
+  if (kitArgs && /^push(?::|$)/u.test(operands(kitArgs, DRIZZLE_KIT_VALUES)[0] ?? '')) {
     return '`drizzle-kit push` is refused (AGENTS.md R-12); write a journaled SQL migration, or use `pnpm db:push:local` against a loopback database.';
   }
-  const turboTask = inv.program === 'turbo' && inv.args.some(a => PUSH_SCRIPT.test(a));
+  const turboArgs = inv.program === 'turbo' ? inv.args : inv.script === 'turbo' && inv.args;
+  const tasks = turboArgs ? operands(turboArgs, TURBO_VALUES) : [];
+  const turboTask = tasks[0] === 'run' && tasks.slice(1).some(t => PUSH_SCRIPT.test(t));
   if (PUSH_SCRIPT.test(inv.script ?? '') || turboTask) {
     return `\`${inv.program} ${inv.script ?? 'run'}\` runs a schema push script (AGENTS.md R-12); use \`pnpm db:push:local\` or a journaled migration.`;
   }

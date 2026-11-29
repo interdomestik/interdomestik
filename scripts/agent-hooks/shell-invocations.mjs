@@ -112,6 +112,11 @@ function npxOptions(words, i, out) {
       out.push(...analyzeCommand(words[j + 1] ?? ''));
       return -1;
     }
+    const fused = /^(?:-c|--call)=(.*)$/su.exec(word);
+    if (fused) {
+      out.push(...analyzeCommand(fused[1]));
+      return -1;
+    }
     j += word === '-p' || word === '--package' ? 2 : 1;
   }
   return j;
