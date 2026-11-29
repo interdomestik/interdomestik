@@ -1,3 +1,5 @@
+@import './styles/keyframes.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -168,6 +170,9 @@
       'rlig' 1,
       'calt' 1;
     font-family: var(--font-sans);
+    /* Text inherits 16 px on touch. Body text uses 14 px on desktop with a fine pointer. */
+    font-size: var(--fs-16);
+    line-height: var(--lh-base);
   }
 
   /* Fable §3 heading scale: page title 24/30, section 18/24, row or card title 16/22.
@@ -205,13 +210,6 @@
       font-size: 0.9375rem;
       line-height: 1.25rem;
     }
-  }
-
-  /* No global per-element size: text inherits. 16 px on touch (no iOS focus zoom, readable on
-     phones); 14 px body on desktop with a fine pointer. Form fields stay 16 px on touch. */
-  body {
-    font-size: var(--fs-16);
-    line-height: var(--lh-base);
   }
 
   @media (min-width: 768px) and (pointer: fine) {
@@ -351,56 +349,6 @@ html:has([data-testid='role-shell']) {
 
   .animate-pulse-soft {
     animation: none;
-  }
-}
-
-/* Keyframes */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slideInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes pulseSoft {
-  0%,
-  100% {
-    opacity: 1;
   }
 }
 

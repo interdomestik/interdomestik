@@ -60,7 +60,7 @@ describe('Footer', () => {
     ({ locale, messages }) => {
       renderFooter(locale);
 
-      expect(screen.getByRole('list')).toHaveAttribute('role', 'list');
+      expect(screen.getByRole('list')).not.toHaveAttribute('role');
       expect(screen.getByRole('link', { name: messages.privacy })).toHaveAttribute(
         'href',
         '/legal/privacy'

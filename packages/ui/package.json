@@ -27,7 +27,8 @@
     "./tabs": "./src/components/tabs.tsx",
     "./textarea": "./src/components/textarea.tsx",
     "./tooltip": "./src/components/tooltip.tsx",
-    "./styles": "./src/styles.css"
+    "./styles": "./src/styles.css",
+    "./tailwind-preset": "./tailwind.config.js"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
