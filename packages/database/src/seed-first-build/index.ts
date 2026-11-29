@@ -30,10 +30,10 @@ export type FirstBuildClaim = Readonly<{ token: string; tx: SeedTransaction }>;
 
 export function getGitSha(): string | null {
   try {
-    const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+    const sha = execFileSync('/usr/bin/git', ['rev-parse', '--short', 'HEAD'], {
       cwd: checkout,
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1' },
+      env: { NODE_ENV: 'production', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1' },
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 5_000,
       killSignal: 'SIGKILL',
