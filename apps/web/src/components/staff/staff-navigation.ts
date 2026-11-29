@@ -13,8 +13,18 @@ export function buildStaffNavigation({
   tClaims: (key: string) => string;
 }>): readonly ShellNavigationItem[] {
   const queueItems = [
-    { title: tClaims('claims_queue'), href: '/staff/claims', icon: FileText },
-    { title: tClaims('support_handoffs.nav'), href: '/staff/support-handoffs', icon: Inbox },
+    {
+      title: tClaims('claims_queue'),
+      shortTitle: tNav('staffShort.cases'),
+      href: '/staff/claims',
+      icon: FileText,
+    },
+    {
+      title: tClaims('support_handoffs.nav'),
+      shortTitle: tNav('staffShort.handoffs'),
+      href: '/staff/support-handoffs',
+      icon: Inbox,
+    },
   ];
   if (role !== ROLES.staff) return queueItems;
   return [

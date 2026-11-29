@@ -132,4 +132,89 @@ describe('OpsFiltersBar', () => {
     fireEvent.click(inactivePendingTab);
     expect(onTabChange).not.toHaveBeenCalled();
   });
+
+  it('names the search by its placeholder when no visible label is given (unchanged default)', () => {
+    render(
+      <OpsFiltersBar
+        tabs={tabs}
+        activeTab="all"
+        onTabChange={vi.fn()}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        searchPlaceholder="Search branches..."
+      />
+    );
+
+    expect(screen.getByRole('searchbox', { name: 'Search branches...' })).toBeInTheDocument();
+  });
+
+  it('shows a persistent visible label that names the search when one is given', () => {
+    render(
+      <OpsFiltersBar
+        tabs={tabs}
+        activeTab="all"
+        onTabChange={vi.fn()}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        searchPlaceholder="Search branches..."
+        searchLabel="Search branches"
+      />
+    );
+
+    const search = screen.getByRole('searchbox', { name: 'Search branches' });
+    expect(search).not.toHaveAttribute('aria-label');
+    expect(screen.getByText('Search branches')).toBeVisible();
+  });
+
+  it('keeps the default tab buttons without aria-pressed when no tab appearance is given', () => {
+    render(
+      <OpsFiltersBar
+        tabs={tabs}
+        activeTab="all"
+        onTabChange={vi.fn()}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        searchPlaceholder="Search"
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'All' })).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('applies the tab appearance and exposes the selection when one is given', () => {
+    render(
+      <OpsFiltersBar
+        tabs={tabs}
+        activeTab="all"
+        onTabChange={vi.fn()}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        searchPlaceholder="Search"
+        tabClassName="tab"
+        activeTabClassName="tab-active"
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('tab', 'tab-active');
+    expect(screen.getByRole('button', { name: 'Active' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Active' })).not.toHaveClass('tab-active');
+  });
+
+  it('gives the bare toolbar search a 44/48 px target and 16 px text on phones', () => {
+    render(
+      <OpsFiltersBar
+        tabs={tabs}
+        activeTab="all"
+        onTabChange={vi.fn()}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        searchPlaceholder="Search"
+        appearance="bare"
+      />
+    );
+
+    expect(screen.getByRole('searchbox')).toHaveClass('min-h-11', 'text-base');
+    expect(screen.getByTestId(OPS_TEST_IDS.FILTERS.BAR)).not.toHaveClass('border');
+  });
 });

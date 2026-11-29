@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
   pathname: '/member',
   userMenuProps: vi.fn(),
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string) =>
+    namespace === 'common' && key === 'companyName' ? 'Interdomestik' : key,
+}));
 vi.mock('./sidebar-user-menu', () => ({
   SidebarUserMenu: (props: unknown) => {
     state.userMenuProps(props);

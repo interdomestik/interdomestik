@@ -3,13 +3,37 @@ import { SidebarHeader } from '@interdomestik/ui';
 import { Shield } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+export function SidebarBrandLink({ href, label }: Readonly<{ href: string; label: string }>) {
+  const t = useTranslations('common');
+  const name = t('companyName');
+
+  return (
+    <SidebarHeader className="min-h-14 justify-center border-b border-sidebar-border px-3 py-1">
+      <Link
+        href={href}
+        aria-label={`${name}, ${label}`}
+        className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-2 group-data-[state=collapsed]:justify-center group-data-[state=collapsed]:px-0"
+      >
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-[0.625rem] bg-primary text-primary-foreground">
+          <Shield aria-hidden="true" className="size-[1.125rem]" strokeWidth={1.75} />
+        </div>
+        <div className="grid min-w-0 gap-0.5 group-data-[state=collapsed]:hidden">
+          <span className="truncate text-base font-semibold leading-5 text-foreground">{name}</span>
+          <span className="truncate text-xs leading-4 text-muted-foreground dark:text-muted-300">
+            {label}
+          </span>
+        </div>
+      </Link>
+    </SidebarHeader>
+  );
+}
+
 interface SidebarBrandProps {
   role?: string;
 }
 
 export function SidebarBrand({ role }: SidebarBrandProps) {
   const t = useTranslations('nav');
-  // V3 Unified Hub: Both Members and Agents start at /member (Crystal Hub)
   const homeHref =
     role === 'admin' || role === 'super_admin' || role === 'tenant_admin'
       ? '/admin'
@@ -18,23 +42,9 @@ export function SidebarBrand({ role }: SidebarBrandProps) {
         : '/member';
 
   return (
-    <SidebarHeader className="m-2 h-20 rounded-2xl border border-white/70 bg-white/80 shadow-[0_20px_38px_-34px_rgba(15,23,42,0.8)] backdrop-blur-xl">
-      <Link
-        href={homeHref}
-        className="group flex w-full items-center gap-3 px-3 font-bold text-xl transition-opacity hover:opacity-90 group-data-[state=collapsed]:justify-center"
-      >
-        <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-[0_14px_24px_-16px_rgba(37,99,235,0.95)] transition-transform group-hover:scale-105">
-          <Shield className="h-5 w-5" />
-        </div>
-        <div className="animate-in fade-in flex flex-col duration-300 group-data-[state=collapsed]:hidden">
-          <span className="bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text leading-none tracking-tight text-transparent">
-            Interdomestik
-          </span>
-          <span className="mt-1 inline-flex w-fit rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-slate-600">
-            {role === 'agent' ? t('agentPortal') : t('memberPortal')}
-          </span>
-        </div>
-      </Link>
-    </SidebarHeader>
+    <SidebarBrandLink
+      href={homeHref}
+      label={t(role === 'agent' ? 'agentPortal' : 'memberPortal')}
+    />
   );
 }

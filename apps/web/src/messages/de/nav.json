@@ -37,6 +37,15 @@
     "language": "Sprache",
     "agentPortal": "Agentenportal",
     "staffPortal": "Mitarbeiterportal",
+    "short": {
+      "cases": "Fälle",
+      "hub": "Hub",
+      "members": "Mitglieder"
+    },
+    "staffShort": {
+      "cases": "Fälle",
+      "handoffs": "Übergaben"
+    },
     "staffCrm": "CRM-Berichte",
     "memberPortal": "Mitgliederportal",
     "memberRole": "Mitglied",

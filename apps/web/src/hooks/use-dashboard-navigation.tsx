@@ -52,6 +52,7 @@ export function buildDashboardNavigationModel(params: {
         },
         {
           title: t('claims'),
+          shortTitle: t('short.cases'),
           href: '/member/claims',
           icon: FileText,
           mobileOrder: 1,
@@ -89,9 +90,14 @@ export function buildDashboardNavigationModel(params: {
   const agentItems: DashboardNavigationItem[] = [];
   if (isAgent) {
     agentItems.push(
-      { title: t('agentHub'), href: '/agent', icon: Home },
-      { title: t('members'), href: '/agent/members', icon: Users },
-      { title: t('trackClaims'), href: '/agent/claims', icon: FileText }
+      { title: t('agentHub'), shortTitle: t('short.hub'), href: '/agent', icon: Home },
+      { title: t('members'), shortTitle: t('short.members'), href: '/agent/members', icon: Users },
+      {
+        title: t('trackClaims'),
+        shortTitle: t('short.cases'),
+        href: '/agent/claims',
+        icon: FileText,
+      }
     );
 
     // Tier Gating: Leads only for Pro/Office

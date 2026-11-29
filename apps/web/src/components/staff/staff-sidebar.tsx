@@ -1,7 +1,8 @@
 'use client';
 
+import { SidebarBrandLink } from '@/components/dashboard/sidebar-brand';
 import { ShellNavigation } from '@/components/shell/shell-navigation';
-import { Link, usePathname } from '@/i18n/routing';
+import { usePathname } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
 import {
@@ -13,13 +14,12 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@interdomestik/ui';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
-import { ChevronUp, LogOut, Shield } from 'lucide-react';
+import { ChevronUp, LogOut } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { buildStaffNavigation } from './staff-navigation';
 
@@ -32,26 +32,7 @@ type StaffSidebarUser = Readonly<{
 
 export function StaffSidebarBrand() {
   const tNav = useTranslations('nav');
-  const tClaims = useTranslations('agent-claims.claims');
-  return (
-    <SidebarHeader>
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton size="lg" asChild>
-            <Link href="/staff/claims" aria-label={tNav('staffPortal')}>
-              <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Shield className="size-4" />
-              </div>
-              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[state=collapsed]:hidden">
-                <span className="truncate font-semibold">{tNav('staffPortal')}</span>
-                <span className="truncate text-xs">{tClaims('claims_queue')}</span>
-              </div>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    </SidebarHeader>
-  );
+  return <SidebarBrandLink href="/staff/claims" label={tNav('staffPortal')} />;
 }
 
 function StaffSidebarInner({ user }: Readonly<{ user: StaffSidebarUser | null | undefined }>) {

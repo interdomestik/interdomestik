@@ -35,10 +35,19 @@
     "adminSection": "Administrim",
     "backToWebsite": "Kthehu tek Uebfaqja",
     "language": "Gjuha",
-    "agentPortal": "Portali i Agjentit",
-    "staffPortal": "Portali i Stafit",
+    "agentPortal": "Portali i agjentit",
+    "staffPortal": "Portali i stafit",
+    "short": {
+      "cases": "Rastet",
+      "hub": "Qendra",
+      "members": "Anëtarët"
+    },
+    "staffShort": {
+      "cases": "Rastet",
+      "handoffs": "Dorëzimet"
+    },
     "staffCrm": "Raportimi CRM",
-    "memberPortal": "Portali i Anëtarit",
+    "memberPortal": "Portali i anëtarit",
     "memberRole": "Anëtar",
     "myAccount": "Llogaria Ime",
     "toggleMenu": "Hap/mbyll menunë",

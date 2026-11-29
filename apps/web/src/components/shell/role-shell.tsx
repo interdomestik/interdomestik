@@ -11,7 +11,12 @@ import {
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { recordMobileSheetOpener, type PendingSheetOpener } from './mobile-sheet-focus';
 import { RoleShellMobileNavigation, type RoleShellLabels } from './role-shell-mobile-navigation';
-import { ShellNavigation, type ShellNavigationItem } from './shell-navigation';
+import styles from './role-shell.module.css';
+import {
+  getActiveShellNavigationItem,
+  ShellNavigation,
+  type ShellNavigationItem,
+} from './shell-navigation';
 
 type RoleShellProps = Readonly<{
   children: ReactNode;
@@ -20,7 +25,7 @@ type RoleShellProps = Readonly<{
   pathname: string;
   labels: RoleShellLabels;
   brand: ReactNode;
-  context: ReactNode;
+  context?: ReactNode;
   tools?: ReactNode;
   account: ReactNode;
   sidebarAccount: ReactNode;
@@ -43,7 +48,7 @@ function RoleShellHeaderTrigger({
   const { isMobile, openMobile } = useSidebar();
   return (
     <SidebarTrigger
-      className={mode === 'bottom' ? 'size-11 shrink-0' : 'hidden size-11 shrink-0 md:inline-flex'}
+      className={`size-11 shrink-0 [@media(any-pointer:coarse)]:size-12${mode === 'drawer' ? ' hidden md:inline-flex' : ''}`}
       title={labels.toggleSidebar ?? labels.navigation}
       aria-label={labels.toggleSidebar ?? labels.navigation}
       onClick={event => {
@@ -67,12 +72,10 @@ function RoleShellDesktopSidebar({
   if (isMobile) return null;
 
   return (
-    <Sidebar collapsible="icon" className="shrink-0 border-r">
+    <Sidebar collapsible="icon" className="shrink-0">
       <div data-testid={sidebarTestId} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="[&_a]:min-h-11 group-data-[state=collapsed]:[&_[data-sidebar=header]]:m-0 group-data-[state=collapsed]:[&_[data-sidebar=header]]:p-0">
-          {brand}
-        </div>
-        <SidebarContent className="min-w-0 px-2 py-3 group-data-[state=collapsed]:px-0 [&_a]:min-w-11">
+        {brand}
+        <SidebarContent className="min-w-0 px-2 py-3 group-data-[state=collapsed]:px-0">
           <ShellNavigation
             label={labels.menu ?? labels.navigation}
             pathname={pathname}
@@ -90,6 +93,8 @@ function RoleShellDesktopSidebar({
 /** Presentation only: callers supply admitted destinations, context and account controls. */
 export function RoleShell(props: RoleShellProps): ReactNode {
   const { children, context, tools, account, mobileNavigation = 'bottom', labels } = props;
+  const activeItem = getActiveShellNavigationItem(props.items, props.pathname);
+  const isDrawer = mobileNavigation === 'drawer';
   const [mobilePanel, setMobilePanel] = useState<'more' | 'sidebar'>('more');
   const pendingOpener = useRef<PendingSheetOpener | null>(null);
   const mobileNavigationControl = (
@@ -108,16 +113,16 @@ export function RoleShell(props: RoleShellProps): ReactNode {
 
   return (
     <SidebarProvider
-      defaultOpen={false}
-      className="min-w-0"
+      defaultOpen
+      className={`min-w-0 ${styles.shell}`}
       data-testid="role-shell"
       style={{ '--sidebar-width-icon': '4rem' } as CSSProperties}
     >
       <RoleShellDesktopSidebar {...props} />
-      <div className="bg-mesh flex min-h-svh min-w-0 flex-1 flex-col">
+      <div className="flex min-h-svh min-w-0 flex-1 flex-col bg-background text-foreground">
         <header
           data-role-shell-header=""
-          className="sticky top-0 z-30 flex min-h-16 min-w-0 flex-wrap items-center gap-2 border-b bg-background/95 py-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-xl"
+          className="sticky top-0 z-30 flex min-h-14 min-w-0 items-center gap-2 border-b bg-card pb-1 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.25rem,env(safe-area-inset-top))]"
         >
           <RoleShellHeaderTrigger
             mode={mobileNavigation}
@@ -125,9 +130,16 @@ export function RoleShell(props: RoleShellProps): ReactNode {
             pendingOpener={pendingOpener}
             onOpen={() => setMobilePanel('sidebar')}
           />
-          {mobileNavigation === 'drawer' && mobileNavigationControl}
-          <div className="min-w-0 flex-1 break-words">{context}</div>
-          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 md:w-auto [&_button]:min-h-11 [&_button]:min-w-11">
+          {isDrawer && mobileNavigationControl}
+          <div
+            data-testid="portal-surface-indicator"
+            className={`min-w-0 flex-1 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] dark:text-muted-300${isDrawer ? '' : ' sr-only md:not-sr-only'}`}
+          >
+            {context ?? activeItem?.shortTitle ?? activeItem?.title ?? labels.navigation}
+          </div>
+          <div
+            className={`flex min-w-0 items-center justify-end gap-2 [&_button]:min-h-11 [&_button]:min-w-11 ${isDrawer ? 'max-w-[65%]' : 'flex-1 md:flex-none'}`}
+          >
             {tools}
             {account}
           </div>

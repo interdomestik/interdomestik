@@ -83,26 +83,26 @@ function SidebarUserMenuInner({
             <SidebarMenuButton
               size="lg"
               aria-label={user.name || user.email || tCommon('roles.member')}
-              className="rounded-xl border border-slate-200 bg-white/80 transition-colors hover:bg-slate-50 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-900 group-data-[state=collapsed]:mx-auto"
+              className="rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:border-transparent group-data-[state=collapsed]:bg-transparent"
               data-testid="sidebar-user-menu-button"
             >
-              <Avatar className="h-8 w-8 shrink-0 rounded-lg bg-primary/10 text-primary">
+              <Avatar className="h-8 w-8 shrink-0 rounded-full bg-muted text-foreground">
                 <AvatarImage src={user.image || ''} alt={user.name || ''} />
-                <AvatarFallback className="rounded-lg bg-primary/10 text-primary font-bold">
+                <AvatarFallback className="rounded-full bg-muted font-semibold text-foreground">
                   {user.name?.[0]?.toUpperCase() || 'U'}
                 </AvatarFallback>
               </Avatar>
               <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[state=collapsed]:hidden">
                 <span className="truncate font-semibold">{user.name}</span>
-                <span className="truncate text-xs text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground dark:text-muted-300">
                   {getRoleLabel(tCommon, (user as { role?: string }).role, tCommon('roles.member'))}
                 </span>
               </div>
-              <ChevronUp className="ml-auto size-4 text-muted-foreground group-data-[state=collapsed]:hidden" />
+              <ChevronUp className="ml-auto size-4 text-muted-foreground group-data-[state=collapsed]:hidden dark:text-muted-300" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur [&_[role=menuitem]]:min-h-11"
+            className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border-border bg-popover [&_[role=menuitem]]:min-h-11"
             side="bottom"
             align="end"
             sideOffset={4}

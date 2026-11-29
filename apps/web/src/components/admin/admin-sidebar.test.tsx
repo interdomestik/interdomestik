@@ -228,7 +228,8 @@ describe('AdminRoleShell adapter', () => {
           <p>Existing claim</p>
         </AdminRoleShell>
       );
-      expect(screen.getByRole('heading', { name: 'Admin Panel' })).toBeInTheDocument();
+      const sectionTitle = role === 'branch_manager' ? 'Admin Panel' : 'Agents';
+      expect(screen.getByRole('heading', { name: sectionTitle })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Operator/ })).toBeInTheDocument();
       expect(screen.getByText('Existing claim')).toBeInTheDocument();
       const props = hoisted.shellProps.at(-1)!;

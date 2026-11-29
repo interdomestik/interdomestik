@@ -143,6 +143,13 @@ describe('RoleShell', () => {
     expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
   });
 
+  it('uses the foundation surfaces for the header and phone navigation', () => {
+    const { container } = render(shell());
+    expect(screen.getByRole('banner')).toHaveClass('bg-card', 'min-h-14');
+    expect(screen.getByTestId('role-shell-bottom-nav')).toHaveClass('bg-card');
+    expect(container.querySelector('.bg-mesh')).not.toBeInTheDocument();
+  });
+
   it('opens More by keyboard, traps focus, and returns focus after Escape and dismissal', async () => {
     const user = userEvent.setup();
     render(shell('/workspace/settings'));
@@ -237,8 +244,6 @@ describe('RoleShell', () => {
       const trigger = container.querySelector(
         'button[data-sidebar="trigger"]'
       ) as HTMLButtonElement;
-      expect(owner).toHaveAttribute('data-state', 'collapsed');
-      await user.click(trigger);
       expect(owner).toHaveAttribute('data-state', 'expanded');
       await user.click(trigger);
       expect(owner).toHaveAttribute('data-state', 'collapsed');
@@ -246,6 +251,8 @@ describe('RoleShell', () => {
       expect(
         within(sidebar).getByRole('button', { name: 'Existing account control' })
       ).toBeInTheDocument();
+      await user.click(trigger);
+      expect(owner).toHaveAttribute('data-state', 'expanded');
       state.mobile = true;
       rerender(shell('/workspace', mode));
       expect(screen.queryByTestId('role-shell-sidebar')).not.toBeInTheDocument();

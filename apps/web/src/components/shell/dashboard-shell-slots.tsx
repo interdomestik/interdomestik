@@ -1,7 +1,6 @@
 'use client';
 
 import { CommandMenuTrigger } from '@/components/dashboard/command-menu-trigger';
-import { PortalSurfaceIndicator } from '@/components/dashboard/portal-surface-indicator';
 import { SidebarBrand } from '@/components/dashboard/sidebar-brand';
 import { UserNav } from '@/components/dashboard/user-nav';
 import { NotificationBell } from '@/components/notifications';
@@ -13,12 +12,9 @@ export function useDashboardShellSlots(user: ClientShellUser, adminAccess = fals
   const t = useTranslations('nav');
   return {
     brand: <SidebarBrand role={user.role} />,
-    context: <PortalSurfaceIndicator role={user.role} className="min-w-0 max-w-full flex-wrap" />,
     tools: (
       <>
-        <div className="min-w-0 max-w-full flex-1 md:flex-none">
-          <CommandMenuTrigger />
-        </div>
+        <CommandMenuTrigger />
         <NotificationBell subscriberId={user.id} prefetchNotifications={false} />
       </>
     ),

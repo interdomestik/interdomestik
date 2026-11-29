@@ -59,12 +59,17 @@ export function CommandMenuTrigger() {
     <Dialog open={open} onOpenChange={setOpen}>
       <Button
         variant="outline"
-        className="relative h-9 w-full justify-start rounded-[0.5rem] bg-background/50 text-sm font-normal text-muted-foreground shadow-none sm:pr-12 md:w-40 lg:w-64"
+        className="h-11 w-11 shrink-0 justify-center bg-card p-0 text-sm font-normal text-muted-foreground [@media(any-pointer:coarse)]:h-12 max-md:[@media(any-pointer:coarse)]:w-12 md:w-40 md:justify-start md:px-3 lg:w-64 dark:text-muted-300"
         onClick={() => setOpen(true)}
       >
-        <span className="hidden lg:inline-flex">{t('search_placeholder')}</span>
-        <span className="inline-flex lg:hidden">{t('search_placeholder')}</span>
-        <kbd className="pointer-events-none absolute right-[0.3rem] top-[0.3rem] hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex">
+        <Search aria-hidden="true" className="size-5 md:hidden" />
+        <span className="sr-only md:not-sr-only md:min-w-0 md:truncate">
+          {t('search_placeholder')}
+        </span>
+        <kbd
+          aria-hidden="true"
+          className="pointer-events-none ml-auto hidden h-5 shrink-0 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium md:flex"
+        >
           <span className="text-xs">⌘</span>K
         </kbd>
       </Button>

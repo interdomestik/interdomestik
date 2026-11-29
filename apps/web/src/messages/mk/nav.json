@@ -37,6 +37,15 @@
     "language": "Јазик",
     "agentPortal": "Портал за агенти",
     "staffPortal": "Портал за персонал",
+    "short": {
+      "cases": "Случаи",
+      "hub": "Центар",
+      "members": "Членови"
+    },
+    "staffShort": {
+      "cases": "Случаи",
+      "handoffs": "Преноси"
+    },
     "staffCrm": "CRM известување",
     "memberPortal": "Портал за членови",
     "memberRole": "Член",

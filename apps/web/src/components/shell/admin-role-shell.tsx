@@ -6,12 +6,12 @@ import {
   useAdminSidebarNavigation,
   type AdminSidebarUser,
 } from '@/components/admin/admin-sidebar-navigation';
-import { PortalSurfaceIndicator } from '@/components/dashboard/portal-surface-indicator';
 import { usePathname } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
 import { RoleShell } from './role-shell';
 import styles from './role-workspace.module.css';
+import { getActiveShellNavigationItem } from './shell-navigation';
 import { useChromeYieldHold } from './use-chrome-yield-hold';
 
 /** Presentation adapter: the server layout and existing sidebar retain all admission decisions. */
@@ -29,6 +29,7 @@ export function AdminRoleShell({
   const tCommon = useTranslations('common');
   const pathname = usePathname();
   const items = useAdminSidebarNavigation(user);
+  const section = getActiveShellNavigationItem(items, pathname);
   const workspace = useRef<HTMLDivElement>(null);
   useChromeYieldHold(workspace);
 
@@ -47,14 +48,7 @@ export function AdminRoleShell({
           menu: tNav('menu'),
           toggleSidebar: tNav('toggleSidebar'),
         }}
-        context={
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-              {t('title')}
-            </h1>
-            <PortalSurfaceIndicator role={user.role} className="min-w-0 max-w-full flex-wrap" />
-          </div>
-        }
+        context={<h1 className="truncate text-sm font-medium">{section?.title ?? t('title')}</h1>}
         tools={tenantSelector}
         account={<AdminSidebarAccount user={user} />}
         sidebarAccount={<AdminSidebarAccount user={user} />}

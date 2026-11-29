@@ -41,9 +41,6 @@ vi.mock('@/components/notifications', () => ({
 vi.mock('@/components/dashboard/command-menu-trigger', () => ({
   CommandMenuTrigger: () => <button>Search</button>,
 }));
-vi.mock('@/components/dashboard/portal-surface-indicator', () => ({
-  PortalSurfaceIndicator: () => <span>Member portal</span>,
-}));
 
 const mount = () =>
   render(
@@ -71,9 +68,12 @@ describe('StaffRoleShell', () => {
           .getAllByRole('link')
           .map(link => link.getAttribute('href'))
       ).toEqual(['/staff/claims', '/staff/support-handoffs']);
-      expect(within(bottom).getByRole('link', { name: 'claims_queue' })).toHaveAttribute(
+      expect(within(bottom).getByRole('link', { name: 'staffShort.cases' })).toHaveAttribute(
         'aria-current',
         'page'
+      );
+      expect(screen.getByTestId('portal-surface-indicator')).toHaveTextContent(
+        /^staffShort\.cases$/
       );
       expect(screen.getByTestId('staff-claim-detail-ready')).toHaveTextContent('Existing case');
       const more = within(bottom).getByRole('button', { name: 'more' });
@@ -143,6 +143,10 @@ describe('MemberRoleShell', () => {
         .getAllByRole('link')
         .map(link => link.getAttribute('href'))
     ).toEqual(['/member', '/member/claims', '/member/help', '/member/documents']);
+    expect(within(nav).getByRole('link', { name: 'short.cases' })).toHaveAttribute(
+      'href',
+      '/member/claims'
+    );
     expect(screen.getByTestId('member-dashboard-ready')).toHaveTextContent(
       'Unchanged portal slots'
     );
@@ -215,9 +219,12 @@ describe('AgentRoleShell', () => {
       const bottom = screen.getByTestId('role-shell-bottom-nav');
       const claimsHref =
         pathname === '/agent/claims' ? `${pathname}?${state.query}` : '/agent/claims';
-      expect(within(bottom).getByRole('link', { name: 'trackClaims' })).toHaveAttribute(
+      expect(within(bottom).getByRole('link', { name: 'short.cases' })).toHaveAttribute(
         'href',
         claimsHref
+      );
+      expect(screen.getByTestId('portal-surface-indicator')).toHaveTextContent(
+        pathname === '/agent/claims' ? /^short\.cases$/ : /^claimsPro\.title$/
       );
       await user.click(screen.getByRole('button', { name: 'more' }));
       const dialog = screen.getByRole('dialog');

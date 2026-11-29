@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { Sidebar, SidebarProvider } from '@interdomestik/ui';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -36,9 +36,13 @@ describe('sidebar layout', () => {
     );
     expect(account.querySelector('.grid')).toHaveClass('group-data-[state=collapsed]:hidden');
     expect(account.querySelector('svg')).toHaveClass('group-data-[state=collapsed]:hidden');
-    const brand = screen.getByRole('link', { name: 'staffPortal' });
+    const brand = screen.getByRole('link', { name: 'companyName, staffPortal' });
     expect(brand.firstElementChild).toHaveClass('size-8', 'shrink-0');
-    expect(brand.querySelector('.grid')).toHaveClass('group-data-[state=collapsed]:hidden');
+    expect(brand.querySelector('.grid')).toHaveClass(
+      'min-w-0',
+      'group-data-[state=collapsed]:hidden'
+    );
+    expect(within(brand).getByText('staffPortal')).toHaveClass('truncate', 'text-xs');
   });
 
   it('wraps expanded navigation labels and keeps distinct staff icons', () => {

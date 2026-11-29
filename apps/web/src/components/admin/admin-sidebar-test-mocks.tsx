@@ -23,10 +23,6 @@ vi.mock('@/components/shell/role-shell', () => ({
     );
   },
 }));
-vi.mock('@/components/dashboard/portal-surface-indicator', () => ({
-  PortalSurfaceIndicator: () => null,
-}));
-
 // Mock next-intl hooks
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string) => {

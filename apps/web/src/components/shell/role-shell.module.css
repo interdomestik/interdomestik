@@ -1,0 +1,105 @@
+.shell
+  :global(
+    [data-role-shell-bottom-navigation] :is(a[aria-current='page'], button[data-active='true'])
+  ),
+.shell :global([data-testid='shell-navigation'] [data-sidebar='menu-button'][data-active='true']) {
+  position: relative;
+  background: hsl(var(--primary-soft));
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+
+.shell
+  :global(
+    [data-role-shell-bottom-navigation] :is(a[aria-current='page'], button[data-active='true'])
+  )::after {
+  content: '';
+  position: absolute;
+  inset-inline: 25%;
+  inset-block-end: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* The selection marker leaves the keyboard focus ring available. */
+.shell
+  :global(
+    [data-testid='shell-navigation'] [data-sidebar='menu-button'][data-active='true']
+  )::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.shell :global([data-testid='shell-navigation'] [data-sidebar='menu-button'] > svg) {
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke-width: 1.75;
+}
+
+.shell
+  :global([data-state='collapsed'] [data-testid='shell-navigation'] [data-sidebar='menu-button']) {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
+}
+
+.shell :global([data-state='collapsed'] [data-testid='shell-navigation'] [data-sidebar='menu']) {
+  align-items: center;
+}
+
+@media not all and (min-width: 768px) {
+  /* The full account control stays in the drawer. */
+  .shell :global([data-role-shell-header] [data-testid='sidebar-user-menu-button']) {
+    width: 3rem;
+    min-width: 3rem;
+    height: 3rem;
+    padding: 0;
+    justify-content: center;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .shell
+    :global(
+      [data-role-shell-header] [data-testid='sidebar-user-menu-button'] > :not(:first-child)
+    ) {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .shell :global([data-testid='shell-navigation'] [data-sidebar='menu-button']:focus-visible),
+  .shell :global([data-role-shell-bottom-navigation] :is(a, button):focus-visible) {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+
+  .shell
+    :global(
+      [data-testid='shell-navigation'] [data-sidebar='menu-button'][data-active='true']
+    )::before,
+  .shell
+    :global(
+      [data-role-shell-bottom-navigation] :is(a[aria-current='page'], button[data-active='true'])
+    )::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* Screen entrances finish immediately while sheet transitions retain their own timing. */
+.shell
+  :global(
+    :is(.animate-fade-in, .animate-slide-up, .animate-slide-in-left, .animate-slide-in-right)
+  ) {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}

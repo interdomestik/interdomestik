@@ -35,10 +35,19 @@
     "adminSection": "Admin",
     "backToWebsite": "Back to Website",
     "language": "Language",
-    "agentPortal": "Agent Portal",
-    "staffPortal": "Staff Portal",
+    "agentPortal": "Agent portal",
+    "staffPortal": "Staff portal",
+    "short": {
+      "cases": "Cases",
+      "hub": "Hub",
+      "members": "Members"
+    },
+    "staffShort": {
+      "cases": "Cases",
+      "handoffs": "Handoffs"
+    },
     "staffCrm": "CRM Reporting",
-    "memberPortal": "Member Portal",
+    "memberPortal": "Member portal",
     "memberRole": "Member",
     "myAccount": "My Account",
     "toggleMenu": "Toggle menu",

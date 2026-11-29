@@ -84,7 +84,7 @@ export function ShellNavigation({
                       asChild
                       isActive={active === item}
                       tooltip={item.title}
-                      className="h-auto min-h-11 rounded-xl px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-primary data-[active=true]:text-primary-foreground [&>svg]:text-current [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible"
+                      className="h-auto min-h-11 rounded-lg px-3 text-sm font-medium [@media(pointer:fine)_and_(min-width:768px)]:min-h-10 focus-visible:ring-2 focus-visible:ring-ring [&>svg]:text-current [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible"
                     >
                       <Link
                         href={item.href}
