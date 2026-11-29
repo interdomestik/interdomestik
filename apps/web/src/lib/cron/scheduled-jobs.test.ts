@@ -36,12 +36,13 @@ it('declares every cron route exactly once and matches the public-entry methods'
   }
 });
 
-it('schedules forecast snapshots only and declares backfill manual-only', () => {
-  const scheduled = jobs.routes
-    .filter(job => job.state === 'scheduled')
-    .map(({ path, schedule }) => ({ path, schedule }));
-  expect(scheduled).toEqual([{ path: '/api/cron/crm/forecast-snapshots', schedule: '15 5 * * *' }]);
-  expect(vercel.crons).toEqual(scheduled);
+it('runs no Vercel cron and keeps forecast snapshots dormant', () => {
+  expect(vercel.crons).toEqual([]);
+  expect(jobs.routes).toContainEqual({
+    path: '/api/cron/crm/forecast-snapshots',
+    method: 'GET',
+    state: 'dormant',
+  });
   expect(jobs.routes).toContainEqual({
     path: '/api/cron/crm/forecast-snapshots/backfill',
     method: 'POST',
