@@ -50,7 +50,7 @@ function canonicalRoot(root) {
   return realPathIfPresent(absolute) ?? absolute;
 }
 
-function confinedPath(root, rel) {
+export function confinedPath(root, rel) {
   const normalized = normalizeRelative(rel);
   const absolute = path.resolve(root, normalized);
   const real = realPathIfPresent(absolute);
