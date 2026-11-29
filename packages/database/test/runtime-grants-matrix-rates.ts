@@ -119,7 +119,7 @@ export const rateAndSaleOverrides: Record<string, Override> = {
       typeof date === 'string' || typeof date === 'number',
       'exchange rate fixture must have a scalar effective date'
     );
-    const effectiveOn = String(date);
+    const effectiveOn = typeof date === 'number' ? date.toString() : date;
     const monday = new Date(effectiveOn);
     monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
     Object.assign(values, {
