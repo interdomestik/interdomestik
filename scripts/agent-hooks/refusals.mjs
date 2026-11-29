@@ -20,13 +20,18 @@ function vercel(inv) {
   return null;
 }
 
+// The forms CHK-12 refuses in shell text (scripts/ci/schema-push-search.test.mjs): drizzle-kit
+// push[:dialect], and a package script named push or db:push (also pkg#push) through a package
+// manager or turbo; db:push:local is another name.
+const PUSH_SCRIPT = /^(?:\S+#)?(?:db:)?push$/u;
+
 function schemaPush(inv) {
-  if (runs(inv, 'drizzle-kit') && inv.args.find(a => !a.startsWith('-')) === 'push') {
+  if (runs(inv, 'drizzle-kit') && inv.args.some(a => /^push(?::|$)/u.test(a))) {
     return '`drizzle-kit push` is refused (AGENTS.md R-12); write a journaled SQL migration, or use `pnpm db:push:local` against a loopback database.';
   }
-  const script = inv.script ?? '';
-  if (script === 'db:push' || (script === 'push' && (inv.filters ?? []).length > 0)) {
-    return `\`${inv.program} ${script}\` pushes a schema without a local-target guard (AGENTS.md R-12); use \`pnpm db:push:local\` or a journaled migration.`;
+  const turboTask = inv.program === 'turbo' && inv.args.some(a => PUSH_SCRIPT.test(a));
+  if (PUSH_SCRIPT.test(inv.script ?? '') || turboTask) {
+    return `\`${inv.program} ${inv.script ?? 'run'}\` runs a schema push script (AGENTS.md R-12); use \`pnpm db:push:local\` or a journaled migration.`;
   }
   return null;
 }

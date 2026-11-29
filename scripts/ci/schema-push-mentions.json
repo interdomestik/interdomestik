@@ -18,6 +18,20 @@
       ]
     },
     {
+      "path": "scripts/agent-hooks/refusals.mjs",
+      "reason": "The agent-hook refusal lists name these tools to refuse them in a session; runs nothing.",
+      "lines": [
+        "5ee418e72c4c6a723bce9c76c2ee5f0c1fd6ef29d0cc50ed103728e1592a34f3",
+        "b57e3a17829cfbe55c522fb3f86ce5b6e4d54c6186b1da3e0c9e49951081c8bb",
+        "a9019af5e8d0c10c36ceb20b3b99ea11bc95579cde055258d53861e927e6f6fa",
+        "63c2e2cddbd5d3adf49ddca37611cae52872553642cbc842f346765ed590bdf3",
+        "cbc03d8d2ff7b9a8240190704ac0ef82fc1cd9d28db8ac552280c11eed6aece2",
+        "338bae70d9a6608fd28009bb03ebee885b5a00dcdbdd90cc31465dc3522d7106",
+        "46b0d2708c14b21e7a198c9fdc1f891610a10dffb4c476ed9317f3899f205703",
+        "e33d1964f615e817099c3596927a4a165667921760dcadbcc8af351ee3b21d79"
+      ]
+    },
+    {
       "path": "scripts/ci/pr-gate-policy-lib.mjs",
       "reason": "The supabase/ directory as a path prefix in a path policy; runs nothing.",
       "lines": ["5095c3bab7214a6fa04e214333487f6f9c530e92c70c818d939769ca80807077"]

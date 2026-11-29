@@ -28,7 +28,15 @@ class Lexer {
   // Lexes from index `start` until the end, or until the unquoted `)` that closes a
   // substitution when `closeParen` is true. Returns the index after the last character read.
   lex(start, closeParen) {
-    const state = { words: [], word: null, skipNext: false, heredocs: [], depth: 0, caseDepth: 0 };
+    const state = {
+      words: [],
+      word: null,
+      skipNext: false,
+      heredocs: [],
+      depth: 0,
+      caseDepth: 0,
+      casePattern: false,
+    };
     let i = start;
     while (i < this.src.length) {
       const c = this.src[i];
@@ -41,6 +49,7 @@ class Lexer {
       i = this.step(state, c, next, i);
     }
     if (closeParen) this.fail('unterminated substitution');
+    if (state.depth > 0) this.fail('unterminated subshell');
     this.endSegment(state);
     return i;
   }
@@ -78,7 +87,14 @@ class Lexer {
       // A `case` pattern ends in `)`, which must not close an enclosing substitution.
       const commandPosition = state.words.every(w => COMPOUND_KEYWORDS.has(w));
       if (commandPosition && state.word === 'case') state.caseDepth += 1;
-      if (commandPosition && state.word === 'esac') state.caseDepth -= 1;
+      if (commandPosition && state.word === 'esac') {
+        state.caseDepth -= 1;
+        state.casePattern = false;
+      }
+      // `case WORD in` is followed by the first pattern.
+      if (state.caseDepth > 0 && state.word === 'in' && state.words[0] === 'case') {
+        state.casePattern = true;
+      }
       state.words.push(state.word);
     }
     state.word = null;
@@ -177,9 +193,15 @@ class Lexer {
   }
 
   operator(state, i) {
-    this.endSegment(state);
     let j = i + 1;
     while (j < this.src.length && OPERATOR_CHARS.has(this.src[j])) j += 1;
+    const op = this.src.slice(i, j);
+    if (state.caseDepth > 0 && state.casePattern && op === '|') {
+      this.endWord(state); // `a|b)` separates alternative patterns, not commands
+      return j;
+    }
+    this.endSegment(state);
+    if (state.caseDepth > 0 && /^;;?&?$/u.test(op) && op !== ';') state.casePattern = true;
     return j;
   }
 
@@ -188,6 +210,7 @@ class Lexer {
       // Inside `case`, the words before `)` are a pattern (or the `case … in` header).
       this.endWord(state);
       state.words = [];
+      state.casePattern = false;
       return i + 1;
     }
     this.endSegment(state);

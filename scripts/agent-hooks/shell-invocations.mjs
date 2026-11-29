@@ -29,7 +29,13 @@ const PACKAGE_MANAGERS = new Set(['pnpm', 'npm', 'yarn', 'bun']);
 const PM_VALUE_OPTIONS = new Set(['--filter', '-F', '-C', '--dir', '--prefix', '--workspace', '-w']);
 const PM_RUNNERS = new Set(['exec', 'dlx', 'x']);
 
-const basename = word => word.slice(word.lastIndexOf('/') + 1);
+// The program a word names: its basename without a version selector, so that
+// ./node_modules/.bin/vercel, 'vercel@2' and vercel@latest all name their tool.
+function basename(word) {
+  const name = word.slice(word.lastIndexOf('/') + 1);
+  const at = name.indexOf('@', 1);
+  return at === -1 ? name : name.slice(0, at);
+}
 
 // Skips options from index i; `values` lists the options whose value is the next word.
 function skipOptions(words, i, values) {
@@ -45,7 +51,8 @@ function skipOptions(words, i, values) {
 // `env -S 'a b'` (also -Sa, --split-string=a) splits its string into words in place; the
 // words after it stay arguments. env does not interpret shell operators in that string.
 function envSplitString(words, i, out) {
-  for (let j = i + 1; j < words.length && words[j].startsWith('-'); j += 1) {
+  const values = new Set(WRAPPERS.get('env').values);
+  for (let j = i + 1; j < words.length && words[j].startsWith('-'); j += values.has(words[j]) ? 2 : 1) {
     const word = words[j];
     const fused = /^(?:-S|--split-string=)(.+)$/su.exec(word);
     const separate = word === '-S' || word === '--split-string';
@@ -93,6 +100,21 @@ function shellScript(words, i, out) {
     }
   }
   if (sawC && j < words.length) out.push(...analyzeCommand(words[j]));
+}
+
+// npx / bunx: options come before the package; `-c 'cmd'` runs its string as a command line.
+function npxOptions(words, i, out) {
+  let j = i + 1;
+  while (j < words.length && words[j].startsWith('-')) {
+    const word = words[j];
+    if (word === '--') return j + 1;
+    if (word === '-c' || word === '--call') {
+      out.push(...analyzeCommand(words[j + 1] ?? ''));
+      return -1;
+    }
+    j += word === '-p' || word === '--package' ? 2 : 1;
+  }
+  return j;
 }
 
 function filterOf(words, j) {
@@ -146,11 +168,7 @@ function analyzeWord(words, i, out) {
     out.push(...analyzeCommand(words.slice(i + 1).join(' ')));
     return -1;
   }
-  if (base === 'npx' || base === 'bunx') {
-    const call = words.findIndex((w, k) => k > i && (w === '-c' || w === '--call'));
-    if (call !== -1 && call + 1 < words.length) out.push(...analyzeCommand(words[call + 1]));
-    return skipOptions(words, i + 1, ['-p', '--package', '-c', '--call']);
-  }
+  if (base === 'npx' || base === 'bunx') return npxOptions(words, i, out);
   if (PACKAGE_MANAGERS.has(base)) {
     const result = packageManager(words, i, base);
     if (!result.invocation) return result.nextIndex;

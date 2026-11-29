@@ -29,7 +29,7 @@ export function decide(lists, rawInput) {
   } catch {
     return { code: REFUSED, message: 'Hook input is not JSON, so the command was refused.' };
   }
-  if (typeof input?.tool_name !== 'string' || input.tool_name === '') {
+  if (typeof input?.tool_name !== 'string' || input.tool_name.trim() === '') {
     return { code: REFUSED, message: 'Hook input names no tool, so the call was refused.' };
   }
   if (input.tool_name !== 'Bash') return { code: 0 };

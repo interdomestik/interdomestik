@@ -34,6 +34,7 @@ test('negative input fails closed', () => {
     bash(''),
     bash('  '),
     JSON.stringify({ tool_name: '' }),
+    JSON.stringify({ tool_name: ' ', tool_input: { command: 'ls' } }),
   ];
   for (const raw of missing) {
     assert.equal(decide(COMMAND_LISTS, raw).code, 2, `refuses ${JSON.stringify(raw)}`);
@@ -43,6 +44,7 @@ test('negative input fails closed', () => {
   assert.equal(verdict(COMMAND_LISTS, 'echo "unterminated').code, 2);
   assert.equal(verdict(COMMAND_LISTS, 'cat <<EOF\nnever closed').code, 2);
   assert.equal(verdict(COMMAND_LISTS, "cat <<'EOF\nEOF").code, 2, 'unmatched delimiter quote');
+  assert.equal(verdict(COMMAND_LISTS, '(echo hello').code, 2, 'unterminated subshell');
 });
 
 test('valid input for another tool passes', () => {
@@ -77,6 +79,10 @@ test('HOOK-01 refuses supabase in command position only', () => {
     "bash -eo pipefail -c 'supabase status'",
     "bash -c -e 'supabase status'",
     'cat <<"# END\\$"\ndata\n# END$\nsupabase status\n# END\\$',
+    "pnpm dlx 'supabase@2' db push",
+    "env -u NODE_OPTIONS -S 'pnpm exec supabase status'",
+    './node_modules/.bin/supabase db push',
+    'case "$p" in\nx) supabase start ;;\nesac',
   ]) {
     assertRefused(['supabase'], command, /R-24/u);
   }
@@ -92,6 +98,8 @@ test('HOOK-01 refuses supabase in command position only', () => {
     'command -p -v supabase',
     "env -S 'echo hello;supabase'",
     'printf "%s" "$(case s in other) : ;; supabase) : ;; esac)"',
+    'npx prettier -c supabase',
+    'case "$p" in\nsupabase|postgres) echo db ;;\nesac',
   ]) {
     assertAllowed(['supabase'], command);
   }
@@ -109,6 +117,7 @@ test('HOOK-02 refuses vercel', () => {
   assertRefused(['vercel'], 'vercel deploy --prod', /R-24/u);
   assertRefused(['vercel'], 'npx vercel env pull', /R-24/u);
   assertRefused(['vercel'], 'sudo --user root vercel deploy', /R-24/u);
+  assertRefused(['vercel'], 'npx vercel@latest --version', /R-24/u);
   assertAllowed(['vercel'], 'cat apps/web/vercel.json');
   assertAllowed(['vercel'], 'rg vercel package.json 2>/dev/null');
 });
@@ -121,12 +130,24 @@ test('HOOK-04 refuses schema pushes, allows the local push', () => {
     'pnpm --filter @interdomestik/database push',
     'pnpm --filter=@interdomestik/database push',
     'pnpm run --filter=@interdomestik/database push',
+    'npx drizzle-kit@0.30.0 push',
+    'npx drizzle-kit push:pg',
+    'pnpm -C packages/database run push',
+    'npm run push',
+    'turbo run db:push',
+    'turbo run @interdomestik/database#push',
     'pnpm --filter @interdomestik/database exec drizzle-kit push',
     'npx drizzle-kit push --force',
   ]) {
     assertRefused(['schema-push'], command, /R-12/u);
   }
-  for (const command of ['pnpm db:push:local', 'pnpm db:generate', 'npx drizzle-kit generate']) {
+  for (const command of [
+    'pnpm db:push:local',
+    'pnpm db:generate',
+    'npx drizzle-kit generate',
+    'npx drizzle-kit@0.30.0 generate',
+    'pnpm exec git push origin x',
+  ]) {
     assertAllowed(['schema-push'], command);
   }
 });
