@@ -3,6 +3,10 @@ import { randomBytes } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
 import { runSequentially } from './in-order';
+import {
+  platformDatabaseDefault,
+  untrustedRuntimeDefaults,
+} from './p0001-runtime-settings.fixture';
 import { quoteIdentifier } from './rls-test-connection';
 import { provision, runtime } from './runtime-grants-fixture';
 
@@ -131,6 +135,27 @@ export async function proveRoleGuards(
   await runSequentially(unsafeSetups, ([label, setup, reason]) =>
     t.test(`refuses ${label}`, () =>
       assertProvisionRefuses(admin, owner, tx => tx.unsafe(setup), reason)
+    )
+  );
+  await t.test('allows only the database-local platform default with unchanged ACLs', async () => {
+    await assert.rejects(
+      admin.begin(async tx => {
+        await tx.unsafe(platformDatabaseDefault(database));
+        const before = await tx`select proacl::text from pg_proc
+          where oid = 'public.interdomestik_apply_runtime_grants(name)'::regprocedure`;
+        await tx`set local role ${tx(owner)}`;
+        await provision(tx);
+        const after = await tx`select proacl::text from pg_proc
+          where oid = 'public.interdomestik_apply_runtime_grants(name)'::regprocedure`;
+        assert.deepEqual(after, before);
+        throw new RollbackProbe();
+      }),
+      RollbackProbe
+    );
+  });
+  await runSequentially(untrustedRuntimeDefaults(runtime, database), ({ name, setup, message }) =>
+    t.test(`refuses ${name}`, () =>
+      assertProvisionRefuses(admin, owner, tx => tx.unsafe(setup), message)
     )
   );
   const grants = [

@@ -44,7 +44,8 @@ async function throughRateCheckContract(fixture: Fixture) {
 
 async function probePins(
   fixture: Fixture,
-  verifyRoutinePin?: (tx: ScratchTransaction) => Promise<unknown>
+  verifyRoutinePin?: (tx: ScratchTransaction) => Promise<unknown>,
+  index = 116
 ) {
   return fixture.withOwner(async owner => {
     let pins: { baseline: string; final: string } | undefined;
@@ -52,7 +53,7 @@ async function probePins(
       owner.begin(async tx => {
         await tx`set local search_path = public, pg_temp`;
         for (const statement of fixture.journal.migrations
-          .slice(throughContract, 116)
+          .slice(throughContract, index)
           .flatMap(item => item.sql))
           await tx.unsafe(statement);
         await tx`set local search_path = pg_catalog, pg_temp`;
@@ -81,7 +82,7 @@ async function probePins(
         };
         const baseline = await probe();
         await tx`set local search_path = public, pg_temp`;
-        for (const statement of fixture.journal.migrations[116].sql) await tx.unsafe(statement);
+        for (const statement of fixture.journal.migrations[index].sql) await tx.unsafe(statement);
         await tx`set local search_path = pg_catalog, pg_temp`;
         pins = { baseline, final: await probe() };
         throw new RollbackAclProbe();
@@ -151,7 +152,7 @@ test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs com
     await withCapabilityDatabase(
       {
         t,
-        dir: folder,
+        dir: candidate(t, 116).dir,
       },
       async (client, fixture) => {
         const runtimeUrl = await prepareRuntimeLogin(client, fixture);
@@ -263,5 +264,56 @@ test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs com
         await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 117));
       }
     );
+  });
+});
+
+test('PG16 CLI requires the separate P0001 ACL pins and admits the exact replacement', async t => {
+  await withForeignOwnerCluster(async () => {
+    await withCapabilityDatabase({ t, dir: folder }, async (client, fixture) => {
+      await prepareRuntimeLogin(client, fixture);
+      await throughRateCheckContract(fixture);
+      const p0001 = '0117_p0001_platform_jwt_exp';
+      assert.equal(fixture.journal.entries[117].tag, p0001);
+      const previousPins = await probePins(fixture);
+      const p0001Pins = await probePins(fixture, undefined, 117);
+      const configure = (pins: Record<string, { baseline: string; final: string }>) => {
+        writeFileSync(
+          fixture.files('config.json'),
+          JSON.stringify({ ...fixture.config, runtimeGrantsAclSha256: pins })
+        );
+      };
+      for (const denied of [
+        { [tag]: previousPins },
+        { [tag]: previousPins, [p0001]: { ...p0001Pins, final: 'f'.repeat(64) } },
+      ]) {
+        configure(denied);
+        assertRefusal(await fixture.run('expand'), 'RUNTIME_GRANTS_ACL_PIN_MISMATCH');
+        await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
+      }
+      configure({ [tag]: previousPins, [p0001]: p0001Pins });
+      const result = await fixture.run('expand');
+      assert.equal(result.code, 0, result.stderr);
+      const { plan, status, sponsorEvidence } = JSON.parse(result.stdout);
+      assert.equal(status, 'expanded');
+      assert.equal(plan.expandCount, 118);
+      const events = readFileSync(
+        join(fixture.config.attemptDirectory, sponsorEvidence.file),
+        'utf8'
+      )
+        .trimEnd()
+        .split('\n')
+        .map(line => JSON.parse(line))
+        .filter(event => event.tag === p0001);
+      assert.deepEqual(
+        events.map(event => [event.type, event.evidence.target.ledger.length]),
+        [
+          ['runtime-grants-baseline', 117],
+          ['runtime-grants-final', 118],
+        ]
+      );
+      assert.equal(events[0].transactionId, events[1].transactionId);
+      assertRuntimeAcl(events[1].evidence.acl, role);
+      await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 118));
+    });
   });
 });

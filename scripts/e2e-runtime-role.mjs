@@ -144,7 +144,9 @@ async function assertRoleState(sql, role) {
               'statement_timeout=15s', 'lock_timeout=5s', 'idle_in_transaction_session_timeout=15s'
             )
           )) or (s.setrole = 0 and s.setdatabase in (0, d.oid)
-            and split_part(entry.setting, '=', 1) ~ '^(session_replication_role$|role$|app[.])'))
+            and split_part(entry.setting, '=', 1) ~ '^(session_replication_role$|role$|app[.])'
+            and not (s.setdatabase = d.oid
+              and split_part(entry.setting, '=', 1) collate pg_catalog."C" = 'app.settings.jwt_exp')))
       ) as "unsafeSettings",
       has_schema_privilege(r.oid, 'public', 'CREATE') as "schemaCreate",
       has_database_privilege(r.oid, current_database(), 'CREATE') as "databaseCreate"

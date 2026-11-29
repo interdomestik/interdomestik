@@ -8,6 +8,11 @@ import { insertClaim, seedActors } from './claim-correspondence.fixture';
 import { migrateJournal } from './pg16/scratch-database';
 import { runtimeRoleBypassCases } from './e2e-runtime-role-bypass-cases';
 import { provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
+import {
+  platformDatabaseDefault,
+  platformJwtExpiry,
+  untrustedRuntimeDefaults,
+} from './p0001-runtime-settings.fixture';
 import { readRuntimeAcl } from './runtime-grants-fixture';
 
 const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
@@ -142,7 +147,20 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
 
     const [{ superuser }] = await admin<{ superuser: boolean }[]>`
       select rolsuper as superuser from pg_roles where rolname = current_user`;
-    for (const bypass of runtimeRoleBypassCases(ROLE, DATABASE)) {
+    await t.test('provisions with the database-local platform JWT default', async () => {
+      await admin.unsafe(platformDatabaseDefault(DATABASE));
+      try {
+        assert.equal(await provision(), runtimeUrl);
+      } finally {
+        await admin.unsafe(`alter database ${DATABASE} reset "${platformJwtExpiry}"`);
+      }
+    });
+
+    const bypasses = [
+      ...runtimeRoleBypassCases(ROLE, DATABASE),
+      ...untrustedRuntimeDefaults(ROLE, DATABASE),
+    ];
+    for (const bypass of bypasses) {
       const unbuildable = bypass.superuser === true && !superuser;
       const skip = unbuildable && !required && 'building this state needs a superuser admin';
       await t.test(`rejects ${bypass.name}`, { skip }, async () => {
