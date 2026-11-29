@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Data } from './runtime-grants-matrix.catalog';
 import type { Fixture, FixtureContext } from './runtime-grants-matrix-fixture';
@@ -87,29 +88,31 @@ export const fixtureOverrides: Record<string, Override> = {
     });
   },
   async free_start_drafts({ parent, values }) {
-    const member = await parent('user', { role: 'member' });
+    const { id } = await parent('user', { role: 'member' });
+    assert.ok(typeof id === 'string', 'member fixture must have a text user ID');
     Object.assign(values, {
-      owner_user_id: member.id,
+      owner_user_id: id,
       category: 'vehicle',
       resume_step: 'category',
     });
-    return { actor: { id: String(member.id), role: 'member' } };
+    return { actor: { id, role: 'member' } };
   },
   async legal_acceptances({ tx, parent, values }) {
-    const member = await parent('user', { role: 'member' });
+    const { id } = await parent('user', { role: 'member' });
+    assert.ok(typeof id === 'string', 'member fixture must have a text user ID');
     const [version] = await tx<{ version: string; digest: string }[]>`
       select version, text_sha256 as digest from legal_document_versions
       where kind = 'terms' and locale = 'en' and review_status = 'approved'
       order by version limit 1`;
     Object.assign(values, {
-      subject_user_id: member.id,
+      subject_user_id: id,
       document_kind: 'terms',
       document_version: version.version,
       locale: 'en',
       text_sha256: version.digest,
       source_surface: 'member_activation',
     });
-    return { actor: { id: String(member.id), role: 'member' } };
+    return { actor: { id, role: 'member' } };
   },
   member_leads: ({ values }) => {
     Object.assign(values, {

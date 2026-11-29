@@ -19,6 +19,23 @@ export const throughContract = 114;
 
 export class RollbackAclProbe extends Error {}
 
+async function applyBoundaryMigrations(
+  tx: MigrationExecutionSql,
+  migrations: Fixture['journal']['migrations'],
+  from: number,
+  through: number
+): Promise<void> {
+  await tx`set local search_path = public, pg_temp`;
+  await runSequentially(migrations.slice(from, through), async migration => {
+    await runSequentially(migration.sql, async statement => {
+      await tx.unsafe(statement);
+    });
+    await tx`insert into drizzle.__drizzle_migrations (hash, created_at)
+              values (${migration.hash}, ${migration.folderMillis})`;
+  });
+  await tx`set local search_path = pg_catalog, pg_temp`;
+}
+
 export async function proveTwoGrantBoundaries(fixture: Fixture) {
   const original = fixture.journal.migrations[116];
   const replacement = original.sql.find(statement =>
@@ -63,17 +80,8 @@ export async function proveTwoGrantBoundaries(fixture: Fixture) {
       assert.rejects(
         owner.begin(async handle => {
           const tx = handle as unknown as MigrationExecutionSql;
-          const apply = async (from: number, through: number) => {
-            await tx`set local search_path = public, pg_temp`;
-            await runSequentially(journal.migrations.slice(from, through), async migration => {
-              await runSequentially(migration.sql, async statement => {
-                await tx.unsafe(statement);
-              });
-              await tx`insert into drizzle.__drizzle_migrations (hash, created_at)
-              values (${migration.hash}, ${migration.folderMillis})`;
-            });
-            await tx`set local search_path = pg_catalog, pg_temp`;
-          };
+          const apply = (from: number, through: number) =>
+            applyBoundaryMigrations(tx, journal.migrations, from, through);
           await apply(throughContract, 116);
           await work(tx, apply);
           throw new RollbackAclProbe();

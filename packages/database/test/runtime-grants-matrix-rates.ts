@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Data } from './runtime-grants-matrix.catalog';
 import type { FixtureContext } from './runtime-grants-matrix-fixture';
@@ -35,20 +36,27 @@ async function activeWindow({ tx, scope, parent }: FixtureContext) {
 async function saleInput(context: FixtureContext) {
   const { tx, scope, parent } = context;
   const { rate, book, window } = await activeWindow(context);
+  const { id: bookId } = book;
+  const { id: rateId } = rate;
+  assert.ok(typeof bookId === 'string', 'exchange rate book fixture must have a text ID');
+  assert.ok(typeof rateId === 'string', 'exchange rate fixture must have a text ID');
   const [{ ready }] = await tx<{ ready: boolean }[]>`
-    select ready from public.membership_sale_rate_at(${scope.tenant}, ${String(book.id)})`;
+    select ready from public.membership_sale_rate_at(${scope.tenant}, ${bookId})`;
   if (!ready) {
-    await parent('exchange_rate_verifications', { rate_id: rate.id });
+    await parent('exchange_rate_verifications', { rate_id: rateId });
   }
   const offer = await parent('membership_plan_versions');
-  const member = await parent('user', { role: 'member' });
+  const { id: offerId } = offer;
+  const { id: memberId } = await parent('user', { role: 'member' });
+  assert.ok(typeof offerId === 'string', 'membership plan version fixture must have a text ID');
+  assert.ok(typeof memberId === 'string', 'member fixture must have a text user ID');
   const price = Number(offer.list_price_minor);
   const amount = Math.round((price * Number(rate.rate)) / 100) * 100;
   const channel = 'cash';
   const terms = 'matrix-terms';
   const [{ hash }] = await tx<{ hash: string }[]>`
     select public.membership_individual_sale_hash(
-      'member', ${String(member.id)}, ${String(offer.id)}, ${terms}, ${String(rate.id)}, ${amount}, ${channel}
+      'member', ${memberId}, ${offerId}, ${terms}, ${rateId}, ${amount}, ${channel}
     ) as hash`;
   const claim = {
     tenant_id: scope.tenant,
@@ -60,15 +68,15 @@ async function saleInput(context: FixtureContext) {
     ...claim,
     id: randomUUID(),
     kind: 'individual',
-    plan_version_id: offer.id,
+    plan_version_id: offerId,
     plan_id: offer.plan_id,
     legal_entity_id: offer.legal_entity_id,
     price_currency: offer.price_currency,
     price_minor: price,
     governing_law: 'MK',
     terms_version: terms,
-    rate_id: rate.id,
-    rate_book_id: book.id,
+    rate_id: rateId,
+    rate_book_id: bookId,
     rate: rate.rate,
     rate_base: rate.base,
     rate_quote: rate.quote,
@@ -80,7 +88,7 @@ async function saleInput(context: FixtureContext) {
     sold_on: window.effective_on,
     due_on: window.effective_on,
     buyer_kind: 'member',
-    member_user_id: member.id,
+    member_user_id: memberId,
     list_price_minor: price,
     plan_tier: offer.tier,
     plan_members_included: offer.members_included,
@@ -106,7 +114,12 @@ export const rateAndSaleOverrides: Record<string, Override> = {
   },
   async exchange_rates({ scope, values, parent }) {
     const book = await parent('exchange_rate_books', { tenant_id: scope.tenant, ...PAIR }, true);
-    const effectiveOn = String(values.effective_on ?? '2024-01-01');
+    const date = values.effective_on ?? '2024-01-01';
+    assert.ok(
+      typeof date === 'string' || typeof date === 'number',
+      'exchange rate fixture must have a scalar effective date'
+    );
+    const effectiveOn = String(date);
     const monday = new Date(effectiveOn);
     monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
     Object.assign(values, {

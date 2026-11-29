@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   type Case,
@@ -17,8 +18,12 @@ const beforeRls = (code: string, message: RegExp) => ({ insertDenial: { code, me
 const invisibleClaim = beforeRls('P1201', /visible non-draft claim/u);
 
 async function makeCase({ scope, parent }: FixtureContext): Promise<Case> {
-  const row = await parent('claim', { staffId: scope.actor.id, case_lifecycle_state: 'submitted' });
-  return { id: String(row.id), tenant: scope.tenant, user: scope.actor.id };
+  const { id } = await parent('claim', {
+    staffId: scope.actor.id,
+    case_lifecycle_state: 'submitted',
+  });
+  assert.ok(typeof id === 'string', 'claim fixture must have a text ID');
+  return { id, tenant: scope.tenant, user: scope.actor.id };
 }
 
 async function outbound(context: FixtureContext, count = 0) {
@@ -89,17 +94,19 @@ export const caseOverrides: Record<string, Override> = {
   },
   async claim_correspondence_received_documents(context) {
     const claim = await enrolled(context);
-    const decision = await verifiedDecision(context, claim);
+    const { document_id: documentId, file_name: fileName } = await verifiedDecision(context, claim);
+    assert.ok(typeof documentId === 'string', 'upload decision must have a text document ID');
+    assert.ok(typeof fileName === 'string', 'upload decision must have a text file name');
     const entry = inboundInput(claim);
     await insertDocument(context.tx, {
-      ...documentInput(claim, String(decision.document_id)),
-      name: String(decision.file_name),
+      ...documentInput(claim, documentId),
+      name: fileName,
       category: 'evidence',
     });
     Object.assign(context.values, {
       claim_id: claim.id,
       correspondence_id: entry.id,
-      claim_document_id: decision.document_id,
+      claim_document_id: documentId,
     });
     return {
       before: [
@@ -118,11 +125,9 @@ export const caseOverrides: Record<string, Override> = {
     };
   },
   async claim_documents({ scope, values, parent }) {
-    const claim = values.claim_id ? { id: values.claim_id } : await parent('claim');
-    Object.assign(
-      values,
-      documentInput({ id: String(claim.id), tenant: scope.tenant, user: scope.actor.id })
-    );
+    const id = values.claim_id || (await parent('claim')).id;
+    assert.ok(typeof id === 'string', 'claim document fixture must have a text claim ID');
+    Object.assign(values, documentInput({ id, tenant: scope.tenant, user: scope.actor.id }));
   },
   claim_inbound_pilot_cases: ({ values }) => {
     Object.assign(values, {
@@ -132,9 +137,9 @@ export const caseOverrides: Record<string, Override> = {
   },
   async claim_inbound_upload_decisions(context) {
     const { tx, scope, values } = context;
-    const claim = values.claim_id
-      ? { id: String(values.claim_id), tenant: scope.tenant, user: scope.actor.id }
-      : await enrolled(context);
+    const claimId = values.claim_id || (await enrolled(context)).id;
+    assert.ok(typeof claimId === 'string', 'upload decision fixture must have a text claim ID');
+    const claim = { id: claimId, tenant: scope.tenant, user: scope.actor.id };
     const [{ userId }] = await tx<
       { userId: string }[]
     >`select "userId" from claim where id = ${claim.id}`;

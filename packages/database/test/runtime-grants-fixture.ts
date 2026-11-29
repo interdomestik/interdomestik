@@ -99,10 +99,78 @@ const retained = new Set([
   'user_locale_preferences',
 ]);
 
-export async function withMigrationOwner<T>(
-  order: 'present' | 'late' | 'late-unprovisioned' | 'legacy',
-  work: (sql: postgres.Sql, admin: postgres.Sql, url: URL, password: string) => Promise<T>
-) {
+type MigrationOrder = 'present' | 'late' | 'late-unprovisioned' | 'legacy';
+
+type MigrationOwnerWork<T> = (
+  sql: postgres.Sql,
+  admin: postgres.Sql,
+  url: URL,
+  password: string
+) => Promise<T>;
+
+async function proveMigrationOwner<T>(
+  sql: postgres.Sql,
+  context: {
+    admin: postgres.Sql;
+    url: URL;
+    role: string;
+    runtimePassword: string;
+    order: MigrationOrder;
+    work: MigrationOwnerWork<T>;
+  }
+): Promise<T> {
+  const { admin, url, role, runtimePassword, order, work } = context;
+  assert.deepEqual(
+    [
+      ...(await sql`select current_user as owner, rolsuper, rolcreaterole
+                from pg_roles where rolname = current_user`),
+    ],
+    [{ owner: role, rolsuper: false, rolcreaterole: true }]
+  );
+  const makeRuntime = () =>
+    sql.unsafe(
+      `create role ${quoteIdentifier(runtime)} login noinherit nosuperuser nobypassrls password ${quoteSqlLiteral(runtimePassword)}`
+    );
+  if (order === 'present' || order === 'legacy') {
+    await makeRuntime();
+    await sql`grant usage on schema public to ${sql(runtime)}`;
+    await checkpoint(sql);
+    await migrateJournalThrough(sql, folder, '0115_case_tenant_binding');
+    const before = (await readRuntimeAcl(sql)).relations.filter(row => retained.has(row.relation));
+    if (order === 'legacy') {
+      await seedActors(admin);
+      await sql`grant select, insert, update, delete on all tables in schema public to ${sql(runtime)}`;
+      await sql`grant update (id, tenant_id) on public.claim to ${sql(runtime)}`;
+      await withDisposableClient(
+        credential(url, runtime, runtimePassword),
+        { applicationName: 'runtime_grants_predecessor_writer' },
+        restricted => provePushVersionFence(admin, restricted, 'before')
+      );
+    }
+    await migrateJournal(sql, folder);
+    const after = (await readRuntimeAcl(sql)).relations.filter(row => retained.has(row.relation));
+    const privileges = (rows: typeof before) => rows.map(({ triggers: _triggers, ...row }) => row);
+    assert.equal(before.length, 37);
+    if (order === 'present') assert.deepEqual(privileges(after), privileges(before));
+  } else {
+    await migrateJournal(sql, folder);
+    await makeRuntime();
+    if (order === 'late-unprovisioned') {
+      return work(sql, admin, url, runtimePassword);
+    }
+    await sql`grant usage on schema public to ${sql(runtime)}`;
+    await provision(sql);
+  }
+  await provision(sql);
+  const [schema] = await sql`select pg_get_userbyid(nspowner) as owner,
+              array(select pg_get_userbyid(a.grantor) from aclexplode(nspacl) a
+                where a.grantee = ${runtime}::regrole and a.privilege_type = 'USAGE' and not a.is_grantable) as grantors
+              from pg_namespace where nspname = 'public'`;
+  assert.deepEqual({ ...schema }, { owner: 'pg_database_owner', grantors: ['pg_database_owner'] });
+  return work(sql, admin, url, runtimePassword);
+}
+
+export async function withMigrationOwner<T>(order: MigrationOrder, work: MigrationOwnerWork<T>) {
   return withDisposableClient(
     process.env.DATABASE_URL!,
     { applicationName: 'runtime_grants_maintenance' },
@@ -133,65 +201,7 @@ export async function withMigrationOwner<T>(
               withDisposableClient(
                 credential(url, role, ownerPassword),
                 { applicationName: 'runtime_grants_owner' },
-                async sql => {
-                  assert.deepEqual(
-                    [
-                      ...(await sql`select current_user as owner, rolsuper, rolcreaterole
-                from pg_roles where rolname = current_user`),
-                    ],
-                    [{ owner: role, rolsuper: false, rolcreaterole: true }]
-                  );
-                  const makeRuntime = () =>
-                    sql.unsafe(
-                      `create role ${quoteIdentifier(runtime)} login noinherit nosuperuser nobypassrls password ${quoteSqlLiteral(runtimePassword)}`
-                    );
-                  if (order === 'present' || order === 'legacy') {
-                    await makeRuntime();
-                    await sql`grant usage on schema public to ${sql(runtime)}`;
-                    await checkpoint(sql);
-                    await migrateJournalThrough(sql, folder, '0115_case_tenant_binding');
-                    const before = (await readRuntimeAcl(sql)).relations.filter(row =>
-                      retained.has(row.relation)
-                    );
-                    if (order === 'legacy') {
-                      await seedActors(admin);
-                      await sql`grant select, insert, update, delete on all tables in schema public to ${sql(runtime)}`;
-                      await sql`grant update (id, tenant_id) on public.claim to ${sql(runtime)}`;
-                      await withDisposableClient(
-                        credential(url, runtime, runtimePassword),
-                        { applicationName: 'runtime_grants_predecessor_writer' },
-                        restricted => provePushVersionFence(admin, restricted, 'before')
-                      );
-                    }
-                    await migrateJournal(sql, folder);
-                    const after = (await readRuntimeAcl(sql)).relations.filter(row =>
-                      retained.has(row.relation)
-                    );
-                    const privileges = (rows: typeof before) =>
-                      rows.map(({ triggers: _triggers, ...row }) => row);
-                    assert.equal(before.length, 37);
-                    if (order === 'present')
-                      assert.deepEqual(privileges(after), privileges(before));
-                  } else {
-                    await migrateJournal(sql, folder);
-                    await makeRuntime();
-                    if (order === 'late-unprovisioned') {
-                      return work(sql, admin, url, runtimePassword);
-                    }
-                    await sql`grant usage on schema public to ${sql(runtime)}`;
-                    await provision(sql);
-                  }
-                  await provision(sql);
-                  const [schema] = await sql`select pg_get_userbyid(nspowner) as owner,
-              array(select pg_get_userbyid(a.grantor) from aclexplode(nspacl) a
-                where a.grantee = ${runtime}::regrole and a.privilege_type = 'USAGE' and not a.is_grantable) as grantors
-              from pg_namespace where nspname = 'public'`;
-                  assert.deepEqual(
-                    { ...schema },
-                    { owner: 'pg_database_owner', grantors: ['pg_database_owner'] }
-                  );
-                  return work(sql, admin, url, runtimePassword);
-                }
+                sql => proveMigrationOwner(sql, { admin, url, role, runtimePassword, order, work })
               ),
             { owner: role }
           );

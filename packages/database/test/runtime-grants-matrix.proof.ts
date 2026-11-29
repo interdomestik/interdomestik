@@ -193,7 +193,7 @@ export async function exerciseRelation(
   const seed = (scope: Scope, fixture: Fixture) =>
     withFixtureOwner(owner, scope, fixture.actor, tx => writeFixture(tx, fixture));
   await seed(foreign, foreignFixture);
-  const other = {
+  const foreignKnown = {
     scope: foreign,
     actor: foreignFixture.actor,
     row: await fixtureRow(owner, foreignFixture),
@@ -201,37 +201,43 @@ export async function exerciseRelation(
   const row = grants.INSERT
     ? await proveInsert(owner, login, relation, homeFixture, home, foreign)
     : await seed(home, homeFixture).then(() => fixtureRow(owner, homeFixture));
-  const known = { scope: home, actor: homeFixture.actor, row };
+  const homeKnown = { scope: home, actor: homeFixture.actor, row };
   const projection = grantedColumns(relation, grants.SELECT);
   if (projection.length) {
-    await proveRead(owner, login, relation, projection, known, other);
-    await proveRead(owner, login, relation, projection, other, known);
+    await proveRead(owner, login, relation, projection, homeKnown, foreignKnown);
+    await proveRead(owner, login, relation, projection, foreignKnown, homeKnown);
     // All strengths share the same PostgreSQL ACL requirements. Test each on
     // relations that have both privileges so a new caller needs no test allowlist.
     if (grants.UPDATE) {
       await runSequentially(strengths, lock =>
-        proveRead(owner, login, relation, projection, known, other, lock)
+        proveRead(owner, login, relation, projection, homeKnown, foreignKnown, lock)
       );
     }
   }
-  await proveAclDenials(owner, login, relation, grants, known, projection);
+  await proveAclDenials(owner, login, relation, grants, homeKnown, projection);
   // The chosen updates leave the key stable. Use the latest row for the delete readback.
   if (grants.UPDATE) {
     await proveUpdate(
       owner,
       login,
       relation,
-      grantedColumns(relation, grants.UPDATE),
-      projection,
-      known,
-      other,
+      { granted: grantedColumns(relation, grants.UPDATE), selectable: projection },
+      homeKnown,
+      foreignKnown,
       factory
     );
   }
   if (grants.DELETE) {
-    const key = rowKey(relation, known.row, projection);
+    const key = rowKey(relation, homeKnown.row, projection);
     const [latest] = await locate(owner, name, key);
-    await proveDelete(owner, login, relation, projection, { ...known, row: latest }, other);
+    await proveDelete(
+      owner,
+      login,
+      relation,
+      projection,
+      { ...homeKnown, row: latest },
+      foreignKnown
+    );
   }
   if (grants.INSERT && homeFixture.triggered) {
     return 'direct INSERT has no home-tenant control: the sale trigger already created its unique charge';

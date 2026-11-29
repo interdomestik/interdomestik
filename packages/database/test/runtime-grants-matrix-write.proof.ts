@@ -166,8 +166,7 @@ export async function proveUpdate(
   owner: postgres.Sql,
   login: postgres.Sql,
   relation: Relation,
-  granted: string[],
-  selectable: string[],
+  { granted, selectable }: { granted: string[]; selectable: string[] },
   known: Known,
   other: Known,
   factory: Factory
