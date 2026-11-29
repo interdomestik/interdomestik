@@ -147,10 +147,10 @@ function rgReplace(inv) {
   return null;
 }
 
-export const REFUSAL_LISTS = Object.freeze({
-  supabase,
-  vercel,
-  'schema-push': schemaPush,
-  'force-push': forcePush,
-  'rg-replace': rgReplace,
-});
+export const REFUSAL_LISTS = new Map([
+  ['supabase', supabase],
+  ['vercel', vercel],
+  ['schema-push', schemaPush],
+  ['force-push', forcePush],
+  ['rg-replace', rgReplace],
+]);

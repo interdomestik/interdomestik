@@ -16,7 +16,8 @@ const REFUSED = 2;
  * @returns {{ code: 0 | 2, message?: string }}
  */
 export function decide(lists, rawInput) {
-  const unknown = lists.filter(name => !Object.hasOwn(REFUSAL_LISTS, name));
+  const checks = lists.map(name => REFUSAL_LISTS.get(name));
+  const unknown = lists.filter((_, k) => typeof checks[k] !== 'function');
   if (lists.length === 0 || unknown.length > 0) {
     return { code: REFUSED, message: `Hook misconfigured: unknown refusal list "${unknown}".` };
   }
@@ -47,8 +48,8 @@ export function decide(lists, rawInput) {
     };
   }
   for (const inv of invocations) {
-    for (const name of lists) {
-      const message = REFUSAL_LISTS[name](inv);
+    for (const check of checks) {
+      const message = check(inv);
       if (message) return { code: REFUSED, message: `Refused by project hook: ${message}` };
     }
   }
