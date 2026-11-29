@@ -13,6 +13,7 @@ import {
   classifyModularityFile,
   isSemanticGovernanceDocument,
   isModularityChecked,
+  structuredArtifactMaxBytes,
   structuredArtifactOwner,
 } from '../modularity-guard-policy.mjs';
 
@@ -197,7 +198,7 @@ function evaluateFocused(_root, entry, className, current, base) {
 }
 function evaluateStructured(root, entry, className, current, base) {
   let reason = structuredArtifactOwner(entry.file) ? null : 'structured-owner-required';
-  if (current.bytes > MODULARITY_POLICY.structuredArtifact.maxBytes) {
+  if (current.bytes > structuredArtifactMaxBytes(entry.file)) {
     reason = 'structured-byte-budget';
   } else if (entry.file.endsWith('.json') && !canonicalJson(root, entry.file, current.text)) {
     reason = 'structured-noncanonical-json';

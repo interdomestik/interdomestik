@@ -261,6 +261,12 @@ export function isCheckedTextFile(filePath) {
 export function isExplicitModularityException(filePath) {
   return classifyModularityFile(filePath) === FILE_CLASSES.generatedOrLock;
 }
+export function structuredArtifactMaxBytes(filePath) {
+  // CHK-12 uses one canonical JSON registry to compare every SQL-managed fact.
+  return toPolicyPath(filePath) === 'scripts/ci/sql-managed-objects.json'
+    ? 134 * 1024
+    : MODULARITY_POLICY.structuredArtifact.maxBytes;
+}
 export function structuredArtifactOwner(filePath) {
   const relPath = toPolicyPath(filePath);
   const match = /^apps\/web\/src\/messages\/((de|en|mk|sq|sr)\/([^/]+\.json))$/u.exec(relPath);
