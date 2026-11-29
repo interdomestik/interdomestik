@@ -9,10 +9,12 @@
     color-scheme: light;
 
     --primary: 185 78% 25%; /* teal, 6.4:1 with white */
+    --primary-hover: 185 78% 21%;
     --primary-foreground: 0 0% 100%;
     --primary-soft: 184 40% 93%;
 
     --secondary: 220 6% 18%;
+    --secondary-hover: 220 6% 14%;
     --secondary-foreground: 0 0% 100%;
 
     --accent: 220 5% 95%;
@@ -49,6 +51,7 @@
 
     /* Semantic colours: solid (white or black text >= 4.5:1) and soft container pairs */
     --success: 152 62% 26%;
+    --success-hover: 152 62% 22%;
     --success-foreground: 0 0% 100%;
     --success-soft: 145 45% 93%;
     --success-soft-foreground: 152 62% 20%;
@@ -57,6 +60,7 @@
     --warning-soft: 40 90% 92%;
     --warning-soft-foreground: 32 90% 24%;
     --destructive: 0 70% 44%;
+    --destructive-hover: 0 70% 40%;
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 0 80% 95%;
     --destructive-soft-foreground: 0 66% 32%;
@@ -412,15 +416,13 @@ html:has([data-testid='role-shell']) {
 }
 
 .interactive-press {
-  transition:
-    background-color 0.15s ease,
-    opacity 0.1s ease;
+  transition: background-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
 .interactive-press:active {
-  opacity: 0.85;
+  translate: 0 1px;
 }
 
 /* Status colours: soft container + dark text (>= 4.5:1). */

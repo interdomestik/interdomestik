@@ -1,3 +1,4 @@
+import { buttonVariants } from '@interdomestik/ui';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -22,12 +23,8 @@ const PAIRS: readonly Pair[] = [
   { fg: 'muted-foreground', bg: 'surface', min: TEXT },
   { fg: 'muted-foreground', bg: 'muted', min: TEXT },
   { fg: 'sidebar-foreground', bg: 'sidebar-background', min: TEXT },
-  { fg: 'primary-foreground', bg: 'primary', min: TEXT },
-  { fg: 'secondary-foreground', bg: 'secondary', min: TEXT },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT },
-  { fg: 'success-foreground', bg: 'success', min: TEXT },
   { fg: 'warning-foreground', bg: 'warning', min: TEXT },
-  { fg: 'destructive-foreground', bg: 'destructive', min: TEXT },
   { fg: 'info-foreground', bg: 'info', min: TEXT },
   { fg: 'success-soft-foreground', bg: 'success-soft', min: TEXT },
   { fg: 'warning-soft-foreground', bg: 'warning-soft', min: TEXT },
@@ -37,6 +34,13 @@ const PAIRS: readonly Pair[] = [
   { fg: 'input', bg: 'surface', min: NON_TEXT },
   { fg: 'primary', bg: 'surface', min: NON_TEXT },
 ];
+
+const FILLED_BUTTONS = [
+  { variant: 'default', tone: 'primary' },
+  { variant: 'destructive', tone: 'destructive' },
+  { variant: 'success', tone: 'success' },
+  { variant: 'secondary', tone: 'secondary' },
+] as const;
 
 function rootBlock(): string {
   const open = CSS.indexOf(':root {');
@@ -78,6 +82,32 @@ describe('foundation token contrast', () => {
       .filter(result => result.ratio < result.min)
       .map(result => `${result.fg} on ${result.bg}: ${result.ratio.toFixed(2)} < ${result.min}`);
     expect(failures).toEqual([]);
+  });
+
+  it.each(FILLED_BUTTONS)(
+    'keeps the $variant label at 4.5:1 or higher at rest, hovered, and pressed',
+    ({ variant, tone }) => {
+      const classes = buttonVariants({ variant }).split(' ');
+      const foreground = `${tone}-foreground`;
+      expect(classes).toContain(`text-[hsl(var(--${foreground}))]`);
+
+      for (const { prefix, fill } of [
+        { prefix: '', fill: tone },
+        { prefix: 'hover:', fill: `${tone}-hover` },
+        { prefix: 'active:', fill: `${tone}-hover` },
+      ]) {
+        expect(classes).toContain(`${prefix}bg-[hsl(var(--${fill}))]`);
+        expect(contrast(foreground, fill), `${prefix || 'rest:'} ${fill}`).toBeGreaterThanOrEqual(
+          TEXT
+        );
+      }
+    }
+  );
+
+  it('keeps pressed controls opaque', () => {
+    const declarations = /\.interactive-press:active\s*\{([^}]*)\}/u.exec(CSS)?.[1];
+    expect(declarations).toBeDefined();
+    expect(declarations).not.toMatch(/\bopacity\s*:/u);
   });
 
   it('defines the secondary-text and fill tokens that were missing', () => {
