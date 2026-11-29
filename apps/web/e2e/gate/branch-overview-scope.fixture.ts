@@ -29,6 +29,7 @@ export type BranchOverviewScopeFixture = {
     sibling: { id: string; name: string };
     foreign: { id: string; name: string };
   };
+  profiles: Record<'own' | 'sibling' | 'foreign', { id: string }>;
   password: string;
   staffName: string;
 };
@@ -77,11 +78,19 @@ export async function withBranchOverviewScopeFixture<T>(
   };
   const staff = { id: `${prefix}-staff`, email: `${prefix}-staff@example.com` };
   const staffName = `${prefix} Staff`;
-  const members = [
-    { id: `${prefix}-member-a`, tenantId: targetTenantId, branchId: ownBranch.id },
-    { id: `${prefix}-member-b`, tenantId: targetTenantId, branchId: siblingBranch.id },
-    { id: `${prefix}-member-foreign`, tenantId: foreignTenantId, branchId: foreignBranch.id },
-  ].map(member => ({ ...member, email: `${member.id}@example.test` }));
+  const profiles = {
+    own: { id: `${prefix}-member-a`, tenantId: targetTenantId, branchId: ownBranch.id },
+    sibling: { id: `${prefix}-member-b`, tenantId: targetTenantId, branchId: siblingBranch.id },
+    foreign: {
+      id: `${prefix}-member-foreign`,
+      tenantId: foreignTenantId,
+      branchId: foreignBranch.id,
+    },
+  };
+  const members = Object.values(profiles).map(member => ({
+    ...member,
+    email: `${member.id}@example.test`,
+  }));
   const claimIds = [
     `${prefix}-claim-a`,
     `${prefix}-claim-b-1`,
@@ -249,6 +258,7 @@ export async function withBranchOverviewScopeFixture<T>(
       branchManager,
       missingBranchManager,
       branches: { own: ownBranch, sibling: siblingBranch, foreign: foreignBranch },
+      profiles,
       password: E2E_PASSWORD,
       staffName,
       tenantAdmin,

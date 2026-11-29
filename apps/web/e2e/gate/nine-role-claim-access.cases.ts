@@ -126,6 +126,34 @@ export const KS_ACTOR_CASES: readonly ActorCases[] = [
 
 export const MK_ACTOR_CASES: readonly ActorCases[] = [
   {
+    actor: 'MK_STAFF',
+    rows: [
+      ['staff', FOREIGN, true],
+      ['staff', ANCHOR, false],
+    ],
+  },
+  {
+    actor: 'MK_AGENT',
+    rows: [
+      ['agent', FOREIGN, false],
+      ['agent', ANCHOR, false],
+    ],
+  },
+  {
+    actor: 'MK_MEMBER',
+    rows: [
+      ['member', FOREIGN, true],
+      ['member', ANCHOR, false],
+    ],
+  },
+  {
+    actor: 'MK_BRANCH_MANAGER',
+    rows: [
+      ['staff', FOREIGN, true],
+      ['staff', ANCHOR, false],
+    ],
+  },
+  {
     actor: 'MK_ADMIN',
     rows: [
       ['admin', FOREIGN, true],

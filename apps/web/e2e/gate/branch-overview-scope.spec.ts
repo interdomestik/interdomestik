@@ -130,4 +130,43 @@ test.describe('S2 branch overview scope protection', () => {
       await expect(page.locator('[data-testid="not-found-page"]:visible')).toBeVisible();
     });
   });
+
+  test('branch manager reads the own-branch profile while tenant admin is scoped to its tenant', async ({
+    page,
+  }, info) => {
+    await withBranchOverviewScopeFixture(info.project.name, async fixture => {
+      const path = (id: string) => `${routes.adminUsers(info)}/${encodeURIComponent(id)}`;
+      const denied = async (url: string, id: string) => {
+        await gotoApp(page, url, info, { marker: 'not-found-page' });
+        const boundary = page.getByTestId('not-found-page').filter({ visible: true });
+        await expect(boundary).toBeVisible();
+        await expect(boundary).not.toContainText('Something went wrong!');
+        await expect(page.getByRole('heading', { name: id, exact: true })).toHaveCount(0);
+      };
+      const admitted = async (id: string) => {
+        await gotoApp(page, path(id), info, { marker: 'role-shell' });
+        await expect(page.getByRole('heading', { name: id, exact: true })).toBeVisible();
+      };
+
+      const { own, sibling, foreign } = fixture.profiles;
+      await signIn(
+        page,
+        info,
+        { email: fixture.branchManager.email, password: fixture.password },
+        'branch_manager'
+      );
+      await admitted(own.id);
+      await denied(path(sibling.id), sibling.id);
+      await denied(path(foreign.id), foreign.id);
+
+      await signIn(
+        page,
+        info,
+        { email: fixture.tenantAdmin.email, password: fixture.password },
+        'admin'
+      );
+      await admitted(sibling.id);
+      await denied(path(foreign.id), foreign.id);
+    });
+  });
 });

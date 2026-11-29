@@ -138,6 +138,22 @@ const MK_OPS_ROWS: readonly OpsRow[] = [
 
 export const MK_LIST_CASES: readonly ListActorCases[] = [
   {
+    actor: 'MK_STAFF',
+    rows: [
+      ['staff', FOREIGN, true],
+      ['staff', ANCHOR, false],
+    ],
+    deniedSurfaces: ['admin', 'ops'],
+  },
+  {
+    actor: 'MK_MEMBER',
+    rows: [
+      ['member', FOREIGN, true],
+      ['member', ANCHOR, false],
+    ],
+    deniedSurfaces: OPERATIONS_ONLY,
+  },
+  {
     actor: 'MK_ADMIN',
     rows: [
       ['admin', FOREIGN, true],
@@ -169,7 +185,15 @@ export const KS_API_ACTORS: readonly E2EUserKey[] = [
   'KS_ADMIN',
   'GLOBAL_SUPPORT',
 ];
-export const MK_API_ACTORS: readonly E2EUserKey[] = ['MK_ADMIN', 'SUPER_ADMIN', 'AUDITOR'];
+export const MK_API_ACTORS: readonly E2EUserKey[] = [
+  'MK_MEMBER',
+  'MK_AGENT',
+  'MK_STAFF',
+  'MK_BRANCH_MANAGER',
+  'MK_ADMIN',
+  'SUPER_ADMIN',
+  'AUDITOR',
+];
 
 /** Cases whose ids a tampered search must never surface for an actor that does not own them. */
 export const API_PROBE_CASES = [ANCHOR, PEER_STAFF, UNASSIGNED, OTHER_BRANCH, FOREIGN] as const;
