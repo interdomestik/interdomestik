@@ -22,7 +22,7 @@ import {
 import { resolveEvidenceBucketName } from '../../src/lib/storage/evidence-bucket';
 
 type SignedOfficeObject = { origin: string; pathname: string };
-type OfficeDocument = {
+export type OfficeDocument = {
   id: string;
   name: string;
   bucket: string;

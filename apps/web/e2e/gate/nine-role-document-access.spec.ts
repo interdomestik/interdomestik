@@ -15,7 +15,11 @@ import {
 } from './catalogue-delivery';
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
 import { requireSeededHost, signInAs } from './nine-role-actor';
-import { isLocalOfficeHttpUrl, withMkOfficeDocument } from './office-mk-document.fixture';
+import {
+  isLocalOfficeHttpUrl,
+  withMkOfficeDocument,
+  type OfficeDocument,
+} from './office-mk-document.fixture';
 import {
   DOCUMENT_KEYS,
   KS_DOCUMENT_CASES,
@@ -27,15 +31,10 @@ import { getRespectingRateLimit } from './rate-limit-aware-get';
 /** An authenticated denial; 401, redirects, rate limits and server errors prove nothing. */
 const DENIAL_STATUSES = [403, 404];
 
-type CatalogueDocument = Pick<
-  (typeof E2E_DOCUMENT_FIXTURES)[(typeof DOCUMENT_KEYS)[number]],
-  'id' | 'name' | 'bucket'
-> & { signedObject?: { origin: string; pathname: string } };
-
 /** Metadata names the document and hands out the URL its delivery mode serves bytes from. */
 async function expectAllowedMetadata(
   metadata: APIResponse,
-  document: CatalogueDocument,
+  document: OfficeDocument,
   label: string,
   expectedBytes?: Buffer
 ) {
@@ -81,7 +80,7 @@ async function expectAllowedMetadata(
 async function expectDocumentAccess(
   request: APIRequestContext,
   info: TestInfo,
-  document: CatalogueDocument,
+  document: OfficeDocument,
   allowed: boolean,
   expectedBytes?: Buffer
 ) {
