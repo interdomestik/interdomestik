@@ -20,6 +20,30 @@ import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-documen
 
 test.use({ trace: 'off' });
 
+function hasExactAssignmentRefusal(body: string): boolean {
+  const records: Record<string, unknown>[] = [];
+  // A Flight action response carries its result in a numbered JSON record.
+  for (const line of body.split('\n')) {
+    const record = /^[0-9a-f]+:(\{.*\})$/i.exec(line.trim())?.[1];
+    if (!record) continue;
+    try {
+      const parsed = JSON.parse(record) as Record<string, unknown>;
+      if (Object.hasOwn(parsed, 'success')) records.push(parsed);
+    } catch {
+      continue;
+    }
+  }
+  const [refusal] = records;
+  return (
+    records.length === 1 &&
+    refusal !== undefined &&
+    Object.keys(refusal).length === 3 &&
+    refusal.success === false &&
+    refusal.code === 'FORBIDDEN' &&
+    refusal.error === 'Forbidden'
+  );
+}
+
 test('only staff can submit the mounted office assignment', async ({ browser, page }, info) => {
   requireSeededHost(info, isKsGateProject, 120_000);
   const { origin } = getProjectUrlInfo(info, null);
@@ -120,8 +144,12 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     });
     expect(denied.status()).toBe(200);
     const result = await denied.text();
-    expect(result.includes('"success":false') && result.includes('"code":"FORBIDDEN"')).toBe(true);
-    expect(/uploadIntentToken|signedUrl|\/storage\/v1\/object\/sign\//i.test(result)).toBe(false);
+    expect(hasExactAssignmentRefusal(result), 'exact action refusal').toBe(true);
+    const hasSignedDelivery =
+      /"(?:token|intentToken|uploadIntentToken|signedUrl)"\s*:|\/storage\/v1\/object\/(?:upload\/)?sign\//i.test(
+        result
+      );
+    expect(hasSignedDelivery, 'no signed download or upload response').toBe(false);
     expect(await readClaim()).toEqual(before);
     expect(await db.select({ id: auditLog.id }).from(auditLog).where(assignments)).toEqual(audit);
     expect(await db.select().from(auditLog).where(refusals)).toMatchObject([

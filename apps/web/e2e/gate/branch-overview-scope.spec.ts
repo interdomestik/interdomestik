@@ -63,7 +63,7 @@ async function expectProfile(
   }
   const boundary = page.getByTestId('not-found-page').filter({ visible: true });
   await expect(boundary).toBeVisible();
-  await expect(boundary).not.toContainText('Something went wrong!');
+  await expect(boundary).toHaveAttribute('data-not-found-scope', 'locale-not-found');
   await expect(heading).toHaveCount(0);
 }
 
