@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import { inspectReleaseRuntimeAcl } from '../../src/release-runtime-acl';
-import type { RuntimeGrantsPins } from '../../src/release-runtime-grants-expand';
 import { runtimeGrantsMigrationTags } from '../../src/release-runtime-grants-migrations';
 import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
@@ -22,6 +21,7 @@ import { assertLedger, assertRefusal } from './release-migration-fixture';
 import { folder, policy } from './release-migration-journal.fixture';
 import {
   nextTag,
+  proveP0001GrantBoundary,
   proveTwoGrantBoundaries,
   RollbackAclProbe,
   tag,
@@ -273,49 +273,11 @@ test('PG16 CLI requires the separate P0001 ACL pins and admits the exact replace
     await withCapabilityDatabase({ t, dir: folder }, async (client, fixture) => {
       await prepareRuntimeLogin(client, fixture);
       await throughRateCheckContract(fixture);
-      const p0001 = '0117_p0001_platform_jwt_exp';
-      assert.equal(fixture.journal.entries[117].tag, p0001);
-      const previousPins = await probePins(fixture);
-      const p0001Pins = await probePins(fixture, undefined, 117);
-      const configure = (pins: RuntimeGrantsPins) => {
-        writeFileSync(
-          fixture.files('config.json'),
-          JSON.stringify({ ...fixture.config, runtimeGrantsAclSha256: pins })
-        );
-      };
-      const rejectedPins: RuntimeGrantsPins[] = [
-        { [tag]: previousPins },
-        { [tag]: previousPins, [p0001]: { ...p0001Pins, final: 'f'.repeat(64) } },
-      ];
-      for (const denied of rejectedPins) {
-        configure(denied);
-        assertRefusal(await fixture.run('expand'), 'RUNTIME_GRANTS_ACL_PIN_MISMATCH');
-        await fixture.withOwner(owner => assertLedger(owner, fixture.journal, throughContract));
-      }
-      configure({ [tag]: previousPins, [p0001]: p0001Pins });
-      const result = await fixture.run('expand');
-      assert.equal(result.code, 0, result.stderr);
-      const { plan, status, sponsorEvidence } = JSON.parse(result.stdout);
-      assert.equal(status, 'expanded');
-      assert.equal(plan.expandCount, 118);
-      const events = readFileSync(
-        join(fixture.config.attemptDirectory, sponsorEvidence.file),
-        'utf8'
-      )
-        .trimEnd()
-        .split('\n')
-        .map(line => JSON.parse(line))
-        .filter(event => event.tag === p0001);
-      assert.deepEqual(
-        events.map(event => [event.type, event.evidence.target.ledger.length]),
-        [
-          ['runtime-grants-baseline', 117],
-          ['runtime-grants-final', 118],
-        ]
+      await proveP0001GrantBoundary(
+        fixture,
+        await probePins(fixture),
+        await probePins(fixture, undefined, 117)
       );
-      assert.equal(events[0].transactionId, events[1].transactionId);
-      assertRuntimeAcl(events[1].evidence.acl, role);
-      await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 118));
     });
   });
 });
