@@ -46,6 +46,9 @@ test('negative input fails closed', () => {
   assert.equal(verdict(COMMAND_LISTS, "cat <<'EOF\nEOF").code, 2, 'unmatched delimiter quote');
   assert.equal(verdict(COMMAND_LISTS, '(echo hello').code, 2, 'unterminated subshell');
   assert.equal(verdict(COMMAND_LISTS, "cat <<'EOF'").code, 2, 'here-document without a body');
+  assert.equal(verdict(COMMAND_LISTS, 'output=$(cat <<EOF)').code, 2, 'body missing in $(...)');
+  assert.equal(verdict(COMMAND_LISTS, 'echo hello >').code, 2, 'redirection without a target');
+  assertAllowed(COMMAND_LISTS, 'echo hello > out.txt 2>&1');
 });
 
 test('valid input for another tool passes', () => {
@@ -122,6 +125,12 @@ test('HOOK-02 refuses vercel', () => {
   assertRefused(['vercel'], 'sudo --user root vercel deploy', /R-24/u);
   assertRefused(['vercel'], 'npx vercel@latest --version', /R-24/u);
   assertRefused(['vercel'], "npx --package=vercel --call='vercel --version'", /R-24/u);
+  assertRefused(['vercel'], "npx --cache .npm-cache --call='vercel --version'", /R-24/u);
+  assertRefused(
+    ['vercel'],
+    'status="$( (case "$b" in (main|release) echo protected ;; esac); vercel --version)"',
+    /R-24/u,
+  );
   assertAllowed(['vercel'], 'cat apps/web/vercel.json');
   assertAllowed(['vercel'], 'rg vercel package.json 2>/dev/null');
 });
@@ -141,6 +150,8 @@ test('HOOK-04 refuses schema pushes, allows the local push', () => {
     'turbo run db:push',
     'turbo run @interdomestik/database#push',
     'pnpm turbo run db:push',
+    'turbo db:push',
+    'turbo --ui stream run db:push',
     'drizzle-kit --config x push',
     'pnpm --filter @interdomestik/database exec drizzle-kit push',
     'npx drizzle-kit push --force',

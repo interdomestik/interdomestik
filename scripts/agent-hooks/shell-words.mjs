@@ -43,16 +43,23 @@ class Lexer {
       const next = this.src[i + 1];
       if (c === ')') this.endWord(state); // so a closing `esac)` is counted first
       if (c === ')' && state.depth === 0 && state.caseDepth === 0 && closeParen) {
-        this.endSegment(state);
+        this.finish(state);
         return i + 1;
       }
       i = this.step(state, c, next, i);
     }
     if (closeParen) this.fail('unterminated substitution');
     if (state.depth > 0) this.fail('unterminated subshell');
-    if (state.heredocs.length > 0) this.fail('here-document without a body');
-    this.endSegment(state);
+    this.finish(state);
     return i;
+  }
+
+  // The end of a command list: a redirection without a target or a here-document without a
+  // body is malformed, and a blocking hook fails closed on it.
+  finish(state) {
+    this.endSegment(state);
+    if (state.skipNext) this.fail('redirection without a target');
+    if (state.heredocs.length > 0) this.fail('here-document without a body');
   }
 
   step(state, c, next, i) {
@@ -207,7 +214,7 @@ class Lexer {
   }
 
   paren(state, c, i) {
-    if (c === ')' && state.depth === 0 && state.caseDepth > 0) {
+    if (c === ')' && state.caseDepth > 0 && state.casePattern) {
       // Inside `case`, the words before `)` are a pattern (or the `case … in` header).
       this.endWord(state);
       state.words = [];

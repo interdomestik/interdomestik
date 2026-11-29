@@ -102,6 +102,10 @@ function shellScript(words, i, out) {
   if (sawC && j < words.length) out.push(...analyzeCommand(words[j]));
 }
 
+const NPX_VALUE_OPTIONS = new Set(
+  '-p --package --cache --prefix --registry --userconfig --loglevel -w --workspace --node-options --script-shell'.split(' '),
+);
+
 // npx / bunx: options come before the package; `-c 'cmd'` runs its string as a command line.
 function npxOptions(words, i, out) {
   let j = i + 1;
@@ -117,7 +121,7 @@ function npxOptions(words, i, out) {
       out.push(...analyzeCommand(fused[1]));
       return -1;
     }
-    j += word === '-p' || word === '--package' ? 2 : 1;
+    j += NPX_VALUE_OPTIONS.has(word) ? 2 : 1;
   }
   return j;
 }

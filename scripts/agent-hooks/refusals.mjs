@@ -46,7 +46,8 @@ function schemaPush(inv) {
   }
   const turboArgs = inv.program === 'turbo' ? inv.args : inv.script === 'turbo' && inv.args;
   const tasks = turboArgs ? operands(turboArgs, TURBO_VALUES) : [];
-  const turboTask = tasks[0] === 'run' && tasks.slice(1).some(t => PUSH_SCRIPT.test(t));
+  // `turbo run db:push` or the shorthand `turbo db:push`.
+  const turboTask = tasks.some(t => PUSH_SCRIPT.test(t));
   if (PUSH_SCRIPT.test(inv.script ?? '') || turboTask) {
     return `\`${inv.program} ${inv.script ?? 'run'}\` runs a schema push script (AGENTS.md R-12); use \`pnpm db:push:local\` or a journaled migration.`;
   }
