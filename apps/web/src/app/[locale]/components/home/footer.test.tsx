@@ -23,8 +23,17 @@ vi.mock('next-intl', () => ({
 }));
 
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ children, href, ...props }: { children: ReactNode; href: string }) => (
-    <a href={href} {...props}>
+  Link: ({
+    children,
+    href,
+    prefetch,
+    ...props
+  }: {
+    children: ReactNode;
+    href: string;
+    prefetch?: boolean;
+  }) => (
+    <a href={href} data-prefetch={prefetch} {...props}>
       {children}
     </a>
   ),
@@ -46,6 +55,15 @@ function renderFooter(locale: 'en' | 'sq') {
 }
 
 describe('Footer', () => {
+  it.each(['privacy', 'terms', 'cookies'] as const)('disables prefetch for the %s link', key => {
+    renderFooter('en');
+
+    expect(screen.getByRole('link', { name: enFooterMessages.footer[key] })).toHaveAttribute(
+      'data-prefetch',
+      'false'
+    );
+  });
+
   it.each([
     {
       locale: 'en' as const,
