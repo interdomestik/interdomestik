@@ -68,13 +68,34 @@ export async function readPinnedRows(
   `);
 }
 
+type PinnedRow = Awaited<ReturnType<typeof readPinnedRows>>[number];
+type PinnedRowState = { migrationTime?: string; ids: Set<string> };
+
+function validatePinnedRow(row: PinnedRow, state: PinnedRowState): boolean {
+  if (row.valid_time !== true) return false;
+  for (const time of row.times) {
+    if (!time || (state.migrationTime !== undefined && time !== state.migrationTime)) return false;
+    state.migrationTime = time;
+  }
+  for (const id of row.ids) {
+    if (
+      !id ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
+      state.ids.has(id)
+    ) {
+      return false;
+    }
+    state.ids.add(id);
+  }
+  return true;
+}
+
 async function comparePinnedRows(
   tx: SeedTransaction,
   tables: BaselineSnapshot['tables'],
   inventory: Awaited<ReturnType<typeof readFirstBuildRelationInventory>>
 ): Promise<BaselineResult> {
-  let migrationTime: string | undefined;
-  const ids = new Set<string>();
+  const state: PinnedRowState = { ids: new Set() };
   for (const [name, pinned] of Object.entries(tables)) {
     const differs = { baseline: false, reason: 'pinned-rows-differ', detail: name } as const;
     if (
@@ -90,21 +111,7 @@ async function comparePinnedRows(
     )
       return differs;
     for (const row of rows) {
-      if (row.valid_time !== true) return differs;
-      for (const time of row.times) {
-        if (!time || (migrationTime !== undefined && time !== migrationTime)) return differs;
-        migrationTime = time;
-      }
-      for (const id of row.ids) {
-        if (
-          !id ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
-          ids.has(id)
-        ) {
-          return differs;
-        }
-        ids.add(id);
-      }
+      if (!validatePinnedRow(row, state)) return differs;
     }
   }
   return { baseline: true };

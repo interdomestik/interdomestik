@@ -21,7 +21,7 @@ import {
   readUsers,
   realCli,
   realCliCall,
-  requiresScratch,
+  seedScratchSkipReason,
   setShadowPath,
   startChild,
   testTimeout,
@@ -99,7 +99,8 @@ test(
   'the initial backend pins public before checking a shadow-first role default',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       const readShadow = await installCanaries(client, 'shadow');
       const before = await readShadow();
@@ -118,7 +119,8 @@ test(
   'PostgreSQL 17 first build matches the reviewed fingerprint with the Supabase writer default',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withSeedScratch(async (client, admin, url) => {
       const [server] = await admin`show server_version_num`;
       if (!/^17\d{4}$/u.test(server.server_version_num)) {
@@ -166,7 +168,8 @@ for (const [setting, value, name] of [
   ],
 ] as const) {
   test(name, { timeout: testTimeout }, async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       const readShadow = await installCanaries(client, 'shadow');
@@ -256,7 +259,8 @@ test(
   'a temporary schema on the writer still refuses before any row probe or write',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       const before = await contentHashes(client);
       await withObserver(url, async observer => {

@@ -18,7 +18,7 @@ import {
   observedBlock,
   readReceipt,
   readUsers,
-  requiresScratch,
+  seedScratchSkipReason,
   setShadowPath,
   startChild,
   testTimeout,
@@ -41,7 +41,8 @@ test(
   'disposable no-reset golden refuses shadowed tenants and counters without writing',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withScratchDatabase(
       'seed_b2_shadow',
       async (client, _admin, url) => {
@@ -96,7 +97,8 @@ test(
   'raw postgres.js legal acceptance inserts the matching member’s English versions',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       const member = { id: 'b2_legal', tenantId: 'tenant_ks', email: 'b2-legal@example.test' };
       await client`insert into public."user"
@@ -144,7 +146,8 @@ test(
   'a cross-schema agent_settings child changes the fingerprint and is refused before any row probe',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       const inspect = () =>
         drizzle(client, { schema }).transaction(async tx => {
@@ -228,7 +231,8 @@ test(
   'full journal: live fingerprint, populated inventory and rows equal the reviewed snapshot',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async client => {
       const live = await inspectFreshScratch(client);
       const pinnedFingerprint = baseline.fingerprints[String(live.major)];

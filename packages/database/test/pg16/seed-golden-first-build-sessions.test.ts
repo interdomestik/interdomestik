@@ -20,7 +20,7 @@ import {
   readUsers,
   realCli,
   realCliCall,
-  requiresScratch,
+  seedScratchSkipReason,
   setShadowPath,
   startChild,
   testTimeout,
@@ -32,7 +32,8 @@ test(
   'a direct first-build call ignores an alternate Drizzle writer and refuses a replayed claim',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (aClient, _admin, aUrl) => {
       await approvedBaseline(aClient);
       await withFullJournal(async (bClient, _otherAdmin, bUrl) => {
@@ -84,11 +85,8 @@ test(
             );
             assert.ok(a.statements.some(isClaim));
             assert.ok(a.statements.some(isReceipt));
-            assert.ok(
-              a.statements.some(({ text }) =>
-                /^\s*insert into public\.legal_acceptances\b/i.test(text)
-              )
-            );
+            const legalAcceptance = /^\s*insert into public\.legal_acceptances\b/i;
+            assert.ok(a.statements.some(({ text }) => legalAcceptance.test(text)));
             assert.equal(a.statements.filter(statement => statement.destructive).length, 0);
             assert.deepEqual(await readReceipt(aClient), { version: SEED_VERSION, mode: 'golden' });
             assert.equal(await readReceipt(bClient), undefined);
@@ -104,7 +102,8 @@ test(
   'the initial backend refuses a replica role default without writing a claim or fixtures',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await client.unsafe(`alter role ${login(url)} in database ${quoteIdentifier(url.pathname.slice(1))}
         set session_replication_role = replica`);
@@ -120,7 +119,8 @@ test(
   'both first-build transactions override synchronous_commit=off and completion awaits the fixture commit',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       await client.unsafe(`alter role ${login(url)} in database ${quoteIdentifier(url.pathname.slice(1))}
@@ -153,11 +153,8 @@ test(
           };
           ${realCliCall}
         `;
-        assertOutput(
-          await startChild(observer.url, { source }).done,
-          0,
-          '✅ Seed Complete [golden]'
-        );
+        const result = await startChild(observer.url, { source }).done;
+        assertOutput(result, 0, '✅ Seed Complete [golden]');
       });
       assert.deepEqual(await readReceipt(client), { version: SEED_VERSION, mode: 'golden' });
       assert.ok((await readUsers(client)) > 0);
@@ -175,7 +172,8 @@ test(
   'dropping the checked fixture connection is stage=seed with the shadow row and claim intact',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       await setUpShadowAccount(client);
@@ -233,7 +231,8 @@ test(
   'legacy golden --reset writes its receipt only to the guarded database when given a second writer',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await withFullJournal(async (other, _otherAdmin, otherUrl) => {
         await other`insert into public.seed_meta (id, version, mode, seed_base_time, run_by)
@@ -267,7 +266,8 @@ test(
   'wire observer positive controls record zero-row DELETE, TRUNCATE, CTE and multi-statement writes',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withScratchDatabase(
       'seed_b2_wire',
       async (client, _admin, url) => {

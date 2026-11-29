@@ -239,13 +239,12 @@ async function seedCliStatus(
   const { db } = await importSeedDatabase();
   const schema = await import('./schema');
 
-  if (hosted) {
-    // Hosted golden with --reset always seeds. A legacy read cannot change that decision.
-    output.log('🔍 Reset check: seed');
-  } else {
-    const status = reportLegacyResetDecision(await checkSeedMeta(db, mode, forceReset), output);
-    if (status !== undefined) return status;
-  }
+  // Hosted golden with --reset always seeds. A legacy read cannot change that decision.
+  const resetDecision = hosted
+    ? ({ action: 'seed', reason: 'seed' } as const)
+    : await checkSeedMeta(db, mode, forceReset);
+  const resetStatus = reportLegacyResetDecision(resetDecision, output);
+  if (resetStatus !== undefined) return resetStatus;
 
   output.log(`🌱 Unified Seeder: Running mode '${mode}'...
 `);

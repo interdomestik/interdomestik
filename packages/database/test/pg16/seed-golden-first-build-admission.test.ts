@@ -15,7 +15,7 @@ import {
   observedBlock,
   readReceipt,
   realCli,
-  requiresScratch,
+  seedScratchSkipReason,
   startChild,
   testTimeout,
   withFullJournal,
@@ -122,7 +122,8 @@ const mutations: [name: string, statement: string, reason: string][] = [
 
 for (const [name, mutation, reason] of mutations) {
   test(`CLI rejects ${name} with ${reason} and zero writes`, { timeout: testTimeout }, async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       await client.unsafe(mutation);
@@ -138,7 +139,8 @@ test(
   'CLI rejects a journal built only through 0112 without any writes',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withSeedScratch(async (client, _admin, url) => {
       await migrateJournalThrough(client, migrations, '0112_wp07_rate_check_expand');
       const before = await contentHashes(client);
@@ -153,7 +155,8 @@ test(
   'CLI refuses different loopback target identities without opening either connection',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withScratchDatabase(
       'seed_b2_a',
       async (_a, _admin, aUrl) => {
@@ -181,7 +184,8 @@ test(
   'CLI rejects a nonlocal seed_meta and any foreign public table before probing rows',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await client`insert into public."user"
         (id, name, email, "emailVerified", "createdAt", "updatedAt", tenant_id)
@@ -225,7 +229,8 @@ test(
   'the hosted decision refuses a real restricted login that sees zero rows behind forced RLS',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       const [owner] = await client<
         { count: number }[]

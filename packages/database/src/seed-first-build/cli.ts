@@ -80,7 +80,8 @@ function reportFirstBuildDecision(
     output.error(`SEED_REFUSED reason=${reason}`);
     return 1;
   }
-  output.log(`🔍 Reset check: ${result.action}${reason ? ` reason=${reason}` : ''}`);
+  const reasonSuffix = reason ? ` reason=${reason}` : '';
+  output.log(`🔍 Reset check: ${result.action}${reasonSuffix}`);
   if (result.action === 'block') {
     output.error(`SEED_BLOCKED reason=${reason}`);
     if (!hosted && result.detail) output.error(`Seed diagnostic: ${result.detail}`);

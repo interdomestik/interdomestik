@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawn, type SpawnOptions } from 'node:child_process';
-import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { withDisposableClient } from '../../src/disposable-client';
@@ -23,10 +22,8 @@ export const claim = 'first-build-claimed';
 const childTimeout = 40_000;
 export const testTimeout = 75_000;
 
-export function requiresScratch(t: TestContext) {
-  const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
-  if (missing) t.skip(missing);
-  return !missing;
+export function seedScratchSkipReason() {
+  return scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
 }
 
 export function deferred() {
@@ -215,13 +212,15 @@ export async function contentHashes(client: ScratchClient) {
     where n.nspname = 'public' and c.relkind in ('r', 'p') order by c.relname
   `;
   const hashes: Record<string, string> = {};
-  for (const { name } of relations) {
+  // Read one relation at a time through the scratch writer connection.
+  await relations.reduce(async (previous, { name }) => {
+    await previous;
     const [row] = await client.unsafe<{ hash: string }[]>(`
       select md5(coalesce(string_agg(to_jsonb(r)::text, chr(10) order by to_jsonb(r)::text collate "C"), '')) as hash
       from public.${quoteIdentifier(name)} r
     `);
     hashes[name] = row.hash;
-  }
+  }, Promise.resolve());
   return hashes;
 }
 

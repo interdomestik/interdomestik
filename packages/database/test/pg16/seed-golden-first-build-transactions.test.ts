@@ -18,7 +18,7 @@ import {
   observedBlock,
   readReceipt,
   readUsers,
-  requiresScratch,
+  seedScratchSkipReason,
   startChild,
   testTimeout,
   withFullJournal,
@@ -39,7 +39,8 @@ for (const [relation, create, reason] of [
     `an empty ${name} cannot authorize disposable cleanup of populated claim counters`,
     { timeout: testTimeout },
     async t => {
-      if (!requiresScratch(t)) return;
+      const scratchSkip = seedScratchSkipReason();
+      if (scratchSkip) return t.skip(scratchSkip);
       await withFullJournal(async (client, _admin, url) => {
         await client`insert into public.claim_counters (tenant_id, year, last_number)
           values ('tenant_ks', 2026, 42)`;
@@ -68,7 +69,8 @@ test(
   'golden CLI commits with no DELETE or TRUNCATE, preserves both journal tenants and skips an unchanged rerun',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       const tenants = () => client`
@@ -102,7 +104,8 @@ test(
   'two admitted snapshots contend on the claim and a later child sees first-build-incomplete',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       const both = deferred();
@@ -163,7 +166,8 @@ test(
   'a final receipt write failure rolls back fixtures, preserves the original claim and stays incomplete',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       const initial = await contentHashes(client);
@@ -192,7 +196,8 @@ test(
   'a restricted disposable login cannot enter cleanup after an interrupted first build commits its claim',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       const initial = await contentHashes(client);
@@ -252,7 +257,8 @@ test(
   'losing the acknowledged final COMMIT fails without a completion line',
   { timeout: testTimeout },
   async t => {
-    if (!requiresScratch(t)) return;
+    const scratchSkip = seedScratchSkipReason();
+    if (scratchSkip) return t.skip(scratchSkip);
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
       let updateSent = false;
@@ -275,11 +281,8 @@ test(
             assert.deepEqual(receipt, { version: SEED_VERSION, mode: 'golden' });
             assert.ok((await readUsers(client)) > 0);
             const mark = observer.statements.length;
-            assertOutput(
-              await startChild(observer.url).done,
-              0,
-              'SEED_SKIPPED reason=receipt-present'
-            );
+            const retry = await startChild(observer.url).done;
+            assertOutput(retry, 0, 'SEED_SKIPPED reason=receipt-present');
             assertNoWrites(observer.statements.slice(mark));
           }
           assert.equal(observer.commitsDropped, 1, 'only the fixture COMMIT reply is dropped');
