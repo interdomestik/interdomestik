@@ -21,22 +21,26 @@ import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-documen
 test.use({ trace: 'off' });
 
 function hasExactAssignmentRefusal(body: string): boolean {
-  const records: Record<string, unknown>[] = [];
-  // A Flight action response carries its result in a numbered JSON record.
+  const records = new Map<string, Record<string, unknown>>();
   for (const line of body.split('\n')) {
-    const record = /^[0-9a-f]+:(\{.*\})$/i.exec(line.trim())?.[1];
-    if (!record) continue;
+    const [, id, record] = /^[0-9a-f]+:(\{.*\})$/i.exec(line.trim()) ?? [];
+    if (!id || !record) continue;
     try {
       const parsed = JSON.parse(record) as Record<string, unknown>;
-      if (Object.hasOwn(parsed, 'success')) records.push(parsed);
+      if (records.has(id)) return false;
+      records.set(id, parsed);
     } catch {
       continue;
     }
   }
-  const [refusal] = records;
+
+  // Next reads the action result from the root Flight model's `a` field.
+  const action = records.get('0')?.a;
+  const reference = typeof action === 'string' ? /^\$@([0-9a-f]+)$/i.exec(action)?.[1] : undefined;
+  const result = reference ? records.get(reference) : action;
+  if (result === null || typeof result !== 'object') return false;
+  const refusal = result as Record<string, unknown>;
   return (
-    records.length === 1 &&
-    refusal !== undefined &&
     Object.keys(refusal).length === 3 &&
     refusal.success === false &&
     refusal.code === 'FORBIDDEN' &&
