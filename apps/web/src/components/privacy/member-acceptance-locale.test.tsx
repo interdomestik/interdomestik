@@ -6,8 +6,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { Activity } from 'react';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { MemberAcceptanceForm } from './member-acceptance-form';
+
+// These suites were written against the phone layout (legal disclosures start closed). Pin it, so
+// the shared matchMedia mock's width answers (jsdom 1024 = desktop) cannot open them.
+beforeEach(() => {
+  vi.stubGlobal('innerWidth', 375);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const mocks = vi.hoisted(() => ({
   replaceRoute: vi.fn(),

@@ -95,10 +95,19 @@ beforeAll(() => {
     IntersectionObserverMock as unknown as typeof IntersectionObserver;
 
   // Mock window.matchMedia
+  const matchesWidthQuery = (query: string): boolean => {
+    // Only a standalone width query is answered; anything compound stays false as before.
+    const match = /^\s*\((min|max)-width:\s*([\d.]+)px\)\s*$/.exec(query);
+    if (!match) return false;
+    const width = globalThis.innerWidth ?? 1024;
+    return match[1] === 'min' ? width >= Number(match[2]) : width <= Number(match[2]);
+  };
   Object.defineProperty(globalThis, 'matchMedia', {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: false,
+      // Width queries answer from window.innerWidth (jsdom: 1024 = desktop), so hooks that read
+      // `(min-width: 768px)` behave like the old innerWidth checks; every other query stays false.
+      matches: matchesWidthQuery(query),
       media: query,
       onchange: null,
       addListener: vi.fn(),

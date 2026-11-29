@@ -72,7 +72,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media not all and (min-width: 768px) {
   /* Yield the chrome for editing, including while a mobile keyboard reduces the viewport.
      Only shell chrome changes; composer/thread internals retain their shared presentation.
      A pointer gesture that starts while editing holds the yielded chrome until its click
