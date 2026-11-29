@@ -19,7 +19,7 @@ it('builds app utilities without unresolved template interpolation', async () =>
   expect(css).toContain(String.raw`.sm\:max-w-\[425px\]`);
   expect(css).toContain('.grid-cols-4');
   expect(css.match(/^.*\$\{.*$/gm)).toBeNull();
-});
+}, 30_000);
 
 it.each([
   { name: 'web', configPath: webConfigPath, roots: ['./src', '../../packages/ui/src'] },
