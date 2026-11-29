@@ -67,7 +67,9 @@ vi.mock('next-intl', () => ({
 }));
 
 // Mock ResizeObserver (needed for many UI components)
-class ResizeObserverMock {
+class ResizeObserverMock implements ResizeObserver {
+  constructor(readonly callback: ResizeObserverCallback) {}
+
   observe = vi.fn();
   unobserve = vi.fn();
   disconnect = vi.fn();
