@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COOKIE_CONSENT_COOKIE_NAME, COOKIE_CONSENT_STORAGE_KEY } from '@/lib/cookie-consent';
 import { CookieConsentBanner } from './cookie-consent-banner';
 
+const bannerCss = readFileSync(resolve(__dirname, 'cookie-consent-banner.css'), 'utf8');
+
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
@@ -59,7 +61,7 @@ describe('CookieConsentBanner', () => {
     expect(screen.queryByTestId('cookie-consent-banner')).not.toBeInTheDocument();
   });
 
-  it('tracks the open banner height and removes it when the banner closes', async () => {
+  it('tracks document clearance until the banner is dismissed', async () => {
     const user = userEvent.setup();
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(180);
     const observe = vi.fn();
@@ -76,45 +78,57 @@ describe('CookieConsentBanner', () => {
         }
       }
     );
-    const rootStyle = document.documentElement.style;
+    const root = document.documentElement;
     render(<CookieConsentBanner />);
 
     const banner = await screen.findByTestId('cookie-consent-banner');
-    expect(rootStyle.getPropertyValue('--consent-banner-height')).toBe('180px');
+    expect(root).toHaveClass('consent-banner-open');
+    expect(root.style.getPropertyValue('--consent-banner-height')).toBe('180px');
     expect(observe).toHaveBeenCalledWith(banner, { box: 'border-box' });
 
     height.mockReturnValue(224);
     act(resize);
-    expect(rootStyle.getPropertyValue('--consent-banner-height')).toBe('224px');
+    expect(root.style.getPropertyValue('--consent-banner-height')).toBe('224px');
 
     await user.click(screen.getByRole('button', { name: 'Necessary Only' }));
     expect(screen.queryByTestId('cookie-consent-banner')).not.toBeInTheDocument();
-    expect(rootStyle.getPropertyValue('--consent-banner-height')).toBe('');
+    expect(root).not.toHaveClass('consent-banner-open');
+    expect(root.style.getPropertyValue('--consent-banner-height')).toBe('');
     expect(disconnect).toHaveBeenCalledOnce();
   });
 
   it('applies the same clearance to document padding and scroll padding while open', async () => {
+    const root = document.documentElement;
     const style = document.createElement('style');
-    style.textContent = readFileSync(resolve(__dirname, 'cookie-consent-banner.css'), 'utf8');
+    style.textContent = bannerCss;
     document.head.append(style);
 
     try {
       const { unmount } = render(<CookieConsentBanner />);
       await screen.findByTestId('cookie-consent-banner');
 
-      const rootStyle = getComputedStyle(document.documentElement);
+      const rootStyle = getComputedStyle(root);
       expect(rootStyle.getPropertyValue('scroll-padding-bottom')).toBe(
         'var(--consent-banner-clearance)'
       );
       expect(getComputedStyle(document.body).paddingBottom).toBe('var(--consent-banner-clearance)');
 
       unmount();
-      expect(
-        getComputedStyle(document.documentElement).getPropertyValue('scroll-padding-bottom')
-      ).toBe('');
+      expect(root).not.toHaveClass('consent-banner-open');
+      expect(root.style.getPropertyValue('--consent-banner-height')).toBe('');
+      expect(getComputedStyle(root).getPropertyValue('scroll-padding-bottom')).toBe('');
       expect(getComputedStyle(document.body).paddingBottom).toBe('');
     } finally {
       style.remove();
     }
+  });
+
+  it('declares the bottom inset directly on the banner without :has()', () => {
+    const bannerRule = bannerCss.match(/(?:^|})\s*\.cookie-consent-banner\s*\{([^}]*)\}/)?.[1];
+
+    expect(bannerCss).not.toContain(':has(');
+    expect(bannerRule).toMatch(
+      /(?:^|;)\s*bottom:\s*calc\(1rem \+ env\(safe-area-inset-bottom, 0px\)\);/
+    );
   });
 });

@@ -16,17 +16,19 @@ export function CookieConsentBanner() {
     const banner = bannerRef.current;
     if (!visible || !banner) return;
 
-    const rootStyle = document.documentElement.style;
+    const root = document.documentElement;
     const updateHeight = () => {
-      rootStyle.setProperty('--consent-banner-height', `${banner.offsetHeight}px`);
+      root.style.setProperty('--consent-banner-height', `${banner.offsetHeight}px`);
     };
     updateHeight();
+    root.classList.add('consent-banner-open');
     const observer = new ResizeObserver(updateHeight);
     observer.observe(banner, { box: 'border-box' });
 
     return () => {
       observer.disconnect();
-      rootStyle.removeProperty('--consent-banner-height');
+      root.classList.remove('consent-banner-open');
+      root.style.removeProperty('--consent-banner-height');
     };
   }, [visible]);
 
