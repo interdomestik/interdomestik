@@ -11,6 +11,7 @@ import {
   assertOutput,
   claim,
   contentHashes,
+  deferred,
   isClaim,
   isFixture,
   isReceipt,
@@ -104,9 +105,9 @@ test(
     if (!requiresScratch(t)) return;
     await withFullJournal(async (client, _admin, url) => {
       await approvedBaseline(client);
-      const both = Promise.withResolvers<void>();
-      const fixtureHeld = Promise.withResolvers<void>();
-      const releaseFixture = Promise.withResolvers<void>();
+      const both = deferred();
+      const fixtureHeld = deferred();
+      const releaseFixture = deferred();
       let claimStatements = 0;
       let fixtureTransactions = 0;
       await withObserver(

@@ -198,7 +198,7 @@ const PINNED_GUARDED = Object.freeze({
   'packages/database/test/pg16/seed-golden-first-build-sessions.test.ts':
     '798e45f5dcba6686c9b6d72c300622a2ff42105b177b5865c3ab805444429642',
   'packages/database/test/pg16/seed-golden-first-build.fixture.ts':
-    'a216beefc6fa1b40e75f2b64d44ba31c849bd50a348d39356c91684349d5d33a',
+    '73ef53b9718f4e6e258d83b85ad9f75c5270b38683b943d7222238e98f1126d1',
   'packages/database/test/pg16/wp16-1-runtime-grants-opt-out.ts':
     'def536f99940919683e3996d89be2fda35fd9a67949fd2ce6e314d2ff0787f9b',
   'packages/database/test/pg16/wp16-1-runtime-grants.test-support.ts':

@@ -19,7 +19,7 @@ const marker = 'B2_PRIVATE_MARKER';
 const hosted = {
   DATABASE_URL: 'postgres://postgres@db.wqfdihmugkesueisnpdy.supabase.co:5432/postgres',
   SEED_TARGET_CONFIRM: 'plan070:wqfdihmugkesueisnpdy',
-  REQUIRE_RLS_INTEGRATION: '0',
+  NODE_ENV: 'test' as const,
 };
 
 const ref = 'wqfdihmugkesueisnpdy';
@@ -161,7 +161,7 @@ test('an injected classifier cannot send a disposable no-reset run to legacy cle
   >;
   const result = await run(
     ['golden'],
-    { DATABASE_URL: 'postgres://fixture@127.0.0.1/seed' },
+    { DATABASE_URL: 'postgres://fixture@127.0.0.1/seed', NODE_ENV: 'test' },
     {
       assertSeedTargetAllowed: () => 'local',
       runGoldenFirstBuild: async () => invalidDecision,

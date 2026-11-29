@@ -276,10 +276,10 @@ test('CLI blocks empty users and tenants on every target and suppresses hosted d
     const queries: string[] = [];
     const lines: string[] = [];
     const capture = (line: string) => lines.push(line);
-    const env =
+    const env: NodeJS.ProcessEnv =
       target === remote
-        ? { ...hosted, DATABASE_URL: direct }
-        : { DATABASE_URL: 'postgres://fixture@127.0.0.1/seed' };
+        ? { ...hosted, DATABASE_URL: direct, NODE_ENV: 'test' }
+        : { DATABASE_URL: 'postgres://fixture@127.0.0.1/seed', NODE_ENV: 'test' };
     let exitStatus: number | undefined;
     await runSeedCli(['golden'], env, {
       assertSeedTargetAllowed: () => target,

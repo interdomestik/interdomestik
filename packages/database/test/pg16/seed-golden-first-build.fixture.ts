@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, type SpawnOptions } from 'node:child_process';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -27,6 +27,14 @@ export function requiresScratch(t: TestContext) {
   const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
   if (missing) t.skip(missing);
   return !missing;
+}
+
+export function deferred() {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>(done => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 type ScratchWork<T> = (client: ScratchClient, admin: ScratchClient, url: URL) => Promise<T>;
@@ -96,7 +104,7 @@ export async function withObserver<T>(
   }
 }
 
-function childEnv(url: URL) {
+function childEnv(url: URL): NodeJS.ProcessEnv {
   return {
     PATH: process.env.PATH,
     DATABASE_URL: url.toString(),
@@ -141,18 +149,19 @@ function childEnv(url: URL) {
 type ChildResult = Awaited<ReturnType<typeof startChild>['done']>;
 export function startChild(
   url: URL,
-  options: { source?: string; env?: NodeJS.ProcessEnv; ipc?: boolean } = {}
+  options: { source?: string; env?: Partial<NodeJS.ProcessEnv>; ipc?: boolean } = {}
 ) {
   const argv =
     options.source === undefined
       ? ['src/seed.ts', 'golden']
       : ['--input-type=module', '--eval', options.source];
-  const child = spawn(process.execPath, ['--import', 'tsx', ...argv], {
+  const spawnOptions: SpawnOptions = {
     cwd,
     env: { ...childEnv(url), ...options.env },
     stdio: options.ipc ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
     timeout: childTimeout,
-  });
+  };
+  const child = spawn(process.execPath, ['--import', 'tsx', ...argv], spawnOptions);
   assert.ok(child.stdout && child.stderr, 'seed child exposes both output streams');
   let stdout = '';
   let stderr = '';

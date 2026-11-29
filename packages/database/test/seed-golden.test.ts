@@ -11,10 +11,16 @@ test('guarded disposable legal acceptance binds both serialized arrays as text b
   const originalDriver = require('postgres');
   const driver = require.cache[require.resolve('postgres')];
   assert.ok(driver);
+  const calls: { strings: TemplateStringsArray; values: unknown[] }[] = [];
   driver.exports = () =>
-    Object.assign((strings: TemplateStringsArray, ...values: unknown[]) => [{ strings, values }], {
-      end: async () => {},
-    });
+    Object.assign(
+      (strings: TemplateStringsArray, ...values: unknown[]) => {
+        const call = { strings, values };
+        calls.push(call);
+        return [call];
+      },
+      { end: async () => {} }
+    );
   const previous = process.env;
   process.env = { DATABASE_URL: 'postgres://fixture@localhost/test_seed', NODE_ENV: 'test' };
   try {
@@ -23,8 +29,10 @@ test('guarded disposable legal acceptance binds both serialized arrays as text b
     const identities = [
       { id: 'member_fixture', tenantId: 'tenant_ks', email: 'member@example.test' },
     ];
-    const [{ strings, values }] = await module.seedLegalAcceptance(identities);
-    const query = new PgDialect().sqlToQuery(sql(strings, ...values));
+    assert.deepEqual(await module.seedLegalAcceptance(identities), calls);
+    const [call] = calls;
+    assert.ok(call);
+    const query = new PgDialect().sqlToQuery(sql(call.strings, ...call.values));
     const jsonBindings = [...query.sql.matchAll(/jsonb_to_recordset\(\$(\d+)::text::jsonb\)/g)].map(
       ([, position]) => query.params[Number(position) - 1]
     );
