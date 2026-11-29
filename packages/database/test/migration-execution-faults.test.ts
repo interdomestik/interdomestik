@@ -2,21 +2,21 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { before, test } from 'node:test';
 import { inspect } from 'node:util';
-
 import type { MigrationCallbackPlanCapability } from '../src/migration-callback-plan-capability';
-import { buildCanonicalMigrationCallbackPlan } from '../src/migration-callback-plan';
 import type {
   MigrationExecutionErrorCode,
   MigrationExecutionSql,
 } from '../src/migration-execution-contracts';
-import { executeMigrationKernel } from '../src/migration-execution-kernel';
 import { authenticCorpus } from './migration-callback.support';
+import { frozenMigrationModules } from './migration-frozen-corpus.support';
 import { startMigrationExecutionHarness } from './migration-execution.support';
-
 let capability: MigrationCallbackPlanCapability;
+let executeMigrationKernel: (typeof import('../src/migration-execution-kernel'))['executeMigrationKernel'];
 // prettier-ignore
 before(async () => {
-  const plan = await buildCanonicalMigrationCallbackPlan(await authenticCorpus()); assert.equal(plan.ok, true);
+  const modules = await frozenMigrationModules();
+  executeMigrationKernel = modules.execution.executeMigrationKernel;
+  const plan = await modules.callback.buildCanonicalMigrationCallbackPlan(await authenticCorpus()); assert.equal(plan.ok, true);
   if (!plan.ok) throw new Error('CANONICAL_CALLBACK_PLAN_UNAVAILABLE'); capability = plan.capability;
 });
 function sqlTag(run: (query: string) => Promise<unknown>): MigrationExecutionSql {

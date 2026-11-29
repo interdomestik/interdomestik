@@ -25,8 +25,8 @@ before(async () => {
 });
 
 after(async () => {
-  const receipt = await harness.close();
-  assert(receipt.removedAt);
+  const receipt = await harness?.close();
+  if (harness) assert(receipt?.removedAt);
 });
 
 async function assertEmpty(): Promise<void> {

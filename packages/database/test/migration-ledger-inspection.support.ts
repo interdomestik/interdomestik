@@ -1,30 +1,14 @@
-import assert from 'node:assert/strict';
 import postgres from 'postgres';
 
-import { readMigrationCallbackPlanState } from '../src/migration-callback-plan-capability';
-import { buildCanonicalMigrationCallbackPlan } from '../src/migration-callback-plan';
 import type { MigrationLedgerResult } from '../src/migration-ledger-contracts';
-import { inspectMigrationLedger } from '../src/migration-ledger-inspection';
-import { authenticCorpus } from './migration-callback.support';
-import {
-  startAdminFixture,
-  type AdminFixture,
-  type FixtureReceipt,
-} from './admin-connection-preflight.support';
+import type { AdminFixture, FixtureReceipt } from './admin-connection-preflight.support';
+import { startFrozenMigrationPlanHarness } from './migration-plan-harness.support';
 
 export type LedgerHarness = Awaited<ReturnType<typeof startLedgerHarness>>;
 export type LedgerSetup = 'schema_absent' | 'table_absent' | 'table';
 
 export async function startLedgerHarness() {
-  const fixture = await startAdminFixture();
-  const setup = postgres(fixture.ownerEnv.DATABASE_URL, { max: 1, onnotice: () => {} });
-  const corpus = await authenticCorpus();
-  const plan = await buildCanonicalMigrationCallbackPlan(corpus);
-  assert.equal(plan.ok, true);
-  if (!plan.ok) throw new Error('CANONICAL_CALLBACK_PLAN_UNAVAILABLE');
-  const capability = plan.capability;
-  const state = readMigrationCallbackPlanState(capability);
-  assert.ok(state);
+  const { modules, capability, state, fixture, setup } = await startFrozenMigrationPlanHarness();
   let setupClosed = false;
 
   const reset = async (kind: LedgerSetup): Promise<void> => {
@@ -76,7 +60,7 @@ export async function startLedgerHarness() {
       signal,
       fixture.authority,
       async (reserved, sameSignal) => {
-        inspection = await inspectMigrationLedger(value, reserved, sameSignal);
+        inspection = await modules.inspection.inspectMigrationLedger(value, reserved, sameSignal);
       }
     );
     return Object.freeze({ outer, inspection });
