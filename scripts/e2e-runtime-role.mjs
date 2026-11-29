@@ -125,7 +125,7 @@ async function provisionRole(sql, role, password) {
   });
 }
 
-async function assertRoleState(sql, role) {
+export async function assertRoleState(sql, role) {
   const [state] = await sql`
     select rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole, rolreplication,
       rolcanlogin,

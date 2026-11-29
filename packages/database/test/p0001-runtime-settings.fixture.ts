@@ -12,9 +12,7 @@ export function untrustedRuntimeDefaults(role: string, database: string) {
   const rejected = (target: string, key: string, value: string) => ({
     name: `${key} through ${target}`,
     setup: `${target} set ${quoteIdentifier(key)} = '${value}'`,
-    undo: `${target} reset ${quoteIdentifier(key)}`,
     message: settingsRefusal,
-    superuser: true as const,
   });
   return [
     ...[

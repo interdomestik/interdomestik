@@ -7,7 +7,7 @@ import { openDisposableClient, withDisposableClient } from '../src/disposable-cl
 import { insertClaim, seedActors } from './claim-correspondence.fixture';
 import { migrateJournal } from './pg16/scratch-database';
 import { runtimeRoleBypassCases } from './e2e-runtime-role-bypass-cases';
-import { provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
+import { assertE2eRuntimeRoleState, provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
 import {
   platformDatabaseDefault,
   platformJwtExpiry,
@@ -156,11 +156,30 @@ test('the E2E runtime role fails closed on every row-security bypass', async t =
       }
     });
 
-    const bypasses: ReturnType<typeof runtimeRoleBypassCases> = [
-      ...runtimeRoleBypassCases(ROLE, DATABASE),
-      ...untrustedRuntimeDefaults(ROLE, DATABASE),
-    ];
-    for (const bypass of bypasses) {
+    const rollbackSettings = new Error('Rollback E2E settings probe');
+    const skipSettings = !superuser && !required && 'catalog fixture requires a superuser admin';
+    for (const { name, setup } of untrustedRuntimeDefaults(ROLE, DATABASE)) {
+      await t.test(
+        `independent E2E role check rejects ${name}`,
+        { skip: skipSettings },
+        async () => {
+          if (!superuser) assert.fail('REQUIRE_RLS_INTEGRATION=1 needs a superuser admin here');
+          await assert.rejects(
+            admin.begin(async tx => {
+              await assertE2eRuntimeRoleState(tx, ROLE);
+              await tx.unsafe(setup);
+              await assert.rejects(assertE2eRuntimeRoleState(tx, ROLE), {
+                message: `${ROLE} posture is not restricted`,
+              });
+              throw rollbackSettings;
+            }),
+            error => error === rollbackSettings
+          );
+        }
+      );
+    }
+
+    for (const bypass of runtimeRoleBypassCases(ROLE, DATABASE)) {
       const unbuildable = bypass.superuser === true && !superuser;
       const skip = unbuildable && !required && 'building this state needs a superuser admin';
       await t.test(`rejects ${bypass.name}`, { skip }, async () => {
