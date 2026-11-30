@@ -17,6 +17,7 @@ import {
   type FreeStartDraftContext,
 } from '@interdomestik/database/free-start-drafts';
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import { waitForReadyMarker } from '../../utils/deterministic-waits';
 import { gotoApp } from '../../utils/navigation';
 import { routes } from '../../routes';
 import { interactiveLogin, normalLogout } from './login-handoff-page';
@@ -101,7 +102,7 @@ export async function normalMemberLogin(
     await page.getByTestId('login-submit').click();
     expect((await password).status()).toBe(200);
     await expect.poll(() => observer.read()?.validated === true).toBe(true);
-    await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+    await waitForReadyMarker(page, 'member-dashboard-ready', { timeout: 5000 });
   } finally {
     await observer.close();
   }
