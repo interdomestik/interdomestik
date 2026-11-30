@@ -27,6 +27,14 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
       reason: 'P0001 preserves the complete grant list with one database-local platform default.',
     },
   ],
+  [
+    'packages/database/drizzle/0118_wp09_import_assignment_capacity.sql',
+    {
+      kind: 'reviewed-false-positive',
+      sha256: '9ad8d76195b82373a95d96c00bc477f7d72e69ecd07261ef3e8d7ec79ffb25a1',
+      reason: 'Invokes triggers and revokes privileges on dormant objects without replacing runtime grants.',
+    },
+  ],
 ]);
 
 // The inventory matches raw text, including comments and literals.
