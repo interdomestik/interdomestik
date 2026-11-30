@@ -9,13 +9,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/component
 import { Badge } from '@interdomestik/ui/components/badge';
 import { Button } from '@interdomestik/ui/components/button';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@interdomestik/ui/components/select';
-import {
   Table,
   TableBody,
   TableCell,
@@ -28,6 +21,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { COMPANY_OWNED_VALUE, UsersAssignmentSelect } from './users-assignment-select';
 
 interface User {
   id: string;
@@ -60,8 +54,6 @@ interface UsersTableProps {
   readonly showEmptyState?: boolean;
   readonly showContainer?: boolean;
 }
-
-const COMPANY_OWNED_VALUE = 'company-owned';
 
 export function UsersTable({
   users,
@@ -119,16 +111,12 @@ export function UsersTable({
   };
 
   useEffect(() => {
-    const nextAssignments: Record<string, string> = {};
-    for (const user of users) {
-      nextAssignments[user.id] = user.agentId || COMPANY_OWNED_VALUE;
-    }
-    setAssignedAgents(nextAssignments);
+    setAssignedAgents(current => (Object.keys(current).length ? {} : current));
   }, [users]);
 
-  const handleAgentChange = async (userId: string, agentId: string) => {
+  const handleAgentChange = async (userId: string, savedAssignment: string, agentId: string) => {
     if (!choicesAvailable.current) return;
-    const previousValue = assignedAgents[userId] || COMPANY_OWNED_VALUE;
+    const previousValue = assignedAgents[userId] ?? savedAssignment;
     setAssignedAgents(current => ({ ...current, [userId]: agentId }));
     setLoadingId(userId);
     try {
@@ -237,26 +225,16 @@ export function UsersTable({
             </TableCell>
             <TableCell>
               {isMember(user.role) ? (
-                <Select
+                <UsersAssignmentSelect
+                  label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
+                  unassignedLabel={t('unassigned')}
                   disabled={!assignmentChoicesAvailable || loadingId === user.id}
-                  value={assignedAgents[user.id] || COMPANY_OWNED_VALUE}
-                  onValueChange={val => handleAgentChange(user.id, val)}
-                >
-                  <SelectTrigger
-                    aria-label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
-                    className="w-[180px] bg-white/5 border-white/10 focus:ring-0 focus:ring-offset-0"
-                  >
-                    <SelectValue placeholder={t('select_agent')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={COMPANY_OWNED_VALUE}>{t('unassigned')}</SelectItem>
-                    {agents.map(agent => (
-                      <SelectItem key={agent.id} value={agent.id}>
-                        {agent.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}
+                  agents={agents}
+                  onValueChange={value =>
+                    handleAgentChange(user.id, user.agentId || COMPANY_OWNED_VALUE, value)
+                  }
+                />
               ) : (
                 <span className="text-sm text-muted-foreground">{tCommon('none')}</span>
               )}
