@@ -5,12 +5,13 @@ import type { ActionResult, LeaderboardData } from '@/actions/leaderboard';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { Skeleton } from '@interdomestik/ui/components/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@interdomestik/ui/components/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@interdomestik/ui/components/tabs';
 import { Crown, Medal, Trophy } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 
-type Period = 'week' | 'month' | 'all';
+const PERIODS = ['week', 'month', 'all'] as const;
+type Period = (typeof PERIODS)[number];
 
 const RANK_ICONS = {
   1: <Trophy className="h-4 w-4 text-yellow-500" />,
@@ -118,14 +119,17 @@ export function LeaderboardCard({
 
   return (
     <Card className="relative z-10 min-w-0">
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <Crown className="h-4 w-4 text-yellow-500" />
-            {t('title')}
-          </CardTitle>
-          <Tabs value={period} onValueChange={v => setPeriod(v as Period)}>
-            <TabsList className="h-8">
+      <Tabs value={period} onValueChange={v => setPeriod(v as Period)}>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <Crown className="h-4 w-4 text-yellow-500" />
+              {t('title')}
+            </CardTitle>
+            <TabsList
+              aria-label={t('title')}
+              className="h-8 bg-muted-100 text-foreground dark:bg-muted-700"
+            >
               <TabsTrigger value="week" className="text-xs px-2">
                 {t('week')}
               </TabsTrigger>
@@ -136,21 +140,33 @@ export function LeaderboardCard({
                 {t('allTime')}
               </TabsTrigger>
             </TabsList>
-          </Tabs>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {renderContent()}
-
-        {/* Current user rank if not in top 10 */}
-        {currentUserRank && currentUserRank > 10 && (
-          <div className="pt-2 border-t mt-2">
-            <p className="text-xs text-center text-muted-foreground">
-              {t('yourRank')}: <span className="font-bold">#{currentUserRank}</span>
-            </p>
           </div>
-        )}
-      </CardContent>
+        </CardHeader>
+        <CardContent>
+          {PERIODS.map(value => (
+            <TabsContent
+              key={value}
+              value={value}
+              forceMount
+              hidden={value !== period}
+              className="mt-0 space-y-2"
+            >
+              {value === period && (
+                <>
+                  {renderContent()}
+                  {currentUserRank && currentUserRank > 10 && (
+                    <div className="pt-2 border-t mt-2">
+                      <p className="text-xs text-center text-muted-foreground">
+                        {t('yourRank')}: <span className="font-bold">#{currentUserRank}</span>
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+            </TabsContent>
+          ))}
+        </CardContent>
+      </Tabs>
     </Card>
   );
 }

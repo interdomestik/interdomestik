@@ -93,6 +93,7 @@
       },
       "message_alert": "New message ({count})",
       "tenant_classification_pending": "Tenant classification pending",
+      "assign_agent_for": "Assigned agent for {name}",
       "select_agent": "Select Agent",
       "unassigned": "Company-owned",
       "no_users": "No users found",

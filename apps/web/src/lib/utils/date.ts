@@ -25,20 +25,20 @@ function parseDate(value: DateValue): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+const pilotDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: PILOT_TIME_ZONE,
+  numberingSystem: 'latn',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 function dateParts(date: Date): Record<string, string> {
   return Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: PILOT_TIME_ZONE,
-      numberingSystem: 'latn',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })
-      .formatToParts(date)
-      .map(part => [part.type, part.value])
+    pilotDateFormatter.formatToParts(date).map(part => [part.type, part.value])
   );
 }
 

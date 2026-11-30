@@ -72,10 +72,6 @@ test.describe('Help Now public entry', () => {
         const retired = hero.locator('[data-testid="public-entry-membership"],a[href*="/pricing"]');
         await expect(retired).toHaveCount(0);
         await expect(hero.locator(':scope > div > div')).toHaveCount(2);
-        await expect(page.getByTestId('pricing-plan-link-standard')).toHaveAttribute(
-          'href',
-          `/${locale}/pricing?plan=standard`
-        );
         await expect(hero).not.toContainText(/4\.9|8[.,]500|100\s?%|24\/7|guarantee|garant/i);
         await expectFits(hero);
       }

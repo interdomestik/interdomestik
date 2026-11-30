@@ -13,7 +13,6 @@ import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
 import { Footer } from './components/home/footer';
 import { Header } from './components/home/header';
 import { HomePageRuntime } from './components/home/home-page-runtime';
-import { PricingSection } from './components/home/pricing-section';
 export { generateLocaleStaticParams as generateStaticParams } from '@/app/_locale-static-params';
 
 export const instant = false;
@@ -67,7 +66,6 @@ export default async function HomePage({ params }: Props) {
           publicIntakeOpen={publicIntakeOpen}
           uiV2Enabled={true}
         />
-        <PricingSection publicIntakeOpen={publicIntakeOpen} />
         <Footer />
       </main>
     </NextIntlClientProvider>

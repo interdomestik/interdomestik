@@ -11,8 +11,11 @@ const hoisted = vi.hoisted(() => ({
   setRequestLocaleMock: vi.fn(),
   headersMock: vi.fn(async () => new Headers()),
   notFoundMock: vi.fn(),
-  interMock: vi.fn(() => ({ variable: 'font-inter' })),
-  spaceGroteskMock: vi.fn(() => ({ variable: 'font-space-grotesk' })),
+  // Module-load calls are recorded here: the config clears mock call history between tests.
+  geistCalls: [] as Array<Record<string, unknown>>,
+  geistMock: vi.fn((options: { variable: string }) => ({
+    variable: options.variable === '--font-display' ? 'font-geist-display' : 'font-geist-sans',
+  })),
 }));
 
 vi.mock('@interdomestik/ui/globals.css', () => ({}));
@@ -38,8 +41,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('next/font/google', () => ({
-  Inter: hoisted.interMock,
-  Space_Grotesk: hoisted.spaceGroteskMock,
+  Geist: (options: { variable: string }) => {
+    hoisted.geistCalls.push(options);
+    return hoisted.geistMock(options);
+  },
 }));
 
 vi.mock('@/i18n/routing', () => ({
@@ -143,6 +148,19 @@ describe('RootLayout font wiring', () => {
     expect(children.some(child => child.props.nonce === 'request-nonce')).toBe(true);
     expect(children.some(child => child.props['data-testid'] === 'page-ready')).toBe(true);
   });
+  it('loads Geist with Latin Extended and Cyrillic for sq, mk and sr, swapping without blocking', () => {
+    expect(hoisted.geistCalls).toHaveLength(2);
+    for (const variable of ['--font-sans', '--font-display']) {
+      expect(hoisted.geistCalls).toContainEqual(
+        expect.objectContaining({
+          variable,
+          display: 'swap',
+          subsets: expect.arrayContaining(['latin', 'latin-ext', 'cyrillic']),
+        })
+      );
+    }
+  });
+
   it('attaches next/font variables to the body class list', async () => {
     const tree = await RootLayout({
       children: null,
@@ -151,8 +169,8 @@ describe('RootLayout font wiring', () => {
 
     const body = tree.props.children;
 
-    expect(body.props.className).toContain('font-inter');
-    expect(body.props.className).toContain('font-space-grotesk');
+    expect(body.props.className).toContain('font-geist-sans');
+    expect(body.props.className).toContain('font-geist-display');
     expect(body.props.className).toContain('antialiased');
     expect(hoisted.headersMock).not.toHaveBeenCalled();
   });
