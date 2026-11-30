@@ -5,12 +5,7 @@ export const scheduledJobs = Object.freeze({
     { path: '/api/cron/dunning', method: 'GET', state: 'closed' },
     { path: '/api/cron/sponsors', method: 'GET', state: 'dormant' },
     { path: '/api/cron/notifications', method: 'GET', state: 'dormant' },
-    {
-      path: '/api/cron/crm/forecast-snapshots',
-      method: 'GET',
-      state: 'scheduled',
-      schedule: '15 5 * * *',
-    },
+    { path: '/api/cron/crm/forecast-snapshots', method: 'GET', state: 'dormant' },
     {
       path: '/api/cron/crm/forecast-snapshots/backfill',
       method: 'POST',
