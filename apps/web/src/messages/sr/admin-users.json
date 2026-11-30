@@ -93,6 +93,7 @@
       },
       "message_alert": "Nova poruka ({count})",
       "tenant_classification_pending": "Klasifikacija subjekta je na čekanju",
+      "assign_agent_for": "Dodeljeni agent za {name}",
       "select_agent": "Izaberi agenta",
       "unassigned": "Nedodeljeni",
       "no_users": "Nema pronađenih korisnika",

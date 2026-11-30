@@ -86,6 +86,7 @@ export function ReferralLinkCard({
       <CardContent className="space-y-2">
         <div className="flex min-w-0 gap-2">
           <Input
+            aria-label={t('title')}
             value={normalizedLink}
             readOnly
             className="font-mono text-sm bg-muted/50"

@@ -52,6 +52,7 @@ vi.mock('next-intl', () => ({
       common: {
         loading: 'Loading...',
         or: 'or',
+        'portalError.home': 'Back to home',
       },
     };
     return translations[namespace]?.[key] || key;
@@ -65,9 +66,7 @@ vi.mock('next/navigation', () => ({
 
 // Mock router
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ children, href }: { children: ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
+  Link: (props: ComponentProps<'a'>) => <a {...props} />,
   useRouter: () => ({
     push: mocks.push,
   }),

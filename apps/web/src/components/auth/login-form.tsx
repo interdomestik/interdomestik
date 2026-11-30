@@ -61,9 +61,10 @@ export function LoginForm({
       <CardHeader className="space-y-1 px-5 py-4 text-center sm:p-6">
         <Link
           href="/"
+          aria-label={common('portalError.home')}
           className="mb-3 flex items-center justify-center gap-2 transition-transform duration-300 hover:scale-105 sm:mb-6"
         >
-          <Shield className="h-8 w-8 text-primary sm:h-10 sm:w-10" />
+          <Shield aria-hidden="true" className="h-8 w-8 text-primary sm:h-10 sm:w-10" />
         </Link>
         <h2 className="text-xl font-bold sm:text-2xl">{t('title')}</h2>
         <CardDescription className="text-muted-foreground">{t('subtitle')}</CardDescription>
@@ -197,7 +198,7 @@ export function LoginForm({
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
                 aria-label={showPassword ? t('hidePassword') : t('showPassword')}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

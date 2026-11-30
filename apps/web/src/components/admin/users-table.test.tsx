@@ -1,5 +1,5 @@
 import { mockAgents, mockUsers } from './__tests__/users-table-fixtures';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersTable } from './users-table';
 import { UsersSections } from './users-sections';
@@ -136,5 +136,27 @@ describe('UsersTable', () => {
     // Agent select should be rendered for users with role 'user'
     const companyOwnedElements = screen.getAllByText('Company-owned');
     expect(companyOwnedElements.length).toBeGreaterThan(0);
+  });
+
+  it('names each assignment control for the account in its row', () => {
+    render(
+      <UsersTable
+        users={[
+          mockUsers[0],
+          { ...mockUsers[0], id: 'member-2', name: null, email: 'member2@example.com' },
+        ]}
+        agents={mockAgents}
+      />
+    );
+
+    const namedRow = screen.getByRole('row', { name: /John Doe/u });
+    const unnamedRow = screen.getByRole('row', { name: /member2@example\.com/u });
+
+    expect(
+      within(namedRow).getByRole('button', { name: 'Assigned agent for John Doe' })
+    ).toBeInTheDocument();
+    expect(
+      within(unnamedRow).getByRole('button', { name: 'Assigned agent for member2@example.com' })
+    ).toBeInTheDocument();
   });
 });
