@@ -14,6 +14,7 @@ import {
   isSemanticGovernanceDocument,
   isModularityChecked,
   structuredArtifactOwner,
+  toPolicyPath,
 } from '../modularity-guard-policy.mjs';
 
 const GIT_BIN = '/usr/bin/git';
@@ -197,7 +198,12 @@ function evaluateFocused(_root, entry, className, current, base) {
 }
 function evaluateStructured(root, entry, className, current, base) {
   let reason = structuredArtifactOwner(entry.file) ? null : 'structured-owner-required';
-  if (current.bytes > MODULARITY_POLICY.structuredArtifact.maxBytes) {
+  // CHK-12 keeps SQL-managed facts in one canonical JSON registry.
+  const byteBudget =
+    toPolicyPath(entry.file) === 'scripts/ci/sql-managed-objects.json'
+      ? 134 * 1024
+      : MODULARITY_POLICY.structuredArtifact.maxBytes;
+  if (current.bytes > byteBudget) {
     reason = 'structured-byte-budget';
   } else if (entry.file.endsWith('.json') && !canonicalJson(root, entry.file, current.text)) {
     reason = 'structured-noncanonical-json';

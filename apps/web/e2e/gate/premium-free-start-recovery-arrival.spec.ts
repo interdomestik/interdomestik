@@ -10,7 +10,24 @@ import sr from '../../src/messages/sr/freeStart.json';
 import de from '../../src/messages/de/freeStart.json';
 
 const KEY = 'interdomestik_free_start_recovery_v1';
+const LOCK = 'interdomestik:free-start:anonymous-draft:v1';
 const catalogs = { en, sq, mk, sr, de };
+
+function recoveryDraft(category: 'vehicle' | 'property') {
+  const now = Date.now();
+  return JSON.stringify({
+    version: 1,
+    draft: {
+      category,
+      issueType: category === 'vehicle' ? 'parking_damage' : 'water_damage',
+      desiredOutcome: 'repair',
+      resumeStep: 'details',
+      summary: category === 'vehicle' ? 'A parked vehicle was scratched.' : 'A tap leaked.',
+    },
+    updatedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+}
 
 function recoveryOrigin(info: TestInfo) {
   const configured = process.env.IDA_RECOVERY_ORIGIN?.trim() || process.env.IDA_HOST?.trim();
@@ -36,19 +53,7 @@ for (const locale of ['en', 'sq', 'mk', 'sr', 'de'] as const) {
         storageState: undefined,
         viewport: { width: 390, height: 844 },
       });
-      const now = Date.now();
-      const raw = JSON.stringify({
-        version: 1,
-        draft: {
-          category,
-          issueType: category === 'vehicle' ? 'parking_damage' : 'water_damage',
-          desiredOutcome: 'repair',
-          resumeStep: 'details',
-          summary: category === 'vehicle' ? 'A parked vehicle was scratched.' : 'A tap leaked.',
-        },
-        updatedAt: new Date(now).toISOString(),
-        expiresAt: new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      });
+      const raw = recoveryDraft(category);
       try {
         await context.addInitScript(
           ({ key, raw, origin }) => {
@@ -149,3 +154,70 @@ for (const locale of ['en', 'sq', 'mk', 'sr', 'de'] as const) {
     });
   }
 }
+
+test('entry changes the fragment once without moving the viewport while recovery is pending', async ({
+  browser,
+}, info) => {
+  const origin = recoveryOrigin(info);
+  const context = await browser.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: {},
+    ignoreHTTPSErrors: Boolean(info.project.use.ignoreHTTPSErrors),
+    storageState: undefined,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    await context.addInitScript(
+      ({ origin, key, draft }) => {
+        if (location.origin === origin) localStorage.setItem(key, draft);
+      },
+      { origin, key: KEY, draft: recoveryDraft('vehicle') }
+    );
+    const page = await context.newPage();
+    const home = routes.home('en');
+    const url = new URL(`${home}?probe=recovery`, origin);
+    await gotoApp(page, { pathname: `${home}/`, search: url.search }, info, {
+      baseURL: origin,
+      marker: 'public-entry-hero',
+    });
+    await expect(page).toHaveURL(url.href);
+    await page.getByTestId('cookie-consent-decline').click();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const offer = page.getByTestId('anonymous-draft-recovery-offer');
+    await expect(offer).toHaveAttribute('aria-busy', 'false');
+    await page.evaluate(async lock => {
+      // Closing the context releases this lock and its pending recovery request.
+      await new Promise<void>(acquired => {
+        void navigator.locks.request(lock, () => {
+          acquired();
+          return new Promise<void>(() => {});
+        });
+      });
+    }, LOCK);
+    await offer.getByRole('button', { name: 'Continue with these notes' }).click();
+    await expect(offer).toHaveAttribute('aria-busy', 'true');
+
+    const historyLength = await page.evaluate(() => history.length);
+    url.hash = '#free-start-intake';
+    const intake = page.getByTestId('free-start-intake-shell');
+    for (const category of ['vehicle', 'property'] as const) {
+      const action = page.getByTestId(`public-entry-${category}`);
+      await expect(action).toHaveAttribute('data-public-entry-ready', 'true');
+      await action.scrollIntoViewIfNeeded();
+      expect(await intake.evaluate(section => section.getBoundingClientRect().top)).toBeGreaterThan(
+        100
+      );
+      const scrollY = await page.evaluate(() => window.scrollY);
+      await action.click();
+      await expect(page).toHaveURL(url.href);
+      const currentScroll = await page.evaluate(
+        () => new Promise<number>(resolve => requestAnimationFrame(() => resolve(window.scrollY)))
+      );
+      expect(currentScroll).toBe(scrollY);
+      expect(await page.evaluate(() => history.length)).toBe(historyLength + 1);
+      await expect(offer).toHaveAttribute('aria-busy', 'true');
+    }
+  } finally {
+    await context.close();
+  }
+});

@@ -12,7 +12,7 @@ import { routing } from '@/i18n/routing';
 import { isCspNonceActive } from '@/lib/security/csp-nonce';
 import '@interdomestik/ui/globals.css';
 import type { Metadata } from 'next';
-import { Inter, Space_Grotesk } from 'next/font/google';
+import { Geist } from 'next/font/google';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { NextIntlClientProvider } from 'next-intl';
@@ -20,14 +20,15 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { LocalizedToaster } from '@/components/localized-toaster';
 
-const inter = Inter({
+// Geist covers Latin Extended and Cyrillic for both UI text and headings.
+const geistSans = Geist({
   subsets: ['latin', 'latin-ext', 'cyrillic'],
   variable: '--font-sans',
   display: 'swap',
 });
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
+const geistDisplay = Geist({
+  subsets: ['latin', 'latin-ext', 'cyrillic'],
   variable: '--font-display',
   display: 'swap',
 });
@@ -110,7 +111,7 @@ export default async function RootLayout({ children, params }: Props) {
   return (
     <html lang={locale} suppressHydrationWarning>
       <body
-        className={`${inter.variable} ${spaceGrotesk.variable} antialiased`}
+        className={`${geistSans.variable} ${geistDisplay.variable} antialiased`}
         suppressHydrationWarning
       >
         <div
