@@ -4,6 +4,7 @@ import {
   type Response as PlaywrightResponse,
   type TestInfo,
 } from '@playwright/test';
+import { waitForReadyMarker } from './deterministic-waits';
 
 /**
  * Re-export getLocale for convenience
@@ -138,6 +139,8 @@ export async function gotoApp(
       .catch(() => {
         // Body attached but still reported hidden - ignoring as non-fatal
       });
+  } else if (marker === 'member-dashboard-ready') {
+    await waitForReadyMarker(page, marker, { timeout: markerTimeoutMs });
   } else {
     // Some pages can render duplicated readiness wrappers in transitional layouts.
     // Wait for the first visible marker instance instead of selecting a hidden duplicate.

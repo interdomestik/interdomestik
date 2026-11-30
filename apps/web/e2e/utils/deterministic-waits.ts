@@ -17,14 +17,14 @@ type WaitOptions = {
 };
 
 /**
- * Wait for a specific readiness marker instead of using fixed sleep.
+ * Wait for a unique visible readiness marker.
  */
 export async function waitForReadyMarker(
   page: Page,
   marker: string,
   options?: Omit<WaitOptions, 'markers'>
 ) {
-  await expect(page.getByTestId(marker).first()).toBeVisible({
+  await expect(page.getByTestId(marker).filter({ visible: true })).toBeVisible({
     timeout: options?.timeout ?? 15000,
   });
 }
