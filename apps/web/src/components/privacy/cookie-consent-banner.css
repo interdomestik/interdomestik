@@ -1,0 +1,14 @@
+html.consent-banner-open {
+  --consent-banner-clearance: calc(
+    var(--consent-banner-height, 0px) + 1rem + env(safe-area-inset-bottom, 0px)
+  );
+  scroll-padding-bottom: var(--consent-banner-clearance);
+}
+
+html.consent-banner-open body {
+  padding-bottom: var(--consent-banner-clearance);
+}
+
+.cookie-consent-banner {
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}

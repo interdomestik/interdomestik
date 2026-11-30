@@ -3,7 +3,7 @@ import { cn } from '../lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 badge-glow',
+  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
   {
     variants: {
       variant: {
@@ -13,12 +13,12 @@ const badgeVariants = cva(
           'border-transparent bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))]',
         destructive:
           'border-transparent bg-[hsl(var(--destructive))] text-[hsl(var(--destructive-foreground))]',
-        outline: 'text-foreground',
+        outline: 'border-[hsl(var(--border-strong))] text-foreground',
         success:
-          'border-transparent bg-[hsl(var(--success))] text-[hsl(var(--success-foreground))]',
+          'border-transparent bg-[hsl(var(--success-soft))] text-[hsl(var(--success-soft-foreground))]',
         warning:
-          'border-transparent bg-[hsl(var(--warning))] text-[hsl(var(--warning-foreground))]',
-        info: 'border-transparent bg-[hsl(var(--info))] text-[hsl(var(--info-foreground))]',
+          'border-transparent bg-[hsl(var(--warning-soft))] text-[hsl(var(--warning-soft-foreground))]',
+        info: 'border-transparent bg-[hsl(var(--info-soft))] text-[hsl(var(--info-soft-foreground))]',
       },
     },
     defaultVariants: {

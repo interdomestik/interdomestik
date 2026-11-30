@@ -7,6 +7,10 @@ module.exports = {
     './app/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
     '../../packages/ui/src/**/*.{ts,tsx}',
+    '!./src/**/*.{test,spec}.{ts,tsx}',
+    '!./app/**/*.{test,spec}.{ts,tsx}',
+    '!./components/**/*.{test,spec}.{ts,tsx}',
+    '!../../packages/ui/src/**/*.{test,spec}.{ts,tsx}',
   ],
   theme: {
     container: {
@@ -35,21 +39,29 @@ module.exports = {
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
+          soft: 'hsl(var(--destructive-soft))',
+          'soft-foreground': 'hsl(var(--destructive-soft-foreground))',
         },
         success: {
           DEFAULT: 'hsl(var(--success))',
           foreground: 'hsl(var(--success-foreground))',
+          soft: 'hsl(var(--success-soft))',
+          'soft-foreground': 'hsl(var(--success-soft-foreground))',
         },
         warning: {
           DEFAULT: 'hsl(var(--warning))',
           foreground: 'hsl(var(--warning-foreground))',
+          soft: 'hsl(var(--warning-soft))',
+          'soft-foreground': 'hsl(var(--warning-soft-foreground))',
         },
         info: {
           DEFAULT: 'hsl(var(--info))',
           foreground: 'hsl(var(--info-foreground))',
+          soft: 'hsl(var(--info-soft))',
+          'soft-foreground': 'hsl(var(--info-soft-foreground))',
         },
         muted: {
-          DEFAULT: 'hsl(var(--muted-500))',
+          DEFAULT: 'hsl(var(--muted))',
           100: 'hsl(var(--muted-100))',
           200: 'hsl(var(--muted-200))',
           300: 'hsl(var(--muted-300))',
@@ -76,6 +88,12 @@ module.exports = {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+      },
+      // Fable C2: one family, weights 400 / 500 / 600 only. Existing bold classes render at 600.
+      fontWeight: {
+        bold: '600',
+        extrabold: '600',
+        black: '600',
       },
       fontFamily: {
         sans: ['var(--font-sans)'],
