@@ -9,7 +9,13 @@ export function usePublicEntryActivation(category: 'vehicle' | 'property') {
   return {
     ready,
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-      if (isOrdinaryActivation(event)) dispatchPublicEntryIntent(category);
+      if (!isOrdinaryActivation(event)) return;
+
+      // The intake owns scrolling, including when recovery blocks arrival.
+      event.preventDefault();
+      const { hash } = event.currentTarget;
+      if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+      dispatchPublicEntryIntent(category);
     },
   };
 }
