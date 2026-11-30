@@ -27,6 +27,7 @@ vi.mock('next-intl', () => ({
       'headers.role': 'Role',
       'headers.identity_id': 'Member / Account ID',
       'headers.assigned_agent': 'Assigned Agent',
+      assign_agent_for: `Assigned agent for ${params?.name}`,
       'headers.joined': 'Joined',
       view_profile: 'View Profile',
       select_agent: 'Select Agent',

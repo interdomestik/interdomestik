@@ -226,7 +226,7 @@ export function UsersTable({
             <TableCell>
               {isMember(user.role) ? (
                 <UsersAssignmentSelect
-                  label={t('select_agent')}
+                  label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
                   unassignedLabel={t('unassigned')}
                   disabled={!assignmentChoicesAvailable || loadingId === user.id}
                   value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}

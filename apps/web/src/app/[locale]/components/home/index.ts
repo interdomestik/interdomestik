@@ -5,7 +5,6 @@ export { Header } from './header';
 export { HeroSection } from './hero-section';
 export { HowMembershipWorksSection } from './how-membership-works-section';
 export { MemberBenefitsSection } from './member-benefits-section';
-export { PricingSection } from './pricing-section';
 export { StickyPrimeCTA } from './sticky-mobile-cta';
 export { TestimonialsSection } from './testimonials-section';
 export { TrustStatsSection } from './trust-stats-section';

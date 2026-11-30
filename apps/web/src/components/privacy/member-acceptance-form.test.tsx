@@ -1,6 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemberAcceptanceForm } from './member-acceptance-form';
+
+// These suites were written against the phone layout (legal disclosures start closed). Pin it, so
+// the shared matchMedia mock's width answers (jsdom 1024 = desktop) cannot open them.
+beforeEach(() => {
+  vi.stubGlobal('innerWidth', 375);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const mocks = vi.hoisted(() => ({ accept: vi.fn(), refresh: vi.fn(), signOut: vi.fn() }));
 vi.mock('@/actions/privacy/accept-legal-documents', () => ({

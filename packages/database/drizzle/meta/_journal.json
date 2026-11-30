@@ -827,6 +827,13 @@
       "when": 1795961903197,
       "tag": "0117_p0001_platform_jwt_exp",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1795986078148,
+      "tag": "0118_wp09_import_assignment_capacity",
+      "breakpoints": true
     }
   ]
 }

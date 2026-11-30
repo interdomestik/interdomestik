@@ -1,6 +1,6 @@
 import { mockAgents, mockUsers } from './__tests__/users-table-fixtures';
 import { updateUserAgent } from '@/actions/admin-users';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersTable } from './users-table';
 import { UsersSections } from './users-sections';
@@ -74,7 +74,7 @@ describe('UsersTable', () => {
 
   it('opens on Arrow Down, cancels on Escape, and writes once after a committed choice', async () => {
     render(<UsersTable users={[mockUsers[0]]} agents={mockAgents} />);
-    const trigger = screen.getByRole('combobox', { name: 'Select Agent' });
+    const trigger = screen.getByRole('combobox', { name: 'Assigned agent for John Doe' });
     act(() => trigger.focus());
 
     await closeAssignment(await openAssignment(trigger));
@@ -92,7 +92,7 @@ describe('UsersTable', () => {
 
   it('retains agent choices for Agent rows which also carry member capability', async () => {
     render(<UsersSections users={[mockUsers[1]]} agents={mockAgents} />);
-    const triggers = screen.getAllByRole('combobox', { name: 'Select Agent' });
+    const triggers = screen.getAllByRole('combobox', { name: 'Assigned agent for Jane Agent' });
     expect(triggers).toHaveLength(2);
     for (const trigger of triggers) {
       const listbox = await openAssignment(trigger);
@@ -111,7 +111,7 @@ describe('UsersTable', () => {
       view.rerender(<UsersSections users={users} agents={[]} />);
       expect(view.container.innerHTML).toBe(baseline);
       expect(screen.getByText('Jane Agent')).toBeInTheDocument();
-      expect(screen.queryByRole('combobox', { name: 'Select Agent' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
       expect(screen.queryByText('Agent Smith')).not.toBeInTheDocument();
     }
   );
@@ -217,7 +217,29 @@ describe('UsersTable', () => {
   it('renders company-owned option for user role', async () => {
     render(<UsersTable users={mockUsers} agents={mockAgents} />);
 
-    await openAssignment(screen.getAllByRole('combobox', { name: 'Select Agent' })[0]);
+    await openAssignment(screen.getByRole('combobox', { name: 'Assigned agent for John Doe' }));
     expect(screen.getByRole('option', { name: 'Company-owned' })).toBeInTheDocument();
+  });
+
+  it('names each assignment control for the account in its row', () => {
+    render(
+      <UsersTable
+        users={[
+          mockUsers[0],
+          { ...mockUsers[0], id: 'member-2', name: null, email: 'member2@example.com' },
+        ]}
+        agents={mockAgents}
+      />
+    );
+
+    const namedRow = screen.getByRole('row', { name: /John Doe/u });
+    const unnamedRow = screen.getByRole('row', { name: /member2@example\.com/u });
+
+    expect(
+      within(namedRow).getByRole('combobox', { name: 'Assigned agent for John Doe' })
+    ).toBeInTheDocument();
+    expect(
+      within(unnamedRow).getByRole('combobox', { name: 'Assigned agent for member2@example.com' })
+    ).toBeInTheDocument();
   });
 });

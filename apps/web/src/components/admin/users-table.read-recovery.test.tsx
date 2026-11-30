@@ -32,7 +32,7 @@ describe('UsersTable unavailable assignment choices', () => {
     const lateCallback = renders.at(-1)!.onValueChange;
     expect(renders.at(-1)?.value).toBe('agent-1');
     view.rerender(<UsersTable users={users} agents={[]} assignmentChoicesAvailable={false} />);
-    expect(screen.getByRole('combobox', { name: 'Select Agent' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Assigned agent for John Doe' })).toBeDisabled();
     await act(async () => {
       lateCallback('agent-2');
       renders.at(-1)!.onValueChange('company-owned');
@@ -48,7 +48,9 @@ describe('UsersTable unavailable assignment choices', () => {
       expect.stringContaining('claim-1')
     );
     view.rerender(<UsersTable users={users} agents={mockAgents} assignmentChoicesAvailable />);
-    expect(screen.getByRole('combobox', { name: 'Select Agent' })).not.toBeDisabled();
+    expect(
+      screen.getByRole('combobox', { name: 'Assigned agent for John Doe' })
+    ).not.toBeDisabled();
     expect(renders.at(-1)?.value).toBe('agent-1');
     vi.mocked(updateUserAgent).mockResolvedValueOnce({ success: true });
     await act(async () => {
@@ -59,11 +61,15 @@ describe('UsersTable unavailable assignment choices', () => {
 
   it('keeps successful empty choices available and guards agent member capability in both sections', () => {
     const view = render(<UsersTable users={[mockUsers[0]]} agents={[]} />);
-    expect(screen.getByRole('combobox', { name: 'Select Agent' })).not.toBeDisabled();
+    expect(
+      screen.getByRole('combobox', { name: 'Assigned agent for John Doe' })
+    ).not.toBeDisabled();
     view.rerender(
       <UsersSections users={[mockUsers[1]]} agents={[]} assignmentChoicesAvailable={false} />
     );
-    for (const trigger of screen.getAllByRole('combobox', { name: 'Select Agent' }))
+    for (const trigger of screen.getAllByRole('combobox', {
+      name: 'Assigned agent for Jane Agent',
+    }))
       expect(trigger).toBeDisabled();
   });
 });
