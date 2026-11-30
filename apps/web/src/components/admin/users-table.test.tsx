@@ -1,20 +1,104 @@
 import { mockAgents, mockUsers } from './__tests__/users-table-fixtures';
-import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { updateUserAgent } from '@/actions/admin-users';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersTable } from './users-table';
 import { UsersSections } from './users-sections';
 
 const TEST_URL_ORIGIN = 'https://test.local';
+
+const { renderAssignmentOptions } = vi.hoisted(() => ({
+  renderAssignmentOptions: vi.fn(),
+}));
+
+vi.mock('@interdomestik/ui/components/select', async importOriginal => {
+  const mod = await importOriginal<typeof import('@interdomestik/ui/components/select')>();
+  return {
+    ...mod,
+    SelectContent: (props: React.ComponentProps<typeof mod.SelectContent>) => {
+      renderAssignmentOptions();
+      return <mod.SelectContent {...props} />;
+    },
+  };
+});
+
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  'scrollIntoView'
+);
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  });
+});
+afterAll(() => {
+  if (originalScrollIntoView) {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  }
+});
+
+async function openAssignment(trigger: HTMLElement) {
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  return screen.findByRole('listbox');
+}
+
+async function closeAssignment(listbox: HTMLElement) {
+  fireEvent.keyDown(listbox, { key: 'Escape' });
+  await waitFor(() => expect(listbox).not.toBeInTheDocument());
+}
 
 describe('UsersTable', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('retains agent choices for Agent rows which also carry member capability', () => {
+  it('preserves saved selections and defers closed option trees until a row receives focus', () => {
+    const users = [
+      { ...mockUsers[0], agentId: mockAgents[0].id },
+      { ...mockUsers[0], id: 'unassigned-member' },
+    ];
+    render(<UsersTable users={users} agents={mockAgents} />);
+
+    const controls = screen.getAllByRole('combobox');
+    expect(controls).toHaveLength(2);
+    expect(renderAssignmentOptions).not.toHaveBeenCalled();
+    expect(controls[0]).toHaveTextContent(mockAgents[0].name);
+    expect(controls[1]).toHaveTextContent('Company-owned');
+
+    act(() => controls[0].focus());
+    expect(renderAssignmentOptions).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens on Arrow Down, cancels on Escape, and writes once after a committed choice', async () => {
+    render(<UsersTable users={[mockUsers[0]]} agents={mockAgents} />);
+    const trigger = screen.getByRole('combobox', { name: 'Select Agent' });
+    act(() => trigger.focus());
+
+    await closeAssignment(await openAssignment(trigger));
+    expect(trigger).toHaveTextContent('Company-owned');
+    expect(updateUserAgent).not.toHaveBeenCalled();
+
+    await openAssignment(trigger);
+    const option = screen.getByRole('option', { name: mockAgents[0].name });
+    vi.mocked(updateUserAgent).mockResolvedValueOnce({ success: true });
+    fireEvent.keyDown(option, { key: 'Enter' });
+    await waitFor(() => {
+      expect(updateUserAgent).toHaveBeenCalledExactlyOnceWith(mockUsers[0].id, mockAgents[0].id);
+    });
+  });
+
+  it('retains agent choices for Agent rows which also carry member capability', async () => {
     render(<UsersSections users={[mockUsers[1]]} agents={mockAgents} />);
-    expect(screen.getAllByText('Select Agent')).toHaveLength(2);
-    expect(screen.getAllByText('Agent Smith')).toHaveLength(2);
+    const triggers = screen.getAllByRole('combobox', { name: 'Select Agent' });
+    expect(triggers).toHaveLength(2);
+    for (const trigger of triggers) {
+      const listbox = await openAssignment(trigger);
+      expect(screen.getByRole('option', { name: 'Agent Smith' })).toBeInTheDocument();
+      await closeAssignment(listbox);
+    }
     expect(screen.getAllByText('10.01.2024')).toHaveLength(2);
   });
 
@@ -27,7 +111,7 @@ describe('UsersTable', () => {
       view.rerender(<UsersSections users={users} agents={[]} />);
       expect(view.container.innerHTML).toBe(baseline);
       expect(screen.getByText('Jane Agent')).toBeInTheDocument();
-      expect(screen.queryByText('Select Agent')).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Select Agent' })).not.toBeInTheDocument();
       expect(screen.queryByText('Agent Smith')).not.toBeInTheDocument();
     }
   );
@@ -130,11 +214,10 @@ describe('UsersTable', () => {
     expect(screen.getByText('No users found')).toBeInTheDocument();
   });
 
-  it('renders company-owned option for user role', () => {
+  it('renders company-owned option for user role', async () => {
     render(<UsersTable users={mockUsers} agents={mockAgents} />);
 
-    // Agent select should be rendered for users with role 'user'
-    const companyOwnedElements = screen.getAllByText('Company-owned');
-    expect(companyOwnedElements.length).toBeGreaterThan(0);
+    await openAssignment(screen.getAllByRole('combobox', { name: 'Select Agent' })[0]);
+    expect(screen.getByRole('option', { name: 'Company-owned' })).toBeInTheDocument();
   });
 });
