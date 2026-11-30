@@ -93,6 +93,7 @@
       },
       "message_alert": "Mesazh i ri ({count})",
       "tenant_classification_pending": "Klasifikimi i subjektit në pritje",
+      "assign_agent_for": "Agjenti i caktuar për {name}",
       "select_agent": "Zgjidh Agjentin",
       "unassigned": "I pacaktuar",
       "no_users": "Nuk u gjetën përdorues",

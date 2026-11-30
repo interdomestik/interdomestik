@@ -242,7 +242,10 @@ export function UsersTable({
                   value={assignedAgents[user.id] || COMPANY_OWNED_VALUE}
                   onValueChange={val => handleAgentChange(user.id, val)}
                 >
-                  <SelectTrigger className="w-[180px] bg-white/5 border-white/10 focus:ring-0 focus:ring-offset-0">
+                  <SelectTrigger
+                    aria-label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
+                    className="w-[180px] bg-white/5 border-white/10 focus:ring-0 focus:ring-offset-0"
+                  >
                     <SelectValue placeholder={t('select_agent')} />
                   </SelectTrigger>
                   <SelectContent>
