@@ -65,6 +65,28 @@ test.describe('public injury safety journey', () => {
     });
   });
 
+  test('opens the injury journey from an already anchored landing with one fragment', async ({
+    browser,
+  }, info) => {
+    await withAnonymousPage(browser, info, async page => {
+      const home = routes.home('sq');
+      const expectedUrl = new URL(`${home}#free-start-intake`, info.project.use.baseURL);
+      await gotoApp(page, `${home}/#free-start-intake`, info, { marker: 'public-entry-hero' });
+      await expect(page).toHaveURL(expectedUrl.href);
+
+      const injury = page.getByTestId('public-entry-injury');
+      const journey = page.getByTestId('injury-safety-journey');
+      await expect(async () => {
+        await injury.click();
+        await expect(journey).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
+
+      await journey.getByRole('button', { name: 'Jo' }).press('Enter');
+      await expect(journey.getByRole('heading', { name: 'Si ndodhi lëndimi?' })).toBeFocused();
+      expect(page.url()).toBe(expectedUrl.href);
+    });
+  });
+
   test('completes a traffic route with no answer egress and a fresh injury handoff', async ({
     browser,
   }, info) => {
