@@ -42,13 +42,13 @@ console.log('REPORT_PROBE ' + JSON.stringify({
   setupRetained: process.env.DATABASE_URL_RLS === process.env.E2E_DATABASE_URL_RLS,
 }));`;
 
-function runProbe(configPath, overrides = {}, expectedRuntime = RUNTIME_URL) {
+function probeEnv(overrides = {}, expectedRuntime = RUNTIME_URL) {
   const driverEnv = Object.fromEntries(
     Object.keys(process.env)
       .filter(name => name.startsWith('PG'))
       .map(name => [name, ''])
   );
-  const env = {
+  return {
     ...process.env,
     ...driverEnv,
     ...CANARIES,
@@ -62,10 +62,13 @@ function runProbe(configPath, overrides = {}, expectedRuntime = RUNTIME_URL) {
     REPORT_PROBE_SECRETS: JSON.stringify([...SECRET_PARTS, new URL(expectedRuntime).password]),
     ...overrides,
   };
+}
+
+function runProbe(configPath, overrides, expectedRuntime) {
   return spawnSync(
     process.execPath,
     ['--import', 'tsx', '--input-type=module', '-e', PROBE, configPath],
-    { cwd: WEB_DIR, env, encoding: 'utf8' }
+    { cwd: WEB_DIR, env: probeEnv(overrides, expectedRuntime), encoding: 'utf8' }
   );
 }
 
@@ -103,6 +106,17 @@ test('a new managed run derives the same restricted target for its worker and se
   assert.equal(result.setupRetained, true);
   assert.match(result.command, /^E2E_DATABASE_URL_RLS="\$E2E_SERVER_DATABASE_URL_RLS" /u);
   assert.deepEqual(result.leaked, []);
+});
+
+test('the Playwright CLI loads the managed database configuration', () => {
+  const cli = path.join(WEB_DIR, 'node_modules/@playwright/test/cli.js');
+  const run = spawnSync(process.execPath, [cli, 'test', '--list', '--project=setup-ks'], {
+    cwd: WEB_DIR,
+    env: probeEnv({ E2E_SERVER_DATABASE_URL_RLS: '' }),
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, 'Playwright must load the config through its normal entry point');
+  assert.match(run.stdout, /\[setup-ks\].*save auth storage state/u);
 });
 
 test('external, reused and discovery-only runs do not derive a server target', () => {

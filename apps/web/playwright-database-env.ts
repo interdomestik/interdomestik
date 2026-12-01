@@ -2,7 +2,7 @@ import {
   classifySeedTarget,
   readDisposableTargetClass,
 } from '@interdomestik/database/seed-target-classification';
-import { resolveE2eRuntimeUrl } from '../../scripts/e2e-runtime-role.mjs';
+import { resolveE2eRuntimeUrl } from '../../scripts/e2e-runtime-url.mjs';
 
 function resolveManagedServerUrl(adminUrl: string, configuredRuntimeUrl: string | undefined) {
   const workerEnv = { ...process.env, DATABASE_URL: adminUrl };
