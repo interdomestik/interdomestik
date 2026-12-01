@@ -23,7 +23,7 @@ test.use({ trace: 'off' });
 function hasExactAssignmentRefusal(body: string): boolean {
   const records = new Map<string, Record<string, unknown>>();
   for (const line of body.split('\n')) {
-    const [, id, record] = /^[0-9a-f]+:(\{.*\})$/i.exec(line.trim()) ?? [];
+    const [, id, record] = /^([0-9a-f]+):(\{.*\})$/i.exec(line.trim()) ?? [];
     if (!id || !record) continue;
     try {
       const parsed = JSON.parse(record) as Record<string, unknown>;
