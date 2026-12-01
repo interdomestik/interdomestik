@@ -5,10 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resolveE2eRuntimeUrl } from '../e2e-runtime-role.mjs';
 
 const WEB_DIR = fileURLToPath(new URL('../../apps/web/', import.meta.url));
 const RUNTIME_URL =
-  'postgresql://app_runtime:canary-runtime-pass@127.0.0.1:5432/interdomestik_test';
+  'postgresql://interdomestik_e2e_runtime:canary-runtime-pass@127.0.0.1:5432/interdomestik_test';
 // Credential-bearing inputs of the E2E lanes, plus an unlisted name that only a spread can copy.
 const CANARIES = {
   ZZ_UNLISTED_INHERITED: 'canary-unlisted',
@@ -36,17 +37,40 @@ console.log('REPORT_PROBE ' + JSON.stringify({
   command: config.webServer?.command ?? null,
   envKeys: Object.keys(config.webServer?.env ?? {}),
   leaked: secrets.filter(secret => serialized.includes(secret)),
+  hasRuntime: Boolean(process.env.E2E_SERVER_DATABASE_URL_RLS),
+  runtimeMatches: process.env.E2E_SERVER_DATABASE_URL_RLS === process.env.REPORT_PROBE_RUNTIME,
+  setupRetained: process.env.DATABASE_URL_RLS === process.env.E2E_DATABASE_URL_RLS,
 }));`;
 
-function probe(configPath) {
-  const env = { ...process.env, ...CANARIES, REPORT_PROBE_SECRETS: JSON.stringify(SECRET_PARTS) };
-  // An inherited value wins over .env files, so a local .env cannot switch to an external server.
-  env.PW_EXTERNAL_SERVER = '0';
-  const run = spawnSync(
+function runProbe(configPath, overrides = {}, expectedRuntime = RUNTIME_URL) {
+  const driverEnv = Object.fromEntries(
+    Object.keys(process.env)
+      .filter(name => name.startsWith('PG'))
+      .map(name => [name, ''])
+  );
+  const env = {
+    ...process.env,
+    ...driverEnv,
+    ...CANARIES,
+    PW_EXTERNAL_SERVER: '0',
+    PW_REUSE_SERVER: '0',
+    PW_FAST_GATES: '0',
+    SUPABASE_URL: '',
+    NEXT_PUBLIC_SUPABASE_URL: '',
+    VERCEL_ENV: '',
+    REPORT_PROBE_RUNTIME: expectedRuntime,
+    REPORT_PROBE_SECRETS: JSON.stringify([...SECRET_PARTS, new URL(expectedRuntime).password]),
+    ...overrides,
+  };
+  return spawnSync(
     process.execPath,
     ['--import', 'tsx', '--input-type=module', '-e', PROBE, configPath],
     { cwd: WEB_DIR, env, encoding: 'utf8' }
   );
+}
+
+function probe(configPath, overrides, expectedRuntime) {
+  const run = runProbe(configPath, overrides, expectedRuntime);
   const line = run.stdout.split('\n').find(entry => entry.startsWith('REPORT_PROBE '));
   assert.ok(line, `probe produced no result (exit ${run.status})`);
   return JSON.parse(line.slice('REPORT_PROBE '.length));
@@ -66,6 +90,62 @@ test('serialized Playwright config carries no lane credentials', () => {
     }
   );
   assert.ok(shell.stdout.trim() === RUNTIME_URL, 'server prefix must still pass the runtime role');
+});
+
+test('a new managed run derives the same restricted target for its worker and server', () => {
+  const expectedRuntime = resolveE2eRuntimeUrl(CANARIES.E2E_DATABASE_URL);
+  const result = probe(
+    path.join(WEB_DIR, 'playwright.config.ts'),
+    { E2E_SERVER_DATABASE_URL_RLS: '' },
+    expectedRuntime
+  );
+  assert.equal(result.runtimeMatches, true);
+  assert.equal(result.setupRetained, true);
+  assert.match(result.command, /^E2E_DATABASE_URL_RLS="\$E2E_SERVER_DATABASE_URL_RLS" /u);
+  assert.deepEqual(result.leaked, []);
+});
+
+test('external, reused and discovery-only runs do not derive a server target', () => {
+  const config = path.join(WEB_DIR, 'playwright.config.ts');
+  for (const overrides of [
+    { PW_EXTERNAL_SERVER: '1' },
+    { PW_REUSE_SERVER: '1' },
+    { E2E_DATABASE_URL: '' },
+  ]) {
+    const result = probe(config, { E2E_SERVER_DATABASE_URL_RLS: '', ...overrides });
+    assert.equal(result.hasRuntime, false);
+  }
+});
+
+test('a managed run refuses foreign, mismatched or privileged database targets', () => {
+  const config = path.join(WEB_DIR, 'playwright.config.ts');
+  for (const [overrides, expectedError] of [
+    [
+      { E2E_DATABASE_URL: CANARIES.E2E_DATABASE_URL.replace('127.0.0.1', 'db.example.test') },
+      /disposable local database/u,
+    ],
+    [
+      { E2E_DATABASE_URL_RLS: CANARIES.E2E_DATABASE_URL_RLS.replace(':5432/', ':5433/') },
+      /same disposable database/u,
+    ],
+    [
+      { E2E_DATABASE_URL: CANARIES.E2E_DATABASE_URL.replace('/interdomestik_test', '/unknown_db') },
+      /disposable local database/u,
+    ],
+    [
+      { E2E_SERVER_DATABASE_URL_RLS: CANARIES.E2E_DATABASE_URL },
+      /must connect as interdomestik_e2e_runtime/u,
+    ],
+    [
+      { E2E_SERVER_DATABASE_URL_RLS: RUNTIME_URL.replace(':5432/', ':5433/') },
+      /must target the admin URL database/u,
+    ],
+    [{ PGSERVICE: 'foreign' }, /disposable local database/u],
+  ]) {
+    const run = runProbe(config, { E2E_SERVER_DATABASE_URL_RLS: '', ...overrides });
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, expectedError);
+  }
 });
 
 test('probe detects spread, wrapped and direct credential forms', t => {

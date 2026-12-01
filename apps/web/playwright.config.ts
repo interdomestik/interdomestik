@@ -202,8 +202,11 @@ process.env.IDA_HOST = IDA_HOST;
 
 fs.mkdirSync(TEST_RESULTS_DIR, { recursive: true });
 
-const restrictedServerPrefix = configureE2eDatabaseEnv();
 const useExternalWebServer = process.env.PW_EXTERNAL_SERVER === '1';
+const reuseExistingServer = process.env.PW_REUSE_SERVER === '1';
+const restrictedServerPrefix = configureE2eDatabaseEnv(
+  !useExternalWebServer && !reuseExistingServer
+);
 
 export default defineConfig({
   testDir: './e2e',
@@ -431,7 +434,7 @@ export default defineConfig({
         // Playwright starts; /api/health can report degraded states unrelated to
         // webserver boot and block test startup.
         url: `${BASE_URL}/robots.txt`,
-        reuseExistingServer: process.env.PW_REUSE_SERVER === '1',
+        reuseExistingServer,
         timeout: 300 * 1000,
         // Playwright inherits process.env; never list secrets here because JSON reports serialize env.
         env: {
