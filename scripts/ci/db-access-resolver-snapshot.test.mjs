@@ -26,6 +26,7 @@ const formerMain = 'c266f094b5249903f75e5c4e1b29e52959d30370';
 const beforeNextUpgrade = 'c775e2db6c3fc083cdd605c7d2047ab25dcc9562';
 // Main before the storybook 8.6.19 bump: same workspace, lockfile accepted by the previous snapshot.
 const beforeStorybookBump = '15d0a013ed5a17ddae2058d96408fabc33653d01';
+const beforeCrossSpawnFix = '1c076e11f9f5515b4f91f4bd58e59e61f79672ed';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
 const previous = new Map(
@@ -192,6 +193,17 @@ test('the lockfile before the storybook 8.6.19 bump is rejected by its projectio
       ['pnpm-lock.yaml', beforeLock],
     ])
   );
+  assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
+    message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+  });
+});
+
+test('the lockfile before the cross-spawn 7.1.2 fix is rejected by its projection digest', t => {
+  const before = new Map(
+    pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeCrossSpawnFix}:${file}`])])
+  );
+  assert.deepEqual(before.get('pnpm-workspace.yaml'), current.get('pnpm-workspace.yaml'));
+  const root = fixture(t, before);
   assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
     message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
   });
