@@ -95,78 +95,7 @@ export const RESOLVER_SUCCESSOR = deepFreeze({
   id: 'ws-8-23-0',
   after: {
     state: 'sha256:e55940620c6bb33a90fe1170d53f0f69bf906e2567fe354e8c79a59c5d73116d',
-    bundler: {
-      files: [
-        [
-          'apps/web/next.config.mjs',
-          'c340cf96158e00cb74d8959619832e1b28c8067acd1c71e779d2b0d2ff677749',
-        ],
-        [
-          'apps/web/src/lib/pilot-env-refusals.mjs',
-          '0f4bdf77d750c3ca0b9cac0adc6b679721472d63a0ef3941341d8e144fc8106f',
-        ],
-        [
-          'apps/web/src/lib/supabase-deployment.mjs',
-          'abb080e7b2a72cf4efba6240fe547a3e31e412b98dee84278dd238d3c3e6f253',
-        ],
-      ],
-      edges: [
-        [
-          'apps/web/next.config.mjs',
-          './src/lib/pilot-env-refusals.mjs',
-          'apps/web/src/lib/pilot-env-refusals.mjs',
-        ],
-        [
-          'apps/web/next.config.mjs',
-          './src/lib/supabase-deployment.mjs',
-          'apps/web/src/lib/supabase-deployment.mjs',
-        ],
-        ['apps/web/next.config.mjs', '@next/bundle-analyzer', 'external:@next/bundle-analyzer'],
-        ['apps/web/next.config.mjs', '@sentry/nextjs', 'external:@sentry/nextjs'],
-        ['apps/web/next.config.mjs', 'next-axiom', 'external:next-axiom'],
-        ['apps/web/next.config.mjs', 'next-intl/plugin', 'external:next-intl/plugin'],
-        ['apps/web/next.config.mjs', 'next/constants.js', 'external:next/constants.js'],
-      ],
-      externals: [
-        '@next/bundle-analyzer',
-        '@sentry/nextjs',
-        'next-axiom',
-        'next-intl/plugin',
-        'next/constants.js',
-      ],
-      scopes: [
-        [
-          'apps/web/next.config.mjs',
-          'apps/web/package.json',
-          {
-            name: '@interdomestik/web',
-            exports: null,
-            imports: null,
-            type: null,
-          },
-        ],
-        [
-          'apps/web/src/lib/pilot-env-refusals.mjs',
-          'apps/web/package.json',
-          {
-            name: '@interdomestik/web',
-            exports: null,
-            imports: null,
-            type: null,
-          },
-        ],
-        [
-          'apps/web/src/lib/supabase-deployment.mjs',
-          'apps/web/package.json',
-          {
-            name: '@interdomestik/web',
-            exports: null,
-            imports: null,
-            type: null,
-          },
-        ],
-      ],
-    },
+    bundler: RESOLVER_BASELINE.bundler,
   },
   files: [
     {
