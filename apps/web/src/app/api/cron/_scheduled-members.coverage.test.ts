@@ -98,6 +98,16 @@ beforeEach(() => {
         ),
       },
       {
+        userId: 'dated-direct',
+        membership: evaluateCoverage(
+          {
+            subscription: { provider: null, status: 'active', currentPeriodEnd: END },
+            entries: [],
+          },
+          now
+        ),
+      },
+      {
         userId: 'uncovered',
         membership: evaluateCoverage(
           {
@@ -113,13 +123,16 @@ beforeEach(() => {
 
 describe('scheduled coverage intervals', () => {
   it.each([
-    ['before start', new Date(START.getTime() - 1), ['paddle']],
-    ['at start', START, ['sponsored', 'paddle']],
-    ['last covered instant', new Date(END.getTime() - 1), ['sponsored', 'paddle']],
+    ['before start', new Date(START.getTime() - 1), ['paddle', 'dated-direct']],
+    ['at start', START, ['sponsored', 'paddle', 'dated-direct']],
+    ['last covered instant', new Date(END.getTime() - 1), ['sponsored', 'paddle', 'dated-direct']],
     ['at end', END, ['paddle']],
-  ])('selects source 1 only while covered: %s', async (_label, now, expected) => {
-    const rows = await selectActiveSubscriptionMembers({ ingress, limit: 10, now });
-    expect(rows.map(row => row.userId)).toEqual(expected);
-    expect(mocks.coverage).toHaveBeenCalledWith(expect.anything(), 'tenant-a', now);
-  });
+  ])(
+    'selects sponsor and dated direct membership only while covered: %s',
+    async (_label, now, expected) => {
+      const rows = await selectActiveSubscriptionMembers({ ingress, limit: 10, now });
+      expect(rows.map(row => row.userId)).toEqual(expected);
+      expect(mocks.coverage).toHaveBeenCalledWith(expect.anything(), 'tenant-a', now);
+    }
+  );
 });

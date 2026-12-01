@@ -52,6 +52,21 @@ describe('toMemberCardSubscription', () => {
     expect(toMemberCardSubscription(null, now)).toBeNull();
   });
 
+  it('cannot project proof at the active period end or at the past-due grace deadline', () => {
+    expect(
+      toMemberCardSubscription(
+        { status: 'active', planId: 'standard-year', currentPeriodEnd: now },
+        now
+      )
+    ).toBeNull();
+    expect(
+      toMemberCardSubscription(
+        { status: 'past_due', planId: 'standard-year', gracePeriodEndsAt: now },
+        now
+      )
+    ).toBeNull();
+  });
+
   it('strips offer price fields from raw subscription input', () => {
     const rawSubscription = {
       status: 'active',

@@ -4,7 +4,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
-  getMembershipLifecycleBucket,
+  getMembershipAccessBucket,
   membershipLifecycleGrantsAccess,
   type MembershipLifecycleBucket,
 } from '@interdomestik/domain-membership-billing';
@@ -32,7 +32,7 @@ export async function getMemberPortalMembership(params: {
     const membership = memberships.get(memberId);
     const subscription = membership?.source === 'subscription' ? membership.subscription : null;
     const sponsor = membership?.source === 'sponsor' ? membership : null;
-    const bucket = getMembershipLifecycleBucket({
+    const bucket = getMembershipAccessBucket({
       subscription: sponsor?.lifecycle ?? subscription,
       now,
     });

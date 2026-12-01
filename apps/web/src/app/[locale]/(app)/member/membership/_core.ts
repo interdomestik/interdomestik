@@ -1,6 +1,7 @@
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { getMembershipAccessBucket } from '@interdomestik/domain-membership-billing';
 import { resolveEffectiveMembership } from '@interdomestik/domain-membership-billing/sponsor-coverage';
 import { listLeavableSponsorEntries } from '@interdomestik/domain-membership-billing/sponsors/opt-out';
 import {
@@ -55,13 +56,9 @@ export async function getMemberSubscriptionsCore(args: {
   const { authority } = admission.authorized;
   const { tenantId } = readTenantAuthority(authority);
   if (tenantId !== args.tenantId) return [];
+  const now = args.now ?? new Date();
   return withTenantAuthority(authority, async tx => {
-    const resolved = await resolveEffectiveMembership(
-      tx,
-      tenantId,
-      [args.userId],
-      args.now ?? new Date()
-    );
+    const resolved = await resolveEffectiveMembership(tx, tenantId, [args.userId], now);
     const effective = resolved.get(args.userId);
     const records = await tx.query.subscriptions.findMany({
       where: and(eq(subscriptions.userId, args.userId), eq(subscriptions.tenantId, tenantId)),
@@ -95,18 +92,16 @@ export async function getMemberSubscriptionsCore(args: {
       );
       return [{ ...record, sponsorCoverage: effective }];
     }
+    const direct = effective?.source === 'subscription' ? effective.subscription : null;
+    const directPeriodEnded =
+      (direct?.status === 'active' || direct?.status === 'trialing') &&
+      getMembershipAccessBucket({ subscription: direct, now }) === 'canceled';
     const record = await attachMembershipEntityDisclosure({
       ...row,
-      ...(effective?.source === 'subscription'
-        ? effective.subscription
-        : { status: 'expired' as const }),
+      ...direct,
+      ...(direct && !directPeriodEnded ? {} : { status: 'expired' as const }),
     });
-    const [leaveEntryId] = await listLeavableSponsorEntries(
-      tx,
-      tenantId,
-      args.userId,
-      args.now ?? new Date()
-    );
+    const [leaveEntryId] = await listLeavableSponsorEntries(tx, tenantId, args.userId, now);
     return [leaveEntryId ? { ...record, sponsorLeaveEntryId: leaveEntryId } : record];
   });
 }

@@ -135,6 +135,13 @@ describe('membership lifecycle reporting', () => {
     });
   });
 
+  it('keeps an ended direct period in provider reporting without counting access', () => {
+    const now = new Date('2026-04-21T00:00:00.000Z');
+    const counts = summarizeMembershipLifecycle([{ status: 'active', currentPeriodEnd: now }], now);
+
+    expect(counts).toMatchObject({ providerLifecycleTotal: 1, active: 1, accessActive: 0 });
+  });
+
   it('counts sponsor and Paddle coverage independently of provider lifecycle buckets', async () => {
     hoisted.aggregateRows.push({
       total: 4,

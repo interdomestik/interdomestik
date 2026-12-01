@@ -65,6 +65,20 @@ describe('effective membership workspace', () => {
     ]);
     expect(h.sponsorDisclosure).not.toHaveBeenCalled();
   });
+  it('shows an ended direct membership as expired while keeping its historic subscription', async () => {
+    const subscription = { ...row, status: 'active', currentPeriodEnd: args.now };
+    h.findSubscriptionMany.mockResolvedValue([subscription]);
+    h.resolve.mockResolvedValue(new Map([['member-1', { source: 'subscription', subscription }]]));
+    expect(await getMemberSubscriptionsCore(args)).toEqual([
+      expect.objectContaining({ id: row.id, status: 'expired', currentPeriodEnd: args.now }),
+    ]);
+    expect(subscription.status).toBe('active');
+  });
+  it('refuses another member in the same tenant before reading their subscription', async () => {
+    expect(await getMemberSubscriptionsCore({ ...args, userId: 'member-2' })).toEqual([]);
+    expect(h.resolve).not.toHaveBeenCalled();
+    expect(h.findSubscriptionMany).not.toHaveBeenCalled();
+  });
   it('offers leave for a pending sponsored entry while the paid period runs', async () => {
     h.resolve.mockResolvedValue(
       new Map([['member-1', { source: 'subscription', subscription: row }]])

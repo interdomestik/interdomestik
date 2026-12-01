@@ -15,7 +15,7 @@ import { PaddleSubscriptionReferenceAmbiguousError } from './paddle-webhooks/err
 import { resolveEffectiveMembership } from './sponsor-coverage/resolve';
 
 import {
-  getMembershipLifecycleBucket,
+  getMembershipAccessBucket,
   membershipLifecycleGrantsAccess,
 } from './subscription/lifecycle-reporting';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
@@ -43,7 +43,7 @@ export async function hasActiveMembership(
     let subscription = null;
     if (membership?.source === 'sponsor') subscription = membership.lifecycle;
     else if (membership?.source === 'subscription') subscription = membership.subscription;
-    return membershipLifecycleGrantsAccess(getMembershipLifecycleBucket({ subscription, now }));
+    return membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }));
   });
 }
 
@@ -145,9 +145,7 @@ export async function getActiveSubscription(
     if (!membership || membership.source === 'none') return null;
     if (membership.source === 'subscription') {
       const sub = membership.subscription;
-      return membershipLifecycleGrantsAccess(
-        getMembershipLifecycleBucket({ subscription: sub, now })
-      )
+      return membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription: sub, now }))
         ? sub
         : null;
     }

@@ -125,16 +125,66 @@ describe('membership readers with the real coverage resolver', () => {
     });
   });
 
-  it.each(['active', 'trialing', 'past_due'] as const)(
-    'preserves source 2 %s access and the original row',
+  it.each(['active', 'trialing'] as const)(
+    'preserves source 2 %s access before the period end and keeps the original row',
     async status => {
-      const subscription = { ...row, status, gracePeriodEndsAt: END };
+      const subscription = { ...row, status, currentPeriodEnd: END };
       h.query.where.mockResolvedValue([coverage(subscription)]);
       await expect(hasActiveMembership('member-1', authority)).resolves.toBe(true);
       await expect(getActiveSubscription('member-1', authority)).resolves.toBe(subscription);
       expect(h.tx.query.subscriptions.findFirst).not.toHaveBeenCalled();
     }
   );
+
+  it.each([
+    { status: 'active', cancelAtPeriodEnd: false },
+    { status: 'active', cancelAtPeriodEnd: true },
+    { status: 'trialing', cancelAtPeriodEnd: false },
+  ] as const)(
+    'refuses $status access at and after the period end (scheduled cancellation: $cancelAtPeriodEnd)',
+    async ({ status, cancelAtPeriodEnd }) => {
+      const subscription = {
+        ...row,
+        status,
+        cancelAtPeriodEnd,
+        currentPeriodEnd: NOW,
+        provider: null,
+        providerSubscriptionId: null,
+        providerEventId: null,
+        providerEventOccurredAt: null,
+      };
+      h.query.where.mockResolvedValue([coverage(subscription)]);
+      vi.setSystemTime(new Date(NOW.getTime() - 1));
+      await expect(hasActiveMembership('member-1', authority)).resolves.toBe(true);
+      await expect(getActiveSubscription('member-1', authority)).resolves.toBe(subscription);
+
+      for (const now of [NOW, new Date(NOW.getTime() + 1)]) {
+        vi.setSystemTime(now);
+        await expect(hasActiveMembership('member-1', authority)).resolves.toBe(false);
+        await expect(getActiveSubscription('member-1', authority)).resolves.toBeNull();
+      }
+      expect(subscription.status).toBe(status);
+    }
+  );
+
+  it('keeps existing access for a legacy active row without an end date', async () => {
+    const subscription = { ...row, status: 'active' as const, currentPeriodEnd: null };
+    h.query.where.mockResolvedValue([coverage(subscription)]);
+    await expect(hasActiveMembership('member-1', authority)).resolves.toBe(true);
+    await expect(getActiveSubscription('member-1', authority)).resolves.toBe(subscription);
+  });
+
+  it('uses the explicit grace deadline when the billing period of a past-due row is over', async () => {
+    const subscription = { ...row, status: 'past_due' as const, gracePeriodEndsAt: END };
+    h.query.where.mockResolvedValue([coverage(subscription)]);
+    await expect(hasActiveMembership('member-1', authority)).resolves.toBe(true);
+    await expect(getActiveSubscription('member-1', authority)).resolves.toBe(subscription);
+
+    vi.setSystemTime(END);
+    authority = mintTestTenantAuthority('tenant-1');
+    await expect(hasActiveMembership('member-1', authority)).resolves.toBe(false);
+    await expect(getActiveSubscription('member-1', authority)).resolves.toBeNull();
+  });
 
   it.each(['canceled', 'paused', 'past_due'] as const)(
     'preserves source 2 denial for %s outside grace',
