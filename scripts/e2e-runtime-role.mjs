@@ -3,14 +3,18 @@
 // the app's DATABASE_URL_RLS uses it, so tenant-scoped gate queries run under real RLS. Its password
 // is derived from the admin credential and cluster, so every admin-capable process agrees on it.
 import { findRowSecurityBypasses, grantE2eRuntimePrivileges } from './e2e-runtime-role-grants.mjs';
-import { E2E_RUNTIME_ROLE, resolveE2eRuntimeUrl, RuntimeRoleError } from './e2e-runtime-url.mjs';
+import {
+  E2E_RUNTIME_ROLE,
+  resolveE2eRuntimeUrl,
+  RuntimeRoleError,
+} from '../apps/web/src/lib/e2e-runtime-url.mjs';
 
 export {
   assertE2eRuntimeTarget,
   E2E_RUNTIME_ROLE,
   resolveE2eRuntimeUrl,
   RuntimeRoleError,
-} from './e2e-runtime-url.mjs';
+} from '../apps/web/src/lib/e2e-runtime-url.mjs';
 
 // Stable signed 64-bit key serializing role DDL across concurrent lanes on one database.
 const ROLE_DDL_LOCK_KEY = 930802;
