@@ -106,7 +106,7 @@ type PeriodsFixture = {
 export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Promise<void>) {
   const suffix = randomBytes(6).toString('hex');
   const carrier = `wp07_acl_${suffix}`;
-  const runtimeRole = `interdomestik_e2e_runtime_wp07_${suffix}`;
+  const runtimeRole = `interdomestik_e2e_runtime_wp07${suffix}`;
   const password = randomBytes(24).toString('hex');
   await withDisposableClient(
     process.env.DATABASE_URL ?? '',
