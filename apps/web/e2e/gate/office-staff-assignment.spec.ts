@@ -96,18 +96,24 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     }).toPass({ timeout: 10_000 });
     const payload = JSON.stringify([claim.id, staffId]);
     const [positive] = await Promise.all([
-      page.waitForResponse(response => {
-        const request = response.request();
-        return (
-          request.method() === 'POST' &&
-          Boolean(request.headers()['next-action']) &&
-          request.postData() === payload
-        );
-      }),
+      page
+        .waitForResponse(response => {
+          const request = response.request();
+          return (
+            request.method() === 'POST' &&
+            Boolean(request.headers()['next-action']) &&
+            request.postData() === payload
+          );
+        })
+        .then(async response => ({
+          request: response.request(),
+          status: response.status(),
+          succeeded: (await response.text()).includes('"success":true'),
+        })),
       assign.click(),
     ]);
-    expect(positive.status()).toBe(200);
-    expect((await positive.text()).includes('"success":true')).toBe(true);
+    expect(positive.status).toBe(200);
+    expect(positive.succeeded).toBe(true);
     expect(await readClaim()).toMatchObject({ staffId, assignedById: staffId });
     const audit = await db.select({ id: auditLog.id }).from(auditLog).where(assignments);
     expect(audit).toHaveLength(1);
@@ -135,7 +141,7 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
 
     const member = await newContext.newPage();
     await signInAs(member, info, 'KS_MEMBER', '10.0.79.12');
-    const action = positive.request();
+    const action = positive.request;
     expect(new URL(action.url()).origin).toBe(origin);
     const denied = await member.request.post(action.url(), {
       data: payload,
