@@ -39,12 +39,12 @@ async function guardBranchProofUrls() {
   for (const url of [adminUrl.href, runtimeUrl.href]) assertDisposableUrl(url);
   // Vitest otherwise loads an inert admin URL for ordinary unit tests.
   vi.stubEnv('DATABASE_URL', adminUrl.href);
-  return runtimeUrl;
+  return { adminUrl, runtimeUrl };
 }
 
 describe.skipIf(!enabled)('branch dashboards with a restricted database role', () => {
   it('admit only the admin-portal roles and bind a branch manager to its branch id', async () => {
-    const rlsUrl = await guardBranchProofUrls();
+    const { runtimeUrl: rlsUrl } = await guardBranchProofUrls();
 
     const { branches, dbAdmin, inArray, sql, tenants } = await import('@interdomestik/database');
     const { withTenantAuthority } =
@@ -168,7 +168,7 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
   });
 
   it('keeps populated office branches, overview totals and member reads in MK and KS scope', async () => {
-    const runtimeUrl = await guardBranchProofUrls();
+    const { adminUrl, runtimeUrl } = await guardBranchProofUrls();
 
     try {
       const { sql } = await import('@interdomestik/database');
@@ -180,15 +180,15 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
         await import('@/features/admin/branches/dashboard-v2/server/getBranchDashboardV2Data');
       const { getAdminOverviewData } =
         await import('@/features/admin/overview/server/get-admin-overview-data');
-      const { officeActor, withOfficeTenants } =
-        await import('./branch-dashboard-rls.office-fixture');
+      const { withOfficeFixture } =
+        await import('./branch-dashboard-rls.office-setup.test-support');
       const { assertOfficeAdminMemberReads, assertOfficeAgentMemberReads } =
         await import('./branch-dashboard-rls.office-member-reads.test-support');
 
       const token = process.env.S8_STAFF_DETAIL_RUN_TOKEN!;
       expect(token).toMatch(/^[a-f0-9]{16}$/);
       await assertRlsConnectionRoleReady();
-      await withOfficeTenants(token, async ([ks, mk], inactiveTenant) => {
+      await withOfficeFixture(adminUrl, token, async ([ks, mk], inactiveTenant, officeActor) => {
         for (const [home, foreign] of [
           [ks, mk],
           [mk, ks],
@@ -284,8 +284,8 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
               'Forbidden: Tenant Overview'
             );
           }
-          await assertOfficeAdminMemberReads(home, foreign, inactiveTenant);
-          await assertOfficeAgentMemberReads(home, foreign);
+          await assertOfficeAdminMemberReads(officeActor, home, foreign, inactiveTenant);
+          await assertOfficeAgentMemberReads(officeActor, home, foreign);
         }
       });
     } finally {

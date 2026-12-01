@@ -6,9 +6,10 @@ import { getAgentMembersList } from '@interdomestik/domain-agent';
 import { getUsersCore } from '@interdomestik/domain-users/admin/get-users';
 import { ROLES } from '@interdomestik/shared-auth';
 import { expect } from 'vitest';
-import { officeActor, type OfficeTenant } from './branch-dashboard-rls.office-fixture';
+import type { OfficeActorFactory, OfficeTenant } from './branch-dashboard-rls.office-fixture';
 
 export async function assertOfficeAdminMemberReads(
+  officeActor: OfficeActorFactory,
   home: OfficeTenant,
   foreign: OfficeTenant,
   inactiveTenant: string
@@ -132,7 +133,11 @@ export async function assertOfficeAdminMemberReads(
   });
 }
 
-export async function assertOfficeAgentMemberReads(home: OfficeTenant, foreign: OfficeTenant) {
+export async function assertOfficeAgentMemberReads(
+  officeActor: OfficeActorFactory,
+  home: OfficeTenant,
+  foreign: OfficeTenant
+) {
   const agent = officeActor(home, 'agent');
   const ownMember = officeActor(home, 'member').id;
   const foreignMember = officeActor(foreign, 'member').id;

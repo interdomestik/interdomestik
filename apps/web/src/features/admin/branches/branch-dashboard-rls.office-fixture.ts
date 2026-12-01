@@ -1,14 +1,9 @@
 import { forEachInOrder } from '@/lib/in-order';
-import {
-  agentClients,
-  branches,
-  claims,
-  dbAdmin,
-  inArray,
-  tenants,
-  user,
-} from '@interdomestik/database';
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { agentClients, branches, claims, inArray, tenants, user } from '@interdomestik/database';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+
+type OfficeFixtureWriter = Pick<PgDatabase<PgQueryResultHKT>, 'insert' | 'delete'>;
 
 const fixtureRoles = [
   'admin',
@@ -45,22 +40,24 @@ function officeActorId(tenant: OfficeTenant, role: OfficeRole) {
   return `${tenant.tenantId}-${role}`;
 }
 
-export function officeActor(
+export function officeActorContext(
   tenant: OfficeTenant,
   role: OfficeRole,
   branchId = role === 'branch_manager' ? tenant.ownBranch : null
 ) {
   const { tenantId } = tenant;
   const id = officeActorId(tenant, role);
-  const principal = { userId: id, role, branchId };
   return {
     id,
     role,
     branchId,
     session: { user: { id, role, tenantId, accessTenantId: tenantId, branchId, agentId: null } },
-    authority: mintTestTenantAuthority(tenantId, principal),
   };
 }
+
+export type OfficeActorFactory = (
+  ...args: Parameters<typeof officeActorContext>
+) => ReturnType<typeof officeActorContext> & { authority: TenantAuthority };
 
 function fixtureUser(tenant: OfficeTenant, id: string, role: OfficeRole, branchId: string) {
   return {
@@ -77,16 +74,16 @@ function fixtureUser(tenant: OfficeTenant, id: string, role: OfficeRole, branchI
   };
 }
 
-async function seedOfficeTenant(tenant: OfficeTenant) {
+async function seedOfficeTenant(writer: OfficeFixtureWriter, tenant: OfficeTenant) {
   const { tenantId, countryCode, ownBranch, siblingBranch, peerAgent, peerMember, inactiveMember } =
     tenant;
-  await dbAdmin
+  await writer
     .insert(tenants)
     .values({ id: tenantId, name: tenantId, legalName: tenantId, countryCode });
-  await dbAdmin
+  await writer
     .insert(branches)
     .values([ownBranch, siblingBranch].map(id => ({ id, tenantId, name: id, code: id, slug: id })));
-  await dbAdmin
+  await writer
     .insert(user)
     .values([
       ...fixtureRoles.map(role =>
@@ -99,7 +96,7 @@ async function seedOfficeTenant(tenant: OfficeTenant) {
     ]);
   const agent = officeActorId(tenant, 'agent');
   const member = officeActorId(tenant, 'member');
-  await dbAdmin.insert(agentClients).values([
+  await writer.insert(agentClients).values([
     { id: `${agent}-own`, tenantId, agentId: agent, memberId: member, status: 'active' },
     {
       id: `${agent}-prior`,
@@ -116,7 +113,7 @@ async function seedOfficeTenant(tenant: OfficeTenant) {
       status: 'active',
     },
   ]);
-  await dbAdmin.insert(claims).values(
+  await writer.insert(claims).values(
     Array.from({ length: tenant.claimCount + 1 }, (_, index) => {
       const own = index < tenant.claimCount;
       return {
@@ -137,6 +134,7 @@ async function seedOfficeTenant(tenant: OfficeTenant) {
 }
 
 export async function withOfficeTenants(
+  writer: OfficeFixtureWriter,
   token: string,
   verify: (fixtures: readonly [OfficeTenant, OfficeTenant], inactiveTenant: string) => Promise<void>
 ) {
@@ -147,8 +145,8 @@ export async function withOfficeTenants(
   const tenantIds = fixtures.map(tenant => tenant.tenantId);
   const inactiveTenant = `office-deny-${token}-inactive`;
   try {
-    await forEachInOrder(fixtures, seedOfficeTenant);
-    await dbAdmin.insert(tenants).values({
+    await forEachInOrder(fixtures, tenant => seedOfficeTenant(writer, tenant));
+    await writer.insert(tenants).values({
       id: inactiveTenant,
       name: inactiveTenant,
       legalName: inactiveTenant,
@@ -157,9 +155,9 @@ export async function withOfficeTenants(
     });
     await verify(fixtures, inactiveTenant);
   } finally {
-    await dbAdmin.delete(claims).where(inArray(claims.tenantId, tenantIds));
-    await dbAdmin.delete(agentClients).where(inArray(agentClients.tenantId, tenantIds));
-    await dbAdmin.delete(user).where(
+    await writer.delete(claims).where(inArray(claims.tenantId, tenantIds));
+    await writer.delete(agentClients).where(inArray(agentClients.tenantId, tenantIds));
+    await writer.delete(user).where(
       inArray(
         user.id,
         fixtures.flatMap(tenant => [
@@ -171,7 +169,7 @@ export async function withOfficeTenants(
         ])
       )
     );
-    await dbAdmin.delete(branches).where(inArray(branches.tenantId, tenantIds));
-    await dbAdmin.delete(tenants).where(inArray(tenants.id, [...tenantIds, inactiveTenant]));
+    await writer.delete(branches).where(inArray(branches.tenantId, tenantIds));
+    await writer.delete(tenants).where(inArray(tenants.id, [...tenantIds, inactiveTenant]));
   }
 }
