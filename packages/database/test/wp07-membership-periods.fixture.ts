@@ -134,6 +134,7 @@ export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Prom
 
           await withScratchDatabase('wp07_periods', async (db, _maintenance, scratchUrl) => {
             await buildWithSupabaseDefaults(db, carrier);
+            await provision(db, sponsorRuntimeRole);
             await provision(db, runtimeRole);
             await expectNoEffectivePrivileges(db, [...applicationRoles, carrier, runtimeRole]);
             await withDisposableClient(
