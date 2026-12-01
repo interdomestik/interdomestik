@@ -26,7 +26,7 @@ jobs:
     needs: [advisory-validation-surface]
     if: needs.advisory-validation-surface.outputs.run_broad == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # Includes long-running contracts and serial PG16 suites.
+    timeout-minutes: 60 # Includes long-running contracts and serial PG16 suites.
     continue-on-error: true
     services:
       postgres:

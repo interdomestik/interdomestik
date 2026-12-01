@@ -209,7 +209,7 @@ describe('ReferralCard', () => {
     expect(screen.queryByText('Failed to fetch referral stats')).not.toBeInTheDocument();
   });
 
-  it('normalizes the displayed agent referral link to the live origin', async () => {
+  it('names the agent referral field and normalizes its value to the live origin', () => {
     render(
       <ReferralLinkCard
         referralLinkResult={{
@@ -224,9 +224,9 @@ describe('ReferralCard', () => {
       />
     );
 
-    expect(
-      screen.getByDisplayValue('https://pilot.127.0.0.1.nip.io:3000?ref=STEFAN-GMV1SU')
-    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your referral link' })).toHaveValue(
+      'https://pilot.127.0.0.1.nip.io:3000?ref=STEFAN-GMV1SU'
+    );
   });
 
   it('copies the normalized agent referral link instead of the localhost fallback', async () => {

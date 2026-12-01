@@ -22,6 +22,7 @@ describe('LoginForm', () => {
     expect(screen.getByText('Sign In')).toBeInTheDocument();
     expect(screen.getByText('Forgot password?')).toBeInTheDocument();
     expect(screen.getByText('Register')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
     expect(screen.queryByText('GitHub')).not.toBeInTheDocument();
   });
 
@@ -232,7 +233,7 @@ describe('LoginForm', () => {
     render(<LoginForm />);
 
     const toggle = screen.getByRole('button', { name: 'Show password' });
-    expect(toggle).toBeInTheDocument();
+    expect(toggle).toHaveClass('size-8');
     expect(screen.getByRole('link', { name: 'Forgot password?' })).toBeInTheDocument();
 
     fireEvent.click(toggle);

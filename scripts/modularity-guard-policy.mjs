@@ -79,6 +79,7 @@ const STRUCTURED_OWNERS = [
     's7-helpnow-localized-copy-contract',
   ],
   [/^apps\/web\/public\/manifest\.json$/u, 'pwa-manifest-contract'],
+  [/^apps\/web\/vercel\.json$/u, 'scheduled-jobs-registry-contract'],
   [/^apps\/web\/src\/lib\/public-entry-points\.json$/u, 'public-entry-registry-contract'],
   [/^docs\/release\/production-evidence\.(?:yaml|schema\.json)$/u, RELEASE_EVIDENCE_OWNER],
   [/^docs\/release\/t503-evidence-intake\/manifest-patch-example\.yaml$/u, RELEASE_EVIDENCE_OWNER],

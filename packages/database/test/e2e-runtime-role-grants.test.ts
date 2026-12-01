@@ -13,6 +13,7 @@ import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg1
 import { withReleaseInspection } from './release-inspection.test-support';
 import { quoteIdentifier } from './rls-test-connection';
 import { assertRuntimeAcl } from './runtime-grants.manifest';
+import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
 const suffix = randomBytes(6).toString('hex');
 
@@ -23,6 +24,7 @@ test('E2E provisioning and reprovisioning match the journaled runtime grants', a
   const role = `interdomestik_e2e_runtime_g${suffix}`;
   const quotedRole = quoteIdentifier(role);
   const ordinary = 'unrestricted_fixture_table';
+  const extraRelations = [...dormantWp09Tables, ordinary];
   const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
   await withScratchDatabase('e2e_role_grants', async (admin, _maintenance, scratchUrl) => {
     await migrateJournal(admin, migrations);
@@ -33,14 +35,14 @@ test('E2E provisioning and reprovisioning match the journaled runtime grants', a
     const inspect = () => withReleaseInspection(admin, sql => inspectReleaseRuntimeAcl(sql, role));
     try {
       await provision();
-      assertRuntimeAcl(await inspect(), role, [ordinary]);
+      assertRuntimeAcl(await inspect(), role, extraRelations);
       await admin.unsafe(`grant insert, update, delete, truncate on
         public.exchange_rate_verifications, public.exchange_rate_verification_limits,
         public.exchange_rate_check_events, public.exchange_rate_check_windows,
         public.claim_correspondence, public.claim_authorities, public.claim_case_fields,
         public.claim_correspondence_documents, public.${ordinary} to ${quotedRole}`);
       await provision();
-      assertRuntimeAcl(await inspect(), role, [ordinary]);
+      assertRuntimeAcl(await inspect(), role, extraRelations);
 
       const asTenant = <T>(run: (tx: postgres.TransactionSql) => Promise<T>) =>
         restricted(admin, 'e2e-grants-tenant', run, role);

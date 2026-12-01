@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatPilotDate,
   formatPilotDateTime,
@@ -15,6 +15,28 @@ afterEach(() => {
 });
 
 describe('shared presentation dates', () => {
+  it('reuses the pilot date formatter when rendering many dates', async () => {
+    vi.resetModules();
+    const dateTimeFormat = Intl.DateTimeFormat;
+    let constructions = 0;
+    Intl.DateTimeFormat = new Proxy(dateTimeFormat, {
+      construct(target, args, newTarget) {
+        constructions += 1;
+        return Reflect.construct(target, args, newTarget);
+      },
+    });
+    try {
+      const { formatPilotDate } = await import('./date');
+      for (let day = 1; day <= 24; day += 1) {
+        const padded = String(day).padStart(2, '0');
+        expect(formatPilotDate(`2026-01-${padded}T08:04:00Z`, 'sq', '')).toBe(`${padded}.01.2026`);
+      }
+      expect(constructions).toBe(1);
+    } finally {
+      Intl.DateTimeFormat = dateTimeFormat;
+    }
+  });
+
   it.each(['sq', 'de', 'sr', 'mk'])('pads %s dates and uses a 24-hour clock', locale => {
     expect(formatPilotDate('2026-01-02T08:04:00Z', locale, '—')).toBe('02.01.2026');
     expect(formatPilotDateTime('2026-01-02T08:04:59Z', locale, '—')).toBe('02.01.2026 09:04');
