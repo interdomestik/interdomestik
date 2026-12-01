@@ -48,7 +48,9 @@ vi.doMock('@/components/ops', () => ({
     </div>
   ),
   OpsDocumentsPanel: () => null,
-  OpsStatusBadge: () => null,
+  OpsStatusBadge: ({ label }: { label: string }) => (
+    <span data-testid="membership-status">{label}</span>
+  ),
   OpsTable: ({ emptyLabel }: { emptyLabel: string }) => <div>{emptyLabel}</div>,
   OpsTimeline: ({ formatTimestamp }: { formatTimestamp?: (value: string) => string }) => (
     <div data-testid="membership-timeline-date">

@@ -132,9 +132,10 @@ describe('getMemberPortalMembership', () => {
     const currentPeriodEnd = new Date('2026-08-28T12:00:00.000Z');
     h.find.mockResolvedValueOnce({ status: 'active', currentPeriodEnd });
     await expect(get()).resolves.toEqual({
-      bucket: 'canceled',
+      bucket: 'active',
       currentPeriodEnd,
       grantsNewCaseAccess: false,
+      coverageEnded: true,
     });
   });
 

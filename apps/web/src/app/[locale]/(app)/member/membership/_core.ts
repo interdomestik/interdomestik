@@ -99,10 +99,16 @@ export async function getMemberSubscriptionsCore(args: {
     const record = await attachMembershipEntityDisclosure({
       ...row,
       ...direct,
-      ...(direct && !directPeriodEnded ? {} : { status: 'expired' as const }),
+      ...(direct ? {} : { status: 'expired' as const }),
     });
     const [leaveEntryId] = await listLeavableSponsorEntries(tx, tenantId, args.userId, now);
-    return [leaveEntryId ? { ...record, sponsorLeaveEntryId: leaveEntryId } : record];
+    return [
+      {
+        ...record,
+        ...(directPeriodEnded ? { coverageStatus: 'expired' as const } : {}),
+        ...(leaveEntryId ? { sponsorLeaveEntryId: leaveEntryId } : {}),
+      },
+    ];
   });
 }
 

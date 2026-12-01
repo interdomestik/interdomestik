@@ -56,10 +56,11 @@ export function getMembershipAccessBucket(args: {
   const { subscription, now } = args;
   if (
     (subscription?.status === 'active' || subscription?.status === 'trialing') &&
-    subscription.currentPeriodEnd &&
-    !(subscription.currentPeriodEnd.getTime() > now.getTime())
+    subscription.currentPeriodEnd
   ) {
-    return 'canceled';
+    return subscription.currentPeriodEnd.getTime() > now.getTime()
+      ? getMembershipLifecycleBucket(args)
+      : 'canceled';
   }
   return getMembershipLifecycleBucket(args);
 }

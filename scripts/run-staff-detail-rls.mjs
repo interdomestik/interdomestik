@@ -46,6 +46,7 @@ async function run() {
       '--testTimeout=30000',
       'src/app/[locale]/(staff)/staff/claims/[id]/staff-detail-rls.integration.test.ts',
       'src/app/api/cron/sponsors/sponsor-routes.rls.test.ts',
+      'src/actions/free-start-drafts/claim-entitlement.rls.test.ts',
       'src/features/admin/branches/branch-dashboard-rls.integration.test.ts',
       'src/actions/membership-billing/record-rate-verification.rls.test.ts',
       'src/lib/refusal-audit-rls.integration.test.ts',

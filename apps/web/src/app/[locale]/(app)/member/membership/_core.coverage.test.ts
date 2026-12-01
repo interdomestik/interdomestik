@@ -70,7 +70,12 @@ describe('effective membership workspace', () => {
     h.findSubscriptionMany.mockResolvedValue([subscription]);
     h.resolve.mockResolvedValue(new Map([['member-1', { source: 'subscription', subscription }]]));
     expect(await getMemberSubscriptionsCore(args)).toEqual([
-      expect.objectContaining({ id: row.id, status: 'expired', currentPeriodEnd: args.now }),
+      expect.objectContaining({
+        id: row.id,
+        status: 'active',
+        coverageStatus: 'expired',
+        currentPeriodEnd: args.now,
+      }),
     ]);
     expect(subscription.status).toBe('active');
   });
