@@ -40,6 +40,15 @@ The parser requires a collective name and reports a blank trimmed name as `COMPA
 
 ## Invariants
 
+WP-07 migration `0119_wp07_dormant_membership_periods` adds Billing's dormant
+`membership_periods` table. Each period identifies a tenant and a member of that tenant.
+The database requires finite civil dates with a non-empty half-open window
+`[starts_on, ends_before)` and excludes overlapping periods for the same tenant and member.
+The table starts empty with forced RLS and zero effective application-role privileges. It has
+no runtime caller or payment-port export. Linking payments, imports and notices to periods
+requires the separately reviewed writer and reader contracts. The database `test:rls` lane
+exercises the migration through `test/wp07-membership-periods.test.ts`.
+
 WP-09 PR 1 adds dormant Billing-owned records for `membership_import_assignments`, `membership_import_lists`, `membership_import_rows`, `sponsor_contract_years`, `sponsor_contract_year_seats`, `sponsor_exit_events`, `membership_notice_obligations` and `membership_opt_out_tokens`. They record scoped assignments, exact upload and approval evidence, prior-paid proof and expiry, signed annual capacity, employer exits, and the notice and token subjects. Proof and recipient fields hold opaque references (`kind:` plus a UUID or SHA-256 hex) for the existing protected evidence model, never content. Review facts stay the empty object and the stable-identity pair unavailable until O3 approves an allow-list and identifier classes; rows are identified by the e-mail alias fingerprint or a verified member ID. Staff submit under a named `import` assignment, and a list commits with all of its rows; an admin sees and decides a list only under a separate `decision` delegation, never their own submission. One notice obligation exists per exit event, seat and purpose, and one individual notice per import row. Each import row can claim a namespaced stable identity fingerprint, an approved alias fingerprint and a verified member ID. Billing's future commands validate the complete canonical row set under the list lock before applying a decision. The WP-07 period evidence interface and its foreign key are sequenced with WP-07.
 
 Annual capacity uses half-open agreement windows and `1 ≤ current_limit ≤ signed_ceiling ≤ 500`. Each row can take one seat and each slot can be taken once in its contract year. Changing the limit revalidates the occupied slots through the year-to-seat foreign key. Employer exit evidence keeps the reserved seat and its paid-through provenance available for later fulfillment and notice handling.
