@@ -13,14 +13,18 @@ const deepFreeze = value => {
   return value;
 };
 
-// Baseline: main 8589d187eafb39f61205757695359d103ca283ad.
+// Baseline: main b87f7d2c2945c6b83c2f434019d9279a6986e5a5.
 export const RESOLVER_BASELINE = deepFreeze({
-  state: 'sha256:db2c18192a57e5200f6206ae13e82e9b5c72c55f99a401eab69e56d94565af0d',
+  state: 'sha256:925174c110c639023fb65b98e3029ecb9ef7e7e89d90eae0d1ae1f3d34e79022',
   bundler: {
     files: [
       [
         'apps/web/next.config.mjs',
-        'a26096d3b440844ebd8f7a33f65f4953c24f6d2a56b2480d654290e0add10b39',
+        'c340cf96158e00cb74d8959619832e1b28c8067acd1c71e779d2b0d2ff677749',
+      ],
+      [
+        'apps/web/src/lib/pilot-env-refusals.mjs',
+        '0f4bdf77d750c3ca0b9cac0adc6b679721472d63a0ef3941341d8e144fc8106f',
       ],
       [
         'apps/web/src/lib/supabase-deployment.mjs',
@@ -30,6 +34,11 @@ export const RESOLVER_BASELINE = deepFreeze({
     edges: [
       [
         'apps/web/next.config.mjs',
+        './src/lib/pilot-env-refusals.mjs',
+        'apps/web/src/lib/pilot-env-refusals.mjs',
+      ],
+      [
+        'apps/web/next.config.mjs',
         './src/lib/supabase-deployment.mjs',
         'apps/web/src/lib/supabase-deployment.mjs',
       ],
@@ -37,11 +46,28 @@ export const RESOLVER_BASELINE = deepFreeze({
       ['apps/web/next.config.mjs', '@sentry/nextjs', 'external:@sentry/nextjs'],
       ['apps/web/next.config.mjs', 'next-axiom', 'external:next-axiom'],
       ['apps/web/next.config.mjs', 'next-intl/plugin', 'external:next-intl/plugin'],
+      ['apps/web/next.config.mjs', 'next/constants.js', 'external:next/constants.js'],
     ],
-    externals: ['@next/bundle-analyzer', '@sentry/nextjs', 'next-axiom', 'next-intl/plugin'],
+    externals: [
+      '@next/bundle-analyzer',
+      '@sentry/nextjs',
+      'next-axiom',
+      'next-intl/plugin',
+      'next/constants.js',
+    ],
     scopes: [
       [
         'apps/web/next.config.mjs',
+        'apps/web/package.json',
+        {
+          name: '@interdomestik/web',
+          exports: null,
+          imports: null,
+          type: null,
+        },
+      ],
+      [
+        'apps/web/src/lib/pilot-env-refusals.mjs',
         'apps/web/package.json',
         {
           name: '@interdomestik/web',
@@ -65,10 +91,10 @@ export const RESOLVER_BASELINE = deepFreeze({
 });
 
 export const RESOLVER_SUCCESSOR = deepFreeze({
-  id: 'wp10-closed-pilot-u1',
   before: RESOLVER_BASELINE,
+  id: 'ws-8-23-0',
   after: {
-    state: 'sha256:925174c110c639023fb65b98e3029ecb9ef7e7e89d90eae0d1ae1f3d34e79022',
+    state: 'sha256:e55940620c6bb33a90fe1170d53f0f69bf906e2567fe354e8c79a59c5d73116d',
     bundler: {
       files: [
         [
@@ -144,30 +170,13 @@ export const RESOLVER_SUCCESSOR = deepFreeze({
   },
   files: [
     {
-      path: 'apps/web/next.config.mjs',
-      before: 'sha256:a26096d3b440844ebd8f7a33f65f4953c24f6d2a56b2480d654290e0add10b39',
-      after: 'sha256:c340cf96158e00cb74d8959619832e1b28c8067acd1c71e779d2b0d2ff677749',
-    },
-    {
-      path: 'apps/web/package.json',
-      before: 'sha256:ba0be3e9fe5eed9d8be0aaf94a52e7d62d1c87442ecbecd63fdbd34c1653adb6',
-      after: 'sha256:b1d2a56e6c6277ce0c0a187102e1579be63fb1c466035df18941518193a80d39',
-    },
-    {
-      path: 'apps/web/playwright.config.ts',
-      before: 'sha256:a42566261753b2176988e6abd3f2b1e67809b87266943332f28e8c8b3a350c0e',
-      after: 'sha256:b0732fbd7c95332a05e5b28d3c48e276f73aaeb189b69a3dd62124a996d56a9b',
-    },
-    {
-      path: 'apps/web/vitest.config.ts',
-      before: 'sha256:f243f0bcfc23c246530a53d600f08f3a7c1a66f1b7166f8d9eb5c155734c3725',
-      after: 'sha256:d34925f361546eb30583a280acf9dfd02187ba9eb5e984ecd80446f071c18433',
-    },
-    {
-      path: 'packages/database/package.json',
-      before: 'sha256:cb844454e6ee7d4a3e4280031500407bc864489e2044caf43e3264acc66c4110',
-      after: 'sha256:9ef246c1c8e4dcc54022bd2f0ed31637b9b00a657f24c162bbcdaa21323a54a7',
+      path: 'pnpm-workspace.yaml',
+      before: 'sha256:b52884df2602693cdf9f55a3966da41025cf145c490b9339fd3b5d47af7ff1f6',
+      after: 'sha256:b2a1a89a912f012b86e17ab32e6dfd53e787a39d1b05136318d2bfe4b9e17763',
     },
   ],
-  lock: null,
+  lock: {
+    before: 'sha256:248ed3069784b3a0d6b635ec6af5851b577daf14b32075eaa9784ef4abba31cf',
+    after: 'sha256:b5a1d87a842d61d435446ddde9214bd828b9f7fc53ab94a335b07399f7c975f6',
+  },
 });
