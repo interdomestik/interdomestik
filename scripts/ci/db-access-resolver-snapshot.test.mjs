@@ -27,8 +27,12 @@ const beforeNextUpgrade = 'c775e2db6c3fc083cdd605c7d2047ab25dcc9562';
 // Main before the storybook 8.6.19 bump: same workspace, lockfile accepted by the previous snapshot.
 const beforeStorybookBump = '15d0a013ed5a17ddae2058d96408fabc33653d01';
 const beforeCrossSpawnFix = '1c076e11f9f5515b4f91f4bd58e59e61f79672ed';
+const beforeWsFix = 'b87f7d2c2945c6b83c2f434019d9279a6986e5a5';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
+const formerWsPair = new Map(
+  pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeWsFix}:${file}`])])
+);
 const previous = new Map(
   pair.map(file => [file, runGit(['-C', rootDir, 'show', `${ADOPTION.commit}:${file}`])])
 );
@@ -184,7 +188,7 @@ test('the lockfile before the storybook 8.6.19 bump is rejected by its projectio
     'show',
     `${beforeStorybookBump}:pnpm-workspace.yaml`,
   ]);
-  assert.deepEqual(beforeWorkspace, current.get('pnpm-workspace.yaml'), 'workspace is unchanged');
+  assert.deepEqual(beforeWorkspace, formerWsPair.get('pnpm-workspace.yaml'));
   assert.notDeepEqual(beforeLock, current.get('pnpm-lock.yaml'));
   const root = fixture(
     t,
@@ -202,11 +206,26 @@ test('the lockfile before the cross-spawn 7.1.2 fix is rejected by its projectio
   const before = new Map(
     pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeCrossSpawnFix}:${file}`])])
   );
-  assert.deepEqual(before.get('pnpm-workspace.yaml'), current.get('pnpm-workspace.yaml'));
-  const root = fixture(t, before);
+  assert.deepEqual(before.get('pnpm-workspace.yaml'), formerWsPair.get('pnpm-workspace.yaml'));
+  const root = fixture(t, new Map([...current, ['pnpm-lock.yaml', before.get('pnpm-lock.yaml')]]));
   assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
     message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
   });
+});
+
+test('the pair before the ws fix and both mixed states are rejected by digest', t => {
+  const workspace = 'pnpm-workspace.yaml';
+  const lock = 'pnpm-lock.yaml';
+  for (const [contents, rejected] of [
+    [formerWsPair, workspace],
+    [new Map([...current, [lock, formerWsPair.get(lock)]]), lock],
+    [new Map([...current, [workspace, formerWsPair.get(workspace)]]), workspace],
+  ]) {
+    const root = fixture(t, contents);
+    assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
+      message: `incomplete: resolver snapshot digest mismatch ${rejected}`,
+    });
+  }
 });
 
 test('missing, symlinked, non-file and case-ambiguous metadata fail closed', t => {
