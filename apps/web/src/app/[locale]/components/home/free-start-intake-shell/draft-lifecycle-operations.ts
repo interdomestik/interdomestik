@@ -1,8 +1,9 @@
 import { getFreeStartDraftAccount } from '@/actions/free-start-drafts';
+import type { DraftQueueContext } from './account-draft-write-queue';
 import { restoreDraftAdmission, revokeDraftAdmission } from './draft-lifecycle-admission';
 import { releaseOwnedDraftPreparation } from './draft-lifecycle-continuation';
 import type { DraftEditor, DraftEditorView } from './draft-lifecycle-editor';
-import { draftFailureState, type DraftSaveState } from './types';
+import { draftFailureState, receiptMatches, type DraftSaveState } from './types';
 
 export type DraftOperation = Readonly<{ id: number; generation: number }>;
 type AccountReceipt = Awaited<ReturnType<typeof getFreeStartDraftAccount>>;
@@ -60,20 +61,75 @@ export class DraftOperations {
     return !editor.disposed && op.id === this.epoch && op.generation === editor.generation;
   }
 
-  /**
-   * Resolves the authoritative account for `op`. A superseded operation (newer intent, owner or
-   * tenant generation change, disposal) returns false before accepting a receipt, failing or
-   * changing state. true: verified; 'unverified': signed in, unverified; false: stop, including
-   * a non-required signed-out result, so intents cannot reuse a cached account as admission.
-   */
-  async discover(op: DraftOperation, required = false): Promise<boolean | 'unverified'> {
+  async verify(
+    proof: DraftQueueContext | undefined,
+    ownsIntent: (() => boolean) | undefined,
+    dispatch: (op: DraftOperation) => Promise<void>
+  ): Promise<void> {
+    const { editor } = this;
+    const original = this.begin();
+    let op = original;
+    const ownerMatches = () =>
+      proof !== undefined &&
+      ownsIntent?.() === true &&
+      editor.owns(editor.token()) &&
+      receiptMatches(editor.current().account?.expectedContext, proof) &&
+      receiptMatches(editor.account?.expectedContext, proof);
+    const canRebind =
+      proof !== undefined &&
+      ownsIntent?.() === true &&
+      editor.view.intent === 'save' &&
+      editor.account === null &&
+      editor.current().account === null &&
+      editor.owns(editor.token());
+    const onStale = canRebind
+      ? (receipt: AccountReceipt) => {
+          const nextGeneration = original.generation + 1;
+          if (
+            this.epoch !== original.id ||
+            editor.generation !== nextGeneration ||
+            editor.lastOwnerTurnGeneration !== nextGeneration ||
+            !ownerMatches() ||
+            !receipt.ok ||
+            !receipt.emailVerified ||
+            !receiptMatches(receipt.expectedContext, proof)
+          )
+            return false;
+          op = this.begin();
+          return this.discover(op, true, { expected: proof, current: ownerMatches });
+        }
+      : undefined;
+    if (
+      (await this.discover(original, true, { onStale })) !== true ||
+      !this.live(op) ||
+      (op !== original && !ownerMatches())
+    )
+      throw new Error('secure_save_intent_failed');
+    await dispatch(op);
+  }
+
+  /** Only a current receipt can be admitted, including a fresh read after a matching OTP turn. */
+  async discover(
+    op: DraftOperation,
+    required = false,
+    options?: {
+      expected?: DraftQueueContext;
+      current?: () => boolean;
+      onStale?: (receipt: AccountReceipt) => false | Promise<boolean | 'unverified'>;
+    }
+  ): Promise<boolean | 'unverified'> {
     const { editor } = this;
     const token = editor.token();
-    const current = () => editor.owns(token) && this.live(op);
+    const current = () => editor.owns(token) && this.live(op) && (options?.current?.() ?? true);
     try {
       const result = await getFreeStartDraftAccount();
-      if (!current()) return false;
-      return await this.admit(op, result, required);
+      if (!current()) return options?.onStale?.(result) ?? false;
+      if (result.ok && options?.expected) {
+        if (!receiptMatches(result.expectedContext, options.expected))
+          return failDraft(editor, 'unavailableAccountContext', required);
+        if (!result.emailVerified) return failDraft(editor, 'authRequired', required);
+      }
+      return await this.admit(op, result, required, options?.current);
     } catch (error) {
       if (error instanceof Error && error.message === 'secure_save_intent_failed') throw error;
       if (!current()) return false;
@@ -85,7 +141,8 @@ export class DraftOperations {
   private async admit(
     op: DraftOperation,
     result: AccountReceipt,
-    required: boolean
+    required: boolean,
+    current?: () => boolean
   ): Promise<boolean | 'unverified'> {
     const { editor } = this;
     if (!result.ok) return this.refuse(result.code, required);
@@ -94,7 +151,10 @@ export class DraftOperations {
     if (!result.emailVerified)
       return required ? failDraft(editor, 'authRequired', true) : 'unverified';
     const admitted = editor.token();
-    return await restoreDraftAdmission(editor, () => editor.owns(admitted) && this.live(op));
+    return await restoreDraftAdmission(
+      editor,
+      () => editor.owns(admitted) && this.live(op) && (current?.() ?? true)
+    );
   }
 
   /** Signed out revokes admission presentation; a required intent also rejects. */
