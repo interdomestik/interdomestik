@@ -22,7 +22,13 @@ type ReportRow = { requestedAt: Date; answeredAt: Date | null };
 
 export type ServiceLevelReportResult =
   | { ok: false; code: 'reporting_start_unset' | 'forbidden_role' }
-  | { ok: true; reportingStart: string; claims: ReportCounts; supportHandoffs: ReportCounts };
+  | {
+      ok: true;
+      reportingStart: string;
+      claims: ReportCounts;
+      memberMessages: ReportCounts;
+      supportHandoffs: ReportCounts;
+    };
 
 const reportingStartFormat = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
@@ -53,6 +59,7 @@ export async function getServiceLevelReport(
     // db-access-guard: tenant-scoped -- reason: tenant from the validated report authority.
     const requests = await tx
       .select({
+        kind: claimResponseRequests.kind,
         requestedAt: claimResponseRequests.requestedAt,
         answeredAt: claimResponseRequests.answeredAt,
       })
@@ -76,7 +83,14 @@ export async function getServiceLevelReport(
     return {
       ok: true,
       reportingStart: reportingStart.toISOString(),
-      claims: countResponses(requests, reportingStart),
+      claims: countResponses(
+        requests.filter(request => request.kind === 'claim_submitted'),
+        reportingStart
+      ),
+      memberMessages: countResponses(
+        requests.filter(request => request.kind === 'member_message'),
+        reportingStart
+      ),
       supportHandoffs: countResponses(handoffs, reportingStart),
     };
   });
