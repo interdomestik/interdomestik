@@ -37,6 +37,11 @@
       "migration": "0110_storage_path_canonical"
     },
     {
+      "key": "exclusion [\"public\",\"membership_periods\",\"membership_periods_member_window_excl\"]",
+      "value": "EXCLUDE USING gist (tenant_id WITH =, member_user_id WITH =, daterange(starts_on, ends_before, '[)'::text) WITH &&)",
+      "migration": "0119_wp07_dormant_membership_periods"
+    },
+    {
       "key": "exclusion [\"public\",\"sponsor_contract_years\",\"sponsor_contract_years_agreement_window_excl\"]",
       "value": "EXCLUDE USING gist (tenant_id WITH =, agreement_key WITH =, daterange(starts_on, ends_before, '[)'::text) WITH &&)",
       "migration": "0118_wp09_import_assignment_capacity"
@@ -2025,6 +2030,11 @@
       "key": "rls-force [\"public\",\"membership_opt_out_tokens\"]",
       "value": "forced",
       "migration": "0118_wp09_import_assignment_capacity"
+    },
+    {
+      "key": "rls-force [\"public\",\"membership_periods\"]",
+      "value": "forced",
+      "migration": "0119_wp07_dormant_membership_periods"
     },
     {
       "key": "rls-force [\"public\",\"membership_plan_versions\"]",

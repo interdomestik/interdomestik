@@ -32,7 +32,17 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     {
       kind: 'reviewed-false-positive',
       sha256: '9ad8d76195b82373a95d96c00bc477f7d72e69ecd07261ef3e8d7ec79ffb25a1',
-      reason: 'Invokes triggers and revokes privileges on dormant objects without replacing runtime grants.',
+      reason:
+        'Invokes triggers and revokes privileges on dormant objects without replacing runtime grants.',
+    },
+  ],
+  [
+    'packages/database/drizzle/0119_wp07_dormant_membership_periods.sql',
+    {
+      kind: 'reviewed-false-positive',
+      sha256: 'bd37c5ee3b4330dcdee783938d2d53f72e29921a175a53a88de16235d9abe9db',
+      reason:
+        'Clears and checks effective privileges only on the new dormant membership periods table.',
     },
   ],
 ]);
