@@ -149,7 +149,8 @@ export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Prom
           });
         },
         async () => {
-          await runSequentially(createdRoles.reverse(), async role => {
+          createdRoles.reverse();
+          await runSequentially(createdRoles, async role => {
             await maintenance`drop role ${maintenance(role)}`;
           });
         },
