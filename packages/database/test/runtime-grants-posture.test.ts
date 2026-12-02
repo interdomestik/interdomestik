@@ -25,6 +25,7 @@ import { proveCaseGrantScope, proveLegalActorScope } from './runtime-grants-acto
 import { proveRoleGuards } from './runtime-grants-role-guards.proof';
 import { proveAuthenticatedRuntimeEntries } from './runtime-grants-auth.proof';
 import { proveRuntimeIndividualSale } from './runtime-grants-sale.proof';
+import { proveServiceLevelReport } from './runtime-grants-service-level-report.proof';
 import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
 const extraRelations = [...dormantWp09Tables, 'membership_periods'];
@@ -270,6 +271,9 @@ test('fresh runtime and E2E logins exercise the guarded locks and tenant scopes'
         await provePushTenantOperations(admin, login);
         await proveCaseGrantScope(admin, login);
         await proveLegalActorScope(owner, admin, login);
+        await t.test('WP-11 reports response times by kind only for the session tenant', subtest =>
+          proveServiceLevelReport(subtest, admin, login)
+        );
         await proveRuntimeIndividualSale(admin, login);
         await seedGoldenRuntimeRows(admin);
         await proveAuthenticatedRuntimeEntries(owner, admin, login);
