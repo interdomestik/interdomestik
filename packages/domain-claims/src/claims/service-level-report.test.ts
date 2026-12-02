@@ -35,6 +35,22 @@ describe('getServiceLevelReport', () => {
     expect(withTenantAuthority).not.toHaveBeenCalled();
   });
 
+  it('refuses a staff actor before opening a tenant transaction', async () => {
+    vi.stubEnv('SERVICE_LEVEL_REPORTING_START', '2026-11-20T00:00:00Z');
+    resolveClaimStatusActor.mockReturnValue({
+      kind: 'staff',
+      id: 'staff',
+      branchId: 'branch',
+      tenantId: 'tenant',
+    });
+
+    await expect(getServiceLevelReport(authority)).resolves.toEqual({
+      ok: false,
+      code: 'forbidden_role',
+    });
+    expect(withTenantAuthority).not.toHaveBeenCalled();
+  });
+
   it('counts submitted claims, member messages and Help Now handoffs separately', async () => {
     vi.stubEnv('SERVICE_LEVEL_REPORTING_START', '2026-11-20T00:00:00Z');
     resolveClaimStatusActor.mockReturnValue({ kind: 'admin', tenantId: 'tenant' });

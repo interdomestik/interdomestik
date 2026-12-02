@@ -10,7 +10,7 @@ Owns the claim case: its lifecycle state and the guarded transition between stat
 
 The staff and admin actions call `changeClaimStatus` from `./claims/change-status` and `changeClaimAssignment` from `./staff-claims/assign`. Both commands take the actor from the tenant authority principal. A successful status change returns the canonical claim ID for cache refresh. `./claims/transition-guard` exposes the status graph and guard. Submission, creation and draft updates use `./claims/submit`, `./claims/create` and `./claims/draft`.
 
-`./claims/service-level` calculates deadlines in Europe/Skopje. `./claims/service-level-report` counts claim requests and support handoffs. Set the server environment variable `SERVICE_LEVEL_REPORTING_START` to an ISO date in UTC or an ISO instant with an offset. The report returns `reporting_start_unset` when that setting is missing or unparseable.
+`./claims/service-level` calculates deadlines in Europe/Skopje. `./claims/service-level-report` reports claim submissions in `claims` (`claim_submitted`), member messages in `memberMessages` (`member_message`), and Help Now handoffs in `supportHandoffs`. Set the server environment variable `SERVICE_LEVEL_REPORTING_START` to an ISO date in UTC or an ISO instant with an offset. The report returns `reporting_start_unset` when that setting is missing or unparseable.
 
 `./staff-claims/scope` exposes `buildStaffClaimReadScope` for staff-recipient eligibility and `canStaffReadClaim` for applying it in a caller-owned transaction. The scope accepts staff identity and branch as values or as columns in a joined query.
 
