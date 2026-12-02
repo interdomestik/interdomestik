@@ -149,7 +149,9 @@ test.describe('IDA-UI03b different-email recovery', () => {
                       .getByRole('button', { name: 'Verify and send replacement code' })
                       .click(),
                   ]);
-                  expect(finishedRequest === response.request()).toBe(true);
+                  if (finishedRequest !== response.request()) {
+                    throw new Error('The recovery response and finished request did not match.');
+                  }
                   expect(response.status()).toBe(200);
                   expect(
                     /(?:^|\n)[\da-f]+:\{"ok":false,"code":"CLOSED"\}(?:\r?\n|$)/.test(
