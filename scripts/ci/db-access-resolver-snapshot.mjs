@@ -6,7 +6,7 @@ import { LOCK_PROJECTION_ID, lockProjection } from './db-access-lock-projection.
 // Protected executable-source data, separate from historical DB-debt ADOPTION.
 // No candidate, environment or CLI input can select a dependency snapshot.
 export const RESOLVER_SNAPSHOT = Object.freeze({
-  id: 'dependency-lock-projection-20261201-ws-8-23-0',
+  id: 'dependency-lock-projection-20261202-nodemailer-10-6-2',
   adoptionCommit: '278e33ab0dd448547fa81d4b0ff122b4d69c901e',
   adoptionTree: '4f9330417466b4f7bee68349e7183db22a5260ff',
   baselineSha256: '438b856b913d2946088b9c0f925dd07818b81ea82bad8d3468c2470a2f1131e9',
@@ -20,7 +20,7 @@ export const RESOLVER_SNAPSHOT = Object.freeze({
     'pnpm-lock.yaml': Object.freeze({
       projection: LOCK_PROJECTION_ID,
       previousSha256: '5afa99cf2e8b0a56f6d2bcc725cc8fae711407053e1b8af830d98248f5c3fc1c',
-      sha256: '76124dedf7236aa34ade6187edc4a54e3542d80067ead2013e02ff75682d2e99',
+      sha256: 'ee909ce9e74dba747c522463fae4b796abc883aa798dd24a738509ee4d419dd7',
       maxBytes: 8 * 1024 * 1024,
     }),
   }),
