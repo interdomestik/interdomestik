@@ -27,6 +27,7 @@ REVOKE ALL ON TABLE public.membership_periods FROM PUBLIC;
 -- This fresh table is dormant. Clear default grants, including grants carried by group roles.
 DO $$
 DECLARE
+  membership_periods_oid CONSTANT pg_catalog.oid := 'public.membership_periods'::pg_catalog.regclass;
   target_role name;
 BEGIN
   FOR target_role IN
@@ -34,7 +35,7 @@ BEGIN
     FROM pg_catalog.pg_class AS relation
     CROSS JOIN LATERAL pg_catalog.aclexplode(relation.relacl) AS acl
     JOIN pg_catalog.pg_roles AS grantee_role ON grantee_role.oid = acl.grantee
-    WHERE relation.oid = 'public.membership_periods'::regclass
+    WHERE relation.oid = membership_periods_oid
       AND acl.grantee <> relation.relowner
   LOOP
     EXECUTE pg_catalog.format(
@@ -48,10 +49,10 @@ BEGIN
     WHERE rolname IN ('anon', 'authenticated', 'service_role', 'interdomestik_runtime_rls')
   LOOP
     IF pg_catalog.has_table_privilege(
-      target_role, 'public.membership_periods',
+      target_role, membership_periods_oid,
       'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'
     ) OR pg_catalog.has_any_column_privilege(
-      target_role, 'public.membership_periods', 'SELECT, INSERT, UPDATE, REFERENCES'
+      target_role, membership_periods_oid, 'SELECT, INSERT, UPDATE, REFERENCES'
     ) THEN
       RAISE EXCEPTION 'Dormant membership_periods has effective privileges for %', target_role;
     END IF;

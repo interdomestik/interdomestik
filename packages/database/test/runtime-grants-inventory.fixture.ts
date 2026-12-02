@@ -40,7 +40,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0119_wp07_dormant_membership_periods.sql',
     {
       kind: 'reviewed-false-positive',
-      sha256: '178a719beb13f37017baf5c527557b45d3e8562c739fef61a4729f20e645ace9',
+      sha256: 'bd37c5ee3b4330dcdee783938d2d53f72e29921a175a53a88de16235d9abe9db',
       reason:
         'Clears and checks effective privileges only on the new dormant membership periods table.',
     },
