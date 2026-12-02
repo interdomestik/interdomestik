@@ -1,6 +1,5 @@
 import {
   account,
-  auditLog,
   branches,
   claims,
   db,
@@ -12,13 +11,10 @@ import {
 } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
 import { and, eq, inArray } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import { randomUUID } from 'node:crypto';
-import {
-  withDisposableCleanup,
-  withDisposableClient,
-} from '../../../../packages/database/src/disposable-client';
+import { withDisposableCleanup } from '../../../../packages/database/src/disposable-client';
 import { fixtureLegalAcceptance } from '../fixtures/legal-acceptance.fixture';
+import { cleanupBranchFixtureUsers } from './branch-overview-audit-cleanup.fixture';
 import { requireOfficeDatabase } from './office-mk-document.fixture';
 
 type FixtureUser = {
@@ -286,23 +282,7 @@ export async function withBranchOverviewScopeFixture<T>(
     await db.delete(session).where(inArray(session.userId, authenticatedUserIds));
     await db.delete(account).where(inArray(account.userId, authenticatedUserIds));
     await fixtureLegalAcceptance('clean', members);
-    await withDisposableClient(
-      setupUrl,
-      { applicationName: 'e2e-branch-overview-cleanup' },
-      async client => {
-        await drizzle(client).transaction(async tx => {
-          await tx
-            .delete(auditLog)
-            .where(
-              and(
-                inArray(auditLog.actorId, allUserIds),
-                inArray(auditLog.tenantId, [targetTenantId, foreignTenantId])
-              )
-            );
-          await tx.delete(user).where(inArray(user.id, allUserIds));
-        });
-      }
-    );
+    await cleanupBranchFixtureUsers(setupUrl, allUserIds, [targetTenantId, foreignTenantId]);
     await db.delete(branches).where(inArray(branches.id, allBranchIds));
     await db.delete(tenants).where(eq(tenants.id, foreignTenantId));
   };
