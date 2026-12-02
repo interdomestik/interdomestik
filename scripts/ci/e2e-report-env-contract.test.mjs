@@ -119,6 +119,41 @@ test('the Playwright CLI loads the managed database configuration', () => {
   assert.match(run.stdout, /\[setup-ks\].*save auth storage state/u);
 });
 
+test('a Playwright worker can load the runtime role after managed config', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-role-worker-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const config = path.join(dir, 'playwright.config.ts');
+  const testApi = path.join(WEB_DIR, 'node_modules/@playwright/test/index.js');
+  const databaseConfig = path.join(WEB_DIR, 'playwright-database-env.ts');
+  const roleModule = new URL('../e2e-runtime-role.mjs', import.meta.url).href;
+  fs.writeFileSync(
+    config,
+    `import { configureE2eDatabaseEnv } from ${JSON.stringify(databaseConfig)};
+configureE2eDatabaseEnv();
+export default { testDir: '.', workers: 1 };`
+  );
+  fs.writeFileSync(
+    path.join(dir, 'runtime-role.spec.ts'),
+    `import { expect, test } from ${JSON.stringify(testApi)};
+const roleModule: string = ${JSON.stringify(roleModule)};
+test('loads the guarded runtime API', async () => {
+  const { openGuardedClient, resolveE2eRuntimeUrl } = await import(roleModule);
+  expect(typeof openGuardedClient).toBe('function');
+  expect(resolveE2eRuntimeUrl(process.env.E2E_DATABASE_URL))
+    .toBe(process.env.E2E_SERVER_DATABASE_URL_RLS);
+});`
+  );
+
+  const cli = path.join(WEB_DIR, 'node_modules/@playwright/test/cli.js');
+  const run = spawnSync(process.execPath, [cli, 'test', '--config', config, '--reporter=line'], {
+    cwd: WEB_DIR,
+    env: probeEnv({ E2E_SERVER_DATABASE_URL_RLS: '' }),
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  assert.equal(run.status, 0, run.error?.message ?? run.stdout);
+});
+
 test('external, reused and discovery-only runs do not derive a server target', () => {
   const config = path.join(WEB_DIR, 'playwright.config.ts');
   for (const overrides of [

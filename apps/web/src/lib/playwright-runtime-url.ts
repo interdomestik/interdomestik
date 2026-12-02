@@ -2,7 +2,7 @@ import {
   classifySeedTarget,
   readDisposableTargetClass,
 } from '@interdomestik/database/seed-target-classification';
-import { resolveE2eRuntimeUrl } from './e2e-runtime-url.mjs';
+import { resolveE2eRuntimeUrl } from '../../../../packages/database/src/testing/e2e-runtime-url.cjs';
 
 export function resolveManagedServerUrl(
   adminUrl: string,

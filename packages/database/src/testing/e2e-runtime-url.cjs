@@ -1,12 +1,12 @@
-import { createHmac } from 'node:crypto';
+const { createHmac } = require('node:crypto');
 
-export const E2E_RUNTIME_ROLE = 'interdomestik_e2e_runtime';
+const E2E_RUNTIME_ROLE = 'interdomestik_e2e_runtime';
 // Probe suites pass a suffixed role so their adversarial catalog edits never touch the lane role.
 const ROLE_PATTERN = /^interdomestik_e2e_runtime(?:_[a-z\d]{1,24})?$/u;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 /** Errors whose message is safe to print: they never carry SQL text or credentials. */
-export class RuntimeRoleError extends Error {}
+class RuntimeRoleError extends Error {}
 
 function assertDriverAuthority(value, url, label) {
   const authority = value.slice(value.indexOf('://') + 3).split(/[?/]/)[0];
@@ -57,12 +57,12 @@ function assertRoleName(role) {
 }
 
 /** Fails before any destructive preparation when the admin URL is not a loopback test DB. */
-export function assertE2eRuntimeTarget(adminUrl) {
+function assertE2eRuntimeTarget(adminUrl) {
   parseLoopbackUrl(adminUrl, 'E2E admin database URL');
 }
 
 /** Returns the runtime URL: the configured override, or the derived per-cluster credential. */
-export function resolveE2eRuntimeUrl(adminUrl, configuredRuntimeUrl, role = E2E_RUNTIME_ROLE) {
+function resolveE2eRuntimeUrl(adminUrl, configuredRuntimeUrl, role = E2E_RUNTIME_ROLE) {
   assertRoleName(role);
   const admin = parseLoopbackUrl(adminUrl, 'E2E admin database URL');
   if (!configuredRuntimeUrl) {
@@ -86,3 +86,8 @@ export function resolveE2eRuntimeUrl(adminUrl, configuredRuntimeUrl, role = E2E_
   }
   return runtime.toString();
 }
+
+exports.E2E_RUNTIME_ROLE = E2E_RUNTIME_ROLE;
+exports.RuntimeRoleError = RuntimeRoleError;
+exports.assertE2eRuntimeTarget = assertE2eRuntimeTarget;
+exports.resolveE2eRuntimeUrl = resolveE2eRuntimeUrl;
