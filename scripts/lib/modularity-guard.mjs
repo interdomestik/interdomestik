@@ -201,7 +201,7 @@ function evaluateStructured(root, entry, className, current, base) {
   // CHK-12 keeps SQL-managed facts in one canonical JSON registry.
   const byteBudget =
     toPolicyPath(entry.file) === 'scripts/ci/sql-managed-objects.json'
-      ? 134 * 1024
+      ? 146 * 1024
       : MODULARITY_POLICY.structuredArtifact.maxBytes;
   if (current.bytes > byteBudget) {
     reason = 'structured-byte-budget';

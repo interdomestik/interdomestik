@@ -43,6 +43,7 @@ export class DraftEditor {
   };
   account: DraftAccount | null;
   generation = 0;
+  lastOwnerTurnGeneration = 0;
   initialized = false;
   explicitRequired: boolean;
   awaitingReset = false;
@@ -133,7 +134,7 @@ export class DraftEditor {
     this.terminal = false;
     this.retiredDraft = null;
     this.resetBarrier = null;
-    this.generation++;
+    this.lastOwnerTurnGeneration = ++this.generation;
     this.savedFingerprint = null;
     this.writeStarted = false;
     this.initialized = false;

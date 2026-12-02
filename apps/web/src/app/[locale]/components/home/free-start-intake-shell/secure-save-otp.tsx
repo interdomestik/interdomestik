@@ -4,11 +4,12 @@ import { useNeutralEmailOtp } from '@/components/auth/use-neutral-email-otp';
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 
+import type { DraftQueueContext } from './account-draft-write-queue';
 import { parseSecureSaveCopy } from './types';
 
 type Props = Readonly<{
   locale: string;
-  onVerified: () => Promise<void>;
+  onVerified: (proof?: DraftQueueContext) => Promise<void>;
   onVerifiedOwner?: (userId: string) => boolean;
   tenantId?: string | null;
 }>;
@@ -18,14 +19,15 @@ export function SecureSaveOtp({ locale, onVerified, onVerifiedOwner, tenantId }:
   const copy = parseSecureSaveCopy(t.raw('secureSave'));
   const otp = useNeutralEmailOtp({
     locale,
-    // The identity this verification established claims this intake before anything is saved. Only
-    // the user id leaves the boundary, and a refusal stops the intent without a save request.
+    // The verified identity claims the intake first. Only public entry provides handoff proof.
     onVerified: async identity => {
       if (onVerifiedOwner && !onVerifiedOwner(identity.userId)) {
         throw new Error('secure_save_intent_failed');
       }
 
-      await onVerified();
+      const proof =
+        onVerifiedOwner && tenantId ? { ownerUserId: identity.userId, tenantId } : undefined;
+      await onVerified(proof);
     },
     retryVerifiedIntent: true,
     tenantId,
