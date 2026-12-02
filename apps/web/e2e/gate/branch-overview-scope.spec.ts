@@ -6,7 +6,7 @@ import { gotoApp } from '../utils/navigation';
 import { withBranchOverviewScopeFixture } from './branch-overview-scope.fixture';
 import { isMkGateProject } from './gate-project-identity';
 import { requireSeededHost, signInAs } from './nine-role-actor';
-import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-document.fixture';
+import { isLocalOfficeHttpUrl } from './office-mk-document.fixture';
 
 async function signIn(
   page: Page,
@@ -71,7 +71,8 @@ test.describe('S2 branch overview scope protection', () => {
   test('mounted overview and branch query preserve branch scope and tenant-admin baseline', async ({
     page,
   }, info) => {
-    await withBranchOverviewScopeFixture(info.project.name, async fixture => {
+    const { origin } = getProjectUrlInfo(info, null);
+    await withBranchOverviewScopeFixture(info.project.name, origin, async fixture => {
       await signIn(
         page,
         info,
@@ -123,7 +124,6 @@ test.describe('S2 branch overview scope protection', () => {
         { email: fixture.tenantAdmin.email, password: fixture.password },
         'admin'
       );
-      const { origin } = getProjectUrlInfo(info, null);
       const issuedSession = await page.request.get(`${origin}/api/auth/get-session`, {
         headers: info.project.use.extraHTTPHeaders,
       });
@@ -171,7 +171,8 @@ test.describe('S2 branch overview scope protection', () => {
   test('branch manager reads the own-branch profile while tenant admin is scoped to its tenant', async ({
     page,
   }, info) => {
-    await withBranchOverviewScopeFixture(info.project.name, async fixture => {
+    const { origin } = getProjectUrlInfo(info, null);
+    await withBranchOverviewScopeFixture(info.project.name, origin, async fixture => {
       const { own, sibling, foreign } = fixture.profiles;
       await signIn(
         page,
@@ -208,9 +209,8 @@ test.describe('S2 branch overview scope protection', () => {
     requireSeededHost(info, isMkGateProject, 120_000);
     const { origin } = getProjectUrlInfo(info, null);
     info.skip(!isLocalOfficeHttpUrl(origin), 'Hosted checks read only pre-provisioned fixtures');
-    requireOfficeDatabase(origin);
     await page.setViewportSize({ width: 393, height: 852 });
-    await withBranchOverviewScopeFixture(info.project.name, async fixture => {
+    await withBranchOverviewScopeFixture(info.project.name, origin, async fixture => {
       const { own, foreign } = fixture.profiles;
       const { foreignTenantId } = fixture;
 

@@ -1,5 +1,6 @@
 import {
   account,
+  auditLog,
   branches,
   claims,
   db,
@@ -11,8 +12,14 @@ import {
 } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
 import { and, eq, inArray } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { randomUUID } from 'node:crypto';
+import {
+  withDisposableCleanup,
+  withDisposableClient,
+} from '../../../../packages/database/src/disposable-client';
 import { fixtureLegalAcceptance } from '../fixtures/legal-acceptance.fixture';
+import { requireOfficeDatabase } from './office-mk-document.fixture';
 
 type FixtureUser = {
   id: string;
@@ -39,8 +46,10 @@ export type BranchOverviewScopeFixture = {
 
 export async function withBranchOverviewScopeFixture<T>(
   projectName: string,
+  origin: string,
   action: (fixture: BranchOverviewScopeFixture) => Promise<T>
 ): Promise<T> {
+  const setupUrl = requireOfficeDatabase(origin);
   const isMk = projectName.includes('mk');
   const seededManagerEmail = isMk
     ? E2E_USERS.MK_BRANCH_MANAGER.email
@@ -109,7 +118,7 @@ export async function withBranchOverviewScopeFixture<T>(
   ];
   const allBranchIds = [ownBranch.id, siblingBranch.id, foreignBranch.id];
 
-  try {
+  const run = async () => {
     await db.insert(tenants).values({
       id: foreignTenantId,
       name: `${prefix} Foreign Tenant`,
@@ -271,13 +280,31 @@ export async function withBranchOverviewScopeFixture<T>(
       staffName,
       tenantAdmin,
     });
-  } finally {
+  };
+  const cleanup = async () => {
     await db.delete(claims).where(inArray(claims.id, claimIds));
     await db.delete(session).where(inArray(session.userId, authenticatedUserIds));
     await db.delete(account).where(inArray(account.userId, authenticatedUserIds));
     await fixtureLegalAcceptance('clean', members);
-    await db.delete(user).where(inArray(user.id, allUserIds));
+    await withDisposableClient(
+      setupUrl,
+      { applicationName: 'e2e-branch-overview-cleanup' },
+      async client => {
+        await drizzle(client).transaction(async tx => {
+          await tx
+            .delete(auditLog)
+            .where(
+              and(
+                inArray(auditLog.actorId, allUserIds),
+                inArray(auditLog.tenantId, [targetTenantId, foreignTenantId])
+              )
+            );
+          await tx.delete(user).where(inArray(user.id, allUserIds));
+        });
+      }
+    );
     await db.delete(branches).where(inArray(branches.id, allBranchIds));
     await db.delete(tenants).where(eq(tenants.id, foreignTenantId));
-  }
+  };
+  return withDisposableCleanup(run, cleanup, 'Branch overview work and cleanup failed');
 }
