@@ -28,6 +28,7 @@ const beforeNextUpgrade = 'c775e2db6c3fc083cdd605c7d2047ab25dcc9562';
 const beforeStorybookBump = '15d0a013ed5a17ddae2058d96408fabc33653d01';
 const beforeCrossSpawnFix = '1c076e11f9f5515b4f91f4bd58e59e61f79672ed';
 const beforeWsFix = 'b87f7d2c2945c6b83c2f434019d9279a6986e5a5';
+const beforeNodemailerUpdate = 'f24778833c5b38acbc1429e299e7b86a7f2b28eb';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
 const formerWsPair = new Map(
@@ -202,16 +203,23 @@ test('the lockfile before the storybook 8.6.19 bump is rejected by its projectio
   });
 });
 
-test('the lockfile before the cross-spawn 7.1.2 fix is rejected by its projection digest', t => {
-  const before = new Map(
-    pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeCrossSpawnFix}:${file}`])])
-  );
-  assert.deepEqual(before.get('pnpm-workspace.yaml'), formerWsPair.get('pnpm-workspace.yaml'));
-  const root = fixture(t, new Map([...current, ['pnpm-lock.yaml', before.get('pnpm-lock.yaml')]]));
-  assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
-    message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+for (const [dependency, ref, expectedWorkspace] of [
+  ['cross-spawn 7.1.2 fix', beforeCrossSpawnFix, formerWsPair],
+  ['Nodemailer update', beforeNodemailerUpdate, current],
+]) {
+  test(`the lockfile before the ${dependency} is rejected by its projection digest`, t => {
+    const workspace = 'pnpm-workspace.yaml';
+    const lockfile = 'pnpm-lock.yaml';
+    const beforeWorkspace = runGit(['-C', rootDir, 'show', `${ref}:${workspace}`]);
+    const beforeLock = runGit(['-C', rootDir, 'show', `${ref}:${lockfile}`]);
+    assert.deepEqual(beforeWorkspace, expectedWorkspace.get(workspace));
+    assert.notDeepEqual(beforeLock, current.get(lockfile));
+    const root = fixture(t, new Map([...current, [lockfile, beforeLock]]));
+    assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
+      message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+    });
   });
-});
+}
 
 test('the pair before the ws fix and both mixed states are rejected by digest', t => {
   const workspace = 'pnpm-workspace.yaml';
