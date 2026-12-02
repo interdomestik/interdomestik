@@ -692,8 +692,8 @@ importers:
         specifier: ^5.1.16
         version: 5.1.16
       nodemailer:
-        specifier: ^10.0.6
-        version: 10.0.13
+        specifier: ^10.6.2
+        version: 10.6.2
       resend:
         specifier: ^4.4.0
         version: 4.8.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -11877,10 +11877,10 @@ packages:
       }
     engines: { node: '>=18' }
 
-  nodemailer@10.0.13:
+  nodemailer@10.6.2:
     resolution:
       {
-        integrity: sha512-SzG86OlvcW/NNhUFC6uROMwRTL4n7MswfQqC/T8mhkmnY1YVa23zUEMYi4ijSeXSl9GLz9ZeTJDUatEDuY5FeQ==,
+        integrity: sha512-YZFYjE+wUnu1/lCmB/maoHrU2S1WEsHX+1+91CBX4YCEuvr+Gh/ZJ0GWlaaUJ0iMfzKwYEBXfOK4YO5QLEbRMw==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -22000,7 +22000,7 @@ snapshots:
 
   node-releases@2.0.55: {}
 
-  nodemailer@10.0.13: {}
+  nodemailer@10.6.2: {}
 
   normalize-package-data@7.0.1:
     dependencies:
