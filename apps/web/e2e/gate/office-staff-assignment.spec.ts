@@ -108,12 +108,17 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
       page,
       { matches: matchesAssignment, sentinels: [] },
       async capture => {
-        const [response] = await Promise.all([
+        const [response, finishedRequest] = await Promise.all([
           page.waitForResponse(response =>
             matchesAssignment(new URL(response.url()), response.request())
           ),
+          // Keep the staff page mounted until Chromium finishes this response.
+          page.waitForEvent('requestfinished', request =>
+            matchesAssignment(new URL(request.url()), request)
+          ),
           assign.click(),
         ]);
+        expect(finishedRequest).toBe(response.request());
         expect(response.status()).toBe(200);
         expect((await capture.checkedPayload(response)).includes('"success":true')).toBe(true);
         await capture.settled();
