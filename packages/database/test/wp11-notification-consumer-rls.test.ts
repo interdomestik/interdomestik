@@ -20,6 +20,7 @@ import {
   withNotificationDeliveriesFixture,
   type Rows,
 } from './wp11-notification-deliveries-rls.fixture';
+import { proveFailedDeliveryList } from './wp11-notification-failure-list.proof';
 
 async function provePushRetirement(
   client: postgres.Sql,
@@ -76,6 +77,7 @@ async function provePushRetirement(
     async tx => tx`select id from push_subscriptions where id in (${retired}, ${replaced})`
   );
   assert.deepEqual([...rows], [{ id: replaced }]);
+  return ids;
 }
 
 async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
@@ -109,8 +111,11 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
     Object.assign(process.env, vars);
     const { mintTenantAuthority } = await import('../src/tenant-authority');
     const { withTenantAuthority } = await import('../src/tenant-authority-context');
-    const { enqueueNotificationDelivery, redriveNotificationDelivery } =
-      await import('../../domain-communications/src/notification-deliveries');
+    const {
+      enqueueNotificationDelivery,
+      listFailedNotificationDeliveries,
+      redriveNotificationDelivery,
+    } = await import('../../domain-communications/src/notification-deliveries');
     const { dispatchNotificationDeliveries, runNotificationDeliveries } =
       await import('../../domain-claims/src/claims/notification-delivery-runner');
     const { claimNotificationDelivery, refundNotificationAttempt } =
@@ -244,7 +249,15 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
     assert.deepEqual([...audits], [{ actor_id: a.user }]);
 
     await proveTargetedKick(client, a, anotherId, admin, dispatchNotificationDeliveries);
-    await provePushRetirement(client, a, authority, dispatchNotificationDeliveries);
+    const failedIds = await provePushRetirement(
+      client,
+      a,
+      authority,
+      dispatchNotificationDeliveries
+    );
+    await proveFailedDeliveryList(client, a, b, failedIds, () =>
+      withTenantAuthority(admin, tx => listFailedNotificationDeliveries(tx, { limit: 50 }))
+    );
     await proveStaleBoundary(client, a, authority);
     await proveStaffRouting(client, a, b, authority, dispatchNotificationDeliveries);
     await proveMalformedFacts(client, a, authority, dispatchNotificationDeliveries);
