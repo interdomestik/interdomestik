@@ -9,11 +9,12 @@ import {
   notificationDeliveries,
   sql,
 } from '@interdomestik/database';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { createDoorClaim, removeDoorClaim } from '../fixtures/one-door-data.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { withContentPayloadCapture } from './content-payload-capture';
 import { isKsGateProject } from './gate-project-identity';
 import { requireSeededHost, signInAs } from './nine-role-actor';
 import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-document.fixture';
@@ -95,25 +96,31 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
       await expect(assign).toBeEnabled({ timeout: 1000 });
     }).toPass({ timeout: 10_000 });
     const payload = JSON.stringify([claim.id, staffId]);
-    const [positive] = await Promise.all([
-      page
-        .waitForResponse(response => {
-          const request = response.request();
-          return (
-            request.method() === 'POST' &&
-            Boolean(request.headers()['next-action']) &&
-            request.postData() === payload
-          );
-        })
-        .then(async response => ({
-          request: response.request(),
-          status: response.status(),
-          succeeded: (await response.text()).includes('"success":true'),
-        })),
-      assign.click(),
-    ]);
-    expect(positive.status).toBe(200);
-    expect(positive.succeeded).toBe(true);
+    const staffPath = new URL(page.url()).pathname;
+    const matchesAssignment = (url: URL, request: Request) =>
+      url.origin === origin &&
+      url.pathname === staffPath &&
+      request.resourceType() === 'fetch' &&
+      request.method() === 'POST' &&
+      Boolean(request.headers()['next-action']) &&
+      request.postData() === payload;
+    const action = await withContentPayloadCapture(
+      page,
+      { matches: matchesAssignment, sentinels: [] },
+      async capture => {
+        const [response] = await Promise.all([
+          page.waitForResponse(response =>
+            matchesAssignment(new URL(response.url()), response.request())
+          ),
+          assign.click(),
+        ]);
+        expect(response.status()).toBe(200);
+        expect((await capture.checkedPayload(response)).includes('"success":true')).toBe(true);
+        await capture.settled();
+        expect(capture.checkedPayloadCount).toBe(1);
+        return response.request();
+      }
+    );
     expect(await readClaim()).toMatchObject({ staffId, assignedById: staffId });
     const audit = await db.select({ id: auditLog.id }).from(auditLog).where(assignments);
     expect(audit).toHaveLength(1);
@@ -141,7 +148,6 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
 
     const member = await newContext.newPage();
     await signInAs(member, info, 'KS_MEMBER', '10.0.79.12');
-    const action = positive.request;
     expect(new URL(action.url()).origin).toBe(origin);
     const denied = await member.request.post(action.url(), {
       data: payload,
