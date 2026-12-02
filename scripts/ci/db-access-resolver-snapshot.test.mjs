@@ -203,16 +203,23 @@ test('the lockfile before the storybook 8.6.19 bump is rejected by its projectio
   });
 });
 
-test('the lockfile before the cross-spawn 7.1.2 fix is rejected by its projection digest', t => {
-  const before = new Map(
-    pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeCrossSpawnFix}:${file}`])])
-  );
-  assert.deepEqual(before.get('pnpm-workspace.yaml'), formerWsPair.get('pnpm-workspace.yaml'));
-  const root = fixture(t, new Map([...current, ['pnpm-lock.yaml', before.get('pnpm-lock.yaml')]]));
-  assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
-    message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+for (const [dependency, ref, expectedWorkspace] of [
+  ['cross-spawn 7.1.2 fix', beforeCrossSpawnFix, formerWsPair],
+  ['Nodemailer update', beforeNodemailerUpdate, current],
+]) {
+  test(`the lockfile before the ${dependency} is rejected by its projection digest`, t => {
+    const workspace = 'pnpm-workspace.yaml';
+    const lockfile = 'pnpm-lock.yaml';
+    const beforeWorkspace = runGit(['-C', rootDir, 'show', `${ref}:${workspace}`]);
+    const beforeLock = runGit(['-C', rootDir, 'show', `${ref}:${lockfile}`]);
+    assert.deepEqual(beforeWorkspace, expectedWorkspace.get(workspace));
+    assert.notDeepEqual(beforeLock, current.get(lockfile));
+    const root = fixture(t, new Map([...current, [lockfile, beforeLock]]));
+    assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
+      message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+    });
   });
-});
+}
 
 test('the pair before the ws fix and both mixed states are rejected by digest', t => {
   const workspace = 'pnpm-workspace.yaml';
@@ -227,18 +234,6 @@ test('the pair before the ws fix and both mixed states are rejected by digest', 
       message: `incomplete: resolver snapshot digest mismatch ${rejected}`,
     });
   }
-});
-
-test('the lockfile before the Nodemailer update is rejected with the unchanged workspace', t => {
-  const before = new Map(
-    pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeNodemailerUpdate}:${file}`])])
-  );
-  assert.deepEqual(before.get('pnpm-workspace.yaml'), current.get('pnpm-workspace.yaml'));
-  assert.notDeepEqual(before.get('pnpm-lock.yaml'), current.get('pnpm-lock.yaml'));
-  const root = fixture(t, before);
-  assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
-    message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
-  });
 });
 
 test('missing, symlinked, non-file and case-ambiguous metadata fail closed', t => {
