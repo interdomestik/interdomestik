@@ -13,9 +13,9 @@ const deepFreeze = value => {
   return value;
 };
 
-// Baseline: main b87f7d2c2945c6b83c2f434019d9279a6986e5a5.
+// Baseline: main f56d8682079ddc5ce1f17cb9234c915202e39d59.
 export const RESOLVER_BASELINE = deepFreeze({
-  state: 'sha256:925174c110c639023fb65b98e3029ecb9ef7e7e89d90eae0d1ae1f3d34e79022',
+  state: 'sha256:e55940620c6bb33a90fe1170d53f0f69bf906e2567fe354e8c79a59c5d73116d',
   bundler: {
     files: [
       [
@@ -92,91 +92,20 @@ export const RESOLVER_BASELINE = deepFreeze({
 
 export const RESOLVER_SUCCESSOR = deepFreeze({
   before: RESOLVER_BASELINE,
-  id: 'ws-8-23-0',
+  id: 'glob-14-0-6',
   after: {
-    state: 'sha256:e55940620c6bb33a90fe1170d53f0f69bf906e2567fe354e8c79a59c5d73116d',
-    bundler: {
-      files: [
-        [
-          'apps/web/next.config.mjs',
-          'c340cf96158e00cb74d8959619832e1b28c8067acd1c71e779d2b0d2ff677749',
-        ],
-        [
-          'apps/web/src/lib/pilot-env-refusals.mjs',
-          '0f4bdf77d750c3ca0b9cac0adc6b679721472d63a0ef3941341d8e144fc8106f',
-        ],
-        [
-          'apps/web/src/lib/supabase-deployment.mjs',
-          'abb080e7b2a72cf4efba6240fe547a3e31e412b98dee84278dd238d3c3e6f253',
-        ],
-      ],
-      edges: [
-        [
-          'apps/web/next.config.mjs',
-          './src/lib/pilot-env-refusals.mjs',
-          'apps/web/src/lib/pilot-env-refusals.mjs',
-        ],
-        [
-          'apps/web/next.config.mjs',
-          './src/lib/supabase-deployment.mjs',
-          'apps/web/src/lib/supabase-deployment.mjs',
-        ],
-        ['apps/web/next.config.mjs', '@next/bundle-analyzer', 'external:@next/bundle-analyzer'],
-        ['apps/web/next.config.mjs', '@sentry/nextjs', 'external:@sentry/nextjs'],
-        ['apps/web/next.config.mjs', 'next-axiom', 'external:next-axiom'],
-        ['apps/web/next.config.mjs', 'next-intl/plugin', 'external:next-intl/plugin'],
-        ['apps/web/next.config.mjs', 'next/constants.js', 'external:next/constants.js'],
-      ],
-      externals: [
-        '@next/bundle-analyzer',
-        '@sentry/nextjs',
-        'next-axiom',
-        'next-intl/plugin',
-        'next/constants.js',
-      ],
-      scopes: [
-        [
-          'apps/web/next.config.mjs',
-          'apps/web/package.json',
-          {
-            name: '@interdomestik/web',
-            exports: null,
-            imports: null,
-            type: null,
-          },
-        ],
-        [
-          'apps/web/src/lib/pilot-env-refusals.mjs',
-          'apps/web/package.json',
-          {
-            name: '@interdomestik/web',
-            exports: null,
-            imports: null,
-            type: null,
-          },
-        ],
-        [
-          'apps/web/src/lib/supabase-deployment.mjs',
-          'apps/web/package.json',
-          {
-            name: '@interdomestik/web',
-            exports: null,
-            imports: null,
-            type: null,
-          },
-        ],
-      ],
-    },
+    state: 'sha256:9d5714066db0f0b4eb8b4ffd1dc66e86c91a2bec0b92be1c6e3a1da8d0938d87',
+    bundler: RESOLVER_BASELINE.bundler,
   },
   files: [
     {
       path: 'pnpm-workspace.yaml',
-      before: 'sha256:b52884df2602693cdf9f55a3966da41025cf145c490b9339fd3b5d47af7ff1f6',
-      after: 'sha256:b2a1a89a912f012b86e17ab32e6dfd53e787a39d1b05136318d2bfe4b9e17763',
+      before: 'sha256:b2a1a89a912f012b86e17ab32e6dfd53e787a39d1b05136318d2bfe4b9e17763',
+      after: 'sha256:2946375604cc29fdb4d5d10e1b1d34035d77dbf902be27b55c244f316c1e5e1f',
     },
   ],
   lock: {
-    before: 'sha256:248ed3069784b3a0d6b635ec6af5851b577daf14b32075eaa9784ef4abba31cf',
-    after: 'sha256:b5a1d87a842d61d435446ddde9214bd828b9f7fc53ab94a335b07399f7c975f6',
+    before: 'sha256:be71d6cb9a83b468add3cf4387f4b71cd7fbac8fd88ae3de43165bea2de57753',
+    after: 'sha256:fbd4b85ca32db0c66d05e18badf9bf15a343aa53dff6b10e8c8ac07425f51aaa',
   },
 });
