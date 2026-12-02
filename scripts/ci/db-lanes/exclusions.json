@@ -282,6 +282,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
   },
   {
+    "file": "apps/web/e2e/gate/office-staff-assignment.spec.ts",
+    "reason": "The gate-ks-sq Playwright project exercises staff assignment on a running office web application with a local seeded database.",
+    "owner": "Web E2E",
+    "removeWhen": "A standalone proof covers the same mounted staff assignment with the disposable PG16 fixture."
+  },
+  {
     "file": "apps/web/e2e/gate/one-door-admin-evidence-upload.spec.ts",
     "reason": "The gate/one-door-admin-evidence-upload browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",

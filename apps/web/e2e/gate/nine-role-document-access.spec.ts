@@ -16,6 +16,11 @@ import {
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
 import { requireSeededHost, signInAs } from './nine-role-actor';
 import {
+  isLocalOfficeHttpUrl,
+  withMkOfficeDocument,
+  type OfficeDocument,
+} from './office-mk-document.fixture';
+import {
   DOCUMENT_KEYS,
   KS_DOCUMENT_CASES,
   MK_DOCUMENT_CASES,
@@ -23,49 +28,88 @@ import {
 } from './nine-role-document-access.cases';
 import { getRespectingRateLimit } from './rate-limit-aware-get';
 
-/** An authenticated denial; 401, redirects, rate limits and server errors prove nothing. */
-const DENIAL_STATUSES = [403, 404];
+// Metadata can contain an expiring storage credential. Keep it out of retained traces.
+test.use({ trace: 'off' });
 
-type CatalogueDocument = (typeof E2E_DOCUMENT_FIXTURES)[(typeof DOCUMENT_KEYS)[number]];
+/** All three document reads use the same error-only response for authenticated denials. */
+const DENIAL_MESSAGES: Readonly<Record<number, string | undefined>> = {
+  403: 'Forbidden',
+  404: 'Document not found',
+};
+
+async function expectDenial(response: APIResponse, label: string) {
+  const status = response.status();
+  const message = DENIAL_MESSAGES[status];
+  expect(message !== undefined, `${label} returned status ${status}`).toBe(true);
+  const body: unknown = await response.json().catch(() => null);
+  const errorOnly =
+    body !== null &&
+    typeof body === 'object' &&
+    Object.keys(body).length === 1 &&
+    Object.hasOwn(body, 'error') &&
+    (body as { error: unknown }).error === message;
+  // Compare booleans so a failing assertion cannot print leaked fields, links or bytes.
+  expect(errorOnly, `${label} contains only the documented denial`).toBe(true);
+  const headers = response.headers();
+  expect(!headers.location && !headers['content-disposition'], label).toBe(true);
+}
 
 /** Metadata names the document and hands out the URL its delivery mode serves bytes from. */
 async function expectAllowedMetadata(
-  info: TestInfo,
   metadata: APIResponse,
-  document: CatalogueDocument,
-  label: string
+  document: OfficeDocument,
+  label: string,
+  expectedBytes?: Buffer
 ) {
   expect(metadata.status(), label).toBe(200);
   const body = (await metadata.json()) as { url?: unknown; name?: unknown; delivery?: unknown };
-  expect(body.name, label).toBe(document.name);
+  expect(body.name === document.name, `${label} has the expected document name`).toBe(true);
   if (catalogueDelivery() === 'authenticated-proxy') {
-    expect(body, label).toMatchObject({
-      url: `/api/documents/${encodeURIComponent(document.id)}/download`,
-      delivery: 'authenticated-proxy',
-    });
+    expect(body.url === `/api/documents/${encodeURIComponent(document.id)}/download`, label).toBe(
+      true
+    );
+    expect(body.delivery === 'authenticated-proxy', label).toBe(true);
     return;
   }
   // The signed URL is a live credential: booleans and numbers only, read outside Playwright.
   const signed = typeof body.url === 'string' && URL.canParse(body.url) ? new URL(body.url) : null;
-  expect(body.delivery, `${label} delivery`).toBeUndefined();
-  expect(signed?.protocol === 'https:', `${label} signed URL is https`).toBe(true);
+  expect(body.delivery === undefined, `${label} delivery`).toBe(true);
+  const approved = document.signedObject;
   const signedPrefix = `/storage/v1/object/sign/${document.bucket}/`;
-  expect(signed?.pathname.startsWith(signedPrefix), `${label} signed object path`).toBe(true);
-  const stored = await readSignedObject(String(signed), `${label} signed URL bytes`);
+  const valid =
+    signed !== null &&
+    !signed.username &&
+    !signed.password &&
+    !signed.hash &&
+    (approved
+      ? signed.origin === approved.origin && signed.pathname === approved.pathname
+      : signed.protocol === 'https:' && signed.pathname.startsWith(signedPrefix));
+  expect(valid, `${label} signed URL names the approved object`).toBe(true);
+  if (!valid) return;
+  const stored = await readSignedObject(
+    signed.href,
+    `${label} signed URL bytes`,
+    fetch,
+    expectedBytes
+  );
   expect(stored.status, `${label} signed URL bytes`).toBe(200);
-  expect(stored.byteLength, `${label} signed URL bytes`).toBeGreaterThan(0);
+  if (expectedBytes) {
+    expect(stored.matchesExpectedBytes, `${label} signed URL serves the expected bytes`).toBe(true);
+  } else {
+    expect(stored.byteLength, `${label} signed URL bytes`).toBeGreaterThan(0);
+  }
 }
 
 async function expectDocumentAccess(
   request: APIRequestContext,
   info: TestInfo,
-  key: (typeof DOCUMENT_KEYS)[number],
-  allowed: boolean
+  document: OfficeDocument,
+  allowed: boolean,
+  expectedBytes?: Buffer
 ) {
   const { origin } = getProjectUrlInfo(info, null);
-  const document = E2E_DOCUMENT_FIXTURES[key];
   const base = `${origin}/api/documents/${encodeURIComponent(document.id)}`;
-  const label = `${key} ${allowed ? 'allowed' : 'denied'}`;
+  const label = `${document.id} ${allowed ? 'allowed' : 'denied'}`;
   const read = (url: string) => getRespectingRateLimit(request, info, url, { maxRedirects: 0 });
 
   const metadata = await read(base);
@@ -73,18 +117,24 @@ async function expectDocumentAccess(
   const preview = await read(`${base}/download?disposition=inline`);
 
   if (allowed) {
-    await expectAllowedMetadata(info, metadata, document, label);
+    await expectAllowedMetadata(metadata, document, label, expectedBytes);
     expect(download.status(), label).toBe(200);
-    expect((await download.body()).byteLength, label).toBeGreaterThan(0);
+    const downloaded = await download.body();
     expect(preview.status(), label).toBe(200);
-    expect(preview.headers()['content-disposition'], label).toContain('inline');
-    expect((await preview.body()).byteLength, label).toBeGreaterThan(0);
+    expect(preview.headers()['content-disposition']?.startsWith('inline'), label).toBe(true);
+    const previewed = await preview.body();
+    if (expectedBytes) {
+      expect(downloaded.equals(expectedBytes), label).toBe(true);
+      expect(previewed.equals(expectedBytes), label).toBe(true);
+    } else {
+      expect(downloaded.byteLength, label).toBeGreaterThan(0);
+      expect(previewed.byteLength, label).toBeGreaterThan(0);
+    }
     return;
   }
-  expect(DENIAL_STATUSES, `${label} metadata ${metadata.status()}`).toContain(metadata.status());
-  expect(await metadata.text(), label).not.toContain('/download');
-  expect(DENIAL_STATUSES, `${label} download ${download.status()}`).toContain(download.status());
-  expect(DENIAL_STATUSES, `${label} preview ${preview.status()}`).toContain(preview.status());
+  await expectDenial(metadata, `${label} metadata`);
+  await expectDenial(download, `${label} download`);
+  await expectDenial(preview, `${label} preview`);
 }
 
 function describeActors(project: (name: string) => boolean, cases: readonly DocumentActorCases[]) {
@@ -97,7 +147,12 @@ function describeActors(project: (name: string) => boolean, cases: readonly Docu
       requireUntracedSignedLane(info.project.use.trace);
       await signInAs(page, info, actor, `10.0.71.${index + 1}`);
       for (const key of DOCUMENT_KEYS) {
-        await expectDocumentAccess(page.request, info, key, allowed.includes(key));
+        await expectDocumentAccess(
+          page.request,
+          info,
+          E2E_DOCUMENT_FIXTURES[key],
+          allowed.includes(key)
+        );
       }
     });
   });
@@ -106,6 +161,35 @@ function describeActors(project: (name: string) => boolean, cases: readonly Docu
 test.describe('nine-role document access matrix', () => {
   describeActors(isKsGateProject, KS_DOCUMENT_CASES);
   describeActors(isMkGateProject, MK_DOCUMENT_CASES);
+
+  test.describe('isolated MK office evidence', () => {
+    test('MK assigned staff and an active agent can read evidence without opening foreign or unassigned access', async ({
+      page,
+    }, info) => {
+      requireSeededHost(info, isMkGateProject, 90_000);
+      requireUntracedSignedLane(info.project.use.trace);
+      const { origin } = getProjectUrlInfo(info, null);
+      info.skip(!isLocalOfficeHttpUrl(origin), 'Hosted checks read only pre-provisioned fixtures');
+      await withMkOfficeDocument(
+        origin,
+        catalogueDelivery() !== 'authenticated-proxy',
+        async (document, bytes, deactivate) => {
+          await signInAs(page, info, 'MK_STAFF', '10.0.76.11');
+          await expectDocumentAccess(page.request, info, document, true, bytes);
+          await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
+
+          await signInAs(page, info, 'MK_STAFF_2', '10.0.76.12');
+          await expectDocumentAccess(page.request, info, document, false, bytes);
+
+          await signInAs(page, info, 'MK_AGENT', '10.0.76.13');
+          await expectDocumentAccess(page.request, info, document, true, bytes);
+          await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
+          await deactivate();
+          await expectDocumentAccess(page.request, info, document, false, bytes);
+        }
+      );
+    });
+  });
 
   test('covers each of the nine runtime roles with a seeded actor', () => {
     const roles = [...KS_DOCUMENT_CASES, ...MK_DOCUMENT_CASES].map(

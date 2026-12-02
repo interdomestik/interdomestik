@@ -21,7 +21,7 @@ import { nanoid } from 'nanoid';
 import { type CoverageEntry, entryEnd, isEligible } from '../sponsor-coverage/evaluate';
 import { groupCoverageRows, type SubscriptionRow } from '../sponsor-coverage/resolve';
 import {
-  getMembershipLifecycleBucket,
+  getMembershipAccessBucket,
   membershipLifecycleGrantsAccess,
 } from '../subscription/lifecycle-reporting';
 import { hasContinuingSuccessor, hasPresentOrFutureCoverage } from './mail-checks';
@@ -34,7 +34,7 @@ export function nonSponsorGrantsAccess(subscription: SubscriptionRow | null, now
   return (
     subscription !== null &&
     subscription.provider !== 'group_sponsor' &&
-    membershipLifecycleGrantsAccess(getMembershipLifecycleBucket({ subscription, now }))
+    membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }))
   );
 }
 

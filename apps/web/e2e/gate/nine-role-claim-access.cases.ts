@@ -11,6 +11,7 @@ export type ActorCases = { actor: E2EUserKey; rows: readonly AccessRow[] };
 
 const ANCHOR = E2E_CASE_FIXTURES.KS_ANCHOR.id;
 const OTHER_MEMBER = E2E_CASE_FIXTURES.KS_OTHER_MEMBER.id;
+const PEER_STAFF = E2E_CASE_FIXTURES.KS_PEER_STAFF.id;
 const OTHER_BRANCH = E2E_CASE_FIXTURES.KS_OTHER_BRANCH.id;
 const FOREIGN = E2E_CASE_FIXTURES.MK_FOREIGN_TENANT.id;
 const rel = E2E_RELATIONSHIP_FIXTURES;
@@ -25,6 +26,7 @@ const AIRLINE = E2E_CLAIM_STATE_FIXTURES.SUBMITTED_TO_AIRLINE.id;
 export const CASE_TITLES: Record<string, RegExp> = {
   [ANCHOR]: /KS-A \S+ Claim 1(?!\d)/,
   [OTHER_MEMBER]: /KS-A \S+ Claim 2(?!\d)/,
+  [PEER_STAFF]: /KS-A \S+ Claim 8(?!\d)/,
   [OTHER_BRANCH]: /KS-B Claim 1(?!\d)/,
   [FOREIGN]: /Rear ended in Skopje/,
   [DRAFT]: /KS-D Draft Claim/,
@@ -61,6 +63,7 @@ export const KS_ACTOR_CASES: readonly ActorCases[] = [
     actor: rel.STAFF_ASSIGNMENT.allowedActor,
     rows: [
       ['staff', rel.STAFF_ASSIGNMENT.caseId, true],
+      ['staff', PEER_STAFF, true],
       ['staff', FOREIGN, false],
       ['admin', ANCHOR, false],
     ],
@@ -125,6 +128,34 @@ export const KS_ACTOR_CASES: readonly ActorCases[] = [
 ];
 
 export const MK_ACTOR_CASES: readonly ActorCases[] = [
+  {
+    actor: 'MK_STAFF',
+    rows: [
+      ['staff', FOREIGN, true],
+      ['staff', ANCHOR, false],
+    ],
+  },
+  {
+    actor: 'MK_AGENT',
+    rows: [
+      ['agent', FOREIGN, true],
+      ['agent', ANCHOR, false],
+    ],
+  },
+  {
+    actor: 'MK_MEMBER',
+    rows: [
+      ['member', FOREIGN, true],
+      ['member', ANCHOR, false],
+    ],
+  },
+  {
+    actor: 'MK_BRANCH_MANAGER',
+    rows: [
+      ['staff', FOREIGN, true],
+      ['staff', ANCHOR, false],
+    ],
+  },
   {
     actor: 'MK_ADMIN',
     rows: [

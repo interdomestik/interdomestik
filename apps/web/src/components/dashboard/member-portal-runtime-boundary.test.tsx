@@ -85,6 +85,30 @@ describe('Member portal', () => {
     }
   );
 
+  it('offers a draft and keeps the provider lifecycle when the direct period is over', async () => {
+    render(
+      await PortalActionsRegion({
+        canDraft: true,
+        copy,
+        locale: 'sq',
+        promise: Promise.resolve({
+          bucket: 'active',
+          currentPeriodEnd: new Date('2026-12-30T23:30:00.000Z'),
+          coverageEnded: true,
+          grantsNewCaseAccess: false,
+        }),
+      })
+    );
+
+    expect(screen.getByRole('link', { name: 'Action none' })).toHaveAttribute(
+      'href',
+      '/sq/member/claims/new?mode=drafts'
+    );
+    expect(screen.getByText('Status active')).toBeVisible();
+    expect(screen.queryByText('Status canceled')).not.toBeInTheDocument();
+    expect(screen.getByText('Not available')).toHaveAttribute('data-access', 'denied');
+  });
+
   it('renders update boundary states', async () => {
     // prettier-ignore
     const view = render(await PortalUpdatesRegion({ copy, locale: 'en', promise: Promise.resolve(summaries) }));

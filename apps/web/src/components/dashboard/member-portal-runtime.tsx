@@ -112,7 +112,7 @@ export async function PortalActionsRegion({ canDraft, copy, locale, promise }: A
     );
   const bucket = membership.bucket;
   const grantsAccess = membership.grantsNewCaseAccess;
-  const action = copy.actions[bucket];
+  const action = copy.actions[membership.coverageEnded ? 'none' : bucket];
   let path = 'claims/new';
   if (!grantsAccess) path += '?mode=drafts';
   if (!grantsAccess && !canDraft) path = 'membership';
