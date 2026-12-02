@@ -40,6 +40,28 @@ describe('DetailView current-period and grace facts', () => {
     vi.useRealTimers();
   });
 
+  it('shows ended coverage and keeps payment update and cancellation for the active billing record', async () => {
+    const { getMembershipActions } = await vi.importActual<
+      typeof import('@/components/ops/adapters/membership')
+    >('@/components/ops/adapters/membership');
+    actionMocks.getMembershipActions.mockImplementationOnce(getMembershipActions);
+    render(
+      <MembershipOpsPage
+        subscriptions={[
+          buildSubscription({
+            coverageStatus: 'expired',
+            currentPeriodEnd: baseDate.toISOString(),
+          }),
+        ]}
+        documents={[]}
+      />
+    );
+
+    expect(screen.getByTestId('membership-status')).toHaveTextContent('expired');
+    expect(screen.getByRole('button', { name: 'dunning.update_payment_button' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'actions.cancel' })).toBeVisible();
+  });
+
   it('never labels the current period end as a confirmed renewal', () => {
     render(<MembershipOpsPage subscriptions={[buildSubscription()]} documents={[]} />);
 
