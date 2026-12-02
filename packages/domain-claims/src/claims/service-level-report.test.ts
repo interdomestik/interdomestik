@@ -1,4 +1,7 @@
-import { supportHandoffFirstResponses } from '@interdomestik/database/schema';
+import {
+  claimResponseRequests,
+  supportHandoffFirstResponses,
+} from '@interdomestik/database/schema';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
@@ -32,35 +35,43 @@ describe('getServiceLevelReport', () => {
     expect(withTenantAuthority).not.toHaveBeenCalled();
   });
 
-  it('counts earlier handoffs separately from unanswered requests', async () => {
+  it('counts submitted claims, member messages and Help Now handoffs separately', async () => {
     vi.stubEnv('SERVICE_LEVEL_REPORTING_START', '2026-11-20T00:00:00Z');
     resolveClaimStatusActor.mockReturnValue({ kind: 'admin', tenantId: 'tenant' });
     const where = vi
       .fn()
       .mockResolvedValueOnce([
         {
+          kind: 'claim_submitted',
           requestedAt: new Date('2026-11-20T14:59:00Z'),
           answeredAt: new Date('2026-11-23T15:00:00Z'),
         },
         {
+          kind: 'member_message',
           requestedAt: new Date('2026-11-20T14:59:00Z'),
           answeredAt: new Date('2026-11-23T15:00:01Z'),
         },
+        { kind: 'member_message', requestedAt: new Date('2026-11-19T11:00:00Z'), answeredAt: null },
       ])
       .mockResolvedValueOnce([
         { requestedAt: new Date('2026-11-19T11:00:00Z'), answeredAt: null },
         { requestedAt: new Date('2026-11-20T11:00:00Z'), answeredAt: null },
       ]);
     const leftJoin = vi.fn((_table: unknown, _on: SQL) => ({ where }));
-    withTenantAuthority.mockImplementation((_, run) =>
-      run({ select: () => ({ from: () => ({ where, leftJoin }) }) })
-    );
+    const select = vi.fn(() => ({ from: () => ({ where, leftJoin }) }));
+    withTenantAuthority.mockImplementation((_, run) => run({ select }));
 
     await expect(getServiceLevelReport(authority)).resolves.toEqual({
       ok: true,
       reportingStart: '2026-11-20T00:00:00.000Z',
-      claims: { beforeReportingStart: 0, onTime: 1, late: 1, unanswered: 0 },
+      claims: { beforeReportingStart: 0, onTime: 1, late: 0, unanswered: 0 },
+      memberMessages: { beforeReportingStart: 1, onTime: 0, late: 1, unanswered: 0 },
       supportHandoffs: { beforeReportingStart: 1, onTime: 0, late: 0, unanswered: 1 },
+    });
+    expect(select).toHaveBeenNthCalledWith(1, {
+      kind: claimResponseRequests.kind,
+      requestedAt: claimResponseRequests.requestedAt,
+      answeredAt: claimResponseRequests.answeredAt,
     });
     // A handoff without a first-response row stays in the report, as unanswered.
     expect(leftJoin).toHaveBeenCalledOnce();
