@@ -72,6 +72,7 @@ export function DetailView({ subscription, documents, t }: DetailViewProps): Rea
     primary = undefined;
   }
   const sponsoredState = getSponsoredMembershipState(subscription);
+  const coverageStatus = subscription.coverageStatus ?? subscription.status;
   const leaveEntryId = subscription.sponsorCoverage?.entryId ?? subscription.sponsorLeaveEntryId;
   const isMountedRef = useRef(true);
   const isPaymentUpdatePendingRef = useRef(false);
@@ -228,8 +229,8 @@ export function DetailView({ subscription, documents, t }: DetailViewProps): Rea
             <dt className="text-foreground/70">{t('plan.status_label')}</dt>
             <dd>
               <OpsStatusBadge
-                {...toOpsStatus(subscription.status)}
-                label={tStatus(membershipStatusKey(subscription.status))}
+                {...toOpsStatus(coverageStatus)}
+                label={tStatus(membershipStatusKey(coverageStatus))}
               />
             </dd>
           </div>

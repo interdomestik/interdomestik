@@ -26,6 +26,7 @@ export default async function MemberCardPage({
   const hasTenant = !!(session.user as { tenantId?: string | null }).tenantId;
 
   const authorized = hasTenant ? admission.authorized.authority : null;
+  const now = new Date();
 
   const effective = authorized
     ? await withTenantAuthority(authorized, async tx => {
@@ -33,7 +34,7 @@ export default async function MemberCardPage({
           tx,
           readTenantAuthority(authorized).tenantId,
           [session.user.id],
-          new Date()
+          now
         );
         return resolved.get(session.user.id);
       })
@@ -48,7 +49,7 @@ export default async function MemberCardPage({
   } else if (effective?.source === 'subscription') {
     subscription = effective.subscription;
   }
-  const cardSubscription = toMemberCardSubscription(subscription);
+  const cardSubscription = toMemberCardSubscription(subscription, now);
 
   if (!cardSubscription) {
     redirect(`/${locale}/member/membership`);

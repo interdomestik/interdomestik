@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm';
 
 import { readSponsorOutlook, resolveEffectiveMembership } from '../sponsor-coverage';
 import {
-  getMembershipLifecycleBucket,
+  getMembershipAccessBucket,
   membershipLifecycleGrantsAccess,
 } from '../subscription/lifecycle-reporting';
 import type { SalePrincipal } from './sale-authority';
@@ -86,7 +86,7 @@ export async function buyerCoverageFailure(
   if (
     membership.source === 'subscription' &&
     membershipLifecycleGrantsAccess(
-      getMembershipLifecycleBucket({ subscription: membership.subscription, now })
+      getMembershipAccessBucket({ subscription: membership.subscription, now })
     )
   ) {
     return 'already_covered';
