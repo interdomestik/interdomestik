@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { withDisposableCleanup, withDisposableClient } from '../src/disposable-client';
 import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../src/release-sponsor-checkpoint';
+import { runSequentially } from './in-order';
 import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
@@ -18,6 +19,7 @@ const applicationRoles = [...apiRoles, sponsorRuntimeRole];
 const periodTable = 'public.membership_periods';
 const tablePrivileges = 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER';
 const columnPrivileges = 'SELECT, INSERT, UPDATE, REFERENCES';
+const compareRoleNames = (left: string, right: string) => left.localeCompare(right);
 
 async function expectNoEffectivePrivileges(db: ScratchClient, roles: readonly string[]) {
   const privileges = await db<{ role_name: string; table_grant: boolean; column_grant: boolean }[]>`
@@ -28,15 +30,17 @@ async function expectNoEffectivePrivileges(db: ScratchClient, roles: readonly st
   `;
   assert.deepEqual(
     [...privileges],
-    [...roles].sort().map(role_name => ({ role_name, table_grant: false, column_grant: false }))
+    [...roles]
+      .sort(compareRoleNames)
+      .map(role_name => ({ role_name, table_grant: false, column_grant: false }))
   );
 }
 
 async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string) {
   await migrateJournalBeforeNotificationDeliveries(db, migrations);
-  for (const [relation, column] of sponsorCheckpointGrants) {
+  await runSequentially(sponsorCheckpointGrants, async ([relation, column]) => {
     await db`grant update (${db(column)}) on public.${db(relation)} to ${db(sponsorRuntimeRole)}`;
-  }
+  });
   await migrateJournalThrough(db, migrations, '0118_wp09_import_assignment_capacity');
 
   // Model the default grants on the new relation without changing the predecessor journal's ACLs.
@@ -52,7 +56,7 @@ async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string) {
     `;
     assert.deepEqual(
       grants.map(row => row.role_name),
-      [...applicationRoles, carrier].sort()
+      [...applicationRoles, carrier].sort(compareRoleNames)
     );
     await db`revoke all on public.wp07_default_grants_witness from PUBLIC, authenticated`;
     const [inherited] = await db`
@@ -115,7 +119,7 @@ export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Prom
       const createdRoles: string[] = [];
       await withDisposableCleanup(
         async () => {
-          for (const role of applicationRoles) {
+          await runSequentially(applicationRoles, async role => {
             const [existing] =
               await maintenance`select 1 from pg_catalog.pg_roles where rolname = ${role}`;
             if (!existing) {
@@ -126,7 +130,7 @@ export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Prom
               }
               createdRoles.push(role);
             }
-          }
+          });
           await maintenance`create role ${maintenance(carrier)} nologin nosuperuser nobypassrls`;
           createdRoles.push(carrier);
           await maintenance`create role ${maintenance(runtimeRole)} login noinherit nosuperuser nobypassrls password ${maintenance.unsafe(quoteSqlLiteral(password))}`;
@@ -145,9 +149,9 @@ export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Prom
           });
         },
         async () => {
-          for (const role of createdRoles.reverse()) {
+          await runSequentially(createdRoles.reverse(), async role => {
             await maintenance`drop role ${maintenance(role)}`;
-          }
+          });
         },
         'WP-07 scratch migration proof and role cleanup both failed'
       );

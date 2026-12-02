@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 
+import { runSequentially } from './in-order';
+
 export type Subject = Readonly<{ tenant: string | null; member: string | null }>;
 type Period = Readonly<{
   id: string;
@@ -52,10 +54,11 @@ export async function seedSubjects(db: Connection) {
   await db`insert into public.tenants (id, name, legal_name, country_code)
     values (${home}, 'Home fixture', 'Home fixture', 'MK'),
            (${foreign}, 'Foreign fixture', 'Foreign fixture', 'XK')`;
-  for (const { tenant, member } of [first, second, other]) {
+  await runSequentially([first, second, other], async ({ tenant, member }) => {
+    const email = `${member}@example.test`;
     await db`insert into public."user" (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
-      values (${member}, ${tenant}, 'Fixture member', ${`${member}@example.test`}, false, 'member', now(), now())`;
-  }
+      values (${member}, ${tenant}, 'Fixture member', ${email}, false, 'member', now(), now())`;
+  });
   return { first, second, other };
 }
 
@@ -67,14 +70,13 @@ export async function provePeriodIntegrity(
 ) {
   const initial = period(first, '2026-02-01', '2026-02-02');
   const adjacent = period(first, '2026-02-02', '2026-02-03');
-  for (const row of [
+  const validPeriods = [
     initial,
     adjacent,
     period(second, initial.starts, initial.ends),
     period(other, initial.starts, initial.ends),
-  ]) {
-    await insertPeriod(db, row);
-  }
+  ];
+  await runSequentially(validPeriods, row => insertPeriod(db, row));
   const [positive] = await db`select count(*)::int as count from public.membership_periods`;
   assert.equal(positive.count, 4, 'one day, adjacency and distinct subjects are admitted');
   await expectPeriodRejection(
@@ -91,36 +93,34 @@ export async function provePeriodIntegrity(
     await db`select starts_on::text as starts from public.membership_periods where id = ${adjacent.id}`;
   assert.equal(retained.starts, adjacent.starts);
 
-  for (const [starts, ends] of [
+  const invalidWindows = [
     ['2026-03-02', '2026-03-02'],
     ['2026-03-03', '2026-03-02'],
     ['-infinity', '2026-03-02'],
     ['infinity', '2026-03-02'],
     ['2026-03-02', 'infinity'],
     ['2026-03-02', '-infinity'],
-  ]) {
-    await expectPeriodRejection(
-      insertPeriod(db, period(first, starts, ends)),
-      '23514',
-      windowCheck
-    );
-  }
+  ] as const;
+  await runSequentially(invalidWindows, ([starts, ends]) =>
+    expectPeriodRejection(insertPeriod(db, period(first, starts, ends)), '23514', windowCheck)
+  );
   const nonNull = period(first, '2026-03-02', '2026-03-03');
-  for (const [column, row] of [
+  const nullColumnCases = [
     ['id', { ...nonNull, id: null }],
     ['tenant_id', { ...nonNull, tenant: null }],
     ['member_user_id', { ...nonNull, member: null }],
     ['starts_on', { ...nonNull, starts: null }],
     ['ends_before', { ...nonNull, ends: null }],
-  ] as const) {
-    await expectPeriodRejection(
+  ] as const;
+  await runSequentially(nullColumnCases, ([column, row]) =>
+    expectPeriodRejection(
       db`insert into public.membership_periods (id, tenant_id, member_user_id, starts_on, ends_before)
         values (${row.id}, ${row.tenant}, ${row.member}, ${row.starts}, ${row.ends})`,
       '23502',
       undefined,
       column
-    );
-  }
+    )
+  );
   await expectPeriodRejection(
     insertPeriod(
       db,
