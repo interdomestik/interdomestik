@@ -128,6 +128,17 @@ describe('getMemberPortalMembership', () => {
     await expect(get()).rejects.toThrow('database unavailable');
   });
 
+  it('keeps the stored date visible and refuses new cases at the direct period end', async () => {
+    const currentPeriodEnd = new Date('2026-08-28T12:00:00.000Z');
+    h.find.mockResolvedValueOnce({ status: 'active', currentPeriodEnd });
+    await expect(get()).resolves.toEqual({
+      bucket: 'active',
+      currentPeriodEnd,
+      grantsNewCaseAccess: false,
+      coverageEnded: true,
+    });
+  });
+
   it.each([true, false])(
     'uses sponsor lifecycle and current term end (cancel=%s)',
     async cancelAtPeriodEnd => {

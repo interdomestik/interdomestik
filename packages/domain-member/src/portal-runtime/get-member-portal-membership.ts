@@ -4,6 +4,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
+  getMembershipAccessBucket,
   getMembershipLifecycleBucket,
   membershipLifecycleGrantsAccess,
   type MembershipLifecycleBucket,
@@ -16,6 +17,7 @@ export type MemberPortalMembership = {
   bucket: MembershipLifecycleBucket;
   currentPeriodEnd: Date | null;
   grantsNewCaseAccess: boolean;
+  coverageEnded?: true;
 };
 
 export async function getMemberPortalMembership(params: {
@@ -32,15 +34,15 @@ export async function getMemberPortalMembership(params: {
     const membership = memberships.get(memberId);
     const subscription = membership?.source === 'subscription' ? membership.subscription : null;
     const sponsor = membership?.source === 'sponsor' ? membership : null;
-    const bucket = getMembershipLifecycleBucket({
-      subscription: sponsor?.lifecycle ?? subscription,
-      now,
-    });
+    const lifecycle = { subscription: sponsor?.lifecycle ?? subscription, now };
+    const bucket = getMembershipLifecycleBucket(lifecycle);
+    const accessBucket = getMembershipAccessBucket(lifecycle);
 
     return {
       bucket,
       currentPeriodEnd: sponsor?.windowEnd ?? subscription?.currentPeriodEnd ?? null,
-      grantsNewCaseAccess: membershipLifecycleGrantsAccess(bucket),
+      grantsNewCaseAccess: membershipLifecycleGrantsAccess(accessBucket),
+      ...(bucket !== accessBucket ? { coverageEnded: true as const } : {}),
     };
   });
 }

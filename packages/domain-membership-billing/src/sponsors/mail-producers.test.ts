@@ -148,6 +148,9 @@ describe('daily end-offer plan', () => {
       false
     );
     expect(nonSponsorGrantsAccess(subscription({ status: 'canceled' }), day(31))).toBe(false);
+    const dated = subscription({ currentPeriodEnd: day(31) });
+    expect(nonSponsorGrantsAccess(dated, day(30))).toBe(true);
+    expect(nonSponsorGrantsAccess(dated, day(31))).toBe(false);
     expect(
       nonSponsorGrantsAccess(
         subscription({ status: 'past_due', gracePeriodEndsAt: day(32) }),

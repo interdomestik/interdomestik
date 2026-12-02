@@ -20,6 +20,8 @@ export type SubscriptionRecord = Omit<SubscriptionWithPlan, 'plan'> & {
   plan: MembershipWorkspacePlan | null;
   entityDisclosure: EntityDisclosureModel;
   sponsorCoverage?: SponsorCoverage;
+  /** Display status for an ended direct period whose billing lifecycle is still open. */
+  coverageStatus?: 'expired';
   /** A pending or future sponsored entry the member may leave before coverage starts. */
   sponsorLeaveEntryId?: string;
 };

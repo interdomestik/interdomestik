@@ -5,7 +5,7 @@ import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { effectiveCoverageMembers } from '@interdomestik/domain-membership-billing/sponsor-coverage';
 import {
-  getMembershipLifecycleBucket,
+  getMembershipAccessBucket,
   membershipLifecycleGrantsAccess,
 } from '@interdomestik/domain-membership-billing';
 import { forEachInOrder } from '@/lib/in-order';
@@ -46,7 +46,7 @@ export async function selectActiveSubscriptionMembers(args: {
             ({ membership }) =>
               membership.source === 'sponsor' ||
               membershipLifecycleGrantsAccess(
-                getMembershipLifecycleBucket({ subscription: membership.subscription, now })
+                getMembershipAccessBucket({ subscription: membership.subscription, now })
               )
           )
           .map(member => member.userId);

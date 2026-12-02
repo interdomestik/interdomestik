@@ -12,7 +12,10 @@ import {
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
 import { and, eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { withDisposableCleanup } from '../../../../packages/database/src/disposable-client';
 import { fixtureLegalAcceptance } from '../fixtures/legal-acceptance.fixture';
+import { cleanupBranchFixtureUsers } from './branch-overview-audit-cleanup.fixture';
+import { requireOfficeDatabase } from './office-mk-document.fixture';
 
 type FixtureUser = {
   id: string;
@@ -20,6 +23,9 @@ type FixtureUser = {
 };
 
 export type BranchOverviewScopeFixture = {
+  tenantId: string;
+  foreignTenantId: string;
+  deactivateForeignTenant: () => Promise<void>;
   tenantAdmin: FixtureUser;
   agent: FixtureUser & { name: string };
   branchManager: FixtureUser;
@@ -29,14 +35,17 @@ export type BranchOverviewScopeFixture = {
     sibling: { id: string; name: string };
     foreign: { id: string; name: string };
   };
+  profiles: Record<'own' | 'sibling' | 'foreign', { id: string }>;
   password: string;
   staffName: string;
 };
 
 export async function withBranchOverviewScopeFixture<T>(
   projectName: string,
+  origin: string,
   action: (fixture: BranchOverviewScopeFixture) => Promise<T>
 ): Promise<T> {
+  const setupUrl = requireOfficeDatabase(origin);
   const isMk = projectName.includes('mk');
   const seededManagerEmail = isMk
     ? E2E_USERS.MK_BRANCH_MANAGER.email
@@ -77,11 +86,19 @@ export async function withBranchOverviewScopeFixture<T>(
   };
   const staff = { id: `${prefix}-staff`, email: `${prefix}-staff@example.com` };
   const staffName = `${prefix} Staff`;
-  const members = [
-    { id: `${prefix}-member-a`, tenantId: targetTenantId, branchId: ownBranch.id },
-    { id: `${prefix}-member-b`, tenantId: targetTenantId, branchId: siblingBranch.id },
-    { id: `${prefix}-member-foreign`, tenantId: foreignTenantId, branchId: foreignBranch.id },
-  ].map(member => ({ ...member, email: `${member.id}@example.test` }));
+  const profiles = {
+    own: { id: `${prefix}-member-a`, tenantId: targetTenantId, branchId: ownBranch.id },
+    sibling: { id: `${prefix}-member-b`, tenantId: targetTenantId, branchId: siblingBranch.id },
+    foreign: {
+      id: `${prefix}-member-foreign`,
+      tenantId: foreignTenantId,
+      branchId: foreignBranch.id,
+    },
+  };
+  const members = Object.values(profiles).map(member => ({
+    ...member,
+    email: `${member.id}@example.test`,
+  }));
   const claimIds = [
     `${prefix}-claim-a`,
     `${prefix}-claim-b-1`,
@@ -97,7 +114,7 @@ export async function withBranchOverviewScopeFixture<T>(
   ];
   const allBranchIds = [ownBranch.id, siblingBranch.id, foreignBranch.id];
 
-  try {
+  const run = async () => {
     await db.insert(tenants).values({
       id: foreignTenantId,
       name: `${prefix} Foreign Tenant`,
@@ -245,21 +262,29 @@ export async function withBranchOverviewScopeFixture<T>(
     ]);
 
     return await action({
+      tenantId: targetTenantId,
+      foreignTenantId,
+      deactivateForeignTenant: async () => {
+        await db.update(tenants).set({ isActive: false }).where(eq(tenants.id, foreignTenantId));
+      },
       agent,
       branchManager,
       missingBranchManager,
       branches: { own: ownBranch, sibling: siblingBranch, foreign: foreignBranch },
+      profiles,
       password: E2E_PASSWORD,
       staffName,
       tenantAdmin,
     });
-  } finally {
+  };
+  const cleanup = async () => {
     await db.delete(claims).where(inArray(claims.id, claimIds));
     await db.delete(session).where(inArray(session.userId, authenticatedUserIds));
     await db.delete(account).where(inArray(account.userId, authenticatedUserIds));
     await fixtureLegalAcceptance('clean', members);
-    await db.delete(user).where(inArray(user.id, allUserIds));
+    await cleanupBranchFixtureUsers(setupUrl, allUserIds, [targetTenantId, foreignTenantId]);
     await db.delete(branches).where(inArray(branches.id, allBranchIds));
     await db.delete(tenants).where(eq(tenants.id, foreignTenantId));
-  }
+  };
+  return withDisposableCleanup(run, cleanup, 'Branch overview work and cleanup failed');
 }

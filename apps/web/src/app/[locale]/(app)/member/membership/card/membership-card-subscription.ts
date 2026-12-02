@@ -1,4 +1,8 @@
 import type { MembershipProof } from '@interdomestik/domain-membership-billing/membership-hierarchy';
+import {
+  getMembershipAccessBucket,
+  membershipLifecycleGrantsAccess,
+} from '@interdomestik/domain-membership-billing';
 
 export type MemberCardSubscription = MembershipProof;
 
@@ -17,6 +21,9 @@ export function toMemberCardSubscription(
   now = new Date()
 ): MemberCardSubscription | null {
   if (!subscription?.planId) return null;
+  if (!membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }))) {
+    return null;
+  }
 
   if (subscription.status === 'active') {
     return {
@@ -31,7 +38,7 @@ export function toMemberCardSubscription(
   if (subscription.status !== 'past_due') return null;
 
   const gracePeriodEndsAt = subscription.gracePeriodEndsAt ?? null;
-  if (!gracePeriodEndsAt || gracePeriodEndsAt.getTime() < now.getTime()) return null;
+  if (!gracePeriodEndsAt) return null;
 
   return {
     kind: 'membership_proof',
