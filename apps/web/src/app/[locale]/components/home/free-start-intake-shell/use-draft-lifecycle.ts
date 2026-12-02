@@ -79,7 +79,8 @@ export function useDraftLifecycle(args: DraftEditorArgs) {
     loadMore: () => commands.load(view.nextCursor),
     openSave: () => commands.openSave(),
     openManage: () => commands.openManage(),
-    onVerified: () => commands.onVerified(),
+    onVerified: (...args: Parameters<DraftLifecycleCommands['onVerified']>) =>
+      commands.onVerified(...args),
     saveChanges: () => commands.saveChanges(),
     resume: (id: string, options?: Parameters<DraftLifecycleCommands['resume']>[1]) => {
       // Deliberate cancellation, before resume can await a held row under the old token: the
