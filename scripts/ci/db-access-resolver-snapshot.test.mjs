@@ -28,6 +28,7 @@ const beforeNextUpgrade = 'c775e2db6c3fc083cdd605c7d2047ab25dcc9562';
 const beforeStorybookBump = '15d0a013ed5a17ddae2058d96408fabc33653d01';
 const beforeCrossSpawnFix = '1c076e11f9f5515b4f91f4bd58e59e61f79672ed';
 const beforeWsFix = 'b87f7d2c2945c6b83c2f434019d9279a6986e5a5';
+const beforeNodemailerUpdate = 'f24778833c5b38acbc1429e299e7b86a7f2b28eb';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
 const formerWsPair = new Map(
@@ -226,6 +227,18 @@ test('the pair before the ws fix and both mixed states are rejected by digest', 
       message: `incomplete: resolver snapshot digest mismatch ${rejected}`,
     });
   }
+});
+
+test('the lockfile before the Nodemailer update is rejected with the unchanged workspace', t => {
+  const before = new Map(
+    pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeNodemailerUpdate}:${file}`])])
+  );
+  assert.deepEqual(before.get('pnpm-workspace.yaml'), current.get('pnpm-workspace.yaml'));
+  assert.notDeepEqual(before.get('pnpm-lock.yaml'), current.get('pnpm-lock.yaml'));
+  const root = fixture(t, before);
+  assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
+    message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+  });
 });
 
 test('missing, symlinked, non-file and case-ambiguous metadata fail closed', t => {
