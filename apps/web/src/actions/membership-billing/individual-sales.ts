@@ -13,6 +13,7 @@ import {
   withdrawPlanVersionInputSchema,
 } from '@interdomestik/domain-membership-billing/payment-port';
 import { ROLES } from '@interdomestik/shared-auth';
+import { getTranslations } from 'next-intl/server';
 
 function saleFailure(code: string) {
   if (code === 'not_found') return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
@@ -67,6 +68,10 @@ export const recordSale = defineAction({
     const result = await sell(authority, input, session.user);
     if ('issues' in result) {
       return actionFailure('VALIDATION_ERROR', undefined, { issues: result.issues });
+    }
+    if (!result.ok && result.code === 'CLOSED') {
+      const t = await getTranslations('pricing');
+      return actionFailure(result.code, t('CLOSED'));
     }
     return result.ok ? result.sale : saleFailure(result.code);
   },

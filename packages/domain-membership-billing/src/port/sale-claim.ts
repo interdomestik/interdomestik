@@ -1,10 +1,11 @@
 import type { TenantTransaction } from '@interdomestik/database';
+import { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
 import { membershipSaleClaims, membershipSales } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { DrizzleQueryError, eq, sql } from 'drizzle-orm';
 
 import type { SalePrincipal } from './sale-authority';
-import { findScopedBuyer, type SaleBuyer } from './sale-buyers';
+import { findScopedBuyer, requestedBuyer, type SaleBuyer } from './sale-buyers';
 import type { SaleInput } from './sale-input';
 
 export class SaleInputRefusal extends Error {
@@ -25,6 +26,7 @@ export async function claimSale(
   operationKey: string,
   hash: ReturnType<typeof saleHash>
 ) {
+  await assertNewSalesOpen(tx, tenantId);
   try {
     // The native savepoint keeps an insert error out of the caller's postgres.js scope.
     return await tx.transaction(async claimTx => {
@@ -94,4 +96,31 @@ export async function replaySale(
     .from(membershipSales)
     .where(scope);
   return result?.matches ? saleResult(sale) : ({ ok: false, code: 'conflict' } as const);
+}
+
+class ClosedReplayRefusal extends Error {
+  constructor(readonly code: 'CLOSED' | 'conflict') {
+    super(code);
+  }
+}
+
+export async function replayClosedSale(
+  tx: TenantTransaction,
+  principal: SalePrincipal,
+  input: SaleInput
+) {
+  const hash = saleHash(input, requestedBuyer(input.buyer));
+  try {
+    return await tx.transaction(async replayTx => {
+      const result = await replaySale(replayTx, principal, input.operationKey, hash);
+      // A refused replay must release the buyer lock even in a caller-owned transaction.
+      if (!result.ok) {
+        throw new ClosedReplayRefusal(result.code === 'not_found' ? 'CLOSED' : result.code);
+      }
+      return result;
+    });
+  } catch (error) {
+    if (!(error instanceof ClosedReplayRefusal)) throw error;
+    return { ok: false, code: error.code } as const;
+  }
 }

@@ -23,7 +23,10 @@ import {
   scratchServerMissing,
   withExchangeRateFixture,
 } from '../../database/test/exchange-rates.fixture';
-import { seedSalePlan } from '../../database/test/exchange-rates-sale.fixture';
+import {
+  seedSalePlan,
+  setSalePilotSwitchFixture,
+} from '../../database/test/exchange-rates-sale.fixture';
 import type { SaleInput } from '../src/port/sale-input';
 import { quoteIdentifier } from '../../database/test/rls-test-connection';
 
@@ -163,6 +166,11 @@ test('upgrades 0104 through expand and contract on PostgreSQL 16', async t => {
       ok: false,
       code: 'conflict',
     });
+
+    await admin.unsafe(
+      `grant select, update (value) on tenant_settings to ${quoteIdentifier(runtimeRole)}`
+    );
+    await setSalePilotSwitchFixture(admin, tenantId, { enabled: true, revision: 1 });
 
     const { getSaleOffer, recordExchangeRate, recordSale, recordRateVerification } =
       await import('../src/payment-port');
