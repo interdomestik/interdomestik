@@ -71,4 +71,3 @@ export * from './sponsor-contract-year-seats';
 export * from './sponsor-exit-events';
 export * from './membership-import-notices';
 export * from './membership-periods';
-export * from './membership-prior-paid-list-revisions';
