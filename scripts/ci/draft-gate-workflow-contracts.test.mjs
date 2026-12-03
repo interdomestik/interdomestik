@@ -123,14 +123,8 @@ test('pilot and optional deterministic backstops honor the shared full-lane deci
   );
 });
 
-test('PR finalizer stays required as a permissionless compatibility context', () => {
-  const workflow = readWorkflow('pr-finalizer.yml');
-  const job = workflow.jobs['pr-finalizer'];
-  const compatibility = findStep(job, 'Publish required compatibility context');
-
-  assert.equal(job.name, 'pr-finalizer');
-  assert.deepEqual(job.permissions, {});
-  assert.ok(compatibility);
-  assert.match(compatibility.run, /delivery-gate is the authoritative PR decision/u);
-  assert.ok(job.steps.every(step => !step.uses));
+test('retired compatibility workflow cannot publish a required context', () => {
+  const retired = new URL('../../.github/workflows/pr-finalizer.yml', import.meta.url);
+  assert.equal(fs.existsSync(retired), false);
+  assert.ok(readWorkflow('pr-delivery-gate.yml').jobs['delivery-gate']);
 });

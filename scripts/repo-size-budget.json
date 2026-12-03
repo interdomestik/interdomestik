@@ -634,7 +634,6 @@
       "id": "ci-deduplication",
       "mode": "bounded",
       "writerPaths": [
-        ".github/workflows/pr-finalizer.yml",
         "scripts/ci/e2e-lane-runner-contracts.test.mjs",
         "scripts/ci/github-governance-contracts.test.mjs",
         "scripts/ci/pr-finalizer-stale-head.test.mjs",
@@ -656,7 +655,6 @@
         "source/scripts": 12097
       },
       "maxPathBytesDelta": {
-        ".github/workflows/pr-finalizer.yml": 1751,
         "scripts/ci/e2e-lane-runner-contracts.test.mjs": 1100,
         "scripts/ci/github-governance-contracts.test.mjs": 150,
         "scripts/ci/pr-finalizer-stale-head.test.mjs": 7029,

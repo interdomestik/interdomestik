@@ -12,9 +12,8 @@ Require these exact check names:
 4. `pnpm-audit`
 5. `gitleaks`
 6. `pilot-gate`
-7. `pr-finalizer`
-8. `commitlint`
-9. `delivery-gate`
+7. `commitlint`
+8. `delivery-gate`
 
 `delivery-gate` is the additive terminal tuple with GitHub Actions `app_id` `15368`. Activation is
 add-only: preserve every existing check tuple and protection flag, then append this tuple only after

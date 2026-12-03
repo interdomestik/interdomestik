@@ -21,8 +21,8 @@ const REQUIRED_CHECKS = [
   'pnpm-audit',
   'gitleaks',
   'pilot-gate',
-  'pr-finalizer',
   'commitlint',
+  'delivery-gate',
 ];
 
 function read(relativePath) {
@@ -194,7 +194,7 @@ test('repo workflows still materialize documented required check names', () => {
   const pilotGate = readWorkflow('.github/workflows/pilot-gate.yml');
   const security = readWorkflow('.github/workflows/security.yml');
   const secretScan = readWorkflow('.github/workflows/secret-scan.yml');
-  const finalizer = readWorkflow('.github/workflows/pr-finalizer.yml');
+  const delivery = readWorkflow('.github/workflows/pr-delivery-gate.yml');
   const commitlint = readWorkflow('.github/workflows/commitlint.yml');
 
   for (const jobName of ['validation-surface', 'audit', 'static', 'unit', 'e2e-gate']) {
@@ -204,6 +204,7 @@ test('repo workflows still materialize documented required check names', () => {
   assert.ok(pilotGate.jobs['pilot-gate']);
   assert.ok(security.jobs['pnpm-audit']);
   assert.ok(secretScan.jobs.gitleaks);
-  assert.ok(finalizer.jobs['pr-finalizer']);
+  assert.ok(delivery.jobs['delivery-gate']);
+  assert.equal(fs.existsSync(path.join(rootDir, '.github/workflows/pr-finalizer.yml')), false);
   assert.ok(commitlint.jobs.commitlint);
 });
