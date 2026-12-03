@@ -8,7 +8,6 @@ import { B, H, T, contract, check, snapshot } from './pr-delivery-fixtures.mjs';
 
 function reportSnapshot() {
   const value = snapshot();
-  value.checks.push(check('pr-finalizer', 15368));
   value.checks.push(check('delivery-gate', 15368));
   return value;
 }
@@ -100,32 +99,35 @@ test('report collection refuses PR head drift during its reads', async () => {
   );
 });
 
-test('strict governance keeps the compatibility context separate and required', () => {
+test('strict governance requires delivery-gate and ignores the retired compatibility result', () => {
   const ready = reportSnapshot();
-  assert.equal(governanceReport(contract, ready).failures.length, 0);
+  ready.checks.push({ ...check('pr-finalizer', 15368), conclusion: 'failure' });
+  const report = governanceReport(contract, ready);
+  assert.equal(report.failures.length, 0);
+  assert.equal(report.rows.has('pr-finalizer'), false);
   for (const [label, mutate, pattern] of [
     [
       'missing',
       value =>
         value.checks.splice(
-          value.checks.findIndex(item => item.context === 'pr-finalizer'),
+          value.checks.findIndex(item => item.context === 'delivery-gate'),
           1
         ),
-      /missing check pr-finalizer/u,
+      /missing check delivery-gate/u,
     ],
     [
       'pending',
       value => {
-        value.checks.find(item => item.context === 'pr-finalizer').status = 'in_progress';
+        value.checks.find(item => item.context === 'delivery-gate').status = 'in_progress';
       },
-      /pending check pr-finalizer/u,
+      /pending check delivery-gate/u,
     ],
     [
       'failed',
       value => {
-        value.checks.find(item => item.context === 'pr-finalizer').conclusion = 'failure';
+        value.checks.find(item => item.context === 'delivery-gate').conclusion = 'failure';
       },
-      /pr-finalizer conclusion failure/u,
+      /delivery-gate conclusion failure/u,
     ],
   ]) {
     const value = reportSnapshot();

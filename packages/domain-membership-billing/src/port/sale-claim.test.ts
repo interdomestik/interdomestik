@@ -1,4 +1,5 @@
 import type { TenantTransaction } from '@interdomestik/database';
+import { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
@@ -9,6 +10,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordSale, recordSaleInTx } from './record-sale';
 import { claimSale, SaleInputRefusal } from './sale-claim';
 
+vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/database/pilot-switch')>()),
+  assertNewSalesOpen: vi.fn(),
+}));
 vi.mock('@interdomestik/database/tenant-authority', () => ({ readTenantAuthority: vi.fn() }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: vi.fn(),
@@ -116,4 +121,25 @@ describe('sale command database refusal', () => {
       ]);
     }
   );
+
+  it('propagates a switch database error without claiming or replaying a sale', async () => {
+    const dbError = new Error('Synthetic settings read failure');
+    vi.mocked(assertNewSalesOpen).mockRejectedValueOnce(dbError);
+    const { tx, transaction, execute } = claimTransaction(dbError);
+    const authority = mintTestTenantAuthority(actor.tenantId);
+    vi.mocked(withTenantAuthority).mockImplementationOnce(async (_authority, run) => run(tx));
+
+    await expect(recordSale(authority, input, actor)).rejects.toBe(dbError);
+    expect(assertNewSalesOpen).toHaveBeenCalledExactlyOnceWith(tx, actor.tenantId);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(tx.select).toHaveBeenCalledTimes(1);
+    const dialect = new PgDialect();
+    expect(execute.mock.calls.map(([query]) => dialect.sqlToQuery(query).sql)).toEqual([
+      expect.stringContaining("current_setting('transaction_isolation')"),
+      'savepoint wp07_sale',
+      'set constraints public.membership_claims_require_sale deferred',
+      'rollback to savepoint wp07_sale',
+      'release savepoint wp07_sale',
+    ]);
+  });
 });

@@ -57,9 +57,7 @@ export function validateDeliveryContract(contract) {
   )
     gateFail('delivery contract mismatch');
   uniqueContexts(contract.finalizerLeafPrerequisites, 'finalizer prerequisites');
-  uniqueContexts(contract.compatibilityRequiredContexts, 'compatibility contexts', [
-    { context: 'pr-finalizer', appId: 15368 },
-  ]);
+  uniqueContexts(contract.compatibilityRequiredContexts, 'compatibility contexts', []);
   uniqueContexts(contract.providerRequiredContexts, 'provider contexts');
   uniqueContexts(contract.deliveryPrerequisites, 'delivery prerequisites');
   for (const item of contract.deliveryPrerequisites) {
