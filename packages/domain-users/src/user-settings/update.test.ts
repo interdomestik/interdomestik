@@ -6,15 +6,17 @@ import { notificationPreferencesSchema } from './types';
 import { updateNotificationPreferencesCore } from './update';
 
 // Mock dependencies
-const { limit, lookupWhere, values, set, updateWhere } = vi.hoisted(() => {
+const { limit, lookupWhere, values, set, updateWhere, returning } = vi.hoisted(() => {
   const limit = vi.fn((): { id: string }[] => []);
-  const updateWhere = vi.fn();
+  const returning = vi.fn();
+  const updateWhere = vi.fn(() => ({ returning }));
   return {
     limit,
     lookupWhere: vi.fn(() => ({ limit })),
     values: vi.fn(),
     set: vi.fn((_payload: unknown) => ({ where: updateWhere })),
     updateWhere,
+    returning,
   };
 });
 
@@ -84,6 +86,7 @@ describe('updateNotificationPreferencesCore', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    returning.mockResolvedValue([{ id: 'existing-id' }]);
   });
 
   afterEach(() => {
@@ -212,12 +215,29 @@ describe('updateNotificationPreferencesCore', () => {
     expect(result.success).toBe(true);
   });
 
+  it('returns a typed failure if the scoped preferences row disappears', async () => {
+    limit.mockReturnValueOnce([{ id: 'existing-id' }]);
+    returning.mockResolvedValueOnce([]);
+    const result = await updateNotificationPreferencesCore({
+      session: mockSession,
+      authority,
+      preferences: validPreferences,
+    });
+    expect(result).toEqual({ success: false, error: 'Failed to save preferences' });
+    expect(values).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       operation: 'insert',
       rows: [],
       write: values,
-      insertFields: { id: 'test-id', createdAt: expect.any(Date) },
+      insertFields: {
+        id: 'test-id',
+        createdAt: expect.any(Date),
+        tenantId: 'authority-tenant',
+        userId: 'user-1',
+      },
     },
     { operation: 'update', rows: [{ id: 'existing-id' }], write: set, insertFields: {} },
   ])(
@@ -267,8 +287,6 @@ describe('updateNotificationPreferencesCore', () => {
       expect(write).toHaveBeenCalledWith({
         ...validPreferences,
         ...insertFields,
-        tenantId: 'authority-tenant',
-        userId: 'user-1',
         updatedAt: expect.any(Date),
       });
     }

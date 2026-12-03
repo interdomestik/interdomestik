@@ -30,12 +30,15 @@ export async function withScratchDatabase<T>(
   work: (client: ScratchClient, maintenance: ScratchClient, scratchUrl: URL) => Promise<T>,
   {
     adminUrl = process.env.DATABASE_URL ?? '',
+    beforeCreate,
     loopbackOnly,
     maxConnections,
     owner,
     requirePg16,
   }: {
     adminUrl?: string;
+    /** Read-only preflight on the guarded maintenance connection. */
+    beforeCreate?: (maintenance: ScratchClient) => Promise<void>;
     loopbackOnly?: boolean;
     maxConnections?: number;
     owner?: string;
@@ -55,6 +58,7 @@ export async function withScratchDatabase<T>(
     }
     const scratchUrl = new URL(adminUrl);
     scratchUrl.pathname = `/${name}`;
+    if (beforeCreate) await beforeCreate(admin);
     return withCreatedScratchDatabase(
       admin,
       name,

@@ -7,6 +7,7 @@ import {
   type InputGuard,
 } from './safe-action.guard';
 import { checkControlFlow } from './safe-action.recheck';
+import { requestMediaType } from './safe-route.origins';
 import type { RouteContext } from './safe-route';
 
 function paramsPromise(value: unknown): value is Promise<unknown> {
@@ -100,8 +101,7 @@ export async function readBody(
   hasSchema: boolean,
   maxBodyBytes: number
 ): Promise<{ body: unknown } | { failure: ActionFailure }> {
-  const contentType = request.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
-  if (hasSchema && contentType !== 'application/json') {
+  if (hasSchema && requestMediaType(request.headers.get('Content-Type')) !== 'application/json') {
     return { failure: actionFailure('VALIDATION_ERROR') };
   }
   let bytes: Buffer | null;

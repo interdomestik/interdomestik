@@ -70,15 +70,13 @@ export async function updateNotificationPreferencesCore(params: {
     );
 
     if (existing) {
-      await withTenantAuthority(
+      const updated = await withTenantAuthority(
         authority,
         async tx =>
           await tx
             .update(userNotificationPreferences)
             .set({
               ...preferences,
-              tenantId,
-              userId,
               updatedAt: new Date(),
             })
             .where(
@@ -88,7 +86,9 @@ export async function updateNotificationPreferencesCore(params: {
                 eq(userNotificationPreferences.userId, userId)
               )
             )
+            .returning({ id: userNotificationPreferences.id })
       );
+      if (updated.length !== 1) return { success: false, error: 'Failed to save preferences' };
     } else {
       // db-access-guard: tenant-scoped -- reason: tenant and user IDs come from the validated authority
       await withTenantAuthority(

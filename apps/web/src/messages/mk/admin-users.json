@@ -93,6 +93,7 @@
       },
       "message_alert": "Нова порака ({count})",
       "tenant_classification_pending": "Класификацијата на субјектот е во тек",
+      "assign_agent_for": "Доделен агент за {name}",
       "select_agent": "Избери агент",
       "unassigned": "Недоделени",
       "no_users": "Нема пронајдени корисници",

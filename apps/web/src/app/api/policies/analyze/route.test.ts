@@ -1,4 +1,9 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import {
+  MULTIPART,
+  sameOriginWriteHeaders,
+  testWriteRefusals,
+} from '@/test/session-write.test-support';
 import { type NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -53,6 +58,13 @@ vi.mock('@interdomestik/database', () => ({
 }));
 
 describe('POST /api/policies/analyze', () => {
+  testWriteRefusals({
+    route: '/api/policies/analyze',
+    contentType: MULTIPART,
+    handle: async request => (await import('./route')).POST(request),
+    effects: [hoisted.getSession, hoisted.enforceRateLimit, hoisted.withTenantContext],
+  });
+
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -93,7 +105,10 @@ describe('POST /api/policies/analyze', () => {
     refuseAcceptance();
     const { POST } = await import('./route');
     const response = await POST(
-      new Request('http://localhost/api/policies/analyze', { method: 'POST' })
+      new Request('http://localhost/api/policies/analyze', {
+        method: 'POST',
+        headers: sameOriginWriteHeaders(MULTIPART),
+      })
     );
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: 'acceptance_required' });
@@ -108,7 +123,7 @@ describe('POST /api/policies/analyze', () => {
 
     const { POST } = await import('./route');
     const req = {
-      headers: new Headers(),
+      headers: sameOriginWriteHeaders(MULTIPART),
       formData: async () => new FormData(),
     };
     const res = await POST(req as unknown as NextRequest);
@@ -129,7 +144,7 @@ describe('POST /api/policies/analyze', () => {
     } as FormData;
 
     const req = {
-      headers: new Headers(),
+      headers: sameOriginWriteHeaders(MULTIPART),
       formData: async () => formData,
     };
 
@@ -165,7 +180,7 @@ describe('POST /api/policies/analyze', () => {
 
     const { POST } = await import('./route');
     const res = await POST({
-      headers: new Headers(),
+      headers: sameOriginWriteHeaders(MULTIPART),
       formData: async () => new FormData(),
     } as unknown as NextRequest);
 

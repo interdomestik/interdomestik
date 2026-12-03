@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 import {
-  readMigrationCorpusState,
-  verifyCanonicalMigrationCorpus,
-} from '../src/migration-corpus-capability';
+  assertMigrationPhysicalLines,
+  frozenMigrationModules,
+} from './migration-frozen-corpus.support';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
 // prettier-ignore
@@ -21,9 +21,12 @@ const TESTS = [
   'migration-corpus-faults.test.ts',
   'migration-corpus-boundary.test.ts',
   'migration-corpus.support.ts',
+  'migration-frozen-corpus.support.ts',
 ] as const;
 
 test('capability reflection, copies and forgeries reveal no state or authority', async () => {
+  const { corpus } = await frozenMigrationModules();
+  const { readMigrationCorpusState, verifyCanonicalMigrationCorpus } = corpus;
   const result = await verifyCanonicalMigrationCorpus();
   assert.equal(result.ok, true);
   if (!result.ok) return;
@@ -88,6 +91,12 @@ test('imports and syntax preserve the exact no-runtime boundary', async () => {
         }
       }
       if (
+        ts.isBindingElement(node) &&
+        (node.propertyName ?? node.name).getText(source) === 'readMigrationCorpusState'
+      ) {
+        unwrapConsumers.push(path);
+      }
+      if (
         production &&
         ts.isPropertyAccessExpression(node) &&
         ts.isIdentifier(node.expression) &&
@@ -111,12 +120,11 @@ test('imports and syntax preserve the exact no-runtime boundary', async () => {
 test('index exports and physical line ceilings stay closed', async () => {
   const index = await readFile(join(PACKAGE_ROOT, 'src', 'index.ts'), 'utf8');
   assert.equal(index.includes('migration-corpus'), false);
-  const ceilings = [125, 125, 80, 125, 145, 149, 149, 125, 125, 135, 145, 149, 149, 130, 149];
+  const ceilings = [125, 125, 80, 125, 145, 149, 149, 125, 125, 135, 145, 149, 149, 130, 149, 149];
   const files = [...PRODUCTION, ...TESTS];
   for (let index = 0; index < files.length; index += 1) {
-    const folder = index < PRODUCTION.length ? 'src' : 'test';
-    const lines =
-      (await readFile(join(PACKAGE_ROOT, folder, files[index]), 'utf8')).split('\n').length - 1;
-    assert.ok(lines <= ceilings[index], `${files[index]}: ${lines} > ${ceilings[index]}`);
+    const relative = `${index < PRODUCTION.length ? 'src' : 'test'}/${files[index]}`;
+    const bytes = await readFile(join(PACKAGE_ROOT, relative));
+    assertMigrationPhysicalLines(relative, bytes, ceilings[index]);
   }
 });

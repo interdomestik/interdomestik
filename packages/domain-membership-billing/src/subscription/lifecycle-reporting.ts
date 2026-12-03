@@ -18,6 +18,7 @@ export type MembershipLifecycleInput =
       status?: string | null;
       cancelAtPeriodEnd?: boolean | null;
       gracePeriodEndsAt?: Date | null;
+      currentPeriodEnd?: Date | null;
     }
   | null
   | undefined;
@@ -46,6 +47,22 @@ export function getMembershipLifecycleBucket(args: {
   if (!args.subscription) return 'none';
 
   return deriveMembershipStatus(args.subscription, args.now ?? new Date());
+}
+
+export function getMembershipAccessBucket(args: {
+  subscription: MembershipLifecycleInput;
+  now: Date;
+}): MembershipLifecycleBucket {
+  const { subscription, now } = args;
+  if (
+    (subscription?.status === 'active' || subscription?.status === 'trialing') &&
+    subscription.currentPeriodEnd
+  ) {
+    return subscription.currentPeriodEnd.getTime() > now.getTime()
+      ? getMembershipLifecycleBucket(args)
+      : 'canceled';
+  }
+  return getMembershipLifecycleBucket(args);
 }
 
 export function deriveMembershipStatus(
@@ -112,7 +129,7 @@ export function createEmptyMembershipLifecycleCounts(): MembershipLifecycleCount
 /** Pure lifecycle-input summary; tenant membership totals must use the coverage set below. */
 export function summarizeMembershipLifecycle(
   rows: MembershipLifecycleInput[],
-  now?: Date
+  now = new Date()
 ): MembershipLifecycleCounts {
   const counts = createEmptyMembershipLifecycleCounts();
 
@@ -129,7 +146,7 @@ export function summarizeMembershipLifecycle(
     else if (bucket === 'canceled') counts.canceled += 1;
     else counts.none += 1;
 
-    if (membershipLifecycleGrantsAccess(bucket)) {
+    if (membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }))) {
       counts.accessActive += 1;
     }
   }

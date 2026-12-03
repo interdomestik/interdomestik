@@ -1,6 +1,8 @@
 import { ApiErrorCode } from '@/core-contracts';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
+import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { NextResponse } from 'next/server';
 import { analyzePolicyCore } from './_core';
 import {
@@ -10,7 +12,7 @@ import {
   uploadPolicyFileService,
 } from './_services';
 
-export const POST = withMemberAcceptance(async (authorized, req) => {
+async function analyzePolicy(authorized: AuthorizedSession, req: Request) {
   try {
     const headersList = req.headers;
     const limit = await enforceRateLimit({
@@ -68,4 +70,8 @@ export const POST = withMemberAcceptance(async (authorized, req) => {
     console.error('Handler Error:', error);
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }
+}
+
+export const POST = withMemberAcceptance(analyzePolicy, {
+  preflight: request => guardSessionWrite(request, '/api/policies/analyze', 'multipart/form-data'),
 });

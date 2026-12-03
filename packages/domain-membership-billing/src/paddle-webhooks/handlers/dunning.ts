@@ -150,25 +150,42 @@ async function persistPastDueSubscription(args: {
   values: PastDueValues;
 }) {
   const { tenantId } = readTenantAuthority(args.authority);
-  if (
-    args.values.tenantId !== tenantId ||
-    (args.existingSub && args.existingSub.tenantId !== tenantId)
-  ) {
-    throw new Error(
-      `Paddle subscription ${args.subscriptionId} past_due tenant conflict: authority=${tenantId} values=${args.values.tenantId} existing=${args.existingSub?.tenantId ?? 'none'}`
+  const { tenantId: stateTenant, userId: stateOwner, ...updates } = args.values;
+  if (stateTenant !== tenantId || (args.existingSub && args.existingSub.tenantId !== tenantId)) {
+    throw new RetryablePaddleWebhookError(
+      `Paddle subscription ${args.subscriptionId} past_due tenant conflict: authority=${tenantId} values=${stateTenant} existing=${args.existingSub?.tenantId ?? 'none'}`
     );
   }
-  if (args.existingSub) {
-    const existingSubId = args.existingSub.id;
-    // db-access-guard: tenant-scoped -- reason: tenantId from canonical user/subscription context constrains dunning update
-    await withTenantAuthority(
+  if (stateOwner !== args.userId) {
+    throw new RetryablePaddleWebhookError(
+      `Paddle subscription ${args.subscriptionId} past_due owner conflict`
+    );
+  }
+  const updateExisting = async (id: string) => {
+    // db-access-guard: tenant-scoped -- reason: the resolved Paddle owner and tenant constrain the dunning update.
+    const updated = await withTenantAuthority(
       args.authority,
       async tx =>
         await tx
           .update(subscriptions)
-          .set({ ...args.values, provider: 'paddle' })
-          .where(and(eq(subscriptions.id, existingSubId), eq(subscriptions.tenantId, tenantId)))
+          .set({ ...updates, provider: 'paddle' })
+          .where(
+            and(
+              eq(subscriptions.id, id),
+              eq(subscriptions.tenantId, tenantId),
+              eq(subscriptions.userId, args.userId)
+            )
+          )
+          .returning({ id: subscriptions.id })
     );
+    if (updated.length !== 1) {
+      throw new RetryablePaddleWebhookError(
+        `Paddle subscription ${args.subscriptionId} dunning update requires one row for the resolved owner`
+      );
+    }
+  };
+  if (args.existingSub) {
+    await updateExisting(args.existingSub.id);
     return;
   }
 
@@ -196,17 +213,7 @@ async function persistPastDueSubscription(args: {
       throw error;
     }
 
-    // db-access-guard: tenant-scoped -- reason: tenantId from validated function parameter at current DB boundary
-    await withTenantAuthority(
-      args.authority,
-      async tx =>
-        await tx
-          .update(subscriptions)
-          .set({ ...args.values, provider: 'paddle' })
-          .where(
-            and(eq(subscriptions.id, racedSubscription.id), eq(subscriptions.tenantId, tenantId))
-          )
-    );
+    await updateExisting(racedSubscription.id);
   }
 }
 

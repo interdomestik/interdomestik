@@ -5,6 +5,8 @@
  * Uses API-only approach without direct DB connections from test process.
  */
 import { expect, test } from '../e2e-mac/closed-services.fixture';
+import { getProjectUrlInfo } from './fixtures/auth.project';
+import { sessionWriteHeaders } from './fixtures/session-write-headers';
 
 // Use hardcoded document IDs from seed (ks-workflow-pack.ts lines 263, 277)
 const SEEDED_KS_DOC_IDS = ['doc-ks-1', 'doc-ks-2'];
@@ -17,6 +19,7 @@ test.describe('Share Pack API', () => {
     const docIds = isMk ? SEEDED_MK_DOC_IDS : SEEDED_KS_DOC_IDS;
 
     const createRes = await adminPage.request.post('/api/share-pack', {
+      headers: sessionWriteHeaders(getProjectUrlInfo(testInfo).origin),
       data: { documentIds: docIds },
     });
 
@@ -43,15 +46,17 @@ test.describe('Share Pack API', () => {
     expect(invalidTokenRes.status()).toBe(404);
   });
 
-  test('should fail with invalid documentIds', async ({ adminPage }) => {
+  test('should fail with invalid documentIds', async ({ adminPage }, testInfo) => {
     const res = await adminPage.request.post('/api/share-pack', {
+      headers: sessionWriteHeaders(getProjectUrlInfo(testInfo).origin),
       data: { documentIds: [] },
     });
     expect(res.status()).toBe(400);
   });
 
-  test('should fail with non-existent documentIds', async ({ adminPage }) => {
+  test('should fail with non-existent documentIds', async ({ adminPage }, testInfo) => {
     const res = await adminPage.request.post('/api/share-pack', {
+      headers: sessionWriteHeaders(getProjectUrlInfo(testInfo).origin),
       data: { documentIds: ['non-existent-doc-id-1', 'non-existent-doc-id-2'] },
     });
     // Should return 403 (forbidden) since the docs don't belong to tenant

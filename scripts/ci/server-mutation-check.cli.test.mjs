@@ -79,6 +79,21 @@ test('head baseline: missing, unparseable or valid-but-empty exits 2', t => {
   }
 });
 
+test('the working-tree baseline refuses an outside parent even when the file is missing', t => {
+  const { repo, baseSha } = scenario(t, BASE_FILES, BASE_FILES);
+  const baselineDir = path.join(repo, path.dirname(BASELINE));
+  fs.mkdirSync(path.dirname(baselineDir));
+
+  const missing = runCli(repo, ['--base', baseSha]);
+  assert.equal(missing.code, 2);
+  assert.deepEqual(missing.report.errors, ['head baseline is missing or empty']);
+
+  fs.symlinkSync(tempDir(t, 'smc-outside-'), baselineDir, 'dir');
+  const outside = runCli(repo, ['--base', baseSha]);
+  assert.equal(outside.code, 2);
+  assert.deepEqual(outside.report.errors, ['Scan path resolves outside the repository']);
+});
+
 test('base baseline: valid-but-empty, or missing a check its own scanner ran, exits 2', t => {
   const empty = json({ version: 1, takenAt: 'x', checks: {}, exceptions: [] });
   const emptyBase = scenario(t, tree(null, { [BASELINE]: empty }), tree(cleanBaseline()));

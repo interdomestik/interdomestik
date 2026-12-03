@@ -3,6 +3,7 @@ import {
   listFreeStartDrafts,
   resumeFreeStartDraft,
 } from '@/actions/free-start-drafts';
+import type { DraftQueueContext } from './account-draft-write-queue';
 import { ownsWrite } from './draft-lifecycle-admission';
 import type { DraftEditor, DraftEditorToken } from './draft-lifecycle-editor';
 import { DraftOperations, failDraft, type DraftOperation } from './draft-lifecycle-operations';
@@ -170,13 +171,11 @@ export class DraftLifecycleCommands {
       return this.load(null, false, op);
     });
   }
-  async onVerified() {
-    const op = this.ops.begin();
-    // A superseded verification never completed its intent, so it rejects instead of succeeding.
-    if ((await this.ops.discover(op, true)) !== true || !this.ops.live(op))
-      throw new Error('secure_save_intent_failed');
-    if (this.editor.view.intent === 'manage') await this.load(null, true, op);
-    else await this.store(true);
+  onVerified(proof?: DraftQueueContext, ownsIntent?: () => boolean) {
+    return this.ops.verify(proof, ownsIntent, async op => {
+      if (this.editor.view.intent === 'manage') await this.load(null, true, op);
+      else await this.store(true);
+    });
   }
   async saveChanges() {
     return this.store();

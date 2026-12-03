@@ -180,12 +180,15 @@ export async function runAdmittedAction<T>(
 export function withMemberAcceptance<Args extends unknown[]>(
   handler: (authorized: AuthorizedSession, request: Request, ...args: Args) => Promise<Response>,
   options?: {
+    preflight?: (request: Request) => Response | null;
     rateLimit?: Omit<Parameters<typeof enforceRateLimit>[0], 'headers'>;
     authenticationRefusal?: () => Response;
     onError?: (error: unknown) => Response;
   }
 ) {
   return async (request: Request, ...args: Args) => {
+    const refused = options?.preflight?.(request);
+    if (refused) return refused;
     try {
       if (options?.rateLimit) {
         const limited = await enforceRateLimit({ ...options.rateLimit, headers: request.headers });

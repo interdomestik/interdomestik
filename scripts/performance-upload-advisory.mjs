@@ -75,9 +75,15 @@ async function timedUploadAttempt(config) {
   const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
   const started = performance.now();
   try {
-    const response = await fetch(new URL('/api/uploads', config.targetUrl), {
+    const url = new URL('/api/uploads', config.targetUrl);
+    const response = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', cookie: config.sessionCookie },
+      headers: {
+        'content-type': 'application/json',
+        cookie: config.sessionCookie,
+        Origin: url.origin,
+        'Sec-Fetch-Site': 'same-origin',
+      },
       body: JSON.stringify(uploadBody),
       signal: controller.signal,
     });

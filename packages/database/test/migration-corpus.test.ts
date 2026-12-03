@@ -6,12 +6,12 @@ import test from 'node:test';
 
 import type { CorpusFsOps } from '../src/migration-corpus-contracts';
 import { CorpusFault } from '../src/migration-corpus-contracts';
-import { verifyCanonicalMigrationCorpus } from '../src/migration-corpus-capability';
 import { withCorpusDirectories } from '../src/migration-corpus-directories';
 import { readCorpusFile } from '../src/migration-corpus-files';
 import { NODE_FS_OPS } from '../src/migration-corpus-node-fs';
 import { verifyMigrationCorpusRoot } from '../src/migration-corpus-validator';
 import { makeTempCorpus } from './migration-corpus.support';
+import { frozenMigrationModules } from './migration-frozen-corpus.support';
 
 const SUMMARY = Object.freeze({
   contract_version: 'canonical_migration_corpus_v1',
@@ -22,7 +22,8 @@ const SUMMARY = Object.freeze({
 });
 
 test('verifies the canonical corpus and returns only the frozen summary', async () => {
-  const result = await verifyCanonicalMigrationCorpus();
+  const { corpus } = await frozenMigrationModules();
+  const result = await corpus.verifyCanonicalMigrationCorpus();
   assert.equal(result.ok, true);
   assert.ok(Object.isFrozen(result));
   if (!result.ok) return;
@@ -33,12 +34,13 @@ test('verifies the canonical corpus and returns only the frozen summary', async 
 });
 
 test('canonical resolution is independent of cwd and calls are distinct', async () => {
+  const { corpus } = await frozenMigrationModules();
   const original = process.cwd();
   const temp = await realpath(await mkdtemp(join(tmpdir(), 'ida-corpus-cwd-')));
   try {
     process.chdir(temp);
-    const first = await verifyCanonicalMigrationCorpus();
-    const second = await verifyCanonicalMigrationCorpus();
+    const first = await corpus.verifyCanonicalMigrationCorpus();
+    const second = await corpus.verifyCanonicalMigrationCorpus();
     assert.equal(first.ok, true);
     assert.equal(second.ok, true);
     if (!first.ok || !second.ok) return;

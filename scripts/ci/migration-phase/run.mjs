@@ -6,6 +6,10 @@ import {
   readReleaseJournal,
   runReleaseMigrations,
 } from '../../../packages/database/src/release-migrations.ts';
+import {
+  assertKnownRuntimeGrantsPins,
+  unregisteredRuntimeGrantsBoundary,
+} from '../../../packages/database/src/release-runtime-grants-migrations.ts';
 import safeCodes from './safe-codes.json' with { type: 'json' };
 import { reserveAttempt } from './attempt.mjs';
 import { verifyDeployment } from './deployment.mjs';
@@ -27,7 +31,26 @@ import { sponsorEvidence } from './sponsor-evidence.mjs';
 const CHECKOUT = new URL('../../../', import.meta.url);
 const POLICY_ROOT = fileURLToPath(CHECKOUT);
 const POLICY = fileURLToPath(new URL('packages/database/drizzle/contract-phases.json', CHECKOUT));
-const SAFE_CODES = new Set(safeCodes);
+const SAFE_CODES = new Set([
+  ...safeCodes,
+  'RUNTIME_GRANTS_ACL_PIN_MISMATCH',
+  unregisteredRuntimeGrantsBoundary,
+]);
+
+function validRuntimeGrantsPins(pins) {
+  return (
+    pins === undefined ||
+    (object(pins) &&
+      Object.entries(pins).every(
+        ([tag, pair]) =>
+          /^\d{4}_[a-z0-9_-]+$/u.test(tag) &&
+          object(pair) &&
+          Object.keys(pair).length === 2 &&
+          matches(HEX, pair.baseline) &&
+          matches(HEX, pair.final)
+      ))
+  );
+}
 
 function validateConfig(config, env) {
   const scratch = config.environment === 'scratch';
@@ -43,6 +66,7 @@ function validateConfig(config, env) {
       'publicKeySha256',
       'caSha256',
     ].every(key => matches(HEX, config[key])) ||
+    !validRuntimeGrantsPins(config.runtimeGrantsAclSha256) ||
     !matches(ID, config.teamId) ||
     !matches(ID, config.projectId) ||
     typeof config.expectedRolsuper !== 'boolean' ||
@@ -185,6 +209,7 @@ async function main() {
 
   config ??= readObject(readBytes(runnerRoot, env.RELEASE_PHASE_CONFIG, 'CONFIG'), 'CONFIG');
   const scratch = validateConfig(config, env);
+  assertKnownRuntimeGrantsPins(config.runtimeGrantsAclSha256);
   const testPolicy = scratch && env.RELEASE_PHASE_TEST_POLICY;
   const journal = testPolicy
     ? journalFrom(folder, candidateRoot, testPolicy, candidateRoot)
@@ -206,6 +231,10 @@ async function main() {
     request.sponsor = {
       baselineAclSha256: config.sponsorBaselineAclSha256,
       finalAclSha256: config.sponsorFinalAclSha256,
+      record: evidence.record,
+    };
+    request.runtimeGrants = {
+      pins: config.runtimeGrantsAclSha256,
       record: evidence.record,
     };
   }

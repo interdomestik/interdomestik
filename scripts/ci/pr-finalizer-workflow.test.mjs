@@ -12,56 +12,19 @@ import yaml from 'js-yaml';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(scriptDir, '../..');
 
-function readWorkflow(relativePath) {
-  return yaml.load(fs.readFileSync(path.join(rootDir, relativePath), 'utf8'));
-}
-
-test('PR finalizer keeps the required app context as a compatibility-only lifecycle job', () => {
-  const workflow = readWorkflow('.github/workflows/pr-finalizer.yml');
-  assert.deepEqual(Object.keys(workflow.on), ['pull_request']);
-  assert.deepEqual(workflow.on.pull_request.types, [
-    'opened',
-    'synchronize',
-    'reopened',
-    'ready_for_review',
-    'converted_to_draft',
-    'labeled',
-  ]);
-  assert.equal(
-    workflow['run-name'],
-    'PR finalizer [supersession:v1:${{ github.event_name }}:${{ github.event.action }}:${{ github.event.pull_request.head.sha }}]'
-  );
-  assert.equal(
-    workflow.concurrency.group,
-    'pr-finalizer-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}'
-  );
-  assert.equal(workflow.concurrency['cancel-in-progress'], true);
-  const job = workflow.jobs['pr-finalizer'];
-  assert.equal(job.name, 'pr-finalizer');
-  assert.equal(job.if, undefined);
-  assert.deepEqual(job.permissions, {});
-  assert.equal(job['timeout-minutes'], 5);
+test('the retired compatibility workflow is absent', () => {
+  assert.equal(fs.existsSync(path.join(rootDir, '.github/workflows/pr-finalizer.yml')), false);
 });
 
-test('hosted PR finalizer publishes no polling, feedback, checkout, or review evaluator', () => {
-  const workflow = readWorkflow('.github/workflows/pr-finalizer.yml');
-  const source = fs.readFileSync(path.join(rootDir, '.github/workflows/pr-finalizer.yml'), 'utf8');
-  const steps = workflow.jobs['pr-finalizer'].steps;
-  assert.equal(steps.length, 1);
-  assert.equal(steps[0].name, 'Publish required compatibility context');
-  assert.equal(steps[0].env.EXPECTED_HEAD_SHA, '${{ github.event.pull_request.head.sha }}');
-  assert.equal(steps[0].env.EXPECTED_PR_NUMBER, '${{ github.event.pull_request.number }}');
-  assert.match(steps[0].run, /delivery-gate is the authoritative PR decision/u);
-  for (const forbidden of [
-    'actions/checkout',
-    'pr-feedback-setup',
-    'scripts/pr-finalizer.sh',
-    'PR_FINALIZER_SKIP_CHECK_POLLING',
-    'PR_FINALIZER_MAX_CHECK_RETRIES',
-    'GITHUB_TOKEN',
-  ]) {
-    assert.doesNotMatch(source, new RegExp(forbidden, 'u'));
-  }
+test('the hosted delivery workflow does not execute the legacy local finalizer', () => {
+  const file = path.join(rootDir, '.github/workflows/pr-delivery-gate.yml');
+  const source = fs.readFileSync(file, 'utf8');
+  const workflow = yaml.load(source);
+  assert.ok(workflow.jobs['delivery-gate']);
+  assert.doesNotMatch(
+    source,
+    /scripts\/pr-finalizer\.sh|PR_FINALIZER_SKIP_CHECK_POLLING|PR_FINALIZER_MAX_CHECK_RETRIES/u
+  );
 });
 
 test('PR finalizer delegates Sonar validation to governance monitoring in CI', () => {

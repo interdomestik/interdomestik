@@ -1,6 +1,7 @@
 import { getSupportContacts } from '@/lib/support-contacts';
 import { useCallback, useRef, useState } from 'react';
 
+import type { DraftQueueContext } from './account-draft-write-queue';
 import {
   getConfidenceLevel,
   getContinueLabel,
@@ -20,13 +21,18 @@ type Args = Readonly<{
   tCommon: FreeStartCopy;
 }>;
 
-export function useSecureIntentGuard(onVerified: () => Promise<void>) {
+export function useSecureIntentGuard(
+  onVerified: (proof?: DraftQueueContext, ownsIntent?: () => boolean) => Promise<void>
+) {
   const [epoch, setEpoch] = useState(0),
     epochRef = useRef(0);
   // prettier-ignore
   const invalidate = useCallback(() => { epochRef.current += 1; setEpoch(epochRef.current); }, []);
-  // prettier-ignore
-  const verify = async () => { if (epochRef.current !== epoch) { throw new Error('secure_save_intent_failed'); } await onVerified(); };
+  const verify = async (proof?: DraftQueueContext) => {
+    const ownsIntent = () => epochRef.current === epoch;
+    if (!ownsIntent()) throw new Error('secure_save_intent_failed');
+    await onVerified(proof, ownsIntent);
+  };
   return { epoch, invalidate, onVerified: verify };
 }
 

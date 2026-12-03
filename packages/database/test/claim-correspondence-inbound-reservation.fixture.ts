@@ -106,7 +106,7 @@ export async function proveReservation(connections: Connection) {
   });
   await assert.rejects(
     restricted(
-      runtime,
+      peer,
       tx => tx`update claim_documents set claim_id = ${other.id}
     where id = ${own.id}`
     ),
@@ -114,7 +114,7 @@ export async function proveReservation(connections: Connection) {
   );
   await assert.rejects(
     restricted(
-      runtime,
+      peer,
       tx => tx`update claim_documents set tenant_id = ${foreignTenant}
     where id = ${own.id}`
     ),
@@ -237,7 +237,7 @@ export async function proveReservation(connections: Connection) {
 }
 
 export async function provePolymorphicAliasMutation(
-  { admin, runtime }: Connection,
+  { admin, runtime, peer }: Connection,
   mutation: 'rekey' | 'restore' | 'upsert'
 ) {
   const claim = await insertClaim(admin);
@@ -267,14 +267,14 @@ export async function provePolymorphicAliasMutation(
     }
   };
   await assert.rejects(
-    restricted(runtime, tx => change(tx, reservedPath)),
+    restricted(peer, tx => change(tx, reservedPath)),
     {
       ...reserved,
       message: 'Reserved pilot document refused',
     }
   );
   await assert.rejects(
-    restricted(runtime, tx => change(tx, encoded)),
+    restricted(peer, tx => change(tx, encoded)),
     {
       code: '23514',
       constraint_name: 'documents_storage_path_canonical_ck',
@@ -284,7 +284,7 @@ export async function provePolymorphicAliasMutation(
     await admin`select id, storage_path, deleted_at from documents where id = ${id}`;
   assert.equal(unchanged?.storage_path, canonical);
   assert.equal(unchanged?.deleted_at !== null, mutation !== 'rekey');
-  const [control] = await restricted(runtime, tx => change(tx, canonical));
+  const [control] = await restricted(peer, tx => change(tx, canonical));
   assert.equal(control?.id, mutation === 'rekey' ? nextId : id);
 }
 

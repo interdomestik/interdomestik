@@ -182,6 +182,24 @@ test('enforces focused-test, structured-artifact, and governance budgets', () =>
   ]);
 });
 
+test('applies the larger budget only to the canonical SQL-managed object registry', () => {
+  const root = initRepo('modularity-sql-registry-budget-');
+  writeFile(root, 'README.md', '# Seed\n');
+  const base = commitAll(root);
+  const json = size => `${JSON.stringify({ payload: 'x'.repeat(size) }, null, 2)}\n`;
+  const registry = 'scripts/ci/sql-managed-objects.json';
+  const unrelated = 'scripts/ci/other.json';
+  const payloadSizeAtLimit = 146 * 1024 - Buffer.byteLength(json(0));
+  writeFile(root, registry, json(payloadSizeAtLimit));
+  writeFile(root, unrelated, json(133 * 1024));
+  assert.deepEqual(
+    resultFor(root, base).violations.map(item => item.file),
+    [unrelated]
+  );
+  writeFile(root, registry, json(payloadSizeAtLimit + 1));
+  assert.ok(resultFor(root, base).violations.some(item => item.file === registry));
+});
+
 test('structured ownership', () => {
   const root = initRepo('modularity-structured-');
   writeFile(root, 'README.md', '# Seed\n');

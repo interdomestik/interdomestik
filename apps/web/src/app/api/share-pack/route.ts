@@ -10,6 +10,8 @@ import {
 } from '@/features/share-pack/share-pack.service';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
+import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 
 import { createSharePackCore, getSharePackCore } from './_core';
@@ -32,7 +34,7 @@ const createSharePackRequestSchema = z.object(createSharePackRequestShape).passt
 /**
  * POST /api/share-pack - Create a share pack link
  */
-export const POST = withMemberAcceptance(async (authorized, request) => {
+async function handleCreateSharePack(authorized: AuthorizedSession, request: Request) {
   try {
     const limited = await enforceRateLimit({
       name: 'api/share-pack:create',
@@ -85,6 +87,10 @@ export const POST = withMemberAcceptance(async (authorized, request) => {
     console.error('Share pack creation failed:', error);
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }
+}
+
+export const POST = withMemberAcceptance(handleCreateSharePack, {
+  preflight: request => guardSessionWrite(request, '/api/share-pack', 'application/json'),
 });
 
 /**

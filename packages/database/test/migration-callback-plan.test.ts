@@ -4,8 +4,6 @@ import { inspect } from 'node:util';
 
 import { migrate as proxyMigrate } from 'drizzle-orm/pg-proxy/migrator';
 
-import { verifyCanonicalMigrationCorpus } from '../src/migration-corpus-capability';
-import { CANONICAL_ROOT } from '../src/migration-corpus-root';
 import { buildOwnedMigrationCallbackPlan } from '../src/migration-callback-plan-builder';
 import { CallbackPlanFault } from '../src/migration-callback-plan-contracts';
 import {
@@ -14,13 +12,15 @@ import {
   type MigrationCallbackPlanDependencies,
 } from '../src/migration-callback-plan';
 import { canonicalReader, canonicalReaderResult } from './migration-callback.support';
+import { frozenMigrationModules } from './migration-frozen-corpus.support';
 
 test('authentic corpus builds the exact frozen callback-plan summary', async () => {
-  const corpus = await verifyCanonicalMigrationCorpus();
+  const modules = await frozenMigrationModules();
+  const corpus = await modules.corpus.verifyCanonicalMigrationCorpus();
   assert.equal(corpus.ok, true);
   if (!corpus.ok) return;
 
-  const result = await buildCanonicalMigrationCallbackPlan(corpus.capability);
+  const result = await modules.callback.buildCanonicalMigrationCallbackPlan(corpus.capability);
   assert.equal(result.ok, true);
   if (!result.ok) return;
 
@@ -36,15 +36,16 @@ test('authentic corpus builds the exact frozen callback-plan summary', async () 
 });
 
 test('capabilities are distinct, opaque, immutable and CWD independent', async () => {
-  const corpus = await verifyCanonicalMigrationCorpus();
+  const modules = await frozenMigrationModules();
+  const corpus = await modules.corpus.verifyCanonicalMigrationCorpus();
   assert.equal(corpus.ok, true);
   if (!corpus.ok) return;
   const prior = process.cwd();
   process.chdir('/');
   try {
     const [left, right] = await Promise.all([
-      buildCanonicalMigrationCallbackPlan(corpus.capability),
-      buildCanonicalMigrationCallbackPlan(corpus.capability),
+      modules.callback.buildCanonicalMigrationCallbackPlan(corpus.capability),
+      modules.callback.buildCanonicalMigrationCallbackPlan(corpus.capability),
     ]);
     assert.equal(left.ok && right.ok, true);
     if (!left.ok || !right.ok) return;
@@ -75,9 +76,7 @@ test('pure pg-proxy parity emits the same one flat full-corpus callback', async 
     async queries => {
       captured = queries;
     },
-    {
-      migrationsFolder: CANONICAL_ROOT,
-    }
+    { migrationsFolder: (await frozenMigrationModules()).root }
   );
   assert.equal(calls.length, 3);
   assert.deepEqual(captured, local.callbackItems);
@@ -95,6 +94,7 @@ test('forged corpus fails before dependency resolution', async () => {
 });
 
 test('reader runs once before the required unequal post-corpus scan rejects', async () => {
+  const { root } = await frozenMigrationModules();
   const reader = await canonicalReader();
   const input = {},
     postCapability = {};
@@ -102,7 +102,7 @@ test('reader runs once before the required unequal post-corpus scan rejects', as
   // prettier-ignore
   const identity = Object.freeze({ dev: 1n, ino: 2n, nlink: 1n, size: 3n, mtimeNs: 4n, ctimeNs: 5n, kind: 'directory' as const });
   // prettier-ignore
-  const pre = Object.freeze({ realRoot: CANONICAL_ROOT, journalSha256: 'journal', corpusSha256: 'corpus', journalNames: Object.freeze(['one']), excludedNames: Object.freeze(['orphan']), rootIdentity: identity });
+  const pre = Object.freeze({ realRoot: root, journalSha256: 'journal', corpusSha256: 'corpus', journalNames: Object.freeze(['one']), excludedNames: Object.freeze(['orphan']), rootIdentity: identity });
   const post = Object.freeze({ ...pre, corpusSha256: 'changed' });
   const dependencies = (
     read: typeof reader,

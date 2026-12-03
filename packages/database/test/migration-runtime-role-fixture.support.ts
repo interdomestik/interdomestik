@@ -1,10 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 
-import { buildCanonicalMigrationCallbackPlan } from '../src/migration-callback-plan';
 import type { MigrationExecutionResult } from '../src/migration-execution-contracts';
-import { executeMigrationKernel } from '../src/migration-execution-kernel';
-import { authenticCorpus } from './migration-callback.support';
+import { frozenMigrationModules } from './migration-frozen-corpus.support';
 import { withRuntimeRoleContainer } from './migration-runtime-role-lifecycle.support';
 import { inspectRuntimeRoleManifest } from './migration-runtime-role-manifest.support';
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -35,7 +33,10 @@ function authority(port: number) {
 export async function runMigrationRuntimeRoleFixture(signal: AbortSignal) {
   if (process.env.IDA_PG16_FIXTURE !== '1')
     throw new Error('MIGRATION_RUNTIME_ROLE_OPT_IN_REQUIRED');
-  const plan = await buildCanonicalMigrationCallbackPlan(await authenticCorpus());
+  const modules = await frozenMigrationModules();
+  const corpus = await modules.corpus.verifyCanonicalMigrationCorpus();
+  if (!corpus.ok) throw new Error('CANONICAL_CORPUS_UNAVAILABLE');
+  const plan = await modules.callback.buildCanonicalMigrationCallbackPlan(corpus.capability);
   if (!plan.ok) throw new Error('MIGRATION_RUNTIME_ROLE_PLAN_REJECTED');
   if (signal.aborted) throw new Error('MIGRATION_RUNTIME_ROLE_ABORTED');
   const lifecycle = await withRuntimeRoleContainer(signal, async port => {
@@ -93,7 +94,11 @@ export async function runMigrationRuntimeRoleFixture(signal: AbortSignal) {
         async (sql, sameSignal) => {
           const [{ pid }] = await sql<{ pid: number }[]>`SELECT pg_backend_pid()::int AS pid`;
           if (pid) ownerPids.push(pid);
-          execution = await executeMigrationKernel(plan.capability, sql, sameSignal);
+          execution = await modules.execution.executeMigrationKernel(
+            plan.capability,
+            sql,
+            sameSignal
+          );
         }
       );
       if (!outer.ok || !execution) throw new Error('MIGRATION_RUNTIME_ROLE_OWNER_REJECTED');

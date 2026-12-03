@@ -1,5 +1,6 @@
 import '@/test/tenant-transaction.test-support';
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { sameOriginWriteHeaders } from '@/test/session-write.test-support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 
@@ -81,6 +82,7 @@ function mockUploadUserSession(
 function buildUploadRequest(overrides: Partial<UploadRequestPayload> = {}): Request {
   return new Request('http://localhost:3000/api/uploads', {
     method: 'POST',
+    headers: sameOriginWriteHeaders('application/json'),
     body: JSON.stringify({
       fileName: 'file.pdf',
       fileType: 'application/pdf',
@@ -138,6 +140,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'file.pdf',
         fileType: 'application/pdf',
@@ -161,6 +164,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'My File.pdf',
         fileType: 'application/pdf',
@@ -220,6 +224,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'notes.txt',
         fileType: 'text/plain',

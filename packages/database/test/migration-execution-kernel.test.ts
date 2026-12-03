@@ -15,8 +15,8 @@ before(async () => {
   harness = await startMigrationExecutionHarness();
 });
 after(async () => {
-  const receipt = await harness.close();
-  assert(receipt.removedAt);
+  const receipt = await harness?.close();
+  if (harness) assert(receipt?.removedAt);
 });
 test('schema_absent commits the exact plan once or rolls every mutation back', async () => {
   await harness.reset('schema_absent');

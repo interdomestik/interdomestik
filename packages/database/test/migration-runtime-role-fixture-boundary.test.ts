@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 import { findAdminPreflightImports } from './admin-connection-preflight.support';
+import {
+  assertMigrationPhysicalLines,
+  FROZEN_MIGRATION_ENTRY_FILES,
+} from './migration-frozen-corpus.support';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(ROOT, '../..');
@@ -25,17 +29,17 @@ const IMPORTS = [
   /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
 ];
 const source = (path: string) => readFileSync(path, 'utf8');
-const lines = (path: string) => source(path).split(/\r?\n/u).length - 1;
 
 function specifiers(text: string): string[] {
   return IMPORTS.flatMap(pattern => [...text.matchAll(pattern)].map(match => match[1]!));
 }
 
-function localFile(importer: string, specifier: string): string | null {
-  if (!specifier.startsWith('.')) return null;
+function localFile(importer: string, specifier: string): string {
   const base = resolve(dirname(importer), specifier);
-  const candidates = extname(base) ? [base] : [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts')];
-  return candidates.find(existsSync) ?? null;
+  const candidates = [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts')];
+  const match = candidates.find(path => statSync(path, { throwIfNoEntry: false })?.isFile());
+  assert.ok(match, `unresolved runtime import: ${relative(ROOT, importer)} → ${specifier}`);
+  return match;
 }
 
 function closure(roots: string[]): Set<string> {
@@ -47,8 +51,7 @@ function closure(roots: string[]): Set<string> {
     assert.ok(existsSync(path), `missing runtime root: ${path}`);
     visited.add(path);
     for (const specifier of specifiers(source(path))) {
-      const next = localFile(path, specifier);
-      if (next) pending.push(next);
+      if (specifier.startsWith('.')) pending.push(localFile(path, specifier));
     }
   }
   return visited;
@@ -83,11 +86,18 @@ test('pins the focused command, opt-in and static collector boundary', () => {
 });
 
 test('closes every runtime import root without production clients or forbidden supports', () => {
-  const files = closure(RUNTIME);
+  const files = closure([
+    ...RUNTIME,
+    ...FROZEN_MIGRATION_ENTRY_FILES.map(name => join(ROOT, 'src', name)),
+  ]);
+  for (const name of ['migration-frozen-corpus.support.ts', 'migration-corpus.support.ts']) {
+    assert.ok(files.has(join(TEST, name)), `missing runtime dependency: ${name}`);
+  }
   const forbiddenFiles = new Set([join(ROOT, 'src/index.ts'), join(ROOT, 'src/db.ts')]);
   for (const path of files) {
-    const text = source(path);
-    assert.ok(lines(path) <= 150, `${path} exceeds 150 lines`);
+    const bytes = readFileSync(path);
+    const text = bytes.toString('utf8');
+    assertMigrationPhysicalLines(relative(ROOT, path), bytes, 150);
     assert.equal(forbiddenFiles.has(path), false, `production client reached: ${path}`);
     assert.doesNotMatch(text, /['"]@interdomestik\/database(?:\/db)?['"]/u);
     assert.doesNotMatch(text, /import\s*\{[^}]*\b(?:db|dbAdmin|dbRls)\b[^}]*\}\s*from/su);
@@ -113,6 +123,10 @@ test('closes every runtime import root without production clients or forbidden s
       }
     }
   }
+});
+
+test('refuses an unresolved dotted runtime import', () => {
+  assert.throws(() => localFile(RUNTIME[2]!, './missing.support'), /unresolved runtime import/u);
 });
 
 test('allows no ungoverned consumer of the new runtime helpers', () => {

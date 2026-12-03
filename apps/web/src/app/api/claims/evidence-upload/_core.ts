@@ -17,6 +17,7 @@ import {
 import { resolveEvidenceBucketName } from '@/lib/storage/evidence-bucket';
 
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import {
   readTenantAuthority,
@@ -248,6 +249,8 @@ async function uploadEvidence(authorized: AuthorizedSession, request: Request) {
 }
 
 export const POST = withMemberAcceptance(uploadEvidence, {
+  preflight: request =>
+    guardSessionWrite(request, '/api/claims/evidence-upload', 'multipart/form-data'),
   authenticationRefusal: () => jsonError('Unauthorized', 401),
   onError: error => {
     Sentry.captureException(error);

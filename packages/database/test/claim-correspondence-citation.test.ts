@@ -42,7 +42,7 @@ async function proveCitations(t: TestContext, connections: Connection) {
   });
 
   await t.test(
-    'claim document guards are enabled AFTER ROW triggers for the expected events',
+    'claim document guards are enabled with the expected timing, level and events',
     async () => {
       const triggers = await admin`
       select tgname, tgenabled, (tgtype & 2) = 0 as after_trigger, (tgtype & 1) = 1 as row_trigger,
@@ -65,6 +65,7 @@ async function proveCitations(t: TestContext, connections: Connection) {
           ['claim_inbound_document_publication_guard', 'O', true, true, true, false],
           ['claim_inbound_document_scope_guard', 'O', true, true, false, true],
           ['claim_inbound_staff_scope_guard', 'O', true, true, true, false],
+          ['wp15_claim_documents_runtime_id_guard', 'O', false, false, false, true],
         ]
       );
     }

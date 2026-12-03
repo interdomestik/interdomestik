@@ -93,6 +93,7 @@
       },
       "message_alert": "Neue Nachricht ({count})",
       "tenant_classification_pending": "Mandantenzuordnung ausstehend",
+      "assign_agent_for": "Zugewiesener Agent für {name}",
       "select_agent": "Agent auswählen",
       "unassigned": "Unternehmenseigen",
       "no_users": "Keine Benutzer gefunden",

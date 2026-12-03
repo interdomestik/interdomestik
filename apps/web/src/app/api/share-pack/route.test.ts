@@ -1,4 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
@@ -7,6 +8,7 @@ const hoisted = vi.hoisted(() => ({
   createSharePack: vi.fn(),
   getSharePack: vi.fn(),
   getSession: vi.fn(),
+  enforceRateLimit: vi.fn().mockResolvedValue(null),
   headers: vi.fn(),
   logAuditEvent: vi.fn(),
 }));
@@ -29,6 +31,10 @@ vi.mock('next/headers', () => ({
   headers: hoisted.headers,
 }));
 
+vi.mock('@/lib/rate-limit', () => ({
+  enforceRateLimit: hoisted.enforceRateLimit,
+}));
+
 type SharePackPostRequest = Parameters<typeof POST>[0];
 
 const defaultSharePackBody = { documentIds: ['doc-1', 'doc-2'] };
@@ -36,11 +42,10 @@ const defaultSharePackBody = { documentIds: ['doc-1', 'doc-2'] };
 function sharePackRequest(body?: unknown): SharePackPostRequest {
   return new Request('http://localhost:3000/api/share-pack', {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
+    headers: sameOriginWriteHeaders('application/json', {
       'user-agent': 'vitest-agent',
       'x-forwarded-for': '127.0.0.1',
-    },
+    }),
     body: JSON.stringify(body ?? defaultSharePackBody),
   }) as SharePackPostRequest;
 }
@@ -72,6 +77,17 @@ describe('POST /api/share-pack', () => {
       expiresAt: new Date('2026-04-25T12:00:00.000Z'),
     });
     hoisted.logAuditEvent.mockResolvedValue(undefined);
+  });
+
+  testWriteRefusals({
+    route: '/api/share-pack',
+    handle: POST,
+    effects: [
+      hoisted.getSession,
+      hoisted.enforceRateLimit,
+      hoisted.createSharePack,
+      hoisted.logAuditEvent,
+    ],
   });
 
   it('refuses before protected work when acceptance is missing', async () => {

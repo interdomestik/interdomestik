@@ -239,12 +239,17 @@ export const unique = (constraint_name: string) => ({ code: '23505', constraint_
 
 const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
 
-export async function withRegisterDb(t: TestContext, work: RegisterProof, runtimeConnections = 1) {
+export async function withRegisterDb(
+  t: TestContext,
+  work: RegisterProof,
+  runtimeConnections = 1,
+  journalRuntime = false
+) {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
   await withScratchDatabase('wp12_register', async admin => {
     await migrateJournal(admin, migrations);
     await seedActors(admin);
-    await withRuntime(admin, work, runtimeConnections);
+    await withRuntime(admin, work, runtimeConnections, journalRuntime);
   });
 }

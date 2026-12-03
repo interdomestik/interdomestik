@@ -14,6 +14,7 @@ import {
   branchVisible,
   historyValues,
   isIdempotencyUniqueViolation,
+  taskUpdateValues,
   taskValues,
   taskVisibilityPredicate,
 } from './task-row-mapping';
@@ -85,9 +86,9 @@ async function updateSavedTask(
   // db-access-guard: tenant-scoped -- reason: CRM task save constrains by actor tenant, branch-visible task id, and expected lifecycle version.
   const [row] = await database.transaction(async tx => {
     // db-access-guard: tenant-scoped -- reason: CRM task save runs inside withTenantContext and constrains by actor tenant, branch-visible task id, and expected lifecycle version.
-    const [updated] = await tx
+    const updated = await tx
       .update(crmTasks)
-      .set(taskValues(params.task))
+      .set(taskUpdateValues(params.task))
       .where(
         and(
           taskVisibilityPredicate(params.actor, params.task.taskId),
@@ -95,14 +96,14 @@ async function updateSavedTask(
         )
       )
       .returning();
-    if (!updated) throw new CrmTaskRepositoryFailure('lifecycle_conflict');
+    if (updated.length !== 1) throw new CrmTaskRepositoryFailure('lifecycle_conflict');
 
     const newest = params.task.history.at(-1);
     if (newest) {
       // db-access-guard: tenant-scoped -- reason: CRM task history append runs inside withTenantContext and copies the actor tenant from the validated domain event.
       await tx.insert(crmTaskHistory).values(historyValues(params.task.taskId, newest));
     }
-    return [updated];
+    return updated;
   });
   return hydrateSavedTask(database, params.actor, row);
 }

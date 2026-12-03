@@ -4,7 +4,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { pushSubscriptionSchema } from '@interdomestik/domain-communications/notifications/schemas';
-import { and, eq } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
@@ -44,9 +44,8 @@ function pushEndpointConflict(): CoreErrorResult {
 }
 
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505'
-  );
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+  return typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '23505';
 }
 
 function isOwnedSubscription(
@@ -72,26 +71,25 @@ async function findPushSubscriptionByEndpoint(endpoint: string, authority: Tenan
   return existing;
 }
 
-async function updatePushSubscription(args: {
+type PushSubscriptionWrite = {
   endpoint: string;
   authority: TenantAuthority;
   userId: string;
   p256dh: string;
   authKey: string;
   userAgent?: string;
-}) {
+};
+
+async function updatePushSubscription(args: PushSubscriptionWrite) {
   const { endpoint, authority, userId, p256dh, authKey, userAgent } = args;
   const { tenantId } = readTenantAuthority(authority);
 
-  await withTenantAuthority(
+  const updated = await withTenantAuthority(
     authority,
     async tx =>
       await tx
         .update(pushSubscriptions)
         .set({
-          tenantId,
-          userId,
-          endpoint,
           p256dh,
           auth: authKey,
           userAgent,
@@ -104,7 +102,47 @@ async function updatePushSubscription(args: {
             eq(pushSubscriptions.userId, userId)
           )
         )
+        .returning({ id: pushSubscriptions.id })
   );
+  return updated.length === 1;
+}
+
+async function insertPushSubscriptionOrUpdateOwned(
+  args: PushSubscriptionWrite,
+  tenantId: string
+): Promise<boolean> {
+  const { endpoint, authority, userId, p256dh, authKey, userAgent } = args;
+  try {
+    // db-access-guard: tenant-scoped -- reason: tenantId from validated route context before push subscription insert
+    await withTenantAuthority(
+      authority,
+      async tx =>
+        await tx.insert(pushSubscriptions).values({
+          id: nanoid(),
+          tenantId,
+          userId,
+          endpoint,
+          p256dh,
+          auth: authKey,
+          userAgent,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+    );
+  } catch (error) {
+    if (!isUniqueViolation(error)) {
+      throw error;
+    }
+
+    const racedExisting = await findPushSubscriptionByEndpoint(endpoint, authority);
+    if (!racedExisting || !isOwnedSubscription(racedExisting, tenantId, userId)) {
+      return false;
+    }
+
+    return updatePushSubscription(args);
+  }
+
+  return true;
 }
 
 export async function upsertPushSubscriptionCore(args: {
@@ -143,37 +181,9 @@ export async function upsertPushSubscriptionCore(args: {
       return pushEndpointConflict();
     }
 
-    await updatePushSubscription(updateArgs);
-  } else {
-    try {
-      // db-access-guard: tenant-scoped -- reason: tenantId from validated route context before push subscription insert
-      await withTenantAuthority(
-        authority,
-        async tx =>
-          await tx.insert(pushSubscriptions).values({
-            id: nanoid(),
-            tenantId: resolvedTenantId,
-            userId,
-            endpoint,
-            p256dh,
-            auth: authKey,
-            userAgent,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          })
-      );
-    } catch (error) {
-      if (!isUniqueViolation(error)) {
-        throw error;
-      }
-
-      const racedExisting = await findPushSubscriptionByEndpoint(endpoint, authority);
-      if (!racedExisting || !isOwnedSubscription(racedExisting, resolvedTenantId, userId)) {
-        return pushEndpointConflict();
-      }
-
-      await updatePushSubscription(updateArgs);
-    }
+    if (!(await updatePushSubscription(updateArgs))) return pushEndpointConflict();
+  } else if (!(await insertPushSubscriptionOrUpdateOwned(updateArgs, resolvedTenantId))) {
+    return pushEndpointConflict();
   }
 
   return {

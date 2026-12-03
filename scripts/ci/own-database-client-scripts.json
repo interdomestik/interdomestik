@@ -37,6 +37,26 @@
       "reason": "The pg16 lane's one way to a database: reads the admin URL and opens the admin and scratch clients through withDisposableClient, which refuses every server that is not loopback or the confirmed CI container."
     },
     {
+      "path": "packages/database/test/pg16/seed-golden-first-build-admission.test.ts",
+      "kind": "pinned-guarded",
+      "reason": "Uses loopback scratch clients and the guarded child writer. The hosted URL is input to the CLI decision only, while the real restricted login connects to the loopback observer."
+    },
+    {
+      "path": "packages/database/test/pg16/seed-golden-first-build-baseline.test.ts",
+      "kind": "pinned-guarded",
+      "reason": "Uses loopback scratch clients and the disposable factory for startup probes. Drizzle wraps the existing scratch client for baseline inspection."
+    },
+    {
+      "path": "packages/database/test/pg16/seed-golden-first-build-sessions.test.ts",
+      "kind": "pinned-guarded",
+      "reason": "Uses loopback scratch clients and the disposable factory for relay probes. Both child Drizzle adapters wrap disposable connections to the alternate loopback observer."
+    },
+    {
+      "path": "packages/database/test/pg16/seed-golden-first-build.fixture.ts",
+      "kind": "pinned-guarded",
+      "reason": "Supplies guarded loopback scratch clients and reopens the shaped PostgreSQL 17 writer through the disposable factory. Drizzle wraps the existing scratch client."
+    },
+    {
       "path": "packages/database/test/pg16/wp16-1-runtime-grants-access.ts",
       "kind": "client-adapter",
       "reason": "Checks runtime grants and denials using the guarded scratch client it is given. The postgres import is type-only and the proof opens no client."

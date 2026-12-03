@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { tmp } from './db-access-required-git.mjs';
-import { KERNEL_ANCHOR, LEGACY, LEGACY_PINS } from './tenant-guard/manifest.mjs';
+import { ADMISSION_FLOOR, FLOOR_PINS, KERNEL_ANCHOR, LEGACY } from './tenant-guard/manifest.mjs';
 import {
   ACQ_TUPLE,
   CURRENT_TUPLE,
@@ -42,24 +42,25 @@ const pins = tuple => new Map([...LEGACY.keys()].map((key, index) => [key, tuple
 const trusted = trustedSources(ROOT, TRUSTED);
 const predecessor = readSchemaTree(ROOT, PRE_CUTOVER, 'historical');
 const anchor =
-  KERNEL_ANCHOR.commit === PRE_CUTOVER.commit && KERNEL_ANCHOR.tree === PRE_CUTOVER.tree
+  ADMISSION_FLOOR.commit === PRE_CUTOVER.commit && ADMISSION_FLOOR.tree === PRE_CUTOVER.tree
     ? predecessor
-    : readSchemaTree(ROOT, KERNEL_ANCHOR, 'anchor');
+    : readSchemaTree(ROOT, ADMISSION_FLOOR, 'anchor');
 
 function evaluateTree(candidate, options = {}) {
   return evaluate({ sources: candidate.sources, graph: candidate.graph, trusted, ...options });
 }
 
 test('the pinned anchor reproduces the complete v2 tuple and the historical v1 tuple', () => {
-  assert.deepEqual(kernelAnchorPins(anchor), LEGACY_PINS);
+  assert.deepEqual(kernelAnchorPins(anchor), FLOOR_PINS);
   const exact = evaluateTree(predecessor, { legacyPins: null });
   assert.deepEqual(exact.legacyDigests, Object.fromEntries(pins(CURRENT_TUPLE)));
   const v2 = evaluateTree(anchor, {
     schemaAdmission: { anchor, base: anchor, candidate: anchor },
+    legacyPins: FLOOR_PINS,
     resolverRecord: recordFor(anchor),
   });
   assert.equal(v2.schemaAdmission.ok, true, v2.schemaAdmission.reason);
-  assert.deepEqual(v2.legacyDigests, Object.fromEntries(LEGACY_PINS));
+  assert.deepEqual(v2.legacyDigests, Object.fromEntries(FLOOR_PINS));
   assert.deepEqual(v2.pinnedModules, evaluateTree(anchor, { legacyPins: null }).pinnedModules);
 });
 

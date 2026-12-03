@@ -1,6 +1,7 @@
 import { resolveTenantBoundary } from '@/app/api/tenant-boundary';
 import { auth } from '@/lib/auth';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { guardSessionWrite } from '@/lib/safe-route.origins';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { isStaffOrHigher } from '@interdomestik/shared-auth';
 import { NextResponse } from 'next/server';
@@ -17,6 +18,9 @@ function isReviewAction(value: unknown): value is ReviewAction {
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const refused = guardSessionWrite(request, '/api/ai/reviews/[id]', 'application/json');
+  if (refused) return refused;
+
   const limited = await enforceRateLimit({
     name: 'api/ai/reviews:post',
     limit: 15,

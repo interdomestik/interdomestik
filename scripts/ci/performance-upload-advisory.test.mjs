@@ -90,6 +90,8 @@ test('upload advisory runner writes aggregate-only metrics', async () => {
           method: request.method,
           url: request.url,
           contentType: request.headers['content-type'],
+          origin: request.headers.origin,
+          fetchSite: request.headers['sec-fetch-site'],
           body: Buffer.concat(chunks).toString('utf8'),
         });
         const validRequest =
@@ -132,6 +134,8 @@ test('upload advisory runner writes aggregate-only metrics', async () => {
             request.method === 'POST' &&
             request.url === '/api/uploads' &&
             request.contentType === 'application/json' &&
+            request.origin === targetUrl &&
+            request.fetchSite === 'same-origin' &&
             JSON.parse(request.body).fileName === 'ent-perf03-synthetic.txt'
         )
       );

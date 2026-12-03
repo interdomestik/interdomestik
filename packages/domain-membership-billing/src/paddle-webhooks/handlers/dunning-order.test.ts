@@ -109,6 +109,20 @@ describe('handleSubscriptionPastDue entity-scoped provider event order', () => {
     expect(deps.sendPreparedPastDueEmail).not.toHaveBeenCalled();
   });
 
+  it('refuses a changed owner under the lock before applying ordered effects', async () => {
+    seed('active', T1, 'evt_active');
+    if (!hoisted.store.row) throw new Error('Missing seeded row');
+    hoisted.findPaddleSubscriptionInTenant.mockResolvedValueOnce({ ...hoisted.store.row });
+    hoisted.store.row.userId = 'changed-owner';
+
+    await expect(handleSubscriptionPastDue(pastDue(T2, 'evt_past_due'), deps)).rejects.toThrow(
+      /locked owner changed/u
+    );
+    expect(hoisted.store.row).toMatchObject({ status: 'active', dunningAttemptCount: 0 });
+    expect(hoisted.store.audits).toHaveLength(0);
+    expect(deps.sendPreparedPastDueEmail).not.toHaveBeenCalled();
+  });
+
   it('never lets a concurrent older past_due count or email twice', async () => {
     seed('active', T1, 'evt_active');
 

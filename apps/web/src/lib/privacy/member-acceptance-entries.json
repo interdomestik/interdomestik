@@ -610,22 +610,22 @@
   },
   "actions/membership-billing/individual-sales.ts#getSaleOffer": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:48",
+    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:49",
     "proof": "5b0d34ab4001"
   },
   "actions/membership-billing/individual-sales.ts#publishPlanVersion": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:26",
+    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:27",
     "proof": "8dc8fb2bc5bc"
   },
   "actions/membership-billing/individual-sales.ts#recordSale": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:59",
-    "proof": "0d0804c75927"
+    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:60",
+    "proof": "d1555e69e01b"
   },
   "actions/membership-billing/individual-sales.ts#withdrawPlanVersion": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:37",
+    "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:38",
     "proof": "2b033b5fdf09"
   },
   "actions/membership-billing/rate-check.ts#beginRateCheck": {
@@ -1162,8 +1162,8 @@
   },
   "app/api/ai/reviews/[id]/route.ts#POST": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/app/api/ai/reviews/[id]/route.ts:40",
-    "proof": "d58385b55023"
+    "evidence": "apps/web/src/app/api/ai/reviews/[id]/route.ts:44",
+    "proof": "83e361e922c5"
   },
   "app/api/ai/runs/[id]/route.ts#GET": {
     "disposition": "checked",
@@ -1464,8 +1464,8 @@
   },
   "app/api/e2e/branches/route.ts#POST": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/app/api/e2e/branches/route.ts:35",
-    "proof": "a1f53597ba1d"
+    "evidence": "apps/web/src/lib/safe-action.basis.ts:54",
+    "proof": "1ac9d8c07d3d"
   },
   "app/api/health/route.ts#GET": {
     "disposition": "exempt",
@@ -1504,7 +1504,7 @@
   "app/api/privacy/data-deletion/route.ts#POST": {
     "disposition": "exempt",
     "reason": "Legacy data-subject right before acceptance",
-    "evidence": "apps/web/src/app/api/privacy/data-deletion/route.ts:20"
+    "evidence": "apps/web/src/app/api/privacy/data-deletion/route.ts:42"
   },
   "app/api/public/nps/route.ts#GET": {
     "disposition": "exempt",
@@ -1575,7 +1575,7 @@
   "app/api/share-pack/route.ts#GET": {
     "disposition": "exempt",
     "reason": "Public recipient access via the independently verified share-pack capability",
-    "evidence": "apps/web/src/app/api/share-pack/route.ts:92"
+    "evidence": "apps/web/src/app/api/share-pack/route.ts:104"
   },
   "app/api/share-pack/route.ts#POST": {
     "disposition": "checked",

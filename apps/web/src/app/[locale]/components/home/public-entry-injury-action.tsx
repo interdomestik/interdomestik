@@ -1,6 +1,5 @@
 'use client';
 
-import { Link } from '@/i18n/routing';
 import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
 import { ArrowRight, HeartPulse } from 'lucide-react';
 import { dispatchPublicEntryIntent } from './public-entry-intent';
@@ -9,7 +8,7 @@ type PublicEntryInjuryActionProps = Readonly<{ label: string }>;
 
 export function PublicEntryInjuryAction({ label }: PublicEntryInjuryActionProps) {
   return (
-    <Link
+    <a
       data-testid="public-entry-injury"
       href={PUBLIC_FREE_START_ANCHOR_HREF}
       onClick={() => dispatchPublicEntryIntent('injury')}
@@ -25,6 +24,6 @@ export function PublicEntryInjuryAction({ label }: PublicEntryInjuryActionProps)
         aria-hidden="true"
         className="h-5 w-5 text-[#006A70] transition-transform group-hover:translate-x-1 motion-reduce:transform-none motion-reduce:transition-none"
       />
-    </Link>
+    </a>
   );
 }

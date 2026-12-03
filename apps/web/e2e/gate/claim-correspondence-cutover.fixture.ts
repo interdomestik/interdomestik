@@ -4,6 +4,7 @@ import { claimInboundPilotCases } from '@interdomestik/database/schema';
 import type { Browser, Page, TestInfo } from '@playwright/test';
 import { doorDocuments } from '../fixtures/one-door-data.fixture';
 import { expect, loginAtDoor } from '../fixtures/one-door.fixture';
+import { sessionWriteHeaders } from '../fixtures/session-write-headers';
 import {
   captureLegacyActions,
   expectLegacyActionClosed,
@@ -26,6 +27,7 @@ const skewMs = 5_000;
 
 function requestLegacyCredential(member: Page, origin: string, claimId: string) {
   return member.request.post(`${origin}/api/uploads`, {
+    headers: sessionWriteHeaders(origin),
     data: {
       claimId,
       fileName: inboundPdf.name,
@@ -172,6 +174,7 @@ export async function proveLegacyCredentialCutover(
     expect(before.some(object => stale.path.endsWith(`/${object.name}`))).toBe(false);
     const multipart = () =>
       staff.request.post(`${origin}/api/claims/evidence-upload`, {
+        headers: sessionWriteHeaders(origin),
         multipart: { claimId: claim.id, category: 'evidence', locale, file: inboundPdf },
         maxRedirects: 0,
       });

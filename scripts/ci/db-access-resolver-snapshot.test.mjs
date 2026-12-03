@@ -26,14 +26,18 @@ const formerMain = 'c266f094b5249903f75e5c4e1b29e52959d30370';
 const beforeNextUpgrade = 'c775e2db6c3fc083cdd605c7d2047ab25dcc9562';
 // Main before the storybook 8.6.19 bump: same workspace, lockfile accepted by the previous snapshot.
 const beforeStorybookBump = '15d0a013ed5a17ddae2058d96408fabc33653d01';
+const beforeCrossSpawnFix = '1c076e11f9f5515b4f91f4bd58e59e61f79672ed';
+const beforeWsFix = 'b87f7d2c2945c6b83c2f434019d9279a6986e5a5';
+const beforeNodemailerUpdate = 'f24778833c5b38acbc1429e299e7b86a7f2b28eb';
+const beforeGlobUpdate = 'f56d8682079ddc5ce1f17cb9234c915202e39d59';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
-const previous = new Map(
-  pair.map(file => [file, runGit(['-C', rootDir, 'show', `${ADOPTION.commit}:${file}`])])
-);
-const formerlyAccepted = new Map(
-  pair.map(file => [file, runGit(['-C', rootDir, 'show', `${predecessor}:${file}`])])
-);
+const readPair = ref =>
+  new Map(pair.map(file => [file, runGit(['-C', rootDir, 'show', `${ref}:${file}`])]));
+const formerWsPair = readPair(beforeWsFix);
+const formerGlobPair = readPair(beforeGlobUpdate);
+const previous = readPair(ADOPTION.commit);
+const formerlyAccepted = readPair(predecessor);
 function fixture(t, contents = current) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'resolver-snapshot-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -41,11 +45,27 @@ function fixture(t, contents = current) {
   return root;
 }
 
+function assertHistoricalPairRejected(t, before) {
+  const workspace = 'pnpm-workspace.yaml';
+  const lock = 'pnpm-lock.yaml';
+  for (const [contents, rejection] of [
+    [before, `size mismatch ${workspace}`],
+    [new Map([...current, [lock, before.get(lock)]]), `digest mismatch ${lock}`],
+    [new Map([...current, [workspace, before.get(workspace)]]), `size mismatch ${workspace}`],
+  ]) {
+    const root = fixture(t, contents);
+    assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
+      message: `incomplete: resolver snapshot ${rejection}`,
+    });
+  }
+}
+
 test('production snapshot admits exactly the new pair without replacing historical adoption', t => {
   const root = fixture(t);
   const accepted = verifyCurrentResolverSnapshot(root, ADOPTION);
   assert.deepEqual([...accepted.keys()], pair);
   assert.equal(accepted.get(pair[0]), current.get(pair[0]).toString());
+  assert.equal(accepted.get(pair[1]), current.get(pair[1]).toString());
   assert.equal(ADOPTION.commit, '278e33ab0dd448547fa81d4b0ff122b4d69c901e');
   assert.equal(
     ADOPTION.files['scripts/ci/db-access-baseline.json'],
@@ -94,23 +114,7 @@ test('old pair, mixed pair and same-size metadata tampering are rejected', t => 
 });
 
 test('the former accepted pair and both mixed successor states are rejected', t => {
-  for (const contents of [
-    formerlyAccepted,
-    new Map([
-      [pair[0], current.get(pair[0])],
-      [pair[1], formerlyAccepted.get(pair[1])],
-    ]),
-    new Map([
-      [pair[0], formerlyAccepted.get(pair[0])],
-      [pair[1], current.get(pair[1])],
-    ]),
-  ]) {
-    const root = fixture(t, contents);
-    assert.throws(
-      () => verifyCurrentResolverSnapshot(root, ADOPTION),
-      /resolver snapshot .*mismatch/u
-    );
-  }
+  assertHistoricalPairRejected(t, formerlyAccepted);
 });
 
 test('the immediately former lockfile with the unchanged workspace is rejected', t => {
@@ -134,10 +138,8 @@ test('the immediately former lockfile with the unchanged workspace is rejected',
   });
 });
 
-test('the pair before the next 16.4.5 upgrade and both mixed states are rejected by digest', t => {
-  const before = new Map(
-    pair.map(file => [file, runGit(['-C', rootDir, 'show', `${beforeNextUpgrade}:${file}`])])
-  );
+test('the pair before the next 16.4.5 upgrade and both mixed states are rejected', t => {
+  const before = readPair(beforeNextUpgrade);
   const expected = {
     'pnpm-workspace.yaml': [
       'cdf45a0f415af8a44caab57f1ec9c0e9cd3d2526c1387dab334b9f243c4b58b8',
@@ -151,50 +153,34 @@ test('the pair before the next 16.4.5 upgrade and both mixed states are rejected
     assert.equal(createHash('sha256').update(bytes).digest('hex'), expected[file][0]);
     assert.notDeepEqual(bytes, current.get(file));
   }
-  for (const [contents, rejected] of [
-    [before, 'pnpm-workspace.yaml'],
-    [
-      new Map([
-        ['pnpm-workspace.yaml', current.get('pnpm-workspace.yaml')],
-        ['pnpm-lock.yaml', before.get('pnpm-lock.yaml')],
-      ]),
-      'pnpm-lock.yaml',
-    ],
-    [
-      new Map([
-        ['pnpm-workspace.yaml', before.get('pnpm-workspace.yaml')],
-        ['pnpm-lock.yaml', current.get('pnpm-lock.yaml')],
-      ]),
-      'pnpm-workspace.yaml',
-    ],
-  ]) {
-    const root = fixture(t, contents);
-    assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
-      message: `incomplete: resolver snapshot digest mismatch ${rejected}`,
-    });
-  }
+  assertHistoricalPairRejected(t, before);
 });
 
-test('the lockfile before the storybook 8.6.19 bump is rejected by its projection digest', t => {
-  const beforeLock = runGit(['-C', rootDir, 'show', `${beforeStorybookBump}:pnpm-lock.yaml`]);
-  const beforeWorkspace = runGit([
-    '-C',
-    rootDir,
-    'show',
-    `${beforeStorybookBump}:pnpm-workspace.yaml`,
-  ]);
-  assert.deepEqual(beforeWorkspace, current.get('pnpm-workspace.yaml'), 'workspace is unchanged');
-  assert.notDeepEqual(beforeLock, current.get('pnpm-lock.yaml'));
-  const root = fixture(
-    t,
-    new Map([
-      ['pnpm-workspace.yaml', current.get('pnpm-workspace.yaml')],
-      ['pnpm-lock.yaml', beforeLock],
-    ])
-  );
-  assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
-    message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+for (const [dependency, ref, expectedWorkspace] of [
+  ['storybook 8.6.19 bump', beforeStorybookBump, formerWsPair],
+  ['cross-spawn 7.1.2 fix', beforeCrossSpawnFix, formerWsPair],
+  ['Nodemailer update', beforeNodemailerUpdate, formerGlobPair],
+]) {
+  test(`the lockfile before the ${dependency} is rejected by its projection digest`, t => {
+    const workspace = 'pnpm-workspace.yaml';
+    const lockfile = 'pnpm-lock.yaml';
+    const beforeWorkspace = runGit(['-C', rootDir, 'show', `${ref}:${workspace}`]);
+    const beforeLock = runGit(['-C', rootDir, 'show', `${ref}:${lockfile}`]);
+    assert.deepEqual(beforeWorkspace, expectedWorkspace.get(workspace));
+    assert.notDeepEqual(beforeLock, current.get(lockfile));
+    const root = fixture(t, new Map([...current, [lockfile, beforeLock]]));
+    assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
+      message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+    });
   });
+}
+
+test('the pair before the ws fix and both mixed states are rejected', t => {
+  assertHistoricalPairRejected(t, formerWsPair);
+});
+
+test('the pair before the Glob update and both mixed states are rejected', t => {
+  assertHistoricalPairRejected(t, formerGlobPair);
 });
 
 test('missing, symlinked, non-file and case-ambiguous metadata fail closed', t => {

@@ -95,9 +95,6 @@ vi.mock('./components/home/how-membership-works-section', () => ({
 vi.mock('./components/home/member-benefits-section', () => ({
   MemberBenefitsSection: () => retire('Member Benefits'),
 }));
-vi.mock('./components/home/pricing-section', () => ({
-  PricingSection: () => keep('PricingSection'),
-}));
 vi.mock('./components/home/sticky-mobile-cta', () => ({
   StickyPrimeCTA: hoisted.legacy,
 }));
@@ -138,7 +135,7 @@ describe('HomePage server shell', () => {
       view.getByTestId('landing-page-ready').querySelectorAll('[data-entry-door-section]')
     ).map(section => section.getAttribute('data-entry-door-section'));
 
-    expect(sections).toEqual(['Header', 'HomePageRuntime', 'PricingSection', 'Footer']);
+    expect(sections).toEqual(['Header', 'HomePageRuntime', 'Footer']);
     expect(hoisted.retired).not.toHaveBeenCalled();
     expect(view.queryByTestId(/^retired/)).not.toBeInTheDocument();
   });

@@ -6,6 +6,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 
 import { findPaddleSubscriptionInTenant } from '../../subscription';
+import { RetryablePaddleWebhookError } from '../errors';
 import type { InternalSubscriptionStatus } from '../subscription-status';
 import { recordMembershipSubscriptionChangedEvent } from './subscription-event';
 import {
@@ -205,18 +206,24 @@ async function persistSubscriptionUpdate(
       const updatedRows = await tx
         .update(subscriptions)
         .set({
-          tenantId,
-          userId: args.userId,
           agentId: args.agentId,
           branchId: args.branchId,
           providerSubscriptionId: args.sub.id,
           ...args.values,
           ...providerEventOrderValues(args.order),
         })
-        .where(and(eq(subscriptions.id, subscription.id), eq(subscriptions.tenantId, tenantId)))
+        .where(
+          and(
+            eq(subscriptions.id, subscription.id),
+            eq(subscriptions.tenantId, tenantId),
+            eq(subscriptions.userId, args.userId)
+          )
+        )
         .returning({ id: subscriptions.id });
       if (updatedRows.length !== 1)
-        throw new Error(`Paddle subscription ${args.sub.id} update matched no tenant-scoped row`);
+        throw new RetryablePaddleWebhookError(
+          `Paddle subscription ${args.sub.id} update requires one row for the resolved owner`
+        );
       await recordMembershipSubscriptionChangedEvent(tx as DomainEventTx, {
         cancelAtPeriodEnd: args.values.cancelAtPeriodEnd,
         fromStatus: normalizeExistingStatus(fromStatus),

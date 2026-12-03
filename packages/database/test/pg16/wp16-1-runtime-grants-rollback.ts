@@ -3,15 +3,12 @@ import { createHash } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import {
   applyReleaseJournal,
+  readReleaseJournal,
   releaseConnection,
   verifiedReleaseLedger,
 } from '../../src/release-journal-ledger';
 import { inspectReleaseSponsorAcl } from '../../src/release-sponsor-acl';
-import {
-  sponsorRuntimeRole,
-  sponsorTrailingTag,
-  type ReleaseSql,
-} from '../../src/release-sponsor-checkpoint';
+import { sponsorRuntimeRole, type ReleaseSql } from '../../src/release-sponsor-checkpoint';
 import { runSponsorReleaseMigrations } from '../../src/release-sponsor-migrations';
 import { runSequentially } from '../in-order';
 import { quoteIdentifier } from '../rls-test-connection';
@@ -20,16 +17,21 @@ import {
   journal,
   migrationsFolder,
   scratchOptions,
+  sponsorGrantsIndex,
   stageJournal,
   withGrantsScratch,
 } from './wp16-1-runtime-grants.test-support';
 
 type Acl = Awaited<ReturnType<typeof inspectReleaseSponsorAcl>>;
 
-async function rollbackReference(before: Acl, path: 'fresh' | 'forward'): Promise<Acl> {
+async function rollbackReference(
+  before: Acl,
+  path: 'fresh' | 'forward',
+  history: string
+): Promise<Acl> {
   return withGrantsScratch(async (client, database) => {
     if (path === 'forward') await stageJournal(client, 'legacy');
-    const { options } = scratchOptions(database);
+    const { options } = scratchOptions(database, history);
     const stopBeforeSponsorGrants = new Error('reference stops before 0111');
     await assert.rejects(
       runSponsorReleaseMigrations(client, {
@@ -48,8 +50,7 @@ async function rollbackReference(before: Acl, path: 'fresh' | 'forward'): Promis
     const handle = await client.reserve();
     const sql = releaseConnection(handle, client.options);
     try {
-      // Replay the suffix so its independent grants and triggers are part of the rollback baseline.
-      const referenceJournal = journal.filter(entry => entry.tag !== sponsorTrailingTag);
+      const referenceJournal = journal.slice(0, sponsorGrantsIndex);
       await applyReleaseJournal(drizzle(sql)._.session, migrationsFolder, referenceJournal);
       assert.equal(
         (await verifiedReleaseLedger(sql, referenceJournal)).length,
@@ -97,7 +98,8 @@ export async function proveForwardAclRollback(
   client: ScratchClient,
   before: Acl,
   after: Acl,
-  path: 'fresh' | 'forward'
+  path: 'fresh' | 'forward',
+  history: string
 ) {
   const runtime = quoteIdentifier(sponsorRuntimeRole);
   const statements = [];
@@ -118,20 +120,23 @@ export async function proveForwardAclRollback(
   }
   assert.ok(statements.length > 0);
 
-  const reference = await rollbackReference(before, path);
+  const reference = await rollbackReference(before, path, history);
   const handle = await client.reserve();
   const sql = releaseConnection(handle, client.options);
   try {
-    const priorLedger = await verifiedReleaseLedger(sql, journal);
+    const historicalJournal = readReleaseJournal(history);
+    assert.equal(historicalJournal.at(-1)?.tag, journal[sponsorGrantsIndex].tag);
+    const priorLedger = await verifiedReleaseLedger(sql, historicalJournal);
+    assert.equal(priorLedger.length, historicalJournal.length);
     const forward = {
       tag: 'wp16_fixture_acl_rollback',
       sql: statements,
       hash: createHash('sha256').update(statements.join(';\n')).digest('hex'),
-      folderMillis: journal.at(-1)!.folderMillis + 1,
+      folderMillis: historicalJournal.at(-1)!.folderMillis + 1,
       bps: true,
     };
-    const rollbackJournal = [...journal, forward];
-    await applyReleaseJournal(drizzle(sql)._.session, migrationsFolder, rollbackJournal);
+    const rollbackJournal = [...historicalJournal, forward];
+    await applyReleaseJournal(drizzle(sql)._.session, history, rollbackJournal);
     const ledger = await verifiedReleaseLedger(sql, rollbackJournal);
     assert.deepEqual(ledger.slice(0, -1), priorLedger);
     assert.equal(ledger.length, priorLedger.length + 1);

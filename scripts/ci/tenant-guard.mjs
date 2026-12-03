@@ -2,7 +2,7 @@
 // Tenant guard entry point. The protected workflow supplies all object identities explicitly.
 import { performance } from 'node:perf_hooks';
 import { bundlerCheckoutProblem } from './tenant-guard/bundler-checkout.mjs';
-import { KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
+import { ADMISSION_FLOOR, KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
 import { createModuleGraph } from './tenant-guard/modules.mjs';
 import { resolutionConfig, workspaceGlobViolations } from './tenant-guard/resolution.mjs';
 import { evaluate } from './tenant-guard/rules.mjs';
@@ -121,6 +121,10 @@ function admissionInputs() {
       };
     labels = 'anchor';
     const anchor = readSchemaTree(repoRoot, identity.anchor, labels);
+    labels = 'floor';
+    const floor = readSchemaTree(repoRoot, ADMISSION_FLOOR, labels);
+    if (!gitAncestor(repoRoot, ADMISSION_FLOOR.commit, identity.anchor.commit))
+      return { identity, schemaAdmission: { reason: 'floor: not an ancestor of anchor' } };
     labels = 'base';
     const base =
       identity.base.commit === identity.anchor.commit && identity.base.tree === identity.anchor.tree
@@ -141,7 +145,7 @@ function admissionInputs() {
       gitIdentity(repoRoot, `${identity.merge.commit}^1`).commit !== identity.base.commit
     )
       reason = 'base is not the merge first parent';
-    return { identity, schemaAdmission: { anchor, base, candidate, reason } };
+    return { identity, schemaAdmission: { anchor, floor, base, candidate, reason } };
   } catch (error) {
     const reason =
       error.code || !(error instanceof Error) ? `${labels}: Git data unavailable` : error.message;

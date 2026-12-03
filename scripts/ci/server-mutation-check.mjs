@@ -11,7 +11,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { ScanError, createParser, listSourceFiles, scanRoots } from './server-mutation/ast.mjs';
+import {
+  ScanError,
+  confinedPath,
+  createParser,
+  listSourceFiles,
+  scanRoots,
+} from './server-mutation/ast.mjs';
 import {
   BASELINE_PATH,
   parseBaseline,
@@ -84,9 +90,9 @@ function readBaselines(repo, root, baseSha, scope) {
     if (showAt(repo, baseSha, SCRIPT_PATH) !== null)
       throw new ScanError('base has the scanner but no baseline');
   } else base = parseBaseline(baseText, 'base', CHECKS, { trustedBase: true, only });
-  const headFile = path.join(root, BASELINE_PATH);
+  const headFile = confinedPath(fs.realpathSync(root), BASELINE_PATH);
   const head = parseBaseline(
-    fs.existsSync(headFile) ? fs.readFileSync(headFile, 'utf8') : '',
+    headFile === null ? '' : fs.readFileSync(headFile, 'utf8'),
     'head',
     CHECKS,
     { only }

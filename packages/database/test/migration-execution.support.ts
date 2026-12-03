@@ -1,14 +1,9 @@
-import assert from 'node:assert/strict';
-import postgres from 'postgres';
-import { readMigrationCallbackPlanState } from '../src/migration-callback-plan-capability';
-import { buildCanonicalMigrationCallbackPlan } from '../src/migration-callback-plan';
 import type {
   MigrationExecutionResult,
   MigrationExecutionSql,
 } from '../src/migration-execution-contracts';
-import { executeMigrationKernel } from '../src/migration-execution-kernel';
-import { authenticCorpus } from './migration-callback.support';
-import { startAdminFixture, type FixtureReceipt } from './admin-connection-preflight.support';
+import type { FixtureReceipt } from './admin-connection-preflight.support';
+import { startFrozenMigrationPlanHarness } from './migration-plan-harness.support';
 export type MigrationExecutionHarness = Awaited<ReturnType<typeof startMigrationExecutionHarness>>;
 export type MigrationExecutionSetup = 'schema_absent' | 'table_absent' | 'table';
 export type MigrationRunOptions = Readonly<{
@@ -62,14 +57,7 @@ function instrument(
 }
 
 export async function startMigrationExecutionHarness() {
-  const fixture = await startAdminFixture();
-  const setup = postgres(fixture.ownerEnv.DATABASE_URL, { max: 1, onnotice: () => {} });
-  const plan = await buildCanonicalMigrationCallbackPlan(await authenticCorpus());
-  assert.equal(plan.ok, true);
-  if (!plan.ok) throw new Error('CANONICAL_CALLBACK_PLAN_UNAVAILABLE');
-  const capability = plan.capability;
-  const state = readMigrationCallbackPlanState(capability);
-  assert.ok(state);
+  const { modules, capability, state, fixture, setup } = await startFrozenMigrationPlanHarness();
   const owner = new URL(fixture.ownerEnv.DATABASE_URL).username;
   const nonowner = new URL(fixture.nonownerEnv.DATABASE_URL).username;
   const reset = async (kind: MigrationExecutionSetup): Promise<void> => {
@@ -122,7 +110,7 @@ export async function startMigrationExecutionHarness() {
       signal,
       fixture.authority,
       async (reserved, sameSignal) => {
-        execution = await executeMigrationKernel(
+        execution = await modules.execution.executeMigrationKernel(
           options.capability ?? capability,
           instrument(reserved, options, index => {
             callbackFailureIndex = index;

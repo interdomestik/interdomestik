@@ -12,8 +12,8 @@ before(async () => {
   harness = await startLedgerHarness();
 });
 after(async () => {
-  const receipt = await harness.close();
-  assert(receipt.removedAt);
+  const receipt = await harness?.close();
+  if (harness) assert(receipt?.removedAt);
 });
 const code = (result: Awaited<ReturnType<typeof harness.run>>, message?: string) => {
   assert(result.inspection && !result.inspection.ok, message);

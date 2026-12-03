@@ -813,6 +813,34 @@
       "when": 1795798261577,
       "tag": "0115_case_tenant_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1795857568630,
+      "tag": "0116_wp15_runtime_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1795961903197,
+      "tag": "0117_p0001_platform_jwt_exp",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1795986078148,
+      "tag": "0118_wp09_import_assignment_capacity",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796149587783,
+      "tag": "0119_wp07_dormant_membership_periods",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { FLOOR_PINS } from '../manifest.mjs';
 import { evaluate } from '../rules.mjs';
 import { RECEIPT_CALLER, RECEIPT_KEY } from '../storage-receipt-admission.mjs';
 import { MIGRATION_JOURNAL, RECEIPT_SQL } from '../storage-receipt-prerequisite.mjs';
@@ -11,6 +12,7 @@ import {
   checkStorageAdmission as check,
   dark,
   edit,
+  HISTORICAL_RESOLVER_RECORD,
   journal,
   journalEntry,
   predecessorReceiptSql,
@@ -23,9 +25,11 @@ function scanStorage(base, candidate) {
     graph: candidate.graph,
     sources: candidate.sources,
     trusted: base.sources,
+    legacyPins: FLOOR_PINS,
     schemaAdmission: { anchor, base, candidate },
     contracts: [],
     admissions: [readerRecord],
+    resolverRecord: HISTORICAL_RESOLVER_RECORD,
   });
   assert.equal(result.schemaAdmission.ok, true, result.schemaAdmission.reason);
   return result;

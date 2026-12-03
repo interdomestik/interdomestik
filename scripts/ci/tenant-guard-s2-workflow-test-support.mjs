@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { officialArchive } from './db-access-required-compiler.mjs';
-import { commit, git, rootDir, tmp, writeFile } from './db-access-required-git.mjs';
-import { KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
+import { commit, git, rootDir, showAt, tmp, writeFile } from './db-access-required-git.mjs';
+import { ADMISSION_FLOOR, KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
 import { contractBash } from './verification-evidence/worker-profile.mjs';
 
 // Adversarial coverage of the S2 org-required workflow: its production step text runs verbatim
@@ -17,12 +17,11 @@ import { contractBash } from './verification-evidence/worker-profile.mjs';
 
 export const REPO = 'interdomestik/interdomestik';
 export const TS = '5.9.3';
-export const workflow = yaml.load(
-  fs.readFileSync(path.join(rootDir, '.github/workflows/tenant-guard-s2-required.yml'), 'utf8')
-);
-export const step = workflow.jobs['tenant-guard-s2'].steps.find(
-  entry => entry.id === 'protected_tenant_guard'
-);
+const WORKFLOW = '.github/workflows/tenant-guard-s2-required.yml';
+export const workflow = yaml.load(fs.readFileSync(path.join(rootDir, WORKFLOW), 'utf8'));
+const protectedStep = definition =>
+  definition.jobs['tenant-guard-s2'].steps.find(entry => entry.id === 'protected_tenant_guard');
+export const step = protectedStep(workflow);
 // The official TypeScript archive is provisioned on import (downloaded once, accepted only at the
 // approved lock SRI). A missing or corrupted archive fails this suite instead of skipping it.
 export const archive = officialArchive;
@@ -39,8 +38,10 @@ export const skip = false;
 // Main before the rate-book schema and its call-site admission landed. This revision includes
 // the schema transition guard and descends from the kernel anchor and the trusted comparator.
 export const HISTORICAL_SCHEMA_BASE = '2fc9812046d2505b8db02b004c506ccee453f9a6';
+export const HISTORICAL_RATE_BOOK_BASE = '53d89b6d2';
+export const HISTORICAL_RATE_BOOK_SOURCE = '63fe8633c211c00ac264a5af274998951a47548b';
 // Protected main: the repository's committed tree (HEAD) with the guard under test, as a child of
-// the historical base. Both base revisions are reachable from the fixture's protected main ref.
+// the settled kernel anchor. Historical bases are also reachable from this ref.
 // Mutable fixture state lives on one shared object; `fixture.main` is the protected main commit.
 export const fixture = { origin: null, main: null, variants: 0, pulls: 0 };
 export function fixtureOrigin() {
@@ -69,11 +70,12 @@ export function fixtureOrigin() {
     'commit-tree',
     tree,
     '-p',
-    HISTORICAL_SCHEMA_BASE,
+    KERNEL_ANCHOR.commit,
     '-m',
     'protected main snapshot'
   );
   git(origin, 'update-ref', 'refs/heads/main', fixture.main);
+  git(origin, 'update-ref', 'refs/heads/historical-rate-book-source', HISTORICAL_RATE_BOOK_SOURCE);
   git(origin, 'reset', '-q', '--hard', 'main');
   return origin;
 }
@@ -91,10 +93,18 @@ export function sourceVariant(files, { reachable = true } = {}) {
   return sha;
 }
 
-export function openPullRequest(mutate = () => {}, { base = 'main', force = [] } = {}) {
+export function openPullRequest(
+  mutate = () => {},
+  { base = 'main', force = [], prior = null } = {}
+) {
   const repo = fixtureOrigin();
   fixture.pulls += 1;
   const pull = fixture.pulls;
+  if (prior) {
+    git(repo, 'checkout', '-q', '-b', `protected-${pull}`, base);
+    prior(repo);
+    base = commit(repo, `protected base ${pull}`);
+  }
   git(repo, 'checkout', '-q', '-b', `candidate-${pull}`, base);
   mutate(repo);
   if (force.length) git(repo, 'add', '-f', '--', ...force);
@@ -103,6 +113,7 @@ export function openPullRequest(mutate = () => {}, { base = 'main', force = [] }
   const baseSha = git(repo, 'rev-parse', `${base}^{commit}`);
   const ws = tmp('s2-ws');
   git(ws, 'clone', '-q', '--shared', repo, '.');
+  if (prior) git(ws, 'update-ref', 'refs/remotes/origin/main', baseSha);
   git(ws, 'checkout', '-q', '--detach', baseSha);
   git(ws, 'merge', '-q', '--no-ff', '--no-edit', '-m', `Merge ${head} into ${baseSha}`, head);
   const merge = git(ws, 'rev-parse', 'HEAD');
@@ -133,6 +144,7 @@ export function route(
     source = fixture.main,
     sourceTree = null,
     anchorTree = null,
+    historical = false,
     overrides = {},
     extraEnv = {},
   } = {}
@@ -140,13 +152,19 @@ export function route(
   const tree = sourceTree ?? git(fixtureOrigin(), 'rev-parse', `${source}^{tree}`);
   const COMMIT_PIN = /^source_commit='[0-9a-f]{40}'$/mu;
   const TREE_PIN = /^source_tree='[0-9a-f]{40}'$/mu;
+  const ANCHOR_COMMIT_PIN = /^anchor_commit='[0-9a-f]{40}'$/mu;
   const ANCHOR_TREE_PIN = /^anchor_tree='[0-9a-f]{40}'$/mu;
-  assert.match(step.run, COMMIT_PIN, 'the source commit pin line must exist');
-  assert.match(step.run, TREE_PIN, 'the source tree pin line must exist');
-  assert.match(step.run, ANCHOR_TREE_PIN, 'the anchor tree pin line must exist');
-  assert.equal(ANCHOR_TREE_PIN.exec(step.run)?.[0], `anchor_tree='${KERNEL_ANCHOR.tree}'`);
+  const run = historical
+    ? protectedStep(yaml.load(showAt('2371193d4', WORKFLOW).toString('utf8'))).run
+    : step.run;
+  const anchor = historical ? ADMISSION_FLOOR : KERNEL_ANCHOR;
+  assert.match(run, COMMIT_PIN, 'the source commit pin line must exist');
+  assert.match(run, TREE_PIN, 'the source tree pin line must exist');
+  assert.match(run, ANCHOR_TREE_PIN, 'the anchor tree pin line must exist');
+  assert.equal(ANCHOR_COMMIT_PIN.exec(run)?.[0], `anchor_commit='${anchor.commit}'`);
+  assert.equal(ANCHOR_TREE_PIN.exec(run)?.[0], `anchor_tree='${anchor.tree}'`);
   if (anchorTree !== null) assert.match(anchorTree, /^[0-9a-f]{40}$/u);
-  let script = step.run
+  let script = run
     .replace(COMMIT_PIN, `source_commit='${source}'`)
     .replace(TREE_PIN, `source_tree='${tree}'`);
   if (anchorTree !== null) script = script.replace(ANCHOR_TREE_PIN, `anchor_tree='${anchorTree}'`);

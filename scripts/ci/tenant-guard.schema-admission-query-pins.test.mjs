@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
-import { KERNEL_ANCHOR, NON_CLIENT_QUERY_CONSUMERS } from './tenant-guard/manifest.mjs';
+import { ADMISSION_FLOOR, NON_CLIENT_QUERY_CONSUMERS } from './tenant-guard/manifest.mjs';
 import {
   nonClientQueryPins,
   retainedConsumerProblem,
@@ -16,7 +16,11 @@ const ROUTE = 'apps/web/src/lib/safe-route.core.ts';
 // Each reviewed file at the commit whose bytes were reviewed: the anchor for the action shape,
 // the WP-02 1b-2 merge for the route core.
 const REVIEWED = [
-  { path: SHAPE, commit: KERNEL_ANCHOR.commit, copy: 'apps/web/src/lib/safe-action.shape-copy.ts' },
+  {
+    path: SHAPE,
+    commit: ADMISSION_FLOOR.commit,
+    copy: 'apps/web/src/lib/safe-action.shape-copy.ts',
+  },
   {
     path: ROUTE,
     commit: 'bab797bebfa8ce461c7d0c5ea1b7ede282bf59e3',
@@ -72,7 +76,13 @@ for (const [name, list] of [
   ['short hash', [{ path: SHAPE, sha256: 'abc' }]],
   ['uppercase hash', [{ path: SHAPE, sha256: HASH.toUpperCase() }]],
   ['extra field', [{ path: SHAPE, sha256: HASH, note: 'x' }]],
-  ['duplicate path', [{ path: SHAPE, sha256: HASH }, { path: SHAPE, sha256: HASH }]],
+  [
+    'duplicate path',
+    [
+      { path: SHAPE, sha256: HASH },
+      { path: SHAPE, sha256: HASH },
+    ],
+  ],
 ]) {
   test(`a ${name} pin list is refused`, () => {
     assert.equal(nonClientQueryPins(list), null);

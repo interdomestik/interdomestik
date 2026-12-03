@@ -1,7 +1,7 @@
 // Shared fixtures for the additive schema admission tests.
 
 import assert from 'node:assert/strict';
-import { KERNEL_ANCHOR, LEGACY } from './tenant-guard/manifest.mjs';
+import { ADMISSION_FLOOR, LEGACY } from './tenant-guard/manifest.mjs';
 import { bundlerClosure } from './tenant-guard/bundler-closure.mjs';
 import { resolverPair, resolverTransition } from './tenant-guard/rules-resolver-state.mjs';
 import { kernelAnchorPins } from './tenant-guard/rules-schema-admission.mjs';
@@ -35,7 +35,7 @@ const original = {
   [CALLER]:
     "import { db } from '@interdomestik/database/db';\nexport const ping = () => db.select();\n",
 };
-const checkedIn = readSchemaTree(ROOT, KERNEL_ANCHOR, 'anchor');
+const checkedIn = readSchemaTree(ROOT, ADMISSION_FLOOR, 'anchor');
 // Resolver inputs plus the checked-in bundler closure, so fixtures carry a bindable closure.
 const inputBlobs = [
   ...[...checkedIn.inputs].map(([file]) => [file, checkedIn.blobs.get(file)]),

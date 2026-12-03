@@ -4,14 +4,18 @@ import { before, test } from 'node:test';
 import { inspect } from 'node:util';
 
 import type { MigrationCallbackPlanCapability } from '../src/migration-callback-plan-capability';
-import { buildCanonicalMigrationCallbackPlan } from '../src/migration-callback-plan';
 import type { LedgerSql } from '../src/migration-ledger-contracts';
-import { inspectMigrationLedger } from '../src/migration-ledger-inspection';
 import { authenticCorpus } from './migration-callback.support';
+import { frozenMigrationModules } from './migration-frozen-corpus.support';
 
 let capability: MigrationCallbackPlanCapability;
+let inspectMigrationLedger: (typeof import('../src/migration-ledger-inspection'))['inspectMigrationLedger'];
 before(async () => {
-  const result = await buildCanonicalMigrationCallbackPlan(await authenticCorpus());
+  const modules = await frozenMigrationModules();
+  inspectMigrationLedger = modules.inspection.inspectMigrationLedger;
+  const result = await modules.callback.buildCanonicalMigrationCallbackPlan(
+    await authenticCorpus()
+  );
   assert.equal(result.ok, true);
   if (!result.ok) throw new Error('CANONICAL_CALLBACK_PLAN_UNAVAILABLE');
   capability = result.capability;

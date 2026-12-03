@@ -110,7 +110,9 @@ export function MembershipOpsPage({
                           {subscription.plan?.name || subscription.planId}
                         </span>
                         <span className="text-foreground/70">
-                          {tStatus(membershipStatusKey(subscription.status))}
+                          {tStatus(
+                            membershipStatusKey(subscription.coverageStatus ?? subscription.status)
+                          )}
                           {' · '}
                           {formatPilotDate(subscription.createdAt, locale, t('plan.na'))}
                         </span>

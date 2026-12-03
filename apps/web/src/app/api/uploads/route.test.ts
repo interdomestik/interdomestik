@@ -1,5 +1,6 @@
 import '@/test/tenant-transaction.test-support';
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
+import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 
@@ -58,6 +59,12 @@ function mockClaim(overrides: Partial<{ userId: string; agentId: string }> = {})
   });
 }
 describe('POST /api/uploads', () => {
+  testWriteRefusals({
+    route: '/api/uploads',
+    handle: POST,
+    effects: [hoisted.getSession, hoisted.enforceRateLimit, hoisted.createSignedUploadUrl],
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('CLAIM_UPLOAD_INTENT_SECRET', 'test-upload-intent-secret-value-123456');
@@ -81,7 +88,12 @@ describe('POST /api/uploads', () => {
     hoisted.getSession.mockResolvedValue({
       user: { id: 'fixture-member', role: 'member', tenantId: 'tenant_mk' },
     });
-    const response = await POST(new Request('http://localhost/api/uploads', { method: 'POST' }));
+    const response = await POST(
+      new Request('http://localhost/api/uploads', {
+        method: 'POST',
+        headers: sameOriginWriteHeaders('application/json'),
+      })
+    );
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: 'acceptance_required' });
     expect(hoisted.createSignedUploadUrl).not.toHaveBeenCalled();
@@ -92,6 +104,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'file.pdf',
         fileType: 'application/pdf',
@@ -113,6 +126,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({ fileName: '' }),
     });
 
@@ -130,6 +144,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'file.exe',
         fileType: 'application/x-msdownload',
@@ -151,6 +166,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'file.pdf',
         fileType: 'application/pdf',
@@ -173,6 +189,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'file.pdf',
         fileType: 'application/pdf',
@@ -197,6 +214,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'file.pdf',
         fileType: 'application/pdf',
@@ -222,6 +240,7 @@ describe('POST /api/uploads', () => {
 
     const req = new Request('http://localhost:3000/api/uploads', {
       method: 'POST',
+      headers: sameOriginWriteHeaders('application/json'),
       body: JSON.stringify({
         fileName: 'file.pdf',
         fileType: 'application/pdf',
@@ -241,6 +260,7 @@ describe('POST /api/uploads', () => {
     const response = await POST(
       new Request('http://localhost:3000/api/uploads', {
         method: 'POST',
+        headers: sameOriginWriteHeaders('application/json'),
         body: JSON.stringify({ fileName: 'proof.heic', fileType: '', fileSize: 100 }),
       })
     );

@@ -1,4 +1,5 @@
 import type { SQL } from 'drizzle-orm';
+import type { FirstBuildClaim } from '../seed-first-build';
 import type { SeedConfig } from '../seed-types';
 
 export type SeedGoldenSchema = typeof import('../schema');
@@ -13,6 +14,20 @@ export interface SeedGoldenContext {
   db: SeedGoldenDb;
   schema: SeedGoldenSchema;
   sql: SeedGoldenSql;
+}
+
+export interface SeedGoldenModules {
+  cleanup(context: SeedGoldenContext): Promise<void>;
+  tenants(context: SeedGoldenContext, claim?: FirstBuildClaim): Promise<void>;
+  branches(context: SeedGoldenContext): Promise<void>;
+  users(context: SeedGoldenContext): Promise<void>;
+  agentAssignments(context: SeedGoldenContext): Promise<void>;
+  memberships(context: SeedGoldenContext): Promise<void>;
+  agentSettings(context: SeedGoldenContext, claim?: FirstBuildClaim): Promise<void>;
+  claims(context: SeedGoldenContext): Promise<void>;
+  leads(context: SeedGoldenContext): Promise<void>;
+  trackingTokens(context: SeedGoldenContext): Promise<void>;
+  memberCounters(context: SeedGoldenContext): Promise<void>;
 }
 
 export type GoldenTenantKey = 'MK' | 'KS' | 'PILOT';

@@ -8,6 +8,41 @@ Declares the schema (46 schema files, 99 `pgTable` calls — MEASURED, `rg -c 'p
 
 The seed runner uses the internal `src/seed-receipt.ts` module to build and print receipts. The module uses no database client.
 
+`runGoldenFirstBuild` in `src/seed-golden/index.ts` handles golden runs without `--reset`. It binds
+the admin and writer to one effective target and admits only the reviewed staging endpoint on hosted
+runs before importing the writer through the seed-target guard. The internal `src/seed-first-build/`
+modules receive the checked writer or its transaction. The golden entry point keeps claim issuance
+and validation private. Both transactions pin `search_path = public` locally before any session
+check or row probe.
+They verify the effective path, absence of a temporary schema, and public resolution of every
+inventory relation. Every no-reset decision requires a writer that can see all rows and uses the
+origin replication role. Before probing rows the runner verifies that the receipt, user, tenant, and
+claim counter relations are ordinary local tables, and refuses foreign tables and inheritance edges
+involving public tables. A full release ledger, the reviewed PostgreSQL-major schema fingerprint
+(including inheritance edges), and exact populated and empty table checks qualify the journal baseline
+in the claim transaction. The claim commits before
+fixtures start. The fixture transaction repeats the writer-session checks, locks and verifies the claim
+row, and commits the fixtures and the token-bound receipt update together.
+Both transactions set and verify `synchronous_commit = on` locally. The first build preserves the two
+journal tenants and runs no fixture cleanup. Every golden run without `--reset` that writes fixtures
+must verify the journal baseline. With no receipt, users, or tenants, the runner blocks with
+`not-journal-baseline` because migration 0008 establishes both journal tenants. An ordinary receipt
+qualifies for a skip only when a user row is visible.
+
+The baseline keeps deeply frozen row projections in `src/seed-first-build/baseline-rows.ts`.
+The PostgreSQL-major fingerprints and table metadata live in `src/seed-first-build/baseline.ts`.
+
+The hosted operation requires an exclusive writer from preflight through the final commit. Stop the
+app, keep the owner credential exclusive, and disable Data API exposure per the owner runbook.
+The claim coordinates cooperating seed processes. After an interruption or receipt failure, the
+owner reconciles the receipt and fixtures read-only before retrying, resetting, or using an older
+CLI. Roll back the code by reverting the change after that reconciliation. This introduces no schema
+migration.
+
+The golden no-reset decision blocks on read errors. The legacy path for golden with `--reset` and
+other modes still treats some receipt and data-read failures as empty on disposable targets. The CLI
+obtains the legacy receipt writer through the same process-bound guard as the fixture writers.
+
 The WP-16.1 release journal path splits the owner migration run at `0104_wp07_rate_verification_age` to verify the ten direct column grants required by migration 0105. Abandonment verifies the original checkpoint transaction and reads the reversal intents under the same target lock. It requires every prior reversal to be confirmed aborted. A committed reversal consumes the original attempt, and the runner publishes the reversal receipt after verifying the reversal's own commit.
 
 The WP-15 evidence store must durably append each pending intent before its reversal commits and retain all intents across retries, restarts and receipt publication. `readReversalIntents` must return all retained reversal IDs for the target and grant attempt, including delayed appends and intents retained after recorder errors. It must return an empty list only when no intents exist and propagate storage errors. The runner requires the current reversal ID in the returned list before committing.
@@ -41,6 +76,17 @@ The `./free-start-drafts` subpath exports `withPrincipalTenantContext` for actor
 The lead-approved `@interdomestik/database/seed-target-classification` export exposes the pure `readDisposableTargetClass` for deployment classification. Both runtime database URLs must be explicitly disposable, and production target evidence is refused. Seed commands retain their separate refusal for `NODE_ENV=production`.
 
 ## Owned tables
+
+WP-09 PR 1 declares the dormant Billing import assignments, lists, rows, contract years, seats, employer exits, notice obligations and token hashes in new schema modules. Migration `0118_wp09_import_assignment_capacity` enables and forces access-tenant RLS and grants no role any privilege on these tables: no runtime call path uses them yet. Billing owns the records and their future commands. The restricted-role proofs run in the database `test:rls` lane on a disposable journal-built database.
+
+WP-07 migration `0119_wp07_dormant_membership_periods` declares Billing's dormant
+`membership_periods` table. Drizzle declares the tenant/member foreign key, tenant-qualified
+period identity and finite date check. The SQL-managed inventory declares forced RLS and the
+GiST exclusion for overlapping windows of the same tenant and member. The migration clears
+default grants on the new table. Journal parity verifies the declarations. The restricted-role
+and concurrent-writer proofs run in `test:rls` on a disposable journal-built database.
+
+The policies use the session principal settings from `withPrincipalTenantContext` and refuse unset, empty and whitespace-only tenant and actor settings. Staff see and write only under a current `import` assignment for the exact entity and target: they submit lists, add rows to their own pending list and reserve its seats. A tenant admin sees a list, its rows and seats only under a current `decision` delegation for the exact entity and target, issued for another admin, and decides only as someone other than the submitter and verifier. The deferred constraint trigger `membership_import_lists_complete` commits a list only with all of its rows, and a company list only with exactly one seat per row; positions are unique and bounded by `row_count` and a row takes one seat, so a committed list admits no further row or seat and no decision races either. Issuing and revoking assignments and delegations and recording exits have no INSERT or UPDATE policy, so the runtime role is refused whatever its grants; the writer PR adds them with the entity-administration authority under its own design, Astra review and R-37. `wp09_update_scope_guard` limits an update to the decision columns of a list, the revocation of an assignment and the current limit of a contract year. Seats, notice obligations and tokens have read and insert policies only; exit events have a read policy only. Protected references are opaque (`kind:` plus a UUID or SHA-256 hex), review facts are the empty object and the stable-identity pair stays unavailable until O3 approves an allow-list and identifier classes. The writer PR adds its exact runtime grants (`SELECT`, `INSERT`, and column updates for assignment revocation, the list decision and the current limit) through the runtime-grants function. The CHK-12 registry lists the SQL-managed FORCE RLS, supporting indexes, the two trigger functions and four triggers, cross-module foreign keys and the agreement-window exclusion.
 
 Migration `0106` adds the WP-12 tables declared at the schema barrel tail. `claim-correspondence` declares `claim_authorities`, `claim_correspondence` and `claim_correspondence_documents`, and `claim-case-fields` declares `claim_case_fields`. Their composite foreign keys to `claim` use the unique `(tenant_id, id)` index created by WP-11's migration `0105`. The correspondence integration suites cover these tables under the restricted role.
 
@@ -82,7 +128,7 @@ Live: the tenant pool and `withTenantAuthority`; the journal migrator; the seed-
 
 ## A new tenant table (added after the drill of R3)
 
-Declare it in a schema file with its tenant column, its policy and `.enableRLS()`; the model is `src/schema/claim-information-requests.ts:35-102`: `using` compares the tenant column with the setting `app.current_tenant_id`, and `withCheck` also proves that the parent row is of the same tenant. `pnpm db:generate` then writes the migration with `ENABLE ROW LEVEL SECURITY` and `CREATE POLICY` (model: `drizzle/0093_s4_claim_information_requests.sql:19,26`), its snapshot and its journal entry (R-12). Runtime grants normally come from the environment (`docs/engineering/DB-BASELINE.md`, part 11). Two tests cover a tenant table: `test/rls-coverage.test.ts` checks that RLS is enabled, and a table-specific test in the `test:rls` lane proves the policy.
+Declare it in a schema file with its tenant column, its policy and `.enableRLS()`; the model is `src/schema/claim-information-requests.ts:35-102`: `using` compares the tenant column with the setting `app.current_tenant_id`, and `withCheck` also proves that the parent row is of the same tenant. `pnpm db:generate` then writes the migration with `ENABLE ROW LEVEL SECURITY` and `CREATE POLICY` (model: `drizzle/0093_s4_claim_information_requests.sql:19,26`), its snapshot and its journal entry (R-12). The journaled `public.interdomestik_apply_runtime_grants(target name)` function is the single source for runtime grants. A migration that adds a relation used by the runtime or changes its privileges replaces the function with the full grant list, calls it if `interdomestik_runtime_rls` exists, and registers the migration tag for release ACL attestation. See `runtime-grants.md` for the grant inventory and evidence. Two tests cover a tenant table: `test/rls-coverage.test.ts` checks that RLS is enabled, and a table-specific test in the `test:rls` lane proves the policy.
 
 `exchange_rate_books` and `exchange_rates` are owned by the membership billing payment port. Legal entities are created through the admin path by seeds and migrations. The book provisioning trigger runs with the inserting role's privileges. Migration `0101` backfills existing entities before forcing RLS on both tables and sets the runtime privileges when the role exists. The book lock requires column-level `UPDATE` on `id`. A trigger rejects updates, deletes and truncation on both tables.
 

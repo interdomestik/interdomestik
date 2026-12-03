@@ -1,33 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { grantE2eRuntimePrivileges } from '../e2e-runtime-role-grants.mjs';
 
-test('E2E provisioning gives Finance windows read-only access and check events append-only access', async () => {
-  const statements = [];
-  const catalog = () =>
-    Promise.resolve([
-      { name: 'exchange_rate_check_windows', kind: 'r' },
-      { name: 'exchange_rate_check_events', kind: 'r' },
-      { name: 'unrestricted_fixture_table', kind: 'r' },
-    ]);
-  catalog.unsafe = statement => Promise.resolve(statements.push(statement));
-  const role = '"interdomestik_runtime_rls"';
-  await grantE2eRuntimePrivileges(catalog, role);
-  const compareCodeUnits = (left, right) => Number(left > right) - Number(left < right);
-  assert.deepEqual(
-    statements.toSorted(compareCodeUnits),
-    [
-      `GRANT SELECT ON TABLE public.exchange_rate_check_windows TO ${role}`,
-      `GRANT SELECT, INSERT ON TABLE public.exchange_rate_check_events TO ${role}`,
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.unrestricted_fixture_table TO ${role}`,
-      `REVOKE ALL ON TABLE public.exchange_rate_check_events FROM ${role}`,
-      `REVOKE ALL ON TABLE public.exchange_rate_check_windows FROM ${role}`,
-    ].toSorted(compareCodeUnits)
+test('E2E provisioning invokes the journaled function with a bound role name', async () => {
+  const role = 'interdomestik_e2e_runtime_probe';
+  const queries = [];
+  await grantE2eRuntimePrivileges(
+    (text, ...values) => queries.push([text.join('?'), values]),
+    role
   );
+  assert.deepEqual(queries, [['select public.interdomestik_apply_runtime_grants(?)', [role]]]);
 });
 
 // No client is permitted in this database-free suite: the guarded factory's loader is stubbed.
@@ -46,7 +32,6 @@ const {
   assertE2eRuntimeTarget,
   describeRuntimeRoleFailure,
   E2E_RUNTIME_ROLE,
-  NARROWED_TABLE_GRANTS,
   provisionE2eRuntimeRole,
   resolveE2eRuntimeUrl,
 } = await import('../e2e-runtime-role.mjs');
@@ -243,26 +228,19 @@ test('non-loopback admin and runtime targets refuse before any driver constructi
   assert.equal(driver.connections, 0);
 });
 
-test('the narrowed E2E grants equal the WP-12 migration grants of the restricted runtime role', () => {
-  const drizzle = new URL('../../packages/database/drizzle/', import.meta.url);
-  const [file] = readdirSync(drizzle).filter(name =>
-    name.endsWith('_wp12_claim_correspondence.sql')
+test('the journal owns the PG16 refusal and the provisioner prints a fixed message', () => {
+  const sql = readFileSync(
+    new URL('../../packages/database/drizzle/0116_wp15_runtime_grants.sql', import.meta.url),
+    'utf8'
   );
-  assert.ok(file, 'the WP-12 migration exists');
-  const sql = readFileSync(new URL(file, drizzle), 'utf8').replaceAll(/\s+/gu, ' ');
-  const granted = {};
-  for (const [, columns, table] of sql.matchAll(
-    /GRANT UPDATE \(([^)]*)\) ON public\.(\w+) TO interdomestik_runtime_rls/gu
-  )) {
-    granted[table] = columns.split(',').map(column => column.trim());
-  }
-  const revoked = sql.match(
-    /REVOKE UPDATE, DELETE, TRUNCATE ON (public\.\w+(?:, public\.\w+)*) FROM interdomestik_runtime_rls/u
+  const message = 'interdomestik_apply_runtime_grants requires PostgreSQL 16 or later';
+  assert.match(
+    sql,
+    new RegExp(
+      "BEGIN\\s+IF current_setting\\('server_version_num'\\)::integer < 160000 THEN\\s+" +
+        `RAISE EXCEPTION '${message}';`,
+      'u'
+    )
   );
-  assert.ok(revoked, 'the migration revokes table-wide writes from the runtime role');
-  const tables = revoked[1].split(', ').map(name => name.replace('public.', ''));
-  assert.deepEqual(new Set(Object.keys(NARROWED_TABLE_GRANTS)), new Set(tables));
-  for (const table of tables) {
-    assert.deepEqual(NARROWED_TABLE_GRANTS[table], granted[table] ?? [], table);
-  }
+  assert.equal(describeRuntimeRoleFailure({ code: 'P0001', message }), message);
 });

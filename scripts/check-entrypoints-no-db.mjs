@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Entrypoint guard: warn if Next.js entrypoints import DB directly.
+ * Entrypoint guard: check direct DB imports and report session writes missing origin protection.
  *
  * Strategy:
  * - Prefer moving DB usage to sibling _core.ts modules.
@@ -13,6 +13,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { runSessionWriteCheck } from './ci/session-write-check.mjs';
 
 const repoRoot = process.cwd();
 const APP_ROOT = path.join(repoRoot, 'apps/web/src/app');
@@ -87,6 +88,9 @@ async function main() {
       violations.push(toPosixRelative(file));
     }
   }
+
+  // Switch this result into strict mode after the R-10 trial on the last 20 merged PRs.
+  runSessionWriteCheck(repoRoot);
 
   if (violations.length === 0) {
     console.log('OK: no direct DB imports found in entrypoints');

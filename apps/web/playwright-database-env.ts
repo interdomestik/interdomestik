@@ -1,3 +1,5 @@
+import { resolveManagedServerUrl } from './src/lib/playwright-runtime-url';
+
 /**
  * Assembles the database environment for the Playwright run and returns the shell prefix that
  * gives only the app web server the restricted runtime role. The prefix names the variable
@@ -23,7 +25,13 @@ export function configureE2eDatabaseEnv(): string {
 
   // Fixtures keep the setup credential; only the app server runs as the restricted runtime role
   // and must prove that role cannot bypass RLS before its first query.
-  const e2eServerDatabaseUrlRls = process.env.E2E_SERVER_DATABASE_URL_RLS?.trim();
+  const startsManagedServer =
+    process.env.PW_EXTERNAL_SERVER !== '1' && process.env.PW_REUSE_SERVER !== '1';
+  const configuredRuntimeUrl = process.env.E2E_SERVER_DATABASE_URL_RLS?.trim();
+  const e2eServerDatabaseUrlRls =
+    startsManagedServer && e2eDatabaseUrl
+      ? resolveManagedServerUrl(e2eDatabaseUrl, configuredRuntimeUrl)
+      : configuredRuntimeUrl;
   if (!e2eServerDatabaseUrlRls) return '';
   process.env.E2E_SERVER_DATABASE_URL_RLS = e2eServerDatabaseUrlRls;
   const runtimeUrl = '"$E2E_SERVER_DATABASE_URL_RLS"';

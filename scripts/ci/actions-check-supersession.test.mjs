@@ -199,7 +199,6 @@ test('invalid producer identity and incomplete run enumeration fail closed', asy
 test('native lifecycle runs retain supersession identity without direct feedback subscriptions', () => {
   const root = path.resolve(import.meta.dirname, '../..');
   const gate = fs.readFileSync(path.join(root, '.github/workflows/pr-delivery-gate.yml'), 'utf8');
-  const finalizer = fs.readFileSync(path.join(root, '.github/workflows/pr-finalizer.yml'), 'utf8');
 
   assert.match(
     gate,
@@ -222,36 +221,16 @@ test('native lifecycle runs retain supersession identity without direct feedback
     'all same-origin, same-head snapshot refreshes replace obsolete work'
   );
 
-  assert.doesNotMatch(finalizer, /\n {2}pull_request_review(?:_comment)?:/u);
-  assert.match(
-    finalizer,
-    /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled\]/u
-  );
-  assert.equal(
-    finalizer.match(/ {2}group: (.*)\n/u)[1],
-    'pr-finalizer-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}'
-  );
-  assert.match(
-    finalizer,
-    /run-name: 'PR finalizer \[supersession:v1:\$\{\{ github\.event_name \}\}:\$\{\{ github\.event\.action \}\}:\$\{\{ github\.event\.pull_request\.head\.sha \}\}\]'/u
-  );
-  assert.equal(
-    finalizer.match(/ {2}cancel-in-progress: (.*)\n/u)[1],
-    'true',
-    'same-head compatibility contexts coalesce without feedback evaluation'
-  );
-
-  for (const source of [gate, finalizer]) {
-    for (const forbidden of [
-      'pull_request_review_thread',
-      'workflow_dispatch',
-      'actions: write',
-      '/rerun',
-      'permissions: write-all',
-      'checks: write',
-    ]) {
-      assert.ok(!source.includes(forbidden), `unexpected "${forbidden}" in workflow source`);
-    }
+  assert.equal(fs.existsSync(path.join(root, '.github/workflows/pr-finalizer.yml')), false);
+  for (const forbidden of [
+    'pull_request_review_thread',
+    'workflow_dispatch',
+    'actions: write',
+    '/rerun',
+    'permissions: write-all',
+    'checks: write',
+  ]) {
+    assert.ok(!gate.includes(forbidden), `unexpected "${forbidden}" in workflow source`);
   }
 });
 
