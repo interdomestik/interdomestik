@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import yaml from 'js-yaml';
 import { selectContractSuite } from './contract-suite-surface.mjs';
@@ -23,6 +25,70 @@ const lanes = yaml.load(workflow('ci-audit-contracts.yml'));
 const step = verdict.steps.find(item => item.name === 'Run Audits');
 const condition =
   "github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true'";
+
+test('the workflow verifier CLI refuses missing or unusable jobs input', async t => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const entry = fileURLToPath(new URL('hosted-audit-contracts.mjs', import.meta.url));
+  const env = {
+    ...process.env,
+    EVENT_NAME: 'push',
+    AUDIT_CHECKOUT_SHA: execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim(),
+    AUDIT_CONTRACTS_ENABLED: 'true',
+    AUDIT_VALIDATION_RESULT: 'success',
+    AUDIT_MATRIX_RESULT: 'success',
+    GITHUB_RUN_ID: '41',
+    GITHUB_RUN_ATTEMPT: '1',
+  };
+  const run = (mode, input) => {
+    const result = spawnSync(process.execPath, [entry, mode], {
+      cwd: root,
+      env,
+      input,
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.signal, null, result.stderr);
+    return result;
+  };
+  const plan = run('plan');
+  assert.equal(plan.status, 0, plan.stderr);
+  const matrix = plan.stdout.match(/^matrix=(.+)$/mu);
+  const digest = plan.stdout.match(/^digest=([a-f0-9]{64})$/mu);
+  assert.ok(matrix && digest, plan.stdout);
+  env.AUDIT_PLAN_DIGEST = digest[1];
+  const ids = JSON.parse(matrix[1]);
+  assert.ok(ids.length > 0);
+  const jobs = ids.map(id => ({
+    name: `Audit contract lanes / audit-contracts (${id})`,
+    status: 'completed',
+    conclusion: 'success',
+    run_id: 41,
+    run_attempt: 1,
+    steps: [{ name: 'Run audit contract shard', status: 'completed', conclusion: 'success' }],
+  }));
+
+  for (const [name, input, problem] of [
+    ['missing input', undefined, /JSON/u],
+    ['empty input', '', /JSON/u],
+    ['unparseable input', 'not-json', /JSON/u],
+    ['valid empty pages', '[]', /no successful latest result/u],
+    ['valid page with no jobs', '[{"jobs":[]}]', /no successful latest result/u],
+  ]) {
+    await t.test(name, () => {
+      const result = run('verify', input);
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /Hosted audit failed:/u);
+      assert.match(result.stderr, problem);
+    });
+  }
+  const passed = run('verify', JSON.stringify([{ jobs }]));
+  assert.equal(passed.status, 0, passed.stderr);
+});
 
 test('required CI waits for planned contract jobs and still guards the heavy checks', () => {
   const names = verdict.steps.map(item => item.name);
