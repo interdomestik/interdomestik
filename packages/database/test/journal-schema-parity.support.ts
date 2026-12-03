@@ -42,11 +42,14 @@ export const REGISTRY_KINDS: ReadonlySet<string> = new Set([
   'view-definition',
 ]);
 
-// S2 places the registry's composite primary key in SQL. Declared keys still cannot be overridden.
-const LEGAL_VERSION_KEY = 'pk ["public","legal_document_versions"]';
+// These exact composite keys are SQL-owned. Declared keys still cannot be overridden.
+const SQL_MANAGED_PRIMARY_KEYS = new Set([
+  'pk ["public","legal_document_versions"]',
+  'pk ["public","membership_prior_paid_list_revisions"]',
+]);
 
 export function isSqlManagedFact(key: string): boolean {
-  return key === LEGAL_VERSION_KEY || REGISTRY_KINDS.has(key.split(' ')[0]);
+  return SQL_MANAGED_PRIMARY_KEYS.has(key) || REGISTRY_KINDS.has(key.split(' ')[0]);
 }
 
 export type ParityProblem =

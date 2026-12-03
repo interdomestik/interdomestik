@@ -1,5 +1,5 @@
 {
-  "id": "519f0a80-67e4-4f30-8274-2096be52377a",
+  "id": "88e4899d-28cf-44d3-bda7-394cc77461f4",
   "prevId": "aac39ae0-1ce3-4082-898c-e08ea450b101",
   "version": "7",
   "dialect": "postgresql",
@@ -25125,17 +25125,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "membership_prior_paid_list_revision_pk": {
-          "name": "membership_prior_paid_list_revision_pk",
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "list_id",
-            "revision"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "membership_prior_paid_list_revision_predecessor_uq": {
           "name": "membership_prior_paid_list_revision_predecessor_uq",

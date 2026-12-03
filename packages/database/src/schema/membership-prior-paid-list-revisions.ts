@@ -1,17 +1,8 @@
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  foreignKey,
-  integer,
-  pgTable,
-  primaryKey,
-  text,
-  timestamp,
-  unique,
-} from 'drizzle-orm/pg-core';
+import { check, foreignKey, integer, pgTable, text, timestamp, unique } from 'drizzle-orm/pg-core';
 
-import { user } from '../schema/auth';
-import { membershipImportLists } from '../schema/membership-import-lists';
+import { user } from './auth';
+import { membershipImportLists } from './membership-import-lists';
 
 export const membershipPriorPaidListRevisions = pgTable(
   'membership_prior_paid_list_revisions',
@@ -29,10 +20,6 @@ export const membershipPriorPaidListRevisions = pgTable(
     reasonCode: text('reason_code'),
   },
   table => [
-    primaryKey({
-      name: 'membership_prior_paid_list_revision_pk',
-      columns: [table.tenantId, table.legalEntityId, table.listId, table.revision],
-    }),
     unique('membership_prior_paid_list_revision_predecessor_uq').on(
       table.tenantId,
       table.legalEntityId,

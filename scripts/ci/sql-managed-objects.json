@@ -922,6 +922,11 @@
       "migration": "0108_wp13a_legal_acceptance"
     },
     {
+      "key": "pk [\"public\",\"membership_prior_paid_list_revisions\"]",
+      "value": "membership_prior_paid_list_revision_pk [\"tenant_id\",\"legal_entity_id\",\"list_id\",\"revision\"]",
+      "migration": "0120_wp07_prior_paid_list_revisions"
+    },
+    {
       "key": "policy [\"public\",\"account\",\"No public access\"]",
       "value": "permissive for all to [\"public\"] using false check false",
       "migration": "0036_supabase_advisor_security_hardening"
