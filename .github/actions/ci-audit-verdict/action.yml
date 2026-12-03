@@ -1,0 +1,75 @@
+name: CI audit verdict
+description: Run the existing audit controls and verify each planned hosted contract result
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+    - name: Certify OD17 exact-head public shell
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        EXPECTED_TRUSTED_MAIN_SHA: ${{ github.event.pull_request.base.sha }}
+        PULL_NUMBER: ${{ github.event.pull_request.number }}
+      shell: bash
+      run: 'pnpm od17:verify'
+    - name: Upload OD17 exact-head verdict
+      if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      with:
+        name: od17-verdict-${{ github.event.pull_request.head.sha }}
+        path: tmp/od17-verdict
+        if-no-files-found: error
+        retention-days: 7
+    - name: Run lightweight governance audits
+      shell: bash
+      run: |
+        # Every command runs on its own; a failure is collected and fails the step at the end.
+        # Not `a && b && c`: under `bash -e` a failed non-final command of an AND list
+        # neither stops the step nor runs the rest, so the step went green.
+        failed=''
+        pnpm track:audit || failed="$failed track:audit"
+        pnpm plan:audit || failed="$failed plan:audit"
+        pnpm repo:size:check || failed="$failed repo:size:check"
+        if [[ "$LEGACY_VALIDATION_SHOULD_RUN" == "true" ]]; then
+          pnpm legacy:validate || failed="$failed legacy:validate"
+        else
+          pnpm test:delivery-safety || failed="$failed test:delivery-safety"
+        fi
+        if [[ "$RUN_BROAD" != "true" ]]; then
+          node --test scripts/ci/docs-closeout-main-push-contract.test.mjs scripts/ci/z620-parity-policy.test.mjs || failed="$failed narrow-contract-tests"
+          echo "Heavy audit lane skipped."
+          echo "Reason: $CERTIFICATION_REASON"
+        fi
+        if [[ -n "$failed" ]]; then
+          echo "::error::Governance audit step failed:$failed"
+          exit 1
+        fi
+    - name: Verify audit contract matrix
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        if [[ "$AUDIT_CONTRACTS_ENABLED" == 'true' && "$AUDIT_MATRIX_RESULT" == 'success' ]]; then
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
+            node scripts/ci/hosted-audit-contracts.mjs verify
+        else
+          node scripts/ci/hosted-audit-contracts.mjs verify
+        fi
+    - name: Run Audits
+      if: env.AUDIT_CONTRACTS_ENABLED == 'true'
+      shell: bash
+      run: |
+        if [[ "$RUN_BROAD" == "true" ]]; then
+          node scripts/check-env-ci.mjs
+          pnpm check:e2e-contracts
+          # Candidate evidence only; the org-required tenant-guard-s2-required.yml is the authority.
+          pnpm check:tenant-guard
+          pnpm check:architecture-boundaries
+          pnpm lint:production-warnings
+          pnpm purity:audit
+          pnpm db:migrations:check-journal
+        fi
+        # Contract Compliance: pnpm check remains the Golden Path marker.
+        # Browser PR coverage lives in the dedicated PR E2E workflow.
+        # Push/mainline gate coverage stays in the e2e-gate job below.

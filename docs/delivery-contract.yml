@@ -878,11 +878,22 @@ checks:
     targets:
       - .github/workflows/ci.yml
     must_match:
-      - 'pnpm track:audit'
-      - 'pnpm check'
+      - 'uses: \./\.github/actions/ci-audit-verdict'
       - 'pnpm db:migrate'
       - 'pnpm seed:e2e'
       - 'seed:assert-e2e'
       - 'e2e:gate'
+    must_not_match:
+      - 'PLAYWRIGHT_HOST'
+
+  - id: orchestration.ci_audit_green_path
+    description: The required CI audit action must run track audit and the Golden Path checks.
+    type: regex
+    strip_comments: true
+    targets:
+      - .github/actions/ci-audit-verdict/action.yml
+    must_match:
+      - 'pnpm track:audit'
+      - 'pnpm check:e2e-contracts'
     must_not_match:
       - 'PLAYWRIGHT_HOST'
