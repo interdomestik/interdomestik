@@ -14,7 +14,7 @@ test('feedback setup has exact structured ownership without admitting other acti
 });
 
 test('review feedback does not create approval-gated native workflow runs', () => {
-  for (const file of ['pr-delivery-gate', 'pr-finalizer']) {
+  for (const file of ['pr-delivery-gate']) {
     const workflow = yaml.load(fs.readFileSync(`.github/workflows/${file}.yml`, 'utf8'));
     const subscribed = (event, action) => workflow.on[event]?.types.includes(action) ?? false;
     for (const action of ['submitted', 'edited', 'dismissed']) {
@@ -63,8 +63,7 @@ test('replacement controller refreshes only the authoritative delivery gate', ()
   const gate = steps.findIndex(step => step.run?.includes('scripts/ci/pr-delivery-gate.mjs'));
   assert.ok(capture >= 0 && capture < marker && marker === gate);
 
-  const finalizer = fs.readFileSync('.github/workflows/pr-finalizer.yml', 'utf8');
-  assert.doesNotMatch(finalizer, /pr-feedback-setup|feedback-snapshot|pr-finalizer\.sh/u);
+  assert.equal(fs.existsSync('.github/workflows/pr-finalizer.yml'), false);
 });
 
 test('snapshot capture remains limited to eligible authoritative delivery runs', () => {
