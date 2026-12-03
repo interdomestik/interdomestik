@@ -18,7 +18,10 @@ test('CI RLS contract rejects an early successful exit', () => {
 });
 
 test('CI audit preserves full E2E, tenant guard, and architecture guards', () => {
-  const auditRun = findStep(workflow.jobs.audit.steps, 'Run Audits').run;
+  const auditAction = './.github/actions/ci-audit-verdict';
+  assert.ok(workflow.jobs.audit.steps.some(step => step.uses === auditAction));
+  const { runs } = yaml.load(fs.readFileSync(path.join(root, auditAction, 'action.yml'), 'utf8'));
+  const auditRun = findStep(runs.steps, 'Run Audits').run;
   assert.match(auditRun, /pnpm check:e2e-contracts\b/u);
   assert.doesNotMatch(auditRun, /check:e2e-contracts:base/u);
   assert.match(auditRun, /pnpm check:tenant-guard\b/u);
