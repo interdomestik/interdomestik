@@ -31,7 +31,12 @@ const job = lanes.jobs['database-lanes-advisory'];
 
 test('the PR-only workflow keeps database lane execution independent of protected CI', () => {
   assert.deepEqual(Object.keys(lanes.on), ['pull_request']);
-  assert.deepEqual(lanes.on.pull_request, ci.on.pull_request);
+  assert.ok(ci.on.pull_request.types.includes('converted_to_draft'));
+  assert.deepEqual(lanes.on.pull_request, {
+    ...ci.on.pull_request,
+    types: ci.on.pull_request.types.filter(event => event !== 'converted_to_draft'),
+  });
+  assert.ok(lanes.on.pull_request.types.includes('ready_for_review'));
   assert.deepEqual(lanes.permissions, { contents: 'read' });
   const preflight = lanes.jobs['advisory-validation-surface'];
   assert.equal(preflight.steps[1].uses, './.github/actions/validation-surface');

@@ -2,7 +2,7 @@ name: Database Lanes
 on:
   pull_request:
     branches: ['**']
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, reopened, ready_for_review]
 concurrency:
   group: database-lanes-${{ github.ref }}
   cancel-in-progress: true

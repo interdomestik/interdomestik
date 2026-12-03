@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { seedSaleParties } from '../../domain-membership-billing/src/test/individual-sales/individual-sale-parties.test-support';
 import { withDomainPools } from './claim-correspondence-domain.fixture';
+import { setSalePilotSwitchFixture } from './exchange-rates-sale.fixture';
 import { asTenant } from './runtime-grants-restricted.proof';
 
 export async function proveRuntimeIndividualSale(admin: postgres.Sql, login: postgres.Sql) {
   const { member, owner, tenantId, legalEntityId } = await seedSaleParties(admin);
+  await setSalePilotSwitchFixture(admin, tenantId, { enabled: true, revision: 1 });
   const [{ today, book }] = await admin<{ today: string; book: string }[]>`
     select (statement_timestamp() at time zone 'Europe/Skopje')::date::text as today,
       id as book from exchange_rate_books where tenant_id = ${tenantId} and base = 'EUR' and quote = 'MKD'`;
