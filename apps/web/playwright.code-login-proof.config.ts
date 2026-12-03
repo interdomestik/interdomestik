@@ -46,11 +46,9 @@ function projectWithProofState(
     relative !== '..' &&
     !relative.startsWith(`..${path.sep}`) &&
     !path.isAbsolute(relative);
-  const proofState = isContained(relativeState)
-    ? path.join(directory, 'state', relativeState)
-    : isContained(relativeAuth)
-      ? path.join(directory, 'auth', relativeAuth)
-      : undefined;
+  let proofState: string | undefined;
+  if (isContained(relativeState)) proofState = path.join(directory, 'state', relativeState);
+  else if (isContained(relativeAuth)) proofState = path.join(directory, 'auth', relativeAuth);
   if (!proofState) throw new Error(`Unsupported storageState in proof project ${project.name}.`);
   return { ...project, use: { ...project.use, storageState: proofState } };
 }

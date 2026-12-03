@@ -51,11 +51,8 @@ function loopbackOrigin(value, destination) {
   return url.origin;
 }
 
-// The calling orchestrator obtains the lease from the services it owns before
-// constructing the child environment. A loopback URL alone does not prove ownership.
-export function assertCodeLoginProofTargets(env, lease) {
-  if (!lease) refuse('disposable service');
-  const database = databaseDestination(lease.databaseUrl);
+function assertDatabaseTargets(env, databaseUrl) {
+  const database = databaseDestination(databaseUrl);
   if (
     !(env.DATABASE_URL || env.E2E_DATABASE_URL) ||
     databaseOverrides.some(key => Object.hasOwn(env, key))
@@ -65,8 +62,10 @@ export function assertCodeLoginProofTargets(env, lease) {
   for (const key of databaseVariables) {
     if (env[key] && databaseDestination(env[key]) !== database) refuse('database');
   }
+}
 
-  const app = loopbackOrigin(lease.appOrigin, 'application');
+function assertApplicationTargets(env, appOrigin) {
+  const app = loopbackOrigin(appOrigin, 'application');
   for (const value of [env.NEXT_PUBLIC_APP_URL, env.BETTER_AUTH_URL]) {
     if (loopbackOrigin(value, 'application') !== app) refuse('application');
   }
@@ -87,7 +86,14 @@ export function assertCodeLoginProofTargets(env, lease) {
   ) {
     refuse('application');
   }
+}
 
+// A loopback URL alone does not prove ownership. The caller supplies a lease
+// from the services it owns before starting the gate.
+export function assertCodeLoginProofTargets(env, lease) {
+  if (!lease) refuse('disposable service');
+  assertDatabaseTargets(env, lease.databaseUrl);
+  assertApplicationTargets(env, lease.appOrigin);
   const mailpit = loopbackOrigin(lease.mailpitOrigin, 'mailbox');
   if (
     loopbackOrigin(env.E2E_MAILPIT_API, 'mailbox') !== mailpit ||

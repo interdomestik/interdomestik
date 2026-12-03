@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { codeLoginProofLease } from './code-login-proof-lease.mjs';
 
 const postgres = 'a'.repeat(64);
@@ -125,4 +127,16 @@ test('refuses ambiguous or shared ownership, image, binding, or serving port', (
       ),
     /disposable lease/
   );
+});
+
+test('gate recheck refuses overridden Docker endpoints without exposing their values', () => {
+  const cli = fileURLToPath(new URL('./code-login-proof-lease.mjs', import.meta.url));
+  const remote = 'tcp://sentinel.invalid:2375';
+  const result = spawnSync(process.execPath, [cli, '--verify'], {
+    encoding: 'utf8',
+    env: { DOCKER_HOST: remote, PATH: '/unavailable' },
+  });
+  assert.equal(result.status, 1, result.error?.message);
+  assert.equal(result.stdout, '');
+  assert.equal(result.stderr, '[Gatekeeper] Disposable proof services could not be verified.\n');
 });

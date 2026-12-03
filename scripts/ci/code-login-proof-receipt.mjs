@@ -90,6 +90,34 @@ function validOwner(witness, proof) {
   );
 }
 
+function validateProofObservation(proof, observation, receiptHead, expected) {
+  requireValue(
+    validReport(proof) &&
+      ['reportSha256', 'selectedFiles', 'counts'].every(key =>
+        isDeepStrictEqual(proof[key], observation[key])
+      ),
+    'REPORT'
+  );
+  if (proof.mode !== 'open-regression' || !expected.requireS5Owner) {
+    requireValue(!own(proof, 's5Owner') && !own(observation, 's5Owner'), 'S5_OWNER');
+  }
+  if (proof.mode !== 'open-regression') {
+    requireValue(
+      validProcess(observation.servingProcess, proof.mode, expected.head) &&
+        validProcess(proof.servingProcess, proof.mode, receiptHead) &&
+        isDeepStrictEqual(proof.servingProcess, observation.servingProcess),
+      'PROCESS'
+    );
+  } else if (expected.requireS5Owner) {
+    requireValue(
+      validOwner(observation.s5Owner, observation) &&
+        validOwner(proof.s5Owner, proof) &&
+        isDeepStrictEqual(proof.s5Owner, observation.s5Owner),
+      'S5_OWNER'
+    );
+  }
+}
+
 // Dormant infrastructure: `expected` must come from the trusted parent after it
 // hashes actual report bytes and observes their summaries and final processes.
 // A receipt alone never establishes proof, target disposability, or gate authority.
@@ -133,32 +161,7 @@ export function validateCodeLoginProofReceipt(receipt, expected) {
   );
 
   for (const [index, proof] of receipt.proofs.entries()) {
-    const observation = expected.proofs[index];
-    requireValue(
-      validReport(proof) &&
-        ['reportSha256', 'selectedFiles', 'counts'].every(key =>
-          isDeepStrictEqual(proof[key], observation[key])
-        ),
-      'REPORT'
-    );
-    if (proof.mode !== 'open-regression' || !expected.requireS5Owner) {
-      requireValue(!own(proof, 's5Owner') && !own(observation, 's5Owner'), 'S5_OWNER');
-    }
-    if (proof.mode !== 'open-regression') {
-      requireValue(
-        validProcess(observation.servingProcess, proof.mode, expected.head) &&
-          validProcess(proof.servingProcess, proof.mode, receipt.head) &&
-          isDeepStrictEqual(proof.servingProcess, observation.servingProcess),
-        'PROCESS'
-      );
-    } else if (expected.requireS5Owner) {
-      requireValue(
-        validOwner(observation.s5Owner, observation) &&
-          validOwner(proof.s5Owner, proof) &&
-          isDeepStrictEqual(proof.s5Owner, observation.s5Owner),
-        'S5_OWNER'
-      );
-    }
+    validateProofObservation(proof, expected.proofs[index], receipt.head, expected);
   }
   const processes = receipt.proofs
     .filter(proof => proof.mode !== 'open-regression')

@@ -1,21 +1,21 @@
 #!/bin/bash
 
 load_env_file() {
-	local filePath="$1"
-	if [[ ! -f "${filePath}" ]]; then
+	local file_path="$1"
+	if [[ ! -f "${file_path}" ]]; then
 		return
 	fi
 
-	while IFS= read -r rawLine || [[ -n "${rawLine}" ]]; do
+	while IFS= read -r raw_line || [[ -n "${raw_line}" ]]; do
 		local line
-		line="$(printf '%s' "${rawLine}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+		line="$(printf '%s' "${raw_line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
 		[[ -z "${line}" || "${line}" == \#* ]] && continue
 
 		if [[ "${line}" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
 			local key="${BASH_REMATCH[1]}"
-			local originalValue="${BASH_REMATCH[2]}"
-			local value="${originalValue}"
-			local isQuoted=0
+			local original_value="${BASH_REMATCH[2]}"
+			local value="${original_value}"
+			local is_quoted=0
 
 			# Preserve explicit env overrides provided by caller/CI (including empty values).
 			if [[ -n "${!key+x}" ]]; then
@@ -27,13 +27,13 @@ load_env_file() {
 
 			if [[ "${value}" =~ ^\"(.*)\"$ ]]; then
 				value="${BASH_REMATCH[1]}"
-				isQuoted=1
+				is_quoted=1
 			elif [[ "${value}" =~ ^\'(.*)\'$ ]]; then
 				value="${BASH_REMATCH[1]}"
-				isQuoted=1
+				is_quoted=1
 			fi
 
-			if [[ "${isQuoted}" -eq 0 ]]; then
+			if [[ "${is_quoted}" -eq 0 ]]; then
 				value="$(printf '%s' "${value}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
 				if [[ "${value}" == *[[:space:]]\#* ]]; then
 					value="${value%%[[:space:]]\#*}"
@@ -43,5 +43,5 @@ load_env_file() {
 
 			export "${key}=${value}"
 		fi
-	done < "${filePath}"
+	done < "${file_path}"
 }

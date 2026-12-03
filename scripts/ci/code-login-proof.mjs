@@ -59,6 +59,88 @@ function servingProcess(file, { head, mode, port }) {
   return processEvidence;
 }
 
+function proofChildEnvironment(env, port) {
+  const childEnv = {
+    ...env,
+    E2E_DATABASE_URL: env.E2E_DATABASE_URL || env.DATABASE_URL,
+    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET || randomBytes(32).toString('base64url'),
+    PW_EXTERNAL_SERVER: '0',
+    PW_REUSE_SERVER: '0',
+    INTERDOMESTIK_TASK_OWNS_PORT: '0',
+    INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY: '1',
+    PW_PORT: String(port),
+    PORT: String(port),
+    HOSTNAME: '127.0.0.1',
+  };
+  for (const name of [OPEN_REPORT, CLOSED_REPORT, PROOF_MODE, PROOF_DIRECTORY, PROOF_SETUP])
+    delete childEnv[name];
+  delete childEnv.PLAYWRIGHT_JSON_OUTPUT_FILE;
+  return childEnv;
+}
+
+function setupProofState(run, root, env) {
+  return run('node', ['scripts/run-e2e-lane.mjs', 'state'], {
+    cwd: root,
+    env: { ...env, [PROOF_SETUP]: '1' },
+  });
+}
+
+async function runOpenProofGate({ invocation, run, root, stepEnv, report, assertFree, port }) {
+  if (invocation.needsStateSetup) {
+    await setupProofState(run, root, stepEnv);
+    await assertFree(port);
+  }
+  const [command, ...commandArgs] = invocation.command;
+  await run(command, invocation.needsStateSetup ? [...commandArgs, proofConfigArg] : commandArgs, {
+    cwd: root,
+    env: { ...stepEnv, [OPEN_REPORT]: report },
+  });
+}
+
+async function runClosedProofGate(mode, { run, root, stepEnv, report, assertFree, port }) {
+  if (mode === 'closed') stepEnv.IDENTITY_CODE_LOGIN = 'closed';
+  else delete stepEnv.IDENTITY_CODE_LOGIN;
+  await run('bash', ['scripts/m4-gatekeeper.sh'], { cwd: root, env: stepEnv });
+  await setupProofState(run, root, stepEnv);
+  await assertFree(port);
+  await run(
+    'pnpm',
+    ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', proofConfigArg],
+    {
+      cwd: root,
+      env: { ...stepEnv, [CLOSED_REPORT]: report, [PROOF_MODE]: mode },
+    }
+  );
+}
+
+async function runProofMode(
+  mode,
+  { directory, childEnv, invocation, run, root, assertFree, port, head }
+) {
+  const modeDirectory = path.join(directory, mode);
+  mkdirSync(modeDirectory, { mode: 0o700 });
+  const report = path.join(modeDirectory, 'report.json');
+  const stepEnv = { ...childEnv, [PROOF_DIRECTORY]: modeDirectory };
+  const gate = { invocation, run, root, stepEnv, report, assertFree, port };
+  const open = mode === 'open-regression';
+  if (open) await runOpenProofGate(gate);
+  else await runClosedProofGate(mode, gate);
+
+  const proof = observeCodeLoginProofReport(readBytes(report), {
+    head,
+    mode,
+    projects: invocation.projects,
+  });
+  if (!open)
+    proof.servingProcess = servingProcess(path.join(modeDirectory, 'server.json'), {
+      head,
+      mode,
+      port,
+    });
+  await assertFree(port);
+  return proof;
+}
+
 export async function runCodeLoginProof(
   args,
   {
@@ -86,80 +168,24 @@ export async function runCodeLoginProof(
   const port = Number(new URL(lease.appOrigin).port);
   const source = readSource(root);
 
-  const childEnv = {
-    ...env,
-    E2E_DATABASE_URL: env.E2E_DATABASE_URL || env.DATABASE_URL,
-    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET || randomBytes(32).toString('base64url'),
-    PW_EXTERNAL_SERVER: '0',
-    PW_REUSE_SERVER: '0',
-    INTERDOMESTIK_TASK_OWNS_PORT: '0',
-    INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY: '1',
-    PW_PORT: String(port),
-    PORT: String(port),
-    HOSTNAME: '127.0.0.1',
-  };
-  for (const name of [OPEN_REPORT, CLOSED_REPORT, PROOF_MODE, PROOF_DIRECTORY, PROOF_SETUP])
-    delete childEnv[name];
-  delete childEnv.PLAYWRIGHT_JSON_OUTPUT_FILE;
-
+  const childEnv = proofChildEnvironment(env, port);
   await assertFree(port);
   const directory = mkdtempSync(path.join(tmpdir(), 'interdomestik-code-login-'));
+  const context = {
+    directory,
+    childEnv,
+    invocation,
+    run,
+    root,
+    assertFree,
+    port,
+    head: source.head,
+  };
   const modes = open ? ['open-regression'] : ['closed', 'absent'];
-  const proofs = [];
-  for (const mode of modes) {
-    const modeDirectory = path.join(directory, mode);
-    mkdirSync(modeDirectory, { mode: 0o700 });
-    const report = path.join(modeDirectory, 'report.json');
-    const stepEnv = { ...childEnv, [PROOF_DIRECTORY]: modeDirectory };
-    if (open) {
-      if (invocation.needsStateSetup) {
-        await run('node', ['scripts/run-e2e-lane.mjs', 'state'], {
-          cwd: root,
-          env: { ...stepEnv, [PROOF_SETUP]: '1' },
-        });
-        await assertFree(port);
-      }
-      const [command, ...commandArgs] = invocation.command;
-      await run(
-        command,
-        invocation.needsStateSetup ? [...commandArgs, proofConfigArg] : commandArgs,
-        {
-          cwd: root,
-          env: { ...stepEnv, [OPEN_REPORT]: report },
-        }
-      );
-    } else {
-      if (mode === 'closed') stepEnv.IDENTITY_CODE_LOGIN = 'closed';
-      else delete stepEnv.IDENTITY_CODE_LOGIN;
-      await run('bash', ['scripts/m4-gatekeeper.sh'], { cwd: root, env: stepEnv });
-      await run('node', ['scripts/run-e2e-lane.mjs', 'state'], {
-        cwd: root,
-        env: { ...stepEnv, [PROOF_SETUP]: '1' },
-      });
-      await assertFree(port);
-      await run(
-        'pnpm',
-        ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', proofConfigArg],
-        {
-          cwd: root,
-          env: { ...stepEnv, [CLOSED_REPORT]: report, [PROOF_MODE]: mode },
-        }
-      );
-    }
-    const proof = observeCodeLoginProofReport(readBytes(report), {
-      head: source.head,
-      mode,
-      projects: invocation.projects,
-    });
-    if (!open)
-      proof.servingProcess = servingProcess(path.join(modeDirectory, 'server.json'), {
-        head: source.head,
-        mode,
-        port,
-      });
-    proofs.push(proof);
-    await assertFree(port);
-  }
+  // The modes use the same leased port. Finish and verify one before starting the next.
+  const proofs = open
+    ? [await runProofMode('open-regression', context)]
+    : [await runProofMode('closed', context), await runProofMode('absent', context)];
 
   const current = readSource(root);
   if (current.head !== source.head || current.tree !== source.tree) {

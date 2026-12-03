@@ -35,7 +35,7 @@ fi
 INHERITED_DATABASE_URL="${DATABASE_URL:-}"
 INHERITED_NEXT_PUBLIC_BILLING_TEST_MODE="${NEXT_PUBLIC_BILLING_TEST_MODE:-}"
 
-if [ "$DISPOSABLE_PROOF" != "1" ] && [ -f ".env.local" ]; then
+if [[ "$DISPOSABLE_PROOF" != "1" && -f ".env.local" ]]; then
   set -a
   # shellcheck disable=SC1091
   source ".env.local"
@@ -99,7 +99,7 @@ ensure_disk_space() {
 
   # If we're still very low on disk, optionally prune the pnpm store.
   # This is safe but can be slow, so we only do it under pressure.
-  if [ "$DISPOSABLE_PROOF" != "1" ] && [ "${AVAILABLE_KB}" -lt $((6 * 1024 * 1024)) ]; then
+  if [[ "$DISPOSABLE_PROOF" != "1" && "${AVAILABLE_KB}" -lt $((6 * 1024 * 1024)) ]]; then
     echo "⚠️  [Gatekeeper] Low disk space detected (<6GiB). Pruning pnpm store..."
     pnpm store prune || true
   fi
@@ -207,9 +207,7 @@ wait_for_postgres() {
   local MAX_ATTEMPTS=60
   local ATTEMPT=0
 
-  if [ "$DISPOSABLE_PROOF" != "1" ]; then
-    ensure_supabase_running
-  fi
+  ensure_supabase_running
 
   until node - <<'NODE'
 const postgres = require('postgres');
@@ -219,10 +217,6 @@ const sql = postgres(url, { max: 1, idle_timeout: 2, connect_timeout: 2 });
 sql`select 1`.then(() => sql.end({ timeout: 1 }).then(() => process.exit(0))).catch(() => process.exit(1));
 NODE
   do
-    if [ "$DISPOSABLE_PROOF" == "1" ]; then
-      echo "[Gatekeeper] Disposable proof database is unavailable." >&2
-      exit 1
-    fi
     ATTEMPT=$((ATTEMPT+1))
     if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
       echo "❌ [Gatekeeper] Postgres unavailable after ${MAX_ATTEMPTS} attempts."
@@ -240,7 +234,12 @@ NODE
 # Run readiness check (assuming local Supabase or Docker wrapper)
 # We try lightweight check first
 echo "🔍 [Gatekeeper] Checking DB connectivity..."
-wait_for_postgres
+if [[ "$DISPOSABLE_PROOF" == "1" ]]; then
+  # Revalidate the owned healthy services and their target bindings before migration.
+  node scripts/ci/code-login-proof-lease.mjs --verify
+else
+  wait_for_postgres
+fi
 
 # 2. Deterministic Reset Strategy: "Migrate Down/Up" or "Seed Reset"
 # We adhere to the finding: "Supabase reset" is flaky. 

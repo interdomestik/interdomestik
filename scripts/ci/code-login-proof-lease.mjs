@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { assertCodeLoginProofTargets } from './code-login-proof-targets.mjs';
 
+const DOCKER_BINARIES = [
+  '/usr/bin/docker',
+  '/Applications/OrbStack.app/Contents/MacOS/xbin/docker',
+  '/Applications/Docker.app/Contents/Resources/bin/docker',
+];
 const RUN_LABEL = 'org.interdomestik.code-login-proof.run';
 const PGDATA = '/var/lib/postgresql/data';
 const POSTGRES_IMAGE =
@@ -12,7 +21,7 @@ function refuse() {
 }
 
 function port(value) {
-  if (typeof value !== 'string' || !/^[1-9][0-9]{0,4}$/u.test(value) || Number(value) > 65535) {
+  if (typeof value !== 'string' || !/^[1-9]\d{0,4}$/u.test(value) || Number(value) > 65535) {
     refuse();
   }
   return Number(value);
@@ -55,10 +64,14 @@ function requireOwnedStorage(postgres, mailpit) {
 }
 
 export function localProofContainerInspector(dockerEnv) {
+  if (dockerEnv.DOCKER_HOST || dockerEnv.DOCKER_CONTEXT) refuse();
+  const docker = DOCKER_BINARIES.find(existsSync);
+  if (!docker) refuse();
+
   function inspect(args) {
     try {
-      return execFileSync('docker', args, {
-        env: dockerEnv,
+      return execFileSync(docker, args, {
+        env: { ...dockerEnv, PATH: '/usr/bin:/bin:/usr/sbin:/sbin' },
         encoding: 'utf8',
         timeout: 10_000,
         maxBuffer: 1024 * 1024,
@@ -69,7 +82,6 @@ export function localProofContainerInspector(dockerEnv) {
     }
   }
 
-  if (dockerEnv.DOCKER_HOST || dockerEnv.DOCKER_CONTEXT) refuse();
   const context = inspect(['context', 'show']);
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/u.test(context)) refuse();
   const endpoint = inspect([
@@ -105,7 +117,7 @@ export function codeLoginProofLease(env, inspect) {
   )
     refuse();
 
-  const appPort = port(/^http:\/\/127\.0\.0\.1:([0-9]+)$/u.exec(env.NEXT_PUBLIC_APP_URL)?.[1]);
+  const appPort = port(/^http:\/\/127\.0\.0\.1:(\d+)$/u.exec(env.NEXT_PUBLIC_APP_URL)?.[1]);
   for (const variable of ['PW_PORT', 'PORT']) {
     if (Object.hasOwn(env, variable) && port(env[variable]) !== appPort) refuse();
   }
@@ -145,4 +157,15 @@ export function codeLoginProofLease(env, inspect) {
     smtpHost: '127.0.0.1',
     smtpPort,
   };
+}
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  try {
+    if (process.argv.length !== 3 || process.argv[2] !== '--verify') refuse();
+    const lease = codeLoginProofLease(process.env, localProofContainerInspector(process.env));
+    assertCodeLoginProofTargets(process.env, lease);
+  } catch {
+    process.stderr.write('[Gatekeeper] Disposable proof services could not be verified.\n');
+    process.exitCode = 1;
+  }
 }
