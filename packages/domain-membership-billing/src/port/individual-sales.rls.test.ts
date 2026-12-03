@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { registerClaimErrorCases } from '../test/individual-sales/individual-sale-claim-errors.test-support';
+import { registerSaleClosureCases } from '../test/individual-sales/individual-sale-closure.test-support';
 import { registerCoverageCases } from '../test/individual-sales/individual-sale-coverage.test-support';
 import {
   directSaleRow,
@@ -121,6 +122,7 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
 
     registerOfferCases(fixture);
     registerClaimErrorCases(fixture);
+    registerSaleClosureCases(fixture);
     registerInvariantCases(fixture);
     registerScopeCases(fixture);
     registerRaceCases(fixture);

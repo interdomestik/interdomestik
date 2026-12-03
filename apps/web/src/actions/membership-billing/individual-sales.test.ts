@@ -8,10 +8,12 @@ const mocks = vi.hoisted(() => ({
   withdraw: vi.fn(),
   quote: vi.fn(),
   sell: vi.fn(),
+  translations: vi.fn(),
 }));
 
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.write }));
+vi.mock('next-intl/server', () => ({ getTranslations: mocks.translations }));
 vi.mock('@interdomestik/domain-membership-billing/payment-port', async importOriginal => ({
   ...(await importOriginal<object>()),
   publishPlanVersion: mocks.publish,
@@ -261,6 +263,20 @@ describe('recordSale input validation', () => {
       saleInput,
       authorized.session.user
     );
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it('returns the localized closure without metadata for an authorized seller', async () => {
+    const translate = vi.fn().mockReturnValue('Shitjet e reja janë mbyllur');
+    mocks.translations.mockResolvedValue(translate);
+    mocks.sell.mockResolvedValue({ ok: false, code: 'CLOSED' });
+    expect(await recordSale(saleInput)).toStrictEqual({
+      success: false,
+      code: 'CLOSED',
+      error: 'Shitjet e reja janë mbyllur',
+    });
+    expect(mocks.translations).toHaveBeenCalledExactlyOnceWith('pricing');
+    expect(translate).toHaveBeenCalledExactlyOnceWith('CLOSED');
     expect(mocks.write).not.toHaveBeenCalled();
   });
 

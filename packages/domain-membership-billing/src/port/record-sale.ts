@@ -1,4 +1,5 @@
 import type { TenantTransaction } from '@interdomestik/database';
+import { SalesClosedError } from '@interdomestik/database/pilot-switch';
 import {
   exchangeRateBooks,
   membershipPlanVersions,
@@ -27,7 +28,14 @@ import {
   requestedBuyer,
   type SaleBuyer,
 } from './sale-buyers';
-import { claimSale, replaySale, SaleInputRefusal, saleHash, saleResult } from './sale-claim';
+import {
+  claimSale,
+  replayClosedSale,
+  replaySale,
+  SaleInputRefusal,
+  saleHash,
+  saleResult,
+} from './sale-claim';
 import { recordSaleInputSchema, validateSaleBuyer, type SaleInput } from './sale-input';
 import { readSaleOffer } from './sale-offer';
 
@@ -46,7 +54,7 @@ function prepareSale(authority: TenantAuthority, input: unknown, actor: SaleActo
 }
 
 type RecordSaleResult =
-  | Awaited<ReturnType<typeof saveSale>>
+  | Awaited<ReturnType<typeof saveSaleWithClosure>>
   | Extract<ReturnType<typeof prepareSale>, { ok: false }>
   | { ok: false; code: 'invalid'; issues: SaleInputRefusal['issues'] };
 
@@ -58,7 +66,9 @@ export async function recordSale(
   const sale = prepareSale(authority, input, actor);
   if (!sale.ok) return sale;
   try {
-    return await withTenantAuthority(authority, tx => saveSale(tx, sale.principal, sale.input));
+    return await withTenantAuthority(authority, tx =>
+      saveSaleWithClosure(tx, sale.principal, sale.input)
+    );
   } catch (error) {
     if (error instanceof SaleInputRefusal) {
       return { ok: false, code: 'invalid', issues: error.issues };
@@ -78,7 +88,7 @@ export async function recordSaleInTx(
   if (!sale.ok) return sale;
   activeSaleTransactions.add(tx);
   try {
-    return await saveSale(tx, sale.principal, sale.input);
+    return await saveSaleWithClosure(tx, sale.principal, sale.input);
   } catch (error) {
     if (error instanceof SaleInputRefusal) {
       return { ok: false, code: 'invalid', issues: error.issues };
@@ -86,6 +96,19 @@ export async function recordSaleInTx(
     throw error;
   } finally {
     activeSaleTransactions.delete(tx);
+  }
+}
+
+async function saveSaleWithClosure(
+  tx: TenantTransaction,
+  principal: SalePrincipal,
+  input: SaleInput
+) {
+  try {
+    return await saveSale(tx, principal, input);
+  } catch (error) {
+    if (!(error instanceof SalesClosedError)) throw error;
+    return replayClosedSale(tx, principal, input);
   }
 }
 

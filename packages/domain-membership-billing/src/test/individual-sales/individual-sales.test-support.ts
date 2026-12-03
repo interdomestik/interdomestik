@@ -12,6 +12,7 @@ import {
   setRateVerificationLimit,
   withPaymentPortReleaseClient,
 } from '../../../../database/test/exchange-rates-release.fixture';
+import { setSalePilotSwitchFixture } from '../../../../database/test/exchange-rates-sale.fixture';
 import { expect } from 'vitest';
 
 import type { SaleInput } from '../../port/sale-input';
@@ -21,6 +22,10 @@ export async function grantSaleFixturePrerequisites({ admin }: PaymentPortDataba
   // The runtime already reads these catalogue and identity tables. A scratch journal has
   // no external runtime bootstrap, so reproduce their SELECT and row-lock privileges.
   await admin.unsafe(`grant usage on schema public to "${runtimeRole}"`);
+  await admin.unsafe(
+    `grant select, update (value, updated_at) on tenant_settings to "${runtimeRole}"`
+  );
+  await admin.unsafe(`grant insert on audit_log to "${runtimeRole}"`);
   await admin.unsafe(`grant select, update on membership_plans, legal_entities, member_leads, "user"
     to "${runtimeRole}", "${paymentPortTestGuardRole}"`);
   await admin.unsafe(`grant select on subscriptions, sponsor_terms, sponsor_term_revisions,
@@ -56,6 +61,7 @@ export async function saleFixture(
   const port: PaymentPort = await import('../../payment-port');
   const parties = await seedSaleParties(admin);
   const { tenantId, legalEntityId, owner } = parties;
+  await setSalePilotSwitchFixture(admin, tenantId, { enabled: true, revision: 1 });
   const plan = async (
     overrides: {
       tier?: string;

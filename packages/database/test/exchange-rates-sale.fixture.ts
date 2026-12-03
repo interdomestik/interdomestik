@@ -11,6 +11,16 @@ import {
   type ExchangeRateFixture,
 } from './exchange-rates.fixture';
 
+export async function setSalePilotSwitchFixture(
+  admin: postgres.Sql,
+  tenantId: string,
+  value: { enabled: boolean | string; revision: number }
+) {
+  await admin`insert into public.tenant_settings (id, tenant_id, category, key, value)
+    values (${randomUUID()}, ${tenantId}, 'pilot', 'new_sales', ${JSON.stringify(value)}::text::jsonb)
+    on conflict (tenant_id, category, key) do update set value = excluded.value`;
+}
+
 export async function seedSalePlan(
   tx: postgres.TransactionSql,
   { tenantId, actor }: ExchangeRateFixture
