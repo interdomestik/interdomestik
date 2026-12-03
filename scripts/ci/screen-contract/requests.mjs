@@ -44,6 +44,81 @@ const REVIEWED_DYNAMIC_REQUESTS = Object.freeze({
     "new URL('./public-reply-concurrency-worker.test-support.ts', import.meta.url)",
   ],
 });
+// These directory paths feed filesystem inventory or the working directory of a fixed command.
+// Each entry pins the enclosing operation and binding as well as the literal URL.
+const REVIEWED_DIRECTORY_LOOKUPS = Object.freeze({
+  'apps/web/src/lib/privacy/member-acceptance-inventory.test-support.ts': {
+    binding: 'root',
+    expression: "fileURLToPath(new URL('../../../../../', import.meta.url))",
+    exported: true,
+  },
+  'packages/database/src/seed-first-build/classify.ts': {
+    binding: 'migrationsFolder',
+    expression: "fileURLToPath(new URL('../../drizzle', import.meta.url))",
+    exported: false,
+  },
+  'packages/database/src/seed-first-build/index.ts': {
+    binding: 'checkout',
+    expression: "fileURLToPath(new URL('../../../../', import.meta.url))",
+    exported: false,
+  },
+});
+
+function exportsLocalDirectory(program, name) {
+  const refersToDirectory = node => node?.type === 'Identifier' && node.name === name;
+  return program.body.some(statement => {
+    if (statement.type === 'ExportDefaultDeclaration')
+      return refersToDirectory(statement.declaration);
+    if (statement.type === 'TSExportAssignment') return refersToDirectory(statement.expression);
+    return (
+      statement.type === 'ExportNamedDeclaration' &&
+      !statement.source &&
+      statement.exportKind !== 'type' &&
+      statement.specifiers.some(
+        specifier => specifier.exportKind !== 'type' && refersToDirectory(specifier.local)
+      )
+    );
+  });
+}
+
+export function isReviewedDirectoryLookup(rel, sourceCode, node) {
+  if (!Object.hasOwn(REVIEWED_DIRECTORY_LOOKUPS, rel)) return false;
+  const reviewed = REVIEWED_DIRECTORY_LOOKUPS[rel];
+  const call = node.parent;
+  const declarator = call?.parent;
+  const declaration = declarator?.parent;
+  const owner = declaration?.parent;
+  const moduleLevel = reviewed.exported
+    ? owner?.type === 'ExportNamedDeclaration' && owner.parent?.type === 'Program'
+    : owner?.type === 'Program' && !exportsLocalDirectory(owner, reviewed.binding);
+  if (
+    node.type !== 'NewExpression' ||
+    call?.type !== 'CallExpression' ||
+    call.arguments[0] !== node ||
+    declarator?.type !== 'VariableDeclarator' ||
+    declarator.init !== call ||
+    declarator.id.type !== 'Identifier' ||
+    declarator.id.name !== reviewed.binding ||
+    declaration?.kind !== 'const' ||
+    declaration.declarations.length !== 1 ||
+    !moduleLevel ||
+    sourceCode?.getText(call) !== reviewed.expression
+  )
+    return false;
+
+  const scope = sourceCode.scopeManager?.scopes.find(candidate => candidate.type === 'module');
+  const [binding] = scope?.set.get('fileURLToPath')?.defs ?? [];
+  return (
+    !scope?.set.get('URL')?.defs.length &&
+    binding?.type === 'ImportBinding' &&
+    binding.node.type === 'ImportSpecifier' &&
+    binding.node.imported.name === 'fileURLToPath' &&
+    binding.node.importKind !== 'type' &&
+    binding.parent.importKind !== 'type' &&
+    binding.parent.source.value === 'node:url'
+  );
+}
+
 export function assertReviewedDynamicRequest(rel, text) {
   if (!(REVIEWED_DYNAMIC_REQUESTS[rel] ?? []).includes(text))
     refuse(`${rel ?? 'a file'} loads a module by ${text}, a request D-1 does not model`);
