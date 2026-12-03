@@ -61,6 +61,69 @@ test('resolver accepts only a clean canonical detached control source', () => {
   assert.throws(() => resolveQaControlRuntime({ root: fixture.root }), /clean/);
 });
 
+test('the registered QA runtime requires its own installed dependency tree', t => {
+  const fixture = standaloneRepository();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-control-isolation-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(fixture.root, { recursive: true, force: true }));
+  const packageDeps = path.join(fixture.root, 'packages/qa/node_modules');
+  const sdk = path.join(packageDeps, '@modelcontextprotocol/sdk');
+  const loader = path.join(fixture.root, 'node_modules/tsx');
+  fs.appendFileSync(
+    path.join(fixture.root, '.git/info/exclude'),
+    '\n/packages/qa/node_modules\n/node_modules/tsx\n'
+  );
+  fs.mkdirSync(path.join(fixture.root, 'node_modules/.pnpm'));
+  fs.mkdirSync(sdk, { recursive: true });
+  fs.writeFileSync(path.join(sdk, 'package.json'), '{}\n');
+  fs.mkdirSync(loader);
+  fs.writeFileSync(path.join(loader, 'index.js'), 'module.exports = {};\n');
+  const registered = path.join(home, '.codex/mcp-runtimes/interdomestik-qa');
+  fs.mkdirSync(path.dirname(registered), { recursive: true });
+  fs.symlinkSync(fixture.root, registered, 'dir');
+  const env = { ...process.env, HOME: home };
+  delete env.INTERDOMESTIK_QA_CONTROL_ROOT;
+  delete env.INTERDOMESTIK_QA_CONTROL_TEST_MODE;
+  const resolve = () =>
+    spawnSync(process.execPath, ['scripts/qa-mcp-control-runtime.mjs'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      env,
+    });
+
+  const local = resolve();
+  assert.equal(local.status, 0, local.stderr);
+  assert.equal(JSON.parse(local.stdout).dependencyRoot, fixture.root);
+
+  const sharedDeps = path.join(home, 'shared-deps');
+  fs.renameSync(packageDeps, sharedDeps);
+  fs.symlinkSync(sharedDeps, packageDeps, 'dir');
+  const shared = resolve();
+  assert.equal(shared.status, 1, shared.stdout);
+  assert.match(shared.stderr, /registered QA runtime requires isolated dependencies/);
+
+  fs.unlinkSync(packageDeps);
+  fs.renameSync(sharedDeps, packageDeps);
+
+  const sharedLoader = path.join(home, 'shared-loader');
+  fs.renameSync(loader, sharedLoader);
+  const missingLoader = resolve();
+  assert.equal(missingLoader.status, 1, missingLoader.stdout);
+  assert.match(missingLoader.stderr, /registered QA runtime is missing the tsx loader/);
+
+  fs.symlinkSync(sharedLoader, loader, 'dir');
+  const externalLoader = resolve();
+  assert.equal(externalLoader.status, 1, externalLoader.stdout);
+  assert.match(externalLoader.stderr, /registered QA runtime requires an isolated tsx loader/);
+  fs.unlinkSync(loader);
+  fs.renameSync(sharedLoader, loader);
+
+  fs.rmSync(sdk, { recursive: true });
+  const missing = resolve();
+  assert.equal(missing.status, 1, missing.stdout);
+  assert.match(missing.stderr, /registered QA runtime is missing @modelcontextprotocol\/sdk/);
+});
+
 test('runtime activation compares the preimage and rolls back only its exact postimage', () => {
   const fixture = standaloneRepository();
   const advanced = advanceQaControlRuntime({

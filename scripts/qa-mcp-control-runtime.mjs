@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,6 +70,39 @@ function attachedTestMode() {
   return process.env.NODE_ENV === 'test' && process.env.INTERDOMESTIK_QA_CONTROL_TEST_MODE === '1';
 }
 
+function registeredDependencyRoot(root) {
+  for (const relative of ['node_modules', 'node_modules/.pnpm', 'packages/qa/node_modules']) {
+    const directory = path.join(root, relative);
+    must(
+      fs.existsSync(directory) && fs.realpathSync.native(directory) === directory,
+      `registered QA runtime requires isolated dependencies at ${relative}; use its frozen lockfile`
+    );
+  }
+
+  const sdk = path.join(root, 'packages/qa/node_modules/@modelcontextprotocol/sdk/package.json');
+  must(fs.existsSync(sdk), 'registered QA runtime is missing @modelcontextprotocol/sdk');
+  must(
+    fs.realpathSync.native(sdk).startsWith(`${root}${path.sep}`),
+    'registered QA runtime requires isolated dependencies for @modelcontextprotocol/sdk'
+  );
+  must(
+    fs.existsSync(path.join(root, 'node_modules/.bin/tsx')),
+    'registered QA runtime is missing tsx'
+  );
+  let tsxLoader;
+  try {
+    tsxLoader = createRequire(import.meta.url).resolve('tsx', { paths: [root] });
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    throw new Error('registered QA runtime is missing the tsx loader');
+  }
+  must(
+    fs.realpathSync.native(tsxLoader).startsWith(`${root}${path.sep}`),
+    'registered QA runtime requires an isolated tsx loader'
+  );
+  return root;
+}
+
 export function resolveQaControlRuntime(options = {}) {
   const root = canonicalDirectory(selectedRoot(options.root));
   must(git(root, ['rev-parse', '--show-toplevel']) === root, 'control source root mismatch');
@@ -93,9 +127,12 @@ export function resolveQaControlRuntime(options = {}) {
   ]) {
     must(fs.existsSync(path.join(root, required)), `control source missing ${required}`);
   }
-  const dependencyRoot = [root, path.dirname(commonDir)].find(candidate =>
-    fs.existsSync(path.join(candidate, 'node_modules/.bin/tsx'))
-  );
+  const registered = fs.existsSync(DEFAULT_ROOT) && root === fs.realpathSync.native(DEFAULT_ROOT);
+  const dependencyRoot = registered
+    ? registeredDependencyRoot(root)
+    : [root, path.dirname(commonDir)].find(candidate =>
+        fs.existsSync(path.join(candidate, 'node_modules/.bin/tsx'))
+      );
   must(dependencyRoot, 'control source dependencies are unavailable');
   return {
     branch: branch || null,
