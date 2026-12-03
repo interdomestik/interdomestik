@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { provision } from './runtime-grants-fixture';
+import type { Row } from './sponsor-seed.test-support';
 import { asTenant } from './runtime-grants-restricted.proof';
 import {
   approval,
@@ -64,14 +65,15 @@ test('WP-07 B1 binds prior-paid evidence and rejects malformed approval or termi
       insertRevision(db, { ...revocation(foreign), predecessor_revision: 2 }),
       '23514'
     );
-    for (const patch of [
+    const malformedEvents: Row[] = [
       { revision: 2 },
       { event_kind: 'revoked' },
       { predecessor_revision: 1 },
       { reason_code: 'unexpected' },
       { origin: 'new_company' },
       { occurred_at: 'infinity' },
-    ]) {
+    ];
+    for (const patch of malformedEvents) {
       await expectPeriodRejection(insertRevision(db, { ...approval(foreign), ...patch }), '23514');
     }
     for (const column of [
@@ -90,14 +92,15 @@ test('WP-07 B1 binds prior-paid evidence and rejects malformed approval or termi
         '23502'
       );
     }
-    for (const patch of [
+    const foreignIdentity: Row[] = [
       { tenant_id: home.tenant_id },
       { legal_entity_id: home.legal_entity_id },
       { list_id: home.list_id },
       { digest: home.digest },
       { origin: 'prior_paid_company' },
       { actor_user_id: home.actor_user_id },
-    ]) {
+    ];
+    for (const patch of foreignIdentity) {
       await expectPeriodRejection(insertRevision(db, { ...approval(foreign), ...patch }), '23503');
     }
     await insertRevision(db, approval(foreign));

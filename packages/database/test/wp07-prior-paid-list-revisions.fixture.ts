@@ -115,7 +115,7 @@ export function insertRevision(db: Connection, value: Row) {
 export async function seedCompanyRevisionList(db: postgres.Sql) {
   const scope = await seedSponsorScope(db);
   const rows = records(scope);
-  const list = {
+  const list: Row = {
     ...rows.membership_import_lists,
     origin: 'prior_paid_company',
     employer_approver_ref: null,
