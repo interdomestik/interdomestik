@@ -10,6 +10,7 @@ import {
   assertFailed,
   ATTACK,
   fixture,
+  fixtureOrigin,
   HISTORICAL_RATE_BOOK_BASE,
   HISTORICAL_RATE_BOOK_SOURCE,
   HISTORICAL_SCHEMA_BASE,
@@ -31,10 +32,23 @@ function appendFixtureTable(repo, previous = false) {
 }
 
 const priorAppend = { prior: repo => appendFixtureTable(repo, true) };
+const HISTORICAL_SETTLED_SOURCE = {
+  commit: 'e9331019163e7e8e56a4d9e1a9e23a5e2e43dded',
+  tree: '73537756a2aa6193485c8e4137bc75fb03696302',
+};
 
 test('N0 the settled S2 workflow admits the exact anchor tree', { skip }, () => {
+  git(
+    fixtureOrigin(),
+    'update-ref',
+    'refs/heads/historical-settled-s2-source',
+    HISTORICAL_SETTLED_SOURCE.commit
+  );
   const pr = openPullRequest(undefined, { base: KERNEL_ANCHOR.commit });
-  const result = route(pr);
+  const result = route(pr, {
+    source: HISTORICAL_SETTLED_SOURCE.commit,
+    sourceTree: HISTORICAL_SETTLED_SOURCE.tree,
+  });
   assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
   assert.equal(pr.base, KERNEL_ANCHOR.commit);
   assert.equal(new Set([pr.merge, pr.base, pr.head]).size, 3);
@@ -55,6 +69,11 @@ test('N0 the settled S2 workflow admits the exact anchor tree', { skip }, () => 
   });
   assert.deepEqual(result.report.violations, []);
   assert.equal(git(pr.ws, 'status', '--porcelain=v1', '--untracked-files=all'), '');
+});
+
+test('the active S2 source rejects the retired resolver baseline at the anchor', { skip }, () => {
+  const pr = openPullRequest(undefined, { base: KERNEL_ANCHOR.commit });
+  assertFailed(route(pr), /base: resolver state is not the reviewed baseline/u);
 });
 
 for (const [suffix, options] of [
