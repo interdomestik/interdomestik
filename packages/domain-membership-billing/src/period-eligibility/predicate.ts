@@ -90,8 +90,7 @@ export function evaluatePeriodEligibility(
   asOfDay: string
 ): EligiblePeriod | null {
   if (
-    !binding ||
-    binding.sourceAvailable !== true ||
+    binding?.sourceAvailable !== true ||
     binding.revoked !== false ||
     !binding.evidence ||
     !isCivilDate(asOfDay) ||

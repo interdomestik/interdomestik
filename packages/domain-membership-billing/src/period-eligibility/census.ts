@@ -43,8 +43,7 @@ export function inspectEligibilityCensus(
     }
 
     if (
-      !binding ||
-      binding.kind !== kind ||
+      binding?.kind !== kind ||
       binding.memberId !== coverage.memberId ||
       binding.legalEntityId !== coverage.legalEntityId ||
       !evaluatePeriodEligibility(binding, asOf)

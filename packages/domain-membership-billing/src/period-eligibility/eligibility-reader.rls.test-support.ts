@@ -166,7 +166,7 @@ export function createPeriodEligibilityReader<Row extends Record<string, unknown
     if (!candidate || typeof candidate !== 'object' || typeof use !== 'function')
       return refusal('invalid');
     const expected = candidates.get(candidate);
-    if (!expected || expected.tenantId !== tenantId) return refusal('period_unavailable');
+    if (expected?.tenantId !== tenantId) return refusal('period_unavailable');
     if (!options) return refusal('source_unavailable');
     return withTenantAuthority(authority, async tx => {
       const denied = await transactionScope(tx, tenantId);

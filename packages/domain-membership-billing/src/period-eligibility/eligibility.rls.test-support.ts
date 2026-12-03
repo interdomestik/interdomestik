@@ -11,55 +11,57 @@ export function binding(kind: PeriodBinding['kind'], id: string = kind): PeriodB
     sourceRootId: `root-${id}`,
     sourceVersion: '1',
   };
-  const evidence: PeriodEvidence =
-    kind === 'individual'
-      ? {
-          ...scope,
-          kind,
-          saleId: 'sale-a',
-          paymentSaleId: 'sale-a',
-          amountMinor: '12000',
-          paymentAmountMinor: '12000',
-          currency: 'EUR',
-          paymentCurrency: 'EUR',
-          channel: 'cash',
-          verified: true,
-          recorderId: 'recorder',
-          verifierId: 'verifier',
-          adapterApplied: false,
-          paymentReused: false,
-          buyerBound: true,
-          staffReferenceVerified: true,
-        }
-      : kind === 'company'
-        ? {
-            ...scope,
-            kind,
-            contractYearId: 'year-a',
-            paymentContractYearId: 'year-a',
-            listContractYearId: 'year-a',
-            seatContractYearId: 'year-a',
-            paymentVerified: true,
-            invoiceMatched: true,
-            listApproved: true,
-            listVerified: true,
-            seatInCapacity: true,
-            memberBound: true,
-          }
-        : {
-            ...scope,
-            kind,
-            listApproved: true,
-            memberVerified: true,
-            evidenceVerified: true,
-            evidenceRef: 'invoice:synthetic',
-            importRowId: `row-${id}`,
-            proofRowId: `row-${id}`,
-            decisionRowId: `row-${id}`,
-            decisionApproved: true,
-            sourcePaidThrough: '2027-01-01',
-            origin: 'prior_paid_individual',
-          };
+  let evidence: PeriodEvidence;
+  if (kind === 'individual') {
+    evidence = {
+      ...scope,
+      kind,
+      saleId: 'sale-a',
+      paymentSaleId: 'sale-a',
+      amountMinor: '12000',
+      paymentAmountMinor: '12000',
+      currency: 'EUR',
+      paymentCurrency: 'EUR',
+      channel: 'cash',
+      verified: true,
+      recorderId: 'recorder',
+      verifierId: 'verifier',
+      adapterApplied: false,
+      paymentReused: false,
+      buyerBound: true,
+      staffReferenceVerified: true,
+    };
+  } else if (kind === 'company') {
+    evidence = {
+      ...scope,
+      kind,
+      contractYearId: 'year-a',
+      paymentContractYearId: 'year-a',
+      listContractYearId: 'year-a',
+      seatContractYearId: 'year-a',
+      paymentVerified: true,
+      invoiceMatched: true,
+      listApproved: true,
+      listVerified: true,
+      seatInCapacity: true,
+      memberBound: true,
+    };
+  } else {
+    evidence = {
+      ...scope,
+      kind,
+      listApproved: true,
+      memberVerified: true,
+      evidenceVerified: true,
+      evidenceRef: 'invoice:synthetic',
+      importRowId: `row-${id}`,
+      proofRowId: `row-${id}`,
+      decisionRowId: `row-${id}`,
+      decisionApproved: true,
+      sourcePaidThrough: '2027-01-01',
+      origin: 'prior_paid_individual',
+    };
+  }
   return {
     ...scope,
     periodId: id,
