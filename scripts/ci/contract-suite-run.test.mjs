@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { planHostedAudit, verifyHostedAuditJobs } from './hosted-audit-contracts.mjs';
 
 import {
   GUARD_TRUST_SHARDS,
@@ -23,6 +24,58 @@ const shards = ['core', 'core-checks', ...Object.keys(GUARD_TRUST_SHARDS)];
 const passing = "import test from 'node:test';\ntest('passes', () => {});\n";
 const failing =
   "import test from 'node:test';\ntest('fixture fails', () => { throw new Error('fixture failure'); });\n";
+
+test('hosted matrix partitions the full and product contract file sets without overlap', () => {
+  const { shards: original } = contractTestPlan();
+  const lowered = new Set(
+    JSON.parse(fs.readFileSync(new URL('contract-tooling-only.json', import.meta.url))).files
+  );
+  for (const lane of ['full', 'product']) {
+    const wanted = Object.values(original)
+      .flat()
+      .filter(file => lane === 'full' || !lowered.has(file))
+      .sort();
+    const plan = planHostedAudit({ selectLane: () => ({ lane, reason: 'fixture' }) });
+    assert.equal(plan.lane, lane);
+    assert.deepEqual(plan.jobs.flatMap(job => job.files).sort(), wanted);
+    assert.equal(new Set(wanted).size, wanted.length);
+    assert.equal(new Set(plan.jobs.map(job => job.id)).size, plan.jobs.length);
+    assert.ok(plan.jobs.every(job => job.files.length > 0));
+    assert.ok(plan.jobs.filter(job => /^core-\d/u.test(job.id)).length > 1);
+    assert.ok(plan.jobs.filter(job => job.id.startsWith('core-checks-')).length > 1);
+  }
+});
+
+test('audit verifies every expected matrix job by the latest run-specific result', () => {
+  const ids = ['core-1', 'authority'];
+  const job = (id, conclusion = 'success', run_attempt = 1) => ({
+    name: `Audit contract lanes / audit-contracts (${id})`,
+    status: 'completed',
+    conclusion,
+    run_id: 41,
+    run_attempt,
+    steps: [{ name: 'Run audit contract shard', status: 'completed', conclusion }],
+  });
+  const verify = (...jobs) => verifyHostedAuditJobs({ ids, jobs, runId: 41, attempt: 2 });
+  assert.doesNotThrow(() => verify(job('core-1'), job('authority')));
+  assert.doesNotThrow(() =>
+    verify(job('core-1', 'failure'), job('core-1', 'success', 2), job('authority'))
+  );
+  for (const failure of ['failure', 'cancelled', 'skipped']) {
+    assert.throws(
+      () => verify(job('core-1'), job('authority'), job('authority', failure, 2)),
+      /authority/u
+    );
+  }
+  assert.throws(() => verify(job('core-1')), /authority/u);
+  assert.throws(() => verify(job('core-1'), { ...job('authority'), run_id: 42 }), /authority/u);
+  assert.throws(() => verify(job('core-1'), job('authority'), job('authority')), /authority/u);
+  assert.throws(() => verify(job('core-1'), job('authority'), job('other')), /other/u);
+  assert.throws(
+    () => verify(job('core-1'), { ...job('authority'), steps: job('authority', 'skipped').steps }),
+    /authority/u
+  );
+});
 
 function fixture(t, { tests = {}, toolingOnly = [] } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-run-'));

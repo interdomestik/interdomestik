@@ -9,6 +9,10 @@ import yaml from 'js-yaml';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const workflow = yaml.load(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'));
 
+const verdict = yaml.load(
+  fs.readFileSync(path.join(root, '.github/actions/ci-audit-verdict/action.yml'), 'utf8')
+).runs;
+
 test('docs-only closeout merges skip main-push CI without weakening PR checks', () => {
   assert.deepEqual(workflow.on.push['paths-ignore'], ['docs/**', 'scripts/repo-size-budget.json']);
   assert.equal(workflow.on.pull_request['paths-ignore'], undefined);
@@ -19,8 +23,8 @@ test('docs-only closeout merges skip main-push CI without weakening PR checks', 
 
   const auditSteps = workflow.jobs.audit.steps;
   const checkout = auditSteps.find(step => step.uses?.startsWith('actions/checkout@'));
-  const setup = auditSteps.find(step => step.uses === './.github/actions/setup');
-  const governanceAudit = auditSteps.find(
+  const setup = verdict.steps.find(step => step.uses === './.github/actions/setup');
+  const governanceAudit = verdict.steps.find(
     step => step.name === 'Run lightweight governance audits'
   );
 

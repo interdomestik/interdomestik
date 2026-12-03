@@ -16,7 +16,10 @@ import yaml from 'js-yaml';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const workflow = yaml.load(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'));
-const step = workflow.jobs.audit.steps.find(s => s.name === 'Run lightweight governance audits');
+const verdict = yaml.load(
+  fs.readFileSync(path.join(root, '.github/actions/ci-audit-verdict/action.yml'), 'utf8')
+).runs;
+const step = verdict.steps.find(s => s.name === 'Run lightweight governance audits');
 const AUDITS = ['track:audit', 'plan:audit', 'repo:size:check'];
 // `shell: bash` runs `bash --noprofile --norc -eo pipefail {0}`; an implicit shell runs `bash -e
 // {0}`. The body must hold under both. Bash by absolute path (Sonar S4036).
@@ -57,6 +60,7 @@ function runStep(
         FAIL: fail.join(' '),
         LEGACY_VALIDATION_SHOULD_RUN: legacy,
         RUN_BROAD: broad,
+        CERTIFICATION_REASON: 'test lane',
       },
     });
     const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [];
@@ -74,7 +78,7 @@ test('governance step: it pins its shell and is never skipped or tolerated', () 
   assert.equal(step.if, undefined);
   assert.equal(step['continue-on-error'], undefined);
   assert.equal(workflow.jobs.audit['continue-on-error'], undefined);
-  assert.equal(workflow.jobs.audit.if, undefined);
+  assert.equal(workflow.jobs.audit.if, 'always()');
 });
 
 test('governance step: the narrow lane runs exactly its two contract tests', () => {

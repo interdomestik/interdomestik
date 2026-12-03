@@ -23,8 +23,8 @@ import {
 import { buildInventory, repoRoot, repositoryInventory } from './inventory.mjs';
 import { protectedLanes } from './protected-lanes.mjs';
 
-const workflow = name =>
-  yaml.load(readFileSync(join(repoRoot, `.github/workflows/${name}.yml`), 'utf8'));
+const readYaml = file => yaml.load(readFileSync(join(repoRoot, file), 'utf8'));
+const workflow = name => readYaml(`.github/workflows/${name}.yml`);
 const ci = workflow('ci');
 const lanes = workflow('database-lanes');
 const job = lanes.jobs['database-lanes-advisory'];
@@ -64,14 +64,16 @@ test('the PR-only workflow keeps database lane execution independent of protecte
   assert.match(pg16.run, /\nnode scripts\/ci\/db-lanes\/run\.mjs pg16\n$/u);
   for (const step of [migration, pg16, summary]) assert.equal(step.if, '${{ !cancelled() }}');
   assert.ok(job.steps.every(step => !Object.hasOwn(step, 'continue-on-error')));
-  for (const [name, existing] of Object.entries(ci.jobs)) {
+  const protectedJobs = [ci.jobs, workflow('ci-audit-contracts').jobs].flatMap(Object.entries);
+  const callsAdvisory = step => step.run?.includes('scripts/ci/db-lanes/');
+  for (const [name, existing] of protectedJobs) {
     assert.notEqual(name, 'database-lanes-advisory');
     assert.ok(![existing.needs].flat().includes('database-lanes-advisory'), name);
-    assert.ok(
-      existing.steps.every(step => !step.run?.includes('scripts/ci/db-lanes/')),
-      name
-    );
+    if (existing.uses === './.github/workflows/ci-audit-contracts.yml') continue;
+    assert.ok(!existing.steps.some(callsAdvisory), name);
   }
+  const verdict = readYaml('.github/actions/ci-audit-verdict/action.yml');
+  assert.ok(!verdict.runs.steps.some(callsAdvisory));
 });
 
 test('PG16 refuses to run without a successful journal build', () => {
@@ -248,10 +250,19 @@ test('a disabled prerequisite removes protected PG16 credit', t => {
   }
 });
 
-test('contract credit requires selection in both product and full audit modes', t => {
+test('the current conditional hosted contract matrix does not confer unconditional DB lane credit', t => {
+  const root = contractFixture(t);
+  assert.deepEqual(lanesFor(root, everyMode), ['advisory/contracts']);
+  assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
+});
+
+test('historical serial contract credit requires selection in both product and full modes', t => {
   const root = contractFixture(t);
   updateWorkflow(root, ({ jobs }) => {
-    delete jobs.audit.steps.find(step => step.name === 'Run Audits').if;
+    jobs.audit = {
+      needs: ['validation-surface'],
+      steps: [{ name: 'Run Audits', run: 'node scripts/ci/contract-suite-run.mjs' }],
+    };
   });
   assert.deepEqual(lanesFor(root, everyMode), ['audit/contracts']);
   assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
@@ -264,6 +275,12 @@ for (const [job, name, file, advisory] of [
   test(`routes ${name} to advisory when its workflow step or prerequisite is disabled`, t => {
     const root = contractFixture(t);
     updateWorkflow(root, ({ jobs }) => {
+      if (job === 'audit') {
+        jobs.audit = {
+          needs: ['validation-surface'],
+          steps: [{ name, run: 'node scripts/ci/contract-suite-run.mjs' }],
+        };
+      }
       delete jobs[job].steps.find(step => step.name === name).if;
     });
     assert.deepEqual(lanesFor(root, file), [
