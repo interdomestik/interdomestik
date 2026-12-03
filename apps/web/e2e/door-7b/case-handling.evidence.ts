@@ -64,13 +64,15 @@ test('the owning member and assigned staff exchange public messages with staff-o
     ])
   );
 
-  for (const denied of [E2E_CASE_FIXTURES.KS_OTHER_MEMBER, E2E_CASE_FIXTURES.MK_FOREIGN_TENANT]) {
-    await member.visit(routes.memberClaimDetail(denied.id, 'sq'), 'not-found-page');
+  async function expectMessagingRefused(claimId: string) {
+    await member.visit(routes.memberClaimDetail(claimId, 'sq'), 'not-found-page');
     await expect(member.page.getByTestId('not-found-page')).not.toContainText(
       'Something went wrong!'
     );
     await expect(member.page.getByTestId('messaging-panel')).toHaveCount(0);
   }
+  await expectMessagingRefused(E2E_CASE_FIXTURES.KS_OTHER_MEMBER.id);
+  await expectMessagingRefused(E2E_CASE_FIXTURES.MK_FOREIGN_TENANT.id);
 });
 
 test('assigned staff updates the seeded case and a branch manager has read-only handling', async ({

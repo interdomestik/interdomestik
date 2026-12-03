@@ -42,21 +42,30 @@ test('the MK member must record both current legal attestations before using the
   expect(JSON.parse(blocked.body.toString('utf8'))).toEqual({ error: 'acceptance_required' });
 
   const copy = messages['legal-acceptance'];
-  const presented = [];
-  for (const { kind, version } of currentLegalDocuments) {
+  async function readPresentedDocument({ kind, version }: (typeof currentLegalDocuments)[number]) {
     const section = step.getByTestId(`legal-document-${kind}`);
     if ((await section.getAttribute('open')) === null) await section.locator('summary').click();
     const blocks = section.getByTestId('legal-document-text');
     const catalogue = texts['legal-documents'][kind] as Readonly<Record<string, { title: string }>>;
     await expect(blocks.first()).toBeVisible();
     await expect(blocks.first()).toHaveText(catalogue[version].title);
-    presented.push({
+    return {
       kind,
       version,
       locale: 'en',
       digest: digestLegalDocument(await blocks.allTextContents()),
-    });
+    };
   }
+
+  // Expand the legal sections on the same page in catalogue order before accepting either one.
+  const presented: Awaited<ReturnType<typeof readPresentedDocument>>[] = [];
+  await currentLegalDocuments.reduce(
+    (previous, doc) =>
+      previous.then(async () => {
+        presented.push(await readPresentedDocument(doc));
+      }),
+    Promise.resolve()
+  );
   const proceed = step.getByRole('button', { name: copy.continue });
   await expect(proceed).toBeDisabled();
   await step.getByRole('checkbox', { name: copy.acceptTerms }).check();
@@ -99,7 +108,8 @@ test('the existing activation password transport delivers and redeems a same-doo
   }
   const identity = await requireDoorActor('KS_MEMBER_EMPTY');
   const { email } = E2E_USERS.KS_MEMBER_EMPTY;
-  const search = api(`search?query=${encodeURIComponent(`to:"${email}"`)}`);
+  const recipient = `to:"${email}"`;
+  const search = api(`search?query=${encodeURIComponent(recipient)}`);
   const list = () =>
     fetch(search, { redirect: 'error', signal: AbortSignal.timeout(5_000) }).then(
       json<{ messages: { ID: string; Subject: string }[] }>
