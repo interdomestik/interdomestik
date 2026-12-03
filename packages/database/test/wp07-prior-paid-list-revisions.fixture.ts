@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import type postgres from 'postgres';
+import { DrizzleQueryError } from 'drizzle-orm';
+import postgres from 'postgres';
 
 import { digest, records, ref } from './wp09-import-records.fixture';
 import { insert, seedSponsorScope, START, type Row } from './sponsor-seed.test-support';
@@ -12,7 +13,6 @@ import {
   migrateJournalThrough,
 } from './journal-prefix.support';
 import { runSequentially } from './in-order';
-import { expectPeriodRejection } from './wp07-membership-periods.rows';
 import { seedSubjects } from './wp07-membership-periods.rows';
 
 export const revisionTable = 'membership_prior_paid_list_revisions';
@@ -175,7 +175,16 @@ export async function proveSetOnlyPrivilegeRefusal(maintenance: postgres.Sql) {
           can_set: true,
           can_inherit: false,
         });
-        await expectPeriodRejection(migrateJournal(db, folder), 'P0001');
+        await assert.rejects(migrateJournal(db, folder), (error: unknown) => {
+          const cause = error instanceof DrizzleQueryError ? error.cause : error;
+          assert.ok(cause instanceof postgres.PostgresError);
+          assert.equal(cause.code, 'P0001');
+          assert.match(
+            cause.message,
+            /^Dormant prior-paid list revisions has effective privileges/u
+          );
+          return true;
+        });
         const [rolledBack] = await db`
           select to_regclass('public.membership_prior_paid_list_revisions')::text as relation,
             (select count(*)::int from pg_constraint where conname = 'membership_import_lists_tenant_entity_origin_digest_uq') as source_keys
