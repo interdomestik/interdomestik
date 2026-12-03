@@ -3,6 +3,7 @@ import { bundlerClosure } from '../bundler-closure.mjs';
 import { C1_ADMISSIONS } from '../c1-admissions.mjs';
 import { CONNECTION_CONTROL, ADMISSION_FLOOR, LEGACY, FLOOR_PINS } from '../manifest.mjs';
 import { installAdmission } from '../rules-admission.mjs';
+import { sha256 } from '../rules-digest.mjs';
 import { proveSchemaAdmission } from '../rules-schema-admission.mjs';
 import { kernelWalk } from '../rules-trust.mjs';
 import { gitIdentity, readSchemaTree, schemaTreeFromBlobs } from '../sources.mjs';
@@ -16,6 +17,17 @@ import { MIGRATION_JOURNAL, RECEIPT_SQL } from '../storage-receipt-prerequisite.
 
 const ROOT = new URL('../../../../', import.meta.url);
 const WP07_FIXTURES = new URL('../../tests/fixtures/wp07-rate-book/', import.meta.url);
+// Resolver record from the reviewed historical source e9331019, where these fixtures were admitted.
+export const HISTORICAL_RESOLVER_RECORD = JSON.parse(
+  readFileSync(new URL('./fixtures/historical-resolver-record.json', import.meta.url), 'utf8')
+);
+if (
+  sha256(JSON.stringify(HISTORICAL_RESOLVER_RECORD)) !==
+  '51a033a19a72585d66a07c8f4184f35f79eea17c0792496b4fa60035b8dc04df'
+) {
+  throw new Error('Historical resolver fixture does not match its reviewed record');
+}
+
 export const SCHEMA = 'packages/database/src/schema';
 export const BARREL = `${SCHEMA}/index.ts`;
 export const INBOUND = `${SCHEMA}/claim-inbound-documents.ts`;
@@ -129,7 +141,7 @@ export function prove(base, candidate, { checkout = candidate, inboundRecord } =
     FLOOR_PINS,
     checkout.graph,
     checkout.sources,
-    undefined,
+    HISTORICAL_RESOLVER_RECORD,
     { inboundRecord }
   );
 }

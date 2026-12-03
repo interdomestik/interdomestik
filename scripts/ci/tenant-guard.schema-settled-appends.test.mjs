@@ -10,6 +10,7 @@ import {
   BARREL,
   dark,
   edit,
+  HISTORICAL_RESOLVER_RECORD,
   INBOUND,
   journal,
   journalEntry,
@@ -41,7 +42,8 @@ const proof = (base, candidate) =>
     { anchor, floor, base, candidate },
     LEGACY_PINS,
     candidate.graph,
-    candidate.sources
+    candidate.sources,
+    HISTORICAL_RESOLVER_RECORD
   );
 
 for (const [name, base, candidate] of [
@@ -77,6 +79,7 @@ function scanStorage(base, candidate, changes = []) {
     },
     contracts: [],
     admissions: [readerRecord],
+    resolverRecord: HISTORICAL_RESOLVER_RECORD,
   });
   assert.equal(result.schemaAdmission.ok, true, result.schemaAdmission.reason);
   return result;

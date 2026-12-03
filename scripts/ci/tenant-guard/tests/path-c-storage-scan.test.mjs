@@ -12,6 +12,7 @@ import {
   checkStorageAdmission as check,
   dark,
   edit,
+  HISTORICAL_RESOLVER_RECORD,
   journal,
   journalEntry,
   predecessorReceiptSql,
@@ -28,6 +29,7 @@ function scanStorage(base, candidate) {
     schemaAdmission: { anchor, base, candidate },
     contracts: [],
     admissions: [readerRecord],
+    resolverRecord: HISTORICAL_RESOLVER_RECORD,
   });
   assert.equal(result.schemaAdmission.ok, true, result.schemaAdmission.reason);
   return result;
