@@ -134,7 +134,7 @@ export function registerSaleClosureCases(fixture: () => Promise<SaleFixture>) {
         f.tenantId,
         peer => peer`select id from member_leads where id = ${leadId} for update nowait`
       );
-      expect(locked).toStrictEqual([{ id: leadId }]);
+      expect([...locked]).toStrictEqual([{ id: leadId }]);
     });
     expect(await f.counts(input.operationKey)).toStrictEqual(completed);
   });
@@ -164,7 +164,7 @@ export function registerSaleClosureCases(fixture: () => Promise<SaleFixture>) {
           peer => peer`select id from member_leads where id = ${leadId} for update`
         )
     );
-    expect(second).toStrictEqual([{ id: leadId }]);
+    expect([...second]).toStrictEqual([{ id: leadId }]);
     expect(await f.counts(input.operationKey)).toStrictEqual(completed);
   }, 15_000);
 
