@@ -747,6 +747,11 @@
       "migration": "0008_add_multitenant"
     },
     {
+      "key": "index [\"public\",\"membership_import_lists\",\"membership_import_lists_tenant_entity_origin_digest_uq\"]",
+      "value": "unique btree (tenant_id, legal_entity_id, id, origin, digest)",
+      "migration": "0120_wp07_prior_paid_list_revisions"
+    },
+    {
       "key": "index [\"public\",\"membership_import_rows\",\"membership_import_rows_active_alias_uq\"]",
       "value": "unique btree (tenant_id, email_alias_key) WHERE ((identity_released_at IS NULL) AND (email_alias_key IS NOT NULL))",
       "migration": "0118_wp09_import_assignment_capacity"

@@ -187,9 +187,9 @@ export async function proveSetOnlyPrivilegeRefusal(maintenance: postgres.Sql) {
         });
         const [rolledBack] = await db`
           select to_regclass('public.membership_prior_paid_list_revisions')::text as relation,
-            (select count(*)::int from pg_constraint where conname = 'membership_import_lists_tenant_entity_origin_digest_uq') as source_keys
+            to_regclass('public.membership_import_lists_tenant_entity_origin_digest_uq')::text as source_key
         `;
-        assert.deepEqual(rolledBack, { relation: null, source_keys: 0 });
+        assert.deepEqual(rolledBack, { relation: null, source_key: null });
       });
     } finally {
       await maintenance`drop role ${maintenance(stepping)}`;

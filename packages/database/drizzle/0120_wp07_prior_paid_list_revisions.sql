@@ -1,4 +1,4 @@
-ALTER TABLE "membership_import_lists" ADD CONSTRAINT "membership_import_lists_tenant_entity_origin_digest_uq" UNIQUE("tenant_id","legal_entity_id","id","origin","digest");
+CREATE UNIQUE INDEX membership_import_lists_tenant_entity_origin_digest_uq ON public.membership_import_lists USING btree (tenant_id, legal_entity_id, id, origin, digest);
 --> statement-breakpoint
 CREATE TABLE "membership_prior_paid_list_revisions" (
 	"tenant_id" text NOT NULL,

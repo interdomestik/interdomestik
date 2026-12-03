@@ -1,5 +1,5 @@
 {
-  "id": "29762477-0cbd-42e4-8954-3af481e2fa29",
+  "id": "519f0a80-67e4-4f30-8274-2096be52377a",
   "prevId": "aac39ae0-1ce3-4082-898c-e08ea450b101",
   "version": "7",
   "dialect": "postgresql",
@@ -23999,17 +23999,6 @@
             "legal_entity_id",
             "id",
             "origin"
-          ]
-        },
-        "membership_import_lists_tenant_entity_origin_digest_uq": {
-          "name": "membership_import_lists_tenant_entity_origin_digest_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "legal_entity_id",
-            "id",
-            "origin",
-            "digest"
           ]
         },
         "membership_import_lists_year_uq": {
