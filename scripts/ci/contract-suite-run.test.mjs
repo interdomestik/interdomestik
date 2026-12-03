@@ -49,7 +49,7 @@ test('hosted matrix partitions the full and product contract file sets without o
 test('audit verifies every expected matrix job by the latest run-specific result', () => {
   const ids = ['core-1', 'authority'];
   const job = (id, conclusion = 'success', run_attempt = 1) => ({
-    name: `audit-contracts (${id})`,
+    name: `Audit contract lanes / audit-contracts (${id})`,
     status: 'completed',
     conclusion,
     run_id: 41,

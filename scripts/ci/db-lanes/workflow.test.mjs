@@ -59,14 +59,22 @@ test('the PR-only workflow keeps database lane execution independent of protecte
   assert.match(pg16.run, /\nnode scripts\/ci\/db-lanes\/run\.mjs pg16\n$/u);
   for (const step of [migration, pg16, summary]) assert.equal(step.if, '${{ !cancelled() }}');
   assert.ok(job.steps.every(step => !Object.hasOwn(step, 'continue-on-error')));
-  for (const [name, existing] of Object.entries(ci.jobs)) {
-    assert.notEqual(name, 'database-lanes-advisory');
-    assert.ok(![existing.needs].flat().includes('database-lanes-advisory'), name);
-    assert.ok(
-      existing.steps.every(step => !step.run?.includes('scripts/ci/db-lanes/')),
-      name
-    );
+  const protectedWorkflows = [ci, workflow('ci-audit-contracts')];
+  for (const { jobs } of protectedWorkflows) {
+    for (const [name, existing] of Object.entries(jobs)) {
+      assert.notEqual(name, 'database-lanes-advisory');
+      assert.ok(![existing.needs].flat().includes('database-lanes-advisory'), name);
+      if (existing.uses === './.github/workflows/ci-audit-contracts.yml') continue;
+      assert.ok(
+        existing.steps.every(step => !step.run?.includes('scripts/ci/db-lanes/')),
+        name
+      );
+    }
   }
+  const verdict = yaml.load(
+    readFileSync(join(repoRoot, '.github/actions/ci-audit-verdict/action.yml'), 'utf8')
+  );
+  assert.ok(verdict.runs.steps.every(step => !step.run?.includes('scripts/ci/db-lanes/')));
 });
 
 test('PG16 refuses to run without a successful journal build', () => {

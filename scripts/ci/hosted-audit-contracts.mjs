@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, appendFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +9,7 @@ import { runParallel } from './contract-test-shards.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SHA = /^[a-f0-9]{40}$/u;
-const JOB_PREFIX = 'audit-contracts (';
+const JOB_PREFIX = 'Audit contract lanes / audit-contracts (';
 const weights = JSON.parse(
   readFileSync(new URL('hosted-audit-weights.json', import.meta.url), 'utf8')
 ).seconds;
@@ -102,14 +102,14 @@ async function main(mode, env) {
     if (enabled === 'false') return 0;
     const { plan, digest } = requirePlan(env);
     const matrix = JSON.stringify(plan.jobs.map(job => job.id));
-    appendFileSync(env.GITHUB_OUTPUT, `matrix=${matrix}\ndigest=${digest}\n`);
+    process.stdout.write(`matrix=${matrix}\ndigest=${digest}\n`);
     return 0;
   }
   if (mode === 'verify') {
-    if (env.AUDIT_PLAN_RESULT !== 'success' || env.AUDIT_VALIDATION_RESULT !== 'success') {
-      throw new Error('Audit preflight or planning was unsuccessful.');
+    if (env.AUDIT_VALIDATION_RESULT !== 'success') {
+      throw new Error('Audit preflight was unsuccessful.');
     }
-    if (enabled === 'false' && env.AUDIT_MATRIX_RESULT === 'skipped' && !env.AUDIT_PLAN_DIGEST) {
+    if (enabled === 'false' && env.AUDIT_MATRIX_RESULT === 'success' && !env.AUDIT_PLAN_DIGEST) {
       return 0;
     }
     if (enabled !== 'true' || env.AUDIT_MATRIX_RESULT !== 'success') {

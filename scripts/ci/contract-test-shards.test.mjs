@@ -266,16 +266,19 @@ test('a selected parallel run starts only shards with selected files', async t =
 test('required audit context verifies the hosted matrix without repeating its contract suite', () => {
   const workflow = yaml.load(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'));
   const { audit } = workflow.jobs;
-  const step = audit.steps.find(item => item?.name === 'Run Audits');
+  const verdict = yaml.load(
+    fs.readFileSync(path.join(root, '.github/actions/ci-audit-verdict/action.yml'), 'utf8')
+  ).runs;
+  const step = verdict.steps.find(item => item?.name === 'Run Audits');
   assert.equal(step.run.split('\n')[0], 'if [[ "$RUN_BROAD" == "true" ]]; then');
-  const suiteCommands = audit.steps.flatMap(
+  const suiteCommands = verdict.steps.flatMap(
     item =>
       item.run?.match(
         /\b(?:test:ci:contracts[\w:-]*|contract-suite-run\.mjs|contract-test-shards\.mjs)\b/gu
       ) ?? []
   );
   assert.deepEqual(suiteCommands, []);
-  const verify = audit.steps.find(item => item?.name === 'Verify audit contract matrix');
+  const verify = verdict.steps.find(item => item?.name === 'Verify audit contract matrix');
   assert.match(verify.run, /hosted-audit-contracts\.mjs verify/u);
   assert.equal(verify.if, undefined);
   assert.ok(audit.needs.includes('audit-contracts'));

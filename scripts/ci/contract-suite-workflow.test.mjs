@@ -12,12 +12,20 @@ const workflow = file =>
   readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8');
 const ci = yaml.load(workflow('ci.yml'));
 const audit = ci.jobs.audit;
-const step = audit.steps.find(item => item.name === 'Run Audits');
+const verdict = yaml.load(
+  readFileSync(
+    new URL('../../.github/actions/ci-audit-verdict/action.yml', import.meta.url),
+    'utf8'
+  )
+).runs;
+const caller = ci.jobs['audit-contracts'];
+const lanes = yaml.load(workflow('ci-audit-contracts.yml'));
+const step = verdict.steps.find(item => item.name === 'Run Audits');
 const condition =
   "github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true'";
 
 test('required CI waits for planned contract jobs and still guards the heavy checks', () => {
-  const names = audit.steps.map(item => item.name);
+  const names = verdict.steps.map(item => item.name);
   assert.equal(names.filter(name => name === 'Run Audits').length, 1);
   assert.ok(!names.includes('Run contract suite'));
   const index = names.indexOf('Run Audits');
@@ -25,37 +33,59 @@ test('required CI waits for planned contract jobs and still guards the heavy che
   assert.equal(names[index - 2], 'Run lightweight governance audits');
   assert.ok(names.indexOf('Certify OD17 exact-head public shell') < index - 2);
   assert.ok(names.indexOf('Upload OD17 exact-head verdict') < index - 2);
-  assert.equal(step.if, condition);
-  assert.deepEqual(step.env, {
+  assert.equal(step.if, "env.AUDIT_CONTRACTS_ENABLED == 'true'");
+  for (const [key, value] of Object.entries({
     EVENT_NAME: '${{ github.event_name }}',
     BASE_SHA: '${{ github.event.pull_request.base.sha }}',
     HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
     PR_DRAFT: '${{ github.event.pull_request.draft }}',
-    RUN_BROAD: '${{ needs.validation-surface.outputs.run_broad }}',
-  });
+  })) {
+    assert.equal(audit.env[key], value, key);
+    assert.equal(lanes.env[key], value, key);
+  }
+  assert.equal(audit.env.RUN_BROAD, caller.with['run-broad']);
+  assert.equal(lanes.env.RUN_BROAD, '${{ inputs.run-broad }}');
   assert.doesNotMatch(step.run, /\$\{\{/u);
   assert.equal(step['continue-on-error'], undefined);
   assert.equal(audit['continue-on-error'], undefined);
-  assert.deepEqual(audit.needs, ['validation-surface', 'audit-contract-plan', 'audit-contracts']);
+  for (const [key, value] of Object.entries(ci.env)) {
+    assert.equal(lanes.env[key], value, key);
+  }
+  assert.deepEqual(audit.needs, ['validation-surface', 'audit-contracts']);
   assert.equal(audit.if, 'always()');
-  const matrix = ci.jobs['audit-contracts'];
-  const planner = ci.jobs['audit-contract-plan'];
-  const verify = audit.steps.find(item => item.name === 'Verify audit contract matrix');
-  assert.equal(matrix.if, condition);
+  assert.equal(audit.steps[1].uses, './.github/actions/ci-audit-verdict');
+  assert.equal(caller.uses, './.github/workflows/ci-audit-contracts.yml');
+  const matrix = lanes.jobs['audit-contracts'];
+  const planner = lanes.jobs['audit-contract-plan'];
+  const verify = verdict.steps.find(item => item.name === 'Verify audit contract matrix');
+  assert.equal(caller.with.enabled, '${{ ' + condition + ' }}');
+  assert.equal(audit.env.AUDIT_CONTRACTS_ENABLED, caller.with.enabled);
+  assert.equal(lanes.env.AUDIT_CONTRACTS_ENABLED, '${{ inputs.enabled }}');
+  assert.equal(matrix.if, 'inputs.enabled');
   assert.equal(matrix.strategy['fail-fast'], false);
   assert.equal(
     matrix.strategy.matrix.shard,
     '${{ fromJSON(needs.audit-contract-plan.outputs.matrix) }}'
   );
   assert.equal(matrix['continue-on-error'], undefined);
-  assert.equal(planner.steps.at(-1).run, 'node scripts/ci/hosted-audit-contracts.mjs plan');
+  assert.equal(
+    planner.steps.at(-1).run,
+    'node scripts/ci/hosted-audit-contracts.mjs plan >> "$GITHUB_OUTPUT"'
+  );
+  assert.equal(matrix.steps.at(-1).name, 'Run audit contract shard');
   assert.equal(matrix.steps.at(-1).run, 'node scripts/ci/hosted-audit-contracts.mjs shard');
   assert.equal(verify['continue-on-error'], undefined);
-  assert.equal(planner.env.AUDIT_CHECKOUT_SHA, matrix.env.AUDIT_CHECKOUT_SHA);
-  assert.equal(planner.env.AUDIT_CHECKOUT_SHA, verify.env.AUDIT_CHECKOUT_SHA);
-  assert.equal(audit.steps[0].with.ref, verify.env.AUDIT_CHECKOUT_SHA);
-  assert.equal(planner.env.AUDIT_CONTRACTS_ENABLED, '${{ ' + condition + ' }}');
-  assert.equal(verify.env.AUDIT_CONTRACTS_ENABLED, planner.env.AUDIT_CONTRACTS_ENABLED);
+  assert.equal(audit.env.AUDIT_CHECKOUT_SHA, caller.with['checkout-sha']);
+  assert.equal(lanes.env.AUDIT_CHECKOUT_SHA, '${{ inputs.checkout-sha }}');
+  assert.equal(audit.steps[0].with.ref, audit.env.AUDIT_CHECKOUT_SHA);
+  assert.equal(planner.steps[0].with.ref, '${{ env.AUDIT_CHECKOUT_SHA }}');
+  assert.equal(matrix.steps[0].with.ref, planner.steps[0].with.ref);
+  assert.equal(audit.env.AUDIT_PLAN_DIGEST, '${{ needs.audit-contracts.outputs.digest }}');
+  assert.equal(audit.env.AUDIT_MATRIX_RESULT, '${{ needs.audit-contracts.result }}');
+  assert.equal(
+    lanes.on.workflow_call.outputs.digest.value,
+    '${{ jobs.audit-contract-plan.outputs.digest }}'
+  );
   const commands = step.run
     .split('\n')
     .map(line => line.trim())
@@ -93,7 +123,7 @@ function laneFor({ eventName = 'pull_request', draft, file, labels = [], action 
     ['github.event.pull_request.draft == false', draft === false],
     ["needs.validation-surface.outputs.run_broad == 'true'", runBroad],
   ]);
-  const clauses = step.if.split(' || ');
+  const clauses = condition.split(' || ');
   for (const clause of clauses) assert.ok(values.has(clause), clause);
   if (!clauses.some(clause => values.get(clause))) return { runBroad, lane: 'skipped' };
 

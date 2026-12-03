@@ -1,0 +1,69 @@
+name: Hosted audit contract lanes
+on:
+  workflow_call:
+    inputs:
+      checkout-sha: { type: string, required: true }
+      enabled: { type: boolean, required: true }
+      run-broad: { type: string, required: true }
+    outputs:
+      digest:
+        value: ${{ jobs.audit-contract-plan.outputs.digest }}
+    secrets:
+      E2E_DATABASE_URL: { required: false }
+      BETTER_AUTH_SECRET: { required: false }
+      TURBO_TOKEN: { required: false }
+      TURBO_TEAM: { required: false }
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: { required: false }
+permissions: { contents: read }
+env:
+  AUDIT_CHECKOUT_SHA: ${{ inputs.checkout-sha }}
+  AUDIT_CONTRACTS_ENABLED: ${{ inputs.enabled }}
+  EVENT_NAME: ${{ github.event_name }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  PR_DRAFT: ${{ github.event.pull_request.draft }}
+  RUN_BROAD: ${{ inputs.run-broad }}
+  DATABASE_URL: ${{ secrets.E2E_DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test' }}
+  BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET || 'test-secret-for-ci-only-do-not-use-in-production' }}
+  NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+  BETTER_AUTH_URL: http://127.0.0.1:3000
+  PORT: 3000
+  CI: 'true'
+  TURBO_TOKEN: ${{ github.event_name == 'push' && secrets.TURBO_TOKEN || '' }}
+  TURBO_TEAM: ${{ github.event_name == 'push' && (vars.TURBO_TEAM || secrets.TURBO_TEAM) || '' }}
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name == 'push' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+  INTERDOMESTIK_TURBO_REMOTE_CACHE_READ_ONLY: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+jobs:
+  audit-contract-plan:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { ref: "${{ env.AUDIT_CHECKOUT_SHA }}", persist-credentials: false, fetch-depth: 0 } } # v6.0.1
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version-file: '.nvmrc', package-manager-cache: false }
+      - name: Plan audit contracts
+        id: plan
+        run: node scripts/ci/hosted-audit-contracts.mjs plan >> "$GITHUB_OUTPUT"
+  audit-contracts:
+    name: audit-contracts (${{ matrix.shard }})
+    needs: [audit-contract-plan]
+    if: inputs.enabled
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.audit-contract-plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    env:
+      AUDIT_PLAN_DIGEST: ${{ needs.audit-contract-plan.outputs.digest }}
+      AUDIT_SHARD: ${{ matrix.shard }}
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { ref: "${{ env.AUDIT_CHECKOUT_SHA }}", persist-credentials: false, fetch-depth: 0 } } # v6.0.1
+      - uses: ./.github/actions/setup
+      - name: Run audit contract shard
+        run: node scripts/ci/hosted-audit-contracts.mjs shard

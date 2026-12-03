@@ -168,13 +168,13 @@ test('exclusive label does not activate pre-claimed Linux workflows', () => {
 });
 test('OD17 collector keeps OIDC out of the unprivileged exact-head job', () => {
   const workflow = readWorkflow('.github/workflows/od17-preview-canary.yml');
-  const ci = readWorkflow('.github/workflows/ci.yml');
+  const ci = readWorkflow('.github/workflows/ci.yml').jobs;
   const prepare = workflow.jobs['prepare-exact-head'];
   const trusted = workflow.jobs['trusted-main-collector'];
-  const audit = ci.jobs.audit;
+  const audit = readWorkflow('.github/actions/ci-audit-verdict/action.yml').runs;
   const proofStep = findStep(audit.steps, 'Certify OD17 exact-head public shell');
   const upload = findStep(audit.steps, 'Upload OD17 exact-head verdict');
-  const checkout = audit.steps.find(step => String(step?.uses).startsWith('actions/checkout@'));
+  const checkout = ci.audit.steps.find(step => step.uses?.startsWith('actions/checkout@'));
   assert.ok(proofStep);
   assert.ok(upload);
   assert.ok(checkout);
