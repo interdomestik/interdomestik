@@ -249,13 +249,12 @@ test('Release candidate gate includes blocking AI eval fixture proof', () => {
 });
 test('CI audit job runs the scripts/ci contract suite', () => {
   const ciWorkflow = readWorkflow('.github/workflows/ci.yml');
-  const auditJob = ciWorkflow.jobs.audit;
-  const auditRunStep = findStep(auditJob.steps, 'Run Audits');
-  const standaloneBudgetSteps = auditJob.steps.filter(
+  const auditSteps = readWorkflow('.github/actions/ci-audit-verdict/action.yml').runs.steps;
+  const auditRunStep = findStep(auditSteps, 'Run Audits');
+  const standaloneBudgetSteps = auditSteps.filter(
     step => step?.run?.trim() === 'pnpm check:e2e-quarantine-budget'
   );
-  assert.ok(auditRunStep);
-  assert.equal(auditRunStep.run.split('\n')[0], 'node scripts/ci/contract-suite-run.mjs');
+  assert.ok(ciWorkflow.jobs.audit.needs.includes('audit-contracts'));
   assert.doesNotMatch(auditRunStep.run, /playbook-contracts\.mjs/);
   assert.match(auditRunStep.run, /\bpnpm check:e2e-contracts\b/);
   assert.match(auditRunStep.run, /\bpnpm lint:production-warnings\b/);

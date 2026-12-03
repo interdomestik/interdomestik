@@ -33,9 +33,14 @@ test('validation surface exposes fail-closed legacy selection from exact event i
 });
 
 test('ordinary audit retains shared safety tests and selects the full legacy suite separately', () => {
-  const steps = workflow.jobs.audit.steps;
+  const steps = yaml.load(
+    readFileSync(resolve(root, '.github/actions/ci-audit-verdict/action.yml'), 'utf8')
+  ).runs.steps;
   const ordinary = steps.find(item => item.name === 'Run lightweight governance audits');
-  assert.match(ordinary.env.LEGACY_VALIDATION_SHOULD_RUN, /legacy_validation_should_run/u);
+  assert.match(
+    workflow.jobs.audit.env.LEGACY_VALIDATION_SHOULD_RUN,
+    /legacy_validation_should_run/u
+  );
   assert.match(ordinary.run, /if \[\[ "\$LEGACY_VALIDATION_SHOULD_RUN" == "true" \]\]/u);
   assert.match(ordinary.run, /pnpm legacy:validate/u);
   assert.match(ordinary.run, /else\s+pnpm test:delivery-safety/u);

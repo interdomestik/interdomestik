@@ -18,7 +18,7 @@ export function productContractSelector(root = fileURLToPath(new URL('../../', i
   return files => files.filter(file => !toolingOnly.has(file));
 }
 
-export async function runContractSuite(selectLane = selectRepository) {
+export function contractSuitePlan({ root, selectLane = () => selectRepository({ root }) } = {}) {
   let selection;
   try {
     selection = selectLane();
@@ -31,24 +31,35 @@ export async function runContractSuite(selectLane = selectRepository) {
     selection?.lane === 'product' || selection?.lane === 'full'
       ? selection
       : { lane: 'full', reason: 'unknown-lane' };
-  process.stdout.write(`contract lane: ${lane} (${reason})\n`);
+  const { shards } = contractTestPlan(root);
+  const select = lane === 'product' ? productContractSelector(root) : files => files;
+  return {
+    lane,
+    reason,
+    shards: Object.fromEntries(
+      Object.entries(shards).map(([name, files]) => [name, select(files)])
+    ),
+  };
+}
 
-  const { shards } = contractTestPlan();
-  const select = lane === 'product' ? productContractSelector() : undefined;
+export async function runContractSuite(selectLane = selectRepository) {
+  const { lane, reason, shards } = contractSuitePlan({ selectLane });
+  process.stdout.write(`contract lane: ${lane} (${reason})\n`);
 
   let total = 0;
   for (const [name, files] of Object.entries(shards)) {
-    const count = select ? select(files).length : files.length;
+    const count = files.length;
     total += count;
     process.stdout.write(`contract shard ${name}: ${count} selected file(s)\n`);
   }
 
-  if (!select) return await runParallel();
+  if (lane === 'full') return await runParallel();
   if (total === 0) {
     process.stderr.write('contract product lane selected no test files\n');
     return 1;
   }
-  return await runParallel({ select });
+  const chosen = new Set(Object.values(shards).flat());
+  return await runParallel({ select: files => files.filter(file => chosen.has(file)) });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
