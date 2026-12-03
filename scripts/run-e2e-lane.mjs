@@ -38,7 +38,10 @@ function loadSecret() {
     return assertSecret(readSecret(), secretPath);
   }
 }
-const reportArgs = playwrightReportArgs(process.env.PW_EVIDENCE_LANE);
+const proofDirectory = process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_DIRECTORY;
+const reportArgs = proofDirectory
+  ? playwrightReportArgs(process.env.PW_EVIDENCE_LANE ?? 'default')
+  : playwrightReportArgs(process.env.PW_EVIDENCE_LANE);
 const strictArgs = ['--max-failures=1', ...reportArgs];
 const workerArgs = ['--workers=1', ...reportArgs];
 const strictWorkers = ['--workers=1', ...strictArgs];
@@ -150,14 +153,15 @@ async function runPlaywright(name, args, env) {
     return run('pnpm', args, env);
   }
 
+  if (proofDirectory) return run('pnpm', [...args, '--retries=0', '--workers=1'], env);
+
   const head = execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], {
     cwd: rootDir,
     encoding: 'utf8',
   }).trim();
   // Playwright clears the artifacts directory on startup. Keep it unique and beside the report.
   const invocationDir = path.join(rootDir, localMacReportDir, head, `${name}-${randomUUID()}`);
-  const report =
-    env.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT ?? path.join(invocationDir, 'report.json');
+  const report = path.join(invocationDir, 'report.json');
   const output = path.join(invocationDir, 'artifacts');
   console.log(`[e2e] ${name} JSON report: ${report}`);
   return run(
@@ -192,10 +196,14 @@ if (lane.pnpmArgs) {
   };
   const laneEnv = lane.env ? { ...baseEnv, ...lane.env } : baseEnv;
   const stateEnv = { ...laneEnv, PW_FAST_GATES: '0' };
+  if (proofDirectory) stateEnv.INTERDOMESTIK_CODE_LOGIN_PROOF_SETUP = '1';
   delete stateEnv.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT;
   const finalEnv = laneName === 'state' ? stateEnv : laneEnv;
   if (shouldRunLocalDoctor) await run('pnpm', ['run', 'doctor'], laneEnv);
-  await ensureLocalTestHosts({ required: process.env.CI === 'true' });
+  await ensureLocalTestHosts({
+    required: process.env.CI === 'true',
+    readOnly: process.env.INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY === '1',
+  });
   if (lane.gatekeeper) await run('bash', ['scripts/m4-gatekeeper.sh'], laneEnv);
   if (lane.state) {
     await runPlaywright('state', [...pwArgs, ...laneDefinitions.state.playwrightArgs], stateEnv);

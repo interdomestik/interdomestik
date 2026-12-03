@@ -17,6 +17,10 @@ function services() {
   const container = (Id, Image, bindings, Env = []) => ({
     Id,
     Config: { Image, Env, Labels: { 'org.interdomestik.code-login-proof.run': run } },
+    HostConfig: { Tmpfs: Id === postgres ? { '/var/lib/postgresql/data': '' } : {} },
+    Mounts: [],
+    Path: Id === postgres ? 'docker-entrypoint.sh' : '/mailpit',
+    Args: Id === postgres ? ['postgres'] : [],
     State: { Running: true, Health: { Status: 'healthy' } },
     NetworkSettings: {
       Ports: Object.fromEntries(
@@ -29,7 +33,7 @@ function services() {
       postgres,
       'docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d',
       [[5432, '35432']],
-      ['POSTGRES_DB=interdomestik_test']
+      ['POSTGRES_DB=interdomestik_test', 'PGDATA=/var/lib/postgresql/data']
     ),
     [mailpit]: container(
       mailpit,
@@ -59,6 +63,24 @@ test('lease comes from the exact running owned containers and their loopback bin
 
 test('refuses ambiguous or shared ownership, image, binding, or serving port', () => {
   for (const tamper of [
+    pair => {
+      pair[postgres].HostConfig.Tmpfs = {};
+    },
+    pair => {
+      pair[postgres].Mounts.push({ Type: 'volume', Destination: '/var/lib/postgresql/data' });
+    },
+    pair => {
+      pair[postgres].Config.Env.push('PGDATA=/data');
+    },
+    pair => {
+      pair[mailpit].Mounts.push({ Type: 'bind', Destination: '/config' });
+    },
+    pair => {
+      pair[mailpit].Config.Env.push('MP_SMTP_RELAY_CONFIG=/config/relay');
+    },
+    pair => {
+      pair[mailpit].Args.push('--smtp-relay-all');
+    },
     pair => {
       pair[postgres].Id = mailpit;
     },

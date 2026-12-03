@@ -24,11 +24,18 @@ cd "${ROOT_DIR}"
 source "${SCRIPT_DIR}/e2e-port-guard.sh"
 configure_e2e_port
 
+# Proof children require their leased database and cannot recover shared services.
+DISPOSABLE_PROOF="${INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY:-0}"
+if [[ "$DISPOSABLE_PROOF" == "1" && -z "${E2E_DATABASE_URL:-}" ]]; then
+  echo "[Gatekeeper] Disposable proof requires an explicit database." >&2
+  exit 1
+fi
+
 # Preserve explicit shell-provided values before sourcing local env files.
 INHERITED_DATABASE_URL="${DATABASE_URL:-}"
 INHERITED_NEXT_PUBLIC_BILLING_TEST_MODE="${NEXT_PUBLIC_BILLING_TEST_MODE:-}"
 
-if [ -f ".env.local" ]; then
+if [ "$DISPOSABLE_PROOF" != "1" ] && [ -f ".env.local" ]; then
   set -a
   # shellcheck disable=SC1091
   source ".env.local"
@@ -92,7 +99,7 @@ ensure_disk_space() {
 
   # If we're still very low on disk, optionally prune the pnpm store.
   # This is safe but can be slow, so we only do it under pressure.
-  if [ "${AVAILABLE_KB}" -lt $((6 * 1024 * 1024)) ]; then
+  if [ "$DISPOSABLE_PROOF" != "1" ] && [ "${AVAILABLE_KB}" -lt $((6 * 1024 * 1024)) ]; then
     echo "⚠️  [Gatekeeper] Low disk space detected (<6GiB). Pruning pnpm store..."
     pnpm store prune || true
   fi
@@ -200,7 +207,9 @@ wait_for_postgres() {
   local MAX_ATTEMPTS=60
   local ATTEMPT=0
 
-  ensure_supabase_running
+  if [ "$DISPOSABLE_PROOF" != "1" ]; then
+    ensure_supabase_running
+  fi
 
   until node - <<'NODE'
 const postgres = require('postgres');
@@ -210,6 +219,10 @@ const sql = postgres(url, { max: 1, idle_timeout: 2, connect_timeout: 2 });
 sql`select 1`.then(() => sql.end({ timeout: 1 }).then(() => process.exit(0))).catch(() => process.exit(1));
 NODE
   do
+    if [ "$DISPOSABLE_PROOF" == "1" ]; then
+      echo "[Gatekeeper] Disposable proof database is unavailable." >&2
+      exit 1
+    fi
     ATTEMPT=$((ATTEMPT+1))
     if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
       echo "❌ [Gatekeeper] Postgres unavailable after ${MAX_ATTEMPTS} attempts."

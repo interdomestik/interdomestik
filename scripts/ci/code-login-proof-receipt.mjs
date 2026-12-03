@@ -69,9 +69,12 @@ function validProcess(process, mode, head) {
     positive(process.pid) &&
     positive(process.port) &&
     process.port <= 65535 &&
+    process.ready === true &&
     (mode === 'closed'
       ? process.keyPresent === true && process.keyValue === 'closed'
-      : process.keyPresent === false && !own(process, 'keyValue'))
+      : process.keyPresent === false &&
+        !own(process, 'keyValue') &&
+        process.envInputsAbsent === true)
   );
 }
 

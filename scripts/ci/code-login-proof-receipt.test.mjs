@@ -31,7 +31,8 @@ function fixture(requiredModes = modes) {
             pid: 1000 + index,
             port: 4300 + index,
             keyPresent: mode === 'closed',
-            ...(mode === 'closed' ? { keyValue: 'closed' } : {}),
+            ready: true,
+            ...(mode === 'closed' ? { keyValue: 'closed' } : { envInputsAbsent: true }),
           },
         }),
   }));

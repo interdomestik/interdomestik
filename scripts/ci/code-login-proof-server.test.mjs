@@ -1,9 +1,22 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer, get } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { prepareCodeLoginProofServer } from './code-login-proof-server.mjs';
+import {
+  prepareCodeLoginProofServer,
+  recordReadyCodeLoginProof,
+} from './code-login-proof-server.mjs';
 
 function fixture(t) {
   const checkout = mkdtempSync(path.join(tmpdir(), 'code-login-server-'));
@@ -37,6 +50,7 @@ test('the absent preparation removes the key and refuses environment files', t =
   assert.equal(Object.hasOwn(env, 'IDENTITY_CODE_LOGIN'), false);
   assert.equal(result.attestation.mode, 'absent');
   assert.equal(result.attestation.keyPresent, false);
+  assert.equal(result.attestation.envInputsAbsent, true);
   assert.equal(Object.hasOwn(result.attestation, 'keyValue'), false);
   writeFileSync(path.join(options.standalone, '.env.local'), 'IDENTITY_CODE_LOGIN=closed\n');
   assert.throws(
@@ -70,4 +84,32 @@ test('preparation refuses an open mode, invalid identity, or an escaped standalo
       }),
     /outside the standalone artifact/u
   );
+});
+
+test('attestation comes from a completed readiness response on the leased listener', async t => {
+  const { standalone } = fixture(t);
+  const evidence = path.join(standalone, 'ready.json');
+  let successful = false;
+  const listener = createServer((_, response) => {
+    response.statusCode = successful ? 200 : 503;
+    response.end();
+  });
+  await once(listener.listen(0, '127.0.0.1'), 'listening');
+  t.after(() => new Promise(resolve => listener.close(resolve)));
+  const port = listener.address().port;
+  const attestation = { pid: process.pid, port };
+  t.after(recordReadyCodeLoginProof(evidence, attestation));
+  const request = async requestPath => {
+    const [response] = await once(get(`http://127.0.0.1:${port}${requestPath}`), 'response');
+    response.resume();
+    await once(response, 'end');
+  };
+  assert.equal(existsSync(evidence), false);
+  await request('/robots.txt');
+  assert.equal(existsSync(evidence), false);
+  successful = true;
+  await request('/wrong');
+  assert.equal(existsSync(evidence), false);
+  await request('/robots.txt');
+  assert.deepEqual(JSON.parse(readFileSync(evidence, 'utf8')), { ...attestation, ready: true });
 });

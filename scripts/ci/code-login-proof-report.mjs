@@ -17,7 +17,7 @@ function* reportSpecs(suites) {
   }
 }
 
-export function observeCodeLoginProofReport(report, { head, mode, ownsS5 = false }) {
+export function observeCodeLoginProofReport(report, { head, mode, projects = [KS] }) {
   let summary;
   let parsed;
   try {
@@ -30,19 +30,24 @@ export function observeCodeLoginProofReport(report, { head, mode, ownsS5 = false
 
   const counts = { total: summary.total, passed: 0, failed: 0, skipped: 0, cancelled: 0 };
   const files = new Map();
+  const drafts = new Map();
+  const ids = new Set();
   let s5Owner;
   for (const spec of reportSpecs(parsed.suites)) {
     const file = spec.file.startsWith('e2e/')
       ? `apps/web/${spec.file}`
       : `apps/web/e2e/${spec.file}`;
     for (const item of spec.tests) {
-      if (mode !== 'open-regression' && item.projectName !== KS) reportRefused();
+      const project = item.projectName;
+      const id = `${project}:${spec.id}`;
+      if (!projects.includes(project) || ids.has(id)) reportRefused();
+      ids.add(id);
       if (
         item.status === 'skipped' &&
         item.expectedStatus === 'skipped' &&
         mode === 'open-regression'
       ) {
-        if (file === S5 && item.projectName === KS) reportRefused();
+        if (file === DRAFT || (file === S5 && project === KS)) reportRefused();
         counts.skipped += 1;
         continue;
       }
@@ -55,8 +60,9 @@ export function observeCodeLoginProofReport(report, { head, mode, ownsS5 = false
         reportRefused();
       counts.passed += 1;
       files.set(file, (files.get(file) ?? 0) + 1);
+      if (file === DRAFT) drafts.set(project, (drafts.get(project) ?? 0) + 1);
       if (file === S5) {
-        if (!ownsS5 || s5Owner || item.projectName !== KS) reportRefused();
+        if (s5Owner || project !== KS) reportRefused();
         s5Owner = {
           project: KS,
           file,
@@ -69,7 +75,8 @@ export function observeCodeLoginProofReport(report, { head, mode, ownsS5 = false
   }
   if (!counts.passed || counts.passed + counts.skipped !== counts.total) reportRefused();
   if (mode === 'open-regression') {
-    if (ownsS5 && !s5Owner) reportRefused();
+    if (projects.includes(KS) !== Boolean(s5Owner) || projects.some(p => drafts.get(p) !== 11))
+      reportRefused();
   } else if (mode === 'closed') {
     if (
       files.size !== 3 ||

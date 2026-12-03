@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 const RUN_LABEL = 'org.interdomestik.code-login-proof.run';
+const PGDATA = '/var/lib/postgresql/data';
 const POSTGRES_IMAGE =
   'docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d';
 const MAILPIT_IMAGE =
@@ -23,6 +24,34 @@ function binding(container, guest) {
     refuse();
   }
   return port(bindings[0].HostPort);
+}
+
+function environment(container) {
+  const values = container.Config?.Env;
+  if (!Array.isArray(values) || values.some(value => typeof value !== 'string')) refuse();
+  return values;
+}
+
+function requireOwnedStorage(postgres, mailpit) {
+  for (const container of [postgres, mailpit]) {
+    const { Binds, VolumesFrom } = container.HostConfig ?? {};
+    const { Mounts } = container;
+    if (Binds?.length || VolumesFrom?.length || !Array.isArray(Mounts)) refuse();
+  }
+  if (
+    !Object.hasOwn(postgres.HostConfig?.Tmpfs ?? {}, PGDATA) ||
+    postgres.Mounts.some(mount => mount.Type !== 'tmpfs' || mount.Destination !== PGDATA) ||
+    environment(postgres)
+      .filter(value => value.startsWith('PGDATA='))
+      .join(',') !== `PGDATA=${PGDATA}` ||
+    mailpit.Mounts.length ||
+    mailpit.Path !== '/mailpit' ||
+    !Array.isArray(mailpit.Args) ||
+    mailpit.Args.length ||
+    environment(mailpit).some(value => /^MP_/iu.test(value))
+  ) {
+    refuse();
+  }
 }
 
 export function localProofContainerInspector(dockerEnv) {
@@ -96,7 +125,8 @@ export function codeLoginProofLease(env, inspect) {
 
   const postgres = owned(postgresId, POSTGRES_IMAGE);
   const mailpit = owned(mailpitId, MAILPIT_IMAGE);
-  const databases = postgres.Config.Env?.filter(value => value.startsWith('POSTGRES_DB='));
+  requireOwnedStorage(postgres, mailpit);
+  const databases = environment(postgres).filter(value => value.startsWith('POSTGRES_DB='));
   if (databases?.length !== 1 || !/^POSTGRES_DB=[a-z][a-z0-9_]{0,62}$/u.test(databases[0])) {
     refuse();
   }

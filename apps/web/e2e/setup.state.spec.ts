@@ -8,8 +8,12 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test as authTest, expect } from './fixtures/auth.fixture';
 import { getAuthStateScopeFromTestInfo } from './fixtures/auth-state-scope';
+import { codeLoginProofDirectory } from '../playwright-proof-paths';
 
-const stateDir = path.resolve(__dirname, '..', '.playwright', 'state');
+const proofDirectory = codeLoginProofDirectory();
+const stateDir = proofDirectory
+  ? path.join(proofDirectory, 'state')
+  : path.resolve(__dirname, '..', '.playwright', 'state');
 const COOKIE_CONSENT_STORAGE_KEY = 'interdomestik_cookie_consent_v1';
 const COOKIE_CONSENT_COOKIE_NAME = 'cookie_consent';
 

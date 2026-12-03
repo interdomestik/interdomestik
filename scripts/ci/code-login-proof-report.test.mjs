@@ -23,29 +23,37 @@ function report(...specs) {
   return Buffer.from(JSON.stringify({ errors: [], suites: [{ specs }] }));
 }
 
-test('the exact KS S5 witness must pass, while its existing MK skip is counted', () => {
-  const ks = spec(s5, 'ks01', 'gate-ks-sq');
-  const mk = spec(s5, 'mk01', 'gate-mk-contract', true);
-  const evidence = observeCodeLoginProofReport(report(ks, mk), {
-    head,
-    mode: 'open-regression',
-    ownsS5: true,
-  });
-  assert.deepEqual(evidence.counts, { total: 2, passed: 1, failed: 0, skipped: 1, cancelled: 0 });
+const drafts = (project, count = 11) =>
+  Array.from({ length: count }, (_, index) =>
+    spec('gate/account-draft-continuity.spec.ts', `${project}-draft${index}`, project)
+  );
+
+test('open evidence requires all 11 drafts per exact project and the canonical S5 witness', () => {
+  const ks = 'gate-ks-sq';
+  const mk = 'gate-mk-contract';
+  const s5Pass = spec(s5, 'ks01', ks);
+  const s5Skip = spec(s5, 'mk01', mk, true);
+  const options = { head, mode: 'open-regression', projects: [ks, mk] };
+  const evidence = observeCodeLoginProofReport(
+    report(s5Pass, s5Skip, ...drafts(ks), ...drafts(mk)),
+    options
+  );
+  assert.deepEqual(evidence.counts, { total: 24, passed: 23, failed: 0, skipped: 1, cancelled: 0 });
   assert.equal(evidence.s5Owner.testId, 'ks01');
   assert.equal(evidence.s5Owner.reportSha256, evidence.reportSha256);
-  assert.throws(
-    () =>
-      observeCodeLoginProofReport(report(spec(s5, 'ks01', 'gate-ks-sq', true)), {
-        head,
-        mode: 'open-regression',
-        ownsS5: true,
-      }),
-    /CODE_LOGIN_REPORT/
-  );
-  assert.throws(
-    () => observeCodeLoginProofReport(report(ks), { head, mode: 'open-regression', ownsS5: false }),
-    /CODE_LOGIN_REPORT/
+  for (const input of [
+    report(s5Pass),
+    report(s5Pass, s5Skip, ...drafts(ks), ...drafts(mk, 10)),
+    report(spec(s5, 'ks01', ks, true), s5Skip, ...drafts(ks), ...drafts(mk)),
+    report(s5Pass, s5Skip, ...drafts(ks), ...drafts('gate-mk-mk')),
+    report(s5Pass, s5Skip, ...drafts(ks), ...drafts(mk), ...drafts(mk, 1)),
+  ]) {
+    assert.throws(() => observeCodeLoginProofReport(input, options), /CODE_LOGIN_REPORT/);
+  }
+  assert.equal(
+    observeCodeLoginProofReport(report(s5Skip, ...drafts(mk)), { ...options, projects: [mk] })
+      .counts.passed,
+    11
   );
 });
 

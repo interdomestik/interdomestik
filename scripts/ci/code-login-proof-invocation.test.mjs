@@ -3,17 +3,26 @@ import test from 'node:test';
 import { parseCodeLoginProofInvocation } from './code-login-proof-invocation.mjs';
 
 test('only the existing gate invocations can run as the synthetic open regression', () => {
-  for (const [command, ownsS5] of [
-    [['node', 'scripts/run-e2e-lane.mjs', 'pr-ks'], true],
-    [['node', 'scripts/run-e2e-lane.mjs', 'pr-mk-contract'], false],
-    [['pnpm', 'e2e:gate'], true],
-    [['pnpm', 'e2e:gate:pr'], true],
-    [['pnpm', '--filter', '@interdomestik/web', 'run', 'e2e:gate'], true],
+  for (const [command, projects] of [
+    [['node', 'scripts/run-e2e-lane.mjs', 'pr-ks'], ['gate-ks-sq']],
+    [['node', 'scripts/run-e2e-lane.mjs', 'pr-mk-contract'], ['gate-mk-contract']],
+    [
+      ['pnpm', 'e2e:gate'],
+      ['gate-ks-sq', 'gate-mk-mk'],
+    ],
+    [
+      ['pnpm', 'e2e:gate:pr'],
+      ['gate-ks-sq', 'gate-mk-contract'],
+    ],
+    [
+      ['pnpm', '--filter', '@interdomestik/web', 'run', 'e2e:gate'],
+      ['gate-ks-sq', 'gate-mk-mk'],
+    ],
   ]) {
     assert.deepEqual(parseCodeLoginProofInvocation(['--open-regression', '--', ...command]), {
       mode: 'open-regression',
       command,
-      ownsS5,
+      projects,
     });
   }
 });

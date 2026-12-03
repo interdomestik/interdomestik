@@ -18,6 +18,8 @@ const POLICY = 'apps/web/src/lib/auth/code-login-admission.ts';
 const OPEN_REPORT = 'INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT';
 const CLOSED_REPORT = 'INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT';
 const PROOF_MODE = 'INTERDOMESTIK_CODE_LOGIN_PROOF_MODE';
+const PROOF_DIRECTORY = 'INTERDOMESTIK_CODE_LOGIN_PROOF_DIRECTORY';
+const PROOF_SETUP = 'INTERDOMESTIK_CODE_LOGIN_PROOF_SETUP';
 
 function readCheckoutIdentity(root) {
   const git = (...args) =>
@@ -47,7 +49,8 @@ function servingProcess(file, { head, mode, port }) {
   if (
     processEvidence?.head !== head ||
     processEvidence.mode !== mode ||
-    processEvidence.port !== port
+    processEvidence.port !== port ||
+    processEvidence.ready !== true
   ) {
     throw new Error('Code-login proof received an unrelated serving-process attestation.');
   }
@@ -87,11 +90,14 @@ export async function runCodeLoginProof(
     PW_EXTERNAL_SERVER: '0',
     PW_REUSE_SERVER: '0',
     INTERDOMESTIK_TASK_OWNS_PORT: '0',
+    INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY: '1',
     PW_PORT: String(port),
     PORT: String(port),
     HOSTNAME: '127.0.0.1',
   };
-  for (const name of [OPEN_REPORT, CLOSED_REPORT, PROOF_MODE]) delete childEnv[name];
+  for (const name of [OPEN_REPORT, CLOSED_REPORT, PROOF_MODE, PROOF_DIRECTORY, PROOF_SETUP])
+    delete childEnv[name];
+  delete childEnv.PLAYWRIGHT_JSON_OUTPUT_FILE;
 
   await assertFree(port);
   const directory = mkdtempSync(path.join(tmpdir(), 'interdomestik-code-login-'));
@@ -101,7 +107,7 @@ export async function runCodeLoginProof(
     const modeDirectory = path.join(directory, mode);
     mkdirSync(modeDirectory, { mode: 0o700 });
     const report = path.join(modeDirectory, 'report.json');
-    const stepEnv = { ...childEnv };
+    const stepEnv = { ...childEnv, [PROOF_DIRECTORY]: modeDirectory };
     if (open) {
       const [command, ...commandArgs] = invocation.command;
       await run(command, commandArgs, { cwd: root, env: { ...stepEnv, [OPEN_REPORT]: report } });
@@ -109,7 +115,10 @@ export async function runCodeLoginProof(
       if (mode === 'closed') stepEnv.IDENTITY_CODE_LOGIN = 'closed';
       else delete stepEnv.IDENTITY_CODE_LOGIN;
       await run('bash', ['scripts/m4-gatekeeper.sh'], { cwd: root, env: stepEnv });
-      await run('node', ['scripts/run-e2e-lane.mjs', 'state'], { cwd: root, env: stepEnv });
+      await run('node', ['scripts/run-e2e-lane.mjs', 'state'], {
+        cwd: root,
+        env: { ...stepEnv, [PROOF_SETUP]: '1' },
+      });
       await assertFree(port);
       await run(
         'pnpm',
@@ -131,7 +140,7 @@ export async function runCodeLoginProof(
     const proof = observeCodeLoginProofReport(readBytes(report), {
       head: source.head,
       mode,
-      ownsS5: invocation.ownsS5,
+      projects: invocation.projects,
     });
     if (!open)
       proof.servingProcess = servingProcess(path.join(modeDirectory, 'server.json'), {

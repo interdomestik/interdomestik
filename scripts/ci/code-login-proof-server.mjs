@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { channel } from 'node:diagnostics_channel';
 import { accessSync, constants, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,7 +37,30 @@ export function prepareCodeLoginProofServer({ mode, checkout, server, head, env 
 
   const attestation = { mode, head, pid: process.pid, port, keyPresent: mode === 'closed' };
   if (mode === 'closed') attestation.keyValue = 'closed';
+  else attestation.envInputsAbsent = true;
   return { entry, attestation };
+}
+
+export function recordReadyCodeLoginProof(file, attestation) {
+  const requests = channel('http.server.response.finish');
+  function record({ request, response }) {
+    if (
+      request.url !== '/robots.txt' ||
+      request.socket.localAddress !== '127.0.0.1' ||
+      request.socket.localPort !== attestation.port ||
+      response.statusCode < 200 ||
+      response.statusCode >= 300
+    ) {
+      return;
+    }
+    requests.unsubscribe(record);
+    writeFileSync(file, JSON.stringify({ ...attestation, ready: true }) + '\n', {
+      flag: 'wx',
+      mode: 0o600,
+    });
+  }
+  requests.subscribe(record);
+  return () => requests.unsubscribe(record);
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
@@ -60,13 +84,6 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     encoding: 'utf8',
   }).trim();
   const { entry, attestation } = prepareCodeLoginProofServer({ mode, checkout, server, head });
-  writeFileSync(
-    path.join(path.dirname(report), 'server.json'),
-    JSON.stringify(attestation) + '\n',
-    {
-      flag: 'wx',
-      mode: 0o600,
-    }
-  );
+  recordReadyCodeLoginProof(path.join(path.dirname(report), 'server.json'), attestation);
   await import(pathToFileURL(entry).href);
 }

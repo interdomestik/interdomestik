@@ -10,7 +10,10 @@ const tree = 'b'.repeat(40);
 const origin = 'http://127.0.0.1:4300';
 const database = 'postgresql://postgres:synthetic@127.0.0.1:35432/interdomestik_test';
 const fixtures = {
-  open: [['gate/s5-new-account-otp-secure-save.spec.ts', 1]],
+  open: [
+    ['gate/s5-new-account-otp-secure-save.spec.ts', 1],
+    ['gate/account-draft-continuity.spec.ts', 11],
+  ],
   closed: [
     ['code-login-closed.proof.ts', 2],
     ['gate/account-draft-continuity.spec.ts', 11],
@@ -70,6 +73,16 @@ function setup(t, { policy = true } = {}) {
               status: 'expected',
               results: [{ status: 'passed' }],
             },
+            ...(mode === 'open' && file.includes('account-draft')
+              ? [
+                  {
+                    projectName: 'gate-mk-mk',
+                    expectedStatus: 'passed',
+                    status: 'expected',
+                    results: [{ status: 'passed' }],
+                  },
+                ]
+              : []),
           ],
         }))
       );
@@ -83,7 +96,8 @@ function setup(t, { policy = true } = {}) {
             port: 4300,
             pid: mode === 'closed' ? 101 : 102,
             keyPresent: mode === 'closed',
-            ...(mode === 'closed' && { keyValue: 'closed' }),
+            ready: true,
+            ...(mode === 'closed' ? { keyValue: 'closed' } : { envInputsAbsent: true }),
           })
         );
       }
@@ -102,6 +116,7 @@ test('open opt-in targets only the approved gate child and binds its actual repo
   assert.equal(calls[0].child.IDENTITY_CODE_LOGIN, 'open');
   assert.equal(calls[0].child.E2E_DATABASE_URL, database);
   assert.equal(calls[0].child.PW_REUSE_SERVER, '0');
+  assert.equal(calls[0].child.INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY, '1');
   assert.equal(calls[0].child.INTERDOMESTIK_TASK_OWNS_PORT, '0');
   assert.equal(result.proofs[0].s5Owner.project, 'gate-ks-sq');
 });

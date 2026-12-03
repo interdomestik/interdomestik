@@ -2,12 +2,14 @@ import { accessSync, constants } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
+import { codeLoginProofDirectory } from './playwright-proof-paths';
 
 const mode = process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_MODE;
 const report = process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT;
 if (mode !== 'closed' && mode !== 'absent')
   throw new Error('A closed code-login proof mode is required.');
-if (!report || !path.isAbsolute(report))
+const directory = codeLoginProofDirectory();
+if (!report || !directory || report !== path.join(directory, 'report.json'))
   throw new Error('A code-login proof report path is required.');
 if (process.env.PW_EXTERNAL_SERVER === '1' || !base.webServer || Array.isArray(base.webServer)) {
   throw new Error('The closed code-login proof requires its own serving process.');
@@ -28,6 +30,9 @@ const testMatch =
 export default defineConfig({
   ...base,
   reporter: [['json', { outputFile: report }]],
+  outputDir: path.join(directory, 'artifacts'),
+  retries: 0,
+  workers: 1,
   projects: [
     {
       ...project,
