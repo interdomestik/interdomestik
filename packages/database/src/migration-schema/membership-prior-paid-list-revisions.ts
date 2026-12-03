@@ -10,8 +10,8 @@ import {
   unique,
 } from 'drizzle-orm/pg-core';
 
-import { user } from '../src/schema/auth';
-import { membershipImportLists } from '../src/schema/membership-import-lists';
+import { user } from '../schema/auth';
+import { membershipImportLists } from '../schema/membership-import-lists';
 
 export const membershipPriorPaidListRevisions = pgTable(
   'membership_prior_paid_list_revisions',

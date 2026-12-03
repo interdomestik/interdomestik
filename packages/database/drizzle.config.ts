@@ -8,7 +8,7 @@ function getSslConfig() {
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: './migration-schema/index.ts',
+  schema: './src/migration-schema/index.ts',
   out: './drizzle',
   dbCredentials: {
     url: process.env.DATABASE_URL!,

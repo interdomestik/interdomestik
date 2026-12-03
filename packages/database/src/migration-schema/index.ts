@@ -1,2 +1,2 @@
-export * from '../src/schema';
+export * from '../schema';
 export * from './membership-prior-paid-list-revisions';
