@@ -21,9 +21,13 @@ test('contract keeps local finalizer leaves separate from the authoritative deli
     contract.providerRequiredContexts.map(item => item.context),
     ['audit', 'e2e', 'pnpm-audit', 'gitleaks', 'pilot-gate', 'validation-surface', 'commitlint']
   );
-  assert.deepEqual(contract.compatibilityRequiredContexts, [
-    { context: 'pr-finalizer', appId: 15368 },
-  ]);
+  assert.deepEqual(contract.compatibilityRequiredContexts, []);
+  const revivedCompatibility = structuredClone(contract);
+  revivedCompatibility.compatibilityRequiredContexts.push({
+    context: 'pr-finalizer',
+    appId: 15368,
+  });
+  assert.throws(() => validateDeliveryContract(revivedCompatibility), /compatibility contexts/iu);
   assert.ok(contract.finalizerLeafPrerequisites.every(item => item.context !== 'pr-finalizer'));
   for (const set of [
     contract.finalizerLeafPrerequisites,
