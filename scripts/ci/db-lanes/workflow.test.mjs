@@ -243,10 +243,19 @@ test('a disabled prerequisite removes protected PG16 credit', t => {
   }
 });
 
-test('contract credit requires selection in both product and full audit modes', t => {
+test('the current conditional hosted contract matrix does not confer unconditional DB lane credit', t => {
+  const root = contractFixture(t);
+  assert.deepEqual(lanesFor(root, everyMode), ['advisory/contracts']);
+  assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
+});
+
+test('historical serial contract credit requires selection in both product and full modes', t => {
   const root = contractFixture(t);
   updateWorkflow(root, ({ jobs }) => {
-    delete jobs.audit.steps.find(step => step.name === 'Run Audits').if;
+    jobs.audit = {
+      needs: ['validation-surface'],
+      steps: [{ name: 'Run Audits', run: 'node scripts/ci/contract-suite-run.mjs' }],
+    };
   });
   assert.deepEqual(lanesFor(root, everyMode), ['audit/contracts']);
   assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
@@ -259,6 +268,12 @@ for (const [job, name, file, advisory] of [
   test(`routes ${name} to advisory when its workflow step or prerequisite is disabled`, t => {
     const root = contractFixture(t);
     updateWorkflow(root, ({ jobs }) => {
+      if (job === 'audit') {
+        jobs.audit = {
+          needs: ['validation-surface'],
+          steps: [{ name, run: 'node scripts/ci/contract-suite-run.mjs' }],
+        };
+      }
       delete jobs[job].steps.find(step => step.name === name).if;
     });
     assert.deepEqual(lanesFor(root, file), [

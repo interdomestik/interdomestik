@@ -255,7 +255,11 @@ test('CI audit job runs the scripts/ci contract suite', () => {
     step => step?.run?.trim() === 'pnpm check:e2e-quarantine-budget'
   );
   assert.ok(auditRunStep);
-  assert.equal(auditRunStep.run.split('\n')[0], 'node scripts/ci/contract-suite-run.mjs');
+  const suite = ciWorkflow.jobs['audit-contracts'].steps.find(
+    step => step?.name === 'Run audit contract shard'
+  );
+  assert.equal(suite.run, 'node scripts/ci/hosted-audit-contracts.mjs shard');
+  assert.ok(auditJob.needs.includes('audit-contracts'));
   assert.doesNotMatch(auditRunStep.run, /playbook-contracts\.mjs/);
   assert.match(auditRunStep.run, /\bpnpm check:e2e-contracts\b/);
   assert.match(auditRunStep.run, /\bpnpm lint:production-warnings\b/);

@@ -16,12 +16,15 @@ const step = audit.steps.find(item => item.name === 'Run Audits');
 const condition =
   "github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true'";
 
-test('required CI runs the suite first in Run Audits and guards the heavy checks', () => {
+test('required CI waits for planned contract jobs and still guards the heavy checks', () => {
   const names = audit.steps.map(item => item.name);
   assert.equal(names.filter(name => name === 'Run Audits').length, 1);
   assert.ok(!names.includes('Run contract suite'));
   const index = names.indexOf('Run Audits');
-  assert.equal(names[index - 1], 'Run lightweight governance audits');
+  assert.equal(names[index - 1], 'Verify audit contract matrix');
+  assert.equal(names[index - 2], 'Run lightweight governance audits');
+  assert.ok(names.indexOf('Certify OD17 exact-head public shell') < index - 2);
+  assert.ok(names.indexOf('Upload OD17 exact-head verdict') < index - 2);
   assert.equal(step.if, condition);
   assert.deepEqual(step.env, {
     EVENT_NAME: '${{ github.event_name }}',
@@ -33,12 +36,31 @@ test('required CI runs the suite first in Run Audits and guards the heavy checks
   assert.doesNotMatch(step.run, /\$\{\{/u);
   assert.equal(step['continue-on-error'], undefined);
   assert.equal(audit['continue-on-error'], undefined);
+  assert.deepEqual(audit.needs, ['validation-surface', 'audit-contract-plan', 'audit-contracts']);
+  assert.equal(audit.if, 'always()');
+  const matrix = ci.jobs['audit-contracts'];
+  const planner = ci.jobs['audit-contract-plan'];
+  const verify = audit.steps.find(item => item.name === 'Verify audit contract matrix');
+  assert.equal(matrix.if, condition);
+  assert.equal(matrix.strategy['fail-fast'], false);
+  assert.equal(
+    matrix.strategy.matrix.shard,
+    '${{ fromJSON(needs.audit-contract-plan.outputs.matrix) }}'
+  );
+  assert.equal(matrix['continue-on-error'], undefined);
+  assert.equal(planner.steps.at(-1).run, 'node scripts/ci/hosted-audit-contracts.mjs plan');
+  assert.equal(matrix.steps.at(-1).run, 'node scripts/ci/hosted-audit-contracts.mjs shard');
+  assert.equal(verify['continue-on-error'], undefined);
+  assert.equal(planner.env.AUDIT_CHECKOUT_SHA, matrix.env.AUDIT_CHECKOUT_SHA);
+  assert.equal(planner.env.AUDIT_CHECKOUT_SHA, verify.env.AUDIT_CHECKOUT_SHA);
+  assert.equal(audit.steps[0].with.ref, verify.env.AUDIT_CHECKOUT_SHA);
+  assert.equal(planner.env.AUDIT_CONTRACTS_ENABLED, '${{ ' + condition + ' }}');
+  assert.equal(verify.env.AUDIT_CONTRACTS_ENABLED, planner.env.AUDIT_CONTRACTS_ENABLED);
   const commands = step.run
     .split('\n')
     .map(line => line.trim())
     .filter(line => line && !line.startsWith('#'));
   assert.deepEqual(commands, [
-    'node scripts/ci/contract-suite-run.mjs',
     'if [[ "$RUN_BROAD" == "true" ]]; then',
     'node scripts/check-env-ci.mjs',
     'pnpm check:e2e-contracts',

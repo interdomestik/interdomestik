@@ -74,7 +74,7 @@ test('governance step: it pins its shell and is never skipped or tolerated', () 
   assert.equal(step.if, undefined);
   assert.equal(step['continue-on-error'], undefined);
   assert.equal(workflow.jobs.audit['continue-on-error'], undefined);
-  assert.equal(workflow.jobs.audit.if, undefined);
+  assert.equal(workflow.jobs.audit.if, 'always()');
 });
 
 test('governance step: the narrow lane runs exactly its two contract tests', () => {

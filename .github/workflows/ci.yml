@@ -42,8 +42,57 @@ jobs:
       - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { fetch-depth: 0 } } # v6.0.1
       - uses: ./.github/actions/validation-surface
         id: validation
-  audit:
+  audit-contract-plan:
     needs: [validation-surface]
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      digest: ${{ steps.plan.outputs.digest }}
+    env:
+      AUDIT_CHECKOUT_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof' && github.event.pull_request.head.sha || github.sha }}
+      AUDIT_CONTRACTS_ENABLED: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true' }}
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_DRAFT: ${{ github.event.pull_request.draft }}
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { ref: "${{ env.AUDIT_CHECKOUT_SHA }}", persist-credentials: false, fetch-depth: 0 } } # v6.0.1
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version-file: '.nvmrc', package-manager-cache: false }
+      - name: Plan audit contracts
+        id: plan
+        run: node scripts/ci/hosted-audit-contracts.mjs plan
+  audit-contracts:
+    name: audit-contracts (${{ matrix.shard }})
+    needs: [validation-surface, audit-contract-plan]
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.audit-contract-plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read, pull-requests: read }
+    env:
+      AUDIT_CHECKOUT_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof' && github.event.pull_request.head.sha || github.sha }}
+      AUDIT_CONTRACTS_ENABLED: 'true'
+      AUDIT_PLAN_DIGEST: ${{ needs.audit-contract-plan.outputs.digest }}
+      AUDIT_SHARD: ${{ matrix.shard }}
+      RUN_BROAD: ${{ needs.validation-surface.outputs.run_broad }}
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_DRAFT: ${{ github.event.pull_request.draft }}
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { ref: "${{ env.AUDIT_CHECKOUT_SHA }}", persist-credentials: false, fetch-depth: 0 } } # v6.0.1
+      - uses: ./.github/actions/setup
+      - name: Run audit contract shard
+        run: node scripts/ci/hosted-audit-contracts.mjs shard
+  audit:
+    needs: [validation-surface, audit-contract-plan, audit-contracts]
+    if: always()
     runs-on: ubuntu-latest
     permissions: { actions: read, contents: read, pull-requests: read }
     steps:
@@ -81,6 +130,27 @@ jobs:
             echo "::error::Governance audit step failed:$failed"
             exit 1
           fi
+      - name: Verify audit contract matrix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIT_CHECKOUT_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof' && github.event.pull_request.head.sha || github.sha }}
+          AUDIT_CONTRACTS_ENABLED: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true' }}
+          AUDIT_PLAN_DIGEST: ${{ needs.audit-contract-plan.outputs.digest }}
+          AUDIT_PLAN_RESULT: ${{ needs.audit-contract-plan.result }}
+          AUDIT_MATRIX_RESULT: ${{ needs.audit-contracts.result }}
+          AUDIT_VALIDATION_RESULT: ${{ needs.validation-surface.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        shell: bash
+        run: |
+          if [[ "$AUDIT_CONTRACTS_ENABLED" == 'true' && "$AUDIT_MATRIX_RESULT" == 'success' ]]; then
+            gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
+              node scripts/ci/hosted-audit-contracts.mjs verify
+          else
+            node scripts/ci/hosted-audit-contracts.mjs verify
+          fi
       - name: Run Audits
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true'
         env:
@@ -90,7 +160,6 @@ jobs:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           RUN_BROAD: ${{ needs.validation-surface.outputs.run_broad }}
         run: |
-          node scripts/ci/contract-suite-run.mjs
           if [[ "$RUN_BROAD" == "true" ]]; then
             node scripts/check-env-ci.mjs
             pnpm check:e2e-contracts
