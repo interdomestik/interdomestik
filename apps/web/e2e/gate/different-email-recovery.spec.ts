@@ -1,9 +1,10 @@
 import { e2eEmail } from '@interdomestik/database';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { withContentPayloadCapture } from './content-payload-capture';
 import {
   changeIntake,
   login,
@@ -125,30 +126,54 @@ test.describe('IDA-UI03b different-email recovery', () => {
             await expect(settings.getByRole('button', { name: 'Close switch' })).toBeVisible();
             try {
               await changeIntake(settings, false);
-              const [response] = await Promise.all([
-                page.waitForResponse(
-                  result =>
-                    result.request().method() === 'POST' &&
-                    Boolean(result.request().headers()['next-action'])
-                ),
-                recovery.getByRole('button', { name: 'Verify and send replacement code' }).click(),
-              ]);
-              expect(response.status()).toBe(200);
-              expect(
-                /(?:^|\n)[\da-f]+:\{"ok":false,"code":"CLOSED"\}(?:\r?\n|$)/.test(
-                  await response.text()
-                )
-              ).toBe(true);
-              await expect(recovery.getByRole('status')).toHaveText(
-                'Changing your sign-in email is currently closed.'
+              const recoveryUrl = new URL(page.url());
+              const matchesCurrentProof = (url: URL, request: Request) =>
+                url.origin === recoveryUrl.origin &&
+                url.pathname === recoveryUrl.pathname &&
+                request.resourceType() === 'fetch' &&
+                request.method() === 'POST' &&
+                Boolean(request.headers()['next-action']) &&
+                request.postData()?.includes(`"email":${JSON.stringify(replacement)}`) === true;
+              await withContentPayloadCapture(
+                page,
+                { matches: matchesCurrentProof, sentinels: [] },
+                async capture => {
+                  const [response, finishedRequest] = await Promise.all([
+                    page.waitForResponse(result =>
+                      matchesCurrentProof(new URL(result.url()), result.request())
+                    ),
+                    page.waitForEvent('requestfinished', request =>
+                      matchesCurrentProof(new URL(request.url()), request)
+                    ),
+                    recovery
+                      .getByRole('button', { name: 'Verify and send replacement code' })
+                      .click(),
+                  ]);
+                  if (finishedRequest !== response.request()) {
+                    throw new Error('The recovery response and finished request did not match.');
+                  }
+                  expect(response.status()).toBe(200);
+                  expect(
+                    /(?:^|\n)[\da-f]+:\{"ok":false,"code":"CLOSED"\}(?:\r?\n|$)/.test(
+                      await capture.checkedPayload(response)
+                    )
+                  ).toBe(true);
+                  await expect(recovery.getByRole('status')).toHaveText(
+                    'Changing your sign-in email is currently closed.'
+                  );
+                  await expect(
+                    recovery.getByRole('heading', { name: recoveryHeading })
+                  ).toBeFocused();
+                  await expect(recovery.locator('form')).toHaveCount(0);
+                  expect(await mailIds(owner.email)).toEqual([...seen]);
+                  const unexpectedMail = await mailIds(replacement);
+                  for (const id of unexpectedMail) seen.add(id);
+                  expect(unexpectedMail).toHaveLength(0);
+                  expect(await persistedOwner(owner.id)).toMatchObject({ email: owner.email });
+                  await capture.settled();
+                  expect(capture.checkedPayloadCount).toBe(1);
+                }
               );
-              await expect(recovery.getByRole('heading', { name: recoveryHeading })).toBeFocused();
-              await expect(recovery.locator('form')).toHaveCount(0);
-              expect(await mailIds(owner.email)).toEqual([...seen]);
-              const unexpectedMail = await mailIds(replacement);
-              for (const id of unexpectedMail) seen.add(id);
-              expect(unexpectedMail).toHaveLength(0);
-              expect(await persistedOwner(owner.id)).toMatchObject({ email: owner.email });
             } finally {
               await navigateToPilotSettings(settings, rawInfo, adminOrigin);
               if (await settings.getByRole('button', { name: 'Open switch' }).isVisible()) {
