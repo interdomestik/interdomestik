@@ -12,8 +12,7 @@ import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
 import { withReleaseInspection } from './release-inspection.test-support';
 import { quoteIdentifier } from './rls-test-connection';
-import { assertRuntimeAcl } from './runtime-grants.manifest';
-import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
+import { assertRuntimeAcl, dormantMembershipRelations } from './runtime-grants.manifest';
 
 const suffix = randomBytes(6).toString('hex');
 
@@ -24,12 +23,7 @@ test('E2E provisioning and reprovisioning match the journaled runtime grants', a
   const role = `interdomestik_e2e_runtime_g${suffix}`;
   const quotedRole = quoteIdentifier(role);
   const ordinary = 'unrestricted_fixture_table';
-  const extraRelations = [
-    ...dormantWp09Tables,
-    'membership_periods',
-    'membership_prior_paid_list_revisions',
-    ordinary,
-  ];
+  const extraRelations = [...dormantMembershipRelations, ordinary];
   const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
   await withScratchDatabase('e2e_role_grants', async (admin, _maintenance, scratchUrl) => {
     await migrateJournal(admin, migrations);
