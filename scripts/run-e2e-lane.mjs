@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { proofConfigArg } from './ci/code-login-proof-config.mjs';
 import { ensureLocalTestHosts } from './ci/ensure-local-test-hosts.mjs';
 import { playwrightReportArgs } from './ci/playwright-lane-evidence.mjs';
 import { runDetachedCommand } from './ci/run-detached-command.mjs';
@@ -56,7 +57,14 @@ const stateRunnerArgs = localMac ? localMacGateArgs(1) : strictWorkers;
 const gatePaths = ['e2e/gate', 'e2e/security'];
 const setupArgs = ['e2e/setup.state.spec.ts', '--project=setup-ks', '--project=setup-mk'];
 const mergeArgs = ['e2e/gate', 'e2e/golden', '--grep-invert', '@quarantine|@visual|@legacy'];
-const pwArgs = ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test'];
+const pwArgs = [
+  '--filter',
+  '@interdomestik/web',
+  'exec',
+  'playwright',
+  'test',
+  ...(proofDirectory ? [proofConfigArg] : []),
+];
 const fastEnv = { PW_FAST_GATES: '1' };
 const ksSq = '--project=gate-ks-sq';
 const mkMk = '--project=gate-mk-mk';

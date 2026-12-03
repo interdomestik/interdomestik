@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { configureE2eDatabaseEnv } from './playwright-database-env';
 import { resolvePlaywrightNetwork } from './playwright-network';
-import { codeLoginProofDirectory } from './playwright-proof-paths';
 const { BASE_URL, BIND_HOST, PORT } = resolvePlaywrightNetwork();
 const WEB_SERVER_SCRIPT = path.resolve(__dirname, '../../scripts/e2e-webserver.sh');
 const tenantBaseUrl = (hostWithPort: string, locale: string) => `http://${hostWithPort}/${locale}`;
@@ -14,20 +13,11 @@ function normalizeLoopbackTenantHost(hostWithPort: string): string {
   }
   return trimmed.replace(/\.localhost(?=:\d+$|$)/i, `.${BIND_HOST}.nip.io`);
 }
-const proofDirectory = codeLoginProofDirectory();
-const reportDirectory =
-  proofDirectory && process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_SETUP === '1'
-    ? path.join(proofDirectory, 'setup')
-    : null;
-const AUTH_DIR = proofDirectory
-  ? path.join(proofDirectory, 'auth')
-  : path.resolve(__dirname, './e2e/.auth');
+const AUTH_DIR = path.resolve(__dirname, './e2e/.auth');
 const KS_MEMBER_STATE = path.join(AUTH_DIR, 'ks', 'member.json');
 const MK_MEMBER_STATE = path.join(AUTH_DIR, 'mk', 'member.json');
 const IDA_KS_MEMBER_STATE = path.join(AUTH_DIR, 'ida-ks', 'member.json');
-const GATE_STATE_DIR = proofDirectory
-  ? path.join(proofDirectory, 'state')
-  : path.resolve(__dirname, '.playwright', 'state');
+const GATE_STATE_DIR = path.resolve(__dirname, '.playwright', 'state');
 const GATE_KS_STATE = path.join(GATE_STATE_DIR, 'ks.json');
 const GATE_MK_STATE = path.join(GATE_STATE_DIR, 'mk.json');
 const REQUESTED_EVIDENCE_LANE = process.env.PW_EVIDENCE_LANE ?? 'default';
@@ -45,17 +35,10 @@ switch (REQUESTED_EVIDENCE_LANE) {
   default:
     throw new Error('PW_EVIDENCE_LANE_INVALID');
 }
-const TEST_RESULTS_DIR = reportDirectory ?? path.resolve(__dirname, 'test-results', EVIDENCE_LANE);
-const HTML_REPORT_DIR = reportDirectory
-  ? path.join(reportDirectory, 'html')
-  : path.resolve(__dirname, 'playwright-report', EVIDENCE_LANE);
+const TEST_RESULTS_DIR = path.resolve(__dirname, 'test-results', EVIDENCE_LANE);
+const HTML_REPORT_DIR = path.resolve(__dirname, 'playwright-report', EVIDENCE_LANE);
 const JUNIT_REPORT_FILE = path.join(TEST_RESULTS_DIR, 'junit.xml');
 const JSON_REPORT_FILE = path.join(TEST_RESULTS_DIR, 'report.json');
-const openProofReport = process.env.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT;
-const proofReporters: [['json', { outputFile: string }]] | [] =
-  proofDirectory && openProofReport === path.join(proofDirectory, 'report.json')
-    ? [['json', { outputFile: openProofReport }]]
-    : [];
 const GATE_DEFAULT_MATCH = ['gate/**/*.spec.ts'];
 const GATE_SECURITY_MATCH = [
   'security/headers.spec.ts',
@@ -234,17 +217,14 @@ export default defineConfig({
         ['list'],
         ['junit', { outputFile: JUNIT_REPORT_FILE }],
         ['json', { outputFile: JSON_REPORT_FILE }],
-        ...proofReporters,
       ]
     : [
         ['list'],
         ['junit', { outputFile: JUNIT_REPORT_FILE }],
         ['json', { outputFile: JSON_REPORT_FILE }],
-        ...proofReporters,
       ],
   timeout: 60 * 1000,
   outputDir: path.join(TEST_RESULTS_DIR, 'artifacts'),
-  ...(proofDirectory && { outputDir: path.join(reportDirectory ?? proofDirectory, 'artifacts') }),
   snapshotDir: './e2e/snapshots',
   expect: {
     timeout: 5 * 1000,

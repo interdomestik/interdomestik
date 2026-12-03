@@ -18,7 +18,7 @@ import {
 } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { codeLoginProofDirectory } from '../../playwright-proof-paths';
+import { codeLoginAuthStateFile } from '../../playwright-proof-paths';
 import { routes } from '../routes';
 import { getCanonicalRouteForRole } from '../../src/lib/canonical-routes';
 import { gotoApp } from '../utils/navigation';
@@ -129,12 +129,7 @@ async function assertAnyReadyMarker(
 }
 
 function storageStateFile(role: Role, scope: AuthStateScope): string {
-  const filename = role === 'admin_mk' ? 'admin' : role;
-  const proofDirectory = codeLoginProofDirectory();
-  const directory = proofDirectory
-    ? path.join(proofDirectory, 'auth')
-    : path.join(__dirname, '..', '.auth');
-  return path.join(directory, scope, `${filename}.json`);
+  return codeLoginAuthStateFile(path.join(__dirname, '..', '.auth'), role, scope);
 }
 
 async function storageStateUsable(filePath: string, expectedHost: string): Promise<boolean> {

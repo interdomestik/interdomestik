@@ -138,6 +138,7 @@ test('the direct nightly gate prepares private state and shares one ephemeral au
   assert.equal(calls.length, 2);
   const [state, gate] = calls;
   assert.deepEqual(state.args, ['scripts/run-e2e-lane.mjs', 'state']);
+  assert.equal(gate.args.at(-1), '--config=playwright.code-login-proof.config.ts');
   assert.equal(state.child.INTERDOMESTIK_CODE_LOGIN_PROOF_SETUP, '1');
   assert.equal(state.child.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT, undefined);
   assert.equal(

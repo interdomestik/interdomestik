@@ -7,3 +7,10 @@ export function codeLoginProofDirectory(): string | undefined {
   }
   return directory;
 }
+
+export function codeLoginAuthStateFile(directory: string, role: string, scope: string): string {
+  const proofDirectory = codeLoginProofDirectory();
+  const auth = proofDirectory ? path.join(proofDirectory, 'auth') : directory;
+  const filename = role === 'admin_mk' ? 'admin' : role;
+  return path.join(auth, scope, `${filename}.json`);
+}

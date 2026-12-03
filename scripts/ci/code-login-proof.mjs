@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { proofConfigArg } from './code-login-proof-config.mjs';
 import { codeLoginProofLease, localProofContainerInspector } from './code-login-proof-lease.mjs';
 import { parseCodeLoginProofInvocation } from './code-login-proof-invocation.mjs';
 import { validateCodeLoginProofReceipt } from './code-login-proof-receipt.mjs';
@@ -119,7 +120,14 @@ export async function runCodeLoginProof(
         await assertFree(port);
       }
       const [command, ...commandArgs] = invocation.command;
-      await run(command, commandArgs, { cwd: root, env: { ...stepEnv, [OPEN_REPORT]: report } });
+      await run(
+        command,
+        invocation.needsStateSetup ? [...commandArgs, proofConfigArg] : commandArgs,
+        {
+          cwd: root,
+          env: { ...stepEnv, [OPEN_REPORT]: report },
+        }
+      );
     } else {
       if (mode === 'closed') stepEnv.IDENTITY_CODE_LOGIN = 'closed';
       else delete stepEnv.IDENTITY_CODE_LOGIN;
@@ -131,15 +139,7 @@ export async function runCodeLoginProof(
       await assertFree(port);
       await run(
         'pnpm',
-        [
-          '--filter',
-          '@interdomestik/web',
-          'exec',
-          'playwright',
-          'test',
-          '--config',
-          'playwright.code-login-proof.config.ts',
-        ],
+        ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', proofConfigArg],
         {
           cwd: root,
           env: { ...stepEnv, [CLOSED_REPORT]: report, [PROOF_MODE]: mode },
