@@ -4,10 +4,23 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/setup
-    # prettier-ignore
-    - { name: Certify OD17 exact-head public shell, if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof'", env: { GH_TOKEN: '${{ github.token }}', EXPECTED_HEAD_SHA: '${{ github.event.pull_request.head.sha }}', EXPECTED_TRUSTED_MAIN_SHA: '${{ github.event.pull_request.base.sha }}', PULL_NUMBER: '${{ github.event.pull_request.number }}' }, shell: bash, run: pnpm od17:verify }
-    # prettier-ignore
-    - { name: Upload OD17 exact-head verdict, if: "always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof'", uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f, with: { name: 'od17-verdict-${{ github.event.pull_request.head.sha }}', path: tmp/od17-verdict, if-no-files-found: error, retention-days: 7 } } # v6
+    - name: Certify OD17 exact-head public shell
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        EXPECTED_TRUSTED_MAIN_SHA: ${{ github.event.pull_request.base.sha }}
+        PULL_NUMBER: ${{ github.event.pull_request.number }}
+      shell: bash
+      run: 'pnpm od17:verify'
+    - name: Upload OD17 exact-head verdict
+      if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      with:
+        name: od17-verdict-${{ github.event.pull_request.head.sha }}
+        path: tmp/od17-verdict
+        if-no-files-found: error
+        retention-days: 7
     - name: Run lightweight governance audits
       shell: bash
       run: |

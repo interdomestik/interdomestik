@@ -23,7 +23,7 @@ function balance(files, count, fallbackSeconds) {
   // Assign the longest estimated file to the lightest bucket, with stable ties.
   const ordered = [...files].sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : 1));
   for (const file of ordered) {
-    const bin = bins.reduce((best, next) => (next.seconds < best.seconds ? next : best));
+    const bin = bins.reduce((best, next) => (next.seconds < best.seconds ? next : best), bins[0]);
     bin.files.push(file);
     bin.seconds += weight(file);
   }
@@ -95,6 +95,19 @@ function requirePlan(env) {
   return { plan, digest };
 }
 
+function inspectAuditPrerequisites(env, enabled) {
+  if (env.AUDIT_VALIDATION_RESULT !== 'success') {
+    throw new Error('Audit preflight was unsuccessful.');
+  }
+  if (enabled === 'false' && env.AUDIT_MATRIX_RESULT === 'success' && !env.AUDIT_PLAN_DIGEST) {
+    return false;
+  }
+  if (enabled !== 'true' || env.AUDIT_MATRIX_RESULT !== 'success') {
+    throw new Error('The planned audit contract matrix did not succeed.');
+  }
+  return true;
+}
+
 async function main(mode, env) {
   const enabled = env.AUDIT_CONTRACTS_ENABLED;
   if (enabled !== 'true' && enabled !== 'false') throw new Error('Audit admission is missing.');
@@ -105,17 +118,7 @@ async function main(mode, env) {
     process.stdout.write(`matrix=${matrix}\ndigest=${digest}\n`);
     return 0;
   }
-  if (mode === 'verify') {
-    if (env.AUDIT_VALIDATION_RESULT !== 'success') {
-      throw new Error('Audit preflight was unsuccessful.');
-    }
-    if (enabled === 'false' && env.AUDIT_MATRIX_RESULT === 'success' && !env.AUDIT_PLAN_DIGEST) {
-      return 0;
-    }
-    if (enabled !== 'true' || env.AUDIT_MATRIX_RESULT !== 'success') {
-      throw new Error('The planned audit contract matrix did not succeed.');
-    }
-  }
+  if (mode === 'verify' && !inspectAuditPrerequisites(env, enabled)) return 0;
   if (enabled !== 'true') throw new Error('Contract shard execution was not planned.');
   const { plan, digest } = requirePlan(env);
   if (digest !== env.AUDIT_PLAN_DIGEST) throw new Error('Audit plan or checkout changed.');
