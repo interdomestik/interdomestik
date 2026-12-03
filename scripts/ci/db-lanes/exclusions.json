@@ -42,6 +42,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
   },
   {
+    "file": "apps/web/e2e/door-7b/credential-artifacts.test.mjs",
+    "reason": "The opt-in credential-artifact canary passes synthetic sentinels to a local Playwright subprocess. The browser fulfills both witness pages with intercepted HTML and opens no database connection.",
+    "owner": "Web E2E",
+    "removeWhen": "The protected configured-door workflow proves the exact canary execution to the database-lane inventory."
+  },
+  {
     "file": "apps/web/e2e/full-seed.spec.ts",
     "reason": "The full-seed browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
