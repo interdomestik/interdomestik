@@ -2042,6 +2042,11 @@
       "migration": "0102_wp07_membership_sales"
     },
     {
+      "key": "rls-force [\"public\",\"membership_prior_paid_list_revisions\"]",
+      "value": "forced",
+      "migration": "0120_wp07_prior_paid_list_revisions"
+    },
+    {
       "key": "rls-force [\"public\",\"membership_sale_channels\"]",
       "value": "forced",
       "migration": "0102_wp07_membership_sales"

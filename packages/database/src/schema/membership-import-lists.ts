@@ -55,6 +55,13 @@ export const membershipImportLists = pgTable(
       table.id,
       table.origin
     ),
+    unique('membership_import_lists_tenant_entity_origin_digest_uq').on(
+      table.tenantId,
+      table.legalEntityId,
+      table.id,
+      table.origin,
+      table.digest
+    ),
     unique('membership_import_lists_year_uq').on(
       table.tenantId,
       table.legalEntityId,
