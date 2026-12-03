@@ -64,6 +64,23 @@ const REVIEWED_DIRECTORY_LOOKUPS = Object.freeze({
   },
 });
 
+function exportsLocalDirectory(program, name) {
+  const refersToDirectory = node => node?.type === 'Identifier' && node.name === name;
+  return program.body.some(statement => {
+    if (statement.type === 'ExportDefaultDeclaration')
+      return refersToDirectory(statement.declaration);
+    if (statement.type === 'TSExportAssignment') return refersToDirectory(statement.expression);
+    return (
+      statement.type === 'ExportNamedDeclaration' &&
+      !statement.source &&
+      statement.exportKind !== 'type' &&
+      statement.specifiers.some(
+        specifier => specifier.exportKind !== 'type' && refersToDirectory(specifier.local)
+      )
+    );
+  });
+}
+
 export function isReviewedDirectoryLookup(rel, sourceCode, node) {
   if (!Object.hasOwn(REVIEWED_DIRECTORY_LOOKUPS, rel)) return false;
   const reviewed = REVIEWED_DIRECTORY_LOOKUPS[rel];
@@ -73,7 +90,7 @@ export function isReviewedDirectoryLookup(rel, sourceCode, node) {
   const owner = declaration?.parent;
   const moduleLevel = reviewed.exported
     ? owner?.type === 'ExportNamedDeclaration' && owner.parent?.type === 'Program'
-    : owner?.type === 'Program';
+    : owner?.type === 'Program' && !exportsLocalDirectory(owner, reviewed.binding);
   if (
     node.type !== 'NewExpression' ||
     call?.type !== 'CallExpression' ||
