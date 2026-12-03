@@ -22,3 +22,8 @@ machine and signer identities, current gate authority, and worker isolation.
   into commands that otherwise use a reduced environment or a fixed system Bash.
 
 New tests in `scripts/ci/*.test.mjs` run in the standard contract shards.
+
+The opt-in code-login proof tools in the parent directory observe disposable service bindings,
+keep mode settings inside the browser-test invocation, and bind reports to the tested source
+and observed serving processes. Their receipts are inputs for a future gate consumer. The
+default gate chains retain their existing commands until that consumer is activated.

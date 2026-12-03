@@ -38,7 +38,8 @@ switch (REQUESTED_EVIDENCE_LANE) {
 const TEST_RESULTS_DIR = path.resolve(__dirname, 'test-results', EVIDENCE_LANE);
 const HTML_REPORT_DIR = path.resolve(__dirname, 'playwright-report', EVIDENCE_LANE);
 const JUNIT_REPORT_FILE = path.join(TEST_RESULTS_DIR, 'junit.xml');
-const JSON_REPORT_FILE = path.join(TEST_RESULTS_DIR, 'report.json');
+const JSON_REPORT_FILE =
+  process.env.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT ?? path.join(TEST_RESULTS_DIR, 'report.json');
 const GATE_DEFAULT_MATCH = ['gate/**/*.spec.ts'];
 const GATE_SECURITY_MATCH = [
   'security/headers.spec.ts',

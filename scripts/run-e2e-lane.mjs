@@ -156,7 +156,8 @@ async function runPlaywright(name, args, env) {
   }).trim();
   // Playwright clears the artifacts directory on startup. Keep it unique and beside the report.
   const invocationDir = path.join(rootDir, localMacReportDir, head, `${name}-${randomUUID()}`);
-  const report = path.join(invocationDir, 'report.json');
+  const report =
+    env.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT ?? path.join(invocationDir, 'report.json');
   const output = path.join(invocationDir, 'artifacts');
   console.log(`[e2e] ${name} JSON report: ${report}`);
   return run(
@@ -191,6 +192,7 @@ if (lane.pnpmArgs) {
   };
   const laneEnv = lane.env ? { ...baseEnv, ...lane.env } : baseEnv;
   const stateEnv = { ...laneEnv, PW_FAST_GATES: '0' };
+  delete stateEnv.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT;
   const finalEnv = laneName === 'state' ? stateEnv : laneEnv;
   if (shouldRunLocalDoctor) await run('pnpm', ['run', 'doctor'], laneEnv);
   await ensureLocalTestHosts({ required: process.env.CI === 'true' });

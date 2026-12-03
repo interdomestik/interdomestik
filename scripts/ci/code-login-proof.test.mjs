@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { runCodeLoginProof } from './code-login-proof.mjs';
+
+const head = 'a'.repeat(40);
+const tree = 'b'.repeat(40);
+const origin = 'http://127.0.0.1:4300';
+const database = 'postgresql://postgres:synthetic@127.0.0.1:35432/interdomestik_test';
+const fixtures = {
+  open: [['gate/s5-new-account-otp-secure-save.spec.ts', 1]],
+  closed: [
+    ['code-login-closed.proof.ts', 2],
+    ['gate/account-draft-continuity.spec.ts', 11],
+    ['pricing-otp-security.spec.ts', 4],
+  ],
+  absent: [['code-login-closed.proof.ts', 2]],
+};
+
+function setup(t, { policy = true } = {}) {
+  const root = mkdtempSync(path.join(tmpdir(), 'code-login-orchestration-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  if (policy) {
+    mkdirSync(path.join(root, 'apps/web/src/lib/auth'), { recursive: true });
+    writeFileSync(path.join(root, 'apps/web/src/lib/auth/code-login-admission.ts'), 'synthetic');
+  }
+  const env = {
+    NEXT_PUBLIC_APP_URL: origin,
+    BETTER_AUTH_URL: origin,
+    DATABASE_URL: database,
+    E2E_OTP_PROOF_REQUIRED: '1',
+    E2E_SMTP_HOST: '127.0.0.1',
+    E2E_SMTP_PORT: '31025',
+    E2E_MAILPIT_API: 'http://127.0.0.1:38025',
+  };
+  const lease = {
+    run: 'fixture',
+    databaseUrl: database,
+    appOrigin: origin,
+    smtpHost: '127.0.0.1',
+    smtpPort: 31025,
+    mailpitOrigin: env.E2E_MAILPIT_API,
+  };
+  const calls = [];
+  const options = {
+    root,
+    env,
+    observeLease: () => lease,
+    readSource: () => ({ head, tree }),
+    assertFree: async port => {
+      assert.equal(port, 4300);
+    },
+    run: async (command, args, options) => {
+      const child = options.env;
+      calls.push({ command, args, child });
+      const report =
+        child.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT ?? child.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT;
+      if (!report) return;
+      const mode = child.INTERDOMESTIK_CODE_LOGIN_PROOF_MODE ?? 'open';
+      const specs = fixtures[mode].flatMap(([file, count]) =>
+        Array.from({ length: count }, (_, id) => ({
+          file,
+          id: `${file.length}-${id}`,
+          tests: [
+            {
+              projectName: 'gate-ks-sq',
+              expectedStatus: 'passed',
+              status: 'expected',
+              results: [{ status: 'passed' }],
+            },
+          ],
+        }))
+      );
+      writeFileSync(report, JSON.stringify({ errors: [], suites: [{ specs }] }));
+      if (mode !== 'open') {
+        writeFileSync(
+          path.join(path.dirname(report), 'server.json'),
+          JSON.stringify({
+            head,
+            mode,
+            port: 4300,
+            pid: mode === 'closed' ? 101 : 102,
+            keyPresent: mode === 'closed',
+            ...(mode === 'closed' && { keyValue: 'closed' }),
+          })
+        );
+      }
+    },
+  };
+  return { options, calls };
+}
+
+test('open opt-in targets only the approved gate child and binds its actual report', async t => {
+  const { options, calls } = setup(t);
+  options.env.IDENTITY_CODE_LOGIN = 'open';
+  const result = await runCodeLoginProof(['--open-regression', '--', 'pnpm', 'e2e:gate'], options);
+  t.after(() => rmSync(result.directory, { recursive: true, force: true }));
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].args, ['e2e:gate']);
+  assert.equal(calls[0].child.IDENTITY_CODE_LOGIN, 'open');
+  assert.equal(calls[0].child.E2E_DATABASE_URL, database);
+  assert.equal(calls[0].child.PW_REUSE_SERVER, '0');
+  assert.equal(calls[0].child.INTERDOMESTIK_TASK_OWNS_PORT, '0');
+  assert.equal(result.proofs[0].s5Owner.project, 'gate-ks-sq');
+});
+
+test('closed and absent own separate invocations, files and final process attestations', async t => {
+  const { options, calls } = setup(t);
+  const result = await runCodeLoginProof(['--closed-proof'], options);
+  t.after(() => rmSync(result.directory, { recursive: true, force: true }));
+  const proofs = calls.filter(item => item.child.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT);
+  assert.equal(proofs.length, 2);
+  assert.equal(proofs[0].child.IDENTITY_CODE_LOGIN, 'closed');
+  assert.equal(Object.hasOwn(proofs[1].child, 'IDENTITY_CODE_LOGIN'), false);
+  assert.notEqual(
+    proofs[0].child.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT,
+    proofs[1].child.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT
+  );
+  assert.equal(result.proofs[0].servingProcess.pid, 101);
+  assert.equal(result.proofs[1].servingProcess.pid, 102);
+  assert.equal(Object.hasOwn(options.env, 'IDENTITY_CODE_LOGIN'), false);
+});
+
+test('missing policy, unsafe targets and occupied application ports never spawn children', async t => {
+  const unavailable = setup(t, { policy: false });
+  await assert.rejects(
+    runCodeLoginProof(['--closed-proof'], unavailable.options),
+    /implementation is unavailable/
+  );
+  assert.equal(unavailable.calls.length, 0);
+
+  const unsafe = setup(t);
+  unsafe.options.env.E2E_DATABASE_URL = 'postgresql://elsewhere.invalid/remote';
+  await assert.rejects(
+    runCodeLoginProof(['--closed-proof'], unsafe.options),
+    /database destination/
+  );
+  assert.equal(unsafe.calls.length, 0);
+
+  const occupied = setup(t);
+  occupied.options.assertFree = async () => {
+    throw new Error('occupied');
+  };
+  await assert.rejects(runCodeLoginProof(['--closed-proof'], occupied.options), /occupied/);
+  assert.equal(occupied.calls.length, 0);
+});

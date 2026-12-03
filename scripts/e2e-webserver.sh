@@ -25,6 +25,7 @@ export DEFAULT_PUBLIC_TENANT_ID="${DEFAULT_PUBLIC_TENANT_ID:-tenant_ks}"
 INHERITED_DATABASE_URL="${DATABASE_URL:-}"
 INHERITED_DATABASE_URL_RLS="${DATABASE_URL_RLS:-}"
 INHERITED_NEXT_PUBLIC_BILLING_TEST_MODE="${NEXT_PUBLIC_BILLING_TEST_MODE:-}"
+INHERITED_CODE_LOGIN_PROOF_MODE="${INTERDOMESTIK_CODE_LOGIN_PROOF_MODE:-}"
 
 load_env_file() {
 	local filePath="$1"
@@ -450,6 +451,9 @@ fi
 link_standalone_static_assets
 
 if STANDALONE_SERVER="$(resolve_standalone_server)"; then
+	if [[ -n "${INHERITED_CODE_LOGIN_PROOF_MODE}" ]]; then
+		exec node "${ROOT_DIR}/scripts/ci/code-login-proof-server.mjs" "${INHERITED_CODE_LOGIN_PROOF_MODE}" "${STANDALONE_SERVER}"
+	fi
 	exec node "${STANDALONE_SERVER}"
 fi
 

@@ -102,6 +102,16 @@
       "reason": "Compares the release candidate workflow's loopback DATABASE_URL wiring and tests the upgrade launcher with a stub executor or missing git; opens no database client."
     },
     {
+      "path": "scripts/ci/code-login-proof-targets.mjs",
+      "kind": "contract",
+      "reason": "Checks database endpoints against the disposable service lease before the synthetic code-login gate starts. It opens no client and runs no command."
+    },
+    {
+      "path": "scripts/ci/code-login-proof.mjs",
+      "kind": "launcher",
+      "reason": "Runs existing browser-test commands after checking the task-owned database binding. It opens no database client and runs no direct database command."
+    },
+    {
       "path": "scripts/ci/db-lanes/inventory.mjs",
       "kind": "contract",
       "reason": "Matches database-client names and DATABASE_URL only as discovery tokens in test source; never imports a driver or opens a connection."
