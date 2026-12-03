@@ -24,7 +24,12 @@ test('E2E provisioning and reprovisioning match the journaled runtime grants', a
   const role = `interdomestik_e2e_runtime_g${suffix}`;
   const quotedRole = quoteIdentifier(role);
   const ordinary = 'unrestricted_fixture_table';
-  const extraRelations = [...dormantWp09Tables, 'membership_periods', ordinary];
+  const extraRelations = [
+    ...dormantWp09Tables,
+    'membership_periods',
+    'membership_prior_paid_list_revisions',
+    ordinary,
+  ];
   const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
   await withScratchDatabase('e2e_role_grants', async (admin, _maintenance, scratchUrl) => {
     await migrateJournal(admin, migrations);

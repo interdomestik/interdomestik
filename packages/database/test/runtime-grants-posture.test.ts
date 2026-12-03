@@ -28,7 +28,11 @@ import { proveRuntimeIndividualSale } from './runtime-grants-sale.proof';
 import { proveServiceLevelReport } from './runtime-grants-service-level-report.proof';
 import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
-const extraRelations = [...dormantWp09Tables, 'membership_periods'];
+const extraRelations = [
+  ...dormantWp09Tables,
+  'membership_periods',
+  'membership_prior_paid_list_revisions',
+];
 
 const effectiveOnly = ({
   relations,

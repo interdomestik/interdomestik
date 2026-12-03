@@ -49,7 +49,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0120_wp07_prior_paid_list_revisions.sql',
     {
       kind: 'reviewed-false-positive',
-      sha256: '92819c3baaacd9251d195412da6dbdb902cd79fcdb3b96f8a1aca037dd5f5537',
+      sha256: 'ae3f9aaf4e071143bd343247e77285189b6f01955f2e71cba50c01f463ed6922',
       reason:
         'Clears and checks effective privileges on the new dormant prior-paid list revision table.',
     },

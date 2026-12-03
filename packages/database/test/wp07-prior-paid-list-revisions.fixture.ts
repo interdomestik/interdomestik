@@ -154,7 +154,7 @@ export async function proveSetOnlyPrivilegeRefusal(maintenance: postgres.Sql) {
   try {
     await maintenance`create role ${maintenance(stepping)} nologin inherit nosuperuser nobypassrls`;
     try {
-      await maintenance`grant authenticated to ${maintenance(application)} with inherit false, set false, admin false`;
+      await maintenance`grant authenticated to ${maintenance(application)} with inherit true, set false, admin false`;
       await maintenance`grant ${maintenance(stepping)} to ${maintenance(application)} with inherit false, set true, admin false`;
       await maintenance`grant pg_read_all_data to ${maintenance(stepping)} with inherit true, set false, admin false`;
       await withScratchDatabase('wp07_b1_set', async db => {

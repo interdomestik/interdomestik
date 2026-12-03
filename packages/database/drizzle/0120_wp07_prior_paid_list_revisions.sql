@@ -64,6 +64,8 @@ BEGIN
       SELECT membership.member
       FROM pg_catalog.pg_auth_members AS membership
       JOIN application_roles AS parent ON parent.role_oid = membership.roleid
+      -- A CREATEROLE owner's automatic ADMIN-only membership conveys no role access.
+      WHERE membership.inherit_option OR membership.set_option
     ), settable_roles(role_oid) AS (
       SELECT role_oid FROM application_roles
       UNION
