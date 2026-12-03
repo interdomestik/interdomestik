@@ -8,7 +8,11 @@ import {
   isModuleRequire,
   literalOf,
 } from './dynamic-requests.mjs';
-import { assertModelledRequest, assertReviewedDynamicRequest } from './requests.mjs';
+import {
+  assertModelledRequest,
+  assertReviewedDynamicRequest,
+  isReviewedPrivacyInventoryRoot,
+} from './requests.mjs';
 
 const isTypeOnlyImport = node =>
   node.importKind === 'type' ||
@@ -124,7 +128,7 @@ export function edgesOfProgram(program, visitorKeys, origin = null) {
       out.push(edge);
     }
     const dynamic = dynamicRequest(node, parent, isFreeModule);
-    if (dynamic)
+    if (dynamic && !isReviewedPrivacyInventoryRoot(origin?.rel, origin?.sourceCode, dynamic))
       assertReviewedDynamicRequest(
         origin?.rel ?? null,
         origin?.sourceCode?.getText(dynamic) ?? null

@@ -44,6 +44,43 @@ const REVIEWED_DYNAMIC_REQUESTS = Object.freeze({
     "new URL('./public-reply-concurrency-worker.test-support.ts', import.meta.url)",
   ],
 });
+// This directory is input to the privacy source inventory. Pin the enclosing operation and
+// its import so the same URL text never grants an exception to another use of the constructor.
+export function isReviewedPrivacyInventoryRoot(rel, sourceCode, node) {
+  if (rel !== 'apps/web/src/lib/privacy/member-acceptance-inventory.test-support.ts') return false;
+  const call = node.parent;
+  const declarator = call?.parent;
+  const declaration = declarator?.parent;
+  const exported = declaration?.parent;
+  if (
+    node.type !== 'NewExpression' ||
+    call?.type !== 'CallExpression' ||
+    call.arguments[0] !== node ||
+    declarator?.type !== 'VariableDeclarator' ||
+    declarator.init !== call ||
+    declarator.id.type !== 'Identifier' ||
+    declarator.id.name !== 'root' ||
+    declaration?.kind !== 'const' ||
+    declaration.declarations.length !== 1 ||
+    exported?.type !== 'ExportNamedDeclaration' ||
+    exported.parent?.type !== 'Program' ||
+    sourceCode?.getText(call) !== "fileURLToPath(new URL('../../../../../', import.meta.url))"
+  )
+    return false;
+
+  const scope = sourceCode.scopeManager?.scopes.find(candidate => candidate.type === 'module');
+  const [binding] = scope?.set.get('fileURLToPath')?.defs ?? [];
+  return (
+    !scope?.set.get('URL')?.defs.length &&
+    binding?.type === 'ImportBinding' &&
+    binding.node.type === 'ImportSpecifier' &&
+    binding.node.imported.name === 'fileURLToPath' &&
+    binding.node.importKind !== 'type' &&
+    binding.parent.importKind !== 'type' &&
+    binding.parent.source.value === 'node:url'
+  );
+}
+
 export function assertReviewedDynamicRequest(rel, text) {
   if (!(REVIEWED_DYNAMIC_REQUESTS[rel] ?? []).includes(text))
     refuse(`${rel ?? 'a file'} loads a module by ${text}, a request D-1 does not model`);
