@@ -22,7 +22,8 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (skip) return context.skip(skip);
     await withEligibilityDatabase(async ({ admin, runtime, roleName, seed }) => {
-      const { createPeriodEligibilityReader } = await import('./reader');
+      const { createPeriodEligibilityReader } =
+        await import('./eligibility-reader.rls.test-support');
       const reader = createPeriodEligibilityReader(source);
       const authority = paymentPortTestScheduledAuthority(tenantA);
       for (const kind of ['individual', 'company', 'imported'] as const) await seed(binding(kind));

@@ -1,5 +1,4 @@
 import { sql } from 'drizzle-orm';
-import type { TenantTransaction } from '@interdomestik/database';
 
 import type { PeriodBinding, PeriodEvidence } from './types';
 import { at, tenantA } from './eligibility.fixture';
@@ -83,7 +82,7 @@ type Projection = {
 };
 const selected = sql`p.binding, s.revoked, s.version, p.tenant_id as "tenantId",
   p.period_id as "periodId", p.root_id as "sourceRootId"`;
-function project(row: Projection): PeriodBinding {
+export function project(row: Projection): PeriodBinding {
   const matches =
     row.binding.tenantId === row.tenantId &&
     row.binding.periodId === row.periodId &&
@@ -98,16 +97,13 @@ function project(row: Projection): PeriodBinding {
       matches && row.binding.sourceAvailable === true && row.version === row.binding.sourceVersion,
   };
 }
-export async function read(tx: TenantTransaction, tenantId: string, periodId: string) {
-  const [row] = await tx.execute<Projection>(sql`
-    select ${selected} from a0_period p inner join a0_source s
+export function read(tenantId: string, periodId: string) {
+  return sql`select ${selected} from a0_period p inner join a0_source s
       on s.tenant_id = p.tenant_id and s.root_id = p.root_id
-    where p.tenant_id = ${tenantId} and p.period_id = ${periodId}`);
-  return row ? project(row) : null;
+    where p.tenant_id = ${tenantId} and p.period_id = ${periodId}`;
 }
 
-export async function list(
-  tx: TenantTransaction,
+export function list(
   tenantId: string,
   query: {
     through: string;
@@ -119,15 +115,14 @@ export async function list(
     ? sql`and (p.binding->>'endsBefore', p.period_id) >
     (${query.after.endsBefore}, ${query.after.periodId})`
     : sql``;
-  const rows = await tx.execute<Projection>(sql`
+  return sql`
     select ${selected} from a0_period p inner join a0_source s
       on s.tenant_id = p.tenant_id and s.root_id = p.root_id
     where p.tenant_id = ${tenantId} and p.binding->>'endsBefore' <= ${query.through} ${after}
-    order by p.binding->>'endsBefore', p.period_id limit ${query.limit}`);
-  return rows.map(project);
+    order by p.binding->>'endsBefore', p.period_id limit ${query.limit}`;
 }
 
-export const source = { list, read, now: () => at };
+export const source = { list, read, project, now: () => at };
 export function signal() {
   let resolve!: () => void;
   const promise = new Promise<void>(done => {

@@ -10,7 +10,8 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (skip) return context.skip(skip);
     await withEligibilityDatabase(async ({ seed }) => {
-      const { createPeriodEligibilityReader } = await import('./reader');
+      const { createPeriodEligibilityReader } =
+        await import('./eligibility-reader.rls.test-support');
       const period = binding('individual');
       await seed(period);
       const reader = createPeriodEligibilityReader(source);

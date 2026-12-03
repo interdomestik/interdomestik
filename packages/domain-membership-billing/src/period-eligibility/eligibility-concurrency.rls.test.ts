@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
@@ -13,7 +12,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     if (skip) return context.skip(skip);
     await withEligibilityDatabase(async ({ admin, seed }) => {
       const { createPeriodEligibilityReader, eligibilitySourceLockKey, eligibilityPeriodLockKey } =
-        await import('./reader');
+        await import('./eligibility-reader.rls.test-support');
       const reader = createPeriodEligibilityReader(source);
       const authority = paymentPortTestScheduledAuthority(tenantA);
       const original = binding('company', 'company-one');
@@ -27,9 +26,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       const readerEntered = signal();
       const readerRelease = signal();
       let readerPid = 0;
-      const reading = reader.withEligiblePeriod(authority, candidate, async tx => {
-        const [row] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-        readerPid = row.pid;
+      const reading = reader.withEligiblePeriod(authority, candidate, async () => {
         readerEntered.resolve();
         await readerRelease.promise;
         return 'authorized';
@@ -43,6 +40,12 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
             throw new Error('Reader did not enter');
           }),
         ]);
+        const holders = await admin<{ pid: number }[]>`select distinct locks.pid
+          from pg_locks locks join pg_stat_activity activity on activity.pid = locks.pid
+          where activity.datname = current_database() and locks.locktype = 'advisory'
+            and locks.mode = 'ShareLock' and locks.granted`;
+        expect(holders).toHaveLength(1);
+        readerPid = holders[0].pid;
         revoke = admin.begin(async tx => {
           await tx`select pg_advisory_xact_lock(hashtextextended(${rootKey}, 0))`;
           await tx`select pg_advisory_xact_lock(hashtextextended(${periodKey}, 0))`;

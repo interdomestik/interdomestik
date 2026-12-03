@@ -1,5 +1,3 @@
-import type { TenantTransaction } from '@interdomestik/database';
-
 export type PeriodKind = 'individual' | 'company' | 'imported';
 export type EvidenceIdentity = Readonly<{
   tenantId: string;
@@ -74,18 +72,6 @@ export type EligiblePeriod = Readonly<{
 }>;
 export type PeriodCursor = Readonly<{ endsBefore: string; periodId: string }>;
 export type PeriodQuery = Readonly<{ through: string; limit: number; after?: PeriodCursor }>;
-export type PeriodSource = Readonly<{
-  list: (
-    tx: TenantTransaction,
-    tenantId: string,
-    query: PeriodQuery
-  ) => Promise<readonly PeriodBinding[] | null>;
-  read: (
-    tx: TenantTransaction,
-    tenantId: string,
-    periodId: string
-  ) => Promise<PeriodBinding | null>;
-}>;
 export type EligibilityRefusal = Readonly<{
   ok: false;
   code:
