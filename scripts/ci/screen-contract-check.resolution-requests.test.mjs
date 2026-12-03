@@ -259,3 +259,28 @@ test('D-1: the privacy inventory can derive its checkout directory in the review
     await assert.rejects(lintWith(reviewedFile, code), refused, code);
   }
 });
+
+test('D-1: only the two reviewed database seed directory initializers are admitted', async t => {
+  const classify = 'packages/database/src/seed-first-build/classify.ts';
+  const index = 'packages/database/src/seed-first-build/index.ts';
+  const namedImport = "import { fileURLToPath } from 'node:url';";
+  const migrations =
+    "const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));";
+  const checkout = "const checkout = fileURLToPath(new URL('../../../../', import.meta.url));";
+  const lintWith = (file, code) => lint(tree(t, { [file]: `${namedImport} ${code}` }));
+  const refused = /loads a module by .*, a request D-1 does not model/u;
+
+  assert.ok(await lintWith(classify, migrations));
+  assert.ok(await lintWith(index, checkout));
+  for (const [file, code] of [
+    [classify, checkout],
+    [index, migrations],
+    [classify, migrations.replace('migrationsFolder', 'other')],
+    [classify, `export ${migrations}`],
+    [index, `if (true) { ${checkout} }`],
+    [index, checkout.replace('fileURLToPath(new URL', 'new Worker(new URL')],
+    [index, `const URL = class {}; ${checkout}`],
+  ]) {
+    await assert.rejects(lintWith(file, code), refused, code);
+  }
+});

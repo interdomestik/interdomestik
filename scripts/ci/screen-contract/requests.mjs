@@ -44,14 +44,36 @@ const REVIEWED_DYNAMIC_REQUESTS = Object.freeze({
     "new URL('./public-reply-concurrency-worker.test-support.ts', import.meta.url)",
   ],
 });
-// This directory is input to the privacy source inventory. Pin the enclosing operation and
-// its import so the same URL text never grants an exception to another use of the constructor.
-export function isReviewedPrivacyInventoryRoot(rel, sourceCode, node) {
-  if (rel !== 'apps/web/src/lib/privacy/member-acceptance-inventory.test-support.ts') return false;
+// These directory paths feed filesystem inventory or the working directory of a fixed command.
+// Each entry pins the enclosing operation and binding as well as the literal URL.
+const REVIEWED_DIRECTORY_LOOKUPS = Object.freeze({
+  'apps/web/src/lib/privacy/member-acceptance-inventory.test-support.ts': {
+    binding: 'root',
+    expression: "fileURLToPath(new URL('../../../../../', import.meta.url))",
+    exported: true,
+  },
+  'packages/database/src/seed-first-build/classify.ts': {
+    binding: 'migrationsFolder',
+    expression: "fileURLToPath(new URL('../../drizzle', import.meta.url))",
+    exported: false,
+  },
+  'packages/database/src/seed-first-build/index.ts': {
+    binding: 'checkout',
+    expression: "fileURLToPath(new URL('../../../../', import.meta.url))",
+    exported: false,
+  },
+});
+
+export function isReviewedDirectoryLookup(rel, sourceCode, node) {
+  if (!Object.hasOwn(REVIEWED_DIRECTORY_LOOKUPS, rel)) return false;
+  const reviewed = REVIEWED_DIRECTORY_LOOKUPS[rel];
   const call = node.parent;
   const declarator = call?.parent;
   const declaration = declarator?.parent;
-  const exported = declaration?.parent;
+  const owner = declaration?.parent;
+  const moduleLevel = reviewed.exported
+    ? owner?.type === 'ExportNamedDeclaration' && owner.parent?.type === 'Program'
+    : owner?.type === 'Program';
   if (
     node.type !== 'NewExpression' ||
     call?.type !== 'CallExpression' ||
@@ -59,12 +81,11 @@ export function isReviewedPrivacyInventoryRoot(rel, sourceCode, node) {
     declarator?.type !== 'VariableDeclarator' ||
     declarator.init !== call ||
     declarator.id.type !== 'Identifier' ||
-    declarator.id.name !== 'root' ||
+    declarator.id.name !== reviewed.binding ||
     declaration?.kind !== 'const' ||
     declaration.declarations.length !== 1 ||
-    exported?.type !== 'ExportNamedDeclaration' ||
-    exported.parent?.type !== 'Program' ||
-    sourceCode?.getText(call) !== "fileURLToPath(new URL('../../../../../', import.meta.url))"
+    !moduleLevel ||
+    sourceCode?.getText(call) !== reviewed.expression
   )
     return false;
 

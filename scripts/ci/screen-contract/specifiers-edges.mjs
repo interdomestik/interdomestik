@@ -11,7 +11,7 @@ import {
 import {
   assertModelledRequest,
   assertReviewedDynamicRequest,
-  isReviewedPrivacyInventoryRoot,
+  isReviewedDirectoryLookup,
 } from './requests.mjs';
 
 const isTypeOnlyImport = node =>
@@ -128,7 +128,7 @@ export function edgesOfProgram(program, visitorKeys, origin = null) {
       out.push(edge);
     }
     const dynamic = dynamicRequest(node, parent, isFreeModule);
-    if (dynamic && !isReviewedPrivacyInventoryRoot(origin?.rel, origin?.sourceCode, dynamic))
+    if (dynamic && !isReviewedDirectoryLookup(origin?.rel, origin?.sourceCode, dynamic))
       assertReviewedDynamicRequest(
         origin?.rel ?? null,
         origin?.sourceCode?.getText(dynamic) ?? null
