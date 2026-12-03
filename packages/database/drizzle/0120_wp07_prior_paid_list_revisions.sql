@@ -36,6 +36,9 @@ REVOKE ALL ON TABLE public.membership_prior_paid_list_revisions FROM PUBLIC;
 DO $$
 DECLARE
   revision_table CONSTANT pg_catalog.oid := 'public.membership_prior_paid_list_revisions'::pg_catalog.regclass;
+  table_privileges CONSTANT text := 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'
+    || CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 170000
+      THEN ', MAINTAIN' ELSE '' END;
   table_owner pg_catalog.oid;
   target_role name;
 BEGIN
@@ -61,15 +64,21 @@ BEGIN
       SELECT membership.member
       FROM pg_catalog.pg_auth_members AS membership
       JOIN application_roles AS parent ON parent.role_oid = membership.roleid
+    ), settable_roles(role_oid) AS (
+      SELECT role_oid FROM application_roles
+      UNION
+      SELECT membership.roleid
+      FROM pg_catalog.pg_auth_members AS membership
+      JOIN settable_roles AS member ON member.role_oid = membership.member
+      WHERE membership.set_option
     )
     SELECT roles.rolname
-    FROM application_roles JOIN pg_catalog.pg_roles AS roles ON roles.oid = application_roles.role_oid
+    FROM settable_roles JOIN pg_catalog.pg_roles AS roles ON roles.oid = settable_roles.role_oid
   LOOP
-    IF pg_catalog.has_table_privilege(
-      target_role, revision_table, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'
-    ) OR pg_catalog.has_any_column_privilege(
+    IF pg_catalog.has_table_privilege(target_role, revision_table, table_privileges)
+      OR pg_catalog.has_any_column_privilege(
       target_role, revision_table, 'SELECT, INSERT, UPDATE, REFERENCES'
-    ) OR pg_catalog.pg_has_role(target_role, table_owner, 'SET') THEN
+    ) OR pg_catalog.pg_has_role(target_role, table_owner, 'USAGE') THEN
       RAISE EXCEPTION 'Dormant prior-paid list revisions has effective privileges for %', target_role;
     END IF;
   END LOOP;

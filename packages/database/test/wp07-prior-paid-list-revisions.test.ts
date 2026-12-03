@@ -10,6 +10,7 @@ import {
   seedRevisionLists,
   seedCompanyRevisionList,
   revisionTable,
+  proveSetOnlyPrivilegeRefusal,
 } from './wp07-prior-paid-list-revisions.fixture';
 import { expectPeriodRejection } from './wp07-membership-periods.rows';
 import { scratchServerMissing } from './pg16/scratch-database';
@@ -195,5 +196,13 @@ test('WP-07 B1 accepts the exact prior-paid company list scope', async t => {
         { origin: 'prior_paid_company', revision: 2 },
       ]
     );
+  });
+});
+
+test('WP-07 B1 migration refuses a SET-only stepping identity inheriting broad read privileges', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  await withPeriodsFixture(async ({ db }) => {
+    await proveSetOnlyPrivilegeRefusal(db);
   });
 });

@@ -1,8 +1,18 @@
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { digest, records, ref } from './wp09-import-records.fixture';
 import { insert, seedSponsorScope, START, type Row } from './sponsor-seed.test-support';
+import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../src/release-sponsor-checkpoint';
+import { migrateJournal, withScratchDatabase } from './pg16/scratch-database';
+import {
+  migrateJournalBeforeNotificationDeliveries,
+  migrateJournalThrough,
+} from './journal-prefix.support';
+import { runSequentially } from './in-order';
+import { expectPeriodRejection } from './wp07-membership-periods.rows';
 import { seedSubjects } from './wp07-membership-periods.rows';
 
 export const revisionTable = 'membership_prior_paid_list_revisions';
@@ -114,7 +124,7 @@ export async function seedCompanyRevisionList(db: postgres.Sql) {
     employer_approved_digest: null,
   };
   await db.begin(async tx => {
-    await insert(tx, 'sponsor_contract_years', rows.sponsor_contract_years);
+    await insert(tx, 'sponsor_contract_years', { ...rows.sponsor_contract_years, benefits: '{}' });
     await insert(tx, 'membership_import_lists', list);
     await insert(tx, 'membership_import_rows', {
       ...rows.membership_import_rows,
@@ -133,4 +143,49 @@ export async function seedCompanyRevisionList(db: postgres.Sql) {
     digest: list.digest,
     actor_user_id: scope.user,
   };
+}
+
+export async function proveSetOnlyPrivilegeRefusal(maintenance: postgres.Sql) {
+  const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
+  const application = 'wp07_b1_app_' + suffix;
+  const stepping = 'wp07_b1_step_' + suffix;
+  const folder = fileURLToPath(new URL('../drizzle', import.meta.url));
+  await maintenance`create role ${maintenance(application)} nologin noinherit nosuperuser nobypassrls`;
+  try {
+    await maintenance`create role ${maintenance(stepping)} nologin inherit nosuperuser nobypassrls`;
+    try {
+      await maintenance`grant authenticated to ${maintenance(application)} with inherit false, set false, admin false`;
+      await maintenance`grant ${maintenance(stepping)} to ${maintenance(application)} with inherit false, set true, admin false`;
+      await maintenance`grant pg_read_all_data to ${maintenance(stepping)} with inherit true, set false, admin false`;
+      await withScratchDatabase('wp07_b1_set', async db => {
+        await migrateJournalBeforeNotificationDeliveries(db, folder);
+        await runSequentially(sponsorCheckpointGrants, async ([relation, column]) => {
+          await db`grant update (${db(column)}) on public.${db(relation)} to ${db(sponsorRuntimeRole)}`;
+        });
+        await migrateJournalThrough(db, folder, '0119_wp07_dormant_membership_periods');
+        const [reachability] = await db`
+          select has_table_privilege(${application}, 'public.membership_import_lists', 'SELECT') as application_read,
+            has_table_privilege(${stepping}, 'public.membership_import_lists', 'SELECT') as stepping_read,
+            pg_has_role(${application}, ${stepping}, 'SET') as can_set,
+            pg_has_role(${application}, ${stepping}, 'USAGE') as can_inherit
+        `;
+        assert.deepEqual(reachability, {
+          application_read: false,
+          stepping_read: true,
+          can_set: true,
+          can_inherit: false,
+        });
+        await expectPeriodRejection(migrateJournal(db, folder), 'P0001');
+        const [rolledBack] = await db`
+          select to_regclass('public.membership_prior_paid_list_revisions')::text as relation,
+            (select count(*)::int from pg_constraint where conname = 'membership_import_lists_tenant_entity_origin_digest_uq') as source_keys
+        `;
+        assert.deepEqual(rolledBack, { relation: null, source_keys: 0 });
+      });
+    } finally {
+      await maintenance`drop role ${maintenance(stepping)}`;
+    }
+  } finally {
+    await maintenance`drop role ${maintenance(application)}`;
+  }
 }
