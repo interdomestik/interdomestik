@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -87,6 +88,7 @@ export async function runCodeLoginProof(
   const childEnv = {
     ...env,
     E2E_DATABASE_URL: env.E2E_DATABASE_URL || env.DATABASE_URL,
+    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET || randomBytes(32).toString('base64url'),
     PW_EXTERNAL_SERVER: '0',
     PW_REUSE_SERVER: '0',
     INTERDOMESTIK_TASK_OWNS_PORT: '0',
@@ -109,6 +111,13 @@ export async function runCodeLoginProof(
     const report = path.join(modeDirectory, 'report.json');
     const stepEnv = { ...childEnv, [PROOF_DIRECTORY]: modeDirectory };
     if (open) {
+      if (invocation.needsStateSetup) {
+        await run('node', ['scripts/run-e2e-lane.mjs', 'state'], {
+          cwd: root,
+          env: { ...stepEnv, [PROOF_SETUP]: '1' },
+        });
+        await assertFree(port);
+      }
       const [command, ...commandArgs] = invocation.command;
       await run(command, commandArgs, { cwd: root, env: { ...stepEnv, [OPEN_REPORT]: report } });
     } else {

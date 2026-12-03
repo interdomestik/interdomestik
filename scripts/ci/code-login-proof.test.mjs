@@ -121,6 +121,34 @@ test('open opt-in targets only the approved gate child and binds its actual repo
   assert.equal(result.proofs[0].s5Owner.project, 'gate-ks-sq');
 });
 
+test('the direct nightly gate prepares private state and shares one ephemeral auth secret', async t => {
+  const { options, calls } = setup(t);
+  options.env.IDENTITY_CODE_LOGIN = 'open';
+  const args = [
+    '--open-regression',
+    '--',
+    'pnpm',
+    '--filter',
+    '@interdomestik/web',
+    'run',
+    'e2e:gate',
+  ];
+  const result = await runCodeLoginProof(args, options);
+  t.after(() => rmSync(result.directory, { recursive: true, force: true }));
+  assert.equal(calls.length, 2);
+  const [state, gate] = calls;
+  assert.deepEqual(state.args, ['scripts/run-e2e-lane.mjs', 'state']);
+  assert.equal(state.child.INTERDOMESTIK_CODE_LOGIN_PROOF_SETUP, '1');
+  assert.equal(state.child.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT, undefined);
+  assert.equal(
+    state.child.INTERDOMESTIK_CODE_LOGIN_PROOF_DIRECTORY,
+    gate.child.INTERDOMESTIK_CODE_LOGIN_PROOF_DIRECTORY
+  );
+  assert.match(state.child.BETTER_AUTH_SECRET, /^[a-zA-Z0-9_-]{43}$/u);
+  assert.equal(state.child.BETTER_AUTH_SECRET, gate.child.BETTER_AUTH_SECRET);
+  assert.equal(Object.hasOwn(options.env, 'BETTER_AUTH_SECRET'), false);
+});
+
 test('closed and absent own separate invocations, files and final process attestations', async t => {
   const { options, calls } = setup(t);
   const result = await runCodeLoginProof(['--closed-proof'], options);
