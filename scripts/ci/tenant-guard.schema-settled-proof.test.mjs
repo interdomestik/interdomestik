@@ -14,7 +14,13 @@ import { kernelWalk } from './tenant-guard/rules-trust.mjs';
 import { INBOUND_TRANSITION } from './tenant-guard/schema-rate-book-transition.mjs';
 import { SETTLED_IMAGE } from './tenant-guard/settled-schema-image.mjs';
 import { gitAncestor, gitIdentity, readSchemaTree } from './tenant-guard/sources.mjs';
-import { BARREL, edit, INBOUND, SCHEMA } from './tenant-guard/tests/path-c-test-support.mjs';
+import {
+  BARREL,
+  edit,
+  HISTORICAL_RESOLVER_RECORD,
+  INBOUND,
+  SCHEMA,
+} from './tenant-guard/tests/path-c-test-support.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const anchor = readSchemaTree(ROOT, KERNEL_ANCHOR, 'anchor');
@@ -43,7 +49,7 @@ function proof(
     pins,
     candidate.graph,
     candidate.sources,
-    undefined,
+    HISTORICAL_RESOLVER_RECORD,
     { settledRecord: record }
   );
 }

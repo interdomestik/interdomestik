@@ -5,6 +5,7 @@ import { ADMISSION_FLOOR, FLOOR_PINS } from './tenant-guard/manifest.mjs';
 import { kernelAnchorPins, proveSchemaAdmission } from './tenant-guard/rules-schema-admission.mjs';
 import { RATE_BOOK_TRANSITION } from './tenant-guard/schema-rate-book-transition.mjs';
 import { gitIdentity, readSchemaTree, schemaTreeFromBlobs } from './tenant-guard/sources.mjs';
+import { HISTORICAL_RESOLVER_RECORD } from './tenant-guard/tests/path-c-test-support.mjs';
 import './tenant-guard/tests/path-c-schema.test.mjs';
 import './tenant-guard/tests/path-c-storage-base.test.mjs';
 import './tenant-guard/tests/path-c-storage.test.mjs';
@@ -60,7 +61,7 @@ function prove(base, candidate, { checkout = candidate, transitionRecord } = {})
     FLOOR_PINS,
     checkout.graph,
     checkout.sources,
-    undefined,
+    HISTORICAL_RESOLVER_RECORD,
     { transitionRecord }
   );
 }
