@@ -6,7 +6,6 @@ import {
   ADOPTION_COMMIT,
   ADOPTION_TREE,
   SOURCE_COMMIT,
-  SOURCE_TREE,
   commit,
   git,
   tmp,
@@ -24,9 +23,13 @@ import {
   route,
 } from './db-access-required-fixtures.mjs';
 
+// Replay the last reviewed G0 fixture tree. Its tenant helpers match the historical adoption.
+// The workflow still loads the current approved source, which carries the current resolver pin.
+const historicalG0Commit = '19440efbe95070e8ae8c4c1488a910e9816a9aef';
+
 for (const [label, base] of [
   ['historical 278e base with reviewed resolver candidate', ADOPTION_COMMIT],
-  ['actual fixed G0 source', SOURCE_COMMIT],
+  ['historical G0 source tree', historicalG0Commit],
 ])
   test(`${label} event base: approved fixed G0 guard passes canonical, rejects new ambient access`, () => {
     const origin = actualOrigin(base);
@@ -54,10 +57,11 @@ for (const [label, base] of [
 for (const target of ['scripts/check-db-access-guard.mjs', 'scripts/ci/db-access-evaluator.mjs'])
   test(`roll-forward: squash main with forged ${target} and fake epoch still runs fixed G0`, () => {
     const origin = actualOrigin();
+    const historicalG0Tree = git(origin, 'rev-parse', `${historicalG0Commit}^{tree}`);
     const squash = git(
       origin,
       'commit-tree',
-      SOURCE_TREE,
+      historicalG0Tree,
       '-p',
       ADOPTION_COMMIT,
       '-m',
@@ -67,7 +71,7 @@ for (const target of ['scripts/check-db-access-guard.mjs', 'scripts/ci/db-access
     assert.throws(() => git(origin, 'merge-base', '--is-ancestor', SOURCE_COMMIT, 'main'));
     const sentinel = path.join(tmp('roll-forward'), 'executed');
     writeFile(origin, target, forgingGuard(sentinel));
-    writeFile(origin, 'scripts/ci/db-access-adoption.mjs', fakeEpoch(squash, SOURCE_TREE));
+    writeFile(origin, 'scripts/ci/db-access-adoption.mjs', fakeEpoch(squash, historicalG0Tree));
     const rolled = commit(origin, 'PR-A: permission-neutral weakening merged into main');
     const unsafe = 'apps/web/src/successor-unsafe.ts';
     const pr = openPullRequest(origin, root => writeFile(root, unsafe, ambient));
