@@ -24,11 +24,18 @@ cd "${ROOT_DIR}"
 source "${SCRIPT_DIR}/e2e-port-guard.sh"
 configure_e2e_port
 
+# Proof children require their leased database and cannot recover shared services.
+DISPOSABLE_PROOF="${INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY:-0}"
+if [[ "$DISPOSABLE_PROOF" == "1" && -z "${E2E_DATABASE_URL:-}" ]]; then
+  echo "[Gatekeeper] Disposable proof requires an explicit database." >&2
+  exit 1
+fi
+
 # Preserve explicit shell-provided values before sourcing local env files.
 INHERITED_DATABASE_URL="${DATABASE_URL:-}"
 INHERITED_NEXT_PUBLIC_BILLING_TEST_MODE="${NEXT_PUBLIC_BILLING_TEST_MODE:-}"
 
-if [ -f ".env.local" ]; then
+if [[ "$DISPOSABLE_PROOF" != "1" && -f ".env.local" ]]; then
   set -a
   # shellcheck disable=SC1091
   source ".env.local"
@@ -92,7 +99,7 @@ ensure_disk_space() {
 
   # If we're still very low on disk, optionally prune the pnpm store.
   # This is safe but can be slow, so we only do it under pressure.
-  if [ "${AVAILABLE_KB}" -lt $((6 * 1024 * 1024)) ]; then
+  if [[ "$DISPOSABLE_PROOF" != "1" && "${AVAILABLE_KB}" -lt $((6 * 1024 * 1024)) ]]; then
     echo "⚠️  [Gatekeeper] Low disk space detected (<6GiB). Pruning pnpm store..."
     pnpm store prune || true
   fi
@@ -227,7 +234,12 @@ NODE
 # Run readiness check (assuming local Supabase or Docker wrapper)
 # We try lightweight check first
 echo "🔍 [Gatekeeper] Checking DB connectivity..."
-wait_for_postgres
+if [[ "$DISPOSABLE_PROOF" == "1" ]]; then
+  # Revalidate the owned healthy services and their target bindings before migration.
+  node scripts/ci/code-login-proof-lease.mjs --verify
+else
+  wait_for_postgres
+fi
 
 # 2. Deterministic Reset Strategy: "Migrate Down/Up" or "Seed Reset"
 # We adhere to the finding: "Supabase reset" is flaky. 

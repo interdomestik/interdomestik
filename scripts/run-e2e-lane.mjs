@@ -4,6 +4,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { proofConfigArg } from './ci/code-login-proof-config.mjs';
+import { codeLoginProofPaths } from './ci/code-login-proof-paths.mjs';
 import { ensureLocalTestHosts } from './ci/ensure-local-test-hosts.mjs';
 import { playwrightReportArgs } from './ci/playwright-lane-evidence.mjs';
 import { runDetachedCommand } from './ci/run-detached-command.mjs';
@@ -38,7 +40,10 @@ function loadSecret() {
     return assertSecret(readSecret(), secretPath);
   }
 }
-const reportArgs = playwrightReportArgs(process.env.PW_EVIDENCE_LANE);
+const proofDirectory = codeLoginProofPaths()?.directory;
+const reportArgs = proofDirectory
+  ? playwrightReportArgs(process.env.PW_EVIDENCE_LANE ?? 'default')
+  : playwrightReportArgs(process.env.PW_EVIDENCE_LANE);
 const strictArgs = ['--max-failures=1', ...reportArgs];
 const workerArgs = ['--workers=1', ...reportArgs];
 const strictWorkers = ['--workers=1', ...strictArgs];
@@ -53,7 +58,14 @@ const stateRunnerArgs = localMac ? localMacGateArgs(1) : strictWorkers;
 const gatePaths = ['e2e/gate', 'e2e/security'];
 const setupArgs = ['e2e/setup.state.spec.ts', '--project=setup-ks', '--project=setup-mk'];
 const mergeArgs = ['e2e/gate', 'e2e/golden', '--grep-invert', '@quarantine|@visual|@legacy'];
-const pwArgs = ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test'];
+const pwArgs = [
+  '--filter',
+  '@interdomestik/web',
+  'exec',
+  'playwright',
+  'test',
+  ...(proofDirectory ? [proofConfigArg] : []),
+];
 const fastEnv = { PW_FAST_GATES: '1' };
 const ksSq = '--project=gate-ks-sq';
 const mkMk = '--project=gate-mk-mk';
@@ -150,6 +162,8 @@ async function runPlaywright(name, args, env) {
     return run('pnpm', args, env);
   }
 
+  if (proofDirectory) return run('pnpm', [...args, '--retries=0', '--workers=1'], env);
+
   const head = execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], {
     cwd: rootDir,
     encoding: 'utf8',
@@ -191,9 +205,14 @@ if (lane.pnpmArgs) {
   };
   const laneEnv = lane.env ? { ...baseEnv, ...lane.env } : baseEnv;
   const stateEnv = { ...laneEnv, PW_FAST_GATES: '0' };
+  if (proofDirectory) stateEnv.INTERDOMESTIK_CODE_LOGIN_PROOF_SETUP = '1';
+  delete stateEnv.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT;
   const finalEnv = laneName === 'state' ? stateEnv : laneEnv;
   if (shouldRunLocalDoctor) await run('pnpm', ['run', 'doctor'], laneEnv);
-  await ensureLocalTestHosts({ required: process.env.CI === 'true' });
+  await ensureLocalTestHosts({
+    required: process.env.CI === 'true',
+    readOnly: process.env.INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY === '1',
+  });
   if (lane.gatekeeper) await run('bash', ['scripts/m4-gatekeeper.sh'], laneEnv);
   if (lane.state) {
     await runPlaywright('state', [...pwArgs, ...laneDefinitions.state.playwrightArgs], stateEnv);
