@@ -51,8 +51,11 @@ runs:
       shell: bash
       run: |
         if [[ "$AUDIT_CONTRACTS_ENABLED" == 'true' && "$AUDIT_MATRIX_RESULT" == 'success' ]]; then
-          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
-            node scripts/ci/hosted-audit-contracts.mjs verify
+          if ! pages=$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"); then
+            echo "::error::Could not fetch hosted audit job pages from GitHub. Rerun the audit job."
+            exit 1
+          fi
+          printf '%s' "$pages" | node scripts/ci/hosted-audit-contracts.mjs verify
         else
           node scripts/ci/hosted-audit-contracts.mjs verify
         fi

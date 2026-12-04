@@ -63,7 +63,8 @@ test('the workflow verifier CLI refuses missing or unusable jobs input', async t
   env.AUDIT_PLAN_DIGEST = digest[1];
   const ids = JSON.parse(matrix[1]);
   assert.ok(ids.length > 0);
-  const jobs = ids.map(id => ({
+  const jobs = ids.map((id, index) => ({
+    id: index + 1,
     name: `Audit contract lanes / audit-contracts (${id})`,
     status: 'completed',
     conclusion: 'success',
@@ -72,22 +73,49 @@ test('the workflow verifier CLI refuses missing or unusable jobs input', async t
     steps: [{ name: 'Run audit contract shard', status: 'completed', conclusion: 'success' }],
   }));
 
-  for (const [name, input, problem] of [
-    ['missing input', undefined, /JSON/u],
-    ['empty input', '', /JSON/u],
-    ['unparseable input', 'not-json', /JSON/u],
-    ['valid empty pages', '[]', /no successful latest result/u],
-    ['valid page with no jobs', '[{"jobs":[]}]', /no successful latest result/u],
+  const page = (entries, totalCount = jobs.length) => ({ total_count: totalCount, jobs: entries });
+  const malformedShard = { ...jobs[0], steps: [null, ...jobs[0].steps] };
+  for (const [name, input] of [
+    ['missing input', undefined],
+    ['empty input', ''],
+    ['unparseable input', 'not-json'],
+    ['valid empty pages', '[]'],
+    ['GitHub API error page', JSON.stringify([{ message: 'Server Error' }])],
+    ['partial transport result', JSON.stringify([page(jobs), { message: 'Server Error' }])],
+    ['valid page with no jobs', JSON.stringify([page([], 0)])],
+    ['missing jobs', JSON.stringify([page(jobs.slice(1))])],
+    ['malformed job', JSON.stringify([page([null, ...jobs.slice(1)])])],
+    ['malformed audit step', JSON.stringify([page([malformedShard, ...jobs.slice(1)])])],
+    ['overlapping pages', JSON.stringify([page(jobs.slice(1)), page([jobs[1]])])],
   ]) {
     await t.test(name, () => {
       const result = run('verify', input);
       assert.equal(result.status, 1, result.stderr);
-      assert.match(result.stderr, /Hosted audit failed:/u);
-      assert.match(result.stderr, problem);
+      assert.match(result.stderr, /Hosted audit failed: .*Rerun the audit job/u);
     });
   }
-  const passed = run('verify', JSON.stringify([{ jobs }]));
+  const passed = run('verify', JSON.stringify([page(jobs.slice(0, 1)), page(jobs.slice(1))]));
   assert.equal(passed.status, 0, passed.stderr);
+
+  const verify = verdict.steps.find(item => item.name === 'Verify audit contract matrix');
+  const notForwarded = spawnSync(
+    '/bin/bash',
+    [
+      '-o',
+      'pipefail',
+      '-ec',
+      [
+        `gh() { printf '%s' '${JSON.stringify([page(jobs)])}'; return 1; }`,
+        'node() { echo unexpected-verifier; }',
+        verify.run,
+      ].join('\n'),
+    ],
+    { cwd: root, env: { ...env, GITHUB_REPOSITORY: 'example/repository' }, encoding: 'utf8' }
+  );
+  assert.ifError(notForwarded.error);
+  assert.equal(notForwarded.status, 1);
+  assert.match(notForwarded.stdout, /Rerun the audit job/u);
+  assert.doesNotMatch(notForwarded.stdout, /unexpected-verifier/u);
 });
 
 test('required CI waits for planned contract jobs and still guards the heavy checks', () => {
