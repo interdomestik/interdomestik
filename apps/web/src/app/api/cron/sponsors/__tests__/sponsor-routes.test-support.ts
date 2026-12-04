@@ -7,7 +7,7 @@ import {
   paymentPortTestScheduledAuthority,
   runtimeRole,
   type PaymentPortDatabase,
-} from '../../../../../../../packages/database/test/exchange-rates.fixture';
+} from '../../../../../../../../packages/database/test/exchange-rates.fixture';
 import {
   END,
   insert,
@@ -15,7 +15,7 @@ import {
   uid,
   type Row,
   type Scope,
-} from '../../../../../../../packages/database/test/sponsor-test-fixture';
+} from '../../../../../../../../packages/database/test/sponsor-test-fixture';
 
 export type Admin = PaymentPortDatabase['admin'];
 

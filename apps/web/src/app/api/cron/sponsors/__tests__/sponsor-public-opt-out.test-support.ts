@@ -6,11 +6,11 @@ import {
   row,
   uid,
   type Scope,
-} from '../../../../../../../packages/database/test/sponsor-test-fixture';
+} from '../../../../../../../../packages/database/test/sponsor-test-fixture';
 import { addEntry, addMail, addTerm, LIVE_END, type Admin } from './sponsor-routes.test-support';
 
 export async function verifyOptOut(admin: Admin, scope: Scope, otherSponsorEntry: string) {
-  const { POST } = await import('../../public/sponsor-opt-out/route');
+  const { POST } = await import('../../../public/sponsor-opt-out/route');
   const optOut = (token: string) =>
     POST(
       new Request('http://localhost/api/public/sponsor-opt-out', {

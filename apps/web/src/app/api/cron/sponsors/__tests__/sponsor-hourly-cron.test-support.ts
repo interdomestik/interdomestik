@@ -1,7 +1,10 @@
 import { NextRequest } from 'next/server';
 import { expect, type Mock } from 'vitest';
 
-import { END, type Scope } from '../../../../../../../packages/database/test/sponsor-test-fixture';
+import {
+  END,
+  type Scope,
+} from '../../../../../../../../packages/database/test/sponsor-test-fixture';
 import {
   addEntry,
   addMail,
@@ -19,7 +22,7 @@ export async function verifyHourlyCron(
   liveTerm: string,
   sendEmail: Mock<SendEmail>
 ) {
-  const { GET } = await import('./route');
+  const { GET } = await import('../route');
   const runCron = () =>
     GET(
       new NextRequest('http://localhost/api/cron/sponsors', {
