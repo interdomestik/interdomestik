@@ -3,6 +3,76 @@ description: Run the existing audit controls and verify each planned hosted cont
 runs:
   using: composite
   steps:
+    - name: Checkout trusted screen contract base
+      if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+      uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      with:
+        ref: ${{ github.event.pull_request.base.sha }}
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Reserve a clean screen contract workspace
+      if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+      shell: bash
+      run: test ! -e "$GITHUB_WORKSPACE/.screen-contract-proof" && test ! -L "$GITHUB_WORKSPACE/.screen-contract-proof"
+    - name: Checkout the screen contract merge as data
+      if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+      uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      with:
+        ref: ${{ github.sha }}
+        path: .screen-contract-proof/merge
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Set up the trusted scanner Node version
+      if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+      uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+    - name: Set up the trusted scanner pnpm version
+      if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+      uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      with:
+        dest: ${{ runner.temp }}/screen-contract-pnpm
+        package_json_file: package.json
+        run_install: false
+    - name: Enforce the screen contract format rule
+      if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+      id: screen_contract
+      shell: bash
+      env:
+        MERGE_SHA: ${{ github.sha }}
+      run: |
+        set -euo pipefail
+        proof_dir="$GITHUB_WORKSPACE/.screen-contract-proof"
+        merge_repo="$proof_dir/merge"
+        report="$RUNNER_TEMP/screen-contract-enforced.json"
+        scanner_home="$RUNNER_TEMP/screen-contract-home"
+        cd "$GITHUB_WORKSPACE"
+        test "$(git rev-parse HEAD)" = "$BASE_SHA"
+        test "$(git -C "$merge_repo" rev-list --parents -1 HEAD)" = "$MERGE_SHA $BASE_SHA $HEAD_SHA"
+        mkdir -p "$scanner_home"
+        env -i PATH="$PATH" HOME="$HOME" CI=true pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
+        env -i PATH="$PATH" HOME="$scanner_home" CI=true TZ=UTC \
+          GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 \
+          GIT_NO_REPLACE_OBJECTS=1 \
+          node scripts/ci/screen-contract-check.mjs --enforcing --repo "$merge_repo" \
+            --base "$BASE_SHA" --head "$MERGE_SHA" --report "$report"
+        jq -e --arg base "$BASE_SHA" --arg head "$MERGE_SHA" '
+          .status == "ok" and .exit == 0 and .invocation == "enforcing" and .bootstrap == false
+          and .base == $base and .head == $head and .errors == []
+          and (.checks["CHK-09"] | .enforcing == true and .retired != true and .mode.head == "fail"
+            and .files > 0 and (.digest | test("^[0-9a-f]{64}$")))
+          and (.checks["A11Y"] | .enforcing == true and .retired != true and .mode.head == "fail"
+            and .files > 0 and (.digest | test("^[0-9a-f]{64}$")))
+        ' "$report" > /dev/null
+        mv "$proof_dir" "$(mktemp -d "$RUNNER_TEMP/screen-contract-checkouts.XXXXXX")/"
+    - name: Restore the exact audit candidate checkout
+      if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+      uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      with:
+        ref: ${{ env.AUDIT_CHECKOUT_SHA }}
+        persist-credentials: false
+        fetch-depth: 0
     - uses: ./.github/actions/setup
     - name: Certify OD17 exact-head public shell
       if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof'
@@ -51,8 +121,23 @@ runs:
       shell: bash
       run: |
         if [[ "$AUDIT_CONTRACTS_ENABLED" == 'true' && "$AUDIT_MATRIX_RESULT" == 'success' ]]; then
-          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
-            node scripts/ci/hosted-audit-contracts.mjs verify
+          for attempt in 1 2 3; do
+            if pages=$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"); then
+              if printf '%s' "$pages" | node scripts/ci/hosted-audit-contracts.mjs verify; then
+                exit 0
+              else
+                verify_status=$?
+              fi
+              if [[ "$verify_status" != '75' ]]; then
+                exit "$verify_status"
+              fi
+            fi
+            if [[ "$attempt" == '3' ]]; then
+              echo "::error::Could not obtain valid hosted audit job pages from GitHub. Rerun the audit job."
+              exit 1
+            fi
+            sleep "$attempt"
+          done
         else
           node scripts/ci/hosted-audit-contracts.mjs verify
         fi

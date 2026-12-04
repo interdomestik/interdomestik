@@ -115,3 +115,17 @@ test('ensureLocalTestHosts logs only hosts appended after local DNS filtering', 
   assert.deepEqual(logs, ['[local-test-hosts] added interdomestik.invalid']);
   assert.match(fs.readFileSync(hostsPath, 'utf8'), /interdomestik\.invalid/u);
 });
+
+
+test('an isolated proof requires loopback hosts without appending to the hosts file', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'interdomestik-hosts-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const hostsPath = path.join(dir, 'hosts');
+  const contents = '127.0.0.1 ks.127.0.0.1.nip.io\n';
+  fs.writeFileSync(hostsPath, contents);
+  await assert.rejects(
+    () => ensureLocalTestHosts({ hostsPath, hosts: ['interdomestik.invalid'], readOnly: true }),
+    /preconfigured loopback/u
+  );
+  assert.equal(fs.readFileSync(hostsPath, 'utf8'), contents);
+});

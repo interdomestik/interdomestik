@@ -100,12 +100,13 @@ export async function ensureLocalTestHosts(options = {}) {
   const hostsPath = options.hostsPath || '/etc/hosts';
   const required = options.required ?? process.env.CI === 'true';
   const hosts = options.hosts || LOCAL_TEST_HOSTS;
+  const readOnly = options.readOnly === true;
   const prefix = '[local-test-hosts]';
 
   try {
     const existing = fs.readFileSync(hostsPath, 'utf8');
     const conflicts = nonLoopbackHosts(existing, hosts);
-    if (required && conflicts.length > 0) {
+    if ((required || readOnly) && conflicts.length > 0) {
       throw new Error(`hosts mapped to non-loopback addresses: ${conflicts.join(', ')}`);
     }
 
@@ -121,6 +122,7 @@ export async function ensureLocalTestHosts(options = {}) {
       return { ok: true, changed: false, missing: [] };
     }
 
+    if (readOnly) throw new Error('proof requires preconfigured loopback test hosts');
     appendHostsEntry(hostsPath, buildHostsEntry(hostsToAdd));
     const updated = fs.readFileSync(hostsPath, 'utf8');
     const stillMissing = missingHosts(updated, hostsToAdd);
@@ -131,7 +133,7 @@ export async function ensureLocalTestHosts(options = {}) {
     console.log(`${prefix} added ${hostsToAdd.join(', ')}`);
     return { ok: true, changed: true, missing: [] };
   } catch (error) {
-    if (required) throw error;
+    if (required || readOnly) throw error;
     console.warn(`${prefix} skipped: ${error.message}`);
     return { ok: false, changed: false, missing: hosts };
   }
