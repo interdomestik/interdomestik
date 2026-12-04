@@ -41,19 +41,21 @@ function localDeclarations(sf, name) {
   return matches;
 }
 
+function importClauseCount(clause, name) {
+  const defaultCount = Number(clause.name?.text === name);
+  const bindings = clause.namedBindings;
+  if (!bindings) return defaultCount;
+  if (ts.isNamespaceImport(bindings)) return defaultCount + Number(bindings.name.text === name);
+  return defaultCount + bindings.elements.filter(entry => entry.name.text === name).length;
+}
+
 function importCount(sf, name) {
   let count = 0;
   for (const statement of sf.statements) {
     if (ts.isImportEqualsDeclaration(statement)) {
-      if (statement.name.text === name) count += 1;
+      count += Number(statement.name.text === name);
     } else if (ts.isImportDeclaration(statement) && statement.importClause) {
-      const { name: defaultName, namedBindings } = statement.importClause;
-      if (defaultName?.text === name) count += 1;
-      if (namedBindings && ts.isNamespaceImport(namedBindings)) {
-        if (namedBindings.name.text === name) count += 1;
-      } else if (namedBindings) {
-        count += namedBindings.elements.filter(entry => entry.name.text === name).length;
-      }
+      count += importClauseCount(statement.importClause, name);
     }
   }
   return count;
@@ -132,6 +134,8 @@ export function protectedForwarder(unit) {
   )
     return null;
   const imported = importsOf(sf).get(factory.expression.text)?.imported;
-  const arity = imported === 'defineAction' ? 1 : imported === 'defineFormAction' ? 2 : 0;
+  let arity = 0;
+  if (imported === 'defineAction') arity = 1;
+  else if (imported === 'defineFormAction') arity = 2;
   return arity > 0 && names.length === arity ? { file: unit.file, decl } : null;
 }
