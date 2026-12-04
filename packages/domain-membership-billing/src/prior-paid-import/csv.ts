@@ -9,6 +9,7 @@ export const PRIOR_PAID_CSV_HEADER =
   'first_name,last_name,email,member_type,company_code,company_name,contract_number,paid_until,language';
 const headers = PRIOR_PAID_CSV_HEADER.split(',');
 export const CSV_WIDTH = headers.length;
+export const MAX_DATA_RECORDS = 2_000;
 
 export type CsvCell = { value: string | null; nonblank: boolean };
 
