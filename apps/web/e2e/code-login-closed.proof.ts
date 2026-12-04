@@ -4,17 +4,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { withDisposableClient } from '../../../packages/database/src/disposable-client';
 
 import { api, json } from './gate/s5-otp-mailbox.fixture';
+import { idaTarget } from './gate/s5-saved-draft.fixture';
 import { routes } from './routes';
 import { withAnonymousPage } from './utils/anonymous-context';
 import { gotoApp } from './utils/navigation';
 
 const sendPath = '/api/auth/email-otp/send-verification-otp';
 const verifyPath = '/api/auth/sign-in/email-otp';
-
-function neutralOrigin() {
-  const host = process.env.IDA_HOST ?? 'ida.127.0.0.1.nip.io:3000';
-  return new URL(host.includes('://') ? host : `http://${host}`).origin;
-}
 
 async function messageCount(email: string) {
   const query = encodeURIComponent(`to:"${email}"`);
@@ -33,7 +29,8 @@ async function expectNoDeferredMail(email: string) {
 
 test('closed code login preserves a usable challenge and issues no mail or session', async ({
   browser,
-}, info) => {
+}, testInfo) => {
+  const info = idaTarget(testInfo, 'ida.localhost');
   const database = process.env.E2E_DATABASE_URL;
   if (!database || process.env.INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY !== '1') {
     throw new Error('Code-login browser proof requires its isolated database.');
@@ -71,10 +68,7 @@ test('closed code login preserves a usable challenge and issues no mail or sessi
       expect(before.challenges).toHaveLength(1);
       expect(before.sessions).toHaveLength(0);
       await withAnonymousPage(browser, info, async page => {
-        await gotoApp(page, routes.home('sq'), info, {
-          baseURL: neutralOrigin(),
-          marker: 'free-start-intake-shell',
-        });
+        await gotoApp(page, routes.home('sq'), info, { marker: 'free-start-intake-shell' });
         expect(await messageCount(email)).toBe(0);
 
         const result = await page.evaluate(
