@@ -4,15 +4,15 @@ import type { TenantTransaction } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { sql } from 'drizzle-orm';
 
-import { role } from '../../../database/test/wp11-notification-deliveries-rls.fixture';
+import { role } from '../../../../database/test/wp11-notification-deliveries-rls.fixture';
 import {
   seedRecipient,
   tenantA,
   tenantB,
   withVerifiedRecipientDatabase,
-} from '../../../database/test/wp11-verified-recipient-rls.fixture';
-import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
-import type { ExpiryDeliveryKey, ExpiryDeliveryRecord, ExpiryDeliveryState } from './types';
+} from '../../../../database/test/wp11-verified-recipient-rls.fixture';
+import { paymentPortTestScheduledAuthority } from '../../../../database/test/exchange-rates.fixture';
+import type { ExpiryDeliveryKey, ExpiryDeliveryRecord, ExpiryDeliveryState } from '../types';
 
 type FixtureAdmin = Parameters<Parameters<typeof withVerifiedRecipientDatabase>[1]>[0]['admin'];
 type ExpiryFixture = {

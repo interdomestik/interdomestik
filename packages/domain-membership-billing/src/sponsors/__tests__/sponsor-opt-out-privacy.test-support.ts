@@ -7,9 +7,9 @@ import {
   row,
   uid,
   type Scope,
-} from '../../../database/test/sponsor-test-fixture';
-import type { optOutByToken } from './opt-out';
-import { optOutTokenHash } from './roster-crypto';
+} from '../../../../database/test/sponsor-test-fixture';
+import type { optOutByToken } from '../opt-out';
+import { optOutTokenHash } from '../roster-crypto';
 import { addEntry, addTerm, outbox, roster, type Admin } from './sponsor-privacy.test-support';
 
 export async function verifySponsorOptOutPrivacy(

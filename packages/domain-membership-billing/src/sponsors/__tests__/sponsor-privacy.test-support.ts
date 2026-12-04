@@ -1,7 +1,7 @@
 import {
   runtimeRole,
   type PaymentPortDatabase,
-} from '../../../database/test/exchange-rates.fixture';
+} from '../../../../database/test/exchange-rates.fixture';
 import {
   END,
   START,
@@ -9,7 +9,7 @@ import {
   row,
   uid,
   type Scope,
-} from '../../../database/test/sponsor-test-fixture';
+} from '../../../../database/test/sponsor-test-fixture';
 
 export type Admin = PaymentPortDatabase['admin'];
 
