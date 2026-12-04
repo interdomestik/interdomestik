@@ -60,8 +60,19 @@ function assertDatabaseTargets(env, databaseUrl) {
     refuse('database');
   }
   for (const key of databaseVariables) {
-    if (env[key] && databaseDestination(env[key]) !== database) refuse('database');
+    if (databaseDestination(env[key]) !== database) refuse('database');
   }
+  let runtime;
+  try {
+    runtime = runtimeUrl.resolveE2eRuntimeUrl(env.DATABASE_URL);
+  } catch {
+    refuse('database');
+  }
+  if (
+    env.E2E_DATABASE_URL !== env.DATABASE_URL ||
+    databaseVariables.slice(1).some(key => key !== 'E2E_DATABASE_URL' && env[key] !== runtime)
+  )
+    refuse('database runtime role');
 }
 
 function assertApplicationTargets(env, appOrigin) {

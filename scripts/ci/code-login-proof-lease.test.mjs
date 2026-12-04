@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { codeLoginProofLease } from './code-login-proof-lease.mjs';
+import { CODE_LOGIN_RUN_LABEL, codeLoginProofLease } from './code-login-proof-lease.mjs';
 import { withCodeLoginProofServices } from './code-login-proof-services.mjs';
 
 const postgres = 'a'.repeat(64);
@@ -151,10 +151,19 @@ test('pair provisions a labeled tmpfs database and Mailpit, then removes only it
   await assert.rejects(
     () =>
       withCodeLoginProofServices(
-        async child => {
+        async (child, lease) => {
+          assert.equal(lease.appPort, 4300);
+          assert.equal(lease.run, child.INTERDOMESTIK_CODE_LOGIN_PROOF_RUN);
+          assert.equal(child.PLAYWRIGHT, '1');
           assert.equal(child.IDENTITY_CODE_LOGIN, undefined);
           assert.equal(child.BETTER_AUTH_URL, 'http://127.0.0.1:4300');
           assert.equal(new URL(child.DATABASE_URL).port, '35432');
+          assert.equal(new URL(child.DATABASE_URL).username, 'postgres');
+          assert.equal(child.E2E_DATABASE_URL, child.DATABASE_URL);
+          assert.notEqual(child.DATABASE_URL_RLS, child.DATABASE_URL);
+          assert.equal(new URL(child.DATABASE_URL_RLS).username, 'interdomestik_e2e_runtime');
+          assert.equal(child.E2E_DATABASE_URL_RLS, child.DATABASE_URL_RLS);
+          assert.equal(child.E2E_SERVER_DATABASE_URL_RLS, child.DATABASE_URL_RLS);
           assert.equal(child.E2E_MAILPIT_API, 'http://127.0.0.1:38025');
           assert.ok(child.BETTER_AUTH_TRUSTED_ORIGINS.includes('http://ida.localhost:4300'));
           throw failure;
@@ -178,9 +187,48 @@ test('pair provisions a labeled tmpfs database and Mailpit, then removes only it
       ),
     failure
   );
-  assert.ok(calls[0].includes('--tmpfs'));
+  assert.ok(calls.find(args => args[0] === 'run').includes('--tmpfs'));
   assert.deepEqual(calls.slice(-2), [
     ['rm', '--force', mailpit],
     ['rm', '--force', postgres],
   ]);
+});
+
+test('recovers an exact labeled container after its launch times out before returning an ID', async () => {
+  const inspected = services();
+  const calls = [];
+  const signalListeners = Object.fromEntries(
+    ['SIGINT', 'SIGTERM', 'SIGHUP'].map(signal => [signal, process.listenerCount(signal)])
+  );
+  inspected[mailpit].Config.Labels[CODE_LOGIN_RUN_LABEL] = 'foreign';
+  await assert.rejects(
+    withCodeLoginProofServices(() => assert.fail('proof ran after launch failure'), {
+      appPort: async () => 4300,
+      proofRun: run,
+      makeInspector: () => id => inspected[id],
+      makeDocker: () => args => {
+        calls.push(args);
+        if (args[0] === 'run') {
+          for (const [signal, original] of Object.entries(signalListeners)) {
+            assert.equal(process.listenerCount(signal), original + 1);
+          }
+          throw new Error('synthetic launch timeout');
+        }
+        if (args[0] === 'ps') return `${postgres}\n${mailpit}\nuntrusted-output`;
+        return '';
+      },
+    }),
+    /launch timeout/u
+  );
+  assert.deepEqual(
+    calls.find(args => args[0] === 'ps'),
+    ['ps', '--all', '--quiet', '--no-trunc', '--filter', `label=${CODE_LOGIN_RUN_LABEL}=${run}`]
+  );
+  assert.deepEqual(
+    calls.filter(args => args[0] === 'rm'),
+    [['rm', '--force', postgres]]
+  );
+  for (const [signal, original] of Object.entries(signalListeners)) {
+    assert.equal(process.listenerCount(signal), original);
+  }
 });

@@ -120,10 +120,7 @@ export function installIdentityContractHooks() {
     useAuth();
   });
 
-  afterEach(async () => {
-    vi.unstubAllEnvs();
-    await cleanupContractRows();
-  });
+  afterEach(cleanupContractRows);
   afterAll(async () => {
     try {
       for (const key of touched) {

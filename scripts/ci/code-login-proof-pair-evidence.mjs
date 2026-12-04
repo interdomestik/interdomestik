@@ -39,7 +39,8 @@ function gitIdentity(root) {
   return { head: git('HEAD'), tree: git('HEAD^{tree}') };
 }
 
-function observedProof(directory, mode, head, openProjects) {
+function observedProof(directory, mode, expected) {
+  const { head, openProjects, runId, appPort } = expected;
   const proofPath = codeLoginProofPaths(directory);
   if (!proofPath || proofPath.mode !== mode) refuse();
   const proof = observeCodeLoginProofReport(readBytes(proofPath.file('report.json')), {
@@ -47,8 +48,20 @@ function observedProof(directory, mode, head, openProjects) {
     head,
     ...(mode === 'open-regression' && { projects: openProjects }),
   });
+  const binding = JSON.parse(readBytes(proofPath.file('binding.json'), 4096));
+  if (
+    !isDeepStrictEqual(binding, {
+      head,
+      mode,
+      runId,
+      port: appPort,
+      reportSha256: proof.reportSha256,
+    })
+  )
+    refuse();
   if (mode !== 'open-regression') {
     proof.servingProcess = JSON.parse(readBytes(proofPath.file('server.json'), 4096));
+    if (proof.servingProcess.runId !== runId || proof.servingProcess.port !== appPort) refuse();
   }
   return proof;
 }
@@ -59,6 +72,10 @@ export function verifyCodeLoginPair(evidence, expected) {
   if (
     !Array.isArray(directories) ||
     directories.length !== requiredModes.length ||
+    !isDeepStrictEqual(directories, expected.directories) ||
+    !Number.isSafeInteger(expected.appPort) ||
+    expected.appPort < 1 ||
+    expected.appPort > 65535 ||
     !Array.isArray(openProjects) ||
     !isDeepStrictEqual(openProjects, expected.openProjects) ||
     command !== expected.command ||
@@ -66,7 +83,7 @@ export function verifyCodeLoginPair(evidence, expected) {
   )
     refuse();
   const proofs = requiredModes.map((mode, i) =>
-    observedProof(directories[i], mode, head, openProjects)
+    observedProof(expected.directories[i], mode, expected)
   );
   return validateCodeLoginProofReceipt(receipt, {
     head,
@@ -86,6 +103,7 @@ export function verifierPairExpectations(root, runId) {
     gateInvocation: 'pr-verify',
     command: verifierCodeLoginCommand,
     parentRunId: runId,
+    runId,
     requiredModes: completeModes,
     requireS5Owner: true,
     openProjects: ['gate-ks-sq', 'gate-mk-mk'],
@@ -104,8 +122,40 @@ export function pendingCodeLoginVerifier(root) {
   return { directory, record, expected };
 }
 
+const reservationFile = (directory, runId) =>
+  path.join(directory, `code-login-reservation-${safeRun(runId)}.json`);
+
+export function reserveVerifierCodeLoginPair(
+  { directory, record, expected },
+  { lease, directories }
+) {
+  if (record.runId !== lease.run || directories.length !== expected.requiredModes.length) refuse();
+  const reservation = {
+    head: expected.head,
+    tree: expected.tree,
+    parentRunId: expected.parentRunId,
+    runId: expected.runId,
+    appPort: lease.appPort,
+    directories,
+  };
+  publishRecord(reservationFile(directory, record.runId), reservation);
+}
+
+function readReservation(directory, expected) {
+  const bytes = readBytes(reservationFile(directory, expected.parentRunId));
+  const receipt = JSON.parse(bytes);
+  for (const field of ['head', 'tree', 'parentRunId', 'runId']) {
+    if (receipt[field] !== expected[field]) refuse();
+  }
+  return {
+    bytes,
+    expected: { ...expected, appPort: receipt.appPort, directories: receipt.directories },
+  };
+}
+
 export function writeVerifierCodeLoginPair(evidence, { directory, record, expected }) {
-  const receipt = verifyCodeLoginPair(evidence, { ...expected, runId: evidence.receipt.runId });
+  const reservation = readReservation(directory, expected);
+  const receipt = verifyCodeLoginPair(evidence, reservation.expected);
   publishRecord(pairFile(directory, record.runId), { ...evidence, receipt });
 }
 
@@ -114,6 +164,7 @@ export function acceptVerifierCodeLoginPair(root, directory, record) {
   const evidence = JSON.parse(bytes);
   const expected = verifierPairExpectations(root, record.runId);
   if (expected.head !== record.head) refuse();
-  verifyCodeLoginPair(evidence, { ...expected, runId: evidence.receipt.runId });
-  return sha256Hex(bytes);
+  const reservation = readReservation(directory, expected);
+  verifyCodeLoginPair(evidence, reservation.expected);
+  return sha256Hex(JSON.stringify([sha256Hex(reservation.bytes), sha256Hex(bytes)]));
 }

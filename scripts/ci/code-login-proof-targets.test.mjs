@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolveE2eRuntimeUrl } from '../e2e-runtime-role.mjs';
 import { assertCodeLoginProofTargets } from './code-login-proof-targets.mjs';
 
 const lease = {
@@ -9,10 +10,13 @@ const lease = {
   smtpPort: 11025,
   mailpitOrigin: 'http://127.0.0.1:18025',
 };
+const runtime = resolveE2eRuntimeUrl(lease.databaseUrl);
 const env = {
   DATABASE_URL: lease.databaseUrl,
   E2E_DATABASE_URL: lease.databaseUrl,
-  DATABASE_URL_RLS: 'postgresql://runtime:synthetic@127.0.0.1:55431/interdomestik_test',
+  DATABASE_URL_RLS: runtime,
+  E2E_DATABASE_URL_RLS: runtime,
+  E2E_SERVER_DATABASE_URL_RLS: runtime,
   NEXT_PUBLIC_APP_URL: lease.appOrigin,
   BETTER_AUTH_URL: lease.appOrigin,
   E2E_SMTP_HOST: lease.smtpHost,
@@ -28,6 +32,9 @@ test('the configured children can use only the same exact disposable service end
     { E2E_DATABASE_URL: lease.databaseUrl.replace(':55431/', ':55432/') },
     { E2E_SERVER_DATABASE_URL_RLS: lease.databaseUrl.replace('/interdomestik_test', '/other') },
     { DATABASE_URL: lease.databaseUrl + '?host=external.example.test' },
+    { E2E_SERVER_DATABASE_URL_RLS: lease.databaseUrl },
+    { DATABASE_URL_RLS: undefined },
+    { E2E_DATABASE_URL_RLS: lease.databaseUrl },
     { PGHOSTADDR: '192.0.2.10' },
     { BETTER_AUTH_URL: 'http://127.0.0.1:4301' },
     { IDA_HOST: 'shared.example.test:4300' },

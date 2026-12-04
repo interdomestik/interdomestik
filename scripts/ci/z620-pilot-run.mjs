@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCodeLoginPair } from './code-login-proof-pair.mjs';
 import { Z620_EXECUTABLES } from './managed-executables.mjs';
-import { safeId } from './z620-runner-lib.mjs';
+import { safeId, writeJson } from './z620-runner-lib.mjs';
 import { evidenceDirectoryForRunId, prepareEvidenceSubdirectory } from './z620-resource-policy.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -101,7 +101,9 @@ try {
   fs.closeSync(serverLog);
   await waitForHealth();
   runPnpm(['-s', 'release:gate:p0:raw', '--baseUrl', baseUrl, '--outDir', reportDir]);
-  await runCodeLoginPair(['--closed-only'], { root });
+  const codeLoginProof = await runCodeLoginPair(['--closed-only'], { root });
+  writeJson(path.join(reportDir, 'code-login-proof.json'), codeLoginProof, { exclusive: true });
+  console.log(JSON.stringify({ codeLoginProof }));
 } catch (error) {
   const serverLog = fs.existsSync(serverLogPath) ? fs.readFileSync(serverLogPath, 'utf8') : '';
   if (serverLog) process.stderr.write(serverLog.slice(-20_000));

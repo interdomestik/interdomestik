@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
   contractAuth,
@@ -109,28 +109,68 @@ describe.runIf(process.env.REQUIRE_PILOT_IDENTITY_CONTRACT === '1')(
       expect(await challenges(unknown)).toHaveLength(0);
     });
 
-    it.each([
+    type DisabledOtpCase = {
+      title: string;
+      account: Parameters<typeof insertDoorAccount>[1] | null;
+      challenge?: 'expired' | 'used' | 'superseded' | 'one-attempt' | 'exhausted';
+      mode?: 'absent';
+    };
+    const verified = { verified: true };
+    const closedCases: DisabledOtpCase[] = [
       { title: 'unknown', account: null },
-      { title: 'verified pending', account: { verified: true } },
+      { title: 'verified pending', account: verified },
       { title: 'unverified pending', account: { verified: false } },
       { title: 'active', account: { pending: false, verified: true } },
       { title: 'foreign', account: { tenant: 'tenant_mk', verified: true } },
-    ])('keeps the disabled OTP path inert for $title', async ({ title, account }) => {
+      { title: 'expired challenge', account: verified, challenge: 'expired' },
+      { title: 'previously used challenge', account: verified, challenge: 'used' },
+      { title: 'superseded challenge', account: verified, challenge: 'superseded' },
+      { title: 'below the attempt limit', account: verified, challenge: 'one-attempt' },
+      { title: 'at the attempt limit', account: verified, challenge: 'exhausted' },
+      { title: 'absent setting', account: verified, mode: 'absent' },
+    ];
+    it.each(closedCases)('keeps the disabled OTP path inert for $title', async item => {
+      const { title, account, challenge, mode } = item;
       const email = uniqueEmail(`closed-code-${title.replaceAll(' ', '-')}`);
       const id = account ? await insertDoorAccount(email, account) : null;
       const fixture = contractAuth();
       const api = withCodeLoginApi(fixture.api);
       const body = { email, type: 'sign-in' } as const;
       await expect(api.createVerificationOTP({ body })).resolves.toEqual('123456');
+      const identifier = `sign-in-otp-${email}`;
       const snapshot = () => sqlClient`
         select md5(row_to_json(v)::text) as fingerprint
         from "verification" v
-        where identifier = ${`sign-in-otp-${email}`}
+        where identifier = ${identifier}
         order by id
       `;
+      const userSnapshot = () => sqlClient`
+        select md5(row_to_json(u)::text) as fingerprint from "user" u where id = ${id}
+      `;
+      const issued = await snapshot();
+      expect(issued).toHaveLength(1);
+      if (challenge === 'expired') {
+        await sqlClient`update "verification" set "expiresAt" = now() - interval '1 minute'
+          where identifier = ${identifier}`;
+      }
+      if (challenge === 'used') {
+        await sqlClient`delete from "verification" where identifier = ${identifier}`;
+      }
+      if (challenge === 'superseded') {
+        const replacement = createHash('sha256').update('654321').digest('base64url');
+        await sqlClient`update "verification" set value = ${`${replacement}:0`}
+          where identifier = ${identifier}`;
+      }
+      if (challenge === 'one-attempt' || challenge === 'exhausted') {
+        const attempts = challenge === 'one-attempt' ? '1' : '3';
+        await sqlClient`update "verification" set value = split_part(value, ':', 1) || ':' || ${attempts}
+          where identifier = ${identifier}`;
+      }
       const before = await snapshot();
+      if (challenge) expect(before).not.toEqual(issued);
       const identity = id ? await readDoorAccount(id) : null;
-      vi.stubEnv('IDENTITY_CODE_LOGIN', 'closed');
+      const userBefore = id ? await userSnapshot() : null;
+      vi.stubEnv('IDENTITY_CODE_LOGIN', mode === 'absent' ? undefined : 'closed');
 
       const issue = await POST(sendRequest(email));
       expect(issue.status).toBe(200);
@@ -162,10 +202,14 @@ describe.runIf(process.env.REQUIRE_PILOT_IDENTITY_CONTRACT === '1')(
       expect(await api.sendVerificationOTP({ body })).toEqual({ success: true });
       expect(await api.getVerificationOTP({ query: body })).toEqual({ otp: null });
 
-      expect(before).toHaveLength(1);
+      expect(before).toHaveLength(challenge === 'used' ? 0 : 1);
       expect(await snapshot()).toEqual(before);
-      if (id) expect(await readDoorAccount(id)).toEqual(identity);
-      else expect(await userCount(email)).toHaveLength(0);
+      if (id) {
+        expect(await readDoorAccount(id)).toEqual(identity);
+        expect(await userSnapshot()).toEqual(userBefore);
+      } else {
+        expect(await userCount(email)).toHaveLength(0);
+      }
       expect(wiring.after).toHaveLength(0);
       expect(wiring.sendSignInOtpEmail).not.toHaveBeenCalled();
     });
