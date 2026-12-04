@@ -236,6 +236,7 @@ test.describe('one-door admin evidence dependencies', () => {
 test('one door permits the pilot profile to its admin and hides it from the KS admin', async ({
   door,
 }, info) => {
+  // This isolation proof changes between the pilot and KS actors on the KS entry door.
   test.skip(!isKsGateProject(info.project.name), 'Third-tenant profile proof runs in gate-ks-sq');
   test.setTimeout(120_000);
 
