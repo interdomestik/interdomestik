@@ -27,7 +27,7 @@ const inputSchema = z.strictObject({
   }),
 });
 
-const acceptLegalDocumentsAction = defineAction({
+export const acceptLegalDocuments = defineAction({
   name: 'privacy.acceptLegalDocuments',
   basis: { kind: 'self' },
   subject: { type: 'self' },
@@ -59,7 +59,3 @@ const acceptLegalDocumentsAction = defineAction({
     return { accepted: true } as const;
   },
 });
-
-export async function acceptLegalDocuments(...args: Parameters<typeof acceptLegalDocumentsAction>) {
-  return acceptLegalDocumentsAction(...args);
-}

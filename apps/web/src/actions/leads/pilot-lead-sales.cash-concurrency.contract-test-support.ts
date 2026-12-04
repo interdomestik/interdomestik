@@ -6,13 +6,13 @@ import {
   cleanupPilotSalesTenants,
   type openPilotSalesContract,
   seedPilotSalesTenant,
-} from '../pilot-sales.contract-test-support';
+} from '../__tests__/pilot-sales.contract-test-support';
 import {
   paymentAttemptState,
   seedLead,
   seedPaymentAttempt,
   useSession,
-} from './pilot-lead-sales.test-support';
+} from './__tests__/pilot-lead-sales.test-support';
 
 type AdminDb = Awaited<ReturnType<typeof openPilotSalesContract>>['dbAdmin'];
 

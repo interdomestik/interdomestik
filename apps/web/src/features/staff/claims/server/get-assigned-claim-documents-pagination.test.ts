@@ -1,4 +1,4 @@
-import { authority, hoisted, staff } from './get-assigned-claim-documents.test-support';
+import { authority, hoisted, staff } from './__tests__/get-assigned-claim-documents.test-support';
 import { describe, expect, it } from 'vitest';
 import {
   getAssignedStaffClaimDocuments,

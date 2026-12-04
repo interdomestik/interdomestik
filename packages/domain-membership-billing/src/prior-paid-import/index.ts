@@ -7,6 +7,7 @@ import {
   type PriorPaidImportFieldCode,
   type PriorPaidImportRow,
 } from './fields';
+import { priorPaidSpellingCandidateLines } from './spelling-candidates';
 
 export type { PriorPaidImportRow } from './fields';
 
@@ -28,6 +29,20 @@ export type PriorPaidImportResult =
   | { readonly kind: 'parsed'; readonly rows: readonly PriorPaidImportRow[] }
   | { readonly kind: 'file-refused'; readonly refusal: PriorPaidImportFileRefusal }
   | { readonly kind: 'rows-refused'; readonly refusals: readonly PriorPaidImportRowRefusal[] };
+
+export type PriorPaidImportPreviewResult =
+  PriorPaidImportResult | { readonly kind: 'review-required'; readonly lines: readonly number[] };
+
+/** Reviews only this file. A spelling candidate requires human review, never identity merging. */
+export function previewPriorPaidImportCsv(
+  bytes: Uint8Array,
+  asOfEpochMs: number
+): PriorPaidImportPreviewResult {
+  const parsed = parsePriorPaidImportCsv(bytes, asOfEpochMs);
+  if (parsed.kind !== 'parsed') return parsed;
+  const lines = priorPaidSpellingCandidateLines(parsed.rows);
+  return lines.length ? { kind: 'review-required', lines } : parsed;
+}
 
 type CheckedRow = {
   line: number;
