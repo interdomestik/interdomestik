@@ -1,12 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { restricted, withLockedBook } from '../../../../database/test/exchange-rates.fixture';
+import { restricted, withLockedBook } from '../../../../../database/test/exchange-rates.fixture';
 import { expect, it } from 'vitest';
 
-import {
-  holdingChange,
-  race,
-} from '../__tests__/individual-sales/individual-sale-offer-races.test-support';
-import { refused, success } from '../__tests__/individual-sales/individual-sales.test-support';
+import { holdingChange, race } from './individual-sale-offer-races.test-support';
+import { refused, success } from './individual-sales.test-support';
 import { ageCandidate, insertEvidence, type AgeFixture } from './rate-age.test-support';
 
 function insertInconclusive(

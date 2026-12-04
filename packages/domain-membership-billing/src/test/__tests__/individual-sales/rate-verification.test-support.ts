@@ -7,14 +7,11 @@ import {
   provisionRateWindow,
   restricted,
   runSequentially,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { expect, it } from 'vitest';
 
-import { toMkdMinor } from '../../port/money';
-import {
-  directSaleRow,
-  insertDirectSale,
-} from '../__tests__/individual-sales/individual-sale-direct.test-support';
+import { toMkdMinor } from '../../../port/money';
+import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
 import {
   ageCandidate,
   ageViolation,
@@ -28,7 +25,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from '../__tests__/individual-sales/individual-sales.test-support';
+} from './individual-sales.test-support';
 import { registerVerificationConcurrencyCases } from './rate-verification-concurrency.test-support';
 
 const currentViolation = {

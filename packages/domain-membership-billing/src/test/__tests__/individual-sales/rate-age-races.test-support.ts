@@ -2,27 +2,15 @@ import {
   restricted,
   signal,
   waitForLockWaiters,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as poll } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 
-import {
-  directSaleRow,
-  insertDirectSale,
-} from '../__tests__/individual-sales/individual-sale-direct.test-support';
-import {
-  holdingChange,
-  race,
-  saleScope,
-} from '../__tests__/individual-sales/individual-sale-offer-races.test-support';
-import {
-  absent,
-  completed,
-  refused,
-  success,
-} from '../__tests__/individual-sales/individual-sales.test-support';
+import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
+import { holdingChange, race, saleScope } from './individual-sale-offer-races.test-support';
+import { absent, completed, refused, success } from './individual-sales.test-support';
 import {
   ageCandidate,
   ageViolation,
@@ -40,7 +28,7 @@ export function registerRateAgeRaceCases(fixture: AgeFixture) {
       const fresh = { ...input, operationKey: randomUUID() };
       const begin = f.checkInput();
       const checkId = randomUUID();
-      const { recordSaleInTx } = await import('../../payment-port-compose');
+      const { recordSaleInTx } = await import('../../../payment-port-compose');
       const description = 'Independent write after the committed check starts';
       const { second } = await race(
         f,
@@ -132,7 +120,7 @@ export function registerRateAgeRaceCases(fixture: AgeFixture) {
       success(await f.verify(evidence));
       const lateCheck = f.checkInput();
       const row = await directSaleRow(f, input, { deriveDueOn: true });
-      const { recordSaleInTx } = await import('../../payment-port-compose');
+      const { recordSaleInTx } = await import('../../../payment-port-compose');
       const result = await race(
         f,
         hold =>
@@ -185,7 +173,7 @@ export function registerRateAgeRaceCases(fixture: AgeFixture) {
       buyerLocked.resolve();
       await releaseBuyer.promise;
     });
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     let sale: Promise<void> | undefined;
     let verifier: ReturnType<typeof f.verify> | undefined;
     try {

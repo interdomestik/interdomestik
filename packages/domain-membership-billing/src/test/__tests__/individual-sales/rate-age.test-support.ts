@@ -1,18 +1,18 @@
-import { restricted } from '../../../../database/test/exchange-rates.fixture';
+import { restricted } from '../../../../../database/test/exchange-rates.fixture';
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as poll } from 'node:timers/promises';
 import { expect, it, vi } from 'vitest';
 
-import { toMkdMinor } from '../../port/money';
-import type { SaleInput } from '../../port/sale-input';
+import { toMkdMinor } from '../../../port/money';
+import type { SaleInput } from '../../../port/sale-input';
 import {
   directSaleRow,
   insertDirectSale,
   tryInsertDirectSale,
-} from '../__tests__/individual-sales/individual-sale-direct.test-support';
-import { saleScope } from '../__tests__/individual-sales/individual-sale-offer-races.test-support';
+} from './individual-sale-direct.test-support';
+import { saleScope } from './individual-sale-offer-races.test-support';
 import {
   absent,
   accepted,
@@ -20,7 +20,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from '../__tests__/individual-sales/individual-sales.test-support';
+} from './individual-sales.test-support';
 
 type VerificationInput = ReturnType<SaleFixture['verificationInput']>;
 export type AgeFixture = (maxAgeSeconds?: number | null) => Promise<SaleFixture>;
@@ -172,7 +172,7 @@ export function registerRateAgeCases(fixture: AgeFixture) {
     const { input, evidence } = await ageCandidate(f);
     success(await f.verify(evidence));
     const deadline = await databaseDeadline(f, evidence);
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     const description = 'Composed caller commits independently';
     let checkedInsert = false;
     await saleScope(f, f.owner, async tx => {
