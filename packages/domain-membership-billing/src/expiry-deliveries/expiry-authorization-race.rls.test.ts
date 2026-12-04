@@ -5,9 +5,9 @@ import {
   recipientScratchMissing,
   tenantA,
 } from '../../../database/test/wp11-verified-recipient-rls.fixture';
-import { recipientId, withExpiryFixture } from './__tests__/expiry-deliveries.fixture';
+import { recipientId, withExpiryFixture } from './__tests__/expiry.test-support';
 
-vi.mock(import('./delivery-queries'), () => import('./__tests__/expiry-deliveries.fixture'));
+vi.mock(import('./delivery-queries'), () => import('./__tests__/expiry.test-support'));
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'commits one authorization when two workers race the same live lease',
