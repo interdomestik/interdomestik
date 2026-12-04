@@ -55,6 +55,7 @@ test('required audit enforces CHK-09 with the trusted base scanner and exact PR 
   assert.match(enforce.run, /screen-contract-check\.mjs --enforcing --repo/u);
   assert.match(enforce.run, /--base "\$BASE_SHA" --head "\$MERGE_SHA"/u);
   assert.match(enforce.run, /\.checks\["CHK-09"\].*\.mode\.head == "fail"/u);
+  assert.match(enforce.run, /\.checks\["A11Y"\].*\.mode\.head == "fail"/u);
 });
 
 test('advisory workflow: non-draft pull requests and pushes to main, read-only, no secrets or remote cache', () => {

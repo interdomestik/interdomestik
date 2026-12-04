@@ -62,6 +62,8 @@ runs:
           and .base == $base and .head == $head and .errors == []
           and (.checks["CHK-09"] | .enforcing == true and .retired != true and .mode.head == "fail"
             and .files > 0 and (.digest | test("^[0-9a-f]{64}$")))
+          and (.checks["A11Y"] | .enforcing == true and .retired != true and .mode.head == "fail"
+            and .files > 0 and (.digest | test("^[0-9a-f]{64}$")))
         ' "$report" > /dev/null
         mv "$proof_dir" "$(mktemp -d "$RUNNER_TEMP/screen-contract-checkouts.XXXXXX")/"
     - name: Restore the exact audit candidate checkout

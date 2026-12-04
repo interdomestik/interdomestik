@@ -863,7 +863,7 @@
       ]
     },
     "A11Y": {
-      "mode": "report",
+      "mode": "fail",
       "unit": "JSX of screen files",
       "predicate": "eslint-plugin-jsx-a11y 6.10.2 recommended as installed, minus the exclusion pinned in lint.mjs (label-has-associated-control), with the UI component map, and screen-contract/labelled-control",
       "coverageMin": {
@@ -889,8 +889,6 @@
         "A11Y|apps/web/src/components/agent/agent-claims-filters.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/agent/agent-users-filters.tsx|jsx-a11y/no-autofocus|Input",
         "A11Y|apps/web/src/components/agent/member-note-dialog.tsx|screen-contract/labelled-control|Textarea",
-        "A11Y|apps/web/src/components/agent/referral-link-card.tsx|screen-contract/labelled-control|Input",
-        "A11Y|apps/web/src/components/dashboard/claims/claims-filters.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|jsx-a11y/no-autofocus|Input",
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/member/referral-card.tsx|screen-contract/labelled-control|Input",
