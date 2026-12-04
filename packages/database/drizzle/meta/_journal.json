@@ -841,6 +841,13 @@
       "when": 1796149587783,
       "tag": "0119_wp07_dormant_membership_periods",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796328459101,
+      "tag": "0120_wp07_prior_paid_list_revisions",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
+import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
 const inventory = readFileSync(new URL('../runtime-grants.md', import.meta.url), 'utf8');
 const [relations, sensitive, routines] = inventory.split(/^## .*$/mu);
+
+export const dormantMembershipRelations = [
+  ...dormantWp09Tables,
+  'membership_periods',
+  'membership_prior_paid_list_revisions',
+];
 
 export const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 export type RuntimePrivilege = (typeof privileges)[number];

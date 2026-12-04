@@ -12,7 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SUITES = Object.freeze({
   'test/disposable-target.test.ts': 12,
   'test/journal-schema-parity.test.ts': 10,
-  'test/journal-schema-parity-registry.test.ts': 4,
+  'test/journal-schema-parity-registry.test.ts': 6,
   'test/scratch-database-redaction.test.ts': 1,
 });
 
