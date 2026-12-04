@@ -46,9 +46,9 @@ describe('first-file prior-paid import preview', () => {
   });
 
   it.each([
-    [{ firstName: 'Different' }],
-    [{ lastName: 'Different' }],
-    [{ firstName: 'synthetic' }],
+    [{ firstName: 'Different', email: 'nme@example.test' }],
+    [{ lastName: 'Different', email: 'nme@example.test' }],
+    [{ firstName: 'synthetic', email: 'nme@example.test' }],
     [{ email: 'nme@other.test' }],
     [{ email: 'xyz@example.test' }],
     [{ email: 'name+tag@example.test' }],
