@@ -1,7 +1,13 @@
 import { types } from 'node:util';
 
 import { skopjeDate } from '../port/calendar';
-import { CSV_WIDTH, physicalRecords, PRIOR_PAID_CSV_HEADER, readCsvRecord } from './csv';
+import {
+  CSV_WIDTH,
+  MAX_DATA_RECORDS,
+  physicalRecords,
+  PRIOR_PAID_CSV_HEADER,
+  readCsvRecord,
+} from './csv';
 import {
   checkImportFields,
   type PriorPaidImportFieldCode,
@@ -11,7 +17,6 @@ import {
 export type { PriorPaidImportRow } from './fields';
 
 const MAX_FILE_BYTES = (3 * 1024 * 1024) / 2;
-const MAX_DATA_RECORDS = 2_000;
 const MAX_DATA_CELLS = MAX_DATA_RECORDS * CSV_WIDTH;
 
 export type PriorPaidImportRowCode = PriorPaidImportFieldCode | 'EMAIL_DUPLICATE_IN_SHEET';
@@ -114,3 +119,10 @@ export function parsePriorPaidImportCsv(
   }
   return parseDataRecords(records, today);
 }
+
+export {
+  assessPriorPaidReplay,
+  type PreparedPriorPaidReplay,
+  type PriorPaidReplayDecision,
+  type PriorPaidReplayLookup,
+} from './replay-assessment';
