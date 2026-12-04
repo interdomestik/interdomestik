@@ -207,6 +207,28 @@ test('Terser transition rejects the former lock and retains the identical worksp
   );
 });
 
+test('Glob 14.0.7 transition rejects the former lock and retains the identical workspace', t => {
+  const [workspace, lock] = pair;
+  const before = readPair('57287fc3b114c2c4a679592b4dc65beba84caf2e');
+  assert.deepEqual(before.get(workspace), current.get(workspace));
+  assert.equal(
+    createHash('sha256').update(before.get(lock)).digest('hex'),
+    '316e12d4f363d82c159798343278a64c121702df88de5cbd2dca121bf0f17175'
+  );
+  assert.notDeepEqual(before.get(lock), current.get(lock));
+
+  for (const contents of [before, new Map([...current, [lock, before.get(lock)]])]) {
+    assert.throws(() => verifyCurrentResolverSnapshot(fixture(t, contents), ADOPTION), {
+      message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+    });
+  }
+  const unchangedWorkspace = fixture(t, new Map([...current, [workspace, before.get(workspace)]]));
+  assert.equal(
+    verifyCurrentResolverSnapshot(unchangedWorkspace, ADOPTION).get(lock),
+    current.get(lock).toString()
+  );
+});
+
 test('missing, symlinked, non-file and case-ambiguous metadata fail closed', t => {
   for (const file of pair) {
     for (const mode of ['missing', 'symlink', 'directory', 'alias']) {
