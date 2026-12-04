@@ -2,12 +2,14 @@ import { accessSync, constants } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
-import { codeLoginProofDirectory } from './playwright-proof-paths';
+import { codeLoginProofPaths } from '../../scripts/ci/code-login-proof-paths.mjs';
 
-function checkProofGateState(directory: string, fastGates: string | undefined) {
+type ProofPaths = NonNullable<ReturnType<typeof codeLoginProofPaths>>;
+
+function checkProofGateState(proof: ProofPaths, fastGates: string | undefined) {
   if (fastGates !== '1') return;
   for (const tenant of ['ks', 'mk']) {
-    const state = path.join(directory, 'state', `${tenant}.json`);
+    const state = proof.file('state', `${tenant}.json`);
     try {
       accessSync(state, constants.R_OK);
     } catch {
@@ -33,7 +35,7 @@ function readCanonicalConfig() {
 
 function projectWithProofState(
   project: NonNullable<PlaywrightTestConfig['projects']>[number],
-  directory: string
+  proof: ProofPaths
 ) {
   const state = project.use?.storageState;
   if (typeof state !== 'string') return project;
@@ -47,41 +49,47 @@ function projectWithProofState(
     !relative.startsWith(`..${path.sep}`) &&
     !path.isAbsolute(relative);
   let proofState: string | undefined;
-  if (isContained(relativeState)) proofState = path.join(directory, 'state', relativeState);
-  else if (isContained(relativeAuth)) proofState = path.join(directory, 'auth', relativeAuth);
+  if (isContained(relativeState))
+    proofState = proof.file('state', ...relativeState.split(path.sep));
+  else if (isContained(relativeAuth))
+    proofState = proof.file('auth', ...relativeAuth.split(path.sep));
   if (!proofState) throw new Error(`Unsupported storageState in proof project ${project.name}.`);
   return { ...project, use: { ...project.use, storageState: proofState } };
 }
 
-const directory = codeLoginProofDirectory();
+const proof = codeLoginProofPaths();
+if (!proof) throw new Error('An isolated code-login proof invocation is required.');
 const mode = process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_MODE;
 const setup = process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_SETUP === '1';
-const report = path.join(directory ?? '', 'report.json');
+const report = proof.file('report.json');
 const suppliedReport = mode
   ? process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT
   : process.env.INTERDOMESTIK_CODE_LOGIN_OPEN_REPORT;
-if (!directory || (setup ? mode || suppliedReport : suppliedReport !== report)) {
+if (setup ? mode || suppliedReport : suppliedReport !== report) {
   throw new Error('An isolated code-login proof invocation is required.');
 }
-if (mode && mode !== 'closed' && mode !== 'absent')
+if (mode && ((mode !== 'closed' && mode !== 'absent') || mode !== proof.mode))
   throw new Error('A closed code-login proof mode is required.');
+if (!setup && !mode && proof.mode !== 'open-regression')
+  throw new Error('An open code-login proof mode is required.');
 if (mode === 'closed') process.env.IDENTITY_CODE_LOGIN = 'closed';
 if (mode === 'absent') delete process.env.IDENTITY_CODE_LOGIN;
 
 const fastGates = process.env.PW_FAST_GATES;
-checkProofGateState(directory, fastGates);
+checkProofGateState(proof, fastGates);
 const base = readCanonicalConfig();
 if (process.env.PW_EXTERNAL_SERVER === '1' || !base.webServer || Array.isArray(base.webServer)) {
   throw new Error('The code-login proof requires its own serving process.');
 }
-const projects = base.projects?.map(project => projectWithProofState(project, directory));
-const setupDirectory = path.join(directory, 'setup');
-const outputDir = path.join(setup ? setupDirectory : directory, 'artifacts');
+const projects = base.projects?.map(project => projectWithProofState(project, proof));
+const outputDir = setup
+  ? proof.subdirectory('setup', 'artifacts')
+  : proof.subdirectory('artifacts');
 const proofReporters: PlaywrightTestConfig['reporter'] = setup
   ? [
       ['list'],
-      ['junit', { outputFile: path.join(setupDirectory, 'junit.xml') }],
-      ['json', { outputFile: path.join(setupDirectory, 'report.json') }],
+      ['junit', { outputFile: proof.file('setup', 'junit.xml') }],
+      ['json', { outputFile: proof.file('setup', 'report.json') }],
     ]
   : [...(Array.isArray(base.reporter) ? base.reporter : []), ['json', { outputFile: report }]];
 

@@ -24,7 +24,7 @@ test('only proof commands select the alternate config and use isolated state', (
   assert.doesNotMatch(canonical, /INTERDOMESTIK_CODE_LOGIN/u);
   assert.match(runner, /proofDirectory \? \[proofConfigArg\] : \[\]/u);
   assert.match(proof, /invocation\.needsStateSetup \? \[\.\.\.commandArgs, proofConfigArg\]/u);
-  assert.match(config, /checkProofGateState\(directory, fastGates\)/u);
+  assert.match(config, /checkProofGateState\(proof, fastGates\)/u);
   assert.match(config, /projectWithProofState/u);
   assert.match(config, /reporter: proofReporters/u);
 });

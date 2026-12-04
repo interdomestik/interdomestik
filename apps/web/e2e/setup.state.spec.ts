@@ -8,12 +8,8 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test as authTest, expect } from './fixtures/auth.fixture';
 import { getAuthStateScopeFromTestInfo } from './fixtures/auth-state-scope';
-import { codeLoginProofDirectory } from '../playwright-proof-paths';
+import { codeLoginProofPaths } from '../../../scripts/ci/code-login-proof-paths.mjs';
 
-const proofDirectory = codeLoginProofDirectory();
-const stateDir = proofDirectory
-  ? path.join(proofDirectory, 'state')
-  : path.resolve(__dirname, '..', '.playwright', 'state');
 const COOKIE_CONSENT_STORAGE_KEY = 'interdomestik_cookie_consent_v1';
 const COOKIE_CONSENT_COOKIE_NAME = 'cookie_consent';
 
@@ -32,13 +28,17 @@ async function persistCookieConsent(page: Page) {
 
 authTest.describe('E2E Setup', () => {
   authTest('save auth storage state', async ({ page, saveState }, testInfo) => {
+    const proof = codeLoginProofPaths();
+    const stateDir =
+      proof?.subdirectory('state') ?? path.resolve(__dirname, '..', '.playwright', 'state');
     // Ensure directory exists
     if (!fs.existsSync(stateDir)) {
       fs.mkdirSync(stateDir, { recursive: true });
     }
 
     // 1. Derive tenant/session state scope from explicit project context.
-    const outFile = path.join(stateDir, `${getAuthStateScopeFromTestInfo(testInfo)}.json`);
+    const filename = `${getAuthStateScopeFromTestInfo(testInfo)}.json`;
+    const outFile = proof?.file('state', filename) ?? path.join(stateDir, filename);
 
     console.log(`[Setup] Generating state -> ${outFile}`);
 
@@ -55,7 +55,7 @@ authTest.describe('E2E Setup', () => {
 
     // Verify file exists
     expect(fs.existsSync(outFile)).toBeTruthy();
-    expect(path.basename(outFile)).toBe(`${getAuthStateScopeFromTestInfo(testInfo)}.json`);
+    expect(path.basename(outFile)).toBe(filename);
     console.log(`[Setup] Successfully saved state to ${outFile}`);
   });
 });

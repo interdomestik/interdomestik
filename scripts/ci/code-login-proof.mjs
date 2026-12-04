@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { proofConfigArg } from './code-login-proof-config.mjs';
 import { codeLoginProofLease, localProofContainerInspector } from './code-login-proof-lease.mjs';
 import { parseCodeLoginProofInvocation } from './code-login-proof-invocation.mjs';
+import { codeLoginProofPaths, createCodeLoginProofRoot } from './code-login-proof-paths.mjs';
 import { validateCodeLoginProofReceipt } from './code-login-proof-receipt.mjs';
 import { observeCodeLoginProofReport } from './code-login-proof-report.mjs';
 import { assertCodeLoginProofTargets } from './code-login-proof-targets.mjs';
@@ -119,20 +119,21 @@ async function runProofMode(
 ) {
   const modeDirectory = path.join(directory, mode);
   mkdirSync(modeDirectory, { mode: 0o700 });
-  const report = path.join(modeDirectory, 'report.json');
+  const paths = codeLoginProofPaths(modeDirectory);
+  const report = paths.file('report.json');
   const stepEnv = { ...childEnv, [PROOF_DIRECTORY]: modeDirectory };
   const gate = { invocation, run, root, stepEnv, report, assertFree, port };
   const open = mode === 'open-regression';
   if (open) await runOpenProofGate(gate);
   else await runClosedProofGate(mode, gate);
 
-  const proof = observeCodeLoginProofReport(readBytes(report), {
+  const proof = observeCodeLoginProofReport(readBytes(paths.file('report.json')), {
     head,
     mode,
     projects: invocation.projects,
   });
   if (!open)
-    proof.servingProcess = servingProcess(path.join(modeDirectory, 'server.json'), {
+    proof.servingProcess = servingProcess(paths.file('server.json'), {
       head,
       mode,
       port,
@@ -170,7 +171,7 @@ export async function runCodeLoginProof(
 
   const childEnv = proofChildEnvironment(env, port);
   await assertFree(port);
-  const directory = mkdtempSync(path.join(tmpdir(), 'interdomestik-code-login-'));
+  const directory = createCodeLoginProofRoot();
   const context = {
     directory,
     childEnv,

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { proofConfigArg } from './ci/code-login-proof-config.mjs';
+import { codeLoginProofPaths } from './ci/code-login-proof-paths.mjs';
 import { ensureLocalTestHosts } from './ci/ensure-local-test-hosts.mjs';
 import { playwrightReportArgs } from './ci/playwright-lane-evidence.mjs';
 import { runDetachedCommand } from './ci/run-detached-command.mjs';
@@ -39,7 +40,7 @@ function loadSecret() {
     return assertSecret(readSecret(), secretPath);
   }
 }
-const proofDirectory = process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_DIRECTORY;
+const proofDirectory = codeLoginProofPaths()?.directory;
 const reportArgs = proofDirectory
   ? playwrightReportArgs(process.env.PW_EVIDENCE_LANE ?? 'default')
   : playwrightReportArgs(process.env.PW_EVIDENCE_LANE);

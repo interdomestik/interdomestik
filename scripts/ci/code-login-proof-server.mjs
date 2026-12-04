@@ -4,6 +4,7 @@ import { accessSync, constants, realpathSync, statSync, writeFileSync } from 'no
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertCodeLoginProofEnvironment } from './code-login-proof-environment.mjs';
+import { codeLoginProofPaths } from './code-login-proof-paths.mjs';
 
 export function prepareCodeLoginProofServer({ mode, checkout, server, head, env = process.env }) {
   if (mode !== 'closed' && mode !== 'absent') {
@@ -65,12 +66,13 @@ export function recordReadyCodeLoginProof(file, attestation) {
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const [mode, server, ...extra] = process.argv.slice(2);
-  const report = process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT;
+  const proof = codeLoginProofPaths();
   if (
     !server ||
     extra.length ||
-    !report ||
-    !path.isAbsolute(report) ||
+    !proof ||
+    proof.mode !== mode ||
+    process.env.INTERDOMESTIK_CODE_LOGIN_PROOF_REPORT !== proof.file('report.json') ||
     process.env.PW_EXTERNAL_SERVER === '1' ||
     process.env.PW_REUSE_SERVER !== '0' ||
     !['127.0.0.1', 'localhost', '::1'].includes(process.env.HOSTNAME)
@@ -84,6 +86,6 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     encoding: 'utf8',
   }).trim();
   const { entry, attestation } = prepareCodeLoginProofServer({ mode, checkout, server, head });
-  recordReadyCodeLoginProof(path.join(path.dirname(report), 'server.json'), attestation);
+  recordReadyCodeLoginProof(proof.file('server.json'), attestation);
   await import(pathToFileURL(entry).href);
 }
