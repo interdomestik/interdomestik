@@ -51,8 +51,23 @@ runs:
       shell: bash
       run: |
         if [[ "$AUDIT_CONTRACTS_ENABLED" == 'true' && "$AUDIT_MATRIX_RESULT" == 'success' ]]; then
-          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
-            node scripts/ci/hosted-audit-contracts.mjs verify
+          for attempt in 1 2 3; do
+            if pages=$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"); then
+              if printf '%s' "$pages" | node scripts/ci/hosted-audit-contracts.mjs verify; then
+                exit 0
+              else
+                verify_status=$?
+              fi
+              if [[ "$verify_status" != '75' ]]; then
+                exit "$verify_status"
+              fi
+            fi
+            if [[ "$attempt" == '3' ]]; then
+              echo "::error::Could not obtain valid hosted audit job pages from GitHub. Rerun the audit job."
+              exit 1
+            fi
+            sleep "$attempt"
+          done
         else
           node scripts/ci/hosted-audit-contracts.mjs verify
         fi
