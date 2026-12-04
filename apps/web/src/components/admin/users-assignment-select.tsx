@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@interdomestik/ui/components/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@interdomestik/ui';
 import { useState } from 'react';
 
 export const COMPANY_OWNED_VALUE = 'company-owned';
