@@ -6,7 +6,10 @@ import { getAgentMembersList } from '@interdomestik/domain-agent';
 import { getUsersCore } from '@interdomestik/domain-users/admin/get-users';
 import { ROLES } from '@interdomestik/shared-auth';
 import { expect } from 'vitest';
-import type { OfficeActorFactory, OfficeTenant } from './branch-dashboard-rls.office-fixture';
+import type {
+  OfficeActorFactory,
+  OfficeTenant,
+} from './__tests__/branch-dashboard-rls.office-fixture';
 
 export async function assertOfficeAdminMemberReads(
   officeActor: OfficeActorFactory,

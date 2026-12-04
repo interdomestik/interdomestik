@@ -5,7 +5,7 @@ import {
 } from '../../../database/test/exchange-rates.fixture';
 import { insert, row, seedSponsorScope, uid } from '../../../database/test/sponsor-test-fixture';
 import type { SponsorMailDeps } from './mail-sender';
-import { verifySponsorOptOutPrivacy } from './sponsor-opt-out-privacy.test-support';
+import { verifySponsorOptOutPrivacy } from './__tests__/sponsor-opt-out-privacy.test-support';
 import {
   addDelivery,
   addEntry,
@@ -13,7 +13,7 @@ import {
   grantSponsorProofAccess,
   outbox,
   roster,
-} from './sponsor-privacy.test-support';
+} from './__tests__/sponsor-privacy.test-support';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'serializes opt-out consumption and protects held mail and roster evidence under RLS',
