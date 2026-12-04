@@ -1,7 +1,7 @@
 'use client';
 
 import type { ClaimSlaPhase } from '@/features/claims/policy';
-import type { ClaimStatus } from '@interdomestik/database/constants';
+import type { ClaimStatus } from '@/lib/api/claims';
 import {
   Avatar,
   AvatarFallback,

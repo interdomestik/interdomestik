@@ -2,8 +2,12 @@ import { sql } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import { recordSaleInputSchema } from '../../port/sale-input';
-import { saleScope } from './individual-sale-offer-races.test-support';
-import { accepted, absent, type SaleFixture } from './individual-sales.test-support';
+import { saleScope } from '../__tests__/individual-sales/individual-sale-offer-races.test-support';
+import {
+  accepted,
+  absent,
+  type SaleFixture,
+} from '../__tests__/individual-sales/individual-sales.test-support';
 
 export function registerClaimErrorCases(fixture: () => Promise<SaleFixture>) {
   it('rolls back the operation-key CHECK refusal and commits independent caller work', async () => {

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 
 import type { PeriodBinding, PeriodEvidence } from './types';
-import { at, tenantA } from './eligibility.fixture';
+import { at, tenantA } from './__tests__/eligibility.fixture';
 
 export function binding(kind: PeriodBinding['kind'], id: string = kind): PeriodBinding {
   const scope = {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ctx, hoisted, row } from './verify-attempt.test-support';
+import { ctx, hoisted, row } from './__tests__/verify-attempt.test-support';
 import { verifyCashAttemptCore } from './verify-attempt';
 
 describe('verifyCashAttemptCore notice', () => {

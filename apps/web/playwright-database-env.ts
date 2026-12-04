@@ -1,4 +1,4 @@
-import { resolveManagedServerUrl } from './src/lib/playwright-runtime-url';
+import { resolveManagedServerUrl } from './e2e/utils/playwright-runtime-url';
 
 /**
  * Assembles the database environment for the Playwright run and returns the shell prefix that
