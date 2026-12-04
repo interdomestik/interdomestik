@@ -27,9 +27,11 @@ export function unitNextNavigationMock() {
 
 export function routingMock() {
   return {
-    Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
-      <a {...props} />
-    ),
+    Link: ({
+      children,
+      prefetch: _prefetch,
+      ...props
+    }: ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
     usePathname: () => '/member/claims',
     useRouter: () => ({ push: navigation.push }),
   };

@@ -17,6 +17,15 @@ import {
   baselineOf,
 } from './fixtures/screen-contract-check/cli-test-fixtures.mjs';
 
+function chk09Repository(t, files = {}) {
+  const root = repo(t, {
+    ...INPUTS,
+    ...files,
+    [BASELINE]: baselineOf({}, { mode: { 'CHK-09': 'fail' } }),
+  });
+  return { root, base: git(root, 'rev-parse', 'HEAD') };
+}
+
 for (const [label, text] of [
   ['missing', null],
   ['empty', ''],
@@ -30,7 +39,49 @@ for (const [label, text] of [
     assert.equal(code, 2);
     assert.equal(report.status, 'error');
   });
+
+  test(`enforcing CHK-09 refuses a ${label} head baseline`, t => {
+    const { root, base } = chk09Repository(t);
+    const head = commit(root, { [BASELINE]: text });
+    const { code, report } = scan(t, root, ['--enforcing', '--base', base, '--head', head]);
+    assert.equal(code, 2);
+    assert.equal(report.invocation, 'enforcing');
+    assert.equal(report.status, 'error');
+    assert.ok(report.errors.length > 0);
+  });
 }
+
+test('enforcing CHK-09 accepts shared formatting and refuses new hand-formatted dates and amounts', t => {
+  const { root, base } = chk09Repository(t, {
+    [`${W}/lib/utils/date.ts`]: 'export const formatPilotDate = String;\n',
+    [`${W}/lib/utils/number.ts`]: 'export const formatNumber = String;\n',
+  });
+  const file = `${W}/app/new-formatting/page.tsx`;
+  const clean = commit(root, {
+    [file]: [
+      "import { formatPilotDate } from '@/lib/utils/date';",
+      "import { formatNumber } from '@/lib/utils/number';",
+      'export default function Page({ date, amount }) { return <p>{formatPilotDate(date)}{formatNumber(amount)}</p>; }',
+    ].join('\n'),
+  });
+  const args = ['--enforcing', '--base', base, '--head'];
+  const accepted = scan(t, root, [...args, clean]);
+  assert.equal(accepted.code, 0);
+  assert.deepEqual(Object.keys(accepted.report.checks), ['CHK-09']);
+  assert.deepEqual(accepted.report.checks['CHK-09'].new, []);
+
+  const defective = commit(root, {
+    [file]:
+      'export default function Page({ date, amount }) { return <p>{date.toLocaleDateString()}{amount.toFixed(2)}</p>; }\n',
+  });
+  const refused = scan(t, root, [...args, defective]);
+  assert.equal(refused.code, 1);
+  assert.equal(refused.report.checks['CHK-09'].enforcing, true);
+  assert.deepEqual(refused.report.checks['CHK-09'].new.sort(), [
+    `CHK-09|${file}|toFixed`,
+    `CHK-09|${file}|toLocaleDateString`,
+  ]);
+});
 
 test('CLI negative input: a missing check, empty items without exhausted, base scanner without baseline', t => {
   const { root, base } = adopted(t);
