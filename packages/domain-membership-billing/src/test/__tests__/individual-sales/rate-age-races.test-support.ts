@@ -11,12 +11,7 @@ import { expect, it } from 'vitest';
 import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
 import { holdingChange, race, saleScope } from './individual-sale-offer-races.test-support';
 import { absent, completed, refused, success } from './individual-sales.test-support';
-import {
-  ageCandidate,
-  ageViolation,
-  insertEvidence,
-  type AgeFixture,
-} from './rate-age.test-support';
+import { ageCandidate, ageViolation, insertEvidence, type AgeFixture } from './rate-age.fixture';
 
 export function registerRateAgeRaceCases(fixture: AgeFixture) {
   for (const composed of [false, true]) {

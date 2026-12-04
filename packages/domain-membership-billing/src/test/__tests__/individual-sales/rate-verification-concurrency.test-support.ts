@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 
 import { holdingChange, race } from './individual-sale-offer-races.test-support';
 import { refused, success } from './individual-sales.test-support';
-import { ageCandidate, insertEvidence, type AgeFixture } from './rate-age.test-support';
+import { ageCandidate, insertEvidence, type AgeFixture } from './rate-age.fixture';
 
 function insertInconclusive(
   tx: Parameters<typeof insertEvidence>[1],

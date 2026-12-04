@@ -11,10 +11,7 @@ import {
   installCalendarClock,
   probeSaleAge,
 } from '../test/__tests__/individual-sales/rate-age-clock.test-support';
-import {
-  ageCandidate,
-  ageViolation,
-} from '../test/__tests__/individual-sales/rate-age.test-support';
+import { ageCandidate, ageViolation } from '../test/__tests__/individual-sales/rate-age.fixture';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'accepts the exact deadline and refuses one PostgreSQL microsecond later on the deployed age function',

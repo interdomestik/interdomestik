@@ -22,7 +22,7 @@ import { registerInvariantCases } from '../test/__tests__/individual-sales/indiv
 import { registerOfferCases } from '../test/__tests__/individual-sales/individual-sale-offers.test-support';
 import { registerRaceCases } from '../test/__tests__/individual-sales/individual-sale-races.test-support';
 import { registerScopeCases } from '../test/__tests__/individual-sales/individual-sale-scope.test-support';
-import { registerRateAgeCases } from '../test/__tests__/individual-sales/rate-age.test-support';
+import { registerRateAgeCases } from '../test/__tests__/individual-sales/rate-age.fixture';
 import { registerRateAgeRaceCases } from '../test/__tests__/individual-sales/rate-age-races.test-support';
 import { registerLimitReleaseCases } from '../test/__tests__/individual-sales/rate-limit-release.test-support';
 import { registerVerificationCases } from '../test/__tests__/individual-sales/rate-verification.test-support';

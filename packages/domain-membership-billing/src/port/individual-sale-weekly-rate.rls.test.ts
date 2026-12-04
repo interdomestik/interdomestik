@@ -26,10 +26,7 @@ import {
   installCalendarClock,
   probeSaleAge,
 } from '../test/__tests__/individual-sales/rate-age-clock.test-support';
-import {
-  ageViolation,
-  assertClosed,
-} from '../test/__tests__/individual-sales/rate-age.test-support';
+import { ageViolation, assertClosed } from '../test/__tests__/individual-sales/rate-age.fixture';
 import type { SaleInput } from './sale-input';
 
 async function allPathsClosed(f: SaleFixture, input: SaleInput) {

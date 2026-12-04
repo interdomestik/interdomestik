@@ -21,7 +21,7 @@ import {
   success,
   type SaleFixture,
 } from './individual-sales.test-support';
-import { ageCandidate, assertClosed, type AgeFixture } from './rate-age.test-support';
+import { ageCandidate, assertClosed, type AgeFixture } from './rate-age.fixture';
 
 const receiptAction = 'release.exchange_rate_verification_limit.set';
 

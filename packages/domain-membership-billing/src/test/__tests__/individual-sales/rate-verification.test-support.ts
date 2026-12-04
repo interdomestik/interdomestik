@@ -18,7 +18,7 @@ import {
   assertClosed,
   insertEvidence,
   type AgeFixture,
-} from './rate-age.test-support';
+} from './rate-age.fixture';
 import {
   absent,
   completed,
