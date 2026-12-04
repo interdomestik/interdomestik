@@ -83,5 +83,26 @@ test.describe('Agent Members List', () => {
     );
     await expect(shell.getByTestId('agent-member-detail-ready')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(E2E_USERS[foreign].name);
+
+    await test.step('foreign tenant and role selections cannot open the member profile', async () => {
+      const foreignMember = E2E_USERS[foreign];
+      const foreignPath = routes.agentMemberDetail(foreignId, info);
+      const query = new URLSearchParams({ tenantId: foreignMember.tenantId, role: 'admin' });
+      await gotoApp(page, `${foreignPath}?${query}`, info, { marker: 'not-found-page' });
+      await expect(page).toHaveURL(
+        url =>
+          url.pathname === foreignPath &&
+          url.searchParams.get('tenantId') === foreignMember.tenantId &&
+          url.searchParams.get('role') === 'admin'
+      );
+      const boundary = page.getByTestId('not-found-page').filter({ visible: true });
+      await expect(boundary).toBeVisible();
+      await expect(boundary).toHaveAttribute('data-not-found-scope', 'locale-not-found');
+      await expect(shell.getByTestId('agent-member-detail-ready')).toHaveCount(0);
+      const body = page.locator('body');
+      await expect(body).not.toContainText(foreignMember.name);
+      await expect(body).not.toContainText(foreignMember.email);
+      await expect(body).not.toContainText(foreignId);
+    });
   });
 });
