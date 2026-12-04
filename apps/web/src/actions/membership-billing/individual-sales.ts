@@ -21,12 +21,9 @@ function saleFailure(code: string) {
   return actionFailure(code);
 }
 
-const administrator = { kind: 'role', roles: [ROLES.tenant_admin] } as const;
-const seller = { kind: 'role', roles: [ROLES.agent, ROLES.staff, ROLES.tenant_admin] } as const;
-
 export const publishPlanVersion = defineAction({
   name: 'membershipBilling.publishPlanVersion',
-  basis: administrator,
+  basis: { kind: 'role', roles: [ROLES.tenant_admin] },
   input: publishPlanVersionInputSchema,
   subject: { type: 'none' },
   async handler(input, { authority, session }) {
@@ -37,7 +34,7 @@ export const publishPlanVersion = defineAction({
 
 export const withdrawPlanVersion = defineAction({
   name: 'membershipBilling.withdrawPlanVersion',
-  basis: administrator,
+  basis: { kind: 'role', roles: [ROLES.tenant_admin] },
   input: withdrawPlanVersionInputSchema,
   subject: { type: 'none' },
   async handler(input, { authority, session }) {
@@ -48,7 +45,7 @@ export const withdrawPlanVersion = defineAction({
 
 export const getSaleOffer = defineAction({
   name: 'membershipBilling.getSaleOffer',
-  basis: seller,
+  basis: { kind: 'role', roles: [ROLES.agent, ROLES.staff, ROLES.tenant_admin] },
   input: getSaleOfferInputSchema,
   subject: { type: 'none' },
   async handler(input, { authority, session }) {
@@ -59,7 +56,7 @@ export const getSaleOffer = defineAction({
 
 export const recordSale = defineAction({
   name: 'membershipBilling.recordSale',
-  basis: seller,
+  basis: { kind: 'role', roles: [ROLES.agent, ROLES.staff, ROLES.tenant_admin] },
   input: recordSaleInputSchema,
   subject: { type: 'none' },
   async handler(input, { authority, session }) {
