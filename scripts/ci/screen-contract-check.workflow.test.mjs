@@ -9,9 +9,54 @@ import { byCodeUnit } from './server-mutation/ast.mjs';
 import { REPO_ROOT } from './fixtures/screen-contract-check/harness.mjs';
 
 const WORKFLOW = '.github/workflows/screen-contract-report.yml';
+const AUDIT = '.github/actions/ci-audit-verdict/action.yml';
 const read = relative => fs.readFileSync(path.join(REPO_ROOT, relative), 'utf8');
 const workflow = () => yaml.load(read(WORKFLOW));
 const stepsOf = () => workflow().jobs['screen-contract-report'].steps;
+
+test('required audit enforces CHK-09 with the trusted base scanner and exact PR merge data', () => {
+  const ci = yaml.load(read('.github/workflows/ci.yml'));
+  assert.equal(ci.jobs.audit.steps.at(-1).uses, './.github/actions/ci-audit-verdict');
+  const [base, reserve, merge, node, pnpm, enforce, restore, candidateSetup] = yaml.load(
+    read(AUDIT)
+  ).runs.steps;
+  const prToMain =
+    "github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'";
+  for (const step of [base, reserve, merge, node, pnpm, enforce, restore])
+    assert.equal(step.if, prToMain);
+  assert.match(reserve.run, /test ! -e .*test ! -L /u);
+  assert.match(base.uses, /^actions\/checkout@[0-9a-f]{40}$/u);
+  assert.equal(merge.uses, base.uses);
+  assert.equal(base.with.ref, '${{ github.event.pull_request.base.sha }}');
+  assert.equal(base.with.path, undefined);
+  assert.equal(merge.with.ref, '${{ github.sha }}');
+  assert.equal(merge.with.path, '.screen-contract-proof/merge');
+  assert.equal(restore.uses, base.uses);
+  assert.equal(restore.with.path, undefined);
+  assert.equal(restore.with.ref, '${{ env.AUDIT_CHECKOUT_SHA }}');
+  for (const step of [base, merge, restore]) {
+    assert.equal(step.with['persist-credentials'], false);
+    assert.equal(step.with['fetch-depth'], 0);
+  }
+  assert.match(node.uses, /^actions\/setup-node@[0-9a-f]{40}$/u);
+  assert.equal(node.with['node-version-file'], '.nvmrc');
+  assert.equal(node.with['package-manager-cache'], false);
+  assert.match(pnpm.uses, /^pnpm\/action-setup@[0-9a-f]{40}$/u);
+  assert.equal(pnpm.with.dest, '${{ runner.temp }}/screen-contract-pnpm');
+  assert.equal(pnpm.with.package_json_file, 'package.json');
+  assert.equal(pnpm.with.run_install, false);
+  assert.equal(candidateSetup.uses, './.github/actions/setup');
+  assert.equal(enforce['continue-on-error'], undefined);
+  assert.match(enforce.run, /rev-list --parents -1 HEAD/u);
+  assert.match(enforce.run, /\$MERGE_SHA \$BASE_SHA \$HEAD_SHA/u);
+  assert.match(enforce.run, /env -i PATH=/u);
+  assert.match(enforce.run, /cd "\$GITHUB_WORKSPACE"\n\s*test.*rev-parse HEAD/u);
+  assert.match(enforce.run, /pnpm install --frozen-lockfile --ignore-scripts/u);
+  assert.match(enforce.run, /screen-contract-check\.mjs --enforcing --repo/u);
+  assert.match(enforce.run, /--base "\$BASE_SHA" --head "\$MERGE_SHA"/u);
+  assert.match(enforce.run, /\.checks\["CHK-09"\].*\.mode\.head == "fail"/u);
+  assert.match(enforce.run, /\.checks\["A11Y"\].*\.mode\.head == "fail"/u);
+});
 
 test('advisory workflow: non-draft pull requests and pushes to main, read-only, no secrets or remote cache', () => {
   const source = read(WORKFLOW);
@@ -100,8 +145,23 @@ test('advisory workflow: trusted base checkout, head fetched as data, scanner on
   assert.match(record.run, /GITHUB_STEP_SUMMARY/u);
 });
 
-test('ci.yml neither runs the scanner nor is read by it', () => {
+test('CI dispatches the scanner through audit, and the scanner does not read workflow code', () => {
   assert.doesNotMatch(read('.github/workflows/ci.yml'), /screen-contract/u);
+  const jobs = yaml.load(read('.github/workflows/ci.yml')).jobs;
+  const auditJobs = Object.entries(jobs).filter(([, job]) =>
+    job.steps?.some(step => step.uses === './.github/actions/ci-audit-verdict')
+  );
+  assert.deepEqual(
+    auditJobs.map(([name]) => name),
+    ['audit']
+  );
+  const scanSteps = yaml
+    .load(read(AUDIT))
+    .runs.steps.filter(step => step.run?.includes('screen-contract-check.mjs'));
+  assert.deepEqual(
+    scanSteps.map(step => step.id),
+    ['screen_contract']
+  );
   const sources = [
     'scripts/ci/screen-contract-check.mjs',
     ...fs

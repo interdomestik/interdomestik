@@ -24,6 +24,9 @@ type Message = 'saved' | 'failed' | 'conflict';
 export function PilotSwitchControl({ pilotSwitches }: Readonly<PilotSwitchControlProps>) {
   const t = useTranslations('admin.settings_page.pilot');
   const id = useId();
+  const switchId = `${id}-switch`;
+  const reasonId = `${id}-reason`;
+  const approvalId = `${id}-approval`;
   const [switches, setSwitches] = useState(pilotSwitches);
   const [selected, setSelected] = useState(pilotSwitches?.[0]?.key);
   const [message, setMessage] = useState<Message>();
@@ -77,9 +80,9 @@ export function PilotSwitchControl({ pilotSwitches }: Readonly<PilotSwitchContro
         {current && switches ? (
           <>
             <div className="grid gap-2">
-              <Label htmlFor={`${id}-switch`}>{t('switch')}</Label>
+              <Label htmlFor={switchId}>{t('switch')}</Label>
               <select
-                id={`${id}-switch`}
+                id={switchId}
                 className="border-input bg-background w-full rounded-md border p-2"
                 value={current.key}
                 disabled={isPending || message === 'conflict'}
@@ -102,24 +105,13 @@ export function PilotSwitchControl({ pilotSwitches }: Readonly<PilotSwitchContro
             <form key={current.key} onSubmit={submit} aria-busy={isPending}>
               <fieldset disabled={isPending || message === 'conflict'} className="space-y-4">
                 <div className="grid gap-2">
-                  <Label htmlFor={`${id}-reason`}>{t('reason')}</Label>
-                  <Input
-                    id={`${id}-reason`}
-                    name="reason"
-                    minLength={10}
-                    maxLength={500}
-                    required
-                  />
+                  <Label htmlFor={reasonId}>{t('reason')}</Label>
+                  <Input id={reasonId} name="reason" minLength={10} maxLength={500} required />
                 </div>
                 {current.state === 'closed' && (
                   <div className="grid gap-2">
-                    <Label htmlFor={`${id}-approval`}>{t('approval')}</Label>
-                    <Input
-                      id={`${id}-approval`}
-                      name="approvalReference"
-                      maxLength={200}
-                      required
-                    />
+                    <Label htmlFor={approvalId}>{t('approval')}</Label>
+                    <Input id={approvalId} name="approvalReference" maxLength={200} required />
                   </div>
                 )}
                 <Button type="submit">

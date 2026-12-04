@@ -773,7 +773,7 @@
       ]
     },
     "CHK-09": {
-      "mode": "report",
+      "mode": "fail",
       "unit": "call and new expressions of screen files",
       "predicate": "toLocale*String; toFixed/toPrecision in a rendering or translation position; Intl DateTimeFormat/NumberFormat/RelativeTimeFormat/DurationFormat; date-fns format*/intlFormat*/lightFormat* except formatISO*/formatRFC*; next-intl dateTime/dateTimeRange/relativeTime/number",
       "coverageMin": {
@@ -784,15 +784,11 @@
         "CHK-09|apps/web/src/app/[locale]/(agent)/agent/claims/page.tsx|toLocaleDateString",
         "CHK-09|apps/web/src/app/[locale]/(agent)/agent/crm/page.tsx|Intl.DateTimeFormat",
         "CHK-09|apps/web/src/app/[locale]/(agent)/agent/crm/page.tsx|next-intl.number",
-        "CHK-09|apps/web/src/app/[locale]/(agent)/agent/crm/page.tsx|next-intl.number",
-        "CHK-09|apps/web/src/app/[locale]/(agent)/agent/crm/page.tsx|next-intl.number",
         "CHK-09|apps/web/src/app/[locale]/(app)/member/help/_advisory-banner.tsx|next-intl.dateTime",
         "CHK-09|apps/web/src/app/[locale]/(app)/member/help/_public-response-banner.tsx|next-intl.dateTime",
         "CHK-09|apps/web/src/app/[locale]/(app)/member/help/_public-response-banner.tsx|next-intl.dateTime",
         "CHK-09|apps/web/src/app/[locale]/(app)/member/membership/card/membership-card.tsx|toLocaleDateString",
         "CHK-09|apps/web/src/app/[locale]/(app)/member/membership/card/membership-card.tsx|toLocaleDateString",
-        "CHK-09|apps/web/src/app/[locale]/(staff)/staff/crm/page.tsx|next-intl.number",
-        "CHK-09|apps/web/src/app/[locale]/(staff)/staff/crm/page.tsx|next-intl.number",
         "CHK-09|apps/web/src/app/[locale]/(staff)/staff/support-handoffs/_core.entry.tsx|toLocaleDateString",
         "CHK-09|apps/web/src/app/[locale]/(staff)/staff/support-handoffs/support-handoff-detail-parts.tsx|toLocaleString",
         "CHK-09|apps/web/src/app/[locale]/admin/analytics/_components/AnalyticsDashboard.tsx|Intl.NumberFormat",
@@ -825,8 +821,6 @@
         "CHK-09|apps/web/src/components/crm/charts/pipeline-amount-chart.tsx|Intl.NumberFormat",
         "CHK-09|apps/web/src/components/crm/charts/stage-velocity-chart.tsx|Intl.NumberFormat",
         "CHK-09|apps/web/src/components/dashboard/member-dashboard-view/active-case-summary.tsx|Intl.DateTimeFormat",
-        "CHK-09|apps/web/src/components/dashboard/member-portal-runtime.tsx|toLocaleDateString",
-        "CHK-09|apps/web/src/components/dashboard/member-portal-runtime.tsx|toLocaleDateString",
         "CHK-09|apps/web/src/components/member/referral-card.tsx|Intl.NumberFormat",
         "CHK-09|apps/web/src/components/shared/claim-messenger.tsx|toLocaleString",
         "CHK-09|apps/web/src/components/staff/claim-action-panel/format-helpers.ts|Intl.DateTimeFormat",
@@ -869,7 +863,7 @@
       ]
     },
     "A11Y": {
-      "mode": "report",
+      "mode": "fail",
       "unit": "JSX of screen files",
       "predicate": "eslint-plugin-jsx-a11y 6.10.2 recommended as installed, minus the exclusion pinned in lint.mjs (label-has-associated-control), with the UI component map, and screen-contract/labelled-control",
       "coverageMin": {
@@ -895,8 +889,6 @@
         "A11Y|apps/web/src/components/agent/agent-claims-filters.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/agent/agent-users-filters.tsx|jsx-a11y/no-autofocus|Input",
         "A11Y|apps/web/src/components/agent/member-note-dialog.tsx|screen-contract/labelled-control|Textarea",
-        "A11Y|apps/web/src/components/agent/referral-link-card.tsx|screen-contract/labelled-control|Input",
-        "A11Y|apps/web/src/components/dashboard/claims/claims-filters.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|jsx-a11y/no-autofocus|Input",
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/member/referral-card.tsx|screen-contract/labelled-control|Input",
