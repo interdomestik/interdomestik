@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
-import { contractAuth, send, uniqueEmail } from './better-auth-email-otp.contract-test-support';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  contractAuth,
+  send,
+  sqlClient,
+  uniqueEmail,
+} from './better-auth-email-otp.contract-test-support';
+import { withCodeLoginApi } from './code-login-api';
 import {
   activateCurrentProof,
   activateReplacementProof,
@@ -18,6 +24,7 @@ import {
 import { POST } from '@/app/api/auth/[...all]/route';
 import {
   challenges,
+  doorRequest,
   insertDoorAccount,
   pilotAuth,
   readDoorAccount,
@@ -100,6 +107,67 @@ describe.runIf(process.env.REQUIRE_PILOT_IDENTITY_CONTRACT === '1')(
       expect(wiring.after).toHaveLength(0);
       expect(wiring.sendSignInOtpEmail).not.toHaveBeenCalled();
       expect(await challenges(unknown)).toHaveLength(0);
+    });
+
+    it.each([
+      { title: 'unknown', account: null },
+      { title: 'verified pending', account: { verified: true } },
+      { title: 'unverified pending', account: { verified: false } },
+      { title: 'active', account: { pending: false, verified: true } },
+      { title: 'foreign', account: { tenant: 'tenant_mk', verified: true } },
+    ])('keeps the disabled OTP path inert for $title', async ({ title, account }) => {
+      const email = uniqueEmail(`closed-code-${title.replaceAll(' ', '-')}`);
+      const id = account ? await insertDoorAccount(email, account) : null;
+      const fixture = contractAuth();
+      const api = withCodeLoginApi(fixture.api);
+      const body = { email, type: 'sign-in' } as const;
+      await expect(api.createVerificationOTP({ body })).resolves.toEqual('123456');
+      const snapshot = () => sqlClient`
+        select md5(row_to_json(v)::text) as fingerprint
+        from "verification" v
+        where identifier = ${`sign-in-otp-${email}`}
+        order by id
+      `;
+      const before = await snapshot();
+      const identity = id ? await readDoorAccount(id) : null;
+      vi.stubEnv('IDENTITY_CODE_LOGIN', 'closed');
+
+      const issue = await POST(sendRequest(email));
+      expect(issue.status).toBe(200);
+      expect(await issue.json()).toEqual({ success: true });
+      expect(issue.headers.get('set-cookie')).toBeNull();
+      const verify = await POST(verifyRequest(email));
+      expect(verify.status).toBe(400);
+      expect(await verify.json()).toEqual({ code: 'INVALID_OTP', message: 'Invalid OTP' });
+      expect(verify.headers.get('set-cookie')).toBeNull();
+      expect(wiring.handler).not.toHaveBeenCalled();
+
+      const rejected = await Promise.allSettled([
+        api.createVerificationOTP({ body }),
+        api.checkVerificationOTP({ body: { ...body, otp: '123456' } }),
+        api.signInEmailOTP({ body: { email, otp: '123456' } }),
+        api.checkVerificationOTP({ body: { ...body, otp: '999999' } }),
+      ]);
+      for (const result of rejected) {
+        expect(result).toMatchObject({
+          status: 'rejected',
+          reason: { body: { code: 'INVALID_OTP', message: 'Invalid OTP' } },
+        });
+      }
+      const check = await pilotAuth().handler(
+        doorRequest('email-otp/check-verification-otp', { ...body, otp: '123456' })
+      );
+      expect(check.status).toBe(400);
+      expect(await check.json()).toEqual({ code: 'INVALID_OTP', message: 'Invalid OTP' });
+      expect(await api.sendVerificationOTP({ body })).toEqual({ success: true });
+      expect(await api.getVerificationOTP({ query: body })).toEqual({ otp: null });
+
+      expect(before).toHaveLength(1);
+      expect(await snapshot()).toEqual(before);
+      if (id) expect(await readDoorAccount(id)).toEqual(identity);
+      else expect(await userCount(email)).toHaveLength(0);
+      expect(wiring.after).toHaveLength(0);
+      expect(wiring.sendSignInOtpEmail).not.toHaveBeenCalled();
     });
 
     it('invalidates sign-in codes for both mailboxes when an account replaces its email', async () => {

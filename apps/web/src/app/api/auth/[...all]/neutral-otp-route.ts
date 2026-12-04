@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { recordValue } from '@/lib/auth/authority-fields';
+import { codeLoginEnabled } from '@/lib/auth/code-login-admission';
 import { lookupNeutralOtpAccountByEmail } from '@/lib/auth/tenant-lookup';
 import { enforceOtpRateLimits } from '@/lib/rate-limit-otp';
 import { isPublicIntakeOpenForTenant } from '@/lib/tenant/public-intake-admission';
@@ -90,6 +91,7 @@ export async function handleNeutralOtpPost(args: {
     dimensions: ['identity'],
   });
   if (limited) return limited;
+  if (!codeLoginEnabled()) return refuseNeutralOtpAccount(kind);
 
   const account = await lookupNeutralOtpAccountByEmail(email);
   if (!account) {

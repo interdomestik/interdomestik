@@ -87,6 +87,7 @@ function setupProofState(run, root, env) {
 
 async function runOpenProofGate({ invocation, run, root, stepEnv, report, assertFree, port }) {
   if (invocation.needsStateSetup) {
+    await run('bash', ['scripts/m4-gatekeeper.sh'], { cwd: root, env: stepEnv });
     await setupProofState(run, root, stepEnv);
     await assertFree(port);
   }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   after: vi.fn(),
@@ -41,11 +41,29 @@ function plugin(): OtpPluginConfig {
 }
 
 describe('IDA-UI03a0b2 deferred OTP provider', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   beforeEach(() => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
     vi.clearAllMocks();
     vi.stubEnv('OTP_CONTENT_FREE_LOGGING', '1');
     mocks.callbacks.length = 0;
     mocks.send.mockResolvedValue({ success: true });
+  });
+
+  it('never schedules closed delivery and rechecks before sending already scheduled mail', async () => {
+    const config = plugin();
+    const input = { email: 'synthetic@example.invalid', otp: '123456', type: 'sign-in' };
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'closed');
+    await config.sendVerificationOTP(input);
+    expect(mocks.after).not.toHaveBeenCalled();
+
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
+    await config.sendVerificationOTP(input);
+    expect(mocks.after).toHaveBeenCalledOnce();
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'closed');
+    await mocks.callbacks[0]?.();
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('C17 configures the frozen verifier and registers delivery without awaiting it', async () => {

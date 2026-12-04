@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCodeLoginPair } from './code-login-proof-pair.mjs';
 import { Z620_EXECUTABLES } from './managed-executables.mjs';
 import { safeId } from './z620-runner-lib.mjs';
 import { evidenceDirectoryForRunId, prepareEvidenceSubdirectory } from './z620-resource-policy.mjs';
@@ -28,6 +29,7 @@ const runEnv = {
   PLAYWRIGHT: '1',
   INTERDOMESTIK_LOCAL_E2E: '1',
   IDENTITY_PUBLIC_SIGN_UP: 'open',
+  IDENTITY_CODE_LOGIN: 'closed',
   DEFAULT_PUBLIC_TENANT_ID: process.env.DEFAULT_PUBLIC_TENANT_ID || 'tenant_ks',
 };
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'interdomestik-pilot-'));
@@ -99,6 +101,7 @@ try {
   fs.closeSync(serverLog);
   await waitForHealth();
   runPnpm(['-s', 'release:gate:p0:raw', '--baseUrl', baseUrl, '--outDir', reportDir]);
+  await runCodeLoginPair(['--closed-only'], { root });
 } catch (error) {
   const serverLog = fs.existsSync(serverLogPath) ? fs.readFileSync(serverLogPath, 'utf8') : '';
   if (serverLog) process.stderr.write(serverLog.slice(-20_000));

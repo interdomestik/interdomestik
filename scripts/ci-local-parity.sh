@@ -419,14 +419,14 @@ run_pr_e2e_gate() {
   install_playwright_chromium
   load_e2e_credentials
   run_strict_e2e_guards
-  run pnpm e2e:gate:pr
+  run node scripts/ci/code-login-proof-pair.mjs -- pnpm e2e:gate:pr
 }
 
 run_merge_e2e_gate() {
   install_playwright_chromium
   load_e2e_credentials
   run_strict_e2e_guards
-  run pnpm e2e:gate
+  run node scripts/ci/code-login-proof-pair.mjs -- pnpm e2e:gate
 }
 
 run_pilot_gate_p0() {

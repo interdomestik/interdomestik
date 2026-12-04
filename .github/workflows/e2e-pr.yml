@@ -120,6 +120,7 @@ jobs:
         if: matrix.kind == 'gate'
         env:
           E2E_LANE: ${{ matrix.script_lane }}
+          IDENTITY_CODE_LOGIN: open
           E2E_DATABASE_URL: ${{ env.DATABASE_URL }}
           E2E_DATABASE_URL_RLS: ${{ env.DATABASE_URL }}
           E2E_MAILPIT_API: http://127.0.0.1:8025
@@ -128,7 +129,7 @@ jobs:
           E2E_SMTP_PORT: '1025'
           OTP_RATE_LIMIT_HMAC_SECRET: ${{ secrets.OTP_RATE_LIMIT_HMAC_SECRET || 'test-otp-rate-secret-for-ci-only-not-production' }}
           PW_EVIDENCE_LANE: pr-gate
-        run: node scripts/run-e2e-lane.mjs "$E2E_LANE"
+        run: node scripts/ci/code-login-proof-pair.mjs -- node scripts/run-e2e-lane.mjs "$E2E_LANE"
       - name: Run PR Smoke E2E
         if: matrix.kind == 'smoke'
         env:

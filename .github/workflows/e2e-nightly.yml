@@ -95,7 +95,9 @@ jobs:
       # Gate is fast and tells you immediately if infra drifted.
       - name: E2E Gate (KS+MK)
         if: matrix.shardIndex == 1
-        run: pnpm --filter @interdomestik/web run e2e:gate
+        env:
+          IDENTITY_CODE_LOGIN: open
+        run: node scripts/ci/code-login-proof-pair.mjs -- pnpm --filter @interdomestik/web run e2e:gate
 
       # Core subscription lifecycle (Phase 4B), then (same step, serial) the golden flows that change
       # cash data together with the exact branch cash counts (PC04) they could disturb.

@@ -1,6 +1,7 @@
 import { compare, hash } from 'bcryptjs';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { after } from 'next/server';
+import { codeLoginEnabled } from './code-login-admission';
 import { resetCompletionPlugin } from './reset-completion';
 import { getGitHubSocialProvider } from './social-providers';
 
@@ -23,9 +24,11 @@ function scheduleSignInOtpDelivery(
   localeHeader: string | null | undefined
 ): void {
   after(async () => {
+    if (!codeLoginEnabled()) return;
     try {
       const { normalizeSignInOtpLocale, sendSignInOtpEmail } = await import('../email');
       const locale = normalizeSignInOtpLocale(localeHeader);
+      if (!codeLoginEnabled()) return;
       const result = await sendSignInOtpEmail(email, otp, locale);
       logOtpDelivery(result.success ? 'success' : 'failure');
     } catch {
@@ -74,7 +77,7 @@ export function buildAuthProviders(env: AuthProviderEnv = process.env as AuthPro
     plugins: [
       emailOTP({
         sendVerificationOTP: async ({ email, otp, type }, context) => {
-          if (type !== 'sign-in') {
+          if (type !== 'sign-in' || !codeLoginEnabled()) {
             return;
           }
 

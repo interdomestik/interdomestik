@@ -48,6 +48,7 @@ function otp(): OtpConfig {
 
 describe('email module import boundary', () => {
   beforeEach(() => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
     vi.resetModules();
     vi.clearAllMocks();
     mocks.callbacks.length = 0;

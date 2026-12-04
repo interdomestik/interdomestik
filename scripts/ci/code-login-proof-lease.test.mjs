@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { codeLoginProofLease } from './code-login-proof-lease.mjs';
+import { withCodeLoginProofServices } from './code-login-proof-services.mjs';
 
 const postgres = 'a'.repeat(64);
 const mailpit = 'b'.repeat(64);
@@ -139,4 +140,47 @@ test('gate recheck refuses overridden Docker endpoints without exposing their va
   assert.equal(result.status, 1, result.error?.message);
   assert.equal(result.stdout, '');
   assert.equal(result.stderr, '[Gatekeeper] Disposable proof services could not be verified.\n');
+});
+
+test('pair provisions a labeled tmpfs database and Mailpit, then removes only its owned IDs', async () => {
+  const bindings = { '5432/tcp': '35432', '1025/tcp': '31025', '8025/tcp': '38025' };
+  const inspected = services();
+  const calls = [];
+  const launched = [postgres, mailpit];
+  const failure = new Error('synthetic proof failure');
+  await assert.rejects(
+    () =>
+      withCodeLoginProofServices(
+        async child => {
+          assert.equal(child.IDENTITY_CODE_LOGIN, undefined);
+          assert.equal(child.BETTER_AUTH_URL, 'http://127.0.0.1:4300');
+          assert.equal(new URL(child.DATABASE_URL).port, '35432');
+          assert.equal(child.E2E_MAILPIT_API, 'http://127.0.0.1:38025');
+          assert.ok(child.BETTER_AUTH_TRUSTED_ORIGINS.includes('http://ida.localhost:4300'));
+          throw failure;
+        },
+        {
+          env: { IDENTITY_CODE_LOGIN: 'unexpected' },
+          appPort: async () => 4300,
+          makeDocker: () => args => {
+            calls.push(args);
+            if (args[0] === 'run') {
+              const id = launched.shift();
+              const label = args[args.indexOf('--label') + 1].split('=')[1];
+              inspected[id].Config.Labels['org.interdomestik.code-login-proof.run'] = label;
+              return id;
+            }
+            if (args[0] === 'port') return `127.0.0.1:${bindings[args[2]]}`;
+            return '';
+          },
+          makeInspector: () => id => inspected[id],
+        }
+      ),
+    failure
+  );
+  assert.ok(calls[0].includes('--tmpfs'));
+  assert.deepEqual(calls.slice(-2), [
+    ['rm', '--force', mailpit],
+    ['rm', '--force', postgres],
+  ]);
 });

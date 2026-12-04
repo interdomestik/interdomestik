@@ -113,13 +113,17 @@ export function installIdentityContractHooks() {
   });
 
   beforeEach(async () => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
     vi.clearAllMocks();
     wiring.after.length = 0;
     await setSwitch('public_intake', false);
     useAuth();
   });
 
-  afterEach(cleanupContractRows);
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await cleanupContractRows();
+  });
   afterAll(async () => {
     try {
       for (const key of touched) {

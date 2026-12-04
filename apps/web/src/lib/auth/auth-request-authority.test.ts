@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AUTHORITY_FIELDS, AUTHORITY_INTENT_KEY } from './authority-fields';
 import { applyAuthRequestAuthority } from './auth-request-authority';
@@ -16,6 +16,33 @@ async function rejection(body: object) {
 }
 
 describe('Better Auth request authority boundary', () => {
+  beforeEach(() => vi.stubEnv('IDENTITY_CODE_LOGIN', 'open'));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('denies provider sign-in operations before lookup while preserving other OTP purposes', async () => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'closed');
+    const findUserByEmail = vi.fn();
+    for (const path of ['/sign-in/email-otp', '/email-otp/check-verification-otp']) {
+      const body = { email: 'example@example.invalid', type: 'sign-in', otp: '123456' };
+      await expect(
+        applyAuthRequestAuthority({ path, body, headers, findUserByEmail })
+      ).rejects.toMatchObject({ body: { code: 'INVALID_OTP' } });
+    }
+    const path = '/email-otp/send-verification-otp';
+    await expect(
+      applyAuthRequestAuthority({ path, body: { type: 'sign-in' }, headers, findUserByEmail })
+    ).resolves.toEqual({ success: true });
+    await expect(
+      applyAuthRequestAuthority({
+        path,
+        body: { type: 'forget-password' },
+        headers,
+        findUserByEmail,
+      })
+    ).resolves.toBeUndefined();
+    expect(findUserByEmail).not.toHaveBeenCalled();
+  });
+
   it('C04 rejects every own, falsy, undefined and inherited authority field', async () => {
     for (const field of AUTHORITY_FIELDS) {
       for (const value of ['super_admin', null, false, '', 0, undefined]) {

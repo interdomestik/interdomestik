@@ -59,6 +59,7 @@ function useStagingRelease() {
 
 describe('IDA-UI03a0b2 neutral OTP send route', () => {
   beforeEach(() => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('INTERDOMESTIK_PRODUCTION', '1');
     vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
@@ -75,6 +76,31 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
     mocks.isPublicIntakeOpen.mockReset().mockResolvedValue(false);
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it.each([undefined, '', ' ', 'closed', 'OPEN', 'true', 'invalid'])(
+    'keeps the closed send response opaque after identity limiting (%s)',
+    setting => {
+      vi.stubEnv('IDENTITY_CODE_LOGIN', setting);
+      return proveClosedSend();
+    }
+  );
+
+  async function proveClosedSend() {
+    for (const account of ['unknown', 'pending', 'unverified', 'active', 'foreign']) {
+      const response = await POST(
+        sendRequest(`test-${account}@example.invalid`, { identityCodeLogin: 'open' })
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ success: true });
+      expect(response.headers.get('set-cookie')).toBeNull();
+    }
+    expect(mocks.enforceOtpRateLimits).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'send', dimensions: ['identity'] })
+    );
+    expect(mocks.lookupAccount).not.toHaveBeenCalled();
+    expect(mocks.isPublicIntakeOpen).not.toHaveBeenCalled();
+    expect(mocks.handlerPost).not.toHaveBeenCalled();
+  }
 
   it('C05 sends for an unverified pending account using the server-side tenant and ignores overrides', async () => {
     const response = await POST(

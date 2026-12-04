@@ -21,13 +21,18 @@ test('every non-provider blocking job has known local lane coverage', () => {
   assert.equal(gates.lanes.build.resourceOwned, true);
 });
 
-test('Z620 covers the split PR gate projects and smoke under the same workflow job ID', () => {
-  assert.deepEqual(gates.jobCoverage['.github/workflows/e2e-pr.yml#e2e-runner'], [
-    'database',
-    'e2e-pr',
-  ]);
-  assert.deepEqual(gates.jobCoverage['.github/workflows/e2e-pr.yml#e2e'], ['e2e-pr']);
-  assert.deepEqual(gates.lanes['e2e-pr'].commands, ['e2e-gate-pr', 'e2e-smoke-pr']);
+test('Z620 excludes single-mode E2E proof from the dual-mode hosted jobs', () => {
+  for (const job of [
+    '.github/workflows/e2e-pr.yml#e2e-runner',
+    '.github/workflows/e2e-pr.yml#e2e',
+    '.github/workflows/ci.yml#e2e-gate',
+  ]) {
+    const [workflow, name] = job.split('#');
+    assert.equal(Object.hasOwn(gates.jobCoverage, job), false);
+    assert.equal(parity.workflows[workflow][name][0], 'release-only');
+  }
+  assert.equal(Object.hasOwn(gates.lanes, 'e2e-pr'), false);
+  assert.equal(Object.hasOwn(gates.lanes, 'e2e-merge'), false);
   assert.deepEqual(resolveGateCommand('e2e-smoke-pr').args, [
     'scripts/run-e2e-lane.mjs',
     'pr-smoke',

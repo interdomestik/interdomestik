@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   cleanupContractRows,
@@ -41,8 +41,13 @@ function authorityRows(email: string) {
   `;
 }
 
-afterEach(cleanupContractRows);
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await cleanupContractRows();
+});
 afterAll(async () => sqlClient.end());
+
+beforeEach(() => vi.stubEnv('IDENTITY_CODE_LOGIN', 'open'));
 
 describe.runIf(process.env.REQUIRE_BETTER_AUTH_AUTHORITY_CONTRACT === '1')(
   'Better Auth authority contract on isolated local Postgres',

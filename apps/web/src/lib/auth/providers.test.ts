@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   emailOTP: vi.fn((config: unknown) => config),
@@ -64,7 +64,10 @@ describe('authProviders email OTP plugin', () => {
     }
   );
 
+  afterEach(() => vi.unstubAllEnvs());
+
   beforeEach(() => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
     mocks.sendPasswordResetEmail.mockReset();
     mocks.sendSignInOtpEmail.mockReset();
     mocks.sendSignInOtpEmail.mockResolvedValue({ success: true });
