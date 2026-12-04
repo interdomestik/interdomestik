@@ -4,7 +4,7 @@ import {
   restricted,
   runSequentially,
   runtimeRole,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { expect, it } from 'vitest';
 
 import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
@@ -17,7 +17,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from './individual-sales.test-support';
+} from '../../individual-sales/individual-sales.test-support';
 
 export function registerInvariantCases(fixture: () => Promise<SaleFixture>) {
   it('forces tenant RLS and exposes only initialized, read-only lookup keys', async () => {

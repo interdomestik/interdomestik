@@ -11,7 +11,10 @@ import {
 import { expect, it } from 'vitest';
 
 import { toMkdMinor } from '../../port/money';
-import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
+import {
+  directSaleRow,
+  insertDirectSale,
+} from '../__tests__/individual-sales/individual-sale-direct.test-support';
 import {
   ageCandidate,
   ageViolation,

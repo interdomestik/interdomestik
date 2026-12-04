@@ -3,10 +3,14 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 
-import { restricted } from '../../../../database/test/exchange-rates.fixture';
-import { setSalePilotSwitchFixture } from '../../../../database/test/exchange-rates-sale.fixture';
-import type { SaleInput } from '../../port/sale-input';
-import { holdingSale, race, saleScope } from './individual-sale-offer-races.test-support';
+import { restricted } from '../../../../../database/test/exchange-rates.fixture';
+import { setSalePilotSwitchFixture } from '../../../../../database/test/exchange-rates-sale.fixture';
+import type { SaleInput } from '../../../port/sale-input';
+import {
+  holdingSale,
+  race,
+  saleScope,
+} from '../../individual-sales/individual-sale-offer-races.test-support';
 import {
   absent,
   accepted,
@@ -14,7 +18,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from './individual-sales.test-support';
+} from '../../individual-sales/individual-sales.test-support';
 
 const closeSales = {
   key: 'new_sales',
@@ -37,7 +41,7 @@ const salePaths = [
   {
     entry: 'composed',
     async write(f: SaleFixture, input: SaleInput, who = f.owner) {
-      const { recordSaleInTx } = await import('../../payment-port-compose');
+      const { recordSaleInTx } = await import('../../../payment-port-compose');
       return saleScope(f, who, tx => recordSaleInTx(tx, who.authority, input, who));
     },
   },
@@ -122,7 +126,7 @@ export function registerSaleClosureCases(fixture: () => Promise<SaleFixture>) {
     const input = accepted(await f.sellable(), { leadId });
     success(await f.sale(input));
     success(await changeSwitch(f));
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
 
     await saleScope(f, f.owner, async tx => {
       const changed = { ...input, amountMkdMinor: input.amountMkdMinor + 1n };
@@ -145,7 +149,7 @@ export function registerSaleClosureCases(fixture: () => Promise<SaleFixture>) {
     const input = accepted(await f.sellable(), { leadId });
     const original = success(await f.sale(input));
     success(await changeSwitch(f));
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
 
     const { second } = await race(
       f,

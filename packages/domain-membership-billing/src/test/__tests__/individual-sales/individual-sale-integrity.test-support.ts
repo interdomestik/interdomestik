@@ -4,10 +4,10 @@ import {
   restricted,
   runSequentially,
   runtimeRole,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { expect, it } from 'vitest';
 
-import type { SaleInput } from '../../port/sale-input';
+import type { SaleInput } from '../../../port/sale-input';
 import {
   canonicalHash,
   directSaleRow,
@@ -21,7 +21,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from './individual-sales.test-support';
+} from '../../individual-sales/individual-sales.test-support';
 
 export function registerSaleIntegrityCases(fixture: () => Promise<SaleFixture>) {
   it.each([

@@ -8,7 +8,10 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as poll } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 
-import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
+import {
+  directSaleRow,
+  insertDirectSale,
+} from '../__tests__/individual-sales/individual-sale-direct.test-support';
 import { holdingChange, race, saleScope } from './individual-sale-offer-races.test-support';
 import { absent, completed, refused, success } from './individual-sales.test-support';
 import {

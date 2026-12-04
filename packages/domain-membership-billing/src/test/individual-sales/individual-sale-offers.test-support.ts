@@ -10,7 +10,7 @@ import {
   canonicalHash,
   directSaleRow,
   insertDirectSale,
-} from './individual-sale-direct.test-support';
+} from '../__tests__/individual-sales/individual-sale-direct.test-support';
 import {
   accepted,
   absent,

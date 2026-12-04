@@ -11,7 +11,7 @@ import {
   directSaleRow,
   insertDirectSale,
   tryInsertDirectSale,
-} from './individual-sale-direct.test-support';
+} from '../__tests__/individual-sales/individual-sale-direct.test-support';
 import { saleScope } from './individual-sale-offer-races.test-support';
 import {
   absent,

@@ -2,7 +2,7 @@ import {
   paymentPortTestGuardRole,
   restricted,
   runtimeRole,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { expect, it } from 'vitest';
 
 import { directSaleRow } from './individual-sale-direct.test-support';
@@ -12,7 +12,7 @@ import {
   completed,
   success,
   type SaleFixture,
-} from './individual-sales.test-support';
+} from '../../individual-sales/individual-sales.test-support';
 
 // Claim IDs are database-assigned and unreadable by the runtime role (Astra PR-1b code r1/r2, B1).
 export function registerClaimIdCases(fixture: () => Promise<SaleFixture>) {

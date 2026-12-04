@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   directSaleRow,
   insertDirectSale,
-} from '../test/individual-sales/individual-sale-direct.test-support';
+} from '../test/__tests__/individual-sales/individual-sale-direct.test-support';
 import { saleScope } from '../test/individual-sales/individual-sale-offer-races.test-support';
 import {
   absent,

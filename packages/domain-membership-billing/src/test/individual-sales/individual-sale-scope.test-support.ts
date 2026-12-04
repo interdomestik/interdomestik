@@ -8,7 +8,10 @@ import {
 import { sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
-import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
+import {
+  directSaleRow,
+  insertDirectSale,
+} from '../__tests__/individual-sales/individual-sale-direct.test-support';
 import {
   accepted,
   absent,

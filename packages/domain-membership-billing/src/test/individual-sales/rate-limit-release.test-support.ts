@@ -12,7 +12,10 @@ import {
 } from '../../../../database/test/exchange-rates-release.fixture';
 import { expect, it } from 'vitest';
 
-import { directSaleRow, tryInsertDirectSale } from './individual-sale-direct.test-support';
+import {
+  directSaleRow,
+  tryInsertDirectSale,
+} from '../__tests__/individual-sales/individual-sale-direct.test-support';
 import { holdingSale, race } from './individual-sale-offer-races.test-support';
 import {
   absent,
