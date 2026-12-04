@@ -133,3 +133,6 @@ if (violations.length > 0) {
 
 console.log('E2E guards passed.');
 NODE
+
+# The synthetic credential witness needs Chromium only.
+node --test apps/web/e2e/door-7b/credential-artifacts.test.mjs
