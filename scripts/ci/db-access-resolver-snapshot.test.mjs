@@ -30,6 +30,7 @@ const beforeCrossSpawnFix = '1c076e11f9f5515b4f91f4bd58e59e61f79672ed';
 const beforeWsFix = 'b87f7d2c2945c6b83c2f434019d9279a6986e5a5';
 const beforeNodemailerUpdate = 'f24778833c5b38acbc1429e299e7b86a7f2b28eb';
 const beforeGlobUpdate = 'f56d8682079ddc5ce1f17cb9234c915202e39d59';
+const beforeDomPurifyUpdate = 'bb2b02e144ff4e76f6d16981d7a6c5ad68aacd1e';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
 const readPair = ref =>
@@ -179,8 +180,9 @@ test('the pair before the ws fix and both mixed states are rejected', t => {
   assertHistoricalPairRejected(t, formerWsPair);
 });
 
-test('the pair before the Glob update and both mixed states are rejected', t => {
+test('the pairs before the Glob and DOMPurify updates and their mixed states are rejected', t => {
   assertHistoricalPairRejected(t, formerGlobPair);
+  assertHistoricalPairRejected(t, readPair(beforeDomPurifyUpdate));
 });
 
 test('missing, symlinked, non-file and case-ambiguous metadata fail closed', t => {

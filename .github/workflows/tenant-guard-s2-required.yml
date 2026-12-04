@@ -41,8 +41,8 @@ jobs:
           expected_branch='main'
           # Immutable approved S2 source. Advancing it requires a separately reviewed revision of this file.
           # OWNER PIN: the reviewed commit that adds the S2 source; it must be reachable from origin.
-          source_commit='76ef3c6b8d0338bcef55dc7f5b34b5ad549a78a7'
-          source_tree='86141b220f3f3b590c4e141435c26d6db3a56fc9'
+          source_commit='9f8d422a946ce4f371b01ebb0002ac382edcb5ce'
+          source_tree='2476602b956e58b1e7dbaea0b05787bad08731f8'
           # Owner-pinned trusted comparator; it must equal the pin inside the approved source.
           trusted_commit='a9e79c23f6c3d7a326774cee07b71054ee911793'
           trusted_tree='529031084338b3488c6e51413ede5cca79b77b82'

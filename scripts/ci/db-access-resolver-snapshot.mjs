@@ -13,14 +13,14 @@ export const RESOLVER_SNAPSHOT = Object.freeze({
   files: Object.freeze({
     'pnpm-workspace.yaml': Object.freeze({
       previousSha256: '920dd84d8a781289481b1d24d0eb0713b1f950318ad85a0cad5663db67fd701e',
-      sha256: '2946375604cc29fdb4d5d10e1b1d34035d77dbf902be27b55c244f316c1e5e1f',
-      bytes: 2138,
+      sha256: '5bfb021a65bf0c388b8e2cb20cf77febb836cea2fcca9ed70c11faa687868c82',
+      bytes: 2137,
     }),
     // Pinned by its canonical projection: first-party workspace links are not part of it.
     'pnpm-lock.yaml': Object.freeze({
       projection: LOCK_PROJECTION_ID,
       previousSha256: '5afa99cf2e8b0a56f6d2bcc725cc8fae711407053e1b8af830d98248f5c3fc1c',
-      sha256: 'b762f31bdc95d41c649a0232e7ab10051848314ecbca4d54b7910bd8ab7a0b90',
+      sha256: '65a7b367ecccc946770793c34ea7865e375841a642a9eb0d3e59b027f061ecbe',
       maxBytes: 8 * 1024 * 1024,
     }),
   }),
