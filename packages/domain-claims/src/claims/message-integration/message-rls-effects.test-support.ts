@@ -1,7 +1,7 @@
 import { ROLES } from '@interdomestik/shared-auth';
 import { inArray } from 'drizzle-orm';
 import { expect, vi } from 'vitest';
-import { fixture, homeTenantId, ids, otherTenantId } from './tenant-context.integration-fixture';
+import { fixture, homeTenantId, ids, otherTenantId } from './tenant-context.test-support';
 
 /** Full rows include read_at: counts alone cannot detect a denied receipt update. */
 export function messageEffects() {

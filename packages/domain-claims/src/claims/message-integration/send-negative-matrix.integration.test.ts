@@ -8,7 +8,7 @@ import {
   homeTenantId,
   otherTenantId,
   registerMessageRlsFixture,
-} from './tenant-context.integration-fixture';
+} from './tenant-context.test-support';
 import { asActor } from './message-rls-actors.test-support';
 import {
   expectMessageContextCleared,
