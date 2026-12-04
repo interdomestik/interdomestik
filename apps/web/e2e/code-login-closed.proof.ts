@@ -85,11 +85,22 @@ test('closed code login preserves a usable challenge and issues no mail or sessi
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ email, ...body }),
               });
-              const payload = (await response.json()) as Record<string, unknown>;
-              const unavailable =
-                payload.code === 'INVALID_OTP' && payload.message === 'Invalid OTP';
-              const success = payload.success === true;
-              return { status: response.status, unavailable, success };
+              const payload: unknown = await response.json();
+              if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+                return { status: response.status, keysMatch: false, valuesMatch: false };
+              }
+              const record = payload as Record<string, unknown>;
+              const expected: Record<string, unknown> =
+                route === verifyPath
+                  ? { code: 'INVALID_OTP', message: 'Invalid OTP' }
+                  : { success: true };
+              const keysMatch =
+                Object.keys(record).length === Object.keys(expected).length &&
+                Object.keys(expected).every(key => Object.hasOwn(record, key));
+              const valuesMatch =
+                keysMatch &&
+                Object.entries(expected).every(([key, value]) => record[key] === value);
+              return { status: response.status, keysMatch, valuesMatch };
             };
             // Trying the correct code first prevents an accidentally open send from rotating it.
             const verify = await submit(verifyPath, {
@@ -103,8 +114,8 @@ test('closed code login preserves a usable challenge and issues no mail or sessi
           { email, otp, sendPath, verifyPath }
         );
 
-        expect(result.send).toEqual({ status: 200, unavailable: false, success: true });
-        expect(result.verify).toEqual({ status: 400, unavailable: true, success: false });
+        expect(result.send).toEqual({ status: 200, keysMatch: true, valuesMatch: true });
+        expect(result.verify).toEqual({ status: 400, keysMatch: true, valuesMatch: true });
         expect(
           (await page.context().cookies()).some(cookie =>
             /better-auth\.(?:session|dont_remember)/u.test(cookie.name)
