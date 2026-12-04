@@ -1,4 +1,9 @@
-import { claimId, configureTransaction, mocks, signIn } from './ops-status-action.test-support';
+import {
+  claimId,
+  configureTransaction,
+  mocks,
+  signIn,
+} from './__tests__/ops-status-action.test-support';
 import { updateClaimStatus as updateStaffStatus } from '@/actions/staff-claims.core';
 import {
   auditLog,

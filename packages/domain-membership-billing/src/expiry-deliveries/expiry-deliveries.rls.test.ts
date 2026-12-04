@@ -11,9 +11,9 @@ import {
   recipientId,
   staffId,
   withExpiryFixture,
-} from './expiry-deliveries.rls.test-support';
+} from './__tests__/expiry-deliveries.fixture';
 
-vi.mock(import('./delivery-queries'), () => import('./expiry-deliveries.rls.test-support'));
+vi.mock(import('./delivery-queries'), () => import('./__tests__/expiry-deliveries.fixture'));
 
 vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal => {
   const actual =

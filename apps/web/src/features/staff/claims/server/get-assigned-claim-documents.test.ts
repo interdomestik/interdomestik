@@ -1,4 +1,9 @@
-import { authority, hoisted, staff, tx } from './get-assigned-claim-documents.test-support';
+import {
+  authority,
+  hoisted,
+  staff,
+  tx,
+} from './__tests__/get-assigned-claim-documents.test-support';
 import { describe, expect, it } from 'vitest';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { getAssignedStaffClaimDocuments } from './get-assigned-claim-documents';
