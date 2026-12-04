@@ -251,7 +251,9 @@ test('one door permits the pilot profile to its admin and hides it from the KS a
   await expect(
     page.getByRole('heading', { level: 1, name: pilotMember.name, exact: true })
   ).toBeVisible();
-  await expect(page.getByText(pilotMember.email, { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('role-shell').getByText(pilotMember.email, { exact: true })
+  ).toBeVisible();
 
   await leaveActorPage(page);
   await page.context().clearCookies();
@@ -263,7 +265,9 @@ test('one door permits the pilot profile to its admin and hides it from the KS a
   await expect(
     page.getByRole('heading', { level: 1, name: E2E_USERS.KS_MEMBER.name, exact: true })
   ).toBeVisible();
-  await expect(page.getByText(E2E_USERS.KS_MEMBER.email, { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('role-shell').getByText(E2E_USERS.KS_MEMBER.email, { exact: true })
+  ).toBeVisible();
 
   await gotoApp(page, pilotPath, info, { baseURL: origin, marker: 'not-found-page' });
   await expect(page).toHaveURL(`${origin}${pilotPath}`);
