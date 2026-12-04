@@ -31,8 +31,7 @@ export type PriorPaidImportResult =
   | { readonly kind: 'rows-refused'; readonly refusals: readonly PriorPaidImportRowRefusal[] };
 
 export type PriorPaidImportPreviewResult =
-  | PriorPaidImportResult
-  | { readonly kind: 'review-required'; readonly lines: readonly number[] };
+  PriorPaidImportResult | { readonly kind: 'review-required'; readonly lines: readonly number[] };
 
 /** Reviews only this file. A spelling candidate requires human review, never identity merging. */
 export function previewPriorPaidImportCsv(
