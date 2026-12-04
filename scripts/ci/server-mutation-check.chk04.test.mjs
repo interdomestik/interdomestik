@@ -181,3 +181,120 @@ test('CHK-04: a route at the app root is a route unit (Astra r9 B33)', t => {
   assert.deepEqual(result.units, { export: 0, route: 1 });
   assert.deepEqual(ids(result), [`${R}#POST`]);
 });
+
+test('CHK-04 accepts exact named async forwarders to protected local action definitions', t => {
+  const file = `${A}/forward.ts`;
+  const root = tree(t, {
+    [file]: `${IMPORT}
+import { defineFormAction as formAction } from '@/lib/safe-action';
+const save = ${def('forward.save')};
+const upload = ${def('forward.upload', '', "{ kind: 'self' }").replace(/^defineAction/u, 'formAction')};
+export async function one(input: unknown) { return save(input); }
+export async function two(previous: unknown, form: FormData) { return upload(previous, form); }
+`,
+  });
+  assert.deepEqual(runCheck('CHK-04', root).units, { export: 2, route: 0 });
+  assert.deepEqual(ids(runCheck('CHK-04', root)), []);
+});
+
+test('CHK-04 refuses forwarders that do more than pass required arguments in order', t => {
+  const protectedAction = `const local = ${def('forward.protected')};`;
+  const form = `const local = ${def('forward.form').replace(/^defineAction/u, 'defineFormAction')};`;
+  const publicAction = `const local = ${def('forward.public', '', "{ kind: 'public', entry: 'form' }")};`;
+  const forward = (params = 'value', body = 'return local(value);') =>
+    `export async function action(${params}) { ${body} }`;
+  const cases = {
+    extraStatement: [protectedAction, forward('value', 'observe(value); return local(value);')],
+    repeated: [form, forward('one, two', 'return local(one, one);')],
+    swapped: [form, forward('one, two', 'return local(two, one);')],
+    wrongArity: [protectedAction, forward('one, two', 'return local(one, two);')],
+    defaultValue: [protectedAction, forward('value = 1')],
+    rest: [protectedAction, forward('...value')],
+    destructured: [protectedAction, forward('{ value }')],
+    optional: [protectedAction, forward('value?: number')],
+    optionalCall: [protectedAction, forward('value', 'return local?.(value);')],
+    assertedArgument: [protectedAction, forward('value', 'return local(value as any);')],
+    targetShadow: [protectedAction, forward('local', 'return local(local);')],
+    mutable: [protectedAction.replace('const', 'let'), forward()],
+    indirect: [protectedAction, `const alias = local; ${forward('value', 'return alias(value);')}`],
+    exported: [protectedAction, `export { local as alias }; ${forward()}`],
+    imported: ["import { local } from '@/lib/safe-action';", forward()],
+    publicAction: [publicAction, forward()],
+    badLiteral: [
+      `const local = ${def('forward.invalid').replace('handler:', 'other:')};`,
+      forward(),
+    ],
+    generator: [protectedAction, forward().replace('function', 'function*')],
+    namedReexport: [protectedAction, `${forward().replace('export ', '')} export { action };`],
+  };
+  const idsToCheck = Object.keys(cases).map(name => `${A}/${name}.ts#action`);
+  const root = tree(
+    t,
+    Object.fromEntries(
+      Object.entries(cases).map(([name, parts]) => [
+        `${A}/${name}.ts`,
+        `${IMPORT}import { defineFormAction } from '@/lib/safe-action';\n${parts.join('\n')}\n`,
+      ])
+    )
+  );
+  const result = runCheck('CHK-04', root);
+  assert.deepEqual(ids(result).sort(byCodeUnit), idsToCheck.sort(byCodeUnit));
+  assert.match(
+    result.findings.find(f => f.file.endsWith('/badLiteral.ts')).message,
+    /no own handler/u
+  );
+});
+
+test('CHK-04 keeps public forwarding out even when the registry names the exported adapter', t => {
+  const file = `${A}/public-forward.ts`;
+  const publicBasis = "{ kind: 'public', entry: 'pub' }";
+  const root = tree(t, {
+    [file]: `${IMPORT}
+const local = ${def('submit', '', publicBasis)};
+export async function submit(input: unknown) { return local(input); }
+`,
+  });
+  const registry = registryOf([
+    { id: 'pub', kind: 'server-action', operation: 'submit', module: file, export: 'submit' },
+  ]);
+  const { findings } = runCheck('CHK-04', root, registry);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].id, `${file}#submit`);
+  assert.match(findings[0].message, /role or self/u);
+});
+
+function expectNamedForwarderRefusals(t, kind, fragments) {
+  const cases = fragments.map((fragment, index) => {
+    const file = `${A}/${kind}-${index}.ts`;
+    const bind = def(`${kind}.forward${index}`);
+    const forward = 'export async function forward(input: unknown) { return local(input); }';
+    return [file, `${IMPORT}const local = ${bind};\n${fragment}\n${forward}\n`];
+  });
+  const findings = ids(runCheck('CHK-04', tree(t, Object.fromEntries(cases))));
+  for (const [file] of cases) assert.ok(findings.includes(`${file}#forward`), file);
+}
+
+test('CHK-04 refuses named forwarders when default exports expose the private target', t => {
+  const wrappers = [
+    '(local)',
+    '((local as unknown)!)',
+    '(local satisfies unknown)',
+    '<unknown>local',
+  ];
+  expectNamedForwarderRefusals(
+    t,
+    'wrapped-default',
+    wrappers.map(value => `export default ${value};`)
+  );
+});
+
+test('CHK-04 refuses named forwarders with ambiguous target and factory module bindings', t => {
+  expectNamedForwarderRefusals(t, 'ambiguous', [
+    'const local = fake;',
+    'const { other: local } = fake;',
+    "import { local } from './elsewhere';",
+    "import { defineAction } from '@/lib/safe-action';",
+    "import defineAction = require('./elsewhere');",
+    'const { other: defineAction } = fake;',
+  ]);
+});
