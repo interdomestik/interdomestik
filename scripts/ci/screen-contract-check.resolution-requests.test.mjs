@@ -235,3 +235,55 @@ test('D-1: refusals end with the scanner-PR sentence, in the resolver and throug
     error => ending(error) && !/Occurred while linting/u.test(error.message)
   );
 });
+
+test('D-1: the privacy inventory can derive its checkout directory in the reviewed initializer', async t => {
+  const reviewedFile = `${W}/lib/privacy/member-acceptance-inventory.test-support.ts`;
+  const url = "new URL('../../../../../', import.meta.url)";
+  const namedImport = "import { fileURLToPath } from 'node:url';";
+  const initializer = `fileURLToPath(${url})`;
+  const reviewed = `${namedImport} export const root = ${initializer};`;
+  const lintWith = (rel, code) => lint(tree(t, { [rel]: code }));
+  const refused = /loads a module by .*, a request D-1 does not model/u;
+
+  assert.ok(await lintWith(reviewedFile, reviewed));
+  await assert.rejects(lintWith(`${W}/lib/privacy/unreviewed.test-support.ts`, reviewed), refused);
+  for (const code of [
+    reviewed.replace('../../../../../', '../../../../'),
+    `${namedImport} export const root = ${url};`,
+    `${namedImport} export const root = new Worker(${initializer});`,
+    `${namedImport} export const elsewhere = ${initializer};`,
+    `const fileURLToPath = x => x; export const root = ${initializer};`,
+    `${namedImport} const URL = class {}; export const root = ${initializer};`,
+    `${reviewed} export const other = () => import(name);`,
+  ]) {
+    await assert.rejects(lintWith(reviewedFile, code), refused, code);
+  }
+});
+
+test('D-1: only the two reviewed database seed directory initializers are admitted', async t => {
+  const classify = 'packages/database/src/seed-first-build/classify.ts';
+  const index = 'packages/database/src/seed-first-build/index.ts';
+  const namedImport = "import { fileURLToPath } from 'node:url';";
+  const migrations =
+    "const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));";
+  const checkout = "const checkout = fileURLToPath(new URL('../../../../', import.meta.url));";
+  const lintWith = (file, code) => lint(tree(t, { [file]: `${namedImport} ${code}` }));
+  const refused = /loads a module by .*, a request D-1 does not model/u;
+
+  assert.ok(await lintWith(classify, migrations));
+  assert.ok(await lintWith(index, checkout));
+  for (const [file, code] of [
+    [classify, checkout],
+    [index, migrations],
+    [classify, migrations.replace('migrationsFolder', 'other')],
+    [classify, `export ${migrations}`],
+    [classify, `${migrations} export { migrationsFolder };`],
+    [classify, `${migrations} export { migrationsFolder as data };`],
+    [index, `${checkout} export default checkout;`],
+    [index, `if (true) { ${checkout} }`],
+    [index, checkout.replace('fileURLToPath(new URL', 'new Worker(new URL')],
+    [index, `const URL = class {}; ${checkout}`],
+  ]) {
+    await assert.rejects(lintWith(file, code), refused, code);
+  }
+});

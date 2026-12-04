@@ -92,3 +92,43 @@ test('a view outside public is refused, not compared as the public view', () => 
   assert.throws(() => structuralFacts(moved), /the parity model does not cover: view drizzle\./u);
   assert.throws(() => twinStatements(moved), /the parity model does not cover: view drizzle\./u);
 });
+
+test('the B1 SQL registry requires the exact prior-paid revision primary key', () => {
+  const primaryKey = key('pk', 'public', 'membership_prior_paid_list_revisions');
+  const expected =
+    'membership_prior_paid_list_revision_pk ["tenant_id","legal_entity_id","list_id","revision"]';
+  const selected = {
+    objects: registry.objects.filter(entry => entry.key === primaryKey),
+  };
+  assert.deepEqual(selected.objects, [
+    { key: primaryKey, value: expected, migration: '0120_wp07_prior_paid_list_revisions' },
+  ]);
+  assert.deepEqual(
+    compareWithExpectedModel(new Map(), selected, new Map([[primaryKey, expected]]), { drift: [] }),
+    []
+  );
+  assert.deepEqual(compareWithExpectedModel(new Map(), selected, new Map(), { drift: [] }), [
+    { key: primaryKey, problem: 'registry-missing', expected },
+  ]);
+  const wrong = 'membership_prior_paid_list_revision_pk ["tenant_id","list_id","revision"]';
+  assert.deepEqual(
+    compareWithExpectedModel(new Map(), selected, new Map([[primaryKey, wrong]]), { drift: [] }),
+    [{ key: primaryKey, problem: 'changed', expected, actual: wrong }]
+  );
+});
+
+test('the B1 exact primary-key registration cannot admit unrelated primary keys', () => {
+  const unrelated = key('pk', 'public', 'membership_periods');
+  const value = 'membership_periods_pkey ["id"]';
+  assert.equal(isSqlManagedFact(unrelated), false);
+  const proposed = {
+    objects: [{ key: unrelated, value, migration: '0120_wp07_prior_paid_list_revisions' }],
+  };
+  assert.deepEqual(
+    compareWithExpectedModel(new Map(), proposed, new Map([[unrelated, value]]), { drift: [] }),
+    [
+      { key: unrelated, problem: 'registry-forbidden', actual: value },
+      { key: unrelated, problem: 'unexplained', actual: value },
+    ]
+  );
+});

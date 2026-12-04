@@ -747,6 +747,11 @@
       "migration": "0008_add_multitenant"
     },
     {
+      "key": "index [\"public\",\"membership_import_lists\",\"membership_import_lists_tenant_entity_origin_digest_uq\"]",
+      "value": "unique btree (tenant_id, legal_entity_id, id, origin, digest)",
+      "migration": "0120_wp07_prior_paid_list_revisions"
+    },
+    {
       "key": "index [\"public\",\"membership_import_rows\",\"membership_import_rows_active_alias_uq\"]",
       "value": "unique btree (tenant_id, email_alias_key) WHERE ((identity_released_at IS NULL) AND (email_alias_key IS NOT NULL))",
       "migration": "0118_wp09_import_assignment_capacity"
@@ -915,6 +920,11 @@
       "key": "pk [\"public\",\"legal_document_versions\"]",
       "value": "legal_document_versions_pkey [\"kind\",\"version\",\"locale\"]",
       "migration": "0108_wp13a_legal_acceptance"
+    },
+    {
+      "key": "pk [\"public\",\"membership_prior_paid_list_revisions\"]",
+      "value": "membership_prior_paid_list_revision_pk [\"tenant_id\",\"legal_entity_id\",\"list_id\",\"revision\"]",
+      "migration": "0120_wp07_prior_paid_list_revisions"
     },
     {
       "key": "policy [\"public\",\"account\",\"No public access\"]",
@@ -2040,6 +2050,11 @@
       "key": "rls-force [\"public\",\"membership_plan_versions\"]",
       "value": "forced",
       "migration": "0102_wp07_membership_sales"
+    },
+    {
+      "key": "rls-force [\"public\",\"membership_prior_paid_list_revisions\"]",
+      "value": "forced",
+      "migration": "0120_wp07_prior_paid_list_revisions"
     },
     {
       "key": "rls-force [\"public\",\"membership_sale_channels\"]",
