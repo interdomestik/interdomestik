@@ -2,13 +2,16 @@ import { withPaymentPortDatabase } from '../../../database/test/exchange-rates.f
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 
-import { saleFixture, success } from '../test/individual-sales/individual-sales.test-support';
+import {
+  saleFixture,
+  success,
+} from '../test/__tests__/individual-sales/individual-sales.test-support';
 import {
   installAgeProbe,
   installCalendarClock,
   probeSaleAge,
-} from '../test/individual-sales/rate-age-clock.test-support';
-import { ageCandidate, ageViolation } from '../test/individual-sales/rate-age.test-support';
+} from '../test/__tests__/individual-sales/rate-age-clock.test-support';
+import { ageCandidate, ageViolation } from '../test/__tests__/individual-sales/rate-age.fixture';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'accepts the exact deadline and refuses one PostgreSQL microsecond later on the deployed age function',

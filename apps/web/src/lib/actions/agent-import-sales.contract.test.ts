@@ -4,7 +4,7 @@ import {
   openPilotSalesContract,
   pilotSalesContractEnabled,
   seedPilotSalesTenant,
-} from '@/actions/pilot-sales.contract-test-support';
+} from '@/actions/__tests__/pilot-sales.contract-test-support';
 import type { TenantTransaction } from '@interdomestik/database';
 import { readPilotSwitch } from '@interdomestik/database/pilot-switch';
 import { agentSettings, subscriptions, tenantSettings, user } from '@interdomestik/database/schema';

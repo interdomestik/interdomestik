@@ -2,7 +2,11 @@ import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import { waitForLockWaiters } from '../../../database/test/exchange-rates-lock.fixture';
-import { scratchServerMissing, tenantA, withEligibilityDatabase } from './eligibility.fixture';
+import {
+  scratchServerMissing,
+  tenantA,
+  withEligibilityDatabase,
+} from './__tests__/eligibility.fixture';
 import { binding, signal, source } from './eligibility.rls.test-support';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(

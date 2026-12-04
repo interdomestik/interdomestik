@@ -9,7 +9,7 @@ import {
   openPilotSalesContract,
   pilotSalesContractEnabled,
   seedPilotSalesTenant,
-} from './pilot-sales.contract-test-support';
+} from './__tests__/pilot-sales.contract-test-support';
 
 const request = vi.hoisted(() => ({ authenticate: vi.fn() }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: request.authenticate }));

@@ -10,8 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   directSaleRow,
   insertDirectSale,
-} from '../test/individual-sales/individual-sale-direct.test-support';
-import { saleScope } from '../test/individual-sales/individual-sale-offer-races.test-support';
+} from '../test/__tests__/individual-sales/individual-sale-direct.test-support';
+import { saleScope } from '../test/__tests__/individual-sales/individual-sale-offer-races.test-support';
 import {
   absent,
   accepted,
@@ -20,13 +20,13 @@ import {
   saleFixture,
   success,
   type SaleFixture,
-} from '../test/individual-sales/individual-sales.test-support';
+} from '../test/__tests__/individual-sales/individual-sales.test-support';
 import {
   installAgeProbe,
   installCalendarClock,
   probeSaleAge,
-} from '../test/individual-sales/rate-age-clock.test-support';
-import { ageViolation, assertClosed } from '../test/individual-sales/rate-age.test-support';
+} from '../test/__tests__/individual-sales/rate-age-clock.test-support';
+import { ageViolation, assertClosed } from '../test/__tests__/individual-sales/rate-age.fixture';
 import type { SaleInput } from './sale-input';
 
 async function allPathsClosed(f: SaleFixture, input: SaleInput) {

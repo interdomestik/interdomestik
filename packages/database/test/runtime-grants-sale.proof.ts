@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
-import { seedSaleParties } from '../../domain-membership-billing/src/test/individual-sales/individual-sale-parties.test-support';
+import { seedSaleParties } from '../../domain-membership-billing/src/test/__tests__/individual-sales/individual-sale-parties.test-support';
 import { withDomainPools } from './claim-correspondence-domain.fixture';
 import { setSalePilotSwitchFixture } from './exchange-rates-sale.fixture';
 import { asTenant } from './runtime-grants-restricted.proof';
