@@ -12,7 +12,7 @@ import {
   insertDirectSale,
   tryInsertDirectSale,
 } from '../__tests__/individual-sales/individual-sale-direct.test-support';
-import { saleScope } from './individual-sale-offer-races.test-support';
+import { saleScope } from '../__tests__/individual-sales/individual-sale-offer-races.test-support';
 import {
   absent,
   accepted,
@@ -20,7 +20,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from './individual-sales.test-support';
+} from '../__tests__/individual-sales/individual-sales.test-support';
 
 type VerificationInput = ReturnType<SaleFixture['verificationInput']>;
 export type AgeFixture = (maxAgeSeconds?: number | null) => Promise<SaleFixture>;

@@ -1,4 +1,8 @@
-import { restricted, runtimeRole, signal } from '../../../../database/test/exchange-rates.fixture';
+import {
+  restricted,
+  runtimeRole,
+  signal,
+} from '../../../../../database/test/exchange-rates.fixture';
 import { sql } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
@@ -6,7 +10,7 @@ import {
   canonicalHash,
   directSaleRow,
   insertDirectSale,
-} from '../__tests__/individual-sales/individual-sale-direct.test-support';
+} from './individual-sale-direct.test-support';
 import {
   holdingChange,
   holdingSale,
@@ -31,8 +35,8 @@ export function registerRaceCases(fixture: () => Promise<SaleFixture>) {
       const f = await fixture();
       const leadId = await f.lead();
       const input = accepted(await f.sellable(), { leadId });
-      const { recordSaleInTx } = await import('../../payment-port-compose');
-      const claims = await import('../../port/sale-claim');
+      const { recordSaleInTx } = await import('../../../payment-port-compose');
+      const claims = await import('../../../port/sale-claim');
       const claimSale = claims.claimSale;
       let provisionalHash: string | undefined;
       const spy = vi.spyOn(claims, 'claimSale').mockImplementation(async (...args) => {
@@ -79,8 +83,8 @@ export function registerRaceCases(fixture: () => Promise<SaleFixture>) {
     const offer = await f.sellable();
     const first = accepted(offer, { leadId: await f.lead() });
     const second = accepted(offer, { leadId: await f.lead() });
-    const { recordSaleInTx } = await import('../../payment-port-compose');
-    const claims = await import('../../port/sale-claim');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
+    const claims = await import('../../../port/sale-claim');
     const claimSale = claims.claimSale;
     const claimed = signal();
     const release = signal();
@@ -127,7 +131,7 @@ export function registerRaceCases(fixture: () => Promise<SaleFixture>) {
     const offer = await f.sellable();
     const first = accepted(offer, { leadId: await f.lead() });
     const second = accepted(offer, { leadId: await f.lead() });
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     await expect(
       saleScope(f, f.owner, async tx => {
         const nested = vi.spyOn(tx, 'transaction');
@@ -208,8 +212,8 @@ export function registerRaceCases(fixture: () => Promise<SaleFixture>) {
   it('waits for the winner’s claim and returns its sale after a new rate commits before replay', async () => {
     const f = await fixture();
     const input = accepted(await f.sellable(), { memberUserId: f.member.id });
-    const { recordSaleInTx } = await import('../../payment-port-compose');
-    const claims = await import('../../port/sale-claim');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
+    const claims = await import('../../../port/sale-claim');
     const readReplay = claims.replaySale;
     const reachedReplay = signal();
     const rateCommitted = signal();

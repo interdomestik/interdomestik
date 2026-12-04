@@ -4,14 +4,11 @@ import {
   restricted,
   runSequentially,
   withPaymentPortTestTransaction,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
-import {
-  directSaleRow,
-  insertDirectSale,
-} from '../__tests__/individual-sales/individual-sale-direct.test-support';
+import { directSaleRow, insertDirectSale } from './individual-sale-direct.test-support';
 import {
   accepted,
   absent,
@@ -29,7 +26,7 @@ export function registerScopeCases(fixture: () => Promise<SaleFixture>) {
     const withdraw = { planVersionId: offer.planVersionId };
     const input = accepted(offer, { memberUserId: f.member.id });
     const quote = { planId: f.planId };
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     const { withTenantAuthority } =
       await import('@interdomestik/database/tenant-authority-context');
     await runSequentially(
@@ -96,7 +93,7 @@ export function registerScopeCases(fixture: () => Promise<SaleFixture>) {
     const f = await fixture();
     const offer = await f.sellable();
     const input = accepted(offer, { memberUserId: f.member.id });
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     const { withTenantAuthority } =
       await import('@interdomestik/database/tenant-authority-context');
     await withTenantAuthority(f.owner.authority, async tx => {
@@ -145,7 +142,7 @@ export function registerScopeCases(fixture: () => Promise<SaleFixture>) {
       }
     );
 
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     const { withTenantAuthority } =
       await import('@interdomestik/database/tenant-authority-context');
     await runSequentially(
@@ -211,7 +208,7 @@ export function registerScopeCases(fixture: () => Promise<SaleFixture>) {
   it('rejects stronger isolation and accepts a composed caller with an immediate claim constraint', async () => {
     const f = await fixture();
     const input = accepted(await f.sellable(), { memberUserId: f.member.id });
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     const { withTenantAuthority } =
       await import('@interdomestik/database/tenant-authority-context');
     expect(
@@ -240,7 +237,7 @@ export function registerScopeCases(fixture: () => Promise<SaleFixture>) {
     const input = accepted(await f.sellable(), { leadId: await f.lead() });
     success(await f.sale(input));
     const duplicate = { ...input, operationKey: randomUUID() };
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     const { withTenantAuthority } =
       await import('@interdomestik/database/tenant-authority-context');
     await withTenantAuthority(f.owner.authority, async tx => {

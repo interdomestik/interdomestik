@@ -4,7 +4,7 @@ import {
   paymentPortTestSession,
   runSequentially,
   type PaymentPortDatabase,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 
 type TestActor = {
   id: string;

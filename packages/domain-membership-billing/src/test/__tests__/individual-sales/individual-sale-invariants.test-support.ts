@@ -17,7 +17,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from '../../individual-sales/individual-sales.test-support';
+} from './individual-sales.test-support';
 
 export function registerInvariantCases(fixture: () => Promise<SaleFixture>) {
   it('forces tenant RLS and exposes only initialized, read-only lookup keys', async () => {

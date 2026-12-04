@@ -4,11 +4,11 @@ import {
   signal,
   waitForLockWaiters,
   type PaymentPortTestTransaction,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
-import type { SaleInput } from '../../port/sale-input';
+import type { SaleInput } from '../../../port/sale-input';
 import {
   accepted,
   absent,
@@ -82,7 +82,7 @@ export async function saleScope<T>(
 
 export function holdingSale(f: SaleFixture, input: SaleInput, who = f.owner): RunHolding<unknown> {
   return async hold => {
-    const { recordSaleInTx } = await import('../../payment-port-compose');
+    const { recordSaleInTx } = await import('../../../payment-port-compose');
     return saleScope(f, who, async tx => {
       const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
       success(await recordSaleInTx(tx, who.authority, input, who));

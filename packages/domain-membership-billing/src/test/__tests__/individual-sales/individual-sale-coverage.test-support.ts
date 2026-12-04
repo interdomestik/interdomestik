@@ -8,11 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import type { SaleInput } from '../../../port/sale-input';
-import {
-  holdingChange,
-  holdingSale,
-  race,
-} from '../../individual-sales/individual-sale-offer-races.test-support';
+import { holdingChange, holdingSale, race } from './individual-sale-offer-races.test-support';
 import {
   absent,
   accepted,
@@ -20,7 +16,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from '../../individual-sales/individual-sales.test-support';
+} from './individual-sales.test-support';
 
 async function seedCompanySeat(f: SaleFixture, startsInDays = -1) {
   const { tenantId, homeBranch, owner, member, legalEntityId, planId } = f;

@@ -7,15 +7,15 @@ import {
   restricted,
   runtimeRole,
   type PaymentPortDatabase,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import {
   setRateVerificationLimit,
   withPaymentPortReleaseClient,
-} from '../../../../database/test/exchange-rates-release.fixture';
-import { setSalePilotSwitchFixture } from '../../../../database/test/exchange-rates-sale.fixture';
+} from '../../../../../database/test/exchange-rates-release.fixture';
+import { setSalePilotSwitchFixture } from '../../../../../database/test/exchange-rates-sale.fixture';
 import { expect } from 'vitest';
 
-import type { SaleInput } from '../../port/sale-input';
+import type { SaleInput } from '../../../port/sale-input';
 import { seedSaleParties } from './individual-sale-parties.test-support';
 
 export async function grantSaleFixturePrerequisites({ admin }: PaymentPortDatabase) {
@@ -39,7 +39,7 @@ export async function grantSaleFixturePrerequisites({ admin }: PaymentPortDataba
     membership_sales, membership_ledger_entries to "${paymentPortTestGuardRole}"`);
 }
 
-export type PaymentPort = typeof import('../../payment-port');
+export type PaymentPort = typeof import('../../../payment-port');
 export type SaleOffer = Extract<
   Awaited<ReturnType<PaymentPort['getSaleOffer']>>,
   { ok: true }
@@ -58,7 +58,7 @@ export async function saleFixture(
   defaultWindow = true
 ) {
   const { admin } = db;
-  const port: PaymentPort = await import('../../payment-port');
+  const port: PaymentPort = await import('../../../payment-port');
   const parties = await seedSaleParties(admin);
   const { tenantId, legalEntityId, owner } = parties;
   await setSalePilotSwitchFixture(admin, tenantId, { enabled: true, revision: 1 });

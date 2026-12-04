@@ -3,14 +3,14 @@ import {
   paymentPortTestGuardRole,
   restricted,
   runSequentially,
-} from '../../../../database/test/exchange-rates.fixture';
+} from '../../../../../database/test/exchange-rates.fixture';
 import { expect, it } from 'vitest';
 
 import {
   canonicalHash,
   directSaleRow,
   insertDirectSale,
-} from '../__tests__/individual-sales/individual-sale-direct.test-support';
+} from './individual-sale-direct.test-support';
 import {
   accepted,
   absent,

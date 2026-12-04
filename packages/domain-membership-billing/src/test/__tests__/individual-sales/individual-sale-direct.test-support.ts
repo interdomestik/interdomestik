@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { skopjeDate } from '../../../port/calendar';
 import type { SaleInput } from '../../../port/sale-input';
-import type { SaleFixture } from '../../individual-sales/individual-sales.test-support';
+import type { SaleFixture } from './individual-sales.test-support';
 
 export function canonicalHash(input: SaleInput, channel: string = input.channel) {
   const [kind, id] =

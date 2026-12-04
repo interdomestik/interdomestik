@@ -16,14 +16,17 @@ import {
   directSaleRow,
   tryInsertDirectSale,
 } from '../__tests__/individual-sales/individual-sale-direct.test-support';
-import { holdingSale, race } from './individual-sale-offer-races.test-support';
+import {
+  holdingSale,
+  race,
+} from '../__tests__/individual-sales/individual-sale-offer-races.test-support';
 import {
   absent,
   completed,
   refused,
   success,
   type SaleFixture,
-} from './individual-sales.test-support';
+} from '../__tests__/individual-sales/individual-sales.test-support';
 import { ageCandidate, assertClosed, type AgeFixture } from './rate-age.test-support';
 
 const receiptAction = 'release.exchange_rate_verification_limit.set';

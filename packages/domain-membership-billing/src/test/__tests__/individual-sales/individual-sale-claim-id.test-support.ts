@@ -12,7 +12,7 @@ import {
   completed,
   success,
   type SaleFixture,
-} from '../../individual-sales/individual-sales.test-support';
+} from './individual-sales.test-support';
 
 // Claim IDs are database-assigned and unreadable by the runtime role (Astra PR-1b code r1/r2, B1).
 export function registerClaimIdCases(fixture: () => Promise<SaleFixture>) {

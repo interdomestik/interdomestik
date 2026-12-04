@@ -12,8 +12,17 @@ import {
   directSaleRow,
   insertDirectSale,
 } from '../__tests__/individual-sales/individual-sale-direct.test-support';
-import { holdingChange, race, saleScope } from './individual-sale-offer-races.test-support';
-import { absent, completed, refused, success } from './individual-sales.test-support';
+import {
+  holdingChange,
+  race,
+  saleScope,
+} from '../__tests__/individual-sales/individual-sale-offer-races.test-support';
+import {
+  absent,
+  completed,
+  refused,
+  success,
+} from '../__tests__/individual-sales/individual-sales.test-support';
 import {
   ageCandidate,
   ageViolation,

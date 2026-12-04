@@ -6,11 +6,7 @@ import { expect, it } from 'vitest';
 import { restricted } from '../../../../../database/test/exchange-rates.fixture';
 import { setSalePilotSwitchFixture } from '../../../../../database/test/exchange-rates-sale.fixture';
 import type { SaleInput } from '../../../port/sale-input';
-import {
-  holdingSale,
-  race,
-  saleScope,
-} from '../../individual-sales/individual-sale-offer-races.test-support';
+import { holdingSale, race, saleScope } from './individual-sale-offer-races.test-support';
 import {
   absent,
   accepted,
@@ -18,7 +14,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from '../../individual-sales/individual-sales.test-support';
+} from './individual-sales.test-support';
 
 const closeSales = {
   key: 'new_sales',

@@ -28,7 +28,7 @@ import {
   refused,
   success,
   type SaleFixture,
-} from './individual-sales.test-support';
+} from '../__tests__/individual-sales/individual-sales.test-support';
 import { registerVerificationConcurrencyCases } from './rate-verification-concurrency.test-support';
 
 const currentViolation = {

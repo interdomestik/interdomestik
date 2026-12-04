@@ -9,7 +9,10 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 
-import { grantSaleFixturePrerequisites, type SaleFixture } from './individual-sales.test-support';
+import {
+  grantSaleFixturePrerequisites,
+  type SaleFixture,
+} from '../__tests__/individual-sales/individual-sales.test-support';
 
 export async function installAgeProbe(database: PaymentPortDatabase) {
   const { admin } = database;

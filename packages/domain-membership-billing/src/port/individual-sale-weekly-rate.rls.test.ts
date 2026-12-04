@@ -11,7 +11,7 @@ import {
   directSaleRow,
   insertDirectSale,
 } from '../test/__tests__/individual-sales/individual-sale-direct.test-support';
-import { saleScope } from '../test/individual-sales/individual-sale-offer-races.test-support';
+import { saleScope } from '../test/__tests__/individual-sales/individual-sale-offer-races.test-support';
 import {
   absent,
   accepted,
@@ -20,7 +20,7 @@ import {
   saleFixture,
   success,
   type SaleFixture,
-} from '../test/individual-sales/individual-sales.test-support';
+} from '../test/__tests__/individual-sales/individual-sales.test-support';
 import {
   installAgeProbe,
   installCalendarClock,

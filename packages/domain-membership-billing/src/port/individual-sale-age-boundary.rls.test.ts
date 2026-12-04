@@ -2,7 +2,10 @@ import { withPaymentPortDatabase } from '../../../database/test/exchange-rates.f
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 
-import { saleFixture, success } from '../test/individual-sales/individual-sales.test-support';
+import {
+  saleFixture,
+  success,
+} from '../test/__tests__/individual-sales/individual-sales.test-support';
 import {
   installAgeProbe,
   installCalendarClock,
