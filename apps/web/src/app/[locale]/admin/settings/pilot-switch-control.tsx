@@ -2,16 +2,16 @@
 
 import type { loadPilotSwitches } from '@/actions/admin-settings/pilot-switches.core';
 import { setPilotSwitch } from '@/actions/admin-settings/set-pilot-switch';
-import { Button } from '@interdomestik/ui/components/button';
 import {
+  Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@interdomestik/ui/components/card';
-import { Input } from '@interdomestik/ui/components/input';
-import { Label } from '@interdomestik/ui/components/label';
+  Input,
+  Label,
+} from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, useTransition, type FormEvent } from 'react';
 
