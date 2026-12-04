@@ -181,7 +181,7 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
       const { getAdminOverviewData } =
         await import('@/features/admin/overview/server/get-admin-overview-data');
       const { withOfficeFixture } =
-        await import('./branch-dashboard-rls.office-setup.test-support');
+        await import('./__tests__/branch-dashboard-rls.office-setup.test-support');
       const { assertOfficeAdminMemberReads, assertOfficeAgentMemberReads } =
         await import('./branch-dashboard-rls.office-member-reads.test-support');
 

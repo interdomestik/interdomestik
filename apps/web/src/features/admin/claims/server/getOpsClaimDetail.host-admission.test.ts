@@ -7,7 +7,7 @@ import {
   readContexts,
   resetOpsClaimDetailMocks,
   visibleClaimSql,
-} from './getOpsClaimDetail.test-fixtures';
+} from './__tests__/getOpsClaimDetail.test-fixtures';
 import { getOpsClaimDetail } from './getOpsClaimDetail';
 
 const ENV_KEYS = ['IDA_HOST', 'NEXT_PUBLIC_APP_URL', 'BETTER_AUTH_URL', 'VERCEL_URL'] as const;

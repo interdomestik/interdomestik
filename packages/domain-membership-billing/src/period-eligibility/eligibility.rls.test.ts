@@ -12,7 +12,7 @@ import {
   tenantA,
   tenantB,
   withEligibilityDatabase,
-} from './eligibility.fixture';
+} from './__tests__/eligibility.fixture';
 import { binding, source } from './eligibility.rls.test-support';
 import type { PeriodBinding, PeriodKind } from './types';
 

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect } from 'vitest';
 import postgres from 'postgres';
 import { eq, inArray } from 'drizzle-orm';
 import type { Session } from '@interdomestik/domain-communications/types';
-import { messageCatalogueCopy } from './message-catalogue.test-support';
+import { messageCatalogueCopy } from './__tests__/message-catalogue.test-support';
 
 const suffix = randomUUID();
 const catalogue = messageCatalogueCopy(suffix, process.env.VITEST_POOL_ID ?? 'main');

@@ -12,20 +12,20 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { registerClaimErrorCases } from '../test/individual-sales/individual-sale-claim-errors.test-support';
-import { registerSaleClosureCases } from '../test/individual-sales/individual-sale-closure.test-support';
-import { registerCoverageCases } from '../test/individual-sales/individual-sale-coverage.test-support';
+import { registerSaleClosureCases } from '../test/__tests__/individual-sales/individual-sale-closure.test-support';
+import { registerCoverageCases } from '../test/__tests__/individual-sales/individual-sale-coverage.test-support';
 import {
   directSaleRow,
   insertDirectSale,
-} from '../test/individual-sales/individual-sale-direct.test-support';
-import { registerInvariantCases } from '../test/individual-sales/individual-sale-invariants.test-support';
-import { registerOfferCases } from '../test/individual-sales/individual-sale-offers.test-support';
-import { registerRaceCases } from '../test/individual-sales/individual-sale-races.test-support';
-import { registerScopeCases } from '../test/individual-sales/individual-sale-scope.test-support';
-import { registerRateAgeCases } from '../test/individual-sales/rate-age.test-support';
-import { registerRateAgeRaceCases } from '../test/individual-sales/rate-age-races.test-support';
-import { registerLimitReleaseCases } from '../test/individual-sales/rate-limit-release.test-support';
-import { registerVerificationCases } from '../test/individual-sales/rate-verification.test-support';
+} from '../test/__tests__/individual-sales/individual-sale-direct.test-support';
+import { registerInvariantCases } from '../test/__tests__/individual-sales/individual-sale-invariants.test-support';
+import { registerOfferCases } from '../test/__tests__/individual-sales/individual-sale-offers.test-support';
+import { registerRaceCases } from '../test/__tests__/individual-sales/individual-sale-races.test-support';
+import { registerScopeCases } from '../test/__tests__/individual-sales/individual-sale-scope.test-support';
+import { registerRateAgeCases } from '../test/__tests__/individual-sales/rate-age.fixture';
+import { registerRateAgeRaceCases } from '../test/__tests__/individual-sales/rate-age-races.test-support';
+import { registerLimitReleaseCases } from '../test/__tests__/individual-sales/rate-limit-release.test-support';
+import { registerVerificationCases } from '../test/__tests__/individual-sales/rate-verification.test-support';
 import {
   absent,
   accepted,
@@ -33,7 +33,7 @@ import {
   refused,
   saleFixture,
   success,
-} from '../test/individual-sales/individual-sales.test-support';
+} from '../test/__tests__/individual-sales/individual-sales.test-support';
 
 describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'individual sales with the restricted database role',

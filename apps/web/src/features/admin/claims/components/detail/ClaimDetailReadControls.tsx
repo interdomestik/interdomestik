@@ -1,6 +1,5 @@
 import { Link } from '@/i18n/routing';
-import { Button } from '@interdomestik/ui/components/button';
-import { Input } from '@interdomestik/ui/components/input';
+import { Button, Input } from '@interdomestik/ui';
 import { STAFF_SEARCH_MAX_LENGTH } from '@interdomestik/domain-users/admin/search-assignable-staff';
 import { getTranslations } from 'next-intl/server';
 import type { OpsClaimDetailSearch } from '../../server/getOpsClaimDetail';

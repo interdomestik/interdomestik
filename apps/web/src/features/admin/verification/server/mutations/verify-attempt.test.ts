@@ -11,7 +11,7 @@ import {
   leadUpdates,
   row,
   verifiedCash,
-} from './verify-attempt.test-support';
+} from './__tests__/verify-attempt.test-support';
 import { verifyCashAttemptCore } from './verify-attempt';
 
 describe('verifyCashAttemptCore approval', () => {

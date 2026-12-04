@@ -4,7 +4,7 @@ import {
   mockSelectChains,
   resetOpsClaimDetailMocks,
   sqlOf,
-} from './getOpsClaimDetail.test-fixtures';
+} from './__tests__/getOpsClaimDetail.test-fixtures';
 import { getOpsClaimDetail } from './getOpsClaimDetail';
 
 describe('D1 Ops document boundary', () => {
