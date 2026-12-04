@@ -3,7 +3,7 @@ import {
   flipPilotSales,
   openPilotSalesContract,
   pilotSalesContractEnabled,
-} from '@/actions/pilot-sales.contract-test-support';
+} from '@/actions/__tests__/pilot-sales.contract-test-support';
 import { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
 import {
   auditLog,

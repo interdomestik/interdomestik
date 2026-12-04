@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 import type {
   openPilotSalesContract,
   seedPilotSalesTenant,
-} from '../pilot-sales.contract-test-support';
+} from '../../__tests__/pilot-sales.contract-test-support';
 
 const request = vi.hoisted(() => ({
   authenticate: vi.fn(),

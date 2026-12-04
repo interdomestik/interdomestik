@@ -9,8 +9,8 @@ import {
   openPilotSalesContract,
   pilotSalesContractEnabled,
   seedPilotSalesTenant,
-} from '../pilot-sales.contract-test-support';
-import { request, seedLead, useSession } from './pilot-lead-sales.test-support';
+} from '../__tests__/pilot-sales.contract-test-support';
+import { request, seedLead, useSession } from './__tests__/pilot-lead-sales.test-support';
 
 describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted PostgreSQL role', () => {
   let contract: Awaited<ReturnType<typeof openPilotSalesContract>> | undefined;

@@ -1,4 +1,4 @@
-import type { openPilotSalesContract } from '@/actions/pilot-sales.contract-test-support';
+import type { openPilotSalesContract } from '@/actions/__tests__/pilot-sales.contract-test-support';
 import { LEAD_NOTICE_VERSION } from '@/features/agent/leads/lead-notice';
 import { PILOT_SWITCH_CATEGORY } from '@interdomestik/database/pilot-switch';
 import {
