@@ -13,9 +13,9 @@ const deepFreeze = value => {
   return value;
 };
 
-// Baseline: main f56d8682079ddc5ce1f17cb9234c915202e39d59.
+// Baseline: main bb2b02e144ff4e76f6d16981d7a6c5ad68aacd1e.
 export const RESOLVER_BASELINE = deepFreeze({
-  state: 'sha256:e55940620c6bb33a90fe1170d53f0f69bf906e2567fe354e8c79a59c5d73116d',
+  state: 'sha256:9d5714066db0f0b4eb8b4ffd1dc66e86c91a2bec0b92be1c6e3a1da8d0938d87',
   bundler: {
     files: [
       [
@@ -92,20 +92,20 @@ export const RESOLVER_BASELINE = deepFreeze({
 
 export const RESOLVER_SUCCESSOR = deepFreeze({
   before: RESOLVER_BASELINE,
-  id: 'glob-14-0-6',
+  id: 'dompurify-3-5-0',
   after: {
-    state: 'sha256:9d5714066db0f0b4eb8b4ffd1dc66e86c91a2bec0b92be1c6e3a1da8d0938d87',
+    state: 'sha256:22daf0140fdc38151f32d6c75c4dd8577ac07886e303bb6566e15252c80106ff',
     bundler: RESOLVER_BASELINE.bundler,
   },
   files: [
     {
       path: 'pnpm-workspace.yaml',
-      before: 'sha256:b2a1a89a912f012b86e17ab32e6dfd53e787a39d1b05136318d2bfe4b9e17763',
-      after: 'sha256:2946375604cc29fdb4d5d10e1b1d34035d77dbf902be27b55c244f316c1e5e1f',
+      before: 'sha256:2946375604cc29fdb4d5d10e1b1d34035d77dbf902be27b55c244f316c1e5e1f',
+      after: 'sha256:5bfb021a65bf0c388b8e2cb20cf77febb836cea2fcca9ed70c11faa687868c82',
     },
   ],
   lock: {
-    before: 'sha256:be71d6cb9a83b468add3cf4387f4b71cd7fbac8fd88ae3de43165bea2de57753',
-    after: 'sha256:fbd4b85ca32db0c66d05e18badf9bf15a343aa53dff6b10e8c8ac07425f51aaa',
+    before: 'sha256:fbd4b85ca32db0c66d05e18badf9bf15a343aa53dff6b10e8c8ac07425f51aaa',
+    after: 'sha256:fb22fdac1f9066b3642a7d39ea43755745b8d366f91701a4e556031f37c7a7f5',
   },
 });
