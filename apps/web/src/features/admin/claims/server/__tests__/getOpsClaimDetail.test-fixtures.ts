@@ -62,7 +62,7 @@ vi.mock('@/lib/tenant/tenant-hosts', () => ({
 vi.mock('@interdomestik/domain-users/admin/search-assignable-staff', () => ({
   searchAssignableStaff: hoisted.searchAssignableStaff,
 }));
-vi.mock('../mappers/mapClaimToOperationalRow', () => ({
+vi.mock('../../mappers/mapClaimToOperationalRow', () => ({
   mapClaimToOperationalRow: hoisted.mapClaimToOperationalRow,
 }));
 

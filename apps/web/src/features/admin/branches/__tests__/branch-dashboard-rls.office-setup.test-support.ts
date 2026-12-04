@@ -1,6 +1,6 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { withDisposableClient } from '../../../../../../packages/database/src/disposable-client';
+import { withDisposableClient } from '../../../../../../../packages/database/src/disposable-client';
 import {
   officeActorContext,
   withOfficeTenants,

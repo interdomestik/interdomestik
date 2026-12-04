@@ -7,7 +7,7 @@ import {
   resetOpsClaimDetailMocks,
   sqlOf,
   visibleClaimSql,
-} from './getOpsClaimDetail.test-fixtures';
+} from './__tests__/getOpsClaimDetail.test-fixtures';
 import { getOpsClaimDetail } from './getOpsClaimDetail';
 
 describe('getOpsClaimDetail', () => {
