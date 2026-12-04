@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CODE_LOGIN_RUN_LABEL, codeLoginProofLease } from './code-login-proof-lease.mjs';
@@ -231,4 +232,28 @@ test('recovers an exact labeled container after its launch times out before retu
   for (const [signal, original] of Object.entries(signalListeners)) {
     assert.equal(process.listenerCount(signal), original);
   }
+});
+
+test('only the lease-checked legacy seed child receives the setup alias before restricted app build', () => {
+  const gatekeeper = readFileSync(new URL('../m4-gatekeeper.sh', import.meta.url), 'utf8');
+  const leaseCheck = gatekeeper.indexOf('node scripts/ci/code-login-proof-lease.mjs --verify');
+  const seed = gatekeeper.indexOf(
+    'DATABASE_URL_RLS="$DATABASE_URL" REQUIRE_RLS_INTEGRATION=0 pnpm seed:e2e -- --reset'
+  );
+  const role = gatekeeper.indexOf(
+    'proof_runtime_url="$(E2E_DATABASE_URL="$DATABASE_URL" node scripts/e2e-runtime-role-cli.mjs --print-url)"'
+  );
+  const compare = gatekeeper.indexOf('[[ "$proof_runtime_url" != "$DATABASE_URL_RLS" ]]');
+  const build = gatekeeper.indexOf('pnpm --filter @interdomestik/web build');
+  assert.ok(
+    leaseCheck > 0 && leaseCheck < seed && seed < role && role < compare && compare < build
+  );
+  assert.ok(
+    gatekeeper.slice(seed - 300, seed).includes('if [[ "$DISPOSABLE_PROOF" == "1" ]]; then')
+  );
+  assert.ok(
+    gatekeeper
+      .slice(compare, build)
+      .includes(['else', '  pnpm seed:e2e -- --reset', 'fi'].join('\n'))
+  );
 });
