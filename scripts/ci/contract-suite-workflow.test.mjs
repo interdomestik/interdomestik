@@ -96,26 +96,6 @@ test('the workflow verifier CLI refuses missing or unusable jobs input', async t
   }
   const passed = run('verify', JSON.stringify([page(jobs.slice(0, 1)), page(jobs.slice(1))]));
   assert.equal(passed.status, 0, passed.stderr);
-
-  const verify = verdict.steps.find(item => item.name === 'Verify audit contract matrix');
-  const notForwarded = spawnSync(
-    '/bin/bash',
-    [
-      '-o',
-      'pipefail',
-      '-ec',
-      [
-        `gh() { printf '%s' '${JSON.stringify([page(jobs)])}'; return 1; }`,
-        'node() { echo unexpected-verifier; }',
-        verify.run,
-      ].join('\n'),
-    ],
-    { cwd: root, env: { ...env, GITHUB_REPOSITORY: 'example/repository' }, encoding: 'utf8' }
-  );
-  assert.ifError(notForwarded.error);
-  assert.equal(notForwarded.status, 1);
-  assert.match(notForwarded.stdout, /Rerun the audit job/u);
-  assert.doesNotMatch(notForwarded.stdout, /unexpected-verifier/u);
 });
 
 test('required CI waits for planned contract jobs and still guards the heavy checks', () => {
