@@ -32,6 +32,7 @@ async function assertArtifactsClean(dir, secretValues) {
 test('Playwright failure reports and artifacts omit reset and tracking credentials', async () => {
   const out = await mkdtemp(join(tmpdir(), 'door-7b-credential-artifact-'));
   try {
+    const reportPath = join(out, 'report.json');
     const password = `synthetic-password-${randomUUID()}`;
     const token = `synthetic-reset-token-${randomUUID()}`;
     const trackingToken = `synthetic-tracking-token-${randomUUID()}`;
@@ -44,7 +45,7 @@ test('Playwright failure reports and artifacts omit reset and tracking credentia
         '--config=playwright.door-7b.config.ts',
         '--project=door-7b',
         '--reporter=json',
-        `--output=${out}`,
+        `--output=${join(out, 'artifacts')}`,
       ],
       {
         cwd: webPath,
@@ -52,6 +53,7 @@ test('Playwright failure reports and artifacts omit reset and tracking credentia
         timeout: 60_000,
         env: {
           ...process.env,
+          PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
           IDA_HOST: 'ida.localhost',
           PW_DOOR_7B: '1',
           PW_DOOR_7B_ORIGIN: 'http://ida.localhost:3827',
@@ -64,16 +66,19 @@ test('Playwright failure reports and artifacts omit reset and tracking credentia
     );
     assert.equal(result.error, undefined);
     assert.equal(result.status, 1, 'expected the deliberate browser failure');
+    // Playwright can emit CI Git metadata diagnostics independently of the JSON reporter.
+    const reportText = await readFile(reportPath, 'utf8');
     for (const secret of sentinels) {
-      assert.ok(!result.stdout.includes(secret), 'credential sentinel appeared in the report');
+      assert.ok(!reportText.includes(secret), 'credential sentinel appeared in the report');
+      assert.ok(!result.stdout.includes(secret), 'credential sentinel appeared in stdout');
       assert.ok(!result.stderr.includes(secret), 'credential sentinel appeared in runner output');
     }
 
-    const report = JSON.parse(result.stdout);
+    const report = JSON.parse(reportText);
     assert.equal(report.stats.unexpected, 2);
-    assert.match(result.stdout, /P2_RESET_CREDENTIAL_CANARIES_PRESENT/u);
-    assert.match(result.stdout, /P2_TRACKING_CREDENTIAL_CANARY_PRESENT/u);
-    assert.match(result.stdout, /The private credential browser step did not complete/u);
+    assert.match(reportText, /P2_RESET_CREDENTIAL_CANARIES_PRESENT/u);
+    assert.match(reportText, /P2_TRACKING_CREDENTIAL_CANARY_PRESENT/u);
+    assert.match(reportText, /The private credential browser step did not complete/u);
     await assertArtifactsClean(out, sentinels);
   } finally {
     await rm(out, { recursive: true, force: true });
