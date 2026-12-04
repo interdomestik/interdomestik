@@ -15,14 +15,14 @@ import {
   openPilotSalesContract,
   pilotSalesContractEnabled,
   seedPilotSalesTenant,
-} from '../pilot-sales.contract-test-support';
+} from '../__tests__/pilot-sales.contract-test-support';
 import {
   paymentAttemptState,
   request,
   seedLead,
   seedPaymentAttempt,
   useSession,
-} from './pilot-lead-sales.test-support';
+} from './__tests__/pilot-lead-sales.test-support';
 import { registerCashConcurrencyCases } from './pilot-lead-sales.cash-concurrency.contract-test-support';
 
 vi.mock('@/lib/notifications', () => ({

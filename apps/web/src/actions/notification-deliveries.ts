@@ -9,15 +9,14 @@ import {
 import { ROLES } from '@interdomestik/shared-auth';
 import { z } from 'zod';
 
-const basis = {
-  kind: 'role',
-  roles: [ROLES.admin, ROLES.tenant_admin, ROLES.super_admin],
-} as const;
 const id = z.string().min(1).max(128);
 
 export const listFailedNotificationDeliveries = defineAction({
   name: 'notifications.listFailedDeliveries',
-  basis,
+  basis: {
+    kind: 'role',
+    roles: [ROLES.admin, ROLES.tenant_admin, ROLES.super_admin],
+  },
   input: z.strictObject({
     limit: z.number().int().min(1).max(50),
     cursor: z.strictObject({ createdAt: z.iso.datetime({ offset: true }), id }).optional(),
@@ -30,7 +29,10 @@ export const listFailedNotificationDeliveries = defineAction({
 
 export const redriveNotificationDelivery = defineAction({
   name: 'notifications.redriveDelivery',
-  basis,
+  basis: {
+    kind: 'role',
+    roles: [ROLES.admin, ROLES.tenant_admin, ROLES.super_admin],
+  },
   input: z.strictObject({ id }),
   subject: { type: 'none' },
   async handler(input, { authority, session, userRole }) {

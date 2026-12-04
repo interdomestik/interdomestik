@@ -2,7 +2,7 @@
 
 import { type ClaimStatus } from '@interdomestik/database/constants';
 import type { RecoveryDeclineReasonCode } from '@interdomestik/domain-claims/staff-claims/types';
-import { Textarea } from '@interdomestik/ui/components/textarea';
+import { Textarea } from '@interdomestik/ui';
 import { Button } from '@interdomestik/ui/components/button';
 import {
   Dialog,

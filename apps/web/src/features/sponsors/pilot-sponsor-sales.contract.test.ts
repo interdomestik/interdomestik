@@ -3,7 +3,7 @@ import {
   flipPilotSales,
   openPilotSalesContract,
   pilotSalesContractEnabled,
-} from '@/actions/pilot-sales.contract-test-support';
+} from '@/actions/__tests__/pilot-sales.contract-test-support';
 import { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
 import {
   auditLog,
@@ -25,7 +25,7 @@ import {
   type Contract,
   type Fixture,
   type Term,
-} from './pilot-sponsor-sales.contract-test-support';
+} from './__tests__/pilot-sponsor-sales.contract-test-support';
 
 const request = vi.hoisted(() => ({
   authenticate: vi.fn(),

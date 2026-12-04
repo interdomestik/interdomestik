@@ -4,8 +4,8 @@ import { it, vi } from 'vitest';
 
 import { withPaymentPortDatabase } from '../../../../../../../packages/database/test/exchange-rates.fixture';
 import { seedSponsorScope } from '../../../../../../../packages/database/test/sponsor-test-fixture';
-import { verifyHourlyCron, type SendEmail } from './sponsor-hourly-cron.test-support';
-import { verifyOptOut } from './sponsor-public-opt-out.test-support';
+import { verifyHourlyCron, type SendEmail } from './__tests__/sponsor-hourly-cron.test-support';
+import { verifyOptOut } from './__tests__/sponsor-public-opt-out.test-support';
 import {
   addTerm,
   assertRestrictedConnection,
@@ -15,7 +15,7 @@ import {
   LIVE_START,
   NOW,
   ROSTER_SECRET,
-} from './sponsor-routes.test-support';
+} from './__tests__/sponsor-routes.test-support';
 
 const sendEmail = vi.hoisted(() => vi.fn<SendEmail>());
 vi.mock('@interdomestik/domain-communications/email', async importOriginal => ({
