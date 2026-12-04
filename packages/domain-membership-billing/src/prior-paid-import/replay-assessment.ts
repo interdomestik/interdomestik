@@ -58,7 +58,7 @@ function assessBusinessReplay(
   let absent = 0;
   for (const [index, mac] of orderedMacs.entries()) {
     const list = lists[index];
-    if (!hasTag(mac) || seen.has(mac) || !list || list.contentMac !== mac) return 'conflict';
+    if (!hasTag(mac) || seen.has(mac) || list?.contentMac !== mac) return 'conflict';
     seen.add(mac);
 
     if (list.kind === 'absent') {
