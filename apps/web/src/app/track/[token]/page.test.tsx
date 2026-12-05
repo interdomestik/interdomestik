@@ -50,6 +50,22 @@ describe('PublicTrackingPage', () => {
     vi.clearAllMocks();
   });
 
+  it('does not expose a claim when an invalid token is accompanied by a different identity', async () => {
+    mocks.getPublicClaimStatus.mockResolvedValueOnce(null);
+    const query = { lang: 'en', claimId: 'claim-123', tenantId: 'other-tenant', role: 'admin' };
+    render(
+      (await PublicTrackingPage({
+        params: Promise.resolve({ token: 'inactive-fixture' }),
+        searchParams: Promise.resolve(query),
+      })) as ReactNode
+    );
+
+    expect(screen.getByRole('heading', { name: 'Link Invalid or Expired' })).toBeInTheDocument();
+    expect(screen.queryByText('claim-123')).not.toBeInTheDocument();
+    expect(mocks.getPublicClaimStatus).toHaveBeenCalledExactlyOnceWith('inactive-fixture');
+    expect(mocks.loadMessagesForNamespaces).not.toHaveBeenCalled();
+  });
+
   it('renders request-bound status and the compiled artifact year in server-visible HTML', async () => {
     render((await PublicTrackingPage(props)) as ReactNode);
 
