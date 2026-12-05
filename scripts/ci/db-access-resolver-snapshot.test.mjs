@@ -185,27 +185,40 @@ test('the pairs before the Glob and DOMPurify updates and their mixed states are
   assertHistoricalPairRejected(t, readPair(beforeDomPurifyUpdate));
 });
 
-test('Terser transition rejects the former lock and retains the identical workspace', t => {
-  const [workspace, lock] = pair;
-  const before = readPair('c4700a5376f29d46f671addde5b82b329262cf3d');
-  assert.deepEqual(before.get(workspace), current.get(workspace));
-  assert.equal(
-    createHash('sha256').update(before.get(lock)).digest('hex'),
-    'fb22fdac1f9066b3642a7d39ea43755745b8d366f91701a4e556031f37c7a7f5'
-  );
-  assert.notDeepEqual(before.get(lock), current.get(lock));
+for (const [transition, ref, expectedLockSha256] of [
+  [
+    'Terser',
+    'c4700a5376f29d46f671addde5b82b329262cf3d',
+    'fb22fdac1f9066b3642a7d39ea43755745b8d366f91701a4e556031f37c7a7f5',
+  ],
+  [
+    'Glob 14.0.7',
+    '57287fc3b114c2c4a679592b4dc65beba84caf2e',
+    '316e12d4f363d82c159798343278a64c121702df88de5cbd2dca121bf0f17175',
+  ],
+]) {
+  test(`${transition} transition rejects the former lock and retains the identical workspace`, t => {
+    const [workspace, lock] = pair;
+    const before = readPair(ref);
+    assert.deepEqual(before.get(workspace), current.get(workspace));
+    assert.equal(createHash('sha256').update(before.get(lock)).digest('hex'), expectedLockSha256);
+    assert.notDeepEqual(before.get(lock), current.get(lock));
 
-  for (const contents of [before, new Map([...current, [lock, before.get(lock)]])]) {
-    assert.throws(() => verifyCurrentResolverSnapshot(fixture(t, contents), ADOPTION), {
-      message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
-    });
-  }
-  const unchangedWorkspace = fixture(t, new Map([...current, [workspace, before.get(workspace)]]));
-  assert.equal(
-    verifyCurrentResolverSnapshot(unchangedWorkspace, ADOPTION).get(lock),
-    current.get(lock).toString()
-  );
-});
+    for (const contents of [before, new Map([...current, [lock, before.get(lock)]])]) {
+      assert.throws(() => verifyCurrentResolverSnapshot(fixture(t, contents), ADOPTION), {
+        message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
+      });
+    }
+    const unchangedWorkspace = fixture(
+      t,
+      new Map([...current, [workspace, before.get(workspace)]])
+    );
+    assert.equal(
+      verifyCurrentResolverSnapshot(unchangedWorkspace, ADOPTION).get(lock),
+      current.get(lock).toString()
+    );
+  });
+}
 
 test('missing, symlinked, non-file and case-ambiguous metadata fail closed', t => {
   for (const file of pair) {
