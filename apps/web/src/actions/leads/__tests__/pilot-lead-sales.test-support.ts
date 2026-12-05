@@ -246,19 +246,17 @@ export function registerCashDenialCases(getAdminDb: () => AdminDb) {
     await withCashActors(db, async (home, other) => {
       const target = await seedPaymentAttempt(db, home, 'assigned', { status: 'rejected' });
       const peerId = `${home.tenantId}-peer-agent`;
-      await db
-        .insert(user)
-        .values({
-          id: peerId,
-          tenantId: home.tenantId,
-          branchId: home.branchId,
-          name: 'Peer agent',
-          email: `${peerId}@example.test`,
-          emailVerified: true,
-          role: 'agent',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
+      await db.insert(user).values({
+        id: peerId,
+        tenantId: home.tenantId,
+        branchId: home.branchId,
+        name: 'Peer agent',
+        email: `${peerId}@example.test`,
+        emailVerified: true,
+        role: 'agent',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
       const peer = {
         ...home,
         agentId: peerId,
