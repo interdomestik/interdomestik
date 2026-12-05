@@ -11,9 +11,15 @@ const GITHUB_RUNS_URL =
 const GITHUB_RUN_URL = 'https://api.github.com/repos/interdomestik/interdomestik/actions/runs';
 const CONTROL_PATHS = new Set([
   '.github/workflows/cd.yml',
+  '.github/workflows/cd-staging-preview.yml',
   'scripts/ci/cd-nondeploy-guard.mjs',
+  'scripts/ci/run-with-vercel-env-file.mjs',
   MANIFEST_PATH,
 ]);
+const CD_OWNER_SCRIPT =
+  /^scripts\/ci\/(?:run-vercel-staging-preview|verify-cd-(?:production-release|staging-health))\.sh$/u;
+const PREVIEW_CONTROL_MODULE =
+  /^scripts\/ci\/vercel-staging-preview-(?:bootstrap|browser|provider)\.mjs$/u;
 const SHA = /^[a-f0-9]{40}$/u;
 const POSITIVE_INTEGER = /^[1-9]\d*$/u;
 // An absolute path, a parent segment or a glob character.
@@ -50,7 +56,6 @@ export function parseScopeManifest(source) {
     fail('manifest paths must be unique and sorted');
   return { version: 1, nonDeployPaths: [...paths] };
 }
-
 export function classifyScope({ eventName, ref, manifest, changedFiles = [] }) {
   if (eventName === 'workflow_dispatch')
     return { deploy: true, reason: 'manual_dispatch', changedFiles: [] };
@@ -58,13 +63,15 @@ export function classifyScope({ eventName, ref, manifest, changedFiles = [] }) {
     return { deploy: true, reason: 'version_tag', changedFiles: [] };
   if (eventName !== 'push' || ref !== 'refs/heads/main') fail('unsupported CD event or ref');
   if (!manifest || changedFiles.length === 0) fail('empty push range or missing parent manifest');
-  const control = changedFiles.find(file => CONTROL_PATHS.has(file));
+  const control = changedFiles.find(
+    file =>
+      CONTROL_PATHS.has(file) || CD_OWNER_SCRIPT.test(file) || PREVIEW_CONTROL_MODULE.test(file)
+  );
   if (control) fail(`control path changed: ${control}`);
   const known = new Set(manifest.nonDeployPaths);
   const deploy = changedFiles.some(file => !known.has(file));
   return { deploy, reason: deploy ? 'deploy_required' : 'known_program_only', changedFiles };
 }
-
 function git(root, args, options = {}) {
   try {
     return execFileSync(GIT_BINARY, args, { cwd: root, encoding: 'utf8', ...options });
@@ -72,7 +79,6 @@ function git(root, args, options = {}) {
     fail(`git lookup failed: ${args.join(' ')}`);
   }
 }
-
 export function readPushEvidence({ root = process.cwd(), before, after }) {
   if (!SHA.test(before) || !SHA.test(after) || before === after)
     fail('invalid push range identity');
@@ -124,7 +130,6 @@ export function assertNoCompetingRuns({ runs, currentRun, runId, runAttempt, sha
   const competing = runs.filter(run => Number(run.id) !== runId);
   if (competing.length) fail(`competing nonterminal run detected: ${competing[0].id}`);
 }
-
 function isNonterminal(run) {
   if (!run || typeof run !== 'object' || typeof run.status !== 'string' || !run.status)
     fail('GitHub run lookup response has an invalid status');
@@ -169,7 +174,6 @@ async function getJson(url, label, { token, fetchImpl, budget }, attempt = 1) {
   await budget.sleep(delay);
   return getJson(url, label, { token, fetchImpl, budget }, attempt + 1);
 }
-
 export async function fetchCurrentRun({ token, runId, fetchImpl = fetch, budget }) {
   if (!token) fail('GitHub run lookup token is unavailable');
   const lookup = { token, fetchImpl, budget };
@@ -178,7 +182,6 @@ export async function fetchCurrentRun({ token, runId, fetchImpl = fetch, budget 
     fail('GitHub current run lookup response is invalid');
   return run;
 }
-
 export async function fetchRunPage({ token, page, createdSince, fetchImpl = fetch, budget }) {
   const url = new URL(GITHUB_RUNS_URL);
   const query = { created: `>=${createdSince}`, per_page: String(PAGE_SIZE), page: String(page) };
@@ -188,7 +191,6 @@ export async function fetchRunPage({ token, page, createdSince, fetchImpl = fetc
     fail('GitHub run lookup response is invalid');
   return { runs: body.workflow_runs, totalCount: body.total_count };
 }
-
 export async function fetchNonterminalRuns({ token, fetchImpl = fetch, budget }) {
   if (!token) fail('GitHub run lookup token is unavailable');
   // Status-filtered lists can omit a live run, so pages are classified locally. A frozen cutoff
@@ -216,7 +218,6 @@ export async function fetchNonterminalRuns({ token, fetchImpl = fetch, budget })
   if (seen.size < expected) fail('GitHub run lookup returned fewer runs than it reported');
   return [...runs.values()];
 }
-
 function receiptIdentity({ eventName, ref, before, after, sha, runId, runAttempt }) {
   return { eventName, ref, before, after, sha, runId, runAttempt };
 }
@@ -248,7 +249,6 @@ function resolveReceiptPath(root, { sha, runId, runAttempt }) {
 }
 
 const stdoutWriter = output => process.stdout.write(output);
-
 export async function runGuard(
   env = process.env,
   fetchImpl = fetch,

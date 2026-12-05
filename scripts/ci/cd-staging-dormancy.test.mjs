@@ -27,7 +27,10 @@ test('every deployment-capable job still requires successful deploy-authorizing 
 
 test('dispatch defaults to staging; production needs a v* tag or an explicit target', () => {
   const target = workflow.on.workflow_dispatch.inputs.target;
-  assert.deepEqual([target.default, target.options], ['staging', ['staging', 'production']]);
+  assert.deepEqual(
+    [target.default, target.options],
+    ['staging', ['staging', 'production', 'staging-preview-bootstrap']]
+  );
   const names = Object.keys(workflow.jobs).filter(
     n => workflow.jobs[n].environment?.name === 'production'
   );
@@ -48,11 +51,12 @@ test('dispatch defaults to staging; production needs a v* tag or an explicit tar
       admits('push', 'refs/tags/v3.2.1'),
       admits('push', 'refs/tags/nightly'),
       admits(...branch, target.default),
+      admits(...branch, 'staging-preview-bootstrap'),
       admits(...branch, 'production'),
       admits(...branch, 'production', 'false'),
       admits(...tag, target.default),
       admits(...tag, 'production'),
     ],
-    [false, true, false, false, true, false, false, true]
+    [false, true, false, false, false, true, false, false, true]
   );
 });
