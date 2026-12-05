@@ -1,5 +1,12 @@
 {
   "membership": {
+    "expiryNotice": {
+      "subject": "Ihre Mitgliedschaft endet bald",
+      "greeting": "Guten Tag",
+      "lastDay": "Letzter Tag des Schutzes",
+      "renew": "Melden Sie sich in Ihrem Konto an und öffnen Sie den Bereich Mitgliedschaft, um Ihre Verlängerungsmöglichkeiten zu sehen.",
+      "companyRenew": "Fragen Sie die für Mitgliedschaften zuständige Person in Ihrem Unternehmen nach den Verlängerungsmöglichkeiten."
+    },
     "CLOSED": "Zahlungen und die Verwaltung von Abonnements sind derzeit nicht verfügbar.",
     "page": {
       "title": "Mitgliedschaft",

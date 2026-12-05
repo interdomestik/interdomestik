@@ -288,3 +288,5 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
 
   return { claim, dispatch };
 }
+
+export type { EligiblePeriod } from '../period-eligibility/types';
