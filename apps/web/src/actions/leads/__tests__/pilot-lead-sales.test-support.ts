@@ -256,6 +256,8 @@ export function registerCashDenialCases(getAdminDb: () => AdminDb) {
           email: `${peerId}@example.test`,
           emailVerified: true,
           role: 'agent',
+          createdAt: new Date(),
+          updatedAt: new Date(),
         });
       const peer = {
         ...home,
