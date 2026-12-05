@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(supabase *)",
+      "Bash(npx supabase *)",
+      "Bash(pnpm exec supabase *)",
+      "Bash(vercel *)",
+      "Bash(npx vercel *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-hooks/refuse-command.mjs\" supabase vercel schema-push force-push"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-hooks/refuse-rg-replace.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}
