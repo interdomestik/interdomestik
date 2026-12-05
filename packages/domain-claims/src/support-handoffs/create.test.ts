@@ -54,19 +54,28 @@ describe('createMemberSupportHandoffCore', () => {
   it('rejects linked claims that are not owned by the member in the tenant', async () => {
     mocks.selectChain.limit.mockResolvedValueOnce([]);
 
-    const result = await createMemberSupportHandoffCore({
-      authority,
-      input: {
-        claimId: 'claim-foreign',
-        message: 'Please review this claim with me.',
-        subject: 'Claim support',
+    const result = await createMemberSupportHandoffCore(
+      {
+        authority,
+        input: {
+          claimId: 'claim-foreign',
+          message: 'Please review this claim with me.',
+          subject: 'Claim support',
+        },
+        session: memberSession(),
       },
-      session: memberSession(),
-    });
+      { logAuditEvent: mocks.logAuditEvent }
+    );
 
     expect(result).toEqual({ error: 'Claim not found or access denied', success: false });
     expect(mocks.eq).toHaveBeenCalledWith('claims.user_id', 'member-1');
+    expect(mocks.withTenant).toHaveBeenCalledWith(
+      'tenant-1',
+      'claims.tenant_id',
+      expect.any(Object)
+    );
     expect(mocks.db.insert).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
   it('fails closed when no branch can be derived for routing', async () => {
