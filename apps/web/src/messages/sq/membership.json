@@ -1,5 +1,12 @@
 {
   "membership": {
+    "expiryNotice": {
+      "subject": "Anëtarësia juaj po përfundon",
+      "greeting": "Përshëndetje",
+      "lastDay": "Dita e fundit e mbulimit",
+      "renew": "Për të parë mundësitë e rinovimit, hyni në llogarinë tuaj dhe hapni Anëtarësinë.",
+      "companyRenew": "Për mundësitë e rinovimit, kontaktoni personin përgjegjës për anëtarësitë në kompaninë tuaj."
+    },
     "CLOSED": "Pagesat dhe menaxhimi i abonimeve nuk janë aktualisht të disponueshme.",
     "page": {
       "title": "Anëtarësia",

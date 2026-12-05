@@ -1,5 +1,12 @@
 {
   "membership": {
+    "expiryNotice": {
+      "subject": "Your membership is due to end",
+      "greeting": "Hello",
+      "lastDay": "Last day of coverage",
+      "renew": "To see renewal options, sign in to your account and open Membership.",
+      "companyRenew": "Ask the membership contact at your company about renewal options."
+    },
     "CLOSED": "Payment and subscription management are currently unavailable.",
     "page": {
       "title": "Membership",
