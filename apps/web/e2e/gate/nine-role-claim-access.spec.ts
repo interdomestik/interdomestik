@@ -74,9 +74,11 @@ async function expectRow(page: Page, info: TestInfo, row: AccessRow) {
     // The locale error boundary reuses the not-found marker; a render failure is not a denial.
     const notFound = page.locator('[data-testid="not-found-page"]:visible');
     await expect(notFound, label).toBeVisible();
+    await expect(notFound, label).toHaveAttribute('data-not-found-scope', 'locale-not-found');
     await expect(notFound, label).not.toContainText(RENDER_ERROR);
     await expect(reference, label).toHaveCount(0);
     await expect(body, label).not.toContainText(title);
+    await expect(body, label).not.toContainText(caseId);
   }
 }
 
