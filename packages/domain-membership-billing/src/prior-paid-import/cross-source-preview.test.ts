@@ -252,7 +252,7 @@ describe('cross-source prior-paid preview', () => {
       evidence.sources[0],
       {
         key: 'active',
-        reservations: [{ mailboxKey: 'prior-mailbox', memberKey: 'member-501' }],
+        reservations: [{ mailboxKey: 'prior-mailbox', memberKey: 'member-501', spelling: null }],
       },
     ];
     expect(evaluate(rows, { ...evidence, capacity, sources })).toEqual({
