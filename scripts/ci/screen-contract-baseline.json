@@ -859,7 +859,8 @@
         "CHK-22|apps/web/src/components/pricing/business-lead-form.tsx|unregistered|input:consent",
         "CHK-22|apps/web/src/components/settings/notification-settings.tsx|unregistered|Checkbox:email-marketing",
         "CHK-22|apps/web/src/components/settings/notification-settings.tsx|unregistered|Checkbox:email-newsletter",
-        "CHK-22|apps/web/src/features/agent/leads/components/CreateLeadDialog.tsx|unregistered|Checkbox:leadConsent"
+        "CHK-22|apps/web/src/features/agent/leads/components/CreateLeadDialog.tsx|unregistered|Checkbox:leadConsent",
+        "CHK-22|apps/web/src/features/staff/claims/components/ClaimCorrespondenceOutboundFields.tsx|unregistered|input:sharingCoveredByConsentConfirmed"
       ]
     },
     "A11Y": {
@@ -909,5 +910,14 @@
       ]
     }
   },
-  "exceptions": []
+  "exceptions": [
+    {
+      "check": "CHK-22",
+      "item": "CHK-22|apps/web/src/features/staff/claims/components/ClaimCorrespondenceOutboundFields.tsx|unregistered|input:sharingCoveredByConsentConfirmed",
+      "kind": "added",
+      "approvedBy": "owner",
+      "ref": "Lead17 decision #80 CHK-22, 2026-12-05 13:02 CET, green Debate item 4",
+      "date": "2026-12-05"
+    }
+  ]
 }
