@@ -56,7 +56,7 @@ const HEALTH = { status: 'healthy', build: { commitSha: SHA } };
 const DEPLOYMENT = {
   id: 'dpl_Candidate',
   url: HOST,
-  teamId: TEAM,
+  ownerId: TEAM,
   projectId: PREVIEW_PROJECT_ID,
   readyState: 'READY',
   target: null,
@@ -68,6 +68,15 @@ const providerPaths = {
   legacy: `/v4/aliases/${LEGACY_HOST}`,
   deploy: `/v13/deployments/${HOST}`,
 };
+
+function previewEnvInventory() {
+  return BACKEND_KEYS.map((key, index) => ({
+    key,
+    id: `env_example${index}`,
+    target: ['preview'],
+    updatedAt: 12,
+  }));
+}
 
 function providerFixture(overrides = {}) {
   const calls = [];
@@ -92,7 +101,7 @@ function providerFixture(overrides = {}) {
       [providerPaths.domains]: collection('domains', [
         { name: 'interdomestik-staging.vercel.app', projectId: PREVIEW_PROJECT_ID, verified: true },
       ]),
-      [providerPaths.env]: { envs: BACKEND_KEYS.map(key => ({ key, target: ['preview'] })) },
+      [providerPaths.env]: { envs: previewEnvInventory() },
       '/v4/aliases': collection('aliases', []),
       '/v7/deployments': collection('deployments', []),
       [providerPaths.legacy]: LEGACY,
@@ -208,7 +217,7 @@ test('live target alias, wrong team, absent protection, scoped backend conflict 
     [
       {
         [providerPaths.env]: {
-          envs: BACKEND_KEYS.map(key => ({ key, target: ['preview'], gitBranch: 'main' })),
+          envs: previewEnvInventory().map(item => ({ ...item, gitBranch: 'main' })),
         },
       },
       /provider-env-scope-refused/u,
@@ -222,9 +231,49 @@ test('live target alias, wrong team, absent protection, scoped backend conflict 
     );
 });
 
+test('environment inventory proves completeness, handles both target forms and pins its revisions', async () => {
+  const entries = previewEnvInventory();
+  const sample = await requireEmptyProtectedProject(STAGING_ENV, providerFixture().request);
+  const override = document => providerFixture({ [providerPaths.env]: document }).request;
+  const asString = entries.map(item => ({ ...item, target: 'preview' }));
+  assert.equal(
+    await requireEmptyProtectedProject(STAGING_ENV, override(collection('envs', asString))),
+    sample
+  );
+  const updated = entries.map(item => ({ ...item, updatedAt: 20 }));
+  assert.notEqual(
+    await requireEmptyProtectedProject(STAGING_ENV, override({ envs: updated })),
+    sample
+  );
+  await assert.rejects(
+    requireEmptyProtectedProject(
+      STAGING_ENV,
+      override({ envs: entries, pagination: { count: entries.length, next: 123 } })
+    ),
+    /invalid-envs-inventory/u
+  );
+  await assert.rejects(
+    requireEmptyProtectedProject(
+      STAGING_ENV,
+      override({ envs: [...entries, { ...entries[0], target: 'preview', gitBranch: 'main' }] })
+    ),
+    /provider-env-scope-refused/u
+  );
+  for (const target of [['preview'], 'preview']) {
+    await assert.rejects(
+      requireEmptyProtectedProject(
+        STAGING_ENV,
+        override({ envs: [...entries, { key: 'UPSTASH_REDIS_REST_URL', target }] })
+      ),
+      /provider-redis-refused/u
+    );
+  }
+});
+
 test('backend permits only the exact schema-only project bindings and runtime role', () => {
   const bindings = {
     NEXT_PUBLIC_SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
+    SUPABASE_PRODUCTION_PROJECT_REF: PROD_REF,
     DATABASE_URL: `postgres://postgres:synthetic@db.${STAGING_REF}.supabase.co:5432/postgres?sslmode=require`,
     DATABASE_URL_RLS: `postgres://interdomestik_runtime_rls.${STAGING_REF}:synthetic@aws-0-eu.pooler.supabase.com:6543/postgres`,
   };
@@ -237,6 +286,8 @@ test('backend permits only the exact schema-only project bindings and runtime ro
       DATABASE_URL_RLS: bindings.DATABASE_URL_RLS.replace('interdomestik_runtime_rls', 'postgres'),
     },
     { DATABASE_URL_RLS: '' },
+    { UPSTASH_REDIS_REST_URL: 'unapproved-redis' },
+    { SUPABASE_PRODUCTION_PROJECT_REF: STAGING_REF },
   ])
     assert.throws(
       () => assertPreviewBackend(STAGING_ENV, { ...bindings, ...override }),
@@ -276,7 +327,8 @@ test('deployment is identified before sending a bypass header and protected heal
 test('no application request is allowed on a false deployment identity', async () => {
   for (const changes of [
     { projectId: 'prj_wrong' },
-    { teamId: 'team_other' },
+    { ownerId: 'team_other' },
+    { team: { id: 'team_other' } },
     { readyState: 'BUILDING' },
     { target: 'production' },
     { target: undefined },
@@ -371,7 +423,7 @@ test('executing the actual composite deploy shell in preview mode reaches a prev
     printf '%s\\n' "$*" >&2
     case "$1" in
       *hash-vercel-output*) printf '%s\\n' "$VERCEL_OUTPUT_DIGEST" ;;
-      *run-vercel-deploy*) printf '%s\\n' 'https://${HOST}' ;;
+      *run-vercel-deploy*) test -z "$(printenv VERCEL_AUTOMATION_BYPASS_SECRET)" || return 11; printf '%s\\n' 'https://${HOST}' ;;
       *fetch-vercel-attestation*) printf '%s\\n' '{}' ;;
       *configure-vercel-gate-url*) return 10 ;;
     esac
@@ -387,12 +439,13 @@ test('executing the actual composite deploy shell in preview mode reaches a prev
       DEPLOY_PRODUCTION: 'false',
       COMMIT_SHA: SHA,
       VERCEL_OUTPUT_DIGEST: 'digest',
+      VERCEL_AUTOMATION_BYPASS_SECRET: BYPASS,
     },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /run-vercel-deploy-with-timeout.*--target=preview/u);
   assert.doesNotMatch(result.stderr, /configure-vercel-gate-url|--prod/u);
-  assert.ok(
-    result.stderr.indexOf('mjs identify') < result.stderr.indexOf('fetch-vercel-attestation')
-  );
+  const identify = result.stderr.indexOf('mjs identify');
+  const attestation = result.stderr.indexOf('fetch-vercel-attestation');
+  assert.ok(identify >= 0 && attestation > identify);
 });

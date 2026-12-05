@@ -61,17 +61,20 @@ runs:
       with:
         node-version: '24'
     - name: Pull Vercel environment
+      id: pull
       shell: bash
       env:
         DEPLOY_PRODUCTION: ${{ inputs.production }}
         DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
         PREVIEW_BOOTSTRAP: ${{ inputs.preview-bootstrap }}
-        VERCEL_AUTOMATION_BYPASS_SECRET: ${{ inputs.vercel-automation-bypass-secret }}
+        BOOTSTRAP_BYPASS_SECRET: ${{ inputs.preview-bootstrap == 'true' && inputs.vercel-automation-bypass-secret || '' }}
       run: |
         set -euo pipefail
         if [[ "${PREVIEW_BOOTSTRAP}" == 'true' ]]; then
-          node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight
+          VERCEL_AUTOMATION_BYPASS_SECRET="${BOOTSTRAP_BYPASS_SECRET}" \
+            node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight-pull >> "${GITHUB_OUTPUT}"
         fi
+        unset BOOTSTRAP_BYPASS_SECRET
         vercel_env="${DEPLOY_ENVIRONMENT}"; [[ "${vercel_env}" == staging ]] && vercel_env=preview
         [[ "${DEPLOY_PRODUCTION}" == "true" ]] && vercel_env=production
         pull_args=(--yes --environment="${vercel_env}")
@@ -127,6 +130,7 @@ runs:
         VERCEL_AUTOMATION_BYPASS_SECRET: ${{ inputs.vercel-automation-bypass-secret }}
         VERCEL_OUTPUT_DIGEST: ${{ steps.artifact.outputs.vercel_output_digest }}
         PREVIEW_BOOTSTRAP: ${{ inputs.preview-bootstrap }}
+        PREVIEW_BACKEND_REVISION: ${{ steps.pull.outputs.backend_revision }}
       run: |
         set -euo pipefail
         deploy_target="${DEPLOY_ENVIRONMENT}"; [[ "${deploy_target}" == staging ]] && deploy_target=preview
@@ -140,7 +144,8 @@ runs:
           exit 1
         fi
         if [[ "${PREVIEW_BOOTSTRAP}" == 'true' ]]; then
-          node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight
+          node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight-deploy
+          export -n VERCEL_AUTOMATION_BYPASS_SECRET
         fi
         deployment_url="$(node scripts/ci/run-vercel-deploy-with-timeout.mjs --timeout-seconds "${VERCEL_DEPLOY_TIMEOUT_SECONDS:-900}" -- deploy --yes --prebuilt --archive=tgz --env "COMMIT_SHA=${COMMIT_SHA}" "${target_args[@]}")"
         base_url="${deployment_url}"
@@ -148,7 +153,8 @@ runs:
         hostname="${base_url#https://}"; hostname="${hostname%%/*}"; hostname="${hostname%%:*}"
         if [[ "${PREVIEW_BOOTSTRAP}" == 'true' ]]; then
           [[ "${base_url}" == "https://${hostname}" ]] || exit 1
-          node scripts/ci/vercel-staging-preview-bootstrap.mjs identify "${hostname}"
+          VERCEL_AUTOMATION_BYPASS_SECRET="${VERCEL_AUTOMATION_BYPASS_SECRET}" \
+            node scripts/ci/vercel-staging-preview-bootstrap.mjs identify "${hostname}"
           export ATTESTATION_FETCH_MAX_REDIRECTS=0
         fi
         metadata_url="${base_url}/.well-known/interdomestik-release-attestation.json"

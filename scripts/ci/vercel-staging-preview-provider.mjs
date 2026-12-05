@@ -1,10 +1,18 @@
+import { createHash } from 'node:crypto';
+
 export const PREVIEW_PROJECT_ID = 'prj_K6JBzSUkbezRWQk3TeU58bkRkihx';
 const PREVIEW_PROJECT = 'interdomestik-staging';
 const DEFAULT_DOMAIN = `${PREVIEW_PROJECT}.vercel.app`;
 const LEGACY_ALIAS = 'staging.interdomestik.com';
 const LEGACY_PROJECT = 'prj_K0HT5WpYJUloEmRppA4CBfoY8KtJ';
 const LEGACY_DEPLOYMENT = 'dpl_67ZyZ59NGLqWL8WsoMoYhcgxtYGb';
-export const BACKEND_KEYS = ['NEXT_PUBLIC_SUPABASE_URL', 'DATABASE_URL', 'DATABASE_URL_RLS'];
+export const BACKEND_KEYS = [
+  'NEXT_PUBLIC_SUPABASE_URL',
+  'DATABASE_URL',
+  'DATABASE_URL_RLS',
+  'SUPABASE_PRODUCTION_PROJECT_REF',
+];
+export const FORBIDDEN_PREVIEW_KEYS = ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'];
 const PREVIEW_PROTECTION = new Set([
   'preview',
   'all',
@@ -55,21 +63,35 @@ function terminalCollection(document, field) {
   return entries;
 }
 
-function assertUnambiguousPreviewBackend(document) {
+function readPreviewBackendRevision(document) {
   if (!Array.isArray(document.envs))
     throw new Error('staging-preview-provider-env-inventory-invalid');
+  if (Object.hasOwn(document, 'pagination')) terminalCollection(document, 'envs');
+  const entries = document.envs.flatMap(item => {
+    if (![...BACKEND_KEYS, ...FORBIDDEN_PREVIEW_KEYS].includes(item?.key)) return [];
+    const targets = typeof item.target === 'string' ? [item.target] : item.target;
+    if (!Array.isArray(targets) || targets.some(target => typeof target !== 'string'))
+      throw new Error('staging-preview-provider-env-scope-refused');
+    return targets.includes('preview') ? [{ item, targets }] : [];
+  });
+  if (entries.some(({ item }) => FORBIDDEN_PREVIEW_KEYS.includes(item.key)))
+    throw new Error('staging-preview-provider-redis-refused');
+  const revisions = [];
   for (const key of BACKEND_KEYS) {
-    const matches = document.envs.filter(
-      item => item?.key === key && Array.isArray(item.target) && item.target.includes('preview')
-    );
+    const matches = entries.filter(({ item }) => item.key === key);
+    const [{ item, targets } = {}] = matches;
     if (
       matches.length !== 1 ||
-      matches[0].target.length !== 1 ||
-      matches[0].gitBranch ||
-      matches[0].customEnvironmentIds?.length
+      targets.length !== 1 ||
+      item.gitBranch ||
+      item.customEnvironmentIds?.length ||
+      !/^[A-Za-z0-9_-]+$/u.test(item.id ?? '') ||
+      !Number.isSafeInteger(item.updatedAt ?? item.createdAt)
     )
       throw new Error('staging-preview-provider-env-scope-refused');
+    revisions.push([key, item.id, item.updatedAt ?? item.createdAt]);
   }
+  return createHash('sha256').update(JSON.stringify(revisions)).digest('hex');
 }
 
 export async function verifyLegacyAlias(env, request = fetch) {
@@ -119,10 +141,11 @@ export async function requireEmptyProtectedProject(env, request = fetch) {
     throw new Error('staging-preview-existing-project-alias');
   if (terminalCollection(await read('/v7/deployments', filter), 'deployments').length !== 0)
     throw new Error('staging-preview-project-not-empty');
-  assertUnambiguousPreviewBackend(
+  const revision = readPreviewBackendRevision(
     await read(`/v10/projects/${PREVIEW_PROJECT_ID}/env`, { decrypt: 'false' })
   );
   await verifyLegacyAlias(env, request);
+  return revision;
 }
 
 export async function identifyPreview(host, env, request = fetch) {
@@ -134,9 +157,10 @@ export async function identifyPreview(host, env, request = fetch) {
     !/^dpl_[a-zA-Z0-9]+$/u.test(deploy.id ?? '') ||
     deploy.url !== host ||
     deploy.projectId !== PREVIEW_PROJECT_ID ||
-    (deploy.teamId || deploy.team?.id) !== env.VERCEL_ORG_ID ||
+    deploy.ownerId !== env.VERCEL_ORG_ID ||
+    (deploy.team?.id != null && deploy.team.id !== env.VERCEL_ORG_ID) ||
     deploy.readyState !== 'READY' ||
-    (deploy.target !== null && deploy.target !== 'preview')
+    deploy.target !== null
   )
     throw new Error('staging-preview-deployment-identity-refused');
   return { id: deploy.id, host };

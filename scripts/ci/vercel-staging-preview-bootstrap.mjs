@@ -89,11 +89,14 @@ async function main(command, host) {
       throw new Error('staging-preview-ordinary-cd-refused');
     return;
   }
-  if (command === 'preflight' || command === 'preflight-build') {
+  if (['preflight-build', 'preflight-pull', 'preflight-deploy'].includes(command)) {
     if (command === 'preflight-build')
       assertPreviewPublicBackend(env, env.NEXT_PUBLIC_SUPABASE_URL);
-    await requireEmptyProtectedProject(env);
-    console.log('staging-project=match protected-preview=true existing-deployments=0');
+    const revision = await requireEmptyProtectedProject(env);
+    if (command === 'preflight-deploy' && env.PREVIEW_BACKEND_REVISION !== revision)
+      throw new Error('staging-preview-backend-revision-changed');
+    if (command === 'preflight-pull') console.log(`backend_revision=${revision}`);
+    else console.log('staging-project=match protected-preview=true existing-deployments=0');
     return;
   }
   if (command === 'identify') {

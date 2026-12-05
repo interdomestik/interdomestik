@@ -1,3 +1,5 @@
+import { FORBIDDEN_PREVIEW_KEYS } from './vercel-staging-preview-provider.mjs';
+
 const PROJECT_REF = /^[a-z0-9]{20}$/u;
 const RUNTIME_ROLE = 'interdomestik_runtime_rls';
 
@@ -42,6 +44,13 @@ export function assertPreviewPublicBackend(env, url) {
 
 export function assertPreviewBackend(env, bindings) {
   const ref = assertPreviewPublicBackend(env, bindings.NEXT_PUBLIC_SUPABASE_URL);
+  if (bindings.SUPABASE_PRODUCTION_PROJECT_REF !== env.SUPABASE_PRODUCTION_PROJECT_REF)
+    throw new Error('staging-preview-production-reference-mismatch');
+  if (bindings.SUPABASE_URL && bindings.SUPABASE_URL !== bindings.NEXT_PUBLIC_SUPABASE_URL)
+    throw new Error('staging-preview-supabase-url-mismatch');
+  for (const key of FORBIDDEN_PREVIEW_KEYS) {
+    if (env[key] || bindings[key]) throw new Error('staging-preview-backend-redis-refused');
+  }
   if (!isStagingDatabase(bindings.DATABASE_URL, ref, 'postgres'))
     throw new Error('staging-preview-database-url-mismatch');
   if (!isStagingDatabase(bindings.DATABASE_URL_RLS, ref, RUNTIME_ROLE))
