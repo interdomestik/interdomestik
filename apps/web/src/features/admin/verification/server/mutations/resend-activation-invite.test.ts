@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   reads: [] as unknown[][],
   predicates: [] as SQL[],
+  lockModes: [] as string[],
   audits: [] as Array<Record<string, unknown>>,
   sendMemberActivationInvite: vi.fn(),
 }));
@@ -25,7 +26,13 @@ import { resendActivationInviteCore } from './resend-activation-invite';
 // Each read ends in `for` (the attempt lock) or `limit`; both answer the next queued rows.
 function createTx() {
   const next = async () => hoisted.reads.shift() ?? [];
-  const chain: Record<string, unknown> = { for: next, limit: next };
+  const chain: Record<string, unknown> = {
+    for: (mode: string) => {
+      hoisted.lockModes.push(mode);
+      return next();
+    },
+    limit: next,
+  };
   for (const step of ['from', 'innerJoin']) chain[step] = () => chain;
   chain.where = (predicate: SQL) => {
     hoisted.predicates.push(predicate);
@@ -66,6 +73,7 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
     vi.clearAllMocks();
     hoisted.audits.length = 0;
     hoisted.predicates.length = 0;
+    hoisted.lockModes.length = 0;
     hoisted.sendMemberActivationInvite.mockResolvedValue({ sent: true });
   });
 
@@ -150,7 +158,10 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
     ).resolves.toEqual({ success: false, error: 'not_found' });
     expect(hoisted.predicates).toHaveLength(1);
     const { sql, params } = new PgDialect().sqlToQuery(hoisted.predicates[0]);
-    expect(sql).toMatch(/"lead_payment_attempts"\."tenant_id" = \$2/u);
+    expect(sql).toBe(
+      '("lead_payment_attempts"."id" = $1 and "lead_payment_attempts"."tenant_id" = $2)'
+    );
+    expect(hoisted.lockModes).toEqual(['update']);
     expect(params).toEqual([foreignAttempt.attemptId, 'tenant-1']);
     expect(hoisted.audits).toEqual([]);
     expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
