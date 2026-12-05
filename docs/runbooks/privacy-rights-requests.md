@@ -6,6 +6,8 @@
 
 ## Intake and verification
 
+Use [privacy@interdomestik.com](mailto:privacy@interdomestik.com) for privacy-rights requests.
+
 1. Open a restricted request record with an opaque ID, receipt time, verified reply channel when available, requested rights, claimed controller/entity, assigned case handler and next action. Record the original receipt time even if a request arrives through support or a representative. Share only the opaque ID in general work queues.
 2. The DPO assigns a privacy intake operator with approved read authority for each tenant and sets the review cadence, coverage and escalation. The operator reconciles pending self-service deletion receipts from `POST /api/privacy/data-deletion` against the restricted request register using the approved tenant-scoped operating method. Link each opaque receipt ID to one case using its original server-side receipt time. A retry that returns the same ID reuses that case. Record the handover to its handler and when the last reconciliation succeeded. Escalate absent access, stalled handover or a failed check to the DPO. A `202` receipt starts intake work.
 3. Send an acknowledgement through the approved channel. Ask for clarification when needed and distinguish an access copy, a portability export and erasure. A combined request needs separate decisions. If the requester wants both a copy and erasure, agree on the sequence with the DPO and record it.
