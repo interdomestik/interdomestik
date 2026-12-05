@@ -40,8 +40,8 @@ jobs:
           expected_branch='main'
           # Immutable approved guard source. Advancing it requires a separately reviewed revision of this file.
           # Static-root G0: provider/helper transitions receive no proof exemption.
-          source_commit='a3e874c43f4a9b58239cf53cd99d9ccf5cdc78f9'
-          source_tree='e87498a07b037f88c4dd34cd316db4c6f0710d7b'
+          source_commit='3b28df96e0861504aa366e5b567cc0d2b6e3fa2b'
+          source_tree='e2fd869cdbb0149d036219d449c4ce826f122084'
           # Identity comes only from GitHub event expressions; anything missing or unexpected fails closed.
           for name in EVENT_NAME EVENT_REPO EVENT_REF EVENT_SHA PR_NUMBER PR_BASE_REPO PR_BASE_REF PR_BASE_SHA PR_HEAD_SHA DEFAULT_BRANCH TS_EXPECTED_VERSION; do
             [[ -n "${!name:-}" ]] || fail "missing $name"
