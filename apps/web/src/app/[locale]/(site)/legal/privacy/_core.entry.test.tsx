@@ -1,14 +1,21 @@
+import deLegal from '@/messages/de/legal.json';
+import mkLegal from '@/messages/mk/legal.json';
+import srLegal from '@/messages/sr/legal.json';
 import enLegal from '@/messages/en/legal.json';
 import sqLegal from '@/messages/sq/legal.json';
 import { getJsonNamespaceValue, getJsonTranslationValue } from '@/test/i18n-json-test-utils';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+const locales = { de: deLegal, en: enLegal, mk: mkLegal, sq: sqLegal, sr: srLegal } as const;
+
 vi.mock('next-intl/server', () => ({
-  getTranslations: async (options?: { locale?: 'en' | 'sq'; namespace?: string } | string) => {
+  getTranslations: async (
+    options?: { locale?: keyof typeof locales; namespace?: string } | string
+  ) => {
     const locale = typeof options === 'string' ? 'en' : (options?.locale ?? 'en');
     const namespace = typeof options === 'string' ? options : options?.namespace;
-    const messages = locale === 'sq' ? sqLegal : enLegal;
+    const messages = locales[locale];
     const scopedMessages = getJsonNamespaceValue(messages, namespace);
 
     return (key: string) => getJsonTranslationValue(scopedMessages, key);
@@ -18,6 +25,19 @@ vi.mock('next-intl/server', () => ({
 import PrivacyPage from './_core.entry';
 
 describe('PrivacyPage', () => {
+  it.each(['sq', 'en', 'sr', 'mk', 'de'] as const)(
+    'shows the privacy request address with the existing rights copy in %s',
+    async locale => {
+      render(await PrivacyPage({ params: Promise.resolve({ locale }) }));
+
+      expect(screen.getByText(locales[locale].legal.privacy.sections.rights.body)).toBeVisible();
+      expect(screen.getByRole('link', { name: 'privacy@interdomestik.com' })).toHaveAttribute(
+        'href',
+        'mailto:privacy@interdomestik.com'
+      );
+    }
+  );
+
   it('renders the privacy body from translation content instead of hardcoded copy', async () => {
     const tree = await PrivacyPage({
       params: Promise.resolve({ locale: 'en' }),

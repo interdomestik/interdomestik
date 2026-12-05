@@ -1,20 +1,32 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import deFooterMessages from '@/messages/de/footer.json';
 import enFooterMessages from '@/messages/en/footer.json';
+import mkFooterMessages from '@/messages/mk/footer.json';
 import sqFooterMessages from '@/messages/sq/footer.json';
+import srFooterMessages from '@/messages/sr/footer.json';
 import { createUseTranslationsMock } from '@/test/next-intl-mock';
 
 const hoisted = vi.hoisted(() => ({
-  currentLocale: 'en' as 'en' | 'sq',
+  currentLocale: 'en' as 'de' | 'en' | 'mk' | 'sq' | 'sr',
 }));
 
 const localeMessages = {
+  de: {
+    footer: deFooterMessages.footer,
+  },
   en: {
     footer: enFooterMessages.footer,
   },
+  mk: {
+    footer: mkFooterMessages.footer,
+  },
   sq: {
     footer: sqFooterMessages.footer,
+  },
+  sr: {
+    footer: srFooterMessages.footer,
   },
 } as const;
 
@@ -49,7 +61,7 @@ vi.mock('@/lib/contact', () => ({
 
 import { Footer } from './footer';
 
-function renderFooter(locale: 'en' | 'sq') {
+function renderFooter(locale: keyof typeof localeMessages) {
   hoisted.currentLocale = locale;
   return render(<Footer />);
 }
@@ -66,12 +78,24 @@ describe('Footer', () => {
 
   it.each([
     {
+      locale: 'de' as const,
+      messages: deFooterMessages.footer,
+    },
+    {
       locale: 'en' as const,
       messages: enFooterMessages.footer,
     },
     {
+      locale: 'mk' as const,
+      messages: mkFooterMessages.footer,
+    },
+    {
       locale: 'sq' as const,
       messages: sqFooterMessages.footer,
+    },
+    {
+      locale: 'sr' as const,
+      messages: srFooterMessages.footer,
     },
   ])(
     'renders the legal and contact links from the $locale locale bundle',
@@ -93,7 +117,7 @@ describe('Footer', () => {
       );
       expect(screen.getByRole('link', { name: messages.emailUs })).toHaveAttribute(
         'href',
-        'mailto:support@interdomestik.com'
+        'mailto:info@interdomestik.com'
       );
       expect(screen.getByText(messages.hotlineLabel)).toBeInTheDocument();
       expect(screen.getByTestId('footer-safety-net-call')).toHaveAttribute(
