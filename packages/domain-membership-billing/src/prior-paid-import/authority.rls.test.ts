@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { openDisposableClient } from '../../../database/src/disposable-client';
 import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../database/test/rls-test-connection';
+import { commandAuthority } from './__tests__/registered-authority.test-support';
 import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
@@ -49,7 +50,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       await f.db`update b2a.finance_designations set revoked=false where id=${f.designation}`;
       const forgedHandle = randomUUID();
       await f.db`insert into b2a.sources select tenant_id,legal_entity_id,list_id,origin,import_row_id,member_user_id,member_verified_at,evidence_class,evidence_ref,
-      source_paid_through,list_digest,${forgedHandle},object_version,content_digest,recorder_id,recorder_authority,recorded_at,target_kind,'other-same-tenant-source',state
+      source_paid_through,list_digest,${forgedHandle},'malformed-target-v1',content_digest,recorder_id,recorder_authority,recorded_at,target_kind,'other-same-tenant-source',state
       from b2a.sources where handle=${f.handle}`;
       await f.db`update b2a.finance_designations set target_id='other-same-tenant-source' where id=${f.designation}`;
       expect(
@@ -95,12 +96,22 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         'individual_source','b1-fixture',${scope.recorder_id},now()-interval '1 day',now()+interval '1 day',false)`;
         await f.db`grant usage on schema b2a to ${f.db(login)}`;
         await f.db`grant execute on function b2a.verify_finance(text,text,text,text,text,text,text) to ${f.db(login)}`;
+        await f.db`grant execute on function b2a.prepare(text[],text[],text[]) to ${f.db(login)}`;
         const url = new URL(process.env.DATABASE_URL!);
         url.pathname = '/' + database.name;
         url.username = login;
         url.password = password;
+        await f.db`grant execute on function b2a.prepare(text[],text[],text[]) to ${f.db(login)}`;
         peer = openDisposableClient(url.toString(), { applicationName: 'b2a_peer_proof' });
-        const other = { ...f, finance: peer, operator: login, actor, token, designation };
+        const other = {
+          ...f,
+          finance: peer,
+          operator: login,
+          actor,
+          token,
+          designation,
+          authority: commandAuthority(f.tenant, actor, 'staff'),
+        };
         expect(await withCommandLocks(f, tx => verify(f, tx, 'crossed', { actor, token }))).toEqual(
           { ok: false, code: 'forbidden' }
         );

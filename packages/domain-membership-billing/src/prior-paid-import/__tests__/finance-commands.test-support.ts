@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 
 import { quoteIdentifier } from '../../../../database/test/rls-test-connection';
 import { subjectColumns } from './command-schema.test-support';
+import { installLockProtocol } from './lock-protocol.test-support';
 
 assert.ok(process.env.VITEST, 'B2a command SQL requires the test runner');
 
@@ -11,6 +12,7 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
     .split(',')
     .map(name => 's.' + name.trim())
     .join(',');
+  await installLockProtocol(db, owner);
   await db.unsafe(`
     create function b2a.verify_finance(p_actor text,p_tenant text,p_token text,p_row text,p_handle text,p_key text,p_digest text)
     returns jsonb language plpgsql security definer set search_path=pg_catalog set row_security=on as $$
@@ -44,7 +46,7 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
           = (${sourceSubject}) and l.digest=s.list_digest and ((s.origin='prior_paid_individual' and s.target_kind='individual_source' and s.target_id=l.source_key)
           or (s.origin='prior_paid_company' and s.target_kind='company_year' and s.target_id=l.contract_year_id)) and r.identity_released_at is null and r.fulfillment_state='pending') then
         return '{"ok":false,"code":"proof_mismatch"}'; end if;
-      select * into old from b2a.receipts where actor_id=p.actor_id and command='verify' and key=p_key;
+      select * into old from b2a.receipts where tenant_id=p.tenant_id and actor_id=p.actor_id and command='verify' and key=p_key;
       if old.key is not null then
         if old.payload_digest is distinct from p_digest or p_digest is distinct from encode(sha256(convert_to(jsonb_build_array(p_actor,p_tenant,p_row,p_handle)::text,'UTF8')),'hex') then return '{"ok":false,"code":"conflict"}'; end if;
         if exists (select from b2a.finance_versions v where v.tenant_id=s.tenant_id and v.legal_entity_id=s.legal_entity_id
@@ -60,11 +62,11 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
       if exists (select from public.membership_import_lists l where l.id=s.list_id and l.tenant_id=s.tenant_id and l.decision is not null) then return '{"ok":false,"code":"terminal"}'; end if;
       command_id=pg_catalog.gen_random_uuid()::text;
       insert into b2a.finance_versions (${subjectColumns},list_digest,finance_verification_id,revision,
-        object_version,content_digest,source_handle,recorder_id,recorder_authority,verifier_id,designation_id,occurred_at)
+        object_version,content_digest,source_handle,recorder_id,recorder_authority,verifier_id,designation_id,designation_revision,source_recorded_at,occurred_at)
       values (${sourceSubject},s.list_digest,command_id,1,s.object_version,s.content_digest,s.handle,
-        s.recorder_id,s.recorder_authority,p.actor_id,d.id,clock_timestamp());
+        s.recorder_id,s.recorder_authority,p.actor_id,d.id,d.revision,s.recorded_at,clock_timestamp());
       result=jsonb_build_object('ok',true,'commandId',command_id,'status','verified','versionId',command_id);
-      insert into b2a.receipts values (p.actor_id,'verify',p_key,p_digest,result);
+      insert into b2a.receipts values (p.actor_id,'verify',p_key,p_digest,result,p.tenant_id);
       insert into b2a.audit values (command_id,'verify',p.actor_id,s.import_row_id,'verified');
       set constraints all immediate;
       return result;
@@ -75,15 +77,10 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
     end $$;
     create function b2a.root_key(tenant text, root text) returns text language sql immutable
       set search_path=pg_catalog as $$select '["wp07:eligibility:source",'||to_json(tenant)::text||','||to_json(root)::text||']'$$;
-    create function b2a.has_lock(key text, mode_name text) returns boolean language sql volatile
-      set search_path=pg_catalog as $$select exists (select from pg_locks where locktype='advisory'
-        and pid=pg_backend_pid() and objsubid=1 and classid=((hashtextextended(key,0)>>32)&4294967295)::oid
-        and objid=(hashtextextended(key,0)&4294967295)::oid and mode=mode_name and granted)$$;
   `);
   for (const signature of [
     'verify_finance(text,text,text,text,text,text,text)',
     'root_key(text,text)',
-    'has_lock(text,text)',
   ]) {
     await db.unsafe(`alter function b2a.${signature} owner to ${quoteIdentifier(owner)};
       revoke all on function b2a.${signature} from public`);
@@ -99,14 +96,53 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
       `create policy b2a_command_read on public.${quoteIdentifier(table)} for select to ${quoteIdentifier(owner)} using (true)`
     );
   }
-  for (const table of [
-    'membership_import_lists',
-    'membership_import_rows',
-    'membership_prior_paid_list_revisions',
-  ]) {
-    const columns = await db<{ attname: string }[]>`select attname from pg_attribute
-      where attrelid=${'public.' + table}::regclass and attnum>0 and not attisdropped`;
-    await db.unsafe(`grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')})
+  const importReadColumns = {
+    membership_import_lists: [
+      'id',
+      'tenant_id',
+      'legal_entity_id',
+      'origin',
+      'source_key',
+      'sponsor_id',
+      'term_id',
+      'contract_year_id',
+      'commercial_revision',
+      'upload_key',
+      'upload_position',
+      'upload_list_count',
+      'upload_fingerprint',
+      'canonicalization_version',
+      'digest',
+      'row_count',
+      'submitted_by',
+      'verified_by',
+      'decision',
+      'decided_by',
+      'decided_at',
+      'decided_digest',
+    ],
+    membership_import_rows: [
+      'id',
+      'tenant_id',
+      'legal_entity_id',
+      'list_id',
+      'origin',
+      'member_user_id',
+      'member_verified_at',
+      'evidence_class',
+      'evidence_ref',
+      'source_paid_through',
+      'fulfillment_state',
+      'identity_released_at',
+    ],
+  };
+  for (const [table, columns] of Object.entries(importReadColumns)) {
+    await db.unsafe(`grant select (${columns.map(quoteIdentifier).join(',')})
       on public.${table} to ${quoteIdentifier(owner)}`);
   }
+  const revisions = 'membership_prior_paid_list_revisions';
+  const columns = await db<{ attname: string }[]>`select attname from pg_attribute
+    where attrelid=${'public.' + revisions}::regclass and attnum>0 and not attisdropped`;
+  await db.unsafe(`grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')})
+    on public.${revisions} to ${quoteIdentifier(owner)}`);
 }

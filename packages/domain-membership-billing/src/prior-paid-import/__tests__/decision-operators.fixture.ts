@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
+import type { TenantAuthority } from '../../../../database/src/tenant-authority';
+import { commandAuthority, registeredCommandMatches } from './registered-authority.test-support';
 
 import { openDisposableClient } from '../../../../database/src/disposable-client';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../../database/test/rls-test-connection';
@@ -15,6 +17,7 @@ export type DecisionOperator = {
   actor: string;
   token: string;
   assignment: string;
+  authority: TenantAuthority;
 };
 
 export async function withDecisionOperator(
@@ -51,13 +54,21 @@ export async function withDecisionOperator(
     });
     await f.db`insert into b2a.principals values (${login},${actor},${f.tenant},'tenant_admin',${token},now()+interval '1 day')`;
     await f.db`grant usage on schema b2a to ${f.db(login)}`;
-    await f.db`grant execute on function b2a.approve_list(text,text,text,text,text,text),b2a.reject_list(text,text,text,text,text,text) to ${f.db(login)}`;
+    await f.db`grant execute on function b2a.approve_list(text,text,text,text,text,text),b2a.reject_list(text,text,text,text,text,text,text) to ${f.db(login)}`;
+    await f.db`grant execute on function b2a.prepare(text[],text[],text[]) to ${f.db(login)}`;
     const url = new URL(process.env.DATABASE_URL!);
     url.pathname = '/' + location.database;
     url.username = login;
     url.password = password;
     client = openDisposableClient(url.toString(), { applicationName: 'b2a_list_decision', max: 4 });
-    await work({ client, login, actor, token, assignment });
+    await work({
+      client,
+      login,
+      actor,
+      token,
+      assignment,
+      authority: commandAuthority(f.tenant, actor, 'tenant_admin'),
+    });
   } finally {
     await client?.end({ timeout: 2 });
     await f.db.unsafe(`drop owned by ${quoteIdentifier(login)}`);
@@ -70,6 +81,7 @@ export async function seedAddressMapping(f: CommandFixture) {
     select r.list_id,r.id,r.tenant_id,r.legal_entity_id,l.digest,r.member_user_id,l.upload_key,l.upload_fingerprint,
       l.canonicalization_version,'synthetic-address-v1','synthetic-approved-source-v1',l.verified_by,now(),false
     from public.membership_import_rows r join public.membership_import_lists l on l.id=r.list_id where r.id=${f.row}`;
+  await f.db`insert into b2a.admitted_address_versions select * from b2a.address_mappings where import_row_id=${f.row}`;
 }
 export function withDecisionLocks<T>(
   f: CommandFixture,
@@ -78,8 +90,9 @@ export function withDecisionLocks<T>(
 ) {
   return o.client.begin(async tx => {
     await tx`set local statement_timeout='8s'`;
-    await tx`select pg_advisory_xact_lock_shared(hashtextextended(${'authority:' + o.assignment},0))`;
-    await tx`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(['wp07:eligibility:source', f.tenant, f.list])},0))`;
+    const [{ prepared }] =
+      await tx`select b2a.prepare(${tx.array([o.assignment])}::text[],${tx.array([f.list])}::text[],'{}'::text[]) as prepared`;
+    assert.equal(prepared.ok, true, 'trusted transaction decision preparation');
     return work(tx);
   });
 }
@@ -90,10 +103,13 @@ export async function decide(
   approved = true,
   key = 'decision'
 ) {
-  const [{ digest }] =
-    await tx`select encode(sha256(convert_to(jsonb_build_array(${o.actor}::text,${f.tenant}::text,${f.list}::text,${approved}::boolean)::text,'UTF8')),'hex') as digest`;
+  if (!registeredCommandMatches(o.authority, f.tenant, o.actor, 'tenant_admin'))
+    return { ok: false, code: 'forbidden' };
+  const [{ digest }] = approved
+    ? await tx`select encode(sha256(convert_to(jsonb_build_array(${o.actor}::text,${f.tenant}::text,${f.list}::text,true)::text,'UTF8')),'hex') as digest`
+    : await tx`select encode(sha256(convert_to(jsonb_build_array(${o.actor}::text,${f.tenant}::text,${f.list}::text,false,'source_rejected'::text)::text,'UTF8')),'hex') as digest`;
   const [{ result }] = approved
     ? await tx`select b2a.approve_list(${o.actor},${f.tenant},${o.token},${f.list},${key},${digest}) as result`
-    : await tx`select b2a.reject_list(${o.actor},${f.tenant},${o.token},${f.list},${key},${digest}) as result`;
+    : await tx`select b2a.reject_list(${o.actor},${f.tenant},${o.token},${f.list},'source_rejected',${key},${digest}) as result`;
   return result as { ok: boolean; code?: string; status?: string; commandId?: string };
 }

@@ -28,13 +28,15 @@ async function rootLock(f: CommandFixture, tx: Tx) {
 }
 
 async function decisionLocks(f: CommandFixture, o: DecisionOperator, tx: Tx) {
-  await tx`select pg_advisory_xact_lock_shared(hashtextextended(${'authority:' + o.assignment},0))`;
-  await rootLock(f, tx);
+  const [{ prepared }] =
+    await tx`select b2a.prepare(${tx.array([o.assignment])}::text[],${tx.array([f.list])}::text[],'{}'::text[]) as prepared`;
+  expect(prepared).toEqual({ ok: true });
 }
 
 async function financeLocks(f: CommandFixture, tx: Tx) {
-  await tx`select pg_advisory_xact_lock_shared(hashtextextended(${'authority:' + f.designation},0))`;
-  await rootLock(f, tx);
+  const [{ prepared }] =
+    await tx`select b2a.prepare(${tx.array([f.designation])}::text[],${tx.array([f.list])}::text[],'{}'::text[]) as prepared`;
+  expect(prepared).toEqual({ ok: true });
 }
 
 type TransactionWork<T> = {

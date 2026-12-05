@@ -19,10 +19,15 @@ test.each([false, true])(
           expect(
             await withSubmissionLocks(f, receipt, tx => submit(f, receipt, tx, 'another'))
           ).toEqual({ ok: false, code: 'terminal' });
+          expect(
+            await f.db`select count(*)::int n from b2a.admitted_address_versions where list_id=any(${f.db.array(receipt.lists)}::text[]) and version='confirmed-address-v1' and approved_source_version='approved-source-v1'`
+          ).toEqual([{ n: 2 }]);
           const lists =
             await f.db`select id,decision,submitted_by,upload_position from public.membership_import_lists where upload_key=${receipt.upload} order by upload_position`;
           expect(lists.map(r => r.id)).toEqual(receipt.lists);
-          expect(lists.every(r => r.decision === null && r.submitted_by === f.actor)).toBe(true);
+          expect(lists.every(r => r.decision === null && r.submitted_by === receipt.actor)).toBe(
+            true
+          );
           expect(
             await f.db`select count(*)::int n from public.membership_import_rows where list_id=any(${f.db.array(receipt.lists)}::text[])`
           ).toEqual([{ n: 2 }]);
@@ -157,10 +162,12 @@ test('B2a submission rejects receipt cardinality and bound position mismatches',
 test('B2a submission enforces the 500-row cap and keeps upstream catalogs private', async () => {
   await withCommandFixture(async f =>
     withSubmissionFixture(f, async receipt => {
-      await expect(f.finance`select * from b2a.preview_receipts`).rejects.toMatchObject({
+      await expect(receipt.client`select * from b2a.preview_receipts`).rejects.toMatchObject({
         code: '42501',
       });
-      await expect(f.finance`update b2a.preview_receipts set clean=true`).rejects.toMatchObject({
+      await expect(
+        receipt.client`update b2a.preview_receipts set clean=true`
+      ).rejects.toMatchObject({
         code: '42501',
       });
       await f.db`insert into b2a.preview_rows
@@ -175,6 +182,40 @@ test('B2a submission enforces the 500-row cap and keeps upstream catalogs privat
         await f.db`select count(*)::int n from public.membership_import_lists where upload_key=${receipt.upload}`
       ).toEqual([{ n: 0 }]);
       expect(await f.db`select count(*)::int n from b2a.receipts where command='submit'`).toEqual([
+        { n: 0 },
+      ]);
+    })
+  );
+});
+
+test('B2a receipt row pair and import-only function grants refuse alternate evidence paths', async () => {
+  await withCommandFixture(async f =>
+    withSubmissionFixture(f, async receipt => {
+      await expect(
+        receipt.client`select b2a.verify_finance(null,null,null,null,null,null,null)`
+      ).rejects.toMatchObject({ code: '42501' });
+      await expect(
+        f.finance`select b2a.submit_list(null,null,null,null,null,null)`
+      ).rejects.toMatchObject({ code: '42501' });
+      await expect(
+        receipt.client`update public.membership_import_lists set decision='approved'`
+      ).rejects.toMatchObject({ code: '42501' });
+      const other = 'other-receipt';
+      await f.db`insert into b2a.preview_receipts select ${other},tenant_id,upload_key,fingerprint,list_count,parser_version,
+      canonicalization_version,recorder_id,approved_source_version,clean,withdrawn from b2a.preview_receipts where handle=${receipt.handle}`;
+      await expect(
+        f.db`update b2a.preview_rows set handle=${other} where import_row_id=${receipt.rows[0]}`
+      ).rejects.toMatchObject({ code: '23503', constraint_name: 'b2a_preview_row_list_fk' });
+      await f.db`alter table b2a.preview_rows drop constraint b2a_preview_row_list_fk`;
+      await f.db`update b2a.preview_rows set handle=${other} where import_row_id=${receipt.rows[0]}`;
+      expect(await withSubmissionLocks(f, receipt, tx => submit(f, receipt, tx))).toEqual({
+        ok: false,
+        code: 'proof_unavailable',
+      });
+      expect(
+        await f.db`select count(*)::int n from public.membership_import_lists where upload_key=${receipt.upload}`
+      ).toEqual([{ n: 0 }]);
+      expect(await f.db`select count(*)::int n from b2a.admitted_address_versions`).toEqual([
         { n: 0 },
       ]);
     })

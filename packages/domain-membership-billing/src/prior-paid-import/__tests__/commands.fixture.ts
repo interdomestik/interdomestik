@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
+import type { TenantAuthority } from '../../../../database/src/tenant-authority';
+import { commandAuthority, registeredCommandMatches } from './registered-authority.test-support';
 
 import { openDisposableClient } from '../../../../database/src/disposable-client';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../../database/test/rls-test-connection';
@@ -9,6 +11,7 @@ import { seedSubjects } from '../../../../database/test/wp07-membership-periods.
 import { insert } from '../../../../database/test/sponsor-seed.test-support';
 import { installCommandSchema } from './command-schema.test-support';
 import { installFinanceCommands } from './finance-commands.test-support';
+import { withSourceRecorder, recordSource } from './source-recorder.test-support';
 
 assert.ok(process.env.VITEST, 'B2a commands require the test runner');
 export type Sql = postgres.Sql;
@@ -22,6 +25,7 @@ export type CommandFixture = {
   actor: string;
   tenant: string;
   token: string;
+  authority: TenantAuthority;
   designation: string;
   list: string;
   row: string;
@@ -110,15 +114,20 @@ export async function withCommandFixture(work: (fixture: CommandFixture) => Prom
         await db`insert into b2a.principals values (${operator},${actor},${tenant},'staff',${token},now()+interval '1 day')`;
         await db`insert into b2a.finance_designations values (${designation},${actor},${tenant},${String(home.legal_entity_id)},
           'individual_source','b1-fixture',${String(home.actor_user_id)},now()-interval '1 day',now()+interval '1 day',false)`;
-        await db`insert into b2a.sources
-          (tenant_id,legal_entity_id,list_id,origin,import_row_id,member_user_id,member_verified_at,evidence_class,evidence_ref,
-          source_paid_through,list_digest,handle,object_version,content_digest,recorder_id,recorder_authority,recorded_at,target_kind,target_id)
-          select r.tenant_id,r.legal_entity_id,r.list_id,r.origin,r.id,r.member_user_id,r.member_verified_at,r.evidence_class,r.evidence_ref,
-            r.source_paid_through,l.digest,${handle},'synthetic-object-v1',${'a'.repeat(64)},l.submitted_by,'synthetic-recorder-v1',now(),
-            'individual_source',l.source_key
-          from public.membership_import_rows r join public.membership_import_lists l on l.id=r.list_id where r.id=${row.id}`;
+        await withSourceRecorder(
+          db,
+          tenant,
+          String(home.legal_entity_id),
+          { kind: 'individual_source', id: 'b1-fixture' },
+          String(home.actor_user_id),
+          async recorder => {
+            const recorded = await recordSource(recorder, row.id, handle);
+            assert.equal(recorded.ok, true, 'authenticated source recorder');
+          }
+        );
         await db`grant usage on schema b2a to ${db(operator)}`;
         await db`grant execute on function b2a.verify_finance(text,text,text,text,text,text,text) to ${db(operator)}`;
+        await db`grant execute on function b2a.prepare(text[],text[],text[]) to ${db(operator)}`;
         const url = new URL(scratchUrl);
         url.username = operator;
         url.password = password;
@@ -137,6 +146,7 @@ export async function withCommandFixture(work: (fixture: CommandFixture) => Prom
           actor,
           tenant,
           token,
+          authority: commandAuthority(tenant, actor, 'staff'),
           designation,
           list,
           row: row.id,
@@ -155,12 +165,22 @@ export async function withCommandFixture(work: (fixture: CommandFixture) => Prom
   });
 }
 
-export async function withCommandLocks<T>(f: CommandFixture, work: (tx: Tx) => Promise<T>) {
+export type CommandOutcome = {
+  ok: boolean;
+  code?: string;
+  status?: string;
+  commandId?: string;
+  versionId?: string;
+};
+export async function withCommandLocks(
+  f: CommandFixture,
+  work: (tx: Tx) => Promise<CommandOutcome>
+) {
   return f.finance.begin(async tx => {
     await tx`set local statement_timeout='8s'`;
-    await tx`select pg_advisory_xact_lock_shared(hashtextextended(${'authority:' + f.designation},0))`;
-    const root = JSON.stringify(['wp07:eligibility:source', f.tenant, f.list]);
-    await tx`select pg_advisory_xact_lock(hashtextextended(${root},0))`;
+    const [{ prepared }] =
+      await tx`select b2a.prepare(${tx.array([f.designation])}::text[],${tx.array([f.list])}::text[],'{}'::text[]) as prepared`;
+    if (!prepared.ok) return prepared as CommandOutcome;
     return work(tx);
   });
 }
@@ -172,6 +192,8 @@ export async function verify(
   patch: Partial<Record<'actor' | 'tenant' | 'token' | 'row' | 'handle' | 'digest', string>> = {}
 ) {
   const actor = patch.actor ?? f.actor;
+  if (!registeredCommandMatches(f.authority, f.tenant, actor, 'staff'))
+    return { ok: false, code: 'forbidden' };
   const tenant = patch.tenant ?? f.tenant;
   const row = patch.row ?? f.row;
   const handle = patch.handle ?? f.handle;

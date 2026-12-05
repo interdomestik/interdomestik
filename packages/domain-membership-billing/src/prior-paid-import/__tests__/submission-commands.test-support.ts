@@ -16,16 +16,18 @@ export async function installSubmissionCommands(db: postgres.Sql, owner: string)
       origin text not null, source_key text, sponsor_id text, term_id text, contract_year_id text,
       commercial_revision integer, position integer not null, row_count integer not null,
       digest text not null, template_version text not null, assignment_id text not null,
-      unique(handle,position));
+      unique(handle,position), unique(handle,list_id));
     create table b2a.preview_rows (handle text not null references b2a.preview_receipts(handle),
-      import_row_id text primary key, list_id text not null references b2a.preview_lists(list_id),
+      import_row_id text primary key, list_id text not null,
       source_row integer not null, member_user_id text not null, member_verified_at timestamptz not null,
       evidence_class text not null, evidence_ref text not null, paid_through date not null,
-      seat_id text, seat_slot integer, seat_limit integer, unique(list_id,source_row));
+      seat_id text, seat_slot integer, seat_limit integer, unique(list_id,source_row),
+      constraint b2a_preview_row_list_fk foreign key(handle,list_id) references b2a.preview_lists(handle,list_id));
+
     create function b2a.submit_list(p_actor text,p_tenant text,p_token text,p_handle text,p_key text,p_digest text)
     returns jsonb language plpgsql security definer set search_path=pg_catalog set row_security=on as $$
     declare p b2a.principals; receipt b2a.preview_receipts; item b2a.preview_lists;
-      assignment public.membership_import_assignments; previous b2a.receipts;
+      assignment record; previous b2a.receipts;
       command_id text; result jsonb; total_rows integer; failed_constraint text;
     begin
       if current_setting('transaction_isolation')<>'read committed' then return '{"ok":false,"code":"isolation_required"}'; end if;
@@ -41,10 +43,13 @@ export async function installSubmissionCommands(db: postgres.Sql, owner: string)
         or exists(select from b2a.preview_lists l where l.handle=p_handle and
           (l.position<1 or l.position>receipt.list_count or l.tenant_id<>receipt.tenant_id)) then
         return '{"ok":false,"code":"invalid"}'; end if;
+      if exists(select from b2a.preview_rows r where r.handle=p_handle and not exists
+        (select from b2a.preview_lists l where l.handle=p_handle and l.list_id=r.list_id)) then
+        return '{"ok":false,"code":"proof_unavailable"}'; end if;
       select count(*) into total_rows from b2a.preview_rows r where r.handle=p_handle;
       if total_rows<1 or total_rows>500 then return '{"ok":false,"code":"invalid"}'; end if;
       for item in select * from b2a.preview_lists where handle=p_handle order by list_id loop
-        select * into assignment from public.membership_import_assignments a where a.id=item.assignment_id
+        select a.id into assignment from public.membership_import_assignments a where a.id=item.assignment_id
           and a.tenant_id=p.tenant_id and a.legal_entity_id=item.legal_entity_id and a.staff_user_id=p.actor_id
           and a.capacity='import' and a.approved_by<>p.actor_id and a.revoked_at is null
           and a.valid_from<=clock_timestamp() and a.valid_until>clock_timestamp()
@@ -73,7 +78,7 @@ export async function installSubmissionCommands(db: postgres.Sql, owner: string)
       if p_key is null or p_key !~ '^[a-zA-Z0-9:_-]{1,128}$' or p_digest is distinct from
         encode(sha256(convert_to(jsonb_build_array(p_actor,p_tenant,p_handle)::text,'UTF8')),'hex') then
         return '{"ok":false,"code":"invalid"}'; end if;
-      select * into previous from b2a.receipts where actor_id=p.actor_id and command='submit' and key=p_key;
+      select * into previous from b2a.receipts where tenant_id=p.tenant_id and actor_id=p.actor_id and command='submit' and key=p_key;
       if previous.key is not null then
         if previous.payload_digest<>p_digest then return '{"ok":false,"code":"conflict"}'; end if;
         return previous.result;
@@ -95,15 +100,19 @@ export async function installSubmissionCommands(db: postgres.Sql, owner: string)
           evidence_class,evidence_ref,source_paid_through)
         select r.import_row_id,l.tenant_id,l.legal_entity_id,l.list_id,l.contract_year_id,l.origin,r.source_row,
           r.member_user_id,r.member_verified_at,r.evidence_class,r.evidence_ref,r.paid_through
-        from b2a.preview_rows r join b2a.preview_lists l on l.list_id=r.list_id where r.handle=p_handle;
+        from b2a.preview_rows r join b2a.preview_lists l on (l.handle,l.list_id)=(r.handle,r.list_id) where r.handle=p_handle;
       insert into public.sponsor_contract_year_seats
         (id,tenant_id,legal_entity_id,contract_year_id,import_row_id,slot,year_current_limit)
         select r.seat_id,l.tenant_id,l.legal_entity_id,l.contract_year_id,r.import_row_id,r.seat_slot,r.seat_limit
-        from b2a.preview_rows r join b2a.preview_lists l on l.list_id=r.list_id
+        from b2a.preview_rows r join b2a.preview_lists l on (l.handle,l.list_id)=(r.handle,r.list_id)
         where r.handle=p_handle and l.origin='prior_paid_company' and r.seat_id is not null;
+      insert into b2a.admitted_address_versions
+        select m.* from b2a.address_mappings m join b2a.preview_rows r on r.import_row_id=m.import_row_id
+          join b2a.preview_lists l on (l.handle,l.list_id)=(r.handle,r.list_id)
+        where r.handle=p_handle and m.tenant_id=p.tenant_id and m.list_id=l.list_id;
       command_id=gen_random_uuid()::text;
       result=jsonb_build_object('ok',true,'status','pending','commandId',command_id,'versionId',command_id);
-      insert into b2a.receipts values(p.actor_id,'submit',p_key,p_digest,result);
+      insert into b2a.receipts values(p.actor_id,'submit',p_key,p_digest,result,p.tenant_id);
       insert into b2a.audit values(command_id,'submit',p.actor_id,receipt.upload_key,'pending');
       set constraints all immediate;
       return result;
@@ -127,19 +136,58 @@ export async function installSubmissionCommands(db: postgres.Sql, owner: string)
       `grant select (${columns.map(c => quoteIdentifier(c.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`
     );
   }
-  for (const table of [
-    'membership_import_lists',
-    'membership_import_rows',
-    'sponsor_contract_year_seats',
-  ]) {
-    const columns = await db<
-      { attname: string }[]
-    >`select attname from pg_attribute where attrelid=${'public.' + table}::regclass and attnum>0 and not attisdropped`;
-    await db.unsafe(`grant select (${columns.map(c => quoteIdentifier(c.attname)).join(',')}),insert (${columns.map(c => quoteIdentifier(c.attname)).join(',')}) on public.${table} to ${quoteIdentifier(owner)};
+  const insertColumns = {
+    membership_import_lists: [
+      'id',
+      'tenant_id',
+      'legal_entity_id',
+      'origin',
+      'source_key',
+      'sponsor_id',
+      'term_id',
+      'contract_year_id',
+      'commercial_revision',
+      'upload_key',
+      'upload_position',
+      'upload_list_count',
+      'upload_fingerprint',
+      'template_version',
+      'canonicalization_version',
+      'digest',
+      'row_count',
+      'submitted_by',
+      'submitted_at',
+      'verified_by',
+      'verified_at',
+    ],
+    membership_import_rows: [
+      'id',
+      'tenant_id',
+      'legal_entity_id',
+      'list_id',
+      'contract_year_id',
+      'origin',
+      'source_row',
+      'member_user_id',
+      'member_verified_at',
+      'evidence_class',
+      'evidence_ref',
+      'source_paid_through',
+    ],
+    sponsor_contract_year_seats: [
+      'id',
+      'tenant_id',
+      'legal_entity_id',
+      'contract_year_id',
+      'import_row_id',
+      'slot',
+      'year_current_limit',
+    ],
+  };
+  for (const [table, columns] of Object.entries(insertColumns)) {
+    await db.unsafe(`grant insert (${columns.map(c => quoteIdentifier(c)).join(',')}) on public.${table} to ${quoteIdentifier(owner)};
       create policy b2a_submission_insert on public.${table} for insert to ${quoteIdentifier(owner)} with check(true)`);
-    if (table === 'sponsor_contract_year_seats')
-      await db.unsafe(
-        `create policy b2a_submission_read on public.${table} for select to ${quoteIdentifier(owner)} using(true)`
-      );
   }
+  await db.unsafe(`grant select (tenant_id,legal_entity_id,import_row_id) on public.sponsor_contract_year_seats to ${quoteIdentifier(owner)};
+    create policy b2a_submission_read on public.sponsor_contract_year_seats for select to ${quoteIdentifier(owner)} using(true)`);
 }

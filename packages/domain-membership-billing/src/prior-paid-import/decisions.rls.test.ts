@@ -77,6 +77,9 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
           await f.db`select revision from public.membership_prior_paid_list_revisions`
         ).toHaveLength(0);
         expect(await f.db`select row_revision from b2a.row_versions`).toHaveLength(0);
+        expect(await f.db`select reason_code from b2a.audit where command='reject'`).toEqual([
+          { reason_code: 'source_rejected' },
+        ]);
       })
     );
   },

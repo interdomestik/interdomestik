@@ -50,7 +50,7 @@ export async function installFinanceWithdrawal(db: postgres.Sql, owner: string) 
         jsonb_build_array(p_actor,p_tenant,p_row,p_version)::text,'UTF8')),'hex');
       if p_key is null or p_key !~ '^[a-zA-Z0-9:_-]{1,128}$'
         or p_digest is distinct from expected_digest then return '{"ok":false,"code":"invalid"}'; end if;
-      select * into old from b2a.receipts where actor_id=p.actor_id and command='withdraw_finance' and key=p_key;
+      select * into old from b2a.receipts where tenant_id=p.tenant_id and actor_id=p.actor_id and command='withdraw_finance' and key=p_key;
       if old.key is not null then
         if old.payload_digest is distinct from p_digest then return '{"ok":false,"code":"conflict"}'; end if;
         return old.result;
@@ -62,10 +62,10 @@ export async function installFinanceWithdrawal(db: postgres.Sql, owner: string) 
       command_id=pg_catalog.gen_random_uuid()::text;
       event_time=greatest(clock_timestamp(),v.occurred_at);
       insert into b2a.finance_versions (${subjectColumns},list_digest,finance_verification_id,revision,predecessor,
-        object_version,content_digest,source_handle,recorder_id,recorder_authority,verifier_id,designation_id,occurred_at,revoker_id,revoker_designation_id,reason)
+        object_version,content_digest,source_handle,recorder_id,recorder_authority,verifier_id,designation_id,designation_revision,source_recorded_at,occurred_at,revoker_id,revoker_designation_id,revoker_designation_revision,reason)
       values (${originalSubject},v.list_digest,v.finance_verification_id,2,1,
         v.object_version,v.content_digest,v.source_handle,v.recorder_id,v.recorder_authority,
-        v.verifier_id,v.designation_id,event_time,p.actor_id,d.id,'proof_withdrawn');
+        v.verifier_id,v.designation_id,v.designation_revision,v.source_recorded_at,event_time,p.actor_id,d.id,d.revision,'proof_withdrawn');
       insert into b2a.row_versions (${subjectColumns},list_digest,finance_verification_id,finance_revision,
         list_revision,row_revision,predecessor,occurred_at,agreement_version_id,reason)
       select ${originalSubject},v.list_digest,v.finance_verification_id,1,1,2,1,
@@ -77,8 +77,8 @@ export async function installFinanceWithdrawal(db: postgres.Sql, owner: string) 
           and t.legal_entity_id=r.legal_entity_id and t.list_id=r.list_id
           and t.import_row_id=r.import_row_id and t.row_revision=2);
       result=jsonb_build_object('ok',true,'commandId',command_id,'status','revoked','versionId',v.finance_verification_id);
-      insert into b2a.receipts values (p.actor_id,'withdraw_finance',p_key,p_digest,result);
-      insert into b2a.audit values (command_id,'withdraw_finance',p.actor_id,v.import_row_id,'revoked');
+      insert into b2a.receipts values (p.actor_id,'withdraw_finance',p_key,p_digest,result,p.tenant_id);
+      insert into b2a.audit values (command_id,'withdraw_finance',p.actor_id,v.import_row_id,'revoked','proof_withdrawn');
       set constraints all immediate;
       return result;
     exception when others then return '{"ok":false,"code":"invalid"}';

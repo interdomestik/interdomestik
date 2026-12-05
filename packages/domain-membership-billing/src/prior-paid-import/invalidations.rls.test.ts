@@ -17,20 +17,30 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each([false, true])(
     await withCommandFixture(async f =>
       withDecisionOperator(f, async o => {
         await installInvalidationCommands(f.db, f.owner);
-        await f.db`grant execute on function b2a.revoke_list(text,text,text,text,text,text),b2a.invalidate_row(text,text,text,text,text,text) to ${f.db(o.login)}`;
+        await f.db`grant execute on function b2a.revoke_list(text,text,text,text,text,text,text),b2a.invalidate_row(text,text,text,text,text,text,text,text) to ${f.db(o.login)}`;
         expect(await withCommandLocks(f, tx => verify(f, tx))).toMatchObject({ ok: true });
         await seedAddressMapping(f);
         expect(await withDecisionLocks(f, o, tx => decide(f, o, tx))).toMatchObject({ ok: true });
         const target = isRow ? f.row : f.list;
+        const reason = isRow ? 'member_binding_invalid' : 'approval_withdrawn';
+        const fact = isRow ? 'verified-binding-fault' : null;
+        if (isRow)
+          await f.db`insert into b2a.binding_faults select 'verified-binding-fault',tenant_id,legal_entity_id,list_id,import_row_id,member_user_id,finance_verification_id,1,
+        'member_binding_invalid',${o.actor},now(),false from b2a.row_versions where row_revision=1`;
+
         async function invalidate(key = 'invalidate') {
           return withDecisionLocks(f, o, async tx => {
             const [{ digest }] =
-              await tx`select encode(sha256(convert_to(jsonb_build_array(${o.actor}::text,${f.tenant}::text,${target}::text,${isRow}::boolean)::text,'UTF8')),'hex') as digest`;
+              await tx`select encode(sha256(convert_to(jsonb_build_array(${o.actor}::text,${f.tenant}::text,${target}::text,${isRow}::boolean,${reason}::text,${fact}::text)::text,'UTF8')),'hex') as digest`;
             const [{ result }] = isRow
-              ? await tx`select b2a.invalidate_row(${o.actor},${f.tenant},${o.token},${target},${key},${digest}) as result`
-              : await tx`select b2a.revoke_list(${o.actor},${f.tenant},${o.token},${target},${key},${digest}) as result`;
+              ? await tx`select b2a.invalidate_row(${o.actor},${f.tenant},${o.token},${target},${reason},${fact},${key},${digest}) as result`
+              : await tx`select b2a.revoke_list(${o.actor},${f.tenant},${o.token},${target},${reason},${key},${digest}) as result`;
             return result;
           });
+        }
+        if (isRow) {
+          expect(await invalidate()).toEqual({ ok: false, code: 'proof_unavailable' });
+          await f.db`update b2a.address_mappings set withdrawn=true where import_row_id=${f.row}`;
         }
         const outcome = await invalidate();
         expect(outcome).toMatchObject({ ok: true, status: 'revoked' });

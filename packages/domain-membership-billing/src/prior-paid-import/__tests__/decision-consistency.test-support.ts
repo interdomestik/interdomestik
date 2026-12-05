@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
+import { listProjection } from './command-projections.test-support';
 
 assert.ok(process.env.VITEST, 'B2a consistency SQL requires the test runner');
 
@@ -7,12 +8,12 @@ export async function installDecisionConsistency(db: postgres.Sql) {
   await db.unsafe(`
     create function b2a.decision_consistency() returns trigger language plpgsql
       security invoker set search_path=pg_catalog as $$
-    declare source public.membership_import_lists; approval public.membership_prior_paid_list_revisions;
+    declare source record; approval public.membership_prior_paid_list_revisions;
       data jsonb; source_id text; source_tenant text;
     begin
       data=to_jsonb(new); source_tenant=data->>'tenant_id';
       source_id=case when tg_table_name='membership_import_lists' then data->>'id' else data->>'list_id' end;
-      select * into source from public.membership_import_lists where tenant_id=source_tenant and id=source_id;
+      select ${listProjection} into source from public.membership_import_lists source_list where tenant_id=source_tenant and id=source_id;
       select * into approval from public.membership_prior_paid_list_revisions where tenant_id=source_tenant and list_id=source_id and revision=1;
       if source.decision='approved' then
         if approval.list_id is null or approval.digest is distinct from source.digest

@@ -1,3 +1,5 @@
+import type { TenantAuthority } from '../../../database/src/tenant-authority';
+
 /** B2a rehearsal contracts. These declarations grant no production command capability. */
 export type PriorPaidOrigin = 'prior_paid_individual' | 'prior_paid_company';
 export type PriorPaidScope = Readonly<{
@@ -127,6 +129,7 @@ export interface PriorPaidTransaction {
 }
 export type PriorPaidCommandContext = Readonly<{
   tx: PriorPaidTransaction;
+  authority: TenantAuthority;
   principal: PriorPaidPrincipal;
   command: PriorPaidCommandIdentity;
 }>;
@@ -140,6 +143,10 @@ export type PriorPaidReceipt = Readonly<{
 }>;
 export type PriorPaidReason =
   'approval_withdrawn' | 'proof_withdrawn' | 'member_binding_invalid' | 'source_rejected';
+export type PriorPaidBindingInvalidationEvidence = Readonly<{
+  reason: 'member_binding_invalid';
+  sourceVersionHandle: string;
+}>;
 export interface PriorPaidCommandPort {
   submitPriorPaidListInTx(
     context: PriorPaidCommandContext,
@@ -172,6 +179,6 @@ export interface PriorPaidCommandPort {
   invalidatePriorPaidRowBindingInTx(
     context: PriorPaidCommandContext,
     version: PriorPaidApprovedRowVersion,
-    reason: PriorPaidReason
+    evidence: PriorPaidBindingInvalidationEvidence
   ): Promise<PriorPaidCommandResult>;
 }

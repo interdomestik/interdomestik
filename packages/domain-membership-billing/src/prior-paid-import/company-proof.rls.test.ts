@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 
 import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
+import { withSourceRecorder, recordSource } from './__tests__/source-recorder.test-support';
 import { insert } from '../../../database/test/sponsor-seed.test-support';
 import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
 import { submit, withSubmissionFixture, withSubmissionLocks } from './__tests__/submission.fixture';
@@ -41,12 +42,22 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
           });
           for (let index = 0; index < lists.length; index += 1) {
             const handle = randomUUID();
-            await f.db`insert into b2a.sources
-        (tenant_id,legal_entity_id,list_id,origin,import_row_id,member_user_id,member_verified_at,evidence_class,evidence_ref,source_paid_through,
-          list_digest,handle,object_version,content_digest,recorder_id,recorder_authority,recorded_at,target_kind,target_id)
-        select r.tenant_id,r.legal_entity_id,r.list_id,r.origin,r.id,r.member_user_id,r.member_verified_at,r.evidence_class,r.evidence_ref,r.source_paid_through,
-          l.digest,${handle},${'company-invoice-v' + index},${'a'.repeat(64)},${recorder.recorder_id},'independent-recorder-v1',now(),'company_year',l.contract_year_id
-          from public.membership_import_rows r join public.membership_import_lists l on l.id=r.list_id where r.id=${receipt.rows[index]}`;
+            await withSourceRecorder(
+              f.db,
+              f.tenant,
+              lists[index].legal_entity_id,
+              { kind: 'company_year', id: lists[index].contract_year_id },
+              recorder.recorder_id,
+              async sourceRecorder => {
+                const recorded = await recordSource(
+                  sourceRecorder,
+                  receipt.rows[index],
+                  handle,
+                  'company-invoice-v' + index
+                );
+                expect(recorded).toMatchObject({ ok: true, status: 'recorded' });
+              }
+            );
             const rowContext = {
               ...f,
               list: receipt.lists[index],
@@ -64,7 +75,14 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
           async function approve() {
             return withSubmissionLocks(
               { ...f, finance: o.client },
-              { ...receipt, assignments: [assignment] },
+              {
+                ...receipt,
+                client: o.client,
+                actor: o.actor,
+                token: o.token,
+                authority: o.authority,
+                assignments: [assignment],
+              },
               async tx => {
                 const [{ digest }] =
                   await tx`select encode(sha256(convert_to(jsonb_build_array(${o.actor}::text,${f.tenant}::text,${receipt.lists[0]}::text,true)::text,'UTF8')),'hex') as digest`;

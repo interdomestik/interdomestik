@@ -22,7 +22,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       const [posture] =
         await f.db`select count(*)::int as count from pg_class c join pg_namespace n on c.relnamespace=n.oid
       where n.nspname='b2a' and c.relkind='r' and c.relrowsecurity and c.relforcerowsecurity and pg_get_userbyid(c.relowner)<>${f.owner}`;
-      expect(posture.count).toBe(8);
+      expect(posture.count).toBe(11);
       for (const patch of [{ actor: 'forged' }, { tenant: 'foreign' }, { token: 'expired' }]) {
         expect(await withCommandLocks(f, tx => verify(f, tx, 'denied', patch))).toEqual({
           ok: false,
