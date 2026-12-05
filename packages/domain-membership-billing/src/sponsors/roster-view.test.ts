@@ -11,7 +11,9 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
 vi.mock('@interdomestik/database/tenant-authority', () => ({
   readTenantAuthority: () => ({ tenantId: 'tenant_ks' }),
 }));
+vi.mock('../sponsor-coverage/resolve', () => ({ readCoverageEntries: vi.fn() }));
 
+import { readCoverageEntries } from '../sponsor-coverage/resolve';
 import type { SponsorActor } from './access';
 import { listSponsorsForActor, readSponsorRoster } from './roster-view';
 
@@ -31,9 +33,9 @@ const sponsor = {
 };
 const notFound = { ok: false, error: 'not_found' };
 
-function rosterReads(sponsorRows: (typeof sponsor)[]) {
+function rosterReads(sponsorRows: (typeof sponsor)[], rosterRows: { userId: string }[] = []) {
   const findSponsor = vi.fn().mockResolvedValue(sponsorRows);
-  const findRoster = vi.fn().mockResolvedValue([]);
+  const findRoster = vi.fn().mockResolvedValue(rosterRows);
   const select = vi
     .fn()
     .mockReturnValueOnce({
@@ -88,7 +90,9 @@ describe('sponsor roster read model access', () => {
     actor('agent', { userId: 'other-agent', agentTier: 'office' }),
     actor('branch_manager', { branchId: 'other-branch' }),
   ])('returns no roster or credential result to a $role outside the sponsor scope', async who => {
-    const { select } = rosterReads([sponsor]);
+    const memberId = 'roster-member-1';
+    const { findSponsor } = rosterReads([sponsor], [{ userId: memberId }]);
+    vi.mocked(readCoverageEntries).mockResolvedValue(new Map([[memberId, []]]));
     const hasCredential = vi.fn();
     await expect(
       readSponsorRoster(
@@ -101,7 +105,11 @@ describe('sponsor roster read model access', () => {
         }
       )
     ).resolves.toEqual(notFound);
-    expect(select).toHaveBeenCalledTimes(2);
+    expect(findSponsor).toHaveBeenCalledOnce();
+    expect(new PgDialect().sqlToQuery(findSponsor.mock.calls[0][0]).params).toEqual([
+      'tenant_ks',
+      'term-1',
+    ]);
     expect(hasCredential).not.toHaveBeenCalled();
   });
 });
