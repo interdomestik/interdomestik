@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 import type { TenantTransaction } from '@interdomestik/database';
-import { fixture, ids } from './tenant-context.integration-fixture';
+import { fixture, ids } from './tenant-context.test-support';
 import {
   describeKeyedMessageRls,
   getMessageStore,

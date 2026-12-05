@@ -6,7 +6,7 @@ import {
   expectOnlyReceiptChanges,
   messageEffects,
 } from './message-rls-effects.test-support';
-import { fixture, homeTenantId, ids, session } from './tenant-context.integration-fixture';
+import { fixture, homeTenantId, ids, session } from './tenant-context.test-support';
 
 const otherClaim = `${ids.claim}_recipient_scope`;
 const recipients = [

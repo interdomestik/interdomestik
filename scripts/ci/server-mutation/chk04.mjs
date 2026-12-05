@@ -1,4 +1,4 @@
-// CHK-04 (design §6.1): every server action is a literal wrapper definition; every route method is
+// CHK-04 (design §6.1): every server action has a literal wrapper definition; every route method is
 // a registered machine entry or a literal session writing route; inline 'use server' functions
 // are never compliant; nothing outside
 // its test imports the public intake path.
@@ -12,6 +12,7 @@ import {
   resolveModule,
   unwrap,
 } from './ast.mjs';
+import { protectedForwarder } from './chk04-forwarder.mjs';
 import { findTest } from './chk26-tests.mjs';
 import { collectUnits } from './units.mjs';
 
@@ -133,8 +134,11 @@ export function analyseDefinitions(root, actions) {
   const definitions = [];
   const problems = [];
   for (const unit of actions) {
-    const call = definitionCall(root, unit.target);
+    const forwarder = protectedForwarder(unit);
+    const call = definitionCall(root, forwarder ?? unit.target);
     const result = call ? definitionProblem(call) : { problem: 'not a literal wrapper definition' };
+    if (forwarder && !result.problem && result.kind !== 'role' && result.kind !== 'self')
+      result.problem = 'protected forwarder must use a role or self definition';
     if (result.problem) problems.push({ id: unit.id, file: unit.file, message: result.problem });
     else definitions.push({ unit, ...result });
   }
@@ -206,7 +210,14 @@ function publicIntakeImporters(root, files, parse) {
 
 export const CHK04 = {
   id: 'CHK-04',
-  sources: ['ast.mjs', 'units.mjs', 'registry.mjs', 'chk04.mjs', 'chk26-tests.mjs'],
+  sources: [
+    'ast.mjs',
+    'units.mjs',
+    'registry.mjs',
+    'chk04.mjs',
+    'chk04-forwarder.mjs',
+    'chk26-tests.mjs',
+  ],
   needsRegistry: true,
   run({ root, files, parse, registry }) {
     const { actions, inline, routes } = collectUnits({ root, files, parse });

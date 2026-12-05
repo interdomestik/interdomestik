@@ -9,7 +9,7 @@ import {
   otherTenantId,
   session,
   registerMessageRlsFixture,
-} from './tenant-context.integration-fixture';
+} from './tenant-context.test-support';
 import { asActor } from './message-rls-actors.test-support';
 import { registerRecipientBatchCases } from './message-recipient.test-support';
 import { E2E_USERS } from '../../../../database/src/e2e-users';
