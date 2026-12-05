@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, matchesGlob } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import yaml from 'js-yaml';
 import { pg16EnvironmentKeys } from './inventory-fixture.mjs';
 import { repoRoot } from './inventory.mjs';
@@ -33,10 +34,8 @@ test('the path-scoped workflow keeps database lane execution independent of prot
   assert.equal(preflight.steps[1].uses, './.github/actions/validation-surface');
   assert.equal(preflight.steps[0].with['persist-credentials'], false);
   assert.deepEqual(job.needs, ['advisory-validation-surface']);
-  assert.equal(
-    job.if,
-    "(github.event_name == 'pull_request' && needs.advisory-validation-surface.outputs.run_broad == 'true') || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'"
-  );
+  assert.equal(preflight.if, "github.event_name == 'pull_request'");
+  assert.match(job.if, /^!cancelled\(\)/u);
   assert.equal(job['continue-on-error'], true);
   assert.equal(job.steps[0].with['persist-credentials'], false);
   assert.deepEqual(job.services.postgres, {
@@ -74,7 +73,8 @@ test('DB advisory preserves nightly main and manual diagnosis with per-PR cancel
   assert.deepEqual(lanes.on.schedule, [{ cron: '23 2 * * *' }]);
   assert.equal(lanes.on.workflow_dispatch, null);
   assert.deepEqual(lanes.concurrency, {
-    group: 'database-lanes-${{ github.event.pull_request.number || github.ref }}',
+    group:
+      'database-lanes-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}',
     'cancel-in-progress': true,
   });
 });
@@ -99,4 +99,67 @@ test('DB advisory path filters admit DB surfaces and refuse unrelated heavy runs
   ])
     assert.equal(selected([file]), false, file);
   assert.equal(selected(['docs/guide.md', 'packages/database/test/example.test.ts']), true);
+});
+
+function evaluateJob({
+  event,
+  result = 'skipped',
+  broad = '',
+  ref = 'refs/heads/main',
+  repository = 'interdomestik/interdomestik',
+  cancelled = false,
+}) {
+  const expression = job.if.replaceAll(
+    'needs.advisory-validation-surface',
+    "needs['advisory-validation-surface']"
+  );
+  // Actions implicitly adds success() unless an explicit status function is present.
+  if (!/\b(?:always|cancelled|failure|success)\(/u.test(expression) && result !== 'success')
+    return false;
+  return runInNewContext(expression, {
+    github: { event_name: event, ref, repository },
+    needs: { 'advisory-validation-surface': { result, outputs: { run_broad: broad } } },
+    cancelled: () => cancelled,
+  });
+}
+
+test('nightly and manual run with skipped PR preflight only on canonical main', () => {
+  for (const event of ['schedule', 'workflow_dispatch']) {
+    assert.equal(evaluateJob({ event }), true, event);
+    assert.equal(evaluateJob({ event, ref: 'refs/heads/untrusted' }), false);
+    assert.equal(evaluateJob({ event, repository: 'someone/fork' }), false);
+    assert.equal(evaluateJob({ event, cancelled: true }), false);
+  }
+});
+
+test('PR advisory still requires successful exact admission and cancellation is respected', () => {
+  const event = 'pull_request';
+  assert.equal(evaluateJob({ event, result: 'success', broad: 'true' }), true);
+  for (const result of ['failure', 'cancelled', 'skipped', '']) {
+    assert.equal(evaluateJob({ event, result, broad: 'true' }), false, result);
+  }
+  for (const broad of ['false', '', 'invalid']) {
+    assert.equal(evaluateJob({ event, result: 'success', broad }), false, broad);
+  }
+  assert.equal(evaluateJob({ event, result: 'success', broad: 'true', cancelled: true }), false);
+  assert.equal(evaluateJob({ event: 'push', result: 'success', broad: 'true' }), false);
+});
+
+test('only reruns of the same PR share a cancellation group', () => {
+  const group = (event, pr, run) =>
+    lanes.concurrency.group.replace(/\$\{\{ (.*?) \}\}/gu, (_, expression) =>
+      String(
+        runInNewContext(expression, {
+          github: { event_name: event, event: { pull_request: { number: pr } }, run_id: run },
+        })
+      )
+    );
+  assert.equal(group('pull_request', 12, 100), group('pull_request', 12, 101));
+  assert.notEqual(group('pull_request', 12, 100), group('pull_request', 13, 101));
+  assert.notEqual(group('schedule', undefined, 100), group('workflow_dispatch', undefined, 100));
+  assert.notEqual(
+    group('workflow_dispatch', undefined, 100),
+    group('workflow_dispatch', undefined, 101)
+  );
+  assert.notEqual(group('schedule', undefined, 100), group('schedule', undefined, 101));
 });

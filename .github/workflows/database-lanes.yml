@@ -14,12 +14,13 @@ on:
     - cron: '23 2 * * *'
   workflow_dispatch:
 concurrency:
-  group: database-lanes-${{ github.event.pull_request.number || github.ref }}
+  group: database-lanes-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 permissions: { contents: read }
 
 jobs:
   advisory-validation-surface:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions: { actions: read, contents: read, pull-requests: read }
     outputs:
@@ -35,9 +36,11 @@ jobs:
   database-lanes-advisory:
     needs: [advisory-validation-surface]
     if: >-
-      (github.event_name == 'pull_request' && needs.advisory-validation-surface.outputs.run_broad == 'true') ||
-      (github.event_name == 'schedule' && github.ref == 'refs/heads/main') ||
-      github.event_name == 'workflow_dispatch'
+      !cancelled() && (
+      (github.event_name == 'pull_request' && needs.advisory-validation-surface.result == 'success' &&
+       needs.advisory-validation-surface.outputs.run_broad == 'true') ||
+      ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+       github.repository == 'interdomestik/interdomestik' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 60 # Includes long-running contracts and serial PG16 suites.
     continue-on-error: true
