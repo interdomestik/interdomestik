@@ -44,6 +44,13 @@ describe('claims list scope', () => {
     expect(sql).not.toMatch(/branch_id" = /);
   });
 
+  it('keeps a member claim search confined to the current tenant and actor', () => {
+    const { sql, params } = render('member', null, { search: 'foreign-case-reference' });
+    expect(sql).toMatch(/^\("claim"\."tenant_id" = \$1 and "claim"\."userId" = \$2 and /);
+    expect(params.slice(0, 2)).toEqual(['tenant_ks', 'actor-1']);
+    expect(params).toContain('%foreign-case-reference%');
+  });
+
   it('counts airline-stage claims as active in the status filter', () => {
     const { params } = render('member', null, { statusFilter: 'active' });
     expect(params).toEqual(expect.arrayContaining(['submitted', 'submitted_to_airline', 'court']));
