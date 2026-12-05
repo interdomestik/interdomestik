@@ -5,7 +5,8 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import yaml from 'js-yaml';
 import { pg16EnvironmentKeys } from './inventory-fixture.mjs';
-import { repoRoot } from './inventory.mjs';
+import { readExclusions, repoRoot, trackedTests } from './inventory.mjs';
+import { contractTestPlan } from '../contract-test-shards.mjs';
 
 const readYaml = file => yaml.load(readFileSync(join(repoRoot, file), 'utf8'));
 const workflow = name => readYaml(`.github/workflows/${name}.yml`);
@@ -20,6 +21,10 @@ test('the path-scoped workflow keeps database lane execution independent of prot
     ...ci.on.pull_request,
     paths: [
       'packages/database/**',
+      'apps/web/src/**',
+      'packages/domain-*/**',
+      'package.json',
+      'pnpm-lock.yaml',
       'drizzle/**',
       '**/drizzle/**',
       '**/*.rls.test.*',
@@ -84,6 +89,10 @@ test('DB advisory path filters admit DB surfaces and refuse unrelated heavy runs
     files.some(file => lanes.on.pull_request.paths.some(pattern => matchesGlob(file, pattern)));
   for (const file of [
     'packages/database/src/schema.ts',
+    'apps/web/src/actions/example.wrapper.test.ts',
+    'packages/domain-claims/src/example.ts',
+    'package.json',
+    'pnpm-lock.yaml',
     'drizzle/0121_example.sql',
     'packages/example/drizzle/0121_example.sql',
     'apps/web/src/actions/leads/example.rls.test.ts',
@@ -93,8 +102,7 @@ test('DB advisory path filters admit DB surfaces and refuse unrelated heavy runs
     assert.equal(selected([file]), true, file);
   for (const file of [
     'docs/guides/database.md',
-    'apps/web/src/components/footer.tsx',
-    'pnpm-lock.yaml',
+    'apps/web/messages/en.json',
     'scripts/ci/contract-suite-run.mjs',
   ])
     assert.equal(selected([file]), false, file);
@@ -162,4 +170,21 @@ test('only reruns of the same PR share a cancellation group', () => {
     group('workflow_dispatch', undefined, 101)
   );
   assert.notEqual(group('schedule', undefined, 100), group('schedule', undefined, 101));
+});
+
+test('every potential advisory candidate retains a per-PR proof or advisory path', () => {
+  const exclusions = new Set(
+    readExclusions(join(repoRoot, 'scripts/ci/db-lanes/exclusions.json')).map(entry => entry.file)
+  );
+  const contracts = new Set(Object.values(contractTestPlan(repoRoot).shards).flat());
+  const candidates = trackedTests(repoRoot, exclusions);
+  assert.ok(candidates.length > 0);
+  for (const file of candidates) {
+    if (exclusions.has(file) || contracts.has(file) || file.startsWith('scripts/release-gate/'))
+      continue;
+    assert.ok(
+      lanes.on.pull_request.paths.some(pattern => matchesGlob(file, pattern)),
+      file
+    );
+  }
 });

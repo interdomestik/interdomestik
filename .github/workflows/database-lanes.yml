@@ -5,6 +5,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packages/database/**'
+      - 'apps/web/src/**'
+      - 'packages/domain-*/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
       - 'drizzle/**'
       - '**/drizzle/**'
       - '**/*.rls.test.*'
