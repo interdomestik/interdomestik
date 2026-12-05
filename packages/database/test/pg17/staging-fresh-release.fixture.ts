@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { withPreflightedPg17AdminConnection } from '../../src/admin-connection-preflight';
 import { withDisposableClient } from '../../src/disposable-client';
+import { verifiedReleaseLedger } from '../../src/release-journal-ledger';
 import { readReleaseJournal } from '../../src/release-migration-journal';
+import * as schema from '../../src/schema';
+import { classifyJournalBaseline } from '../../src/seed-first-build/classify';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
 import { withScratchDatabase, type ScratchClient } from '../pg16/scratch-database';
 import { checkSeedScratchRoles } from '../pg16/seed-golden-first-build-role-preflight';
@@ -156,4 +160,20 @@ export async function refusal(action: () => Promise<unknown>, code: string) {
     assert.equal(String(error).includes(secret), false);
     return true;
   });
+}
+
+export async function readVerifiedLedger(
+  client: ScratchClient,
+  migrations: ReturnType<typeof journal>['migrations']
+) {
+  const connection = await client.reserve();
+  try {
+    return await verifiedReleaseLedger(connection, migrations);
+  } finally {
+    connection.release();
+  }
+}
+
+export function checkJournalBaseline(client: ScratchClient) {
+  return drizzle(client, { schema }).transaction(tx => classifyJournalBaseline(tx));
 }

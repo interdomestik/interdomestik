@@ -1,25 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import {
   withPreflightedAdminConnection,
   withPreflightedPg17AdminConnection,
 } from '../../src/admin-connection-preflight';
-import { type DisposableClient, withDisposableClient } from '../../src/disposable-client';
-import { verifiedReleaseLedger } from '../../src/release-journal-ledger';
-import * as schema from '../../src/schema';
-import { classifyJournalBaseline } from '../../src/seed-first-build/classify';
+import { withDisposableClient } from '../../src/disposable-client';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
 import { migrateJournalThrough } from '../journal-prefix.support';
 import { scratchServerMissing } from '../pg16/scratch-database';
 import {
   authority,
+  checkJournalBaseline,
   environment,
   expectedFingerprint,
   folder,
   journal,
   lock,
   protectedRun,
+  readVerifiedLedger,
   refusal,
   run,
   runtime,
@@ -27,18 +25,6 @@ import {
   state,
   withFreshPg17,
 } from './staging-fresh-release.fixture';
-
-async function readVerifiedLedger(
-  client: DisposableClient,
-  migrations: ReturnType<typeof journal>['migrations']
-) {
-  const connection = await client.reserve();
-  try {
-    return await verifiedReleaseLedger(connection, migrations);
-  } finally {
-    connection.release();
-  }
-}
 
 test(
   'PG17 protected fresh migration keeps pinned-session and no-write refusal boundaries',
@@ -92,9 +78,7 @@ test(
             const declared = journal();
             const ledger = await readVerifiedLedger(client, declared.migrations);
             assert.equal(ledger.length, 121);
-            const baseline = await drizzle(client, { schema }).transaction(tx =>
-              classifyJournalBaseline(tx)
-            );
+            const baseline = await checkJournalBaseline(client);
             assert.deepEqual(baseline, { baseline: true });
             const first = await state(client);
             assert.equal(first.rows.find(row => row.table === 'user')?.count, 0);
