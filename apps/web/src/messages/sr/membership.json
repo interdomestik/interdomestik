@@ -1,5 +1,12 @@
 {
   "membership": {
+    "expiryNotice": {
+      "subject": "Vaše članstvo uskoro ističe",
+      "greeting": "Zdravo",
+      "lastDay": "Poslednji dan pokrića",
+      "renew": "Da biste videli mogućnosti obnove, prijavite se na svoj nalog i otvorite Članstvo.",
+      "companyRenew": "Za mogućnosti obnove obratite se osobi zaduženoj za članstvo u svojoj kompaniji."
+    },
     "CLOSED": "Plaćanja i upravljanje pretplatama trenutno nisu dostupni.",
     "page": {
       "title": "Članstvo",
