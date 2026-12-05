@@ -37,9 +37,9 @@ const DENIAL_MESSAGES: Readonly<Record<number, string | undefined>> = {
   404: 'Document not found',
 };
 
-async function expectDenial(response: APIResponse, label: string) {
+async function expectDenial(response: APIResponse, label: string, messages = DENIAL_MESSAGES) {
   const status = response.status();
-  const message = DENIAL_MESSAGES[status];
+  const message = messages[status];
   expect(message !== undefined, `${label} returned status ${status}`).toBe(true);
   const body: unknown = await response.json().catch(() => null);
   const errorOnly =
@@ -161,6 +161,28 @@ function describeActors(project: (name: string) => boolean, cases: readonly Docu
 test.describe('nine-role document access matrix', () => {
   describeActors(isKsGateProject, KS_DOCUMENT_CASES);
   describeActors(isMkGateProject, MK_DOCUMENT_CASES);
+
+  test('requires a session for document metadata, download and preview', async ({
+    playwright,
+  }, info) => {
+    requireSeededHost(info, isKsGateProject, 90_000);
+    const { origin } = getProjectUrlInfo(info, null);
+    const id = encodeURIComponent(E2E_DOCUMENT_FIXTURES.KS_ANCHOR.id);
+    const base = `${origin}/api/documents/${id}`;
+    const anonymous = await playwright.request.newContext({
+      extraHTTPHeaders: info.project.use.extraHTTPHeaders,
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      expect((await anonymous.storageState()).cookies).toHaveLength(0);
+      for (const path of [base, `${base}/download`, `${base}/download?disposition=inline`]) {
+        const response = await getRespectingRateLimit(anonymous, info, path, { maxRedirects: 0 });
+        await expectDenial(response, 'anonymous document read', { 401: 'Unauthorized' });
+      }
+    } finally {
+      await anonymous.dispose();
+    }
+  });
 
   test.describe('isolated MK office evidence', () => {
     test('MK assigned staff and an active agent can read evidence without opening foreign or unassigned access', async ({
