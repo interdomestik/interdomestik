@@ -52,7 +52,10 @@ test('the advisory summary reports each execution and fails on failed or missing
   const success = { GITHUB_STEP_SUMMARY: join(scratch, 'summary') };
   for (const id of ['contract', 'inventory', 'unit', 'migration', 'pg16']) {
     const key = `${id.toUpperCase()}_OUTCOME`;
-    assert.equal(summary.env[key], `\${{ steps.${id}.outcome }}`);
+    const expected = ['inventory', 'unit'].includes(id)
+      ? `\${{ steps.database_unit.outputs.${id} }}`
+      : `\${{ steps.${id}.outcome }}`;
+    assert.equal(summary.env[key], expected);
     success[key] = 'success';
   }
   for (const [changes, status, expected] of [

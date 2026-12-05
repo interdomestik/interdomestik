@@ -80,12 +80,19 @@ jobs:
       - name: Check database inventory contract
         id: contract
         run: node --test scripts/ci/db-lanes/*.test.mjs
-      - name: Report database test selection
-        id: inventory
-        run: node scripts/ci/db-lanes/inventory.mjs
-      - name: Run database unit tests
-        id: unit
-        run: node scripts/ci/db-lanes/run.mjs unit
+      - name: Report database selection and run unit tests
+        id: database_unit
+        run: |
+          inventory=failure
+          unit=skipped
+          if node scripts/ci/db-lanes/inventory.mjs; then
+            inventory=success
+            unit=failure
+            if node scripts/ci/db-lanes/run.mjs unit; then unit=success; fi
+          fi
+          echo "inventory=$inventory" >> "$GITHUB_OUTPUT"
+          echo "unit=$unit" >> "$GITHUB_OUTPUT"
+          [[ "$inventory" == success && "$unit" == success ]]
       - name: Build advisory database from the journal
         id: migration
         if: ${{ !cancelled() }}
@@ -105,8 +112,8 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           CONTRACT_OUTCOME: ${{ steps.contract.outcome }}
-          INVENTORY_OUTCOME: ${{ steps.inventory.outcome }}
-          UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          INVENTORY_OUTCOME: ${{ steps.database_unit.outputs.inventory }}
+          UNIT_OUTCOME: ${{ steps.database_unit.outputs.unit }}
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
           PG16_OUTCOME: ${{ steps.pg16.outcome }}
         run: |
