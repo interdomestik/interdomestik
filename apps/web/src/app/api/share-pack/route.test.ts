@@ -153,6 +153,29 @@ describe('POST /api/share-pack', () => {
     expect(hoisted.logAuditEvent).not.toHaveBeenCalled();
   });
 
+  it('keeps a foreign document refusal under session authority despite supplied identity', async () => {
+    hoisted.getSession.mockResolvedValue(session());
+    hoisted.createSharePack.mockRejectedValue(new Error('Invalid IDs'));
+    const response = await POST(
+      sharePackRequest({
+        documentIds: ['doc-other-tenant'],
+        tenantId: 'tenant-2',
+        actor: { id: 'user-2', role: 'admin' },
+      })
+    );
+
+    await expectJson(response, 403, { error: 'Invalid IDs' });
+    expect(hoisted.createSharePack).toHaveBeenCalledExactlyOnceWith({
+      documentIds: ['doc-other-tenant'],
+      actor: { id: 'user-1', branchId: null, role: 'member' },
+      authority: expect.any(Object),
+    });
+    expect(readTenantAuthority(hoisted.createSharePack.mock.calls[0][0].authority).tenantId).toBe(
+      'tenant-1'
+    );
+    expect(hoisted.logAuditEvent).not.toHaveBeenCalled();
+  });
+
   it('creates a tenant-scoped share pack for an authorized session', async () => {
     hoisted.getSession.mockResolvedValue(session());
 
