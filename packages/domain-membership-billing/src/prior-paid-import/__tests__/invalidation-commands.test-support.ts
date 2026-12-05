@@ -7,12 +7,13 @@ import { subjectColumns } from './command-schema.test-support';
 
 assert.ok(process.env.VITEST, 'B2a invalidation SQL requires the test runner');
 
-export async function installInvalidationCommands(db: postgres.Sql, owner: string) {
-  const rowSubject = subjectColumns
-    .split(',')
-    .map(column => 'row_event.' + column.trim())
-    .join(',');
-  await db.unsafe(`
+export async function installInvalidationCommands(client: postgres.Sql, owner: string) {
+  return client.begin(async db => {
+    const rowSubject = subjectColumns
+      .split(',')
+      .map(column => 'row_event.' + column.trim())
+      .join(',');
+    await db.unsafe(`
     create table b2a.binding_faults (handle text primary key,tenant_id text not null,legal_entity_id text not null,list_id text not null,
       import_row_id text not null,member_user_id text not null,finance_verification_id text not null,row_revision integer not null,
       reason text not null,verified_by text not null,verified_at timestamptz not null,withdrawn boolean not null default false);
@@ -86,7 +87,7 @@ export async function installInvalidationCommands(db: postgres.Sql, owner: strin
     alter function b2a.invalidate(text,text,text,text,text,text,boolean,text,text) owner to ${quoteIdentifier(owner)};
     revoke all on function b2a.invalidate(text,text,text,text,text,text,boolean,text,text) from public;
   `);
-  await db.unsafe(`create function b2a.revoke_list(actor text,tenant text,token text,target text,reason text,key text,digest text)
+    await db.unsafe(`create function b2a.revoke_list(actor text,tenant text,token text,target text,reason text,key text,digest text)
     returns jsonb language sql security definer set search_path=pg_catalog set row_security=on
     as $$select b2a.invalidate(actor,tenant,token,target,key,digest,false,reason,null)$$;
     alter function b2a.revoke_list(text,text,text,text,text,text,text) owner to ${quoteIdentifier(owner)};
@@ -96,4 +97,5 @@ export async function installInvalidationCommands(db: postgres.Sql, owner: strin
     as $$select b2a.invalidate(actor,tenant,token,target,key,digest,true,reason,fact)$$;
     alter function b2a.invalidate_row(text,text,text,text,text,text,text,text) owner to ${quoteIdentifier(owner)};
     revoke all on function b2a.invalidate_row(text,text,text,text,text,text,text,text) from public`);
+  });
 }

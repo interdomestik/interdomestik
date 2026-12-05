@@ -6,7 +6,7 @@ import { seedAddressMapping, withDecisionOperator } from './__tests__/decision-o
 
 it
   .runIf(process.env.BILLING_RLS_INTEGRATION === '1')
-  .each(['decision-only', 'journal-only', 'wrong-actor', 'wrong-time'])(
+  .each(['decision-only', 'journal-only', 'wrong-actor', 'wrong-time', 'wrong-digest'])(
   'B2a real deferred consistency rejects %s without committing either approval half',
   async (mode, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
@@ -23,14 +23,20 @@ it
             if (mode !== 'decision-only')
               await tx`insert into public.membership_prior_paid_list_revisions
         (tenant_id,legal_entity_id,list_id,origin,digest,revision,event_kind,actor_user_id,occurred_at)
-        select tenant_id,legal_entity_id,id,origin,digest,1,'approved',${mode === 'wrong-actor' ? f.actor : o.actor},${at}::timestamptz+${mode === 'wrong-time' ? '1 second' : '0 second'}::interval
+        select tenant_id,legal_entity_id,id,origin,case when ${mode === 'wrong-digest'} then ${'d'.repeat(64)} else digest end,1,'approved',${mode === 'wrong-actor' ? f.actor : o.actor},${at}::timestamptz+${mode === 'wrong-time' ? '1 second' : '0 second'}::interval
         from public.membership_import_lists where id=${f.list}`;
             if (mode === 'wrong-actor' || mode === 'wrong-time')
               await tx.unsafe(`insert into b2a.row_versions
         (${subjectColumns},list_digest,finance_verification_id,finance_revision,list_revision,row_revision,occurred_at)
         select ${subjectColumns},list_digest,finance_verification_id,1,1,1,clock_timestamp() from b2a.finance_versions where revision=1`);
           })
-        ).rejects.toMatchObject({ code: '23514', constraint_name: 'b2a_decision_linkage' });
+        ).rejects.toMatchObject({
+          code: mode === 'wrong-digest' ? '23503' : '23514',
+          constraint_name:
+            mode === 'wrong-digest'
+              ? 'membership_prior_paid_list_revision_list_fk'
+              : 'b2a_decision_linkage',
+        });
         expect(
           await f.db`select revision from public.membership_prior_paid_list_revisions`
         ).toHaveLength(0);

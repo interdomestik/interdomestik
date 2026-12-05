@@ -4,7 +4,7 @@ import { listProjection } from './command-projections.test-support';
 
 assert.ok(process.env.VITEST, 'B2a consistency SQL requires the test runner');
 
-export async function installDecisionConsistency(db: postgres.Sql) {
+export async function installDecisionConsistency(db: postgres.Sql | postgres.TransactionSql) {
   await db.unsafe(`
     create function b2a.decision_consistency() returns trigger language plpgsql
       security invoker set search_path=pg_catalog as $$

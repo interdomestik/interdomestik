@@ -6,12 +6,13 @@ import { subjectColumns } from './command-schema.test-support';
 
 assert.ok(process.env.VITEST, 'B2a withdrawal SQL requires the test runner');
 
-export async function installFinanceWithdrawal(db: postgres.Sql, owner: string) {
-  const originalSubject = subjectColumns
-    .split(',')
-    .map(name => 'v.' + name.trim())
-    .join(',');
-  await db.unsafe(`
+export async function installFinanceWithdrawal(client: postgres.Sql, owner: string) {
+  return client.begin(async db => {
+    const originalSubject = subjectColumns
+      .split(',')
+      .map(name => 'v.' + name.trim())
+      .join(',');
+    await db.unsafe(`
     create function b2a.withdraw_finance(p_actor text,p_tenant text,p_token text,p_row text,
       p_version text,p_key text,p_digest text)
     returns jsonb language plpgsql security definer set search_path=pg_catalog set row_security=on as $$
@@ -21,7 +22,7 @@ export async function installFinanceWithdrawal(db: postgres.Sql, owner: string) 
     begin
       if current_setting('transaction_isolation') <> 'read committed' then
         return '{"ok":false,"code":"isolation_required"}'; end if;
-      select * into p from b2a.principals where login=session_user;
+      select * into p from b2a.principals where login=session_user and login_oid=(select usesysid from pg_stat_activity where pid=pg_backend_pid()) and exists(select from pg_roles where oid=login_oid and rolname=session_user);
       if p.actor_id is null or p_actor is null or p_tenant is null or p_token is null
         or p_actor='' or p_tenant='' or p_token=''
         or p.actor_id is distinct from p_actor or p.tenant_id is distinct from p_tenant
@@ -86,4 +87,5 @@ export async function installFinanceWithdrawal(db: postgres.Sql, owner: string) 
     alter function b2a.withdraw_finance(text,text,text,text,text,text,text) owner to ${quoteIdentifier(owner)};
     revoke all on function b2a.withdraw_finance(text,text,text,text,text,text,text) from public;
   `);
+  });
 }

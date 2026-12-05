@@ -13,6 +13,7 @@ import {
 } from './__tests__/decision-operators.fixture';
 import type { DecisionOperator } from './__tests__/decision-operators.fixture';
 import {
+  bindConsumption,
   prepareConsumption,
   readConsumption,
   twoRowConsumptionSource,
@@ -241,7 +242,7 @@ integration(
 );
 
 integration.each([false, true])(
-  'B2a one root revocation controls two admitted members and periods, reader2 first=%s',
+  'B2a root revocation serializes creation of a second period binding, binder first=%s',
   async (readerFirst, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -286,14 +287,51 @@ integration.each([false, true])(
               });
               const firstRead = readerAction(first, firstReader);
               const secondRead = readerAction(second, secondReader);
-              for (const read of [firstRead, secondRead]) {
-                expect(
-                  await read.client.begin(async tx => {
-                    await read.prepare(tx);
-                    return read.run(tx);
-                  })
-                ).toEqual({ ok: true, eligible: true });
-              }
+              expect(
+                await firstRead.client.begin(async tx => {
+                  await firstRead.prepare(tx);
+                  return firstRead.run(tx);
+                })
+              ).toEqual({ ok: true, eligible: true });
+              expect(
+                await secondRead.client.begin(async tx => {
+                  await secondRead.prepare(tx);
+                  return secondRead.run(tx);
+                })
+              ).toEqual({ ok: true, eligible: false });
+              expect(
+                await f.db`select period_id from b2a.consumption_bindings where period_id=${secondReader.period}`
+              ).toHaveLength(0);
+              expect(
+                await secondReader.client.begin(tx => bindConsumption(second, secondReader, tx))
+              ).toEqual({ ok: false, code: 'forbidden' });
+              expect(
+                await secondReader.client.begin(async tx => {
+                  expect(await prepareConsumption(second, secondReader, tx)).toEqual({ ok: true });
+                  const [{ result }] =
+                    await tx`select b2a.bind_eligible(${secondReader.actor},${f.tenant},'foreign-session',${secondReader.period},${second.row}) as result`;
+                  return result;
+                })
+              ).toEqual({ ok: false, code: 'forbidden' });
+              expect(
+                await secondReader.client.begin(tx =>
+                  bindConsumption(second, { ...secondReader, authority: f.authority }, tx)
+                )
+              ).toEqual({ ok: false, code: 'forbidden' });
+              await expect(secondReader.client`insert into b2a.consumption_bindings values
+                (${secondReader.period},${second.tenant},${second.list},${second.row},${secondReader.actor})`).rejects.toThrow();
+              const binder: Action = {
+                ...secondRead,
+                run: async tx => {
+                  const result = await bindConsumption(second, secondReader, tx);
+                  if (result.ok)
+                    expect(await readConsumption(second, secondReader, tx)).toEqual({
+                      ok: true,
+                      eligible: true,
+                    });
+                  return result;
+                },
+              };
               const writer: Action = {
                 client: o.client,
                 prepare: async tx => {
@@ -304,10 +342,26 @@ integration.each([false, true])(
                 run: tx => revoke(first, o, tx),
               };
               const outcomes = readerFirst
-                ? await orderedConsumption(f, secondRead, writer, true)
-                : await orderedConsumption(f, writer, secondRead, false);
+                ? await orderedConsumption(f, binder, writer, true)
+                : await orderedConsumption(f, writer, binder, false);
               expect(outcomes[readerFirst ? 1 : 0]).toMatchObject({ ok: true, status: 'revoked' });
-              expect(outcomes[readerFirst ? 0 : 1]).toEqual({ ok: true, eligible: readerFirst });
+              expect(outcomes[readerFirst ? 0 : 1]).toEqual(
+                readerFirst ? { ok: true, eligible: true } : { ok: false, code: 'ineligible' }
+              );
+              const created =
+                await f.db`select tenant_id,list_id,import_row_id,member_user_id from b2a.consumption_bindings where period_id=${secondReader.period}`;
+              expect([...created]).toEqual(
+                readerFirst
+                  ? [
+                      {
+                        tenant_id: second.tenant,
+                        list_id: second.list,
+                        import_row_id: second.row,
+                        member_user_id: secondReader.actor,
+                      },
+                    ]
+                  : []
+              );
               for (const read of [firstRead, secondRead]) {
                 expect(
                   await read.client.begin(async tx => {
@@ -322,7 +376,7 @@ integration.each([false, true])(
             (select count(*)::int from b2a.finance_versions where list_id=${first.list} and revision=1) as preserved_finance`;
               expect(terminal).toEqual({ roots: 1, preserved_rows: 2, preserved_finance: 2 });
             },
-            { reuseSchema: true }
+            { reuseSchema: true, seedBinding: false }
           );
         });
       })

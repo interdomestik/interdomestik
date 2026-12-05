@@ -4,14 +4,17 @@ import { quoteIdentifier } from '../../../../database/test/rls-test-connection';
 
 assert.ok(process.env.VITEST, 'B2a lock protocol requires the test runner');
 
-export async function installLockProtocol(db: postgres.Sql, owner: string) {
+export async function installLockProtocol(
+  db: postgres.Sql | postgres.TransactionSql,
+  owner: string
+) {
   await db.unsafe(`
     create function b2a.prepare_protocol(authorities text[],roots text[],periods text[],read_roots boolean) returns jsonb
       language plpgsql security definer set search_path=pg_catalog set row_security=on as $$
     declare principal b2a.principals; authority_keys bigint[]; root_keys bigint[]; period_keys bigint[]; key bigint;
     begin
       if current_setting('transaction_isolation')<>'read committed' then return '{"ok":false,"code":"isolation_required"}'; end if;
-      select * into principal from b2a.principals where login=session_user;
+      select * into principal from b2a.principals where login=session_user and login_oid=(select usesysid from pg_stat_activity where pid=pg_backend_pid()) and exists(select from pg_roles where oid=login_oid and rolname=session_user);
       if principal.actor_id is null or principal.expires_at<=clock_timestamp() or principal.tenant_id=''
         or not exists (select from public."user" u where u.id=principal.actor_id and u.tenant_id=principal.tenant_id and u.role=principal.role_name)
         or authorities is null or roots is null or periods is null or cardinality(authorities)>500 or cardinality(roots)=0 or cardinality(roots)>500 or cardinality(periods)>500

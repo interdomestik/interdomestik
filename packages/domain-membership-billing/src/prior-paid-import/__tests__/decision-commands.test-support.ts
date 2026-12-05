@@ -8,12 +8,13 @@ import { installDecisionConsistency } from './decision-consistency.test-support'
 
 assert.ok(process.env.VITEST, 'B2a decision SQL requires the test runner');
 
-export async function installDecisionCommands(db: postgres.Sql, owner: string) {
-  const rowColumns = subjectColumns
-    .split(',')
-    .map(name => 'proof_row.' + name.trim())
-    .join(',');
-  await db.unsafe(`
+export async function installDecisionCommands(client: postgres.Sql, owner: string) {
+  return client.begin(async db => {
+    const rowColumns = subjectColumns
+      .split(',')
+      .map(name => 'proof_row.' + name.trim())
+      .join(',');
+    await db.unsafe(`
     create table b2a.agreements (list_id text primary key, tenant_id text not null, legal_entity_id text not null,
       list_digest text not null, sponsor_id text not null, term_id text not null, contract_year_id text not null,
       version_id text not null, revision integer not null, digest text not null,
@@ -50,7 +51,7 @@ export async function installDecisionCommands(db: postgres.Sql, owner: string) {
     language plpgsql security invoker set search_path=pg_catalog as $$
     declare p b2a.principals;
     begin
-      select * into p from b2a.principals where login=session_user;
+      select * into p from b2a.principals where login=session_user and login_oid=(select usesysid from pg_stat_activity where pid=pg_backend_pid()) and exists(select from pg_roles where oid=login_oid and rolname=session_user);
       if p_actor is null or p_tenant is null or p_token is null or p_actor='' or p_tenant='' or p_token=''
         or p.actor_id is distinct from p_actor or p.tenant_id is distinct from p_tenant
         or p.session_token is distinct from p_token or p.expires_at<=clock_timestamp()
@@ -153,15 +154,15 @@ export async function installDecisionCommands(db: postgres.Sql, owner: string) {
       return outcome;
     exception when others then return '{"ok":false,"code":"invalid"}'; end $$;
   `);
-  const functions = [
-    'principal(text,text,text)',
-    'decision(text,text,text,text,text,text,boolean,text)',
-  ];
-  for (const signature of functions)
-    await db.unsafe(
-      `alter function b2a.${signature} owner to ${quoteIdentifier(owner)}; revoke all on function b2a.${signature} from public`
-    );
-  await db.unsafe(`create function b2a.approve_list(actor text,tenant text,token text,list text,key text,digest text)
+    const functions = [
+      'principal(text,text,text)',
+      'decision(text,text,text,text,text,text,boolean,text)',
+    ];
+    for (const signature of functions)
+      await db.unsafe(
+        `alter function b2a.${signature} owner to ${quoteIdentifier(owner)}; revoke all on function b2a.${signature} from public`
+      );
+    await db.unsafe(`create function b2a.approve_list(actor text,tenant text,token text,list text,key text,digest text)
     returns jsonb language sql security definer set search_path=pg_catalog set row_security=on
     as $$select b2a.decision(actor,tenant,token,list,key,digest,true,null)$$;
     alter function b2a.approve_list(text,text,text,text,text,text) owner to ${quoteIdentifier(owner)};
@@ -171,13 +172,14 @@ export async function installDecisionCommands(db: postgres.Sql, owner: string) {
     as $$select b2a.decision(actor,tenant,token,list,key,digest,false,reason)$$;
     alter function b2a.reject_list(text,text,text,text,text,text,text) owner to ${quoteIdentifier(owner)};
     revoke all on function b2a.reject_list(text,text,text,text,text,text,text) from public`);
-  await db.unsafe(`grant select (id,tenant_id,legal_entity_id,staff_user_id,capacity,source_key,sponsor_id,approved_by,valid_from,valid_until,revoked_at)
+    await db.unsafe(`grant select (id,tenant_id,legal_entity_id,staff_user_id,capacity,source_key,sponsor_id,approved_by,valid_from,valid_until,revoked_at)
     on public.membership_import_assignments to ${quoteIdentifier(owner)};
     create policy b2a_command_read on public.membership_import_assignments for select to ${quoteIdentifier(owner)} using(true)`);
-  await installDecisionConsistency(db);
-  await db`grant update (decision,decided_by,decided_at,decided_digest) on public.membership_import_lists to ${db(owner)}`;
-  await db.unsafe(`create policy b2a_command_decide on public.membership_import_lists for update to ${quoteIdentifier(owner)} using (true) with check (true);
+    await installDecisionConsistency(db);
+    await db`grant update (decision,decided_by,decided_at,decided_digest) on public.membership_import_lists to ${db(owner)}`;
+    await db.unsafe(`create policy b2a_command_decide on public.membership_import_lists for update to ${quoteIdentifier(owner)} using (true) with check (true);
     grant insert (tenant_id,legal_entity_id,list_id,origin,digest,revision,event_kind,predecessor_revision,actor_user_id,occurred_at,reason_code)
       on public.membership_prior_paid_list_revisions to ${quoteIdentifier(owner)};
     create policy b2a_command_append on public.membership_prior_paid_list_revisions for insert to ${quoteIdentifier(owner)} with check (true)`);
+  });
 }

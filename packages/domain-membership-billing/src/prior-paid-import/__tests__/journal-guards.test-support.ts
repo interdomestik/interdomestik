@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type postgres from 'postgres';
 assert.ok(process.env.VITEST, 'B2a journal guards require the test runner');
 
-export async function installJournalGuards(db: postgres.Sql) {
+export async function installJournalGuards(db: postgres.Sql | postgres.TransactionSql) {
   await db.unsafe(`create function b2a.terminal_time_guard() returns trigger language plpgsql security invoker set search_path=pg_catalog as $$
     declare previous_time timestamptz;
     begin

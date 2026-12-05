@@ -4,8 +4,9 @@ import { quoteIdentifier } from '../../../../database/test/rls-test-connection';
 
 assert.ok(process.env.VITEST, 'B2a submission SQL requires the test runner');
 
-export async function installSubmissionCommands(db: postgres.Sql, owner: string) {
-  await db.unsafe(`
+export async function installSubmissionCommands(client: postgres.Sql, owner: string) {
+  return client.begin(async db => {
+    await db.unsafe(`
     create table b2a.preview_receipts (handle text primary key, tenant_id text not null,
       upload_key text not null, fingerprint text not null, list_count integer not null,
       parser_version text not null, canonicalization_version text not null,
@@ -124,70 +125,71 @@ export async function installSubmissionCommands(db: postgres.Sql, owner: string)
     alter function b2a.submit_list(text,text,text,text,text,text) owner to ${quoteIdentifier(owner)};
     revoke all on function b2a.submit_list(text,text,text,text,text,text) from public;
   `);
-  for (const table of ['preview_receipts', 'preview_lists', 'preview_rows']) {
-    await db.unsafe(`alter table b2a.${table} enable row level security;
+    for (const table of ['preview_receipts', 'preview_lists', 'preview_rows']) {
+      await db.unsafe(`alter table b2a.${table} enable row level security;
       alter table b2a.${table} force row level security;
       revoke all on b2a.${table} from public;
       create policy b2a_submission_read on b2a.${table} for select to ${quoteIdentifier(owner)} using(true)`);
-    const columns = await db<
-      { attname: string }[]
-    >`select attname from pg_attribute where attrelid=${'b2a.' + table}::regclass and attnum>0 and not attisdropped`;
-    await db.unsafe(
-      `grant select (${columns.map(c => quoteIdentifier(c.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`
-    );
-  }
-  const insertColumns = {
-    membership_import_lists: [
-      'id',
-      'tenant_id',
-      'legal_entity_id',
-      'origin',
-      'source_key',
-      'sponsor_id',
-      'term_id',
-      'contract_year_id',
-      'commercial_revision',
-      'upload_key',
-      'upload_position',
-      'upload_list_count',
-      'upload_fingerprint',
-      'template_version',
-      'canonicalization_version',
-      'digest',
-      'row_count',
-      'submitted_by',
-      'submitted_at',
-      'verified_by',
-      'verified_at',
-    ],
-    membership_import_rows: [
-      'id',
-      'tenant_id',
-      'legal_entity_id',
-      'list_id',
-      'contract_year_id',
-      'origin',
-      'source_row',
-      'member_user_id',
-      'member_verified_at',
-      'evidence_class',
-      'evidence_ref',
-      'source_paid_through',
-    ],
-    sponsor_contract_year_seats: [
-      'id',
-      'tenant_id',
-      'legal_entity_id',
-      'contract_year_id',
-      'import_row_id',
-      'slot',
-      'year_current_limit',
-    ],
-  };
-  for (const [table, columns] of Object.entries(insertColumns)) {
-    await db.unsafe(`grant insert (${columns.map(c => quoteIdentifier(c)).join(',')}) on public.${table} to ${quoteIdentifier(owner)};
+      const columns = await db<
+        { attname: string }[]
+      >`select attname from pg_attribute where attrelid=${'b2a.' + table}::regclass and attnum>0 and not attisdropped`;
+      await db.unsafe(
+        `grant select (${columns.map(c => quoteIdentifier(c.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`
+      );
+    }
+    const insertColumns = {
+      membership_import_lists: [
+        'id',
+        'tenant_id',
+        'legal_entity_id',
+        'origin',
+        'source_key',
+        'sponsor_id',
+        'term_id',
+        'contract_year_id',
+        'commercial_revision',
+        'upload_key',
+        'upload_position',
+        'upload_list_count',
+        'upload_fingerprint',
+        'template_version',
+        'canonicalization_version',
+        'digest',
+        'row_count',
+        'submitted_by',
+        'submitted_at',
+        'verified_by',
+        'verified_at',
+      ],
+      membership_import_rows: [
+        'id',
+        'tenant_id',
+        'legal_entity_id',
+        'list_id',
+        'contract_year_id',
+        'origin',
+        'source_row',
+        'member_user_id',
+        'member_verified_at',
+        'evidence_class',
+        'evidence_ref',
+        'source_paid_through',
+      ],
+      sponsor_contract_year_seats: [
+        'id',
+        'tenant_id',
+        'legal_entity_id',
+        'contract_year_id',
+        'import_row_id',
+        'slot',
+        'year_current_limit',
+      ],
+    };
+    for (const [table, columns] of Object.entries(insertColumns)) {
+      await db.unsafe(`grant insert (${columns.map(c => quoteIdentifier(c)).join(',')}) on public.${table} to ${quoteIdentifier(owner)};
       create policy b2a_submission_insert on public.${table} for insert to ${quoteIdentifier(owner)} with check(true)`);
-  }
-  await db.unsafe(`grant select (tenant_id,legal_entity_id,import_row_id) on public.sponsor_contract_year_seats to ${quoteIdentifier(owner)};
+    }
+    await db.unsafe(`grant select (tenant_id,legal_entity_id,import_row_id) on public.sponsor_contract_year_seats to ${quoteIdentifier(owner)};
     create policy b2a_submission_read on public.sponsor_contract_year_seats for select to ${quoteIdentifier(owner)} using(true)`);
+  });
 }

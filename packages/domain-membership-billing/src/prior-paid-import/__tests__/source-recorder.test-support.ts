@@ -25,10 +25,13 @@ export type SourceRecorder = {
   ) => Promise<{ ok: boolean; code?: string; status?: string; versionId?: string }>;
 };
 
-async function installRecorder(db: Sql, owner: string) {
-  await db.unsafe(`
+async function installRecorder(client: Sql, owner: string) {
+  return client.begin(async db => {
+    await db.unsafe(`
     create table if not exists b2a.source_recorder_principals (login name primary key,
-      actor_id text not null,tenant_id text not null,role_name text not null,expires_at timestamptz not null);
+      actor_id text not null,tenant_id text not null,role_name text not null,expires_at timestamptz not null,login_oid oid not null default 0);
+    drop trigger if exists b2a_stamp_login on b2a.source_recorder_principals;
+    create trigger b2a_stamp_login before insert on b2a.source_recorder_principals for each row execute function b2a.stamp_login_identity();
     create table if not exists b2a.source_recorder_grants (id text primary key,actor_id text not null,
       tenant_id text not null,legal_entity_id text not null,target_kind text not null,target_id text not null,
       issuer_id text not null,revision integer not null check(revision=1),valid_from timestamptz not null,
@@ -41,7 +44,7 @@ async function installRecorder(db: Sql, owner: string) {
     declare principal b2a.source_recorder_principals; grant_row b2a.source_recorder_grants;
       source_row record; existing b2a.sources;
     begin
-      select * into principal from b2a.source_recorder_principals where login=session_user;
+      select * into principal from b2a.source_recorder_principals where login=session_user and login_oid=(select usesysid from pg_stat_activity where pid=pg_backend_pid()) and exists(select from pg_roles where oid=login_oid and rolname=session_user);
       if principal.actor_id is null or principal.tenant_id='' or principal.role_name<>'staff'
         or principal.expires_at<=clock_timestamp() or not exists(select from public."user" u
           where u.id=principal.actor_id and u.tenant_id=principal.tenant_id and u.role=principal.role_name)
@@ -101,38 +104,39 @@ async function installRecorder(db: Sql, owner: string) {
     create policy ${quoteIdentifier(owner + '_user_read')} on public."user" for select to ${quoteIdentifier(owner)} using(true);
     create policy ${quoteIdentifier(owner + '_source_append')} on b2a.sources to ${quoteIdentifier(owner)} using(true) with check(true);
   `);
-  for (const table of ['source_recorder_principals', 'source_recorder_grants']) {
-    const columns = await db<
-      { attname: string }[]
-    >`select attname from pg_attribute where attrelid=${'b2a.' + table}::regclass and attnum>0 and not attisdropped`;
-    await db.unsafe(`alter table b2a.${table} enable row level security; alter table b2a.${table} force row level security;
+    for (const table of ['source_recorder_principals', 'source_recorder_grants']) {
+      const columns = await db<
+        { attname: string }[]
+      >`select attname from pg_attribute where attrelid=${'b2a.' + table}::regclass and attnum>0 and not attisdropped`;
+      await db.unsafe(`alter table b2a.${table} enable row level security; alter table b2a.${table} force row level security;
       revoke all on b2a.${table} from public;
       create policy ${quoteIdentifier(owner + '_read')} on b2a.${table} for select to ${quoteIdentifier(owner)} using(true);
       grant select(${columns.map(c => quoteIdentifier(c.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`);
-  }
-  const sourceColumns = [
-    'tenant_id',
-    'legal_entity_id',
-    'list_id',
-    'origin',
-    'import_row_id',
-    'member_user_id',
-    'member_verified_at',
-    'evidence_class',
-    'evidence_ref',
-    'source_paid_through',
-    'list_digest',
-    'handle',
-    'object_version',
-    'content_digest',
-    'recorder_id',
-    'recorder_authority',
-    'recorded_at',
-    'target_kind',
-    'target_id',
-  ];
-  await db.unsafe(`grant select(${[...sourceColumns, 'state'].map(quoteIdentifier).join(',')}),
+    }
+    const sourceColumns = [
+      'tenant_id',
+      'legal_entity_id',
+      'list_id',
+      'origin',
+      'import_row_id',
+      'member_user_id',
+      'member_verified_at',
+      'evidence_class',
+      'evidence_ref',
+      'source_paid_through',
+      'list_digest',
+      'handle',
+      'object_version',
+      'content_digest',
+      'recorder_id',
+      'recorder_authority',
+      'recorded_at',
+      'target_kind',
+      'target_id',
+    ];
+    await db.unsafe(`grant select(${[...sourceColumns, 'state'].map(quoteIdentifier).join(',')}),
     insert(${sourceColumns.map(quoteIdentifier).join(',')}) on b2a.sources to ${quoteIdentifier(owner)}`);
+  });
 }
 
 export async function withSourceRecorder(

@@ -18,14 +18,20 @@ const rowFk = `foreign key (${subjectColumns}) references public.membership_impo
   (tenant_id,legal_entity_id,list_id,origin,id,member_user_id,member_verified_at,evidence_class,evidence_ref,source_paid_through)`;
 const fullSubject = `${subjectColumns}, list_digest`;
 
-export async function installCommandSchema(db: postgres.Sql, owner: string) {
-  await db.unsafe(`
+export async function installCommandSchema(client: postgres.Sql, owner: string) {
+  return client.begin(async db => {
+    await db.unsafe(`
     create schema b2a;
     revoke all on schema b2a from public;
     create unique index b2a_source_row_tuple on public.membership_import_rows
       (tenant_id,legal_entity_id,list_id,origin,id,member_user_id,member_verified_at,evidence_class,evidence_ref,source_paid_through);
     create table b2a.principals (login name primary key, actor_id text not null, tenant_id text not null,
-      role_name text not null, session_token text not null, expires_at timestamptz not null);
+      role_name text not null, session_token text not null, expires_at timestamptz not null,login_oid oid not null default 0);
+    create function b2a.stamp_login_identity() returns trigger language plpgsql security invoker set search_path=pg_catalog as $$
+      begin select oid into new.login_oid from pg_roles where rolname=new.login;
+        if new.login_oid is null then raise check_violation using message='B2a login role unavailable';end if;return new;end $$;
+    revoke all on function b2a.stamp_login_identity() from public;
+    create trigger b2a_stamp_login before insert on b2a.principals for each row execute function b2a.stamp_login_identity();
     create table b2a.finance_designations (id text primary key, actor_id text not null, tenant_id text not null,
       legal_entity_id text not null, target_kind text not null, target_id text not null,
       issuer_id text not null check (issuer_id <> actor_id), valid_from timestamptz not null,
@@ -77,43 +83,44 @@ export async function installCommandSchema(db: postgres.Sql, owner: string) {
     create table b2a.audit (command_id text primary key, command text not null,
       actor_id text not null, target_id text not null, outcome text not null, reason_code text);
   `);
-  await installJournalGuards(db);
-  const tables = [
-    'principals',
-    'finance_designations',
-    'sources',
-    'finance_versions',
-    'row_versions',
-    'receipts',
-    'audit',
-    'failure_census',
-    'lock_leases',
-  ];
-  for (const table of tables) {
-    await db.unsafe(`alter table b2a.${table} enable row level security;
+    await installJournalGuards(db);
+    const tables = [
+      'principals',
+      'finance_designations',
+      'sources',
+      'finance_versions',
+      'row_versions',
+      'receipts',
+      'audit',
+      'failure_census',
+      'lock_leases',
+    ];
+    for (const table of tables) {
+      await db.unsafe(`alter table b2a.${table} enable row level security;
       alter table b2a.${table} force row level security;
       create policy b2a_command_only on b2a.${table} to ${quoteIdentifier(owner)} using (true) with check (true);
       revoke all on b2a.${table} from public`);
-  }
-  await db`grant usage on schema b2a, public to ${db(owner)}`;
-  for (const table of ['principals', 'finance_designations', 'sources']) {
-    const columns = await db<{ attname: string }[]>`select attname from pg_attribute where
+    }
+    await db`grant usage on schema b2a, public to ${db(owner)}`;
+    for (const table of ['principals', 'finance_designations', 'sources']) {
+      const columns = await db<{ attname: string }[]>`select attname from pg_attribute where
       attrelid = ${'b2a.' + table}::regclass and attnum>0 and not attisdropped order by attnum`;
-    await db.unsafe(
-      `grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`
-    );
-  }
-  for (const table of [
-    'finance_versions',
-    'row_versions',
-    'receipts',
-    'audit',
-    'failure_census',
-    'lock_leases',
-  ]) {
-    const columns = await db<{ attname: string }[]>`select attname from pg_attribute where
+      await db.unsafe(
+        `grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`
+      );
+    }
+    for (const table of [
+      'finance_versions',
+      'row_versions',
+      'receipts',
+      'audit',
+      'failure_census',
+      'lock_leases',
+    ]) {
+      const columns = await db<{ attname: string }[]>`select attname from pg_attribute where
       attrelid = ${'b2a.' + table}::regclass and attnum>0 and not attisdropped order by attnum`;
-    await db.unsafe(`grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')}),
+      await db.unsafe(`grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')}),
       insert (${columns.map(row => quoteIdentifier(row.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`);
-  }
+    }
+  });
 }
