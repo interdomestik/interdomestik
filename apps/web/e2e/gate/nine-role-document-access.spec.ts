@@ -171,8 +171,10 @@ test.describe('nine-role document access matrix', () => {
     const base = `${origin}/api/documents/${id}`;
     const anonymous = await playwright.request.newContext({
       extraHTTPHeaders: info.project.use.extraHTTPHeaders,
+      storageState: { cookies: [], origins: [] },
     });
     try {
+      expect((await anonymous.storageState()).cookies).toHaveLength(0);
       for (const path of [base, `${base}/download`, `${base}/download?disposition=inline`]) {
         const response = await getRespectingRateLimit(anonymous, info, path, { maxRedirects: 0 });
         await expectDenial(response, 'anonymous document read', { 401: 'Unauthorized' });
