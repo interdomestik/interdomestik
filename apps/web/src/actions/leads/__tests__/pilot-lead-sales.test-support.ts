@@ -1,12 +1,24 @@
 import { LEAD_NOTICE_VERSION } from '@/features/agent/leads/lead-notice';
 import type { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
-import { auditLog, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
+import {
+  auditLog,
+  branches,
+  leadPaymentAttempts,
+  memberLeads,
+  membershipCards,
+  membershipPeriods,
+  subscriptions,
+  user,
+} from '@interdomestik/database/schema';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { TenantTransaction } from '@interdomestik/database/tenant';
-import { and, eq } from 'drizzle-orm';
-import { vi } from 'vitest';
-import type {
-  openPilotSalesContract,
+import { and, eq, inArray } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { expect, it, vi } from 'vitest';
+import {
+  cleanupPilotSalesTenants,
   seedPilotSalesTenant,
+  type openPilotSalesContract,
 } from '../../__tests__/pilot-sales.contract-test-support';
 
 const request = vi.hoisted(() => ({
@@ -41,11 +53,15 @@ vi.mock('@interdomestik/domain-leads/convert', async original => {
 type AdminDb = Awaited<ReturnType<typeof openPilotSalesContract>>['dbAdmin'];
 type Fixture = Awaited<ReturnType<typeof seedPilotSalesTenant>>;
 type SessionRole = 'agent' | 'staff';
-function useSession(fixture: Fixture, role: SessionRole = 'agent') {
+function useSession(
+  fixture: Fixture,
+  role: SessionRole = 'agent',
+  branchId: string | null = fixture.branchId
+) {
   const id = role === 'agent' ? fixture.agentId : fixture.staffId;
   request.authenticate.mockResolvedValue({
     authority: role === 'agent' ? fixture.agentAuthority : fixture.staffAuthority,
-    session: { user: { id, role, branchId: fixture.branchId, tenantId: fixture.tenantId } },
+    session: { user: { id, role, branchId, tenantId: fixture.tenantId } },
   });
 }
 
@@ -119,3 +135,148 @@ async function paymentAttemptState(
 }
 
 export { paymentAttemptState, request, seedLead, seedPaymentAttempt, useSession };
+
+async function cashState(db: AdminDb, tenantIds: string[]) {
+  return Promise.all([
+    db
+      .select()
+      .from(memberLeads)
+      .where(inArray(memberLeads.tenantId, tenantIds))
+      .orderBy(memberLeads.id),
+    db
+      .select()
+      .from(leadPaymentAttempts)
+      .where(inArray(leadPaymentAttempts.tenantId, tenantIds))
+      .orderBy(leadPaymentAttempts.id),
+    db.select().from(auditLog).where(inArray(auditLog.tenantId, tenantIds)).orderBy(auditLog.id),
+    db.select().from(user).where(inArray(user.tenantId, tenantIds)).orderBy(user.id),
+    db
+      .select()
+      .from(subscriptions)
+      .where(inArray(subscriptions.tenantId, tenantIds))
+      .orderBy(subscriptions.id),
+    db
+      .select()
+      .from(membershipCards)
+      .where(inArray(membershipCards.tenantId, tenantIds))
+      .orderBy(membershipCards.id),
+    db
+      .select()
+      .from(membershipPeriods)
+      .where(inArray(membershipPeriods.tenantId, tenantIds))
+      .orderBy(membershipPeriods.id),
+  ]);
+}
+
+async function withCashActors(db: AdminDb, run: (home: Fixture, other: Fixture) => Promise<void>) {
+  const ids = [`cash-denial-home-${randomUUID()}`, `cash-denial-other-${randomUUID()}`];
+  try {
+    const home = await seedPilotSalesTenant(db, ids[0], true);
+    const other = await seedPilotSalesTenant(db, ids[1], true);
+    await run(home, other);
+  } finally {
+    await cleanupPilotSalesTenants(db, ids);
+  }
+}
+
+export function registerCashDenialCases(getAdminDb: () => AdminDb) {
+  it('refuses another tenant cash attempt for both approval and resubmission without effects', async () => {
+    const db = getAdminDb();
+    await withCashActors(db, async (home, other) => {
+      const pending = await seedPaymentAttempt(db, other, 'foreign-pending');
+      const rejected = await seedPaymentAttempt(db, other, 'foreign-rejected', {
+        status: 'rejected',
+      });
+      const before = await cashState(db, [home.tenantId, other.tenantId]);
+      const { verifyCashAttemptAction, resubmitCashAttemptAction } =
+        await import('@/features/admin/verification/actions/verification');
+      useSession(home, 'staff');
+      const approve = (attemptId: string) =>
+        verifyCashAttemptAction({ attemptId, decision: 'approve' });
+      const missingApproval = await approve(`${home.tenantId}-missing`);
+      expect(missingApproval).toMatchObject({ success: false });
+      expect(await approve(pending.attemptId)).toEqual(missingApproval);
+      useSession(home, 'agent');
+      const missingResubmit = await resubmitCashAttemptAction({
+        attemptId: `${home.tenantId}-missing`,
+      });
+      expect(missingResubmit).toMatchObject({ success: false });
+      expect(await resubmitCashAttemptAction({ attemptId: rejected.attemptId })).toEqual(
+        missingResubmit
+      );
+      expect(await cashState(db, [home.tenantId, other.tenantId])).toEqual(before);
+    });
+  }, 30_000);
+
+  it('refuses wrong and missing staff branches and allows the same tenant own branch', async () => {
+    const db = getAdminDb();
+    await withCashActors(db, async (home, other) => {
+      const target = await seedPaymentAttempt(db, home, 'branch');
+      const wrongBranch = `${home.tenantId}-other-branch`;
+      await db
+        .insert(branches)
+        .values({ id: wrongBranch, tenantId: home.tenantId, name: 'Other', slug: 'other' });
+      const { verifyCashAttemptAction } =
+        await import('@/features/admin/verification/actions/verification');
+      for (const branchId of [wrongBranch, null]) {
+        await db.update(user).set({ branchId }).where(eq(user.id, home.staffId));
+        const before = await cashState(db, [home.tenantId, other.tenantId]);
+        useSession(home, 'staff', branchId);
+        expect(
+          await verifyCashAttemptAction({ attemptId: target.attemptId, decision: 'approve' })
+        ).toMatchObject({ success: false });
+        expect(await cashState(db, [home.tenantId, other.tenantId])).toEqual(before);
+      }
+      await db.update(user).set({ branchId: home.branchId }).where(eq(user.id, home.staffId));
+      useSession(home, 'staff');
+      expect(
+        await verifyCashAttemptAction({ attemptId: target.attemptId, decision: 'approve' })
+      ).toMatchObject({ success: true });
+      const after = await paymentAttemptState(db, home.tenantId, target);
+      expect(after.attempt).toMatchObject({ status: 'succeeded', verifiedBy: home.staffId });
+      expect(after.lead.status).toBe('converted');
+      expect(after.audit).toMatchObject([
+        { action: 'VERIFY_PAYMENT_APPROVE', actorId: home.staffId },
+      ]);
+    });
+  }, 30_000);
+
+  it('refuses an unassigned same tenant agent and admits the assigned agent', async () => {
+    const db = getAdminDb();
+    await withCashActors(db, async (home, other) => {
+      const target = await seedPaymentAttempt(db, home, 'assigned', { status: 'rejected' });
+      const peerId = `${home.tenantId}-peer-agent`;
+      await db
+        .insert(user)
+        .values({
+          id: peerId,
+          tenantId: home.tenantId,
+          branchId: home.branchId,
+          name: 'Peer agent',
+          email: `${peerId}@example.test`,
+          emailVerified: true,
+          role: 'agent',
+        });
+      const peer = {
+        ...home,
+        agentId: peerId,
+        agentAuthority: mintTestTenantAuthority(home.tenantId, { userId: peerId, role: 'agent' }),
+      };
+      const before = await cashState(db, [home.tenantId, other.tenantId]);
+      const { resubmitCashAttemptAction } =
+        await import('@/features/admin/verification/actions/verification');
+      useSession(peer, 'agent');
+      expect(await resubmitCashAttemptAction({ attemptId: target.attemptId })).toMatchObject({
+        success: false,
+      });
+      expect(await cashState(db, [home.tenantId, other.tenantId])).toEqual(before);
+      useSession(home, 'agent');
+      expect(await resubmitCashAttemptAction({ attemptId: target.attemptId })).toEqual({
+        success: true,
+      });
+      const after = await paymentAttemptState(db, home.tenantId, target);
+      expect(after.attempt).toMatchObject({ status: 'pending', isResubmission: true });
+      expect(after.audit).toMatchObject([{ action: 'PAYMENT_RESUBMITTED', actorId: home.agentId }]);
+    });
+  }, 30_000);
+}

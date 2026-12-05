@@ -18,6 +18,7 @@ import {
 } from '../__tests__/pilot-sales.contract-test-support';
 import {
   paymentAttemptState,
+  registerCashDenialCases,
   request,
   seedLead,
   seedPaymentAttempt,
@@ -39,6 +40,7 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
   });
 
   registerCashConcurrencyCases(() => contract!.dbAdmin);
+  registerCashDenialCases(() => contract!.dbAdmin);
 
   it('makes a flip wait for cash approval, then fulfills that approval after closure', async () => {
     const { dbAdmin } = contract!;
