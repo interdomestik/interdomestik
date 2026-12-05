@@ -45,17 +45,21 @@ export function renderExpiryNotice(
   { locale, firstName }: Readonly<{ locale: AppLocale; firstName?: string }>
 ): Readonly<{ subject: string; text: string; html: string }> {
   const message = copy[locale];
-  const greeting = `${message.greeting}${firstName ? ` ${firstName}` : ''},`;
+  const recipient = firstName ? ` ${firstName}` : '';
+  const greeting = `${message.greeting}${recipient},`;
   const lastDay = `${message.lastDay}: ${lastCoverageDay(period.endsBefore, locale)}`;
   const renewal = period.kind === 'company' ? message.companyRenew : message.renew;
   const paragraphs = [greeting, lastDay, renewal];
+  const htmlParagraphs = paragraphs
+    .map(paragraph => `<p>${escapeHtml(paragraph)}</p>`)
+    .join('\n      ');
   const html = `<!doctype html>
 <html lang="${escapeHtml(locale)}">
   <head><meta charset="utf-8" /></head>
   <body>
     <main>
       <h1>${escapeHtml(message.subject)}</h1>
-      ${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('\n      ')}
+      ${htmlParagraphs}
     </main>
   </body>
 </html>`;
