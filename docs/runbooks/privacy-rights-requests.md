@@ -1,5 +1,7 @@
 # Personal data access, export and erasure
 
+> **DRAFT – not in force until DPO/owner sign-off**
+
 **WP-13 draft for the owner and data protection officer (DPO).** The owner and DPO confirm the controller, request channel, operational roles, deadlines, applicable retention schedule and handover before staff use this procedure. Counsel and Finance provide the written retention rules. A synthetic rehearsal records one complete export and one erasure before the pilot relies on the procedure. [Program requirements](../engineering/DIRECTION.md#wp-13--privacy-stored-consent-the-procedure-for-deletion-and-export-retention)
 
 ## Intake and verification
