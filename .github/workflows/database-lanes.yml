@@ -3,8 +3,18 @@ on:
   pull_request:
     branches: ['**']
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'packages/database/**'
+      - 'drizzle/**'
+      - '**/drizzle/**'
+      - '**/*.rls.test.*'
+      - 'scripts/ci/db-lanes/**'
+      - '.github/workflows/database-lanes.yml'
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
 concurrency:
-  group: database-lanes-${{ github.ref }}
+  group: database-lanes-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 permissions: { contents: read }
 
@@ -24,7 +34,10 @@ jobs:
 
   database-lanes-advisory:
     needs: [advisory-validation-surface]
-    if: needs.advisory-validation-surface.outputs.run_broad == 'true'
+    if: >-
+      (github.event_name == 'pull_request' && needs.advisory-validation-surface.outputs.run_broad == 'true') ||
+      (github.event_name == 'schedule' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60 # Includes long-running contracts and serial PG16 suites.
     continue-on-error: true
