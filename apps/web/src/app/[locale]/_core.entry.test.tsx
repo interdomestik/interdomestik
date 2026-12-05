@@ -40,8 +40,8 @@ vi.mock('next/navigation', () => ({
   notFound: hoisted.notFoundMock,
 }));
 
-vi.mock('next/font/google', () => ({
-  Geist: (options: { variable: string }) => {
+vi.mock('next/font/local', () => ({
+  default: (options: { variable: string }) => {
     hoisted.geistCalls.push(options);
     return hoisted.geistMock(options);
   },
@@ -148,14 +148,15 @@ describe('RootLayout font wiring', () => {
     expect(children.some(child => child.props.nonce === 'request-nonce')).toBe(true);
     expect(children.some(child => child.props['data-testid'] === 'page-ready')).toBe(true);
   });
-  it('loads Geist with Latin Extended and Cyrillic for sq, mk and sr, swapping without blocking', () => {
+  it('loads the bundled variable Geist for both font contracts without a network font source', () => {
     expect(hoisted.geistCalls).toHaveLength(2);
     for (const variable of ['--font-sans', '--font-display']) {
       expect(hoisted.geistCalls).toContainEqual(
         expect.objectContaining({
           variable,
           display: 'swap',
-          subsets: expect.arrayContaining(['latin', 'latin-ext', 'cyrillic']),
+          src: '../fonts/geist-sans-variable.woff2',
+          weight: '100 900',
         })
       );
     }
