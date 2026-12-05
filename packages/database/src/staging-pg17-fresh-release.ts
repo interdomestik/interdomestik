@@ -81,7 +81,7 @@ async function requireSession(sql: MigrationExecutionSql, pid: number) {
     pg_catalog.current_setting('session_replication_role') = 'origin' AS origin,
     NOT pg_catalog.pg_is_in_recovery() AS primary,
     session_user = current_user AS login`;
-  if (!state || state.pid !== pid) refuse('SESSION_CHANGED');
+  if (state?.pid !== pid) refuse('SESSION_CHANGED');
   if (state.version !== 170012) refuse('VERSION_REFUSED');
   if (!state.origin || !state.primary || !state.login) refuse('STATE_REFUSED');
 }
@@ -121,19 +121,52 @@ async function baseline(
   return { schemaFingerprint: schema.fingerprint, forceFacts: 46 as const };
 }
 
+async function applyMigration(
+  sql: MigrationExecutionSql,
+  migration: Journal['migrations'][number],
+  signal: AbortSignal
+) {
+  await migration.sql.reduce(async (previous, statement) => {
+    await previous;
+    checkAbort(signal);
+    await sql.unsafe(statement);
+    if (/^\s*RESET\s+statement_timeout\s*;\s*$/iu.test(statement))
+      await sql`SET LOCAL statement_timeout = '45s'`;
+  }, Promise.resolve());
+  await sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
+    VALUES (${migration.hash}, ${migration.folderMillis})`;
+}
+
 async function apply(sql: MigrationExecutionSql, journal: Journal, signal: AbortSignal) {
   await bootstrapMigrationLedger(sql, 'schema_absent');
   await sql`SET LOCAL search_path = public, extensions, pg_temp`;
-  for (const migration of journal.migrations) {
-    for (const statement of migration.sql) {
-      checkAbort(signal);
-      await sql.unsafe(statement);
-      if (/^\s*RESET\s+statement_timeout\s*;\s*$/iu.test(statement))
-        await sql`SET LOCAL statement_timeout = '45s'`;
+  // Each journal entry must finish on the reserved session before the next starts.
+  await journal.migrations.reduce(async (previous, migration) => {
+    await previous;
+    await applyMigration(sql, migration, signal);
+  }, Promise.resolve());
+}
+
+async function cleanup(sql: MigrationExecutionSql, began: boolean, locked: boolean, pid: number) {
+  let failed = false;
+  if (began) {
+    try {
+      await sql`ROLLBACK`;
+    } catch {
+      failed = true;
     }
-    await sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
-      VALUES (${migration.hash}, ${migration.folderMillis})`;
   }
+  if (locked) {
+    try {
+      const [release] = await sql<{ released: boolean; pid: number }[]>`
+        SELECT pg_catalog.pg_advisory_unlock(673167055, -773281837) AS released,
+          pg_catalog.pg_backend_pid()::int AS pid`;
+      if (release?.released !== true || release.pid !== pid) refuse('CLEANUP_FAILED');
+    } catch {
+      failed = true;
+    }
+  }
+  return failed;
 }
 
 function redacted(error: unknown, signal: AbortSignal) {
@@ -210,25 +243,7 @@ export async function runPg17FreshReleaseOnSession(
   } catch (error) {
     failure = committing ? new Error(PREFIX + 'COMMIT_UNCERTAIN') : redacted(error, signal);
   } finally {
-    let cleanupFailed = false;
-    if (began) {
-      try {
-        await sql`ROLLBACK`;
-      } catch {
-        cleanupFailed = true;
-      }
-    }
-    if (locked) {
-      try {
-        const [release] = await sql<{ released: boolean; pid: number }[]>`
-          SELECT pg_catalog.pg_advisory_unlock(673167055, -773281837) AS released,
-            pg_catalog.pg_backend_pid()::int AS pid`;
-        if (release?.released !== true || release.pid !== pid) refuse('CLEANUP_FAILED');
-      } catch {
-        cleanupFailed = true;
-      }
-    }
-    if (cleanupFailed) {
+    if (await cleanup(sql, began, locked, pid)) {
       failure = new Error(PREFIX + (committing ? 'COMMIT_UNCERTAIN' : 'CLEANUP_FAILED'));
     }
   }

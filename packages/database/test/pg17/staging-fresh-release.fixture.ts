@@ -138,13 +138,15 @@ export async function state(client: ScratchClient) {
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname in ('public','drizzle') and c.relkind in ('r','p','v','S')
     order by n.nspname,c.relname`;
-  const rows = [];
-  for (const relation of relations) {
-    if (relation.relkind !== 'r' && relation.relkind !== 'p') continue;
-    const [row] =
-      await client`select count(*)::int as count from ${client(relation.nspname)}.${client(relation.relname)}`;
-    rows.push({ schema: relation.nspname, table: relation.relname, count: row.count });
-  }
+  const rows: { schema: string; table: string; count: number }[] = [];
+  await relations.reduce(async (previous, relation) => {
+    await previous;
+    if (relation.relkind === 'r' || relation.relkind === 'p') {
+      const [row] =
+        await client`select count(*)::int as count from ${client(relation.nspname)}.${client(relation.relname)}`;
+      rows.push({ schema: relation.nspname, table: relation.relname, count: row.count });
+    }
+  }, Promise.resolve());
   const roles =
     await client`select rolname,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolreplication
     from pg_roles where rolname=${runtime}`;
