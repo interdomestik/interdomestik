@@ -112,7 +112,7 @@ export function validatePriorPaidFinanceProof(input: unknown): ContractValidatio
     (row.origin === 'prior_paid_individual' && scope.kind === 'individual_source') ||
     (row.origin === 'prior_paid_company' && scope.kind === 'company_year');
   if (!designated || !kindMatches) return refused('forbidden');
-  if (!evidence || evidence.state !== 'available') return refused('proof_unavailable');
+  if (evidence?.state !== 'available') return refused('proof_unavailable');
   if (
     evidence.handle !== sourceVersionHandle ||
     evidence.targetKind !== scope.kind ||

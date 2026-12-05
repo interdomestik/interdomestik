@@ -44,7 +44,7 @@ it
         expect(await f.db`select row_revision from b2a.row_versions`).toHaveLength(0);
         const [source] =
           await f.db`select decision from public.membership_import_lists where id=${f.list}`;
-        expect(source.decision).toBe(null);
+        expect(source.decision).toBeNull();
       })
     );
   }
