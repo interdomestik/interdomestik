@@ -140,6 +140,39 @@ describe('legal acceptance and the tenant report', () => {
     expect(acceptanceMocks.recordAcceptance).not.toHaveBeenCalled();
   });
 
+  it('refuses an expired first-use form without recording another acceptance', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const issuedAt = new Date('2026-01-01T00:00:00Z').getTime();
+      vi.setSystemTime(issuedAt);
+      const documents = [
+        { kind: 'terms' as const, version: currentLegalVersions.terms },
+        { kind: 'privacy_notice' as const, version: currentLegalVersions.privacy_notice },
+      ];
+      const rendered = renderLegalTexts(input.locale, documents);
+      if (!rendered.ok) throw new Error('Missing first-use legal text fixture');
+      const firstUse = {
+        locale: input.locale,
+        documents,
+        attestations: { termsAccepted: true, privacyNoticeAcknowledged: true },
+        formToken: await issueLegalAcceptanceFormToken(memberUser.id, input.locale, rendered.texts),
+      };
+
+      vi.setSystemTime(issuedAt + (15 * 60 - 1) * 1000);
+      acceptanceMocks.recordAcceptance.mockResolvedValueOnce({ ok: true });
+      await expect(acceptLegalDocuments(firstUse)).resolves.toMatchObject({ success: true });
+
+      vi.setSystemTime(issuedAt + (15 * 60 + 1) * 1000);
+      await expect(acceptLegalDocuments(firstUse)).resolves.toMatchObject({
+        success: false,
+        code: 'stale_version',
+      });
+      expect(acceptanceMocks.recordAcceptance).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refuses the tenant report to a member before reading it', async () => {
     await expect(listMembersWithoutAcceptance({})).resolves.toMatchObject({
       success: false,
