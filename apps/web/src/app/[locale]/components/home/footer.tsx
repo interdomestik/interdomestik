@@ -28,7 +28,7 @@ export function Footer() {
           </Link>
         </li>
         <li>
-          <a href="mailto:support@interdomestik.com" className={linkClassName}>
+          <a href="mailto:info@interdomestik.com" className={linkClassName}>
             {t('emailUs')}
           </a>
         </li>

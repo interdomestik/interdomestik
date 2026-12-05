@@ -251,6 +251,9 @@ export function BusinessLeadForm({
             {t('notice.title')}
           </h3>
           <p>{t('notice.body')}</p>
+          <a href="mailto:privacy@interdomestik.com" className="underline">
+            privacy@interdomestik.com
+          </a>
           <p>{t('notice.company')}</p>
         </section>
 
