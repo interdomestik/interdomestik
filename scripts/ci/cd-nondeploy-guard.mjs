@@ -19,7 +19,7 @@ const CONTROL_PATHS = new Set([
 const CD_OWNER_SCRIPT =
   /^scripts\/ci\/(?:run-vercel-staging-preview|verify-cd-(?:production-release|staging-health))\.sh$/u;
 const PREVIEW_CONTROL_MODULE =
-  /^scripts\/ci\/vercel-staging-preview-(?:backend|bootstrap|browser|provider)\.mjs$/u;
+  /^scripts\/ci\/vercel-staging-preview-(?:bootstrap|browser|provider)\.mjs$/u;
 const SHA = /^[a-f0-9]{40}$/u;
 const POSITIVE_INTEGER = /^[1-9]\d*$/u;
 // An absolute path, a parent segment or a glob character.

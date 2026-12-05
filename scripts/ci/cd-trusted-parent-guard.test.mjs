@@ -67,11 +67,17 @@ test('classifier executes trusted parent code and limits current code to exact b
   git(directory, 'init');
   git(directory, 'config', 'user.name', 'CI Test');
   git(directory, 'config', 'user.email', 'ci@example.test');
-  for (const module of ['bootstrap', 'backend', 'provider']) {
+  for (const module of ['bootstrap', 'provider']) {
     const relative = `scripts/ci/vercel-staging-preview-${module}.mjs`;
     writeFixtureFile(directory, relative, fs.readFileSync(path.join(repositoryRoot, relative)));
   }
 
+  const environmentOwner = 'scripts/ci/run-with-vercel-env-file.mjs';
+  writeFixtureFile(
+    directory,
+    environmentOwner,
+    fs.readFileSync(path.join(repositoryRoot, environmentOwner))
+  );
   writeFixtureFile(directory, 'wrong-parent.txt', 'wrong parent\n');
   const wrongBootstrap = commit(directory, 'wrong-parent.txt', 'wrong parent');
   writeFixtureFile(directory, 'fixture-bootstrap.txt', 'fixture bootstrap\n');

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import yaml from 'js-yaml';
 import { classifyScope } from './cd-nondeploy-guard.mjs';
-import { assertPreviewBackend } from './vercel-staging-preview-backend.mjs';
+import { assertPulledPreviewBackend } from './run-with-vercel-env-file.mjs';
 import {
   assertPreviewAttestation,
   isPreviewBootstrap,
@@ -63,7 +63,7 @@ test('backend permits only the exact schema-only project bindings and runtime ro
     DATABASE_URL: `postgres://postgres:synthetic@db.${STAGING_REF}.supabase.co:5432/postgres?sslmode=require`,
     DATABASE_URL_RLS: `postgres://interdomestik_runtime_rls.${STAGING_REF}:synthetic@aws-0-eu.pooler.supabase.com:6543/postgres`,
   };
-  assert.doesNotThrow(() => assertPreviewBackend(STAGING_ENV, bindings));
+  assert.doesNotThrow(() => assertPulledPreviewBackend(STAGING_ENV, bindings));
   for (const override of [
     { NEXT_PUBLIC_SUPABASE_URL: `https://${PROD_REF}.supabase.co` },
     { DATABASE_URL: bindings.DATABASE_URL.replace(STAGING_REF, PROD_REF) },
@@ -76,12 +76,12 @@ test('backend permits only the exact schema-only project bindings and runtime ro
     { SUPABASE_PRODUCTION_PROJECT_REF: STAGING_REF },
   ])
     assert.throws(
-      () => assertPreviewBackend(STAGING_ENV, { ...bindings, ...override }),
+      () => assertPulledPreviewBackend(STAGING_ENV, { ...bindings, ...override }),
       /staging-preview-/u
     );
   assert.throws(
     () =>
-      assertPreviewBackend(
+      assertPulledPreviewBackend(
         { ...STAGING_ENV, SUPABASE_PRODUCTION_PROJECT_REF: STAGING_REF },
         bindings
       ),
@@ -183,7 +183,6 @@ test('the trusted parent refuses main-push deployment after edits to extracted C
     '.github/workflows/cd-staging-preview.yml',
     'scripts/ci/run-vercel-staging-preview.sh',
     'scripts/ci/run-with-vercel-env-file.mjs',
-    'scripts/ci/vercel-staging-preview-backend.mjs',
     'scripts/ci/vercel-staging-preview-bootstrap.mjs',
     'scripts/ci/vercel-staging-preview-browser.mjs',
     'scripts/ci/vercel-staging-preview-provider.mjs',

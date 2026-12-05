@@ -1,18 +1,17 @@
 import { createHash } from 'node:crypto';
 
-export const PREVIEW_PROJECT_ID = 'prj_K6JBzSUkbezRWQk3TeU58bkRkihx';
+import {
+  BACKEND_KEYS,
+  FORBIDDEN_PREVIEW_KEYS,
+  PREVIEW_PROJECT_ID,
+} from './run-with-vercel-env-file.mjs';
+
+export { BACKEND_KEYS, PREVIEW_PROJECT_ID };
 const PREVIEW_PROJECT = 'interdomestik-staging';
 const DEFAULT_DOMAIN = `${PREVIEW_PROJECT}.vercel.app`;
 const LEGACY_ALIAS = 'staging.interdomestik.com';
 const LEGACY_PROJECT = 'prj_K0HT5WpYJUloEmRppA4CBfoY8KtJ';
 const LEGACY_DEPLOYMENT = 'dpl_67ZyZ59NGLqWL8WsoMoYhcgxtYGb';
-export const BACKEND_KEYS = [
-  'NEXT_PUBLIC_SUPABASE_URL',
-  'DATABASE_URL',
-  'DATABASE_URL_RLS',
-  'SUPABASE_PRODUCTION_PROJECT_REF',
-];
-export const FORBIDDEN_PREVIEW_KEYS = ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'];
 const PREVIEW_PROTECTION = new Set([
   'preview',
   'all',

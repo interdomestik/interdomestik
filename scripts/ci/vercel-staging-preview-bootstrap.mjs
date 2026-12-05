@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { assertPreviewPublicBackend } from './vercel-staging-preview-backend.mjs';
+import { assertPreviewPublicBackend } from './run-with-vercel-env-file.mjs';
 import {
   identifyPreview,
   requireEmptyProtectedProject,
