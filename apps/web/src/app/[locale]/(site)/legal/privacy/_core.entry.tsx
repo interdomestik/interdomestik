@@ -31,6 +31,9 @@ export default async function PrivacyPage({ params }: PrivacyPageProps) {
 
         <h2>{t('sections.rights.title')}</h2>
         <p>{t('sections.rights.body')}</p>
+        <a href="mailto:privacy@interdomestik.com" className="underline">
+          privacy@interdomestik.com
+        </a>
 
         <h2>{t('sections.deletion.title')}</h2>
         <p>{t('sections.deletion.body')}</p>

@@ -1,3 +1,8 @@
+import deMessages from '@/messages/de/agent.json';
+import enMessages from '@/messages/en/agent.json';
+import mkMessages from '@/messages/mk/agent.json';
+import sqMessages from '@/messages/sq/agent.json';
+import srMessages from '@/messages/sr/agent.json';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +15,19 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('@/actions/leads/create', () => ({ createLeadAction: hoisted.createLeadAction }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: hoisted.refresh }) }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+const locale = vi.hoisted(() => ({ current: null as string | null }));
+const notices = {
+  de: deMessages.agent.leads_pro.create.notice.body,
+  en: enMessages.agent.leads_pro.create.notice.body,
+  mk: mkMessages.agent.leads_pro.create.notice.body,
+  sq: sqMessages.agent.leads_pro.create.notice.body,
+  sr: srMessages.agent.leads_pro.create.notice.body,
+} as const;
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) =>
+    key === 'notice.body' && locale.current ? notices[locale.current as keyof typeof notices] : key,
+}));
 vi.mock('sonner', () => ({
   toast: { error: hoisted.toastError, success: hoisted.toastSuccess },
 }));
@@ -31,8 +48,23 @@ function openAndFill() {
 const submit = () => fireEvent.submit(screen.getByTestId('create-lead-form'));
 
 describe('CreateLeadDialog', () => {
+  it.each(['sq', 'en', 'sr', 'mk', 'de'] as const)(
+    'shows the privacy request address with the %s notice',
+    currentLocale => {
+      locale.current = currentLocale;
+      openAndFill();
+      const notice = screen.getByTestId('lead-form-notice');
+      expect(notice).toHaveTextContent(notices[currentLocale]);
+      expect(screen.getByRole('link', { name: 'privacy@interdomestik.com' })).toHaveAttribute(
+        'href',
+        'mailto:privacy@interdomestik.com'
+      );
+    }
+  );
+
   beforeEach(() => {
     vi.clearAllMocks();
+    locale.current = null;
     hoisted.createLeadAction.mockResolvedValue({ success: true, data: { leadId: 'lead_1' } });
   });
 
