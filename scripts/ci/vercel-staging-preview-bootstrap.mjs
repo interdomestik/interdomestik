@@ -2,7 +2,6 @@ import { pathToFileURL } from 'node:url';
 import { assertPreviewPublicBackend } from './vercel-staging-preview-backend.mjs';
 import {
   identifyPreview,
-  PREVIEW_PROJECT_ID,
   requireEmptyProtectedProject,
   verifyLegacyAlias,
 } from './vercel-staging-preview-provider.mjs';
@@ -82,11 +81,6 @@ async function main(command, host) {
   const env = process.env;
   if (command === 'mode') {
     console.log(`bootstrap=${isPreviewBootstrap(env)}`);
-    return;
-  }
-  if (command === 'ordinary') {
-    if (env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID)
-      throw new Error('staging-preview-ordinary-cd-refused');
     return;
   }
   if (['preflight-build', 'preflight-pull', 'preflight-deploy'].includes(command)) {

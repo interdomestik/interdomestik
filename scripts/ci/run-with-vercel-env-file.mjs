@@ -6,6 +6,12 @@ import { assertPreviewBackend } from './vercel-staging-preview-backend.mjs';
 import { BACKEND_KEYS, PREVIEW_PROJECT_ID } from './vercel-staging-preview-provider.mjs';
 
 const [target, maybeProdArg] = process.argv.slice(2);
+const isStagingBootstrap = process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true';
+
+if (process.env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID && !isStagingBootstrap) {
+  console.error('staging-preview-ordinary-cd-refused');
+  process.exit(1);
+}
 
 if (!target || !['preview', 'production'].includes(target)) {
   console.error('Vercel env target must be preview or production.');
@@ -62,7 +68,7 @@ try {
 
 let loadedCount = 0;
 
-if (process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true') {
+if (isStagingBootstrap) {
   try {
     const project = JSON.parse(readFileSync('.vercel/project.json', 'utf8'));
     if (

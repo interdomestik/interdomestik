@@ -50,6 +50,8 @@ function runClassifier(directory, command, before, event = {}) {
   const env = {
     ...process.env,
     CD_BEFORE: before,
+    CD_TARGET: '',
+    CD_STAGING_PREVIEW_SHA: '',
     GITHUB_EVENT_NAME: 'push',
     GITHUB_OUTPUT: output,
     GITHUB_REF: 'refs/heads/main',
@@ -65,6 +67,10 @@ test('classifier executes trusted parent code and limits current code to exact b
   git(directory, 'init');
   git(directory, 'config', 'user.name', 'CI Test');
   git(directory, 'config', 'user.email', 'ci@example.test');
+  for (const module of ['bootstrap', 'backend', 'provider']) {
+    const relative = `scripts/ci/vercel-staging-preview-${module}.mjs`;
+    writeFixtureFile(directory, relative, fs.readFileSync(path.join(repositoryRoot, relative)));
+  }
 
   writeFixtureFile(directory, 'wrong-parent.txt', 'wrong parent\n');
   const wrongBootstrap = commit(directory, 'wrong-parent.txt', 'wrong parent');
@@ -75,7 +81,7 @@ test('classifier executes trusted parent code and limits current code to exact b
   writeFixtureGuard(directory, 'bootstrap-current');
   assert.equal(
     runClassifier(directory, classifierRun, fixtureBootstrap),
-    'selected=bootstrap-current\n'
+    'selected=bootstrap-current\nbootstrap=false\n'
   );
   assert.throws(() => runClassifier(directory, classifierRun, wrongBootstrap));
   assert.equal(fs.readFileSync(path.join(directory, 'scope-output.txt'), 'utf8'), '');
@@ -87,7 +93,10 @@ test('classifier executes trusted parent code and limits current code to exact b
     'trusted parent guard'
   );
   writeFixtureGuard(directory, 'untrusted-current');
-  assert.equal(runClassifier(directory, classifierRun, trustedBefore), 'selected=trusted-parent\n');
+  assert.equal(
+    runClassifier(directory, classifierRun, trustedBefore),
+    'selected=trusted-parent\nbootstrap=false\n'
+  );
   fs.rmSync(path.join(directory, 'tmp'), { recursive: true, force: true });
 
   const trustedTarget = path.join(directory, 'tmp/cd-evidence/trusted-parent-guard.mjs');
@@ -108,7 +117,7 @@ test('classifier executes trusted parent code and limits current code to exact b
   ]) {
     assert.equal(
       runClassifier(directory, classifierRun, trustedBefore, event),
-      'selected=untrusted-current\n'
+      'selected=untrusted-current\nbootstrap=false\n'
     );
   }
 });
