@@ -21,6 +21,7 @@ import {
   protectedRun,
   refusal,
   run,
+  runtime,
   secret,
   state,
   withFreshPg17,
@@ -132,6 +133,39 @@ test(
         assert.equal(row.secret, secret);
       });
     });
+
+    await t.test(
+      'a complete journal with an ungranted stale runtime login still refuses',
+      async () => {
+        await withFreshPg17(async client => {
+          assert.equal((await run(client)).status, 'migrated');
+          await client`create role ${client(runtime)} login bypassrls`;
+          const before = await state(client);
+          const ledger = await verifiedReleaseLedger(client, journal().migrations);
+          await refusal(() => run(client), 'STAGING_PG17_STATE_REFUSED');
+          assert.deepEqual(await state(client), before);
+          assert.deepEqual(await verifiedReleaseLedger(client, journal().migrations), ledger);
+        });
+      }
+    );
+
+    await t.test(
+      'hosted checks refuse missing storage and a view masquerading as an empty table',
+      async () => {
+        await withFreshPg17(async client => {
+          const before = await state(client);
+          const attempt = () => run(client, journal(), undefined, true);
+          await refusal(attempt, 'STAGING_PG17_STATE_REFUSED');
+          await client`create schema storage`;
+          await client`create view storage.objects as select null::uuid as id where false`;
+          await refusal(attempt, 'STAGING_PG17_STATE_REFUSED');
+          assert.deepEqual(await state(client), before);
+          const [storage] =
+            await client`select relkind from pg_class where oid='storage.objects'::regclass`;
+          assert.equal(storage.relkind, 'v');
+        });
+      }
+    );
 
     await t.test('an unrelated idle client blocks a fresh migration', async () => {
       await withFreshPg17(async (client, url) => {

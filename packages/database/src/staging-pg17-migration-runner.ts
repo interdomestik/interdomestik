@@ -17,13 +17,13 @@ export type StagingPg17TargetPolicy = Readonly<{
   productionRef: string;
   legacyStagingRef: string;
   currentPreviewRef: string;
+  connectionAuthority: AdminConnectionAuthority;
 }>;
 
 type StagingPg17Request = Readonly<{
   requestedRef: string;
   databaseUrl: string;
   caPemBase64: string;
-  authority: AdminConnectionAuthority;
   signal: AbortSignal;
 }>;
 
@@ -48,10 +48,11 @@ export async function runStagingPg17FreshRelease(
 ) {
   if (!exactTargetApproved(request.requestedRef, targetPolicy))
     return failure('STAGING_PG17_TARGET_REJECTED');
+  const authority = targetPolicy.connectionAuthority;
   if (
-    request.authority.environmentClass !== 'supabase_direct' ||
-    request.authority.expectedRolsuper ||
-    !request.authority.expectedRolbypassrls
+    authority.environmentClass !== 'supabase_direct' ||
+    authority.expectedRolsuper ||
+    !authority.expectedRolbypassrls
   )
     return failure('STAGING_PG17_AUTHORITY_REJECTED');
 
@@ -81,30 +82,21 @@ export async function runStagingPg17FreshRelease(
   }
 
   let started = false;
-  let platformRejected = false;
   let outcome: Awaited<ReturnType<typeof runPg17FreshReleaseOnSession>> | undefined;
   const preflight = await withPreflightedPg17AdminConnection(
     env,
     now,
     request.signal,
-    request.authority,
+    authority,
     async (sql, signal) => {
-      const [platform] = await sql<{ ready: boolean }[]>`
-        SELECT pg_catalog.to_regclass('auth.users') IS NOT NULL
-          AND pg_catalog.to_regclass('storage.objects') IS NOT NULL AS ready`;
-      if (platform?.ready !== true) {
-        platformRejected = true;
-        return;
-      }
       started = true;
-      outcome = await runPg17FreshReleaseOnSession(sql, journal, signal);
+      outcome = await runPg17FreshReleaseOnSession(sql, journal, signal, true);
     }
   );
   if (!preflight.ok) {
     const code = started ? 'STAGING_PG17_RECONCILE_REQUIRED' : preflight.error.code;
     return failure(code);
   }
-  if (platformRejected) return failure('STAGING_PG17_PLATFORM_REJECTED');
   if (!outcome) return failure('STAGING_PG17_RECONCILE_REQUIRED');
   return { ok: true as const, summary: outcome };
 }

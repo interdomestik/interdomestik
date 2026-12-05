@@ -9,6 +9,12 @@ import { verifiedReleaseLedger } from './release-journal-ledger';
 import { classifyJournalBaseline } from './seed-first-build/classify';
 import { readFirstBuildSchema } from './seed-first-build/fingerprint';
 import type { SeedTransaction } from './seed-first-build';
+import {
+  refuse,
+  requireEmptyPlatformData,
+  requireExclusiveSession,
+  requireFreshPublic,
+} from './staging-pg17-fresh-catalog';
 
 type Journal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
@@ -29,10 +35,6 @@ const SAFE_CODES = new Set([
   'COMMIT_UNCERTAIN',
   'CLEANUP_FAILED',
 ]);
-
-function refuse(code: string): never {
-  throw new Error(PREFIX + code);
-}
 
 function checkAbort(signal: AbortSignal) {
   if (signal.aborted) refuse('ABORTED');
@@ -84,65 +86,16 @@ async function requireSession(sql: MigrationExecutionSql, pid: number) {
   if (!state.origin || !state.primary || !state.login) refuse('STATE_REFUSED');
 }
 
-async function requireEmptyPlatformData(sql: MigrationExecutionSql) {
-  const [relations] = await sql<{ auth: boolean; storage: boolean }[]>`
-    SELECT pg_catalog.to_regclass('auth.users') IS NOT NULL AS auth,
-      pg_catalog.to_regclass('storage.objects') IS NOT NULL AS storage`;
-  if (relations?.auth) {
-    const [row] = await sql<
-      { present: boolean }[]
-    >`SELECT EXISTS (SELECT 1 FROM auth.users) AS present`;
-    if (row?.present !== false) refuse('STATE_REFUSED');
-  }
-  if (relations?.storage) {
-    const [row] = await sql<{ present: boolean }[]>`
-      SELECT EXISTS (SELECT 1 FROM storage.objects) AS present`;
-    if (row?.present !== false) refuse('STATE_REFUSED');
-  }
-}
-
-async function requireFreshPublic(sql: MigrationExecutionSql) {
-  const [state] = await sql<{ empty: boolean; runtime: boolean; owner: boolean; acl: boolean }[]>`
-    SELECT NOT EXISTS (
-      SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-        WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace n ON n.oid=t.typnamespace
-        WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_operator o JOIN pg_catalog.pg_namespace n ON n.oid=o.oprnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_collation o JOIN pg_catalog.pg_namespace n ON n.oid=o.collnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_conversion o JOIN pg_catalog.pg_namespace n ON n.oid=o.connamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_opclass o JOIN pg_catalog.pg_namespace n ON n.oid=o.opcnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_opfamily o JOIN pg_catalog.pg_namespace n ON n.oid=o.opfnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_statistic_ext o JOIN pg_catalog.pg_namespace n ON n.oid=o.stxnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_ts_config o JOIN pg_catalog.pg_namespace n ON n.oid=o.cfgnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_ts_dict o JOIN pg_catalog.pg_namespace n ON n.oid=o.dictnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_ts_parser o JOIN pg_catalog.pg_namespace n ON n.oid=o.prsnamespace WHERE n.nspname='public'
-      UNION ALL SELECT 1 FROM pg_catalog.pg_ts_template o JOIN pg_catalog.pg_namespace n ON n.oid=o.tmplnamespace WHERE n.nspname='public'
-    ) AS empty,
-    EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='interdomestik_runtime_rls') AS runtime,
-    (SELECT n.nspowner='pg_database_owner'::regrole FROM pg_catalog.pg_namespace n
-      WHERE n.nspname='public') AS owner,
-    NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r
-      WHERE NOT r.rolsuper AND r.rolname NOT IN (current_user,'pg_database_owner')
-      AND pg_catalog.has_schema_privilege(r.oid,'public','CREATE')) AS acl`;
-  if (state?.empty !== true || state.runtime !== false || !state.owner || !state.acl)
-    refuse('STATE_REFUSED');
-  await requireEmptyPlatformData(sql);
-}
-
-async function requireExclusiveSession(sql: MigrationExecutionSql) {
-  const [state] = await sql<{ visible: boolean; isolated: boolean }[]>`
-    SELECT pg_catalog.pg_has_role(current_user,'pg_read_all_stats','USAGE') AS visible,
-      NOT EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity s
-        WHERE s.pid <> pg_catalog.pg_backend_pid()
-          AND (s.datname IS NULL OR s.datname=current_database())
-          AND (s.backend_type IS NULL OR s.backend_type='client backend')) AS isolated`;
-  if (state?.visible !== true || state.isolated !== true) refuse('STATE_REFUSED');
-}
-
-async function baseline(sql: MigrationExecutionSql, journal: Journal) {
+async function baseline(
+  sql: MigrationExecutionSql,
+  journal: Journal,
+  requireHostedPlatform: boolean
+) {
+  const [runtime] = await sql<{ present: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='interdomestik_runtime_rls'
+    ) AS present`;
+  if (runtime?.present !== false) refuse('STATE_REFUSED');
   await sql`SET LOCAL search_path = public`;
   const ledger = await verifiedReleaseLedger(sql, journal.migrations).catch(() =>
     refuse('BASELINE_REFUSED')
@@ -164,7 +117,7 @@ async function baseline(sql: MigrationExecutionSql, journal: Journal) {
       JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relforcerowsecurity`;
   if (schema.major !== 17 || force?.count !== 46) refuse('BASELINE_REFUSED');
-  await requireEmptyPlatformData(sql);
+  await requireEmptyPlatformData(sql, requireHostedPlatform);
   return { schemaFingerprint: schema.fingerprint, forceFacts: 46 as const };
 }
 
@@ -196,7 +149,8 @@ function redacted(error: unknown, signal: AbortSignal) {
 export async function runPg17FreshReleaseOnSession(
   sql: MigrationExecutionSql,
   journal: Journal,
-  signal: AbortSignal
+  signal: AbortSignal,
+  requireHostedPlatform = false
 ) {
   let locked = false;
   let began = false;
@@ -222,7 +176,7 @@ export async function runPg17FreshReleaseOnSession(
     const catalog = await inspectMigrationLedgerCatalog(sql);
     let status: Status = 'already-verified';
     if (catalog === 'schema_absent') {
-      await requireFreshPublic(sql);
+      await requireFreshPublic(sql, requireHostedPlatform);
       await sql`ROLLBACK`;
       began = false;
       checkAbort(signal);
@@ -234,11 +188,11 @@ export async function runPg17FreshReleaseOnSession(
       await sql`SET LOCAL synchronous_commit = on`;
       await requireSession(sql, pid);
       if ((await inspectMigrationLedgerCatalog(sql)) !== 'schema_absent') refuse('STATE_REFUSED');
-      await requireFreshPublic(sql);
+      await requireFreshPublic(sql, requireHostedPlatform);
       await apply(sql, journal, signal);
       status = 'migrated';
     } else if (catalog !== 'table_present') refuse('STATE_REFUSED');
-    const proof = await baseline(sql, journal);
+    const proof = await baseline(sql, journal, requireHostedPlatform);
     await requireSession(sql, pid);
     await requireExclusiveSession(sql);
     checkAbort(signal);

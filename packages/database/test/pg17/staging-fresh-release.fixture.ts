@@ -117,11 +117,12 @@ export async function protectedRun(url: URL) {
 export async function run(
   client: ScratchClient,
   selected = journal(),
-  signal = new AbortController().signal
+  signal = new AbortController().signal,
+  requireHostedPlatform = false
 ) {
   const session = await client.reserve();
   try {
-    return await runPg17FreshReleaseOnSession(session, selected, signal);
+    return await runPg17FreshReleaseOnSession(session, selected, signal, requireHostedPlatform);
   } finally {
     session.release();
   }
