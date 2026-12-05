@@ -149,6 +149,19 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
     expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
   });
 
+  it('refuses a branch manager without an assigned branch before reading or sending', async () => {
+    queue([{ id: 'att-1' }], [unverified], []);
+
+    await expect(resendActivationInviteCore(ctxFor('branch_manager'), input)).resolves.toEqual({
+      success: false,
+      error: 'not_found',
+    });
+    expect(hoisted.predicates).toEqual([]);
+    expect(hoisted.reads).toHaveLength(3);
+    expect(hoisted.audits).toEqual([]);
+    expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
+  });
+
   it('binds the attempt lock to the session tenant and sends nothing for a foreign attempt', async () => {
     queue([]);
     const foreignAttempt = { attemptId: 'attempt-for-another-tenant' };
