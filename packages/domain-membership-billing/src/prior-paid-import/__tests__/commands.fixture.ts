@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
+import { onTestFinished } from 'vitest';
 import type { TenantAuthority } from '../../../../database/src/tenant-authority';
 import { commandAuthority, registeredCommandMatches } from './registered-authority.test-support';
 
@@ -14,6 +15,10 @@ import { installFinanceCommands } from './finance-commands.test-support';
 import { withSourceRecorder, recordSource } from './source-recorder.test-support';
 
 assert.ok(process.env.VITEST, 'B2a commands require the test runner');
+// The failing M4 cases shared a 5 s default while this PG16 fixture already took 8–10 s.
+export const B2A_LONG_CASE_TIMEOUT_MS = 45_000;
+const FIXTURE_DRAIN_BUDGET_MS = 60_000;
+
 export type Sql = postgres.Sql;
 export type Tx = postgres.TransactionSql;
 export type CommandFixture = {
@@ -34,6 +39,31 @@ export type CommandFixture = {
 };
 
 export async function withCommandFixture(work: (fixture: CommandFixture) => Promise<void>) {
+  let fixture: Promise<void> | undefined;
+  let complete = false;
+
+  // Vitest times out the case's await, not its underlying promise. The hook joins the same
+  // setup/work/finally operation so no cleanup is repeated and no cluster role crosses files.
+  onTestFinished(async () => {
+    if (!fixture || complete) return;
+    const started = performance.now();
+    await fixture;
+    if (performance.now() - started >= FIXTURE_DRAIN_BUDGET_MS) {
+      throw new Error('B2a command fixture exceeded its teardown budget');
+    }
+    // Keep joining beyond the budget if needed. The outer gate's watchdog terminates a stuck
+    // runner; a second Vitest timeout here would release its next file with roles still live.
+  }, 0);
+
+  fixture = runCommandFixture(work);
+  try {
+    await fixture;
+  } finally {
+    complete = true;
+  }
+}
+
+async function runCommandFixture(work: (fixture: CommandFixture) => Promise<void>) {
   return withPeriodsFixture(async ({ db, runtime, scratchUrl }) => {
     const [{ version }] = await db`select current_setting('server_version_num')::int as version`;
     assert.ok(version >= 160000 && version < 170000, 'B2a requires PG16');
