@@ -253,6 +253,32 @@ describe('POST /api/uploads', () => {
     expect(res.status).toBe(403);
     expect(hoisted.createSignedUploadUrl).not.toHaveBeenCalled();
   });
+  it('does not grant an upload to a different member using identity fields from the body', async () => {
+    hoisted.getSession.mockResolvedValue({
+      user: { id: 'member-1', role: 'member', tenantId: 'tenant_mk' },
+    });
+    mockClaim({ userId: 'member-2' });
+
+    const response = await POST(
+      new Request('http://localhost:3000/api/uploads', {
+        method: 'POST',
+        headers: sameOriginWriteHeaders('application/json'),
+        body: JSON.stringify({
+          fileName: 'file.pdf',
+          fileType: 'application/pdf',
+          fileSize: 100,
+          claimId: 'claim-1',
+          userId: 'member-2',
+          tenantId: 'tenant_ks',
+          role: 'admin',
+        }),
+      })
+    );
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'Forbidden' });
+    expect(hoisted.createSignedUploadUrl).not.toHaveBeenCalled();
+  });
+
   it('accepts HEIC with an empty browser MIME and returns canonical storage metadata', async () => {
     hoisted.getSession.mockResolvedValue({
       user: { id: 'user-1', role: 'user', tenantId: 'tenant_mk' },
