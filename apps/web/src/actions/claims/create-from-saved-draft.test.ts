@@ -79,11 +79,18 @@ describe('createClaimFromSavedDraft', () => {
     h.limit.mockResolvedValue([]);
     h.submit.mockResolvedValue(success);
   });
-  it('rejects non-strict input before reading or writing', async () => {
-    await expect(createClaimFromSavedDraft({ ...input, extra: true })).resolves.toMatchObject({
+  it.each([
+    { extra: true },
+    { ownerUserId: 'foreign-member' },
+    { accessTenantId: 'tenant_mk' },
+    { actorRole: 'admin' },
+  ])('rejects non-strict input before reading or writing: %j', async extra => {
+    await expect(createClaimFromSavedDraft({ ...input, ...extra })).resolves.toMatchObject({
       success: false,
     });
     expect(h.resolveSession).not.toHaveBeenCalled();
+    expect(h.resumeDraft).not.toHaveBeenCalled();
+    expect(h.select).not.toHaveBeenCalled();
     expect(h.submit).not.toHaveBeenCalled();
   });
   it('records the branch scope refusal before reading or submitting the draft', async () => {

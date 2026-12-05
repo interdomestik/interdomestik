@@ -39,15 +39,21 @@ describe('changeClaimStatus', () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it('denies admission without a principal and refuses identity injection', async () => {
+  it('denies admission without a principal', async () => {
     expect(await changeClaimStatus(mintTestTenantAuthority('tenant-1'), input, meta)).toEqual({
       ok: false,
       code: 'forbidden_role',
     });
-    expect(await run(staff, { tenantId: 'tenant-2', actorId: 'admin-1' })).toEqual({
-      ok: false,
-      code: 'invalid_input',
-    });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { tenantId: 'tenant-2', actorId: 'admin-1' },
+    { tenantId: 'tenant-2' },
+    { actorId: 'admin-1' },
+    { role: 'tenant_admin' },
+  ])('rejects supplied identity before opening a transaction: %j', async fields => {
+    expect(await run(staff, fields)).toEqual({ ok: false, code: 'invalid_input' });
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 

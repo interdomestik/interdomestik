@@ -28,12 +28,19 @@ describe('getVerificationApiCore', () => {
     );
   });
 
-  it('returns forbidden for members', async () => {
-    const memberUser = { ...mockUser, role: 'member' };
-    const result = await getVerificationApiCore({ id: 'v1', user: memberUser }, mockServices);
+  it.each(['member', 'agent', 'global_support', ''])(
+    'returns forbidden for role %j without looking up details',
+    async role => {
+      const getVerificationDetailsFn = vi.fn();
+      const result = await getVerificationApiCore(
+        { id: 'v1', user: { ...mockUser, role } },
+        { getVerificationDetailsFn }
+      );
 
-    expect(result.kind).toBe('forbidden');
-  });
+      expect(result.kind).toBe('forbidden');
+      expect(getVerificationDetailsFn).not.toHaveBeenCalled();
+    }
+  );
 
   it('returns notFound if service returns null', async () => {
     mockServices.getVerificationDetailsFn.mockResolvedValue(null);

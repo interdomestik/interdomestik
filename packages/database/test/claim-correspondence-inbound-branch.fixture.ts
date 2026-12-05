@@ -63,9 +63,14 @@ export async function proveReceivedActorScope(connections: Connection) {
     await importDomain<typeof import('@interdomestik/domain-claims/claims/correspondence')>(
       '/claims/correspondence'
     );
-  const [previous] = await admin<{ role: string | null; branch_id: string | null }[]>`
-    select role, branch_id from "user" where id = ${homeActor}`;
-  await admin`update "user" set branch_id = ${assignedBranch} where id = ${homeActor}`;
+  const { listReceivedDocumentOptions } = await importDomain<
+    typeof import('@interdomestik/domain-claims/claims/received-document-picker')
+  >('/claims/received-document-picker');
+  const previous = await admin<{ id: string; role: string | null; branch_id: string | null }[]>`
+    select id, role, branch_id from "user" where id in (${homeActor}, ${staffPeer})`;
+  assert.equal(previous.length, 2);
+  await admin`update "user" set branch_id = ${assignedBranch}
+    where id in (${homeActor}, ${staffPeer})`;
   try {
     const claim = await enrolledCase(admin, assignedBranch);
     const document = await approve(connections, claim, 'intended-for-member');
@@ -87,6 +92,26 @@ export async function proveReceivedActorScope(connections: Connection) {
     const input = { ...inputWithoutDocumentIds, receivedDocumentIds: [document.id] };
     const assigned = actor(homeActor, 'staff', homeTenant, assignedBranch);
     const peer = actor(staffPeer, 'staff', homeTenant, assignedBranch);
+
+    const pickerInput = { claimId: claim.id };
+    const assignedPage = await listReceivedDocumentOptions(
+      assigned.session,
+      assigned.authority,
+      pickerInput
+    );
+    assert.ok(assignedPage.ok);
+    assert.deepEqual(
+      [...assignedPage.documents].sort((a, b) => a.id.localeCompare(b.id)),
+      [document, replacement]
+        .map(({ id, name }) => ({ id, name }))
+        .sort((a, b) => a.id.localeCompare(b.id))
+    );
+    assert.equal(assignedPage.nextCursor, undefined);
+    assert.deepEqual(await listReceivedDocumentOptions(peer.session, peer.authority, pickerInput), {
+      ok: false,
+      code: 'forbidden',
+    });
+
     const denied = [
       peer,
       actor(homeActor, 'staff', foreignTenant, assignedBranch),
@@ -140,8 +165,9 @@ export async function proveReceivedActorScope(connections: Connection) {
       });
     });
   } finally {
-    await admin`update "user" set role = ${previous.role}, branch_id = ${previous.branch_id}
-      where id = ${homeActor}`;
+    await runSequentially(previous, async ({ id, role, branch_id: branchId }) => {
+      await admin`update "user" set role = ${role}, branch_id = ${branchId} where id = ${id}`;
+    });
   }
 }
 
