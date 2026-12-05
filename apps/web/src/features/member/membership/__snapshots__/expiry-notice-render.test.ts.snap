@@ -1,0 +1,126 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderExpiryNotice > renders a de notice 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="de">
+  <head><meta charset="utf-8" /></head>
+  <body>
+    <main>
+      <h1>Ihre Mitgliedschaft endet bald</h1>
+      <p>Guten Tag Mira,</p>
+      <p>Letzter Tag des Schutzes: Sonntag, 28. März 2027</p>
+      <p>Melden Sie sich in Ihrem Konto an und öffnen Sie den Bereich Mitgliedschaft, um Ihre Verlängerungsmöglichkeiten zu sehen.</p>
+    </main>
+  </body>
+</html>",
+  "subject": "Ihre Mitgliedschaft endet bald",
+  "text": "Ihre Mitgliedschaft endet bald
+
+Guten Tag Mira,
+
+Letzter Tag des Schutzes: Sonntag, 28. März 2027
+
+Melden Sie sich in Ihrem Konto an und öffnen Sie den Bereich Mitgliedschaft, um Ihre Verlängerungsmöglichkeiten zu sehen.",
+}
+`;
+
+exports[`renderExpiryNotice > renders a en notice 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /></head>
+  <body>
+    <main>
+      <h1>Your membership is due to end</h1>
+      <p>Hello Mira,</p>
+      <p>Last day of coverage: Sunday, March 28, 2027</p>
+      <p>To see renewal options, sign in to your account and open Membership.</p>
+    </main>
+  </body>
+</html>",
+  "subject": "Your membership is due to end",
+  "text": "Your membership is due to end
+
+Hello Mira,
+
+Last day of coverage: Sunday, March 28, 2027
+
+To see renewal options, sign in to your account and open Membership.",
+}
+`;
+
+exports[`renderExpiryNotice > renders a mk notice 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="mk">
+  <head><meta charset="utf-8" /></head>
+  <body>
+    <main>
+      <h1>Вашето членство наскоро истекува</h1>
+      <p>Здраво Mira,</p>
+      <p>Последен ден на покритие: недела, 28 март 2027 г.</p>
+      <p>За да ги видите можностите за обновување, најавете се на вашата сметка и отворете Членство.</p>
+    </main>
+  </body>
+</html>",
+  "subject": "Вашето членство наскоро истекува",
+  "text": "Вашето членство наскоро истекува
+
+Здраво Mira,
+
+Последен ден на покритие: недела, 28 март 2027 г.
+
+За да ги видите можностите за обновување, најавете се на вашата сметка и отворете Членство.",
+}
+`;
+
+exports[`renderExpiryNotice > renders a sq notice 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="sq">
+  <head><meta charset="utf-8" /></head>
+  <body>
+    <main>
+      <h1>Anëtarësia juaj po përfundon</h1>
+      <p>Përshëndetje Mira,</p>
+      <p>Dita e fundit e mbulimit: e diel, 28 mars 2027</p>
+      <p>Për të parë mundësitë e rinovimit, hyni në llogarinë tuaj dhe hapni Anëtarësinë.</p>
+    </main>
+  </body>
+</html>",
+  "subject": "Anëtarësia juaj po përfundon",
+  "text": "Anëtarësia juaj po përfundon
+
+Përshëndetje Mira,
+
+Dita e fundit e mbulimit: e diel, 28 mars 2027
+
+Për të parë mundësitë e rinovimit, hyni në llogarinë tuaj dhe hapni Anëtarësinë.",
+}
+`;
+
+exports[`renderExpiryNotice > renders a sr notice 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="sr">
+  <head><meta charset="utf-8" /></head>
+  <body>
+    <main>
+      <h1>Vaše članstvo uskoro ističe</h1>
+      <p>Zdravo Mira,</p>
+      <p>Poslednji dan pokrića: nedelja, 28. mart 2027.</p>
+      <p>Da biste videli mogućnosti obnove, prijavite se na svoj nalog i otvorite Članstvo.</p>
+    </main>
+  </body>
+</html>",
+  "subject": "Vaše članstvo uskoro ističe",
+  "text": "Vaše članstvo uskoro ističe
+
+Zdravo Mira,
+
+Poslednji dan pokrića: nedelja, 28. mart 2027.
+
+Da biste videli mogućnosti obnove, prijavite se na svoj nalog i otvorite Članstvo.",
+}
+`;
