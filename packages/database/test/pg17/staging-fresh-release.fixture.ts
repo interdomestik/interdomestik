@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { withPreflightedPg17AdminConnection } from '../../src/admin-connection-preflight';
+import { withDisposableClient } from '../../src/disposable-client';
+import { readReleaseJournal } from '../../src/release-migration-journal';
+import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
+import { withScratchDatabase, type ScratchClient } from '../pg16/scratch-database';
+import { checkSeedScratchRoles } from '../pg16/seed-golden-first-build-role-preflight';
+
+export const folder = fileURLToPath(new URL('../../drizzle/', import.meta.url));
+export const journal = () =>
+  readReleaseJournal(folder, `${folder}contract-phases.json`, {
+    candidateRoot: folder,
+    policyRoot: folder,
+  });
+export const runtime = 'interdomestik_runtime_rls';
+export const secret = 'synthetic-private-canary-never-returned';
+export const lock = [673167055, -773281837] as const;
+export const expectedFingerprint =
+  '5e9f64e3c51a1113bf1136e305df0f65c482a73a50cdd1cd9217f1f0bd0ce1ec';
+
+export async function withFreshPg17(work: (client: ScratchClient, url: URL) => Promise<void>) {
+  const maintenanceUrl = process.env.DATABASE_URL ?? '';
+  await withDisposableClient(
+    maintenanceUrl,
+    { applicationName: 'staging_pg17_test_roles' },
+    async admin => {
+      const [version] = await admin`show server_version_num`;
+      assert.equal(
+        version.server_version_num,
+        '170012',
+        'integration fixture requires exact PG17.12'
+      );
+      const before = await admin`select oid from pg_roles where rolname=${runtime}`;
+      assert.equal(before.length, 0, 'refuse a cluster with a pre-existing runtime role');
+      try {
+        await withScratchDatabase(
+          'interdomestik_admin_config_pg17',
+          async (client, _maintenance, url) => {
+            // Match the canonical PG17 seed fixture; use the protected-wrapper database prefix.
+            await client`create schema auth`;
+            await client`create table auth.users (id uuid primary key)`;
+            await client`create schema extensions`;
+            await client`create extension btree_gist with schema extensions`;
+            await client`grant usage on schema public to anon, authenticated, service_role`;
+            const writer = decodeURIComponent(url.username);
+            await client`grant usage on schema auth, extensions to ${client(writer)}`;
+            await client`grant select on auth.users to ${client(writer)}`;
+            await client`alter default privileges for role ${client(writer)} in schema public grant all on tables to anon, authenticated, service_role`;
+            await client`alter default privileges for role ${client(writer)} in schema public grant all on sequences to anon, authenticated, service_role`;
+            await client`alter role ${client(writer)} in database ${client(url.pathname.slice(1))} set search_path = "$user", public, extensions`;
+            await client.end();
+            await withDisposableClient(
+              url.toString(),
+              { applicationName: 'staging_pg17_fixture' },
+              next => work(next, url)
+            );
+          },
+          {
+            loopbackOnly: true,
+            beforeCreate: async admin => {
+              assert.equal(await checkSeedScratchRoles(admin), true);
+            },
+          }
+        );
+      } finally {
+        // withScratchDatabase has already dropped its owned database and closed its clients.
+        // This role was absent on admission and can only have been made by this test's runner.
+        await admin`drop role if exists ${admin(runtime)}`;
+      }
+    }
+  );
+}
+
+export function authority(url: URL) {
+  const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+  const receipt = {
+    environmentClass: 'local_scratch' as const,
+    endpointSha256: hash(`${url.hostname}:${url.port}`),
+    caSha256: hash(''),
+    expectedRolsuper: true,
+    expectedRolbypassrls: true,
+  };
+  return { ...receipt, receiptSha256: hash(JSON.stringify(receipt)) };
+}
+
+export const environment = (url: URL) => ({
+  DATABASE_URL: url.toString(),
+  NODE_ENV: 'test',
+  ADMIN_DB_LOCAL_SCRATCH: '1',
+});
+
+export async function protectedRun(url: URL) {
+  let applied: Awaited<ReturnType<typeof runPg17FreshReleaseOnSession>> | undefined;
+  let coreFailure: unknown;
+  const result = await withPreflightedPg17AdminConnection(
+    environment(url),
+    Date.now(),
+    new AbortController().signal,
+    authority(url),
+    async (session, signal) => {
+      try {
+        applied = await runPg17FreshReleaseOnSession(session, journal(), signal);
+      } catch (error) {
+        coreFailure = error;
+        throw error;
+      }
+    }
+  );
+  if (coreFailure) throw coreFailure;
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.ok(applied, 'the protected operation must execute');
+  return applied;
+}
+
+export async function run(
+  client: ScratchClient,
+  selected = journal(),
+  signal = new AbortController().signal
+) {
+  const session = await client.reserve();
+  try {
+    return await runPg17FreshReleaseOnSession(session, selected, signal);
+  } finally {
+    session.release();
+  }
+}
+
+export async function state(client: ScratchClient) {
+  const relations = await client`
+    select n.nspname, c.relname, c.relkind, c.relrowsecurity, c.relforcerowsecurity
+    from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname in ('public','drizzle') and c.relkind in ('r','p','v','S')
+    order by n.nspname,c.relname`;
+  const rows = [];
+  for (const relation of relations) {
+    if (relation.relkind !== 'r' && relation.relkind !== 'p') continue;
+    const [row] =
+      await client`select count(*)::int as count from ${client(relation.nspname)}.${client(relation.relname)}`;
+    rows.push({ schema: relation.nspname, table: relation.relname, count: row.count });
+  }
+  const roles =
+    await client`select rolname,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolreplication
+    from pg_roles where rolname=${runtime}`;
+  return { relations: [...relations], rows, roles: [...roles] };
+}
+
+export async function refusal(action: () => Promise<unknown>, code: string) {
+  await assert.rejects(action, error => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, code);
+    assert.equal(Object.hasOwn(error, 'cause'), false, 'no raw database error cause may escape');
+    assert.equal(JSON.stringify(error).includes(secret), false);
+    assert.equal(String(error).includes(secret), false);
+    return true;
+  });
+}
