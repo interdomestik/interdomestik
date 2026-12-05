@@ -14,6 +14,8 @@ on:
       - '**/*.rls.test.*'
       - 'scripts/ci/db-lanes/**'
       - '.github/workflows/database-lanes.yml'
+      - '.github/workflows/ci.yml'
+      - 'scripts/run-staff-detail-rls.mjs'
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:
@@ -112,8 +114,8 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           CONTRACT_OUTCOME: ${{ steps.contract.outcome }}
-          INVENTORY_OUTCOME: ${{ steps.database_unit.outputs.inventory }}
-          UNIT_OUTCOME: ${{ steps.database_unit.outputs.unit }}
+          INVENTORY_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.inventory }}
+          UNIT_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.unit }}
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
           PG16_OUTCOME: ${{ steps.pg16.outcome }}
         run: |

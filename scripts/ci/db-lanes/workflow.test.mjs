@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import yaml from 'js-yaml';
 import {
   GUARD_TRUST_SHARDS,
@@ -53,7 +54,7 @@ test('the advisory summary reports each execution and fails on failed or missing
   for (const id of ['contract', 'inventory', 'unit', 'migration', 'pg16']) {
     const key = `${id.toUpperCase()}_OUTCOME`;
     const expected = ['inventory', 'unit'].includes(id)
-      ? `\${{ steps.database_unit.outputs.${id} }}`
+      ? `\${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.${id} }}`
       : `\${{ steps.${id}.outcome }}`;
     assert.equal(summary.env[key], expected);
     success[key] = 'success';
@@ -71,6 +72,28 @@ test('the advisory summary reports each execution and fails on failed or missing
     });
     assert.equal(run.status, status);
     assert.match(run.stdout, expected);
+  }
+  for (const [outcome, outputs, inventory, unit] of [
+    ['skipped', {}, 'skipped', 'skipped'],
+    ['failure', {}, '', ''],
+    ['success', {}, '', ''],
+    ['failure', { inventory: 'success' }, 'success', ''],
+  ]) {
+    const steps = { database_unit: { outcome, outputs } };
+    const resolve = key =>
+      String(runInNewContext(summary.env[key].slice(3, -2).trim(), { steps }) ?? '');
+    const selected = {
+      INVENTORY_OUTCOME: resolve('INVENTORY_OUTCOME'),
+      UNIT_OUTCOME: resolve('UNIT_OUTCOME'),
+    };
+    assert.deepEqual(selected, { INVENTORY_OUTCOME: inventory, UNIT_OUTCOME: unit });
+    const run = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+      env: { ...success, ...selected },
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 1);
+    assert.ok(run.stdout.includes(`INVENTORY: ${inventory || 'missing'}`), run.stdout);
+    assert.ok(run.stdout.includes(`UNIT: ${unit || 'missing'}`), run.stdout);
   }
 });
 

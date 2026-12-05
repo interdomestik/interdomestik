@@ -32,6 +32,8 @@ test('the path-scoped workflow keeps database lane execution independent of prot
       '**/*.rls.test.*',
       'scripts/ci/db-lanes/**',
       '.github/workflows/database-lanes.yml',
+      '.github/workflows/ci.yml',
+      'scripts/run-staff-detail-rls.mjs',
     ],
     types: ci.on.pull_request.types.filter(event => event !== 'converted_to_draft'),
   });
@@ -99,6 +101,8 @@ test('DB advisory path filters admit DB surfaces and refuse unrelated heavy runs
     'apps/web/src/actions/leads/example.rls.test.ts',
     'scripts/ci/db-lanes/inventory.mjs',
     '.github/workflows/database-lanes.yml',
+    '.github/workflows/ci.yml',
+    'scripts/run-staff-detail-rls.mjs',
   ])
     assert.equal(selected([file]), true, file);
   for (const file of [
@@ -179,15 +183,29 @@ test('every potential advisory candidate retains a per-PR proof or advisory path
     readExclusions(join(repoRoot, 'scripts/ci/db-lanes/exclusions.json')).map(entry => entry.file)
   );
   const contracts = new Set(Object.values(contractTestPlan(repoRoot).shards).flat());
+  const command = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).scripts[
+    'test:release-gate'
+  ];
+  const [runner, mode, ...files] = command.split(' ');
+  const release = new Set(
+    runner === 'tsx' &&
+      mode === '--test' &&
+      files.every(file => /^scripts\/release-gate\/[\w.-]+\.test\.ts$/u.test(file))
+      ? files
+      : []
+  );
+  assert.ok(release.size > 0);
+  const covered = file =>
+    exclusions.has(file) ||
+    contracts.has(file) ||
+    release.has(file) ||
+    lanes.on.pull_request.paths.some(pattern => matchesGlob(file, pattern));
+  assert.equal(covered('scripts/release-gate/future-unlisted.test.ts'), false);
+  assert.equal(release.has('scripts/release-gate/env-log-redaction.test.ts'), true);
   const candidates = trackedTests(repoRoot, exclusions);
   assert.ok(candidates.length > 0);
   for (const file of candidates) {
-    if (exclusions.has(file) || contracts.has(file) || file.startsWith('scripts/release-gate/'))
-      continue;
-    assert.ok(
-      lanes.on.pull_request.paths.some(pattern => matchesGlob(file, pattern)),
-      file
-    );
+    assert.ok(covered(file), file);
   }
 });
 
