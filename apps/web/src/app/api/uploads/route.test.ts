@@ -206,7 +206,13 @@ describe('POST /api/uploads', () => {
     expect(hoisted.createSignedUploadUrl).not.toHaveBeenCalled();
   });
 
-  it('returns 403 when claim is owned by someone else', async () => {
+  it.each([
+    { name: 'with an unmodified request', suppliedIdentity: {} },
+    {
+      name: 'with injected identity',
+      suppliedIdentity: { userId: 'user-OTHER', tenantId: 'tenant_ks', role: 'admin' },
+    },
+  ])('returns 403 when claim is owned by someone else $name', async ({ suppliedIdentity }) => {
     hoisted.getSession.mockResolvedValue({
       user: { id: 'user-1', role: 'user', tenantId: 'tenant_mk' },
     });
@@ -220,6 +226,7 @@ describe('POST /api/uploads', () => {
         fileType: 'application/pdf',
         fileSize: 100,
         claimId: 'claim-1',
+        ...suppliedIdentity,
       }),
     });
 

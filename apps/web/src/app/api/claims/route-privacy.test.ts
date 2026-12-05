@@ -102,6 +102,28 @@ describe('claims API role projection', () => {
     expect(h.query).not.toHaveBeenCalled();
   });
 
+  it('refuses a session without a tenant even when the query supplies an identity', async () => {
+    h.session.mockResolvedValue({ user: { id: 'member-1', role: 'member' } });
+    const response = await GET(
+      new Request('http://localhost/api/claims?tenantId=tenant-ks&userId=member-2&role=admin')
+    );
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: 'UNAUTHORIZED' });
+    expect(h.query).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unadmitted session role even when the query supplies an admitted role', async () => {
+    h.session.mockResolvedValue({
+      user: { id: 'fixture-member', role: 'inactive_fixture_role', tenantId: 'tenant-ks' },
+    });
+    const response = await GET(
+      new Request('http://localhost/api/claims?userId=member-2&role=admin&scope=admin')
+    );
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'FORBIDDEN' });
+    expect(h.query).not.toHaveBeenCalled();
+  });
+
   it.each(['staff', 'branch_manager', 'admin', 'tenant_admin', 'super_admin'])(
     'retains authorized operational data for %s',
     async role => {
