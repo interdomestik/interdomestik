@@ -57,6 +57,7 @@ function verifyRequest(
 
 describe('IDA-UI03a0b2 neutral OTP verify route', () => {
   beforeEach(() => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('INTERDOMESTIK_PRODUCTION', '1');
     vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
@@ -85,6 +86,35 @@ describe('IDA-UI03a0b2 neutral OTP verify route', () => {
     mocks.revokeSession.mockReset().mockResolvedValue({ status: true });
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it.each([undefined, '', ' ', 'closed', 'OPEN', 'true', 'invalid'])(
+    'keeps the closed verify response opaque after identity limiting (%s)',
+    setting => {
+      vi.stubEnv('IDENTITY_CODE_LOGIN', setting);
+      return proveClosedVerify();
+    }
+  );
+
+  async function proveClosedVerify() {
+    for (const account of ['unknown', 'pending', 'unverified', 'active', 'foreign']) {
+      const response = await POST(
+        verifyRequest({
+          email: `test-${account}@example.invalid`,
+          identityCodeLogin: 'open',
+          onboarding: { tenant: 'tenant_ks', mode: 'deferred' },
+        })
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ code: 'INVALID_OTP', message: 'Invalid OTP' });
+      expect(response.headers.get('set-cookie')).toBeNull();
+    }
+    expect(mocks.enforceOtpRateLimits).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'verify', dimensions: ['identity'] })
+    );
+    expect(mocks.lookupAccount).not.toHaveBeenCalled();
+    expect(mocks.isPublicIntakeOpen).not.toHaveBeenCalled();
+    expect(mocks.handlerPost).not.toHaveBeenCalled();
+  }
 
   it('C07 verifies a known verified pending account after both limits and forwards only matching hints', async () => {
     const request = verifyRequest({

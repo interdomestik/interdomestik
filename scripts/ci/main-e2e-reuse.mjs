@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decideMainE2eReuse, normalizeReuseDecision } from './main-e2e-reuse-core.mjs';
@@ -169,6 +169,11 @@ export function inspectRepositoryParity(input) {
 export async function resolveMainE2eReuse(env, dependencies = {}) {
   const reject = normalizeReuseDecision(null);
   try {
+    // Historical single-mode certificates cannot cover the active mode pair.
+    const active =
+      dependencies.codeLoginPolicyActive ??
+      (() => existsSync(path.join(root, 'apps/web/src/lib/auth/code-login-admission.ts')));
+    if (active()) return reject;
     const git = dependencies.git ?? (revision => readLocalGitObjectId(root, revision));
     const readFile =
       dependencies.readFile ?? (value => readFileSync(path.join(root, value), 'utf8'));

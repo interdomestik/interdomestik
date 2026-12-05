@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   cleanupContractRows,
@@ -22,9 +22,12 @@ vi.mock('@/lib/tenant/public-intake-admission', () => ({
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   await cleanupContractRows();
 });
 afterAll(async () => sqlClient.end());
+
+beforeEach(() => vi.stubEnv('IDENTITY_CODE_LOGIN', 'open'));
 
 describe.runIf(process.env.REQUIRE_BETTER_AUTH_OTP_CONTRACT === '1')(
   'Better Auth 1.6.22 frozen Drizzle OTP contract',

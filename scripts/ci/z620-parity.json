@@ -2,12 +2,12 @@
   "version": 1,
   "workflowDigests": {
     ".github/workflows/staging-runtime-attestation-enrol.yml": "164255dc6a63eadfcb4d06e74eb52aa080646e39f479ee02ec33e1ac8beb70c3",
-    ".github/workflows/ci.yml": "9fdaebb720cb2222ca5739650e8bedec48e9119b6cd9025c6741faa44857285e",
+    ".github/workflows/ci.yml": "4f264d66f13c3825e88b05919296e1a9fdb19ba7fd8eb24857e55549a9116cde",
     ".github/workflows/ci-audit-contracts.yml": "506842c9ae0a06cafcfba6a745e6f0e15268dad2ff1d7fcd4e81a7e912733fe3",
     ".github/workflows/security.yml": "4fb57012d21e9728ada15aee103fc8cbb35b048801353366b345498e6a97ff5b",
-    ".github/workflows/e2e-pr.yml": "3c55c40773714ee65855e4cef3f5b70d8d17a3d039fae967c553f7e40f48467c",
+    ".github/workflows/e2e-pr.yml": "c74e67d858f09c3bde565ad6ec5bf1a5964a4835dde53170d75a1721a8cd95ec",
     ".github/workflows/sonar-main-gate.yml": "1f041528aeba76428e7d47877387fd42e3aab32928507ca51ebeec06dcfe8b60",
-    ".github/workflows/pilot-gate.yml": "1e7afec3cf2265ecec0487373201a1123c4fc999d1429df4f89cb324922e9637",
+    ".github/workflows/pilot-gate.yml": "ec13d2db2e7678271446511a59e73907fc78056827d1069dea6258561c02295e",
     ".github/workflows/release-candidate.yml": "56c233b25da64465daf39348f8b7edb74ead8c902615248a96fce6b015e9fe3c",
     ".github/workflows/cd.yml": "23c1d0aae230facbf35a2e4c3275dc38d8ec60bddbce9a2d5574c9adf360ba7c"
   },
@@ -25,7 +25,10 @@
       "static": ["exact", "pnpm lint && pnpm type-check"],
       "unit": ["exact", "pnpm coverage:gate && pnpm test:release-gate"],
       "ai-eval": ["conditional", "pnpm ai:eval"],
-      "e2e-gate": ["equivalent", "pnpm e2e:gate; hosted only: pnpm db:journal:parity (CHK-12)"]
+      "e2e-gate": [
+        "release-only",
+        "Hosted dual-mode E2E evidence required; single-mode Z620 replay excluded"
+      ]
     },
     ".github/workflows/ci-audit-contracts.yml": {
       "audit-contract-plan": ["policy", "pnpm test:ci:contracts contract suite selection"],
@@ -37,10 +40,13 @@
     ".github/workflows/e2e-pr.yml": {
       "e2e-preflight": ["policy", "pnpm validation-surface"],
       "e2e-runner": [
-        "equivalent",
-        "gate-ks-sq and gate-mk-contract: pnpm e2e:gate:pr; smoke: node scripts/run-e2e-lane.mjs pr-smoke"
+        "release-only",
+        "Hosted dual-mode E2E evidence required; single-mode Z620 replay excluded"
       ],
-      "e2e": ["contract", "pinned result aggregation"]
+      "e2e": [
+        "release-only",
+        "Hosted dual-mode E2E evidence required; single-mode Z620 replay excluded"
+      ]
     },
     ".github/workflows/sonar-main-gate.yml": {
       "sonar-gate": ["provider", "pnpm sonar:gate"]

@@ -48,7 +48,7 @@ test('PR verification owns the full gate and orchestration never repeats it or R
     1
   );
   assert.equal(
-    verify.filter(command => command === 'node scripts/run-with-default-db-url.mjs pnpm e2e:gate')
+    verify.filter(command => command === 'node scripts/ci/code-login-proof-pair.mjs --verifier')
       .length,
     1
   );

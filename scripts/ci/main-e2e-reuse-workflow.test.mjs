@@ -95,7 +95,8 @@ test('only the main browser suite consumes the exact true reuse decision', () =>
     suite.if,
     "github.event_name != 'pull_request' && needs.validation-surface.outputs.main_e2e_reuse != '1'"
   );
-  assert.equal(suite.run, 'pnpm e2e:gate');
+  assert.equal(suite.run, 'node scripts/ci/code-login-proof-pair.mjs -- pnpm e2e:gate');
+  assert.equal(suite.env.IDENTITY_CODE_LOGIN, 'open');
 
   for (const name of [
     'Generate ephemeral E2E credentials',

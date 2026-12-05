@@ -1,6 +1,10 @@
 // `stamp`: finds this shell's run only through the shell-and-lane lookup, then re-checks and
 // publishes the run's one final record. On the hosted shortcut and outside the clean environment
 // it cannot check a run, so a begin record of this shell fails it (fail closed).
+import {
+  acceptVerifierCodeLoginPair,
+  codeLoginPolicyActive,
+} from './code-login-proof-pair-evidence.mjs';
 import { chainErrors } from './verify-machine-chain.mjs';
 import { compareMachine } from './verify-machine-compare.mjs';
 import {
@@ -85,7 +89,9 @@ function writeFinalRecord(lane, deps, pending, pendingPath, directory) {
   }
   // The evidence line starts with its mode, with no prefix: `GATE-EVIDENCE lane=…` or `PRE-CHECK …`.
   const scope = record.composition;
-  const composedIdentity = scope ? `run=${record.runId} base=${scope.base} tree=${scope.tree} ` : '';
+  const composedIdentity = scope
+    ? `run=${record.runId} base=${scope.base} tree=${scope.tree} `
+    : '';
   deps.log(
     `${record.mode} lane=${lane} head=${record.head} ` +
       composedIdentity +
@@ -100,11 +106,20 @@ function refuseComposition(lane, deps, runId, reason) {
 }
 
 function finish(lane, deps, repoRoot, match, directory) {
-  const { record: pending, path: pendingPath } = match;
+  const { record, path: pendingPath } = match;
+  let pending = record;
   const moved = headProblems(deps, repoRoot, pending);
   if (moved.length > 0) return fail(deps, moved);
   if (Boolean(pending.composition) !== Boolean(deps.composed)) {
     return fail(deps, ['the composed verification scope changed during the run']);
+  }
+  if (lane === 'pr-verify' && codeLoginPolicyActive(repoRoot)) {
+    try {
+      const codeLoginPairSha256 = acceptVerifierCodeLoginPair(repoRoot, directory, pending);
+      pending = { ...pending, codeLoginPairSha256 };
+    } catch {
+      return refuseComposition(lane, deps, pending.runId, 'Required code-login pair was refused');
+    }
   }
   if (pending.mode === MODES.preCheck) {
     return writeFinalRecord(lane, deps, pending, pendingPath, directory);
@@ -117,11 +132,19 @@ function finish(lane, deps, repoRoot, match, directory) {
     try {
       verified = deps.verifyComposition(repoRoot, deps.env, 'accept', lane);
     } catch {
-      return refuseComposition(lane, deps, pending.runId, 'M4 composed evidence was refused at stamp');
+      return refuseComposition(
+        lane,
+        deps,
+        pending.runId,
+        'M4 composed evidence was refused at stamp'
+      );
     }
     if (verified.runId !== pending.runId || !same(verified.scope, pending.composition)) {
       return refuseComposition(
-        lane, deps, pending.runId, 'M4 composed evidence changed during the run'
+        lane,
+        deps,
+        pending.runId,
+        'M4 composed evidence changed during the run'
       );
     }
   }

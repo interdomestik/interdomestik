@@ -113,6 +113,7 @@ export function installIdentityContractHooks() {
   });
 
   beforeEach(async () => {
+    vi.stubEnv('IDENTITY_CODE_LOGIN', 'open');
     vi.clearAllMocks();
     wiring.after.length = 0;
     await setSwitch('public_intake', false);

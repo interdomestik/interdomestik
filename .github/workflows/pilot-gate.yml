@@ -265,6 +265,9 @@ jobs:
       - name: Run pilot gate
         run: pnpm -s release:gate:p0:raw --baseUrl http://127.0.0.1:3000
 
+      - name: Prove code login stays closed on a disposable server
+        run: node scripts/ci/code-login-proof-pair.mjs --closed-only
+
       - name: Stop web server
         if: always()
         shell: bash

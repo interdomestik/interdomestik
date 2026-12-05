@@ -52,6 +52,7 @@ function dependencies(overrides = {}) {
         value
       ],
     readFile: readHistorical,
+    codeLoginPolicyActive: () => false,
     collectEvidence: async () => ({ pullRequests, headCommit, candidates }),
     nowMs: NOW_MS,
     ...overrides,
@@ -106,6 +107,16 @@ test('CLI resolver emits true only for normalized exact evidence with an approve
   assert.deepEqual(decision, { reuse: true, reason: 'exact_pr_evidence' });
   assert.equal(formatReuseDecision(decision), 'reuse=true\nreason=exact_pr_evidence\n');
   assert.deepEqual(await resolveMainE2eReuse(environment(), dependencies()), SAFE);
+});
+
+test('an active code-login policy refuses historical certificates before provider lookup', async () => {
+  const collectEvidence = test.mock.fn(dependencies().collectEvidence);
+  const decision = await resolveMainE2eReuse(
+    environment(),
+    dependencies({ codeLoginPolicyActive: () => true, git: approvedCorpusGit, collectEvidence })
+  );
+  assert.deepEqual(decision, SAFE);
+  assert.equal(collectEvidence.mock.callCount(), 0);
 });
 test('live split PR lanes reject reuse before provider lookup even with an approved corpus', async () => {
   const collectEvidence = test.mock.fn(dependencies().collectEvidence);

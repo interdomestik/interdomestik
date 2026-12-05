@@ -123,7 +123,7 @@ export function gateEnvironment(environment, runId) {
 }
 
 export function resourceGateArguments(options, root, homeDir) {
-  const lanes = String(options.lanes || 'database,build,e2e-pr,e2e-merge,pilot')
+  const lanes = String(options.lanes || 'database,build,pilot')
     .split(',')
     .map(lane => safeId(lane, 'lane'))
     .join(',');

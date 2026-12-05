@@ -29,13 +29,18 @@ function fixture(t) {
 }
 
 test('final preparation applies and attests the closed setting before loading the app', t => {
-  const env = { PORT: '4300', IDENTITY_CODE_LOGIN: 'open' };
+  const env = {
+    PORT: '4300',
+    INTERDOMESTIK_CODE_LOGIN_PROOF_RUN: 'synthetic-run',
+    IDENTITY_CODE_LOGIN: 'open',
+  };
   const options = fixture(t);
   const result = prepareCodeLoginProofServer({ ...options, env, mode: 'closed' });
   assert.equal(env.IDENTITY_CODE_LOGIN, 'closed');
   assert.deepEqual(result.attestation, {
     mode: 'closed',
     head: options.head,
+    runId: 'synthetic-run',
     pid: process.pid,
     port: 4300,
     keyPresent: true,
@@ -44,7 +49,11 @@ test('final preparation applies and attests the closed setting before loading th
 });
 
 test('the absent preparation removes the key and refuses environment files', t => {
-  const env = { PORT: '4300', IDENTITY_CODE_LOGIN: '' };
+  const env = {
+    PORT: '4300',
+    INTERDOMESTIK_CODE_LOGIN_PROOF_RUN: 'synthetic-run',
+    IDENTITY_CODE_LOGIN: '',
+  };
   const options = fixture(t);
   const result = prepareCodeLoginProofServer({ ...options, env, mode: 'absent' });
   assert.equal(Object.hasOwn(env, 'IDENTITY_CODE_LOGIN'), false);
@@ -61,13 +70,17 @@ test('the absent preparation removes the key and refuses environment files', t =
 
 test('preparation refuses an open mode, invalid identity, or an escaped standalone entry', t => {
   const options = fixture(t);
-  const env = { PORT: '4300' };
+  const env = { PORT: '4300', INTERDOMESTIK_CODE_LOGIN_PROOF_RUN: 'synthetic-run' };
   assert.throws(
     () => prepareCodeLoginProofServer({ ...options, env, mode: 'open' }),
     /Unsupported closed code-login proof mode/u
   );
   assert.throws(
-    () => prepareCodeLoginProofServer({ ...options, env: { PORT: '0' }, mode: 'closed' }),
+    () => prepareCodeLoginProofServer({ ...options, env: { ...env, PORT: '0' }, mode: 'closed' }),
+    /invalid serving-process identity/u
+  );
+  assert.throws(
+    () => prepareCodeLoginProofServer({ ...options, env: { PORT: '4300' }, mode: 'closed' }),
     /invalid serving-process identity/u
   );
   const external = path.join(options.checkout, 'server.js');
