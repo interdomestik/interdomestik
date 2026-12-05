@@ -24,6 +24,7 @@ test('the path-scoped workflow keeps database lane execution independent of prot
     paths: [
       'packages/database/**',
       'apps/web/src/**',
+      'apps/web/vitest.config.ts',
       'packages/domain-*/**',
       'package.json',
       'pnpm-lock.yaml',
@@ -93,6 +94,7 @@ test('DB advisory path filters admit DB surfaces and refuse unrelated heavy runs
   for (const file of [
     'packages/database/src/schema.ts',
     'apps/web/src/actions/example.wrapper.test.ts',
+    'apps/web/vitest.config.ts',
     'packages/domain-claims/src/example.ts',
     'package.json',
     'pnpm-lock.yaml',
