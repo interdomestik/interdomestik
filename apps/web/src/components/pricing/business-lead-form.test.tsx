@@ -1,6 +1,11 @@
+import deMessages from '@/messages/de/pricing.json';
+import enMessages from '@/messages/en/pricing.json';
+import mkMessages from '@/messages/mk/pricing.json';
+import sqMessages from '@/messages/sq/pricing.json';
+import srMessages from '@/messages/sr/pricing.json';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BusinessLeadForm, BusinessLeadKeyProvider } from './business-lead-form';
 
@@ -10,10 +15,40 @@ vi.mock('@/lib/actions/business-membership-lead', () => ({
   submitBusinessMembershipLead: submit,
 }));
 
-const translate = vi.hoisted(() => (key: string) => key);
+const locale = vi.hoisted(() => ({ current: null as string | null }));
+const notices = {
+  de: deMessages.pricing.businessLead.form.notice.body,
+  en: enMessages.pricing.businessLead.form.notice.body,
+  mk: mkMessages.pricing.businessLead.form.notice.body,
+  sq: sqMessages.pricing.businessLead.form.notice.body,
+  sr: srMessages.pricing.businessLead.form.notice.body,
+} as const;
+const translate = (key: string) =>
+  key === 'notice.body' && locale.current ? notices[locale.current as keyof typeof notices] : key;
 vi.mock('next-intl', () => ({ useTranslations: () => translate }));
 
 describe('BusinessLeadForm', () => {
+  beforeEach(() => {
+    locale.current = null;
+  });
+
+  it.each(['sq', 'en', 'sr', 'mk', 'de'] as const)(
+    'shows the privacy request address with the %s notice',
+    currentLocale => {
+      locale.current = currentLocale;
+      render(
+        <BusinessLeadKeyProvider value="contact-proof">
+          <BusinessLeadForm locale={currentLocale} tenantOptions={['tenant_ks']} />
+        </BusinessLeadKeyProvider>
+      );
+      expect(screen.getByTestId('business-lead-notice')).toHaveTextContent(notices[currentLocale]);
+      expect(screen.getByRole('link', { name: 'privacy@interdomestik.com' })).toHaveAttribute(
+        'href',
+        'mailto:privacy@interdomestik.com'
+      );
+    }
+  );
+
   it('includes the request key in HTML before hydration and enables submission', () => {
     for (const seed of ['request-one', 'request-two']) {
       const container = document.createElement('div');

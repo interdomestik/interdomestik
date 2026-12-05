@@ -87,7 +87,7 @@ test('preimage is uploaded before checks and atomically confirms alias movement'
   const downloadedReceipt = `${download.with.path}/${path.posix.basename(deployReceipt)}`;
   const deployIndex = stepIndex(steps, 'Deploy Staging to Vercel');
   const uploadIndex = stepIndex(steps, upload.name);
-  const healthIndex = stepIndex(steps, 'Wait for Staging Health');
+  const healthIndex = stepIndex(steps, 'Verify Staging Health and Provenance');
   assert.ok(deployIndex < uploadIndex && uploadIndex < healthIndex);
   assert.equal(upload.with.name, download.with.name);
   assert.equal(upload.with.path, '${{ env.STAGING_PREIMAGE_RECEIPT_PATH }}');

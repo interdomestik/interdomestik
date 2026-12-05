@@ -12,7 +12,7 @@ import { routing } from '@/i18n/routing';
 import { isCspNonceActive } from '@/lib/security/csp-nonce';
 import '@interdomestik/ui/globals.css';
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google';
+import localFont from 'next/font/local';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { NextIntlClientProvider } from 'next-intl';
@@ -21,14 +21,16 @@ import { notFound } from 'next/navigation';
 import { LocalizedToaster } from '@/components/localized-toaster';
 
 // Geist covers Latin Extended and Cyrillic for both UI text and headings.
-const geistSans = Geist({
-  subsets: ['latin', 'latin-ext', 'cyrillic'],
+const geistSans = localFont({
+  src: '../fonts/geist-sans-variable.woff2',
+  weight: '100 900',
   variable: '--font-sans',
   display: 'swap',
 });
 
-const geistDisplay = Geist({
-  subsets: ['latin', 'latin-ext', 'cyrillic'],
+const geistDisplay = localFont({
+  src: '../fonts/geist-sans-variable.woff2',
+  weight: '100 900',
   variable: '--font-display',
   display: 'swap',
 });
