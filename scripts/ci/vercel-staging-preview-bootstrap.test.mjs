@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import yaml from 'js-yaml';
+import { classifyScope } from './cd-nondeploy-guard.mjs';
 import { assertPreviewBackend } from './vercel-staging-preview-backend.mjs';
 import {
   assertPreviewAttestation,
@@ -108,30 +109,27 @@ test('browser proof checks the exact staging artifact and both SHA-256 digests',
 const readRepo = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const readWorkflow = name => yaml.load(readRepo(`.github/workflows/${name}.yml`));
 
-test('the protected staging image remains directly scoped and delivers the attested outputs', () => {
-  const caller = readWorkflow('cd').jobs['build-staging'];
-  const image = readWorkflow('cd-staging-image');
-  const build = image.jobs['build-staging'];
-  assert.deepEqual(caller.permissions, build.permissions);
-  assert.equal(caller.uses, './.github/workflows/cd-staging-image.yml');
-  assert.equal(caller.needs, 'scope');
-  assert.match(caller.if, /scope\.result == 'success'.*scope\.outputs\.deploy == 'true'/u);
-  assert.equal(caller.with.bootstrap, "${{ needs.scope.outputs.bootstrap == 'true' }}");
-  assert.deepEqual(image.on.workflow_call.outputs, {
-    image_tag: { value: '${{ jobs.build-staging.outputs.image_tag }}' },
-    image_digest: { value: '${{ jobs.build-staging.outputs.image_digest }}' },
-  });
+test('the protected staging image retains the CD attestation signer and preflights before registry access', () => {
+  const build = readWorkflow('cd').jobs['build-staging'];
+  assert.equal(build.needs, 'scope');
+  assert.match(build.if, /scope\.result == 'success'.*scope\.outputs\.deploy == 'true'/u);
+  assert.equal(build.outputs.image_tag, '${{ steps.meta.outputs.version }}');
+  assert.equal(build.outputs.image_digest, '${{ steps.build.outputs.digest }}');
   assert.deepEqual(build.environment, { name: 'staging' });
-  const preflight = build.steps[1];
-  assert.equal(preflight.if, '${{ inputs.bootstrap }}');
-  assert.equal(
-    preflight.run,
-    'node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight-build'
-  );
+  const meta = build.steps.find(step => step.id === 'meta');
+  assert.equal(meta.env.CD_BOOTSTRAP, '${{ needs.scope.outputs.bootstrap }}');
+  assert.match(meta.run, /vercel-staging-preview-bootstrap\.mjs preflight-build/u);
   assert.ok(
-    build.steps.indexOf(preflight) <
+    build.steps.indexOf(meta) <
       build.steps.findIndex(step => step.name === 'Log in to the Container registry')
   );
+  assert.equal(
+    build.steps.find(step => step.id === 'build').uses,
+    './.github/actions/build-attested-image'
+  );
+  const signer = readRepo('.github/actions/build-attested-image/action.yml');
+  assert.match(signer, /signer_workflow="[^"\n]*\.github\/workflows\/cd\.yml"/u);
+  assert.match(signer, /--signer-workflow "\$\{signer_workflow\}"/u);
 });
 
 test('preview dispatch is isolated from ordinary staging, production, and alias rollback jobs', () => {
@@ -146,8 +144,25 @@ test('preview dispatch is isolated from ordinary staging, production, and alias 
   assert.equal(job.uses, './.github/workflows/cd-staging-preview.yml');
   assert.equal(job.with.commit_sha, '${{ github.sha }}');
   assert.equal(job.with.attested_image_digest, '${{ needs.build-staging.outputs.image_digest }}');
+  const allowedSecrets = [
+    'STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET',
+    'SUPABASE_PRODUCTION_PROJECT_REF',
+    'VERCEL_TOKEN',
+  ];
+  assert.deepEqual(Object.keys(job.secrets).sort(), allowedSecrets);
+  assert.deepEqual(Object.keys(workflow.on.workflow_call.secrets).sort(), allowedSecrets);
+  for (const name of allowedSecrets) assert.equal(job.secrets[name], '${{ secrets.' + name + ' }}');
   assert.deepEqual(preview.environment, { name: 'staging' });
   assert.deepEqual(preview.permissions, job.permissions);
+  assert.match(
+    preview.if,
+    /github\.workflow_ref == 'interdomestik\/interdomestik\/\.github\/workflows\/cd\.yml@refs\/heads\/main'/u
+  );
+  assert.match(
+    preview.if,
+    /github\.event\.inputs\.staging_preview_sha == github\.sha && inputs\.commit_sha == github\.sha/u
+  );
+  assert.equal(preview.steps[0].with.ref, '${{ github.sha }}');
   assert.doesNotMatch(
     JSON.stringify(preview),
     /DATABASE_URL|configure-vercel-gate-url|release:gate:raw|assign.*alias/u
@@ -161,6 +176,35 @@ test('preview dispatch is isolated from ordinary staging, production, and alias 
     'verify-production',
   ])
     assert.match(cd.jobs[name].if, /inputs\.target == 'production'.*github\.event_name == 'push'/u);
+});
+
+test('the trusted parent refuses main-push deployment after edits to extracted CD controls', () => {
+  const paths = [
+    '.github/workflows/cd-staging-preview.yml',
+    'scripts/ci/run-vercel-staging-preview.sh',
+    'scripts/ci/run-with-vercel-env-file.mjs',
+    'scripts/ci/vercel-staging-preview-backend.mjs',
+    'scripts/ci/vercel-staging-preview-bootstrap.mjs',
+    'scripts/ci/vercel-staging-preview-browser.mjs',
+    'scripts/ci/vercel-staging-preview-provider.mjs',
+    'scripts/ci/verify-cd-production-release.sh',
+    'scripts/ci/verify-cd-staging-health.sh',
+  ];
+  for (const file of paths)
+    assert.throws(
+      () =>
+        classifyScope({
+          eventName: 'push',
+          ref: 'refs/heads/main',
+          manifest: { nonDeployPaths: paths },
+          changedFiles: [file],
+        }),
+      /control path changed/u
+    );
+  assert.equal(
+    classifyScope({ eventName: 'workflow_dispatch', ref: 'refs/heads/main' }).deploy,
+    true
+  );
 });
 
 test('ordinary staging build refuses the dedicated project before loading provider runtime settings', () => {

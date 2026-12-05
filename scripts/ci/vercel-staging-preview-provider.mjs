@@ -163,5 +163,5 @@ export async function identifyPreview(host, env, request = fetch) {
     deploy.target !== null
   )
     throw new Error('staging-preview-deployment-identity-refused');
-  return { id: deploy.id, host };
+  return { id: deploy.id, host: deploy.url };
 }

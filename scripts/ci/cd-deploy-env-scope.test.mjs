@@ -23,6 +23,7 @@ const rollback = cd.jobs['rollback-staging-alias'];
 const rollbackIf = rollback.if;
 const findStep = (steps, name) => steps.find(step => step?.name === name);
 const stepIndex = (steps, name) => steps.findIndex(step => step?.name === name);
+const findStepIndex = stepIndex;
 const normalizeNeeds = needs =>
   Array.isArray(needs) ? needs : typeof needs === 'string' ? [needs] : [];
 const TRUSTED_GATE_ACTION =
@@ -46,9 +47,7 @@ const receipt = aliasMoved => ({
 });
 test('CD build digests remain wired into staging and production deploys', () => {
   for (const name of ['build-staging', 'build-production']) {
-    const jobs =
-      name === 'build-staging' ? readWorkflow(cd.jobs[name].uses.slice(2)).jobs : cd.jobs;
-    assert.equal(jobs[name].outputs.image_digest, '${{ steps.build.outputs.digest }}');
+    assert.equal(cd.jobs[name].outputs.image_digest, '${{ steps.build.outputs.digest }}');
   }
 });
 test('provider and database credentials stay job/action scoped', () => {
@@ -196,9 +195,9 @@ test('seeded CI workflows generate masked per-run E2E credentials before seeded 
   ];
   for (const [workflowPath, jobName, guardedStep] of orderContracts) {
     const steps = readWorkflow(workflowPath).jobs[jobName].steps;
-    const generatedIndex = stepIndex(steps, 'Generate ephemeral E2E credentials');
+    const generatedIndex = findStepIndex(steps, 'Generate ephemeral E2E credentials');
     assert.equal(steps[generatedIndex]?.run, 'bash scripts/ci/export-e2e-credentials.sh', jobName);
-    assert.ok(generatedIndex < stepIndex(steps, guardedStep), `${workflowPath}#${guardedStep}`);
+    assert.ok(generatedIndex < findStepIndex(steps, guardedStep), `${workflowPath}#${guardedStep}`);
   }
 });
 test('CI materializes AI eval as a blocking surface-gated lane', () => {
@@ -235,12 +234,12 @@ test('Release candidate gate includes blocking AI eval fixture proof', () => {
   assert.match(aiEvalStep.run, /\bpnpm ai:eval\b/u);
   assert.match(aiEvalStep.run, /ai_eval\.exit/u);
   assert.ok(
-    stepIndex(releaseCandidateSteps, 'Prepare RC workspace') <
-      stepIndex(releaseCandidateSteps, 'RC check - AI eval fixtures')
+    findStepIndex(releaseCandidateSteps, 'Prepare RC workspace') <
+      findStepIndex(releaseCandidateSteps, 'RC check - AI eval fixtures')
   );
   assert.ok(
-    stepIndex(releaseCandidateSteps, 'RC check - AI eval fixtures') <
-      stepIndex(releaseCandidateSteps, 'Prepare CI database')
+    findStepIndex(releaseCandidateSteps, 'RC check - AI eval fixtures') <
+      findStepIndex(releaseCandidateSteps, 'Prepare CI database')
   );
   const rcAuthStateStep = findStep(releaseCandidateSteps, 'Generate Playwright auth states');
   assert.ok(rcAuthStateStep, 'release candidate auth-state setup step should exist');

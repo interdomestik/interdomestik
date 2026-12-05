@@ -23,10 +23,7 @@ function findStepIndex(steps, name) {
 }
 
 function assertSupplyChainBuildJob(jobName, environmentName) {
-  const job =
-    jobName === 'build-staging'
-      ? readYaml('.github/workflows/cd-staging-image.yml').jobs[jobName]
-      : cdWorkflow.jobs[jobName];
+  const job = cdWorkflow.jobs[jobName];
   assert.ok(job, `${jobName} must exist`);
   assert.equal(job.environment.name, environmentName);
   assert.equal(job.permissions.contents, 'read');

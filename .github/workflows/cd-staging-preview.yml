@@ -4,9 +4,19 @@ on:
     inputs:
       commit_sha: { type: string, required: true }
       attested_image_digest: { type: string, required: true }
+    secrets:
+      VERCEL_TOKEN: { required: true }
+      STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET: { required: true }
+      SUPABASE_PRODUCTION_PROJECT_REF: { required: false }
 
 jobs:
   protected-preview:
+    if: >-
+      github.repository == 'interdomestik/interdomestik' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.workflow_ref == 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main' &&
+      github.event.inputs.target == 'staging-preview-bootstrap' &&
+      github.event.inputs.staging_preview_sha == github.sha && inputs.commit_sha == github.sha
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: { name: staging }
@@ -17,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
         with:
-          ref: ${{ inputs.commit_sha }}
+          ref: ${{ github.sha }}
       - uses: ./.github/actions/setup
         with:
           install-playwright: 'true'

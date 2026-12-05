@@ -27,9 +27,10 @@ export function isPreviewBootstrap(env) {
   return true;
 }
 
-export async function verifyPreviewHealth(host, env, request = fetch) {
-  const { id } = await identifyPreview(host, env, request);
-  const url = new URL(`https://${host}/api/health`);
+export async function verifyPreviewHealth(candidate, env, request = fetch) {
+  const { id, host } = await identifyPreview(candidate, env, request);
+  const url = new URL('https://vercel.app/api/health');
+  url.hostname = host;
   const init = { redirect: 'manual', signal: AbortSignal.timeout(10_000) };
   const anonymous = await request(url, init);
   if (![401, 403].includes(anonymous.status)) throw new Error('staging-preview-unprotected');
@@ -84,8 +85,10 @@ async function main(command, host) {
     return;
   }
   if (['preflight-build', 'preflight-pull', 'preflight-deploy'].includes(command)) {
-    if (command === 'preflight-build')
+    if (command === 'preflight-build') {
+      if (env.CD_BOOTSTRAP !== 'true') return;
       assertPreviewPublicBackend(env, env.NEXT_PUBLIC_SUPABASE_URL);
+    }
     const revision = await requireEmptyProtectedProject(env);
     if (command === 'preflight-deploy' && env.PREVIEW_BACKEND_REVISION !== revision)
       throw new Error('staging-preview-backend-revision-changed');

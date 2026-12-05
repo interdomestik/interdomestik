@@ -6,8 +6,8 @@ const ATTESTATION = '/.well-known/interdomestik-release-attestation.json';
 const HEALTH = '/api/health';
 const require = createRequire(new URL('../../apps/web/package.json', import.meta.url));
 
-async function previewBrowser(host, env) {
-  const { id } = await identifyPreview(host, env);
+async function previewBrowser(candidate, env) {
+  const { id, host } = await identifyPreview(candidate, env);
   const { chromium } = require('@playwright/test');
   const browser = await chromium.launch();
   try {

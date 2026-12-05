@@ -64,9 +64,47 @@ jobs:
   build-staging:
     if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' }}
     needs: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: { name: staging }
     permissions: { contents: read, packages: write, id-token: write, attestations: write }
-    uses: ./.github/workflows/cd-staging-image.yml
-    with: { bootstrap: "${{ needs.scope.outputs.bootstrap == 'true' }}" }
+    outputs: { image_tag: '${{ steps.meta.outputs.version }}', image_digest: '${{ steps.build.outputs.digest }}' }
+    steps:
+      - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
+      - { name: Set up Docker Buildx, uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f, with: { driver: docker-container } } # v3
+      - name: Generate deterministic image metadata
+        id: meta
+        shell: bash
+        env:
+          CD_BOOTSTRAP: ${{ needs.scope.outputs.bootstrap }}
+          VERCEL_ORG_ID: ${{ needs.scope.outputs.bootstrap == 'true' && vars.VERCEL_ORG_ID || '' }}
+          VERCEL_PROJECT_ID: ${{ needs.scope.outputs.bootstrap == 'true' && vars.VERCEL_PROJECT_ID || '' }}
+          VERCEL_TOKEN: ${{ needs.scope.outputs.bootstrap == 'true' && secrets.VERCEL_TOKEN || '' }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.scope.outputs.bootstrap == 'true' && secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET || '' }}
+          STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: ${{ needs.scope.outputs.bootstrap == 'true' && vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF || '' }}
+          SUPABASE_PRODUCTION_PROJECT_REF: ${{ needs.scope.outputs.bootstrap == 'true' && (vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF) || '' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ needs.scope.outputs.bootstrap == 'true' && (vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL) || '' }}
+        run: >-
+          set -euo pipefail; node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight-build; [[ "${GITHUB_SHA}" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::Invalid exact commit SHA for staging image metadata."; exit 1; }; [[ "${REGISTRY}" == "ghcr.io" && "${IMAGE_NAME}" == "${GITHUB_REPOSITORY}" && "${GITHUB_SERVER_URL}" == "https://github.com" ]] || { echo "::error::Untrusted staging image metadata context."; exit 1; }; version="staging-${GITHUB_SHA}"; { printf 'version=%s\n' "${version}"; printf 'tags=%s/%s:%s\n' "${REGISTRY}" "${IMAGE_NAME}" "${version}"; printf 'labels<<EOF\norg.opencontainers.image.source=%s/%s\norg.opencontainers.image.revision=%s\norg.opencontainers.image.version=%s\nEOF\n' "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_SHA}" "${version}"; } >> "${GITHUB_OUTPUT}"
+      - name: Log in to the Container registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build, attest, and verify Docker image
+        id: build
+        uses: ./.github/actions/build-attested-image
+        with:
+          registry: ${{ env.REGISTRY }}
+          image-name: ${{ env.IMAGE_NAME }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          deploy-env: staging
+          app-url: https://staging.interdomestik.com
+          supabase-url: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          supabase-anon-key: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          supabase-production-project-ref: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
   deploy-staging:
     if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' }}
     needs: [scope, build-staging]
@@ -119,6 +157,10 @@ jobs:
     permissions: { contents: read, id-token: write, attestations: write }
     uses: ./.github/workflows/cd-staging-preview.yml
     with: { commit_sha: '${{ github.sha }}', attested_image_digest: '${{ needs.build-staging.outputs.image_digest }}' }
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
+      SUPABASE_PRODUCTION_PROJECT_REF: ${{ secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
   e2e-staging:
     if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' }}
     needs: [scope, deploy-staging]
@@ -343,17 +385,9 @@ jobs:
         env:
           SENTRY_SWEEP_CONTEXT: post-deploy verification
         run: bash scripts/sentry-seer-sweep.sh pre
-      - name: Health Check
+      - name: Verify Production Health, Provenance, and Release Gate
         shell: bash
-        run: >-
-          set -euo pipefail; mkdir -p "${EVIDENCE_DIR}/logs" "${EVIDENCE_DIR}/notes" "${EVIDENCE_DIR}/release-gates"; node scripts/ci/wait-for-vercel-health.mjs "${BASE_URL}/api/health"
-      - name: Verify Production Build Provenance
-        shell: bash
-        run: node scripts/ci/fetch-vercel-health.mjs "${BASE_URL}/api/health" "${EXPECTED_COMMIT_SHA}"
-      - name: Run Production Release Gate
-        shell: bash
-        run: >-
-          set -euo pipefail; mkdir -p "${EVIDENCE_DIR}/logs" "${EVIDENCE_DIR}/release-gates"; pnpm -s release:gate:raw --envName production --suite all --baseUrl "${BASE_URL}" --outDir "${EVIDENCE_DIR}/release-gates" 2>&1 | tee "${EVIDENCE_DIR}/logs/release-gate-production.log"
+        run: bash scripts/ci/verify-cd-production-release.sh
       - name: Close Sentry Seer sweep window
         if: always() && env.SENTRY_SEER_ENABLED == 'true'
         continue-on-error: true

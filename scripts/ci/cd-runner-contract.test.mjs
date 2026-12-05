@@ -10,8 +10,6 @@ const root = path.resolve(new URL('../../', import.meta.url).pathname);
 const readText = file => fs.readFileSync(path.join(root, file), 'utf8');
 const readWorkflow = file => yaml.load(readText(file));
 const cd = yaml.load(readText('.github/workflows/cd.yml'));
-const stagingImage = readWorkflow('.github/workflows/cd-staging-image.yml').jobs['build-staging'];
-const executionJobs = { ...cd.jobs, 'build-staging': stagingImage };
 const staging = ['build-staging', 'deploy-staging', 'e2e-staging', 'rollback-staging-alias'];
 const production = ['build-production', 'deploy-production', 'verify-production'];
 const guarded = [...staging, 'production-evidence', ...production];
@@ -24,9 +22,10 @@ const findStepIndex = (steps, name) => {
   assert.notEqual(index, -1, `Missing step: ${name}`);
   return index;
 };
-const normalizeNeeds = needs => (needs ? [needs].flat() : []);
+const normalizeNeeds = needs =>
+  Array.isArray(needs) ? needs : typeof needs === 'string' ? [needs] : [];
 test('runs staging on GitHub-hosted runners and production on the Mac', () => {
-  for (const name of staging) assert.equal(executionJobs[name]['runs-on'], 'ubuntu-latest');
+  for (const name of staging) assert.equal(cd.jobs[name]['runs-on'], 'ubuntu-latest');
   assert.equal(cd.jobs['production-evidence']['runs-on'], 'ubuntu-latest');
   for (const name of production)
     assert.deepEqual(cd.jobs[name]['runs-on'], ['self-hosted', 'interdomestik-mac']);
@@ -73,10 +72,11 @@ test('hosted scope is the direct fail-closed predecessor of every capable job', 
   }
 });
 test('bounds heavy staging jobs and provisions node tooling on hosted runners', () => {
-  assert.equal(stagingImage['timeout-minutes'], 45);
+  assert.equal(cd.jobs['build-staging']['timeout-minutes'], 45);
   assert.equal(cd.jobs['e2e-staging']['timeout-minutes'], 30);
+  // A running deploy is never cancelled.
   assert.equal(cd.concurrency['cancel-in-progress'], false);
-  const buildx = step(stagingImage, 'Set up Docker Buildx');
+  const buildx = step(cd.jobs['build-staging'], 'Set up Docker Buildx');
   assert.deepEqual(buildx.with, { driver: 'docker-container' });
   for (const name of ['deploy-staging', 'e2e-staging', 'rollback-staging-alias']) {
     const job = cd.jobs[name];
@@ -85,13 +85,13 @@ test('bounds heavy staging jobs and provisions node tooling on hosted runners', 
     assert.equal(setup, checkout + 1, `${name} must set up pnpm and Node directly after checkout`);
   }
   for (const name of staging) {
-    const runs = executionJobs[name].steps.map(candidate => candidate.run || '').join('\n');
+    const runs = cd.jobs[name].steps.map(candidate => candidate.run || '').join('\n');
     assert.doesNotMatch(runs, /cd-runner-preflight\.mjs/u, `${name} must not run Z620 preflight`);
-    assert.doesNotMatch(JSON.stringify(executionJobs[name]), /z620/u, name);
+    assert.doesNotMatch(JSON.stringify(cd.jobs[name]), /z620/u, name);
   }
 });
 test('generates staging image metadata offline from exact trusted inputs', () => {
-  const build = stagingImage;
+  const build = cd.jobs['build-staging'];
   const metadata = step(build, 'Generate deterministic image metadata');
   assert.match(metadata.run, /set -euo pipefail/u);
   assert.match(metadata.run, /GITHUB_SHA.*\^\[a-f0-9\]\{40\}\$/u);
