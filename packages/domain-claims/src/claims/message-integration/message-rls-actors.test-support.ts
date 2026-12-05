@@ -1,7 +1,7 @@
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { Session } from '@interdomestik/domain-communications/types';
-import { homeTenantId, session } from './tenant-context.integration-fixture';
+import { homeTenantId, session } from './tenant-context.test-support';
 
 /** The session and the tenant authority the request session would grant this actor. */
 export const asActor = (
