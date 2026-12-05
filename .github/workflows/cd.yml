@@ -5,8 +5,12 @@ on:
       target:
         description: Deploy target; production needs environment approval
         type: choice
-        options: [staging, production]
+        options: [staging, production, staging-preview-bootstrap]
         default: staging
+      staging_preview_sha:
+        description: Full approved main SHA for staging-preview-bootstrap only
+        type: string
+        required: false
   # Main pushes deploy staging; v* tags continue to production after staging passes.
   push: { branches: [main], tags: ['v*'] }
 concurrency: { group: 'cd-staging-canonical-${{ github.repository }}', cancel-in-progress: false }
@@ -17,11 +21,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { actions: read, contents: read }
-    outputs: { deploy: '${{ steps.classify.outputs.deploy }}', receipt_sha256: '${{ steps.classify.outputs.receipt_sha256 }}' }
+    outputs: { deploy: '${{ steps.classify.outputs.deploy }}', receipt_sha256: '${{ steps.classify.outputs.receipt_sha256 }}', bootstrap: '${{ steps.mode.outputs.bootstrap }}' }
     steps:
       - name: Checkout exact event range
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
         with: { fetch-depth: 0, ref: '${{ github.sha }}' }
+      - name: Validate staging preview mode
+        id: mode
+        shell: bash
+        env: { CD_TARGET: '${{ inputs.target }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}' }
+        run: node scripts/ci/vercel-staging-preview-bootstrap.mjs mode >> "${GITHUB_OUTPUT}"
       - name: Classify deployment scope
         id: classify
         shell: bash
@@ -64,6 +73,18 @@ jobs:
     outputs: { image_tag: '${{ steps.meta.outputs.version }}', image_digest: '${{ steps.build.outputs.digest }}' }
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
+      - name: Verify staging preview project before the build
+        if: ${{ needs.scope.outputs.bootstrap == 'true' }}
+        shell: bash
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
+          STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: ${{ vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF }}
+          SUPABASE_PRODUCTION_PROJECT_REF: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight-build
       - { name: Set up Docker Buildx, uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f, with: { driver: docker-container } } # v3
       - name: Log in to the Container registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -90,7 +111,7 @@ jobs:
           supabase-anon-key: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           supabase-production-project-ref: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
   deploy-staging:
-    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' }}
     needs: [scope, build-staging]
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -102,6 +123,10 @@ jobs:
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
       - { uses: ./.github/actions/setup, with: { install-playwright: 'false' } }
+      - name: Refuse ordinary CD on the preview bootstrap project
+        shell: bash
+        env: { VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}' }
+        run: node scripts/ci/vercel-staging-preview-bootstrap.mjs ordinary
       - name: Deploy Staging to Vercel
         id: vercel
         uses: ./.github/actions/trigger-digest-verified-deploy
@@ -146,8 +171,62 @@ jobs:
           BASE_URL: ${{ steps.vercel.outputs.gate_base_url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node scripts/ci/wait-for-vercel-health.mjs "${BASE_URL}/api/health" "${EXPECTED_COMMIT_SHA}"
+  bootstrap-staging-preview:
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'true' }}
+    needs: [scope, build-staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: { name: staging }
+    permissions: { contents: read, id-token: write, attestations: write }
+    steps:
+      - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
+      - { uses: ./.github/actions/setup, with: { install-playwright: 'true' } }
+      - name: Deploy the isolated staging Preview
+        id: preview
+        uses: ./.github/actions/trigger-digest-verified-deploy
+        env:
+          ENABLE_VERCEL_DEPLOYMENTS: '1'
+          INTERDOMESTIK_VERCEL_IPV4_ONLY: '1'
+          NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs'
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: ${{ vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF }}
+          SUPABASE_PRODUCTION_PROJECT_REF: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
+        with:
+          environment: staging
+          production: 'false'
+          preview-bootstrap: 'true'
+          commit-sha: ${{ github.sha }}
+          attested-image-digest: ${{ needs.build-staging.outputs.image_digest }}
+          vercel-automation-bypass-secret: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
+      - name: Verify isolated health and protected browser smoke
+        shell: bash
+        env:
+          PREVIEW_HOST: ${{ steps.preview.outputs.hostname }}
+          ATTESTED_IMAGE_DIGEST: ${{ needs.build-staging.outputs.image_digest }}
+          VERCEL_OUTPUT_DIGEST: ${{ steps.preview.outputs.vercel_output_digest }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/staging-preview-bootstrap"
+          node scripts/ci/vercel-staging-preview-bootstrap.mjs report "${PREVIEW_HOST}" \
+            > "${RUNNER_TEMP}/staging-preview-bootstrap/health.json"
+          node scripts/ci/vercel-staging-preview-browser.mjs "${PREVIEW_HOST}" \
+            > "${RUNNER_TEMP}/staging-preview-bootstrap/e2e.json"
+      - name: Upload isolated Preview evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-preview-bootstrap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/staging-preview-bootstrap/*.json
+          if-no-files-found: ignore
+          retention-days: 14
   e2e-staging:
-    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' }}
     needs: [scope, deploy-staging]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -205,7 +284,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   rollback-staging-alias:
-    if: ${{ always() && !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (needs.deploy-staging.result == 'failure' || needs.e2e-staging.result == 'failure') }}
+    if: ${{ always() && !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' && (needs.deploy-staging.result == 'failure' || needs.e2e-staging.result == 'failure') }}
     needs: [scope, deploy-staging, e2e-staging]
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
+import { assertPreviewBackend } from './vercel-staging-preview-backend.mjs';
+import { BACKEND_KEYS, PREVIEW_PROJECT_ID } from './vercel-staging-preview-provider.mjs';
 
 const [target, maybeProdArg] = process.argv.slice(2);
 
@@ -59,6 +61,27 @@ try {
 }
 
 let loadedCount = 0;
+
+if (process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true') {
+  try {
+    const project = JSON.parse(readFileSync('.vercel/project.json', 'utf8'));
+    if (
+      target !== 'preview' ||
+      project.projectId !== PREVIEW_PROJECT_ID ||
+      project.orgId !== process.env.VERCEL_ORG_ID
+    ) {
+      throw new Error('unexpected preview project');
+    }
+    assertPreviewBackend(process.env, parsed);
+    for (const key of BACKEND_KEYS) {
+      if (hasValue(process.env[key]) && process.env[key] !== parsed[key])
+        throw new Error('unexpected inherited backend');
+    }
+  } catch {
+    console.error('staging-preview-pulled-backend-refused');
+    process.exit(1);
+  }
+}
 
 for (const [key, value] of Object.entries(parsed)) {
   if (!hasValue(process.env[key])) {

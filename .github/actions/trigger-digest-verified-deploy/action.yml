@@ -5,6 +5,7 @@ inputs:
   production: { required: true }
   commit-sha: { required: true }
   attested-image-digest: { required: true }
+  preview-bootstrap: { required: false, default: 'false' }
   vercel-automation-bypass-secret:
     required: false
     default: ''
@@ -38,6 +39,9 @@ runs:
           echo "::error::ENABLE_VERCEL_DEPLOYMENTS=1 is required for CD Vercel deploys"
           exit 1
         fi
+        if [[ "${PREVIEW_BOOTSTRAP}" != 'false' ]]; then
+          [[ "${PREVIEW_BOOTSTRAP}" == 'true' && "${DEPLOY_ENVIRONMENT}" == 'staging' && "${DEPLOY_PRODUCTION}" == 'false' ]] || exit 1
+        fi
         if [[ ! "${COMMIT_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
           echo "::error::commit-sha must be a full lowercase git SHA"
           exit 1
@@ -49,6 +53,9 @@ runs:
       env:
         COMMIT_SHA: ${{ inputs.commit-sha }}
         ATTESTED_IMAGE_DIGEST: ${{ inputs.attested-image-digest }}
+        PREVIEW_BOOTSTRAP: ${{ inputs.preview-bootstrap }}
+        DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+        DEPLOY_PRODUCTION: ${{ inputs.production }}
     - name: Setup Node
       uses: actions/setup-node@v5
       with:
@@ -58,14 +65,21 @@ runs:
       env:
         DEPLOY_PRODUCTION: ${{ inputs.production }}
         DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+        PREVIEW_BOOTSTRAP: ${{ inputs.preview-bootstrap }}
+        VERCEL_AUTOMATION_BYPASS_SECRET: ${{ inputs.vercel-automation-bypass-secret }}
       run: |
         set -euo pipefail
+        if [[ "${PREVIEW_BOOTSTRAP}" == 'true' ]]; then
+          node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight
+        fi
         vercel_env="${DEPLOY_ENVIRONMENT}"; [[ "${vercel_env}" == staging ]] && vercel_env=preview
         [[ "${DEPLOY_PRODUCTION}" == "true" ]] && vercel_env=production
         pull_args=(--yes --environment="${vercel_env}")
-        if [[ "${vercel_env}" == preview ]]; then
-          preview_branch="${GITHUB_REF_NAME:-main}"; [[ "${GITHUB_REF_TYPE:-}" == tag ]] && preview_branch=main
-          pull_args+=(--git-branch="${preview_branch}")
+        if [[ "${PREVIEW_BOOTSTRAP}" == 'false' ]]; then
+          if [[ "${vercel_env}" == preview ]]; then
+            preview_branch="${GITHUB_REF_NAME:-main}"; [[ "${GITHUB_REF_TYPE:-}" == tag ]] && preview_branch=main
+            pull_args+=(--git-branch="${preview_branch}")
+          fi
         fi
         npx --yes vercel@latest pull "${pull_args[@]}"
     - name: Build Vercel artifact
@@ -74,6 +88,7 @@ runs:
         DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
         DEPLOY_PRODUCTION: ${{ inputs.production }}
         INTERDOMESTIK_DEPLOY_ENV: ${{ inputs.environment }}
+        INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP: ${{ inputs.preview-bootstrap }}
       run: |
         set -euo pipefail
         deploy_target="${DEPLOY_ENVIRONMENT}"; [[ "${deploy_target}" == staging ]] && deploy_target=preview
@@ -111,6 +126,7 @@ runs:
         DEPLOY_PRODUCTION: ${{ inputs.production }}
         VERCEL_AUTOMATION_BYPASS_SECRET: ${{ inputs.vercel-automation-bypass-secret }}
         VERCEL_OUTPUT_DIGEST: ${{ steps.artifact.outputs.vercel_output_digest }}
+        PREVIEW_BOOTSTRAP: ${{ inputs.preview-bootstrap }}
       run: |
         set -euo pipefail
         deploy_target="${DEPLOY_ENVIRONMENT}"; [[ "${deploy_target}" == staging ]] && deploy_target=preview
@@ -123,18 +139,28 @@ runs:
           echo "::error::Vercel output digest changed after attestation"
           exit 1
         fi
+        if [[ "${PREVIEW_BOOTSTRAP}" == 'true' ]]; then
+          node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight
+        fi
         deployment_url="$(node scripts/ci/run-vercel-deploy-with-timeout.mjs --timeout-seconds "${VERCEL_DEPLOY_TIMEOUT_SECONDS:-900}" -- deploy --yes --prebuilt --archive=tgz --env "COMMIT_SHA=${COMMIT_SHA}" "${target_args[@]}")"
         base_url="${deployment_url}"
         if [[ "${base_url}" != https://* ]]; then base_url="https://${base_url}"; fi
         hostname="${base_url#https://}"; hostname="${hostname%%/*}"; hostname="${hostname%%:*}"
+        if [[ "${PREVIEW_BOOTSTRAP}" == 'true' ]]; then
+          [[ "${base_url}" == "https://${hostname}" ]] || exit 1
+          node scripts/ci/vercel-staging-preview-bootstrap.mjs identify "${hostname}"
+          export ATTESTATION_FETCH_MAX_REDIRECTS=0
+        fi
         metadata_url="${base_url}/.well-known/interdomestik-release-attestation.json"
         metadata="$(METADATA_URL="${metadata_url}" VERCEL_AUTOMATION_BYPASS_SECRET="${VERCEL_AUTOMATION_BYPASS_SECRET:-}" node scripts/ci/fetch-vercel-attestation.mjs)"
         METADATA="${metadata}" node scripts/ci/verify-vercel-attestation.mjs
         echo "deployment_url=${deployment_url}" >> "${GITHUB_OUTPUT}"
         echo "base_url=${base_url}" >> "${GITHUB_OUTPUT}"
         echo "hostname=${hostname}" >> "${GITHUB_OUTPUT}"
-        DEPLOY_ENVIRONMENT="${DEPLOY_ENVIRONMENT}" DEPLOY_PRODUCTION="${DEPLOY_PRODUCTION}" \
-          node scripts/ci/configure-vercel-gate-url.mjs "${base_url}" "${hostname}" >> "${GITHUB_OUTPUT}"
+        if [[ "${PREVIEW_BOOTSTRAP}" == 'false' ]]; then
+          DEPLOY_ENVIRONMENT="${DEPLOY_ENVIRONMENT}" DEPLOY_PRODUCTION="${DEPLOY_PRODUCTION}" \
+            node scripts/ci/configure-vercel-gate-url.mjs "${base_url}" "${hostname}" >> "${GITHUB_OUTPUT}"
+        fi
         echo "vercel_output_digest=${VERCEL_OUTPUT_DIGEST}" >> "${GITHUB_OUTPUT}"
         echo "Deployed ${DEPLOY_ENVIRONMENT} to ${base_url}"
     - name: Clean Vercel environment cache
