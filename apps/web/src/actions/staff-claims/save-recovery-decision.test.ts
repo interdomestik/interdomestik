@@ -130,6 +130,29 @@ describe('saveRecoveryDecisionCore', () => {
     expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
   });
 
+  it.each(['member', 'agent'] as const)(
+    'refuses an authenticated %s before saving or refreshing the claim',
+    async role => {
+      const actor = { id: `${role}-1`, role, tenantId: 'tenant-1' };
+      const result = await saveRecoveryDecisionCore({
+        authority: mintTestTenantAuthority(actor.tenantId, { userId: actor.id, role }),
+        claimId: 'claim-1',
+        decisionType: 'accepted',
+        explanation: 'Evidence is sufficient for staff-led recovery.',
+        idempotencyKey: 'decision-wrong-role',
+        requestHeaders: new Headers(),
+        session: { user: actor, session: { id: 'session-1' } } as never,
+      });
+
+      expect(result).toEqual({ success: false, error: 'Unauthorized' });
+      expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
+      expect(domainSave.saveStaffRecoveryDecisionCore).not.toHaveBeenCalled();
+      expect(logAuditEvent).not.toHaveBeenCalled();
+      expect(kickClaimNotificationDeliveries).not.toHaveBeenCalled();
+      expect(nextCache.revalidatePath).not.toHaveBeenCalled();
+    }
+  );
+
   it('refuses a mismatched authority before reading an idempotent result', async () => {
     const result = await saveRecoveryDecisionCore({
       authority,
