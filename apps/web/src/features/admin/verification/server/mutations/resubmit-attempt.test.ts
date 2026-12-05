@@ -128,6 +128,7 @@ describe('cash resubmission from isolated catalogue rows (mocked DB)', () => {
       resubmitCashAttemptCore(ctx, { attemptId: attempt.id, note: 'retry' })
     ).rejects.toThrow('Only the assigned agent can resubmit this verification.');
     expect(hoisted.withTenantContext).toHaveBeenCalledWith(ctx.authority, expect.any(Function));
+    expect(hoisted.assertNewSalesOpen).not.toHaveBeenCalled();
     expect(hoisted.updateWhere).not.toHaveBeenCalled();
     expect(hoisted.insertValues).not.toHaveBeenCalled();
   });
@@ -143,6 +144,26 @@ describe('cash resubmission from isolated catalogue rows (mocked DB)', () => {
       expect(join.params).toEqual([ctx.tenantId]);
       return [{ attempt, lead: foreignLead, versionToken }].filter(
         result => result.lead.tenantId === join.params[0]
+      );
+    });
+
+    await expect(resubmitCashAttemptCore(ctx, { attemptId: attempt.id })).rejects.toThrow(
+      'Payment attempt not found.'
+    );
+    expect(hoisted.assertNewSalesOpen).not.toHaveBeenCalled();
+    expect(hoisted.updateWhere).not.toHaveBeenCalled();
+    expect(hoisted.insertValues).not.toHaveBeenCalled();
+  });
+
+  it('denies a foreign tenant payment attempt even when the linked lead is local', async () => {
+    const { attempt, lead, ctx, versionToken } = start('NEEDS_INFO');
+    const foreignAttempt = { ...attempt, tenantId: `${lead.tenantId}-other` };
+    hoisted.selectRows.mockImplementationOnce(() => {
+      const predicate = new PgDialect().sqlToQuery(hoisted.selectWhere.mock.calls[0][0]);
+      expect(predicate.sql).toContain('"lead_payment_attempts"."tenant_id" = $2');
+      expect(predicate.params).toEqual([attempt.id, ctx.tenantId, 'cash']);
+      return [{ attempt: foreignAttempt, lead, versionToken }].filter(
+        result => result.attempt.tenantId === predicate.params[1]
       );
     });
 
