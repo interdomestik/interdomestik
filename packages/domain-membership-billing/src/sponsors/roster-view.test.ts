@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { TenantTransaction } from '@interdomestik/database';
+import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: vi.fn(() => {
@@ -20,6 +23,29 @@ const actor = (role: string, over: Partial<SponsorActor> = {}): SponsorActor => 
   ...over,
 });
 
+const sponsor = {
+  id: 'sponsor-1',
+  legalName: 'Example Sponsor',
+  branchId: 'branch-1',
+  ownerAgentId: 'agent-1',
+};
+const notFound = { ok: false, error: 'not_found' };
+
+function rosterReads(sponsorRows: (typeof sponsor)[]) {
+  const findSponsor = vi.fn().mockResolvedValue(sponsorRows);
+  const findRoster = vi.fn().mockResolvedValue([]);
+  const select = vi
+    .fn()
+    .mockReturnValueOnce({
+      from: () => ({ innerJoin: () => ({ leftJoin: () => ({ where: findSponsor }) }) }),
+    })
+    .mockReturnValueOnce({ from: () => ({ where: findRoster }) });
+  vi.mocked(withTenantAuthority).mockImplementationOnce((_authority, read) =>
+    read({ select } as unknown as TenantTransaction)
+  );
+  return { findSponsor, findRoster, select };
+}
+
 describe('sponsor roster read model access', () => {
   it.each([
     actor('auditor'),
@@ -33,6 +59,49 @@ describe('sponsor roster read model access', () => {
     await expect(
       readSponsorRoster({} as never, who, { hasCredential }, { termId: 'spt_1', now: new Date() })
     ).resolves.toEqual({ ok: false, error: 'forbidden' });
+    expect(hasCredential).not.toHaveBeenCalled();
+  });
+
+  it('binds a supplied term id to the session tenant before reading any roster', async () => {
+    const { findSponsor, findRoster, select } = rosterReads([]);
+    const hasCredential = vi.fn();
+    await expect(
+      readSponsorRoster(
+        {} as never,
+        actor('staff'),
+        { hasCredential },
+        {
+          termId: 'foreign-term',
+          now: new Date('2026-12-05T00:00:00Z'),
+        }
+      )
+    ).resolves.toEqual(notFound);
+    const { sql, params } = new PgDialect().sqlToQuery(findSponsor.mock.calls[0][0]);
+    expect(sql).toBe('("sponsor_terms"."tenant_id" = $1 and "sponsor_terms"."id" = $2)');
+    expect(params).toEqual(['tenant_ks', 'foreign-term']);
+    expect(select).toHaveBeenCalledOnce();
+    expect(findRoster).not.toHaveBeenCalled();
+    expect(hasCredential).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    actor('agent', { userId: 'other-agent', agentTier: 'office' }),
+    actor('branch_manager', { branchId: 'other-branch' }),
+  ])('returns no roster or credential result to a $role outside the sponsor scope', async who => {
+    const { select } = rosterReads([sponsor]);
+    const hasCredential = vi.fn();
+    await expect(
+      readSponsorRoster(
+        {} as never,
+        who,
+        { hasCredential },
+        {
+          termId: 'term-1',
+          now: new Date('2026-12-05T00:00:00Z'),
+        }
+      )
+    ).resolves.toEqual(notFound);
+    expect(select).toHaveBeenCalledTimes(2);
     expect(hasCredential).not.toHaveBeenCalled();
   });
 });
