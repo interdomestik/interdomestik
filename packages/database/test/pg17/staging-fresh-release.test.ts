@@ -5,8 +5,9 @@ import {
   withPreflightedAdminConnection,
   withPreflightedPg17AdminConnection,
 } from '../../src/admin-connection-preflight';
-import { withDisposableClient } from '../../src/disposable-client';
+import { type DisposableClient, withDisposableClient } from '../../src/disposable-client';
 import { verifiedReleaseLedger } from '../../src/release-journal-ledger';
+import * as schema from '../../src/schema';
 import { classifyJournalBaseline } from '../../src/seed-first-build/classify';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
 import { migrateJournalThrough } from '../journal-prefix.support';
@@ -26,6 +27,18 @@ import {
   state,
   withFreshPg17,
 } from './staging-fresh-release.fixture';
+
+async function readVerifiedLedger(
+  client: DisposableClient,
+  migrations: ReturnType<typeof journal>['migrations']
+) {
+  const connection = await client.reserve();
+  try {
+    return await verifiedReleaseLedger(connection, migrations);
+  } finally {
+    connection.release();
+  }
+}
 
 test(
   'PG17 protected fresh migration keeps pinned-session and no-write refusal boundaries',
@@ -77,9 +90,11 @@ test(
           { applicationName: 'staging_pg17_postflight' },
           async client => {
             const declared = journal();
-            const ledger = await verifiedReleaseLedger(client, declared.migrations);
+            const ledger = await readVerifiedLedger(client, declared.migrations);
             assert.equal(ledger.length, 121);
-            const baseline = await drizzle(client).transaction(tx => classifyJournalBaseline(tx));
+            const baseline = await drizzle(client, { schema }).transaction(tx =>
+              classifyJournalBaseline(tx)
+            );
             assert.deepEqual(baseline, { baseline: true });
             const first = await state(client);
             assert.equal(first.rows.find(row => row.table === 'user')?.count, 0);
@@ -99,7 +114,7 @@ test(
                 assert.equal(again.status, 'already-verified');
                 assert.deepEqual({ ...again, status: applied.status }, applied);
                 assert.deepEqual(await state(client), first);
-                assert.deepEqual(await verifiedReleaseLedger(client, declared.migrations), ledger);
+                assert.deepEqual(await readVerifiedLedger(client, declared.migrations), ledger);
                 await withDisposableClient(
                   url.toString(),
                   { applicationName: 'staging_pg17_lock_probe' },
@@ -141,10 +156,10 @@ test(
           assert.equal((await run(client)).status, 'migrated');
           await client`create role ${client(runtime)} login bypassrls`;
           const before = await state(client);
-          const ledger = await verifiedReleaseLedger(client, journal().migrations);
+          const ledger = await readVerifiedLedger(client, journal().migrations);
           await refusal(() => run(client), 'STAGING_PG17_STATE_REFUSED');
           assert.deepEqual(await state(client), before);
-          assert.deepEqual(await verifiedReleaseLedger(client, journal().migrations), ledger);
+          assert.deepEqual(await readVerifiedLedger(client, journal().migrations), ledger);
         });
       }
     );
