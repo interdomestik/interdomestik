@@ -39,13 +39,13 @@ export type CommandFixture = {
 };
 
 export async function withCommandFixture(work: (fixture: CommandFixture) => Promise<void>) {
-  let fixture: Promise<void> | undefined;
+  const fixture = Promise.resolve().then(() => runCommandFixture(work));
   let complete = false;
 
   // Vitest times out the case's await, not its underlying promise. The hook joins the same
   // setup/work/finally operation so no cleanup is repeated and no cluster role crosses files.
   onTestFinished(async () => {
-    if (!fixture || complete) return;
+    if (complete) return;
     const started = performance.now();
     await fixture;
     if (performance.now() - started >= FIXTURE_DRAIN_BUDGET_MS) {
@@ -55,7 +55,6 @@ export async function withCommandFixture(work: (fixture: CommandFixture) => Prom
     // runner; a second Vitest timeout here would release its next file with roles still live.
   }, 0);
 
-  fixture = runCommandFixture(work);
   try {
     await fixture;
   } finally {
