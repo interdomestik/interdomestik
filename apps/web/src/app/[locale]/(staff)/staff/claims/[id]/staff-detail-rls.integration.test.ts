@@ -5,7 +5,7 @@ const enabled =
   process.env.S8_STAFF_DETAIL_DB_PROOF === '1' || process.env.REQUIRE_RLS_INTEGRATION === '1';
 
 describe.skipIf(!enabled)('mounted staff detail with a restricted database role', () => {
-  it('reads attributed history, denies other assignments and tenants, and clears tenant context', async () => {
+  it('reads attributed history, denies other assignments, tenants and drafts, and clears context', async () => {
     // The web Vitest config supplies an inert DATABASE_URL for ordinary unit tests.
     // This opt-in proof uses the explicit local E2E database target instead.
     const adminConnectionUrl = process.env.E2E_DATABASE_URL!;
@@ -25,7 +25,8 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
       await import('@interdomestik/database/tenant-authority-context');
     const { assertRlsConnectionRoleReady } = await import('@interdomestik/database/db');
     await assertRlsConnectionRoleReady();
-    const { getStaffClaimDetail } = await import('@interdomestik/domain-claims');
+    const { getStaffClaimDetail, getStaffClaimsList } =
+      await import('@interdomestik/domain-claims');
     const { getPublicStatusHistoryCore, getStaffClaimDetailsCore } = await import('./_core');
     const { mintTestTenantAuthority } =
       await import('@interdomestik/database/testing/tenant-authority');
@@ -40,6 +41,7 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
     const memberId = `${prefix}-member`;
     const foreignMemberId = `${prefix}-foreign-member`;
     const assignedClaimId = `${prefix}-assigned`;
+    const memberDraftId = `${prefix}-draft`;
     const otherClaimId = `${prefix}-other`;
     const foreignClaimId = `${prefix}-foreign`;
     const publicHistoryId = `${prefix}-public`;
@@ -49,7 +51,7 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
     const userIds = [staffId, otherStaffId, memberId, foreignMemberId];
     const staffKs = mintTestTenantAuthority(homeTenantId, { userId: staffId, role: 'staff' });
     const staffMk = mintTestTenantAuthority(otherTenantId, { userId: staffId, role: 'staff' });
-    const claimIds = [assignedClaimId, otherClaimId, foreignClaimId];
+    const claimIds = [assignedClaimId, memberDraftId, otherClaimId, foreignClaimId];
     const historyIds = [publicHistoryId, privateHistoryId, foreignHistoryId];
 
     try {
@@ -128,6 +130,16 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
           companyName: 'Fixture',
           // Submitted work: staff scopes exclude member drafts (the column default).
           caseLifecycleState: 'submitted',
+        },
+        {
+          id: memberDraftId,
+          tenantId: homeTenantId,
+          userId: memberId,
+          staffId,
+          title: 'Member draft fixture',
+          category: 'property',
+          companyName: 'Fixture',
+          caseLifecycleState: 'draft',
         },
         {
           id: otherClaimId,
@@ -217,6 +229,16 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
       });
       expect(publicHistory.map(entry => entry.id)).toEqual([publicHistoryId]);
       expect(publicHistory[0]?.note).toBe('Public fixture note');
+
+      // A staff assignment must not reveal the member's draft in the queue or by ID.
+      const queue = await getStaffClaimsList({ authority: staffKs, limit: 10 });
+      const queueIds = queue?.map(claim => claim.id);
+      expect(queueIds).toContain(assignedClaimId);
+      expect(queueIds).not.toContain(memberDraftId);
+      expect(await getStaffClaimDetail({ claimId: memberDraftId, authority: staffKs })).toBeNull();
+      expect(
+        await getStaffClaimDetailsCore({ claimId: memberDraftId, staffId, authority: staffKs })
+      ).toEqual({ kind: 'not_found' });
 
       expect(await getStaffClaimDetail({ claimId: otherClaimId, authority: staffKs })).toBeNull();
       expect(await getStaffClaimDetail({ claimId: foreignClaimId, authority: staffKs })).toBeNull();

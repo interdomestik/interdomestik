@@ -207,6 +207,17 @@ describe('GET /api/verification/[id]', () => {
     );
   });
 
+  it('denies a valid staff session when the authority is unavailable', async () => {
+    hoisted.getSession.mockResolvedValue(session({}));
+    hoisted.authorizeSessionTenant.mockResolvedValueOnce(null);
+
+    const response = await GET(verificationRequest(), routeParams());
+
+    await expectJson(response, 401, { error: 'Unauthorized' });
+    expect(hoisted.authorizeSessionTenant).toHaveBeenCalledTimes(1);
+    expect(hoisted.getVerificationRequestDetails).not.toHaveBeenCalled();
+  });
+
   it('returns 401 when the session authority names a different tenant than the boundary', async () => {
     hoisted.getSession.mockResolvedValue(session({}));
     hoisted.authorizeSessionTenant.mockResolvedValueOnce({
