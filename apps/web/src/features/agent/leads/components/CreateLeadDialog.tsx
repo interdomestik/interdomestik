@@ -177,6 +177,9 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
               {t('notice.title')}
             </h3>
             <p>{t('notice.body')}</p>
+            <a href="mailto:privacy@interdomestik.com" className="underline">
+              privacy@interdomestik.com
+            </a>
             {kind === 'company' && <p>{t('notice.company')}</p>}
           </section>
           <div className="flex items-start gap-3">
