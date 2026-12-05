@@ -1,6 +1,20 @@
 import type { PriorPaidImportRow } from './fields';
 
-function oneEditApart(first: string, second: string): boolean {
+export type SpellingIdentity = Pick<PriorPaidImportRow, 'email' | 'firstName' | 'lastName'>;
+
+export function priorPaidSpellingBucket(row: SpellingIdentity) {
+  const separator = row.email.lastIndexOf('@');
+  const local = row.email.slice(0, separator);
+  const domain = row.email.slice(separator + 1);
+  const key = JSON.stringify([
+    row.firstName.normalize('NFC'),
+    row.lastName.normalize('NFC'),
+    domain,
+  ]);
+  return { key, local };
+}
+
+export function oneEditApart(first: string, second: string): boolean {
   if (first === second || Math.abs(first.length - second.length) > 1) return false;
   let offset = 0;
   while (offset < Math.min(first.length, second.length) && first[offset] === second[offset]) {
@@ -19,18 +33,13 @@ function oneEditApart(first: string, second: string): boolean {
 }
 
 /** Potential spelling candidates within this parsed file only; never an identity match. */
-export function priorPaidSpellingCandidateLines(rows: readonly PriorPaidImportRow[]): number[] {
+export function priorPaidSpellingCandidateLines(
+  rows: readonly (SpellingIdentity & { line: number })[]
+): number[] {
   const groups = new Map<string, { local: string; line: number }[]>();
   const lines = new Set<number>();
   for (const row of rows) {
-    const separator = row.email.lastIndexOf('@');
-    const local = row.email.slice(0, separator);
-    const domain = row.email.slice(separator + 1);
-    const key = JSON.stringify([
-      row.firstName.normalize('NFC'),
-      row.lastName.normalize('NFC'),
-      domain,
-    ]);
+    const { key, local } = priorPaidSpellingBucket(row);
     const group = groups.get(key) ?? [];
     for (const previous of group) {
       if (oneEditApart(previous.local, local)) {
