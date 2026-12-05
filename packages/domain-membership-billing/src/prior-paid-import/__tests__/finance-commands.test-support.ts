@@ -15,14 +15,14 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
     create function b2a.verify_finance(p_actor text,p_tenant text,p_token text,p_row text,p_handle text,p_key text,p_digest text)
     returns jsonb language plpgsql security definer set search_path=pg_catalog set row_security=on as $$
     declare p b2a.principals; s b2a.sources; d b2a.finance_designations; old b2a.receipts;
-      command_id text; result jsonb;
+      command_id text; result jsonb; failed_constraint text;
     begin
       if current_setting('transaction_isolation') <> 'read committed' then return '{"ok":false,"code":"isolation_required"}'; end if;
       select * into p from b2a.principals where login=session_user;
       if p.actor_id is null or p_actor is null or p_tenant is null or p_token is null
         or p_actor='' or p_tenant='' or p_token=''
         or p.actor_id is distinct from p_actor or p.tenant_id is distinct from p_tenant or p.session_token is distinct from p_token
-        or p.expires_at<=clock_timestamp() or not exists (select from public."user" u
+        or p.expires_at<=clock_timestamp() or p.role_name<>'staff' or not exists (select from public."user" u
           where u.id=p.actor_id and u.tenant_id=p.tenant_id and u.role=p.role_name) then
         return '{"ok":false,"code":"forbidden"}'; end if;
       select * into s from b2a.sources where handle=p_handle;
@@ -46,9 +46,10 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
         return '{"ok":false,"code":"proof_mismatch"}'; end if;
       select * into old from b2a.receipts where actor_id=p.actor_id and command='verify' and key=p_key;
       if old.key is not null then
-        if old.payload_digest is distinct from p_digest then return '{"ok":false,"code":"conflict"}'; end if;
+        if old.payload_digest is distinct from p_digest or p_digest is distinct from encode(sha256(convert_to(jsonb_build_array(p_actor,p_tenant,p_row,p_handle)::text,'UTF8')),'hex') then return '{"ok":false,"code":"conflict"}'; end if;
         if exists (select from b2a.finance_versions v where v.tenant_id=s.tenant_id and v.legal_entity_id=s.legal_entity_id
-          and v.list_id=s.list_id and v.import_row_id=s.import_row_id and v.revision=2) then
+          and v.list_id=s.list_id and v.import_row_id=s.import_row_id and v.revision=2)
+          or exists (select from public.membership_prior_paid_list_revisions r where r.tenant_id=s.tenant_id and r.list_id=s.list_id and r.revision=2) then
           return old.result || '{"status":"revoked"}'::jsonb;
         end if;
         return old.result;
@@ -56,6 +57,7 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
       if p_key is null or p_digest is null or p_digest <> encode(sha256(convert_to(jsonb_build_array(p_actor,p_tenant,p_row,p_handle)::text,'UTF8')),'hex') or p_key !~ '^[a-zA-Z0-9:_-]{1,128}$' then return '{"ok":false,"code":"invalid"}'; end if;
       if exists (select from b2a.finance_versions v where v.tenant_id=s.tenant_id and v.legal_entity_id=s.legal_entity_id
         and v.list_id=s.list_id and v.import_row_id=s.import_row_id) then return '{"ok":false,"code":"conflict"}'; end if;
+      if exists (select from public.membership_import_lists l where l.id=s.list_id and l.tenant_id=s.tenant_id and l.decision is not null) then return '{"ok":false,"code":"terminal"}'; end if;
       command_id=pg_catalog.gen_random_uuid()::text;
       insert into b2a.finance_versions (${subjectColumns},list_digest,finance_verification_id,revision,
         object_version,content_digest,source_handle,recorder_id,recorder_authority,verifier_id,designation_id,occurred_at)
@@ -66,7 +68,10 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
       insert into b2a.audit values (command_id,'verify',p.actor_id,s.import_row_id,'verified');
       set constraints all immediate;
       return result;
-    exception when others then return '{"ok":false,"code":"invalid"}';
+    exception when others then
+      get stacked diagnostics failed_constraint=CONSTRAINT_NAME;
+      insert into b2a.failure_census values (SQLSTATE,coalesce(failed_constraint,''),'verify');
+      return '{"ok":false,"code":"invalid"}';
     end $$;
     create function b2a.root_key(tenant text, root text) returns text language sql immutable
       set search_path=pg_catalog as $$select '["wp07:eligibility:source",'||to_json(tenant)::text||','||to_json(root)::text||']'$$;
@@ -84,12 +89,21 @@ export async function installFinanceCommands(db: postgres.Sql, owner: string) {
       revoke all on function b2a.${signature} from public`);
   }
   await db`grant select (id,tenant_id,role) on public."user" to ${db(owner)}`;
-  for (const table of ['user', 'membership_import_lists', 'membership_import_rows']) {
+  for (const table of [
+    'user',
+    'membership_import_lists',
+    'membership_import_rows',
+    'membership_prior_paid_list_revisions',
+  ]) {
     await db.unsafe(
       `create policy b2a_command_read on public.${quoteIdentifier(table)} for select to ${quoteIdentifier(owner)} using (true)`
     );
   }
-  for (const table of ['membership_import_lists', 'membership_import_rows']) {
+  for (const table of [
+    'membership_import_lists',
+    'membership_import_rows',
+    'membership_prior_paid_list_revisions',
+  ]) {
     const columns = await db<{ attname: string }[]>`select attname from pg_attribute
       where attrelid=${'public.' + table}::regclass and attnum>0 and not attisdropped`;
     await db.unsafe(`grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')})

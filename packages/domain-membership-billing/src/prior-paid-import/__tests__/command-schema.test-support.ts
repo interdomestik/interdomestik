@@ -31,41 +31,43 @@ export async function installCommandSchema(db: postgres.Sql, owner: string) {
       valid_until timestamptz not null, revoked boolean not null default false,
       check (isfinite(valid_from) and isfinite(valid_until) and valid_from < valid_until));
     create table b2a.sources (${subjectDefinition}, handle text primary key,
-      object_version text not null, content_digest text not null, recorder_id text not null,
-      recorder_authority text not null, recorded_at timestamptz not null,
+      object_version text not null check (object_version<>''), content_digest text not null check (content_digest ~ '^[a-f0-9]{64}$'), recorder_id text not null check (recorder_id<>''),
+      recorder_authority text not null check (recorder_authority<>''), recorded_at timestamptz not null check (isfinite(recorded_at)),
       target_kind text not null, target_id text not null,
-      state text not null default 'available', ${rootFk}, ${rowFk});
+      state text not null default 'available' check (state in ('available','inaccessible','replaced','revoked')), ${rootFk}, ${rowFk});
     create table b2a.finance_versions (${subjectDefinition},
       finance_verification_id text not null, revision integer not null, predecessor integer,
       object_version text not null, content_digest text not null, source_handle text not null references b2a.sources(handle),
       recorder_id text not null, recorder_authority text not null, verifier_id text not null,
       designation_id text not null references b2a.finance_designations(id), occurred_at timestamptz not null,
-      reason text, primary key (tenant_id,legal_entity_id,list_id,import_row_id,revision),
+      revoker_id text, revoker_designation_id text references b2a.finance_designations(id), reason text, primary key (tenant_id,legal_entity_id,list_id,import_row_id,revision),
       unique (${fullSubject},finance_verification_id,revision,source_handle,object_version,content_digest,recorder_id,recorder_authority),
       unique (${fullSubject},finance_verification_id,revision),
       ${rootFk}, ${rowFk},
       foreign key (${fullSubject},finance_verification_id,predecessor,source_handle,object_version,content_digest,recorder_id,recorder_authority)
         references b2a.finance_versions (${fullSubject},finance_verification_id,revision,source_handle,object_version,content_digest,recorder_id,recorder_authority),
       check (isfinite(occurred_at)),
-      check ((revision=1 and predecessor is null and reason is null) or
-        (revision=2 and predecessor is not null and predecessor=1 and reason='proof_withdrawn')));
+      check ((revision=1 and predecessor is null and reason is null and revoker_id is null and revoker_designation_id is null) or
+        (revision=2 and predecessor is not null and predecessor=1 and reason='proof_withdrawn' and revoker_id is not null and revoker_designation_id is not null)));
     create table b2a.row_versions (${subjectDefinition}, finance_verification_id text not null,
       finance_revision integer not null check (finance_revision=1), list_revision integer not null check (list_revision=1),
       row_revision integer not null, predecessor integer, occurred_at timestamptz not null, reason text,
+      agreement_version_id text not null default 'individual' check ((origin='prior_paid_individual' and agreement_version_id='individual') or (origin='prior_paid_company' and agreement_version_id<>'' and agreement_version_id<>'individual')),
       primary key (tenant_id,legal_entity_id,list_id,import_row_id,row_revision),
-      unique (${fullSubject},finance_verification_id,finance_revision,list_revision,row_revision),
+      unique (${fullSubject},finance_verification_id,finance_revision,list_revision,agreement_version_id,row_revision),
       ${rootFk}, ${rowFk},
       foreign key (${fullSubject},finance_verification_id,finance_revision)
         references b2a.finance_versions (${fullSubject},finance_verification_id,revision),
       foreign key (tenant_id,legal_entity_id,list_id,origin,list_digest,list_revision)
         references public.membership_prior_paid_list_revisions(tenant_id,legal_entity_id,list_id,origin,digest,revision),
-      foreign key (${fullSubject},finance_verification_id,finance_revision,list_revision,predecessor)
-        references b2a.row_versions (${fullSubject},finance_verification_id,finance_revision,list_revision,row_revision),
+      foreign key (${fullSubject},finance_verification_id,finance_revision,list_revision,agreement_version_id,predecessor)
+        references b2a.row_versions (${fullSubject},finance_verification_id,finance_revision,list_revision,agreement_version_id,row_revision),
       check (isfinite(occurred_at)),
       check ((row_revision=1 and predecessor is null and reason is null) or
         (row_revision=2 and predecessor is not null and predecessor=1 and reason in ('proof_withdrawn','member_binding_invalid'))));
     create table b2a.receipts (actor_id text not null, command text not null, key text not null,
       payload_digest text not null, result jsonb not null, primary key (actor_id,command,key));
+    create table b2a.failure_census (sqlstate text not null, constraint_name text not null, command text not null);
     create table b2a.audit (command_id text primary key, command text not null,
       actor_id text not null, target_id text not null, outcome text not null);
   `);
@@ -77,6 +79,7 @@ export async function installCommandSchema(db: postgres.Sql, owner: string) {
     'row_versions',
     'receipts',
     'audit',
+    'failure_census',
   ];
   for (const table of tables) {
     await db.unsafe(`alter table b2a.${table} enable row level security;
@@ -92,7 +95,7 @@ export async function installCommandSchema(db: postgres.Sql, owner: string) {
       `grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')}) on b2a.${table} to ${quoteIdentifier(owner)}`
     );
   }
-  for (const table of ['finance_versions', 'row_versions', 'receipts', 'audit']) {
+  for (const table of ['finance_versions', 'row_versions', 'receipts', 'audit', 'failure_census']) {
     const columns = await db<{ attname: string }[]>`select attname from pg_attribute where
       attrelid = ${'b2a.' + table}::regclass and attnum>0 and not attisdropped order by attnum`;
     await db.unsafe(`grant select (${columns.map(row => quoteIdentifier(row.attname)).join(',')}),
