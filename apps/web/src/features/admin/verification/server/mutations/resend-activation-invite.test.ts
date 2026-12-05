@@ -9,14 +9,17 @@ const hoisted = vi.hoisted(() => ({
   lockModes: [] as string[],
   audits: [] as Array<Record<string, unknown>>,
   sendMemberActivationInvite: vi.fn(),
+  enterTransaction: vi.fn(),
 }));
 
 vi.mock('@/lib/member-activation-invite', () => ({
   sendMemberActivationInvite: hoisted.sendMemberActivationInvite,
 }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: async (_authority: unknown, callback: (tx: unknown) => unknown) =>
-    callback(createTx()),
+  withTenantAuthority: async (_authority: unknown, callback: (tx: unknown) => unknown) => {
+    hoisted.enterTransaction();
+    return callback(createTx());
+  },
 }));
 
 import type { ProtectedActionContext } from '@/lib/safe-action';
@@ -156,6 +159,7 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
       success: false,
       error: 'not_found',
     });
+    expect(hoisted.enterTransaction).not.toHaveBeenCalled();
     expect(hoisted.predicates).toEqual([]);
     expect(hoisted.reads).toHaveLength(3);
     expect(hoisted.audits).toEqual([]);
