@@ -35,12 +35,14 @@ async function previewBrowser(candidate, env) {
     });
     const page = await context.newPage();
     const health = await page.goto(origin + HEALTH);
-    if (health?.status() !== 200 || page.url() !== origin + HEALTH) throw new Error();
+    if (health?.status() !== 200 || page.url() !== origin + HEALTH)
+      throw new Error('staging-preview-browser-health-response-refused');
     const healthData = await health.json();
     if (healthData?.status !== 'healthy' || healthData.build?.commitSha !== env.GITHUB_SHA)
-      throw new Error();
+      throw new Error('staging-preview-browser-health-identity-refused');
     const attestation = await page.goto(origin + ATTESTATION);
-    if (attestation?.status() !== 200 || page.url() !== origin + ATTESTATION) throw new Error();
+    if (attestation?.status() !== 200 || page.url() !== origin + ATTESTATION)
+      throw new Error('staging-preview-browser-attestation-response-refused');
     assertPreviewAttestation(await attestation.json(), env);
     console.log(
       JSON.stringify({

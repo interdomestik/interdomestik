@@ -19,7 +19,7 @@ prepare_preview() {
   export -n VERCEL_AUTOMATION_BYPASS_SECRET
   VERCEL_AUTOMATION_BYPASS_SECRET="${VERCEL_AUTOMATION_BYPASS_SECRET}" \
     node "${preview_guard}" preflight-pull >> "${GITHUB_OUTPUT}"
-  npx --yes vercel@latest pull --yes --environment=preview
+  npm exec --yes --ignore-scripts --package=vercel@68.6.0 -- vercel pull --yes --environment=preview
   INTERDOMESTIK_DEPLOY_ENV=staging INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP=true \
     node scripts/ci/run-with-vercel-env-file.mjs preview
 

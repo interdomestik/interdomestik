@@ -41,9 +41,10 @@ function providerReader(env, request) {
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
       });
-      if (response.status !== 200) throw new Error();
+      if (response.status !== 200) throw new Error('staging-preview-provider-status-refused');
       const document = await response.json();
-      if (!document || typeof document !== 'object' || Array.isArray(document)) throw new Error();
+      if (!document || typeof document !== 'object' || Array.isArray(document))
+        throw new Error('staging-preview-provider-document-refused');
       return document;
     } catch {
       throw new Error('staging-preview-provider-read-refused');

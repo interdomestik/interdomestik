@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import yaml from 'js-yaml';
@@ -216,8 +218,18 @@ test('ordinary staging build refuses the dedicated project before loading provid
   assert.equal(run.stderr.trim(), 'staging-preview-ordinary-cd-refused');
 });
 
-test('executing the preview owner script reaches only the preview target and verifies identity before using the bypass', () => {
+test('preview pull uses an exact CLI package version and skips npm lifecycle scripts', () => {
   const script = readRepo('scripts/ci/run-vercel-staging-preview.sh');
+  assert.match(
+    script,
+    /npm exec --yes --ignore-scripts --package=vercel@[0-9]+\.[0-9]+\.[0-9]+ -- vercel pull --yes --environment=preview/u
+  );
+});
+
+test('executing the preview owner script reaches only the preview target and verifies identity before using the bypass', t => {
+  const fixture = mkdtempSync(join(tmpdir(), 'staging-preview-deploy-test-'));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const mockPath = join(fixture, 'mock-node.sh');
   const mock = `node() {
     printf '%s\\n' "$*" >&2
     case "$*" in
@@ -229,8 +241,10 @@ test('executing the preview owner script reaches only the preview target and ver
     esac
   }
   `;
+  writeFileSync(mockPath, mock, { mode: 0o600 });
   const env = {
     PATH: process.env.PATH,
+    BASH_ENV: mockPath,
     GITHUB_OUTPUT: '/dev/null',
     CD_CALLER_WORKFLOW_REF: 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main',
     ENABLE_VERCEL_DEPLOYMENTS: '1',
@@ -241,7 +255,8 @@ test('executing the preview owner script reaches only the preview target and ver
     VERCEL_AUTOMATION_BYPASS_SECRET: BYPASS,
   };
   const execute = values =>
-    spawnSync('bash', ['-c', mock + script, 'preview-owner', 'deploy'], {
+    spawnSync('bash', ['scripts/ci/run-vercel-staging-preview.sh', 'deploy'], {
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
       encoding: 'utf8',
       env: values,
     });

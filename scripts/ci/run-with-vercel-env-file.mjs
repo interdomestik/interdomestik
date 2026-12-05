@@ -112,9 +112,7 @@ function hasValue(value) {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-function main(target, maybeProdArg) {
-  const isStagingBootstrap = process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true';
-
+function validateMode(target, maybeProdArg, isStagingBootstrap) {
   if (process.env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID && !isStagingBootstrap) {
     console.error('staging-preview-ordinary-cd-refused');
     process.exit(1);
@@ -129,11 +127,11 @@ function main(target, maybeProdArg) {
     console.error('Only production builds may pass --prod.');
     process.exit(2);
   }
+}
 
-  let envPath;
-  let parsed;
+function loadPulledEnvironment(target) {
   try {
-    ({ envPath, parsed } = readPulledEnvFile(target));
+    return readPulledEnvFile(target);
   } catch (error) {
     if (error?.code === 'ENOENT') {
       console.error(`Missing Vercel environment file for ${target}.`);
@@ -141,30 +139,31 @@ function main(target, maybeProdArg) {
     }
     throw error;
   }
+}
 
-  let loadedCount = 0;
-
-  if (isStagingBootstrap) {
-    try {
-      const project = JSON.parse(readFileSync('.vercel/project.json', 'utf8'));
-      if (
-        target !== 'preview' ||
-        project.projectId !== PREVIEW_PROJECT_ID ||
-        project.orgId !== process.env.VERCEL_ORG_ID
-      ) {
-        throw new Error('unexpected preview project');
-      }
-      assertPulledPreviewBackend(process.env, parsed);
-      for (const key of BACKEND_KEYS) {
-        if (hasValue(process.env[key]) && process.env[key] !== parsed[key])
-          throw new Error('unexpected inherited backend');
-      }
-    } catch {
-      console.error('staging-preview-pulled-backend-refused');
-      process.exit(1);
+function verifyBootstrapBindings(target, parsed) {
+  try {
+    const project = JSON.parse(readFileSync('.vercel/project.json', 'utf8'));
+    if (
+      target !== 'preview' ||
+      project.projectId !== PREVIEW_PROJECT_ID ||
+      project.orgId !== process.env.VERCEL_ORG_ID
+    ) {
+      throw new Error('unexpected preview project');
     }
+    assertPulledPreviewBackend(process.env, parsed);
+    for (const key of BACKEND_KEYS) {
+      if (hasValue(process.env[key]) && process.env[key] !== parsed[key])
+        throw new Error('unexpected inherited backend');
+    }
+  } catch {
+    console.error('staging-preview-pulled-backend-refused');
+    process.exit(1);
   }
+}
 
+function loadBuildBindings(parsed) {
+  let loadedCount = 0;
   for (const [key, value] of Object.entries(parsed)) {
     if (!hasValue(process.env[key])) {
       process.env[key] = value;
@@ -180,7 +179,15 @@ function main(target, maybeProdArg) {
     console.error(`Missing required Vercel build env keys: ${missingRequired.join(', ')}`);
     process.exit(1);
   }
+  return loadedCount;
+}
 
+function main(target, maybeProdArg) {
+  const isStagingBootstrap = process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true';
+  validateMode(target, maybeProdArg, isStagingBootstrap);
+  const { envPath, parsed } = loadPulledEnvironment(target);
+  if (isStagingBootstrap) verifyBootstrapBindings(target, parsed);
+  const loadedCount = loadBuildBindings(parsed);
   console.log(`Loaded ${loadedCount} Vercel env keys from ${envPath}.`);
 
   const buildArgs = ['--yes', 'vercel@latest', 'build'];
