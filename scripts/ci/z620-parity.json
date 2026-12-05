@@ -9,7 +9,8 @@
     ".github/workflows/sonar-main-gate.yml": "1f041528aeba76428e7d47877387fd42e3aab32928507ca51ebeec06dcfe8b60",
     ".github/workflows/pilot-gate.yml": "1e7afec3cf2265ecec0487373201a1123c4fc999d1429df4f89cb324922e9637",
     ".github/workflows/release-candidate.yml": "56c233b25da64465daf39348f8b7edb74ead8c902615248a96fce6b015e9fe3c",
-    ".github/workflows/cd.yml": "23c1d0aae230facbf35a2e4c3275dc38d8ec60bddbce9a2d5574c9adf360ba7c"
+    ".github/workflows/cd.yml": "6747127f459aaf7bb648b008a2c801da4c440c0c7087a6576a39f2bf2c3a6d35",
+    ".github/workflows/cd-staging-preview.yml": "c81939b1f5aad5c681952cba7c4273812ab2cc3822aa61f9d021db86d2859605"
   },
   "workflows": {
     ".github/workflows/staging-runtime-attestation-enrol.yml": {
@@ -57,12 +58,16 @@
       "scope": ["policy", "pnpm test:ci:contracts"],
       "build-staging": ["release-only", "GitHub protected CD"],
       "deploy-staging": ["release-only", "GitHub protected CD"],
+      "bootstrap-staging-preview": ["release-only", "Manual GitHub protected staging Preview"],
       "e2e-staging": ["release-only", "GitHub protected CD"],
       "rollback-staging-alias": ["release-only", "GitHub protected CD"],
       "production-evidence": ["release-only", "GitHub protected CD"],
       "build-production": ["release-only", "GitHub protected CD"],
       "deploy-production": ["release-only", "GitHub protected CD"],
       "verify-production": ["release-only", "GitHub protected CD"]
+    },
+    ".github/workflows/cd-staging-preview.yml": {
+      "protected-preview": ["release-only", "Manual GitHub protected staging Preview"]
     }
   },
   "knownFailures": [

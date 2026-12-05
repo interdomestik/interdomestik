@@ -200,24 +200,19 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
   assert.equal(vercelStagingDeployStep.uses, './.github/actions/trigger-digest-verified-deploy');
   assert.equal(vercelStagingDeployStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, undefined);
   assert.match(vercelStagingDeployStep.with['vercel-automation-bypass-secret'], /secrets\.VERCEL/u);
-  const stagingHealthIndex = findStepIndex(deployStagingJob.steps, 'Wait for Staging Health');
-  const stagingProvenanceIndex = findStepIndex(deployStagingJob.steps, 'Verify Staging Build Provenance');
-  const stagingAliasProvenanceIndex = findStepIndex(deployStagingJob.steps, 'Verify Staging Canonical Alias Provenance');
+  const stagingHealthIndex = findStepIndex(deployStagingJob.steps, 'Verify Staging Health and Provenance');
   assert.ok(stagingHealthIndex > findStepIndex(deployStagingJob.steps, 'Deploy Staging to Vercel'));
-  assert.ok(stagingProvenanceIndex > stagingHealthIndex);
-  assert.ok(stagingAliasProvenanceIndex > stagingProvenanceIndex);
   const stagingHealthStep = deployStagingJob.steps[stagingHealthIndex];
   assert.equal(stagingHealthStep.env.BASE_URL, '${{ steps.vercel.outputs.base_url }}');
+  assert.equal(stagingHealthStep.env.GATE_BASE_URL, '${{ steps.vercel.outputs.gate_base_url }}');
   assert.match(stagingHealthStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, /secrets\.VERCEL/u);
-  assert.match(stagingHealthStep.run, /wait-for-vercel-health\.mjs/u);
-  const stagingProvenanceStep = deployStagingJob.steps[stagingProvenanceIndex];
-  assert.equal(stagingProvenanceStep.env.BASE_URL, '${{ steps.vercel.outputs.base_url }}');
-  assert.match(stagingProvenanceStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, /secrets\.VERCEL/u);
-  assert.match(stagingProvenanceStep.run, /fetch-vercel-health\.mjs[\s\S]*EXPECTED_COMMIT_SHA/u);
-  const stagingAliasProvenanceStep = deployStagingJob.steps[stagingAliasProvenanceIndex];
-  assert.equal(stagingAliasProvenanceStep.env.BASE_URL, '${{ steps.vercel.outputs.gate_base_url }}');
-  assert.match(stagingAliasProvenanceStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, /secrets\.VERCEL/u);
-  assert.match(stagingAliasProvenanceStep.run, /wait-for-vercel-health\.mjs[\s\S]*EXPECTED_COMMIT_SHA/u);
+  assert.equal(stagingHealthStep.run, 'bash scripts/ci/verify-cd-staging-health.sh');
+  const healthSource = fs.readFileSync(path.join(rootDir, 'scripts/ci/verify-cd-staging-health.sh'), 'utf8');
+  assert.deepEqual(healthSource.split('\n').filter(line => line.startsWith('node ')), [
+    'node scripts/ci/wait-for-vercel-health.mjs "${BASE_URL}/api/health"',
+    'node scripts/ci/fetch-vercel-health.mjs "${BASE_URL}/api/health" "${EXPECTED_COMMIT_SHA}"',
+    'node scripts/ci/wait-for-vercel-health.mjs "${GATE_BASE_URL}/api/health" "${EXPECTED_COMMIT_SHA}"',
+  ]);
   assert.deepEqual(normalizeNeeds(e2eStagingJob.needs), ['scope', 'deploy-staging']);
   assert.deepEqual(e2eStagingJob.environment, { name: 'staging', deployment: false });
   assert.equal(e2eStagingJob.env.BASE_URL, '${{ needs.deploy-staging.outputs.gate_base_url }}');
@@ -266,21 +261,10 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
     step => step?.uses === './.github/actions/setup'
   );
   assert.equal(productionSetupStep.with['install-playwright'], 'true');
-  const productionHealthIndex = findStepIndex(verifyProductionJob.steps, 'Health Check');
-  const productionProvenanceIndex = findStepIndex(verifyProductionJob.steps, 'Verify Production Build Provenance');
-  const productionGateIndex = findStepIndex(verifyProductionJob.steps, 'Run Production Release Gate');
-  assert.ok(productionHealthIndex >= 0);
-  assert.ok(productionProvenanceIndex > productionHealthIndex);
-  assert.ok(productionGateIndex > productionProvenanceIndex);
-  const productionHealthStep = verifyProductionJob.steps[productionHealthIndex];
-  assert.match(productionHealthStep.run, /wait-for-vercel-health\.mjs/u);
-  const productionProvenanceStep = verifyProductionJob.steps[productionProvenanceIndex];
-  assert.match(productionProvenanceStep.run, /fetch-vercel-health\.mjs/u);
-  assert.match(productionProvenanceStep.run, /EXPECTED_COMMIT_SHA/);
-  const productionGateStep = verifyProductionJob.steps[productionGateIndex];
-  assert.match(productionGateStep.run, /release:gate:raw/);
-  assert.match(productionGateStep.run, /--envName production/);
-  assert.match(productionGateStep.run, /--suite all/);
+  const productionCheck = findStep(verifyProductionJob.steps, 'Verify Production Health, Provenance, and Release Gate');
+  assert.equal(productionCheck.run, 'bash scripts/ci/verify-cd-production-release.sh');
+  const productionSource = fs.readFileSync(path.join(rootDir, 'scripts/ci/verify-cd-production-release.sh'), 'utf8');
+  assert.match(productionSource, /wait-for-vercel-health\.mjs[^\n]*BASE_URL[\s\S]*fetch-vercel-health\.mjs[^\n]*BASE_URL[^\n]*EXPECTED_COMMIT_SHA[\s\S]*release:gate:raw --envName production --suite all[^\n]*BASE_URL/u);
   const productionArtifactsStep = findStep(
     verifyProductionJob.steps,
     'Upload production verification artifacts'
