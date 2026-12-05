@@ -1,4 +1,5 @@
 import './draft-attachment-intent.mocks';
+import assert from 'node:assert/strict';
 import { beforeEach, expect, it } from 'vitest';
 
 import {
@@ -14,6 +15,7 @@ beforeEach(resetDraftAttachmentFixture);
 
 it('refuses a same-tenant staff update to another member’s draft before storage access', async () => {
   actAsOwnerWithRole('staff');
+  assert.ok(db.claim, 'Expected the seeded draft claim');
   db.claim.userId = OTHER_MEMBER;
 
   await expect(update([initialFile()])).resolves.toEqual({
