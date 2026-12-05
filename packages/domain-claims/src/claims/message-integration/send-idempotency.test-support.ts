@@ -7,7 +7,7 @@ import {
   ids,
   registerMessageRlsFixture,
   session,
-} from './tenant-context.integration-fixture';
+} from './tenant-context.test-support';
 
 export const OVERLAPPED = 'Synthetic overlapped reply';
 // Loaded after the fixture installs the restricted client: a top-level import would bind the

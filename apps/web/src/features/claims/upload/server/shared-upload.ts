@@ -1,4 +1,4 @@
-import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import type { ProtectedActionContext } from '@/lib/safe-action';
 import { isClaimUploadPaused } from './claim-upload-cutover';
 import { requestClaimUploadSignature } from './claim-upload-signature';
 export {
@@ -52,7 +52,7 @@ export function sanitizeClaimUploadExtension(fileName: string): string {
 
 export async function createSignedUploadUrl(params: {
   actorId: string;
-  authority: TenantAuthority;
+  authority: ProtectedActionContext['authority'];
   bucket: string;
   claimId: string;
   fileName: string;

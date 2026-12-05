@@ -10,7 +10,7 @@ import {
   ids,
   otherTenantId,
   registerMessageRlsFixture,
-} from './tenant-context.integration-fixture';
+} from './tenant-context.test-support';
 
 const suite = process.env.MESSAGE_RLS_INTEGRATION === '1' ? describe : describe.skip;
 
