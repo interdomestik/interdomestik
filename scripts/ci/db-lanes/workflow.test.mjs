@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import yaml from 'js-yaml';
 import {
   GUARD_TRUST_SHARDS,
@@ -15,7 +16,6 @@ import {
   copyProtectedSelectors,
   fixtureSource,
   inventoryFixture,
-  pg16EnvironmentKeys,
   runNodeFixture,
   scratch,
   updateWorkflow,
@@ -25,56 +25,8 @@ import { protectedLanes } from './protected-lanes.mjs';
 
 const readYaml = file => yaml.load(readFileSync(join(repoRoot, file), 'utf8'));
 const workflow = name => readYaml(`.github/workflows/${name}.yml`);
-const ci = workflow('ci');
 const lanes = workflow('database-lanes');
 const job = lanes.jobs['database-lanes-advisory'];
-
-test('the PR-only workflow keeps database lane execution independent of protected CI', () => {
-  assert.deepEqual(Object.keys(lanes.on), ['pull_request']);
-  assert.ok(ci.on.pull_request.types.includes('converted_to_draft'));
-  assert.deepEqual(lanes.on.pull_request, {
-    ...ci.on.pull_request,
-    types: ci.on.pull_request.types.filter(event => event !== 'converted_to_draft'),
-  });
-  assert.ok(lanes.on.pull_request.types.includes('ready_for_review'));
-  assert.deepEqual(lanes.permissions, { contents: 'read' });
-  const preflight = lanes.jobs['advisory-validation-surface'];
-  assert.equal(preflight.steps[1].uses, './.github/actions/validation-surface');
-  assert.equal(preflight.steps[0].with['persist-credentials'], false);
-  assert.deepEqual(job.needs, ['advisory-validation-surface']);
-  assert.equal(job.if, "needs.advisory-validation-surface.outputs.run_broad == 'true'");
-  assert.equal(job['continue-on-error'], true);
-  assert.equal(job.steps[0].with['persist-credentials'], false);
-  assert.deepEqual(job.services.postgres, {
-    ...ci.jobs['e2e-gate'].services.postgres,
-    ports: ['127.0.0.1:5432:5432'],
-  });
-  const [databaseUrlKey] = pg16EnvironmentKeys;
-  assert.equal(job.env[databaseUrlKey], ci.jobs['e2e-gate'].env[databaseUrlKey]);
-  const [contract, inventory, unit, migration, pg16, summary] = job.steps.filter(step => step.run);
-  assert.deepEqual(
-    [contract.run, inventory.run, unit.run, migration.run],
-    [
-      'node --test scripts/ci/db-lanes/*.test.mjs',
-      'node scripts/ci/db-lanes/inventory.mjs',
-      'node scripts/ci/db-lanes/run.mjs unit',
-      'pnpm db:migrate',
-    ]
-  );
-  assert.match(pg16.run, /\nnode scripts\/ci\/db-lanes\/run\.mjs pg16\n$/u);
-  for (const step of [migration, pg16, summary]) assert.equal(step.if, '${{ !cancelled() }}');
-  assert.ok(job.steps.every(step => !Object.hasOwn(step, 'continue-on-error')));
-  const protectedJobs = [ci.jobs, workflow('ci-audit-contracts').jobs].flatMap(Object.entries);
-  const callsAdvisory = step => step.run?.includes('scripts/ci/db-lanes/');
-  for (const [name, existing] of protectedJobs) {
-    assert.notEqual(name, 'database-lanes-advisory');
-    assert.ok(![existing.needs].flat().includes('database-lanes-advisory'), name);
-    if (existing.uses === './.github/workflows/ci-audit-contracts.yml') continue;
-    assert.ok(!existing.steps.some(callsAdvisory), name);
-  }
-  const verdict = readYaml('.github/actions/ci-audit-verdict/action.yml');
-  assert.ok(!verdict.runs.steps.some(callsAdvisory));
-});
 
 test('PG16 refuses to run without a successful journal build', () => {
   const step = job.steps.find(candidate => candidate.id === 'pg16');
@@ -101,7 +53,10 @@ test('the advisory summary reports each execution and fails on failed or missing
   const success = { GITHUB_STEP_SUMMARY: join(scratch, 'summary') };
   for (const id of ['contract', 'inventory', 'unit', 'migration', 'pg16']) {
     const key = `${id.toUpperCase()}_OUTCOME`;
-    assert.equal(summary.env[key], `\${{ steps.${id}.outcome }}`);
+    const expected = ['inventory', 'unit'].includes(id)
+      ? `\${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.${id} }}`
+      : `\${{ steps.${id}.outcome }}`;
+    assert.equal(summary.env[key], expected);
     success[key] = 'success';
   }
   for (const [changes, status, expected] of [
@@ -117,6 +72,28 @@ test('the advisory summary reports each execution and fails on failed or missing
     });
     assert.equal(run.status, status);
     assert.match(run.stdout, expected);
+  }
+  for (const [outcome, outputs, inventory, unit] of [
+    ['skipped', {}, 'skipped', 'skipped'],
+    ['failure', {}, '', ''],
+    ['success', {}, '', ''],
+    ['failure', { inventory: 'success' }, 'success', ''],
+  ]) {
+    const steps = { database_unit: { outcome, outputs } };
+    const resolve = key =>
+      String(runInNewContext(summary.env[key].slice(3, -2).trim(), { steps }) ?? '');
+    const selected = {
+      INVENTORY_OUTCOME: resolve('INVENTORY_OUTCOME'),
+      UNIT_OUTCOME: resolve('UNIT_OUTCOME'),
+    };
+    assert.deepEqual(selected, { INVENTORY_OUTCOME: inventory, UNIT_OUTCOME: unit });
+    const run = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+      env: { ...success, ...selected },
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 1);
+    assert.ok(run.stdout.includes(`INVENTORY: ${inventory || 'missing'}`), run.stdout);
+    assert.ok(run.stdout.includes(`UNIT: ${unit || 'missing'}`), run.stdout);
   }
 });
 

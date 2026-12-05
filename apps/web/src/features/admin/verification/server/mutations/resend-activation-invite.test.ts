@@ -1,8 +1,12 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   reads: [] as unknown[][],
+  predicates: [] as SQL[],
+  lockModes: [] as string[],
   audits: [] as Array<Record<string, unknown>>,
   sendMemberActivationInvite: vi.fn(),
 }));
@@ -22,8 +26,18 @@ import { resendActivationInviteCore } from './resend-activation-invite';
 // Each read ends in `for` (the attempt lock) or `limit`; both answer the next queued rows.
 function createTx() {
   const next = async () => hoisted.reads.shift() ?? [];
-  const chain: Record<string, unknown> = { for: next, limit: next };
-  for (const step of ['from', 'innerJoin', 'where']) chain[step] = () => chain;
+  const chain: Record<string, unknown> = {
+    for: (mode: string) => {
+      hoisted.lockModes.push(mode);
+      return next();
+    },
+    limit: next,
+  };
+  for (const step of ['from', 'innerJoin']) chain[step] = () => chain;
+  chain.where = (predicate: SQL) => {
+    hoisted.predicates.push(predicate);
+    return chain;
+  };
   return {
     select: () => chain,
     insert: () => ({
@@ -58,6 +72,8 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.audits.length = 0;
+    hoisted.predicates.length = 0;
+    hoisted.lockModes.length = 0;
     hoisted.sendMemberActivationInvite.mockResolvedValue({ sent: true });
   });
 
@@ -117,6 +133,37 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
       error: 'not_found',
     });
     expect(hoisted.reads).toHaveLength(3);
+    expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
+  });
+
+  it.each(['agent', 'member'])('refuses a %s without reading, auditing or sending', async role => {
+    queue([{ id: 'att-1' }], [unverified], []);
+
+    await expect(resendActivationInviteCore(ctxFor(role, 'branch-1'), input)).resolves.toEqual({
+      success: false,
+      error: 'not_found',
+    });
+    expect(hoisted.reads).toHaveLength(3);
+    expect(hoisted.predicates).toEqual([]);
+    expect(hoisted.audits).toEqual([]);
+    expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
+  });
+
+  it('binds the attempt lock to the session tenant and sends nothing for a foreign attempt', async () => {
+    queue([]);
+    const foreignAttempt = { attemptId: 'attempt-for-another-tenant' };
+
+    await expect(
+      resendActivationInviteCore(ctxFor('tenant_admin'), foreignAttempt)
+    ).resolves.toEqual({ success: false, error: 'not_found' });
+    expect(hoisted.predicates).toHaveLength(1);
+    const { sql, params } = new PgDialect().sqlToQuery(hoisted.predicates[0]);
+    expect(sql).toBe(
+      '("lead_payment_attempts"."id" = $1 and "lead_payment_attempts"."tenant_id" = $2)'
+    );
+    expect(hoisted.lockModes).toEqual(['update']);
+    expect(params).toEqual([foreignAttempt.attemptId, 'tenant-1']);
+    expect(hoisted.audits).toEqual([]);
     expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
   });
 

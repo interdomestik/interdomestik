@@ -1,0 +1,93 @@
+name: CD Staging Preview Bootstrap
+on:
+  workflow_call:
+    inputs:
+      commit_sha: { type: string, required: true }
+      attested_image_digest: { type: string, required: true }
+    secrets:
+      VERCEL_TOKEN: { required: true }
+      STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET: { required: true }
+      SUPABASE_PRODUCTION_PROJECT_REF: { required: false }
+
+jobs:
+  protected-preview:
+    if: >-
+      github.repository == 'interdomestik/interdomestik' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.workflow_ref == 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main' &&
+      github.event.inputs.target == 'staging-preview-bootstrap' &&
+      github.event.inputs.staging_preview_sha == github.sha && inputs.commit_sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: { name: staging }
+    permissions: { contents: read, id-token: write, attestations: write }
+    env:
+      CD_CALLER_WORKFLOW_REF: ${{ github.workflow_ref }}
+      ENABLE_VERCEL_DEPLOYMENTS: '1'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/setup
+        with:
+          install-playwright: 'true'
+      - name: Prepare attested staging Preview
+        id: prepare
+        shell: bash
+        env:
+          CD_TARGET: ${{ github.event.inputs.target }}
+          CD_STAGING_PREVIEW_SHA: ${{ github.event.inputs.staging_preview_sha }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          ATTESTED_IMAGE_DIGEST: ${{ inputs.attested_image_digest }}
+          STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: ${{ vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF }}
+          SUPABASE_PRODUCTION_PROJECT_REF: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
+        run: bash scripts/ci/run-vercel-staging-preview.sh prepare
+      - name: Attest Vercel output artifact
+        uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4
+        with:
+          subject-name: vercel-output/staging
+          subject-digest: ${{ steps.prepare.outputs.vercel_output_digest }}
+      - name: Deploy the isolated staging Preview
+        id: preview
+        shell: bash
+        env:
+          CD_TARGET: ${{ github.event.inputs.target }}
+          CD_STAGING_PREVIEW_SHA: ${{ github.event.inputs.staging_preview_sha }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          ATTESTED_IMAGE_DIGEST: ${{ inputs.attested_image_digest }}
+          INTERDOMESTIK_VERCEL_IPV4_ONLY: '1'
+          NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs'
+          PREVIEW_BACKEND_REVISION: ${{ steps.prepare.outputs.backend_revision }}
+          VERCEL_OUTPUT_DIGEST: ${{ steps.prepare.outputs.vercel_output_digest }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
+        run: bash scripts/ci/run-vercel-staging-preview.sh deploy
+      - name: Verify isolated health and protected browser smoke
+        shell: bash
+        env:
+          PREVIEW_HOST: ${{ steps.preview.outputs.hostname }}
+          ATTESTED_IMAGE_DIGEST: ${{ inputs.attested_image_digest }}
+          VERCEL_OUTPUT_DIGEST: ${{ steps.prepare.outputs.vercel_output_digest }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: bash scripts/ci/run-vercel-staging-preview.sh evidence
+      - name: Upload isolated Preview evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-preview-bootstrap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/staging-preview-bootstrap/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Clean Vercel environment cache
+        if: ${{ always() }}
+        shell: bash
+        run: bash scripts/ci/run-vercel-staging-preview.sh cleanup

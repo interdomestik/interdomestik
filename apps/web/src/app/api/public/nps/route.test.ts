@@ -91,10 +91,10 @@ describe('POST /api/public/nps', () => {
     expect(m.txUpdate).not.toHaveBeenCalled(); expect(m.txInsert).not.toHaveBeenCalled();
   });
 
-  it('returns 404 without any tenant context, update or insert when the token resolves to no tenant', async () => {
+  it.each([{}, { tenantId: 'tenant-2', userId: 'user-2', role: 'admin' }])('returns 404 without any tenant context, update or insert when the token resolves to no tenant: %j', async extra => {
     m.resolveNpsSurveyTokenTenant.mockResolvedValue(null);
     m.select.limit.mockReturnValue([tokenRow()]);
-    const response = await post({ token: 'unknown-token-12345', score: 7 });
+    const response = await post({ token: 'unknown-token-12345', score: 7, ...extra });
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: 'Invalid token' });
     expect(m.resolveNpsSurveyTokenTenant).toHaveBeenCalledWith('unknown-token-12345');

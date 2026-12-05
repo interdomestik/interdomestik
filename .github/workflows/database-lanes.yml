@@ -3,13 +3,31 @@ on:
   pull_request:
     branches: ['**']
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'packages/database/**'
+      - 'apps/web/src/**'
+      - 'apps/web/vitest.config.ts'
+      - 'packages/domain-*/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'drizzle/**'
+      - '**/drizzle/**'
+      - '**/*.rls.test.*'
+      - 'scripts/ci/db-lanes/**'
+      - '.github/workflows/database-lanes.yml'
+      - '.github/workflows/ci.yml'
+      - 'scripts/run-staff-detail-rls.mjs'
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
 concurrency:
-  group: database-lanes-${{ github.ref }}
+  group: database-lanes-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 permissions: { contents: read }
 
 jobs:
   advisory-validation-surface:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions: { actions: read, contents: read, pull-requests: read }
     outputs:
@@ -24,7 +42,12 @@ jobs:
 
   database-lanes-advisory:
     needs: [advisory-validation-surface]
-    if: needs.advisory-validation-surface.outputs.run_broad == 'true'
+    if: >-
+      !cancelled() && (
+      (github.event_name == 'pull_request' && needs.advisory-validation-surface.result == 'success' &&
+       needs.advisory-validation-surface.outputs.run_broad == 'true') ||
+      ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+       github.repository == 'interdomestik/interdomestik' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 60 # Includes long-running contracts and serial PG16 suites.
     continue-on-error: true
@@ -60,12 +83,19 @@ jobs:
       - name: Check database inventory contract
         id: contract
         run: node --test scripts/ci/db-lanes/*.test.mjs
-      - name: Report database test selection
-        id: inventory
-        run: node scripts/ci/db-lanes/inventory.mjs
-      - name: Run database unit tests
-        id: unit
-        run: node scripts/ci/db-lanes/run.mjs unit
+      - name: Report database selection and run unit tests
+        id: database_unit
+        run: |
+          inventory=failure
+          unit=skipped
+          if node scripts/ci/db-lanes/inventory.mjs; then
+            inventory=success
+            unit=failure
+            if node scripts/ci/db-lanes/run.mjs unit; then unit=success; fi
+          fi
+          echo "inventory=$inventory" >> "$GITHUB_OUTPUT"
+          echo "unit=$unit" >> "$GITHUB_OUTPUT"
+          [[ "$inventory" == success && "$unit" == success ]]
       - name: Build advisory database from the journal
         id: migration
         if: ${{ !cancelled() }}
@@ -85,8 +115,8 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           CONTRACT_OUTCOME: ${{ steps.contract.outcome }}
-          INVENTORY_OUTCOME: ${{ steps.inventory.outcome }}
-          UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          INVENTORY_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.inventory }}
+          UNIT_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.unit }}
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
           PG16_OUTCOME: ${{ steps.pg16.outcome }}
         run: |

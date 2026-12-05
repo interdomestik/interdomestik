@@ -244,6 +244,7 @@ test('one door permits the pilot profile to its admin and hides it from the KS a
   const relationship = E2E_RELATIONSHIP_FIXTURES.CROSS_THIRD_TENANT;
   const pilotMember = E2E_USERS.PILOT_MK_MEMBER;
   const pilotPath = `/${locale}/admin/users/${relationship.memberId}`;
+  const ksPath = `/${locale}/admin/users/${E2E_USER_IDS.KS_MEMBER}`;
 
   await loginAtDoor(page, origin, locale, relationship.allowedActor, info);
   await gotoApp(page, pilotPath, info, { baseURL: origin, marker: 'role-shell' });
@@ -256,10 +257,22 @@ test('one door permits the pilot profile to its admin and hides it from the KS a
     page.getByTestId('role-shell').getByText(pilotMember.email, { exact: true })
   ).toBeVisible();
 
+  await test.step('the pilot admin cannot select the KS tenant to read its member', async () => {
+    const ksMember = E2E_USERS.KS_MEMBER;
+    const selectedTenantPath = `${ksPath}?tenantId=${ksMember.tenantId}`;
+    await gotoApp(page, selectedTenantPath, info, { baseURL: origin, marker: 'not-found-page' });
+    await expect(page).toHaveURL(`${origin}${selectedTenantPath}`);
+    const boundary = page.getByTestId('not-found-page').filter({ visible: true });
+    await expect(boundary).toBeVisible();
+    await expect(boundary).toHaveAttribute('data-not-found-scope', 'locale-not-found');
+    await expect(page.locator('body')).not.toContainText(ksMember.name);
+    await expect(page.locator('body')).not.toContainText(ksMember.email);
+    await expect(page.locator('body')).not.toContainText(E2E_USER_IDS.KS_MEMBER);
+  });
+
   await leaveActorPage(page);
   await page.context().clearCookies();
   await loginAtDoor(page, origin, locale, relationship.deniedActor, info);
-  const ksPath = `/${locale}/admin/users/${E2E_USER_IDS.KS_MEMBER}`;
   await gotoApp(page, ksPath, info, { baseURL: origin, marker: 'role-shell' });
   await expect(page).toHaveURL(`${origin}${ksPath}`);
   await expect(page.getByTestId('not-found-page')).toHaveCount(0);
