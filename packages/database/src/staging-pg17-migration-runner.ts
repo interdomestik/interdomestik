@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveAdminConnectionConfig } from './admin-connection-config';
 import {
@@ -8,7 +8,7 @@ import {
 import { readReleaseJournal } from './release-migration-journal';
 import { runPg17FreshReleaseOnSession } from './staging-pg17-fresh-release';
 
-const DATABASE_PACKAGE = fileURLToPath(new URL('../', import.meta.url));
+const DATABASE_PACKAGE = join(dirname(fileURLToPath(import.meta.url)), '../');
 const DRIZZLE = join(DATABASE_PACKAGE, 'drizzle');
 const SUPABASE_REF = /^[a-z0-9]{20}$/u;
 
