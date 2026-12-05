@@ -50,6 +50,21 @@ describe('public sponsor opt-out POST', () => {
     expect(await unknown.json()).toEqual(await malformed.json());
   });
 
+  it('does not use supplied identity to authorize a denied opt-out token', async () => {
+    mocks.optOut.mockResolvedValue({ ok: false });
+    const response = await post({
+      token,
+      tenantId: 'tenant_mk',
+      userId: 'foreign-member',
+      role: 'admin',
+    });
+    expect(mocks.optOut).toHaveBeenCalledExactlyOnceWith(token);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ ok: false });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
+  });
+
   it('refuses malformed JSON without calling the domain', async () => {
     const response = await POST(
       new Request('http://localhost/api/public/sponsor-opt-out', { method: 'POST', body: '{' })
