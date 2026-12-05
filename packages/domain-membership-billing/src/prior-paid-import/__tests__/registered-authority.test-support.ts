@@ -6,7 +6,7 @@ import {
 import { paymentPortTestSession } from '../../../../database/test/exchange-rates.fixture';
 
 assert.ok(process.env.VITEST, 'B2a registered session proof requires the test runner');
-export const commandAuthority = (tenant: string, actor: string, role: string) =>
+export const commandAuthority = (tenant: string, actor: string, role: string): TenantAuthority =>
   paymentPortTestSession(tenant, actor, role);
 export function registeredCommandMatches(
   authority: TenantAuthority,

@@ -131,8 +131,9 @@ const races = [
   { writer: 'finance', readerFirst: true },
 ] as const;
 
-integration.each(races)(
+integration.for(races)(
   'B2a consumption serializes $writer invalidation, reader first=$readerFirst',
+  { timeout: 30000 },
   async ({ writer, readerFirst }, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -177,8 +178,7 @@ integration.each(races)(
         });
       })
     );
-  },
-  30000
+  }
 );
 
 integration(
@@ -241,8 +241,9 @@ integration(
   30000
 );
 
-integration.each([false, true])(
+integration.for([false, true])(
   'B2a root revocation serializes creation of a second period binding, binder first=%s',
+  { timeout: 30000 },
   async (readerFirst, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -381,6 +382,5 @@ integration.each([false, true])(
         });
       })
     );
-  },
-  30000
+  }
 );

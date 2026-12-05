@@ -160,8 +160,9 @@ integration(
   30000
 );
 
-integration.each(['assignment', 'role'] as const)(
+integration.for(['assignment', 'role'] as const)(
   'B2a a waiting decision rereads its revoked %s after the authority lock',
+  { timeout: 30000 },
   async (revoked, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -197,12 +198,12 @@ integration.each(['assignment', 'role'] as const)(
         expect(await f.db`select command from b2a.audit where command='approve'`).toHaveLength(0);
       })
     );
-  },
-  30000
+  }
 );
 
-integration.each(['approval', 'withdrawal'] as const)(
+integration.for(['approval', 'withdrawal'] as const)(
   'B2a Finance withdrawal is terminal when %s holds the root first',
+  { timeout: 30000 },
   async (firstCommand, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -246,6 +247,5 @@ integration.each(['approval', 'withdrawal'] as const)(
         expect(eligible.value).toBe(false);
       })
     );
-  },
-  30000
+  }
 );

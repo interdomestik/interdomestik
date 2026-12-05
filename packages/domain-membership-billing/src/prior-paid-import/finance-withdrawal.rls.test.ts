@@ -66,8 +66,9 @@ async function withdraw(
   };
 }
 
-it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each(states)(
+it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').for(states)(
   'B2a Finance withdrawal is terminal and atomic for %s',
+  { timeout: 30000 },
   async (state, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -120,8 +121,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each(states)(
       expect(receipts.count).toBe(1);
       expect(audit.count).toBe(1);
     });
-  },
-  30000
+  }
 );
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(

@@ -6,8 +6,9 @@ import { seedAddressMapping, withDecisionOperator } from './__tests__/decision-o
 
 it
   .runIf(process.env.BILLING_RLS_INTEGRATION === '1')
-  .each(['decision-only', 'journal-only', 'wrong-actor', 'wrong-time', 'wrong-digest'])(
+  .for(['decision-only', 'journal-only', 'wrong-actor', 'wrong-time', 'wrong-digest'])(
   'B2a real deferred consistency rejects %s without committing either approval half',
+  { timeout: 30000 },
   async (mode, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -46,12 +47,12 @@ it
         expect(source.decision).toBe(null);
       })
     );
-  },
-  30000
+  }
 );
 
-it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each(['null-predecessor', 'decreasing-time'])(
+it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').for(['null-predecessor', 'decreasing-time'])(
   'B2a Finance journal refuses %s before terminal publication',
+  { timeout: 30000 },
   async (mode, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -71,6 +72,5 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each(['null-predecessor', 
         { revision: 1 },
       ]);
     });
-  },
-  30000
+  }
 );

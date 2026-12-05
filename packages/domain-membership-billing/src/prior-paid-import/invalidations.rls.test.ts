@@ -9,8 +9,9 @@ import {
 } from './__tests__/decision-operators.fixture';
 import { installInvalidationCommands } from './__tests__/invalidation-commands.test-support';
 
-it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each([false, true])(
+it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').for([false, true])(
   'B2a terminal invalidation row=%s preserves immutable approval and retry outcome',
+  { timeout: 30000 },
   async (isRow, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -62,6 +63,5 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each([false, true])(
           });
       })
     );
-  },
-  30000
+  }
 );

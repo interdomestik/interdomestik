@@ -18,8 +18,9 @@ const constraints = [
     body: 'if pg_trigger_depth()=1 then insert into b2a.finance_versions select (new).*; end if;',
   },
 ] as const;
-it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each(constraints)(
+it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').for(constraints)(
   'B2a sanitizes real $name failure and rolls all command effects back',
+  { timeout: 30000 },
   async ({ code, body }, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -43,13 +44,13 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').each(constraints)(
         status: 'verified',
       });
     });
-  },
-  30000
+  }
 );
 it
   .runIf(process.env.BILLING_RLS_INTEGRATION === '1')
-  .each(['finance_versions', 'receipts', 'audit'])(
+  .for(['finance_versions', 'receipts', 'audit'])(
   'B2a rolls back an injected failure after the %s write without raw reporting',
+  { timeout: 30000 },
   async (table, context) => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);
@@ -69,6 +70,5 @@ it
       (select count(*)::int from b2a.receipts) as receipts,(select count(*)::int from b2a.audit) as audits`;
       expect(counts).toEqual({ finance: 0, receipts: 0, audits: 0 });
     });
-  },
-  30000
+  }
 );
