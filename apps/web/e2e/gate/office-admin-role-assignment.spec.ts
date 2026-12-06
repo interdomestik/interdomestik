@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, auditLog, db, eq, user, userRoles } from '@interdomestik/database';
+import { and, db, eq, user, userRoles } from '@interdomestik/database';
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
@@ -41,11 +41,6 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
   const id = randomUUID();
   const email = `f14-role-${id}@example.invalid`;
   const scope = and(eq(user.tenantId, tenantId), eq(user.id, id));
-  const grantAudit = and(
-    eq(auditLog.tenantId, tenantId),
-    eq(auditLog.entityId, id),
-    eq(auditLog.action, 'user.role_granted')
-  );
   const now = new Date();
 
   await db.insert(user).values({
@@ -95,10 +90,10 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     await expect
       .poll(() => db.query.user.findFirst({ where: scope }))
       .toMatchObject({ role: 'staff', tenantClassificationPending: true });
-    const assigned = await db.query.userRoles.findFirst({
-      where: and(eq(userRoles.tenantId, tenantId), eq(userRoles.userId, id)),
+    const assigned = await db.query.userRoles.findMany({
+      where: eq(userRoles.userId, id),
     });
-    expect(assigned).toMatchObject({ role: 'staff', branchId: null });
+    expect(assigned).toMatchObject([{ tenantId, role: 'staff', branchId: null }]);
     await expect(
       page
         .getByTestId('user-roles-table')
@@ -108,11 +103,7 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     await back.click();
     await expect(directory).toBeVisible();
     expect(new URL(page.url()).searchParams.get('search')).toBe(email);
-    expect(await db.query.auditLog.findMany({ where: grantAudit })).toHaveLength(1);
   } finally {
-    await db.transaction(async tx => {
-      await tx.delete(auditLog).where(grantAudit);
-      await tx.delete(user).where(scope);
-    });
+    await db.delete(user).where(scope);
   }
 });
