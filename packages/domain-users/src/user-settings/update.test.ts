@@ -151,64 +151,28 @@ describe('updateNotificationPreferencesCore', () => {
     expect(db.update).not.toHaveBeenCalled();
   });
 
-  it('rejects unknown keys in preferences (strict validation)', async () => {
-    const invalidPreferences = {
-      ...validPreferences,
-      unknownKey: true, // This should fail
-    };
-
+  it.each([
+    { defect: 'unknown keys', preferences: { ...validPreferences, unknownKey: true } },
+    { defect: 'missing required keys', preferences: { emailClaimUpdates: true } },
+    {
+      defect: 'wrong value types',
+      preferences: { ...validPreferences, emailClaimUpdates: 'yes' },
+    },
+  ])('rejects $defect without accessing preferences', async ({ preferences }) => {
     const result = await updateNotificationPreferencesCore({
-      session: mockSession as any,
+      session: mockSession,
       authority,
-      preferences: invalidPreferences,
+      preferences,
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error).toContain('Validation failed');
-    }
+    expect(result).toEqual({
+      success: false,
+      error: expect.stringContaining('Validation failed'),
+    });
     expect(withTenantContext).not.toHaveBeenCalled();
     expect(db.select).not.toHaveBeenCalled();
-    expect([vi.mocked(db.insert).mock.calls, vi.mocked(db.update).mock.calls]).toEqual([[], []]);
-  });
-
-  it('rejects missing required keys', async () => {
-    const incompletePreferences = {
-      emailClaimUpdates: true,
-      // Missing other required fields
-    };
-
-    const result = await updateNotificationPreferencesCore({
-      session: mockSession as any,
-      authority,
-      preferences: incompletePreferences,
-    });
-
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error).toContain('Validation failed');
-    }
-    expect(withTenantContext).not.toHaveBeenCalled();
-    expect(db.select).not.toHaveBeenCalled();
-    expect([vi.mocked(db.insert).mock.calls, vi.mocked(db.update).mock.calls]).toEqual([[], []]);
-  });
-
-  it('rejects wrong type for preference values', async () => {
-    const wrongTypePreferences = {
-      ...validPreferences,
-      emailClaimUpdates: 'yes', // Should be boolean
-    };
-
-    const result = await updateNotificationPreferencesCore({
-      session: mockSession as any,
-      authority,
-      preferences: wrongTypePreferences,
-    });
-
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error).toContain('Validation failed');
-    }
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
   });
 
   it('accepts valid preferences and returns success', async () => {
