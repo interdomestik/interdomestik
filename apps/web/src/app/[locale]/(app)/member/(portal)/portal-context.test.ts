@@ -115,11 +115,13 @@ describe('member portal request context', () => {
   it('passes projection rejection to existing region boundaries', async () => {
     h.cases.mockRejectedValueOnce(new Error('cases unavailable'));
     h.membership.mockRejectedValueOnce(new Error('membership unavailable'));
-    h.memberTurn.mockRejectedValueOnce(new Error('private request read failure'));
+    const failure = new Error('private request read failure');
+    h.memberTurn.mockRejectedValueOnce(failure);
     const context = admitted(await getMemberPortalContext('sq'));
     await expect(context.caseTask).rejects.toThrow('cases unavailable');
     await expect(context.membershipTask).rejects.toThrow('membership unavailable');
     await expect(context.memberTurnTask).resolves.toEqual({ ok: false });
+    expect(h.captureException).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
   it('preserves portal-owned next steps and distinct lifecycle warnings', async () => {

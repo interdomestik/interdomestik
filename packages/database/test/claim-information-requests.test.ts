@@ -9,6 +9,7 @@ import {
 } from './claim-information-request-fulfilment.proof';
 import {
   assertPendingMemberTurn,
+  assertSubmittedMemberTurn,
   selectMemberTurn,
 } from './claim-information-request-member-turn.proof';
 import { assertRequestTenantIsolation } from './claim-information-request-rls.proof';
@@ -137,13 +138,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
     assertOpenRequestProjection(visible, input.dueAt);
     const nextRequests = await assertPendingMemberTurn(
       admin,
-      {
-        claimId,
-        requestId,
-        requestedInformation: input.requestedInformation,
-        explanationForMember: input.explanationForMember,
-        dueAt: input.dueAt,
-      },
+      { ...input, requestId },
       { nextOwnClaim, otherClaim, foreignClaim, staff, member, otherMember }
     );
     const fulfilInput = { claimId, requestId, documentId: `s4_${randomUUID()}`, reviewed: true };
@@ -188,13 +183,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
 
     const submitted = await getInformationRequests(actor(member, 'member'), claimId);
     assert.equal(submitted[0]?.progress, 'submitted');
-    assert.equal((await selectMemberTurn(member))?.requestId, nextRequests[0]);
-    await admin`delete from claim_information_requests where id = any(${nextRequests}::uuid[])`;
-    assert.equal(
-      await selectMemberTurn(member),
-      null,
-      'submitted evidence moves the next action to the office'
-    );
+    await assertSubmittedMemberTurn(admin, member, nextRequests);
     assert.deepEqual(
       await fulfilInformationRequest(actor(staff), { ...fulfilInput, documentId }),
       { success: false, error: 'conflict' },

@@ -10,6 +10,7 @@ import { LOCALES } from '@/i18n/locales';
 import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
 import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import { getMemberCaseSummaries, getMemberPortalMembership } from '@interdomestik/domain-member';
+import * as Sentry from '@sentry/nextjs';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -70,7 +71,10 @@ export function getMemberPortalContext(requestedLocale: string): Promise<PortalC
       MemberTurnResult
     >(
       request => ({ ok: true, request }),
-      () => ({ ok: false })
+      error => {
+        Sentry.captureException(error);
+        return { ok: false };
+      }
     );
     const memberTurnCopy: MemberTurnCopy = {
       title: dashboard('portal.member_turn.title'),

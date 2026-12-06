@@ -22,7 +22,7 @@ export function selectMemberTurn(userId: string, role = 'member', tenantId = 'te
 
 export async function assertPendingMemberTurn(
   admin: postgres.Sql,
-  expected: Request,
+  { claimId, requestId, requestedInformation, explanationForMember, dueAt }: Request,
   fixtures: {
     nextOwnClaim: string;
     otherClaim: string;
@@ -33,6 +33,13 @@ export async function assertPendingMemberTurn(
   }
 ) {
   const { nextOwnClaim, otherClaim, foreignClaim, staff, member, otherMember } = fixtures;
+  const expected: Request = {
+    claimId,
+    requestId,
+    requestedInformation,
+    explanationForMember,
+    dueAt,
+  };
   async function insertRequest(claimId: string, tenantId: string, dueAt: string) {
     const id = randomUUID();
     await admin`
@@ -77,4 +84,18 @@ export async function assertPendingMemberTurn(
   assert.equal(await readMemberTurn('tenant_ks', { purpose: 'session' }), null);
 
   return [nextRequest, tiedRequest].sort();
+}
+
+export async function assertSubmittedMemberTurn(
+  admin: postgres.Sql,
+  member: string,
+  nextRequests: string[]
+) {
+  assert.equal((await selectMemberTurn(member))?.requestId, nextRequests[0]);
+  await admin`delete from claim_information_requests where id = any(${nextRequests}::uuid[])`;
+  assert.equal(
+    await selectMemberTurn(member),
+    null,
+    'submitted evidence moves the next action to the office'
+  );
 }
