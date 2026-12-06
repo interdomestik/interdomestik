@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { RETIRED_LEGACY_FILES } from '../contract-test-shards.mjs';
 import { compareCodeUnits } from '../db-access-order.mjs';
 import { listVitestFiles, vitestProjects } from './coverage-lane.mjs';
+import { pg17StagingLane } from './pg17-staging-lane.mjs';
 import { isContractTest, isReleaseGateTest, protectedLanes } from './protected-lanes.mjs';
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -207,7 +208,8 @@ export function repositoryInventory(root = repoRoot) {
       if (listed.has(file)) advisoryVitest.add(file);
     }
   }
-  return buildInventory(files, existing, exclusions, advisoryVitest);
+  const standalone = pg17StagingLane(file => readFileSync(join(root, file), 'utf8'));
+  return buildInventory(files, [...existing, ...standalone], exclusions, advisoryVitest);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

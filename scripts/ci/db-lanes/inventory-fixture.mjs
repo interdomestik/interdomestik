@@ -39,8 +39,6 @@ export const pg16EnvironmentKeys = fixtureSource('pg16-environment-keys').trim()
 
 export function copyProtectedSelectors(root) {
   for (const file of [
-    '.github/actions/ci-audit-verdict/action.yml',
-    '.github/workflows/ci-pg17-staging.yml',
     '.github/workflows/ci.yml',
     'apps/web/package.json',
     'package.json',
@@ -49,7 +47,6 @@ export function copyProtectedSelectors(root) {
     'packages/domain-communications/package.json',
     'packages/domain-membership-billing/package.json',
     'packages/domain-users/package.json',
-    'scripts/ci/staging-pg17-proof.sh',
     'scripts/run-staff-detail-rls.mjs',
   ]) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -92,7 +89,7 @@ export function updateWorkflow(root, update) {
   writeFileSync(file, yaml.dump(workflow));
 }
 
-export function inventoryFixture(t, extra = [], { historicalAudit = false } = {}) {
+export function inventoryFixture(t, extra = []) {
   const root = scratch(t);
   copyProtectedSelectors(root);
   cpSync(join(repoRoot, configPath), join(root, configPath));
@@ -108,9 +105,7 @@ export function inventoryFixture(t, extra = [], { historicalAudit = false } = {}
     },
   ];
   const fixtures = new Map([
-    ...protectedLanes(root)
-      .filter(lane => !historicalAudit || lane.name !== 'audit/pg17-staging-fresh')
-      .flatMap(lane => lane.files.map(file => [file, ''])),
+    ...protectedLanes(root).flatMap(lane => lane.files.map(file => [file, ''])),
     [file, ''],
     [suite, mockSuite],
     ['scripts/ci/db-lanes/exclusions.json', JSON.stringify(exclusions)],

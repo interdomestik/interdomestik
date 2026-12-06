@@ -208,7 +208,7 @@ for (const [label, change, message] of [
       protectedLanes(root, [], [], (lane, error) => warnings.push([lane, error]));
     assert.deepEqual(
       select().map(lane => lane.name),
-      ['e2e-gate/RLS', 'e2e-gate/journal-parity', 'audit/pg17-staging-fresh']
+      ['e2e-gate/RLS', 'e2e-gate/journal-parity']
     );
     assert.deepEqual(warnings, []);
 
@@ -216,7 +216,7 @@ for (const [label, change, message] of [
 
     assert.deepEqual(
       select().map(lane => lane.name),
-      ['e2e-gate/journal-parity', 'audit/pg17-staging-fresh']
+      ['e2e-gate/journal-parity']
     );
     assert.deepEqual(
       warnings.map(([lane]) => lane),
@@ -229,10 +229,14 @@ for (const [label, change, message] of [
 
 test('inventories the checked-out selectors', () => {
   const rows = new Map(repositoryInventory().map(row => [row.file, row]));
+  for (const file of [
+    'packages/database/test/pg17/staging-fresh-release.test.ts',
+    'packages/database/test/pg17/staging-reset-transaction.test.ts',
+  ]) {
+    assert.deepEqual(rows.get(file)?.lanes, ['conditional/pg17-staging-fresh'], file);
+  }
   for (const [file, lane] of [
     ['packages/database/test/pg16/journal-schema-parity.test.ts', 'e2e-gate/journal-parity'],
-    ['packages/database/test/pg17/staging-fresh-release.test.ts', 'audit/pg17-staging-fresh'],
-    ['packages/database/test/pg17/staging-reset-transaction.test.ts', 'audit/pg17-staging-fresh'],
     ['packages/database/test/s8-claim-restricted-rls.test.ts', 'e2e-gate/RLS'],
     ['packages/database/test/rls/member-claim-title-rls.test.ts', 'e2e-gate/RLS'],
     [

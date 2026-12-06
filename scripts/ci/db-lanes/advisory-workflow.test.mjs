@@ -66,15 +66,12 @@ test('the path-scoped workflow keeps database lane execution independent of prot
   assert.match(pg16.run, /\nnode scripts\/ci\/db-lanes\/run\.mjs pg16\n$/u);
   for (const step of [migration, pg16, summary]) assert.equal(step.if, '${{ !cancelled() }}');
   assert.ok(job.steps.every(step => !Object.hasOwn(step, 'continue-on-error')));
-  const reusable = ['ci-audit-contracts', 'ci-pg17-staging'];
-  const protectedJobs = [ci.jobs, ...reusable.map(name => workflow(name).jobs)].flatMap(
-    Object.entries
-  );
+  const protectedJobs = [ci.jobs, workflow('ci-audit-contracts').jobs].flatMap(Object.entries);
   const callsAdvisory = step => step.run?.includes('scripts/ci/db-lanes/');
   for (const [name, existing] of protectedJobs) {
     assert.notEqual(name, 'database-lanes-advisory');
     assert.ok(![existing.needs].flat().includes('database-lanes-advisory'), name);
-    if (reusable.some(file => existing.uses === `./.github/workflows/${file}.yml`)) continue;
+    if (existing.uses === './.github/workflows/ci-audit-contracts.yml') continue;
     assert.ok(!existing.steps.some(callsAdvisory), name);
   }
   const verdict = readYaml('.github/actions/ci-audit-verdict/action.yml');

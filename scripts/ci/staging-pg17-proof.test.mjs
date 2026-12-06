@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, matchesGlob } from 'node:path';
 import test from 'node:test';
 import yaml from 'js-yaml';
 import { fixtureEnvironment, scratch } from './db-lanes/inventory-fixture.mjs';
 import { readExclusions, repoRoot } from './db-lanes/inventory.mjs';
 import { pg17StagingLane } from './db-lanes/pg17-staging-lane.mjs';
 
-const job = 'pg17-staging-fresh';
-const reusable = '.github/workflows/ci-pg17-staging.yml';
+const standalone = '.github/workflows/ci-pg17-staging.yml';
 const verdict = '.github/actions/ci-audit-verdict/action.yml';
 const suites = [
   'packages/database/test/pg17/staging-fresh-release.test.ts',
@@ -17,49 +16,72 @@ const suites = [
 ];
 const runner = 'scripts/ci/staging-pg17-proof.sh';
 const read = file => readFileSync(join(repoRoot, file), 'utf8');
-const workflow = () => yaml.load(read('.github/workflows/ci.yml'));
 
-test('the PG17 suite enters inventory only through the required audit dependency', () => {
+test('PG17 suites enter inventory only through the standalone conditional workflow', () => {
   assert.match(
     read(runner),
     /postgres:17\.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7/u
   );
-  assert.deepEqual(pg17StagingLane(workflow(), read), [
-    { name: 'audit/pg17-staging-fresh', files: suites },
+  assert.deepEqual(pg17StagingLane(read), [
+    { name: 'conditional/pg17-staging-fresh', files: suites },
   ]);
+  assert.ok(!read('.github/workflows/ci.yml').includes(standalone));
+  assert.doesNotMatch(read(verdict), /AUDIT_PG17_RESULT/u);
   assert.ok(
     readExclusions(join(repoRoot, 'scripts/ci/db-lanes/exclusions.json')).every(
       ({ file }) => !suites.includes(file)
     )
   );
-  for (const change of [
-    ci => ci.jobs.audit.needs.pop(),
-    ci => {
-      delete ci.jobs.audit.env.AUDIT_PG17_RESULT;
-    },
-    ci => {
-      ci.jobs[job].secrets = 'inherit';
-    },
+  const { paths } = yaml.load(read(standalone)).on.pull_request;
+  for (const input of [
+    'packages/database/src/admin-connection-preflight.ts',
+    'packages/database/drizzle/0114_wp12_1_inbound_documents.sql',
+    ...suites,
+    '.github/actions/setup/action.yml',
+    '.github/workflows/staging-db-reset.yml',
+    'scripts/ci/staging-db-reset.mjs',
+    runner,
+    'pnpm-lock.yaml',
+    '.nvmrc',
   ]) {
-    const ci = workflow();
-    change(ci);
-    assert.deepEqual(pg17StagingLane(ci, read), []);
+    assert.ok(
+      paths.some(pattern => matchesGlob(input, pattern)),
+      input
+    );
   }
+  assert.ok(paths.every(pattern => !matchesGlob('apps/web/src/lib/membership.ts', pattern)));
+});
+
+test('withdraws conditional credit for unqualified input scope, checkout, or execution', () => {
   for (const [path, from, to] of [
     [runner, '--test-concurrency=1', '--test-concurrency=2'],
     [runner, 'postgres:17.12@sha256:', 'postgres:17@sha256:'],
-    [reusable, "RELEASE: '1'", "RELEASE: '0'"],
-    [reusable, 'timeout-minutes: 10', 'environment: staging'],
-    [reusable, 'timeout-minutes: 10', 'continue-on-error: true'],
-    [verdict, 'AUDIT_PG17_RESULT', 'IGNORED_RESULT'],
+    [standalone, "RELEASE: '1'", "RELEASE: '0'"],
+    [standalone, 'timeout-minutes: 10', 'environment: staging'],
+    [standalone, 'timeout-minutes: 10', 'continue-on-error: true'],
+    [standalone, 'persist-credentials: false', 'persist-credentials: true'],
+    [standalone, 'persist-credentials: false', 'persist-credentials: false, ref: main'],
+    [standalone, "'packages/database/**'", "'packages/database/test/**'"],
+    [standalone, '[main]', '[release]'],
+    [standalone, "'17 3 * * *'", "'17 3 * * 1'"],
   ]) {
+    const transform = file => (file === path ? read(file).replace(from, to) : read(file));
+    assert.notEqual(transform(path), read(path), from);
+    assert.deepEqual(pg17StagingLane(transform), [], from);
+  }
+});
+
+test('absent historical inputs withdraw PG17 credit and malformed workflow YAML surfaces', () => {
+  for (const missing of [standalone, runner]) {
     assert.deepEqual(
-      pg17StagingLane(workflow(), file =>
-        file === path ? read(file).replace(from, to) : read(file)
-      ),
+      pg17StagingLane(file => {
+        if (file === missing) throw Object.assign(new Error('missing fixture'), { code: 'ENOENT' });
+        return read(file);
+      }),
       []
     );
   }
+  assert.throws(() => pg17StagingLane(() => 'on: [unclosed'), { name: 'YAMLException' });
 });
 
 const docker = `#!/usr/bin/env bash

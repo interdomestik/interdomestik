@@ -1,17 +1,27 @@
 import yaml from 'js-yaml';
 import { provenWorkflowStep } from './workflow-selectors.mjs';
 
-const jobName = 'pg17-staging-fresh';
 const proofWorkflow = '.github/workflows/ci-pg17-staging.yml';
-const auditAction = '.github/actions/ci-audit-verdict';
 const proofRunner = 'scripts/ci/staging-pg17-proof.sh';
 const proofStep = 'Prove staging fresh release on disposable PG17.12';
-const requiredCheck = [
-  'if [[ "${AUDIT_PG17_RESULT:-}" != \'success\' ]]; then',
-  '  echo "::error::Disposable PostgreSQL 17.12 qualification must pass."',
-  '  exit 1',
-  'fi',
-].join('\n');
+const eventGuard =
+  "github.event_name == 'pull_request' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')";
+const proofInputs = [
+  'packages/database/**',
+  '.github/actions/setup/**',
+  proofWorkflow,
+  '.github/workflows/staging-db-reset.yml',
+  'scripts/ci/staging-pg17-proof.*',
+  'scripts/ci/staging-db-reset*',
+  'scripts/ci/db-lanes/**',
+  'scripts/ci/setup-private-node-cache.mjs',
+  '.nvmrc',
+  '.npmrc',
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'tsconfig.json',
+];
 const testPaths = [
   'test/pg17/staging-fresh-release.test.ts',
   'test/pg17/staging-reset-transaction.test.ts',
@@ -22,59 +32,58 @@ const expectedInvocation = [
   '| tee "$tap" || test_result=$?',
 ].join(' ');
 
-function auditRequiresLane(workflow, read) {
-  const audit = workflow.jobs?.audit;
-  const verdict = audit?.steps?.find(step => step.uses === `./${auditAction}`);
-  if (
-    audit?.if !== 'always()' ||
-    audit['continue-on-error'] ||
-    !Array.isArray(audit.needs) ||
-    !audit.needs.includes(jobName) ||
-    audit.env?.AUDIT_PG17_RESULT !== '${{ needs.pg17-staging-fresh.result }}' ||
-    !verdict ||
-    verdict.if !== undefined ||
-    verdict['continue-on-error']
-  ) {
-    return false;
-  }
-  const steps = yaml.load(read(`${auditAction}/action.yml`)).runs?.steps;
-  const guard = steps?.find(step => step.name === 'Run lightweight governance audits');
+function proofEvents(on) {
+  const { pull_request: pr, schedule } = on ?? {};
   return (
-    guard?.if === undefined &&
-    typeof guard?.run === 'string' &&
-    guard.run.startsWith(`${requiredCheck}\n`)
+    Object.keys(on ?? {}).length === 2 &&
+    Array.isArray(pr?.branches) &&
+    pr.branches.join() === 'main' &&
+    pr.types === undefined &&
+    pr['paths-ignore'] === undefined &&
+    Array.isArray(pr.paths) &&
+    pr.paths.every(path => typeof path === 'string' && !path.startsWith('!')) &&
+    proofInputs.every(path => pr.paths.includes(path)) &&
+    Array.isArray(schedule) &&
+    schedule.length === 1 &&
+    schedule[0]?.cron === '17 3 * * *'
   );
 }
 
-export function pg17StagingLane(workflow, read) {
-  const caller = workflow.jobs?.[jobName];
-  if (
-    !caller ||
-    Object.keys(caller).length !== 1 ||
-    caller.uses !== `./${proofWorkflow}` ||
-    !auditRequiresLane(workflow, read)
-  ) {
-    return [];
+function optionalFile(read, file) {
+  try {
+    return read(file);
+  } catch (error) {
+    if (error.code === 'ENOENT') return '';
+    throw error;
   }
-  const workflowSource = read(proofWorkflow);
-  const reusable = yaml.load(workflowSource);
-  const job = reusable.jobs?.qualify;
-  const step = provenWorkflowStep(reusable, 'qualify', proofStep);
+}
+
+export function pg17StagingLane(read) {
+  const workflowSource = optionalFile(read, proofWorkflow);
+  const workflow = yaml.load(workflowSource) ?? {};
+  const job = workflow.jobs?.qualify;
+  const checkout = job?.steps?.[0];
+  const step = provenWorkflowStep(workflow, 'qualify', proofStep, eventGuard);
   if (
-    Object.keys(reusable.on ?? {}).join() !== 'workflow_call' ||
-    reusable.on.workflow_call !== null ||
-    Object.keys(reusable.permissions ?? {}).join() !== 'contents' ||
-    reusable.permissions.contents !== 'read' ||
-    /\$\{\{\s*secrets\./u.test(workflowSource) ||
+    !proofEvents(workflow.on) ||
+    Object.keys(workflow.permissions ?? {}).join() !== 'contents' ||
+    workflow.permissions.contents !== 'read' ||
+    /\$\{\{[^}\n]*\bsecrets\s*[.[]/u.test(workflowSource) ||
     job?.['runs-on'] !== 'ubuntu-24.04' ||
     job.environment !== undefined ||
+    job.permissions !== undefined ||
     job.env?.DATABASE_URL !== '' ||
     job.env?.REQUIRE_STAGING_PG17_FRESH_RELEASE !== '1' ||
+    !/^actions\/checkout@[a-f\d]{40}$/u.test(checkout?.uses) ||
+    checkout.with?.['persist-credentials'] !== false ||
+    checkout.with.ref !== undefined ||
+    checkout.if !== undefined ||
+    checkout['continue-on-error'] ||
     step?.run !== `bash ${proofRunner}`
   ) {
     return [];
   }
-  const source = read(proofRunner);
+  const source = optionalFile(read, proofRunner);
   const commands = source
     .split(/\r?\n/u)
     .map(line => line.trim())
@@ -90,7 +99,7 @@ export function pg17StagingLane(workflow, read) {
   }
   return [
     {
-      name: 'audit/pg17-staging-fresh',
+      name: 'conditional/pg17-staging-fresh',
       files: testPaths.map(file => `packages/database/${file}`),
     },
   ];

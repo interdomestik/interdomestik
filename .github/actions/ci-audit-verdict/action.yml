@@ -94,10 +94,6 @@ runs:
     - name: Run lightweight governance audits
       shell: bash
       run: |
-        if [[ "${AUDIT_PG17_RESULT:-}" != 'success' ]]; then
-          echo "::error::Disposable PostgreSQL 17.12 qualification must pass."
-          exit 1
-        fi
         # Every command runs on its own; a failure is collected and fails the step at the end.
         # Not `a && b && c`: under `bash -e` a failed non-final command of an AND list
         # neither stops the step nor runs the rest, so the step went green.

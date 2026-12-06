@@ -176,6 +176,7 @@ test('live database proofs without a database suffix use PG16 when protected cre
 test('advisory staff and pilot proofs receive scoped restricted fixtures and report every case', t => {
   const root = scratch(t);
   copyProtectedSelectors(root);
+  mkdirSync(join(root, 'scripts/ci'));
   copyLaneRunner(root);
   updateWorkflow(root, ({ jobs }) => {
     jobs['e2e-gate'].steps.find(step => step.name === 'RLS Integration Test').if = false;

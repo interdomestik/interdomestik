@@ -4,7 +4,6 @@ import yaml from 'js-yaml';
 import { productContractSelector } from '../contract-suite-run.mjs';
 import { contractTestPlan } from '../contract-test-shards.mjs';
 import { coverageTargets } from './coverage-lane.mjs';
-import { pg17StagingLane } from './pg17-staging-lane.mjs';
 import { provenWorkflowStep } from './workflow-selectors.mjs';
 
 export const isContractTest = file => /^scripts\/ci\/(?!\.)[^/]+\.test\.mjs$/u.test(file);
@@ -208,7 +207,6 @@ export function protectedLanes(
   }
 
   const lanes = pg16WorkflowSelectors(workflow, roots, packageTargets, webTargets, onUnproven);
-  lanes.push(...pg17StagingLane(workflow, read));
   const coverage = coverageTargets(root, workflow, roots, read, coverageCandidates);
   if (coverage.length) lanes.push({ name: 'unit/coverage', files: coverage });
 

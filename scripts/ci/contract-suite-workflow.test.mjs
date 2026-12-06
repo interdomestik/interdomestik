@@ -140,7 +140,7 @@ test('required CI waits for planned contract jobs and still guards the heavy che
   for (const [key, value] of Object.entries(ci.env)) {
     assert.equal(lanes.env[key], value, key);
   }
-  assert.deepEqual(audit.needs, ['validation-surface', 'audit-contracts', 'pg17-staging-fresh']);
+  assert.deepEqual(audit.needs, ['validation-surface', 'audit-contracts']);
   assert.equal(audit.if, 'always()');
   assert.equal(audit.steps[1].uses, './.github/actions/ci-audit-verdict');
   assert.equal(caller.uses, './.github/workflows/ci-audit-contracts.yml');
