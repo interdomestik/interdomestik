@@ -75,30 +75,24 @@ describe('AdminUserRolesPanel', () => {
       expect(rbacMocks.listUserRoles).toHaveBeenCalled();
     });
 
+    expect(screen.getByTestId('role-select-trigger')).toHaveAccessibleName(
+      translationFns.en('role_label')
+    );
+    expect(screen.getByTestId('branch-select-trigger')).toHaveAccessibleName(
+      translationFns.en('branch_label')
+    );
+    expect(
+      screen.getByRole('textbox', { name: translationFns.en('new_branch_name') })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: translationFns.en('new_branch_code') })
+    ).toBeInTheDocument();
+
     expect(rbacMocks.listBranches).toHaveBeenCalledWith({ tenantId: 'tenant_xk' });
     expect(rbacMocks.listUserRoles).toHaveBeenCalledWith({
       tenantId: 'tenant_xk',
       userId: 'user-1',
     });
-  });
-
-  it('names the existing role, branch and branch-creation controls from their visible labels', async () => {
-    render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
-
-    await waitFor(() => expect(rbacMocks.listUserRoles).toHaveBeenCalled());
-    for (const control of [
-      screen.getByTestId('role-select-trigger'),
-      screen.getByTestId('branch-select-trigger'),
-    ]) {
-      const label = Array.from(document.querySelectorAll('label')).find(
-        el => el.htmlFor === control.id
-      );
-      expect(label?.textContent).toBeTruthy();
-      expect(control).toHaveAccessibleName(label!.textContent!);
-    }
-    for (const key of ['new_branch_name', 'new_branch_code']) {
-      expect(screen.getByRole('textbox', { name: translationFns.en(key) })).toBeInTheDocument();
-    }
   });
 
   it('grants role, refreshes data, and calls router.refresh', async () => {

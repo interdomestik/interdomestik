@@ -26,7 +26,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@interdomestik/ui/components/card';
-import { Input } from '@interdomestik/ui/components/input';
 import { Label } from '@interdomestik/ui/components/label';
 import {
   Select,
@@ -39,6 +38,7 @@ import { useTranslations } from 'next-intl';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { AdminRoleBranchFields } from './admin-role-branch-fields';
 
 type Branch = {
   id: string;
@@ -331,35 +331,14 @@ export function AdminUserRolesPanel({
           </div>
         </div>
 
-        <div className="grid min-w-0 gap-4 md:grid-cols-3">
-          <div className="grid min-w-0 gap-2">
-            <Label htmlFor={`${fieldId}-new-branch-name`}>{t('new_branch_name')}</Label>
-            <Input
-              id={`${fieldId}-new-branch-name`}
-              value={newBranchName}
-              onChange={e => setNewBranchName(e.target.value)}
-            />
-          </div>
-          <div className="grid min-w-0 gap-2">
-            <Label htmlFor={`${fieldId}-new-branch-code`}>{t('new_branch_code')}</Label>
-            <Input
-              id={`${fieldId}-new-branch-code`}
-              value={newBranchCode}
-              onChange={e => setNewBranchCode(e.target.value)}
-            />
-          </div>
-          <div className="flex items-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-10 max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]"
-              onClick={handleCreateBranch}
-              disabled={!hasTenantContext || isCreateBranchPending || !newBranchName.trim()}
-            >
-              {t('create_branch')}
-            </Button>
-          </div>
-        </div>
+        <AdminRoleBranchFields
+          name={newBranchName}
+          code={newBranchCode}
+          onNameChange={setNewBranchName}
+          onCodeChange={setNewBranchCode}
+          onCreate={handleCreateBranch}
+          createDisabled={!hasTenantContext || isCreateBranchPending || !newBranchName.trim()}
+        />
 
         <div className="min-w-0" data-testid="user-roles-table">
           <OpsTable
