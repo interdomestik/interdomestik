@@ -262,20 +262,21 @@ for (const scenario of scenarios) {
         await expect(
           page.getByTestId('staff-claim-documents').filter({ visible: true })
         ).toHaveCount(0);
+        await gotoApp(page, detailPath, info, { marker: 'staff-claim-detail-ready' });
+        await expect(
+          page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
+        ).toHaveCount(1);
+        await expect(page.getByTestId('staff-claim-documents')).toHaveCount(0);
       } else {
         await expect(page).toHaveURL(new URL(routes.staffClaims(info), origin).href);
         await expect(page.getByTestId('staff-page-ready').filter({ visible: true })).toHaveCount(1);
-        await expect(
-          page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
-        ).toHaveCount(0);
+        await expect(page.getByTestId('staff-claim-detail-ready')).toHaveCount(0);
         await gotoApp(page, detailPath, info, { marker: 'not-found-page' });
         await expect(page.getByTestId('not-found-page').filter({ visible: true })).toHaveAttribute(
           'data-not-found-scope',
           'locale-not-found'
         );
-        await expect(
-          page.getByTestId('staff-claim-workspace-reference').filter({ visible: true })
-        ).toHaveCount(0);
+        await expect(page.getByTestId('staff-claim-workspace-reference')).toHaveCount(0);
       }
 
       expect(await db.query.claims.findFirst({ where: scope })).toMatchObject({
