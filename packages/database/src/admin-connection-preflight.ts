@@ -2,16 +2,13 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import postgres from 'postgres';
 import { resolveAdminConnectionConfig } from './admin-connection-config';
 import { probeAdminConnection, type AdminConnectionProbe } from './admin-connection-probe';
-import {
-  isReleasePostgresVersion,
-  RELEASE_POSTGRES_MAJOR,
-  RELEASE_PROOF_POSTGRES_VERSION,
-} from './release-postgres-version';
+import { acceptsReleasePreflightVersion, RELEASE_POSTGRES_MAJOR } from './release-postgres-version';
 
 // prettier-ignore
 export type AdminConnectionAuthority = Readonly<{ environmentClass: 'local_scratch' | 'supabase_direct'; receiptSha256: string; endpointSha256: string; caSha256: string; expectedRolsuper: boolean; expectedRolbypassrls: boolean }>;
 type Reserved = postgres.ReservedSql<Record<never, never>>;
 type Options = postgres.Options<Record<never, never>>;
+type ServerPolicy = 'release' | 'proof';
 const ABORT = Symbol('abort');
 const HEX = /^[a-f0-9]{64}$/;
 const alphabetic = (left: string, right: string) => left.localeCompare(right);
@@ -43,14 +40,15 @@ function authorityMatches(options: Options, kind: string, authority: AdminConnec
 function classify(
   row: AdminConnectionProbe,
   kind: string,
-  acceptsServer: (version: number) => boolean,
+  policy: ServerPolicy,
   expectedPid?: number
 ): string | null {
   if (!row.identity_ok) return 'ADMIN_DB_PREFLIGHT_IDENTITY_REJECTED';
   if (!row.owner_ok || !row.role_ok) return 'ADMIN_DB_PREFLIGHT_ROLE_REJECTED';
   if (!row.state_ok) return 'ADMIN_DB_PREFLIGHT_STATE_REJECTED';
   if (row.tls !== (kind === 'supabase_direct')) return 'ADMIN_DB_PREFLIGHT_TRANSPORT_REJECTED';
-  if (!Number.isInteger(row.server_version_num) || !acceptsServer(row.server_version_num))
+  const pinned = policy === 'proof' || kind === 'local_scratch';
+  if (!acceptsReleasePreflightVersion(row.server_version_num, pinned))
     return 'ADMIN_DB_PREFLIGHT_VERSION_REJECTED';
   if (expectedPid && row.pid !== expectedPid) return 'ADMIN_DB_PREFLIGHT_SESSION_CHANGED';
   return null;
@@ -66,7 +64,7 @@ async function withServerPolicy(
   signal: AbortSignal,
   authority: AdminConnectionAuthority,
   operation: (sql: Reserved, signal: AbortSignal) => Promise<void>,
-  acceptsServer: (version: number) => boolean
+  policy: ServerPolicy
 ) {
   const resolved = resolveAdminConnectionConfig(env, nowEpochMs);
   if (!resolved.ok) return fail('ADMIN_DB_PREFLIGHT_CONFIG_REJECTED');
@@ -108,13 +106,13 @@ async function withServerPolicy(
     reserved = await race(sql.reserve());
     phase = 1;
     preflight = await race(probeAdminConnection(reserved, options, authority));
-    code = classify(preflight, kind, acceptsServer);
+    code = classify(preflight, kind, policy);
     if (!code && !signal.aborted) {
       phase = 2;
       await race(operation(reserved, signal));
       phase = 3;
       const postflight = await race(probeAdminConnection(reserved, options, authority));
-      code = classify(postflight, kind, acceptsServer, preflight.pid);
+      code = classify(postflight, kind, policy, preflight.pid);
     }
     if (signal.aborted) throw ABORT;
   } catch (error) {
@@ -140,9 +138,9 @@ type PreflightArgs = [
 ];
 
 export function withPreflightedAdminConnection(...args: PreflightArgs) {
-  return withServerPolicy(...args, isReleasePostgresVersion);
+  return withServerPolicy(...args, 'release');
 }
 
 export function withPreflightedPg17AdminConnection(...args: PreflightArgs) {
-  return withServerPolicy(...args, version => version === RELEASE_PROOF_POSTGRES_VERSION);
+  return withServerPolicy(...args, 'proof');
 }

@@ -19,7 +19,7 @@ const cli = fileURLToPath(
 const dbPackage = fileURLToPath(new URL('../../', import.meta.url));
 const marker = 'scratch-release-phase';
 const aliasHostname = 'staging.interdomestik.com';
-export const scratchOptions = { loopbackOnly: true, requirePinnedReleaseVersion: true };
+export const scratchOptions = { loopbackOnly: true };
 
 export function releasePhaseDatabaseUrl() {
   // The CLI checks ownership across the cluster. CI's main database has already applied 0114.

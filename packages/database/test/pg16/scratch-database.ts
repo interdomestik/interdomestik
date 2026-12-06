@@ -35,7 +35,6 @@ export async function withScratchDatabase<T>(
     loopbackOnly,
     maxConnections,
     owner,
-    requirePinnedReleaseVersion,
   }: {
     adminUrl?: string;
     /** Read-only preflight on the guarded maintenance connection. */
@@ -43,7 +42,6 @@ export async function withScratchDatabase<T>(
     loopbackOnly?: boolean;
     maxConnections?: number;
     owner?: string;
-    requirePinnedReleaseVersion?: boolean;
   } = {}
 ): Promise<T> {
   if (loopbackOnly) {
@@ -53,11 +51,9 @@ export async function withScratchDatabase<T>(
   }
   const name = `${prefix}_${randomBytes(6).toString('hex')}`;
   return withDisposableClient(adminUrl, { applicationName: 'wp04_scratch_admin' }, async admin => {
-    if (requirePinnedReleaseVersion) {
-      const [{ server_version_num: version }] = await admin`SHOW server_version_num`;
-      if (version !== String(RELEASE_PROOF_POSTGRES_VERSION))
-        throw new Error('Scratch test requires PostgreSQL 17.12');
-    }
+    const [server] = await admin`SHOW server_version_num`;
+    if (server?.server_version_num !== String(RELEASE_PROOF_POSTGRES_VERSION))
+      throw new Error('Scratch test requires PostgreSQL 17.12');
     const scratchUrl = new URL(adminUrl);
     scratchUrl.pathname = `/${name}`;
     if (beforeCreate) await beforeCreate(admin);

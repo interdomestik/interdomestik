@@ -92,14 +92,10 @@ export function scratchOptions(database: string, folder = migrationsFolder) {
 export async function withGrantsScratch<T>(
   work: (client: ScratchClient, database: string) => Promise<T>
 ): Promise<T> {
-  return withScratchDatabase(
-    'wp16_grants',
-    async client => {
-      const [row] = await client<{ database: string }[]>`select current_database() as database`;
-      return work(client, row.database);
-    },
-    { requirePinnedReleaseVersion: true }
-  );
+  return withScratchDatabase('wp16_grants', async client => {
+    const [row] = await client<{ database: string }[]>`select current_database() as database`;
+    return work(client, row.database);
+  });
 }
 
 export function migrationCause(error: unknown) {

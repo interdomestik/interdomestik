@@ -1,14 +1,13 @@
-import type postgres from 'postgres';
+import type { MigrationExecutionSql } from './migration-execution-contracts';
 
-type Reserved = postgres.ReservedSql<Record<never, never>>;
-type Options = postgres.Options<Record<never, never>>;
+type Options = Readonly<{ username?: string; database?: string }>;
 // prettier-ignore
 export type AdminConnectionProbe = Record<'identity_ok' | 'owner_ok' | 'role_ok' | 'state_ok' | 'tls', boolean> & { pid: number; server_version_num: number };
 type ExpectedRole = Readonly<{ expectedRolsuper: boolean; expectedRolbypassrls: boolean }>;
 const APPLICATION = 'interdomestik_admin_config_v1';
 
 export async function probeAdminConnection(
-  sql: Reserved,
+  sql: MigrationExecutionSql,
   options: Options,
   authority: ExpectedRole
 ) {
