@@ -231,6 +231,32 @@ describe('support handoff public response', () => {
     expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
+  it('refuses a first response outside the staff branch before writing or notifying', async () => {
+    mocks.selectLock.mockResolvedValueOnce([]);
+
+    const result = await updateSupportHandoffPublicResponseCore(
+      {
+        authority,
+        expectedVersion: 0,
+        handoffId: 'handoff-1',
+        response: 'First public response',
+        session: staffSession({ branchId: 'branch-2' }),
+      },
+      { logAuditEvent: mocks.logAuditEvent }
+    );
+
+    expect(result).toEqual({
+      error: 'Handoff changed before response could be updated',
+      success: false,
+    });
+    expect(mocks.eq).toHaveBeenCalledWith('support_handoffs.branch_id', 'branch-2');
+    expect(mocks.selectLock).toHaveBeenCalledOnce();
+    expect(mocks.db.update).not.toHaveBeenCalled();
+    expect(mocks.db.insert).not.toHaveBeenCalled();
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
   it('does not audit tenant, branch, or assignee scoped write misses', async () => {
     mocks.selectLock.mockResolvedValue([]);
     mocks.ensureTenantId.mockReturnValueOnce('tenant-2');
