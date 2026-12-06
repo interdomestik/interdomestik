@@ -1,3 +1,4 @@
+import { withTenantContext } from '@interdomestik/database';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -171,6 +172,38 @@ describe('support handoff lifecycle', () => {
     expect(result).toEqual({ error: 'Unauthorized', success: false });
     expect(mocks.db.update).not.toHaveBeenCalled();
   });
+
+  it.each(['member', 'agent', 'branch_manager'])(
+    'denies reassignment and closure to a %s before data access',
+    async role => {
+      const session = staffSession({ id: 'actor-1', role });
+      const input = {
+        authority: mintTestTenantAuthority('tenant-1', {
+          userId: session.user.id,
+          role,
+          branchId: session.user.branchId,
+        }),
+        expectedVersion: 2,
+        handoffId: 'handoff-1',
+        reason: 'Coverage handoff',
+        session,
+      };
+      const deps = { logAuditEvent: mocks.logAuditEvent };
+
+      await expect(
+        reassignSupportHandoffCore({ ...input, nextStaffId: 'staff-2' }, deps)
+      ).resolves.toEqual({ error: 'Unauthorized', success: false });
+      await expect(closeSupportHandoffCore(input, deps)).resolves.toEqual({
+        error: 'Unauthorized',
+        success: false,
+      });
+
+      expect(withTenantContext).not.toHaveBeenCalled();
+      expect(mocks.db.query.user.findFirst).not.toHaveBeenCalled();
+      expect(mocks.db.update).not.toHaveBeenCalled();
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    }
+  );
 
   it('requires scoped target staff and a reason before reassignment', async () => {
     const missingReason = await reassignSupportHandoffCore({

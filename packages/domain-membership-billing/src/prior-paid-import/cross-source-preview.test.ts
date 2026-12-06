@@ -231,6 +231,36 @@ describe('cross-source prior-paid preview', () => {
     });
   });
 
+  it('reports a reserved identity on the last physical row of a 500-person company roster', () => {
+    const rows = Array.from({ length: 500 }, (_, index) => {
+      const line = index + 2;
+      return broker(line, {
+        companyYear: 'A/2027',
+        memberKey: `member-${line}`,
+        spelling: {
+          firstName: `Member ${line}`,
+          lastName: 'Synthetic',
+          email: `member-${line}@example.test`,
+        },
+      });
+    });
+    const evidence = clearEvidence();
+    const capacity = [{ companyYear: 'A/2027', approved: 500, usedSeatKeys: [] }];
+    expect(evaluate(rows, { ...evidence, capacity })).toEqual({ kind: 'clear' });
+
+    const sources = [
+      evidence.sources[0],
+      {
+        key: 'active',
+        reservations: [{ mailboxKey: 'prior-mailbox', memberKey: 'member-501', spelling: null }],
+      },
+    ];
+    expect(evaluate(rows, { ...evidence, capacity, sources })).toEqual({
+      kind: 'refused',
+      findings: [{ line: 501, code: 'IDENTITY_ALREADY_RESERVED' }],
+    });
+  });
+
   it('refuses oversized peer facts and comparisons before exposing row findings', () => {
     const evidence = clearEvidence();
     const peer = {

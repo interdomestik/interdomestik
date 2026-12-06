@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   auditValues: vi.fn(),
   selectRows: [] as unknown[][],
   transaction: vi.fn(),
+  update: vi.fn(),
   updateRows: [] as unknown[][],
 }));
 
@@ -39,14 +40,15 @@ beforeEach(() => {
   h.transaction.mockImplementation((_context, run) =>
     run({
       select: () => query(h.selectRows.shift() ?? []),
-      update: () => ({
-        set: () => ({
-          where: () => ({ returning: () => query(h.updateRows.shift() ?? []) }),
-        }),
-      }),
+      update: h.update,
       insert: () => ({ values: h.auditValues }),
     })
   );
+  h.update.mockImplementation(() => ({
+    set: () => ({
+      where: () => ({ returning: () => query(h.updateRows.shift() ?? []) }),
+    }),
+  }));
   h.auditValues.mockResolvedValue(undefined);
 });
 
@@ -107,6 +109,19 @@ describe('information request evidence acknowledgement', () => {
       success: false,
       error: 'access_denied',
     });
+    expect(h.update).not.toHaveBeenCalled();
+    expect(h.auditValues).not.toHaveBeenCalled();
+  });
+
+  it('refuses caller-provided staff identity before checking the claim', async () => {
+    await expect(
+      acknowledgeInformationRequestEvidence(staffSession, authority, {
+        ...input,
+        staffId: 'staff-2',
+      })
+    ).resolves.toEqual({ success: false, error: 'invalid_input' });
+    expect(h.transaction).not.toHaveBeenCalled();
+    expect(h.update).not.toHaveBeenCalled();
     expect(h.auditValues).not.toHaveBeenCalled();
   });
 

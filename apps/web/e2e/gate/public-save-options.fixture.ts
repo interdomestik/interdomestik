@@ -8,9 +8,9 @@ export async function openSaveArea(flow: Locator) {
   const band = flow.getByTestId('free-start-secure-save-band');
   await expect(offer.or(opener).or(manager).or(band).first()).toBeVisible();
   if (await offer.isVisible()) return;
-  const entry = (await opener.isVisible()) ? opener : manager;
-  // An SSR-visible entry is not handler readiness; click again only while the band is still closed.
+  // Hydration can replace the entry between attempts. Opening it still has to reveal the band.
   await expect(async () => {
+    const entry = (await opener.isVisible()) ? opener : manager;
     if (!(await band.isVisible())) await entry.click();
     await expect(band).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
