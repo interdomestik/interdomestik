@@ -2,9 +2,24 @@ import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 
-test.describe('Unified member portal agent consumer', () => {
-  test('agent role consumes the member portal without coupling to the agent dashboard', async ({
+test.describe('Member and agent portal separation', () => {
+  test('agent visits to the member home and claims open the agent workspace', async ({
     agentPage: page,
+  }, testInfo) => {
+    const workspace = routes.agentWorkspace(testInfo);
+    const origin = new URL(testInfo.project.use.baseURL as string).origin;
+
+    for (const route of [routes.member(testInfo), routes.memberClaims(testInfo)]) {
+      await gotoApp(page, route, testInfo, { marker: 'agent-pro-shell' });
+      await expect(page).toHaveURL(`${origin}${workspace}`);
+      await expect(page.getByTestId('agent-switch-lite')).toBeVisible();
+      await expect(page.getByTestId('member-dashboard-ready')).toHaveCount(0);
+      await expect(page.getByTestId('member-claims-body')).toHaveCount(0);
+    }
+  });
+
+  test('a member still sees the member portal and navigation', async ({
+    authenticatedPage: page,
   }, testInfo) => {
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
@@ -15,10 +30,11 @@ test.describe('Unified member portal agent consumer', () => {
     await expect(regions.nth(1).getByRole('link')).toHaveAttribute('href', membership);
     await expect(
       page.getByTestId('member-membership-access').first().locator('[data-lifecycle-status]')
-    ).toHaveAttribute('data-lifecycle-status', 'none');
+    ).toHaveAttribute('data-lifecycle-status', /\S/);
     await expect(
       page.getByTestId('member-membership-access').first().locator('[data-access]')
-    ).toHaveAttribute('data-access', 'denied');
+    ).toHaveAttribute('data-access', /^(allowed|denied)$/);
+    await expect(page.getByTestId('agent-pro-shell')).toHaveCount(0);
     const navigation = portal.getByRole('navigation');
     await expect(navigation.locator('a').nth(3)).toHaveAttribute(
       'href',

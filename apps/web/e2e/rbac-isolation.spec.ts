@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import path from 'path';
+import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
 // Helper to get auth state path
@@ -68,19 +69,17 @@ test.describe('RBAC Isolation Invariants', () => {
   test.describe('Agent Context (Owner Scoped)', () => {
     test.use({ storageState: authState('agent') });
 
-    test('Agent can create claim', async ({ page }, testInfo) => {
-      // Agent uses Member Portal for claim creation
-      const response = await gotoApp(page, '/member/claims/new', testInfo);
-      console.log(`Agent /member/claims/new status: ${response?.status()}`);
-
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      // Check for generic form button
-      await expect(page.getByRole('button').first()).toBeVisible();
+    test('Agent opens the workspace from the member claim entry', async ({ page }, testInfo) => {
+      await gotoApp(page, routes.memberNewClaim(testInfo), testInfo, { marker: 'agent-pro-shell' });
+      await expect(page).toHaveURL(url => url.pathname === routes.agentWorkspace(testInfo));
+      await expect(page.getByTestId('dashboard-page-ready')).toHaveCount(0);
     });
 
     test('Agent cannot handle/resolve claims', async ({ page }, testInfo) => {
       // Agents should NOT see "Resolve" buttons on claims
-      await gotoApp(page, '/member/claims', testInfo);
+      await gotoApp(page, routes.agentWorkspaceClaims(testInfo), testInfo, {
+        marker: 'agent-claims-pro-page',
+      });
       await expect(page.getByText('Resolve Claim')).not.toBeVisible();
       await expect(page.getByText('Approve')).not.toBeVisible();
     });
