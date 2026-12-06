@@ -90,44 +90,52 @@ case "$1" in
   run)
     [[ " $* " == *" --publish 127.0.0.1::5432 "* && " $* " == *" --platform linux/amd64 "* ]] || exit 1
     [[ \${POSTGRES_PASSWORD:-} =~ ^[a-f0-9]{48}$ && " $* " == *" --env POSTGRES_PASSWORD "* ]] || exit 1
+    for arg in "$@"; do
+      case "$arg" in
+        interdomestik.fixture_marker=*) marker=\${arg#*=} ;;
+      esac
+    done
+    [[ \${marker:-} =~ ^[a-f0-9]{48}$ && $marker != "$POSTGRES_PASSWORD" ]] || exit 1
+    printf '%s' "$marker" | openssl dgst -sha256 > "$STUB_DIR/server-marker-digest"
     touch "$STUB_DIR/alive"
     printf '%064d\\n' 0
     ;;
   port) printf '127.0.0.1:33333\\n' ;;
-  exec)
-    if [[ " $* " == *" psql "* ]]; then
-      [[ \${PGPASSWORD:-} =~ ^[a-f0-9]{48}$ && " $* " == *" --env PGPASSWORD "* ]] || exit 1
-    fi
-    case "$*" in
-      *'ALTER ROLE postgres NOREPLICATION'*) touch "$STUB_DIR/role-posture" ;;
-      *'SHOW server_version_num') printf '%s\\n' "$STUB_VERSION" ;;
-      *'FROM pg_database'*) printf '%s\\n' "$STUB_RESIDUE" ;;
-      *'AND NOT rolcanlogin'*) printf '%s\\n' "$STUB_SAFE_WP12" ;;
-      *'DROP ROLE interdomestik_wp12_guard, interdomestik_wp12_receipt_writer, interdomestik_wp12_verifier'*) touch "$STUB_DIR/roles-removed" ;;
-      *'FROM pg_roles'*'rolname !~'*)
-        if test -e "$STUB_DIR/roles-removed"; then
-          printf '%s\\n' "$STUB_ROLE_DROP_RESIDUE"
-        else
-          printf '%s\\n' "$((3 + STUB_EXTRA_ROLES))"
-        fi
-        ;;
-      *'SELECT count(*) FROM pg_roles'*) printf '%s\\n' "$STUB_PREEXISTING_ROLES" ;;
-    esac
-    ;;
-  rm) rm -f "$STUB_DIR/alive" "$STUB_DIR/roles-removed" ;;
+  exec) [[ " $* " == *" pg_isready "* ]] || exit 1 ;;
+  rm) rm -f "$STUB_DIR/alive" "$STUB_DIR/role-posture" ;;
   ps) if test -e "$STUB_DIR/alive"; then printf '%064d\\n' 0; fi ;;
   *) exit 97 ;;
 esac
 `;
 const pnpm = `#!/usr/bin/env bash
 set -euo pipefail
-[[ $DATABASE_URL == postgresql://postgres:*@127.0.0.1:33333/postgres ]]
-[[ $REQUIRE_STAGING_PG17_FRESH_RELEASE == 1 ]]
-[[ -e $STUB_DIR/role-posture ]]
-! printenv DATABASE_URL_RLS
-touch "$STUB_DIR/proof"
-printf '# tests 15\\n# pass %s\\n# fail 0\\n# cancelled 0\\n# skipped %s\\n# todo 0\\n' \\
-  "$((15 - STUB_SKIPPED))" "$STUB_SKIPPED"
+[[ $DATABASE_URL =~ ^postgresql://postgres:[a-f0-9]{48}@127[.]0[.]0[.]1:33333/postgres$ ]] || exit 1
+[[ $REQUIRE_STAGING_PG17_FRESH_RELEASE == 1 ]] || exit 1
+for inherited in DATABASE_URL_RLS PGCHANNELBINDING SEED_TARGET_CONFIRM; do
+  if printenv "$inherited" >/dev/null; then exit 1; fi
+done
+marker=\${INTERDOMESTIK_PG17_FIXTURE_MARKER:-}
+[[ $marker =~ ^[a-f0-9]{48}$ ]] || exit 1
+expected=$(cat "$STUB_DIR/server-marker-digest")
+observed=$(printf '%s' "$marker" | openssl dgst -sha256)
+[[ $observed == "$expected" ]] || exit 1
+case " $* " in
+  *' test/pg17/staging-pg17-container.fixture.ts prepare ')
+    [[ $STUB_VERSION == 170012 && $STUB_PREEXISTING_ROLES == 0 ]] || exit 1
+    touch "$STUB_DIR/role-posture"
+    ;;
+  *' test/pg17/staging-pg17-container.fixture.ts cleanup ')
+    [[ -e $STUB_DIR/role-posture && $STUB_RESIDUE == 0 && $STUB_SAFE_WP12 == 3 &&
+       $STUB_EXTRA_ROLES == 0 && $STUB_ROLE_DROP_RESIDUE == 0 ]] || exit 1
+    ;;
+  *' --test '*)
+    [[ -e $STUB_DIR/role-posture ]] || exit 1
+    touch "$STUB_DIR/proof"
+    printf '# tests 15\\n# pass %s\\n# fail 0\\n# cancelled 0\\n# skipped %s\\n# todo 0\\n' \\
+      "$((15 - STUB_SKIPPED))" "$STUB_SKIPPED"
+    ;;
+  *) exit 98 ;;
+esac
 `;
 
 test('the exact runner rejects a skip, wrong version, or residue and verifies disposal', t => {
@@ -147,6 +155,8 @@ test('the exact runner rejects a skip, wrong version, or residue and verifies di
     REQUIRE_STAGING_PG17_FRESH_RELEASE: '1',
     DATABASE_URL: 'untrusted-fixture-dsn',
     DATABASE_URL_RLS: 'untrusted-fixture-dsn',
+    PGCHANNELBINDING: 'untrusted-fixture-channel',
+    SEED_TARGET_CONFIRM: 'untrusted-fixture-target',
     STUB_DIR: dir,
     STUB_VERSION: '170012',
     STUB_RESIDUE: '0',

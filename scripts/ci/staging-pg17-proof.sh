@@ -10,6 +10,8 @@ if [[ ${GITHUB_ACTIONS:-} != true || ${RUNNER_OS:-} != Linux || ${RUNNER_ARCH:-}
   exit 1
 fi
 fixture_password=$(openssl rand -hex 24)
+fixture_marker=$(openssl rand -hex 24)
+[[ $fixture_marker != "$fixture_password" ]] || exit 1
 
 container=''
 tap=$(mktemp)
@@ -37,7 +39,7 @@ container=$(POSTGRES_PASSWORD="$fixture_password" docker run --detach --platform
   --memory 1g --cpus 2 \
   --tmpfs /var/lib/postgresql/data --publish 127.0.0.1::5432 \
   --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD \
-  --env POSTGRES_DB=postgres "$image")
+  --env POSTGRES_DB=postgres "$image" -c "interdomestik.fixture_marker=$fixture_marker")
 [[ $container =~ ^[a-f0-9]{64}$ ]] || exit 1
 
 ready=false
@@ -52,26 +54,21 @@ done
 address=$(docker port "$container" 5432/tcp)
 [[ $address =~ ^127\.0\.0\.1:[0-9]{1,5}$ ]] || exit 1
 
-query() {
-  PGPASSWORD="$fixture_password" docker exec --env PGPASSWORD "$container" \
-    psql -h 127.0.0.1 -U postgres -d postgres -AXqt -v ON_ERROR_STOP=1 -c "$1"
-}
-
-version=$(query 'SHOW server_version_num')
-[[ $version == 170012 ]] || exit 1
-wp12_roles="'interdomestik_wp12_guard','interdomestik_wp12_receipt_writer','interdomestik_wp12_verifier'"
-initial_roles=$(query "SELECT count(*) FROM pg_roles
-  WHERE rolname IN ('interdomestik_runtime_rls',${wp12_roles})")
-[[ $initial_roles == 0 ]] || exit 1
-query 'ALTER ROLE postgres NOREPLICATION;
-       CREATE ROLE anon NOLOGIN NOSUPERUSER NOBYPASSRLS;
-       CREATE ROLE authenticated NOLOGIN NOSUPERUSER NOBYPASSRLS;
-       CREATE ROLE service_role NOLOGIN NOSUPERUSER BYPASSRLS'
-
-unset DATABASE_URL_RLS PGHOST PGHOSTADDR PGPORT PGUSER PGUSERNAME PGDATABASE PGPASSWORD
-unset PGOPTIONS PGSERVICE PGSERVICEFILE PGSSLMODE PGSSLROOTCERT
+unset DATABASE_URL_RLS SEED_TARGET_CONFIRM
+for variable in "${!PG@}"; do unset "$variable"; done
 export DATABASE_URL="postgresql://postgres:${fixture_password}@${address}/postgres"
-printf 'PG17 fixture: checkout=%s version=%s\n' "$checkout_sha" "$version"
+fixture_database() {
+  pnpm --filter @interdomestik/database exec tsx test/pg17/staging-pg17-container.fixture.ts "$1"
+}
+if INTERDOMESTIK_PG17_FIXTURE_MARKER= fixture_database prepare >/dev/null 2>&1 ||
+  INTERDOMESTIK_PG17_FIXTURE_MARKER="$fixture_password" fixture_database prepare >/dev/null 2>&1; then
+  printf '%s\n' 'PG17 fixture accepted an unbound run marker.' >&2
+  exit 1
+fi
+export INTERDOMESTIK_PG17_FIXTURE_MARKER="$fixture_marker"
+fixture_database prepare || exit 1
+printf '%s\n' 'PG17 fixture: missing and mismatched run markers refused; initial posture verified.'
+printf 'PG17 fixture: checkout=%s\n' "$checkout_sha"
 
 test_result=0
 pnpm --filter @interdomestik/database exec tsx --test --test-concurrency=1 \
@@ -93,22 +90,6 @@ awk '
   }
 ' "$tap" || summary_result=$?
 
-scratch_count=$(query "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres','template0','template1')")
-count_fixture_roles() {
-  query "SELECT count(*) FROM pg_roles
-    WHERE rolname !~ '^pg_' AND rolname NOT IN ('postgres','anon','authenticated','service_role')"
-}
-
-# Migration 0114 creates these three cluster-wide NOLOGIN roles inside the disposable proof.
-verified_wp12_roles=$(query "SELECT count(*) FROM pg_roles WHERE rolname IN (${wp12_roles})
-  AND NOT rolcanlogin AND NOT rolinherit AND NOT rolbypassrls AND NOT rolsuper
-  AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication")
-if [[ $scratch_count != 0 || $verified_wp12_roles != 3 || $(count_fixture_roles) != 3 ]]; then
-  printf '%s\n' 'PG17 fixture has unexpected roles, role privileges, or scratch databases.' >&2
-  exit 1
-fi
-query 'DROP ROLE interdomestik_wp12_guard, interdomestik_wp12_receipt_writer, interdomestik_wp12_verifier'
-role_count=$(count_fixture_roles)
-printf 'PG17 fixture residue: scratch_databases=%s temporary_roles=%s\n' "$scratch_count" "$role_count"
-[[ $test_result == 0 && $summary_result == 0 && $scratch_count == 0 && $role_count == 0 ]] || exit 1
+fixture_database cleanup || exit 1
+[[ $test_result == 0 && $summary_result == 0 ]] || exit 1
 printf '%s\n' 'PG17 proof: 15/15 passed with zero skips.'
