@@ -1,6 +1,7 @@
 import { readPilotSwitch } from '@interdomestik/database/pilot-switch';
 import { auditLog, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
-import { eq } from 'drizzle-orm';
+import * as Sentry from '@sentry/nextjs';
+import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -30,6 +31,21 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
   });
   afterAll(async () => {
     await contract?.close();
+  });
+
+  it('can append and read maker evidence with the runtime role, without update or delete', async () => {
+    const privileges = await contract!.dbRls.execute(sql`
+      select has_table_privilege(current_user, 'public.audit_log', 'SELECT') as can_read,
+             has_table_privilege(current_user, 'public.audit_log', 'INSERT') as can_append,
+             has_table_privilege(current_user, 'public.audit_log', 'UPDATE') as can_update,
+             has_table_privilege(current_user, 'public.audit_log', 'DELETE') as can_delete
+    `);
+    expect(privileges[0]).toEqual({
+      can_read: true,
+      can_append: true,
+      can_update: false,
+      can_delete: false,
+    });
   });
 
   it.each(['payment action', 'lead status action'])('records the maker for the %s', async entry => {
@@ -81,6 +97,9 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
   it('rolls the lead and cash attempt back when the audit insert fails', async () => {
     const { dbAdmin } = contract!;
     const tenantId = `pilot-cash-maker-rollback-${randomUUID()}`;
+    const report = vi
+      .spyOn(Sentry, 'captureException')
+      .mockReturnValue('cash-maker-audit-rollback');
     try {
       const fixture = await seedPilotSalesTenant(dbAdmin, tenantId, true);
       const leadId = await seedLead(dbAdmin, fixture, 'rolled-back');
@@ -96,11 +115,18 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       const before = await paymentAttemptState(dbAdmin, tenantId, { leadId, attemptId });
       const { startPaymentAction } = await import('./payment');
       useSession(fixture);
+      nextId.mockClear();
       nextId.mockReturnValueOnce(suffix);
 
       expect(
         await startPaymentAction({ leadId, amountCents: 2000, method: 'cash', priceId: 'standard' })
-      ).toMatchObject({ success: false });
+      ).toMatchObject({ success: false, code: 'INTERNAL_SERVER_ERROR' });
+      expect(nextId).toHaveReturnedWith(suffix);
+      expect(report).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cause: expect.objectContaining({ code: '23505', constraint_name: 'audit_log_pkey' }),
+        })
+      );
       expect(await paymentAttemptState(dbAdmin, tenantId, { leadId, attemptId })).toEqual(before);
       expect(
         await dbAdmin
@@ -109,6 +135,7 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
           .where(eq(leadPaymentAttempts.leadId, leadId))
       ).toEqual([]);
     } finally {
+      report.mockRestore();
       nextId.mockReset();
       await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
     }

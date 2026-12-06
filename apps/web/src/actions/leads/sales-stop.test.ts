@@ -1,6 +1,7 @@
 import { convertLeadToClient, updateLeadStatus } from '@/features/agent/leads/actions';
 import { authorizedSession, STAFF_A } from '@/test/safe-action-harness';
-import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
+import { auditLog, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startPaymentAction } from './payment';
 import { updateLeadStatusAction } from './update';
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   updateValues: vi.fn(),
   insert: vi.fn(),
   insertValues: vi.fn(),
+  auditInsertValues: vi.fn(),
 }));
 
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
@@ -29,6 +31,17 @@ vi.mock('next-intl/server', () => ({
 }));
 
 const agent = { id: 'agent-a', tenantId: 'tenant-a', branchId: 'branch-a', role: 'agent' };
+function agentSession() {
+  return {
+    ...authorizedSession(agent),
+    authority: mintTestTenantAuthority(agent.tenantId, {
+      userId: agent.id,
+      role: agent.role,
+      branchId: agent.branchId,
+      purpose: 'session',
+    }),
+  };
+}
 const payment = {
   leadId: 'lead-a',
   method: 'cash',
@@ -77,7 +90,7 @@ const saleActions = [
 describe('member lead sales actions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mocks.authorize.mockResolvedValue(authorizedSession(agent));
+    mocks.authorize.mockResolvedValue(agentSession());
     mocks.audit.mockResolvedValue({ ok: true });
     mocks.findLead.mockResolvedValue({ id: payment.leadId, status: 'contacted', notes: null });
     mocks.lockSwitch.mockResolvedValue([{ value: { enabled: false, revision: 1 } }]);
@@ -85,7 +98,12 @@ describe('member lead sales actions', () => {
     mocks.updateValues.mockReturnValue({
       where: () => ({ returning: async () => [{ id: payment.leadId }] }),
     });
-    mocks.insert.mockReturnValue({ values: mocks.insertValues });
+    mocks.insert.mockImplementation(table => ({
+      values: table === auditLog ? mocks.auditInsertValues : mocks.insertValues,
+    }));
+    mocks.auditInsertValues.mockImplementation(({ id }: { id: string }) => ({
+      returning: async () => [{ id }],
+    }));
     mocks.transaction.mockImplementation(async (_authority, work) =>
       work({
         query: { memberLeads: { findFirst: mocks.findLead } },
@@ -112,7 +130,7 @@ describe('member lead sales actions', () => {
   });
 
   it.each(saleActions)('$name preserves the open path', async ({ call, status, revalidates }) => {
-    const session = authorizedSession(agent);
+    const session = agentSession();
     mocks.authorize.mockResolvedValue(session);
     mocks.lockSwitch.mockResolvedValue([{ value: { enabled: true, revision: 2 } }]);
 
@@ -125,7 +143,9 @@ describe('member lead sales actions', () => {
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith(memberLeads);
     expect(mocks.updateValues).toHaveBeenCalledWith(expect.objectContaining({ status }));
     if (status === 'payment_pending') {
-      expect(mocks.insert).toHaveBeenCalledExactlyOnceWith(leadPaymentAttempts);
+      expect(mocks.insert).toHaveBeenCalledTimes(2);
+      expect(mocks.insert).toHaveBeenNthCalledWith(1, leadPaymentAttempts);
+      expect(mocks.insert).toHaveBeenNthCalledWith(2, auditLog);
       expect(mocks.insertValues).toHaveBeenCalledWith(
         expect.objectContaining({
           leadId: payment.leadId,
@@ -134,6 +154,15 @@ describe('member lead sales actions', () => {
           status: 'pending',
         })
       );
+      expect(mocks.auditInsertValues).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          action: 'lead.cash_attempt_created',
+          entityType: 'payment_attempt',
+          tenantId: agent.tenantId,
+          actorId: agent.id,
+        })
+      );
+      expect(mocks.insertValues).toHaveBeenCalledBefore(mocks.auditInsertValues);
     } else {
       expect(mocks.insert).not.toHaveBeenCalled();
     }
@@ -153,5 +182,7 @@ describe('member lead sales actions', () => {
       }
     }
     expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.auditInsertValues).not.toHaveBeenCalled();
   });
 });
