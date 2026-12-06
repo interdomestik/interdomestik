@@ -7,7 +7,16 @@ export type AdminConnectionAuthority = Readonly<{ environmentClass: 'local_scrat
 type Reserved = postgres.ReservedSql<Record<never, never>>;
 type Options = postgres.Options<Record<never, never>>;
 // prettier-ignore
-type Probe = Record<'identity_ok' | 'owner_ok' | 'role_ok' | 'state_ok' | 'tls', boolean> & { pid: number; server_major: number };
+type Probe = Record<'identity_ok' | 'owner_ok' | 'role_ok' | 'state_ok' | 'tls', boolean> & { pid: number; server_version_num: number };
+type ServerPolicy<Major extends 15 | 16 | 17> = Readonly<{
+  accepts: (version: number) => boolean;
+  major: (version: number) => Major;
+}>;
+const legacyServer: ServerPolicy<15 | 16> = {
+  accepts: version => version >= 150000 && version < 170000,
+  major: version => (version >= 160000 ? 16 : 15),
+};
+const stagingPg17: ServerPolicy<17> = { accepts: version => version === 170012, major: () => 17 };
 const ABORT = Symbol('abort');
 const HEX = /^[a-f0-9]{64}$/;
 const APPLICATION = 'interdomestik_admin_config_v1';
@@ -57,17 +66,22 @@ async function probe(sql: Reserved, options: Options, authority: AdminConnection
       NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'
         AND current_setting('default_transaction_read_only') = 'off' AS state_ok,
       COALESCE((SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()), false) AS tls,
-      current_setting('server_version_num')::int / 10000 AS server_major
+      current_setting('server_version_num')::int AS server_version_num
   `;
   if (!rows[0]) throw new Error('PROBE_EMPTY');
   return rows[0];
 }
-function classify(row: Probe, kind: string, expectedPid?: number): string | null {
+function classify(
+  row: Probe,
+  kind: string,
+  acceptsServer: (version: number) => boolean,
+  expectedPid?: number
+): string | null {
   if (!row.identity_ok) return 'ADMIN_DB_PREFLIGHT_IDENTITY_REJECTED';
   if (!row.owner_ok || !row.role_ok) return 'ADMIN_DB_PREFLIGHT_ROLE_REJECTED';
   if (!row.state_ok) return 'ADMIN_DB_PREFLIGHT_STATE_REJECTED';
   if (row.tls !== (kind === 'supabase_direct')) return 'ADMIN_DB_PREFLIGHT_TRANSPORT_REJECTED';
-  if (row.server_major !== 15 && row.server_major !== 16)
+  if (!Number.isInteger(row.server_version_num) || !acceptsServer(row.server_version_num))
     return 'ADMIN_DB_PREFLIGHT_VERSION_REJECTED';
   if (expectedPid && row.pid !== expectedPid) return 'ADMIN_DB_PREFLIGHT_SESSION_CHANGED';
   return null;
@@ -77,12 +91,13 @@ function caughtCode(error: unknown, phase: number): string {
   return phase === 2 ? 'ADMIN_DB_PREFLIGHT_OPERATION_FAILED' : 'ADMIN_DB_PREFLIGHT_CONNECT_FAILED';
 }
 
-export async function withPreflightedAdminConnection(
+async function withServerPolicy<Major extends 15 | 16 | 17>(
   env: Readonly<Record<string, unknown>>,
   nowEpochMs: number,
   signal: AbortSignal,
   authority: AdminConnectionAuthority,
-  operation: (sql: Reserved, signal: AbortSignal) => Promise<void>
+  operation: (sql: Reserved, signal: AbortSignal) => Promise<void>,
+  serverPolicy: ServerPolicy<Major>
 ) {
   const resolved = resolveAdminConnectionConfig(env, nowEpochMs);
   if (!resolved.ok) return fail('ADMIN_DB_PREFLIGHT_CONFIG_REJECTED');
@@ -124,13 +139,13 @@ export async function withPreflightedAdminConnection(
     reserved = await race(sql.reserve());
     phase = 1;
     preflight = await race(probe(reserved, options, authority));
-    code = classify(preflight, kind);
+    code = classify(preflight, kind, serverPolicy.accepts);
     if (!code && !signal.aborted) {
       phase = 2;
       await race(operation(reserved, signal));
       phase = 3;
       const postflight = await race(probe(reserved, options, authority));
-      code = classify(postflight, kind, preflight.pid);
+      code = classify(postflight, kind, serverPolicy.accepts, preflight.pid);
     }
     if (signal.aborted) throw ABORT;
   } catch (error) {
@@ -144,5 +159,21 @@ export async function withPreflightedAdminConnection(
   if (code) return fail(code, cleanupFailed);
   if (cleanupFailed) return fail('ADMIN_DB_PREFLIGHT_CLEANUP_FAILED');
   // prettier-ignore
-  return Object.freeze({ ok: true as const, summary: Object.freeze({ contract_version: 'admin_connection_preflight_v1' as const, endpoint_class: kind, session_reserved: true as const, identity_verified: true as const, database_owner_verified: true as const, writable_primary_verified: true as const, transport_verified: kind === 'local_scratch' ? ('loopback_plaintext' as const) : ('explicit_ca_hostname_verified' as const), server_major: preflight!.server_major as 15 | 16, operation_completed: true as const }) });
+  return Object.freeze({ ok: true as const, summary: Object.freeze({ contract_version: 'admin_connection_preflight_v1' as const, endpoint_class: kind, session_reserved: true as const, identity_verified: true as const, database_owner_verified: true as const, writable_primary_verified: true as const, transport_verified: kind === 'local_scratch' ? ('loopback_plaintext' as const) : ('explicit_ca_hostname_verified' as const), server_major: serverPolicy.major(preflight!.server_version_num), operation_completed: true as const }) });
+}
+
+type PreflightArgs = [
+  env: Readonly<Record<string, unknown>>,
+  nowEpochMs: number,
+  signal: AbortSignal,
+  authority: AdminConnectionAuthority,
+  operation: (sql: Reserved, signal: AbortSignal) => Promise<void>,
+];
+
+export function withPreflightedAdminConnection(...args: PreflightArgs) {
+  return withServerPolicy(...args, legacyServer);
+}
+
+export function withPreflightedPg17AdminConnection(...args: PreflightArgs) {
+  return withServerPolicy(...args, stagingPg17);
 }
