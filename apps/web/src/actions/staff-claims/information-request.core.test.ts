@@ -56,6 +56,33 @@ it('returns a denied result without cache mutation', async () => {
   expect(h.revalidate).not.toHaveBeenCalled();
 });
 
+it.each([
+  [
+    'evidence acknowledgement',
+    acknowledgeClaimInformationRequestEvidence,
+    h.acknowledge,
+    { claimId: 'other-claim', evidenceId: 'evidence-1' },
+  ],
+  [
+    'request fulfilment',
+    fulfilClaimInformationRequest,
+    h.fulfil,
+    { claimId: 'other-claim', requestId: 'request-1', documentId: 'document-1', reviewed: true },
+  ],
+] as const)(
+  'keeps the cache unchanged when staff are denied %s',
+  async (_name, action, command, input) => {
+    const session = { user: { id: 'staff' } };
+    const denial = { success: false, error: 'access_denied' };
+    h.context.mockResolvedValue({ session, authority });
+    command.mockResolvedValueOnce(denial);
+
+    await expect(action(input)).resolves.toEqual(denial);
+    expect(command).toHaveBeenCalledExactlyOnceWith(session, authority, input);
+    expect(h.revalidate).not.toHaveBeenCalled();
+  }
+);
+
 it('refreshes both mounted routes after assigned staff acknowledges evidence', async () => {
   const session = { user: { id: 'staff' } };
   const input = { claimId: 'claim-1', evidenceId: 'evidence-1' };
