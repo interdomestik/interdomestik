@@ -26,7 +26,7 @@ export async function SponsorRoster({
         <label className="block space-y-2">
           <span>{t('fields.csv')}</span>
           <input
-            className="block max-w-full"
+            className="block w-full max-w-full"
             type="file"
             name="csv"
             accept=".csv,text/csv"
@@ -38,28 +38,42 @@ export async function SponsorRoster({
   }
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-xl font-semibold">{t('roster')}</h2>
-      <p>{t('seatsUsed', { used: roster.entries.length, seats: roster.term.seatCount ?? 0 })}</p>
-      <ul>
+    <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+      <header className="space-y-1 border-b border-border pb-4">
+        <h2 className="text-xl font-semibold">{t('roster')}</h2>
+        <p className="text-sm text-muted-foreground">
+          {roster.term.seatCount === null
+            ? t('notApproved')
+            : t('seatsUsed', { used: roster.entries.length, seats: roster.term.seatCount })}
+        </p>
+      </header>
+      <ul className="grid min-w-0 gap-2 sm:grid-cols-3">
         {Object.entries(roster.counts).map(([status, count]) => (
-          <li key={status}>
+          <li
+            key={status}
+            className="rounded-md border border-border bg-muted/30 p-3 text-sm font-medium"
+          >
             {t(`statuses.${status}`)}: {count}
           </li>
         ))}
       </ul>
-      <p>{t('seatContinues')}</p>
-      {uploadControl}
+      <div className="min-w-0 space-y-3 rounded-md border border-border p-3 sm:p-4">
+        <p className="text-sm text-muted-foreground">{t('seatContinues')}</p>
+        {uploadControl}
+      </div>
       {roster.entries.length === 0 ? (
-        <p>{t('emptyRoster')}</p>
+        <p className="rounded-md border border-dashed border-border p-4">{t('emptyRoster')}</p>
       ) : (
         <ul className="space-y-3">
           {roster.entries.map(entry => (
-            <li key={entry.entryId} className="rounded-lg border p-4 space-y-2 break-words">
-              <p>
+            <li
+              key={entry.entryId}
+              className="min-w-0 space-y-2 rounded-md border border-border p-3 sm:p-4"
+            >
+              <p className="font-medium">
                 {entry.firstName ?? t('erased')} {entry.lastName ?? t('erased')}
               </p>
-              <p>{entry.email ?? t('erased')}</p>
+              <p className="text-sm text-muted-foreground">{entry.email ?? t('erased')}</p>
               <p>{t(`statuses.${entry.status}`)}</p>
               {entry.leftCompany ? (
                 <p>{t('leftCompany')}</p>
