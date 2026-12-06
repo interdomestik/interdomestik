@@ -37,7 +37,7 @@ import {
 } from '@interdomestik/ui/components/select';
 import { useTranslations } from 'next-intl';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 type Branch = {
@@ -79,6 +79,7 @@ export function AdminUserRolesPanel({
   const t = useTranslations('admin.users_page.roles_panel');
   const tBranches = useTranslations('admin.branches');
   const tCommon = useTranslations('common');
+  const fieldId = useId();
   const hasTenantContext = Boolean(tenantId);
   const locale = Array.isArray(params?.locale) ? params.locale[0] : params?.locale;
 
@@ -259,20 +260,24 @@ export function AdminUserRolesPanel({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
+    <Card className="min-w-0">
+      <CardHeader className="p-3 sm:p-6">
+        <CardTitle as="h2">{t('title')}</CardTitle>
         <CardDescription>{t('description')}</CardDescription>
         {!hasTenantContext ? (
           <p className="text-sm text-destructive">{t('missing_tenant')}</p>
         ) : null}
       </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="grid gap-2">
-            <Label>{t('role_label')}</Label>
+      <CardContent className="min-w-0 space-y-6 p-3 pt-0 sm:p-6 sm:pt-0">
+        <div className="grid min-w-0 gap-4 rounded-md border border-border bg-muted/30 p-3 md:grid-cols-3">
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={`${fieldId}-role`}>{t('role_label')}</Label>
             <Select value={grantRole} onValueChange={setGrantRole}>
-              <SelectTrigger data-testid="role-select-trigger" disabled={!hasTenantContext}>
+              <SelectTrigger
+                id={`${fieldId}-role`}
+                data-testid="role-select-trigger"
+                disabled={!hasTenantContext}
+              >
                 <SelectValue placeholder={t('role_placeholder')} />
               </SelectTrigger>
               <SelectContent data-testid="role-select-content">
@@ -285,13 +290,17 @@ export function AdminUserRolesPanel({
             </Select>
           </div>
 
-          <div className="grid gap-2">
-            <Label>{t('branch_label')}</Label>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={`${fieldId}-branch`}>{t('branch_label')}</Label>
             <Select
               value={isBranchMissingForRole ? '' : grantBranchId}
               onValueChange={setGrantBranchId}
             >
-              <SelectTrigger data-testid="branch-select-trigger" disabled={!hasTenantContext}>
+              <SelectTrigger
+                id={`${fieldId}-branch`}
+                data-testid="branch-select-trigger"
+                disabled={!hasTenantContext}
+              >
                 <SelectValue placeholder={requiresBranch ? t('branch_label') : t('tenant_wide')} />
               </SelectTrigger>
               <SelectContent data-testid="branch-select-content">
@@ -315,26 +324,35 @@ export function AdminUserRolesPanel({
                 pendingRevokeRowId !== null ||
                 isBranchMissingForRole
               }
-              className="w-full"
+              className="h-auto min-h-10 w-full whitespace-normal py-2 [overflow-wrap:anywhere]"
             >
               {t('grant_role')}
             </Button>
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="grid gap-2">
-            <Label>{t('new_branch_name')}</Label>
-            <Input value={newBranchName} onChange={e => setNewBranchName(e.target.value)} />
+        <div className="grid min-w-0 gap-4 md:grid-cols-3">
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={`${fieldId}-new-branch-name`}>{t('new_branch_name')}</Label>
+            <Input
+              id={`${fieldId}-new-branch-name`}
+              value={newBranchName}
+              onChange={e => setNewBranchName(e.target.value)}
+            />
           </div>
-          <div className="grid gap-2">
-            <Label>{t('new_branch_code')}</Label>
-            <Input value={newBranchCode} onChange={e => setNewBranchCode(e.target.value)} />
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={`${fieldId}-new-branch-code`}>{t('new_branch_code')}</Label>
+            <Input
+              id={`${fieldId}-new-branch-code`}
+              value={newBranchCode}
+              onChange={e => setNewBranchCode(e.target.value)}
+            />
           </div>
           <div className="flex items-end">
             <Button
               type="button"
               variant="outline"
+              className="h-auto min-h-10 max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]"
               onClick={handleCreateBranch}
               disabled={!hasTenantContext || isCreateBranchPending || !newBranchName.trim()}
             >
@@ -343,7 +361,7 @@ export function AdminUserRolesPanel({
           </div>
         </div>
 
-        <div data-testid="user-roles-table">
+        <div className="min-w-0" data-testid="user-roles-table">
           <OpsTable
             columns={[
               { key: 'role', header: t('table.role') },
