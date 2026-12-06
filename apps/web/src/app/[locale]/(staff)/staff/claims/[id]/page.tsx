@@ -8,9 +8,7 @@ import { StaffClaimContext } from '@/features/staff/claims/components/StaffClaim
 import { StaffClaimWorkspaceHeader } from '@/features/staff/claims/components/StaffClaimWorkspaceHeader';
 import {
   SECTION_CONTEXT,
-  SECTION_HANDLING,
   SECTION_HEADING,
-  SECTION_MESSAGES,
   SECTION_REQUESTS,
   buildStaffClaimContextGroups,
   buildStaffClaimSections,
@@ -24,13 +22,14 @@ import { CLAIM_STATUSES, type ClaimStatus } from '@interdomestik/database/consta
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
-import { ClaimActionPanel } from '@/components/staff/claim-action-panel';
-import { MessagingPanel } from '@/components/messaging/messaging-panel';
+import { StaffCaseHandling } from './staff-case-handling';
+import { StaffCaseMessages } from './staff-case-messages';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
 import { getMessagesForClaimCore } from '@/actions/messages/get.core';
 import { getStaffAssignmentOptions } from '@/features/staff/claims/assignment-options';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
 import { getPublicStatusHistoryCore } from './_core';
+import styles from './staff-case-workspace.module.css';
 import {
   prepareStaffClaimRegister,
   readStaffClaimRegisterPages,
@@ -170,7 +169,7 @@ export default async function StaffClaimDetailsPage({
   const register = await readRegister();
   return (
     <div
-      className="min-w-0 space-y-6 [&_section]:scroll-mt-80 md:[&_section]:scroll-mt-20"
+      className={`${styles.workspace} min-w-0 space-y-6 [&_section]:scroll-mt-80 md:[&_section]:scroll-mt-20`}
       data-testid="staff-claim-detail-ready"
     >
       <StaffClaimWorkspaceHeader
@@ -192,107 +191,99 @@ export default async function StaffClaimDetailsPage({
         </section>
       ) : null}
 
-      {/* Commercial explanations and handling payloads are supplied only to staff. */}
-      {isStaff ? (
-        <section
-          aria-labelledby={`${SECTION_HANDLING}-title`}
-          className="rounded-lg border bg-white p-3 sm:p-4"
-          data-testid="staff-claim-detail-actions"
-          id={SECTION_HANDLING}
-        >
-          <h2 className={SECTION_HEADING} id={`${SECTION_HANDLING}-title`}>
-            {tClaims('details.workspace.handling')}
-          </h2>
-          <div className="mt-3">
-            <ClaimActionPanel
-              acceptedRecoveryPrerequisites={detail.acceptedRecoveryPrerequisites}
-              claimId={detail.claim.id}
-              recoveryDecision={detail.recoveryDecision}
-              commercialAgreement={detail.commercialAgreement}
-              successFeeCollection={detail.successFeeCollection}
-              currentStatus={claimStatus}
-              staffId={session.user.id}
-              assigneeId={detail.claim.staffId}
-              assignmentOptions={assignmentOptions}
-              currentAssigneeLabel={currentAssigneeLabel}
-              density="compact"
-            />
-          </div>
-        </section>
-      ) : null}
-
-      <section
-        aria-labelledby={`${SECTION_REQUESTS}-title`}
-        className="space-y-4"
-        data-testid="staff-claim-requests"
-        id={SECTION_REQUESTS}
-      >
-        <h2 className={SECTION_HEADING} id={`${SECTION_REQUESTS}-title`}>
-          {tClaims('details.workspace.requests')}
-        </h2>
-        {isAssignedStaff && claimStatus === 'verification' && (
-          <ClaimInformationRequestForm claimId={id} />
-        )}
-        <ClaimInformationRequests
-          audience="staff"
-          canAcknowledge={isAssignedStaff}
-          claimId={id}
-          requests={informationRequests}
-        />
-        {renderEvidence(tEvidence, tCommon)}
-      </section>
-
-      {isStaff ? (
-        <section
-          aria-labelledby={`${SECTION_MESSAGES}-title`}
-          className="rounded-lg border bg-white p-3 sm:p-4"
-          data-testid="staff-claim-detail-messaging"
-          id={SECTION_MESSAGES}
-        >
-          <h2 className={SECTION_HEADING} id={`${SECTION_MESSAGES}-title`}>
-            {tClaims('details.messages')}
-          </h2>
-          <div className="mt-3">
-            <MessagingPanel
-              claimId={detail.claim.id}
-              currentUser={{
-                id: session.user.id,
-                name: session.user.name ?? 'Staff',
-                image: session.user.image ?? null,
-                role: session.user.role || 'staff',
+      <div className={styles.columns}>
+        <div className={styles.record}>
+          {/* Commercial explanations and handling payloads are supplied only to staff. */}
+          {isStaff ? (
+            <StaffCaseHandling
+              title={tClaims('details.workspace.handling')}
+              reassignmentGuidance={tClaims('details.workspace.reassignment_guidance')}
+              panel={{
+                acceptedRecoveryPrerequisites: detail.acceptedRecoveryPrerequisites,
+                claimId: detail.claim.id,
+                recoveryDecision: detail.recoveryDecision,
+                commercialAgreement: detail.commercialAgreement,
+                successFeeCollection: detail.successFeeCollection,
+                currentStatus: claimStatus,
+                staffId: session.user.id,
+                assigneeId: detail.claim.staffId,
+                assignmentOptions,
+                currentAssigneeLabel,
+                assignmentExitHref:
+                  session.user.branchId == null ? `/${locale}/staff/claims` : undefined,
+                density: 'compact',
               }}
-              allowInternal={true}
-              initialMessages={initialMessages}
-              initialCanAcknowledge={initialMessagesResult.canAcknowledge === true}
-              initialReadFailed={initialReadFailed}
-              fetchOnMount={false}
             />
-          </div>
-        </section>
-      ) : null}
+          ) : null}
 
-      {register}
-      <StaffClaimContext
-        groups={contextGroups}
-        sectionId={SECTION_CONTEXT}
-        title={tClaims('details.workspace.context')}
-      />
+          <section
+            aria-labelledby={`${SECTION_REQUESTS}-title`}
+            className="space-y-4"
+            data-testid="staff-claim-requests"
+            id={SECTION_REQUESTS}
+          >
+            <h2 className={SECTION_HEADING} id={`${SECTION_REQUESTS}-title`}>
+              {tClaims('details.workspace.requests')}
+            </h2>
+            {isAssignedStaff && claimStatus === 'verification' && (
+              <ClaimInformationRequestForm claimId={id} />
+            )}
+            <ClaimInformationRequests
+              audience="staff"
+              canAcknowledge={isAssignedStaff}
+              claimId={id}
+              requests={informationRequests}
+            />
+            {renderEvidence(tEvidence, tCommon)}
+          </section>
 
-      {restricted ? (
-        <>
-          <ClaimMessageSummary claimId={id} authority={authority} />
-          <BranchManagerStatusHistory claimId={id} authority={authority} />
-        </>
-      ) : (
-        <StaffStatusHistory
-          statusHistory={statusHistory}
-          locale={locale}
-          latestTitle={tClaims('details.staff_note.section_title')}
-          emptyLabel={tClaims('details.staff_note.empty')}
-          historyTitle={tClaims('details.staff_note.history_title')}
-          statusLabel={status => tStatus(toClaimStatus(status))}
-        />
-      )}
+          {isStaff ? (
+            <StaffCaseMessages
+              title={tClaims('details.messages')}
+              internalNoteGuidance={tClaims('details.workspace.internal_note_guidance')}
+              panel={{
+                claimId: detail.claim.id,
+                currentUser: {
+                  id: session.user.id,
+                  name: session.user.name ?? 'Staff',
+                  image: session.user.image ?? null,
+                  role: session.user.role || 'staff',
+                },
+                allowInternal: true,
+                initialMessages,
+                initialCanAcknowledge: initialMessagesResult.canAcknowledge === true,
+                initialReadFailed,
+                fetchOnMount: false,
+              }}
+            />
+          ) : null}
+
+          {register}
+        </div>
+        <div className={styles.context}>
+          <StaffClaimContext
+            groups={contextGroups}
+            sectionId={SECTION_CONTEXT}
+            title={tClaims('details.workspace.context')}
+          />
+
+          {restricted ? (
+            <>
+              <ClaimMessageSummary claimId={id} authority={authority} />
+              <BranchManagerStatusHistory claimId={id} authority={authority} />
+            </>
+          ) : (
+            <StaffStatusHistory
+              statusHistory={statusHistory}
+              locale={locale}
+              latestTitle={tClaims('details.staff_note.section_title')}
+              emptyLabel={tClaims('details.staff_note.empty')}
+              historyTitle={tClaims('details.staff_note.history_title')}
+              statusLabel={status => tStatus(toClaimStatus(status))}
+            />
+          )}
+        </div>
+      </div>
     </div>
   );
 }

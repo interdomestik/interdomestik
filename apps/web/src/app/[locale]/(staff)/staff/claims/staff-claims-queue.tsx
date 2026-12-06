@@ -34,14 +34,18 @@ export function StaffClaimsQueue({
   }
 
   return (
-    <section aria-labelledby="staff-claims-title" data-testid="staff-claims-queue">
+    <section
+      aria-labelledby="staff-claims-title"
+      className="min-w-0"
+      data-testid="staff-claims-queue"
+    >
       <div className="space-y-6" data-testid="staff-claims-list">
         {Array.from(groups, ([group, groupClaims]) => {
           const heading = group ? 'h3' : 'h2';
           // WebKit drops the list role of a list with list-style none, so keep a native marker
           // and make it transparent.
           const list = (
-            <ul className="list-disc space-y-3 pl-0 marker:text-transparent">
+            <ul className="list-disc overflow-hidden rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] pl-0 marker:text-transparent [&>li+li]:border-t [&>li+li]:border-[hsl(var(--border-strong))] forced-colors:border-[CanvasText]">
               {groupClaims.map(claim => renderRow(claim, heading))}
             </ul>
           );
@@ -52,7 +56,7 @@ export function StaffClaimsQueue({
           return (
             <section aria-labelledby={headingId} className="space-y-3" key={group}>
               <h2
-                className="text-lg font-semibold tracking-tight"
+                className="text-sm font-semibold tracking-tight text-muted-foreground"
                 id={headingId}
                 data-testid={headingId}
               >

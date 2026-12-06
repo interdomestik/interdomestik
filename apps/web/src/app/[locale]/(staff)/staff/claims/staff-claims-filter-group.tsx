@@ -22,8 +22,10 @@ type Props = Readonly<{
 export function StaffClaimsFilterGroup({ isPending, label, onNavigate, options, testId }: Props) {
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0" data-testid={testId}>
-      <legend className="mb-2 p-0 text-sm font-semibold">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+      <legend className="mb-2 p-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </legend>
+      <div className="flex flex-wrap gap-2 xl:flex-col xl:items-stretch">
         {options.map(option => {
           const isDisabled = isPending || option.isActive;
           const linkStyle = option.isActive
@@ -36,7 +38,7 @@ export function StaffClaimsFilterGroup({ isPending, label, onNavigate, options, 
               href={option.href}
               aria-current={option.isActive ? 'true' : undefined}
               aria-disabled={isDisabled ? 'true' : undefined}
-              className={`${linkStyle} scroll-my-24 aria-disabled:cursor-default`}
+              className={`${linkStyle} scroll-my-24 xl:w-full aria-disabled:cursor-default`}
               onClick={event => onNavigate(event, option)}
               prefetch={false}
               data-testid={option.testId}
