@@ -1,9 +1,3 @@
-.filters,
-.queue {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
 .heading {
   padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid hsl(var(--border-strong));
@@ -19,6 +13,8 @@
 
 .filters,
 .queue {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   border-color: hsl(var(--border-strong));
   border-radius: 1rem;
   background: hsl(var(--surface));
