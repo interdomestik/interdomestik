@@ -3,7 +3,6 @@ import { getSessionSafe } from '@/components/shell/session';
 import { localizeSeededBranchName } from '@/lib/localize-seeded-branch-name';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import styles from './overview-workspace.module.css';
 
 export default async function AdminOverviewPage({
   params,
@@ -38,8 +37,8 @@ export default async function AdminOverviewPage({
   });
 
   return (
-    <div className={`${styles.workspace} space-y-6`}>
-      <header className={`${styles.heading} space-y-1`}>
+    <div className="space-y-6">
+      <header className="space-y-1">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('description')}</p>
       </header>
@@ -83,63 +82,50 @@ export default async function AdminOverviewPage({
         </article>
       </section>
 
-      <section className={styles.summaries}>
-        <article
-          className="rounded-lg border bg-white p-4"
-          data-testid="admin-overview-by-stage"
-          aria-labelledby="admin-overview-stage-title"
-        >
-          <h2 className="text-base font-semibold" id="admin-overview-stage-title">
-            {t('sections.byStage')}
-          </h2>
-          <dl className={styles.counts}>
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <article className="rounded-lg border bg-white p-4" data-testid="admin-overview-by-stage">
+          <h2 className="text-base font-semibold">{t('sections.byStage')}</h2>
+          <div className="mt-3 space-y-2">
             {overview.claimsByStage.map(item => (
               <div
                 key={item.stage}
-                className={styles.countRow}
+                className="flex items-center justify-between text-sm"
                 data-testid="admin-overview-stage-row"
               >
-                <dt className="capitalize">{tClaimStage(item.stage)}</dt>
-                <dd>
-                  <span>{item.count}</span>
-                </dd>
+                <span className="capitalize">{tClaimStage(item.stage)}</span>
+                <span className="font-medium">{item.count}</span>
               </div>
             ))}
-          </dl>
-          {overview.claimsByStage.length === 0 ? (
-            <p className="text-sm text-muted-foreground" data-testid="admin-overview-stage-empty">
-              {t('empty.noActiveClaims')}
-            </p>
-          ) : null}
+            {overview.claimsByStage.length === 0 ? (
+              <p className="text-sm text-muted-foreground" data-testid="admin-overview-stage-empty">
+                {t('empty.noActiveClaims')}
+              </p>
+            ) : null}
+          </div>
         </article>
 
-        <article
-          className="rounded-lg border bg-white p-4"
-          data-testid="admin-overview-by-branch"
-          aria-labelledby="admin-overview-branch-title"
-        >
-          <h2 className="text-base font-semibold" id="admin-overview-branch-title">
-            {t('sections.byBranch')}
-          </h2>
-          <dl className={styles.counts}>
+        <article className="rounded-lg border bg-white p-4" data-testid="admin-overview-by-branch">
+          <h2 className="text-base font-semibold">{t('sections.byBranch')}</h2>
+          <div className="mt-3 space-y-2">
             {overview.claimsByBranch.map(item => (
               <div
                 key={`${item.branchId ?? 'unassigned'}-${item.branchName}`}
-                className={styles.countRow}
+                className="flex items-center justify-between text-sm"
                 data-testid="admin-overview-branch-row"
               >
-                <dt>{localizeSeededBranchName(item.branchName, locale)}</dt>
-                <dd>
-                  <span>{item.count}</span>
-                </dd>
+                <span>{localizeSeededBranchName(item.branchName, locale)}</span>
+                <span className="font-medium">{item.count}</span>
               </div>
             ))}
-          </dl>
-          {overview.claimsByBranch.length === 0 ? (
-            <p className="text-sm text-muted-foreground" data-testid="admin-overview-branch-empty">
-              {t('empty.noBranchAccumulation')}
-            </p>
-          ) : null}
+            {overview.claimsByBranch.length === 0 ? (
+              <p
+                className="text-sm text-muted-foreground"
+                data-testid="admin-overview-branch-empty"
+              >
+                {t('empty.noBranchAccumulation')}
+              </p>
+            ) : null}
+          </div>
         </article>
       </section>
     </div>

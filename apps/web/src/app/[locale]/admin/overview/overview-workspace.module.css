@@ -3,18 +3,18 @@
   overflow-wrap: anywhere;
 }
 
-.heading {
+.workspace > div > header {
   padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid hsl(var(--border-strong));
   border-radius: 1rem;
   background: hsl(var(--primary-soft));
 }
 
-.heading h1 {
+.workspace > div > header h1 {
   font-size: clamp(1.5rem, 4vw, 2rem);
 }
 
-.heading p {
+.workspace > div > header p {
   max-inline-size: 65ch;
   line-height: 1.6;
 }
@@ -31,17 +31,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.summaries {
+.workspace > div > section:last-child {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 1.5rem;
 }
 
-.counts {
-  margin-block-start: 1rem;
-}
-
-.countRow {
+.workspace
+  :is(
+    :global([data-testid='admin-overview-stage-row']),
+    :global([data-testid='admin-overview-branch-row'])
+  ) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
@@ -51,26 +52,35 @@
   line-height: 1.5;
 }
 
-.countRow + .countRow {
+.workspace
+  :is(
+    :global([data-testid='admin-overview-stage-row']),
+    :global([data-testid='admin-overview-branch-row'])
+  )
+  + div {
   border-block-start: 1px solid hsl(var(--border));
 }
 
-.countRow dd {
+.workspace
+  :is(
+    :global([data-testid='admin-overview-stage-row']),
+    :global([data-testid='admin-overview-branch-row'])
+  )
+  > span:last-child {
   font-size: 1rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 @media (min-width: 64rem) {
-  .summaries {
+  .workspace > div > section:last-child {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (forced-colors: active) {
-  .heading,
-  .workspace article,
-  .countRow + .countRow {
+  .workspace > div > header,
+  .workspace article {
     border-color: CanvasText;
   }
 }
