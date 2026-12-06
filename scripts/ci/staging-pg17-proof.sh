@@ -58,8 +58,10 @@ query() {
 
 version=$(query 'SHOW server_version_num')
 [[ $version == 170012 ]]
-runtime_count=$(query "SELECT count(*) FROM pg_roles WHERE rolname = 'interdomestik_runtime_rls'")
-[[ $runtime_count == 0 ]]
+wp12_roles="'interdomestik_wp12_guard','interdomestik_wp12_receipt_writer','interdomestik_wp12_verifier'"
+initial_roles=$(query "SELECT count(*) FROM pg_roles
+  WHERE rolname IN ('interdomestik_runtime_rls',${wp12_roles})")
+[[ $initial_roles == 0 ]]
 query 'ALTER ROLE postgres NOREPLICATION;
        CREATE ROLE anon NOLOGIN NOSUPERUSER NOBYPASSRLS;
        CREATE ROLE authenticated NOLOGIN NOSUPERUSER NOBYPASSRLS;
@@ -91,8 +93,21 @@ awk '
 ' "$tap" || summary_result=$?
 
 scratch_count=$(query "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres','template0','template1')")
-role_count=$(query "SELECT count(*) FROM pg_roles
-  WHERE rolname !~ '^pg_' AND rolname NOT IN ('postgres','anon','authenticated','service_role')")
+count_fixture_roles() {
+  query "SELECT count(*) FROM pg_roles
+    WHERE rolname !~ '^pg_' AND rolname NOT IN ('postgres','anon','authenticated','service_role')"
+}
+
+# Migration 0114 creates these three cluster-wide NOLOGIN roles inside the disposable proof.
+verified_wp12_roles=$(query "SELECT count(*) FROM pg_roles WHERE rolname IN (${wp12_roles})
+  AND NOT rolcanlogin AND NOT rolinherit AND NOT rolbypassrls AND NOT rolsuper
+  AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication")
+if [[ $scratch_count != 0 || $verified_wp12_roles != 3 || $(count_fixture_roles) != 3 ]]; then
+  printf '%s\n' 'PG17 fixture has unexpected roles, role privileges, or scratch databases.' >&2
+  exit 1
+fi
+query 'DROP ROLE interdomestik_wp12_guard, interdomestik_wp12_receipt_writer, interdomestik_wp12_verifier'
+role_count=$(count_fixture_roles)
 printf 'PG17 fixture residue: scratch_databases=%s temporary_roles=%s\n' "$scratch_count" "$role_count"
 [[ $test_result == 0 && $summary_result == 0 && $scratch_count == 0 && $role_count == 0 ]]
 printf '%s\n' 'PG17 proof: 15/15 passed with zero skips.'

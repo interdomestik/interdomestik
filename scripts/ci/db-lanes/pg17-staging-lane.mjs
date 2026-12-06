@@ -1,9 +1,17 @@
+import yaml from 'js-yaml';
 import { provenWorkflowStep } from './workflow-selectors.mjs';
 
 const jobName = 'pg17-staging-fresh';
+const proofWorkflow = '.github/workflows/ci-pg17-staging.yml';
+const auditAction = '.github/actions/ci-audit-verdict';
 const proofRunner = 'scripts/ci/staging-pg17-proof.sh';
 const proofStep = 'Prove staging fresh release on disposable PG17.12';
-const requirement = 'Require PostgreSQL 17.12 qualification';
+const requiredCheck = [
+  'if [[ "${AUDIT_PG17_RESULT:-}" != \'success\' ]]; then',
+  '  echo "::error::Disposable PostgreSQL 17.12 qualification must pass."',
+  '  exit 1',
+  'fi',
+].join('\n');
 const testPaths = [
   'test/pg17/staging-fresh-release.test.ts',
   'test/pg17/staging-reset-transaction.test.ts',
@@ -14,32 +22,51 @@ const expectedInvocation = [
   '| tee "$tap" || test_result=$?',
 ].join(' ');
 
-function auditRequiresLane(workflow) {
+function auditRequiresLane(workflow, read) {
   const audit = workflow.jobs?.audit;
-  const guards = audit?.steps?.filter(step => step.name === requirement);
-  const guard = guards?.[0];
-  const verdict = audit?.steps?.find(step => step.uses === './.github/actions/ci-audit-verdict');
+  const verdict = audit?.steps?.find(step => step.uses === `./${auditAction}`);
+  if (
+    audit?.if !== 'always()' ||
+    audit['continue-on-error'] ||
+    !Array.isArray(audit.needs) ||
+    !audit.needs.includes(jobName) ||
+    audit.env?.AUDIT_PG17_RESULT !== '${{ needs.pg17-staging-fresh.result }}' ||
+    !verdict ||
+    verdict.if !== undefined ||
+    verdict['continue-on-error']
+  ) {
+    return false;
+  }
+  const steps = yaml.load(read(`${auditAction}/action.yml`)).runs?.steps;
+  const guard = steps?.find(step => step.name === 'Run lightweight governance audits');
   return (
-    guards?.length === 1 &&
-    audit.if === 'always()' &&
-    !audit['continue-on-error'] &&
-    Array.isArray(audit.needs) &&
-    audit.needs.includes(jobName) &&
-    guard.if === "always() && needs.pg17-staging-fresh.result != 'success'" &&
-    guard.run === 'exit 1' &&
-    !guard['continue-on-error'] &&
-    verdict !== undefined &&
-    audit.steps.indexOf(guard) < audit.steps.indexOf(verdict)
+    guard?.if === undefined &&
+    typeof guard?.run === 'string' &&
+    guard.run.startsWith(`${requiredCheck}\n`)
   );
 }
 
 export function pg17StagingLane(workflow, read) {
-  const job = workflow.jobs?.[jobName];
-  if (!job) return [];
-  const step = provenWorkflowStep(workflow, jobName, proofStep);
+  const caller = workflow.jobs?.[jobName];
   if (
-    !auditRequiresLane(workflow) ||
-    job['runs-on'] !== 'ubuntu-24.04' ||
+    !caller ||
+    Object.keys(caller).length !== 1 ||
+    caller.uses !== `./${proofWorkflow}` ||
+    !auditRequiresLane(workflow, read)
+  ) {
+    return [];
+  }
+  const workflowSource = read(proofWorkflow);
+  const reusable = yaml.load(workflowSource);
+  const job = reusable.jobs?.qualify;
+  const step = provenWorkflowStep(reusable, 'qualify', proofStep);
+  if (
+    Object.keys(reusable.on ?? {}).join() !== 'workflow_call' ||
+    reusable.on.workflow_call !== null ||
+    Object.keys(reusable.permissions ?? {}).join() !== 'contents' ||
+    reusable.permissions.contents !== 'read' ||
+    /\$\{\{\s*secrets\./u.test(workflowSource) ||
+    job?.['runs-on'] !== 'ubuntu-24.04' ||
     job.environment !== undefined ||
     job.env?.DATABASE_URL !== '' ||
     job.env?.REQUIRE_STAGING_PG17_FRESH_RELEASE !== '1' ||

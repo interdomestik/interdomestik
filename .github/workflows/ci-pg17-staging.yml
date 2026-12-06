@@ -1,0 +1,18 @@
+name: Disposable PostgreSQL 17.12 qualification
+on:
+  workflow_call:
+permissions: { contents: read }
+jobs:
+  qualify:
+    name: PostgreSQL 17.12 staging migration qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ''
+      REQUIRE_STAGING_PG17_FRESH_RELEASE: '1'
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { persist-credentials: false } } # v6.0.1
+      - uses: ./.github/actions/setup
+      - name: Prove staging fresh release on disposable PG17.12
+        run: bash scripts/ci/staging-pg17-proof.sh

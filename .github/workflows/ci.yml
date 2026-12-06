@@ -56,24 +56,7 @@ jobs:
       TURBO_TOKEN: ${{ github.event_name == 'push' && secrets.TURBO_TOKEN || '' }}
       TURBO_TEAM: ${{ github.event_name == 'push' && secrets.TURBO_TEAM || '' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name == 'push' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
-  pg17-staging-fresh:
-    name: PostgreSQL 17.12 staging migration qualification
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions: { contents: read }
-    env:
-      DATABASE_URL: ''
-      BETTER_AUTH_SECRET: ''
-      TURBO_TOKEN: ''
-      TURBO_TEAM: ''
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ''
-      REQUIRE_STAGING_PG17_FRESH_RELEASE: '1'
-    steps:
-      # prettier-ignore
-      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { persist-credentials: false } } # v6.0.1
-      - uses: ./.github/actions/setup
-      - name: Prove staging fresh release on disposable PG17.12
-        run: bash scripts/ci/staging-pg17-proof.sh
+  pg17-staging-fresh: { uses: ./.github/workflows/ci-pg17-staging.yml }
   audit:
     needs: [validation-surface, audit-contracts, pg17-staging-fresh]
     if: always()
@@ -85,6 +68,7 @@ jobs:
       AUDIT_PLAN_DIGEST: ${{ needs.audit-contracts.outputs.digest }}
       AUDIT_MATRIX_RESULT: ${{ needs.audit-contracts.result }}
       AUDIT_VALIDATION_RESULT: ${{ needs.validation-surface.result }}
+      AUDIT_PG17_RESULT: ${{ needs.pg17-staging-fresh.result }}
       RUN_BROAD: ${{ needs.validation-surface.outputs.run_broad }}
       LEGACY_VALIDATION_SHOULD_RUN: ${{ needs.validation-surface.outputs.legacy_validation_should_run }}
       CERTIFICATION_REASON: ${{ needs.validation-surface.outputs.certification_reason }}
@@ -95,9 +79,6 @@ jobs:
     steps:
       # prettier-ignore
       - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { ref: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof' && github.event.pull_request.head.sha || github.sha }}", persist-credentials: false, fetch-depth: 0 } } # v6.0.1
-      - name: Require PostgreSQL 17.12 qualification
-        if: always() && needs.pg17-staging-fresh.result != 'success'
-        run: exit 1
       - uses: ./.github/actions/ci-audit-verdict
   static:
     needs: [validation-surface]
