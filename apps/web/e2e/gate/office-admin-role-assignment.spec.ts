@@ -10,6 +10,7 @@ import { gotoApp } from '../utils/navigation';
 import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-document.fixture';
 
 async function expectInsideViewport(control: Locator) {
+  await expect(control).toHaveCount(1);
   await expect(control).toBeVisible();
   const { left, right, width } = await control.evaluate(element => {
     const bounds = element.getBoundingClientRect();
@@ -63,16 +64,19 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     await page.setViewportSize({ width: 320, height: 820 });
     const listPath = `${routes.adminUsers(locale)}?search=${encodeURIComponent(email)}`;
     await gotoApp(page, listPath, info, { marker: 'admin-users-page' });
-    await expectInsideViewport(page.getByTestId('admin-users-classification-summary'));
-    await expect(page.getByTestId('admin-users-classification-summary')).toHaveText(
+    const directory = page.getByTestId('admin-users-page').filter({ visible: true });
+    const summary = directory.getByTestId('admin-users-classification-summary');
+    await expectInsideViewport(summary);
+    await expect(summary).toHaveText(
       catalog.users_page.pending_classification_in_results.replace('{count}', '1')
     );
-    const row = page.getByRole('row').filter({ hasText: email });
+    const row = directory.getByRole('row').filter({ hasText: email, visible: true });
+    await expect(row).toHaveCount(1);
     await row.getByRole('link', { name: catalog.users_table.view_profile }).click();
     await expect(page.getByRole('heading', { name: roles.title, exact: true })).toBeVisible();
 
-    const role = page.getByTestId('role-select-trigger');
-    const branch = page.getByTestId('branch-select-trigger');
+    const role = page.getByTestId('role-select-trigger').filter({ visible: true });
+    const branch = page.getByTestId('branch-select-trigger').filter({ visible: true });
     const grant = page.getByRole('button', { name: roles.grant_role });
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 820 });
@@ -102,7 +106,7 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     ).toBeVisible();
     const back = page.getByRole('link', { name: catalog.member_profile.actions.back });
     await back.click();
-    await expect(page.getByTestId('admin-users-page')).toBeVisible();
+    await expect(directory).toBeVisible();
     expect(new URL(page.url()).searchParams.get('search')).toBe(email);
     expect(await db.query.auditLog.findMany({ where: grantAudit })).toHaveLength(1);
   } finally {
