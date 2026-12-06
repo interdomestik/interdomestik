@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  assignClaim,
   type ClaimEscalationAgreementSnapshot,
   type ClaimStatus,
   type EscalationDecisionNextStatus,
@@ -17,12 +16,14 @@ import {
 import { useState, type MutableRefObject } from 'react';
 import { toast } from 'sonner';
 
-import { getAssignmentSuccessDescription, type AssignmentOption } from './assignment-helpers';
+import type { AssignmentOption } from './assignment-helpers';
+import { saveStaffAssignment } from './save-staff-assignment';
 import type { TranslateFn } from './format-helpers';
 
 type UseClaimActionPanelHandlersParams = {
   allowanceOverrideReason: string;
   assignmentOptions: ReadonlyArray<AssignmentOption>;
+  assignmentExitHref?: string;
   claimId: string;
   decisionExplanation: string;
   decisionNextStatus: EscalationDecisionNextStatus;
@@ -58,6 +59,7 @@ type UseClaimActionPanelHandlersParams = {
 export function useClaimActionPanelHandlers({
   allowanceOverrideReason,
   assignmentOptions,
+  assignmentExitHref,
   claimId,
   decisionExplanation,
   decisionNextStatus,
@@ -91,26 +93,16 @@ export function useClaimActionPanelHandlers({
 }: UseClaimActionPanelHandlersParams) {
   const [statusSaveUnconfirmed, setStatusSaveUnconfirmed] = useState(false);
   const handleAssign = () => {
-    const nextAssigneeId = selectedAssigneeId || null;
-    const selectedAssignmentLabel =
-      assignmentOptions.find(option => option.id === nextAssigneeId)?.label ?? nextAssigneeId;
-    const successDescription = getAssignmentSuccessDescription({
-      nextAssigneeId,
-      selectedAssignmentLabel,
-      staffId,
-      t,
-    });
-
     startTransition(async () => {
-      const result = await assignClaim(claimId, nextAssigneeId);
-      if (result.success) {
-        toast.success(t('staff_actions.success.title'), {
-          description: successDescription,
-        });
-        refresh();
-      } else {
-        toast.error(t('staff_actions.error.title'), { description: result.error });
-      }
+      await saveStaffAssignment({
+        assignmentOptions,
+        assignmentExitHref,
+        claimId,
+        refresh,
+        selectedAssigneeId,
+        staffId,
+        t,
+      });
     });
   };
 

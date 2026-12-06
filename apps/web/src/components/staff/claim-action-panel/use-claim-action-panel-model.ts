@@ -36,6 +36,7 @@ export function useClaimActionPanelModel({
   assigneeId,
   assignmentOptions,
   currentAssigneeLabel,
+  assignmentExitHref,
 }: ClaimActionPanelProps) {
   const locale = useLocale();
   const t = useTranslations('agent-claims.claims');
@@ -86,7 +87,7 @@ export function useClaimActionPanelModel({
   );
   const router = useRouter();
   const recoveryDeclineReasonOptions = getRecoveryDeclineReasonOptions(t);
-  const claimStatusOptions: ClaimStatusOption[] = CANONICAL_CLAIM_STATUSES.map(status => ({
+  const claimStatusOptions: ClaimStatusOption[] = [...CANONICAL_CLAIM_STATUSES].map(status => ({
     value: status as ClaimStatus,
     label: tStatus(status),
   }));
@@ -194,6 +195,7 @@ export function useClaimActionPanelModel({
     agreementSaveKeyRef,
     allowanceOverrideReason,
     assignmentOptions,
+    assignmentExitHref,
     claimId,
     decisionExplanation,
     decisionNextStatus,
