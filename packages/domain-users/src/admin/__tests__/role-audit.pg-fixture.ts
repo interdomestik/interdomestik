@@ -42,8 +42,8 @@ async function createFixture(run: (fixture: RoleAuditFixture) => Promise<void>) 
         await maintenance.unsafe(
           `create role ${login} login noinherit nosuperuser nobypassrls password ${quoteSqlLiteral(password)}`
         );
-        await maintenance.unsafe(`grant ${role} to ${login}`);
         try {
+          await maintenance.unsafe(`grant ${role} to ${login}`);
           // Minimal disposable tables mirror the columns actually touched by the unchanged role writers.
           await owner.unsafe(`
           create table public."user" (
