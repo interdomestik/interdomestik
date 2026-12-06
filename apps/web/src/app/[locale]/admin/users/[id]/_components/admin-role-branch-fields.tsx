@@ -23,24 +23,18 @@ export function AdminRoleBranchFields({
 }>) {
   const t = useTranslations('admin.users_page.roles_panel');
   const id = useId();
+  const nameId = `${id}-name`;
+  const codeId = `${id}-code`;
 
   return (
     <div className="grid min-w-0 gap-4 md:grid-cols-3">
       <div className="grid min-w-0 gap-2">
-        <Label htmlFor={`${id}-name`}>{t('new_branch_name')}</Label>
-        <Input
-          id={`${id}-name`}
-          value={name}
-          onChange={event => onNameChange(event.target.value)}
-        />
+        <Label htmlFor={nameId}>{t('new_branch_name')}</Label>
+        <Input id={nameId} value={name} onChange={event => onNameChange(event.target.value)} />
       </div>
       <div className="grid min-w-0 gap-2">
-        <Label htmlFor={`${id}-code`}>{t('new_branch_code')}</Label>
-        <Input
-          id={`${id}-code`}
-          value={code}
-          onChange={event => onCodeChange(event.target.value)}
-        />
+        <Label htmlFor={codeId}>{t('new_branch_code')}</Label>
+        <Input id={codeId} value={code} onChange={event => onCodeChange(event.target.value)} />
       </div>
       <div className="flex items-end">
         <Button
