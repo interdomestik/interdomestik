@@ -61,4 +61,21 @@ describe('support handoff action dispatch', () => {
     expect(mocks.metadata).not.toHaveBeenCalled();
     expect(mocks.domain).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['staff', 'id'],
+    ['staff', 'tenantId'],
+    ['staff', 'branchId'],
+    ['branch_manager', 'id'],
+    ['branch_manager', 'tenantId'],
+  ])('refuses %s without %s before either reader', async (role, missing) => {
+    mocks.context.mockResolvedValue({
+      authority,
+      session: { user: { ...session(role).user, [missing]: null } },
+    });
+
+    expect(await getSupportHandoffDetail('handoff')).toBeNull();
+    expect(mocks.domain).not.toHaveBeenCalled();
+    expect(mocks.metadata).not.toHaveBeenCalled();
+  });
 });
