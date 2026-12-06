@@ -102,22 +102,26 @@ const everyMode = 'scripts/ci/contract-always.test.mjs';
 const release = 'scripts/release-gate/env-log-redaction.test.ts';
 const environmentReference = fixtureSource('environment-reference');
 
-function contractFixture(t, extra = []) {
+function contractFixture(t, extra = [], options) {
   const planFiles = [...Object.values(GUARD_TRUST_SHARDS).flat(), ...RETIRED_LEGACY_FILES];
-  return inventoryFixture(t, [
-    ...planFiles.map(file => [
-      file,
-      (RETIRED_LEGACY_TESTS[file] ?? [])
-        .map(name => `test(${JSON.stringify(name)}, () => {});`)
-        .join('\n'),
-    ]),
-    [toolingOnly, environmentReference],
-    [everyMode, environmentReference],
-    [release, environmentReference],
-    ['scripts/ci/contract-tooling-only.json', JSON.stringify({ files: [toolingOnly] })],
-    ['scripts/check-modularity-guard.test.mjs', ''],
-    ...extra,
-  ]);
+  return inventoryFixture(
+    t,
+    [
+      ...planFiles.map(file => [
+        file,
+        (RETIRED_LEGACY_TESTS[file] ?? [])
+          .map(name => `test(${JSON.stringify(name)}, () => {});`)
+          .join('\n'),
+      ]),
+      [toolingOnly, environmentReference],
+      [everyMode, environmentReference],
+      [release, environmentReference],
+      ['scripts/ci/contract-tooling-only.json', JSON.stringify({ files: [toolingOnly] })],
+      ['scripts/check-modularity-guard.test.mjs', ''],
+      ...extra,
+    ],
+    options
+  );
 }
 
 test('advisory unit fails for each selected contract with zero executed cases', t => {
@@ -188,7 +192,7 @@ for (const [label, command, problem] of [
     const existing = protectedLanes(root, [], [], (lane, error) => warnings.push([lane, error]));
     assert.deepEqual(
       existing.map(lane => lane.name),
-      ['e2e-gate/journal-parity']
+      ['e2e-gate/journal-parity', 'audit/pg17-staging-fresh']
     );
     assert.equal(warnings[0]?.[0], 'e2e-gate/RLS');
     assert.match(warnings[0]?.[1].message, problem);
@@ -215,8 +219,10 @@ test('a disabled prerequisite removes protected PG16 credit', t => {
   });
   const warnings = [];
   assert.deepEqual(
-    protectedLanes(root, [], [], (lane, error) => warnings.push([lane, error])),
-    []
+    protectedLanes(root, [], [], (lane, error) => warnings.push([lane, error])).map(
+      lane => lane.name
+    ),
+    ['audit/pg17-staging-fresh']
   );
   assert.deepEqual(
     warnings.map(([lane]) => lane),
@@ -234,7 +240,7 @@ test('the current conditional hosted contract matrix does not confer uncondition
 });
 
 test('historical serial contract credit requires selection in both product and full modes', t => {
-  const root = contractFixture(t);
+  const root = contractFixture(t, [], { historicalAudit: true });
   updateWorkflow(root, ({ jobs }) => {
     jobs.audit = {
       needs: ['validation-surface'],
@@ -250,7 +256,7 @@ for (const [job, name, file, advisory] of [
   ['unit', 'Release Gate Unit Tests', release, 'advisory/release-gate'],
 ]) {
   test(`routes ${name} to advisory when its workflow step or prerequisite is disabled`, t => {
-    const root = contractFixture(t);
+    const root = contractFixture(t, [], { historicalAudit: job === 'audit' });
     updateWorkflow(root, ({ jobs }) => {
       if (job === 'audit') {
         jobs.audit = {

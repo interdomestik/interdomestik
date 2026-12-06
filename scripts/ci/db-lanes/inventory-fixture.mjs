@@ -47,6 +47,7 @@ export function copyProtectedSelectors(root) {
     'packages/domain-communications/package.json',
     'packages/domain-membership-billing/package.json',
     'packages/domain-users/package.json',
+    'scripts/ci/staging-pg17-proof.sh',
     'scripts/run-staff-detail-rls.mjs',
   ]) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -89,7 +90,7 @@ export function updateWorkflow(root, update) {
   writeFileSync(file, yaml.dump(workflow));
 }
 
-export function inventoryFixture(t, extra = []) {
+export function inventoryFixture(t, extra = [], { historicalAudit = false } = {}) {
   const root = scratch(t);
   copyProtectedSelectors(root);
   cpSync(join(repoRoot, configPath), join(root, configPath));
@@ -105,7 +106,9 @@ export function inventoryFixture(t, extra = []) {
     },
   ];
   const fixtures = new Map([
-    ...protectedLanes(root).flatMap(lane => lane.files.map(file => [file, ''])),
+    ...protectedLanes(root)
+      .filter(lane => !historicalAudit || lane.name !== 'audit/pg17-staging-fresh')
+      .flatMap(lane => lane.files.map(file => [file, ''])),
     [file, ''],
     [suite, mockSuite],
     ['scripts/ci/db-lanes/exclusions.json', JSON.stringify(exclusions)],
