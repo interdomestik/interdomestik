@@ -14,7 +14,7 @@ export const LOCAL_TEST_HOSTS = [
 ];
 
 function isLoopbackAddress(address) {
-  return ['127.0.0.1', '::1'].includes(address);
+  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address.toLowerCase());
 }
 
 function activeHostRecords(hostsFileText, hosts = LOCAL_TEST_HOSTS) {
