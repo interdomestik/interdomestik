@@ -167,6 +167,10 @@ describe('updateNotificationPreferencesCore', () => {
     if (!result.success) {
       expect(result.error).toContain('Validation failed');
     }
+    expect(withTenantContext).not.toHaveBeenCalled();
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
   });
 
   it('rejects missing required keys', async () => {
@@ -185,6 +189,10 @@ describe('updateNotificationPreferencesCore', () => {
     if (!result.success) {
       expect(result.error).toContain('Validation failed');
     }
+    expect(withTenantContext).not.toHaveBeenCalled();
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
   });
 
   it('rejects wrong type for preference values', async () => {
