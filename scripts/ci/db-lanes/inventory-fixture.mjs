@@ -39,6 +39,8 @@ export const pg16EnvironmentKeys = fixtureSource('pg16-environment-keys').trim()
 
 export function copyProtectedSelectors(root) {
   for (const file of [
+    '.github/actions/ci-audit-verdict/action.yml',
+    '.github/workflows/ci-pg17-staging.yml',
     '.github/workflows/ci.yml',
     'apps/web/package.json',
     'package.json',

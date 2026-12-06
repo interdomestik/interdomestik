@@ -32,7 +32,13 @@ const SHELLS = {
 // when its first argument is listed in `fail`.
 function runStep(
   body,
-  { fail = [], legacy = 'false', broad = 'true', flags = SHELLS['shell: bash'] } = {}
+  {
+    fail = [],
+    legacy = 'false',
+    broad = 'true',
+    pg17 = 'success',
+    flags = SHELLS['shell: bash'],
+  } = {}
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idct-gov-'));
   try {
@@ -60,6 +66,7 @@ function runStep(
         FAIL: fail.join(' '),
         LEGACY_VALIDATION_SHOULD_RUN: legacy,
         RUN_BROAD: broad,
+        AUDIT_PG17_RESULT: pg17,
         CERTIFICATION_REASON: 'test lane',
       },
     });
@@ -79,6 +86,15 @@ test('governance step: it pins its shell and is never skipped or tolerated', () 
   assert.equal(step['continue-on-error'], undefined);
   assert.equal(workflow.jobs.audit['continue-on-error'], undefined);
   assert.equal(workflow.jobs.audit.if, 'always()');
+});
+
+test('governance step: the existing required audit refuses an unsuccessful PG17 qualification', () => {
+  for (const pg17 of ['', 'failure', 'cancelled', 'skipped']) {
+    const run = runStep(step.run, { pg17 });
+    assert.equal(run.status, 1, pg17);
+    assert.deepEqual(run.calls, []);
+    assert.match(run.output, /Disposable PostgreSQL 17\.12 qualification must pass/u);
+  }
 });
 
 test('governance step: the narrow lane runs exactly its two contract tests', () => {
