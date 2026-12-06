@@ -19,11 +19,11 @@ async function expectInsideViewport(control: Locator) {
   expect(right).toBeLessThanOrEqual(width + 1);
 }
 
-test('tenant admin can assign a role from the office directory at 320px', async ({
+test('tenant-scoped admin can assign a role from the office directory at 320px', async ({
   adminPage: page,
 }, info) => {
-  const isKs = info.project.name.includes('ks');
-  const isMk = info.project.name.includes('mk');
+  const isKs = info.project.name === 'gate-ks-sq';
+  const isMk = ['gate-mk-mk', 'gate-mk-contract'].includes(info.project.name);
   const { origin } = getProjectUrlInfo(info, null);
   info.skip(!isKs && !isMk, 'Only the seeded pilot tenants have office role fixtures');
   info.skip(!isLocalOfficeHttpUrl(origin), 'Synthetic role writes require a disposable database');
@@ -36,6 +36,11 @@ test('tenant admin can assign a role from the office directory at 320px', async 
   const id = randomUUID();
   const email = `f14-role-${id}@example.invalid`;
   const scope = and(eq(user.tenantId, tenantId), eq(user.id, id));
+  const grantAudit = and(
+    eq(auditLog.tenantId, tenantId),
+    eq(auditLog.entityId, id),
+    eq(auditLog.action, 'user.role_granted')
+  );
   const now = new Date();
 
   await db.insert(user).values({
@@ -86,16 +91,20 @@ test('tenant admin can assign a role from the office directory at 320px', async 
       where: and(eq(userRoles.tenantId, tenantId), eq(userRoles.userId, id)),
     });
     expect(assigned).toMatchObject({ role: 'staff', branchId: null });
-    expect(
-      await db.query.auditLog.findMany({
-        where: and(
-          eq(auditLog.tenantId, tenantId),
-          eq(auditLog.entityId, id),
-          eq(auditLog.action, 'user.role_granted')
-        ),
-      })
-    ).toHaveLength(1);
+    await expect(
+      page
+        .getByTestId('user-roles-table')
+        .getByText(catalog.users_filters.roles.staff, { exact: true })
+    ).toBeVisible();
+    const back = page.getByRole('link', { name: catalog.user_profile.actions.back });
+    await back.click();
+    await expect(page.getByTestId('admin-users-page')).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('search')).toBe(email);
+    expect(await db.query.auditLog.findMany({ where: grantAudit })).toHaveLength(1);
   } finally {
-    await db.delete(user).where(scope);
+    await db.transaction(async tx => {
+      await tx.delete(auditLog).where(grantAudit);
+      await tx.delete(user).where(scope);
+    });
   }
 });
