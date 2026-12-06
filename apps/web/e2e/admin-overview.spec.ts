@@ -11,16 +11,19 @@ test.describe('Admin Overview MVP', () => {
     });
 
     await expect(page.getByTestId('admin-page-ready')).toBeVisible();
-    await expect(page.getByTestId('admin-overview-kpis')).toBeVisible();
+    const overview = page.getByTestId('admin-overview-kpis').filter({ visible: true });
+    await expect(overview).toHaveCount(1);
+    await expect(overview).toBeVisible();
 
     const kpiCards = [
-      page.getByTestId('admin-overview-kpi-members'),
-      page.getByTestId('admin-overview-kpi-agents'),
-      page.getByTestId('admin-overview-kpi-active-claims'),
-      page.getByTestId('admin-overview-kpi-updated-24h'),
+      overview.getByTestId('admin-overview-kpi-members'),
+      overview.getByTestId('admin-overview-kpi-agents'),
+      overview.getByTestId('admin-overview-kpi-active-claims'),
+      overview.getByTestId('admin-overview-kpi-updated-24h'),
     ];
 
     for (const card of kpiCards) {
+      await expect(card).toHaveCount(1);
       await expect(card).toBeVisible();
     }
 
