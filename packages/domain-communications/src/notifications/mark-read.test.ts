@@ -1,3 +1,4 @@
+import { MissingTenantError } from '@interdomestik/shared-auth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { markAllAsReadCore, markAsReadCore } from './mark-read';
 
@@ -67,6 +68,18 @@ describe('notifications/markAsReadCore', () => {
     await expect(markAsReadCore({ session: null, notificationId: 'n1' })).rejects.toThrow(
       'Not authenticated'
     );
+  });
+
+  it('refuses single and bulk acknowledgement when the member has no tenant', async () => {
+    const session = { user: { id: 'u1', role: 'member', tenantId: null } };
+
+    await expect(markAsReadCore({ session, notificationId: 'n1' })).rejects.toThrow(
+      MissingTenantError
+    );
+    await expect(markAllAsReadCore({ session })).rejects.toThrow(MissingTenantError);
+
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('reports a failed acknowledgement when no notification row was updated', async () => {
