@@ -58,7 +58,8 @@ unset DATABASE_URL_RLS SEED_TARGET_CONFIRM
 for variable in "${!PG@}"; do unset "$variable"; done
 export DATABASE_URL="postgresql://postgres:${fixture_password}@${address}/postgres"
 fixture_database() {
-  pnpm --filter @interdomestik/database exec tsx test/pg17/staging-pg17-container.fixture.ts "$1"
+  local mode="$1"
+  pnpm --filter @interdomestik/database exec tsx test/pg17/staging-pg17-container.fixture.ts "$mode"
 }
 if INTERDOMESTIK_PG17_FIXTURE_MARKER= fixture_database prepare >/dev/null 2>&1 ||
   INTERDOMESTIK_PG17_FIXTURE_MARKER="$fixture_password" fixture_database prepare >/dev/null 2>&1; then

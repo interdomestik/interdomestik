@@ -3,7 +3,7 @@ import { withDisposableClient, type DisposableClient } from '../../src/disposabl
 type FixtureSql = Parameters<Parameters<DisposableClient['begin']>[1]>[0];
 
 const containerUrl =
-  /^postgresql:\/\/postgres:[a-f0-9]{48}@127\.0\.0\.1:([1-9][0-9]{0,4})\/postgres$/u;
+  /^postgresql:\/\/postgres:[a-f0-9]{48}@127\.0\.0\.1:([1-9]\d{0,4})\/postgres$/u;
 const markerPattern = /^[a-f0-9]{48}$/u;
 
 function fixtureUrl() {
