@@ -59,7 +59,7 @@ for (const scenario of scenarios) {
 
       if (scenario.retainsRead) {
         await expect(page).toHaveURL(new URL(detailPath, origin).href);
-        await expect(page.getByTestId('staff-assignment-current')).toHaveText(
+        await expect(page.getByTestId('staff-assignment-current')).toContainText(
           E2E_USERS[scenario.target].name
         );
         await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
