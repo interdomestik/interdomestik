@@ -83,7 +83,7 @@ export async function assertPendingMemberTurn(
   assert.equal(await readMemberTurn('tenant_ks', { userId: member, role: 'member' }), null);
   assert.equal(await readMemberTurn('tenant_ks', { purpose: 'session' }), null);
 
-  return [nextRequest, tiedRequest].sort();
+  return [nextRequest, tiedRequest].sort((left, right) => left.localeCompare(right, 'en'));
 }
 
 export async function assertSubmittedMemberTurn(

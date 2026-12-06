@@ -14,7 +14,7 @@ export default async function MemberCaseSlot({
   if (!context.ok) return null;
   return (
     <div className="grid min-w-0 gap-4 sm:gap-5">
-      <Suspense fallback={<p role="status">{context.memberTurnCopy.loading}</p>}>
+      <Suspense fallback={<output>{context.memberTurnCopy.loading}</output>}>
         <MemberTurnRegion
           copy={context.memberTurnCopy}
           locale={context.locale}
