@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   withTenantContext: vi.fn(),
+  audit: vi.fn(),
   withTenant: vi.fn((tenantId: string, _tenantCol: unknown, condition?: unknown) => ({
     tenantId,
     condition,
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@interdomestik/database', () => ({
   db: {},
+  auditLog: { id: 'audit.id' },
   withTenantContext: (...args: unknown[]) => mocks.withTenantContext(...args),
   user: {
     id: 'user.id',
@@ -67,6 +69,7 @@ function revokeTransaction(
       }),
     }),
     delete: () => ({ where: deleteWhere }),
+    insert: () => ({ values: mocks.audit }),
     query: { userRoles: { findMany: vi.fn().mockResolvedValue(locked.grants ?? []) } },
     update: () => ({ set: () => ({ where: updateWhere }) }),
   };
@@ -80,6 +83,7 @@ describe('revokeUserRoleCore', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.audit.mockReturnValue({ returning: async () => [{ id: 'audit-1' }] });
   });
 
   it('uses exact tenant-wide scope when branchId is undefined and falls back user role to member', async () => {
@@ -108,6 +112,16 @@ describe('revokeUserRoleCore', () => {
       expect.any(Object)
     );
     expect(updateWhere).toHaveBeenCalled();
+    expect(mocks.audit).toHaveBeenCalledExactlyOnceWith({
+      id: expect.any(String),
+      tenantId: 'tenant_ks',
+      actorId: 'admin-1',
+      actorRole: 'admin',
+      action: 'user.role_revoked',
+      entityType: 'user',
+      entityId: 'user-1',
+      metadata: { role: 'agent', branchId: null },
+    });
   });
 
   it('uses exact branch scope when branchId is provided', async () => {
@@ -130,6 +144,11 @@ describe('revokeUserRoleCore', () => {
     expect(result).toEqual({ success: true });
     expect(mocks.eq).toHaveBeenCalledWith('userRoles.branchId', 'ks_branch_a');
     expect(mocks.isNull).not.toHaveBeenCalledWith('userRoles.branchId');
+    expect(mocks.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: { role: 'agent', branchId: 'ks_branch_a' },
+      })
+    );
   });
 
   it('fails closed before deleting when the remaining roles keep a grant outside the branch', async () => {
@@ -156,5 +175,21 @@ describe('revokeUserRoleCore', () => {
     });
     expect(deleteWhere).not.toHaveBeenCalled();
     expect(updateWhere).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+  it('writes no success audit when the scoped assignment does not exist', async () => {
+    const deleteWhere = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([]),
+    });
+    const updateWhere = vi.fn();
+    mocks.withTenantContext.mockImplementationOnce(async (_context, fn) =>
+      fn(revokeTransaction('member', deleteWhere, updateWhere))
+    );
+
+    await expect(
+      revokeUserRoleCore({ session, authority, userId: 'user-1', role: 'staff' })
+    ).resolves.toEqual({ error: 'Role revoke did not persist' });
+    expect(updateWhere).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
 });
