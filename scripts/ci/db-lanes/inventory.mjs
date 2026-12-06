@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import yaml from 'js-yaml';
 import { RETIRED_LEGACY_FILES } from '../contract-test-shards.mjs';
 import { compareCodeUnits } from '../db-access-order.mjs';
 import { listVitestFiles, vitestProjects } from './coverage-lane.mjs';
@@ -189,6 +190,45 @@ export function buildInventory(files, existing, exclusions, advisoryVitest = new
   return inventory;
 }
 
+function advisoryDatabaseContracts(root, files) {
+  let workflow;
+  try {
+    workflow = yaml.load(readFileSync(join(root, '.github/workflows/database-lanes.yml'), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  const job = workflow?.jobs?.['database-lanes-advisory'];
+  const steps = job?.steps?.filter(step => step?.id === 'contract') ?? [];
+  const [step] = steps;
+  const condition = [
+    "!cancelled() && ( (github.event_name == 'pull_request' && needs.advisory-validation-surface.result == 'success' &&",
+    "needs.advisory-validation-surface.outputs.run_broad == 'true') ||",
+    "((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&",
+    "github.repository == 'interdomestik/interdomestik' && github.ref == 'refs/heads/main'))",
+  ].join(' ');
+  if (
+    workflow?.defaults !== undefined ||
+    typeof job?.if !== 'string' ||
+    job.if.replace(/\s+/gu, ' ') !== condition ||
+    JSON.stringify(job.needs) !== '["advisory-validation-surface"]' ||
+    job.defaults !== undefined ||
+    job.strategy !== undefined ||
+    steps.length !== 1 ||
+    step.if !== undefined ||
+    step['working-directory'] !== undefined ||
+    step.shell !== undefined ||
+    step['continue-on-error'] ||
+    step.run !== 'node --test scripts/ci/db-lanes/*.test.mjs'
+  ) {
+    return [];
+  }
+  const selected = files.filter(file =>
+    /^scripts\/ci\/db-lanes\/(?!\.)[^/]+\.test\.mjs$/u.test(file)
+  );
+  return selected.length ? [{ name: 'advisory/database-lane-contracts', files: selected }] : [];
+}
+
 export function repositoryInventory(root = repoRoot) {
   const exclusions = readExclusions(join(root, 'scripts/ci/db-lanes/exclusions.json'));
   const excludedFiles = new Set(exclusions.map(entry => entry.file));
@@ -208,7 +248,12 @@ export function repositoryInventory(root = repoRoot) {
     }
   }
   const standalone = pg17StagingLane(file => readFileSync(join(root, file), 'utf8'));
-  return buildInventory(files, [...existing, ...standalone], exclusions, advisoryVitest);
+  return buildInventory(
+    files,
+    [...existing, ...standalone, ...advisoryDatabaseContracts(root, files)],
+    exclusions,
+    advisoryVitest
+  );
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

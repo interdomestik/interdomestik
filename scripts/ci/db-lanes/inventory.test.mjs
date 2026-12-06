@@ -181,6 +181,46 @@ test('uses the existing explicit lane before selecting advisory execution', () =
   );
 });
 
+test('credits database tooling tests only when the existing advisory contract step selects them', t => {
+  const root = scratch(t);
+  copyProtectedSelectors(root);
+  writeFileSync(join(root, '.github/workflows/ci.yml'), '{}\n');
+  const workflow = '.github/workflows/database-lanes.yml';
+  const source = readFileSync(join(repoRoot, workflow), 'utf8');
+  const files = ['execution', 'workflow'].map(name => `scripts/ci/db-lanes/${name}.test.mjs`);
+  const existing = join(root, 'scripts/ci/db-lanes/exclusions.json');
+  mkdirSync(dirname(existing), { recursive: true });
+  writeFileSync(existing, JSON.stringify([exception]));
+  mkdirSync(dirname(join(root, docked)), { recursive: true });
+  writeFileSync(join(root, docked), '');
+  for (const file of files) {
+    writeFileSync(join(root, file), 'void process.env.DATABASE_URL;\n');
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
+  git('init', '-q');
+  git('add', '--', docked, ...files);
+  const run = '        run: node --test scripts/ci/db-lanes/*.test.mjs';
+  assert.ok(source.includes(run));
+  writeFileSync(join(root, workflow), source);
+  assert.deepEqual(
+    repositoryInventory(root).filter(row => files.includes(row.file)),
+    files.map(file => ({ file, lanes: ['advisory/database-lane-contracts'] }))
+  );
+  const disabledJob = source.replace(
+    /(  database-lanes-advisory:\n[^\n]*\n)    if: >-\n(?:      [^\n]+\n)+/u,
+    '$1    if: false\n'
+  );
+  assert.notEqual(disabledJob, source);
+  for (const changed of [
+    source.replace(run, `        if: false\n${run}`),
+    source.replace(run, '        run: echo skipped'),
+    disabledJob,
+  ]) {
+    writeFileSync(join(root, workflow), changed);
+    assert.throws(() => repositoryInventory(root), /no CI lane.*execution\.test\.mjs/u);
+  }
+});
+
 const billingFlag = fixtureSource('billing-rls-opt-in').trim();
 for (const [label, change, message] of [
   [
