@@ -1,5 +1,4 @@
 import { ClaimStatusBadge } from '@/components/dashboard/claims/claim-status-badge';
-import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
 import { Link } from '@/i18n/routing';
 import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik/domain-claims';
@@ -50,13 +49,13 @@ export function StaffClaimsRow({
 
   return (
     <li
-      className="min-w-0 space-y-4 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-4 [overflow-wrap:anywhere] sm:p-5 forced-colors:border-[CanvasText]"
+      className="min-w-0 space-y-4 p-4 [overflow-wrap:anywhere] hover:bg-[hsl(var(--surface-strong))] focus-within:bg-[hsl(var(--surface-strong))] sm:p-5"
       data-testid="staff-claims-row"
     >
       <div className="flex flex-wrap items-center gap-2">
         <Heading className="min-w-0">
           <Link
-            className={`${OUTLINED_LINK} scroll-my-24 underline underline-offset-4`}
+            className="inline-flex min-h-11 min-w-11 max-w-full scroll-my-24 items-center gap-3 rounded-lg py-2 text-base font-semibold leading-snug underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
             href={`/staff/claims/${claim.id}`}
             prefetch={false}
             data-testid="staff-claims-view"
@@ -68,7 +67,7 @@ export function StaffClaimsRow({
         </Heading>
         {claim.isDiasporaOrigin && (
           <span
-            className="max-w-full rounded-full border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface-strong))] px-2.5 py-1 text-xs font-medium forced-colors:border-[CanvasText]"
+            className="max-w-full rounded-md border border-[hsl(var(--border-strong))] px-2 py-1 text-xs font-medium forced-colors:border-[CanvasText]"
             data-testid="staff-claim-origin-badge"
           >
             {tClaims('staff_queue.origin_badge')}
@@ -76,7 +75,15 @@ export function StaffClaimsRow({
         )}
       </div>
 
-      <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2 xl:grid-cols-3 [&_dt]:font-semibold [&_dd]:mt-1">
+      <dl className="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2 2xl:grid-cols-3 [&_dt]:text-xs [&_dt]:font-medium [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:leading-relaxed">
+        {attention && (
+          <div className="border-l-2 border-primary pl-3">
+            <dt>{tClaims('staff_queue.table.next_step')}</dt>
+            <dd className="font-semibold" data-testid="staff-claim-next-actor">
+              {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>{tClaims('staff_queue.table.reference')}</dt>
           <dd>
@@ -121,14 +128,6 @@ export function StaffClaimsRow({
             })}
           </dd>
         </div>
-        {attention && (
-          <div>
-            <dt>{tClaims('staff_queue.table.next_step')}</dt>
-            <dd data-testid="staff-claim-next-actor">
-              {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
-            </dd>
-          </div>
-        )}
         <div>
           <dt>{tClaims('staff_queue.table.updated')}</dt>
           <dd>{formatPilotDate(claim.updatedAt, locale, unavailable)}</dd>
