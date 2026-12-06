@@ -70,7 +70,9 @@ it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
 
       // The database refuses the audit insert after the real role DML has run.
       await owner`alter table public.audit_log add constraint reject_test_audit check (false) not valid`;
-      await expect(grant(input)).rejects.toThrow();
+      await expect(grant(input)).rejects.toMatchObject({
+        cause: { code: '23514', constraint_name: 'reject_test_audit' },
+      });
       expect(await rows()).toEqual([{ role: 'member', branch_id: null }]);
       expect(await grants()).toEqual([]);
       expect(await events()).toEqual(before);
@@ -79,7 +81,9 @@ it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
       await expect(grant(input)).resolves.toEqual({ success: true });
       const granted = await events();
       await owner`alter table public.audit_log add constraint reject_test_audit check (false) not valid`;
-      await expect(revoke({ ...input, role: 'staff' })).rejects.toThrow();
+      await expect(revoke({ ...input, role: 'staff' })).rejects.toMatchObject({
+        cause: { code: '23514', constraint_name: 'reject_test_audit' },
+      });
       expect(await rows()).toEqual([{ role: 'staff', branch_id: null }]);
       expect(await grants()).toEqual([{ role: 'staff', branch_id: null }]);
       expect(await events()).toEqual(granted);
