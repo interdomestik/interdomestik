@@ -35,18 +35,36 @@ beforeEach(() => {
 });
 
 describe('staff assignment action', () => {
-  it.each(['admin', 'tenant_admin', 'super_admin', 'member', 'agent', 'branch_manager'])(
-    'refuses %s before invoking the assignment command',
-    async role => {
-      signIn(role);
-      await expect(assignClaim('claim-1')).resolves.toMatchObject({
-        success: false,
-        code: 'FORBIDDEN',
-      });
-      expect(changeClaimAssignment).not.toHaveBeenCalled();
-      expect(mocks.refresh).not.toHaveBeenCalled();
-    }
-  );
+  it('refuses an unauthenticated assignment before audit, mutation or refresh', async () => {
+    mocks.authorized.mockResolvedValue(null);
+    await expect(assignClaim('claim-1')).resolves.toMatchObject({
+      success: false,
+      code: 'UNAUTHORIZED',
+    });
+    expect(changeClaimAssignment).not.toHaveBeenCalled();
+    expect(mocks.refusal).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'admin',
+    'tenant_admin',
+    'super_admin',
+    'member',
+    'agent',
+    'branch_manager',
+    'auditor',
+    'global_support',
+    'unknown',
+  ])('refuses %s before invoking the assignment command', async role => {
+    signIn(role);
+    await expect(assignClaim('claim-1')).resolves.toMatchObject({
+      success: false,
+      code: 'FORBIDDEN',
+    });
+    expect(changeClaimAssignment).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
 
   it('passes the request authority and headers and refreshes the staff views', async () => {
     const authority = signIn('staff');
