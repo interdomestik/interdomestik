@@ -198,6 +198,7 @@ function advisoryDatabaseContracts(root, files) {
     if (error.code === 'ENOENT') return [];
     throw error;
   }
+  const events = workflow?.on;
   const job = workflow?.jobs?.['database-lanes-advisory'];
   const steps = job?.steps?.filter(step => step?.id === 'contract') ?? [];
   const [step] = steps;
@@ -208,6 +209,11 @@ function advisoryDatabaseContracts(root, files) {
     "github.repository == 'interdomestik/interdomestik' && github.ref == 'refs/heads/main'))",
   ].join(' ');
   if (
+    !Array.isArray(events?.pull_request?.paths) ||
+    !events.pull_request.paths.includes('scripts/ci/db-lanes/**') ||
+    !Array.isArray(events.schedule) ||
+    !events.schedule.some(schedule => typeof schedule?.cron === 'string' && schedule.cron.trim()) ||
+    !Object.hasOwn(events, 'workflow_dispatch') ||
     workflow?.defaults !== undefined ||
     typeof job?.if !== 'string' ||
     job.if.replace(/\s+/gu, ' ') !== condition ||

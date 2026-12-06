@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const readRepoFile = relativePath => fs.readFileSync(path.join(rootDir, relativePath), 'utf8');
-
-test('local CI parity runner mirrors required PR gate surfaces in Docker', () => {
+export function assertDockerCiParity(readRepoFile) {
   const compose = readRepoFile('docker-compose.yml');
   const parityScript = readRepoFile('scripts/ci-local-parity.sh');
   const packageJson = JSON.parse(readRepoFile('package.json'));
@@ -60,10 +53,6 @@ test('local CI parity runner mirrors required PR gate surfaces in Docker', () =>
   assert.match(
     compose,
     /\$\{CI_LOCAL_GIT_COMMON_DIR:-\.git\}:\$\{CI_LOCAL_GIT_COMMON_DIR:-\/workspace\/\.git\}:ro/
-  );
-  assert.match(
-    compose,
-    /DATABASE_URL: postgresql:\/\/postgres:postgres@ci-postgres:5432\/interdomestik_test/
   );
   assert.match(compose, /QA_MCP_CONTRACT_TIMEOUT_MS: '30000'/);
   assert.match(compose, /CI_LOCAL_PR_NUMBER: \$\{CI_LOCAL_PR_NUMBER:-\}/);
@@ -126,4 +115,4 @@ test('local CI parity runner mirrors required PR gate surfaces in Docker', () =>
   assert.match(sonarScan, /shouldUseNativeScanner/);
   assert.match(sonarScan, /resolveSonarStatusTarget\(\{ sonarHostUrl, forceNative \}\)/);
   assert.match(sonarScan, /if \(forceNative\) \{\s*process\.exit\(nativeStatus \|\| 1\);/);
-});
+}

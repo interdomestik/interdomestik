@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { assertDockerCiParity } from './docker-ci-parity.test-support.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(scriptDir, '..');
@@ -91,6 +92,14 @@ test('docker gate uses bounded cache policy and exposes explicit warm-cache opt-
   assert.equal(
     packageJson.scripts['docker:gate:warm'],
     'DOCKER_GATE_CACHE_MODE=warm DOCKER_GATE_RECLAIM=1 bash scripts/docker-gate.sh'
+  );
+});
+
+test('local CI parity runner mirrors required PR gate surfaces in Docker', () => {
+  assertDockerCiParity(readRepoFile);
+  assert.match(
+    readRepoFile('docker-compose.yml'),
+    /DATABASE_URL: postgresql:\/\/postgres:postgres@ci-postgres:5432\/interdomestik_test/
   );
 });
 

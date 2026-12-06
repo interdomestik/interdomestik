@@ -211,10 +211,16 @@ test('credits database tooling tests only when the existing advisory contract st
     '$1    if: false\n'
   );
   assert.notEqual(disabledJob, source);
+  const nonMatchingEvent = source.replace(
+    /\non:\n[\s\S]*?\nconcurrency:/u,
+    '\non: push\nconcurrency:'
+  );
+  assert.notEqual(nonMatchingEvent, source);
   for (const changed of [
     source.replace(run, `        if: false\n${run}`),
     source.replace(run, '        run: echo skipped'),
     disabledJob,
+    nonMatchingEvent,
   ]) {
     writeFileSync(join(root, workflow), changed);
     assert.throws(() => repositoryInventory(root), /no CI lane.*execution\.test\.mjs/u);
