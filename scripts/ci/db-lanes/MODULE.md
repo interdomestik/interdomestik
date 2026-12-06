@@ -10,6 +10,8 @@ The advisory job runs database-package TypeScript tests with Node. Top-level tes
 
 When protected RLS credit is unavailable, the legacy Node proofs that need PostgreSQL use `advisory/node-pg16`. The advisory runner reuses the staff RLS provisioner for the restricted login on the disposable PG16 service. Staff detail proofs receive staff fixture settings in `advisory/vitest-staff-rls`. The eight opt-in pilot sales, public intake, and identity contracts receive their fixture settings in a separate serial web invocation within `advisory/vitest-pg16`. The owner, restricted, and independent auth clients all use the same disposable database.
 
+`conditional/pg17-staging-fresh` records the two PG17.12 staging qualification suites. They run on relevant pull requests to main and on the nightly main schedule in the standalone disposable workflow. The existing required audit and the PG16 advisory runner keep their own selectors.
+
 ## Follow-up (WP-16.2)
 
 Add an E2E lane-membership check that compares tracked browser specs with per-file results from actual workflow lanes and flags any missing spec without a reasoned exclusion.
