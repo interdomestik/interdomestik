@@ -3,7 +3,9 @@ import { vi } from 'vitest';
 const h = vi.hoisted(() => ({
   requests: new Map<unknown, Map<string, unknown>>(),
   session: vi.fn(),
+  captureException: vi.fn(),
   cases: vi.fn(() => Promise.resolve([])),
+  memberTurn: vi.fn<() => Promise<null>>(() => Promise.resolve(null)),
   membership: vi.fn(() =>
     Promise.resolve({
       bucket: 'active',
@@ -38,6 +40,10 @@ vi.mock('@/lib/privacy/require-member-acceptance', () => ({
 }));
 vi.mock('@/components/privacy/member-acceptance-step', () => ({
   MemberAcceptanceStep: () => null,
+}));
+vi.mock('@sentry/nextjs', () => ({ captureException: h.captureException }));
+vi.mock('@interdomestik/domain-claims', () => ({
+  getMemberPendingInformationRequest: h.memberTurn,
 }));
 vi.mock('@interdomestik/domain-member', () => ({
   getMemberCaseSummaries: h.cases,

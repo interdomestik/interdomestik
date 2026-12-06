@@ -276,6 +276,7 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
 
     revalidatePathForAllLocales(`/member/claims/${claimId}`);
     if (informationRequestId) {
+      revalidatePathForAllLocales('/member');
       revalidatePathForAllLocales(`/staff/claims/${claimId}`);
     }
     revalidatePathForAllLocales('/member/documents');

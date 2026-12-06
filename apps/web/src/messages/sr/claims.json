@@ -264,6 +264,7 @@
       "actor_admin": "Administrator"
     },
     "informationRequests": {
+      "memberTimeZone": "Vreme u Skoplju",
       "title": "Tražene informacije",
       "reference": "Referenca zahteva",
       "dueAt": "Zabeleženi rok",

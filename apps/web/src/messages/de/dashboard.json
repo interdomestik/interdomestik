@@ -18,6 +18,16 @@
       "title": "Ihre Fälle, klar und übersichtlich.",
       "description": "Halten Sie Ihre Fälle, Dokumente und nächsten Schritte beisammen.",
       "disclaimer": "Nur Orientierung; Ergebnisse werden nicht versprochen.",
+      "member_turn": {
+        "title": "Sie sind am Zug",
+        "office_deadline": "Vom Büro gesetzte Frist",
+        "late_upload": "Die Frist des Büros ist abgelaufen. Sie können das Dokument weiterhin hochladen.",
+        "insurer_deadline": "Frist des Versicherers",
+        "insurer_unconfirmed": "Noch unbestätigt.",
+        "open_request": "Dokumentenanfrage öffnen",
+        "loading": "Dokumentenanfragen werden geprüft…",
+        "error": "Die Dokumentenanfragen konnten nicht geladen werden."
+      },
       "navigation": {
         "label": "Schnellzugriffe",
         "help_now": "Soforthilfe",

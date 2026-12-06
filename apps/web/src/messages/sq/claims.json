@@ -264,6 +264,7 @@
       "actor_admin": "Admini"
     },
     "informationRequests": {
+      "memberTimeZone": "Ora e Shkupit",
       "title": "Informacion i kërkuar",
       "reference": "Referenca e kërkesës",
       "dueAt": "Afati i regjistruar",
