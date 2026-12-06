@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   assertCurrentMerge,
+  M4_DELIVERY_WORKFLOW,
   M4_HOSTED_ACTIONS_APP_ID,
   M4_HOSTED_REPOSITORY,
   M4_HOSTED_STEPS,
   M4_HOSTED_WORKFLOW,
   needsFullForPaths,
   requireCheckRun,
-  requireDeliveryGate,
+  requireDeliverySnapshot,
+  selectDeliveryCheck,
   selectJobSteps,
   selectRun,
 } from './m4-hosted-jobs.mjs';
@@ -41,7 +43,7 @@ const runRecord = () => ({
   repository: repo,
   head_repository: repo,
   run_attempt: 1,
-  status: 'completed',
+  ...positive,
   pull_requests: [{ number: 2314, head: { sha: headSha }, base: { sha: baseSha, ref: 'main' } }],
 });
 
@@ -112,6 +114,13 @@ test('a fresh main merge ref does not certify an older CI event on the same head
   );
 });
 
+test('only a successful CI run can supply delegated evidence', () => {
+  for (const conclusion of ['failure', 'cancelled', 'neutral', 'skipped', null, undefined]) {
+    const run = { ...runRecord(), conclusion };
+    assert.throws(() => selectRun([run], run.workflow_id, tuple), /attempt/u);
+  }
+});
+
 test('requires the current ordered merge parents and exact head and merge trees', () => {
   for (const [merge, head] of [
     [{ ...gitMerge, parents: gitMerge.parents.toReversed() }, gitHead],
@@ -124,7 +133,7 @@ test('requires the current ordered merge parents and exact head and merge trees'
   assert.throws(() => assertCurrentMerge(train, gitMerge, gitHead, tuple), /changed/u);
 });
 
-test('refuses stale attempts, another provider and missing exact delivery gate', () => {
+test('refuses stale CI attempts or a different provider', () => {
   const run = runRecord();
   assert.throws(
     () =>
@@ -137,12 +146,44 @@ test('refuses stale attempts, another provider and missing exact delivery gate',
     () => requireCheckRun({ ...check, app: { id: 0 } }, run, job.name, job.id),
     /GitHub Actions/u
   );
-  const delivery = { ...check, name: 'delivery-gate' };
-  assert.doesNotThrow(() => requireDeliveryGate([delivery], headSha));
-  assert.throws(() => requireDeliveryGate([], headSha), /unavailable/u);
+});
+
+test('delivery snapshot must come from the exact current delivery job for this PR and tested merge', () => {
+  const run = { ...runRecord(), path: M4_DELIVERY_WORKFLOW, workflow_id: 340709724 };
+  const { job, check } = jobFixture('static', run);
+  job.name = 'delivery-gate';
+  check.name = job.name;
+  const digest = 'f'.repeat(64);
+  const marker = value =>
+    `feedback-snapshot:v1:${value.pr}:${value.baseSha}:${value.headSha}:${value.mergeSha}:${digest}`;
+  job.steps = [{ ...positive, number: 4, name: marker(tuple) }];
+  assert.deepEqual(selectDeliveryCheck([check], headSha), { check, runId: run.id });
+  assert.deepEqual(requireDeliverySnapshot(check, run.workflow_id, run, [job], tuple), {
+    runId: run.id,
+    attempt: 1,
+    jobId: job.id,
+    step: 4,
+  });
+  assert.throws(() => selectDeliveryCheck([], headSha), /unavailable/u);
   assert.throws(
-    () => requireDeliveryGate([{ ...delivery, head_sha: baseSha }], headSha),
+    () => selectDeliveryCheck([{ ...check, head_sha: baseSha }], headSha),
     /exact head/u
+  );
+  for (const changed of [
+    { ...tuple, pr: 2315 },
+    { ...tuple, baseSha: headSha },
+    { ...tuple, mergeSha: headSha },
+  ]) {
+    job.steps[0].name = marker(changed);
+    assert.throws(
+      () => requireDeliverySnapshot(check, run.workflow_id, run, [job], tuple),
+      /snapshot does not prove/u
+    );
+  }
+  job.steps[0].name = marker(tuple);
+  assert.throws(
+    () => requireDeliverySnapshot(check, run.workflow_id, { ...run, run_attempt: 2 }, [job], tuple),
+    /expected attempt/u
   );
 });
 
@@ -157,6 +198,9 @@ test('requires full evidence for either side of a protected rename and for neste
     'apps/web/playwright.config.ts',
     'packages/qa/vitest.setup.ts',
     'packages/domain/test/test-runner.ts',
+    'packages/database/test/pg16/scratch-database.ts',
+    'packages/database/test/rls-test-connection.ts',
+    'packages/domain/src/lookups/__tests__/support.fixture.ts',
   ]) {
     assert.equal(needsFullForPaths([affected, 'apps/web/src/admin/page.tsx']), true, affected);
   }

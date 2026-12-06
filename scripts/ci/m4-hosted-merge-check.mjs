@@ -2,12 +2,14 @@
 import { execFileSync } from 'node:child_process';
 import {
   assertCurrentMerge,
+  M4_DELIVERY_WORKFLOW,
   M4_HOSTED_REPOSITORY,
   M4_HOSTED_STEPS,
   M4_HOSTED_WORKFLOW,
   needsFullForPaths,
   requireCheckRun,
-  requireDeliveryGate,
+  requireDeliverySnapshot,
+  selectDeliveryCheck,
   selectJobSteps,
   selectRun,
 } from './m4-hosted-jobs.mjs';
@@ -106,6 +108,38 @@ function assertEligible(root, expected) {
     throw new Error('PR changes protected execution paths');
 }
 
+function verifiedDelivery(tuple) {
+  const route = `commits/${tuple.headSha}/check-runs?check_name=delivery-gate&filter=latest&per_page=100`;
+  const { check, runId } = selectDeliveryCheck(pages(route, 'check_runs'), tuple.headSha);
+  const workflow = api('actions/workflows/pr-delivery-gate.yml');
+  if (
+    workflow.path !== M4_DELIVERY_WORKFLOW ||
+    workflow.state !== 'active' ||
+    !Number.isSafeInteger(workflow.id)
+  ) {
+    throw new Error('delivery workflow identity is unavailable');
+  }
+  const run = api(`actions/runs/${runId}`);
+  if (run.id !== runId || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
+    throw new Error('delivery run or attempt is invalid');
+  }
+  const jobs = pages(
+    `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`,
+    'jobs'
+  );
+  const receipt = requireDeliverySnapshot(check, workflow.id, run, jobs, tuple);
+  const newest = selectDeliveryCheck(pages(route, 'check_runs'), tuple.headSha);
+  const current = api(`actions/runs/${runId}`);
+  if (
+    newest.check.id !== check.id ||
+    newest.runId !== runId ||
+    current.run_attempt !== receipt.attempt
+  ) {
+    throw new Error('delivery run or attempt changed during verification');
+  }
+  return receipt;
+}
+
 function verify(root, expected) {
   assertEligible(root, expected);
   const tuple = currentMerge(root, expected);
@@ -139,13 +173,7 @@ function verify(root, expected) {
   const latest = selectedRun();
   if (latest.id !== run.id || latest.run_attempt !== run.run_attempt)
     throw new Error('CI run or attempt changed');
-  requireDeliveryGate(
-    pages(
-      `commits/${tuple.headSha}/check-runs?check_name=delivery-gate&filter=latest&per_page=100`,
-      'check_runs'
-    ),
-    tuple.headSha
-  );
+  const delivery = verifiedDelivery(tuple);
   if (currentMerge(root, expected).mergeSha !== tuple.mergeSha)
     throw new Error('tested merge changed');
   return {
@@ -153,6 +181,7 @@ function verify(root, expected) {
     runId: run.id,
     attempt: run.run_attempt,
     receipts,
+    delivery,
     verifiedAt: new Date().toISOString(),
   };
 }
