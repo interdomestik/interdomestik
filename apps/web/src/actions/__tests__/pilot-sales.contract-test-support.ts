@@ -132,7 +132,12 @@ export async function seedPilotSalesTenant(dbAdmin: AdminDb, tenantId: string, e
     staffId,
     operatorId,
     planKey,
-    agentAuthority: mintTestTenantAuthority(tenantId, { userId: agentId, role: 'agent' }),
+    agentAuthority: mintTestTenantAuthority(tenantId, {
+      userId: agentId,
+      role: 'agent',
+      branchId,
+      purpose: 'session',
+    }),
     staffAuthority: mintTestTenantAuthority(tenantId, { userId: staffId, role: 'staff' }),
     workAuthority: mintTestTenantAuthority(tenantId),
     operatorAuthority: mintTestTenantAuthority(tenantId, {
