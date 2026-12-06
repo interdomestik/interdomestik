@@ -18,15 +18,10 @@ import {
 } from './__tests__/pilot-lead-sales.test-support';
 
 const nextId = vi.hoisted(() => vi.fn<() => string | undefined>());
-const report = vi.hoisted(() => vi.fn(() => 'cash-maker-audit-rollback'));
 vi.mock('nanoid', async importOriginal => {
   const actual = await importOriginal<typeof import('nanoid')>();
   return { ...actual, nanoid: (size?: number) => nextId() ?? actual.nanoid(size) };
 });
-vi.mock('@sentry/nextjs', async importOriginal => ({
-  ...(await importOriginal<typeof import('@sentry/nextjs')>()),
-  captureException: report,
-}));
 
 describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted PostgreSQL role', () => {
   let contract: Awaited<ReturnType<typeof openPilotSalesContract>> | undefined;
@@ -115,20 +110,29 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       });
       const before = await paymentAttemptState(dbAdmin, tenantId, { leadId, attemptId });
       const { startPaymentAction } = await import('./payment');
+      const { startPayment } = await import('@interdomestik/domain-leads');
       useSession(fixture);
-      report.mockClear();
       nextId.mockClear();
       nextId.mockReturnValueOnce(suffix);
 
-      expect(
-        await startPaymentAction({ leadId, amountCents: 2000, method: 'cash', priceId: 'standard' })
-      ).toMatchObject({ success: false, code: 'INTERNAL_SERVER_ERROR' });
+      const input = { leadId, amountCents: 2000, method: 'cash', priceId: 'standard' } as const;
+      expect(await startPaymentAction(input)).toMatchObject({
+        success: false,
+        code: 'INTERNAL_SERVER_ERROR',
+      });
       expect(nextId).toHaveReturnedWith(suffix);
-      expect(report).toHaveBeenCalledWith(
-        expect.objectContaining({
-          cause: expect.objectContaining({ code: '23505', constraint_name: 'audit_log_pkey' }),
-        })
-      );
+      expect(await paymentAttemptState(dbAdmin, tenantId, { leadId, attemptId })).toEqual(before);
+      nextId.mockReturnValueOnce(suffix);
+      await expect(
+        startPayment(
+          {
+            authority: fixture.agentAuthority,
+            agentId: fixture.agentId,
+            branchId: fixture.branchId,
+          },
+          input
+        )
+      ).rejects.toMatchObject({ cause: { code: '23505', constraint_name: 'audit_log_pkey' } });
       expect(await paymentAttemptState(dbAdmin, tenantId, { leadId, attemptId })).toEqual(before);
       expect(
         await dbAdmin
