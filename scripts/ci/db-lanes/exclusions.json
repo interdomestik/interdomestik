@@ -702,12 +702,6 @@
     "removeWhen": "A CI lane can execute the container lifecycle proof with its required isolation."
   },
   {
-    "file": "packages/database/test/pg17/staging-fresh-release.test.ts",
-    "reason": "The staging migration qualification requires a pinned disposable PostgreSQL 17.12 cluster and rejects every other server version. The hosted database lane uses PG16. The suite runs on the serialized M5 PG17.12 proof with required execution before staging adoption.",
-    "owner": "Database migrations",
-    "removeWhen": "A protected qualification lane supplies the pinned PG17.12 fixture, runs this suite without skips, and verifies its teardown."
-  },
-  {
     "file": "packages/domain-claims/src/support-handoffs/queue.detail.test.ts",
     "reason": "CI's Coverage Gate executes the four mocked detail cases through the domain-claims unit runner. The suite also reports the deferred branchless-manager denial as a TODO, which the advisory PG16 lane rejects.",
     "owner": "Branches",

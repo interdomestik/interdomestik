@@ -229,6 +229,12 @@ for (const [label, change, message] of [
 
 test('inventories the checked-out selectors', () => {
   const rows = new Map(repositoryInventory().map(row => [row.file, row]));
+  for (const file of [
+    'packages/database/test/pg17/staging-fresh-release.test.ts',
+    'packages/database/test/pg17/staging-reset-transaction.test.ts',
+  ]) {
+    assert.deepEqual(rows.get(file)?.lanes, ['conditional/pg17-staging-fresh'], file);
+  }
   for (const [file, lane] of [
     ['packages/database/test/pg16/journal-schema-parity.test.ts', 'e2e-gate/journal-parity'],
     ['packages/database/test/s8-claim-restricted-rls.test.ts', 'e2e-gate/RLS'],
