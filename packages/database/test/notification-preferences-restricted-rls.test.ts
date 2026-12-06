@@ -137,6 +137,28 @@ test('the restricted role saves notification preferences for the authority princ
     const beforeRefusal = await readRows(allUserIds);
     assert.deepEqual(await save(initial, peerAuthority), { success: false, error: 'Unauthorized' });
     assert.deepEqual(await readRows(allUserIds), beforeRefusal);
+
+    await t.test('refuses an injected notification preferences user', async () => {
+      const result = await updateNotificationPreferencesCore({
+        session: actor,
+        authority,
+        preferences: { ...initial, userId: peerId },
+      });
+      assert.equal(result.success, false);
+      assert.match(result.error, /^Validation failed: .*userId/u);
+      assert.deepEqual(await readRows(allUserIds), beforeRefusal);
+    });
+
+    await t.test('refuses an injected notification preferences tenant', async () => {
+      const result = await updateNotificationPreferencesCore({
+        session: actor,
+        authority,
+        preferences: { ...initial, tenantId: MK_TENANT_ID },
+      });
+      assert.equal(result.success, false);
+      assert.match(result.error, /^Validation failed: .*tenantId/u);
+      assert.deepEqual(await readRows(allUserIds), beforeRefusal);
+    });
   } catch (error) {
     failures.push(error);
   } finally {
