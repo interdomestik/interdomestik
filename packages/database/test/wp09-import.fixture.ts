@@ -120,8 +120,8 @@ type Fixture = {
 
 export async function insertRecord(tx: Tx, table: Table, row: Row): Promise<void> {
   if (table === 'sponsor_contract_years') {
-    // Bind an object explicitly, including when the cloned table already exposes its jsonb type.
-    await tx`insert into sponsor_contract_years ${tx({ ...row, benefits: tx.json({}) })}`;
+    // Use the same JSON value on newly migrated and cloned databases without driver inference.
+    await tx`insert into sponsor_contract_years ${tx({ ...row, benefits: tx`'{}'::jsonb` })}`;
     return;
   }
   await insert(tx, table, row);
