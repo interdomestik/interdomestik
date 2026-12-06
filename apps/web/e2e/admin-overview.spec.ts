@@ -26,6 +26,7 @@ test.describe('Admin Overview MVP', () => {
       await expect(card).toHaveCount(1);
       await expect(card).toBeVisible();
     }
+    await expect(kpiCards[0].locator('p').last()).toHaveCSS('font-variant-numeric', 'tabular-nums');
 
     const values = await Promise.all(
       kpiCards.map(async card => {

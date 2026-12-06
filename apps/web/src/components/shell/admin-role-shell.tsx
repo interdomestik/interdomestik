@@ -10,6 +10,7 @@ import { PortalSurfaceIndicator } from '@/components/dashboard/portal-surface-in
 import { usePathname } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
+import overviewStyles from './admin-overview-workspace.module.css';
 import { RoleShell } from './role-shell';
 import styles from './role-workspace.module.css';
 import { useChromeYieldHold } from './use-chrome-yield-hold';
@@ -59,7 +60,7 @@ export function AdminRoleShell({
         account={<AdminSidebarAccount user={user} />}
         sidebarAccount={<AdminSidebarAccount user={user} />}
       >
-        <div className={styles.content}>{children}</div>
+        <div className={`${styles.content} ${overviewStyles.workspaceScope}`}>{children}</div>
       </RoleShell>
     </div>
   );

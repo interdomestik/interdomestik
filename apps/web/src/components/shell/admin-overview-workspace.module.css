@@ -1,25 +1,25 @@
-.workspace {
+.workspaceScope > div:has(> section:global([data-testid='admin-overview-kpis'])) {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-.workspace > div > header {
+.workspaceScope > div:has(> section:global([data-testid='admin-overview-kpis'])) > header {
   padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid hsl(var(--border-strong));
   border-radius: 1rem;
   background: hsl(var(--primary-soft));
 }
 
-.workspace > div > header h1 {
+.workspaceScope > div:has(> section:global([data-testid='admin-overview-kpis'])) > header h1 {
   font-size: clamp(1.5rem, 4vw, 2rem);
 }
 
-.workspace > div > header p {
+.workspaceScope > div:has(> section:global([data-testid='admin-overview-kpis'])) > header p {
   max-inline-size: 65ch;
   line-height: 1.6;
 }
 
-.workspace article {
+.workspaceScope > div:has(> section:global([data-testid='admin-overview-kpis'])) article {
   min-inline-size: 0;
   padding: clamp(1rem, 3vw, 1.5rem);
   border-color: hsl(var(--border-strong));
@@ -27,18 +27,24 @@
   background: hsl(var(--surface));
 }
 
-.workspace :global([data-testid='admin-overview-kpis']) p:last-child {
+.workspaceScope
+  > div:has(> section:global([data-testid='admin-overview-kpis']))
+  :global([data-testid='admin-overview-kpis'])
+  p:last-child {
   font-variant-numeric: tabular-nums;
 }
 
-.workspace > div > section:last-child {
+.workspaceScope
+  > div:has(> section:global([data-testid='admin-overview-kpis']))
+  > section:last-child {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 1.5rem;
 }
 
-.workspace
+.workspaceScope
+  > div:has(> section:global([data-testid='admin-overview-kpis']))
   :is(
     :global([data-testid='admin-overview-stage-row']),
     :global([data-testid='admin-overview-branch-row'])
@@ -52,7 +58,8 @@
   line-height: 1.5;
 }
 
-.workspace
+.workspaceScope
+  > div:has(> section:global([data-testid='admin-overview-kpis']))
   :is(
     :global([data-testid='admin-overview-stage-row']),
     :global([data-testid='admin-overview-branch-row'])
@@ -61,7 +68,8 @@
   border-block-start: 1px solid hsl(var(--border));
 }
 
-.workspace
+.workspaceScope
+  > div:has(> section:global([data-testid='admin-overview-kpis']))
   :is(
     :global([data-testid='admin-overview-stage-row']),
     :global([data-testid='admin-overview-branch-row'])
@@ -73,14 +81,16 @@
 }
 
 @media (min-width: 64rem) {
-  .workspace > div > section:last-child {
+  .workspaceScope
+    > div:has(> section:global([data-testid='admin-overview-kpis']))
+    > section:last-child {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (forced-colors: active) {
-  .workspace > div > header,
-  .workspace article {
+  .workspaceScope > div:has(> section:global([data-testid='admin-overview-kpis'])) > header,
+  .workspaceScope > div:has(> section:global([data-testid='admin-overview-kpis'])) article {
     border-color: CanvasText;
   }
 }
