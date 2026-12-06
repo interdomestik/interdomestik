@@ -232,6 +232,8 @@ describe('staff case workspace hierarchy', () => {
     expect(sectionLinks()).toEqual(MANAGER_REGIONS);
     expect(regionOrder()).toEqual(MANAGER_REGIONS);
     expect(screen.queryByTestId('staff-claim-detail-actions')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claim-internal-note-guidance')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claim-reassignment-guidance')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claim-detail-messaging')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claim-action-panel')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-information-request-form')).not.toBeInTheDocument();

@@ -213,62 +213,69 @@ export default async function StaffClaimsPage({
 
   return (
     <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]" data-testid="staff-page-ready">
-      <header className="space-y-2">
+      <header className="space-y-3 border-b border-[hsl(var(--border-strong))] pb-5 forced-colors:border-[CanvasText]">
         <h1
-          className="text-3xl font-bold tracking-tight"
+          className="text-3xl font-semibold tracking-tight sm:text-4xl"
           data-testid="page-title"
           id="staff-claims-title"
         >
           {tClaims('claims_queue')}
         </h1>
-        <p className="text-muted-foreground">{tClaims('staff_queue.subtitle')}</p>
-        <output className="block text-sm font-medium" data-testid="staff-claims-results-count">
+        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          {tClaims('staff_queue.subtitle')}
+        </p>
+        <output
+          className="block text-sm leading-relaxed text-muted-foreground"
+          data-testid="staff-claims-results-count"
+        >
           {resultsCount}
           {resultsFilters && <> {resultsFilters}</>}
         </output>
       </header>
 
-      <StaffClaimsControls
-        assignmentFilterLabel={tClaims('staff_queue.assignment_filter_label')}
-        assignmentOptions={assignmentFilterOptions}
-        clearSearchHref={clearSearchHref}
-        clearSearchLabel={tClaims('staff_queue.clear_search')}
-        currentSearch={currentSearch}
-        diasporaFilterLabel={tClaims('staff_queue.diaspora_filter_label')}
-        diasporaOptions={diasporaFilterOptions}
-        formAction={`/${locale}/staff/claims`}
-        hiddenFields={hiddenFields}
-        pendingFilterLabel={tClaims('staff_queue.pending_filter')}
-        pendingSearchLabel={tClaims('staff_queue.pending_search')}
-        searchInputLabel={tClaims('staff_queue.search_label')}
-        searchLabel={tClaims('staff_queue.search')}
-        searchPlaceholder={tClaims('staff_queue.search_placeholder')}
-        statusFilterLabel={tClaims('staff_queue.status_filter_label')}
-        statusOptions={statusFilterOptions}
-      />
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
+        <StaffClaimsControls
+          assignmentFilterLabel={tClaims('staff_queue.assignment_filter_label')}
+          assignmentOptions={assignmentFilterOptions}
+          clearSearchHref={clearSearchHref}
+          clearSearchLabel={tClaims('staff_queue.clear_search')}
+          currentSearch={currentSearch}
+          diasporaFilterLabel={tClaims('staff_queue.diaspora_filter_label')}
+          diasporaOptions={diasporaFilterOptions}
+          formAction={`/${locale}/staff/claims`}
+          hiddenFields={hiddenFields}
+          pendingFilterLabel={tClaims('staff_queue.pending_filter')}
+          pendingSearchLabel={tClaims('staff_queue.pending_search')}
+          searchInputLabel={tClaims('staff_queue.search_label')}
+          searchLabel={tClaims('staff_queue.search')}
+          searchPlaceholder={tClaims('staff_queue.search_placeholder')}
+          statusFilterLabel={tClaims('staff_queue.status_filter_label')}
+          statusOptions={statusFilterOptions}
+        />
 
-      <StaffClaimsQueue
-        claims={displayedClaims}
-        getGroup={queueGroup}
-        hasActiveFilters={hasActiveFilters}
-        locale={locale}
-        renderRow={(claim, heading) => (
-          <StaffClaimsRow
-            key={claim.id}
-            claim={claim}
-            currentStaffId={session.user.id}
-            heading={heading}
-            locale={locale}
-            attention={
-              session.user.role === 'staff' && claim.staffId === session.user.id
-                ? (attention[claim.id] ?? { nextActor: 'untracked', overdueFollowUpDueAt: null })
-                : null
-            }
-            tClaims={tClaims}
-          />
-        )}
-        tClaims={tClaims}
-      />
+        <StaffClaimsQueue
+          claims={displayedClaims}
+          getGroup={queueGroup}
+          hasActiveFilters={hasActiveFilters}
+          locale={locale}
+          renderRow={(claim, heading) => (
+            <StaffClaimsRow
+              key={claim.id}
+              claim={claim}
+              currentStaffId={session.user.id}
+              heading={heading}
+              locale={locale}
+              attention={
+                session.user.role === 'staff' && claim.staffId === session.user.id
+                  ? (attention[claim.id] ?? { nextActor: 'untracked', overdueFollowUpDueAt: null })
+                  : null
+              }
+              tClaims={tClaims}
+            />
+          )}
+          tClaims={tClaims}
+        />
+      </div>
     </div>
   );
 }
