@@ -238,13 +238,13 @@ describe('support handoff lifecycle', () => {
       error: 'Staff member not found or out of scope',
       success: false,
     });
-    const targetId = { left: 'user.id', op: 'eq', right: 'staff-9' };
+    const id = { left: 'user.id', op: 'eq', right: 'staff-9' };
     const role = { left: 'user.role', op: 'eq', right: 'staff' };
     const branch = { left: 'user.branch_id', op: 'eq', right: 'branch-1' };
-    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-1', 'user.tenant_id', {
-      op: 'and',
-      conditions: [{ op: 'and', conditions: [targetId, role] }, branch],
-    });
+    const where = { op: 'and', conditions: [{ op: 'and', conditions: [id, role] }, branch] };
+    expect(mocks.withTenant).toHaveBeenCalledWith('tenant-1', 'user.tenant_id', where);
+    const lookup = { where: { condition: where, scoped: true }, columns: { id: true } };
+    expect(mocks.db.query.user.findFirst).toHaveBeenCalledExactlyOnceWith(lookup);
     expect(mocks.db.update).not.toHaveBeenCalled();
     expect(mocks.updateSet).not.toHaveBeenCalled();
     expect(mocks.logAuditEvent).not.toHaveBeenCalled();

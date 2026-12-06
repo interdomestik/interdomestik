@@ -209,6 +209,12 @@ describe('support handoff member reply', () => {
       conditions: ownerPredicates,
       predicate: 'and',
     });
+    expect(mocks.updateWhere).toHaveBeenCalledExactlyOnceWith(
+      mocks.withTenant.mock.results[0].value
+    );
+    expect(mocks.selectWhere).toHaveBeenCalledExactlyOnceWith(
+      mocks.withTenant.mock.results[1].value
+    );
     expect(mocks.selectLimit).toHaveBeenCalledExactlyOnceWith(1);
     expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
