@@ -75,7 +75,12 @@ export function pg17StagingLane(workflow, read) {
     return [];
   }
   const source = read(proofRunner);
-  const commands = source.replace(/[ \t]+\\\r?\n[ \t]*/gu, ' ').split('\n');
+  const commands = source
+    .split(/\r?\n/u)
+    .map(line => line.trim())
+    .join('\n')
+    .replaceAll('\\\n', '')
+    .split('\n');
   if (
     !/^image='docker\.io\/library\/postgres:17\.12@sha256:[a-f\d]{64}'$/mu.test(source) ||
     !source.includes('--platform linux/amd64') ||

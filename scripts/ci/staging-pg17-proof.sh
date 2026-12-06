@@ -37,7 +37,7 @@ container=$(docker run --detach --platform linux/amd64 --memory 1g --cpus 2 \
   --tmpfs /var/lib/postgresql/data --publish 127.0.0.1::5432 \
   --env POSTGRES_USER=postgres --env "POSTGRES_PASSWORD=$fixture_password" \
   --env POSTGRES_DB=postgres "$image")
-[[ $container =~ ^[a-f0-9]{64}$ ]]
+[[ $container =~ ^[a-f0-9]{64}$ ]] || exit 1
 
 ready=false
 for _ in {1..45}; do
@@ -47,9 +47,9 @@ for _ in {1..45}; do
   fi
   sleep 1
 done
-[[ $ready == true ]]
+[[ $ready == true ]] || exit 1
 address=$(docker port "$container" 5432/tcp)
-[[ $address =~ ^127\.0\.0\.1:[0-9]{1,5}$ ]]
+[[ $address =~ ^127\.0\.0\.1:[0-9]{1,5}$ ]] || exit 1
 
 query() {
   docker exec --env "PGPASSWORD=$fixture_password" "$container" \
@@ -57,11 +57,11 @@ query() {
 }
 
 version=$(query 'SHOW server_version_num')
-[[ $version == 170012 ]]
+[[ $version == 170012 ]] || exit 1
 wp12_roles="'interdomestik_wp12_guard','interdomestik_wp12_receipt_writer','interdomestik_wp12_verifier'"
 initial_roles=$(query "SELECT count(*) FROM pg_roles
   WHERE rolname IN ('interdomestik_runtime_rls',${wp12_roles})")
-[[ $initial_roles == 0 ]]
+[[ $initial_roles == 0 ]] || exit 1
 query 'ALTER ROLE postgres NOREPLICATION;
        CREATE ROLE anon NOLOGIN NOSUPERUSER NOBYPASSRLS;
        CREATE ROLE authenticated NOLOGIN NOSUPERUSER NOBYPASSRLS;
@@ -109,5 +109,5 @@ fi
 query 'DROP ROLE interdomestik_wp12_guard, interdomestik_wp12_receipt_writer, interdomestik_wp12_verifier'
 role_count=$(count_fixture_roles)
 printf 'PG17 fixture residue: scratch_databases=%s temporary_roles=%s\n' "$scratch_count" "$role_count"
-[[ $test_result == 0 && $summary_result == 0 && $scratch_count == 0 && $role_count == 0 ]]
+[[ $test_result == 0 && $summary_result == 0 && $scratch_count == 0 && $role_count == 0 ]] || exit 1
 printf '%s\n' 'PG17 proof: 15/15 passed with zero skips.'

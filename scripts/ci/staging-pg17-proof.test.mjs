@@ -108,9 +108,12 @@ test('the exact runner rejects a skip, wrong version, or residue and verifies di
   const dir = scratch(t);
   writeFileSync(join(dir, 'docker'), docker, { mode: 0o700 });
   writeFileSync(join(dir, 'pnpm'), pnpm, { mode: 0o700 });
-  const githubSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
+  const githubSha = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
   const fixture = fixtureEnvironment({
-    PATH: dir + delimiter + process.env.PATH,
+    PATH: [dir, '/usr/bin', '/bin'].join(delimiter),
     GITHUB_ACTIONS: 'true',
     RUNNER_OS: 'Linux',
     RUNNER_ARCH: 'X64',
@@ -128,7 +131,7 @@ test('the exact runner rejects a skip, wrong version, or residue and verifies di
     STUB_SKIPPED: '0',
   });
   const run = overrides =>
-    spawnSync('bash', [runner], {
+    spawnSync('/bin/bash', [runner], {
       cwd: repoRoot,
       env: { ...fixture, ...overrides },
       encoding: 'utf8',
@@ -136,7 +139,8 @@ test('the exact runner rejects a skip, wrong version, or residue and verifies di
   assert.equal(run({ GITHUB_SHA: 'wrong-head' }).status, 1);
   assert.equal(run({ RUNNER_ARCH: 'ARM64' }).status, 1);
   assert.ok(!existsSync(join(dir, 'proof')));
-  assert.equal(run({ STUB_VERSION: '170013' }).status, 1);
+  const wrongVersion = run({ STUB_VERSION: '170013' });
+  assert.equal(wrongVersion.status, 1, wrongVersion.stderr || wrongVersion.stdout);
   assert.equal(run({ STUB_PREEXISTING_ROLES: '1' }).status, 1);
   assert.ok(!existsSync(join(dir, 'alive')));
   assert.ok(!existsSync(join(dir, 'proof')));

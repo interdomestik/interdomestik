@@ -19,7 +19,7 @@ function canonical(value) {
     return (
       '{' +
       Object.keys(value)
-        .sort()
+        .sort((left, right) => Number(left > right) - Number(left < right))
         .map(key => JSON.stringify(key) + ':' + canonical(value[key]))
         .join(',') +
       '}'
