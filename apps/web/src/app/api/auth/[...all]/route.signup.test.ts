@@ -11,7 +11,12 @@ describe('password sign-up admission', () => {
         'content-type': 'application/json',
         ...(forwarded ? { 'x-forwarded-host': forwarded } : {}),
       },
-      body: JSON.stringify({ onboarding: { tenant, mode: 'deferred' } }),
+      body: JSON.stringify({
+        email: 'synthetic-pilot@example.test',
+        name: 'Synthetic Pilot',
+        password: 'synthetic-password-for-route-test',
+        onboarding: { tenant, mode: 'deferred' },
+      }),
     });
   }
 
@@ -33,6 +38,21 @@ describe('password sign-up admission', () => {
     });
     expect(hoisted.publicIntakeOpen).toHaveBeenCalledExactlyOnceWith('tenant_ks');
     expect(hoisted.handlerPOST).not.toHaveBeenCalled();
+  });
+
+  it('keeps the password-set handler reachable while public sign-up is closed', async () => {
+    const activation = new Request('https://ida.interdomestik.com/api/auth/reset-password', {
+      method: 'POST',
+      headers: { host: 'ida.interdomestik.com', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        token: 'synthetic-invitation-token',
+        newPassword: 'synthetic-password-for-route-test',
+      }),
+    });
+
+    expect((await POST(activation)).status).toBe(200);
+    expect(hoisted.handlerPOST).toHaveBeenCalledExactlyOnceWith(activation);
+    expect(hoisted.publicIntakeOpen).not.toHaveBeenCalled();
   });
 
   it('admits a matching selector only while its ingress tenant is open', async () => {

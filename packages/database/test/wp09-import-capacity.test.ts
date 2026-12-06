@@ -73,3 +73,50 @@ test('WP-09 concurrent list commits contend for the same annual slot', async t =
     });
   });
 });
+
+test('WP-09 fills a signed 500-seat year and rolls back the entire crossing list', async t => {
+  await withWp09Fixture(t, async ({ db, a, home }) => {
+    const yearId = home.sponsor_contract_years.id;
+    const fullYear = {
+      ...home,
+      sponsor_contract_year_seats: { ...home.sponsor_contract_year_seats, year_current_limit: 500 },
+    };
+    await asPrincipal(db, adminOf(a), async tx => {
+      await tx`update sponsor_contract_years set current_limit = 500 where id = ${yearId}`;
+      await rejected(
+        tx,
+        sp => sp`update sponsor_contract_years set current_limit = 501 where id = ${yearId}`,
+        '23514',
+        'sponsor_contract_years_limit_ck'
+      );
+    });
+    await asPrincipal(db, staffOf(a), async tx => {
+      // The fixture already occupies slot 2. These 499 unique synthetic identities fill the year.
+      const remaining = Array.from({ length: 500 }, (_, index) => index + 1).filter(
+        slot => slot !== 2
+      );
+      await insertCompleteList(tx, fullYear, remaining);
+    });
+    const census = () =>
+      asPrincipal(db, staffOf(a), async tx => {
+        const [counts] = await tx`
+        select
+          (select count(*)::int from sponsor_contract_year_seats where contract_year_id = ${yearId}) as seats,
+          (select count(*)::int from membership_import_rows where contract_year_id = ${yearId}) as rows,
+          (select count(*)::int from membership_import_lists where contract_year_id = ${yearId}) as lists
+      `;
+        return counts;
+      });
+    assert.deepEqual(await census(), { seats: 500, rows: 500, lists: 2 });
+    await asPrincipal(db, staffOf(a), async tx => {
+      await rejected(
+        tx,
+        sp => insertCompleteList(sp, fullYear, [501]),
+        '23514',
+        'sponsor_contract_year_seats_slot_ck'
+      );
+    });
+    // The list and row were inserted before the failing seat. Neither survived the savepoint.
+    assert.deepEqual(await census(), { seats: 500, rows: 500, lists: 2 });
+  });
+});
