@@ -3,7 +3,11 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withDisposableClient } from '../../src/disposable-client';
 import { goldenRoleFixture, proveGoldenCaptureRollback } from './seed-golden-role-fixture';
-import { assertOwnedGoldenDatabase, withOwnedGoldenService } from './seed-golden-service';
+import {
+  assertGoldenServiceActive,
+  assertOwnedGoldenDatabase,
+  withOwnedGoldenService,
+} from './seed-golden-service';
 import { withGoldenSuiteRoles } from './seed-golden-suite-lifecycle';
 
 const files = [
@@ -86,7 +90,10 @@ async function main() {
               return create(capture);
             },
           },
-          () => runTests(childEnv)
+          () => {
+            assertGoldenServiceActive(service, service.databaseUrl);
+            return runTests(childEnv);
+          }
         );
       }
     );

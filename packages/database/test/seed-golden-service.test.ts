@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  assertGoldenServiceActive,
   assertOwnedGoldenDatabase,
   withOwnedGoldenService,
   type GoldenService,
@@ -9,6 +10,9 @@ import {
 function dockerFixture() {
   let metadata: Record<string, unknown>;
   const calls: string[][] = [];
+  let created = false;
+  let failRun = false;
+  let cancel: 'run' | 'exec' | 'rm' | undefined;
   const id = 'a'.repeat(64);
   const image = `sha256:${'b'.repeat(64)}`;
   const invoke = async (args: string[], env?: NodeJS.ProcessEnv) => {
@@ -22,22 +26,41 @@ function dockerFixture() {
       assert.equal(args.includes(env!.POSTGRES_PASSWORD!), false, 'password only through env name');
       assert.ok(args.includes('POSTGRES_PASSWORD'));
       assert.ok(args.includes('1g'));
+      created = true;
       metadata = {
         id,
+        name: `/${args[args.indexOf('--name') + 1]}`,
         image,
         reference: args.at(-3),
         running: true,
         labels: { [key]: value },
         ports: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '54321' }] },
       };
+      if (cancel === 'run') process.emit('SIGTERM', 'SIGTERM');
+      if (failRun) throw new Error('simulated Docker timeout after side effect');
       return id;
     }
     if (args[0] === 'inspect') return JSON.stringify(metadata);
-    if (args[0] === 'exec' || args[0] === 'rm' || args[0] === 'ps') return '';
+    if (args[0] === 'exec') {
+      if (cancel === 'exec') process.emit('SIGINT', 'SIGINT');
+      return '';
+    }
+    if (args[0] === 'rm') {
+      if (cancel === 'rm') process.emit('SIGTERM', 'SIGTERM');
+      created = false;
+      return '';
+    }
+    if (args[0] === 'ps') return created ? id : '';
     assert.fail(`Unexpected Docker operation ${args[0]}`);
   };
   return {
     invoke,
+    failAfterCreate() {
+      failRun = true;
+    },
+    cancelBeforeChild(phase: 'run' | 'exec' | 'rm') {
+      cancel = phase;
+    },
     delay: async () => {},
     calls,
     change: (patch: Record<string, unknown>) => {
@@ -120,4 +143,62 @@ test('child failure still joins owned container disposal', async () => {
     /child failed/
   );
   assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 1);
+});
+
+test('a lost Docker run response recovers only the owned labelled container', async () => {
+  const fixture = dockerFixture();
+  fixture.failAfterCreate();
+  await assert.rejects(
+    withOwnedGoldenService(async () => assert.fail('no child'), fixture),
+    /simulated Docker timeout/
+  );
+  assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 1);
+  const discovery = fixture.calls.find(call => call[0] === 'ps');
+  assert.ok(discovery?.some(arg => arg.startsWith('label=org.interdomestik.golden-proof=')));
+  assert.ok(discovery?.some(arg => arg.startsWith('name=^/interdomestik-golden-')));
+});
+
+test('cancellation during startup and readiness joins recovery before any child can start', async t => {
+  for (const phase of ['run', 'exec'] as const) {
+    await t.test(phase, async () => {
+      const signals = ['SIGINT', 'SIGTERM'].map(signal => process.listenerCount(signal));
+      const fixture = dockerFixture();
+      fixture.cancelBeforeChild(phase);
+      await assert.rejects(
+        withOwnedGoldenService(async () => assert.fail('no child'), fixture),
+        /cancelled/
+      );
+      assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 1);
+      assert.deepEqual(
+        ['SIGINT', 'SIGTERM'].map(signal => process.listenerCount(signal)),
+        signals
+      );
+    });
+  }
+});
+
+test('cancellation during role setup refuses the next write and still disposes the owned service', async () => {
+  const fixture = dockerFixture();
+  let writes = 0;
+  await assert.rejects(
+    withOwnedGoldenService(async service => {
+      process.emit('SIGINT', 'SIGINT');
+      assertGoldenServiceActive(service, service.databaseUrl);
+      writes++;
+    }, fixture),
+    /cancelled/
+  );
+  assert.equal(writes, 0);
+  assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 1);
+});
+
+test('cancellation during disposal finishes cleanup and cannot return success', async () => {
+  const fixture = dockerFixture();
+  fixture.cancelBeforeChild('rm');
+  await assert.rejects(
+    withOwnedGoldenService(async () => 42, fixture),
+    /cancelled/
+  );
+  assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 1);
+  assert.equal(fixture.calls.at(-1)?.[0], 'ps');
 });

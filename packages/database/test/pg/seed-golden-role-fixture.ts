@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import type { DisposableClient } from '../../src/disposable-client';
 import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
-import { assertOwnedGoldenDatabase, type GoldenService } from './seed-golden-service';
+import {
+  assertGoldenServiceActive,
+  assertOwnedGoldenDatabase,
+  type GoldenService,
+} from './seed-golden-service';
 import type { GoldenRole, GoldenRoleFixture } from './seed-golden-suite-lifecycle';
 
 type Client = Pick<DisposableClient, 'unsafe'>;
@@ -13,6 +17,7 @@ export function goldenRoleFixture(
 ): GoldenRoleFixture {
   let lockPid: number | undefined;
   const assertSession = async (client: Client) => {
+    assertGoldenServiceActive(service, service.databaseUrl);
     const [row] = await client.unsafe<{ pid: number; marker: string }[]>(
       "select pg_backend_pid()::int as pid, current_setting('interdomestik.golden_fixture_marker',true) as marker"
     );
