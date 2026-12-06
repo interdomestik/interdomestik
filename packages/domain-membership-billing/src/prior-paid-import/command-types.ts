@@ -1,4 +1,4 @@
-import type { TenantAuthority } from '../../../database/src/tenant-authority';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
 /** B2a rehearsal contracts. These declarations grant no production command capability. */
 export type PriorPaidOrigin = 'prior_paid_individual' | 'prior_paid_company';
