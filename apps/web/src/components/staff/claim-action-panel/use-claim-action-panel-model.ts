@@ -87,7 +87,7 @@ export function useClaimActionPanelModel({
   );
   const router = useRouter();
   const recoveryDeclineReasonOptions = getRecoveryDeclineReasonOptions(t);
-  const claimStatusOptions: ClaimStatusOption[] = CANONICAL_CLAIM_STATUSES.map(status => ({
+  const claimStatusOptions: ClaimStatusOption[] = [...CANONICAL_CLAIM_STATUSES].map(status => ({
     value: status as ClaimStatus,
     label: tStatus(status),
   }));
