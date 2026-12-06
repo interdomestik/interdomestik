@@ -188,7 +188,7 @@ function verify(root, expected) {
 
 try {
   const [root, pr, headSha, baseSha, treeSha, ...extra] = process.argv.slice(2);
-  if (!root || !/^[1-9][0-9]*$/u.test(pr) || extra.length) {
+  if (!root || !/^[1-9]\d*$/u.test(pr) || extra.length) {
     throw new Error('usage: m4-hosted-merge-check.mjs REPO PR HEAD BASE TREE');
   }
   console.log(JSON.stringify(verify(root, { pr: Number(pr), headSha, baseSha, treeSha })));

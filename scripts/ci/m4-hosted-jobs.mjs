@@ -38,7 +38,7 @@ export function needsFullForPaths(paths) {
       /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|Dockerfile)(?:$|[._-])/iu.test(
         name
       ) ||
-      /^(?:\.env|\.prettier|\.eslintrc|\.gitmodules)|(?:playwright|vitest)\./iu.test(name) ||
+      /(?:^(?:\.env|\.prettier|\.eslintrc|\.gitmodules)|(?:playwright|vitest)\.)/iu.test(name) ||
       /(?:^|\/)(?:playwright|vitest)\//iu.test(file)
     );
   });
@@ -164,7 +164,7 @@ export function selectDeliveryCheck(checks, headSha) {
     'delivery-gate did not pass on the exact head'
   );
   const url =
-    /^https:\/\/github\.com\/interdomestik\/interdomestik\/actions\/runs\/([1-9][0-9]*)\/job\/([1-9][0-9]*)$/u.exec(
+    /^https:\/\/github\.com\/interdomestik\/interdomestik\/actions\/runs\/([1-9]\d*)\/job\/([1-9]\d*)$/u.exec(
       check.details_url
     );
   requireProof(url && Number(url[2]) === check.id, 'delivery-gate provider link is not exact');
