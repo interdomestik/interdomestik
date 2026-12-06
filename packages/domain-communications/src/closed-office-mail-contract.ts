@@ -32,6 +32,7 @@ type Attempt = Readonly<{
   mode: string | undefined;
   authority: TenantAuthority | null;
   eventTenantId: string;
+  // 'claim' covers the two WP-11 staff claim/message email events only.
   producer: Producer;
   operationId: string;
   recipientUserId: string | null;
@@ -88,10 +89,18 @@ function getEventTenant(attempt: Attempt): string | null {
   return null;
 }
 
+function hasSuppliedEnvelope(attempt: Attempt): boolean {
+  return 'to' in attempt || 'cc' in attempt || 'bcc' in attempt || 'envelope' in attempt;
+}
+
 type RecipientDecision = { outcome: 'eligible'; mailbox: string } | { reason: OfficeSkipReason };
 
 function evaluateRecipient(attempt: Attempt, tenantId: string): RecipientDecision {
-  if (attempt.mode !== 'office' || !['office', 'claim'].includes(attempt.producer)) {
+  if (
+    attempt.mode !== 'office' ||
+    !['office', 'claim'].includes(attempt.producer) ||
+    hasSuppliedEnvelope(attempt)
+  ) {
     return { reason: 'email_suppressed' };
   }
 
@@ -105,6 +114,9 @@ function evaluateRecipient(attempt: Attempt, tenantId: string): RecipientDecisio
     recipient.tenantActive !== true ||
     !['active', 'none'].includes(recipient.branchStatus) ||
     !OFFICE_ROLES.has(recipient.role ?? '') ||
+    (attempt.producer === 'claim' &&
+      recipient.role !== ROLES.staff &&
+      recipient.role !== ROLES.tenant_admin) ||
     attempt.eventAllowsRecipient !== true
   ) {
     return { reason: 'recipient_out_of_scope' };

@@ -97,11 +97,11 @@ describe('dormant closed-office email admission', () => {
   });
 
   it.each(['branch_manager', 'admin'])(
-    'keeps the independent case-event refusal in effect for %s',
+    'skips %s for a WP-11 staff event even with an otherwise eligible claim scope',
     role => {
       const { dispatch, record } = simulate({
         producer: 'claim',
-        eventAllowsRecipient: false,
+        eventAllowsRecipient: true,
         recipient: { ...recipient, role },
       });
       expect(record).toHaveBeenCalledExactlyOnceWith(
@@ -112,6 +112,35 @@ describe('dormant closed-office email admission', () => {
       expect(dispatch).not.toHaveBeenCalled();
     }
   );
+
+  it.each(['staff', 'tenant_admin'])('requires independent case scope for %s', role => {
+    const changes = { producer: 'claim' as const, recipient: { ...recipient, role } };
+    const denied = simulate({ ...changes, eventAllowsRecipient: false });
+    expect(denied.record).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        reason: 'recipient_out_of_scope',
+      })
+    );
+    expect(denied.dispatch).not.toHaveBeenCalled();
+    expect(simulate(changes).dispatch).toHaveBeenCalledExactlyOnceWith(mailbox);
+  });
+
+  it.each([
+    { to: [mailbox, 'outside@example.invalid'] },
+    { to: 'alias@example.invalid' },
+    { cc: mailbox },
+    { bcc: 'outside@example.invalid' },
+    { envelope: { to: mailbox, bcc: 'outside@example.invalid' } },
+  ])('refuses any supplied envelope even with an eligible verified mailbox', envelope => {
+    const { dispatch, record } = simulate({ mode: 'office', ...envelope });
+    expect(record).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        state: 'skipped',
+        reason: 'email_suppressed',
+      })
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
 
   it('skips unknown or address-only recipients and records no proposed identity', () => {
     for (const changes of [
