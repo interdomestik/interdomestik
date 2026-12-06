@@ -240,7 +240,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
   const detailLabels = buildSupportHandoffDetailLabels(t);
 
   return (
-    <div className={`${styles.workspace} space-y-6`} data-testid="staff-page-ready">
+    <div className="space-y-6" data-testid="staff-page-ready">
       <header className={styles.heading}>
         <h1 className="text-3xl font-bold tracking-tight" data-testid="page-title">
           {t('title')}
@@ -257,7 +257,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
       </header>
 
       <div
-        className="rounded-lg border bg-white p-4 shadow-sm"
+        className={`${styles.filters} rounded-lg border bg-white p-4 shadow-sm`}
         data-testid="staff-support-handoffs-filters"
       >
         <form
@@ -333,7 +333,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
       </div>
 
       <div
-        className="rounded-lg border bg-white shadow-sm"
+        className={`${styles.queue} rounded-lg border bg-white shadow-sm`}
         data-testid="staff-support-handoffs-queue"
       >
         <div className={styles.columnHeadings} aria-hidden="true">
