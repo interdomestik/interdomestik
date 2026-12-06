@@ -9,14 +9,17 @@ const hoisted = vi.hoisted(() => ({
   lockModes: [] as string[],
   audits: [] as Array<Record<string, unknown>>,
   sendMemberActivationInvite: vi.fn(),
+  enterTransaction: vi.fn(),
 }));
 
 vi.mock('@/lib/member-activation-invite', () => ({
   sendMemberActivationInvite: hoisted.sendMemberActivationInvite,
 }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: async (_authority: unknown, callback: (tx: unknown) => unknown) =>
-    callback(createTx()),
+  withTenantAuthority: async (_authority: unknown, callback: (tx: unknown) => unknown) => {
+    hoisted.enterTransaction();
+    return callback(createTx());
+  },
 }));
 
 import type { ProtectedActionContext } from '@/lib/safe-action';
@@ -145,6 +148,20 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
     });
     expect(hoisted.reads).toHaveLength(3);
     expect(hoisted.predicates).toEqual([]);
+    expect(hoisted.audits).toEqual([]);
+    expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
+  });
+
+  it('refuses a branch manager without an assigned branch before reading or sending', async () => {
+    queue([{ id: 'att-1' }], [unverified], []);
+
+    await expect(resendActivationInviteCore(ctxFor('branch_manager'), input)).resolves.toEqual({
+      success: false,
+      error: 'not_found',
+    });
+    expect(hoisted.enterTransaction).not.toHaveBeenCalled();
+    expect(hoisted.predicates).toEqual([]);
+    expect(hoisted.reads).toHaveLength(3);
     expect(hoisted.audits).toEqual([]);
     expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
   });
