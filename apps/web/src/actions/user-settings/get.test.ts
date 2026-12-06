@@ -37,17 +37,19 @@ import { getNotificationPreferencesCore } from './get';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from './types';
 
 describe('getNotificationPreferencesCore', () => {
+  const authority = mintTestTenantAuthority('tenant-1');
+  const session = {
+    user: { id: 'user-1', role: 'user', tenantId: 'tenant-1' },
+  } as unknown as NonNullable<import('./context').Session>;
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('returns defaults when no preferences exist', async () => {
-    const authority = mintTestTenantAuthority('tenant-1');
     const result = await getNotificationPreferencesCore({
       authority,
-      session: {
-        user: { id: 'user-1', role: 'user', tenantId: 'tenant-1' },
-      } as unknown as NonNullable<import('./context').Session>,
+      session,
     });
 
     expect(result).toEqual({
@@ -58,5 +60,18 @@ describe('getNotificationPreferencesCore', () => {
     expect(mocks.withTenantContext).toHaveBeenCalledWith(authority);
     expect(mocks.select).toHaveBeenCalledTimes(1);
     expect(mocks.limit).toHaveBeenCalledWith(1);
+  });
+
+  it.each([
+    { missing: 'session', session: null, authority },
+    { missing: 'tenant authority', session, authority: null },
+  ])('refuses an absent $missing without reading preferences', async ({ session, authority }) => {
+    await expect(getNotificationPreferencesCore({ session, authority })).resolves.toEqual({
+      success: false,
+      error: 'Unauthorized',
+    });
+
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.select).not.toHaveBeenCalled();
   });
 });

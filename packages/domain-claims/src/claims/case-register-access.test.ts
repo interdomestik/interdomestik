@@ -30,6 +30,7 @@ import {
 } from './correspondence-read';
 import { getGreenCardCaseFields, updateGreenCardCaseFields } from './green-card-case-fields';
 import { normalizeRegisterInput } from './case-register-access';
+import { listReceivedDocumentOptions } from './received-document-picker';
 
 const writes = [
   [recordCaseAuthority, grantInput],
@@ -199,6 +200,27 @@ describe('register admission', () => {
     ).toEqual(forbidden);
     expect(db.transaction).not.toHaveBeenCalled();
   });
+
+  it('denies citation names before reading documents from a case outside the staff scope', async () => {
+    db.results = [[]];
+
+    await expect(
+      listRegisterCitationNames(caller(), authority, { claimId, documentIds: ['cited-document'] })
+    ).resolves.toEqual(forbidden);
+
+    expect(db.statements).toHaveLength(1);
+    expect(queryWhere(0).params).toEqual(expect.arrayContaining([tenantId, claimId, branchId]));
+  });
+
+  it.each(['tenant_admin', 'super_admin'])(
+    'refuses a home %s at the staff-only received document picker',
+    async role => {
+      await expect(
+        listReceivedDocumentOptions(caller(role), authority, { claimId })
+      ).resolves.toEqual(forbidden);
+      expect(db.transaction).not.toHaveBeenCalled();
+    }
+  );
 
   it('branch summary checks scope before reading dates and serializes only the permitted keys', async () => {
     expect(
