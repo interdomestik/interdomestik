@@ -117,6 +117,11 @@
       "reason": "Matches database-client names and DATABASE_URL only as discovery tokens in test source; never imports a driver or opens a connection."
     },
     {
+      "path": "scripts/ci/db-lanes/pg17-staging-lane.mjs",
+      "kind": "contract",
+      "reason": "Inspects the workflow's empty DATABASE_URL value as YAML metadata to qualify the standalone disposable lane. It opens no client and runs no command."
+    },
+    {
       "path": "scripts/ci/db-lanes/run.mjs",
       "kind": "launcher",
       "reason": "Launches test lanes after clearing database environment variables for unit tests or requiring the exact disposable CI target for pg16; never imports a driver or opens a connection itself."
@@ -163,6 +168,11 @@
       "path": "scripts/ci/runtime-attestation/staging-authority.mjs",
       "kind": "contract",
       "reason": "The reviewed staging authority constants of the owner operation; 'postgres' is the database and role name, not a driver."
+    },
+    {
+      "path": "scripts/ci/staging-pg17-proof.sh",
+      "kind": "launcher",
+      "reason": "Boots and checks an owned pinned PostgreSQL 17.12 container, builds a fresh loopback DATABASE_URL, and runs fixture setup, tests, and cleanup through the package's guarded disposable client. The launcher opens no client and executes no database command."
     },
     {
       "path": "scripts/ci/verify-machine-docker.mjs",

@@ -1,0 +1,47 @@
+name: Protected staging database reset
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: Exact staging project ref
+        required: true
+        type: string
+      approved_head:
+        description: Full reviewed main commit
+        required: true
+        type: string
+      manifest_sha256:
+        description: SHA-256 of the private catalog export
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-database-reset
+  cancel-in-progress: false
+
+jobs:
+  staging-reset:
+    if: >-
+      github.repository == 'interdomestik/interdomestik' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == '1' &&
+      inputs.approved_head == github.sha
+    environment: { name: staging }
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Apply the reviewed reset disposition
+        env:
+          STAGING_RESET_PROJECT_REF: ${{ inputs.target_ref }}
+          STAGING_RESET_APPROVED_HEAD: ${{ inputs.approved_head }}
+          STAGING_RESET_MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+        run: node scripts/ci/staging-db-reset-dispatch.mjs

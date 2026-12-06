@@ -264,6 +264,7 @@
       "actor_admin": "Admin"
     },
     "informationRequests": {
+      "memberTimeZone": "Skopje time",
       "title": "Information requested",
       "reference": "Request reference",
       "dueAt": "Recorded due date",

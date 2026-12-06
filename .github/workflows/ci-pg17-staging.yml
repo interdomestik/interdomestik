@@ -1,0 +1,40 @@
+name: Disposable PostgreSQL 17.12 qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/database/**'
+      - '.github/actions/setup/**'
+      - '.github/workflows/ci-pg17-staging.yml'
+      - '.github/workflows/staging-db-reset.yml'
+      - 'scripts/ci/staging-pg17-proof.*'
+      - 'scripts/ci/staging-db-reset*'
+      - 'scripts/ci/db-lanes/**'
+      - 'scripts/ci/setup-private-node-cache.mjs'
+      - '.nvmrc'
+      - '.npmrc'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.json'
+  schedule:
+    - cron: '17 3 * * *'
+permissions: { contents: read }
+concurrency:
+  group: pg17-staging-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    name: PostgreSQL 17.12 staging migration qualification
+    if: github.event_name == 'pull_request' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ''
+      REQUIRE_STAGING_PG17_FRESH_RELEASE: '1'
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { persist-credentials: false } } # v6.0.1
+      - uses: ./.github/actions/setup
+      - name: Prove staging fresh release on disposable PG17.12
+        run: bash scripts/ci/staging-pg17-proof.sh

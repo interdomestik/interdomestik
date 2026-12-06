@@ -10,7 +10,7 @@ import { getMemberPortalContext } from './portal-context';
 describe('member portal across requests', () => {
   beforeEach(resetPortalMocks);
 
-  it('renders the step and reads neither projection when a later request loses acceptance', async () => {
+  it('renders the step and reads no projection when a later request loses acceptance', async () => {
     admitted(await getMemberPortalContext('sq'));
     h.requests = new Map();
     h.accepted = false;
@@ -32,6 +32,7 @@ describe('member portal across requests', () => {
     expect(layout.props.refusal.failure.code).toBe('acceptance_required');
     expect(h.cases).toHaveBeenCalledTimes(1);
     expect(h.membership).toHaveBeenCalledTimes(1);
+    expect(h.memberTurn).toHaveBeenCalledExactlyOnceWith(own('member-a').authority);
   });
 
   it('does not carry identity or projection promises into a second request', async () => {
@@ -42,6 +43,8 @@ describe('member portal across requests', () => {
     });
     const next = admitted(await getMemberPortalContext('sq'));
     expect(next.caseTask).not.toBe(first.caseTask);
+    expect(h.memberTurn).toHaveBeenCalledTimes(2);
+    expect(h.memberTurn).toHaveBeenLastCalledWith(own('member-b').authority);
     expect(h.cases).toHaveBeenLastCalledWith(own('member-b'));
     expect(h.membership).toHaveBeenLastCalledWith(own('member-b'));
     expect(next.canDraft).toBe(false);
