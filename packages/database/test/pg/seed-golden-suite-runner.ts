@@ -71,13 +71,14 @@ async function main() {
     const read = async () => {
       const [{ pid }] = await admin`select pg_backend_pid()::int as pid`;
       assert.equal(pid, lockPid, 'golden fixture uses the session holding its advisory lock');
-      return admin<GoldenRole[]>`
+      const roles = await admin<GoldenRole[]>`
       select oid::text as oid, rolname::text as name, rolcanlogin as login, rolsuper as superuser,
         rolbypassrls as bypass, rolcreatedb as "createDb", rolcreaterole as "createRole",
         rolreplication as replication, rolinherit as "inherit",
         (select count(*)::int from pg_catalog.pg_auth_members m where m.roleid=r.oid or m.member=r.oid) as memberships
       from pg_catalog.pg_roles r where rolname in ('anon','authenticated','service_role') order by rolname
       `;
+      return [...roles];
     };
     await withGoldenSuiteRoles(
       {
