@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
-import { inject, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, onTestFinished } from 'vitest';
 import type { TenantAuthority } from '../../../../database/src/tenant-authority';
 import { commandAuthority, registeredCommandMatches } from './registered-authority.test-support';
 
 import { openDisposableClient } from '../../../../database/src/disposable-client';
+import { openScratchFixture } from '../../../../database/test/pg16/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../../database/test/rls-test-connection';
 import {
   type PeriodsFixture,
+  type PeriodsTemplate,
   withPeriodsFixture,
+  withPeriodsTemplate,
 } from '../../../../database/test/wp07-membership-periods.fixture';
 import { seedSubjects } from '../../../../database/test/wp07-membership-periods.rows';
 import { insert } from '../../../../database/test/sponsor-seed.test-support';
@@ -21,6 +24,22 @@ assert.ok(process.env.VITEST, 'B2a commands require the test runner');
 // The failing M4 cases shared a 5 s default while this PG16 fixture already took 8–10 s.
 export const B2A_LONG_CASE_TIMEOUT_MS = 45_000;
 const FIXTURE_DRAIN_BUDGET_MS = 60_000;
+let fileTemplate: Awaited<ReturnType<typeof openScratchFixture<PeriodsTemplate>>> | undefined;
+
+export function usePriorPaidCommandTemplate() {
+  beforeAll(async () => {
+    if (process.env.BILLING_RLS_INTEGRATION === '1' && process.env.DATABASE_URL) {
+      fileTemplate = await openScratchFixture<PeriodsTemplate>(withPeriodsTemplate);
+    }
+  }, B2A_LONG_CASE_TIMEOUT_MS);
+  afterAll(async () => {
+    try {
+      await fileTemplate?.dispose();
+    } finally {
+      fileTemplate = undefined;
+    }
+  }, 0);
+}
 
 export type Sql = postgres.Sql;
 export type Tx = postgres.TransactionSql;
@@ -66,11 +85,7 @@ export async function withCommandFixture(work: (fixture: CommandFixture) => Prom
 }
 
 async function runCommandFixture(work: (fixture: CommandFixture) => Promise<void>) {
-  const template =
-    process.env.BILLING_RLS_INTEGRATION === '1' && process.env.DATABASE_URL
-      ? inject('priorPaidCommandTemplate')
-      : undefined;
-  return withPeriodsFixture(periods => runCommandCase(work, periods), template);
+  return withPeriodsFixture(periods => runCommandCase(work, periods), fileTemplate?.fixture);
 }
 
 async function runCommandCase(

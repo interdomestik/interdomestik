@@ -179,14 +179,18 @@ async function migrateWp09(db: postgres.Sql) {
   await migrateJournalThrough(db, migrations, { name: 'wp09_import_assignment_capacity' });
 }
 
-async function withRuntimeRole<T>(db: postgres.Sql, work: () => Promise<T>): Promise<T> {
+async function withRuntimeRole<T>(
+  db: postgres.Sql,
+  work: () => Promise<T>,
+  cleanScratchAcl: boolean
+): Promise<T> {
   const [existing] = await db`select 1 from pg_roles where rolname = ${runtimeRole}`;
   if (!existing) await db.unsafe(`create role ${runtimeRole} nologin nosuperuser nobypassrls`);
   try {
     return await work();
   } finally {
     if (!existing) {
-      await db.unsafe(`drop owned by ${runtimeRole}`);
+      if (cleanScratchAcl) await db.unsafe(`drop owned by ${runtimeRole}`);
       await db.unsafe(`drop role ${runtimeRole}`);
     }
   }
@@ -196,7 +200,12 @@ function withWp09Template(work: (identity: ScratchDatabaseIdentity) => Promise<v
   return withDisposableClient(
     process.env.DATABASE_URL ?? '',
     { applicationName: 'wp09_template_roles' },
-    db => withRuntimeRole(db, () => withScratchDatabaseTemplate('wp09_template', migrateWp09, work))
+    db =>
+      withRuntimeRole(
+        db,
+        () => withScratchDatabaseTemplate('wp09_template', migrateWp09, work),
+        false
+      )
   );
 }
 
@@ -256,7 +265,7 @@ export async function withWp09Fixture(
     'wp09_import',
     db => {
       const runCase = () => runWp09Case(db, run, template);
-      return template ? runCase() : withRuntimeRole(db, runCase);
+      return template ? runCase() : withRuntimeRole(db, runCase, true);
     },
     { maxConnections: 3, template }
   );
