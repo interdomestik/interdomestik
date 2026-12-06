@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@interdomestik/database', () => ({
   withTenantContext: mocks.context,
+  auditLog: { id: 'audit.id' },
   user: { id: 'user.id', tenantId: 'user.tenantId', role: 'user.role' },
   userRoles: {
     id: 'roles.id',
@@ -56,7 +57,9 @@ function transaction() {
     query: { userRoles: { findMany: mocks.readRoles } },
     update: () => ({ set: mocks.update }),
     delete: () => ({ where: mocks.remove }),
-    insert: () => ({ values: mocks.insert }),
+    insert: (table: { id?: string }) => ({
+      values: table.id === 'audit.id' ? mocks.audit : mocks.insert,
+    }),
   };
 }
 function expectNoMutation() {
@@ -75,18 +78,19 @@ describe('role mutation authorization boundary', () => {
     mocks.update.mockReturnValue({ where: () => ({ returning: async () => [{ id: 'user-1' }] }) });
     mocks.remove.mockReturnValue({ returning: async () => [{ id: 'assignment-1' }] });
     mocks.insert.mockReturnValue({ returning: async () => [{ id: 'assignment-1' }] });
+    mocks.audit.mockReturnValue({ returning: async () => [{ id: 'audit-1' }] });
     mocks.context.mockImplementation(async (_scope, run) => run(transaction()));
   });
 
   for (const actor of tenantActors) {
     for (const targetId of ['admin-1', 'user-1']) {
       it.each(platformRoles)(`${actor} cannot grant or revoke %s for ${targetId}`, async role => {
-        expect(
-          await grantUserRoleCore(params(actor, role, targetId), { logAuditEvent: mocks.audit })
-        ).toEqual({ error: 'Role cannot be granted' });
-        expect(
-          await revokeUserRoleCore(params(actor, role, targetId), { logAuditEvent: mocks.audit })
-        ).toEqual({ error: 'Role cannot be revoked' });
+        expect(await grantUserRoleCore(params(actor, role, targetId))).toEqual({
+          error: 'Role cannot be granted',
+        });
+        expect(await revokeUserRoleCore(params(actor, role, targetId))).toEqual({
+          error: 'Role cannot be revoked',
+        });
         expect(mocks.context).not.toHaveBeenCalled();
         expectNoMutation();
       });
@@ -196,6 +200,53 @@ describe('role mutation authorization boundary', () => {
     release([{ role: 'super_admin' }]);
     expect(await granting).toEqual({ error: 'Role cannot be granted' });
     expectNoMutation();
+  });
+
+  it.each(['grant', 'revoke'] as const)(
+    'rejects the %s transaction before commit when its audit insert fails',
+    async operation => {
+      let committed = false;
+      const failed = new Error('Audit storage unavailable');
+      mocks.audit.mockReturnValue({
+        returning: async () => {
+          throw failed;
+        },
+      });
+      mocks.context.mockImplementation(async (_scope, run) => {
+        const result = await run(transaction());
+        committed = true;
+        return result;
+      });
+
+      const mutate = operation === 'grant' ? grantUserRoleCore : revokeUserRoleCore;
+      await expect(mutate(params('tenant_admin', 'staff'))).rejects.toBe(failed);
+      expect(committed).toBe(false);
+      expect(mocks.audit).toHaveBeenCalledExactlyOnceWith({
+        id: expect.any(String),
+        tenantId: 'tenant_ks',
+        actorId: 'admin-1',
+        actorRole: 'tenant_admin',
+        action: operation === 'grant' ? 'user.role_granted' : 'user.role_revoked',
+        entityType: 'user',
+        entityId: 'user-1',
+        metadata: { role: 'staff', branchId: null },
+      });
+    }
+  );
+
+  it('rejects a grant transaction when no audit row was returned', async () => {
+    let committed = false;
+    mocks.audit.mockReturnValue({ returning: async () => [] });
+    mocks.context.mockImplementation(async (_scope, run) => {
+      const result = await run(transaction());
+      committed = true;
+      return result;
+    });
+
+    await expect(grantUserRoleCore(params('tenant_admin', 'staff'))).rejects.toThrow(
+      'Role audit did not persist'
+    );
+    expect(committed).toBe(false);
   });
 
   it('throws inside the transaction instead of committing an unknown fallback role', async () => {
