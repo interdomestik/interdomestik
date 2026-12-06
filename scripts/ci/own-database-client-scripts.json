@@ -59,7 +59,7 @@
     {
       "path": "packages/database/test/pg/seed-golden-suite-runner.ts",
       "kind": "guarded",
-      "reason": "Runs the unchanged five golden seed suites after stock parity on guarded disposable loopback PG17.12. Opens only withDisposableClient; creates a locked, temporary API role trio, joins child and scratch cleanup, refuses identity or posture drift, then removes only its own roles."
+      "reason": "Runs the unchanged five golden suites on one task-owned pinned PG17.12 container, never the inherited stock URL. Uses withDisposableClient only after owned lifetime and endpoint readback; capture validates role identity inside the creation transaction before cleanup is armed."
     },
     {
       "path": "packages/database/test/pg/wp16-1-runtime-grants-access.ts",

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { withGoldenSuiteRoles, type GoldenRole } from './pg/seed-golden-suite-lifecycle';
+import {
+  withGoldenSuiteRoles,
+  type GoldenRole,
+  type GoldenRoleReceipt,
+} from './pg/seed-golden-suite-lifecycle';
 
 const safeRoles = (): GoldenRole[] =>
   ['anon', 'authenticated', 'service_role'].map((name, i) => ({
@@ -34,9 +38,19 @@ function fixture(initial: GoldenRole[] = []) {
       calls.push('read');
       return structuredClone(roles);
     },
-    async create() {
+    async create(capture: (rows: GoldenRole[]) => GoldenRoleReceipt) {
       calls.push('create');
-      roles = safeRoles();
+      const previous = roles;
+      try {
+        roles = safeRoles();
+        const receipt = capture(await client.read());
+        calls.push('commit');
+        return receipt;
+      } catch (error) {
+        roles = previous;
+        calls.push('rollback');
+        throw error;
+      }
     },
     async drop() {
       calls.push('drop');
@@ -66,6 +80,7 @@ test('golden roles exist only inside the joined suite lifetime', async () => {
     'read',
     'create',
     'read',
+    'commit',
     'tests',
     'read',
     'read',
@@ -156,4 +171,26 @@ test('child and role cleanup failures remain visible together', async () => {
     }
   );
   assert.equal(f.calls.at(-1), 'unlock');
+});
+
+test('post-DDL capture, PID and posture failures roll back before cleanup can be armed', async t => {
+  for (const reason of ['capture-query', 'capture-pid', 'capture-posture']) {
+    await t.test(reason, async () => {
+      const f = fixture();
+      const normal = f.client.read;
+      f.client.read = async () => {
+        if (!f.calls.includes('create')) return normal();
+        if (reason === 'capture-posture')
+          return safeRoles().map(role => ({ ...role, login: true }));
+        throw new Error(reason);
+      };
+      await assert.rejects(withGoldenSuiteRoles(f.client, async () => assert.fail('no child')));
+      f.client.read = normal;
+      assert.deepEqual(await f.client.read(), []);
+      assert.equal(f.calls.includes('commit'), false);
+      assert.equal(f.calls.includes('drop'), false);
+      assert.ok(f.calls.includes('rollback'));
+      assert.ok(f.calls.includes('unlock'));
+    });
+  }
 });

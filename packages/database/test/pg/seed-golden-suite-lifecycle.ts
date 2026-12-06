@@ -14,12 +14,15 @@ export type GoldenRole = {
   memberships: number;
 };
 
+declare const receiptBrand: unique symbol;
+export type GoldenRoleReceipt = Readonly<{ roles: GoldenRole[]; [receiptBrand]: true }>;
+
 export type GoldenRoleFixture = {
   checkVersion(): Promise<void>;
   lock(): Promise<boolean>;
   unlock(): Promise<void>;
   read(): Promise<GoldenRole[]>;
-  create(): Promise<void>;
+  create(capture: (roles: GoldenRole[]) => GoldenRoleReceipt): Promise<GoldenRoleReceipt>;
   drop(): Promise<void>;
 };
 
@@ -59,10 +62,16 @@ export async function withGoldenSuiteRoles<T>(fixture: GoldenRoleFixture, work: 
   return withDisposableCleanup(
     async () => {
       assert.deepEqual(await fixture.read(), [], 'golden fixture must start without API roles');
-      // Creation is one transaction: a partial trio never commits.
-      await fixture.create();
-      const created = await fixture.read();
-      verifyCreatedRoles(created);
+      // Capture and validation run in the DDL transaction, before it may commit.
+      const receipts = new WeakSet<GoldenRoleReceipt>();
+      const receipt = await fixture.create(roles => {
+        verifyCreatedRoles(roles);
+        const verified = Object.freeze({ roles: structuredClone(roles) }) as GoldenRoleReceipt;
+        receipts.add(verified);
+        return verified;
+      });
+      assert.ok(receipts.has(receipt), 'creation returned its verified transactional receipt');
+      const created = receipt.roles;
       return withDisposableCleanup(
         work,
         async () => {

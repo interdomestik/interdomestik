@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withDisposableClient } from '../../src/disposable-client';
-import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
-import { assertDisposableTarget } from '../../src/seed-target-guard';
-import { type GoldenRole, withGoldenSuiteRoles } from './seed-golden-suite-lifecycle';
+import { goldenRoleFixture, proveGoldenCaptureRollback } from './seed-golden-role-fixture';
+import { assertOwnedGoldenDatabase, withOwnedGoldenService } from './seed-golden-service';
+import { withGoldenSuiteRoles } from './seed-golden-suite-lifecycle';
 
 const files = [
   'test/pg/seed-golden-first-build-baseline.test.ts',
@@ -13,9 +13,8 @@ const files = [
   'test/pg/seed-golden-first-build-search-path.test.ts',
   'test/pg/seed-golden-first-build-transactions.test.ts',
 ];
-const lockName = 'interdomestik:golden-seed-api-roles';
 
-function runTests() {
+function runTests(env: NodeJS.ProcessEnv = process.env) {
   return new Promise<void>((resolve, reject) => {
     const child = spawn(
       process.execPath,
@@ -23,7 +22,7 @@ function runTests() {
       {
         cwd: fileURLToPath(new URL('../../', import.meta.url)),
         stdio: 'inherit',
-        env: process.env,
+        env,
       }
     );
     const stopInt = () => {
@@ -61,56 +60,35 @@ async function main() {
     );
     return runTests();
   }
-  // Never opt a shared CI/remote target into cluster role creation.
-  const pg = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => key.startsWith('PG'))
-  );
-  assertDisposableTarget({ ...pg, DATABASE_URL: url });
-  await withDisposableClient(url, { applicationName: 'golden_suite_roles' }, async admin => {
-    let lockPid: number | undefined;
-    const read = async () => {
-      const [{ pid }] = await admin`select pg_backend_pid()::int as pid`;
-      assert.equal(pid, lockPid, 'golden fixture uses the session holding its advisory lock');
-      const roles = await admin<GoldenRole[]>`
-      select oid::text as oid, rolname::text as name, rolcanlogin as login, rolsuper as superuser,
-        rolbypassrls as bypass, rolcreatedb as "createDb", rolcreaterole as "createRole",
-        rolreplication as replication, rolinherit as "inherit",
-        (select count(*)::int from pg_catalog.pg_auth_members m where m.roleid=r.oid or m.member=r.oid) as memberships
-      from pg_catalog.pg_roles r where rolname in ('anon','authenticated','service_role') order by rolname
-      `;
-      return [...roles];
-    };
-    await withGoldenSuiteRoles(
-      {
-        async checkVersion() {
-          const [{ version }] =
-            await admin`select current_setting('server_version_num')::int as version`;
-          assert.equal(version, RELEASE_PROOF_POSTGRES_VERSION, 'golden fixture requires PG17.12');
-        },
-        async lock() {
-          const [{ acquired, pid }] = await admin`select pg_backend_pid()::int as pid,
-          pg_try_advisory_lock(hashtextextended(${lockName},0)) as acquired`;
-          lockPid = pid;
-          return acquired;
-        },
-        async unlock() {
-          const [{ released }] =
-            await admin`select pg_advisory_unlock(hashtextextended(${lockName},0)) as released`;
-          assert.equal(released, true, 'golden fixture retained its advisory lock');
-        },
-        read,
-        async create() {
-          await admin.begin(async sql => {
-            await sql`create role anon nologin nosuperuser nobypassrls nocreatedb nocreaterole noreplication inherit`;
-            await sql`create role authenticated nologin nosuperuser nobypassrls nocreatedb nocreaterole noreplication inherit`;
-            await sql`create role service_role nologin nosuperuser bypassrls nocreatedb nocreaterole noreplication inherit`;
-          });
-        },
-        async drop() {
-          await admin`drop role anon, authenticated, service_role`;
-        },
-      },
-      runTests
+  // The inherited stock service is never opened here. Golden owns a separate lifetime.
+  await withOwnedGoldenService(async service => {
+    await assertOwnedGoldenDatabase(service, service.databaseUrl);
+    const childEnv = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) =>
+          !key.includes('DATABASE_URL') && !key.startsWith('PG') && key !== 'SEED_TARGET_CONFIRM'
+      )
+    );
+    childEnv.DATABASE_URL = service.databaseUrl;
+    childEnv.REQUIRE_JOURNAL_SCHEMA_PARITY = '1';
+    await withDisposableClient(
+      service.databaseUrl,
+      { applicationName: 'golden_suite_roles' },
+      async admin => {
+        const fixture = goldenRoleFixture(admin, service);
+        const create = fixture.create.bind(fixture);
+        await withGoldenSuiteRoles(
+          {
+            ...fixture,
+            async create(capture) {
+              await proveGoldenCaptureRollback(fixture);
+              process.stdout.write('GOLDEN_POST_DDL_CAPTURE_ROLLBACK_PROVED\n');
+              return create(capture);
+            },
+          },
+          () => runTests(childEnv)
+        );
+      }
     );
   });
 }
