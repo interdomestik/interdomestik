@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
+import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { withRoleAuditFixture } from './__tests__/role-audit.pg-fixture';
 
 it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(

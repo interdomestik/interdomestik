@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { onTestFinished } from 'vitest';
-import { withScratchDatabase } from '../../../../database/test/pg16/scratch-database';
+import { withScratchDatabase } from '../../../../database/test/pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../../database/test/rls-test-connection';
 
 assert.ok(process.env.VITEST, 'Role audit fixture requires the test runner');
