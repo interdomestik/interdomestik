@@ -75,6 +75,19 @@ describe('AdminUserRolesPanel', () => {
       expect(rbacMocks.listUserRoles).toHaveBeenCalled();
     });
 
+    expect(screen.getByTestId('role-select-trigger')).toHaveAccessibleName(
+      translationFns.en('role_label')
+    );
+    expect(screen.getByTestId('branch-select-trigger')).toHaveAccessibleName(
+      translationFns.en('branch_label')
+    );
+    expect(
+      screen.getByRole('textbox', { name: translationFns.en('new_branch_name') })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: translationFns.en('new_branch_code') })
+    ).toBeInTheDocument();
+
     expect(rbacMocks.listBranches).toHaveBeenCalledWith({ tenantId: 'tenant_xk' });
     expect(rbacMocks.listUserRoles).toHaveBeenCalledWith({
       tenantId: 'tenant_xk',
