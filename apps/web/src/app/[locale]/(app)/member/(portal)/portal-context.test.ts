@@ -16,7 +16,9 @@ import UpdatesDefault from './@updates/default';
 
 describe('member portal request context', () => {
   const expectNoProjections = () =>
-    [h.cases, h.membership].forEach(projection => expect(projection).not.toHaveBeenCalled());
+    [h.cases, h.membership, h.memberTurn].forEach(projection =>
+      expect(projection).not.toHaveBeenCalled()
+    );
 
   beforeEach(resetPortalMocks);
 
@@ -53,6 +55,7 @@ describe('member portal request context', () => {
     h.session.mockResolvedValueOnce({ user: { id, role, tenantId } });
     expect(await getMemberPortalContext('sq')).toEqual(expect.objectContaining({ canDraft }));
     expect(h.cases).toHaveBeenCalledExactlyOnceWith(own(id));
+    expect(h.memberTurn).toHaveBeenCalledExactlyOnceWith(own(id).authority);
     expect(h.membership).toHaveBeenCalledExactlyOnceWith(own(id));
   });
 
@@ -79,7 +82,7 @@ describe('member portal request context', () => {
     expectNoProjections();
   });
 
-  it('shares one guarded identity and exactly two projections across layout and three slots', async () => {
+  it('shares one guarded identity and exactly three projections across layout and three slots', async () => {
     const pending = Array.from({ length: 4 }, () => getMemberPortalContext('sq'));
     expect(new Set(pending).size).toBe(1);
     const values = await Promise.all(pending);
@@ -87,6 +90,7 @@ describe('member portal request context', () => {
     expect(h.session).toHaveBeenCalledTimes(1);
     expect(h.cases).toHaveBeenCalledExactlyOnceWith(own('member-a'));
     expect(h.membership).toHaveBeenCalledExactlyOnceWith(own('member-a'));
+    expect(h.memberTurn).toHaveBeenCalledExactlyOnceWith(own('member-a').authority);
     expect(admitted(values[1]).caseTask).toBe(admitted(values[3]).caseTask);
   });
 
@@ -101,6 +105,7 @@ describe('member portal request context', () => {
     await Promise.resolve();
     expect(h.cases).not.toHaveBeenCalled();
     expect(h.membership).not.toHaveBeenCalled();
+    expect(h.memberTurn).not.toHaveBeenCalled();
     authorize({ user: { id: 'member-a', role: 'member', tenantId: 'tenant_ks' } });
     await pending;
     expect(h.cases).toHaveBeenCalledTimes(1);
@@ -110,9 +115,11 @@ describe('member portal request context', () => {
   it('passes projection rejection to existing region boundaries', async () => {
     h.cases.mockRejectedValueOnce(new Error('cases unavailable'));
     h.membership.mockRejectedValueOnce(new Error('membership unavailable'));
+    h.memberTurn.mockRejectedValueOnce(new Error('private request read failure'));
     const context = admitted(await getMemberPortalContext('sq'));
     await expect(context.caseTask).rejects.toThrow('cases unavailable');
     await expect(context.membershipTask).rejects.toThrow('membership unavailable');
+    await expect(context.memberTurnTask).resolves.toEqual({ ok: false });
   });
 
   it('preserves portal-owned next steps and distinct lifecycle warnings', async () => {
@@ -148,7 +155,8 @@ describe('member portal request context', () => {
     });
     const context = admitted(await getMemberPortalContext('sq'));
     if (!cases || !updates || !actions) throw new Error('Expected all three admitted regions');
-    expect(cases.props.children.props.promise).toBe(context.caseTask);
+    expect(cases.props.children[0].props.children.props.promise).toBe(context.memberTurnTask);
+    expect(cases.props.children[1].props.children.props.promise).toBe(context.caseTask);
     expect(updates.props.children.props.promise).toBe(context.caseTask);
     expect(actions.props.children.props.promise).toBe(context.membershipTask);
     expect(actions.props.children.props.canDraft).toBe(true);

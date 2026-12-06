@@ -7,6 +7,10 @@ import {
   assertOpenRequestProjection,
   withSessionAuthority,
 } from './claim-information-request-fulfilment.proof';
+import {
+  assertPendingMemberTurn,
+  selectMemberTurn,
+} from './claim-information-request-member-turn.proof';
 import { assertRequestTenantIsolation } from './claim-information-request-rls.proof';
 import {
   applyRlsTestConnectionEnv,
@@ -30,8 +34,8 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
   const admin = postgres(process.env.DATABASE_URL, { max: 1 });
   const ids = Array.from({ length: 4 }, () => `s4_${randomUUID()}`);
   const [staff, member, otherMember, otherStaff] = ids;
-  const claimIds = Array.from({ length: 3 }, () => `s4_${randomUUID()}`);
-  const [claimId, otherClaim, foreignClaim] = claimIds;
+  const claimIds = Array.from({ length: 4 }, () => `s4_${randomUUID()}`);
+  const [claimId, otherClaim, foreignClaim, nextOwnClaim] = claimIds;
   let restore: ReturnType<typeof applyRlsTestConnectionEnv> | undefined;
   let rls: postgres.Sql | undefined;
   try {
@@ -50,6 +54,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       [claimId, 'tenant_ks', member],
       [otherClaim, 'tenant_ks', otherMember],
       [foreignClaim, 'tenant_mk', member],
+      [nextOwnClaim, 'tenant_ks', member],
     ]) {
       await admin`insert into "claim" (id, tenant_id, access_tenant_id, "userId", "staffId", title, category, "companyName", case_lifecycle_state, recovery_lifecycle_state)
         values (${id}, ${tenantId}, ${tenantId}, ${owner}, ${staff}, 'S4 fixture', 'vehicle', 'Fixture insurer', 'verification', 'not_started')`;
@@ -80,6 +85,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       explanationForMember: 'Needed for assessment.',
       dueAt: '2000-01-01T00:00:00.000Z',
     };
+    assert.equal(await selectMemberTurn(member), null, 'no request means no member turn');
     const before = await admin`select * from "claim" where id = ${claimId}`;
     const [one, two] = await Promise.all([
       createInformationRequest(actor(staff), input),
@@ -129,6 +135,17 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
     const visible = await getInformationRequests(actor(member, 'member'), claimId);
     assert.deepEqual(await getInformationRequests(actor(member, 'user'), claimId), visible);
     assertOpenRequestProjection(visible, input.dueAt);
+    const nextRequests = await assertPendingMemberTurn(
+      admin,
+      {
+        claimId,
+        requestId,
+        requestedInformation: input.requestedInformation,
+        explanationForMember: input.explanationForMember,
+        dueAt: input.dueAt,
+      },
+      { nextOwnClaim, otherClaim, foreignClaim, staff, member, otherMember }
+    );
     const fulfilInput = { claimId, requestId, documentId: `s4_${randomUUID()}`, reviewed: true };
     assert.deepEqual(await fulfilInformationRequest(actor(staff), fulfilInput), {
       success: false,
@@ -171,6 +188,13 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
 
     const submitted = await getInformationRequests(actor(member, 'member'), claimId);
     assert.equal(submitted[0]?.progress, 'submitted');
+    assert.equal((await selectMemberTurn(member))?.requestId, nextRequests[0]);
+    await admin`delete from claim_information_requests where id = any(${nextRequests}::uuid[])`;
+    assert.equal(
+      await selectMemberTurn(member),
+      null,
+      'submitted evidence moves the next action to the office'
+    );
     assert.deepEqual(
       await fulfilInformationRequest(actor(staff), { ...fulfilInput, documentId }),
       { success: false, error: 'conflict' },
@@ -217,6 +241,11 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
     const acknowledged = await getInformationRequests(actor(member, 'member'), claimId);
     assert.equal(acknowledged[0]?.progress, 'acknowledged');
     assert.equal(
+      await selectMemberTurn(member),
+      null,
+      'acknowledged evidence still needs no member action'
+    );
+    assert.equal(
       acknowledged[0]?.evidence[0]?.acknowledgedAt,
       acknowledgement.success ? acknowledgement.acknowledgedAt : null
     );
@@ -233,6 +262,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       requestId,
       staff,
     });
+    assert.equal(await selectMemberTurn(member), null, 'fulfilled requests stay off the dashboard');
     await admin`update "claim" set case_lifecycle_state = 'evaluation' where id = ${claimId}`;
     assert.deepEqual(
       await createInformationRequest(actor(staff), input),
