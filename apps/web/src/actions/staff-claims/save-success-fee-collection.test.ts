@@ -78,4 +78,26 @@ describe('saveSuccessFeeCollectionCore', () => {
     ]);
     expect(revalidatePathMock).toHaveBeenCalledTimes(LOCALES.length * 2);
   });
+
+  it('preserves a claim-scope refusal without refreshing staff claim pages', async () => {
+    const denied = { success: false, error: 'Claim not found or access denied' } as const;
+    vi.mocked(domainSave.saveSuccessFeeCollectionCore).mockResolvedValueOnce(denied);
+
+    await expect(
+      saveSuccessFeeCollectionCore({
+        authority,
+        claimId: 'claim-outside-staff-scope',
+        deductionAllowed: false,
+        recoveredAmount: 1000,
+        requestHeaders: new Headers(),
+        session: {
+          user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' },
+          session: { id: 'session-1' },
+        } as never,
+      })
+    ).resolves.toEqual(denied);
+
+    expect(domainSave.saveSuccessFeeCollectionCore).toHaveBeenCalledTimes(1);
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled();
+  });
 });
