@@ -62,19 +62,19 @@ export async function AgentDashboardV2Page({
   const isPro = ['pro', 'office'].includes(tier);
 
   return (
-    <div className="min-w-0 space-y-8 animate-in fade-in duration-500 [overflow-wrap:anywhere]">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+    <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
+      <div className="flex min-w-0 flex-col items-start gap-4 border-b border-border pb-5 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
           <p className="text-muted-foreground">
             {t('dashboard')} — {formatPilotLongDate(new Date(), locale)}
           </p>
           {branch && (
-            <div className="mt-1 flex items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-primary/70">
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="text-sm font-medium text-muted-foreground">
                 {t('dashboardV2.assignedBranch')}:
               </span>
-              <span className="text-xs font-bold" data-testid="agent-branch-context">
+              <span className="text-sm font-semibold" data-testid="agent-branch-context">
                 {localizeSeededBranchName(branch.name, locale)}
               </span>
             </div>
@@ -100,10 +100,8 @@ export async function AgentDashboardV2Page({
         </div>
       </div>
 
-      {/* NEW: Hero Row (Phase A) */}
-      <div className="grid gap-6 lg:grid-cols-3 items-stretch">
-        {/* Left: Verified ID */}
-        <div className="flex items-center justify-center lg:justify-start">
+      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-3">
+        <div className="flex min-w-0 items-center justify-center lg:justify-start">
           <AgentVerifiedID
             name={session.user.name ?? 'Agent'}
             agentId={agentId}
@@ -114,78 +112,70 @@ export async function AgentDashboardV2Page({
           />
         </div>
 
-        {/* Center: Earnings Velocity Meter */}
-        <Card className="relative overflow-hidden border-white/10 bg-slate-950/40 backdrop-blur-2xl group selection:none">
-          <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-transparent pointer-events-none" />
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-400">
-              {t('dashboardV2.monthlyPace')}
-            </CardTitle>
+        <Card className="min-w-0 bg-muted/30">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium">{t('dashboardV2.monthlyPace')}</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center py-6">
-            <div className="text-5xl font-black tracking-tighter text-white tabular-nums drop-shadow-2xl">
+          <CardContent className="space-y-1.5">
+            <div className="text-3xl font-semibold tabular-nums">
               {summary ? formatEuro((summary.totalPaid ?? 0) / 100, locale, 0) : '—'}
             </div>
-            <p className="text-[10px] font-medium text-white/40 mt-2 uppercase tracking-widest">
-              {t('dashboardV2.paidThisMonth')}
-            </p>
+            <p className="text-sm text-muted-foreground">{t('dashboardV2.paidThisMonth')}</p>
           </CardContent>
           <div className="absolute bottom-0 left-0 w-full h-1 bg-white/5 overflow-hidden">
             <div className="h-full w-1/3 bg-indigo-500/50 shadow-[0_0_10px_rgba(99,102,241,0.5)] animate-shimmer" />
           </div>
         </Card>
 
-        {/* Right: Pipeline Pulse (Pro) or Client Summary (Lite) */}
-        <Card className="border-white/10 bg-slate-950/40 backdrop-blur-2xl">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">
+        <Card className="min-w-0 bg-muted/30">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium">
               {isPro ? t('dashboardV2.pipelinePulse') : t('dashboardV2.clientBase')}
             </CardTitle>
           </CardHeader>
-          <CardContent
-            className={
-              isPro
-                ? 'grid grid-cols-3 gap-2 py-4'
-                : 'flex flex-col items-center justify-center py-4'
-            }
-          >
+          <CardContent className={isPro ? 'grid grid-cols-3 gap-3' : 'flex flex-col items-start'}>
             {isPro ? (
               <>
-                <div className="flex flex-col items-center gap-1">
-                  <span className="text-xl font-black text-white" data-testid="agent-pulse-active">
+                <div className="flex min-w-0 flex-col items-start gap-1">
+                  <span
+                    className="text-xl font-semibold tabular-nums"
+                    data-testid="agent-pulse-active"
+                  >
                     {stats.newLeads + stats.contactedLeads}
                   </span>
-                  <span className="text-[8px] font-bold uppercase tracking-tighter text-slate-500">
-                    {t('dashboardV2.active')}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{t('dashboardV2.active')}</span>
                 </div>
-                <div className="flex flex-col items-center gap-1">
-                  <span className="text-xl font-black text-white" data-testid="agent-pulse-won">
+                <div className="flex min-w-0 flex-col items-start gap-1">
+                  <span
+                    className="text-xl font-semibold tabular-nums"
+                    data-testid="agent-pulse-won"
+                  >
                     {stats.wonDeals}
                   </span>
-                  <span className="text-[8px] font-bold uppercase tracking-tighter text-slate-500">
-                    {t('dashboardV2.won')}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{t('dashboardV2.won')}</span>
                 </div>
-                <div className="flex flex-col items-center gap-1">
-                  <span className="text-xl font-black text-white" data-testid="agent-pulse-cr">
+                <div className="flex min-w-0 flex-col items-start gap-1">
+                  <span className="text-xl font-semibold tabular-nums" data-testid="agent-pulse-cr">
                     {(() => {
                       const total = stats.newLeads + stats.contactedLeads + stats.wonDeals;
                       if (total === 0) return '0%';
                       return `${Math.round((stats.wonDeals / total) * 100)}%`;
                     })()}
                   </span>
-                  <span className="text-[8px] font-bold uppercase tracking-tighter text-slate-500">
+                  <span className="text-xs text-muted-foreground">
                     {t('dashboardV2.conversion')}
                   </span>
                 </div>
               </>
             ) : (
-              <div className="flex flex-col items-center gap-1 pt-2">
-                <span className="text-4xl font-black text-white" data-testid="agent-total-clients">
+              <div className="space-y-1">
+                <span
+                  className="text-3xl font-semibold tabular-nums"
+                  data-testid="agent-total-clients"
+                >
                   {stats.clientCount}
                 </span>
-                <span className="text-[10px] font-bold uppercase tracking-tighter text-slate-500">
+                <span className="text-xs text-muted-foreground">
                   {t('dashboardV2.totalClients')}
                 </span>
               </div>
@@ -194,13 +184,13 @@ export async function AgentDashboardV2Page({
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <MatteAnchorCard
           label={tToolkit('campaign.title')}
           description={t('dashboardV2.campaignDescription')}
           iconName="share"
           href="/agent/toolkit/campaign"
-          colorClassName="from-indigo-950/40 to-slate-950/60"
+          compact
           testId="action-campaign"
         />
         <MatteAnchorCard
@@ -208,7 +198,7 @@ export async function AgentDashboardV2Page({
           description={isPro ? t('dashboardV2.addLead') : t('dashboardV2.quickSale')}
           iconName="user-plus"
           href={isPro ? '/agent/leads' : '/agent/pos'}
-          colorClassName="from-slate-900/60 to-slate-950/80"
+          compact
           testId="action-prospect"
         />
         <MatteAnchorCard
@@ -216,7 +206,7 @@ export async function AgentDashboardV2Page({
           description={t('commissions.title')}
           iconName="trending-up"
           href="/agent/commissions"
-          colorClassName="from-emerald-950/40 to-slate-950/60"
+          compact
           testId="action-commissions"
         />
         <MatteAnchorCard
@@ -224,7 +214,7 @@ export async function AgentDashboardV2Page({
           description={t('dashboardV2.expertise')}
           iconName="globe"
           href="/agent/toolkit/guides"
-          colorClassName="from-slate-900/60 to-slate-950/80"
+          compact
           testId="action-guides"
         />
       </div>
@@ -237,7 +227,7 @@ export async function AgentDashboardV2Page({
 
         <div className="min-w-0 lg:col-span-4 space-y-6">
           <ReferralLinkCard referralLinkResult={referralLinkResult} />
-          <Card className="border-white/5 bg-slate-950/20">
+          <Card className="bg-muted/30">
             <CardHeader>
               <CardTitle>{t('commissions.summary')}</CardTitle>
               <CardDescription>{t('dashboardV2.existingDataPreserved')}</CardDescription>
