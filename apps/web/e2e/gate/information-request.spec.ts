@@ -67,7 +67,9 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
         baseURL,
         marker: 'member-dashboard-ready',
       });
-      const turn = member.page.getByTestId('member-turn');
+      const dashboard = member.page.getByTestId('member-dashboard-ready').filter({ visible: true });
+      const turn = member.page.getByTestId('member-turn').filter({ visible: true });
+      await expect(turn).toHaveCount(1);
       await expect(turn.getByRole('heading', { name: 'Radha juaj' })).toBeVisible();
       await expect(turn).toContainText('S4 repair estimate');
       await expect(turn).toContainText('S4 member-visible assessment explanation');
@@ -137,8 +139,8 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(card).toContainText('request-evidence.pdf', { timeout: 15_000 });
       await expect(card).toContainText('Prova u dorëzua');
       await member.page.goBack();
-      await expect(member.page.getByTestId('member-dashboard-ready')).toBeVisible();
-      await expect(member.page.getByTestId('member-turn-empty')).toBeAttached();
+      await expect(dashboard).toBeVisible();
+      await expect(dashboard.getByTestId('member-turn-empty')).toBeAttached();
       await expect(turn).toHaveCount(0);
       await member.page.goForward();
       await expect(card).toContainText('request-evidence.pdf');

@@ -50,11 +50,11 @@ export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) 
   const requestUrl = `/member/claims/${encodeURIComponent(request.claimId)}#information-request-${encodeURIComponent(request.requestId)}`;
   return (
     <section
-      aria-labelledby="member-turn-title"
+      aria-label={copy.title}
       className="grid min-w-0 gap-3 rounded-2xl border-2 border-[hsl(var(--warning-soft-foreground))] bg-[hsl(var(--warning-soft))] p-4 text-[hsl(var(--warning-soft-foreground))] [overflow-wrap:anywhere] sm:p-5 forced-colors:border-[CanvasText]"
       data-testid="member-turn"
     >
-      <h2 id="member-turn-title" className="flex items-center gap-2 font-semibold">
+      <h2 className="flex items-center gap-2 font-semibold">
         <span
           aria-hidden="true"
           className="grid size-8 shrink-0 place-items-center rounded-full border border-current"
