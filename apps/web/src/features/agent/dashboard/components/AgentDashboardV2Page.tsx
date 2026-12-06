@@ -122,9 +122,7 @@ export async function AgentDashboardV2Page({
             </div>
             <p className="text-sm text-muted-foreground">{t('dashboardV2.paidThisMonth')}</p>
           </CardContent>
-          <div className="absolute bottom-0 left-0 w-full h-1 bg-white/5 overflow-hidden">
-            <div className="h-full w-1/3 bg-indigo-500/50 shadow-[0_0_10px_rgba(99,102,241,0.5)] animate-shimmer" />
-          </div>
+          <div className="absolute bottom-0 left-0 w-full h-1 bg-white/5 overflow-hidden"></div>
         </Card>
 
         <Card className="min-w-0 bg-muted/30">
@@ -168,7 +166,7 @@ export async function AgentDashboardV2Page({
                 </div>
               </>
             ) : (
-              <div className="space-y-1">
+              <div className="flex flex-col items-start gap-1">
                 <span
                   className="text-3xl font-semibold tabular-nums"
                   data-testid="agent-total-clients"
