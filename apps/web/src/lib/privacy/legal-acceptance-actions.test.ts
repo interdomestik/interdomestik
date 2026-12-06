@@ -91,6 +91,73 @@ describe('legal acceptance and the tenant report', () => {
     expect(acceptanceMocks.readAcceptance).not.toHaveBeenCalled();
   });
 
+  describe('first-use two-document form binding', () => {
+    const documents = [
+      { kind: 'terms' as const, version: currentLegalVersions.terms },
+      { kind: 'privacy_notice' as const, version: currentLegalVersions.privacy_notice },
+    ];
+    const attestations = { termsAccepted: true, privacyNoticeAcknowledged: true } as const;
+
+    async function twoDocumentInput() {
+      const rendered = renderLegalTexts('en', documents);
+      if (!rendered.ok) throw new Error('Missing first-use legal text fixture');
+      return {
+        formToken: await issueLegalAcceptanceFormToken(memberUser.id, 'en', rendered.texts),
+        locale: 'en',
+        documents,
+        attestations,
+      };
+    }
+
+    it('passes both rendered versions and explicit attestations under the session authority', async () => {
+      const firstUse = await twoDocumentInput();
+      acceptanceMocks.recordAcceptance.mockResolvedValueOnce({ ok: true });
+
+      await expect(acceptLegalDocuments(firstUse)).resolves.toMatchObject({
+        success: true,
+        data: { accepted: true },
+      });
+      expect(acceptanceMocks.recordAcceptance).toHaveBeenCalledExactlyOnceWith(
+        memberAuthority,
+        { documents, attestations },
+        expect.objectContaining({
+          locale: 'en',
+          texts: documents.map(document =>
+            expect.objectContaining({ ...document, values: expect.any(Array) })
+          ),
+        })
+      );
+    });
+
+    it.each(documents)(
+      'refuses removing $kind from the signed two-document form before the writer',
+      async removed => {
+        const firstUse = await twoDocumentInput();
+        await expect(
+          acceptLegalDocuments({
+            ...firstUse,
+            documents: documents.filter(document => document.kind !== removed.kind),
+          })
+        ).resolves.toMatchObject({ success: false, code: 'legal_text_mismatch' });
+        expect(acceptanceMocks.recordAcceptance).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['termsAccepted', 'privacyNoticeAcknowledged'] as const)(
+      'refuses a false %s before the writer',
+      async field => {
+        const firstUse = await twoDocumentInput();
+        await expect(
+          acceptLegalDocuments({
+            ...firstUse,
+            attestations: { ...attestations, [field]: false },
+          })
+        ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+        expect(acceptanceMocks.recordAcceptance).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   it('refuses a stale rendered version before reading texts or invoking the writer', async () => {
     await expect(
       acceptLegalDocuments({
