@@ -24,17 +24,20 @@ assert.ok(process.env.VITEST, 'B2a commands require the test runner');
 // The failing M4 cases shared a 5 s default while this PG16 fixture already took 8–10 s.
 export const B2A_LONG_CASE_TIMEOUT_MS = 45_000;
 const FIXTURE_DRAIN_BUDGET_MS = 60_000;
-let fileTemplate: Awaited<ReturnType<typeof openScratchFixture<PeriodsTemplate>>> | undefined;
+let fileTemplate: ReturnType<typeof openScratchFixture<PeriodsTemplate>> | undefined;
 
 export function usePriorPaidCommandTemplate() {
   beforeAll(async () => {
     if (process.env.BILLING_RLS_INTEGRATION === '1' && process.env.DATABASE_URL) {
-      fileTemplate = await openScratchFixture<PeriodsTemplate>(withPeriodsTemplate);
+      fileTemplate = openScratchFixture<PeriodsTemplate>(withPeriodsTemplate);
+      await fileTemplate;
     }
-  }, B2A_LONG_CASE_TIMEOUT_MS);
+    // The outer watchdog limits the gate. Vitest must not abandon a template in preparation.
+  }, 0);
   afterAll(async () => {
     try {
-      await fileTemplate?.dispose();
+      const prepared = await fileTemplate?.catch(() => undefined);
+      await prepared?.dispose();
     } finally {
       fileTemplate = undefined;
     }
@@ -85,7 +88,8 @@ export async function withCommandFixture(work: (fixture: CommandFixture) => Prom
 }
 
 async function runCommandFixture(work: (fixture: CommandFixture) => Promise<void>) {
-  return withPeriodsFixture(periods => runCommandCase(work, periods), fileTemplate?.fixture);
+  const template = (await fileTemplate)?.fixture;
+  return withPeriodsFixture(periods => runCommandCase(work, periods), template);
 }
 
 async function runCommandCase(
