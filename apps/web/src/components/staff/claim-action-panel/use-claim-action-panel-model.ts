@@ -36,6 +36,7 @@ export function useClaimActionPanelModel({
   assigneeId,
   assignmentOptions,
   currentAssigneeLabel,
+  assignmentExitHref,
 }: ClaimActionPanelProps) {
   const locale = useLocale();
   const t = useTranslations('agent-claims.claims');
@@ -194,6 +195,7 @@ export function useClaimActionPanelModel({
     agreementSaveKeyRef,
     allowanceOverrideReason,
     assignmentOptions,
+    assignmentExitHref,
     claimId,
     decisionExplanation,
     decisionNextStatus,

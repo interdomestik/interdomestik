@@ -8,9 +8,7 @@ import { StaffClaimContext } from '@/features/staff/claims/components/StaffClaim
 import { StaffClaimWorkspaceHeader } from '@/features/staff/claims/components/StaffClaimWorkspaceHeader';
 import {
   SECTION_CONTEXT,
-  SECTION_HANDLING,
   SECTION_HEADING,
-  SECTION_MESSAGES,
   SECTION_REQUESTS,
   buildStaffClaimContextGroups,
   buildStaffClaimSections,
@@ -24,8 +22,8 @@ import { CLAIM_STATUSES, type ClaimStatus } from '@interdomestik/database/consta
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
-import { ClaimActionPanel } from '@/components/staff/claim-action-panel';
-import { MessagingPanel } from '@/components/messaging/messaging-panel';
+import { StaffCaseHandling } from './staff-case-handling';
+import { StaffCaseMessages } from './staff-case-messages';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
 import { getMessagesForClaimCore } from '@/actions/messages/get.core';
 import { getStaffAssignmentOptions } from '@/features/staff/claims/assignment-options';
@@ -197,39 +195,25 @@ export default async function StaffClaimDetailsPage({
         <div className={styles.record}>
           {/* Commercial explanations and handling payloads are supplied only to staff. */}
           {isStaff ? (
-            <section
-              aria-labelledby={`${SECTION_HANDLING}-title`}
-              className="rounded-lg border bg-white p-3 sm:p-4"
-              data-testid="staff-claim-detail-actions"
-              id={SECTION_HANDLING}
-            >
-              <h2 className={SECTION_HEADING} id={`${SECTION_HANDLING}-title`}>
-                {tClaims('details.workspace.handling')}
-              </h2>
-              {assignmentOptions.length > 0 ? (
-                <p
-                  className="mt-2 text-sm text-muted-foreground"
-                  data-testid="staff-claim-reassignment-guidance"
-                >
-                  {tClaims('details.workspace.reassignment_guidance')}
-                </p>
-              ) : null}
-              <div className="mt-3">
-                <ClaimActionPanel
-                  acceptedRecoveryPrerequisites={detail.acceptedRecoveryPrerequisites}
-                  claimId={detail.claim.id}
-                  recoveryDecision={detail.recoveryDecision}
-                  commercialAgreement={detail.commercialAgreement}
-                  successFeeCollection={detail.successFeeCollection}
-                  currentStatus={claimStatus}
-                  staffId={session.user.id}
-                  assigneeId={detail.claim.staffId}
-                  assignmentOptions={assignmentOptions}
-                  currentAssigneeLabel={currentAssigneeLabel}
-                  density="compact"
-                />
-              </div>
-            </section>
+            <StaffCaseHandling
+              title={tClaims('details.workspace.handling')}
+              reassignmentGuidance={tClaims('details.workspace.reassignment_guidance')}
+              panel={{
+                acceptedRecoveryPrerequisites: detail.acceptedRecoveryPrerequisites,
+                claimId: detail.claim.id,
+                recoveryDecision: detail.recoveryDecision,
+                commercialAgreement: detail.commercialAgreement,
+                successFeeCollection: detail.successFeeCollection,
+                currentStatus: claimStatus,
+                staffId: session.user.id,
+                assigneeId: detail.claim.staffId,
+                assignmentOptions,
+                currentAssigneeLabel,
+                assignmentExitHref:
+                  session.user.branchId == null ? `/${locale}/staff/claims` : undefined,
+                density: 'compact',
+              }}
+            />
           ) : null}
 
           <section
@@ -254,38 +238,24 @@ export default async function StaffClaimDetailsPage({
           </section>
 
           {isStaff ? (
-            <section
-              aria-labelledby={`${SECTION_MESSAGES}-title`}
-              className="rounded-lg border bg-white p-3 sm:p-4"
-              data-testid="staff-claim-detail-messaging"
-              id={SECTION_MESSAGES}
-            >
-              <h2 className={SECTION_HEADING} id={`${SECTION_MESSAGES}-title`}>
-                {tClaims('details.messages')}
-              </h2>
-              <p
-                className="mt-2 text-sm text-muted-foreground"
-                data-testid="staff-claim-internal-note-guidance"
-              >
-                {tClaims('details.workspace.internal_note_guidance')}
-              </p>
-              <div className="mt-3">
-                <MessagingPanel
-                  claimId={detail.claim.id}
-                  currentUser={{
-                    id: session.user.id,
-                    name: session.user.name ?? 'Staff',
-                    image: session.user.image ?? null,
-                    role: session.user.role || 'staff',
-                  }}
-                  allowInternal={true}
-                  initialMessages={initialMessages}
-                  initialCanAcknowledge={initialMessagesResult.canAcknowledge === true}
-                  initialReadFailed={initialReadFailed}
-                  fetchOnMount={false}
-                />
-              </div>
-            </section>
+            <StaffCaseMessages
+              title={tClaims('details.messages')}
+              internalNoteGuidance={tClaims('details.workspace.internal_note_guidance')}
+              panel={{
+                claimId: detail.claim.id,
+                currentUser: {
+                  id: session.user.id,
+                  name: session.user.name ?? 'Staff',
+                  image: session.user.image ?? null,
+                  role: session.user.role || 'staff',
+                },
+                allowInternal: true,
+                initialMessages,
+                initialCanAcknowledge: initialMessagesResult.canAcknowledge === true,
+                initialReadFailed,
+                fetchOnMount: false,
+              }}
+            />
           ) : null}
 
           {register}
