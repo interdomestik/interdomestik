@@ -84,7 +84,7 @@ export function evidenceFixture(
       ready: true,
       id: '8'.repeat(64),
       imageId: `sha256:${'9'.repeat(64)}`,
-      image: `postgres:16@sha256:${'a'.repeat(64)}`,
+      image: `postgres:17.12@sha256:${'a'.repeat(64)}`,
       databasePort: 55438,
       databaseHost: '127.0.0.1',
     },

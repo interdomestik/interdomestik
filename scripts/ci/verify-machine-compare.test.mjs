@@ -89,7 +89,7 @@ test('the database container must run the pinned CI image on the recorded bindin
     ciPostgresDigest: `sha256:${'e'.repeat(64)}`,
   });
   assert.deepEqual(compareMachine(fixtureMarker(), live), [
-    `database.image: marker postgres:16@${FIXTURE_DIGEST}, this run postgres:16`,
+    `database.image: marker postgres:17.12@${FIXTURE_DIGEST}, this run postgres:16`,
     'database container ida-mac-verify-pg is not running',
     'database container is not published on 127.0.0.1:55438',
     'database.image digest differs from the CI postgres service image',
@@ -124,8 +124,8 @@ test('probe parsers read ioreg, every docker binding and the CI workflow', () =>
     ],
     '9000/tcp': null,
   });
-  assert.deepEqual(parseContainer(`postgres:16@${FIXTURE_DIGEST}|true|${ports}`), {
-    image: `postgres:16@${FIXTURE_DIGEST}`,
+  assert.deepEqual(parseContainer(`postgres:17.12@${FIXTURE_DIGEST}|true|${ports}`), {
+    image: `postgres:17.12@${FIXTURE_DIGEST}`,
     running: true,
     bindings: [
       { containerPort: '5432/tcp', hostIp: '127.0.0.1', hostPort: '55438' },

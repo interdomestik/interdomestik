@@ -19,7 +19,7 @@ import {
   scratchServerMissing,
   withScratchDatabase,
   type ScratchClient,
-} from './pg16/scratch-database';
+} from './pg/scratch-database';
 
 const runtime = 'interdomestik_runtime_rls';
 const tenant = 'wp13_command_tenant';

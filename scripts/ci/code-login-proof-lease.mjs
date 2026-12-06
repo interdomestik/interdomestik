@@ -12,7 +12,7 @@ const DOCKER_BINARIES = [
 const RUN_LABEL = 'org.interdomestik.code-login-proof.run';
 const PGDATA = '/var/lib/postgresql/data';
 const POSTGRES_IMAGE =
-  'docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d';
+  'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7';
 const MAILPIT_IMAGE =
   'axllent/mailpit:v1.30.2@sha256:37a38e48e9338cd7e89dfeb487f37b02ebfcd9cb23111bed2d345e79d37d6dd6';
 

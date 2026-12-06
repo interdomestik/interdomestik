@@ -2,7 +2,7 @@ import test from 'node:test';
 
 import { proveExchangeRateDatabase } from './exchange-rates-database.proof';
 import { withExchangeRateFixture } from './exchange-rates.fixture';
-import { scratchServerMissing } from './pg16/scratch-database';
+import { scratchServerMissing } from './pg/scratch-database';
 
 test('WP-07 exchange rates on a journal-built database under the restricted role', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');

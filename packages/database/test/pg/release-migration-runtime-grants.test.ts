@@ -105,7 +105,7 @@ async function prepareRuntimeLogin(client: ScratchClient, fixture: Fixture) {
   });
 }
 
-test('PG16 CLI refuses unknown runtime-grants boundaries before the suffix commits', async t => {
+test('PostgreSQL CLI refuses unknown runtime-grants boundaries before the suffix commits', async t => {
   await withForeignOwnerCluster(async () => {
     const { dir, entries, writeJournal } = candidate(t, 116);
     const previous = entries[116];
@@ -148,7 +148,7 @@ test('PG16 CLI refuses unknown runtime-grants boundaries before the suffix commi
   });
 });
 
-test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs commit', async t => {
+test('PostgreSQL CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs commit', async t => {
   await withForeignOwnerCluster(async () => {
     await withCapabilityDatabase(
       {
@@ -268,7 +268,7 @@ test('PG16 CLI admits intact 0114 and keeps 0113 recoverable until 0116 ACLs com
   });
 });
 
-test('PG16 CLI requires the separate P0001 ACL pins and admits the exact replacement', async t => {
+test('PostgreSQL CLI requires the separate P0001 ACL pins and admits the exact replacement', async t => {
   await withForeignOwnerCluster(async () => {
     await withCapabilityDatabase({ t, dir: candidate(t, 117).dir }, async (client, fixture) => {
       await prepareRuntimeLogin(client, fixture);

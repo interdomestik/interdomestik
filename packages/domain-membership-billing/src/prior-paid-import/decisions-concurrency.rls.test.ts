@@ -1,7 +1,7 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 
-import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
+import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
 import type { CommandFixture, Sql, Tx } from './__tests__/commands.fixture';
 import {

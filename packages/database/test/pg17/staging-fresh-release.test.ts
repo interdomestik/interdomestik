@@ -7,7 +7,7 @@ import {
 import { withDisposableClient } from '../../src/disposable-client';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
 import { migrateJournalThrough } from '../journal-prefix.support';
-import { scratchServerMissing } from '../pg16/scratch-database';
+import { scratchServerMissing } from '../pg/scratch-database';
 import {
   authority,
   checkJournalBaseline,

@@ -109,7 +109,7 @@ export async function provisionRateWindow(
 }
 export type PaymentPortTestTransaction = postgres.TransactionSql;
 
-export { scratchServerMissing } from './pg16/scratch-database';
+export { scratchServerMissing } from './pg/scratch-database';
 
 export function mintPaymentPortTestIngress<T extends 'cron' | 'inngest'>(
   kind: T,

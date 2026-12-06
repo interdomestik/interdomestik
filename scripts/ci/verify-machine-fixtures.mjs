@@ -12,7 +12,7 @@ export function fixtureMarker(overrides = {}) {
     pnpm: '10.99.0',
     container_runtime: { context: 'orbstack', engine: '99.0.0' },
     database: {
-      image: `postgres:16@${FIXTURE_DIGEST}`,
+      image: `postgres:17.12@${FIXTURE_DIGEST}`,
       container: 'ida-mac-verify-pg',
       host: '127.0.0.1',
       port: 55438,
@@ -35,7 +35,7 @@ export function fixtureLive(overrides = {}) {
     pnpm: '10.99.0',
     container: { context: 'orbstack', localSocket: true, engine: '99.0.0' },
     database: {
-      image: `postgres:16@${FIXTURE_DIGEST}`,
+      image: `postgres:17.12@${FIXTURE_DIGEST}`,
       running: true,
       bindings: [{ containerPort: '5432/tcp', hostIp: '127.0.0.1', hostPort: '55438' }],
     },

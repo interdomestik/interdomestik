@@ -28,7 +28,7 @@ export function parsePlatformUuid(ioregOutput) {
 export function readCiPostgresDigest(repoRoot, read = readFileSync) {
   try {
     const workflow = read(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
-    return /image:\s*\S*postgres:16@(sha256:[0-9a-f]{64})/u.exec(workflow)?.[1] ?? null;
+    return /image:\s*\S*postgres:17\.12@(sha256:[0-9a-f]{64})/u.exec(workflow)?.[1] ?? null;
   } catch {
     return null;
   }

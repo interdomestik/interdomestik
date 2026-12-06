@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 
 import { openDisposableClient } from '../../../database/src/disposable-client';
-import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
+import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../database/test/rls-test-connection';
 import { commandAuthority } from './__tests__/registered-authority.test-support';
 import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';

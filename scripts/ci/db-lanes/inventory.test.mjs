@@ -14,7 +14,7 @@ import {
 } from './inventory.mjs';
 import { protectedLanes } from './protected-lanes.mjs';
 
-const docked = 'packages/database/test/pg16/local-container.test.ts';
+const docked = 'packages/database/test/pg/local-container.test.ts';
 const exception = {
   file: docked,
   reason: 'Starts its own container.',
@@ -150,7 +150,7 @@ test('discovers a newly tracked orphan independently of advisory selectors', t =
   const inventory = buildInventory(files, [], exclusions, new Set([futureWeb, auth, futureDomain]));
   assert.deepEqual(
     inventory.map(row => row.lanes),
-    [['advisory/vitest-pg16'], ['advisory/vitest-pg16'], ['advisory/vitest-pg16'], [], [], [], []]
+    [['advisory/vitest-pg'], ['advisory/vitest-pg'], ['advisory/vitest-pg'], [], [], [], []]
   );
 });
 
@@ -236,7 +236,7 @@ test('inventories the checked-out selectors', () => {
     assert.deepEqual(rows.get(file)?.lanes, ['conditional/pg17-staging-fresh'], file);
   }
   for (const [file, lane] of [
-    ['packages/database/test/pg16/journal-schema-parity.test.ts', 'e2e-gate/journal-parity'],
+    ['packages/database/test/pg/journal-schema-parity.test.ts', 'e2e-gate/journal-parity'],
     ['packages/database/test/s8-claim-restricted-rls.test.ts', 'e2e-gate/RLS'],
     ['packages/database/test/rls/member-claim-title-rls.test.ts', 'e2e-gate/RLS'],
     [
@@ -249,14 +249,14 @@ test('inventories the checked-out selectors', () => {
     ['apps/web/src/lib/refusal-audit-rls.integration.test.ts', 'e2e-gate/RLS'],
     [
       'apps/web/src/features/claims/tracking/server/trackingLifecycle.integration.test.ts',
-      'advisory/vitest-pg16',
+      'advisory/vitest-pg',
     ],
-    ['packages/domain-users/src/admin/get-users.rls.test.ts', 'advisory/vitest-pg16'],
+    ['packages/domain-users/src/admin/get-users.rls.test.ts', 'advisory/vitest-pg'],
     ['packages/database/test/access-tenant-rls-migration.test.ts', 'advisory/node-unit'],
-    ['packages/database/test/sponsor-foreign-keys.test.ts', 'advisory/node-pg16'],
+    ['packages/database/test/sponsor-foreign-keys.test.ts', 'advisory/node-pg'],
     [
       'packages/domain-membership-billing/src/paddle-webhooks/handlers/dunning-recovery.postgres.test.ts',
-      'advisory/vitest-pg16',
+      'advisory/vitest-pg',
     ],
   ]) {
     assert.ok(rows.get(file)?.lanes.includes(lane), file);

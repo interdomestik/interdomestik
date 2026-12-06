@@ -18,7 +18,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(ROOT, '../..');
 const TEST = join(ROOT, 'test');
 const RUNTIME = [
-  join(TEST, 'pg16/migration-runtime-role-fixture.test.ts'),
+  join(TEST, 'pg/migration-runtime-role-fixture.test.ts'),
   join(TEST, 'migration-runtime-role-lifecycle.support.ts'),
   join(TEST, 'migration-runtime-role-fixture.support.ts'),
   join(TEST, 'migration-runtime-role-manifest.support.ts'),
@@ -78,11 +78,11 @@ test('pins the focused command, opt-in and static collector boundary', () => {
   const command = packageJson.scripts['test:migration-runtime-role'];
   assert.equal(
     command,
-    'tsx --test --test-concurrency=1 test/pg16/migration-runtime-role-fixture.test.ts'
+    'tsx --test --test-concurrency=1 test/pg/migration-runtime-role-fixture.test.ts'
   );
-  assert.doesNotMatch(command, /IDA_PG16_FIXTURE/u);
+  assert.doesNotMatch(command, /IDA_PG_FIXTURE/u);
   const dynamic = source(RUNTIME[0]!);
-  assert.doesNotMatch(dynamic, /\.(?:skip|todo)\b|IDA_PG16_FIXTURE\s*=/u);
+  assert.doesNotMatch(dynamic, /\.(?:skip|todo)\b|IDA_PG_FIXTURE\s*=/u);
   assert.deepEqual(findAdminPreflightImports(), [
     'packages/database/src/staging-pg17-migration-runner.ts',
     'packages/database/test/admin-connection-preflight.support.ts',

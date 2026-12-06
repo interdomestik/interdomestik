@@ -8,7 +8,7 @@ import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
-import { scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { runSequentially } from './in-order';
 import { quoteIdentifier } from './rls-test-connection';
 import {

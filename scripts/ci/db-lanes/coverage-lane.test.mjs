@@ -35,7 +35,7 @@ for (const [scope, condition] of [
         scope === 'job' ? unit : unit.steps.find(step => step.name === 'Coverage Gate');
       target.if = condition;
     });
-    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg16']);
+    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg']);
   });
 }
 
@@ -53,7 +53,7 @@ for (const transitive of [false, true]) {
     updateWorkflow(root, ({ jobs }) => {
       jobs[prerequisite].if = false;
     });
-    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg16']);
+    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg']);
   });
 }
 
@@ -64,7 +64,7 @@ test('runs the suite in advisory when a case can skip through its context', t =>
     join(root, suite),
     mockSuite.replace("it('runs', () => {})", fixtureSource('conditional-vitest-case').trim())
   );
-  assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg16']);
+  assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg']);
 });
 
 for (const modifier of ['runIf', 'skipIf']) {
@@ -83,7 +83,7 @@ for (const modifier of ['runIf', 'skipIf']) {
         "contract('live suite', () => { it('runs conditionally', () => {}); });",
       ].join('\n')
     );
-    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg16']);
+    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg']);
   });
 }
 
@@ -97,7 +97,7 @@ for (const [label, source] of [
   test(`runs the suite in advisory when it has ${label} beside a runnable case`, t => {
     const root = inventoryFixture(t);
     writeFileSync(join(root, suite), `${mockSuite}\n${source};`);
-    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg16']);
+    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg']);
   });
 }
 
@@ -157,7 +157,7 @@ test('runs the suite in advisory when the coverage command adds a case filter', 
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
   manifest.scripts['test:coverage'] += ' --testNamePattern=never-matches';
   writeFileSync(file, JSON.stringify(manifest));
-  assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg16']);
+  assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg']);
 });
 
 for (const option of [
@@ -172,11 +172,11 @@ for (const option of [
     assert.deepEqual(suiteLanes(root), ['unit/coverage']);
     const file = join(root, configPath);
     writeFileSync(file, readFileSync(file, 'utf8').replace('test: {', `test: {\n    ${option},`));
-    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg16']);
+    assert.deepEqual(suiteLanes(root), ['advisory/vitest-pg']);
   });
 }
 
-test('keeps a nested RLS test in PG16 when the existing test:rls step is unavailable', t => {
+test('keeps a nested RLS test in PG when the existing test:rls step is unavailable', t => {
   const relativeFile = 'test/rls/fixture/new-proof.test.ts';
   const file = `packages/database/${relativeFile}`;
   const root = inventoryFixture(t, [[file, '']]);
@@ -191,7 +191,7 @@ test('keeps a nested RLS test in PG16 when the existing test:rls step is unavail
     const rls = workflow.jobs['e2e-gate'].steps.find(step => step.name === 'RLS Integration Test');
     rls.if = false;
   });
-  assert.deepEqual(row(), { file, lanes: ['advisory/node-pg16'] });
+  assert.deepEqual(row(), { file, lanes: ['advisory/node-pg'] });
 });
 
 test('fails closed when a protected test runner adds an unrecognized case filter', t => {

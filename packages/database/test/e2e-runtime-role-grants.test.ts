@@ -9,7 +9,7 @@ import { assertInboundFunctionGrants, compareNames } from './e2e-runtime-role-in
 import { provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
 import { restricted } from './exchange-rates-restricted.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
-import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { withReleaseInspection } from './release-inspection.test-support';
 import { quoteIdentifier } from './rls-test-connection';
 import { assertRuntimeAcl, dormantMembershipRelations } from './runtime-grants.manifest';

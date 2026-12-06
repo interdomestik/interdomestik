@@ -32,8 +32,7 @@ function authority(port: number) {
   return Object.freeze({ ...base, receiptSha256: sha256(JSON.stringify(base)) });
 }
 export async function runMigrationRuntimeRoleFixture(signal: AbortSignal) {
-  if (process.env.IDA_PG16_FIXTURE !== '1')
-    throw new Error('MIGRATION_RUNTIME_ROLE_OPT_IN_REQUIRED');
+  if (process.env.IDA_PG_FIXTURE !== '1') throw new Error('MIGRATION_RUNTIME_ROLE_OPT_IN_REQUIRED');
   const modules = await frozenMigrationModules();
   const corpus = await modules.corpus.verifyCanonicalMigrationCorpus();
   if (!corpus.ok) throw new Error('CANONICAL_CORPUS_UNAVAILABLE');

@@ -23,7 +23,7 @@ import {
   seedActors,
 } from './claim-correspondence.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
-import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 function migrationForeignKeyViolation(constraintName: string) {
   return (error: unknown) => {

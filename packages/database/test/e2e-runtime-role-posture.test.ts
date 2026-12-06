@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { openDisposableClient, withDisposableClient } from '../src/disposable-client';
 import { insertClaim, seedActors } from './claim-correspondence.fixture';
-import { migrateJournal } from './pg16/scratch-database';
+import { migrateJournal } from './pg/scratch-database';
 import { runtimeRoleBypassCases } from './e2e-runtime-role-bypass-cases';
 import { assertE2eRuntimeRoleState, provisionE2eRuntimeRole } from './e2e-runtime-role.fixture';
 import {

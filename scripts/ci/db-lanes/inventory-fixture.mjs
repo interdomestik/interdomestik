@@ -35,7 +35,7 @@ export function runNodeFixture(args, cwd, env = fixtureEnvironment()) {
   return spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8' });
 }
 
-export const pg16EnvironmentKeys = fixtureSource('pg16-environment-keys').trim().split('\n');
+export const pgEnvironmentKeys = fixtureSource('pg-environment-keys').trim().split('\n');
 
 export function copyProtectedSelectors(root) {
   for (const file of [

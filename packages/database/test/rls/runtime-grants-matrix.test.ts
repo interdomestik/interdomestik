@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import type postgres from 'postgres';
 import { withDisposableClient } from '../../src/disposable-client';
-import { scratchServerMissing } from '../pg16/scratch-database';
+import { scratchServerMissing } from '../pg/scratch-database';
 import {
   credential,
   runtime,

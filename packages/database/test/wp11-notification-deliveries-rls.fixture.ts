@@ -5,7 +5,7 @@ import type postgres from 'postgres';
 import { runSequentially } from './in-order';
 import { migrateJournalBeforeNotificationDeliveries } from './journal-prefix.support';
 import { quoteIdentifier } from './rls-test-connection';
-import { scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 export const runtimeRole = 'interdomestik_runtime_rls';
 export const role = quoteIdentifier(runtimeRole);

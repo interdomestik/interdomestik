@@ -10,7 +10,7 @@ import { isContractTest, isReleaseGateTest, protectedLanes } from './protected-l
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
 const testFile = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
-const databaseMarker = /(?:^|[.-])(?:db|pg16|postgres|integration|rls|restricted-role)/u;
+const databaseMarker = /(?:^|[.-])(?:db|pg|postgres|integration|rls|restricted-role)/u;
 const marked = new RegExp(`${databaseMarker.source}[.-]`, 'u');
 const liveTestSuffix = new RegExp(String.raw`${databaseMarker.source}\.test\.ts$`, 'u');
 const correspondenceProof = /^claim-correspondence(?:-.+)?\.test\.ts$/u;
@@ -18,8 +18,7 @@ const rlsMarked = /(?:^|[.-])(?:rls|restricted-role)[.-]/u;
 const sourceTree = /^(?:apps\/web|packages\/[^/]+)\/src\//u;
 const authContracts = /^apps\/web\/src\/lib\/auth\/[^/]+\.contract\./u;
 const packageTests = /^packages\/[^/]+\/test\//u;
-const databaseNodeTest =
-  /^packages\/database\/test\/(pg16\/|rls\/(?:[^/]+\/)*)?([^/]+\.test\.ts)$/u;
+const databaseNodeTest = /^packages\/database\/test\/(pg\/|rls\/(?:[^/]+\/)*)?([^/]+\.test\.ts)$/u;
 const databaseSignals = [
   /DATABASE_URL|DB_PROOF|DB_INTEGRATION|POSTGRES_URL|POSTGRES_INTEGRATION|RLS_INTEGRATION|RUN_DUNNING_POSTGRES/u,
   /node:process|restricted-role|db-client|@interdomestik\/database\b/u,
@@ -122,7 +121,7 @@ function advisoryNodeLane(file) {
   if (isContractTest(file) && !RETIRED_LEGACY_FILES.includes(file)) return 'advisory/contracts';
   if (isReleaseGateTest(file)) return 'advisory/release-gate';
   if (file === 'packages/domain-membership-billing/test/exchange-rates-port.test.ts') {
-    return 'advisory/node-pg16';
+    return 'advisory/node-pg';
   }
   const match = databaseNodeTest.exec(file);
   if (match) {
@@ -133,10 +132,10 @@ function advisoryNodeLane(file) {
       correspondenceProof.test(name) ||
       legacyLiveNodeTests.has(name)
     ) {
-      return 'advisory/node-pg16';
+      return 'advisory/node-pg';
     }
     return name.startsWith('sponsor-') && name !== 'sponsor-refactor.test.ts'
-      ? 'advisory/node-pg16'
+      ? 'advisory/node-pg'
       : 'advisory/node-unit';
   }
   return undefined;
@@ -151,7 +150,7 @@ function isVitestCandidate(file) {
 
 function advisoryLane(file, advisoryVitest) {
   if (advisoryVitest.has(file)) {
-    return staffRlsFiles.has(file) ? advisoryStaffRlsLane : 'advisory/vitest-pg16';
+    return staffRlsFiles.has(file) ? advisoryStaffRlsLane : 'advisory/vitest-pg';
   }
   return advisoryNodeLane(file);
 }

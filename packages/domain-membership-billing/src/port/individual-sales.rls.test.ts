@@ -55,7 +55,7 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       const [{ name, version }] = await database.admin<{ name: string; version: string }[]>`
         select current_database() as name, current_setting('server_version_num') as version`;
       expect(name).toMatch(/^wp07_payment_/u);
-      expect(Math.floor(Number(version) / 10000)).toBe(16);
+      expect(Number(version)).toBe(170012);
       const { withTenantAuthority } =
         await import('@interdomestik/database/tenant-authority-context');
       const authority = paymentPortTestSession(randomUUID(), randomUUID(), 'tenant_admin');

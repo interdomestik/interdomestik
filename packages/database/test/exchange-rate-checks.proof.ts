@@ -19,7 +19,7 @@ export async function proveOfficialCheckConstraints(f: ExchangeRateFixture) {
   const [{ day, version }] = await admin<{ day: string; version: string }[]>`
     select (clock_timestamp() at time zone 'Europe/Skopje')::date::text as day,
       current_setting('server_version_num') as version`;
-  assert.equal(Math.floor(Number(version) / 10000), 16);
+  assert.equal(Number(version), 170012);
   const [{ id: entity }] =
     await admin`insert into legal_entities (id, tenant_id, legal_name, country_code)
     values (${randomUUID()}, ${tenantId}, 'Test check entity', 'MK') returning id`;

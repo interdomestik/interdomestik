@@ -15,7 +15,7 @@ import { installFinanceCommands } from './finance-commands.test-support';
 import { withSourceRecorder, recordSource } from './source-recorder.test-support';
 
 assert.ok(process.env.VITEST, 'B2a commands require the test runner');
-// The failing M4 cases shared a 5 s default while this PG16 fixture already took 8–10 s.
+// The failing M4 cases shared a 5 s default while this PostgreSQL fixture already took 8–10 s.
 export const B2A_LONG_CASE_TIMEOUT_MS = 45_000;
 const FIXTURE_DRAIN_BUDGET_MS = 60_000;
 
@@ -65,7 +65,7 @@ export async function withCommandFixture(work: (fixture: CommandFixture) => Prom
 async function runCommandFixture(work: (fixture: CommandFixture) => Promise<void>) {
   return withPeriodsFixture(async ({ db, runtime, scratchUrl }) => {
     const [{ version }] = await db`select current_setting('server_version_num')::int as version`;
-    assert.ok(version >= 160000 && version < 170000, 'B2a requires PG16');
+    assert.ok(version === 170012, 'B2a requires PostgreSQL 17.12');
     const [{ count }] = await db`select count(*)::int as count from drizzle.__drizzle_migrations`;
     assert.equal(count, 121, 'all 121 real journal entries were applied');
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);

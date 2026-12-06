@@ -9,7 +9,7 @@ import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
-import { migrateJournal, type ScratchClient, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, type ScratchClient, withScratchDatabase } from './pg/scratch-database';
 import { quoteSqlLiteral } from './rls-test-connection';
 import { credential, provision } from './runtime-grants-fixture';
 

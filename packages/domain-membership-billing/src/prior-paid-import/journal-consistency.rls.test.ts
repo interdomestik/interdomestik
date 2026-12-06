@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
+import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { subjectColumns } from './__tests__/command-schema.test-support';
 import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
 import { seedAddressMapping, withDecisionOperator } from './__tests__/decision-operators.fixture';

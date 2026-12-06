@@ -6,7 +6,7 @@ import de from '../../../apps/web/src/messages/de/legal-documents.json';
 import en from '../../../apps/web/src/messages/en/legal-documents.json';
 import { withDisposableClient } from '../src/disposable-client';
 import { migrateJournalBeforeNotificationDeliveries } from './journal-prefix.support';
-import { migrateJournal, type ScratchClient } from './pg16/scratch-database';
+import { migrateJournal, type ScratchClient } from './pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 
 export const cleanup = 'interdomestik_seed_cleanup';

@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import { digest, records, ref } from './wp09-import-records.fixture';
 import { insert, seedSponsorScope, START, type Row } from './sponsor-seed.test-support';
 import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../src/release-sponsor-checkpoint';
-import { migrateJournal, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, withScratchDatabase } from './pg/scratch-database';
 import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,

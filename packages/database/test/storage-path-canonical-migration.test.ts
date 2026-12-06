@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { insertClaim, seedActors } from './claim-correspondence.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
-import { migrateJournal, scratchServerMissing, type ScratchClient } from './pg16/scratch-database';
+import { migrateJournal, scratchServerMissing, type ScratchClient } from './pg/scratch-database';
 import {
   constraints,
   insertPath,

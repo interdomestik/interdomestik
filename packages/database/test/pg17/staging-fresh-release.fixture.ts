@@ -10,8 +10,8 @@ import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-versi
 import * as schema from '../../src/schema';
 import { classifyJournalBaseline } from '../../src/seed-first-build/classify';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
-import { withScratchDatabase, type ScratchClient } from '../pg16/scratch-database';
-import { checkSeedScratchRoles } from '../pg16/seed-golden-first-build-role-preflight';
+import { withScratchDatabase, type ScratchClient } from '../pg/scratch-database';
+import { checkSeedScratchRoles } from '../pg/seed-golden-first-build-role-preflight';
 
 export const folder = fileURLToPath(new URL('../../drizzle/', import.meta.url));
 export const journal = () =>

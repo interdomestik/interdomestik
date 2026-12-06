@@ -169,7 +169,7 @@ test('first-build legal acceptance refuses a forged claim before executing SQL',
 });
 
 test('wire scanner splits queries and identifies data-modifying CTEs outside quotes and comments', async () => {
-  const { observedStatements } = await import('./pg16/seed-wire-observer');
+  const { observedStatements } = await import('./pg/seed-wire-observer');
   const scan = (query: string) =>
     observedStatements(query).map(({ write, destructive }) => [write, destructive]);
   assert.deepEqual(scan('SELECT 1; DELETE FROM probe WHERE false;'), [
@@ -192,7 +192,7 @@ test('wire scanner splits queries and identifies data-modifying CTEs outside quo
 });
 
 test('wire scanner sees the SELECT and DELETE after comments containing unmatched quotes', async () => {
-  const { observedStatements } = await import('./pg16/seed-wire-observer');
+  const { observedStatements } = await import('./pg/seed-wire-observer');
   for (const comment of ["-- ends in '\n", "/* outer /* nested */ ends in '*/ "]) {
     const statements = observedStatements(`${comment}SELECT 1; DELETE FROM probe WHERE false;`);
     assert.deepEqual(

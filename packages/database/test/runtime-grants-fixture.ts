@@ -16,7 +16,7 @@ import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
-import { migrateJournal, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { asTenant } from './runtime-grants-restricted.proof';
 

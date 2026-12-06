@@ -9,7 +9,7 @@ import {
 import { binding, source } from './eligibility.rls.test-support';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
-  'synthetic PG16 refuses repeatable-read isolation before it trusts a candidate snapshot',
+  'synthetic PostgreSQL refuses repeatable-read isolation before it trusts a candidate snapshot',
   async context => {
     const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (skip) return context.skip(skip);

@@ -16,7 +16,7 @@ import {
   scratchServerMissing,
   withScratchDatabase,
   type ScratchClient,
-} from '../pg16/scratch-database';
+} from '../pg/scratch-database';
 
 const runtime = 'interdomestik_runtime_rls';
 const homeTenant = 'wp13_title_home';

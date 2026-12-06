@@ -123,7 +123,7 @@ test('release version gates refuse before any operation or scratch creation', as
   });
   const { withPreflightedAdminConnection, withPreflightedPg17AdminConnection } =
     await import('../src/admin-connection-preflight');
-  const { withScratchDatabase } = await import('./pg16/scratch-database');
+  const { withScratchDatabase } = await import('./pg/scratch-database');
 
   await t.test('ordinary hosted preflight admits PG17.x and refuses other majors', async () => {
     await checkPreflight(withPreflightedAdminConnection, 'supabase_direct', 170006, true);

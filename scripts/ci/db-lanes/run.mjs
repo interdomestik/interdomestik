@@ -122,8 +122,8 @@ async function provisionRuntimeUrl(adminUrl) {
   }
 }
 
-async function runPg16Vitest(adminUrl) {
-  const lane = 'advisory/vitest-pg16';
+async function runPgVitest(adminUrl) {
+  const lane = 'advisory/vitest-pg';
   const files = filesIn(lane);
   const ordinary = files.filter(file => !pilotContractFiles.has(file));
   const pilot = files.filter(file => pilotContractFiles.has(file));
@@ -174,7 +174,7 @@ if (process.argv[2] === 'unit') {
   }
   await runNode('advisory/node-unit');
   await runAdvisoryTooling();
-} else if (process.argv[2] === 'pg16') {
+} else if (process.argv[2] === 'pg') {
   // These fixtures include writers. Use only the disposable CI service.
   if (
     process.env.CI !== 'true' ||
@@ -191,8 +191,8 @@ if (process.argv[2] === 'unit') {
   process.env.REQUIRE_RLS_INTEGRATION = '1';
   process.env.REQUIRE_RLS_COVERAGE = '1';
   process.env.REQUIRE_DOMAIN_EVENT_RELAY_SQL_PROOF = '1';
-  await runNode('advisory/node-pg16');
-  await runPg16Vitest(process.env.DATABASE_URL);
+  await runNode('advisory/node-pg');
+  await runPgVitest(process.env.DATABASE_URL);
 } else {
-  throw new Error('Expected database lane mode: unit or pg16');
+  throw new Error('Expected database lane mode: unit or pg');
 }

@@ -44,7 +44,7 @@ test('the scratch fixture checks PostgreSQL 17 API roles before creating a datab
     delete child.seedScratchTestDriver;
     process.env = previousEnv;
   });
-  const { withSeedScratch } = await import('./pg16/seed-golden-first-build.fixture');
+  const { withSeedScratch } = await import('./pg/seed-golden-first-build.fixture');
 
   async function check(
     scenario: TestContext,

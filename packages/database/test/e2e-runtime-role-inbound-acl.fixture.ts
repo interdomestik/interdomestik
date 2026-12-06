@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { runSequentially } from './in-order';
-import type { ScratchClient } from './pg16/scratch-database';
+import type { ScratchClient } from './pg/scratch-database';
 
 export const compareNames = (left: string, right: string) =>
   Number(left > right) - Number(left < right);

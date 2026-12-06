@@ -165,7 +165,7 @@ test('the owner operation runs only in its own main-only, staging job', () => {
 });
 
 test('a client adapter is the reviewed text: a second Drizzle call on another value is refused', () => {
-  const path = 'packages/database/test/pg16/journal-migrator.ts';
+  const path = 'packages/database/test/pg/journal-migrator.ts';
   const kind = entry('client-adapter', { path });
   const real = readFileSync(join(root, path), 'utf8');
   assert.doesNotThrow(() => checkClientAdapter(kind, real));
@@ -202,7 +202,7 @@ test('a guarded script opens clients only through the factory', () => {
 });
 
 test('the pinned guarded files require both their reviewed bytes and the guarded kind checks', () => {
-  const dir = 'packages/database/test/pg16';
+  const dir = 'packages/database/test/pg';
   const cases = [
     [
       'seed-golden-first-build-admission.test.ts',

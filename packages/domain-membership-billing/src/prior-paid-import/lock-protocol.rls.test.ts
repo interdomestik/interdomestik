@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
+import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(

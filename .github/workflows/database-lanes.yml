@@ -49,11 +49,11 @@ jobs:
       ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
        github.repository == 'interdomestik/interdomestik' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # Includes long-running contracts and serial PG16 suites.
+    timeout-minutes: 60 # Includes long-running contracts and serial PG suites.
     continue-on-error: true
     services:
       postgres:
-        image: docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+        image: docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
         env:
           { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: interdomestik_test }
         ports:
@@ -100,17 +100,17 @@ jobs:
         id: migration
         if: ${{ !cancelled() }}
         run: pnpm db:migrate
-      - name: Run advisory PG16 database tests
-        id: pg16
+      - name: Run advisory PG database tests
+        id: pg
         if: ${{ !cancelled() }}
         env:
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
         run: |
           if [[ "$MIGRATION_OUTCOME" != success ]]; then
-            echo '::error::PG16 tests require a successful journal build'
+            echo '::error::PG tests require a successful journal build'
             exit 1
           fi
-          node scripts/ci/db-lanes/run.mjs pg16
+          node scripts/ci/db-lanes/run.mjs pg
       - name: Report advisory database lane outcomes
         if: ${{ !cancelled() }}
         env:
@@ -118,10 +118,10 @@ jobs:
           INVENTORY_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.inventory }}
           UNIT_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.unit }}
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
-          PG16_OUTCOME: ${{ steps.pg16.outcome }}
+          PG_OUTCOME: ${{ steps.pg.outcome }}
         run: |
           failed=0
-          for lane in CONTRACT INVENTORY UNIT MIGRATION PG16; do
+          for lane in CONTRACT INVENTORY UNIT MIGRATION PG; do
             key="${lane}_OUTCOME"
             outcome="${!key}"
             printf '%s: %s\n' "$lane" "${outcome:-missing}" | tee -a "$GITHUB_STEP_SUMMARY"

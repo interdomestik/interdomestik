@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withDisposableClient } from '../../src/disposable-client';
-import { scratchServerMissing } from '../pg16/scratch-database';
+import { scratchServerMissing } from '../pg/scratch-database';
 import { withFreshPg17 } from './staging-fresh-release.fixture';
 import { createResetFixtureRuntime } from './staging-reset-authority.fixture';
 import {

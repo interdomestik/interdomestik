@@ -21,7 +21,7 @@ import {
   scratchServerMissing,
   withScratchDatabase,
   type ScratchClient,
-} from './pg16/scratch-database';
+} from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
 // Resolved from the journal so the migration stays renumberable.

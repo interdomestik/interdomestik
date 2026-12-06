@@ -17,62 +17,67 @@
       "reason": "Opens the provisioning client through withDisposableClient and records the limit and its audit receipt in one transaction."
     },
     {
-      "path": "packages/database/test/pg16/journal-migrator.ts",
+      "path": "packages/database/test/pg/journal-migrator.ts",
       "kind": "client-adapter",
       "reason": "Applies a journal folder with the application's migrator to a guarded client it is given; it imports Drizzle's adapter and migrator only, calls the adapter only on that client, and cannot open a connection."
     },
     {
-      "path": "packages/database/test/pg16/release-foreign-owner-cluster.fixture.ts",
+      "path": "packages/database/test/pg/release-foreign-owner-cluster.fixture.ts",
       "kind": "guarded",
-      "reason": "Opens maintenance and runtime clients through withDisposableClient and delegates scratch database setup to withReleaseDatabase. The 0114 ownership proof requires an exclusive disposable PG16 server on loopback before creating fixture roles."
+      "reason": "Opens maintenance and runtime clients through withDisposableClient and delegates scratch database setup to withReleaseDatabase. The 0114 ownership proof requires an exclusive disposable PostgreSQL server on loopback before creating fixture roles."
     },
     {
-      "path": "packages/database/test/pg16/release-migration-fixture.ts",
+      "path": "packages/database/test/pg/release-migration-fixture.ts",
       "kind": "guarded",
-      "reason": "Sets up the PG16 release rehearsal role and database using withDisposableClient and the guarded scratch fixture, and passes that loopback database to the release CLI in test mode."
+      "reason": "Sets up the PostgreSQL release rehearsal role and database using withDisposableClient and the guarded scratch fixture, and passes that loopback database to the release CLI in test mode."
     },
     {
-      "path": "packages/database/test/pg16/scratch-database.ts",
+      "path": "packages/database/test/pg/scratch-database.ts",
       "kind": "guarded",
-      "reason": "The pg16 lane's one way to a database: reads the admin URL and opens the admin and scratch clients through withDisposableClient, which refuses every server that is not loopback or the confirmed CI container."
+      "reason": "The pg lane's one way to a database: reads the admin URL and opens the admin and scratch clients through withDisposableClient, which refuses every server that is not loopback or the confirmed CI container."
     },
     {
-      "path": "packages/database/test/pg16/seed-golden-first-build-admission.test.ts",
+      "path": "packages/database/test/pg/seed-golden-first-build-admission.test.ts",
       "kind": "pinned-guarded",
       "reason": "Uses loopback scratch clients and the guarded child writer. The hosted URL is input to the CLI decision only, while the real restricted login connects to the loopback observer."
     },
     {
-      "path": "packages/database/test/pg16/seed-golden-first-build-baseline.test.ts",
+      "path": "packages/database/test/pg/seed-golden-first-build-baseline.test.ts",
       "kind": "pinned-guarded",
       "reason": "Uses loopback scratch clients and the disposable factory for startup probes. Drizzle wraps the existing scratch client for baseline inspection."
     },
     {
-      "path": "packages/database/test/pg16/seed-golden-first-build-sessions.test.ts",
+      "path": "packages/database/test/pg/seed-golden-first-build-sessions.test.ts",
       "kind": "pinned-guarded",
       "reason": "Uses loopback scratch clients and the disposable factory for relay probes. Both child Drizzle adapters wrap disposable connections to the alternate loopback observer."
     },
     {
-      "path": "packages/database/test/pg16/seed-golden-first-build.fixture.ts",
+      "path": "packages/database/test/pg/seed-golden-first-build.fixture.ts",
       "kind": "pinned-guarded",
       "reason": "Supplies guarded loopback scratch clients and reopens the shaped PostgreSQL 17 writer through the disposable factory. Drizzle wraps the existing scratch client."
     },
     {
-      "path": "packages/database/test/pg16/wp16-1-runtime-grants-access.ts",
+      "path": "packages/database/test/pg/seed-golden-suite-runner.ts",
+      "kind": "guarded",
+      "reason": "Runs the unchanged five golden seed suites after stock parity on guarded disposable loopback PG17.12. Opens only withDisposableClient; creates a locked, temporary API role trio, joins child and scratch cleanup, refuses identity or posture drift, then removes only its own roles."
+    },
+    {
+      "path": "packages/database/test/pg/wp16-1-runtime-grants-access.ts",
       "kind": "client-adapter",
       "reason": "Checks runtime grants and denials using the guarded scratch client it is given. The postgres import is type-only and the proof opens no client."
     },
     {
-      "path": "packages/database/test/pg16/wp16-1-runtime-grants-opt-out.ts",
+      "path": "packages/database/test/pg/wp16-1-runtime-grants-opt-out.ts",
       "kind": "pinned-guarded",
       "reason": "Opens the opt-out proof's admin and runtime clients through withDisposableClient. The postgres import supplies only types for those clients."
     },
     {
-      "path": "packages/database/test/pg16/wp16-1-runtime-grants-rollback.ts",
+      "path": "packages/database/test/pg/wp16-1-runtime-grants-rollback.ts",
       "kind": "client-adapter",
       "reason": "Applies the rollback journal through Drizzle on a reserved handle from the guarded scratch client it is given. It opens no client."
     },
     {
-      "path": "packages/database/test/pg16/wp16-1-runtime-grants.test-support.ts",
+      "path": "packages/database/test/pg/wp16-1-runtime-grants.test-support.ts",
       "kind": "pinned-guarded",
       "reason": "Opens the maintenance client for the grant proofs through withDisposableClient and delegates scratch database access to withScratchDatabase. Its Drizzle adapter wraps existing guarded handles."
     },
@@ -124,7 +129,7 @@
     {
       "path": "scripts/ci/db-lanes/run.mjs",
       "kind": "launcher",
-      "reason": "Launches test lanes after clearing database environment variables for unit tests or requiring the exact disposable CI target for pg16; never imports a driver or opens a connection itself."
+      "reason": "Launches test lanes after clearing database environment variables for unit tests or requiring the exact disposable CI target for pg; never imports a driver or opens a connection itself."
     },
     {
       "path": "scripts/ci/fetch-vercel-health.mjs",
@@ -247,7 +252,7 @@
     {
       "path": "scripts/pilot/branch-check.ts",
       "kind": "read-only",
-      "reason": "Pilot branch report against an explicit host:port/database argument (never a URL or an environment value); its one report statement runs through runReadOnlyReport, proved unable to write by test/pg16/pilot-report-read-only.test.ts."
+      "reason": "Pilot branch report against an explicit host:port/database argument (never a URL or an environment value); its one report statement runs through runReadOnlyReport, proved unable to write by test/pg/pilot-report-read-only.test.ts."
     },
     {
       "path": "scripts/run-staff-detail-rls.mjs",

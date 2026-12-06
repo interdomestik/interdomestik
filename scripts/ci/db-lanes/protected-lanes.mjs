@@ -15,7 +15,12 @@ const requiredFlags = new Set([
   'MESSAGE_RLS_INTEGRATION=1',
   'BILLING_RLS_INTEGRATION=1',
 ]);
+const goldenPrefix = 'tsx test/pg/seed-golden-suite-runner.ts ';
+const goldenFiles = ['baseline', 'admission', 'sessions', 'search-path', 'transactions'].map(
+  name => `test/pg/seed-golden-first-build-${name}.test.ts`
+);
 const runnerPrefixes = [
+  goldenPrefix,
   'tsx --test --test-concurrency=1 ',
   'tsx --test ',
   'vitest run --no-file-parallelism ',
@@ -43,6 +48,12 @@ function testArguments(part, name, script) {
   if (!prefix) throw new UnprovenSelector(`Unsupported runner in ${name} ${script}`);
   const files = command.slice(prefix.length).split(' ');
   if (
+    prefix === goldenPrefix &&
+    (name !== 'database' || files.join(' ') !== goldenFiles.join(' '))
+  ) {
+    throw new UnprovenSelector('Golden wrapper requires its exact five database suites');
+  }
+  if (
     files.some(file => !/^(?:src|test)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.test\.tsx?$/u.test(file))
   ) {
     throw new UnprovenSelector(`Unsupported file selector in ${name} ${script}`);
@@ -61,7 +72,7 @@ function testArguments(part, name, script) {
   return files;
 }
 
-function pg16WorkflowSelectors(workflow, roots, packageTargets, webTargets, onUnproven) {
+function pgWorkflowSelectors(workflow, roots, packageTargets, webTargets, onUnproven) {
   const job = workflow.jobs?.['e2e-gate'];
   const step = name =>
     provenWorkflowStep(
@@ -136,7 +147,7 @@ export function protectedLanes(
 
   function packageTargets(command, ancestors = []) {
     const invocation = packageInvocation.exec(command);
-    if (!invocation) throw new UnprovenSelector('Unsupported PG16 package selector');
+    if (!invocation) throw new UnprovenSelector('Unsupported PG package selector');
     const [, name, script] = invocation;
     const selector = `${name} ${script}`;
     if (ancestors.includes(selector)) {
@@ -206,7 +217,7 @@ export function protectedLanes(
     });
   }
 
-  const lanes = pg16WorkflowSelectors(workflow, roots, packageTargets, webTargets, onUnproven);
+  const lanes = pgWorkflowSelectors(workflow, roots, packageTargets, webTargets, onUnproven);
   const coverage = coverageTargets(root, workflow, roots, read, coverageCandidates);
   if (coverage.length) lanes.push({ name: 'unit/coverage', files: coverage });
 

@@ -6,7 +6,7 @@ import { join, matchesGlob } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import yaml from 'js-yaml';
-import { pg16EnvironmentKeys } from './inventory-fixture.mjs';
+import { pgEnvironmentKeys } from './inventory-fixture.mjs';
 import { readExclusions, repoRoot, trackedTests } from './inventory.mjs';
 import { contractTestPlan } from '../contract-test-shards.mjs';
 
@@ -52,9 +52,9 @@ test('the path-scoped workflow keeps database lane execution independent of prot
     ...ci.jobs['e2e-gate'].services.postgres,
     ports: ['127.0.0.1:5432:5432'],
   });
-  const [databaseUrlKey] = pg16EnvironmentKeys;
+  const [databaseUrlKey] = pgEnvironmentKeys;
   assert.equal(job.env[databaseUrlKey], ci.jobs['e2e-gate'].env[databaseUrlKey]);
-  const [contract, combined, migration, pg16, summary] = job.steps.filter(step => step.run);
+  const [contract, combined, migration, pg, summary] = job.steps.filter(step => step.run);
   assert.deepEqual(
     [contract.run, migration.run],
     ['node --test scripts/ci/db-lanes/*.test.mjs', 'pnpm db:migrate']
@@ -63,8 +63,8 @@ test('the path-scoped workflow keeps database lane execution independent of prot
     combined.run,
     /if node scripts\/ci\/db-lanes\/inventory\.mjs; then[\s\S]+if node scripts\/ci\/db-lanes\/run\.mjs unit;/u
   );
-  assert.match(pg16.run, /\nnode scripts\/ci\/db-lanes\/run\.mjs pg16\n$/u);
-  for (const step of [migration, pg16, summary]) assert.equal(step.if, '${{ !cancelled() }}');
+  assert.match(pg.run, /\nnode scripts\/ci\/db-lanes\/run\.mjs pg\n$/u);
+  for (const step of [migration, pg, summary]) assert.equal(step.if, '${{ !cancelled() }}');
   assert.ok(job.steps.every(step => !Object.hasOwn(step, 'continue-on-error')));
   const protectedJobs = [ci.jobs, workflow('ci-audit-contracts').jobs].flatMap(Object.entries);
   const callsAdvisory = step => step.run?.includes('scripts/ci/db-lanes/');

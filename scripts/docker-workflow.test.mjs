@@ -129,7 +129,10 @@ test('local CI parity runner mirrors required PR gate surfaces in Docker', () =>
   assert.match(dockerfile, /unzip/);
   assert.match(dockerfile, /\/home\/node\/\.sonar/);
 
-  assert.match(compose, /ci-postgres:[\s\S]*image: postgres:16/);
+  assert.match(
+    compose,
+    /ci-postgres:[\s\S]*image: docker\.io\/library\/postgres:17\.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7/
+  );
   assert.match(compose, /ci-parity:[\s\S]*dockerfile: docker\/Dockerfile\.ci-parity/);
   assert.match(compose, /ci_local_pnpm_store:\s*\/pnpm-store/);
   assert.match(compose, /ci_local_root_node_modules:\s*\/workspace\/node_modules/);
@@ -258,7 +261,10 @@ test('createbuckets waits for MinIO readiness before creating the claim-evidence
   const compose = readRepoFile('docker-compose.yml');
 
   assert.match(compose, /createbuckets:[\s\S]*profiles: \['infra', 'gate'\]/);
-  assert.match(compose, /\/usr\/bin\/mc alias set myminio http:\/\/minio:9000 minioadmin minioadmin/);
+  assert.match(
+    compose,
+    /\/usr\/bin\/mc alias set myminio http:\/\/minio:9000 minioadmin minioadmin/
+  );
   assert.doesNotMatch(compose, /\/usr\/bin\/mc config host add/);
   assert.ok(compose.includes('MAX_ATTEMPTS=30;'));
   assert.ok(compose.includes('ATTEMPT=1;'));
@@ -273,7 +279,10 @@ test('createbuckets waits for MinIO readiness before creating the claim-evidence
       'ERROR: Timed out waiting for MinIO to accept connections after $$MAX_ATTEMPTS attempts (about $$((MAX_ATTEMPTS * SLEEP_INTERVAL)) seconds).'
     )
   );
-  assert.match(compose, /\/usr\/bin\/mc mb -p myminio\/claim-evidence >\/dev\/null 2>&1 \|\| true;/);
+  assert.match(
+    compose,
+    /\/usr\/bin\/mc mb -p myminio\/claim-evidence >\/dev\/null 2>&1 \|\| true;/
+  );
   assert.match(compose, /\/usr\/bin\/mc anonymous set public myminio\/claim-evidence >/);
 });
 

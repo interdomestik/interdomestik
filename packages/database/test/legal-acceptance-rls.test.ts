@@ -5,7 +5,7 @@ import type postgres from 'postgres';
 
 import registry from '../src/legal-document-versions.json';
 import { migrateLegalAcceptanceFixture } from './legal-acceptance-command.test-support';
-import { scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier } from './rls-test-connection';
 
 const runtime = 'interdomestik_runtime_rls';

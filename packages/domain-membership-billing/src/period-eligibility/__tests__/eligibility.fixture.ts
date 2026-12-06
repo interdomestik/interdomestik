@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { withDisposableClient } from '../../../../database/src/disposable-client';
-import { withScratchDatabase } from '../../../../database/test/pg16/scratch-database';
+import { withScratchDatabase } from '../../../../database/test/pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../../database/test/rls-test-connection';
 import type { PeriodBinding } from '../types';
 
-export { scratchServerMissing } from '../../../../database/test/pg16/scratch-database';
+export { scratchServerMissing } from '../../../../database/test/pg/scratch-database';
 export const tenantA = 'a0-tenant-a';
 export const tenantB = 'a0-tenant-b';
 export const at = new Date('2026-12-03T12:00:00Z');
@@ -119,6 +119,6 @@ export async function withEligibilityDatabase(
         await maintenance.unsafe(`drop role ${role}`);
       }
     },
-    { requirePg16: true, maxConnections: 4 }
+    { maxConnections: 4 }
   );
 }

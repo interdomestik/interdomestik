@@ -14,7 +14,7 @@ import {
   proveSetOnlyPrivilegeRefusal,
 } from './wp07-prior-paid-list-revisions.fixture';
 import { expectPeriodRejection } from './wp07-membership-periods.rows';
-import { scratchServerMissing } from './pg16/scratch-database';
+import { scratchServerMissing } from './pg/scratch-database';
 import { withPeriodsFixture } from './wp07-membership-periods.fixture';
 
 test('WP-07 B1 journal installs a forced-RLS prior-paid revision relation with no policies', async t => {

@@ -53,7 +53,7 @@ test('the recorded database is listed inside its container; no operator value re
     if (joined === 'context show') return 'orbstack';
     if (joined.startsWith('context inspect')) return '"unix:///var/run/fixture.sock"';
     if (args.includes('ps')) return `${'a'.repeat(64)}\tida-mac-verify-pg,alias`;
-    if (args.includes('inspect')) return `postgres:16@x|true|{}`;
+    if (args.includes('inspect')) return `postgres:17.12@x|true|{}`;
     if (args.includes('exec')) return '["interdomestik_test","postgres"]';
     return '';
   };

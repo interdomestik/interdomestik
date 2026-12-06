@@ -54,7 +54,7 @@ CI=true DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/interdomestik
   pnpm db:migrate
 env -u DATABASE_URL_RLS -u E2E_DATABASE_URL -u E2E_SERVER_DATABASE_URL_RLS \
   CI=true DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test \
-  node scripts/ci/db-lanes/run.mjs pg16
+  node scripts/ci/db-lanes/run.mjs pg
 ```
 
 The final sponsor ACL pin records the historical 0111 boundary. The serving ACL
