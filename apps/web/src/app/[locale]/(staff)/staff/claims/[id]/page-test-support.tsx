@@ -14,7 +14,7 @@ const hoisted = vi.hoisted(() => ({
         id: 'staff-1',
         tenantId: 'tenant-ks',
         role: 'staff',
-        branchId: 'branch-a',
+        branchId: 'branch-a' as string | null,
       },
     })
   ),

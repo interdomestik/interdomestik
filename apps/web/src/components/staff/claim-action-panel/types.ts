@@ -21,6 +21,8 @@ export interface ClaimActionPanelProps {
   readonly currentAssigneeLabel?: string | null;
   /** Optional presentation-only density. Omitted (default) keeps the existing panel spacing. */
   readonly density?: 'default' | 'compact';
+  /** Route-owned navigation after a branchless sender assigns the case to another staff user. */
+  readonly assignmentExitHref?: string;
 }
 
 export type ClaimStatusOption = {

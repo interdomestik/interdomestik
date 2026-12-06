@@ -37,7 +37,7 @@ const asDomain = (value: string) => {
 };
 
 /** Lower-cased `local@domain` when the address is a plain ASCII dot-atom mailbox, otherwise null. */
-function parseMailbox(value: string): { local: string; domain: string } | null {
+export function parseMailbox(value: string): { local: string; domain: string } | null {
   const trimmed = value.trim();
   const at = trimmed.indexOf('@');
   if (at <= 0 || at !== trimmed.lastIndexOf('@')) return null;

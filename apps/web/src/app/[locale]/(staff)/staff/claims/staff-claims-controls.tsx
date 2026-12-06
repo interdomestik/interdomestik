@@ -155,7 +155,7 @@ export function StaffClaimsControls({
   return (
     <section
       aria-busy={controlsBusy ? 'true' : undefined}
-      className="min-w-0 space-y-4 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-4 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]"
+      className="min-w-0 space-y-6 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface-strong))] p-4 [overflow-wrap:anywhere] sm:p-5 forced-colors:border-[CanvasText]"
       data-testid="staff-claims-filters"
     >
       <form
@@ -163,6 +163,7 @@ export function StaffClaimsControls({
         className="space-y-2"
         data-testid="staff-claims-search-form"
         method="get"
+        role="search"
         onSubmit={handleSearchSubmit}
       >
         {hiddenFields.map(field => (
@@ -171,7 +172,7 @@ export function StaffClaimsControls({
         <label className="block text-sm font-semibold" htmlFor={searchId}>
           {searchInputLabel}
         </label>
-        <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-start">
+        <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-start xl:flex-col">
           <Input
             className="h-auto min-h-11 min-w-11 scroll-my-24 border-foreground/60 bg-[hsl(var(--surface))] placeholder:text-foreground/70 forced-colors:border-[CanvasText] forced-colors:focus-visible:outline"
             id={searchId}
@@ -181,7 +182,7 @@ export function StaffClaimsControls({
             placeholder={searchPlaceholder}
             data-testid="staff-claims-search-input"
           />
-          <div className="flex min-w-0 flex-wrap gap-2 md:max-w-[55%] md:shrink-0">
+          <div className="flex min-w-0 flex-wrap gap-2 md:max-w-[55%] md:shrink-0 xl:max-w-full">
             <button
               disabled={controlsBusy}
               className={`${PRIMARY_LINK} scroll-my-24 text-start disabled:cursor-not-allowed disabled:opacity-50`}
