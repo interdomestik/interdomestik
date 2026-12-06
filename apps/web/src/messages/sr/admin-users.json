@@ -3,6 +3,7 @@
     "users_page": {
       "title": "Upravljanje korisnicima",
       "description": "Upravljajte korisnicima platforme i dodelom uloga.",
+      "pending_classification_in_results": "Nalozi koji čekaju klasifikaciju subjekta u ovim rezultatima: {count}",
       "add_agent": "Dodaj agenta",
       "add_agent_title": "Dodaj novog agenta",
       "add_agent_description": "Izaberite člana osoblja za unapređenje u agenta.",

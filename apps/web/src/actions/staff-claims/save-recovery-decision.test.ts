@@ -165,4 +165,29 @@ describe('saveRecoveryDecisionCore', () => {
     expect(result).toEqual({ success: false, error: 'Unauthorized' });
     expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
   });
+
+  it('does not dispatch deliveries or refresh claims when the domain refuses the decision', async () => {
+    const denial = { success: false, error: 'Claim not found or access denied' } as const;
+    vi.mocked(domainSave.saveStaffRecoveryDecisionCore).mockResolvedValueOnce({
+      ...denial,
+      deliveryIds: ['unexpected-delivery'],
+    });
+
+    await expect(
+      saveRecoveryDecisionCore({
+        authority,
+        claimId: 'other-claim',
+        decisionType: 'accepted',
+        explanation: 'Evidence is sufficient for staff-led recovery.',
+        idempotencyKey: 'decision-outside-scope',
+        session: {
+          user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' },
+          session: { id: 'session-1' },
+        } as never,
+      })
+    ).resolves.toEqual(denial);
+    expect(domainSave.saveStaffRecoveryDecisionCore).toHaveBeenCalledOnce();
+    expect(kickClaimNotificationDeliveries).not.toHaveBeenCalled();
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled();
+  });
 });

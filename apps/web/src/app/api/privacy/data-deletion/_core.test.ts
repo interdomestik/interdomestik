@@ -6,9 +6,12 @@ describe('requestDataDeletionCore', () => {
   const ksAuthority = mintTestTenantAuthority('tenant_ks');
 
   it('returns 400 when tenantId is missing', async () => {
+    const findLatestRequest = vi.fn();
+    const insertRequest = vi.fn();
     const result = await requestDataDeletionCore({
       userId: 'user_1',
       authority: null,
+      deps: { findLatestRequest, insertRequest },
     });
 
     expect(result).toEqual({
@@ -18,6 +21,23 @@ describe('requestDataDeletionCore', () => {
         error: 'Missing tenantId',
       },
     });
+    expect(findLatestRequest).not.toHaveBeenCalled();
+    expect(insertRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuses a blank requester before looking up or recording a deletion request', async () => {
+    const findLatestRequest = vi.fn();
+    const insertRequest = vi.fn();
+
+    await expect(
+      requestDataDeletionCore({
+        userId: ' ',
+        authority: ksAuthority,
+        deps: { findLatestRequest, insertRequest },
+      })
+    ).resolves.toEqual({ status: 400, body: { success: false, error: 'Missing userId' } });
+    expect(findLatestRequest).not.toHaveBeenCalled();
+    expect(insertRequest).not.toHaveBeenCalled();
   });
 
   it('creates a new deletion request when none exists', async () => {

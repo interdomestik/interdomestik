@@ -288,6 +288,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
   },
   {
+    "file": "apps/web/e2e/gate/office-admin-role-assignment.spec.ts",
+    "reason": "The mounted gate proves office role assignment with a running web application, authenticated tenant project fixtures and a disposable PG16 database.",
+    "owner": "Web E2E",
+    "removeWhen": "The database advisory runner can execute the same mounted role assignment in both seeded Playwright projects."
+  },
+  {
     "file": "apps/web/e2e/gate/office-staff-assignment.spec.ts",
     "reason": "The gate-ks-sq Playwright project exercises staff assignment on a running office web application with a local seeded database.",
     "owner": "Web E2E",

@@ -7,9 +7,10 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { hasPermission, PERMISSIONS, requirePermission } from '@interdomestik/shared-auth';
 import { isNull } from 'drizzle-orm';
-import type { ActionResult, UserDomainDeps, UserSession } from '../types';
+import type { ActionResult, UserSession } from '../types';
 import { conflictsWithBranchMembership, revokeLeavesForeignBranchGrant } from './branch-membership';
 import { createRoleAssignmentId } from './role-id';
+import { recordRoleAudit } from './role-audit';
 import { resolveRoleMutationContext } from './role-mutation-context';
 import {
   BRANCH_MEMBERSHIP_CONFLICT,
@@ -77,16 +78,13 @@ export async function listUserRolesCore(params: {
   });
 }
 
-export async function grantUserRoleCore(
-  params: {
-    session: UserSession | null;
-    authority: TenantAuthority | null;
-    userId: string;
-    role: string;
-    branchId?: string | null;
-  },
-  deps: UserDomainDeps = {}
-): Promise<ActionResult> {
+export async function grantUserRoleCore(params: {
+  session: UserSession | null;
+  authority: TenantAuthority | null;
+  userId: string;
+  role: string;
+  branchId?: string | null;
+}): Promise<ActionResult> {
   const context = await resolveRoleMutationContext(params, 'granted');
   if ('error' in context) return context;
   const { session, authority, tenantId, role } = context;
@@ -153,37 +151,30 @@ export async function grantUserRoleCore(
     if (insertedRoles.length === 0) {
       throw new Error('Role grant did not persist');
     }
+    await recordRoleAudit(tx, {
+      authority,
+      actor: session.user,
+      targetId: params.userId,
+      action: 'user.role_granted',
+      role,
+      branchId,
+    });
     return 'granted';
   });
 
   if (granted === 'denied') return { error: 'Role cannot be granted' };
   if (granted === 'branch-conflict') return { ...BRANCH_MEMBERSHIP_CONFLICT };
 
-  if (deps.logAuditEvent) {
-    await deps.logAuditEvent({
-      actorId: session!.user.id,
-      actorRole: session!.user.role,
-      action: 'user.role_granted',
-      entityType: 'user',
-      entityId: params.userId,
-      authority,
-      metadata: { role, branchId },
-    });
-  }
-
   return { success: true };
 }
 
-export async function revokeUserRoleCore(
-  params: {
-    session: UserSession | null;
-    authority: TenantAuthority | null;
-    userId: string;
-    role: string;
-    branchId?: string | null;
-  },
-  deps: UserDomainDeps = {}
-): Promise<ActionResult> {
+export async function revokeUserRoleCore(params: {
+  session: UserSession | null;
+  authority: TenantAuthority | null;
+  userId: string;
+  role: string;
+  branchId?: string | null;
+}): Promise<ActionResult> {
   const context = await resolveRoleMutationContext(params, 'revoked');
   if ('error' in context) return context;
   const { session, authority, tenantId, role } = context;
@@ -241,6 +232,14 @@ export async function revokeUserRoleCore(
         .where(withTenant(tenantId, user.tenantId, eq(user.id, params.userId)));
     }
 
+    await recordRoleAudit(tx, {
+      authority,
+      actor: session.user,
+      targetId: params.userId,
+      action: 'user.role_revoked',
+      role,
+      branchId,
+    });
     return { denied: false, deleted };
   });
 
@@ -248,18 +247,6 @@ export async function revokeUserRoleCore(
   if ('branchConflict' in revokeResult) return { ...BRANCH_MEMBERSHIP_CONFLICT };
   if (revokeResult.deleted.length === 0) {
     return { error: 'Role revoke did not persist' };
-  }
-
-  if (deps.logAuditEvent) {
-    await deps.logAuditEvent({
-      actorId: session!.user.id,
-      actorRole: session!.user.role,
-      action: 'user.role_revoked',
-      entityType: 'user',
-      entityId: params.userId,
-      authority,
-      metadata: { role, branchId },
-    });
   }
 
   return { success: true };
