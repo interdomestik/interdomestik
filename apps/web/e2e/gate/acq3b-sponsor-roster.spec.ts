@@ -99,6 +99,22 @@ test('ACQ-3b office agent creates a contract; independent staff approves; CSV pr
       const path = routePath(info, `/agent/sponsors/${sponsorId}/terms/${termId}`);
       await gotoApp(page, path, info, { marker: 'agent-sponsors-roster-page-ready' });
       const upload = actionForm(page, locale, 'uploadRoster');
+      const desktop = page.viewportSize();
+      if (!desktop) throw new Error('Expected a configured desktop viewport');
+      await page.setViewportSize({ width: 320, height: 820 });
+      const csvInput = upload.locator('input[type="file"]');
+      await expect(csvInput).toBeVisible();
+      const bounds = await csvInput.evaluate(input => {
+        const field = input.getBoundingClientRect();
+        return {
+          left: field.left,
+          right: field.right,
+          viewport: document.documentElement.clientWidth,
+        };
+      });
+      expect(bounds.left).toBeGreaterThanOrEqual(-1);
+      expect(bounds.right).toBeLessThanOrEqual(bounds.viewport + 1);
+      await page.setViewportSize(desktop);
       const rows = [
         ['New', f.newEmail],
         ['Existing', f.member.email],
