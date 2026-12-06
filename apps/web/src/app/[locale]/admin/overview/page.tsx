@@ -100,7 +100,9 @@ export default async function AdminOverviewPage({
                 data-testid="admin-overview-stage-row"
               >
                 <dt className="capitalize">{tClaimStage(item.stage)}</dt>
-                <dd>{item.count}</dd>
+                <dd>
+                  <span>{item.count}</span>
+                </dd>
               </div>
             ))}
           </dl>
@@ -127,7 +129,9 @@ export default async function AdminOverviewPage({
                 data-testid="admin-overview-branch-row"
               >
                 <dt>{localizeSeededBranchName(item.branchName, locale)}</dt>
-                <dd>{item.count}</dd>
+                <dd>
+                  <span>{item.count}</span>
+                </dd>
               </div>
             ))}
           </dl>
