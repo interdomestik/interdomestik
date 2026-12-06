@@ -55,6 +55,7 @@ export default async function AdminUsersPage({
 
   const users = usersResult.success ? (usersResult.data ?? []) : [];
   const agents = agentsResult.success ? (agentsResult.data ?? []) : [];
+  const pendingClassificationCount = users.filter(user => user.tenantClassificationPending).length;
 
   if (!usersResult.success) {
     if (
@@ -124,7 +125,7 @@ export default async function AdminUsersPage({
       className="w-full max-w-[calc(100vw-3rem)] min-w-0 space-y-6 sm:max-w-full"
       data-testid="admin-users-page"
     >
-      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col items-start gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 id="admin-users-heading" className="text-3xl font-bold tracking-tight">
             {t('title')}
@@ -139,11 +140,19 @@ export default async function AdminUsersPage({
       </AdminUsersSearchProvider>
       <AdminUsersReadRecovery message={recoveryMessage}>
         {usersResult.success && (
-          <UsersSections
-            users={users}
-            agents={agents}
-            assignmentChoicesAvailable={agentsResult.success}
-          />
+          <>
+            <p
+              data-testid="admin-users-classification-summary"
+              className="rounded-md border border-border bg-muted/30 p-3 text-sm font-medium [overflow-wrap:anywhere] sm:px-4"
+            >
+              {t('pending_classification_in_results', { count: pendingClassificationCount })}
+            </p>
+            <UsersSections
+              users={users}
+              agents={agents}
+              assignmentChoicesAvailable={agentsResult.success}
+            />
+          </>
         )}
       </AdminUsersReadRecovery>
     </div>
