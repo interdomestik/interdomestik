@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { MACHINE_ROLES, machineRole, sha256Hex } from './verify-machine-marker.mjs';
+import { M4_HOSTED_LANE } from './verify-machine-m4-profile.mjs';
 
 export {
   PENDING_VERSION,
@@ -12,13 +13,17 @@ export {
   shellPendingRecords,
 } from './verify-machine-pending.mjs';
 
-export const LANES = Object.freeze(['pr-verify', 'security-guard']);
+export const LANES = Object.freeze(['pr-verify', 'security-guard', M4_HOSTED_LANE]);
 export const MODES = Object.freeze({
-  gate: 'GATE-EVIDENCE', preCheck: 'PRE-CHECK', trial: 'TRIAL-EVIDENCE',
+  gate: 'GATE-EVIDENCE',
+  preCheck: 'PRE-CHECK',
+  trial: 'TRIAL-EVIDENCE',
 });
 
 export function gateRoleErrors(marker) {
-  return machineRole(marker) === MACHINE_ROLES.m4 ? [] : ['the marker is limited to delegated M5 lanes'];
+  return machineRole(marker) === MACHINE_ROLES.m4
+    ? []
+    : ['the marker is limited to delegated M5 lanes'];
 }
 
 export function gateRecordRole(marker, composition) {

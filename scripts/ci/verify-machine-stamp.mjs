@@ -13,6 +13,7 @@ import {
 import { gateRoleErrors, MODES, PENDING_VERSION } from './verify-machine-records.mjs';
 import { stampRefusalLine } from './verification-evidence/m4-dispatch.mjs';
 import { same } from './verification-evidence/ticket.mjs';
+import { m4ProfileErrors } from './verify-machine-m4-profile.mjs';
 
 export function probeLive(deps, repoRoot, marker) {
   try {
@@ -46,7 +47,11 @@ function headProblems(deps, repoRoot, pending) {
 }
 
 function gateProblems(lane, deps, repoRoot, pending, markerResult) {
-  const problems = [...rootErrors(deps, repoRoot), ...chainErrors(lane, { ...deps, repoRoot })];
+  const problems = [
+    ...rootErrors(deps, repoRoot),
+    ...chainErrors(lane, { ...deps, repoRoot }),
+    ...m4ProfileErrors(lane, repoRoot, deps.exec, pending.profile),
+  ];
   if (markerResult.status !== 'trusted' || markerResult.sha256 !== pending.markerSha256) {
     return [...problems, 'the verification marker changed during the run'];
   }
@@ -85,10 +90,17 @@ function writeFinalRecord(lane, deps, pending, pendingPath, directory) {
   }
   // The evidence line starts with its mode, with no prefix: `GATE-EVIDENCE lane=…` or `PRE-CHECK …`.
   const scope = record.composition;
-  const composedIdentity = scope ? `run=${record.runId} base=${scope.base} tree=${scope.tree} ` : '';
+  const composedIdentity = scope
+    ? `run=${record.runId} base=${scope.base} tree=${scope.tree} `
+    : '';
+  const profile = record.profile;
+  const profileIdentity = profile
+    ? `profile=${profile.id} manifest=${profile.manifest} base=${profile.base} tree=${profile.tree} `
+    : '';
   deps.log(
     `${record.mode} lane=${lane} head=${record.head} ` +
       composedIdentity +
+      profileIdentity +
       `marker=${record.markerSha256 ?? 'none'} record=${finalPath} record_sha256=${recordSha256}`
   );
   return 0;
@@ -117,11 +129,19 @@ function finish(lane, deps, repoRoot, match, directory) {
     try {
       verified = deps.verifyComposition(repoRoot, deps.env, 'accept', lane);
     } catch {
-      return refuseComposition(lane, deps, pending.runId, 'M4 composed evidence was refused at stamp');
+      return refuseComposition(
+        lane,
+        deps,
+        pending.runId,
+        'M4 composed evidence was refused at stamp'
+      );
     }
     if (verified.runId !== pending.runId || !same(verified.scope, pending.composition)) {
       return refuseComposition(
-        lane, deps, pending.runId, 'M4 composed evidence changed during the run'
+        lane,
+        deps,
+        pending.runId,
+        'M4 composed evidence changed during the run'
       );
     }
   }

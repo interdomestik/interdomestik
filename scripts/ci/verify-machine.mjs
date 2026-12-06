@@ -26,6 +26,7 @@ import { gitState, probeMachine, runCommand } from './verify-machine-probe.mjs';
 import * as records from './verify-machine-records.mjs';
 import { probeLive, rootErrors, stampRun } from './verify-machine-stamp.mjs';
 import { readTrustedMarker } from './verify-machine-trust.mjs';
+import { m4ProfileState } from './verify-machine-m4-profile.mjs';
 import {
   DISPATCH_DIR_ENV,
   ExpiredGrantError,
@@ -35,7 +36,8 @@ import {
 } from './verification-evidence/m4-dispatch.mjs';
 import { M4_SCRIPT } from './verification-evidence/manifest.mjs';
 
-const USAGE = 'usage: verify-machine.mjs begin|stamp <pr-verify|security-guard> | describe';
+const USAGE =
+  'usage: verify-machine.mjs begin|stamp <pr-verify|m4-pr-verify|security-guard> | describe';
 
 export function defaultDependencies() {
   return {
@@ -131,6 +133,12 @@ function begin(lane, deps, repoRoot, shell) {
   if (problems.length > 0) {
     return downgrade('this run does not match the verification marker', problems);
   }
+  let profile;
+  try {
+    profile = m4ProfileState(lane, repoRoot, deps.exec);
+  } catch {
+    return downgrade('the M4 profile tree and base could not be read');
+  }
   let composition;
   let runId;
   if (deps.composed) {
@@ -159,6 +167,7 @@ function begin(lane, deps, repoRoot, shell) {
     markerSha256: sha256,
     ...records.gateRecordRole(marker, composition),
     configuration: records.recordedConfiguration(marker, live),
+    ...(profile ? { profile } : {}),
   });
   deps.log(`${PREFIX} ${mode} candidate: machine matches marker ${sha256.slice(0, 12)}.`);
   return 0;
