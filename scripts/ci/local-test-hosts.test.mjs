@@ -129,3 +129,36 @@ test('an isolated proof requires loopback hosts without appending to the hosts f
   );
   assert.equal(fs.readFileSync(hostsPath, 'utf8'), contents);
 });
+
+test('read-only proof accepts IPv4-mapped loopback without changing hosts', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'interdomestik-mapped-hosts-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const hostsPath = path.join(dir, 'hosts');
+  const host = 'ks.127.0.0.1.nip.io';
+  const contents = `::ffff:127.0.0.1 ${host}\n`;
+  fs.writeFileSync(hostsPath, contents);
+
+  assert.deepEqual(missingHosts(contents, [host]), []);
+  assert.deepEqual(nonLoopbackHosts(contents, [host]), []);
+  assert.deepEqual(await ensureLocalTestHosts({ hostsPath, hosts: [host], readOnly: true }), {
+    ok: true,
+    changed: false,
+    missing: [],
+  });
+  assert.equal(fs.readFileSync(hostsPath, 'utf8'), contents);
+});
+
+test('read-only proof refuses a non-loopback IPv4-mapped address alongside loopback', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'interdomestik-mapped-hosts-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const hostsPath = path.join(dir, 'hosts');
+  const host = 'ks.127.0.0.1.nip.io';
+  const contents = `::ffff:127.0.0.1 ${host}\n::ffff:192.0.2.10 ${host}\n`;
+  fs.writeFileSync(hostsPath, contents);
+
+  await assert.rejects(
+    () => ensureLocalTestHosts({ hostsPath, hosts: [host], readOnly: true }),
+    /hosts mapped to non-loopback addresses/u
+  );
+  assert.equal(fs.readFileSync(hostsPath, 'utf8'), contents);
+});
