@@ -17,6 +17,7 @@ vi.mock('@interdomestik/database', () => ({
   eq: mocks.eq,
   and: vi.fn((...values: unknown[]) => values),
   branches: { id: 'branches.id', tenantId: 'branches.tenantId' },
+  auditLog: { id: 'audit.id' },
   user: { id: 'user.id', tenantId: 'user.tenantId' },
   userRoles: {
     id: 'roles.id',
@@ -70,22 +71,22 @@ describe('authorized role writer', () => {
           })),
           delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
           insert: vi.fn(() => ({
-            values: vi.fn(() => ({ returning: vi.fn().mockResolvedValue([{ id: 'role-1' }]) })),
+            values: vi.fn(values => {
+              if ('action' in values) mocks.audit(values);
+              return { returning: vi.fn().mockResolvedValue([{ id: 'role-1' }]) };
+            }),
           })),
         })
       );
 
     await expect(
-      grantUserRoleCore(
-        {
-          session,
-          authority,
-          userId: 'user-1',
-          role: 'agent',
-          branchId: 'ks_branch_a',
-        },
-        { logAuditEvent: mocks.audit }
-      )
+      grantUserRoleCore({
+        session,
+        authority,
+        userId: 'user-1',
+        role: 'agent',
+        branchId: 'ks_branch_a',
+      })
     ).resolves.toEqual({ success: true });
     expect(mocks.withTenant).toHaveBeenCalledWith(
       'tenant_ks',
@@ -95,7 +96,11 @@ describe('authorized role writer', () => {
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'user.role_granted',
-        authority,
+        tenantId: 'tenant_ks',
+        actorId: 'admin-1',
+        actorRole: 'admin',
+        entityType: 'user',
+        entityId: 'user-1',
         metadata: { role: 'agent', branchId: 'ks_branch_a' },
       })
     );
@@ -140,7 +145,10 @@ describe('authorized role writer', () => {
       update: vi.fn(() => ({ set })),
       delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
       insert: vi.fn(() => ({
-        values: vi.fn(() => ({ returning: vi.fn().mockResolvedValue([{ id: 'role-1' }]) })),
+        values: vi.fn(values => {
+          if ('action' in values) mocks.audit(values);
+          return { returning: vi.fn().mockResolvedValue([{ id: 'role-1' }]) };
+        }),
       })),
     };
     if (branchLookup) {
@@ -186,10 +194,7 @@ describe('authorized role writer', () => {
       const { writes } = mockGrant(locked, grants);
 
       await expect(
-        grantUserRoleCore(
-          { session, authority, userId: 'user-1', role, branchId: 'ks_branch_a' },
-          { logAuditEvent: mocks.audit }
-        )
+        grantUserRoleCore({ session, authority, userId: 'user-1', role, branchId: 'ks_branch_a' })
       ).resolves.toEqual({
         error: 'Role grants must stay in the user branch',
         code: 'BRANCH_MEMBERSHIP_CONFLICT',

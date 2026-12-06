@@ -35,6 +35,7 @@ function makeGrantTx(updatedUsers = [{ id: 'user-1' }]) {
 
 vi.mock('@interdomestik/database', () => ({
   db: {},
+  auditLog: { id: 'auditLog.id' },
   withTenantContext: (...args: unknown[]) => hoisted.withTenantContext(...args),
   and: vi.fn(() => ({})),
   eq: vi.fn(() => ({})),
