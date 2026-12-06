@@ -178,7 +178,11 @@ describe('support handoff lifecycle', () => {
     async role => {
       const session = staffSession({ id: 'actor-1', role });
       const input = {
-        authority: mintTestTenantAuthority('tenant-1', { userId: session.user.id, role }),
+        authority: mintTestTenantAuthority('tenant-1', {
+          userId: session.user.id,
+          role,
+          branchId: session.user.branchId,
+        }),
         expectedVersion: 2,
         handoffId: 'handoff-1',
         reason: 'Coverage handoff',
