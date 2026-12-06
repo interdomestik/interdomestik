@@ -41,6 +41,19 @@ describe('prior-paid replay assessment', () => {
     expect(assessPriorPaidReplay(prepared, occupied)).toBe('replay');
   });
 
+  it.each([
+    ['uploadKey', ''],
+    ['scopeWitness', ' '],
+  ] as const)('refuses a blank %s even when both bindings match', (field, value) => {
+    const invalidBinding = { ...binding, [field]: value };
+    expect(
+      assessPriorPaidReplay(
+        { ...prepared, binding: invalidBinding },
+        { ...occupied, binding: invalidBinding }
+      )
+    ).toBe('conflict');
+  });
+
   it('refuses changed bytes under an occupied key despite the same business lists', () => {
     const changed = { ...prepared, exactFileMac: 'different-file-mac' };
     expect(assessPriorPaidReplay(changed, occupied)).toBe('conflict');
