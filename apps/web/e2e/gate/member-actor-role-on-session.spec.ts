@@ -3,8 +3,8 @@ import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 
 test.describe('T-304 actor_role_on_session', () => {
-  test('agent entering member route exercises member navigation scope only', async ({
-    agentPage: page,
+  test('an authenticated member sees member navigation only', async ({
+    authenticatedPage: page,
   }, testInfo) => {
     await gotoApp(page, routes.member(testInfo), testInfo, {
       marker: 'dashboard-page-ready',
