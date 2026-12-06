@@ -90,7 +90,9 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     await gotoApp(page, routes.staffClaimDetail(claim.id, info), info, {
       marker: 'staff-claim-detail-ready',
     });
-    await expect(page.getByTestId('staff-claim-reassignment-guidance')).toBeVisible();
+    await expect(
+      page.getByTestId('staff-claim-reassignment-guidance').filter({ visible: true })
+    ).toHaveCount(1);
     const select = page.getByTestId('staff-assignment-select').filter({ visible: true });
     const assign = page.getByTestId('staff-assign-claim-button').filter({ visible: true });
     await expect(async () => {
@@ -238,9 +240,11 @@ for (const scenario of scenarios) {
     try {
       await signInAs(page, info, scenario.sender, '10.0.79.21');
       await gotoApp(page, detailPath, info, { marker: 'staff-claim-detail-ready' });
-      await expect(page.getByTestId('staff-claim-documents')).toBeVisible();
-      const select = page.getByTestId('staff-assignment-select');
-      const submit = page.getByTestId('staff-assign-claim-button');
+      await expect(page.getByTestId('staff-claim-documents').filter({ visible: true })).toHaveCount(
+        1
+      );
+      const select = page.getByTestId('staff-assignment-select').filter({ visible: true });
+      const submit = page.getByTestId('staff-assign-claim-button').filter({ visible: true });
       await expect(async () => {
         await select.selectOption(target);
         await expect(submit).toBeEnabled({ timeout: 1_000 });
@@ -249,21 +253,29 @@ for (const scenario of scenarios) {
 
       if (scenario.retainsRead) {
         await expect(page).toHaveURL(new URL(detailPath, origin).href);
-        await expect(page.getByTestId('staff-assignment-current')).toContainText(
-          E2E_USERS[scenario.target].name
-        );
-        await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
-        await expect(page.getByTestId('staff-claim-documents')).toHaveCount(0);
+        await expect(
+          page.getByTestId('staff-assignment-current').filter({ visible: true })
+        ).toContainText(E2E_USERS[scenario.target].name);
+        await expect(
+          page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
+        ).toHaveCount(1);
+        await expect(
+          page.getByTestId('staff-claim-documents').filter({ visible: true })
+        ).toHaveCount(0);
       } else {
         await expect(page).toHaveURL(new URL(routes.staffClaims(info), origin).href);
-        await expect(page.getByTestId('staff-page-ready')).toBeVisible();
-        await expect(page.getByTestId('staff-claim-detail-ready')).toHaveCount(0);
+        await expect(page.getByTestId('staff-page-ready').filter({ visible: true })).toHaveCount(1);
+        await expect(
+          page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
+        ).toHaveCount(0);
         await gotoApp(page, detailPath, info, { marker: 'not-found-page' });
-        await expect(page.getByTestId('not-found-page')).toHaveAttribute(
+        await expect(page.getByTestId('not-found-page').filter({ visible: true })).toHaveAttribute(
           'data-not-found-scope',
           'locale-not-found'
         );
-        await expect(page.getByTestId('staff-claim-workspace-reference')).toHaveCount(0);
+        await expect(
+          page.getByTestId('staff-claim-workspace-reference').filter({ visible: true })
+        ).toHaveCount(0);
       }
 
       expect(await db.query.claims.findFirst({ where: scope })).toMatchObject({

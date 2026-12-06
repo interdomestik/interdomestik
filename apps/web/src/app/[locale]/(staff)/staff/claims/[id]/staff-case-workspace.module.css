@@ -61,3 +61,35 @@
     grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.47fr);
   }
 }
+
+/* Native form controls otherwise set an implicit grid's min-content width when text grows. */
+.workspace :global([data-testid='staff-case-register']) :is(form, fieldset, label) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.workspace :global([data-testid='staff-case-register']) :is(form, label) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace
+  :global([data-testid='staff-case-register'])
+  :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.workspace :global([data-testid='staff-case-register']) button {
+  block-size: auto;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .workspace :global([data-testid='staff-case-register']) fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
