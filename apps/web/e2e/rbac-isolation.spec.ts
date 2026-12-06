@@ -72,7 +72,7 @@ test.describe('RBAC Isolation Invariants', () => {
     test('Agent opens the workspace from the member claim entry', async ({ page }, testInfo) => {
       await gotoApp(page, routes.memberNewClaim(testInfo), testInfo, { marker: 'agent-pro-shell' });
       await expect(page).toHaveURL(url => url.pathname === routes.agentWorkspace(testInfo));
-      await expect(page.getByTestId('dashboard-page-ready')).toHaveCount(0);
+      await expect(page.getByTestId('new-claim-page-ready')).toHaveCount(0);
     });
 
     test('Agent cannot handle/resolve claims', async ({ page }, testInfo) => {
