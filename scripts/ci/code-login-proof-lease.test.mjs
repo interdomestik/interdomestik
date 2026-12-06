@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { codeLoginProofLease } from './code-login-proof-lease.mjs';
+import { CODE_LOGIN_RUN_LABEL, codeLoginProofLease } from './code-login-proof-lease.mjs';
+import { withCodeLoginProofServices } from './code-login-proof-services.mjs';
 
 const postgres = 'a'.repeat(64);
 const mailpit = 'b'.repeat(64);
@@ -139,4 +141,119 @@ test('gate recheck refuses overridden Docker endpoints without exposing their va
   assert.equal(result.status, 1, result.error?.message);
   assert.equal(result.stdout, '');
   assert.equal(result.stderr, '[Gatekeeper] Disposable proof services could not be verified.\n');
+});
+
+test('pair provisions a labeled tmpfs database and Mailpit, then removes only its owned IDs', async () => {
+  const bindings = { '5432/tcp': '35432', '1025/tcp': '31025', '8025/tcp': '38025' };
+  const inspected = services();
+  const calls = [];
+  const launched = [postgres, mailpit];
+  const failure = new Error('synthetic proof failure');
+  await assert.rejects(
+    () =>
+      withCodeLoginProofServices(
+        async (child, lease) => {
+          assert.equal(lease.appPort, 4300);
+          assert.equal(lease.run, child.INTERDOMESTIK_CODE_LOGIN_PROOF_RUN);
+          assert.equal(child.PLAYWRIGHT, '1');
+          assert.equal(child.IDENTITY_CODE_LOGIN, undefined);
+          assert.equal(child.BETTER_AUTH_URL, 'http://127.0.0.1:4300');
+          assert.equal(new URL(child.DATABASE_URL).port, '35432');
+          assert.equal(new URL(child.DATABASE_URL).username, 'postgres');
+          assert.equal(child.E2E_DATABASE_URL, child.DATABASE_URL);
+          assert.notEqual(child.DATABASE_URL_RLS, child.DATABASE_URL);
+          assert.equal(new URL(child.DATABASE_URL_RLS).username, 'interdomestik_e2e_runtime');
+          assert.equal(child.E2E_DATABASE_URL_RLS, child.DATABASE_URL_RLS);
+          assert.equal(child.E2E_SERVER_DATABASE_URL_RLS, child.DATABASE_URL_RLS);
+          assert.equal(child.E2E_MAILPIT_API, 'http://127.0.0.1:38025');
+          assert.ok(child.BETTER_AUTH_TRUSTED_ORIGINS.includes('http://ida.localhost:4300'));
+          throw failure;
+        },
+        {
+          env: { IDENTITY_CODE_LOGIN: 'unexpected' },
+          appPort: async () => 4300,
+          makeDocker: () => args => {
+            calls.push(args);
+            if (args[0] === 'run') {
+              const id = launched.shift();
+              const label = args[args.indexOf('--label') + 1].split('=')[1];
+              inspected[id].Config.Labels['org.interdomestik.code-login-proof.run'] = label;
+              return id;
+            }
+            if (args[0] === 'port') return `127.0.0.1:${bindings[args[2]]}`;
+            return '';
+          },
+          makeInspector: () => id => inspected[id],
+        }
+      ),
+    failure
+  );
+  assert.ok(calls.find(args => args[0] === 'run').includes('--tmpfs'));
+  assert.deepEqual(calls.slice(-2), [
+    ['rm', '--force', mailpit],
+    ['rm', '--force', postgres],
+  ]);
+});
+
+test('recovers an exact labeled container after its launch times out before returning an ID', async () => {
+  const inspected = services();
+  const calls = [];
+  const signalListeners = Object.fromEntries(
+    ['SIGINT', 'SIGTERM', 'SIGHUP'].map(signal => [signal, process.listenerCount(signal)])
+  );
+  inspected[mailpit].Config.Labels[CODE_LOGIN_RUN_LABEL] = 'foreign';
+  await assert.rejects(
+    withCodeLoginProofServices(() => assert.fail('proof ran after launch failure'), {
+      appPort: async () => 4300,
+      proofRun: run,
+      makeInspector: () => id => inspected[id],
+      makeDocker: () => args => {
+        calls.push(args);
+        if (args[0] === 'run') {
+          for (const [signal, original] of Object.entries(signalListeners)) {
+            assert.equal(process.listenerCount(signal), original + 1);
+          }
+          throw new Error('synthetic launch timeout');
+        }
+        if (args[0] === 'ps') return `${postgres}\n${mailpit}\nuntrusted-output`;
+        return '';
+      },
+    }),
+    /launch timeout/u
+  );
+  assert.deepEqual(
+    calls.find(args => args[0] === 'ps'),
+    ['ps', '--all', '--quiet', '--no-trunc', '--filter', `label=${CODE_LOGIN_RUN_LABEL}=${run}`]
+  );
+  assert.deepEqual(
+    calls.filter(args => args[0] === 'rm'),
+    [['rm', '--force', postgres]]
+  );
+  for (const [signal, original] of Object.entries(signalListeners)) {
+    assert.equal(process.listenerCount(signal), original);
+  }
+});
+
+test('only the lease-checked legacy seed child receives the setup alias before restricted app build', () => {
+  const gatekeeper = readFileSync(new URL('../m4-gatekeeper.sh', import.meta.url), 'utf8');
+  const leaseCheck = gatekeeper.indexOf('node scripts/ci/code-login-proof-lease.mjs --verify');
+  const seed = gatekeeper.indexOf(
+    'DATABASE_URL_RLS="$DATABASE_URL" REQUIRE_RLS_INTEGRATION=0 pnpm seed:e2e -- --reset'
+  );
+  const role = gatekeeper.indexOf(
+    'proof_runtime_url="$(E2E_DATABASE_URL="$DATABASE_URL" node scripts/e2e-runtime-role-cli.mjs --print-url)"'
+  );
+  const compare = gatekeeper.indexOf('[[ "$proof_runtime_url" != "$DATABASE_URL_RLS" ]]');
+  const build = gatekeeper.indexOf('pnpm --filter @interdomestik/web build');
+  assert.ok(
+    leaseCheck > 0 && leaseCheck < seed && seed < role && role < compare && compare < build
+  );
+  assert.ok(
+    gatekeeper.slice(seed - 300, seed).includes('if [[ "$DISPOSABLE_PROOF" == "1" ]]; then')
+  );
+  assert.ok(
+    gatekeeper
+      .slice(compare, build)
+      .includes(['else', '  pnpm seed:e2e -- --reset', 'fi'].join('\n'))
+  );
 });

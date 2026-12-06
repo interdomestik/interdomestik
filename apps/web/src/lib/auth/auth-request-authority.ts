@@ -8,6 +8,8 @@ import {
   recordValue,
   replaceRecordContents,
 } from './authority-fields';
+import { codeLoginEnabled } from './code-login-admission';
+import { invalidCodeLogin } from './code-login-api';
 import { parseOnboardingSelector, resolveOnboardingAuthority } from './onboarding-authority';
 
 type FindUserByEmail = (email: string) => Promise<unknown>;
@@ -38,7 +40,21 @@ function sanitizeSocial(body: unknown, intent?: unknown): void {
   replaceRecordContents(body, CREATION_AUTHORITY_KEYS, additions);
 }
 
-export async function applyAuthRequestAuthority(args: RequestAuthorityArgs): Promise<void> {
+function closedCodeLoginResponse(args: RequestAuthorityArgs): { success: true } | undefined {
+  const purpose = recordValue(args.body)?.type;
+  const isSignIn = args.path === '/sign-in/email-otp';
+  const isVerification = args.path === '/email-otp/check-verification-otp';
+  const isIssuance = args.path === '/email-otp/send-verification-otp';
+  if (codeLoginEnabled()) return;
+  if (isSignIn || (isVerification && purpose === 'sign-in')) throw invalidCodeLogin();
+  if (isIssuance && purpose === 'sign-in') return { success: true };
+}
+
+export async function applyAuthRequestAuthority(
+  args: RequestAuthorityArgs
+): Promise<{ success: true } | undefined> {
+  const closed = closedCodeLoginResponse(args);
+  if (closed) return closed;
   if (args.path === '/update-user') {
     assertNoAuthorityFields(args.body);
     return;
@@ -70,7 +86,7 @@ export async function applyAuthRequestAuthority(args: RequestAuthorityArgs): Pro
 
 export const authRequestAuthority = createAuthMiddleware(async context => {
   const headers = context.headers ?? context.request?.headers ?? new Headers();
-  await applyAuthRequestAuthority({
+  return applyAuthRequestAuthority({
     path: context.path,
     body: context.body,
     headers,

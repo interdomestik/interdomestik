@@ -254,7 +254,11 @@ test('CI delegates PR browser gate to PR E2E', () => {
   const prStrictGuardStep = findStep(prE2eJob.steps, 'Strict Rule Guards (golden/gate)');
   assert.match(prStrictGuardStep.run, /guards/u);
   const prGateStep = findStep(prE2eJob.steps, 'Run PR E2E Gate');
-  assert.equal(prGateStep.run, 'node scripts/run-e2e-lane.mjs "$E2E_LANE"');
+  assert.equal(
+    prGateStep.run,
+    'node scripts/ci/code-login-proof-pair.mjs -- node scripts/run-e2e-lane.mjs "$E2E_LANE"'
+  );
+  assert.equal(prGateStep.env.IDENTITY_CODE_LOGIN, 'open');
   const prSmokeRun = findStep(prE2eJob.steps, 'Run PR Smoke E2E').run;
   assert.equal(prSmokeRun, 'node scripts/run-e2e-lane.mjs pr-smoke');
   assert.equal(findStep(prE2eJob.steps, 'Generate Playwright Gate Auth State (KS+MK)'), undefined);

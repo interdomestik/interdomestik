@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import {
+  acceptVerifierCodeLoginPair,
+  codeLoginPolicyActive,
+} from '../code-login-proof-pair-evidence.mjs';
 import { MACHINE_ROLES, sha256Hex } from '../verify-machine-marker.mjs';
 import { finalRecordPath, LANES, MODES } from '../verify-machine-records.mjs';
 import { readBytes } from './bytes.mjs';
@@ -183,6 +187,14 @@ function readRecordPair(directory, grant) {
     return { name: path.basename(file), bytes, record: JSON.parse(bytes) };
   });
   checkRecordPair(records, grant);
+  if (codeLoginPolicyActive(grant.checkout)) {
+    const pr = records[0].record;
+    assertEvidence(
+      isSha256(pr.codeLoginPairSha256) &&
+        acceptVerifierCodeLoginPair(grant.checkout, directory, pr) === pr.codeLoginPairSha256,
+      'm4-code-login-pair'
+    );
+  }
   const index = records.map(({ name, bytes, record }) => ({
     name,
     recordSha256: sha256Hex(bytes),

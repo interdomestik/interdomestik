@@ -41,7 +41,7 @@ async function freeLoopbackPort(port) {
   });
 }
 
-function servingProcess(file, { head, mode, port }) {
+function servingProcess(file, { head, mode, port, runId }) {
   let processEvidence;
   try {
     processEvidence = JSON.parse(readBytes(file, 4096).toString('utf8'));
@@ -51,6 +51,7 @@ function servingProcess(file, { head, mode, port }) {
   if (
     processEvidence?.head !== head ||
     processEvidence.mode !== mode ||
+    processEvidence.runId !== runId ||
     processEvidence.port !== port ||
     processEvidence.ready !== true
   ) {
@@ -87,6 +88,7 @@ function setupProofState(run, root, env) {
 
 async function runOpenProofGate({ invocation, run, root, stepEnv, report, assertFree, port }) {
   if (invocation.needsStateSetup) {
+    await run('bash', ['scripts/m4-gatekeeper.sh'], { cwd: root, env: stepEnv });
     await setupProofState(run, root, stepEnv);
     await assertFree(port);
   }
@@ -115,7 +117,7 @@ async function runClosedProofGate(mode, { run, root, stepEnv, report, assertFree
 
 async function runProofMode(
   mode,
-  { directory, childEnv, invocation, run, root, assertFree, port, head }
+  { directory, childEnv, invocation, run, root, assertFree, port, head, runId }
 ) {
   const modeDirectory = path.join(directory, mode);
   mkdirSync(modeDirectory, { mode: 0o700 });
@@ -137,8 +139,14 @@ async function runProofMode(
       head,
       mode,
       port,
+      runId,
     });
   await assertFree(port);
+  writeFileSync(
+    paths.file('binding.json'),
+    JSON.stringify({ head, mode, runId, port, reportSha256: proof.reportSha256 }) + '\n',
+    { flag: 'wx', mode: 0o600 }
+  );
   return proof;
 }
 
@@ -150,6 +158,7 @@ export async function runCodeLoginProof(
     observeLease = input => codeLoginProofLease(input, localProofContainerInspector(input)),
     readSource = readCheckoutIdentity,
     assertFree = freeLoopbackPort,
+    allocateRoot = createCodeLoginProofRoot,
     run = runDetachedCommand,
   }
 ) {
@@ -171,7 +180,7 @@ export async function runCodeLoginProof(
 
   const childEnv = proofChildEnvironment(env, port);
   await assertFree(port);
-  const directory = createCodeLoginProofRoot();
+  const directory = allocateRoot();
   const context = {
     directory,
     childEnv,
@@ -181,6 +190,7 @@ export async function runCodeLoginProof(
     assertFree,
     port,
     head: source.head,
+    runId: lease.run,
   };
   const modes = open ? ['open-regression'] : ['closed', 'absent'];
   // The modes use the same leased port. Finish and verify one before starting the next.

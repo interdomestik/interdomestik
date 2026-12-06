@@ -252,7 +252,18 @@ pnpm db:migrate
 echo "🌱 [Gatekeeper] Seeding Deterministic State (Reset Mode)..."
 # The --reset flag in our seed script handles TRUNCATE CASCADE
 # limiting the blast radius compared to a full DB drop.
-pnpm seed:e2e -- --reset
+if [[ "$DISPOSABLE_PROOF" == "1" ]]; then
+  # The legacy seed uses db (the RLS alias). Give only this lease-checked seed process
+  # the setup login, then establish the restricted runtime login before building or serving.
+  DATABASE_URL_RLS="$DATABASE_URL" REQUIRE_RLS_INTEGRATION=0 pnpm seed:e2e -- --reset
+  proof_runtime_url="$(E2E_DATABASE_URL="$DATABASE_URL" node scripts/e2e-runtime-role-cli.mjs --print-url)"
+  if [[ "$proof_runtime_url" != "$DATABASE_URL_RLS" ]]; then
+    echo "[Gatekeeper] Disposable proof runtime role did not match the lease." >&2
+    exit 1
+  fi
+else
+  pnpm seed:e2e -- --reset
+fi
 
 echo "🏗️  [Gatekeeper] Building production-like standalone web artifact..."
 pnpm --filter @interdomestik/web build

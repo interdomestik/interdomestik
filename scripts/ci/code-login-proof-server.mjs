@@ -11,8 +11,11 @@ export function prepareCodeLoginProofServer({ mode, checkout, server, head, env 
     throw new Error('Unsupported closed code-login proof mode.');
   }
   const port = Number(env.PORT);
+  const runId = env.INTERDOMESTIK_CODE_LOGIN_PROOF_RUN;
   if (
     !/^[a-f0-9]{40}$/u.test(head) ||
+    typeof runId !== 'string' ||
+    !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/u.test(runId) ||
     !Number.isInteger(port) ||
     String(port) !== env.PORT ||
     port < 1 ||
@@ -36,7 +39,7 @@ export function prepareCodeLoginProofServer({ mode, checkout, server, head, env 
   else delete env.IDENTITY_CODE_LOGIN;
   assertCodeLoginProofEnvironment({ mode, env, checkout, standalone });
 
-  const attestation = { mode, head, pid: process.pid, port, keyPresent: mode === 'closed' };
+  const attestation = { mode, head, runId, pid: process.pid, port, keyPresent: mode === 'closed' };
   if (mode === 'closed') attestation.keyValue = 'closed';
   else attestation.envInputsAbsent = true;
   return { entry, attestation };

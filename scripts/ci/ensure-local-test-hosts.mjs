@@ -79,15 +79,14 @@ function appendHostsEntry(hostsPath, entry) {
   }
 }
 
-async function unresolvedLoopbackHosts(hosts) {
+async function unresolvedLoopbackHosts(hosts, lookup = dns.lookup) {
   const checks = await Promise.all(
     hosts.map(async host => {
       try {
-        const records = await dns.lookup(host, { all: true });
-        const hasLoopback = records.some(record =>
-          ['127.0.0.1', '::1'].includes(record.address)
-        );
-        return hasLoopback ? null : host;
+        const records = await lookup(host, { all: true });
+        return records.length > 0 && records.every(record => isLoopbackAddress(record.address))
+          ? null
+          : host;
       } catch {
         return host;
       }
@@ -116,7 +115,8 @@ export async function ensureLocalTestHosts(options = {}) {
       return { ok: true, changed: false, missing: [] };
     }
 
-    const hostsToAdd = required ? missing : await unresolvedLoopbackHosts(missing);
+    const hostsToAdd =
+      required && !readOnly ? missing : await unresolvedLoopbackHosts(missing, options.lookup);
     if (hostsToAdd.length === 0) {
       console.log(`${prefix} dns ok`);
       return { ok: true, changed: false, missing: [] };

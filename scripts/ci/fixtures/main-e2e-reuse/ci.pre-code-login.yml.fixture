@@ -1,0 +1,216 @@
+name: CI
+on:
+  push:
+    branches: [main, master]
+    paths-ignore: ['docs/**', 'scripts/repo-size-budget.json']
+  pull_request:
+    branches: ['**']
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions: { contents: read }
+env:
+  DATABASE_URL: ${{ secrets.E2E_DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test' }}
+  BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET || 'test-secret-for-ci-only-do-not-use-in-production' }}
+  NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+  BETTER_AUTH_URL: http://127.0.0.1:3000
+  PORT: 3000
+  CI: 'true'
+  TURBO_TOKEN: ${{ github.event_name == 'push' && secrets.TURBO_TOKEN || '' }}
+  TURBO_TEAM: ${{ github.event_name == 'push' && (vars.TURBO_TEAM || secrets.TURBO_TEAM) || '' }}
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name == 'push' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+  INTERDOMESTIK_TURBO_REMOTE_CACHE_READ_ONLY: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+jobs:
+  validation-surface:
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read, pull-requests: read }
+    outputs:
+      should_run: ${{ steps.validation.outputs.should_run }}
+      non_product_only_paths: ${{ steps.validation.outputs.non_product_only_paths }}
+      run_broad: ${{ steps.validation.outputs.run_broad }}
+      certification_reason: ${{ steps.validation.outputs.certification_reason }}
+      ai_eval_should_run: ${{ steps.validation.outputs.ai_eval_should_run }}
+      ai_eval_reason: ${{ steps.validation.outputs.ai_eval_reason }}
+      ai_eval_matched_paths: ${{ steps.validation.outputs.ai_eval_matched_paths }}
+      main_e2e_reuse: ${{ steps.validation.outputs.main_e2e_reuse }}
+      legacy_validation_should_run: ${{ steps.validation.outputs.legacy_validation_should_run }}
+      legacy_validation_reason: ${{ steps.validation.outputs.legacy_validation_reason }}
+      legacy_validation_matched_paths: ${{ steps.validation.outputs.legacy_validation_matched_paths }}
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { fetch-depth: 0 } } # v6.0.1
+      - uses: ./.github/actions/validation-surface
+        id: validation
+  audit-contracts:
+    name: Audit contract lanes
+    needs: [validation-surface]
+    uses: ./.github/workflows/ci-audit-contracts.yml
+    with:
+      checkout-sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof' && github.event.pull_request.head.sha || github.sha }}
+      enabled: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true' }}
+      run-broad: ${{ needs.validation-surface.outputs.run_broad }}
+    secrets:
+      E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      TURBO_TOKEN: ${{ github.event_name == 'push' && secrets.TURBO_TOKEN || '' }}
+      TURBO_TEAM: ${{ github.event_name == 'push' && secrets.TURBO_TEAM || '' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name == 'push' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+  audit:
+    needs: [validation-surface, audit-contracts]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read, pull-requests: read }
+    env:
+      AUDIT_CHECKOUT_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof' && github.event.pull_request.head.sha || github.sha }}
+      AUDIT_CONTRACTS_ENABLED: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || needs.validation-surface.outputs.run_broad == 'true' }}
+      AUDIT_PLAN_DIGEST: ${{ needs.audit-contracts.outputs.digest }}
+      AUDIT_MATRIX_RESULT: ${{ needs.audit-contracts.result }}
+      AUDIT_VALIDATION_RESULT: ${{ needs.validation-surface.result }}
+      RUN_BROAD: ${{ needs.validation-surface.outputs.run_broad }}
+      LEGACY_VALIDATION_SHOULD_RUN: ${{ needs.validation-surface.outputs.legacy_validation_should_run }}
+      CERTIFICATION_REASON: ${{ needs.validation-surface.outputs.certification_reason }}
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_DRAFT: ${{ github.event.pull_request.draft }}
+    steps:
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { ref: "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ida-t115-od17-performance-proof' && github.event.pull_request.head.sha || github.sha }}", persist-credentials: false, fetch-depth: 0 } } # v6.0.1
+      - uses: ./.github/actions/ci-audit-verdict
+  static:
+    needs: [validation-surface]
+    if: needs.validation-surface.outputs.run_broad == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Static Checks
+        run: |
+          pnpm -w lint
+          pnpm -w type-check
+          pnpm -w check:entrypoints:strict
+          pnpm -w i18n:check
+          pnpm -w i18n:purity:check --report=tmp/i18n-purity/ci-static-report.json
+      - name: Upload i18n purity report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: i18n-purity-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/i18n-purity/
+          if-no-files-found: ignore
+          retention-days: 30
+  unit:
+    needs: [validation-surface]
+    if: needs.validation-surface.outputs.run_broad == 'true'
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read, pull-requests: read }
+    env:
+      UPSTASH_REDIS_REST_URL: http://localhost:8080
+      UPSTASH_REDIS_REST_TOKEN: dummy-token
+      TURBO_TOKEN: ''
+      TURBO_TEAM: ''
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ''
+      INTERDOMESTIK_TURBO_REMOTE_CACHE_READ_ONLY: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/setup
+      - name: Measure and resolve coverage reuse
+        id: main_coverage_reuse
+        continue-on-error: true
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+        run: node scripts/ci/main-coverage-reuse.mjs >> "$GITHUB_OUTPUT"
+      - name: Coverage Gate
+        id: coverage
+        if: steps.main_coverage_reuse.outcome != 'success' || steps.main_coverage_reuse.outputs.reuse != 'true'
+        run: pnpm coverage:gate
+      - name: Coverage evidence ${{ steps.main_coverage_reuse.outputs.identity }}
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.coverage.outcome == 'success' && steps.main_coverage_reuse.outcome == 'success' && steps.main_coverage_reuse.outputs.identity != ''
+        env: { EXPECTED_IDENTITY: '${{ steps.main_coverage_reuse.outputs.identity }}' }
+        run: node scripts/ci/main-coverage-reuse.mjs assert-identity
+      - name: Release Gate Unit Tests
+        run: pnpm test:release-gate
+  ai-eval:
+    needs: [validation-surface]
+    if: needs.validation-surface.outputs.run_broad == 'true' && needs.validation-surface.outputs.ai_eval_should_run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Run AI Eval Fixtures
+        run: pnpm ai:eval
+  e2e-gate:
+    needs: [validation-surface]
+    if: needs.validation-surface.outputs.run_broad == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+        env:
+          { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: interdomestik_test }
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d interdomestik_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      release-phase-postgres:
+        image: docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+        ports:
+          - 127.0.0.1:55432:5432
+        options: >-
+          --health-cmd="pg_isready -h 127.0.0.1 -U postgres -d postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      # This job owns the synthetic service; never inherit a remote database secret.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          install-playwright: ${{ github.event_name != 'pull_request' }}
+      - name: Generate ephemeral E2E credentials
+        run: bash scripts/ci/export-e2e-credentials.sh
+      - name: Enforce E2E Best Practices
+        if: github.event_name != 'pull_request'
+        run: pnpm --filter @interdomestik/web run e2e:guards
+      - name: Prepare E2E Database
+        # The last command is CHK-12, journal schema parity, on scratch databases of this job's
+        # service: journal build vs declared schema + registry (DB-27, DB-28), migration 0100
+        # refusals, and the read-only pilot report (R-13).
+        env:
+          REQUIRE_JOURNAL_SCHEMA_PARITY: '1'
+          # The E2E database has applied 0114. The ownership proof needs a fresh role namespace.
+          RELEASE_PHASE_DISPOSABLE_CLUSTER: '1'
+          RELEASE_PHASE_CI_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55432/postgres
+        run: |
+          pnpm db:migrate
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            pnpm seed:e2e
+            pnpm seed:assert-e2e
+          fi
+          pnpm db:journal:parity
+      - name: RLS Integration Test
+        env:
+          REQUIRE_RLS_INTEGRATION: '1'
+          REQUIRE_RLS_COVERAGE: '1'
+        run: pnpm db:rls:test
+      - name: E2E Gate Suite
+        if: github.event_name != 'pull_request' && needs.validation-surface.outputs.main_e2e_reuse != '1'
+        env:
+          IDENTITY_PUBLIC_SIGN_UP: open
+          DEFAULT_PUBLIC_TENANT_ID: tenant_ks
+          E2E_DATABASE_URL: ${{ env.DATABASE_URL }}
+          E2E_DATABASE_URL_RLS: ${{ env.DATABASE_URL }}
+        run: pnpm e2e:gate
