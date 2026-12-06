@@ -122,7 +122,6 @@ export async function AgentDashboardV2Page({
             </div>
             <p className="text-sm text-muted-foreground">{t('dashboardV2.paidThisMonth')}</p>
           </CardContent>
-          <div className="absolute bottom-0 left-0 w-full h-1 bg-white/5 overflow-hidden"></div>
         </Card>
 
         <Card className="min-w-0 bg-muted/30">
