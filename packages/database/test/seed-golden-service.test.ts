@@ -12,6 +12,13 @@ function dockerFixture() {
   const calls: string[][] = [];
   let created = false;
   let failRun = false;
+  let delayDiscovery = 0;
+  let failRemove = false;
+  let failRemoveBeforeEffect = false;
+  let daemonUnavailable = false;
+  let marker = '';
+  let password = '';
+  const recoveries: unknown[] = [];
   let cancel: 'run' | 'exec' | 'rm' | undefined;
   const id = 'a'.repeat(64);
   const image = `sha256:${'b'.repeat(64)}`;
@@ -27,6 +34,8 @@ function dockerFixture() {
       assert.ok(args.includes('POSTGRES_PASSWORD'));
       assert.ok(args.includes('1g'));
       created = true;
+      marker = args.at(-1)!.split('=')[1];
+      password = env!.POSTGRES_PASSWORD!;
       metadata = {
         id,
         name: `/${args[args.indexOf('--name') + 1]}`,
@@ -40,6 +49,7 @@ function dockerFixture() {
       if (failRun) throw new Error('simulated Docker timeout after side effect');
       return id;
     }
+    if (daemonUnavailable) throw new Error('simulated unavailable daemon');
     if (args[0] === 'inspect') return JSON.stringify(metadata);
     if (args[0] === 'exec') {
       if (cancel === 'exec') process.emit('SIGINT', 'SIGINT');
@@ -47,17 +57,40 @@ function dockerFixture() {
     }
     if (args[0] === 'rm') {
       if (cancel === 'rm') process.emit('SIGTERM', 'SIGTERM');
+      if (failRemoveBeforeEffect) {
+        failRemoveBeforeEffect = false;
+        throw new Error('simulated removal timeout before effect');
+      }
       created = false;
+      if (failRemove) throw new Error('simulated lost removal response');
       return '';
     }
-    if (args[0] === 'ps') return created ? id : '';
+    if (args[0] === 'ps') {
+      if (delayDiscovery > 0) {
+        delayDiscovery--;
+        return '';
+      }
+      return created ? id : '';
+    }
     assert.fail(`Unexpected Docker operation ${args[0]}`);
   };
   return {
     invoke,
-    failAfterCreate() {
+    failAfterCreate(hiddenScans = 0) {
       failRun = true;
+      delayDiscovery = hiddenScans;
     },
+    loseRemovalResponse(beforeEffect = false) {
+      failRemove = !beforeEffect;
+      failRemoveBeforeEffect = beforeEffect;
+    },
+    loseDaemon() {
+      daemonUnavailable = true;
+    },
+    reportRecovery: (handle: unknown) => recoveries.push(handle),
+    recoveries,
+    secrets: () => ({ marker, password }),
+    exists: () => created,
     cancelBeforeChild(phase: 'run' | 'exec' | 'rm') {
       cancel = phase;
     },
@@ -201,4 +234,83 @@ test('cancellation during disposal finishes cleanup and cannot return success', 
   );
   assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 1);
   assert.equal(fixture.calls.at(-1)?.[0], 'ps');
+});
+
+test('uncertain creation is reconciled after an initially empty discovery instead of leaking it', async () => {
+  const fixture = dockerFixture();
+  fixture.failAfterCreate(1);
+  await assert.rejects(
+    withOwnedGoldenService(async () => assert.fail('no child'), fixture),
+    /simulated Docker timeout/
+  );
+  assert.equal(fixture.exists(), false);
+  assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 1);
+  assert.ok(fixture.calls.filter(call => call[0] === 'ps').length >= 6);
+  assert.deepEqual(fixture.recoveries, []);
+});
+
+test('an ambiguous removal response still verifies stable absence before completing cleanup', async () => {
+  const fixture = dockerFixture();
+  fixture.loseRemovalResponse();
+  assert.equal(await withOwnedGoldenService(async () => 42, fixture), 42);
+  assert.equal(fixture.exists(), false);
+  const removal = fixture.calls.findIndex(call => call[0] === 'rm');
+  assert.ok(removal > 0);
+  assert.ok(fixture.calls.slice(removal + 1).filter(call => call[0] === 'ps').length >= 2);
+  assert.deepEqual(fixture.recoveries, []);
+});
+
+test('an unavailable daemon fails closed and reports only an exact non-secret recovery handle', async () => {
+  const fixture = dockerFixture();
+  await assert.rejects(
+    withOwnedGoldenService(async () => fixture.loseDaemon(), fixture),
+    /GOLDEN_DOCKER_RECOVERY_REQUIRED/
+  );
+  assert.equal(fixture.exists(), true);
+  assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 0);
+  assert.equal(fixture.recoveries.length, 1);
+  const handle = fixture.recoveries[0] as Record<string, string>;
+  assert.deepEqual(Object.keys(handle).sort(), ['id', 'imageId', 'label', 'name', 'reference']);
+  assert.equal(handle.id, 'a'.repeat(64));
+  assert.equal(handle.imageId, `sha256:${'b'.repeat(64)}`);
+  assert.match(handle.name, /^interdomestik-golden-[a-f0-9]{48}$/);
+  assert.match(handle.label, /^org\.interdomestik\.golden-proof=[a-f0-9]{48}$/);
+  assert.match(handle.reference, /^docker\.io\/library\/postgres:17\.12@sha256:[a-f0-9]{64}$/);
+  const serialized = JSON.stringify(handle);
+  assert.equal(serialized.includes(fixture.secrets().marker), false);
+  assert.equal(serialized.includes(fixture.secrets().password), false);
+  assert.equal(serialized.includes('postgresql://'), false);
+  assert.ok(fixture.calls.filter(call => call[0] === 'ps').length >= 6);
+});
+
+test('an ambiguous removal with a surviving owned object retries only after a fresh ownership readback', async () => {
+  const fixture = dockerFixture();
+  fixture.loseRemovalResponse(true);
+  await withOwnedGoldenService(async () => {}, fixture);
+  assert.equal(fixture.exists(), false);
+  const removals = fixture.calls.flatMap((call, index) => (call[0] === 'rm' ? [index] : []));
+  assert.equal(removals.length, 2);
+  for (const index of removals) {
+    assert.equal(fixture.calls[index - 1][0], 'inspect');
+    assert.equal(fixture.calls[index].at(-1), 'a'.repeat(64));
+  }
+});
+
+test('an unrelated identity, name or image is never removed during reconciliation', async t => {
+  for (const patch of [
+    { id: 'c'.repeat(64) },
+    { name: '/unrelated-service' },
+    { image: `sha256:${'c'.repeat(64)}` },
+    { reference: 'unrelated:latest' },
+  ]) {
+    await t.test(Object.keys(patch)[0], async () => {
+      const fixture = dockerFixture();
+      await assert.rejects(
+        withOwnedGoldenService(async () => fixture.change(patch), fixture),
+        /ownership readback changed/
+      );
+      assert.equal(fixture.exists(), true);
+      assert.equal(fixture.calls.filter(call => call[0] === 'rm').length, 0);
+    });
+  }
 });

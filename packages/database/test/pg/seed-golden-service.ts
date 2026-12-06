@@ -4,6 +4,11 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { withDisposableCleanup } from '../../src/disposable-client';
+import {
+  GoldenOwnershipError,
+  reconcileGoldenContainer,
+  type GoldenRecoveryHandle,
+} from './seed-golden-service-recovery';
 
 const image =
   'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7';
@@ -51,15 +56,21 @@ function endpoint(ports: Record<string, { HostIp: string; HostPort: string }[]>)
 
 export async function withOwnedGoldenService<T>(
   work: (service: GoldenService) => Promise<T>,
-  control: { invoke: Invoke; delay(): Promise<unknown> } = { invoke, delay: () => setTimeout(1000) }
+  control: {
+    invoke: Invoke;
+    delay(): Promise<unknown>;
+    reportRecovery?(handle: GoldenRecoveryHandle): void;
+  } = { invoke, delay: () => setTimeout(1000) }
 ) {
   for (const key of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG']) {
     assert.ok(!process.env[key], `golden fixture refuses a Docker override: ${key}`);
   }
   const token = randomBytes(24).toString('hex');
+  const marker = randomBytes(24).toString('hex');
   const password = randomBytes(24).toString('hex');
-  assert.ok(token !== password);
-  const name = `interdomestik-golden-${token}`;
+  const nameToken = randomBytes(24).toString('hex');
+  assert.equal(new Set([token, marker, password, nameToken]).size, 4);
+  const name = `interdomestik-golden-${nameToken}`;
   let cancelled = false;
   let attempted = false;
   let id: string | undefined;
@@ -92,14 +103,15 @@ export async function withOwnedGoldenService<T>(
     ]);
   const metadata = async (container: string) => {
     const result = JSON.parse(await raw(['inspect', '--format', inspectFormat, container]));
-    assert.ok(
-      result.id === container &&
-        result.name === `/${name}` &&
-        result.image === imageId &&
-        result.reference === image &&
-        result.labels?.[labelKey] === token,
-      'golden container ownership readback changed'
-    );
+    if (
+      result.id !== container ||
+      result.name !== `/${name}` ||
+      result.image !== imageId ||
+      result.reference !== image ||
+      result.labels?.[labelKey] !== token
+    ) {
+      throw new GoldenOwnershipError('golden container ownership readback changed');
+    }
     return result;
   };
   const verify = async () => {
@@ -155,7 +167,7 @@ export async function withOwnedGoldenService<T>(
             'POSTGRES_DB=postgres',
             image,
             '-c',
-            `interdomestik.golden_fixture_marker=${token}`,
+            `interdomestik.golden_fixture_marker=${marker}`,
           ],
           { ...process.env, POSTGRES_PASSWORD: password }
         );
@@ -185,7 +197,7 @@ export async function withOwnedGoldenService<T>(
         }
         assert.ok(ready, 'owned golden service became ready');
         const databaseUrl = `postgresql://postgres:${password}@${await verify()}/postgres`;
-        const service = Object.freeze({ databaseUrl, marker: token });
+        const service = Object.freeze({ databaseUrl, marker });
         state = { active: true, databaseUrl, verify, check };
         owned.set(service, state);
         check();
@@ -194,38 +206,14 @@ export async function withOwnedGoldenService<T>(
       async () => {
         if (state) state.active = false;
         if (!attempted) return;
-        const found = (await discover()).split('\n').filter(Boolean);
-        assert.ok(
-          found.length <= 1,
-          'at most one container matches this owned random name and label'
-        );
-        if (id && found.length)
-          assert.equal(found[0], id, 'recovery keeps the recorded container identity');
-        if (id && found.length === 0) {
-          const remaining = await raw([
-            'ps',
-            '--all',
-            '--no-trunc',
-            '--filter',
-            `id=${id}`,
-            '--format',
-            '{{.ID}}',
-          ]);
-          if (remaining) {
-            assert.equal(remaining, id, 'recovery found only the recorded ID');
-            found.push(id);
-          }
-        }
-        assert.ok(
-          id || found.length === 1,
-          'GOLDEN_DOCKER_OUTCOME_UNCERTAIN: no creation response or owned object'
-        );
-        for (const container of found) {
-          assert.match(container, /^[a-f0-9]{64}$/u);
-          await metadata(container);
-          await raw(['rm', '--force', '--volumes', container]);
-        }
-        assert.equal(await discover(), '', 'owned golden container disposal verified');
+        await reconcileGoldenContainer({
+          invoke: raw,
+          delay: control.delay,
+          discover,
+          verify: metadata,
+          handle: { name, label: `${labelKey}=${token}`, reference: image, imageId: imageId!, id },
+          reportRecovery: control.reportRecovery,
+        });
       },
       'Golden proof and owned service disposal both failed'
     );
