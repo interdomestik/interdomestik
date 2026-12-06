@@ -121,7 +121,10 @@ type Fixture = {
 export async function insertRecord(tx: Tx, table: Table, row: Row): Promise<void> {
   if (table === 'sponsor_contract_years') {
     // Use the same JSON value on newly migrated and cloned databases without driver inference.
-    await tx`insert into sponsor_contract_years ${tx({ ...row, benefits: tx`'{}'::jsonb` })}`;
+    const fields = Object.entries(row).filter(([column]) => column !== 'benefits');
+    const columns = [...fields.map(([column]) => column), 'benefits'];
+    const parameters = [...fields.map(([, value]) => tx`${value},`), tx`'{}'::jsonb`];
+    await tx`insert into sponsor_contract_years (${tx(columns)}) values (${parameters})`;
     return;
   }
   await insert(tx, table, row);
