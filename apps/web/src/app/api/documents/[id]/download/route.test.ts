@@ -136,6 +136,16 @@ describe('GET /api/documents/[id]/download', () => {
     });
   });
 
+  it('returns the rate-limit response before looking up or downloading an inline document', async () => {
+    const refusal = new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
+    hoisted.enforceRateLimit.mockResolvedValueOnce(refusal);
+
+    await expect(download('doc-1', '?disposition=inline')).resolves.toBe(refusal);
+    expect(hoisted.getSession).not.toHaveBeenCalled();
+    expect(hoisted.dbSelect).not.toHaveBeenCalled();
+    expect(hoisted.storageDownload).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['no session', null],
     ['a session without a user', { session: { id: 'session-1' }, user: null }],
