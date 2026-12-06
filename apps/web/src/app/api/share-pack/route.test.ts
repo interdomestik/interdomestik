@@ -2,7 +2,7 @@ import { refuseAcceptance } from '@/test/member-acceptance.test-support';
 import { sameOriginWriteHeaders, testWriteRefusals } from '@/test/session-write.test-support';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { POST } from './route';
+import { GET, POST } from './route';
 
 const hoisted = vi.hoisted(() => ({
   createSharePack: vi.fn(),
@@ -66,6 +66,25 @@ async function expectJson(response: Response, status: number, body: Record<strin
   expect(response.status).toBe(status);
   await expect(response.json()).resolves.toEqual(body);
 }
+
+describe('GET /api/share-pack', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('returns a private generic refusal without recording access to an unavailable pack', async () => {
+    hoisted.getSharePack.mockResolvedValueOnce(null);
+
+    const response = await GET(
+      new Request('http://localhost:3000/api/share-pack?token=test-token')
+    );
+
+    await expectJson(response, 404, { error: 'Pack not found, expired, or revoked' });
+    expect(response.headers.get('cache-control')).toBe('private, no-store, max-age=0');
+    expect(hoisted.getSharePack).toHaveBeenCalledExactlyOnceWith({ token: 'test-token' });
+    expect(hoisted.logAuditEvent).not.toHaveBeenCalled();
+  });
+});
 
 describe('POST /api/share-pack', () => {
   beforeEach(() => {
