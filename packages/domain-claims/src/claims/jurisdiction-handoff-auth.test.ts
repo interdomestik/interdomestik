@@ -24,6 +24,14 @@ describe('canInitiateHandoff', () => {
     }
   );
 
+  it.each(['member', 'agent', 'auditor', 'partner', 'tenant_admin ', 'unknown'])(
+    'does not let %s initiate a submitted handoff even with matching case scope',
+    role => {
+      const actor = { branchId: 'branch-a', id: 'staff-1', role };
+      expect(canInitiateHandoff(actor, baseClaim)).toBe(false);
+    }
+  );
+
   it('keeps branch managers branch-scoped', () => {
     expect(
       canInitiateHandoff(
