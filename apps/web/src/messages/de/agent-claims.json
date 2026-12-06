@@ -286,7 +286,9 @@
           "handling": "Bearbeitungsaktionen",
           "requests": "Informationsanfragen",
           "context": "Kontext des Falls",
-          "history": "Statusverlauf"
+          "history": "Statusverlauf",
+          "internal_note_guidance": "Wählen Sie im Gespräch „Interne Notiz“, um eine Notiz mit dem Büroteam zu teilen.",
+          "reassignment_guidance": "Speichern Sie die interne Notiz und weisen Sie dann den Fall zu. Jede Aktion hat eine eigene Rückmeldung."
         }
       },
       "staff_actions": {

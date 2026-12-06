@@ -1,0 +1,63 @@
+.workspace {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace > header {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--primary-soft));
+  color: hsl(var(--foreground));
+}
+
+.workspace > header h1 {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 600;
+}
+
+.workspace > header nav a {
+  border-radius: 999px;
+  background: hsl(var(--surface));
+}
+
+.workspace > header a:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+.columns {
+  display: grid;
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.record,
+.context {
+  min-inline-size: 0;
+}
+
+.record > * + *,
+.context > * + * {
+  margin-block-start: 1.5rem;
+}
+
+.record > section,
+.context > section > section,
+.context > section:last-child {
+  border-radius: 1rem;
+}
+
+.context > section > section {
+  background: hsl(var(--surface));
+}
+
+.context dl {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 69rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.47fr);
+  }
+}

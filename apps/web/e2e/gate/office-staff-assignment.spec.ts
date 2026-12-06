@@ -89,6 +89,7 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     await gotoApp(page, routes.staffClaimDetail(claim.id, info), info, {
       marker: 'staff-claim-detail-ready',
     });
+    await expect(page.getByTestId('staff-claim-reassignment-guidance')).toBeVisible();
     const select = page.getByTestId('staff-assignment-select').filter({ visible: true });
     const assign = page.getByTestId('staff-assign-claim-button').filter({ visible: true });
     await expect(async () => {
