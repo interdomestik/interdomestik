@@ -14,7 +14,13 @@ export const LOCAL_TEST_HOSTS = [
 ];
 
 function isLoopbackAddress(address) {
-  return ['127.0.0.1', '::1'].includes(address);
+  const normalized = address.toLowerCase();
+  const mappedIpv4Prefix = '::ffff:';
+  const ipv4Loopback = '127.0.0.1';
+  if (normalized.startsWith(mappedIpv4Prefix)) {
+    return normalized.slice(mappedIpv4Prefix.length) === ipv4Loopback;
+  }
+  return normalized === ipv4Loopback || normalized === '::1';
 }
 
 function activeHostRecords(hostsFileText, hosts = LOCAL_TEST_HOSTS) {

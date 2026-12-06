@@ -3,6 +3,7 @@
     "users_page": {
       "title": "Menaxhimi i Përdoruesve",
       "description": "Menaxho përdoruesit e platformës dhe rolet.",
+      "pending_classification_in_results": "Llogari në pritje të klasifikimit të subjektit në këto rezultate: {count}",
       "add_agent": "Shto Agjent",
       "add_agent_title": "Shto Agjent të Ri",
       "add_agent_description": "Përzgjidhni një anëtar të stafit për ta promovuar në agjent.",

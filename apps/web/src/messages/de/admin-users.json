@@ -3,6 +3,7 @@
     "users_page": {
       "title": "Benutzerverwaltung",
       "description": "Plattformbenutzer und Rollenzuweisungen verwalten.",
+      "pending_classification_in_results": "Konten mit ausstehender Mandantenzuordnung in diesen Ergebnissen: {count}",
       "add_agent": "Agent hinzufügen",
       "add_agent_title": "Neuen Agenten hinzufügen",
       "add_agent_description": "Wählen Sie eine Person aus dem Team, die zum Agenten befördert werden soll.",

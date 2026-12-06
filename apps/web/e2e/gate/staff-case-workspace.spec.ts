@@ -75,6 +75,7 @@ test.describe('Staff case workspace', () => {
     await expect(visible(page, 'staff-claim-detail-actions')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-requests')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-detail-messaging')).toHaveCount(1);
+    await expect(visible(page, 'staff-claim-internal-note-guidance')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-context')).toHaveCount(1);
     for (const section of WORKSPACE_REGIONS) {
       await expect(navLink(page, section)).toHaveCount(1);
@@ -177,6 +178,8 @@ test.describe('Staff case workspace', () => {
     await expect(navLink(page, 'staff-claim-messages')).toHaveCount(0);
     await expect(page.getByTestId('staff-claim-detail-actions')).toHaveCount(0);
     await expect(page.getByTestId('staff-claim-detail-messaging')).toHaveCount(0);
+    await expect(page.getByTestId('staff-claim-internal-note-guidance')).toHaveCount(0);
+    await expect(page.getByTestId('staff-claim-reassignment-guidance')).toHaveCount(0);
     await expect(page.getByTestId('staff-information-request-form')).toHaveCount(0);
 
     for (const section of MANAGER_REGIONS) {

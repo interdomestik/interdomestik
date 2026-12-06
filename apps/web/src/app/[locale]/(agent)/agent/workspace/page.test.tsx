@@ -30,7 +30,7 @@ vi.mock('next-intl/server', () => ({
 }));
 
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => children,
+  Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
 }));
 
 import AgentWorkspacePage from './page';
@@ -45,5 +45,11 @@ describe('Agent workspace localization', () => {
     expect(screen.getByText('Kalo në Lite')).toBeInTheDocument();
     expect(screen.getByText('Lead-et (Pro)')).toBeInTheDocument();
     expect(screen.getByText('Hap Lead-et')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hap Radhën' })).toHaveAttribute(
+      'href',
+      '/agent/workspace/claims'
+    );
+    expect(screen.getByTestId('agent-switch-lite')).toHaveAttribute('href', '/agent/members');
+    expect(screen.getByRole('button', { name: 'Së shpejti' })).toBeDisabled();
   });
 });

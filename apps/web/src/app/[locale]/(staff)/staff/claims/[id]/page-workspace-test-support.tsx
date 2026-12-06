@@ -177,7 +177,12 @@ vi.mock('@/components/staff/claim-action-panel', () => ({
 }));
 
 vi.mock('@/components/messaging/messaging-panel', () => ({
-  MessagingPanel: () => <div data-testid="staff-claim-messaging-panel" />,
+  MessagingPanel: ({ allowInternal }: Readonly<{ allowInternal?: boolean }>) => (
+    <div
+      data-testid="staff-claim-messaging-panel"
+      data-allow-internal={String(Boolean(allowInternal))}
+    />
+  ),
 }));
 
 import StaffClaimDetailsPage from './page';
