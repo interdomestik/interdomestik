@@ -24,20 +24,22 @@ function succeeded(value) {
   return value?.status === 'completed' && value.conclusion === 'success';
 }
 
+const positiveInt = value => Number.isSafeInteger(value) && value > 0;
+
 export function needsFullForPaths(paths) {
   return paths.some(file => {
     const name = file.split('/').at(-1);
     return (
       !name ||
       /^(?:\.github|scripts|tools)\//u.test(file) ||
-      /^packages\/[^/]+\/test\//u.test(file) ||
+      /(?:^|\/)(?:test|tests|test-support|__tests__|e2e)\//u.test(file) ||
       /(?:config|runner)/iu.test(name) ||
-      /(?:^|[.-])(?:fixture|test-support|test-helpers?)[.-]/iu.test(name) ||
+      /(?:^|[.-])(?:fixture|test|spec|test-support|test-helpers?)[.-]/iu.test(name) ||
       /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|Dockerfile)(?:$|[._-])/iu.test(
         name
       ) ||
       /^(?:\.env|\.prettier|\.eslintrc|\.gitmodules)|(?:playwright|vitest)\./iu.test(name) ||
-      /(?:^|\/)(?:test|__tests__|e2e)\/[^/]*(?:setup|bootstrap|global-teardown)[^/]*$/iu.test(file)
+      /(?:^|\/)(?:playwright|vitest)\//iu.test(file)
     );
   });
 }
@@ -45,9 +47,7 @@ export function needsFullForPaths(paths) {
 export function assertCurrentMerge(pull, merge, head, expected) {
   const { pr, headSha, baseSha, mergeSha, treeSha } = expected;
   requireProof(
-    Number.isSafeInteger(pr) &&
-      pr > 0 &&
-      [headSha, baseSha, mergeSha, treeSha].every(sha => SHA.test(sha)),
+    positiveInt(pr) && [headSha, baseSha, mergeSha, treeSha].every(sha => SHA.test(sha)),
     'invalid expected PR tuple'
   );
   requireProof(
@@ -86,16 +86,14 @@ export function selectRun(runs, workflowId, expected) {
     'no unique latest CI run for exact head'
   );
   requireProof(
-    Number.isSafeInteger(run.id) &&
-      run.id > 0 &&
-      Number.isSafeInteger(run.check_suite_id) &&
+    positiveInt(run.id) &&
+      positiveInt(run.check_suite_id) &&
       run.workflow_id === workflowId &&
       run.path === M4_HOSTED_WORKFLOW &&
       run.repository?.full_name === M4_HOSTED_REPOSITORY &&
       run.head_repository?.full_name === M4_HOSTED_REPOSITORY &&
       succeeded(run) &&
-      Number.isSafeInteger(run.run_attempt) &&
-      run.run_attempt >= 1 &&
+      positiveInt(run.run_attempt) &&
       Array.isArray(run.pull_requests) &&
       run.pull_requests.length === 1,
     'wrong CI workflow, repository, attempt or associated PR'
@@ -122,7 +120,7 @@ export function selectJobSteps(jobName, jobs, run) {
       job.run_id === run.id &&
       job.run_attempt === run.run_attempt &&
       job.head_sha === run.head_sha &&
-      Number.isSafeInteger(job.id) &&
+      positiveInt(job.id) &&
       Array.isArray(job.steps),
     `${jobName}: expected job did not run successfully in this attempt`
   );
@@ -133,7 +131,7 @@ export function selectJobSteps(jobName, jobs, run) {
       `${jobName}: missing or ambiguous ${name}`
     );
     requireProof(
-      succeeded(step) && Number.isSafeInteger(step.number),
+      succeeded(step) && positiveInt(step.number),
       `${jobName}: ${name} did not run successfully`
     );
     return { name, number: step.number };
@@ -182,8 +180,7 @@ export function requireDeliverySnapshot(check, workflowId, run, jobs, tuple) {
       run.repository?.full_name === M4_HOSTED_REPOSITORY &&
       run.head_repository?.full_name === M4_HOSTED_REPOSITORY &&
       succeeded(run) &&
-      Number.isSafeInteger(run.run_attempt) &&
-      run.run_attempt >= 1,
+      positiveInt(run.run_attempt),
     'wrong delivery workflow, repository or run'
   );
   const job = exactlyOne(
@@ -209,6 +206,7 @@ export function requireDeliverySnapshot(check, workflowId, run, jobs, tuple) {
   const prefix = `feedback-snapshot:v1:${tuple.pr}:${tuple.baseSha}:${tuple.headSha}:${tuple.mergeSha}:`;
   requireProof(
     succeeded(step) &&
+      positiveInt(step.number) &&
       step.name.startsWith(prefix) &&
       /^[a-f0-9]{64}$/u.test(step.name.slice(prefix.length)),
     'delivery snapshot does not prove the exact PR, base, head and tested merge'

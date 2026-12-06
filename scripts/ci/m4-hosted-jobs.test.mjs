@@ -185,6 +185,13 @@ test('delivery snapshot must come from the exact current delivery job for this P
     () => requireDeliverySnapshot(check, run.workflow_id, { ...run, run_attempt: 2 }, [job], tuple),
     /expected attempt/u
   );
+  for (const invalid of [undefined, 0, -1, 1.5, '4']) {
+    job.steps[0].number = invalid;
+    assert.throws(
+      () => requireDeliverySnapshot(check, run.workflow_id, run, [job], tuple),
+      /snapshot does not prove/u
+    );
+  }
 });
 
 test('requires full evidence for either side of a protected rename and for nested runner configuration', () => {
@@ -201,6 +208,11 @@ test('requires full evidence for either side of a protected rename and for neste
     'packages/database/test/pg16/scratch-database.ts',
     'packages/database/test/rls-test-connection.ts',
     'packages/domain/src/lookups/__tests__/support.fixture.ts',
+    'apps/web/src/test/console-error-filter.ts',
+    'apps/web/src/test/coverage-matrix-test-utils.ts',
+    'apps/web/e2e/utils/navigation.ts',
+    'packages/domain/src/lookups/test-support/deep/fixtures.ts',
+    'apps/web/src/features/example/behavior.test.ts',
   ]) {
     assert.equal(needsFullForPaths([affected, 'apps/web/src/admin/page.tsx']), true, affected);
   }
