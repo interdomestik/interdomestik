@@ -74,3 +74,10 @@ it('reads acceptance once before opening transactions for a legacy claim notific
     },
   ]);
 });
+
+it('refuses a member missing acceptance before any notification or claim transaction', async () => {
+  await expect(getNotifications()).rejects.toThrow('acceptance_required');
+
+  expect(acceptanceMocks.readAcceptance).toHaveBeenCalledTimes(1);
+  expect(withTenantAuthority).not.toHaveBeenCalled();
+});
