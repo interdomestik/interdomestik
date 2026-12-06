@@ -169,8 +169,7 @@ describe('updateNotificationPreferencesCore', () => {
     }
     expect(withTenantContext).not.toHaveBeenCalled();
     expect(db.select).not.toHaveBeenCalled();
-    expect(db.insert).not.toHaveBeenCalled();
-    expect(db.update).not.toHaveBeenCalled();
+    expect([vi.mocked(db.insert).mock.calls, vi.mocked(db.update).mock.calls]).toEqual([[], []]);
   });
 
   it('rejects missing required keys', async () => {
@@ -191,8 +190,7 @@ describe('updateNotificationPreferencesCore', () => {
     }
     expect(withTenantContext).not.toHaveBeenCalled();
     expect(db.select).not.toHaveBeenCalled();
-    expect(db.insert).not.toHaveBeenCalled();
-    expect(db.update).not.toHaveBeenCalled();
+    expect([vi.mocked(db.insert).mock.calls, vi.mocked(db.update).mock.calls]).toEqual([[], []]);
   });
 
   it('rejects wrong type for preference values', async () => {
