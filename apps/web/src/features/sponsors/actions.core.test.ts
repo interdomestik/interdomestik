@@ -132,6 +132,18 @@ describe('sponsor actions', () => {
       });
     writes().forEach(mock => expect(mock).not.toHaveBeenCalled());
   });
+  it('refuses a roster upload outside the selected sponsor term before reading the switch', async () => {
+    const form = actionForm({ termId: 'different-term' });
+
+    await expect(runSponsorAction(context, 'uploadRoster', form)).resolves.toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+
+    expect(mocks.list).toHaveBeenCalledWith(context.authority, context.actor);
+    expect(mocks.gate).not.toHaveBeenCalled();
+    expect(mocks.uploadRoster).not.toHaveBeenCalled();
+  });
   it.each(operations.filter(operation => operation !== 'uploadRoster'))(
     'delegates %s with the authenticated authority',
     async operation => {
