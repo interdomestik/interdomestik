@@ -1,17 +1,19 @@
-import type { MigrationExecutionSql } from './migration-execution-contracts';
-
 type Options = Readonly<{ username?: string; database?: string }>;
 // prettier-ignore
 export type AdminConnectionProbe = Record<'identity_ok' | 'owner_ok' | 'role_ok' | 'state_ok' | 'tls', boolean> & { pid: number; server_version_num: number };
+type ProbeQuery = (
+  query: TemplateStringsArray,
+  ...params: (string | boolean)[]
+) => Promise<AdminConnectionProbe[]>;
 type ExpectedRole = Readonly<{ expectedRolsuper: boolean; expectedRolbypassrls: boolean }>;
 const APPLICATION = 'interdomestik_admin_config_v1';
 
 export async function probeAdminConnection(
-  sql: MigrationExecutionSql,
+  sql: ProbeQuery,
   options: Options,
   authority: ExpectedRole
 ) {
-  const rows = await sql<AdminConnectionProbe[]>`
+  const rows = await sql`
     SELECT pg_backend_pid()::int AS pid,
       session_user = current_user AND current_user = ${String(options.username)}
         AND current_database() = ${String(options.database)}
