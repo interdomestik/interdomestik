@@ -2,6 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { withPreflightedAdminConnection } from '../../../packages/database/src/admin-connection-preflight.ts';
 import { assertDisposableUrl } from '../../../packages/database/src/disposable-client.ts';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../../../packages/database/src/release-postgres-version.ts';
 import {
   readReleaseJournal,
   runReleaseMigrations,
@@ -116,8 +117,10 @@ async function runWithAdminConnection(env, config, journal, request, scratch) {
       operationStarted = true;
       try {
         if (scratch) {
-          const [{ server_version_num }] = await sql`SHOW server_version_num`;
-          if (!/^16\d{4}$/u.test(server_version_num))
+          const [{ version }] = await sql`
+            SELECT pg_catalog.current_setting('server_version_num')::int AS version
+          `;
+          if (version !== RELEASE_PROOF_POSTGRES_VERSION)
             throw new Error('ADMIN_DB_PREFLIGHT_VERSION_REJECTED');
         }
         result = await runReleaseMigrations(

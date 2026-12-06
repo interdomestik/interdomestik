@@ -33,30 +33,26 @@ test(
     const missing = scratchServerMissing('REQUIRE_STAGING_PG17_FRESH_RELEASE');
     if (missing) return t.skip(missing);
 
-    await t.test(
-      'the existing protected PG15/16 wrapper still refuses PG17 before callback',
-      async () => {
-        await withFreshPg17(async (client, url) => {
-          let calls = 0;
-          const before = await state(client);
-          const result = await withPreflightedAdminConnection(
-            environment(url),
-            Date.now(),
-            new AbortController().signal,
-            authority(url),
-            async () => {
-              calls += 1;
-            }
-          );
-          assert.deepEqual(result, {
-            ok: false,
-            error: { code: 'ADMIN_DB_PREFLIGHT_VERSION_REJECTED' },
-          });
-          assert.equal(calls, 0);
-          assert.deepEqual(await state(client), before);
-        });
-      }
-    );
+    await t.test('the ordinary release wrapper admits PG17 on a reserved session', async () => {
+      await withFreshPg17(async (client, url) => {
+        let calls = 0;
+        const before = await state(client);
+        const result = await withPreflightedAdminConnection(
+          environment(url),
+          Date.now(),
+          new AbortController().signal,
+          authority(url),
+          async () => {
+            calls += 1;
+          }
+        );
+        assert.equal(result.ok, true);
+        assert.equal(result.summary.server_major, 17);
+        assert.equal(result.summary.session_reserved, true);
+        assert.equal(calls, 1);
+        assert.deepEqual(await state(client), before);
+      });
+    });
 
     await t.test('full 0 to 121 postflight and second call are stable', async () => {
       await withFreshPg17(async (client, url) => {

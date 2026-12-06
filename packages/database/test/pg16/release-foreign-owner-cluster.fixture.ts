@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { withDisposableCleanup, withDisposableClient } from '../../src/disposable-client';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import { runSequentially } from '../in-order';
 import { quoteIdentifier } from '../rls-test-connection';
 import { dedicated, presentRoles, runtime } from './release-foreign-owner.fixture';
@@ -11,11 +12,11 @@ import type { ScratchClient } from './scratch-database';
 export async function withForeignOwnerCluster(work: () => Promise<void>) {
   assert.ok(
     process.env.RELEASE_PHASE_DISPOSABLE_CLUSTER === '1',
-    'The 0114 ownership suite creates cluster roles. Set RELEASE_PHASE_DISPOSABLE_CLUSTER=1 only for an exclusively assigned disposable PostgreSQL 16 server.'
+    'The 0114 ownership suite creates cluster roles. Set RELEASE_PHASE_DISPOSABLE_CLUSTER=1 only for an exclusively assigned disposable PostgreSQL 17.12 server.'
   );
   const originalUrl = process.env.DATABASE_URL;
   const url = releasePhaseDatabaseUrl();
-  assert.ok(url, 'DATABASE_URL must name the disposable PostgreSQL 16 superuser endpoint');
+  assert.ok(url, 'DATABASE_URL must name the disposable PostgreSQL 17.12 superuser endpoint');
 
   await withDisposableClient(url, { applicationName: 'foreign_owner_cluster' }, async admin => {
     const { hostname, port, search, hash } = new URL(url);
@@ -23,7 +24,11 @@ export async function withForeignOwnerCluster(work: () => Promise<void>) {
       throw new Error('The 0114 ownership suite requires an explicit loopback PostgreSQL endpoint');
 
     const [{ server_version_num: version }] = await admin`SHOW server_version_num`;
-    assert.match(version, /^16\d{4}$/u, 'The 0114 ownership suite requires PostgreSQL 16');
+    assert.equal(
+      version,
+      String(RELEASE_PROOF_POSTGRES_VERSION),
+      'The 0114 ownership suite requires PostgreSQL 17.12'
+    );
     const [role] =
       await admin`SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = session_user`;
     assert.equal(role.rolsuper, true, 'The 0114 ownership suite requires a superuser login');

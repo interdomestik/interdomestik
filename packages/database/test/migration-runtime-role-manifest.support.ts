@@ -1,4 +1,8 @@
 import postgres from 'postgres';
+import {
+  RELEASE_POSTGRES_MAJOR,
+  RELEASE_PROOF_POSTGRES_VERSION,
+} from '../src/release-postgres-version';
 
 // prettier-ignore
 type SafeRole = Readonly<Record<'login' | 'superuser' | 'bypassrls' | 'replication' | 'createdb' | 'createrole', boolean>>;
@@ -7,9 +11,9 @@ type ObjectClass = 'database' | 'schema' | 'relation' | 'sequence' | 'function' 
 type Privilege = 'public_database_connect'|'public_database_create'|'public_database_temp'|'runtime_database_connect'|'runtime_database_create'|'runtime_database_temp'|'public_schema_usage'|'runtime_schema_usage'|'public_relation_select'|'runtime_relation_select'|'runtime_relation_dml'|'public_sequence_usage'|'public_sequence_select'|'public_sequence_update'|'runtime_sequence_usage'|'runtime_sequence_select'|'runtime_sequence_update'|'public_function_execute'|'runtime_function_execute'|'public_type_usage'|'runtime_type_usage';
 export type RuntimeRolePrivileges = Readonly<Record<Privilege, boolean>>;
 // prettier-ignore
-export interface MigrationRuntimeRoleManifest { contract_version:'migration_runtime_role_manifest_v1'; server_major:16; migration_owner_safe:boolean; runtime_role_safe:boolean; owner_classes:Readonly<Record<ObjectClass,boolean>>; runtime_membership_paths:number; runtime_owned_objects:number; privileges:RuntimeRolePrivileges; public_create_on_public:boolean; runtime_create_on_public:boolean; default_acl_rows:number; default_acl_engine_defaults:boolean; redacted:true }
+export interface MigrationRuntimeRoleManifest { contract_version:'migration_runtime_role_manifest_v1'; server_major:typeof RELEASE_POSTGRES_MAJOR; migration_owner_safe:boolean; runtime_role_safe:boolean; owner_classes:Readonly<Record<ObjectClass,boolean>>; runtime_membership_paths:number; runtime_owned_objects:number; privileges:RuntimeRolePrivileges; public_create_on_public:boolean; runtime_create_on_public:boolean; default_acl_rows:number; default_acl_engine_defaults:boolean; redacted:true }
 // prettier-ignore
-type PostureRow = Record<Privilege,boolean>&{ server_major:number; owner:SafeRole; runtime:SafeRole; owner_classes:Record<ObjectClass,boolean>; membership_paths:number; runtime_owned:number; public_create:boolean; runtime_create:boolean; default_acls:number; pid:number };
+type PostureRow = Record<Privilege,boolean>&{ server_version:number; owner:SafeRole; runtime:SafeRole; owner_classes:Record<ObjectClass,boolean>; membership_paths:number; runtime_owned:number; public_create:boolean; runtime_create:boolean; default_acls:number; pid:number };
 // prettier-ignore
 const safe=(role:SafeRole)=>role.login&&!role.superuser&&!role.bypassrls&&!role.replication&&!role.createdb&&!role.createrole;
 // prettier-ignore
@@ -52,7 +56,7 @@ export async function inspectRuntimeRoleManifest(url:string,owner:string,runtime
           COALESCE(bool_or(privilege_type='CREATE') FILTER (WHERE grantee=0),false) AS create
         FROM pg_namespace n, LATERAL aclexplode(COALESCE(n.nspacl,acldefault('n',n.nspowner))) WHERE n.nspname='public'
       )
-      SELECT current_setting('server_version_num')::int/10000 AS server_major,
+      SELECT current_setting('server_version_num')::int AS server_version,
         (SELECT posture FROM roles WHERE rolname=${owner}) AS owner, (SELECT posture FROM roles WHERE rolname=${runtime}) AS runtime,
         (SELECT owner_classes FROM posture) AS owner_classes, (SELECT runtime_owned FROM posture) AS runtime_owned,
         (SELECT count(*)::int FROM membership) AS membership_paths, db_acl.connect AS public_database_connect,
@@ -80,14 +84,14 @@ export async function inspectRuntimeRoleManifest(url:string,owner:string,runtime
     `;
     if (signal.aborted) throw new Error('MIGRATION_RUNTIME_ROLE_ABORTED');
     const row = rows[0];
-    if (row?.server_major !== 16 || !row.owner || !row.runtime)
+    if (row?.server_version !== RELEASE_PROOF_POSTGRES_VERSION || !row.owner || !row.runtime)
       throw new Error('MIGRATION_RUNTIME_ROLE_MANIFEST_REJECTED');
     const privileges = Object.freeze(
       Object.fromEntries(PRIVILEGES.map(key => [key, row[key]])) as Record<Privilege, boolean>
     );
     const ownerSafe = Object.values(row.owner_classes).every(Boolean);
     // prettier-ignore
-    const manifest=Object.freeze({contract_version:'migration_runtime_role_manifest_v1' as const,server_major:16 as const,migration_owner_safe:safe(row.owner)&&ownerSafe,runtime_role_safe:safe(row.runtime)&&row.membership_paths===0&&row.runtime_owned===0,owner_classes:Object.freeze(row.owner_classes),runtime_membership_paths:row.membership_paths,runtime_owned_objects:row.runtime_owned,privileges,public_create_on_public:row.public_create,runtime_create_on_public:row.runtime_create,default_acl_rows:row.default_acls,default_acl_engine_defaults:row.default_acls===0,redacted:true as const});
+    const manifest=Object.freeze({contract_version:'migration_runtime_role_manifest_v1' as const,server_major:RELEASE_POSTGRES_MAJOR,migration_owner_safe:safe(row.owner)&&ownerSafe,runtime_role_safe:safe(row.runtime)&&row.membership_paths===0&&row.runtime_owned===0,owner_classes:Object.freeze(row.owner_classes),runtime_membership_paths:row.membership_paths,runtime_owned_objects:row.runtime_owned,privileges,public_create_on_public:row.public_create,runtime_create_on_public:row.runtime_create,default_acl_rows:row.default_acls,default_acl_engine_defaults:row.default_acls===0,redacted:true as const});
     await sql.end({ timeout: 1 });
     return { manifest, closedPid: row.pid };
   } catch (error) {

@@ -1,4 +1,4 @@
-// The pg16 lane's one way to a database: a scratch database on a disposable server, created and
+// A scratch database on a disposable server is created and
 // dropped inside the admin client's lifetime, with the scratch client closed before the drop. Both
 // clients come from the guarded factory, which refuses every server that is not loopback or the
 // confirmed CI container before it constructs a driver (R-13).
@@ -8,6 +8,7 @@ import {
   withDisposableCleanup,
   withDisposableClient,
 } from '../../src/disposable-client';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import { assertDisposableTarget } from '../../src/seed-target-guard';
 import { quoteIdentifier } from '../rls-test-connection';
 
@@ -34,7 +35,7 @@ export async function withScratchDatabase<T>(
     loopbackOnly,
     maxConnections,
     owner,
-    requirePg16,
+    requirePinnedReleaseVersion,
   }: {
     adminUrl?: string;
     /** Read-only preflight on the guarded maintenance connection. */
@@ -42,7 +43,7 @@ export async function withScratchDatabase<T>(
     loopbackOnly?: boolean;
     maxConnections?: number;
     owner?: string;
-    requirePg16?: boolean;
+    requirePinnedReleaseVersion?: boolean;
   } = {}
 ): Promise<T> {
   if (loopbackOnly) {
@@ -52,9 +53,10 @@ export async function withScratchDatabase<T>(
   }
   const name = `${prefix}_${randomBytes(6).toString('hex')}`;
   return withDisposableClient(adminUrl, { applicationName: 'wp04_scratch_admin' }, async admin => {
-    if (requirePg16) {
+    if (requirePinnedReleaseVersion) {
       const [{ server_version_num: version }] = await admin`SHOW server_version_num`;
-      if (!/^16\d{4}$/u.test(version)) throw new Error('Scratch test requires PostgreSQL 16');
+      if (version !== String(RELEASE_PROOF_POSTGRES_VERSION))
+        throw new Error('Scratch test requires PostgreSQL 17.12');
     }
     const scratchUrl = new URL(adminUrl);
     scratchUrl.pathname = `/${name}`;

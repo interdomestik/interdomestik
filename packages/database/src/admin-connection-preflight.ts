@@ -1,25 +1,19 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import postgres from 'postgres';
 import { resolveAdminConnectionConfig } from './admin-connection-config';
+import { probeAdminConnection, type AdminConnectionProbe } from './admin-connection-probe';
+import {
+  isReleasePostgresVersion,
+  RELEASE_POSTGRES_MAJOR,
+  RELEASE_PROOF_POSTGRES_VERSION,
+} from './release-postgres-version';
 
 // prettier-ignore
 export type AdminConnectionAuthority = Readonly<{ environmentClass: 'local_scratch' | 'supabase_direct'; receiptSha256: string; endpointSha256: string; caSha256: string; expectedRolsuper: boolean; expectedRolbypassrls: boolean }>;
 type Reserved = postgres.ReservedSql<Record<never, never>>;
 type Options = postgres.Options<Record<never, never>>;
-// prettier-ignore
-type Probe = Record<'identity_ok' | 'owner_ok' | 'role_ok' | 'state_ok' | 'tls', boolean> & { pid: number; server_version_num: number };
-type ServerPolicy<Major extends 15 | 16 | 17> = Readonly<{
-  accepts: (version: number) => boolean;
-  major: (version: number) => Major;
-}>;
-const legacyServer: ServerPolicy<15 | 16> = {
-  accepts: version => version >= 150000 && version < 170000,
-  major: version => (version >= 160000 ? 16 : 15),
-};
-const stagingPg17: ServerPolicy<17> = { accepts: version => version === 170012, major: () => 17 };
 const ABORT = Symbol('abort');
 const HEX = /^[a-f0-9]{64}$/;
-const APPLICATION = 'interdomestik_admin_config_v1';
 const alphabetic = (left: string, right: string) => left.localeCompare(right);
 
 function fail(code: string, cleanup = false) {
@@ -46,33 +40,8 @@ function authorityMatches(options: Options, kind: string, authority: AdminConnec
     digestMatches(ssl && 'ca' in ssl ? String(ssl.ca) : '', authority.caSha256)
   );
 }
-async function probe(sql: Reserved, options: Options, authority: AdminConnectionAuthority) {
-  const rows = await sql<Probe[]>`
-    SELECT pg_backend_pid()::int AS pid,
-      session_user = current_user AND current_user = ${String(options.username)}
-        AND current_database() = ${String(options.database)}
-        AND current_setting('application_name') = ${APPLICATION} AS identity_ok,
-      (SELECT d.datdba = r.oid FROM pg_database d JOIN pg_roles r
-        ON r.rolname = current_user WHERE d.datname = current_database()) AS owner_ok,
-      (SELECT r.rolcanlogin AND NOT r.rolreplication
-        AND r.rolsuper = ${authority.expectedRolsuper}
-        AND r.rolbypassrls = ${authority.expectedRolbypassrls}
-        FROM pg_roles r WHERE r.rolname = current_user)
-        AND current_user <> ALL(ARRAY['anon','authenticated','service_role',
-          'interdomestik_runtime_rls','interdomestik_rls_test']::name[])
-        AND has_database_privilege(current_user, current_database(), 'CONNECT')
-        AND has_database_privilege(current_user, current_database(), 'CREATE')
-        AND has_database_privilege(current_user, current_database(), 'TEMP') AS role_ok,
-      NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'
-        AND current_setting('default_transaction_read_only') = 'off' AS state_ok,
-      COALESCE((SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()), false) AS tls,
-      current_setting('server_version_num')::int AS server_version_num
-  `;
-  if (!rows[0]) throw new Error('PROBE_EMPTY');
-  return rows[0];
-}
 function classify(
-  row: Probe,
+  row: AdminConnectionProbe,
   kind: string,
   acceptsServer: (version: number) => boolean,
   expectedPid?: number
@@ -91,13 +60,13 @@ function caughtCode(error: unknown, phase: number): string {
   return phase === 2 ? 'ADMIN_DB_PREFLIGHT_OPERATION_FAILED' : 'ADMIN_DB_PREFLIGHT_CONNECT_FAILED';
 }
 
-async function withServerPolicy<Major extends 15 | 16 | 17>(
+async function withServerPolicy(
   env: Readonly<Record<string, unknown>>,
   nowEpochMs: number,
   signal: AbortSignal,
   authority: AdminConnectionAuthority,
   operation: (sql: Reserved, signal: AbortSignal) => Promise<void>,
-  serverPolicy: ServerPolicy<Major>
+  acceptsServer: (version: number) => boolean
 ) {
   const resolved = resolveAdminConnectionConfig(env, nowEpochMs);
   if (!resolved.ok) return fail('ADMIN_DB_PREFLIGHT_CONFIG_REJECTED');
@@ -132,20 +101,20 @@ async function withServerPolicy<Major extends 15 | 16 | 17>(
   };
   signal.addEventListener('abort', onAbort, { once: true });
   let code: string | null = null;
-  let preflight: Probe | undefined;
+  let preflight: AdminConnectionProbe | undefined;
   try {
     if (signal.aborted) throw ABORT;
     sql = postgres(options);
     reserved = await race(sql.reserve());
     phase = 1;
-    preflight = await race(probe(reserved, options, authority));
-    code = classify(preflight, kind, serverPolicy.accepts);
+    preflight = await race(probeAdminConnection(reserved, options, authority));
+    code = classify(preflight, kind, acceptsServer);
     if (!code && !signal.aborted) {
       phase = 2;
       await race(operation(reserved, signal));
       phase = 3;
-      const postflight = await race(probe(reserved, options, authority));
-      code = classify(postflight, kind, serverPolicy.accepts, preflight.pid);
+      const postflight = await race(probeAdminConnection(reserved, options, authority));
+      code = classify(postflight, kind, acceptsServer, preflight.pid);
     }
     if (signal.aborted) throw ABORT;
   } catch (error) {
@@ -159,7 +128,7 @@ async function withServerPolicy<Major extends 15 | 16 | 17>(
   if (code) return fail(code, cleanupFailed);
   if (cleanupFailed) return fail('ADMIN_DB_PREFLIGHT_CLEANUP_FAILED');
   // prettier-ignore
-  return Object.freeze({ ok: true as const, summary: Object.freeze({ contract_version: 'admin_connection_preflight_v1' as const, endpoint_class: kind, session_reserved: true as const, identity_verified: true as const, database_owner_verified: true as const, writable_primary_verified: true as const, transport_verified: kind === 'local_scratch' ? ('loopback_plaintext' as const) : ('explicit_ca_hostname_verified' as const), server_major: serverPolicy.major(preflight!.server_version_num), operation_completed: true as const }) });
+  return Object.freeze({ ok: true as const, summary: Object.freeze({ contract_version: 'admin_connection_preflight_v1' as const, endpoint_class: kind, session_reserved: true as const, identity_verified: true as const, database_owner_verified: true as const, writable_primary_verified: true as const, transport_verified: kind === 'local_scratch' ? ('loopback_plaintext' as const) : ('explicit_ca_hostname_verified' as const), server_major: RELEASE_POSTGRES_MAJOR, operation_completed: true as const }) });
 }
 
 type PreflightArgs = [
@@ -171,9 +140,9 @@ type PreflightArgs = [
 ];
 
 export function withPreflightedAdminConnection(...args: PreflightArgs) {
-  return withServerPolicy(...args, legacyServer);
+  return withServerPolicy(...args, isReleasePostgresVersion);
 }
 
 export function withPreflightedPg17AdminConnection(...args: PreflightArgs) {
-  return withServerPolicy(...args, stagingPg17);
+  return withServerPolicy(...args, version => version === RELEASE_PROOF_POSTGRES_VERSION);
 }

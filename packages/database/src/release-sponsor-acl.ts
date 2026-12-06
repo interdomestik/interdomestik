@@ -39,7 +39,9 @@ export async function inspectReleaseSponsorAcl(sql: ReleaseSql) {
           'SELECT WITH GRANT OPTION', 'INSERT WITH GRANT OPTION', 'UPDATE WITH GRANT OPTION',
           'DELETE WITH GRANT OPTION', 'TRUNCATE WITH GRANT OPTION',
           'REFERENCES WITH GRANT OPTION', 'TRIGGER WITH GRANT OPTION'
-        ]) as p(privilege) where has_table_privilege(${sponsorRuntimeRole}, c.oid, privilege)
+        ] || case when current_setting('server_version_num')::int >= 170000
+          then array['MAINTAIN', 'MAINTAIN WITH GRANT OPTION'] else array[]::text[] end
+        ) as p(privilege) where has_table_privilege(${sponsorRuntimeRole}, c.oid, privilege)
       ) as "effectiveTable",
       coalesce((select jsonb_agg(jsonb_build_object(
         'name', t.tgname, 'enabled', t.tgenabled, 'definition', pg_get_triggerdef(t.oid)

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { makeTestSigner } from '../../../../scripts/ci/migration-phase-test-key.mjs';
 import { withDisposableCleanup, withDisposableClient } from '../../src/disposable-client';
 import { readReleaseJournal, sha256 } from '../../src/release-migrations';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import { quoteIdentifier } from '../rls-test-connection';
 import { policy, workspace } from './release-migration-journal.fixture';
 import { type ScratchClient, withScratchDatabase } from './scratch-database';
@@ -18,7 +19,7 @@ const cli = fileURLToPath(
 const dbPackage = fileURLToPath(new URL('../../', import.meta.url));
 const marker = 'scratch-release-phase';
 const aliasHostname = 'staging.interdomestik.com';
-export const scratchOptions = { loopbackOnly: true, requirePg16: true };
+export const scratchOptions = { loopbackOnly: true, requirePinnedReleaseVersion: true };
 
 export function releasePhaseDatabaseUrl() {
   // The CLI checks ownership across the cluster. CI's main database has already applied 0114.
@@ -47,6 +48,13 @@ export async function withReleaseDatabase<T>(
       const { hostname, port, search, hash } = new URL(rawAdminUrl);
       if (hostname !== '127.0.0.1' || !port || search || hash)
         throw new Error('Release fixture requires an explicit loopback PostgreSQL endpoint');
+
+      const [{ server_version_num: version }] = await admin`SHOW server_version_num`;
+      assert.equal(
+        version,
+        String(RELEASE_PROOF_POSTGRES_VERSION),
+        'Release fixture requires PostgreSQL 17.12'
+      );
 
       const owner = `release_phase_${randomBytes(6).toString('hex')}`;
       const role = quoteIdentifier(owner);

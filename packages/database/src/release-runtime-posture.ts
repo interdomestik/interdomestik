@@ -1,3 +1,4 @@
+import { isReleasePostgresVersion } from './release-postgres-version';
 import { sponsorRuntimeRole, type ReleaseSql } from './release-sponsor-checkpoint';
 
 export async function inspectReleaseRuntime(sql: ReleaseSql) {
@@ -56,8 +57,7 @@ export async function inspectReleaseRuntime(sql: ReleaseSql) {
   `;
   if (
     !posture ||
-    posture.version < 160000 ||
-    posture.version >= 170000 ||
+    !isReleasePostgresVersion(posture.version) ||
     !posture.ownsDatabase ||
     !posture.targetIdle ||
     !posture.runtimeSafe ||
@@ -70,7 +70,7 @@ export async function inspectReleaseRuntime(sql: ReleaseSql) {
     posture.schemaCreate
   ) {
     throw new Error(
-      'Release runtime posture rejected. A closed PG16 target, release owner and isolated runtime role are required.'
+      'Release runtime posture rejected. A closed PG17 target, release owner and isolated runtime role are required.'
     );
   }
   return posture;

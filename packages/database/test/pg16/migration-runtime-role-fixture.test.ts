@@ -7,6 +7,7 @@ import {
   testRuntimeRoleContainer,
   type RuntimeRoleLifecycleOps,
 } from '../migration-runtime-role-lifecycle.support';
+import { RELEASE_PROOF_POSTGRES_IMAGE } from '../release-postgres-image.fixture';
 
 test('runs the canonical kernel only as migration owner and emits a redacted manifest', async () => {
   const result = await runMigrationRuntimeRoleFixture(new AbortController().signal);
@@ -29,7 +30,7 @@ test('runs the canonical kernel only as migration owner and emits a redacted man
   assert.equal(result.runtimePreflightCode, 'ADMIN_DB_PREFLIGHT_ROLE_REJECTED');
   assert.equal(result.runtimeCallbackCount, 0);
   // prettier-ignore
-  assert.deepEqual(result.manifest,{contract_version:'migration_runtime_role_manifest_v1',server_major:16,migration_owner_safe:true,runtime_role_safe:true,owner_classes:{database:true,schema:true,relation:true,sequence:true,function:true,type:true},runtime_membership_paths:0,runtime_owned_objects:0,privileges:{public_database_connect:true,public_database_create:false,public_database_temp:true,runtime_database_connect:true,runtime_database_create:false,runtime_database_temp:true,public_schema_usage:false,runtime_schema_usage:false,public_relation_select:false,runtime_relation_select:false,runtime_relation_dml:false,public_sequence_usage:false,public_sequence_select:false,public_sequence_update:false,runtime_sequence_usage:false,runtime_sequence_select:false,runtime_sequence_update:false,public_function_execute:true,runtime_function_execute:true,public_type_usage:true,runtime_type_usage:true},public_create_on_public:false,runtime_create_on_public:false,default_acl_rows:0,default_acl_engine_defaults:true,redacted:true});
+  assert.deepEqual(result.manifest,{contract_version:'migration_runtime_role_manifest_v1',server_major:17,migration_owner_safe:true,runtime_role_safe:true,owner_classes:{database:true,schema:true,relation:true,sequence:true,function:true,type:true},runtime_membership_paths:0,runtime_owned_objects:0,privileges:{public_database_connect:true,public_database_create:false,public_database_temp:true,runtime_database_connect:true,runtime_database_create:false,runtime_database_temp:true,public_schema_usage:false,runtime_schema_usage:false,public_relation_select:false,runtime_relation_select:false,runtime_relation_dml:false,public_sequence_usage:false,public_sequence_select:false,public_sequence_update:false,runtime_sequence_usage:false,runtime_sequence_select:false,runtime_sequence_update:false,public_function_execute:true,runtime_function_execute:true,public_type_usage:true,runtime_type_usage:true},public_create_on_public:false,runtime_create_on_public:false,default_acl_rows:0,default_acl_engine_defaults:true,redacted:true});
   assert.deepEqual(result.cleanup, {
     bootstrap_sessions_absent: true,
     owner_sessions_absent: true,
@@ -65,6 +66,8 @@ function lifecycleOps(scenario: Scenario) {
     docker: async args => {
       calls.push(args[0]!);
       if (args[0] === 'create') {
+        assert.ok(args.includes('--platform=linux/amd64'));
+        assert.equal(args.at(-1), RELEASE_PROOF_POSTGRES_IMAGE);
         if (scenario === 'unresolved-create') throw new Error(`raw ${name}`);
         exists = true;
         if (scenario === 'lost-create') throw new Error(`raw ${name}`);

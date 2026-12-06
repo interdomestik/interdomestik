@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 
 import type { MigrationExecutionResult } from '../src/migration-execution-contracts';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../src/release-postgres-version';
 import { frozenMigrationModules } from './migration-frozen-corpus.support';
 import { withRuntimeRoleContainer } from './migration-runtime-role-lifecycle.support';
 import { inspectRuntimeRoleManifest } from './migration-runtime-role-manifest.support';
@@ -49,10 +50,11 @@ export async function runMigrationRuntimeRoleFixture(signal: AbortSignal) {
     const control = await connect(rootUrl, 'interdomestik_p0a2a_control_v1', signal);
     const bootstrapPids: number[] = [];
     try {
-      const [{ pid, major }] = await control<{ pid: number; major: number }[]>`
-        SELECT pg_backend_pid()::int AS pid, current_setting('server_version_num')::int / 10000 AS major
+      const [{ pid, version }] = await control<{ pid: number; version: number }[]>`
+        SELECT pg_backend_pid()::int AS pid, current_setting('server_version_num')::int AS version
       `;
-      if (!pid || major !== 16) throw new Error('MIGRATION_RUNTIME_ROLE_VERSION_REJECTED');
+      if (!pid || version !== RELEASE_PROOF_POSTGRES_VERSION)
+        throw new Error('MIGRATION_RUNTIME_ROLE_VERSION_REJECTED');
       bootstrapPids.push(pid);
       if (signal.aborted) throw new Error('MIGRATION_RUNTIME_ROLE_ABORTED');
       for (const role of [owner, runtime])
@@ -66,10 +68,11 @@ export async function runMigrationRuntimeRoleFixture(signal: AbortSignal) {
     const rootTargetUrl = `postgres://postgres:${password}@127.0.0.1:${port}/${database}`;
     const target = await connect(rootTargetUrl, 'interdomestik_p0a2a_target_v1', signal);
     try {
-      const [{ pid, major }] = await target<{ pid: number; major: number }[]>`
-        SELECT pg_backend_pid()::int AS pid, current_setting('server_version_num')::int / 10000 AS major
+      const [{ pid, version }] = await target<{ pid: number; version: number }[]>`
+        SELECT pg_backend_pid()::int AS pid, current_setting('server_version_num')::int AS version
       `;
-      if (!pid || major !== 16) throw new Error('MIGRATION_RUNTIME_ROLE_VERSION_REJECTED');
+      if (!pid || version !== RELEASE_PROOF_POSTGRES_VERSION)
+        throw new Error('MIGRATION_RUNTIME_ROLE_VERSION_REJECTED');
       bootstrapPids.push(pid);
       if (signal.aborted) throw new Error('MIGRATION_RUNTIME_ROLE_ABORTED');
       await target.unsafe('DROP SCHEMA public CASCADE');
