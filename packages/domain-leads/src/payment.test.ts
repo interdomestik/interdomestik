@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   and: vi.fn((...args: unknown[]) => ({ op: 'and', args })),
   assertNewSalesOpen: vi.fn(),
+  auditReturning: vi.fn(),
+  auditValues: vi.fn(),
   eq: vi.fn((left: unknown, right: unknown) => ({ op: 'eq', left, right })),
   findLead: vi.fn(),
   insert: vi.fn(),
@@ -27,6 +29,7 @@ vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
 }));
 
 vi.mock('@interdomestik/database/schema', () => ({
+  auditLog: { id: 'audit_log.id' },
   leadPaymentAttempts: 'lead_payment_attempts',
   memberLeads: {
     id: 'member_leads.id',
@@ -61,8 +64,14 @@ function installTransactionHarness(updatedRows: Array<{ id: string }> = [{ id: '
   mocks.set.mockReturnValue({ where: mocks.where });
   mocks.where.mockReturnValue({ returning: mocks.returning });
   mocks.returning.mockResolvedValue(updatedRows);
-  mocks.insert.mockReturnValue({ values: mocks.insertValues });
+  mocks.insert.mockImplementation(table => ({
+    values: table === 'lead_payment_attempts' ? mocks.insertValues : mocks.auditValues,
+  }));
   mocks.insertValues.mockResolvedValue(undefined);
+  mocks.auditValues.mockReturnValue({ returning: mocks.auditReturning });
+  mocks.auditReturning.mockResolvedValue([
+    { id: 'lead.cash_attempt_created:pay_attempt_attempt-1' },
+  ]);
   mocks.withTenantContext.mockImplementation(
     async (_context: unknown, callback: (txArg: typeof tx) => Promise<unknown>) => callback(tx)
   );
@@ -80,7 +89,19 @@ beforeEach(() => {
 });
 
 describe('startPayment', () => {
-  const authority = mintTestTenantAuthority('tenant-1');
+  const authority = mintTestTenantAuthority('tenant-1', {
+    userId: 'agent-1',
+    role: 'agent',
+    branchId: 'branch-1',
+    purpose: 'session',
+  });
+  const context = { authority, agentId: 'agent-1', branchId: 'branch-1' };
+  const cash = {
+    amountCents: 15000,
+    leadId: 'lead-1',
+    method: 'cash',
+    priceId: 'default_membership',
+  } as const;
 
   it('carries optional agent and branch scope through payment validation and status update', async () => {
     const tx = installTransactionHarness();
@@ -133,6 +154,47 @@ describe('startPayment', () => {
         tenantId: 'tenant-1',
       })
     );
+    expect(mocks.auditValues).toHaveBeenCalledExactlyOnceWith({
+      id: 'lead.cash_attempt_created:pay_attempt_attempt-1',
+      tenantId: 'tenant-1',
+      actorId: 'agent-1',
+      actorRole: 'agent',
+      action: 'lead.cash_attempt_created',
+      entityType: 'payment_attempt',
+      entityId: 'pay_attempt_attempt-1',
+    });
+    expect(mocks.insertValues).toHaveBeenCalledBefore(mocks.auditValues);
+  });
+
+  it.each([
+    ['another agent', { ...context, agentId: 'agent-2' }],
+    ['another branch', { ...context, branchId: 'branch-2' }],
+    ['a missing agent scope', { authority }],
+    ['a non-session authority', { ...context, authority: mintTestTenantAuthority('tenant-1') }],
+  ])('refuses %s before either transaction', async (_label, refused) => {
+    await expect(startPayment(refused, cash)).rejects.toThrow('authorized agent session');
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it('fails the transaction if no matching audit row is returned', async () => {
+    mocks.auditReturning.mockResolvedValueOnce([]);
+
+    await expect(startPayment(context, cash)).rejects.toThrow('audit was not recorded');
+    expect(mocks.insertValues).toHaveBeenCalledTimes(1);
+    expect(mocks.auditValues).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves card behavior without cash maker evidence', async () => {
+    const cardAuthority = mintTestTenantAuthority('tenant-1');
+    await expect(
+      startPayment({ authority: cardAuthority }, { ...cash, method: 'card' })
+    ).resolves.toMatchObject({
+      method: 'card',
+      status: 'pending',
+    });
+    expect(mocks.insertValues).toHaveBeenCalledTimes(1);
+    expect(mocks.auditValues).not.toHaveBeenCalled();
   });
 
   it('refuses a closed sale before updating a lead or writing an attempt', async () => {
@@ -140,10 +202,12 @@ describe('startPayment', () => {
     mocks.assertNewSalesOpen.mockRejectedValueOnce(err);
 
     await expect(
-      startPayment(
-        { authority },
-        { amountCents: 15000, leadId: 'lead-1', method: 'cash', priceId: 'default_membership' }
-      )
+      startPayment(context, {
+        amountCents: 15000,
+        leadId: 'lead-1',
+        method: 'cash',
+        priceId: 'default_membership',
+      })
     ).rejects.toBe(err);
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
@@ -156,10 +220,12 @@ describe('startPayment', () => {
 
     try {
       await expect(
-        startPayment(
-          { authority },
-          { amountCents: 15000, leadId: 'lead-1', method: 'cash', priceId: 'default_membership' }
-        )
+        startPayment(context, {
+          amountCents: 15000,
+          leadId: 'lead-1',
+          method: 'cash',
+          priceId: 'default_membership',
+        })
       ).rejects.toMatchObject({ code: 'CLOSED' });
       expect(log).toHaveBeenCalledExactlyOnceWith('Lead sales switch read failed', err);
       expect(mocks.update).not.toHaveBeenCalled();
@@ -196,10 +262,12 @@ describe('startPayment', () => {
     mocks.findLead.mockResolvedValue({ id: 'lead-1', status: 'paid' });
 
     await expect(
-      startPayment(
-        { authority },
-        { amountCents: 15000, leadId: 'lead-1', method: 'cash', priceId: 'default_membership' }
-      )
+      startPayment(context, {
+        amountCents: 15000,
+        leadId: 'lead-1',
+        method: 'cash',
+        priceId: 'default_membership',
+      })
     ).rejects.toThrow(/already verified/i);
 
     expect(mocks.update).not.toHaveBeenCalled();
