@@ -25,9 +25,11 @@ test.describe('Member and agent portal separation', () => {
 
     const portal = page.getByTestId('member-dashboard-ready');
     const regions = portal.locator('section[aria-label]');
-    const membership = `${routes.member(testInfo)}/membership`;
     await expect(regions).toHaveCount(3);
-    await expect(regions.nth(1).getByRole('link')).toHaveAttribute('href', membership);
+    await expect(regions.nth(1).getByRole('link')).toHaveAttribute(
+      'href',
+      routes.memberNewClaim(testInfo)
+    );
     await expect(
       page.getByTestId('member-membership-access').first().locator('[data-lifecycle-status]')
     ).toHaveAttribute('data-lifecycle-status', 'active');
@@ -36,6 +38,9 @@ test.describe('Member and agent portal separation', () => {
     ).toHaveAttribute('data-access', 'allowed');
     await expect(page.getByTestId('agent-pro-shell')).toHaveCount(0);
     const navigation = portal.getByRole('navigation');
+    await expect(
+      navigation.locator(`a[href="${routes.memberMembership(testInfo)}"]`)
+    ).toBeVisible();
     await expect(navigation.locator('a').nth(3)).toHaveAttribute(
       'href',
       new RegExp(`/${routes.getLocale(testInfo)}/help-now$`)
