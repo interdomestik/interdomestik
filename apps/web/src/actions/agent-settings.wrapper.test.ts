@@ -1,3 +1,4 @@
+import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,11 +7,10 @@ import { getAgentSettings, updateAgentCommissionRates, updateAgentTier } from '.
 const authority = mintTestTenantAuthority('tenant-1', { userId: 'u1', role: 'admin' });
 
 vi.mock('@/lib/tenant-authority.server', () => ({
-  authorizeSessionTenant: () =>
-    Promise.resolve({
-      session: { user: { id: 'u1', role: 'admin' } },
-      authority,
-    }),
+  authorizeSessionTenant: vi.fn(async () => ({
+    session: { user: { id: 'u1', role: 'admin' } },
+    authority,
+  })),
 }));
 vi.mock('@interdomestik/database/tenant-authority', async importOriginal => {
   const actual = await importOriginal<typeof import('@interdomestik/database/tenant-authority')>();
@@ -43,6 +43,19 @@ vi.mock('./agent-settings/update-tier', () => ({
 }));
 
 describe('agent-settings action wrapper', () => {
+  it('refuses a settings read without an authorized session before domain lookup', async () => {
+    const { getAgentSettingsCore } = await import('./agent-settings/get');
+    vi.mocked(getAgentSettingsCore).mockClear();
+    vi.mocked(authorizeSessionTenant).mockResolvedValueOnce(null);
+
+    await expect(getAgentSettings('agent-1')).resolves.toEqual({
+      success: false,
+      error: 'Unauthorized',
+      code: 'UNAUTHORIZED',
+    });
+    expect(getAgentSettingsCore).not.toHaveBeenCalled();
+  });
+
   it('delegates getAgentSettings to core', async () => {
     const { getActionContext } = await import('./agent-settings/context');
     const { getAgentSettingsCore } = await import('./agent-settings/get');
