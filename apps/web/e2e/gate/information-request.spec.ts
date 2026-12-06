@@ -7,6 +7,7 @@ import {
   db,
   eq,
 } from '@interdomestik/database';
+import { formatPilotDateTime } from '../../src/lib/utils/date';
 import { expect, test } from '../fixtures/auth.fixture';
 import { gotoApp } from '../utils/navigation';
 import { routes } from '../routes';
@@ -36,7 +37,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
     await form
       .locator('[name="explanationForMember"]')
       .fill('S4 member-visible assessment explanation');
-    await form.locator('[name="dueAt"]').fill('2030-01-02T10:00');
+    await form.locator('[name="dueAt"]').fill('2000-01-02T10:00');
     await form.getByRole('button', { name: 'Dërgo kërkesën', exact: true }).click();
     await expect(form.getByRole('status')).toHaveText('Kërkesa për informacion u ruajt.');
     const rows = await db
@@ -62,19 +63,42 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
     const member = await openMemberContext(browser, baseURL);
     try {
       await establishDraftTenantContext(member.page, baseURL, routes.getLocale(testInfo));
-      await gotoApp(member.page, routes.memberClaimDetail(fixture.claimId, testInfo), testInfo, {
+      await gotoApp(member.page, routes.member(testInfo), testInfo, {
         baseURL,
-        marker: 'member-claim-progress-summary',
+        marker: 'member-dashboard-ready',
       });
+      const dashboard = member.page.getByTestId('member-dashboard-ready').filter({ visible: true });
+      const turn = member.page.getByTestId('member-turn').filter({ visible: true });
+      await expect(turn).toHaveCount(1);
+      await expect(turn.getByRole('heading', { name: 'Radha juaj' })).toBeVisible();
+      await expect(turn).toContainText('S4 repair estimate');
+      await expect(turn).toContainText('S4 member-visible assessment explanation');
+      await expect(turn).toContainText('Mund ta ngarkoni ende dokumentin.');
+      await expect(turn).toContainText('Afati i siguruesit');
+      await expect(turn).toContainText('Ende i pakonfirmuar.');
+      await expect(turn.locator('time')).toHaveCount(1);
+      const dueAt = rows[0].dueAt.toISOString();
+      const officeTime = formatPilotDateTime(dueAt, 'sq', '');
+      await expect(turn.locator('time')).toHaveAttribute('datetime', dueAt);
+      await expect(turn.locator('time')).toHaveText(officeTime);
+      await expect(turn).not.toContainText(fixture.privateNote);
+      const cta = turn.getByRole('link', { name: 'Hap kërkesën për dokumentin' });
+      const requestAnchor = `information-request-${rows[0].id}`;
+      const claimPath = routes.memberClaimDetail(fixture.claimId, testInfo);
+      await expect(cta).toHaveAttribute('href', `${claimPath}#${requestAnchor}`);
+      await cta.click();
+      await expect(member.page).toHaveURL(
+        url => url.pathname === claimPath && url.hash === `#${requestAnchor}`
+      );
       const card = member.page.getByTestId('claim-information-request').filter({ visible: true });
+      await expect(card).toHaveAttribute('id', requestAnchor);
+      await expect(card).toBeInViewport();
       await expect(card).toHaveCount(1);
       await expect(card).toContainText('S4 repair estimate');
       await expect(card).toContainText('S4 member-visible assessment explanation');
       await expect(card).toContainText(rows[0].id);
-      await expect(card.locator('time')).toHaveAttribute('datetime', rows[0].dueAt.toISOString());
-      await expect(card.locator('time')).toContainText(
-        `${rows[0].dueAt.toISOString().slice(11, 16)} UTC`
-      );
+      await expect(card.locator('time')).toHaveAttribute('datetime', dueAt);
+      await expect(card.locator('time')).toHaveText(officeTime);
       await expect(member.page.locator('body')).not.toContainText(fixture.privateNote);
       const html = await member.page.content();
       expect(html).not.toContain(rows[0].correlationId);
@@ -114,6 +138,12 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       ).toBe(true);
       await expect(card).toContainText('request-evidence.pdf', { timeout: 15_000 });
       await expect(card).toContainText('Prova u dorëzua');
+      await member.page.goBack();
+      await expect(dashboard).toBeVisible();
+      await expect(dashboard.getByTestId('member-turn-empty')).toBeAttached();
+      await expect(turn).toHaveCount(0);
+      await member.page.goForward();
+      await expect(card).toContainText('request-evidence.pdf');
 
       const [submittedEvidence] = await db
         .select()

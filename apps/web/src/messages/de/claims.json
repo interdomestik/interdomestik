@@ -253,6 +253,7 @@
       "actor_admin": "Admin"
     },
     "informationRequests": {
+      "memberTimeZone": "Ortszeit in Skopje",
       "title": "Angeforderte Informationen",
       "reference": "Referenz der Anfrage",
       "dueAt": "Erfasstes Fälligkeitsdatum",

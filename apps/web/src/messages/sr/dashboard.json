@@ -17,6 +17,16 @@
       "title": "Vaši slučajevi, jasno.",
       "description": "Držite slučajeve, dokumente i sledeće korake na jednom mestu.",
       "disclaimer": "Samo smernice; ishodi nisu obećani. Moguća stručna provera.",
+      "member_turn": {
+        "title": "Vaš red",
+        "office_deadline": "Rok koji je zatražila kancelarija",
+        "late_upload": "Rok kancelarije je istekao. I dalje možete da otpremite dokument.",
+        "insurer_deadline": "Rok osiguravača",
+        "insurer_unconfirmed": "Još nije potvrđen.",
+        "open_request": "Otvorite zahtev za dokument",
+        "loading": "Proveravamo zahteve za dokumente…",
+        "error": "Zahtevi za dokumente nisu mogli da se učitaju."
+      },
       "navigation": {
         "label": "Prečice",
         "help_now": "Pomoć sada",

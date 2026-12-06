@@ -5,9 +5,12 @@ import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { evaluateNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
 // prettier-ignore
 import { type MemberPortalCopy } from '@/components/dashboard/member-portal-runtime';
+import type { MemberTurnCopy, MemberTurnResult } from '@/components/dashboard/member-turn-region';
 import { LOCALES } from '@/i18n/locales';
 import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
+import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import { getMemberCaseSummaries, getMemberPortalMembership } from '@interdomestik/domain-member';
+import * as Sentry from '@sentry/nextjs';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -26,6 +29,8 @@ type PortalContext =
       copy: MemberPortalCopy;
       locale: (typeof LOCALES)[number];
       membershipTask: ReturnType<typeof getMemberPortalMembership>;
+      memberTurnCopy: MemberTurnCopy;
+      memberTurnTask: Promise<MemberTurnResult>;
     };
 
 const portalContextMemo: (locale: string) => { pending?: Promise<PortalContext> } = cache(
@@ -61,6 +66,27 @@ export function getMemberPortalContext(requestedLocale: string): Promise<PortalC
     const [t, dashboard] = await Promise.all([getTranslations({ locale, namespace: 'claims' }), getTranslations({ locale, namespace: 'dashboard' })]);
     const cases = getMemberCaseSummaries({ authority, memberId });
     const membership = getMemberPortalMembership({ authority, memberId });
+    const memberTurnTask = getMemberPendingInformationRequest(authority).then<
+      MemberTurnResult,
+      MemberTurnResult
+    >(
+      request => ({ ok: true, request }),
+      error => {
+        Sentry.captureException(error);
+        return { ok: false };
+      }
+    );
+    const memberTurnCopy: MemberTurnCopy = {
+      title: dashboard('portal.member_turn.title'),
+      office_deadline: dashboard('portal.member_turn.office_deadline'),
+      office_time_zone: t('informationRequests.memberTimeZone'),
+      late_upload: dashboard('portal.member_turn.late_upload'),
+      insurer_deadline: dashboard('portal.member_turn.insurer_deadline'),
+      insurer_unconfirmed: dashboard('portal.member_turn.insurer_unconfirmed'),
+      open_request: dashboard('portal.member_turn.open_request'),
+      loading: dashboard('portal.member_turn.loading'),
+      error: dashboard('portal.member_turn.error'),
+    };
     const portal = dashboard.raw('portal') as PortalMessages;
     const { help_now: helpNow, ...nav } = portal.navigation;
     const membershipStatus: MemberPortalCopy['membershipStatus'] = {
@@ -98,6 +124,8 @@ export function getMemberPortalContext(requestedLocale: string): Promise<PortalC
       copy,
       locale,
       membershipTask: membership,
+      memberTurnCopy,
+      memberTurnTask,
     };
   }
 }

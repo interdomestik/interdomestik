@@ -264,6 +264,7 @@
       "actor_admin": "Админ"
     },
     "informationRequests": {
+      "memberTimeZone": "Скопско време",
       "title": "Побарани информации",
       "reference": "Референца на барањето",
       "dueAt": "Забележан рок",

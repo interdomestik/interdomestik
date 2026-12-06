@@ -18,6 +18,16 @@
       "title": "Your cases, clearly.",
       "description": "Keep your cases, documents and next steps together.",
       "disclaimer": "Guidance only; outcomes are not promised.",
+      "member_turn": {
+        "title": "Your turn",
+        "office_deadline": "Office’s requested deadline",
+        "late_upload": "The office’s deadline has passed. You can still upload the document.",
+        "insurer_deadline": "Insurer’s deadline",
+        "insurer_unconfirmed": "Awaiting confirmation.",
+        "open_request": "Open the document request",
+        "loading": "Checking for document requests…",
+        "error": "Document requests could not be loaded."
+      },
       "navigation": {
         "label": "Shortcuts",
         "help_now": "Help Now",
