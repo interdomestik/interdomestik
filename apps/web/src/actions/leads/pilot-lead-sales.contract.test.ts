@@ -1,6 +1,5 @@
 import { readPilotSwitch } from '@interdomestik/database/pilot-switch';
 import { auditLog, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
-import * as Sentry from '@sentry/nextjs';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -19,10 +18,15 @@ import {
 } from './__tests__/pilot-lead-sales.test-support';
 
 const nextId = vi.hoisted(() => vi.fn<() => string | undefined>());
+const report = vi.hoisted(() => vi.fn(() => 'cash-maker-audit-rollback'));
 vi.mock('nanoid', async importOriginal => {
   const actual = await importOriginal<typeof import('nanoid')>();
   return { ...actual, nanoid: (size?: number) => nextId() ?? actual.nanoid(size) };
 });
+vi.mock('@sentry/nextjs', async importOriginal => ({
+  ...(await importOriginal<typeof import('@sentry/nextjs')>()),
+  captureException: report,
+}));
 
 describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted PostgreSQL role', () => {
   let contract: Awaited<ReturnType<typeof openPilotSalesContract>> | undefined;
@@ -97,9 +101,6 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
   it('rolls the lead and cash attempt back when the audit insert fails', async () => {
     const { dbAdmin } = contract!;
     const tenantId = `pilot-cash-maker-rollback-${randomUUID()}`;
-    const report = vi
-      .spyOn(Sentry, 'captureException')
-      .mockReturnValue('cash-maker-audit-rollback');
     try {
       const fixture = await seedPilotSalesTenant(dbAdmin, tenantId, true);
       const leadId = await seedLead(dbAdmin, fixture, 'rolled-back');
@@ -115,6 +116,7 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       const before = await paymentAttemptState(dbAdmin, tenantId, { leadId, attemptId });
       const { startPaymentAction } = await import('./payment');
       useSession(fixture);
+      report.mockClear();
       nextId.mockClear();
       nextId.mockReturnValueOnce(suffix);
 
@@ -135,7 +137,6 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
           .where(eq(leadPaymentAttempts.leadId, leadId))
       ).toEqual([]);
     } finally {
-      report.mockRestore();
       nextId.mockReset();
       await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
     }
