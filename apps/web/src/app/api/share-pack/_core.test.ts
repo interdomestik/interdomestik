@@ -1,5 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSharePackCore, getSharePackCore, type SharePackServices } from './_core';
 
 const authority = mintTestTenantAuthority('tenant1');
@@ -11,6 +11,10 @@ describe('Share Pack API Core', () => {
     getSharePack: vi.fn(),
     logAuditEvent: vi.fn(),
   };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   describe('createSharePackCore', () => {
     it('creates pack and logs audit event on success', async () => {
@@ -58,6 +62,8 @@ describe('Share Pack API Core', () => {
 
       expect(result.ok).toBe(false);
       expect(result.error).toBe('Invalid IDs');
+      expect(result.data).toBeUndefined();
+      expect(mockServices.logAuditEvent).not.toHaveBeenCalled();
     });
   });
 
@@ -98,6 +104,8 @@ describe('Share Pack API Core', () => {
 
       expect(result.ok).toBe(false);
       expect(result.error).toContain('Pack not found');
+      expect(result.data).toBeUndefined();
+      expect(mockServices.logAuditEvent).not.toHaveBeenCalled();
     });
   });
 });
