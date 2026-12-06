@@ -49,6 +49,40 @@ describe('public intake authority', () => {
     await expect(isPublicCheckoutOpen(authority)).resolves.toBe(false);
   });
 
+  it.each([
+    { publicIntake: 'open', newSales: 'closed' },
+    { publicIntake: 'closed', newSales: 'open' },
+  ])(
+    'uses independent switches when intake is $publicIntake and sales are $newSales',
+    async ({ publicIntake, newSales }) => {
+      m.read.mockImplementation(async (_transaction, _tenantId, key) => ({
+        state: key === 'public_intake' ? publicIntake : newSales,
+      }));
+
+      await expect(authorizeOpenPublicIntake('tenant_mk')).resolves.toBe(
+        publicIntake === 'open' ? authority : null
+      );
+      await expect(isPublicCheckoutOpen(authority)).resolves.toBe(newSales === 'open');
+      expect(m.transaction.mock.calls.map(([token]) => token)).toEqual([authority, authority]);
+      expect(m.read.mock.calls).toEqual([
+        [tx, 'tenant_mk', 'public_intake'],
+        [tx, 'tenant_mk', 'new_sales'],
+      ]);
+    }
+  );
+
+  it('refuses when tenant authority could not be issued before reading either switch', async () => {
+    const error = new Error('test authority failure');
+    m.authorize.mockRejectedValueOnce(error);
+
+    await expect(authorizeOpenPublicIntake('tenant_mk')).resolves.toBeNull();
+    expect(m.transaction).not.toHaveBeenCalled();
+    expect(m.read).not.toHaveBeenCalled();
+    expect(m.capture).toHaveBeenCalledExactlyOnceWith(error, {
+      tags: { operation: 'pilot.publicIntakeAdmission' },
+    });
+  });
+
   it('records read failures and closes', async () => {
     const error = new Error('test read failure');
     m.read.mockRejectedValue(error);
