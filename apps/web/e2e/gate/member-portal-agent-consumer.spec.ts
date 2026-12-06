@@ -30,10 +30,10 @@ test.describe('Member and agent portal separation', () => {
     await expect(regions.nth(1).getByRole('link')).toHaveAttribute('href', membership);
     await expect(
       page.getByTestId('member-membership-access').first().locator('[data-lifecycle-status]')
-    ).toHaveAttribute('data-lifecycle-status', /\S/);
+    ).toHaveAttribute('data-lifecycle-status', 'active');
     await expect(
       page.getByTestId('member-membership-access').first().locator('[data-access]')
-    ).toHaveAttribute('data-access', /^(allowed|denied)$/);
+    ).toHaveAttribute('data-access', 'allowed');
     await expect(page.getByTestId('agent-pro-shell')).toHaveCount(0);
     const navigation = portal.getByRole('navigation');
     await expect(navigation.locator('a').nth(3)).toHaveAttribute(
