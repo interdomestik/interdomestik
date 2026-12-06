@@ -19,16 +19,20 @@ async function expectInsideViewport(control: Locator) {
   expect(right).toBeLessThanOrEqual(width + 1);
 }
 
+test.beforeEach(async ({}, info) => {
+  const { origin } = getProjectUrlInfo(info, null);
+  info.skip(
+    !['gate-ks-sq', 'gate-mk-mk', 'gate-mk-contract'].includes(info.project.name),
+    'Only the seeded pilot tenants have office role fixtures'
+  );
+  info.skip(!isLocalOfficeHttpUrl(origin), 'Synthetic role writes require a disposable database');
+  requireOfficeDatabase(origin);
+});
+
 test('tenant-scoped admin can assign a role from the office directory at 320px', async ({
   adminPage: page,
 }, info) => {
   const isKs = info.project.name === 'gate-ks-sq';
-  const isMk = ['gate-mk-mk', 'gate-mk-contract'].includes(info.project.name);
-  const { origin } = getProjectUrlInfo(info, null);
-  info.skip(!isKs && !isMk, 'Only the seeded pilot tenants have office role fixtures');
-  info.skip(!isLocalOfficeHttpUrl(origin), 'Synthetic role writes require a disposable database');
-  requireOfficeDatabase(origin);
-
   const tenantId = isKs ? 'tenant_ks' : 'tenant_mk';
   const locale = isKs ? 'sq' : 'mk';
   const catalog = (isKs ? sqDashboard : mkDashboard).admin;
@@ -96,7 +100,7 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
         .getByTestId('user-roles-table')
         .getByText(catalog.users_filters.roles.staff, { exact: true })
     ).toBeVisible();
-    const back = page.getByRole('link', { name: catalog.user_profile.actions.back });
+    const back = page.getByRole('link', { name: catalog.member_profile.actions.back });
     await back.click();
     await expect(page.getByTestId('admin-users-page')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('search')).toBe(email);
