@@ -24,6 +24,10 @@ For cash, `startPayment` requires session authority for the same agent and branc
 
 `convertLeadToMember` requires an admission alongside the lead ID and optional plan. Under the lead lock, `{ kind: 'check' }` requires open sales. `{ kind: 'verified_cash', attemptId }` requires a paid lead and a succeeded, verified cash attempt for that lead in the same tenant. This second path completes a sale admitted before a stop.
 
+## Dormant cash verifier (F14 C2a)
+
+The internal cash verification policy plans a decision for a first pending cash attempt. It binds the original C1 maker proof and verified finance checker to the same tenant and attempt. Approval requires open sales. Fresh decisions carry the exact compare-and-set preimage and audit data for a single transaction. Replay requires the original checker, request, and recorded committed version. The pilot trusts the application runtime credential as the writer of C1 evidence; the proof is not a separate database-enforced issuer. The policy has no route or live caller.
+
 ## Owned tables
 
 Written by this package (counted from its `insert` and `update` calls, not reviewed): `member_leads` and `lead_payment_attempts`. Conversion also writes `user`, `subscriptions`, `membership_cards` and `audit_log` rows. Which package owns those is not settled here.
