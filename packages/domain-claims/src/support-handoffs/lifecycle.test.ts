@@ -222,20 +222,32 @@ describe('support handoff lifecycle', () => {
     expect(mocks.db.query.user.findFirst).not.toHaveBeenCalled();
 
     mocks.db.query.user.findFirst.mockResolvedValueOnce(null);
-    const outOfScope = await reassignSupportHandoffCore({
-      authority,
-      expectedVersion: 1,
-      handoffId: 'handoff-1',
-      nextStaffId: 'staff-9',
-      reason: 'Coverage handoff',
-      session: staffSession(),
-    });
+    const outOfScope = await reassignSupportHandoffCore(
+      {
+        authority,
+        expectedVersion: 1,
+        handoffId: 'handoff-1',
+        nextStaffId: 'staff-9',
+        reason: 'Coverage handoff',
+        session: staffSession(),
+      },
+      { logAuditEvent: mocks.logAuditEvent }
+    );
 
     expect(outOfScope).toEqual({
       error: 'Staff member not found or out of scope',
       success: false,
     });
+    const targetId = { left: 'user.id', op: 'eq', right: 'staff-9' };
+    const role = { left: 'user.role', op: 'eq', right: 'staff' };
+    const branch = { left: 'user.branch_id', op: 'eq', right: 'branch-1' };
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-1', 'user.tenant_id', {
+      op: 'and',
+      conditions: [{ op: 'and', conditions: [targetId, role] }, branch],
+    });
+    expect(mocks.db.update).not.toHaveBeenCalled();
     expect(mocks.updateSet).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
   it('reassigns only handoffs owned by the acting staff member', async () => {

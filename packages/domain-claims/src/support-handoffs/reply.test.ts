@@ -169,6 +169,50 @@ describe('support handoff member reply', () => {
     expect(mocks.db.update).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['same-tenant peer', 'tenant-1'],
+    ['member of another tenant', 'tenant-2'],
+  ])('keeps the failed reply and fallback read scoped to a %s', async (_label, tenantId) => {
+    const memberId = 'member-peer';
+    const actorAuthority = mintTestTenantAuthority(tenantId, { userId: memberId, role: 'member' });
+    mocks.updateReturning.mockResolvedValueOnce([]);
+
+    await expect(
+      submitSupportHandoffMemberReplyCore(
+        {
+          authority: actorAuthority,
+          expectedPublicResponseVersion: 2,
+          handoffId: 'handoff-1',
+          replyText: 'Synthetic scoped reply.',
+          session: memberSession({ id: memberId, tenantId }),
+        },
+        { logAuditEvent: mocks.logAuditEvent }
+      )
+    ).resolves.toEqual({
+      code: 'UNAUTHORIZED',
+      error: 'Unable to reply to this response.',
+      success: false,
+    });
+
+    const ownerPredicates = [
+      { left: 'support_handoffs.id', predicate: 'eq', right: 'handoff-1' },
+      { left: 'support_handoffs.member_id', predicate: 'eq', right: memberId },
+    ];
+    expect(mocks.withTenant).toHaveBeenCalledTimes(2);
+    expect(mocks.withTenant).toHaveBeenNthCalledWith(
+      1,
+      tenantId,
+      'support_handoffs.tenant_id',
+      expect.objectContaining({ conditions: expect.arrayContaining(ownerPredicates) })
+    );
+    expect(mocks.withTenant).toHaveBeenNthCalledWith(2, tenantId, 'support_handoffs.tenant_id', {
+      conditions: ownerPredicates,
+      predicate: 'and',
+    });
+    expect(mocks.selectLimit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
   it('returns already-replied when the update fallback finds a same-cycle reply', async () => {
     mocks.updateReturning.mockResolvedValueOnce([]);
     mocks.selectLimit.mockResolvedValueOnce([

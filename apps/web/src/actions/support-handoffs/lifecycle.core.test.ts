@@ -2,16 +2,18 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  accept: vi.fn(),
   clear: vi.fn(),
   close: vi.fn(),
   logAuditEvent: vi.fn(),
+  reassign: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
 vi.mock('@interdomestik/domain-claims/support-handoffs/lifecycle', () => ({
-  acceptSupportHandoffCore: vi.fn(),
+  acceptSupportHandoffCore: mocks.accept,
   closeSupportHandoffCore: mocks.close,
-  reassignSupportHandoffCore: vi.fn(),
+  reassignSupportHandoffCore: mocks.reassign,
 }));
 vi.mock('@/lib/audit', () => ({ logAuditEvent: mocks.logAuditEvent }));
 vi.mock('@/lib/notifications', () => ({
@@ -19,7 +21,11 @@ vi.mock('@/lib/notifications', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 
-import { closeSupportHandoffCore } from './lifecycle.core';
+import {
+  acceptSupportHandoffCore,
+  closeSupportHandoffCore,
+  reassignSupportHandoffCore,
+} from './lifecycle.core';
 
 const authority = mintTestTenantAuthority('tenant-1');
 const session = {
@@ -58,4 +64,32 @@ describe('closeSupportHandoffCore web action wrapper', () => {
     expect(mocks.clear).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
+});
+
+describe('accept and reassign support handoffs', () => {
+  it.each([
+    ['accept', acceptSupportHandoffCore, mocks.accept],
+    ['reassign', reassignSupportHandoffCore, mocks.reassign],
+  ] as const)(
+    'skips notification and cache work when %s refuses the record',
+    async (_operation, run, write) => {
+      vi.clearAllMocks();
+      const refusal = { success: false, error: 'Support handoff unavailable' };
+      write.mockResolvedValueOnce(refusal);
+      const input = {
+        authority,
+        expectedVersion: 2,
+        handoffId: 'handoff-1',
+        nextStaffId: 'staff-other',
+        reason: 'Synthetic case handoff',
+        session,
+      };
+
+      await expect(run(input)).resolves.toEqual(refusal);
+      expect(write).toHaveBeenCalledExactlyOnceWith(input, { logAuditEvent: mocks.logAuditEvent });
+      expect(mocks.clear).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    }
+  );
 });
