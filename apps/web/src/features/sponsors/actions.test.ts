@@ -47,4 +47,24 @@ describe('sponsor action entry', () => {
     });
     expect(mocks.revalidate).not.toHaveBeenCalled();
   });
+
+  it('checks the current session even when the previous sponsor action succeeded', async () => {
+    mocks.context.mockResolvedValueOnce(context).mockResolvedValueOnce(null);
+    mocks.run
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, error: 'forbidden' });
+    const form = actionForm();
+
+    const previous = await sponsorAction('markLeftCompany', null, form);
+    expect(previous).toEqual({ ok: true });
+    await expect(sponsorAction('markLeftCompany', previous, form)).resolves.toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+
+    expect(mocks.context).toHaveBeenCalledTimes(2);
+    expect(mocks.run).toHaveBeenNthCalledWith(1, context, 'markLeftCompany', form);
+    expect(mocks.run).toHaveBeenNthCalledWith(2, null, 'markLeftCompany', form);
+    expect(mocks.revalidate).toHaveBeenCalledTimes(3);
+  });
 });
