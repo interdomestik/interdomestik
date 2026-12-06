@@ -120,8 +120,8 @@ type Fixture = {
 
 export async function insertRecord(tx: Tx, table: Table, row: Row): Promise<void> {
   if (table === 'sponsor_contract_years') {
-    // Text input for jsonb: the insert helper does not carry tx.json's type into the bind.
-    await tx`insert into sponsor_contract_years ${tx({ ...row, benefits: '{}' })}`;
+    // Bind an object explicitly, including when the cloned table already exposes its jsonb type.
+    await tx`insert into sponsor_contract_years ${tx({ ...row, benefits: tx.json({}) })}`;
     return;
   }
   await insert(tx, table, row);
