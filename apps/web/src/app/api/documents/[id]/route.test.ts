@@ -102,6 +102,17 @@ describe('GET /api/documents/[id]', () => {
     vi.unstubAllEnvs();
   });
 
+  it('returns the rate-limit response before querying documents or signing a URL', async () => {
+    const refusal = new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
+    hoisted.enforceRateLimit.mockResolvedValueOnce(refusal);
+    const request = new Request('http://localhost:3000/api/documents/doc-1');
+
+    await expect(GET(request, { params: Promise.resolve({ id: 'doc-1' }) })).resolves.toBe(refusal);
+    expect(hoisted.getSession).not.toHaveBeenCalled();
+    expect(hoisted.dbSelect).not.toHaveBeenCalled();
+    expect(hoisted.createSignedUrl).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['no session', null],
     ['a session without a user', { session: { id: 'session-1' }, user: null }],

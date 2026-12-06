@@ -120,6 +120,7 @@ describe('case authority commands', () => {
       code: 'authority_invalid',
     });
     expect(queryWhere(1).params).toEqual([tenantId, claimId, ids.recovery]);
+    expect(db.statements.map(statement => statement.kind)).toEqual(['select', 'select']);
     db.results = [admitted, [{ id: ids.recovery, revokedBy: null }], []];
     expect(await revokeCaseAuthority(session, authority, input)).toEqual(conflict);
     expect(queryWhere(4).sql).toContain('"claim_authorities"."revoked_at" is null');
