@@ -18,6 +18,16 @@
       "title": "Rastet tuaja, qartë.",
       "description": "Mbani rastet, dokumentet dhe hapat e radhës në një vend.",
       "disclaimer": "Vetëm udhëzim; pa rezultat të premtuar. Mund të duhet shqyrtim.",
+      "member_turn": {
+        "title": "Radha juaj",
+        "office_deadline": "Afati i kërkuar nga zyra",
+        "late_upload": "Afati i zyrës ka kaluar. Mund ta ngarkoni ende dokumentin.",
+        "insurer_deadline": "Afati i siguruesit",
+        "insurer_unconfirmed": "Ende i pakonfirmuar.",
+        "open_request": "Hap kërkesën për dokumentin",
+        "loading": "Po kontrollohen kërkesat për dokumente…",
+        "error": "Kërkesat për dokumente nuk mund të ngarkoheshin."
+      },
       "navigation": {
         "label": "Shkurtore për anëtarin",
         "help_now": "Ndihmë tani",

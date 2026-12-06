@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl';
 import { expect, it, vi } from 'vitest';
 vi.unmock('next-intl');
+import de from '@/messages/de/claims.json';
 import en from '@/messages/en/claims.json';
 import sq from '@/messages/sq/claims.json';
 import mk from '@/messages/mk/claims.json';
@@ -24,6 +25,7 @@ it('reports a failed read without inventing an empty request list', () => {
 });
 it.each([
   { locale: 'en', messages: en },
+  { locale: 'de', messages: de },
   { locale: 'sq', messages: sq },
   { locale: 'mk', messages: mk },
   { locale: 'sr', messages: sr },
@@ -40,7 +42,11 @@ it.each([
   expect(screen.getByText(request.requestedInformation)).toBeInTheDocument();
   expect(container.querySelector('script')).toBeNull();
   expect(container.querySelector('time')).toHaveAttribute('datetime', request.dueAt);
-  expect(container.querySelector('time')).toHaveTextContent('00:00 UTC');
+  const formatted = locale === 'en' ? '01/01/2000 01:00' : '01.01.2000 01:00';
+  expect(container.querySelector('time')).toHaveTextContent(formatted);
+  expect(container.querySelector('time')?.parentElement).toHaveTextContent(
+    messages.claims.informationRequests.memberTimeZone
+  );
   expect(screen.getByTestId('information-request-status')).toHaveTextContent(
     messages.claims.informationRequests.status.open
   );
@@ -54,23 +60,29 @@ it.each([
     screen.getByRole('button', { name: messages.claims.informationRequests.upload })
   ).toBeInTheDocument();
 });
-it('renders the same explicit UTC deadline in different runtime timezones', () => {
-  const renderDeadline = (timeZone: string) => {
-    vi.stubEnv('TZ', timeZone);
-    const { container, unmount } = render(
-      <NextIntlClientProvider locale="sq" messages={sq} timeZone={timeZone}>
-        <ClaimInformationRequests audience="member" claimId="claim-1" requests={[request]} />
-      </NextIntlClientProvider>
-    );
-    const text = container.querySelector('time')?.textContent;
-    unmount();
-    return text;
-  };
-  const serverDeadline = renderDeadline('UTC');
-  expect(serverDeadline).toContain('00:00 UTC');
-  expect(renderDeadline('Europe/Berlin')).toBe(serverDeadline);
-  expect(renderDeadline('America/Los_Angeles')).toBe(serverDeadline);
-});
+it.each([
+  ['member', '01.01.2000 01:00'],
+  ['staff', '00:00 UTC'],
+] as const)(
+  'renders the %s deadline consistently in different runtime timezones',
+  (audience, expected) => {
+    const renderDeadline = (timeZone: string) => {
+      vi.stubEnv('TZ', timeZone);
+      const { container, unmount } = render(
+        <NextIntlClientProvider locale="sq" messages={sq} timeZone={timeZone}>
+          <ClaimInformationRequests audience={audience} claimId="claim-1" requests={[request]} />
+        </NextIntlClientProvider>
+      );
+      const text = container.querySelector('time')?.textContent;
+      unmount();
+      return text;
+    };
+    const serverDeadline = renderDeadline('UTC');
+    expect(serverDeadline).toContain(expected);
+    expect(renderDeadline('Europe/Berlin')).toBe(serverDeadline);
+    expect(renderDeadline('America/Los_Angeles')).toBe(serverDeadline);
+  }
+);
 it('shows a truthful named empty state without inventing a request', () => {
   render(
     <NextIntlClientProvider locale="en" messages={en}>

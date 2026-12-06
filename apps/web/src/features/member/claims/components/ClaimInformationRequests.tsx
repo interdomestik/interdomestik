@@ -12,7 +12,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle } from '@interdomestik
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { resolveDateLocale } from '@/lib/utils/date';
+import { formatPilotDateTime, resolveDateLocale } from '@/lib/utils/date';
 
 function getRequestNextAction(request: PublicInformationRequest): {
   actor: 'member' | 'assignedStaff' | 'none';
@@ -89,7 +89,7 @@ export function ClaimInformationRequests({
   useEffect(() => {
     if (recentFulfilledId) fulfilledStatusRef.current?.focus();
   }, [recentFulfilledId]);
-  // Explicit UTC keeps server rendering and browser hydration on the same deadline.
+  // The staff view keeps its existing UTC display. The member view matches the pilot dashboard.
   const deadlineFormatter = new Intl.DateTimeFormat(resolveDateLocale(locale), {
     timeZone: 'UTC',
     year: 'numeric',
@@ -123,8 +123,18 @@ export function ClaimInformationRequests({
       ) : null}
       {displayRequests.map(request => {
         const next = getRequestNextAction(request);
+        const dueAtLabel =
+          audience === 'member'
+            ? formatPilotDateTime(request.dueAt, locale, '')
+            : `${deadlineFormatter.format(new Date(request.dueAt))} UTC`;
         return (
-          <Card key={request.requestId} data-testid="claim-information-request">
+          <Card
+            key={request.requestId}
+            id={audience === 'member' ? `information-request-${request.requestId}` : undefined}
+            tabIndex={audience === 'member' ? -1 : undefined}
+            className={audience === 'member' ? 'scroll-mt-24' : undefined}
+            data-testid="claim-information-request"
+          >
             <CardHeader>
               <CardTitle>{t('title')}</CardTitle>
             </CardHeader>
@@ -139,9 +149,8 @@ export function ClaimInformationRequests({
                 <div>
                   <dt className="text-muted-foreground">{t('dueAt')}</dt>
                   <dd>
-                    <time dateTime={request.dueAt}>
-                      {deadlineFormatter.format(new Date(request.dueAt))} UTC
-                    </time>
+                    <time dateTime={request.dueAt}>{dueAtLabel}</time>
+                    {audience === 'member' && ` (${t('memberTimeZone')})`}
                   </dd>
                 </div>
                 <div>
