@@ -16,6 +16,7 @@ type StaffUser = {
 
 const hoisted = vi.hoisted(() => ({
   froms: [] as unknown[],
+  innerJoin: vi.fn(),
   joins: [] as unknown[],
   limit: vi.fn(),
   offset: vi.fn(),
@@ -68,6 +69,7 @@ export const tx = {
         return chain;
       },
       innerJoin: (table, predicate) => {
+        hoisted.innerJoin(table, predicate);
         hoisted.joins.push({ table, predicate });
         return chain;
       },
