@@ -4,6 +4,7 @@
       "title": "Filialverwaltung",
       "description": "Verwalten Sie die Filialen Ihrer Organisation.",
       "listTitle": "Filialen",
+      "loadError": "Die Filialen konnten nicht geladen werden.",
       "createButton": "Neue Filiale",
       "createTitle": "Neue Filiale anlegen",
       "createDescription": "Fügen Sie Ihrer Organisation eine neue Filiale hinzu.",
