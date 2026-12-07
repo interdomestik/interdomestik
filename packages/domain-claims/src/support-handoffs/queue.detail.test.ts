@@ -140,7 +140,7 @@ describe('getStaffSupportHandoffDetail', () => {
   });
 
   it('returns null when the handoff is not visible in scope', async () => {
-    mockSelectRows([]);
+    const query = mockSelectRows([]);
 
     await expect(
       getStaffSupportHandoffDetail({
@@ -151,5 +151,26 @@ describe('getStaffSupportHandoffDetail', () => {
         viewerRole: 'staff',
       })
     ).resolves.toBeNull();
+
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith(
+      'tenant-1',
+      'support_handoffs.tenant_id',
+      {
+        conditions: [
+          { left: 'support_handoffs.id', op: 'eq', right: 'missing' },
+          { left: 'support_handoffs.branch_id', op: 'eq', right: 'branch-1' },
+          {
+            conditions: [
+              { left: 'support_handoffs.staff_id', op: 'eq', right: 'staff-1' },
+              { column: 'support_handoffs.staff_id', op: 'isNull' },
+            ],
+            op: 'or',
+          },
+        ],
+        op: 'and',
+      }
+    );
+    expect(query.where).toHaveBeenCalledExactlyOnceWith(mocks.withTenant.mock.results[0]?.value);
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(1);
   });
 });

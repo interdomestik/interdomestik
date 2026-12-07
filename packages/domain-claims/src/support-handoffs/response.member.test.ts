@@ -121,6 +121,35 @@ describe('support handoff public response', () => {
     expect(mocks.selectLimit).toHaveBeenCalledTimes(1);
   });
 
+  it('returns no response for an out-of-scope handoff without falling back', async () => {
+    await expect(
+      getMemberLatestPublicResponse({
+        authority,
+        claimId: 'claim-1',
+        handoffId: 'other-handoff',
+        memberId: 'member-1',
+      })
+    ).resolves.toBeNull();
+
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith(
+      'tenant-1',
+      'support_handoffs.tenant_id',
+      {
+        conditions: [
+          { left: 'support_handoffs.member_id', op: 'eq', right: 'member-1' },
+          { left: 'support_handoffs.status', op: 'inArray', right: ACTIVE_HANDOFF_STATUSES },
+          { column: 'support_handoffs.public_response', op: 'isNotNull' },
+          { left: 'support_handoffs.id', op: 'eq', right: 'other-handoff' },
+        ],
+        op: 'and',
+      }
+    );
+    expect(mocks.selectWhere).toHaveBeenCalledExactlyOnceWith(
+      mocks.withTenant.mock.results[0]?.value
+    );
+    expect(mocks.selectLimit).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
   it('falls back to the latest active member response when no same-claim response exists', async () => {
     mocks.selectLimit.mockResolvedValueOnce([]).mockResolvedValueOnce([
       {
