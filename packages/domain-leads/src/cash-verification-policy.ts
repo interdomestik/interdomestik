@@ -110,8 +110,7 @@ export function decideCashVerification(raw: unknown, evidence: CashDecisionEvide
   const request = parsed.data;
   const { checker, attempt, maker, receipt, salesOpen, rejectReasonCodes } = evidence;
   if (
-    !checker ||
-    checker.purpose !== 'session' ||
+    checker?.purpose !== 'session' ||
     checker.role !== financeVerifierRole ||
     checker.active !== true ||
     checker.hasOperationalRole !== false ||
@@ -121,8 +120,7 @@ export function decideCashVerification(raw: unknown, evidence: CashDecisionEvide
     return denied;
   }
   if (
-    !attempt ||
-    attempt.tenantId !== checker.tenantId ||
+    attempt?.tenantId !== checker.tenantId ||
     attempt.attemptId !== request.attemptId ||
     attempt.method !== 'cash' ||
     attempt.isResubmission !== false
