@@ -152,7 +152,7 @@ export async function withOwnedGoldenService<T>(
         imageId = await command(['image', 'inspect', image, '--format', '{{.Id}}']);
         assert.match(imageId, /^sha256:[a-f0-9]{64}$/u);
         attempted = true;
-        id = await command(
+        const launchedId = await command(
           [
             'run',
             '--detach',
@@ -185,14 +185,15 @@ export async function withOwnedGoldenService<T>(
           ],
           { ...process.env, POSTGRES_PASSWORD: password }
         );
-        assert.match(id, /^[a-f0-9]{64}$/u, 'record a complete owned container ID');
+        id = launchedId;
+        assert.match(launchedId, /^[a-f0-9]{64}$/u, 'record a complete owned container ID');
         const ready = await waitForGoldenService(
           async () => {
             await verify();
             try {
               await command([
                 'exec',
-                id,
+                launchedId,
                 'pg_isready',
                 '-q',
                 '-h',

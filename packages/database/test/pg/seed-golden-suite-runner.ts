@@ -67,12 +67,12 @@ async function main() {
   // The inherited stock service is never opened here. Golden owns a separate lifetime.
   await withOwnedGoldenService(async service => {
     await assertOwnedGoldenDatabase(service, service.databaseUrl);
-    const childEnv = Object.fromEntries(
-      Object.entries(process.env).filter(
-        ([key]) =>
-          !key.includes('DATABASE_URL') && !key.startsWith('PG') && key !== 'SEED_TARGET_CONFIRM'
-      )
-    );
+    const childEnv = { ...process.env };
+    for (const key of Object.keys(childEnv)) {
+      if (key.includes('DATABASE_URL') || key.startsWith('PG') || key === 'SEED_TARGET_CONFIRM') {
+        delete childEnv[key];
+      }
+    }
     childEnv.DATABASE_URL = service.databaseUrl;
     childEnv.REQUIRE_JOURNAL_SCHEMA_PARITY = '1';
     await withDisposableClient(
