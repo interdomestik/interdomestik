@@ -6,13 +6,14 @@ import {
   M4_HOSTED_REPOSITORY,
   M4_HOSTED_STEPS,
   M4_HOSTED_WORKFLOW,
-  needsFullForPaths,
   requireCheckRun,
   requireDeliverySnapshot,
   selectDeliveryCheck,
   selectJobSteps,
   selectRun,
 } from './m4-hosted-jobs.mjs';
+import { addedUnitCandidates } from './m4-hosted-path-evidence.mjs';
+import { proveHostedUnitFiles } from './m4-hosted-unit-evidence.mjs';
 
 const SHA = /^[a-f0-9]{40}$/u;
 const gitEnv = Object.fromEntries(
@@ -29,8 +30,12 @@ function exec(file, args, options = {}) {
   });
 }
 
+function gitBytes(root, ...args) {
+  return exec('git', ['-C', root, ...args], { env: gitEnv });
+}
+
 function git(root, ...args) {
-  return exec('git', ['-C', root, ...args], { env: gitEnv }).toString();
+  return gitBytes(root, ...args).toString();
 }
 
 function api(route, options = []) {
@@ -100,12 +105,53 @@ function assertEligible(root, expected) {
   if (git(root, 'rev-parse', `${headSha}^{tree}`).trim() !== treeSha)
     throw new Error('local M4 tree differs');
   git(root, 'merge-base', '--is-ancestor', baseSha, headSha);
-  // Without rename pairing, a move reports both its deletion and addition.
-  const files = git(root, 'diff', '--name-only', '-z', '--no-renames', baseSha, headSha)
-    .split('\0')
-    .filter(Boolean);
-  if (!files.length || needsFullForPaths(files))
-    throw new Error('PR changes protected execution paths');
+}
+
+function rawDiff(root, before, after) {
+  return gitBytes(
+    root,
+    'diff',
+    '--raw',
+    '-z',
+    '--no-abbrev',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-relative',
+    '--find-renames=50%',
+    '--find-copies=50%',
+    '--find-copies-harder',
+    '-l0',
+    before,
+    after,
+    '--'
+  );
+}
+
+function changedUnitFiles(root, { baseSha, headSha, treeSha }) {
+  const mergeBase = git(root, 'merge-base', '--all', baseSha, headSha).trim();
+  if (mergeBase !== baseSha) throw new Error('local M4 merge base differs');
+  const candidates = addedUnitCandidates(
+    rawDiff(root, mergeBase, headSha),
+    rawDiff(root, baseSha, treeSha)
+  );
+  if (!candidates)
+    throw new Error('PR changes protected execution paths or has invalid raw diff evidence');
+  return candidates;
+}
+
+function verifiedUnitFiles(root, unitFiles, jobs, receipts) {
+  if (!unitFiles.length) return [];
+  const proof = receipts.find(receipt => receipt.job === 'unit');
+  const acceptedStep = proof.steps.find(step => step.name === 'Coverage Gate');
+  const job = jobs.find(job => job.id === proof.jobId);
+  const step = job.steps.find(value => value.number === acceptedStep.number);
+  const log = exec('gh', [
+    'api',
+    '--hostname',
+    'github.com',
+    `repos/${M4_HOSTED_REPOSITORY}/actions/jobs/${proof.jobId}/logs`,
+  ]).toString();
+  return proveHostedUnitFiles(unitFiles, step, log, blob => git(root, 'cat-file', 'blob', blob));
 }
 
 function verifiedDelivery(tuple) {
@@ -143,6 +189,7 @@ function verifiedDelivery(tuple) {
 function verify(root, expected) {
   assertEligible(root, expected);
   const tuple = currentMerge(root, expected);
+  const unitFiles = changedUnitFiles(root, tuple);
   const workflow = api('actions/workflows/ci.yml');
   if (
     workflow.path !== M4_HOSTED_WORKFLOW ||
@@ -170,6 +217,7 @@ function verify(root, expected) {
     requireCheckRun(api(`check-runs/${jobId}`), run, job, jobId);
     return { job, jobId, steps };
   });
+  const unitFileReceipts = verifiedUnitFiles(root, unitFiles, jobs, receipts);
   const latest = selectedRun();
   if (latest.id !== run.id || latest.run_attempt !== run.run_attempt)
     throw new Error('CI run or attempt changed');
@@ -181,6 +229,7 @@ function verify(root, expected) {
     runId: run.id,
     attempt: run.run_attempt,
     receipts,
+    unitFiles: unitFileReceipts,
     delivery,
     verifiedAt: new Date().toISOString(),
   };
