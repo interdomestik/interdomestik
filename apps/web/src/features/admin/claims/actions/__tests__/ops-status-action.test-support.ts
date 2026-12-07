@@ -82,16 +82,18 @@ function configureTransaction(options: FakeTransactionOptions = {}) {
     throw new Error('Unexpected table read in claim status test');
   };
   const firstLock = vi.fn();
+  const firstLockScope = vi.fn();
   const writes: Effect[] = [];
   const inserts: Effect[] = [];
   let committed = false;
   const tx = {
     select: () => ({
       from: (table: unknown) => ({
-        where: () => {
+        where: (condition: unknown) => {
           const chain = {
             for: (strength: string) => {
               firstLock(table, strength);
+              firstLockScope(condition);
               return Promise.resolve(rows(table));
             },
           };
@@ -138,7 +140,7 @@ function configureTransaction(options: FakeTransactionOptions = {}) {
     committed = true;
     return result;
   });
-  return { inserts, writes, firstLock, committed: () => committed };
+  return { inserts, writes, firstLock, firstLockScope, committed: () => committed };
 }
 
 beforeEach(() => {
