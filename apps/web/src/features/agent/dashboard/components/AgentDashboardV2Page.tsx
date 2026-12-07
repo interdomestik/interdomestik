@@ -93,8 +93,8 @@ export async function AgentDashboardV2Page({
             )}
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link href="/member" data-testid="agent-member-dashboard-cta">
-              {t('dashboardV2.myMemberDashboard')}
+            <Link href="/agent/workspace" data-testid="agent-workspace-cta">
+              {t('workspace.title')}
             </Link>
           </Button>
         </div>

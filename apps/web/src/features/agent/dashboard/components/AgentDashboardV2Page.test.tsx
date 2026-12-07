@@ -1,5 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -100,7 +100,7 @@ vi.mock('@/components/dashboard/matte-anchor-card', () => ({
 }));
 
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ children }: { children: ReactNode }) => children,
+  Link: (props: ComponentProps<'a'>) => <a {...props} />,
 }));
 
 vi.mock('@/lib/localize-seeded-branch-name', () => ({
@@ -183,6 +183,14 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(columns?.children[0]).toHaveClass('min-w-0', 'lg:col-span-8');
     expect(columns?.children[1]).toHaveClass('min-w-0', 'lg:col-span-4');
     expect(columns?.children[2]).toHaveClass('min-w-0', 'lg:col-span-12');
+  });
+
+  it('links directly to the agent workspace with the existing workspace label', async () => {
+    const { getByRole } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
+    expect(getByRole('link', { name: 'workspace.title' })).toHaveAttribute(
+      'href',
+      '/agent/workspace'
+    );
   });
 
   it('rejects missing tenant identity before loading dashboard stats', async () => {

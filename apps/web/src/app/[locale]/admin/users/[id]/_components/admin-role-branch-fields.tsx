@@ -1,8 +1,6 @@
 'use client';
 
-import { Button } from '@interdomestik/ui/components/button';
-import { Input } from '@interdomestik/ui/components/input';
-import { Label } from '@interdomestik/ui/components/label';
+import { Button, Input, Label } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 

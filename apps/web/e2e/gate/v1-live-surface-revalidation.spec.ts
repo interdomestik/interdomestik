@@ -169,7 +169,9 @@ test.describe('P21-QA01 v1.0.0 live surface revalidation', () => {
       marker: 'dashboard-page-ready',
     });
 
-    await page.getByTestId('agent-member-dashboard-cta').first().click();
+    const workspaceLink = visibleReady('agent-workspace-cta');
+    await expect(workspaceLink).toHaveAttribute('href', routes.agentWorkspace(testInfo));
+    await workspaceLink.click();
     await expect(page).toHaveURL(url => url.pathname === routes.agentWorkspace(testInfo));
     await expect(visibleReady('agent-pro-shell')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('member-dashboard-ready')).toHaveCount(0);

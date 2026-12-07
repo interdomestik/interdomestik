@@ -67,6 +67,8 @@ describe('getAgentDashboardDataCore', () => {
     await expect(getAgentDashboardDataCore({ session: null, authority: null })).rejects.toThrow(
       'Unauthorized'
     );
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.query.claims.findMany).not.toHaveBeenCalled();
   });
 
   it('should return empty stats for agent role', async () => {
@@ -152,6 +154,22 @@ describe('getAgentDashboardDataCore', () => {
         }),
       })
     );
+  });
+
+  it('refuses a staff session with a tenant but no authority before querying claims', async () => {
+    type DashboardSession = NonNullable<Parameters<typeof getAgentDashboardDataCore>[0]['session']>;
+    const session = {
+      user: { id: 'staff1', role: 'staff', tenantId: 'tenant-1' },
+    } as DashboardSession;
+    vi.mocked(roles.isStaffOrAdmin).mockReturnValue(true);
+    vi.mocked(ensureTenantId).mockReturnValueOnce('tenant-1');
+
+    await expect(getAgentDashboardDataCore({ session, authority: null })).rejects.toThrow(
+      'Unauthorized'
+    );
+    expect(ensureTenantId).toHaveBeenCalledWith(session);
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.query.claims.findMany).not.toHaveBeenCalled();
   });
 
   it('should fail closed before DB reads when staff session has no tenantId', async () => {
