@@ -196,7 +196,8 @@
           "recovery_accepted": "Predmet naplate je prihvaćen",
           "recovery_declined": "Predmet naplate je odbijen",
           "status_updated": "Status zahteva je ažuriran",
-          "collection_saved": "Naplata naknade za uspeh je sačuvana"
+          "collection_saved": "Naplata naknade za uspeh je sačuvana",
+          "no_fee_saved": "Dokaz bez naknade je sačuvan"
         },
         "error": {
           "title": "Greška",
@@ -299,6 +300,25 @@
           "deduction_path_options": {
             "allowed": "Da, odbitak je zakonski dozvoljen",
             "fallback": "Ne, koristi rezervni redosled"
+          }
+        },
+        "no_fee": {
+          "title": "Dokaz o zatvaranju bez naknade",
+          "description": "Evidentirajte zašto ovaj slučaj može da se zatvori kao rešen bez naknade za uspeh. Razlog se čuva u evidenciji slučaja i revidira.",
+          "reason_label": "Razlog bez naknade",
+          "reason_placeholder": "Izaberite razlog",
+          "reasons": {
+            "no_recovery": "Ništa nije naplaćeno za člana",
+            "not_billable_under_recovery_scope": "Naplata ne podleže naknadi prema dogovorenom obimu naplate"
+          },
+          "confirm_label": "Potvrđujem da se za ovaj slučaj ne duguje naknada za uspeh iz izabranog razloga.",
+          "save": "Sačuvaj dokaz bez naknade",
+          "assignee_only": "Samo član osoblja kome je dodeljen ovaj slučaj može da evidentira dokaz bez naknade.",
+          "saved_summary": "Dokaz bez naknade je sačuvan: {reason} ({documentedAt}).",
+          "errors": {
+            "unauthorized": "Samo osoblje može da evidentira dokaz bez naknade.",
+            "access_denied": "Ovaj slučaj nije u vašem opsegu rada ili više ne postoji.",
+            "save_failed": "Dokaz bez naknade nije mogao da se sačuva. Pokušajte ponovo."
           }
         },
         "status_update": {

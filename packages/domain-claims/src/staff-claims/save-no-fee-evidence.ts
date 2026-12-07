@@ -1,130 +1,229 @@
-import { claimRecoveryNoFeeEvidence, claims } from '@interdomestik/database';
+import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
-import { z } from 'zod';
-import type { ActionResult, ClaimsDeps, ClaimsSession } from '../claims/types';
-import {
-  buildScopedStaffClaimWhere,
-  resolveScopedStaffClaimAccess,
-  STAFF_SCOPE_ACCESS_DENIED_ERROR,
-} from './scope';
+  and,
+  auditLog,
+  claimRecoveryNoFeeEvidence,
+  claims,
+  eq,
+  type TenantTransaction,
+} from '@interdomestik/database';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { withTenant } from '@interdomestik/database/tenant-security';
+import { nanoid } from 'nanoid';
+import { z } from 'zod';
 
-const noFeeEvidenceReasonCodes = ['no_recovery', 'not_billable_under_recovery_scope'] as const;
+import { resolveClaimStatusActor } from '../claims/status-actor';
+import { buildScopedStaffClaimWhere } from './scope';
+import { NO_FEE_EVIDENCE_REASON_CODES, type NoFeeEvidenceReasonCode } from './types';
 
-const saveNoFeeEvidenceSchema = z.object({
-  claimId: z.string().min(1),
-  reason: z.string().trim().max(1000).optional(),
-  reasonCode: z.enum(noFeeEvidenceReasonCodes),
+export const saveNoFeeEvidenceInputSchema = z.strictObject({
+  claimId: z.string().trim().min(1).max(128),
+  reasonCode: z.enum(NO_FEE_EVIDENCE_REASON_CODES),
 });
 
-export type SaveNoFeeEvidenceInput = z.input<typeof saveNoFeeEvidenceSchema>;
-export type NoFeeEvidenceSnapshot = {
-  claimId: string;
-  documentedAt: Date;
-  documentedById: string;
-  reason: string | null;
-  reasonCode: (typeof noFeeEvidenceReasonCodes)[number];
+export type SaveNoFeeEvidenceInput = z.input<typeof saveNoFeeEvidenceInputSchema>;
+
+/** The only projection of no-fee evidence returned to staff: what was recorded and when. */
+export type NoFeeEvidenceReadBack = {
+  reasonCode: NoFeeEvidenceReasonCode;
+  documentedAt: string;
 };
 
-export async function saveNoFeeEvidenceCore(
-  params: SaveNoFeeEvidenceInput & {
-    authority: TenantAuthority | null;
-    requestHeaders?: Headers;
-    session: ClaimsSession | null;
-  },
-  deps: ClaimsDeps = {}
-): Promise<ActionResult<NoFeeEvidenceSnapshot>> {
-  const { authority, session } = params;
+export type SaveNoFeeEvidenceResult =
+  | { ok: true; evidence: NoFeeEvidenceReadBack }
+  | { ok: false; code: 'forbidden_role' | 'invalid_input' | 'not_found' | 'transaction_failed' };
 
-  if (!authority || session?.user?.role !== 'staff') {
-    return { success: false, error: 'Unauthorized', data: undefined };
+type StaffActor = Readonly<{ id: string; branchId: string | null; tenantId: string }>;
+
+/** Staff only; the actor, tenant and branch come from the session-bound authority principal. */
+function resolveStaffActor(authority: TenantAuthority): StaffActor | null {
+  try {
+    const actor = resolveClaimStatusActor(authority);
+    return actor?.kind === 'staff' ? actor : null;
+  } catch {
+    return null;
   }
+}
 
-  const parsed = saveNoFeeEvidenceSchema.safeParse(params);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message ?? 'Invalid no-fee evidence',
-      data: undefined,
-    };
-  }
+/** Tenant, branch and staff scope of the claim, narrowed to the claim's assigned staff member. */
+function assignedClaimWhere(actor: StaffActor, claimId: string) {
+  return and(
+    buildScopedStaffClaimWhere({
+      role: 'staff',
+      tenantId: actor.tenantId,
+      claimId,
+      userId: actor.id,
+      branchId: actor.branchId,
+    }),
+    eq(claims.staffId, actor.id)
+  );
+}
 
-  const { tenantId } = readTenantAuthority(authority);
-  const scopeArgs = {
-    ...resolveScopedStaffClaimAccess({ claimId: parsed.data.claimId, session }),
-    tenantId,
-  };
+/**
+ * Locks the claim first, as the decision and status writers do (claim, agreement, no-fee
+ * evidence), then rechecks the locked row: same claim, same tenant, assigned to the actor and,
+ * for branch staff, in the actor's branch.
+ */
+async function lockAssignedClaim(tx: TenantTransaction, actor: StaffActor, claimId: string) {
+  // db-access-guard: tenant-scoped -- reason: the staff scope carries tenant, branch and claim predicates.
+  const [claim] = await tx
+    .select({
+      id: claims.id,
+      tenantId: claims.tenantId,
+      branchId: claims.branchId,
+      staffId: claims.staffId,
+    })
+    .from(claims)
+    .where(assignedClaimWhere(actor, claimId))
+    .for('no key update')
+    .limit(1);
+  if (!claim) return null;
+  const inBranch = actor.branchId === null || claim.branchId === actor.branchId;
+  const matches =
+    claim.id === claimId &&
+    claim.tenantId === actor.tenantId &&
+    claim.staffId === actor.id &&
+    inBranch;
+  return matches ? claim : null;
+}
+
+async function saveInTransaction(
+  tx: TenantTransaction,
+  actor: StaffActor,
+  input: z.output<typeof saveNoFeeEvidenceInputSchema>
+): Promise<SaveNoFeeEvidenceResult> {
+  const claim = await lockAssignedClaim(tx, actor, input.claimId);
+  if (!claim) return { ok: false, code: 'not_found' };
+
+  // db-access-guard: tenant-scoped -- reason: tenant and claim come from the locked claim.
+  const [previous] = await tx
+    .select({ reasonCode: claimRecoveryNoFeeEvidence.reasonCode })
+    .from(claimRecoveryNoFeeEvidence)
+    .where(
+      withTenant(
+        actor.tenantId,
+        claimRecoveryNoFeeEvidence.tenantId,
+        eq(claimRecoveryNoFeeEvidence.claimId, claim.id)
+      )
+    )
+    .for('update')
+    .limit(1);
+
   const now = new Date();
-  const reason = parsed.data.reason?.trim() || null;
+  // db-access-guard: tenant-scoped -- reason: tenantId and claimId are written into the no-fee evidence key.
+  const [evidence] = await tx
+    .insert(claimRecoveryNoFeeEvidence)
+    .values({
+      id: crypto.randomUUID(),
+      tenantId: actor.tenantId,
+      claimId: claim.id,
+      reasonCode: input.reasonCode,
+      reason: null,
+      documentedById: actor.id,
+      documentedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [claimRecoveryNoFeeEvidence.tenantId, claimRecoveryNoFeeEvidence.claimId],
+      set: {
+        reasonCode: input.reasonCode,
+        reason: null,
+        documentedById: actor.id,
+        documentedAt: now,
+        updatedAt: now,
+      },
+    })
+    .returning({
+      reasonCode: claimRecoveryNoFeeEvidence.reasonCode,
+      documentedAt: claimRecoveryNoFeeEvidence.documentedAt,
+    });
+  if (!evidence) throw new Error('No-fee evidence upsert returned no row');
+
+  // db-access-guard: tenant-scoped -- reason: the audit row commits or rolls back with the evidence write.
+  await tx.insert(auditLog).values({
+    id: nanoid(),
+    tenantId: actor.tenantId,
+    actorId: actor.id,
+    actorRole: 'staff',
+    action: 'claim.no_fee_evidence_saved',
+    entityType: 'claim',
+    entityId: claim.id,
+    metadata: {
+      reasonCode: evidence.reasonCode,
+      previousReasonCode: previous?.reasonCode ?? null,
+    },
+    createdAt: now,
+  });
+
+  return {
+    ok: true,
+    evidence: {
+      reasonCode: evidence.reasonCode,
+      documentedAt: evidence.documentedAt.toISOString(),
+    },
+  };
+}
+
+/**
+ * Records why a case closes as resolved without a success fee. One tenant transaction: claim
+ * lock and recheck, no-fee row lock, upsert (one row per claim) and the audit row. Any failure,
+ * the audit insert included, rolls the whole write back.
+ */
+export async function saveNoFeeEvidenceCore(
+  authority: TenantAuthority,
+  input: unknown
+): Promise<SaveNoFeeEvidenceResult> {
+  const actor = resolveStaffActor(authority);
+  if (!actor) return { ok: false, code: 'forbidden_role' };
+
+  const parsed = saveNoFeeEvidenceInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, code: 'invalid_input' };
 
   try {
-    // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values and where clause.
-    const result = await withTenantAuthority(authority, async tx => {
-      // db-access-guard: tenant-scoped -- reason: buildScopedStaffClaimWhere includes tenant, claim, branch, and staff scope.
-      const [claim] = await tx
-        .select({ id: claims.id })
-        .from(claims)
-        .where(buildScopedStaffClaimWhere(scopeArgs))
-        .limit(1);
-
-      if (!claim) {
-        return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR, data: undefined };
-      }
-
-      // db-access-guard: tenant-scoped -- reason: tenantId and claimId are written into the no-fee evidence key.
-      const [evidence] = await tx
-        .insert(claimRecoveryNoFeeEvidence)
-        .values({
-          id: crypto.randomUUID(),
-          tenantId: scopeArgs.tenantId,
-          claimId: parsed.data.claimId,
-          reasonCode: parsed.data.reasonCode,
-          reason,
-          documentedById: session.user.id,
-          documentedAt: now,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .onConflictDoUpdate({
-          target: [claimRecoveryNoFeeEvidence.tenantId, claimRecoveryNoFeeEvidence.claimId],
-          set: {
-            reasonCode: parsed.data.reasonCode,
-            reason,
-            documentedById: session.user.id,
-            documentedAt: now,
-            updatedAt: now,
-          },
-        })
-        .returning({
-          claimId: claimRecoveryNoFeeEvidence.claimId,
-          documentedAt: claimRecoveryNoFeeEvidence.documentedAt,
-          documentedById: claimRecoveryNoFeeEvidence.documentedById,
-          reason: claimRecoveryNoFeeEvidence.reason,
-          reasonCode: claimRecoveryNoFeeEvidence.reasonCode,
-        });
-
-      return { success: true, data: evidence };
-    });
-
-    if (result.success && result.data && deps.logAuditEvent) {
-      await deps.logAuditEvent({
-        actorId: session.user.id,
-        actorRole: session.user.role,
-        authority,
-        action: 'claim.no_fee_evidence_saved',
-        entityType: 'claim',
-        entityId: parsed.data.claimId,
-        metadata: { reasonCode: result.data.reasonCode },
-        headers: params.requestHeaders,
-      });
-    }
-
-    return result as ActionResult<NoFeeEvidenceSnapshot>;
+    return await withTenantAuthority(authority, tx => saveInTransaction(tx, actor, parsed.data));
   } catch (error) {
-    console.error('Failed to save no-fee evidence:', error);
-    return { success: false, error: 'Failed to save no-fee evidence', data: undefined };
+    reportServerError('No-fee evidence transaction failed', error);
+    return { ok: false, code: 'transaction_failed' };
   }
+}
+
+/** Reason code and date of the recorded no-fee evidence, for the claim's assigned staff only. */
+export async function readNoFeeEvidenceForAssignedStaff(
+  authority: TenantAuthority,
+  claimId: string
+): Promise<NoFeeEvidenceReadBack | null> {
+  const actor = resolveStaffActor(authority);
+  if (!actor) return null;
+
+  return withTenantAuthority(authority, async tx => {
+    // db-access-guard: tenant-scoped -- reason: both tables are bound to the actor's tenant and assigned claim scope.
+    const [row] = await tx
+      .select({
+        reasonCode: claimRecoveryNoFeeEvidence.reasonCode,
+        documentedAt: claimRecoveryNoFeeEvidence.documentedAt,
+      })
+      .from(claimRecoveryNoFeeEvidence)
+      .innerJoin(
+        claims,
+        and(
+          eq(claims.id, claimRecoveryNoFeeEvidence.claimId),
+          eq(claims.tenantId, claimRecoveryNoFeeEvidence.tenantId)
+        )
+      )
+      .where(
+        and(
+          assignedClaimWhere(actor, claimId),
+          withTenant(
+            actor.tenantId,
+            claimRecoveryNoFeeEvidence.tenantId,
+            eq(claimRecoveryNoFeeEvidence.claimId, claimId)
+          )
+        )
+      )
+      .limit(1);
+    if (!row) return null;
+    return { reasonCode: row.reasonCode, documentedAt: row.documentedAt.toISOString() };
+  });
 }

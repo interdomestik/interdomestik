@@ -17,6 +17,7 @@ const actionMocks = vi.hoisted(() => ({
   saveRecoveryDecision: vi.fn().mockResolvedValue({ success: true }),
   saveClaimEscalationAgreement: vi.fn().mockResolvedValue({ success: true }),
   saveSuccessFeeCollection: vi.fn().mockResolvedValue({ success: true }),
+  saveNoFeeEvidence: vi.fn().mockResolvedValue({ success: true }),
   updateClaimStatus: vi.fn().mockResolvedValue({ success: true }),
 }));
 
@@ -80,6 +81,7 @@ vi.mock('@/actions/staff-claims.core', () => ({
   saveRecoveryDecision: actionMocks.saveRecoveryDecision,
   saveClaimEscalationAgreement: actionMocks.saveClaimEscalationAgreement,
   saveSuccessFeeCollection: actionMocks.saveSuccessFeeCollection,
+  saveNoFeeEvidence: actionMocks.saveNoFeeEvidence,
   updateClaimStatus: actionMocks.updateClaimStatus,
 }));
 
@@ -247,6 +249,31 @@ describe('ClaimActionPanel', () => {
     expect(screen.getByText('Vendimi i rikuperimit')).toBeInTheDocument();
     expect(screen.getByText('Prano çështjen e rikuperimit')).toBeInTheDocument();
     expect(screen.getByLabelText(/Shpjegimi i vendimit/)).toBeInTheDocument();
+  });
+
+  it('renders the no-fee evidence section right after the success-fee section', () => {
+    renderPanel({ assigneeId: 'staff-me' });
+
+    const panel = screen.getByTestId('staff-claim-action-panel');
+    const feeSummary = within(panel).getByTestId('staff-success-fee-collection-summary');
+    const noFeeSection = within(panel).getByTestId('staff-no-fee-evidence-section');
+    expect(
+      feeSummary.compareDocumentPosition(noFeeSection) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      within(noFeeSection).getByRole('button', { name: 'Save No-Fee Evidence' })
+    ).toBeDisabled();
+    expect(actionMocks.saveNoFeeEvidence).not.toHaveBeenCalled();
+  });
+
+  it('locks no-fee recording for staff who are not the assignee', () => {
+    renderPanel({ assigneeId: 'staff-other' });
+
+    const noFeeSection = screen.getByTestId('staff-no-fee-evidence-section');
+    expect(within(noFeeSection).getByTestId('staff-no-fee-evidence-locked')).toBeInTheDocument();
+    expect(
+      within(noFeeSection).queryByRole('button', { name: 'Save No-Fee Evidence' })
+    ).not.toBeInTheDocument();
   });
 
   it('renders commercial timestamps in deterministic UTC text', () => {
