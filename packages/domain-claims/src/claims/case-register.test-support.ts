@@ -11,6 +11,7 @@ type Statement = {
   kind: string;
   table?: unknown;
   where?: SQL;
+  joinWhere?: SQL;
   conflictWhere?: SQL;
   limit?: number;
   offset?: number;
@@ -44,7 +45,7 @@ vi.mock('@interdomestik/database/tenant-authority', async importOriginal => ({
 
 type Builder = Promise<unknown[]> & {
   from(table: unknown): Builder;
-  innerJoin(): Builder;
+  innerJoin(table: unknown, where: SQL): Builder;
   where(where: SQL): Builder;
   for(lock: string): Builder;
   set(values: unknown): Builder;
@@ -67,7 +68,8 @@ function statement(operation: Statement) {
       operation.table = table;
       return query;
     },
-    innerJoin() {
+    innerJoin(_table: unknown, where: SQL) {
+      operation.joinWhere = where;
       return query;
     },
     where(where: SQL) {
@@ -156,6 +158,12 @@ beforeEach(() => {
 export function queryWhere(index: number) {
   const where = db.statements[index]?.where;
   if (!where) throw new Error('Expected SQL predicate');
+  return new PgDialect().sqlToQuery(where);
+}
+
+export function queryJoin(index: number) {
+  const where = db.statements[index]?.joinWhere;
+  if (!where) throw new Error('Expected SQL join predicate');
   return new PgDialect().sqlToQuery(where);
 }
 
