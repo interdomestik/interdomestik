@@ -30,6 +30,24 @@ export type GoldenService = Readonly<{ databaseUrl: string; marker: string }>;
 type State = { active: boolean; databaseUrl: string; check(): void; verify(): Promise<string> };
 const owned = new WeakMap<GoldenService, State>();
 
+type GoldenServiceControl = {
+  invoke: Invoke;
+  delay(): Promise<unknown>;
+  reportRecovery?(handle: GoldenRecoveryHandle): void;
+};
+const defaultControl: GoldenServiceControl = { invoke, delay: () => setTimeout(1000) };
+
+async function waitForGoldenService(
+  probe: () => Promise<boolean>,
+  delay: GoldenServiceControl['delay'],
+  attempts: number
+): Promise<boolean> {
+  if (attempts === 0) return false;
+  if (await probe()) return true;
+  await delay();
+  return waitForGoldenService(probe, delay, attempts - 1);
+}
+
 export function assertGoldenServiceActive(service: GoldenService, actualUrl: string) {
   const state = owned.get(service);
   assert.ok(state?.active, 'golden database is not an active owned disposable lifetime');
@@ -56,11 +74,7 @@ function endpoint(ports: Record<string, { HostIp: string; HostPort: string }[]>)
 
 export async function withOwnedGoldenService<T>(
   work: (service: GoldenService) => Promise<T>,
-  control: {
-    invoke: Invoke;
-    delay(): Promise<unknown>;
-    reportRecovery?(handle: GoldenRecoveryHandle): void;
-  } = { invoke, delay: () => setTimeout(1000) }
+  control = defaultControl
 ) {
   for (const key of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG']) {
     assert.ok(!process.env[key], `golden fixture refuses a Docker override: ${key}`);
@@ -172,29 +186,31 @@ export async function withOwnedGoldenService<T>(
           { ...process.env, POSTGRES_PASSWORD: password }
         );
         assert.match(id, /^[a-f0-9]{64}$/u, 'record a complete owned container ID');
-        let ready = false;
-        for (let attempt = 0; attempt < 45; attempt++) {
-          await verify();
-          try {
-            await command([
-              'exec',
-              id,
-              'pg_isready',
-              '-q',
-              '-h',
-              '127.0.0.1',
-              '-U',
-              'postgres',
-              '-d',
-              'postgres',
-            ]);
-            ready = true;
-            break;
-          } catch {
-            check();
-            await control.delay();
-          }
-        }
+        const ready = await waitForGoldenService(
+          async () => {
+            await verify();
+            try {
+              await command([
+                'exec',
+                id,
+                'pg_isready',
+                '-q',
+                '-h',
+                '127.0.0.1',
+                '-U',
+                'postgres',
+                '-d',
+                'postgres',
+              ]);
+              return true;
+            } catch {
+              check();
+              return false;
+            }
+          },
+          () => control.delay(),
+          45
+        );
         assert.ok(ready, 'owned golden service became ready');
         const databaseUrl = `postgresql://postgres:${password}@${await verify()}/postgres`;
         const service = Object.freeze({ databaseUrl, marker });

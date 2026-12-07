@@ -2,7 +2,11 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import postgres from 'postgres';
 import { resolveAdminConnectionConfig } from './admin-connection-config';
 import { probeAdminConnection, type AdminConnectionProbe } from './admin-connection-probe';
-import { acceptsReleasePreflightVersion, RELEASE_POSTGRES_MAJOR } from './release-postgres-version';
+import {
+  isReleasePostgresVersion,
+  isReleaseProofPostgresVersion,
+  RELEASE_POSTGRES_MAJOR,
+} from './release-postgres-version';
 
 // prettier-ignore
 export type AdminConnectionAuthority = Readonly<{ environmentClass: 'local_scratch' | 'supabase_direct'; receiptSha256: string; endpointSha256: string; caSha256: string; expectedRolsuper: boolean; expectedRolbypassrls: boolean }>;
@@ -47,9 +51,11 @@ function classify(
   if (!row.owner_ok || !row.role_ok) return 'ADMIN_DB_PREFLIGHT_ROLE_REJECTED';
   if (!row.state_ok) return 'ADMIN_DB_PREFLIGHT_STATE_REJECTED';
   if (row.tls !== (kind === 'supabase_direct')) return 'ADMIN_DB_PREFLIGHT_TRANSPORT_REJECTED';
-  const pinned = policy === 'proof' || kind === 'local_scratch';
-  if (!acceptsReleasePreflightVersion(row.server_version_num, pinned))
-    return 'ADMIN_DB_PREFLIGHT_VERSION_REJECTED';
+  const acceptsVersion =
+    policy === 'proof' || kind === 'local_scratch'
+      ? isReleaseProofPostgresVersion
+      : isReleasePostgresVersion;
+  if (!acceptsVersion(row.server_version_num)) return 'ADMIN_DB_PREFLIGHT_VERSION_REJECTED';
   if (expectedPid && row.pid !== expectedPid) return 'ADMIN_DB_PREFLIGHT_SESSION_CHANGED';
   return null;
 }
