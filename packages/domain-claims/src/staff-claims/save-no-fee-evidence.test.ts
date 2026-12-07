@@ -142,4 +142,57 @@ describe('saveNoFeeEvidenceCore', () => {
     expect(result).toEqual({ success: false, error: 'Unauthorized', data: undefined });
     expect(mocks.withTenantContext).not.toHaveBeenCalled();
   });
+
+  it('rejects staff without a tenant authority before any read or audited write', async () => {
+    const logAuditEvent = vi.fn();
+
+    const result = await saveNoFeeEvidenceCore(
+      { authority: null, claimId: 'claim-1', reasonCode: 'no_recovery', session },
+      { logAuditEvent }
+    );
+
+    expect(result).toEqual({ success: false, error: 'Unauthorized', data: undefined });
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.select).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it('refuses a claim missing from the tenant and branch scope without a write or audit', async () => {
+    const logAuditEvent = vi.fn();
+    mocks.claimLimit.mockResolvedValueOnce([]);
+
+    const result = await saveNoFeeEvidenceCore(
+      {
+        authority,
+        claimId: 'outside-claim',
+        reasonCode: 'no_recovery',
+        session: { user: { ...session.user, branchId: 'office-branch' } },
+      },
+      { logAuditEvent }
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Claim not found or access denied',
+      data: undefined,
+    });
+    expect(mocks.withTenantContext).toHaveBeenCalledExactlyOnceWith(
+      authority,
+      expect.any(Function)
+    );
+    expect(mocks.claimLimit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(mocks.where).toHaveBeenCalledExactlyOnceWith({
+      tenantColumn: 'claim.tenant_id',
+      tenantId: 'tenant-1',
+      condition: {
+        conditions: expect.arrayContaining([
+          { left: 'claim.id', right: 'outside-claim' },
+          { left: 'claim.branch_id', right: 'office-branch' },
+        ]),
+      },
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
 });

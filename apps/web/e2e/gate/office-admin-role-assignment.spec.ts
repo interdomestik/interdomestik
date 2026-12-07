@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, db, eq, user, userRoles } from '@interdomestik/database';
+import { and, auditLog, db, E2E_USER_IDS, eq, user, userRoles } from '@interdomestik/database';
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
@@ -41,6 +41,11 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
   const id = randomUUID();
   const email = `f14-role-${id}@example.invalid`;
   const scope = and(eq(user.tenantId, tenantId), eq(user.id, id));
+  const auditScope = and(
+    eq(auditLog.tenantId, tenantId),
+    eq(auditLog.entityId, id),
+    eq(auditLog.action, 'user.role_granted')
+  );
   const now = new Date();
 
   await db.insert(user).values({
@@ -94,6 +99,18 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
       where: eq(userRoles.userId, id),
     });
     expect(assigned).toMatchObject([{ tenantId, role: 'staff', branchId: null }]);
+    const grants = await db.query.auditLog.findMany({ where: auditScope });
+    expect(grants).toMatchObject([
+      {
+        tenantId,
+        actorId: isKs ? E2E_USER_IDS.KS_ADMIN : E2E_USER_IDS.MK_ADMIN,
+        actorRole: isKs ? 'tenant_admin' : 'admin',
+        action: 'user.role_granted',
+        entityType: 'user',
+        entityId: id,
+        metadata: { role: 'staff', branchId: null },
+      },
+    ]);
     await expect(
       page
         .getByTestId('user-roles-table')
@@ -104,6 +121,9 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     await expect(directory).toBeVisible();
     expect(new URL(page.url()).searchParams.get('search')).toBe(email);
   } finally {
-    await db.delete(user).where(scope);
+    await db.transaction(async tx => {
+      await tx.delete(auditLog).where(auditScope);
+      await tx.delete(user).where(scope);
+    });
   }
 });

@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { CreateBranchDialog } from '@/app/[locale]/admin/branches/components/create-branch-dialog';
+import styles from './admin-branches-workspace.module.css';
 
 export async function AdminBranchesV2Page({
   locale,
@@ -39,21 +40,24 @@ export async function AdminBranchesV2Page({
 
   const t = await getTranslations({ locale, namespace: 'admin.branches' });
   const result = await getBranchesWithKpis();
-  const branches = result.success ? (result.data ?? []) : [];
 
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto" data-testid="branches-screen">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className={styles.workspace} data-testid="branches-screen">
+      <header className={styles.heading}>
         <div>
-          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent dark:from-blue-400 dark:to-indigo-400">
-            {t('title')}
-          </h2>
-          <p className="text-muted-foreground mt-1">{t('description')}</p>
+          <h1 className={styles.title}>{t('title')}</h1>
+          <p className={styles.description}>{t('description')}</p>
         </div>
         <CreateBranchDialog />
-      </div>
+      </header>
 
-      <BranchHealthView initialBranches={branches} />
+      {result.success ? (
+        <BranchHealthView initialBranches={result.data ?? []} />
+      ) : (
+        <p className={styles.error} role="alert">
+          {t('loadError')}
+        </p>
+      )}
     </div>
   );
 }
