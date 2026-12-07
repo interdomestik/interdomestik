@@ -15,6 +15,7 @@ vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ 'user-agent': 'wp11-test' })),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.refresh }));
+vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
 vi.mock('@interdomestik/domain-claims/staff-claims/assign', async original => ({
   ...(await original<typeof import('@interdomestik/domain-claims/staff-claims/assign')>()),
   changeClaimAssignment: vi.fn(),
@@ -65,6 +66,28 @@ describe('staff assignment action', () => {
     expect(changeClaimAssignment).not.toHaveBeenCalled();
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['forbidden_role', 'FORBIDDEN', 'forbidden'],
+    ['not_found', 'NOT_FOUND', 'notFound'],
+    ['target_denied', 'target_denied', 'assignmentTarget'],
+    ['conflict', 'conflict', 'conflict'],
+  ] as const)(
+    'returns a typed %s failure without refreshing the case',
+    async (code, resultCode, error) => {
+      const authority = signIn('staff');
+      const input = { claimId: 'claim-1', staffId: 'candidate' };
+      vi.mocked(changeClaimAssignment).mockResolvedValueOnce({ ok: false, code });
+
+      const result = await assignClaim(input.claimId, input.staffId);
+
+      expect(result).toEqual({ success: false, code: resultCode, error });
+      expect(changeClaimAssignment).toHaveBeenCalledExactlyOnceWith(authority, input, {
+        requestHeaders: expect.any(Headers),
+      });
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    }
+  );
 
   it('passes the request authority and headers and refreshes the staff views', async () => {
     const authority = signIn('staff');
