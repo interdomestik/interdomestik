@@ -1,7 +1,13 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ rows: [] as unknown[][], insert: vi.fn(), transaction: vi.fn() }));
+const h = vi.hoisted(() => ({
+  rows: [] as unknown[][],
+  insert: vi.fn(),
+  transaction: vi.fn(),
+  where: vi.fn(),
+}));
 vi.mock('@interdomestik/database', async importOriginal => {
   const actual = await importOriginal<typeof import('@interdomestik/database')>();
   return { ...actual, withTenantContext: h.transaction };
@@ -39,7 +45,6 @@ beforeEach(() => {
     };
     for (const name of [
       'from',
-      'where',
       'for',
       'innerJoin',
       'leftJoin',
@@ -48,6 +53,10 @@ beforeEach(() => {
       'returning',
     ])
       query[name] = () => query;
+    query.where = (predicate: unknown) => {
+      h.where(predicate);
+      return query;
+    };
     return query;
   };
   h.insert.mockImplementation(() => ({ values: vi.fn(() => chain()) }));
@@ -55,6 +64,22 @@ beforeEach(() => {
 });
 
 describe('information request contract', () => {
+  it('scopes the claim lock to the active authority and denies a missing row', async () => {
+    const accessAuthority = mintTestTenantAuthority('active-tenant');
+    h.rows = [[]];
+
+    await expect(createInformationRequest(session, accessAuthority, input)).resolves.toEqual({
+      success: false,
+      error: 'access_denied',
+    });
+    expect(h.where).toHaveBeenCalledOnce();
+    expect(new PgDialect().sqlToQuery(h.where.mock.calls[0][0])).toMatchObject({
+      sql: '("claim"."tenant_id" = $1 and "claim"."id" = $2)',
+      params: ['active-tenant', input.claimId],
+    });
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
   it.each([
     null,
     { user: { ...session.user, role: 'member' } },

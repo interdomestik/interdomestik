@@ -1,4 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -6,6 +7,7 @@ const h = vi.hoisted(() => ({
   audit: vi.fn(),
   update: vi.fn(),
   transaction: vi.fn(),
+  where: vi.fn(),
 }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
@@ -24,7 +26,11 @@ function query(rows: unknown[]) {
   const chain: Record<string, unknown> = {
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
   };
-  for (const name of ['from', 'where', 'for', 'returning']) chain[name] = () => chain;
+  for (const name of ['from', 'for', 'returning']) chain[name] = () => chain;
+  chain.where = (predicate: unknown) => {
+    h.where(predicate);
+    return chain;
+  };
   return chain;
 }
 
@@ -82,6 +88,23 @@ it('requires the current assigned staff owner', async () => {
     error: 'access_denied',
   });
   expect(h.update).not.toHaveBeenCalled();
+});
+
+it('scopes the claim lock to the active authority and denies a missing row', async () => {
+  const accessAuthority = mintTestTenantAuthority('active-tenant');
+  h.rows = [[]];
+
+  await expect(fulfilInformationRequest(session, accessAuthority, input)).resolves.toEqual({
+    success: false,
+    error: 'access_denied',
+  });
+  expect(h.where).toHaveBeenCalledOnce();
+  expect(new PgDialect().sqlToQuery(h.where.mock.calls[0][0])).toMatchObject({
+    sql: '("claim"."tenant_id" = $1 and "claim"."id" = $2)',
+    params: ['active-tenant', input.claimId],
+  });
+  expect(h.update).not.toHaveBeenCalled();
+  expect(h.audit).not.toHaveBeenCalled();
 });
 
 it('rejects a request without acknowledged exact linked evidence', async () => {
