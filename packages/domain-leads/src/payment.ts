@@ -1,4 +1,4 @@
-import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
+import { auditLog, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -7,6 +7,7 @@ import { and, eq, notInArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { assertLeadSalesOpen } from './sales-admission';
 // We might need to import paddle helper if we generate a transaction server-side
 // import { getPaddle } from '@interdomestik/domain-membership-billing/paddle-server';
@@ -23,6 +24,23 @@ export type StartPaymentInput = z.infer<typeof startPaymentSchema>;
 type StartPaymentContext =
   | { authority: TenantAuthority }
   | { authority: TenantAuthority; agentId: string; branchId: string };
+
+const CASH_MAKER_EVENT = 'lead.cash_attempt_created';
+
+function requireCashMaker(ctx: StartPaymentContext): string {
+  const { principal, purpose } = readTenantAuthority(ctx.authority);
+  if (
+    purpose !== 'session' ||
+    principal?.role !== 'agent' ||
+    !('agentId' in ctx) ||
+    principal.userId !== ctx.agentId ||
+    !ctx.branchId ||
+    principal.branchId !== ctx.branchId
+  ) {
+    throw new UnauthorizedError('Cash payment requires an authorized agent session');
+  }
+  return principal.userId;
+}
 
 function buildLeadPaymentScope(ctx: StartPaymentContext, leadId: string) {
   const { tenantId } = readTenantAuthority(ctx.authority);
@@ -48,6 +66,7 @@ async function markLeadPaymentPending(
   ctx: StartPaymentContext,
   input: StartPaymentInput,
   attemptId: string,
+  makerId: string | null,
   scopedWhere: NonNullable<ReturnType<typeof buildLeadPaymentScope>>
 ) {
   const { tenantId } = readTenantAuthority(ctx.authority);
@@ -76,11 +95,29 @@ async function markLeadPaymentPending(
       amount: input.amountCents,
       currency: 'EUR',
     });
+
+    if (makerId !== null) {
+      const evidenceId = `${CASH_MAKER_EVENT}:${attemptId}`;
+      const [evidence] = await tx
+        .insert(auditLog)
+        .values({
+          id: evidenceId,
+          tenantId,
+          actorId: makerId,
+          actorRole: 'agent',
+          action: CASH_MAKER_EVENT,
+          entityType: 'payment_attempt',
+          entityId: attemptId,
+        })
+        .returning({ id: auditLog.id });
+      if (evidence?.id !== evidenceId) throw new Error('Cash payment audit was not recorded');
+    }
   });
 }
 
 export async function startPayment(ctx: StartPaymentContext, input: StartPaymentInput) {
   const { leadId, method } = input;
+  const makerId = method === 'cash' ? requireCashMaker(ctx) : null;
   const scopedWhere = buildLeadPaymentScope(ctx, leadId);
 
   // 1. Validate Lead
@@ -97,7 +134,7 @@ export async function startPayment(ctx: StartPaymentContext, input: StartPayment
 
   const attemptId = `pay_attempt_${nanoid()}`;
 
-  await markLeadPaymentPending(ctx, input, attemptId, scopedWhere);
+  await markLeadPaymentPending(ctx, input, attemptId, makerId, scopedWhere);
 
   return { attemptId, status: 'pending', method };
 }

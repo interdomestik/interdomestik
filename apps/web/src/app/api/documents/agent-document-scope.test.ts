@@ -94,6 +94,7 @@ describe('hasAgentClaimDocumentScope', () => {
   it.each([
     ['an active link in the access tenant', activeLink, true],
     ['an inactive link to the claim owner', { ...activeLink, status: 'inactive' }, false],
+    ['an active link held by another agent', { ...activeLink, agent_id: 'agent-2' }, false],
     ['an active link held in another tenant', { ...activeLink, tenant_id: 'tenant-mk' }, false],
     ['an active link to another member', { ...activeLink, member_id: 'member-2' }, false],
   ])('applies the link condition to %s', async (_label, link, expected) => {
