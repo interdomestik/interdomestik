@@ -3,12 +3,19 @@ import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 
+import { withDisposableClient } from '../src/disposable-client';
 import { restricted, runtimeRole } from './exchange-rates-restricted.fixture';
 import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
-import { scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import {
+  openScratchFixture,
+  scratchServerMissing,
+  type ScratchDatabaseIdentity,
+  withScratchDatabase,
+  withScratchDatabaseTemplate,
+} from './pg16/scratch-database';
 import { runSequentially } from './in-order';
 import { quoteIdentifier } from './rls-test-connection';
 import {
@@ -113,8 +120,11 @@ type Fixture = {
 
 export async function insertRecord(tx: Tx, table: Table, row: Row): Promise<void> {
   if (table === 'sponsor_contract_years') {
-    // Text input for jsonb: the insert helper does not carry tx.json's type into the bind.
-    await tx`insert into sponsor_contract_years ${tx({ ...row, benefits: '{}' })}`;
+    // Use the same JSON value on newly migrated and cloned databases without driver inference.
+    const fields = Object.entries(row).filter(([column]) => column !== 'benefits');
+    const columns = [...fields.map(([column]) => column), 'benefits'];
+    const parameters = [...fields.map(([, value]) => tx`${value},`), tx`'{}'::jsonb`];
+    await tx`insert into sponsor_contract_years (${tx(columns)}) values (${parameters})`;
     return;
   }
   await insert(tx, table, row);
@@ -165,50 +175,101 @@ function runtimePrivileges(db: postgres.Sql) {
     order by 1, 2`;
 }
 
-export async function withWp09Fixture(t: TestContext, run: (fixture: Fixture) => Promise<void>) {
+async function migrateWp09(db: postgres.Sql) {
+  // Supply 0105's row-lock prerequisite, then migrate through the dormant WP-09 checkpoint.
+  await migrateJournalBeforeNotificationDeliveries(db, migrations);
+  await grantNotificationDeliveryRowLocks(db);
+  await migrateJournalThrough(db, migrations, { name: 'wp09_import_assignment_capacity' });
+}
+
+async function withRuntimeRole<T>(
+  db: postgres.Sql,
+  work: () => Promise<T>,
+  cleanScratchAcl: boolean
+): Promise<T> {
+  const [existing] = await db`select 1 from pg_roles where rolname = ${runtimeRole}`;
+  if (!existing) await db.unsafe(`create role ${runtimeRole} nologin nosuperuser nobypassrls`);
+  try {
+    return await work();
+  } finally {
+    if (!existing) {
+      if (cleanScratchAcl) await db.unsafe(`drop owned by ${runtimeRole}`);
+      await db.unsafe(`drop role ${runtimeRole}`);
+    }
+  }
+}
+
+function withWp09Template(work: (identity: ScratchDatabaseIdentity) => Promise<void>) {
+  return withDisposableClient(
+    process.env.DATABASE_URL ?? '',
+    { applicationName: 'wp09_template_roles' },
+    db =>
+      withRuntimeRole(
+        db,
+        () => withScratchDatabaseTemplate('wp09_template', migrateWp09, work),
+        false
+      )
+  );
+}
+
+/** Each Node test file holds one template. Each case still runs in its own database. */
+export function wp09FileFixture(after: (dispose: () => Promise<void>) => void) {
+  let template: ReturnType<typeof openScratchFixture<ScratchDatabaseIdentity>> | undefined;
+  after(async () => {
+    if (template) await (await template).dispose();
+  });
+  return async (t: TestContext, run: (fixture: Fixture) => Promise<void>) => {
+    const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+    if (missing) return t.skip(missing);
+    template ??= openScratchFixture(withWp09Template);
+    await withWp09Fixture(t, run, (await template).fixture);
+  };
+}
+
+async function runWp09Case(
+  db: postgres.Sql,
+  run: (fixture: Fixture) => Promise<void>,
+  template: ScratchDatabaseIdentity | undefined
+) {
+  const unprivilegedRole = `wp09_no_access_${randomUUID().slice(0, 8)}`;
+  const otherRole = quoteIdentifier(unprivilegedRole);
+  await db.unsafe(`create role ${otherRole} nologin nosuperuser nobypassrls`);
+  try {
+    if (!template) await migrateWp09(db);
+    const migratedPrivileges = [...(await runtimePrivileges(db))];
+    await runSequentially(PROSPECTIVE_GRANTS, grant =>
+      db.unsafe(`${grant} to ${runtimeRole}`).then(() => undefined)
+    );
+    await db.unsafe(`grant usage on schema public to ${runtimeRole}, ${otherRole}`);
+    const a = await seedSponsorScope(db);
+    const b = await seedSponsorScope(db);
+    await seedDecider(db, a);
+    await seedDecider(db, b);
+    const home = records(a);
+    const away = records(b);
+    await insertRecords(db, a, home);
+    await insertRecords(db, b, away);
+    await run({ db, a, b, home, away, unprivilegedRole, migratedPrivileges });
+  } finally {
+    await db.unsafe(`drop owned by ${otherRole}`);
+    await db.unsafe(`drop role ${otherRole}`);
+  }
+}
+
+export async function withWp09Fixture(
+  t: TestContext,
+  run: (fixture: Fixture) => Promise<void>,
+  template?: ScratchDatabaseIdentity
+) {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 
   await withScratchDatabase(
     'wp09_import',
-    async db => {
-      const unprivilegedRole = `wp09_no_access_${randomUUID().slice(0, 8)}`;
-      const otherRole = quoteIdentifier(unprivilegedRole);
-      const [existing] = await db`select 1 from pg_roles where rolname = ${runtimeRole}`;
-      if (!existing) await db.unsafe(`create role ${runtimeRole} nologin nosuperuser nobypassrls`);
-      try {
-        await db.unsafe(`create role ${otherRole} nologin nosuperuser nobypassrls`);
-        try {
-          // The runtime role exists before the migrations, as in every environment. Supply
-          // 0105's row-lock prerequisite at its checkpoint, then build through WP-09.
-          await migrateJournalBeforeNotificationDeliveries(db, migrations);
-          await grantNotificationDeliveryRowLocks(db);
-          await migrateJournalThrough(db, migrations, { name: 'wp09_import_assignment_capacity' });
-          const migratedPrivileges = [...(await runtimePrivileges(db))];
-          await runSequentially(PROSPECTIVE_GRANTS, grant =>
-            db.unsafe(`${grant} to ${runtimeRole}`).then(() => undefined)
-          );
-          await db.unsafe(`grant usage on schema public to ${runtimeRole}, ${otherRole}`);
-          const a = await seedSponsorScope(db);
-          const b = await seedSponsorScope(db);
-          await seedDecider(db, a);
-          await seedDecider(db, b);
-          const home = records(a);
-          const away = records(b);
-          await insertRecords(db, a, home);
-          await insertRecords(db, b, away);
-          await run({ db, a, b, home, away, unprivilegedRole, migratedPrivileges });
-        } finally {
-          await db.unsafe(`drop owned by ${otherRole}`);
-          await db.unsafe(`drop role ${otherRole}`);
-        }
-      } finally {
-        if (!existing) {
-          await db.unsafe(`drop owned by ${runtimeRole}`);
-          await db.unsafe(`drop role ${runtimeRole}`);
-        }
-      }
+    db => {
+      const runCase = () => runWp09Case(db, run, template);
+      return template ? runCase() : withRuntimeRole(db, runCase, true);
     },
-    { maxConnections: 3 }
+    { maxConnections: 3, template }
   );
 }

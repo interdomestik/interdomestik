@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
+
+usePriorPaidCommandTemplate();
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'B2a refuses unleased transaction/session locks, period-before-root and stale lease replay',
