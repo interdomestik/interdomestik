@@ -43,6 +43,8 @@ The package root exports `getMemberPendingInformationRequest(authority)` for the
 
 ## Tenant boundary
 
+The package-private `staff-claims/active-branch-staff.ts` resolves an active staff actor from a registered session authority. It requires matching authority and access tenants and a nonblank branch. Shift handover policies use it before applying their case and shift checks.
+
 WP-19 evidence confirmation calls `./claims/evidence-confirmation` inside the existing session
 tenant transaction. `lockClaimForEvidence` rechecks home and effective access, member ownership
 or workforce scope on the locked claim, then locks the open information request when applicable.
