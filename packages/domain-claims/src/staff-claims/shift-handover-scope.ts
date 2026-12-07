@@ -1,7 +1,7 @@
 import {
   readTenantAuthority,
   type TenantAuthority,
-} from "@interdomestik/database/tenant-authority";
+} from '@interdomestik/database/tenant-authority';
 
 export type BranchScope = Readonly<{ tenantId: string; branchId: string }>;
 export type ShiftStaff = BranchScope &
@@ -9,16 +9,15 @@ export type ShiftStaff = BranchScope &
 
 export function readShiftStaff(
   authority: TenantAuthority | null,
-  active: boolean,
+  active: boolean
 ): (BranchScope & { userId: string }) | null {
   if (active !== true || !authority) return null;
   try {
-    const { purpose, tenantId, accessTenantId, principal } =
-      readTenantAuthority(authority);
+    const { purpose, tenantId, accessTenantId, principal } = readTenantAuthority(authority);
     if (
-      purpose !== "session" ||
+      purpose !== 'session' ||
       tenantId !== accessTenantId ||
-      principal?.role !== "staff" ||
+      principal?.role !== 'staff' ||
       !principal.userId ||
       !principal.branchId?.trim()
     ) {
@@ -38,11 +37,11 @@ export function isAssignedStaff(
   staff: ShiftStaff,
   scope: BranchScope,
   userId: string,
-  shiftId: string,
+  shiftId: string
 ): boolean {
   return (
     staff.active === true &&
-    staff.role === "staff" &&
+    staff.role === 'staff' &&
     sameBranch(staff, scope) &&
     staff.userId === userId &&
     staff.shiftId === shiftId
