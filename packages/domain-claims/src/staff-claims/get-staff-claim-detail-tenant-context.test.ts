@@ -160,4 +160,69 @@ describe('getStaffClaimDetail tenant context', () => {
     ).rejects.toThrow('connection reset');
     expect(mocks.rawDbSelect).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { role: 'member', branchId: 'registered-branch' },
+    { role: 'agent', branchId: 'registered-branch' },
+    { role: 'branch_manager', branchId: null },
+  ])('refuses a $role before any read even with caller-supplied staff scope', async principal => {
+    const policy = await vi.importActual<typeof import('./reader-policy')>('./reader-policy');
+    resolveStaffClaimReader.mockImplementationOnce(policy.resolveStaffClaimReader);
+    const authority = mintTestTenantAuthority('tenant-mk', {
+      ...principal,
+      purpose: 'session',
+      userId: 'registered-actor',
+    });
+    const input = {
+      authority,
+      claimId: 'claim-1',
+      staffId: 'caller-staff',
+      branchId: 'caller-branch',
+    };
+
+    await expect(readStaffClaimDetail(input)).resolves.toBeNull();
+
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.tx.select).not.toHaveBeenCalled();
+    expect(mocks.rawDbSelect).not.toHaveBeenCalled();
+    expect(mocks.getMatterAllowanceVisibility).not.toHaveBeenCalled();
+  });
+
+  it('uses only the registered tenant and branch when caller fields disagree', async () => {
+    const policy = await vi.importActual<typeof import('./reader-policy')>('./reader-policy');
+    resolveStaffClaimReader.mockImplementationOnce(policy.resolveStaffClaimReader);
+    const authority = mintTestTenantAuthority('tenant-mk', {
+      branchId: 'registered-branch',
+      purpose: 'session',
+      role: 'staff',
+      userId: 'registered-staff',
+    });
+    const input = {
+      authority,
+      claimId: 'outside-claim',
+      staffId: 'caller-staff',
+      branchId: 'caller-branch',
+      tenantId: 'tenant-ks',
+    };
+    mocks.claimChain.limit.mockResolvedValueOnce([]);
+
+    await expect(readStaffClaimDetail(input)).resolves.toBeNull();
+
+    expect(mocks.withTenantContext).toHaveBeenCalledExactlyOnceWith(
+      authority,
+      expect.any(Function)
+    );
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-mk', mocks.claims.tenantId, {
+      op: 'and',
+      conditions: expect.arrayContaining([
+        { op: 'eq', left: mocks.claims.id, right: input.claimId },
+        { op: 'eq', left: mocks.claims.branchId, right: 'registered-branch' },
+      ]),
+    });
+    expect(mocks.claimChain.where).toHaveBeenCalledTimes(1);
+    expect(mocks.claimChain.where.mock.calls[0][0]).toBe(mocks.withTenant.mock.results[0].value);
+    expect(mocks.tx.select).toHaveBeenCalledTimes(1);
+    expect(mocks.rawDbSelect).not.toHaveBeenCalled();
+    expect(mocks.getMatterAllowanceVisibility).not.toHaveBeenCalled();
+  });
 });

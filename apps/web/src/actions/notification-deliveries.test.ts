@@ -1,4 +1,9 @@
-import { authorizedSession, MEMBER_A, STAFF_A } from '@/test/safe-action-harness';
+import {
+  authorizedSession,
+  MANAGER_NO_BRANCH,
+  MEMBER_A,
+  STAFF_A,
+} from '@/test/safe-action-harness';
 import { savePreferredLocale } from '@interdomestik/domain-communications/recipient-locale';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -49,6 +54,40 @@ describe('notification and preferred-locale actions', () => {
       success: false,
       code: 'FORBIDDEN',
     });
+    expect(mocks.list).not.toHaveBeenCalled();
+    expect(mocks.redrive).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      name: 'refuses both delivery operations to a branch manager with an active branch',
+      user: { ...MANAGER_NO_BRANCH, branchId: 'branch-a' },
+      requestFields: {},
+      code: 'FORBIDDEN',
+    },
+    {
+      name: 'refuses caller-supplied identity for both delivery operations',
+      user: { ...STAFF_A, role: 'tenant_admin' },
+      requestFields: { tenantId: 'tenant-b', userId: 'staff-b' },
+      code: 'VALIDATION_ERROR',
+    },
+  ])('$name', async ({ user, requestFields, code }) => {
+    const { authorizeSessionTenant } = await vi.importActual<
+      typeof import('@/lib/tenant-authority.server')
+    >('@/lib/tenant-authority.server');
+    mocks.getSession.mockResolvedValue(authorizedSession(user).session);
+    mocks.authorize.mockImplementation(authorizeSessionTenant);
+
+    await expect(
+      listFailedNotificationDeliveries({ limit: 5, ...requestFields })
+    ).resolves.toMatchObject({
+      success: false,
+      code,
+    });
+    await expect(
+      redriveNotificationDelivery({ id: 'delivery', ...requestFields })
+    ).resolves.toMatchObject({ success: false, code });
+    expect(mocks.transact).not.toHaveBeenCalled();
     expect(mocks.list).not.toHaveBeenCalled();
     expect(mocks.redrive).not.toHaveBeenCalled();
   });
