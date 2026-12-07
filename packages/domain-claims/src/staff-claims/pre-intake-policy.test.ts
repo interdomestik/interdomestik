@@ -44,6 +44,39 @@ const eligibility = {
 };
 const context = { actorActive: true, draft, owner, verification, eligibility, nowMs: now };
 
+describe('pre-intake staff authority', () => {
+  it.each([
+    [
+      mintTestTenantAuthority(branch.tenantId, {
+        userId: 'creator',
+        role: 'member',
+        branchId: branch.branchId,
+        purpose: 'session',
+      }),
+      true,
+    ],
+    [
+      mintTestTenantAuthority(branch.tenantId, {
+        userId: 'creator',
+        role: 'staff',
+        branchId: branch.branchId,
+        purpose: 'test',
+      }),
+      true,
+    ],
+    [actor, false],
+  ] as const)(
+    'refuses unadmitted staff authority for both decisions',
+    (credential, actorActive) => {
+      const denied = { ok: false, code: 'not_found' };
+      expect(decideDraftCreation(credential, create, { actorActive, owner })).toEqual(denied);
+      expect(decideDraftConversion(credential, command, { ...context, actorActive })).toEqual(
+        denied
+      );
+    }
+  );
+});
+
 describe('private staff pre-intake creation', () => {
   it.each(['phone', 'office'])(
     'plans an internal %s draft under the real staff and branch',
@@ -69,6 +102,18 @@ describe('private staff pre-intake creation', () => {
       decideDraftCreation(actor, { ...create, ...fields }, { actorActive: true, owner })
     ).toEqual({ ok: false, code: 'invalid' })
   );
+
+  it('requires information about what was received or what is missing', () => {
+    expect(
+      decideDraftCreation(actor, { ...create, received: ' ', missing: '\t' }, context)
+    ).toEqual({ ok: false, code: 'invalid' });
+    for (const singleSummary of [
+      { ...create, received: '' },
+      { ...create, missing: '' },
+    ]) {
+      expect(decideDraftCreation(actor, singleSummary, context)).toMatchObject({ ok: true });
+    }
+  });
 
   it('conceals a foreign or inactive follow-up owner', () => {
     for (const unfit of [
@@ -118,6 +163,17 @@ describe('private staff pre-intake conversion', () => {
   ])('conceals private draft contents from unauthorized callers', other =>
     expect(decideDraftConversion(other, command, context)).toEqual({ ok: false, code: 'not_found' })
   );
+
+  it('gives the same refusal for a missing and a foreign draft', () => {
+    const denied = { ok: false, code: 'not_found' };
+    expect(decideDraftConversion(actor, command, { ...context, draft: null })).toEqual(denied);
+    expect(
+      decideDraftConversion(actor, command, {
+        ...context,
+        draft: { ...draft, tenantId: 'foreign' },
+      })
+    ).toEqual(denied);
+  });
 
   it('refuses lookup evidence, unverified legal acceptance and wrongly bound verification', () => {
     expect(

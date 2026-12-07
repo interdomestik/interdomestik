@@ -14,12 +14,14 @@ import {
 } from './pre-intake-proof';
 
 const id = z.string().trim().min(1).max(128);
-const draftInput = z.strictObject({
-  source: z.enum(['phone', 'office']),
-  received: z.string().trim().max(1000),
-  missing: z.string().trim().max(1000),
-  followUpOwnerId: id,
-});
+const draftInput = z
+  .strictObject({
+    source: z.enum(['phone', 'office']),
+    received: z.string().trim().max(1000),
+    missing: z.string().trim().max(1000),
+    followUpOwnerId: id,
+  })
+  .refine(({ received, missing }) => received.length > 0 || missing.length > 0);
 const conversionInput = z.strictObject({
   draftId: id,
   expectedRevision: z.int().nonnegative(),
@@ -30,7 +32,7 @@ type ConvertRequest = z.output<typeof conversionInput>;
 type Refusal = { ok: false; code: 'invalid' | 'not_found' };
 type ConversionContext = Readonly<{
   actorActive: boolean;
-  draft: DraftSnapshot;
+  draft: DraftSnapshot | null;
   owner: FollowUpOwner | null;
   verification: MemberVerification | null;
   eligibility: ConversionEligibility | null;
@@ -91,13 +93,12 @@ export function decideDraftConversion(
   if (!parsed.success) return { ok: false, code: 'invalid' };
   const request = parsed.data;
   const { draft, owner, verification, eligibility, nowMs, receipt } = context;
+  if (!draft || request.draftId !== draft.id || !sameDraftBranch(actor, draft)) {
+    return { ok: false, code: 'not_found' };
+  }
   const followsThisDraft =
     actor.userId === draft.followUpOwnerId && followsUp(owner, draft, actor.userId);
-  if (
-    request.draftId !== draft.id ||
-    !sameDraftBranch(actor, draft) ||
-    (actor.userId !== draft.creatorId && !followsThisDraft)
-  ) {
+  if (actor.userId !== draft.creatorId && !followsThisDraft) {
     return { ok: false, code: 'not_found' };
   }
   if (draft.state === 'converted') {
