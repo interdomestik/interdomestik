@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 import { runtimeRole } from './exchange-rates-restricted.fixture';
 import { rejected, uid } from './sponsor-test-fixture';
@@ -13,10 +13,12 @@ import {
   insertRecord,
   staffOf,
   tables,
-  withWp09Fixture,
+  wp09FileFixture,
   writerOf,
   type Table,
 } from './wp09-import.fixture';
+
+const withWp09Fixture = wp09FileFixture(after);
 
 test('WP-09 is dormant: the migration grants the runtime role nothing on the eight tables', async t => {
   await withWp09Fixture(t, async ({ migratedPrivileges }) => {

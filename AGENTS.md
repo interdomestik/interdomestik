@@ -36,6 +36,7 @@ Name the tier from the whole diff (deletions, renames). Several tiers: the highe
 Done = required checks green + Sonar: no new issue + the R-01 review on the final head, confirming the tier + local verification + the tier's line. Say which state a change is in (prepared, tested, merged, deployed, validated by a user) and never report as passed what failed or did not run. E~: CHK-03*.
 
 Local verification: T4–T6 run, on the macOS machine (marker, pre-check rule, narrowing, Mac use, instruction-only, flake, carry-over: `RULES.md`, R-04), configuration recorded, `pnpm pr:verify` and `pnpm security:guard` once, last, on the final head, after the review's yes. T1–T4 skip it only if all required checks and the unit, static, audit, RLS, PR E2E and Pilot Gate jobs ran green on that head and current base, identities recorded, nothing flaky, retried or skipped unapproved, no coverage gap; else T4: it runs.
+Owner approval 2026-12-06 (#103) permits `pnpm pr:verify:m4` on admitted ordinary PRs when the trusted merge checker proves the required hosted RLS, i18n, purity, release and coverage steps passed on the same head and frozen current base; skipped, missing or stale evidence requires a fresh full `pnpm pr:verify`, with full contracts, audit checks, KS/MK E2E, smoke and `pnpm security:guard` retained locally.
 
 ## 4. Server code and data
 

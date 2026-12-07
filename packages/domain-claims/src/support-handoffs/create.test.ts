@@ -28,6 +28,30 @@ describe('createMemberSupportHandoffCore', () => {
     expect(mocks.db.insert).not.toHaveBeenCalled();
   });
 
+  it.each(['tenantId', 'memberId', 'staffId', 'actorId'])(
+    'refuses an injected %s before looking up or writing a handoff',
+    async field => {
+      const result = await createMemberSupportHandoffCore(
+        {
+          authority,
+          input: {
+            [field]: 'outside-authority',
+            message: 'Please call me about this claim.',
+            subject: 'Need help',
+          },
+          session: memberSession(),
+        },
+        { logAuditEvent: mocks.logAuditEvent }
+      );
+
+      expect(result).toEqual({ error: 'Ownership fields are server-derived', success: false });
+      expect(mocks.withTenantContext).not.toHaveBeenCalled();
+      expect(mocks.db.select).not.toHaveBeenCalled();
+      expect(mocks.db.insert).not.toHaveBeenCalled();
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    }
+  );
+
   it('refuses without a session authority before any data access', async () => {
     const result = await createMemberSupportHandoffCore({
       authority: null,

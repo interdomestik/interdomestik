@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 import { END, START, insert, rejected, rollback, uid } from './sponsor-test-fixture';
 import { decide, insertUser, listRow } from './wp09-import-actions.fixture';
@@ -10,8 +10,10 @@ import {
   delegation,
   insertRecord,
   staffOf,
-  withWp09Fixture,
+  wp09FileFixture,
 } from './wp09-import.fixture';
+
+const withWp09Fixture = wp09FileFixture(after);
 
 test('WP-09 list decisions need a delegated decider for the entity, never the submitter', async t => {
   await withWp09Fixture(t, async ({ db, a, home, away }) => {

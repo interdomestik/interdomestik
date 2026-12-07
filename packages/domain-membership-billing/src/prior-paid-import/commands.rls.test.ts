@@ -2,10 +2,17 @@ import { expect, it } from 'vitest';
 
 import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { quoteIdentifier } from '../../../database/test/rls-test-connection';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
+
+usePriorPaidCommandTemplate();
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
-  'B2a PostgreSQL command proves exact Finance versions, authority and immutable journal access',
+  'B2a PG16 command proves exact Finance versions, authority and immutable journal access',
   async context => {
     const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (missing) return context.skip(missing);

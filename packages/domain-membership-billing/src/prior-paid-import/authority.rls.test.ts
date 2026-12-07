@@ -5,7 +5,14 @@ import { openDisposableClient } from '../../../database/src/disposable-client';
 import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../database/test/rls-test-connection';
 import { commandAuthority } from './__tests__/registered-authority.test-support';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
+
+usePriorPaidCommandTemplate();
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'B2a rejects NULL scope, stale grants, stronger isolation and caller-shaped source targets',

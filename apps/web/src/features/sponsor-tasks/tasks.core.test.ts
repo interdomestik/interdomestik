@@ -119,7 +119,7 @@ describe('staff-only sponsor reader and actions', () => {
     expect(mocks.client).not.toHaveBeenCalled();
   });
 
-  it.each(['session', 'tenant', 'branch', 'principal', 'identity', 'accessTenant'])(
+  it.each(['session', 'tenant', 'branch', 'principal', 'identity', 'accessTenant', 'role'])(
     'fails closed on missing or mismatched %s',
     async missing => {
       if (missing === 'session') mocks.authorize.mockResolvedValue(null);
@@ -135,6 +135,7 @@ describe('staff-only sponsor reader and actions', () => {
         mocks.read.mockReturnValue({ ...descriptor(), principal: { ...actor, userId: 'other' } });
       if (missing === 'accessTenant')
         mocks.read.mockReturnValue({ ...descriptor(), accessTenantId: 'other' });
+      if (missing === 'role') mocks.read.mockReturnValue(descriptor(ROLES.tenant_admin));
       expect(await loadSponsorTasks()).toEqual({ ok: false, error: 'forbidden' });
       await Promise.all(
         entries.map(async entry => {
@@ -143,6 +144,8 @@ describe('staff-only sponsor reader and actions', () => {
       );
       expect(mocks.list).not.toHaveBeenCalled();
       entries.forEach(entry => expect(entry.domain).not.toHaveBeenCalled());
+      expect(mocks.credential).not.toHaveBeenCalled();
+      expect(mocks.client).not.toHaveBeenCalled();
     }
   );
 

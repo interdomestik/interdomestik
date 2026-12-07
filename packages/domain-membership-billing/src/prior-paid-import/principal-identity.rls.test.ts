@@ -3,11 +3,18 @@ import { expect, it } from 'vitest';
 import { openDisposableClient } from '../../../database/src/disposable-client';
 import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../database/test/rls-test-connection';
-import { withCommandFixture, withCommandLocks, verify } from './__tests__/commands.fixture';
+import {
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+  verify,
+} from './__tests__/commands.fixture';
 import { withDecisionOperator } from './__tests__/decision-operators.fixture';
 import { installFinanceWithdrawal } from './__tests__/finance-withdrawal.test-support';
 import { installInvalidationCommands } from './__tests__/invalidation-commands.test-support';
 import { withSourceRecorder } from './__tests__/source-recorder.test-support';
+
+usePriorPaidCommandTemplate();
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'B2a preserves private principal denial after same-name Finance role recreation',

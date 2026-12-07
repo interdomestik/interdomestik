@@ -3,11 +3,14 @@ import { expect, it } from 'vitest';
 import { quoteIdentifier } from '../../../database/test/rls-test-connection';
 import {
   B2A_LONG_CASE_TIMEOUT_MS,
+  usePriorPaidCommandTemplate,
   withCommandFixture,
   withCommandLocks,
   verify,
 } from './__tests__/commands.fixture';
 import { withSourceRecorder, type SourceRecorder } from './__tests__/source-recorder.test-support';
+
+usePriorPaidCommandTemplate();
 
 async function withFixtureRecorder(
   f: Parameters<Parameters<typeof withCommandFixture>[0]>[0],

@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
-import { B2A_LONG_CASE_TIMEOUT_MS, withCommandFixture } from './__tests__/commands.fixture';
+import {
+  B2A_LONG_CASE_TIMEOUT_MS,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+} from './__tests__/commands.fixture';
 import { submit, withSubmissionFixture, withSubmissionLocks } from './__tests__/submission.fixture';
+
+usePriorPaidCommandTemplate();
 
 const test = it.runIf(process.env.BILLING_RLS_INTEGRATION === '1');
 

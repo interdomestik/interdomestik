@@ -15,6 +15,7 @@ vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ 'user-agent': 'wp11-test' })),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.refresh }));
+vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
 vi.mock('@interdomestik/domain-claims/staff-claims/assign', async original => ({
   ...(await original<typeof import('@interdomestik/domain-claims/staff-claims/assign')>()),
   changeClaimAssignment: vi.fn(),
@@ -35,15 +36,55 @@ beforeEach(() => {
 });
 
 describe('staff assignment action', () => {
-  it.each(['admin', 'tenant_admin', 'super_admin', 'member', 'agent', 'branch_manager'])(
-    'refuses %s before invoking the assignment command',
-    async role => {
-      signIn(role);
-      await expect(assignClaim('claim-1')).resolves.toMatchObject({
-        success: false,
-        code: 'FORBIDDEN',
+  it('refuses an unauthenticated assignment before audit, mutation or refresh', async () => {
+    mocks.authorized.mockResolvedValue(null);
+    await expect(assignClaim('claim-1')).resolves.toMatchObject({
+      success: false,
+      code: 'UNAUTHORIZED',
+    });
+    expect(changeClaimAssignment).not.toHaveBeenCalled();
+    expect(mocks.refusal).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'admin',
+    'tenant_admin',
+    'super_admin',
+    'member',
+    'agent',
+    'branch_manager',
+    'auditor',
+    'global_support',
+    'unknown',
+  ])('refuses %s before invoking the assignment command', async role => {
+    signIn(role);
+    await expect(assignClaim('claim-1')).resolves.toMatchObject({
+      success: false,
+      code: 'FORBIDDEN',
+    });
+    expect(changeClaimAssignment).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['forbidden_role', 'FORBIDDEN', 'forbidden'],
+    ['not_found', 'NOT_FOUND', 'notFound'],
+    ['target_denied', 'target_denied', 'assignmentTarget'],
+    ['conflict', 'conflict', 'conflict'],
+  ] as const)(
+    'returns a typed %s failure without refreshing the case',
+    async (code, resultCode, error) => {
+      const authority = signIn('staff');
+      const input = { claimId: 'claim-1', staffId: 'candidate' };
+      vi.mocked(changeClaimAssignment).mockResolvedValueOnce({ ok: false, code });
+
+      const result = await assignClaim(input.claimId, input.staffId);
+
+      expect(result).toEqual({ success: false, code: resultCode, error });
+      expect(changeClaimAssignment).toHaveBeenCalledExactlyOnceWith(authority, input, {
+        requestHeaders: expect.any(Headers),
       });
-      expect(changeClaimAssignment).not.toHaveBeenCalled();
       expect(mocks.refresh).not.toHaveBeenCalled();
     }
   );

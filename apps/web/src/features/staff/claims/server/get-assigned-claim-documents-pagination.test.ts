@@ -59,4 +59,49 @@ describe('evidence pagination and register picker', () => {
     expect(hoisted.limit).toHaveBeenLastCalledWith(100);
     expect(hoisted.offset).not.toHaveBeenCalled();
   });
+
+  it.each([
+    {
+      view: 'evidence page',
+      read: getAssignedStaffClaimDocuments,
+      empty: { page: 1, documents: [], hasNextPage: false },
+    },
+    { view: 'register picker', read: getRegisterPickerDocuments, empty: [] },
+  ])('omits document links in the $view if the assignment is gone at document read', async row => {
+    hoisted.limit.mockResolvedValueOnce([{ id: 'claim-1' }]).mockResolvedValueOnce([]);
+
+    await expect(row.read({ claimId: 'claim-1', session: staff(), authority })).resolves.toEqual(
+      row.empty
+    );
+
+    expect(hoisted.withTenantContext).toHaveBeenCalledExactlyOnceWith(
+      authority,
+      expect.any(Function)
+    );
+    expect(hoisted.innerJoin).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'claims.id' }),
+      {
+        op: 'and',
+        args: [
+          { op: 'eq', left: 'claims.id', right: 'claim_documents.claim_id' },
+          { op: 'eq', left: 'claims.tenant_id', right: 'tenant-a' },
+          { op: 'eq', left: 'claims.staff_id', right: 'staff-1' },
+          { op: 'ne', left: 'claims.case_lifecycle_state', right: 'draft' },
+        ],
+      }
+    );
+  });
+
+  it('refuses register picker reads for a branch manager before the tenant transaction', async () => {
+    await expect(
+      getRegisterPickerDocuments({
+        claimId: 'claim-1',
+        session: staff({ role: 'branch_manager' }),
+        authority,
+      })
+    ).resolves.toEqual([]);
+
+    expect(hoisted.withTenantContext).not.toHaveBeenCalled();
+    expect(hoisted.limit).not.toHaveBeenCalled();
+  });
 });

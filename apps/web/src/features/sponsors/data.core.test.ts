@@ -83,6 +83,22 @@ describe('sponsor option readers', () => {
     expect(mocks.entities).not.toHaveBeenCalled();
     expect(mocks.setting).not.toHaveBeenCalled();
   });
+  it('returns no options or upload access for an office agent without a branch', async () => {
+    const unassignedAgent = {
+      ...context,
+      actor: { ...context.actor, role: ROLES.agent, agentTier: 'office', branchId: null } as const,
+    };
+
+    await expect(companyLeads(unassignedAgent)).resolves.toEqual([]);
+    await expect(termOptions(unassignedAgent)).resolves.toEqual({ plans: [], entities: [] });
+    await expect(sponsorUploadEnabled(unassignedAgent)).resolves.toBe(false);
+
+    expect(mocks.leadReader).not.toHaveBeenCalled();
+    expect(mocks.leads).not.toHaveBeenCalled();
+    expect(mocks.plans).not.toHaveBeenCalled();
+    expect(mocks.entities).not.toHaveBeenCalled();
+    expect(mocks.setting).not.toHaveBeenCalled();
+  });
   it('reads the exact tenant switch and defaults dark for missing or malformed settings', async () => {
     for (const setting of [
       undefined,

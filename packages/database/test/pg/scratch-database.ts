@@ -26,6 +26,12 @@ export function scratchServerMissing(
   return 'DATABASE_URL names no disposable server';
 }
 
+async function requireReleaseProofVersion(admin: ScratchClient) {
+  const [server] = await admin`SHOW server_version_num`;
+  if (server?.server_version_num !== String(RELEASE_PROOF_POSTGRES_VERSION))
+    throw new Error('Scratch test requires PostgreSQL 17.12');
+}
+
 export async function withScratchDatabase<T>(
   prefix: string,
   work: (client: ScratchClient, maintenance: ScratchClient, scratchUrl: URL) => Promise<T>,
@@ -35,6 +41,7 @@ export async function withScratchDatabase<T>(
     loopbackOnly,
     maxConnections,
     owner,
+    template,
   }: {
     adminUrl?: string;
     /** Read-only preflight on the guarded maintenance connection. */
@@ -42,6 +49,7 @@ export async function withScratchDatabase<T>(
     loopbackOnly?: boolean;
     maxConnections?: number;
     owner?: string;
+    template?: ScratchDatabaseIdentity;
   } = {}
 ): Promise<T> {
   if (loopbackOnly) {
@@ -51,9 +59,7 @@ export async function withScratchDatabase<T>(
   }
   const name = `${prefix}_${randomBytes(6).toString('hex')}`;
   return withDisposableClient(adminUrl, { applicationName: 'wp04_scratch_admin' }, async admin => {
-    const [server] = await admin`SHOW server_version_num`;
-    if (server?.server_version_num !== String(RELEASE_PROOF_POSTGRES_VERSION))
-      throw new Error('Scratch test requires PostgreSQL 17.12');
+    await requireReleaseProofVersion(admin);
     const scratchUrl = new URL(adminUrl);
     scratchUrl.pathname = `/${name}`;
     if (beforeCreate) await beforeCreate(admin);
@@ -66,41 +72,113 @@ export async function withScratchDatabase<T>(
           { applicationName: 'wp04_scratch', max: maxConnections },
           client => work(client, admin, scratchUrl)
         ),
-      owner
+      owner,
+      template
     );
   });
 }
 
-type DatabaseIdentity = { oid: string; name: string; owner: string };
+export type ScratchDatabaseIdentity = Readonly<{ oid: string; name: string; owner: string }>;
 
-export async function withCreatedScratchDatabase<T>(
-  admin: Pick<ScratchClient, 'unsafe'>,
-  name: string,
-  work: () => Promise<T>,
-  owner?: string
-): Promise<T> {
+function scratchIdentifier(name: string): string {
   if (name.length > 63 || !/^[a-z][a-z0-9_]*_[0-9a-f]{12}$/u.test(name)) {
     throw new Error(
       'Invalid scratch database identifier (expected a generated name of up to 63 ASCII bytes)'
     );
   }
+  return quoteIdentifier(name);
+}
 
-  const identifier = quoteIdentifier(name);
-  const ownerClause = owner ? ` owner ${quoteIdentifier(owner)}` : '';
-  await admin.unsafe(`create database ${identifier}${ownerClause}`);
-  const [created] = await admin.unsafe<DatabaseIdentity[]>(
-    `select oid::text as oid, datname as name, datdba::text as owner
+export async function withScratchDatabaseTemplate<T>(
+  prefix: string,
+  prepare: (client: ScratchClient) => Promise<void>,
+  work: (identity: ScratchDatabaseIdentity) => Promise<T>
+): Promise<T> {
+  const adminUrl = process.env.DATABASE_URL ?? '';
+  const name = `${prefix}_${randomBytes(6).toString('hex')}`;
+  return withDisposableClient(adminUrl, { applicationName: 'wp04_template_admin' }, async admin => {
+    await requireReleaseProofVersion(admin);
+    const url = new URL(adminUrl);
+    url.pathname = `/${name}`;
+    return withCreatedScratchDatabase(admin, name, async identity => {
+      await withDisposableClient(
+        url.toString(),
+        { applicationName: 'wp04_template_prepare' },
+        prepare
+      );
+      await admin.unsafe(`alter database ${scratchIdentifier(name)} allow_connections false`);
+      return work(identity);
+    });
+  });
+}
+
+/** Give a test runner the prepared value and let its teardown join all owned cleanup. */
+export async function openScratchFixture<T>(
+  hold: (work: (fixture: T) => Promise<void>) => Promise<void>
+): Promise<{ fixture: T; dispose: () => Promise<void> }> {
+  let release!: () => void;
+  const lifetime = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  let task!: Promise<void>;
+  const fixture = await new Promise<T>((ready, failed) => {
+    task = hold(async value => {
+      ready(value);
+      await lifetime;
+    });
+    void task.catch(failed);
+  });
+  return {
+    fixture,
+    async dispose() {
+      release();
+      await task;
+    },
+  };
+}
+
+async function readScratchIdentity(admin: Pick<ScratchClient, 'unsafe'>, name: string) {
+  const [identity] = await admin.unsafe<(ScratchDatabaseIdentity & { sealed: boolean })[]>(
+    `select oid::text as oid, datname as name, datdba::text as owner, not datallowconn as sealed
      from pg_catalog.pg_database where datname = $1`,
     [name]
   );
+  return identity;
+}
+
+async function templateClause(
+  admin: Pick<ScratchClient, 'unsafe'>,
+  template: ScratchDatabaseIdentity | undefined
+): Promise<string> {
+  if (!template) return '';
+  const identifier = scratchIdentifier(template.name);
+  const current = await readScratchIdentity(admin, template.name);
+  if (!current?.sealed || current.oid !== template.oid || current.owner !== template.owner) {
+    throw new Error('Scratch template identity changed');
+  }
+  return ` template ${identifier}`;
+}
+
+export async function withCreatedScratchDatabase<T>(
+  admin: Pick<ScratchClient, 'unsafe'>,
+  name: string,
+  work: (identity: ScratchDatabaseIdentity) => Promise<T>,
+  owner?: string,
+  template?: ScratchDatabaseIdentity
+): Promise<T> {
+  const identifier = scratchIdentifier(name);
+  const ownerClause = owner ? ` owner ${quoteIdentifier(owner)}` : '';
+  const fromTemplate = await templateClause(admin, template);
+  await admin.unsafe(`create database ${identifier}${ownerClause}${fromTemplate}`);
+  const created = await readScratchIdentity(admin, name);
   if (created?.name !== name) {
     throw new Error(`Cannot record identity of scratch database ${identifier} after creation`);
   }
 
   return withDisposableCleanup(
-    work,
+    () => work(created),
     async () => {
-      const [current] = await admin.unsafe<Pick<DatabaseIdentity, 'name' | 'owner'>[]>(
+      const [current] = await admin.unsafe<Pick<ScratchDatabaseIdentity, 'name' | 'owner'>[]>(
         `select datname as name, datdba::text as owner
          from pg_catalog.pg_database where oid = $1::oid`,
         [created.oid]

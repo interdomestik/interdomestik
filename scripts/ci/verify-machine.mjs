@@ -26,6 +26,7 @@ import { gitState, probeMachine, runCommand } from './verify-machine-probe.mjs';
 import * as records from './verify-machine-records.mjs';
 import { probeLive, rootErrors, stampRun } from './verify-machine-stamp.mjs';
 import { readTrustedMarker } from './verify-machine-trust.mjs';
+import { m4ProfileState } from './verify-machine-m4-profile.mjs';
 import {
   DISPATCH_DIR_ENV,
   ExpiredGrantError,
@@ -35,7 +36,8 @@ import {
 } from './verification-evidence/m4-dispatch.mjs';
 import { M4_SCRIPT } from './verification-evidence/manifest.mjs';
 
-const USAGE = 'usage: verify-machine.mjs begin|stamp <pr-verify|security-guard> | describe';
+const USAGE =
+  'usage: verify-machine.mjs begin|stamp <pr-verify|m4-pr-verify|security-guard> | describe';
 
 export function defaultDependencies() {
   return {
@@ -106,6 +108,20 @@ function preCheck(lane, deps, context, reason, problems = []) {
   return 0;
 }
 
+function beginComposition(lane, deps, repoRoot, markerSha256, head) {
+  if (!deps.composed) return {};
+  try {
+    const { scope, runId } = deps.verifyComposition(repoRoot, deps.env, 'dispatch', lane);
+    if (scope.markerSha256 !== markerSha256 || scope.head !== head) {
+      return { error: 'the M4 stamp scope differs from the verified evidence' };
+    }
+    return { composition: scope, runId };
+  } catch (error) {
+    if (error instanceof ExpiredGrantError) deps.log(stampRefusalLine(lane, error.runIds[lane]));
+    return { error: 'M4 composed evidence was refused at begin' };
+  }
+}
+
 function begin(lane, deps, repoRoot, shell) {
   const directory = deps.records.recordDirectory({ platform: deps.platform });
   const pendingPath = deps.records.pendingRecordPath(directory, repoRoot, lane, shell.id);
@@ -131,24 +147,20 @@ function begin(lane, deps, repoRoot, shell) {
   if (problems.length > 0) {
     return downgrade('this run does not match the verification marker', problems);
   }
-  let composition;
-  let runId;
-  if (deps.composed) {
-    try {
-      ({ scope: composition, runId } = deps.verifyComposition(
-        repoRoot,
-        deps.env,
-        'dispatch',
-        lane
-      ));
-      if (composition.markerSha256 !== sha256 || composition.head !== live.git.head) {
-        return fail(deps, ['the M4 stamp scope differs from the verified evidence']);
-      }
-    } catch (error) {
-      if (error instanceof ExpiredGrantError) deps.log(stampRefusalLine(lane, error.runIds[lane]));
-      return fail(deps, ['M4 composed evidence was refused at begin']);
-    }
+  let profile;
+  try {
+    profile = m4ProfileState(lane, repoRoot, deps.exec);
+  } catch {
+    return downgrade('the M4 profile tree and base could not be read');
   }
+  const { composition, runId, error } = beginComposition(
+    lane,
+    deps,
+    repoRoot,
+    sha256,
+    live.git.head
+  );
+  if (error) return fail(deps, [error]);
   const mode = composition?.method === 'composed-trial' ? records.MODES.trial : records.MODES.gate;
   deps.records.writeRecord(pendingPath, {
     ...pendingBase(lane, deps, shell, context.startedAt),
@@ -159,13 +171,14 @@ function begin(lane, deps, repoRoot, shell) {
     markerSha256: sha256,
     ...records.gateRecordRole(marker, composition),
     configuration: records.recordedConfiguration(marker, live),
+    ...(profile ? { profile } : {}),
   });
   deps.log(`${PREFIX} ${mode} candidate: machine matches marker ${sha256.slice(0, 12)}.`);
   return 0;
 }
 
 function usageErrors(command, lane, argv) {
-  if (!['begin', 'stamp'].includes(command) || !records.LANES.includes(lane)) return [USAGE];
+  if (!['begin', 'stamp'].includes(command) || !Object.hasOwn(LANE_SCRIPTS, lane)) return [USAGE];
   if (argv.length === 2) return [];
   // pnpm appends `pnpm pr:verify <arguments>` to the chain's last step, which is this one.
   return [

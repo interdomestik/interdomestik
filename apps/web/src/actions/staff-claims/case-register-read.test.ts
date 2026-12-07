@@ -56,6 +56,53 @@ describe('case register reads', () => {
     expect(mocks.capture).not.toHaveBeenCalled();
   });
 
+  it('skips citation lookup when both register reads deny access', async () => {
+    const denied = { ok: false, code: 'forbidden' };
+    mocks.fields.mockResolvedValue(denied);
+    mocks.authorities.mockResolvedValue(denied);
+    mocks.correspondence.mockResolvedValue(denied);
+
+    await expect(readStaffCaseRegister(null, null, 'c1')).resolves.toEqual([
+      denied,
+      denied,
+      denied,
+      { ok: true, documents: [] },
+    ]);
+    expect(mocks.citationNames).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['case authorities', { ok: true, authorities: [{ evidenceDocumentId: 'authority-doc' }] }],
+    [
+      'correspondence',
+      { ok: true, entries: [{ receivedDocumentIds: ['received-doc'], sharedDocumentIds: [] }] },
+    ],
+  ] as const)(
+    'loads citations from permitted %s when the other read is denied',
+    async (allowed, result) => {
+      const denied = { ok: false, code: 'forbidden' };
+      const authorities = allowed === 'case authorities' ? result : denied;
+      const correspondence = allowed === 'correspondence' ? result : denied;
+      mocks.fields.mockResolvedValue({ ok: true, fields: {} });
+      mocks.authorities.mockResolvedValue(authorities);
+      mocks.correspondence.mockResolvedValue(correspondence);
+      mocks.citationNames.mockResolvedValue({ ok: true, documents: [] });
+
+      const [, authorityResult, correspondenceResult] = await readStaffCaseRegister(
+        null,
+        null,
+        'c1'
+      );
+
+      expect(authorityResult).toEqual(authorities);
+      expect(correspondenceResult).toEqual(correspondence);
+      expect(mocks.citationNames).toHaveBeenCalledExactlyOnceWith(null, null, {
+        claimId: 'c1',
+        documentIds: [allowed === 'case authorities' ? 'authority-doc' : 'received-doc'],
+      });
+    }
+  );
+
   it('resolves distinct authority and current-page citations in one read', async () => {
     const documents = [{ id: 'older', name: 'Older cited evidence.pdf' }];
     mocks.fields.mockResolvedValue({ ok: true, fields: {} });

@@ -13,6 +13,7 @@ import {
   inboundInput,
   occurredAt,
   outboundInput,
+  queryJoin,
   queryWhere,
   tenantId,
 } from './case-register.test-support';
@@ -30,6 +31,7 @@ import {
 } from './correspondence-read';
 import { getGreenCardCaseFields, updateGreenCardCaseFields } from './green-card-case-fields';
 import { normalizeRegisterInput } from './case-register-access';
+import { listReceivedDocumentOptions } from './received-document-picker';
 
 const writes = [
   [recordCaseAuthority, grantInput],
@@ -198,6 +200,68 @@ describe('register admission', () => {
       )
     ).toEqual(forbidden);
     expect(db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('denies citation names before reading documents from a case outside the staff scope', async () => {
+    db.results = [[]];
+
+    await expect(
+      listRegisterCitationNames(caller(), authority, { claimId, documentIds: ['cited-document'] })
+    ).resolves.toEqual(forbidden);
+
+    expect(db.statements).toHaveLength(1);
+    expect(queryWhere(0).params).toEqual(expect.arrayContaining([tenantId, claimId, branchId]));
+  });
+
+  it.each(['tenant_admin', 'super_admin'])(
+    'refuses a home %s at the staff-only received document picker',
+    async role => {
+      await expect(
+        listReceivedDocumentOptions(caller(role), authority, { claimId })
+      ).resolves.toEqual(forbidden);
+      expect(db.transaction).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses received document lookups with foreign access authority or injected scope', async () => {
+    const foreign = caller('staff', branchId, { accessTenantId: 'foreign' });
+    expect(await listReceivedDocumentOptions(foreign, authority, { claimId })).toEqual(forbidden);
+    expect(
+      await listReceivedDocumentOptions(caller(), authority, { claimId, tenantId: 'foreign' })
+    ).toEqual({ ok: false, code: 'invalid' });
+    expect(db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('stops before the document query when the case is out of staff scope', async () => {
+    db.results = [[]];
+
+    expect(await listReceivedDocumentOptions(caller(), authority, { claimId })).toEqual(forbidden);
+    expect(db.statements).toHaveLength(1);
+    expect(queryWhere(0).params).toEqual(
+      expect.arrayContaining([tenantId, claimId, branchId, actorId])
+    );
+  });
+
+  it('binds the received document page to the case, tenant, and stored provenance', async () => {
+    const documents = [{ id: 'doc-b', name: 'Receipt.pdf' }];
+    db.results = [admitted, documents];
+
+    expect(
+      await listReceivedDocumentOptions(caller(), authority, { claimId, after: 'doc-a' })
+    ).toEqual({ ok: true, documents, nextCursor: undefined });
+    expect(db.transaction).toHaveBeenCalledExactlyOnceWith(authority, expect.any(Function));
+    expect(db.statements).toHaveLength(2);
+    expect(queryWhere(1).params).toEqual([tenantId, claimId, 'doc-a']);
+    expect(queryWhere(1).sql).toContain('public.claim_document_provenance_ok(');
+    const { sql } = queryJoin(1);
+    for (const column of ['tenant_id', 'claim_id', 'bucket', 'file_path']) {
+      expect(sql).toContain(
+        `"claim_documents"."${column}" = "claim_inbound_upload_decisions"."${column}"`
+      );
+    }
+    expect(sql).toContain(
+      '"claim_documents"."id" = "claim_inbound_upload_decisions"."document_id"'
+    );
   });
 
   it('branch summary checks scope before reading dates and serializes only the permitted keys', async () => {

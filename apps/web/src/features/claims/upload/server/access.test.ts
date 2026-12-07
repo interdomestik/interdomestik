@@ -223,8 +223,10 @@ describe('canAccessClaimFromAdminUploadSurface', () => {
     'global_support',
     'staff',
     'admin',
+    'tenant_admin',
     'super_admin',
     'branch_manager',
+    'partner',
     null,
     'unknown',
   ])('gives a %s owner no member upload claim without reading it', async role => {
@@ -233,6 +235,7 @@ describe('canAccessClaimFromAdminUploadSurface', () => {
     ).resolves.toBeNull();
     expect(hoisted.withTenantContext).not.toHaveBeenCalled();
     expect(hoisted.findClaimFirst).not.toHaveBeenCalled();
+    expect(hoisted.globalFindClaimFirst).not.toHaveBeenCalled();
   });
 
   it('returns null when the tenant-scoped ownership lookup finds no row', async () => {

@@ -1,5 +1,6 @@
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockCreateGuardedBranchCore,
@@ -12,6 +13,7 @@ import {
   mockUpdateGuardedBranchCore,
 } from './admin-rbac.wrapper.test-support';
 import { auth } from '@/lib/auth';
+import { requireEffectivePortalAccessOrUnauthorized } from '@/server/auth/effective-portal-access';
 import {
   createBranch,
   grantUserRole,
@@ -218,6 +220,26 @@ describe('admin-rbac.core', () => {
 
       expect(result.success).toBe(false);
       expect(c.domain).not.toHaveBeenCalled();
+    });
+
+    it.each(cases)('$name stops when office portal access is refused', async c => {
+      asRole('staff');
+      vi.mocked(requireEffectivePortalAccessOrUnauthorized).mockRejectedValueOnce(
+        new UnauthorizedError('Unauthorized')
+      );
+
+      await expect(c.invoke('tenant-foreign')).resolves.toMatchObject({
+        success: false,
+        code: 'UNAUTHORIZED',
+      });
+      expect(requireEffectivePortalAccessOrUnauthorized).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ user: expect.objectContaining({ role: 'staff' }) }),
+        ['admin', 'tenant_admin', 'super_admin'],
+        { requestedTenantId: 'tenant-1' }
+      );
+      expect(mockDelegateSuperAdminTenant).not.toHaveBeenCalled();
+      expect(c.domain).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
     });
   });
 });

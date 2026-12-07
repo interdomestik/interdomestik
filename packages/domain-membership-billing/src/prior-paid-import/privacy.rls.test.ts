@@ -1,7 +1,14 @@
 import { expect, it } from 'vitest';
 
 import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
+
+usePriorPaidCommandTemplate();
 
 const sentinel = 'B2A_PRIVATE_SENTINEL';
 const constraints = [

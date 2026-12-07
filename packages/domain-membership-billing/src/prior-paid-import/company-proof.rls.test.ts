@@ -4,8 +4,15 @@ import { expect, it } from 'vitest';
 import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import { withSourceRecorder, recordSource } from './__tests__/source-recorder.test-support';
 import { insert } from '../../../database/test/sponsor-seed.test-support';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
 import { submit, withSubmissionFixture, withSubmissionLocks } from './__tests__/submission.fixture';
+
+usePriorPaidCommandTemplate();
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
   'B2a company approval binds each Finance proof and authoritative agreement year, atomically for the receipt',

@@ -159,7 +159,7 @@ test.describe('P21-QA01 v1.0.0 live surface revalidation', () => {
     await gotoApp(adminPage, routes.admin(testInfo), testInfo, { marker: 'admin-page-ready' });
   });
 
-  test('agent can enter member claim context and return to CRM without session loss', async ({
+  test('agent redirects from member routes and returns to CRM without session loss', async ({
     agentPage: page,
   }, testInfo) => {
     const visibleReady = (testId: string) =>
@@ -169,18 +169,17 @@ test.describe('P21-QA01 v1.0.0 live surface revalidation', () => {
       marker: 'dashboard-page-ready',
     });
 
-    await page.getByTestId('agent-member-dashboard-cta').first().click();
-    await expect(page).toHaveURL(new RegExp(`${routes.member(testInfo)}$`));
-    await expect(
-      page.locator('[data-testid="member-dashboard-ready"]:visible').first()
-    ).toBeVisible({
-      timeout: 15000,
-    });
+    const workspaceLink = visibleReady('agent-workspace-cta');
+    await expect(workspaceLink).toHaveAttribute('href', routes.agentWorkspace(testInfo));
+    await workspaceLink.click();
+    await expect(page).toHaveURL(url => url.pathname === routes.agentWorkspace(testInfo));
+    await expect(visibleReady('agent-pro-shell')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('member-dashboard-ready')).toHaveCount(0);
     await gotoApp(page, routes.memberNewClaim(testInfo), testInfo, {
-      marker: 'new-claim-page-ready',
+      marker: 'agent-pro-shell',
     });
-    await expect(page).toHaveURL(new RegExp(`${routes.memberNewClaim(testInfo)}$`));
-    await expect(visibleReady('new-claim-page-ready')).toBeVisible();
+    await expect(page).toHaveURL(url => url.pathname === routes.agentWorkspace(testInfo));
+    await expect(page.getByTestId('new-claim-page-ready')).toHaveCount(0);
     await gotoApp(page, routes.agent(testInfo), testInfo, { marker: 'dashboard-page-ready' });
     await expect(page).toHaveURL(new RegExp(`${routes.agent(testInfo)}$`));
     await expect(visibleReady('dashboard-page-ready')).toBeVisible();

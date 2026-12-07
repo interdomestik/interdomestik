@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import postgres from 'postgres';
 
 import { rejected, uid } from './sponsor-test-fixture';
@@ -9,8 +9,10 @@ import {
   deciderOf,
   insertRecord,
   staffOf,
-  withWp09Fixture,
+  wp09FileFixture,
 } from './wp09-import.fixture';
+
+const withWp09Fixture = wp09FileFixture(after);
 
 test('WP-09 a list cannot commit without all of its rows', async t => {
   await withWp09Fixture(t, async ({ db, a, home }) => {
