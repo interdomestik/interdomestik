@@ -22,7 +22,7 @@ const enabled = process.env.REQUIRE_RLS_INTEGRATION === '1';
 describe.runIf(enabled)('rate verification action with the restricted database role', () => {
   it('denies all wrapped check commands outside their authority and audits refusals', async () => {
     const adminUrl = process.env.E2E_DATABASE_URL;
-    if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the PG16 web RLS proof');
+    if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the PG17.12 web RLS proof');
     vi.stubEnv('DATABASE_URL', adminUrl);
 
     try {
@@ -33,7 +33,7 @@ describe.runIf(enabled)('rate verification action with the restricted database r
           select current_database() as database,
                  current_setting('server_version_num')::integer as "serverVersion"`;
         expect(database).toMatch(/^wp07_payment_[a-f0-9]+$/u);
-        expect(Math.floor(serverVersion / 10_000)).toBe(16);
+        expect(serverVersion).toBe(170012);
         // The journal fixture reproduces these existing runtime privileges for the proof.
         await admin.unsafe(
           `grant select, update (id) on public.legal_entities to "${runtimeRole}"`
