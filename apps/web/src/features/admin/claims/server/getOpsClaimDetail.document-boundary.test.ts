@@ -1,3 +1,4 @@
+import * as tenantAuthority from '@interdomestik/database/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   hoisted,
@@ -123,4 +124,35 @@ describe('D1 Ops document boundary', () => {
     await expect(getOpsClaimDetail('claim-1')).resolves.toEqual({ kind: 'not_found' });
     expect(hoisted.signDocument).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['user', { userId: 'other-operator' }],
+    ['role', { role: 'tenant_admin' }],
+    ['branch', { branchId: 'other-branch' }],
+  ])(
+    'refuses a mismatched authority %s before loading or signing evidence',
+    async (_, difference) => {
+      const readAuthority = tenantAuthority.readTenantAuthority;
+      const authorityRead = vi
+        .spyOn(tenantAuthority, 'readTenantAuthority')
+        .mockImplementationOnce(authority => {
+          const descriptor = readAuthority(authority);
+          if (!descriptor.principal) throw new Error('Expected an Ops authority principal');
+          return { ...descriptor, principal: { ...descriptor.principal, ...difference } };
+        });
+
+      try {
+        await expect(
+          getOpsClaimDetail('claim-1', { documentsAfter: 'document-1', staffAfter: 'staff-1' })
+        ).resolves.toEqual({ kind: 'not_found' });
+        expect(authorityRead).toHaveBeenCalledOnce();
+        expect(hoisted.withTenantContext).not.toHaveBeenCalled();
+        expect(hoisted.searchAssignableStaff).not.toHaveBeenCalled();
+        expect(hoisted.delegateClaimHomeTenantRead).not.toHaveBeenCalled();
+        expect(hoisted.signDocument).not.toHaveBeenCalled();
+      } finally {
+        authorityRead.mockRestore();
+      }
+    }
+  );
 });
