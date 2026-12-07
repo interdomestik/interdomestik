@@ -14,12 +14,15 @@ const h = vi.hoisted(() => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
   }),
+  notFound: vi.fn(() => {
+    throw new Error('notFound');
+  }),
   messages: vi.fn(() => Promise.resolve({})),
   pick: vi.fn(() => ({})),
   pass: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-vi.mock('next/navigation', () => ({ redirect: h.redirect }));
+vi.mock('next/navigation', () => ({ redirect: h.redirect, notFound: h.notFound }));
 vi.mock('next-intl/server', () => ({
   getMessages: h.messages,
   getTranslations: vi.fn(async () => (key: string) => key),
@@ -112,7 +115,29 @@ describe('MemberDashboard layout role handling', () => {
     expect(source).not.toMatch(/auth\.api\.getSession|from '@\/lib\/auth'/u);
   });
 
-  it('renders agents through the unified member shell', async () => {
+  it.each(['sq', 'mk'])('redirects an admitted agent to the %s workspace', async locale => {
+    await expect(
+      DashboardLayout({ children: null, params: Promise.resolve({ locale }) })
+    ).rejects.toThrow(`redirect:/${locale}/agent/workspace`);
+
+    expect(h.session).toHaveBeenCalledTimes(1);
+    expect(h.messages).not.toHaveBeenCalled();
+    expect(h.shell).not.toHaveBeenCalled();
+  });
+
+  it('refuses an agent route without a supported locale', async () => {
+    await expect(
+      DashboardLayout({ children: null, params: Promise.resolve({ locale: 'unsupported' }) })
+    ).rejects.toThrow('notFound');
+
+    expect(h.redirect).not.toHaveBeenCalled();
+    expect(h.shell).not.toHaveBeenCalled();
+  });
+
+  it.each(['member', 'user'])('renders the unified member shell for %s', async role => {
+    h.session.mockResolvedValueOnce({
+      user: { id: 'member-1', role, tenantId: 'tenant-1' },
+    });
     const tree = await DashboardLayout({
       children: <div data-testid="member-dashboard-ready">Portal slots</div>,
       params: Promise.resolve({ locale: 'mk' }),

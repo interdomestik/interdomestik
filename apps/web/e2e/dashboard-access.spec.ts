@@ -49,13 +49,13 @@ test.describe('Dashboard Access Verification', () => {
     expect(response?.status()).toBe(404);
   });
 
-  test('Agent should be able to access member dashboard (Unified Role)', async ({
+  test('Agent entering the member dashboard opens the agent workspace', async ({
     agentPage: page,
   }, testInfo) => {
-    // In V3, Agents are also Members and can see the member dashboard
-    await gotoApp(page, routes.member(), testInfo);
+    const origin = new URL(testInfo.project.use.baseURL as string).origin;
+    await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'agent-pro-shell' });
 
-    expect(page.url()).toContain('/member');
-    await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+    await expect(page).toHaveURL(`${origin}${routes.agentWorkspace(testInfo)}`);
+    await expect(page.getByTestId('member-dashboard-ready')).toHaveCount(0);
   });
 });

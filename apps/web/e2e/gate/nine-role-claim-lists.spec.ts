@@ -9,6 +9,8 @@ import {
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { and, eq } from 'drizzle-orm';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
+import { routes } from '../routes';
+import { gotoApp } from '../utils/navigation';
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
 import { requireSeededHost, signInAs } from './nine-role-actor';
 import {
@@ -36,7 +38,7 @@ type ApiPage = {
 };
 
 function describeLists(project: (name: string) => boolean, cases: readonly ListActorCases[]) {
-  cases.forEach(({ actor, rows, opsRows = [], deniedSurfaces }, index) => {
+  cases.forEach(({ actor, rows, opsRows = [], deniedSurfaces, memberSearchRedirect }, index) => {
     test(`${actor} claim lists and search match the current runtime rules`, async ({
       page,
     }, info) => {
@@ -45,8 +47,21 @@ function describeLists(project: (name: string) => boolean, cases: readonly ListA
       for (const surface of deniedSurfaces) await expectSurfaceDenied(page, info, surface);
       for (const row of rows) await expectListRow(page, info, row);
       for (const row of opsRows) await expectOpsRow(page, info, row);
+      if (memberSearchRedirect) {
+        await expectMemberSearchRedirect(page, info, memberSearchRedirect);
+      }
     });
   });
+}
+
+async function expectMemberSearchRedirect(page: Page, info: TestInfo, caseId: string) {
+  const memberPath = `${routes.memberClaims(info)}?search=${encodeURIComponent(caseId)}`;
+  const { origin } = getProjectUrlInfo(info, null);
+  await gotoApp(page, memberPath, info, { marker: 'agent-pro-shell' });
+  await expect(page).toHaveURL(`${origin}${routes.agentWorkspace(info)}`);
+  await expect(page.getByTestId('member-claims-filter-region')).toHaveCount(0);
+  await expect(page.getByTestId('member-claims-body')).toHaveCount(0);
+  await expect(page.locator(`a[href$="/member/claims/${caseId}"]`)).toHaveCount(0);
 }
 
 async function readApi(page: Page, info: TestInfo, ip: string, query: Record<string, string>) {
