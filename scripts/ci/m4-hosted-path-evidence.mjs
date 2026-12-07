@@ -1,11 +1,12 @@
 import { needsFullForPaths } from './m4-hosted-jobs.mjs';
 
 const RAW_HEADER =
-  /^:(000000|100644|100755|120000|160000) (000000|100644|100755|120000|160000) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADMT]|[CR](?:[0-9]{1,2}|0[0-9]{2}|100))$/u;
+  /^:(000000|100644|100755|120000|160000) (000000|100644|100755|120000|160000) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADMT]|[CR](?:0[0-9]{2}|100))$/u;
 const ZERO = '0'.repeat(40);
 const regularUnitPath =
   /^(?:apps\/web|packages\/(?:domain-[a-z\d-]+|shared-auth))\/src\/(?:[^/]+\/)*[^/]+\.test\.tsx?$/u;
-const fixturePath = /(?:^|\/)(?:fixtures?|test-helpers?)\/|(?:^|[.-])fixtures?(?:[.-]|$)/iu;
+const fixtureDirectory = /(?:^|\/)(?:fixtures?|__fixtures__|test-helpers?)\//iu;
+const fixtureName = /(?:^|[.-])fixtures?(?:[.-]|$)/iu;
 const otherTestLane = /(?:^|[./-])(?:integration|rls|e2e|smoke|browser)(?:[./-]|$)/iu;
 
 function tokensOf(raw) {
@@ -63,7 +64,11 @@ function* records(tokens) {
 }
 
 function isProtected(file) {
-  return needsFullForPaths([file]) || fixturePath.test(file);
+  return (
+    needsFullForPaths([file]) ||
+    fixtureDirectory.test(file) ||
+    fixtureName.test(file.split('/').at(-1))
+  );
 }
 
 function isNewUnitTest({ status, afterMode, afterPath }) {

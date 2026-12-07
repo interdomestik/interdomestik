@@ -2,7 +2,7 @@ import { stripVTControlCharacters } from 'node:util';
 
 const coverageCommand = '##[group]Run pnpm coverage:gate';
 const timestampLine = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) (.*)$/u;
-const packageLine = /^(packages\/domain-[a-z\d-]+) test:unit: (.*)$/u;
+const packageLine = /^(packages\/domain-[a-z\d-]+) test:unit:(?: (.*))?$/u;
 const runBanner =
   /^RUN\s+v\d+\.\d+\.\d+\s+\/home\/runner\/work\/interdomestik\/interdomestik\/(apps\/web|packages\/(?:shared-auth|domain-[a-z\d-]+))$/u;
 const resultRow = /^[✓↓×❯] +(src\/\S+\.test\.tsx?) +\((.+)\)/u;
@@ -11,6 +11,9 @@ const ambientRuntime =
   /\b(?:process|globalThis|global|window|self|navigator|Deno|Bun|Reflect|Function|require|eval|console|constructor|__proto__|fetch|dotenv|env|child_process)\b/u;
 const dynamicRuntime =
   /import\s*[.(]|\.\s*(?:skip|skipIf|runIf|todo|only)\b|node:(?:os|process|vm|module|worker_threads|fs)\b|\\(?:u|x)[\da-fA-F{]/u;
+
+const ambientModule =
+  /["'](?:node:)?(?:os|fs|process|vm|module|worker_threads|child_process|inspector|cluster)(?:\/[^"']*)?["']/u;
 
 function requireCoverage(condition, reason) {
   if (!condition) throw new Error(`Coverage Gate ${reason}`);
@@ -41,6 +44,10 @@ function coverageMessages(step, log) {
     const line = timestampLine.exec(row);
     if (!line) continue;
     const at = Date.parse(line[1]);
+    requireCoverage(
+      Number.isFinite(at) && new Date(at).toISOString().slice(0, 19) === line[1].slice(0, 19),
+      'job log has an invalid timestamp'
+    );
     if (at < start || at >= stopExclusive) continue;
     const message = stripVTControlCharacters(line[2]).trim();
     if (message === coverageCommand) {
@@ -59,28 +66,39 @@ function coverageMessages(step, log) {
 function matchingResults(messages, selected) {
   const discovered = new Map();
   const domainRuns = new Set();
+  const outputProjects = new Set();
   let serialProject;
   for (const line of messages) {
     const packageOutput = packageLine.exec(line);
     const projectPrefix = packageOutput?.[1];
-    const message = packageOutput ? packageOutput[2].trim() : line;
-    const runner = runBanner.exec(message);
-    if (runner) {
-      const [, project] = runner;
-      if (projectPrefix === project) domainRuns.add(project);
-      if (!projectPrefix)
-        serialProject = project.startsWith('packages/domain-') ? undefined : project;
-      continue;
-    }
+    const message = packageOutput ? (packageOutput[2] ?? '').trim() : line;
     const project = projectPrefix
       ? domainRuns.has(projectPrefix)
         ? projectPrefix
         : undefined
       : serialProject;
     const matchedPath = resultRow.exec(message)?.[1];
-    if (!project || !matchedPath) continue;
-    const path = `${project}/${matchedPath}`;
-    if (!selected.has(path)) continue;
+    const path = project && matchedPath ? `${project}/${matchedPath}` : null;
+    if (outputProjects.has(project)) {
+      requireCoverage(!selected.has(path), `result inside Vitest test output for ${path}`);
+      if (!message) outputProjects.delete(project);
+      continue;
+    }
+    const runner = runBanner.exec(message);
+    if (runner) {
+      const [, announcedProject] = runner;
+      if (projectPrefix === announcedProject) domainRuns.add(announcedProject);
+      if (!projectPrefix)
+        serialProject = announcedProject.startsWith('packages/domain-')
+          ? undefined
+          : announcedProject;
+      continue;
+    }
+    if (project && /^(?:stdout|stderr) \| /u.test(message)) {
+      outputProjects.add(project);
+      continue;
+    }
+    if (!path || !selected.has(path)) continue;
     requireCoverage(!discovered.has(path), `ambiguous result for ${path}`);
     const count = positiveCases.exec(message)?.[1];
     requireCoverage(Boolean(count), `did not prove all cases ran for ${path}`);
@@ -100,7 +118,8 @@ export function proveHostedUnitFiles(files, step, log, readBlob) {
         source.trim() !== '' &&
         !source.includes('\uFFFD') &&
         !ambientRuntime.test(source) &&
-        !dynamicRuntime.test(source),
+        !dynamicRuntime.test(source) &&
+        !ambientModule.test(source),
       `cannot establish an environment-independent test body for ${path}`
     );
   }

@@ -54,6 +54,7 @@ test('refuses missing, skipped, ambiguous, wrong-project or out-of-step file evi
       ...baseLog.slice(5),
     ],
     [...baseLog.slice(0, 5), baseLog[4], ...baseLog.slice(5)],
+    [...baseLog.slice(0, 4), baseLog[4].replace('08:00:48', '98:00:48'), ...baseLog.slice(5)],
     [baseLog[0], baseLog[0], ...baseLog.slice(1)],
   ]) {
     assert.throws(() => prove(log), /Coverage Gate/u);
@@ -73,10 +74,24 @@ test('refuses missing, skipped, ambiguous, wrong-project or out-of-step file evi
   );
 });
 
+test('distinguishes a result from candidate-shaped text printed by a test', () => {
+  const header =
+    '2026-12-07T08:00:47.000Z packages/domain-claims test:unit: stderr | src/other.test.ts';
+  const blank = '2026-12-07T08:00:47.500Z packages/domain-claims test:unit:';
+  assert.throws(
+    () => prove([...baseLog.slice(0, 4), header, ...baseLog.slice(4)]),
+    /result inside Vitest test output/u
+  );
+  assert.equal(prove([...baseLog.slice(0, 4), header, blank, ...baseLog.slice(4)])[1].tests, 1);
+});
+
 test('requires full for direct ambient environment, dynamic evaluation and case selection', () => {
   for (const addition of [
     'const selected = process.env.CI;',
     "void import('dotenv/config');",
+    "import { platform } from 'os'; void platform();",
+    "import { readFile } from 'fs/promises'; void readFile;",
+    "import { constants } from 'node:os'; void constants;",
     'const unstable = import.meta.env.CI;',
     "const value = globalThis['process'];",
     'const result = Reflect.get(global, "process");',
