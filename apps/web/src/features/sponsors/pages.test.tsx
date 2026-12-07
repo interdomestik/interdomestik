@@ -229,4 +229,30 @@ describe('sponsor surfaces', () => {
     ).rejects.toThrow('NOT_FOUND');
     expect(mocks.roster).not.toHaveBeenCalled();
   });
+
+  it('refuses a roster returned for a different sponsor before checking upload access', async () => {
+    mocks.roster.mockResolvedValueOnce({
+      ok: true,
+      value: { ...roster, sponsorId: 'different-sponsor' },
+    });
+
+    await expect(
+      SponsorPage({
+        area: 'staff',
+        params: Promise.resolve({
+          locale: 'en',
+          sponsorId: sponsor.sponsorId,
+          termId: term.termId,
+        }),
+      })
+    ).rejects.toThrow('NOT_FOUND');
+
+    expect(mocks.roster).toHaveBeenCalledWith(
+      context.authority,
+      context.actor,
+      { hasCredential: expect.any(Function) },
+      { termId: term.termId, now: expect.any(Date) }
+    );
+    expect(mocks.gate).not.toHaveBeenCalled();
+  });
 });

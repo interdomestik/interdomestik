@@ -142,4 +142,34 @@ describe('saveClaimEscalationAgreementCore', () => {
     expect(domainSave.saveClaimEscalationAgreementCore).toHaveBeenCalledOnce();
     expect(nextCache.revalidatePath).not.toHaveBeenCalled();
   });
+
+  it.each(['member', 'agent'] as const)(
+    'refuses an authenticated %s before checking idempotency or saving',
+    async role => {
+      vi.clearAllMocks();
+      const revalidatePath = vi
+        .spyOn(nextCache, 'revalidatePath')
+        .mockImplementation(() => undefined);
+      const actor = { id: `${role}-1`, role, tenantId: 'tenant-1' };
+
+      const result = await saveClaimEscalationAgreementCore({
+        authority: mintTestTenantAuthority(actor.tenantId, { userId: actor.id, role }),
+        claimId: 'claim-1',
+        decisionNextStatus: 'negotiation',
+        decisionReason: 'Member accepted negotiation as the next recovery path.',
+        feePercentage: 15,
+        idempotencyKey: 'agreement-wrong-role',
+        legalActionCapPercentage: 25,
+        minimumFee: 25,
+        paymentAuthorizationState: 'authorized',
+        session: { user: actor, session: { id: 'session-1' } } as never,
+        termsVersion: '2026-03-v1',
+      });
+
+      expect(result).toEqual({ success: false, error: 'Unauthorized' });
+      expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
+      expect(domainSave.saveClaimEscalationAgreementCore).not.toHaveBeenCalled();
+      expect(revalidatePath).not.toHaveBeenCalled();
+    }
+  );
 });

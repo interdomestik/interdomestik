@@ -64,6 +64,8 @@ describe('actions/notifications wrapper', () => {
       await import('./notifications/context');
     const { getNotificationsCore } = await import('./notifications/get');
     const { markAsReadCore, markAllAsReadCore } = await import('./notifications/mark-read');
+    const { revalidatePath } = await import('next/cache');
+    vi.mocked(revalidatePath).mockClear();
 
     (getActionContext as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       session: null,
@@ -88,5 +90,6 @@ describe('actions/notifications wrapper', () => {
     await expect(getNotifications()).rejects.toThrow('Not authenticated');
     await expect(markAsRead('n1')).resolves.toEqual({ success: false, error: 'Unauthorized' });
     await expect(markAllAsRead()).resolves.toEqual({ success: false, error: 'Unauthorized' });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
