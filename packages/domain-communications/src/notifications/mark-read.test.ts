@@ -64,10 +64,14 @@ describe('notifications/markAsReadCore', () => {
     ]);
   });
 
-  it('throws if unauthorized', async () => {
+  it('refuses single and bulk acknowledgement before storage when unauthenticated', async () => {
     await expect(markAsReadCore({ session: null, notificationId: 'n1' })).rejects.toThrow(
       'Not authenticated'
     );
+    await expect(markAllAsReadCore({ session: null })).rejects.toThrow('Not authenticated');
+
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('refuses single and bulk acknowledgement when the member has no tenant', async () => {

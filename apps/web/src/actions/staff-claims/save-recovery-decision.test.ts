@@ -130,6 +130,30 @@ describe('saveRecoveryDecisionCore', () => {
     expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
   });
 
+  it('preserves a claim-scope refusal without scheduling delivery or refreshing claims', async () => {
+    const denied = { success: false, error: 'Claim not found or access denied' } as const;
+    vi.mocked(domainSave.saveStaffRecoveryDecisionCore).mockResolvedValueOnce(denied);
+
+    await expect(
+      saveRecoveryDecisionCore({
+        authority,
+        claimId: 'claim-outside-staff-scope',
+        decisionType: 'accepted',
+        explanation: 'Evidence is sufficient for staff-led recovery.',
+        idempotencyKey: 'decision-outside-scope',
+        requestHeaders: new Headers(),
+        session: {
+          user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' },
+          session: { id: 'session-1' },
+        } as never,
+      })
+    ).resolves.toEqual(denied);
+
+    expect(domainSave.saveStaffRecoveryDecisionCore).toHaveBeenCalledTimes(1);
+    expect(kickClaimNotificationDeliveries).not.toHaveBeenCalled();
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled();
+  });
+
   it.each(['member', 'agent'] as const)(
     'refuses an authenticated %s before saving or refreshing the claim',
     async role => {
