@@ -3,6 +3,7 @@ import { stripVTControlCharacters } from 'node:util';
 const coverageCommand = '##[group]Run pnpm coverage:gate';
 const timestampLine = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) (.*)$/u;
 const packageLine = /^(packages\/domain-[a-z\d-]+) test:unit:(?: (.*))?$/u;
+const workspaceScope = /^Scope: (?:[1-9]\d* of [1-9]\d*|all [1-9]\d*) workspace projects$/u;
 const runBanner =
   /^RUN\s+v\d+\.\d+\.\d+\s+\/home\/runner\/work\/interdomestik\/interdomestik\/(apps\/web|packages\/(?:shared-auth|domain-[a-z\d-]+))$/u;
 const resultRow = /^[✓↓×❯] +(src\/\S+\.test\.tsx?) +\((.+)\)/u;
@@ -66,36 +67,36 @@ function coverageMessages(step, log) {
 function matchingResults(messages, selected) {
   const discovered = new Map();
   const domainRuns = new Set();
-  const outputProjects = new Set();
+  const ambiguousStreams = new Set();
   let serialProject;
+  let workspaceStarted = false;
   for (const line of messages) {
-    const packageOutput = packageLine.exec(line);
-    const projectPrefix = packageOutput?.[1];
+    if (workspaceScope.test(line)) {
+      requireCoverage(!workspaceStarted, 'duplicate pnpm workspace scope');
+      workspaceStarted = true;
+      serialProject = undefined;
+      continue;
+    }
+    const packageOutput = workspaceStarted ? packageLine.exec(line) : null;
+    const stream = packageOutput?.[1] ?? 'serial';
     const message = packageOutput ? (packageOutput[2] ?? '').trim() : line;
-    const project = projectPrefix
-      ? domainRuns.has(projectPrefix)
-        ? projectPrefix
-        : undefined
-      : serialProject;
+    const project = packageOutput ? (domainRuns.has(stream) ? stream : undefined) : serialProject;
     const matchedPath = resultRow.exec(message)?.[1];
     const path = project && matchedPath ? `${project}/${matchedPath}` : null;
-    if (outputProjects.has(project)) {
-      requireCoverage(!selected.has(path), `result inside Vitest test output for ${path}`);
-      if (!message) outputProjects.delete(project);
+    if (ambiguousStreams.has(stream)) {
+      requireCoverage(!selected.has(path), `result after ambiguous Vitest test output for ${path}`);
       continue;
     }
     const runner = runBanner.exec(message);
     if (runner) {
       const [, announcedProject] = runner;
-      if (projectPrefix === announcedProject) domainRuns.add(announcedProject);
-      if (!projectPrefix)
-        serialProject = announcedProject.startsWith('packages/domain-')
-          ? undefined
-          : announcedProject;
+      if (packageOutput && stream === announcedProject) domainRuns.add(stream);
+      if (!workspaceStarted && !announcedProject.startsWith('packages/domain-'))
+        serialProject = announcedProject;
       continue;
     }
     if (project && /^(?:stdout|stderr) \| /u.test(message)) {
-      outputProjects.add(project);
+      ambiguousStreams.add(stream);
       continue;
     }
     if (!path || !selected.has(path)) continue;
