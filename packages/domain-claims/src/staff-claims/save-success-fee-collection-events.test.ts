@@ -154,4 +154,52 @@ describe('saveSuccessFeeCollectionCore success-fee events', () => {
       error: 'Failed to save success-fee collection',
     });
   });
+
+  it.each(['agent', 'legal', 'tenant_admin'])(
+    'refuses the %s role before opening a collection transaction',
+    async role => {
+      await expect(collect({ session: session(role) })).resolves.toEqual({
+        success: false,
+        error: 'Unauthorized',
+      });
+
+      expect(mocks.db.transaction).not.toHaveBeenCalled();
+      expect(mocks.appendEvent).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses a claim outside the authorized staff branch before any collection side effect', async () => {
+    const logAuditEvent = vi.fn();
+    mocks.txSelect.mockReturnValueOnce(mocks.claimSelect);
+    mocks.claimSelect.from.mockReturnValue(mocks.claimSelect);
+    mocks.claimSelect.where.mockReturnValue(mocks.claimSelect);
+    mocks.claimSelect.limit.mockResolvedValueOnce([]);
+
+    await expect(
+      saveSuccessFeeCollectionCore(
+        {
+          authority,
+          claimId: 'claim-outside-branch',
+          deductionAllowed: false,
+          recoveredAmount: 100,
+          session: { user: { ...session().user, branchId: 'branch-staff' } },
+        },
+        { logAuditEvent }
+      )
+    ).resolves.toEqual({ success: false, error: 'Claim not found or access denied' });
+
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-1', 'claims.tenantId', {
+      op: 'and',
+      conditions: expect.arrayContaining([
+        { op: 'eq', left: 'claims.id', right: 'claim-outside-branch' },
+        { op: 'eq', left: 'claims.branchId', right: 'branch-staff' },
+      ]),
+    });
+    expect(mocks.claimSelect.where).toHaveBeenCalledTimes(1);
+    expect(mocks.claimSelect.where.mock.calls[0][0]).toBe(mocks.withTenant.mock.results[0].value);
+    expect(mocks.txSelect).toHaveBeenCalledTimes(1);
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+    expect(mocks.appendEvent).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
 });
