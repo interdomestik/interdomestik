@@ -4,6 +4,7 @@
       "title": "Menaxhimi i Degëve",
       "description": "Menaxhoni degët e subjektit suaj.",
       "listTitle": "Degët",
+      "loadError": "Degët nuk u lexuan.",
       "createButton": "Degë e Re",
       "createTitle": "Krijoni Degë të Re",
       "createDescription": "Shtoni një degë të re në subjektin tuaj.",

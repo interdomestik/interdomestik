@@ -4,6 +4,7 @@
       "title": "Branch Management",
       "description": "Manage your organization's branches.",
       "listTitle": "Branches",
+      "loadError": "Branches couldn’t be loaded.",
       "createButton": "New Branch",
       "createTitle": "Create New Branch",
       "createDescription": "Add a new branch to your organization.",

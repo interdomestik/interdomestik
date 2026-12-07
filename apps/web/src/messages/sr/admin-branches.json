@@ -4,6 +4,7 @@
       "title": "Upravljanje filijalama",
       "description": "Upravljajte filijalama vašeg subjekta.",
       "listTitle": "Filijale",
+      "loadError": "Filijale nije moguće učitati.",
       "createButton": "Nova filijala",
       "createTitle": "Kreiraj novu filijalu",
       "createDescription": "Dodajte novu filijalu vašem subjektu.",
