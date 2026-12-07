@@ -1,7 +1,8 @@
 import { needsFullForPaths } from './m4-hosted-jobs.mjs';
 
-const RAW_HEADER =
-  /^:(000000|100644|100755|120000|160000) (000000|100644|100755|120000|160000) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADMT]|[CR](?:0[0-9]{2}|100))$/u;
+const RAW_HEADER = /^:(\d{6}) (\d{6}) ([\da-f]{40}) ([\da-f]{40}) ([A-Z]\d{0,3})$/u;
+const RAW_MODES = new Set(['000000', '100644', '100755', '120000', '160000']);
+const RAW_CODE = /^(?:[ADMT]|[CR](?:0\d{2}|100))$/u;
 const ZERO = '0'.repeat(40);
 const regularUnitPath =
   /^(?:apps\/web|packages\/(?:domain-[a-z\d-]+|shared-auth))\/src\/(?:[^/]+\/)*[^/]+\.test\.tsx?$/u;
@@ -45,6 +46,8 @@ function* records(tokens) {
     const match = RAW_HEADER.exec(tokens[index++]);
     if (!match) throw new Error('invalid raw Git diff header');
     const [, beforeMode, afterMode, beforeOid, afterOid, code] = match;
+    if (!RAW_MODES.has(beforeMode) || !RAW_MODES.has(afterMode) || !RAW_CODE.test(code))
+      throw new Error('invalid raw Git diff header');
     const status = code[0];
     const beforePath = tokens[index++];
     const paired = status === 'C' || status === 'R';

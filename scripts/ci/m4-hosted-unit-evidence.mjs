@@ -10,9 +10,8 @@ const resultRow = /^[✓↓×❯] +(src\/\S+\.test\.tsx?) +\((.+)\)/u;
 const positiveCases = /^✓ +src\/\S+\.test\.tsx? +\(([1-9]\d{0,6}) tests?\) \d+ms$/u;
 const ambientRuntime =
   /\b(?:process|globalThis|global|window|self|navigator|Deno|Bun|Reflect|Function|require|eval|console|constructor|__proto__|fetch|dotenv|env|child_process)\b/u;
-const dynamicRuntime =
-  /import\s*[.(]|\.\s*(?:skip|skipIf|runIf|todo|only)\b|node:(?:os|process|vm|module|worker_threads|fs)\b|\\(?:u|x)[\da-fA-F{]/u;
-
+const dynamicRuntime = /import\s*[.(]|\.\s*(?:skip|skipIf|runIf|todo|only)\b|\\[ux][\da-fA-F{]/u;
+const directBuiltin = /node:(?:os|process|vm|module|worker_threads|fs)\b/u;
 const ambientModule =
   /["'](?:node:)?(?:os|fs|process|vm|module|worker_threads|child_process|inspector|cluster)(?:\/[^"']*)?["']/u;
 
@@ -64,48 +63,66 @@ function coverageMessages(step, log) {
   return messages;
 }
 
-function matchingResults(messages, selected) {
-  const discovered = new Map();
-  const domainRuns = new Set();
-  const ambiguousStreams = new Set();
-  let serialProject;
-  let workspaceStarted = false;
-  for (const line of messages) {
-    if (workspaceScope.test(line)) {
-      requireCoverage(!workspaceStarted, 'duplicate pnpm workspace scope');
-      workspaceStarted = true;
-      serialProject = undefined;
-      continue;
-    }
-    const packageOutput = workspaceStarted ? packageLine.exec(line) : null;
-    const stream = packageOutput?.[1] ?? 'serial';
-    const message = packageOutput ? (packageOutput[2] ?? '').trim() : line;
-    const project = packageOutput ? (domainRuns.has(stream) ? stream : undefined) : serialProject;
-    const matchedPath = resultRow.exec(message)?.[1];
-    const path = project && matchedPath ? `${project}/${matchedPath}` : null;
-    if (ambiguousStreams.has(stream)) {
-      requireCoverage(!selected.has(path), `result after ambiguous Vitest test output for ${path}`);
-      continue;
-    }
-    const runner = runBanner.exec(message);
-    if (runner) {
-      const [, announcedProject] = runner;
-      if (packageOutput && stream === announcedProject) domainRuns.add(stream);
-      if (!workspaceStarted && !announcedProject.startsWith('packages/domain-'))
-        serialProject = announcedProject;
-      continue;
-    }
-    if (project && /^(?:stdout|stderr) \| /u.test(message)) {
-      ambiguousStreams.add(stream);
-      continue;
-    }
-    if (!path || !selected.has(path)) continue;
-    requireCoverage(!discovered.has(path), `ambiguous result for ${path}`);
-    const count = positiveCases.exec(message)?.[1];
-    requireCoverage(Boolean(count), `did not prove all cases ran for ${path}`);
-    discovered.set(path, Number(count));
+function outputLine(line, state) {
+  const packageOutput = state.workspaceStarted ? packageLine.exec(line) : null;
+  if (!packageOutput) return { stream: 'serial', message: line, project: state.serialProject };
+  const [, stream, message] = packageOutput;
+  return {
+    stream,
+    message: (message ?? '').trim(),
+    project: state.domainRuns.has(stream) ? stream : undefined,
+  };
+}
+
+function recordLaunch(line, state) {
+  if (!workspaceScope.test(line)) return false;
+  requireCoverage(!state.workspaceStarted, 'duplicate pnpm workspace scope');
+  state.workspaceStarted = true;
+  state.serialProject = undefined;
+  return true;
+}
+
+function recordResult({ stream, message, project }, selected, state) {
+  const matchedPath = resultRow.exec(message)?.[1];
+  const path = project && matchedPath ? `${project}/${matchedPath}` : null;
+  if (state.ambiguousStreams.has(stream)) {
+    requireCoverage(!selected.has(path), `result after ambiguous Vitest test output for ${path}`);
+    return;
   }
-  return discovered;
+  const runner = runBanner.exec(message);
+  if (runner) {
+    recordProject(runner[1], stream, state);
+    return;
+  }
+  if (project && /^(?:stdout|stderr) \| /u.test(message)) {
+    state.ambiguousStreams.add(stream);
+    return;
+  }
+  if (!path || !selected.has(path)) return;
+  requireCoverage(!state.discovered.has(path), `ambiguous result for ${path}`);
+  const count = positiveCases.exec(message)?.[1];
+  requireCoverage(Boolean(count), `did not prove all cases ran for ${path}`);
+  state.discovered.set(path, Number(count));
+}
+
+function recordProject(project, stream, state) {
+  if (stream === project) state.domainRuns.add(stream);
+  if (!state.workspaceStarted && !project.startsWith('packages/domain-'))
+    state.serialProject = project;
+}
+
+function matchingResults(messages, selected) {
+  const state = {
+    discovered: new Map(),
+    domainRuns: new Set(),
+    ambiguousStreams: new Set(),
+    serialProject: undefined,
+    workspaceStarted: false,
+  };
+  for (const line of messages) {
+    if (!recordLaunch(line, state)) recordResult(outputLine(line, state), selected, state);
+  }
+  return state.discovered;
 }
 
 export function proveHostedUnitFiles(files, step, log, readBlob) {
@@ -120,6 +137,7 @@ export function proveHostedUnitFiles(files, step, log, readBlob) {
         !source.includes('\uFFFD') &&
         !ambientRuntime.test(source) &&
         !dynamicRuntime.test(source) &&
+        !directBuiltin.test(source) &&
         !ambientModule.test(source),
       `cannot establish an environment-independent test body for ${path}`
     );
