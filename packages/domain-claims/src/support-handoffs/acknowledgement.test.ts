@@ -1,3 +1,4 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { authority, memberSession, mocks } from './acknowledgement.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { acknowledgeSupportHandoffPublicResponseCore } from './acknowledgement';
@@ -51,6 +52,73 @@ describe('support handoff public response acknowledgement', () => {
     ).resolves.toEqual({ code: 'UNAUTHORIZED', error: 'Unauthorized', success: false });
 
     expect(mocks.db.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an authenticated member without tenant authority before reading or writing', async () => {
+    await expect(
+      acknowledgeSupportHandoffPublicResponseCore(
+        {
+          authority: null,
+          expectedPublicResponseVersion: 2,
+          handoffId: 'handoff-1',
+          session: memberSession(),
+        },
+        { logAuditEvent: mocks.logAuditEvent }
+      )
+    ).resolves.toEqual({ code: 'UNAUTHORIZED', error: 'Unauthorized', success: false });
+
+    expect(mocks.db.update).not.toHaveBeenCalled();
+    expect(mocks.db.select).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['same-tenant peer', 'tenant-1'],
+    ['member of another tenant', 'tenant-2'],
+  ])('scopes the failed acknowledgement and fallback read to a %s', async (_label, tenantId) => {
+    const memberId = 'member-peer';
+    const actorAuthority = mintTestTenantAuthority(tenantId, { userId: memberId, role: 'member' });
+    mocks.updateReturning.mockResolvedValueOnce([]);
+
+    await expect(
+      acknowledgeSupportHandoffPublicResponseCore(
+        {
+          authority: actorAuthority,
+          expectedPublicResponseVersion: 2,
+          handoffId: 'handoff-1',
+          session: memberSession({ id: memberId, tenantId }),
+        },
+        { logAuditEvent: mocks.logAuditEvent }
+      )
+    ).resolves.toEqual({
+      code: 'UNAUTHORIZED',
+      error: 'Unable to acknowledge this response.',
+      success: false,
+    });
+
+    const ownerPredicates = [
+      { left: 'support_handoffs.id', op: 'eq', right: 'handoff-1' },
+      { left: 'support_handoffs.member_id', op: 'eq', right: memberId },
+    ];
+    expect(mocks.withTenant).toHaveBeenCalledTimes(2);
+    expect(mocks.withTenant).toHaveBeenNthCalledWith(
+      1,
+      tenantId,
+      'support_handoffs.tenant_id',
+      expect.objectContaining({ conditions: expect.arrayContaining(ownerPredicates), op: 'and' })
+    );
+    expect(mocks.withTenant).toHaveBeenNthCalledWith(2, tenantId, 'support_handoffs.tenant_id', {
+      conditions: ownerPredicates,
+      op: 'and',
+    });
+    expect(mocks.updateWhere).toHaveBeenCalledExactlyOnceWith(
+      mocks.withTenant.mock.results[0].value
+    );
+    expect(mocks.selectWhere).toHaveBeenCalledExactlyOnceWith(
+      mocks.withTenant.mock.results[1].value
+    );
+    expect(mocks.selectLimit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
   it('acknowledges only the member-owned active current response version', async () => {

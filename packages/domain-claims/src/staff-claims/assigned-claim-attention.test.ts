@@ -119,6 +119,27 @@ describe('getAssignedStaffClaimAttention', () => {
     expect(mocks.select).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { boundary: 'actor', userId: 'other-staff', branchId: 'office-branch' },
+    { boundary: 'branch', userId: 'staff-1', branchId: 'other-branch' },
+  ])('does not disclose deadlines when the registered $boundary differs', async principal => {
+    const session = {
+      user: { ...staffSession.user, branchId: 'office-branch' },
+    } as ClaimsSession;
+    const mismatchedAuthority = mintTestTenantAuthority('tenant-1', {
+      branchId: principal.branchId,
+      userId: principal.userId,
+      purpose: 'session',
+      role: 'staff',
+    });
+
+    await expect(
+      getAssignedStaffClaimAttention(session, mismatchedAuthority, ['claim-1'], now)
+    ).resolves.toEqual({ 'claim-1': { nextActor: 'untracked', overdueFollowUpDueAt: null } });
+    expect(mocks.contexts).toEqual([]);
+    expect(mocks.select).not.toHaveBeenCalled();
+  });
+
   it('scopes the read by tenant, open request, selected claims and assigned staff', async () => {
     const result = await getAssignedStaffClaimAttention(
       staffSession,
