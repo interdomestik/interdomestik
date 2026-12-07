@@ -68,6 +68,7 @@ export const SAFE_FAILURE = { success: false, error: 'Action failed. Please try 
 
 function makeTenantTx(options: TxOptions = {}) {
   const effects: Effect[] = [];
+  const claimConditions = { lock: [] as unknown[], read: [] as unknown[] };
   const claim = options.claim === undefined ? ACTIVE_CLAIM : options.claim;
   const lockChain = {
     for: async (strength: string) => {
@@ -76,7 +77,10 @@ function makeTenantTx(options: TxOptions = {}) {
     },
     from: () => lockChain,
     limit: () => lockChain,
-    where: () => lockChain,
+    where: (condition: unknown) => {
+      claimConditions.lock.push(condition);
+      return lockChain;
+    },
   };
   const tx = {
     insert: (table: unknown) => ({
@@ -93,7 +97,8 @@ function makeTenantTx(options: TxOptions = {}) {
         },
       },
       claims: {
-        findFirst: async () => {
+        findFirst: async ({ where }: { where: unknown }) => {
+          claimConditions.read.push(where);
           effects.push({ kind: 'read:claim' });
           return claim ?? undefined;
         },
@@ -101,7 +106,7 @@ function makeTenantTx(options: TxOptions = {}) {
     },
     select: () => lockChain,
   };
-  return { effects, tx };
+  return { effects, tx, claimConditions };
 }
 
 export let tenant = makeTenantTx();
