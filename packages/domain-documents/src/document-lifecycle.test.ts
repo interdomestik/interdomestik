@@ -1,3 +1,4 @@
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -75,6 +76,39 @@ import { softDeleteDocument } from './document-lifecycle';
 
 describe('softDeleteDocument', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('refuses an unregistered authority before touching the tenant or audit', async () => {
+    await expect(
+      softDeleteDocument({
+        authority: {} as TenantAuthority,
+        documentId: 'doc-1',
+        deletedBy: 'admin-1',
+      })
+    ).rejects.toThrow('Unrecognized tenant authority');
+
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.deleteFrom).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it('propagates a refused tenant transaction before touching the document or audit', async () => {
+    const authority = mintTestTenantAuthority('tenant-1');
+    const refusal = new Error('Tenant transaction refused');
+    mocks.withTenantContext.mockRejectedValueOnce(refusal);
+
+    await expect(
+      softDeleteDocument({ authority, documentId: 'doc-1', deletedBy: 'admin-1' })
+    ).rejects.toBe(refusal);
+
+    expect(mocks.withTenantContext).toHaveBeenCalledExactlyOnceWith(
+      authority,
+      expect.any(Function)
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.deleteFrom).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
 
   it('soft-deletes the document and clears AI-derived data for the tenant document', async () => {
     mocks.updateReturning.mockResolvedValue([{ entityType: 'policy', entityId: 'policy-1' }]);
