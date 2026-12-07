@@ -11,6 +11,9 @@ import {
   tenant,
   useTenantTx,
 } from './ops-actions-test-setup.spec';
+import { claims } from '@interdomestik/database/schema';
+import { and, eq } from 'drizzle-orm';
+import { sqlOf } from './ops-assignment.test-fixture';
 
 describe.each(ENTRYPOINTS)('%s exercised-role admission', (name, invoke) => {
   it('denies a missing session before any resource access', async () => {
@@ -67,6 +70,28 @@ describe.each(ENTRYPOINTS)('%s exercised-role admission', (name, invoke) => {
       error: 'Claim not found or access denied',
     });
     expect(tenant.effects.filter(effect => effect.kind === 'insert')).toEqual([]);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the access-tenant read misses after the claim lock succeeds', async () => {
+    useTenantTx({ claim: null });
+    signIn({ role: 'tenant_admin', tenantId: 'tenant-mk', accessTenantId: 'tenant-ks' });
+
+    await expect(invoke()).resolves.toEqual({
+      success: false,
+      error: 'Claim not found or access denied',
+    });
+
+    expect(mocks.withTenantContext).toHaveBeenCalledTimes(1);
+    expectOpsTenantContext(name, mocks.withTenantContext.mock.calls[0][0], {
+      tenantId: 'tenant-ks',
+      role: 'tenant_admin',
+    });
+    const expected = sqlOf(and(eq(claims.id, 'claim-1'), eq(claims.tenantId, 'tenant-ks')));
+    expect(tenant.claimConditions.lock.map(sqlOf)).toEqual([expected]);
+    expect(tenant.claimConditions.read.map(sqlOf)).toEqual([expected]);
+    expect(tenant.effects.map(effect => effect.kind)).toEqual(['lock:update', 'read:claim']);
+    expect(mocks.directDb).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
