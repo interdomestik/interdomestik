@@ -151,3 +151,27 @@ Keep pilot enrollment empty until all four prerequisites have landed and passed 
 Each case also requires recorded legacy-credential disposition after the release-controlled issuance pause and drain. Keep uncertain, refused or oversize files in approved office custody. The assigned handler records the opaque receipt reference, received and hold times, and responsible role in the office record until approved release or disposition. During rollback retain reservations, publication guards, ordinary reads and legacy staff upload closure for enrolled cases.
 
 Enrollment and pause changes serialize on the case row. The case lock protects ordinary publication across activation and received links across rollback. During a pre-enrollment pause all legacy issuers and confirmations are closed for the case. During an enrolled rollback pause authorized member and agent self-supply continues. Only enrolled cases create receipt seals. Each approval gives one 15-minute upload window measured from its database decision time. Reissuing an intent uses the same deadline. The current assigned handler can replay a committed publication after that window to recover the original document ID.
+
+## Dormant jurist projection contract
+
+The private type contract in `src/claims/jurist-projection.ts` describes list and detail reads
+for a sealed legal session with matching home and access tenant. Each visible case needs exactly
+one effective assignment to that jurist. Several assigned cases can appear together. The response
+contains the case reference, normalized phase and optional phase time, plus direction, channel,
+party kind and time from WP-12. Foreign, transferred, revoked, draft and ambiguous cases have the
+same `not_found` detail result. Reader failures return `unavailable`.
+
+D1 implements this contract only in `src/claims/__tests__/jurist/`. Its disposable PostgreSQL
+17.12 proof gives a synthetic login access to narrow views owned by a separate restricted role,
+forces RLS on the underlying fixture tables and ties database sessions to the synthetic principal.
+The reader holds a shared tenant advisory lock, rechecks the original sealed authority after
+waiting and materializes a fresh snapshot before releasing the transaction. Synthetic assignment
+writers authenticate separately with unique credentials, have only the required column update
+grants under login-bound tenant RLS, and take the corresponding exclusive locks in tenant order.
+The admin bootstraps, observes and cancels test sessions; it does not perform the tested mutations.
+The SQL projection and cursor parser share the same reference eligibility, excluding malformed
+stored references before totals or pagination. A shared-branch unassigned case remains invisible.
+Tests cover both revocation
+orders, expiry while waiting, rollback and interruption. The package has no public export or
+application caller for this contract. D2 must define the live principal and assignment producers,
+cover every invalidator and prove the live route, grants and WP-12 integration before activation.
