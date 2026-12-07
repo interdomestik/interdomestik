@@ -1493,7 +1493,7 @@
         "packages/database/test/migration-execution-kernel.test.ts",
         "packages/database/test/migration-ledger-inspection.test.ts",
         "packages/database/test/migration-ledger-prefix.test.ts",
-        "packages/database/test/pg16/migration-runtime-role-fixture.test.ts",
+        "packages/database/test/pg/migration-runtime-role-fixture.test.ts",
         "packages/domain-claims/src/claims/information-requests.test.ts",
         "packages/domain-claims/src/claims/information-requests.ts",
         "packages/domain-claims/src/index.ts"
@@ -1553,7 +1553,7 @@
         "packages/database/test/migration-execution-kernel.test.ts": 45,
         "packages/database/test/migration-ledger-inspection.test.ts": 65,
         "packages/database/test/migration-ledger-prefix.test.ts": 4,
-        "packages/database/test/pg16/migration-runtime-role-fixture.test.ts": 0,
+        "packages/database/test/pg/migration-runtime-role-fixture.test.ts": 0,
         "packages/domain-claims/src/claims/information-requests.test.ts": 5517,
         "packages/domain-claims/src/claims/information-requests.ts": 5548,
         "packages/domain-claims/src/index.ts": 47

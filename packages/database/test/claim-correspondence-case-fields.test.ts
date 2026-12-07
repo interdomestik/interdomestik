@@ -16,7 +16,7 @@ import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
-import { scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import {
   grantNotificationDeliveryRowLocks,
   role,

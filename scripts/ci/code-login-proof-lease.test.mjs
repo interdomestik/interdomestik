@@ -33,7 +33,7 @@ function services() {
   return {
     [postgres]: container(
       postgres,
-      'docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d',
+      'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7',
       [[5432, '35432']],
       ['POSTGRES_DB=interdomestik_test', 'PGDATA=/var/lib/postgresql/data']
     ),

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
-import { withScratchDatabase } from './pg16/scratch-database';
+import { withScratchDatabase } from './pg/scratch-database';
 
 const malformedUrl = 'postgresql://fixture:credential-CANARY@[not-a-host/db';
 
@@ -40,7 +40,7 @@ test('scratch and release fixtures redact refused admin URLs', async t => {
   // Let the child test fail so the spec reporter renders the actual release fixture rejection.
   const probe = `
     import test from 'node:test';
-    import { withReleaseDatabase } from './test/pg16/release-migration-fixture.ts';
+    import { withReleaseDatabase } from './test/pg/release-migration-fixture.ts';
 
     test('release fixture refuses a malformed admin URL', t =>
       withReleaseDatabase('release_redaction', { t, dir: '', registry: '' }, () => {

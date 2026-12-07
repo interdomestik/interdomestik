@@ -3,7 +3,7 @@ import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { grantRlsTestRole } from './rls-test-grants';
 import {

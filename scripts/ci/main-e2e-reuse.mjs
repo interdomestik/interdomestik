@@ -117,7 +117,7 @@ function lane(source, name) {
   return { projects, shared: definition[2] === 'true' && projects.length > 0 };
 }
 // The pre-install resolver accepts only the reviewed workflow, including gate failure semantics.
-const PR_WORKFLOW_SHA256 = '1a90604268e94448eff739b00125a50da45ac894b68c22108b860d0d2fbf6b3b';
+const PR_WORKFLOW_SHA256 = '69f2c02abb1eb27de08218be11639af597dd8d36df0828c8383286c13fea4cbc';
 const hasStrictPrGate = source => sha256(source) === PR_WORKFLOW_SHA256;
 function hasExactCommandChain(input) {
   try {
@@ -144,7 +144,7 @@ function usesWorkflowDatabase(block, command) {
   );
 }
 const POSTGRES_CONTRACT =
-  'docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d|POSTGRES_USER: postgres|POSTGRES_DB: interdomestik_test|5432:5432|pg_isready -U postgres -d interdomestik_test';
+  'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7|POSTGRES_USER: postgres|POSTGRES_DB: interdomestik_test|5432:5432|pg_isready -U postgres -d interdomestik_test';
 const usesCorrectedPostgres = block =>
   POSTGRES_CONTRACT.split('|').every(value => block.includes(value));
 export function inspectRepositoryParity(input) {

@@ -15,7 +15,7 @@ import {
   type ScratchDatabaseIdentity,
   withScratchDatabase,
   withScratchDatabaseTemplate,
-} from './pg16/scratch-database';
+} from './pg/scratch-database';
 import { quoteSqlLiteral } from './rls-test-connection';
 import { credential, provision } from './runtime-grants-fixture';
 

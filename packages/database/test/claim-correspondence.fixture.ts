@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type postgres from 'postgres';
 
-import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { withRuntime, type RegisterProof } from './claim-correspondence-runtime.fixture';
 
 export {

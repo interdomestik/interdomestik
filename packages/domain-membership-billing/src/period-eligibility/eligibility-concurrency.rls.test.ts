@@ -10,7 +10,7 @@ import {
 import { binding, signal, source } from './eligibility.rls.test-support';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
-  'synthetic PG16 serializes source revocation, period readers and a new binding on the shared root',
+  'synthetic PostgreSQL serializes source revocation, period readers and a new binding on the shared root',
   async context => {
     const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (skip) return context.skip(skip);

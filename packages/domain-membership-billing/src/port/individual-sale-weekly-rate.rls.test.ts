@@ -48,7 +48,7 @@ async function replay(f: SaleFixture, input: SaleInput, original: unknown) {
 }
 
 describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
-  'PG16 official sale-day pricing',
+  'PostgreSQL official sale-day pricing',
   () => {
     const finish = signal();
     let running: Promise<void>;

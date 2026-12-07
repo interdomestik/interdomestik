@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import postgres from 'postgres';
 import type { AdminConnectionAuthority } from '../src/admin-connection-preflight';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../src/release-postgres-version';
+import { RELEASE_PROOF_POSTGRES_IMAGE } from './release-postgres-image.fixture';
 
 const exec = promisify(execFile);
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -68,24 +70,34 @@ export async function startAdminFixture() {
     'run',
     '--detach',
     '--rm',
+    '--platform=linux/amd64',
     '--name',
     containerName,
     '--env',
     'POSTGRES_HOST_AUTH_METHOD=trust',
     '--publish',
     '127.0.0.1::5432',
-    'postgres:16'
+    RELEASE_PROOF_POSTGRES_IMAGE
   );
   const port = Number(
     await docker('port', containerName, '5432/tcp').then(v => v.split(':').at(-1))
   );
   const bootstrap = await connectEventually(port);
+  let bootstrapped = false;
   try {
+    const [server] = await bootstrap<{ version: number }[]>`
+      SELECT current_setting('server_version_num')::int AS version
+    `;
+    if (server?.version !== RELEASE_PROOF_POSTGRES_VERSION)
+      throw new Error('ADMIN_DB_FIXTURE_VERSION_REJECTED');
     await bootstrap.unsafe(`CREATE ROLE ${owner} LOGIN NOSUPERUSER NOBYPASSRLS NOREPLICATION`);
     await bootstrap.unsafe(`CREATE ROLE ${nonowner} LOGIN NOSUPERUSER NOBYPASSRLS NOREPLICATION`);
     await bootstrap.unsafe(`CREATE DATABASE ${database} OWNER ${owner}`);
+    bootstrapped = true;
   } finally {
-    await bootstrap.end({ timeout: 1 });
+    await bootstrap.end({ timeout: 1 }).finally(async () => {
+      if (!bootstrapped) await docker('rm', '--force', containerName);
+    });
   }
   const observer = postgres({
     host: '127.0.0.1',
@@ -114,7 +126,7 @@ export async function startAdminFixture() {
       ADMIN_DB_LOCAL_SCRATCH: '1',
     });
   const receipt: FixtureReceipt = Object.freeze({
-    imageId: await docker('image', 'inspect', 'postgres:16', '--format', '{{.Id}}'),
+    imageId: await docker('image', 'inspect', RELEASE_PROOF_POSTGRES_IMAGE, '--format', '{{.Id}}'),
     containerName,
     port,
     databasePrefix: 'interdomestik_admin_config_p0a0b_',

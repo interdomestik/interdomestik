@@ -5,7 +5,7 @@ import type postgres from 'postgres';
 
 import { withDisposableClient } from '../src/disposable-client';
 import { migrateJournalBeforeNotificationDeliveries } from './journal-prefix.support';
-import { scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { runSequentially } from './in-order';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import {

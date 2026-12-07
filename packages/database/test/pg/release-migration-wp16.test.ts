@@ -81,7 +81,7 @@ function assertCheckpoint(records: EvidenceRecord[]) {
   return checked;
 }
 
-test('PG16 owner expand runs the WP-16.1 checkpoint and retains rollback evidence', async t => {
+test('PostgreSQL owner expand runs the WP-16.1 checkpoint and retains rollback evidence', async t => {
   async function checkOwnerExpand() {
     await t.test(
       'fresh target supplies missing 0105 grants at the verified checkpoint',

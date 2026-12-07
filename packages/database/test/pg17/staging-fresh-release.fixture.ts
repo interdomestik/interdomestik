@@ -6,11 +6,12 @@ import { withPreflightedPg17AdminConnection } from '../../src/admin-connection-p
 import { withDisposableClient } from '../../src/disposable-client';
 import { verifiedReleaseLedger } from '../../src/release-journal-ledger';
 import { readReleaseJournal } from '../../src/release-migration-journal';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import * as schema from '../../src/schema';
 import { classifyJournalBaseline } from '../../src/seed-first-build/classify';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
-import { withScratchDatabase, type ScratchClient } from '../pg16/scratch-database';
-import { checkSeedScratchRoles } from '../pg16/seed-golden-first-build-role-preflight';
+import { withScratchDatabase, type ScratchClient } from '../pg/scratch-database';
+import { checkSeedScratchRoles } from '../pg/seed-golden-first-build-role-preflight';
 
 export const folder = fileURLToPath(new URL('../../drizzle/', import.meta.url));
 export const journal = () =>
@@ -33,7 +34,7 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
       const [version] = await admin`show server_version_num`;
       assert.equal(
         version.server_version_num,
-        '170012',
+        String(RELEASE_PROOF_POSTGRES_VERSION),
         'integration fixture requires exact PG17.12'
       );
       const before = await admin`select oid from pg_roles where rolname=${runtime}`;

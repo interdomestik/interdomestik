@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 
 import { documentInput, type Case } from './claim-correspondence.fixture';
-import { withScratchDatabase, type ScratchClient } from './pg16/scratch-database';
+import { withScratchDatabase, type ScratchClient } from './pg/scratch-database';
 
 export const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 export const constraints = {
@@ -65,7 +65,7 @@ export async function withStorageScratch(
 ) {
   await withScratchDatabase(name, async admin => {
     const [version] = await admin`show server_version_num`;
-    assert.equal(Math.floor(Number(version.server_version_num) / 10_000), 16, 'requires PG16');
+    assert.equal(Number(version.server_version_num), 170012, 'requires PostgreSQL 17.12');
     await proof(admin);
   });
 }

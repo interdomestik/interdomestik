@@ -10,7 +10,7 @@ import {
   seedActors,
 } from './claim-correspondence.fixture';
 import { withRuntime } from './claim-correspondence-runtime.fixture';
-import { migrateJournal, scratchServerMissing } from './pg16/scratch-database';
+import { migrateJournal, scratchServerMissing } from './pg/scratch-database';
 import { quoteIdentifier } from './rls-test-connection';
 import {
   insertPath,

@@ -1,4 +1,4 @@
-// The pg16 lane's one way to a database: a scratch database on a disposable server, created and
+// A scratch database on a disposable server is created and
 // dropped inside the admin client's lifetime, with the scratch client closed before the drop. Both
 // clients come from the guarded factory, which refuses every server that is not loopback or the
 // confirmed CI container before it constructs a driver (R-13).
@@ -8,6 +8,7 @@ import {
   withDisposableCleanup,
   withDisposableClient,
 } from '../../src/disposable-client';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import { assertDisposableTarget } from '../../src/seed-target-guard';
 import { quoteIdentifier } from '../rls-test-connection';
 
@@ -25,6 +26,12 @@ export function scratchServerMissing(
   return 'DATABASE_URL names no disposable server';
 }
 
+async function requireReleaseProofVersion(admin: ScratchClient) {
+  const [server] = await admin`SHOW server_version_num`;
+  if (server?.server_version_num !== String(RELEASE_PROOF_POSTGRES_VERSION))
+    throw new Error('Scratch test requires PostgreSQL 17.12');
+}
+
 export async function withScratchDatabase<T>(
   prefix: string,
   work: (client: ScratchClient, maintenance: ScratchClient, scratchUrl: URL) => Promise<T>,
@@ -34,7 +41,6 @@ export async function withScratchDatabase<T>(
     loopbackOnly,
     maxConnections,
     owner,
-    requirePg16,
     template,
   }: {
     adminUrl?: string;
@@ -43,7 +49,6 @@ export async function withScratchDatabase<T>(
     loopbackOnly?: boolean;
     maxConnections?: number;
     owner?: string;
-    requirePg16?: boolean;
     template?: ScratchDatabaseIdentity;
   } = {}
 ): Promise<T> {
@@ -54,10 +59,7 @@ export async function withScratchDatabase<T>(
   }
   const name = `${prefix}_${randomBytes(6).toString('hex')}`;
   return withDisposableClient(adminUrl, { applicationName: 'wp04_scratch_admin' }, async admin => {
-    if (requirePg16) {
-      const [{ server_version_num: version }] = await admin`SHOW server_version_num`;
-      if (!/^16\d{4}$/u.test(version)) throw new Error('Scratch test requires PostgreSQL 16');
-    }
+    await requireReleaseProofVersion(admin);
     const scratchUrl = new URL(adminUrl);
     scratchUrl.pathname = `/${name}`;
     if (beforeCreate) await beforeCreate(admin);
@@ -95,6 +97,7 @@ export async function withScratchDatabaseTemplate<T>(
   const adminUrl = process.env.DATABASE_URL ?? '';
   const name = `${prefix}_${randomBytes(6).toString('hex')}`;
   return withDisposableClient(adminUrl, { applicationName: 'wp04_template_admin' }, async admin => {
+    await requireReleaseProofVersion(admin);
     const url = new URL(adminUrl);
     url.pathname = `/${name}`;
     return withCreatedScratchDatabase(admin, name, async identity => {

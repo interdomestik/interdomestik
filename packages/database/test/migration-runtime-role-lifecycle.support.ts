@@ -4,7 +4,7 @@ import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-
+import { RELEASE_PROOF_POSTGRES_IMAGE } from './release-postgres-image.fixture';
 const exec = promisify(execFile);
 const LABELS = Object.freeze({
   'com.interdomestik.slice': 'IDA-UI03a2-P0a2a',
@@ -96,8 +96,8 @@ async function run<T>(
     try {
       const id = await ops.docker([
         'create',
-        '--name',
-        name,
+        '--platform=linux/amd64',
+        `--name=${name}`,
         '--label',
         `com.interdomestik.slice=${LABELS['com.interdomestik.slice']}`,
         '--label',
@@ -106,7 +106,7 @@ async function run<T>(
         'POSTGRES_HOST_AUTH_METHOD=trust',
         '--publish',
         '127.0.0.1::5432',
-        'postgres:16',
+        RELEASE_PROOF_POSTGRES_IMAGE,
       ]);
       identity = await inspect(ops, id);
     } catch {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
+import { scratchServerMissing } from '../../../database/test/pg/scratch-database';
 import {
   verify,
   usePriorPaidCommandTemplate,

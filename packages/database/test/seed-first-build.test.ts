@@ -8,7 +8,7 @@ import { classifyJournalBaseline, decideGoldenNoReset } from '../src/seed-first-
 import type { BaselineMiss, SeedTransaction } from '../src/seed-first-build';
 import { runSeedCli } from '../src/seed';
 import { readReleaseJournal } from '../src/release-journal-ledger';
-import { observedStatements } from './pg16/seed-wire-observer';
+import { observedStatements } from './pg/seed-wire-observer';
 
 const ref = 'wqfdihmugkesueisnpdy';
 const direct = `postgres://postgres@db.${ref}.supabase.co:5432/postgres`;

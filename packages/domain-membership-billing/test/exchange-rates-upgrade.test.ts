@@ -63,7 +63,7 @@ function requireLegacySource(source: string | undefined) {
   return root;
 }
 
-test('upgrades 0104 through expand and contract on PostgreSQL 16', async t => {
+test('upgrades 0104 through expand and contract on PostgreSQL 17.12', async t => {
   const legacyRoot = requireLegacySource(process.env.WP07_LEGACY_SOURCE);
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
@@ -71,7 +71,7 @@ test('upgrades 0104 through expand and contract on PostgreSQL 16', async t => {
     const { admin, tenantId, actor } = f;
     const [{ version }] = await admin<{ version: string }[]>`
       select current_setting('server_version_num') as version`;
-    assert.equal(Math.floor(Number(version) / 10000), 16);
+    assert.equal(Number(version), 170012);
     await admin.unsafe(`grant select, update (id) on legal_entities, membership_plans, "user"
       to ${quoteIdentifier(runtimeRole)}`);
     await admin.unsafe(`grant select on subscriptions, sponsor_terms, sponsor_term_revisions,

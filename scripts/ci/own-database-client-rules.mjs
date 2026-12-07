@@ -12,13 +12,13 @@ export { ownerWorkflowProblems };
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const RULES_MODULE = 'scripts/ci/own-database-client-rules.mjs';
 
-// Script roots, package script folders and roots, the repository root, and the pg16 test lane.
+// Script roots, package script folders and roots, the repository root, and the pg test lane.
 const EXTENSIONS = '(?:[cm]?[jt]s|sh|bash|zsh|py)';
 export const SCOPE = new RegExp(
-  String.raw`^(?:(?:scripts|tools|ops|apps\/web\/scripts)\/.+|packages\/[^/]+\/(?:test\/pg16|src\/scripts)\/.+|packages\/[^/]+\/[^/]+|[^/]+)\.${EXTENSIONS}$`,
+  String.raw`^(?:(?:scripts|tools|ops|apps\/web\/scripts)\/.+|packages\/[^/]+\/(?:test\/pg|src\/scripts)\/.+|packages\/[^/]+\/[^/]+|[^/]+)\.${EXTENSIONS}$`,
   'u'
 );
-const PG16 = /^packages\/[^/]+\/test\/pg16\//u;
+const PG = /^packages\/[^/]+\/test\/pg\//u;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]s$|\.d\.[cm]?ts$/u;
 
 const DRIVER = String.raw`(?:postgres|pg|pg-pool|drizzle-orm\/(?:postgres-js|node-postgres|pg-proxy|pglite|neon-http|neon-serverless|vercel-postgres|xata-http|aws-data-api\/pg))(?:\/[^'"\x60\s]*)?`;
@@ -79,7 +79,7 @@ export function scriptFiles() {
       file =>
         file !== RULES_MODULE &&
         SCOPE.test(file) &&
-        (PG16.test(file) || !TEST_FILE.test(file)) &&
+        (PG.test(file) || !TEST_FILE.test(file)) &&
         existsSync(join(root, file))
     );
 }
@@ -181,33 +181,33 @@ export const PINNED_READ_PROBES = Object.freeze({
 // Adapters pinned the same way: each uses the guarded client it is given and opens none.
 // Drizzle's string and config overloads would connect, so the reviewed text is the promise.
 export const PINNED_ADAPTERS = Object.freeze({
-  'packages/database/test/pg16/journal-migrator.ts':
+  'packages/database/test/pg/journal-migrator.ts':
     '2fca263a0d67cf0b779f76ed6679c71f32ea5cace4e31c6611f4633b995d5ad4',
-  'packages/database/test/pg16/wp16-1-runtime-grants-access.ts':
+  'packages/database/test/pg/wp16-1-runtime-grants-access.ts':
     '25940bc8290a3db56d439bea73a82264758b40035f5a57d1126a5d1fe2e14c9c',
-  'packages/database/test/pg16/wp16-1-runtime-grants-rollback.ts':
+  'packages/database/test/pg/wp16-1-runtime-grants-rollback.ts':
     '854f4bd7fe285d119b1b4fa7de41d98356053b73809f5941d7a0355a5ed30deb',
 });
 
-const SEED_ADMISSION = 'packages/database/test/pg16/seed-golden-first-build-admission.test.ts';
-// The WP-16.1 role fixture accepts the dedicated PG16 release endpoint through the same guard.
+const SEED_ADMISSION = 'packages/database/test/pg/seed-golden-first-build-admission.test.ts';
+// The WP-16.1 role fixture accepts the dedicated PG release endpoint through the same guard.
 const PINNED_GUARDED = Object.freeze({
   [SEED_ADMISSION]: 'a3ea98aaa3dc068fe1b6a693f7e56f87dec96609bdde32231a8bb027cdd219f7',
-  'packages/database/test/pg16/seed-golden-first-build-baseline.test.ts':
+  'packages/database/test/pg/seed-golden-first-build-baseline.test.ts':
     '2370ae690c475c17033cb51f89307ae63ffedd453c84385144f6d79ff3e27087',
-  'packages/database/test/pg16/seed-golden-first-build-sessions.test.ts':
+  'packages/database/test/pg/seed-golden-first-build-sessions.test.ts':
     '5ef4ee1cd90ad9a101ab4aa7b0409f5ad28cddee1064722c39201510fb7bc7b5',
-  'packages/database/test/pg16/seed-golden-first-build.fixture.ts':
-    'bf4f6d998df566e6ab9f83b1e8541743bbda9e08621d02044cb1cec90a2937a6',
-  'packages/database/test/pg16/wp16-1-runtime-grants-opt-out.ts':
+  'packages/database/test/pg/seed-golden-first-build.fixture.ts':
+    'ce9456c3e29625d28e2f593e25d4ce398f5f3cd5e40737dd2d45b81be59fa4e9',
+  'packages/database/test/pg/wp16-1-runtime-grants-opt-out.ts':
     'def536f99940919683e3996d89be2fda35fd9a67949fd2ce6e314d2ff0787f9b',
-  'packages/database/test/pg16/wp16-1-runtime-grants.test-support.ts':
-    'b4085603dd244e073d4d43586b1c1437c70f8afdca5b534274dbcb80e964f6c4',
+  'packages/database/test/pg/wp16-1-runtime-grants.test-support.ts':
+    'b8254e619e495ab321d61a5af6414fa5a41fb0d7399689896aaa256f4b5113ca',
 });
 // The release entry point applies journaled migrations through admin connection preflight.
 const PINNED_RELEASE_MIGRATIONS = Object.freeze({
   'scripts/ci/migration-phase/run.mjs':
-    'b8834310d86d91aa8d676abe68c0006687336da16ee09753bc6c7da07a68ab29',
+    'ba4bd66af4acf6dd96bb9efc53da15e08a512ff966c7818510a2eb35c754303a',
 });
 
 const pinnedCheck = (pins, what) => (entry, source) => {

@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { withDisposableClient } from '../src/disposable-client';
 import { signal, waitForLockWaiters } from './exchange-rates-lock.fixture';
-import { scratchServerMissing, type ScratchClient } from './pg16/scratch-database';
+import { scratchServerMissing, type ScratchClient } from './pg/scratch-database';
 import { asTenant } from './runtime-grants-restricted.proof';
 import { withPeriodsFixture } from './wp07-membership-periods.fixture';
 import {

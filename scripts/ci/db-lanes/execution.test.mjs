@@ -10,7 +10,7 @@ import {
   copyProtectedSelectors,
   fixtureEnvironment,
   fixtureSource,
-  pg16EnvironmentKeys,
+  pgEnvironmentKeys,
   runNodeFixture,
   scratch,
   updateWorkflow,
@@ -144,7 +144,7 @@ test('a real Vitest run records skips, TODOs and retries even when Vitest exits 
   assert.equal(checkExecution(['cases.test.mjs'], report).length, 3);
 });
 
-test('live database proofs without a database suffix use PG16 when protected credit is absent', () => {
+test('live database proofs without a database suffix use PG when protected credit is absent', () => {
   const live = [
     'cash-resubmit-concurrency',
     'claim-information-requests',
@@ -168,7 +168,7 @@ test('live database proofs without a database suffix use PG16 when protected cre
   ].map(name => `packages/database/test/${name}.test.ts`);
   const staticCheck = 'packages/database/test/free-start-drafts-migration.test.ts';
   assert.deepEqual(buildInventory([...live, staticCheck], [], []), [
-    ...live.map(file => ({ file, lanes: ['advisory/node-pg16'] })),
+    ...live.map(file => ({ file, lanes: ['advisory/node-pg'] })),
     { file: staticCheck, lanes: ['advisory/node-unit'] },
   ]);
 });
@@ -207,7 +207,7 @@ test('advisory staff and pilot proofs receive scoped restricted fixtures and rep
     ...staff.map(file => [file, staffProof]),
     ...pilot.map(file => [file, pilotProof]),
     [ordinary, fixtureSource('ordinary-vitest-proof')],
-    [nodeProof, fixtureSource('pg16-node-proof')],
+    [nodeProof, fixtureSource('pg-node-proof')],
     ...protectedLanes(root, [], [], () => {}).flatMap(lane => lane.files.map(file => [file, ''])),
     [exempt, ''],
     [
@@ -233,13 +233,13 @@ test('advisory staff and pilot proofs receive scoped restricted fixtures and rep
   git('init', '-q');
   git('add', '--', ...fixtures.keys());
 
-  const [databaseUrlKey, ...staffKeys] = pg16EnvironmentKeys;
+  const [databaseUrlKey, ...staffKeys] = pgEnvironmentKeys;
   const env = fixtureEnvironment({
     CI: 'true',
     [databaseUrlKey]: 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test',
   });
   for (const key of staffKeys) delete env[key];
-  const run = runNodeFixture([`${directory}/run.mjs`, 'pg16'], root, env);
+  const run = runNodeFixture([`${directory}/run.mjs`, 'pg'], root, env);
   const reports = run.stdout
     .trim()
     .split('\n')
@@ -251,14 +251,14 @@ test('advisory staff and pilot proofs receive scoped restricted fixtures and rep
   assert.deepEqual(
     checkExecution(
       [ordinary, ...pilot],
-      reports.find(result => result.lane === 'advisory/vitest-pg16')
+      reports.find(result => result.lane === 'advisory/vitest-pg')
     ),
     []
   );
   assert.deepEqual(
     checkExecution(
       [nodeProof],
-      reports.find(result => result.lane === 'advisory/node-pg16')
+      reports.find(result => result.lane === 'advisory/node-pg')
     ),
     []
   );

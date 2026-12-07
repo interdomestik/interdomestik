@@ -15,6 +15,7 @@ import {
   releaseConnection,
   verifiedReleaseLedger,
 } from '../../src/release-journal-ledger';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import { inspectReleaseSponsorAcl } from '../../src/release-sponsor-acl';
 import {
   inspectSponsorCheckpoint,
@@ -60,7 +61,7 @@ export function scratchOptions(database: string, folder = migrationsFolder) {
     path: 'fresh',
     createMigrationSession: sql => drizzle(sql)._.session,
     async assertClosedTargetAndBaseline(_sql, { posture, database: actual }) {
-      // Vanilla PG16 scratch posture. The release pipeline must supply the approved WP-15 ACL.
+      // Stock PG17.12 scratch posture. The release pipeline supplies the approved WP-15 ACL.
       assert.match(actual, /^wp16_grants_[0-9a-f]{12}$/u);
       assert.deepEqual(posture.creatorDefaults, []);
       assert.deepEqual(posture.publicDatabaseAcl, ['CONNECT', 'TEMPORARY']);
@@ -157,6 +158,10 @@ export async function withGrantsRole(
     adminUrl,
     { applicationName: 'wp16_grants_role' },
     async maintenance => {
+      const [{ version }] = await maintenance<{ version: number }[]>`
+        select pg_catalog.current_setting('server_version_num')::int as version
+      `;
+      assert.equal(version, RELEASE_PROOF_POSTGRES_VERSION, 'WP-16.1 requires PG17.12');
       // Other journal-parity files run serially and must have a role-less cluster. Never drop a
       // pre-existing role. The scratch databases are torn down before removing our cluster role.
       assert.equal(

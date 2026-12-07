@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { optOutTokenHash } from '../../../domain-membership-billing/src/sponsors/roster-crypto';
-import type { inspectReleaseSponsorAcl } from '../../src/release-sponsor-acl';
+import { inspectReleaseSponsorAcl } from '../../src/release-sponsor-acl';
+import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { runSponsorReleaseMigrations } from '../../src/release-sponsor-migrations';
 import { seedSponsorScope, uid } from '../sponsor-seed.test-support';
-import { proveSponsorRuntimeDenials } from './wp16-1-runtime-grants-access';
+import { proveSponsorRuntimeAcl, proveSponsorRuntimeDenials } from './wp16-1-runtime-grants-access';
 import { testCheckpointAbandonment } from './wp16-1-runtime-grants-checkpoint-abandonment.test-support';
 import { proveForwardAclRollback } from './wp16-1-runtime-grants-rollback';
 import { proveSponsorOptOut } from './wp16-1-runtime-grants-opt-out';
@@ -28,7 +29,7 @@ function withoutGrantor(acl: Awaited<ReturnType<typeof inspectReleaseSponsorAcl>
   }));
 }
 
-test('WP-16.1 release builds and reconciles the PG16 runtime grant journal', async t => {
+test('WP-16.1 release builds and reconciles the PG17.12 runtime grant journal', async t => {
   await withGrantsRole(t, async maintenance => {
     const history = sponsorHistoryFolder(t);
     let freshAcl: ReturnType<typeof withoutGrantor>;
@@ -83,6 +84,25 @@ test('WP-16.1 release builds and reconciles the PG16 runtime grant journal', asy
           const b = await seedSponsorScope(client);
           await proveSponsorRuntimeDenials(client, a, b);
           await proveSponsorOptOut(client, database, a, b, token);
+          const observer = await client.reserve();
+          try {
+            await observer`begin`;
+            await observer`grant maintain on public.sponsors to ${observer(sponsorRuntimeRole)}
+              with grant option`;
+            const observed = await inspectReleaseSponsorAcl(observer);
+            const sponsor = observed.find(table => table.relation === 'sponsors');
+            assert.deepEqual(sponsor?.effectiveTable, ['MAINTAIN', 'MAINTAIN WITH GRANT OPTION']);
+            assert.throws(
+              () => proveSponsorRuntimeAcl(observed, final.target.owner, true),
+              /sponsors/u
+            );
+          } finally {
+            try {
+              await observer`rollback`;
+            } finally {
+              observer.release();
+            }
+          }
         });
       }
     );

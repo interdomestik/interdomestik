@@ -31,7 +31,7 @@ import {
 } from './claim-correspondence.fixture';
 import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
-import { withScratchDatabase } from './pg16/scratch-database';
+import { withScratchDatabase } from './pg/scratch-database';
 
 const reserved = { code: 'P1211' };
 const wrongCase = { code: 'P1210' };

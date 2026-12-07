@@ -15,7 +15,7 @@ import {
 import { seedBranches, seedTenants } from '../src/seed-golden/tenants-branches';
 import { seedUsers } from '../src/seed-golden/users';
 import { createSeedConfig } from '../src/seed-types';
-import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg16/scratch-database';
+import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle', import.meta.url));
 

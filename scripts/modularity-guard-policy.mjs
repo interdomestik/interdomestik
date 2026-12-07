@@ -1,6 +1,5 @@
 import { FREE_START_CATALOG_OWNERS } from './modularity-guard-free-start-owners.mjs';
 import { WP13_LOCALE_OWNERS, WP13_STRUCTURED_OWNERS } from './modularity-guard-wp13-owners.mjs';
-
 export const MODULARITY_POLICY = Object.freeze({
   productionCode: Object.freeze({ preferredLines: 150, reviewLines: 300 }),
   focusedTest: Object.freeze({ maxLines: 300 }),
@@ -47,6 +46,7 @@ const STRUCTURED_EXTENSIONS = new Set(['.json', '.jsonl', '.toml', '.yaml', '.ym
 const RELEASE_EVIDENCE_OWNER = 'release-evidence-hash-manifest-contract';
 /** @type {ReadonlyArray<readonly [RegExp, string]>} */
 const STRUCTURED_OWNERS = [
+  [/^docker-compose\.yml$/u, 'docker-workflow-contract'],
   [/^\.github\/actions\/pr-feedback-setup\/action\.yml$/u, 'pr-feedback-refresh-contract'],
   [/^\.github\/actions\/setup\/action\.yml$/u, 'private-node-cache-contract'],
   [/^\.github\/actions\/ci-audit-verdict\/action\.yml$/u, 'contract-suite-workflow-contract'],

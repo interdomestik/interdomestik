@@ -29,7 +29,7 @@ const E2E_TREE = readLocalGitObjectId(root, 'HEAD:apps/web/e2e');
 const MEMBER_PORTAL_E2E_TREE = '5468dfaebd2e284d506eec07713ad5d2729f8711';
 const SAFE = { reuse: false, reason: 'evidence_not_exact' };
 const POSTGRES_IMAGE =
-  'docker.io/library/postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d';
+  'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7';
 const fail = () => assert.fail('private diagnostic must not escape');
 const read = readRepoFile;
 const sources = () => historicalSources(E2E_TREE);

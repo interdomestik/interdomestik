@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
-import { scratchServerMissing } from './pg16/scratch-database';
+import { scratchServerMissing } from './pg/scratch-database';
 import {
   credential,
   provePushVersionFence,

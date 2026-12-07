@@ -21,7 +21,7 @@ import {
 } from './journal-schema-parity.support';
 
 // CHK-12, fourth part: the comparison rules and the declared model, without a database. The
-// database run, with the mutation cases, is test/pg16/journal-schema-parity.test.ts.
+// database run, with the mutation cases, is test/pg/journal-schema-parity.test.ts.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const drizzleDir = path.resolve(here, '../drizzle');
 const registry = JSON.parse(

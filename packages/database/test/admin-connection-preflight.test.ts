@@ -12,6 +12,10 @@ const SOURCE = readFileSync(
   new URL('../src/admin-connection-preflight.ts', import.meta.url),
   'utf8'
 );
+const PROBE_SOURCE = readFileSync(
+  new URL('../src/admin-connection-probe.ts', import.meta.url),
+  'utf8'
+);
 let fixture: AdminFixture;
 before(async () => {
   fixture = await startAdminFixture();
@@ -33,20 +37,26 @@ const run = (
 ) => withPreflightedAdminConnection(env, Date.now(), signal, authority, operation);
 test('keeps the wrapper internal, fixed-query-only, and free of forbidden capabilities', () => {
   assert.equal((SOURCE.match(/postgres\(options\)/g) ?? []).length, 1);
-  assert.equal((SOURCE.match(/probe\(reserved, options, authority\)/g) ?? []).length, 2);
+  assert.equal(
+    (SOURCE.match(/probeAdminConnection\(reserved, options, authority\)/g) ?? []).length,
+    2
+  );
   assert.match(SOURCE, /sql\.reserve\(\)/);
   assert.match(SOURCE, /reserved\?\.release\(\)/);
   assert.match(SOURCE, /sql\?\.end\(\{ timeout: 1 \}\)/);
   assert.doesNotMatch(
-    SOURCE,
+    `${SOURCE}\n${PROBE_SOURCE}`,
     /\.unsafe\(|\b(?:drizzle|migration)\b|node:(?:fs|path)|console\.|process\.(?:stdout|stderr)/i
   );
   assert.deepEqual(findAdminPreflightImports(), [
+    'packages/database/src/staging-pg17-migration-runner.ts',
     'packages/database/test/admin-connection-preflight.support.ts',
     'packages/database/test/admin-connection-preflight.test.ts',
+    'packages/database/test/pg17/staging-fresh-release.fixture.ts',
+    'packages/database/test/pg17/staging-fresh-release.test.ts',
   ]);
 });
-test('accepts the disposable owner once on one reserved plaintext PostgreSQL 16 session', async () => {
+test('accepts the disposable owner once on one reserved plaintext PostgreSQL 17.12 session', async () => {
   let pid = 0;
   let calls = 0;
   const result = await run(
@@ -70,7 +80,7 @@ test('accepts the disposable owner once on one reserved plaintext PostgreSQL 16 
       database_owner_verified: true,
       writable_primary_verified: true,
       transport_verified: 'loopback_plaintext',
-      server_major: 16,
+      server_major: 17,
       operation_completed: true,
     },
   });

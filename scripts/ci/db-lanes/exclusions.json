@@ -9,37 +9,37 @@
     "file": "apps/web/e2e/agent-member-detail.spec.ts",
     "reason": "The agent-member-detail browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/agent-members-search.spec.ts",
     "reason": "The agent-members-search browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/auth.spec.ts",
     "reason": "The auth browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/billing-webhook-entity-replay.spec.ts",
     "reason": "The billing-webhook-entity-replay browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/branches.spec.ts",
     "reason": "The branches browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/claim-tracking.ks.spec.ts",
     "reason": "The claim-tracking.ks browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/door-7b/credential-artifacts.test.mjs",
@@ -51,103 +51,103 @@
     "file": "apps/web/e2e/full-seed.spec.ts",
     "reason": "The full-seed browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/accepted-recovery-prerequisites.spec.ts",
     "reason": "The gate/accepted-recovery-prerequisites browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/acq2b2-activation-invite.spec.ts",
     "reason": "The gate/acq2b2-activation-invite browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/acq3b-sponsor-roster.spec.ts",
     "reason": "The gate/acq3b-sponsor-roster browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/acq3b-term-end.spec.ts",
     "reason": "The gate/acq3b-term-end browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/admin-claim-detail-paging.spec.ts",
     "reason": "The gate/admin-claim-detail-paging browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/admin-claim-detail-read-consistency.spec.ts",
     "reason": "The gate/admin-claim-detail-read-consistency browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/admin-crm-routing-rules.spec.ts",
     "reason": "The gate/admin-crm-routing-rules browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/admin-mobile-workspace.spec.ts",
     "reason": "The gate/admin-mobile-workspace browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/admin-ops-mutation-continuity.spec.ts",
     "reason": "The gate/admin-ops-mutation-continuity browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/agent-crm-follow-up.spec.ts",
     "reason": "The gate/agent-crm-follow-up browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/agent-handoff-messages.spec.ts",
     "reason": "The gate/agent-handoff-messages browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/agent-members-list.spec.ts",
     "reason": "The gate/agent-members-list browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/agent-message-visibility.spec.ts",
     "reason": "The gate/agent-message-visibility browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/agent-workspace-claims-selection.spec.ts",
     "reason": "The gate/agent-workspace-claims-selection browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/auth-authority-fields.spec.ts",
     "reason": "The gate/auth-authority-fields browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/billing-webhook-retry-cas.spec.ts",
     "reason": "The Playwright runner needs writable PostgreSQL with the seeded KS tenant. The spec inserts a retryable webhook receipt and races two concurrent receipt claims.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/claim-correspondence-cutover.spec.ts",
@@ -165,131 +165,131 @@
     "file": "apps/web/e2e/gate/claim-correspondence.spec.ts",
     "reason": "The Playwright gate creates a case with seeded Kosovo staff and member actors and exercises PDF uploads and correspondence in the browser.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone PG16 suite provides equivalent case, document, and correspondence fixtures."
+    "removeWhen": "A standalone PG suite provides equivalent case, document, and correspondence fixtures."
   },
   {
     "file": "apps/web/e2e/gate/claim-state-truth.spec.ts",
     "reason": "The gate/claim-state-truth browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/clarity-hardening.spec.ts",
     "reason": "The gate/clarity-hardening browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/different-email-recovery.spec.ts",
     "reason": "The gate/different-email-recovery browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/front-door-session-context.spec.ts",
     "reason": "The gate/front-door-session-context browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/golden-gate.spec.ts",
     "reason": "The gate/golden-gate browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/ida-live-login-cutover.spec.ts",
     "reason": "The gate/ida-live-login-cutover browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/information-request.spec.ts",
     "reason": "The gate/information-request browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/internal-notes-isolation.spec.ts",
     "reason": "The gate/internal-notes-isolation browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/lead-duplicate-review.spec.ts",
     "reason": "The gate/lead-duplicate-review browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/login-handoff-feedback.spec.ts",
     "reason": "The gate/login-handoff-feedback browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/member-case-messages.spec.ts",
     "reason": "The gate/member-case-messages browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/member-claim-draft-intake.spec.ts",
     "reason": "The gate/member-claim-draft-intake browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/member-home-cta.spec.ts",
     "reason": "The gate/member-home-cta browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/member-legal-acceptance.spec.ts",
     "reason": "This browser E2E spec runs in the Playwright gate lanes and uses database imports as fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/member-staff-evidence-journey.spec.ts",
     "reason": "The gate/member-staff-evidence-journey browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/messaging-session-revocation.spec.ts",
     "reason": "The gate/messaging-session-revocation browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/nine-role-claim-access.spec.ts",
     "reason": "The gate/nine-role-claim-access browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/nine-role-claim-lists.spec.ts",
     "reason": "The gate/nine-role-claim-lists browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/nine-role-document-access.spec.ts",
     "reason": "The gate/nine-role-document-access browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/nine-role-message-access.spec.ts",
     "reason": "The gate/nine-role-message-access browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/office-admin-role-assignment.spec.ts",
-    "reason": "The mounted gate proves office role assignment with a running web application, authenticated tenant project fixtures and a disposable PG16 database.",
+    "reason": "The mounted gate proves office role assignment with a running web application, authenticated tenant project fixtures and a disposable PG database.",
     "owner": "Web E2E",
     "removeWhen": "The database advisory runner can execute the same mounted role assignment in both seeded Playwright projects."
   },
@@ -297,31 +297,31 @@
     "file": "apps/web/e2e/gate/office-staff-assignment.spec.ts",
     "reason": "The gate-ks-sq Playwright project exercises staff assignment on a running office web application with a local seeded database.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof covers the same mounted staff assignment with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof covers the same mounted staff assignment with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/one-door-admin-evidence-upload.spec.ts",
     "reason": "The gate/one-door-admin-evidence-upload browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/one-door-anonymous-leads.spec.ts",
     "reason": "The Playwright project provides seeded public admission and country hosts while the fixture verifies lead and reservation writes.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone PG16 suite can verify lead and reservation writes across the same admission modes."
+    "removeWhen": "A standalone PG suite can verify lead and reservation writes across the same admission modes."
   },
   {
     "file": "apps/web/e2e/gate/ordinary-member-staff-evidence.spec.ts",
     "reason": "The gate/ordinary-member-staff-evidence browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/pilot-day1-notify.spec.ts",
     "reason": "This direct database mutation requires PILOT_DB_MUTATION_TESTS=1 and seeded KS member, agent, and staff users plus an existing claim for the member.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/pilot-deployment-env.spec.ts",
@@ -333,241 +333,241 @@
     "file": "apps/web/e2e/gate/premium-free-start-recovery-arrival.spec.ts",
     "reason": "The gate/premium-free-start-recovery-arrival browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/premium-free-start-recovery.spec.ts",
     "reason": "The gate/premium-free-start-recovery browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/recovery-decision-visibility.spec.ts",
     "reason": "The gate/recovery-decision-visibility browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/register-tenant-attribution.spec.ts",
     "reason": "The gate/register-tenant-attribution browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/rendering-build-mode.spec.ts",
     "reason": "The gate/rendering-build-mode browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/s5-first-case-saved-draft-continuity.spec.ts",
     "reason": "The gate/s5-first-case-saved-draft-continuity browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/s5-new-account-otp-secure-save.spec.ts",
     "reason": "The gate/s5-new-account-otp-secure-save browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/s5-saved-draft-foreign-submit.spec.ts",
     "reason": "The gate/s5-saved-draft-foreign-submit browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/s6-provider-entitlement-continuation.spec.ts",
     "reason": "The gate/s6-provider-entitlement-continuation browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/seed-contract.spec.ts",
     "reason": "The gate/seed-contract browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/session-revocation.spec.ts",
     "reason": "The gate/session-revocation browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/staff-mobile-workspace.spec.ts",
     "reason": "The gate/staff-mobile-workspace browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/staff-support-handoffs.spec.ts",
     "reason": "The gate/staff-support-handoffs browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/tenant-reader-context.spec.ts",
     "reason": "The gate/tenant-reader-context browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/gate/v1-live-surface-revalidation.spec.ts",
     "reason": "The gate/v1-live-surface-revalidation browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/golden/admin-verification-flow.spec.ts",
     "reason": "The golden/admin-verification-flow browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/golden/cash-ops.regressions.spec.ts",
     "reason": "The golden/cash-ops.regressions browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/golden/member-dashboard-has-claims.spec.ts",
     "reason": "The golden/member-dashboard-has-claims browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/golden/rbac-scope.spec.ts",
     "reason": "The golden/rbac-scope browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/live/temp-check-claims.spec.ts",
     "reason": "The live/temp-check-claims browser spec requires a running application selected by the operator and a Playwright browser.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/member-number.spec.ts",
     "reason": "The member-number browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/messaging.spec.ts",
     "reason": "The messaging browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/multi-user-flow.spec.ts",
     "reason": "The multi-user-flow browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pc04-branch-cash-truth.spec.ts",
     "reason": "The pc04-branch-cash-truth browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pc05-membership-lifecycle-truth.spec.ts",
     "reason": "The pc05-membership-lifecycle-truth browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pc06-enterprise-controls.spec.ts",
     "reason": "The pc06-enterprise-controls browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pc07-cash-verification-states.spec.ts",
     "reason": "The pc07-cash-verification-states browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pilot/c1-03-pilot-member-provisioning.spec.ts",
     "reason": "The pilot/c1-03-pilot-member-provisioning browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pilot/c1-pilot-branch-assignment.spec.ts",
     "reason": "The pilot/c1-pilot-branch-assignment browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pilot/c2-02-cross-tenant-artifact-isolation.spec.ts",
     "reason": "The pilot/c2-02-cross-tenant-artifact-isolation browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pilot/c2-03-cross-tenant-write-isolation.spec.ts",
     "reason": "The Playwright runner needs a seeded database with an admin in the actor tenant and a claim with a document in the target tenant for the direct write-denial calls.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pilot/c2-04-cross-tenant-staff-member-write-isolation.spec.ts",
     "reason": "The Playwright runner needs a seeded database with staff and member actors in one tenant and a target claim in another tenant for the direct write-denial calls.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/pricing-otp-security.spec.ts",
     "reason": "The pricing-otp-security browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/production.spec.ts",
     "reason": "The production browser spec requires a running application selected by the operator and a Playwright browser.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/public-entry-coverage.spec.ts",
     "reason": "The public-entry-coverage browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/security/csp-report-only-scripts.spec.ts",
     "reason": "The security/csp-report-only-scripts browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/security/headers.spec.ts",
     "reason": "The security/headers browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/security/upload-cross-tenant.spec.ts",
     "reason": "The security/upload-cross-tenant browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/seeded-data.spec.ts",
     "reason": "The seeded-data browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/e2e/smoke/ida-dashboard-smoke.spec.ts",
     "reason": "The smoke/ida-dashboard-smoke browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG16 fixture."
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
     "file": "apps/web/src/features/admin/claims/actions/ops-actions-test-setup.spec.ts",
@@ -702,14 +702,14 @@
     "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
   },
   {
-    "file": "packages/database/test/pg16/migration-runtime-role-fixture.test.ts",
+    "file": "packages/database/test/pg/migration-runtime-role-fixture.test.ts",
     "reason": "This opt-in proof owns a separate labelled Docker container and its lifecycle instead of using the CI PostgreSQL service.",
     "owner": "Database migrations",
     "removeWhen": "A CI lane can execute the container lifecycle proof with its required isolation."
   },
   {
     "file": "packages/domain-claims/src/support-handoffs/queue.detail.test.ts",
-    "reason": "CI's Coverage Gate executes the four mocked detail cases through the domain-claims unit runner. The suite also reports the deferred branchless-manager denial as a TODO, which the advisory PG16 lane rejects.",
+    "reason": "CI's Coverage Gate executes the four mocked detail cases through the domain-claims unit runner. The suite also reports the deferred branchless-manager denial as a TODO, which the advisory PG lane rejects.",
     "owner": "Branches",
     "removeWhen": "The post-pilot Branches work implements and proves the detail reader's branchless-manager denial."
   },
@@ -723,13 +723,13 @@
     "file": "packages/qa/src/tools/paddle.test.ts",
     "reason": "The QA tool test builds a temporary Git worktree and checks target refusal before access.",
     "owner": "QA Tooling",
-    "removeWhen": "The QA tool develops a disposable PG16 integration suite."
+    "removeWhen": "The QA tool develops a disposable PG integration suite."
   },
   {
     "file": "scripts/approval-envelope-bootstrap.test.mjs",
     "reason": "The approval bootstrap test exercises mocked Git identity and receipt data.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/ci/db-access-protected-bootstrap.test.mjs",
@@ -759,25 +759,25 @@
     "file": "scripts/docker-workflow.test.mjs",
     "reason": "The Docker workflow contract checks static configuration and synthetic port and environment values.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/env-example.test.mjs",
     "reason": "This test checks example environment file placeholders with synthetic inputs.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/lean-current-authority-conformance.test.mjs",
     "reason": "This test validates repository authority projections with a temporary Git fixture.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/multi-agent/pr-hardening-common.test.mjs",
     "reason": "This test checks generated declarations and writable paths with isolated file fixtures.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/pilot/admin-users-unread.test.ts",
@@ -789,54 +789,54 @@
     "file": "scripts/release-gate/role-panel-failure-snapshot.test.ts",
     "reason": "This test exercises role-panel failure capture with a browser fixture.",
     "owner": "Release Gate",
-    "removeWhen": "The failure capture test moves to a PG16-only harness."
+    "removeWhen": "The failure capture test moves to a PG-only harness."
   },
   {
     "file": "scripts/release-gate/vercel-protection.test.mjs",
     "reason": "This test checks deployment protection request and response fixtures.",
     "owner": "Release Gate",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/security/sec-cql-01.test.mjs",
     "reason": "This test checks egress and command guard decisions with synthetic URLs and command strings.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/sentry-enterprise-alerts.test.mjs",
     "reason": "This test validates alert payloads and catalog drift with fixture data.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/sentry-responsiveness-alerts.test.mjs",
     "reason": "This test checks alert catalog data and rejects disabled modes before accessing the network.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/slice-rehearse-host.test.mjs",
     "reason": "This test checks host admission and pinning with isolated Git and policy fixtures.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/slice-rehearse-operation-facts.test.mjs",
     "reason": "This test checks PR and Git fact collection using synthetic provider responses.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "scripts/slice-rehearse-proof-execution-cli.test.mjs",
     "reason": "This test checks rehearsal proof planning and records with a scratch worktree fixture.",
     "owner": "CI Tooling",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   },
   {
     "file": "tools/review-evidence-console/tests/middleware-auth.test.mjs",
     "reason": "This test uses synthetic web requests to check middleware and function routing.",
     "owner": "Review Evidence Console",
-    "removeWhen": "This file adds a live PG16 proof."
+    "removeWhen": "This file adds a live PG proof."
   }
 ]

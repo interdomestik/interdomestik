@@ -20,7 +20,7 @@ import {
 } from './exchange-rates.fixture';
 import { quoteIdentifier } from './rls-test-connection';
 
-test('WP-07 verification invariants on PostgreSQL 16 under the restricted role', async t => {
+test('WP-07 verification invariants on PostgreSQL 17.12 under the restricted role', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 
@@ -37,7 +37,7 @@ test('WP-07 verification invariants on PostgreSQL 16 under the restricted role',
       from pg_roles where rolname = current_user`
     );
     assert.match(context.database, /^wp07_payment_[a-f\d]{12}$/u);
-    assert.ok(context.version >= 160000 && context.version < 170000);
+    assert.ok(context.version === 170012);
     assert.equal(context.role, runtimeRole);
     assert.equal(context.rolsuper, false);
     assert.equal(context.rolbypassrls, false);
@@ -255,7 +255,7 @@ test('WP-07 check windows and terminal transitions defend the contracted schema'
   await withExchangeRateFixture(proveOfficialCheckConstraints);
 });
 
-test('WP-07 representative PG16 head lookup uses the tenant and date key in order', async t => {
+test('WP-07 representative PostgreSQL head lookup uses the tenant and date key in order', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
   const { proveHeadQueryPlan } = await import('./exchange-rate-checks.proof');

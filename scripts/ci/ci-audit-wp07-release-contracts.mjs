@@ -99,11 +99,14 @@ for (const contract of [releaseHostVerifier, releaseUpgrade]) {
   });
 }
 
-test('release candidate requires the host verifier and runs the PG16 legacy upgrade after seeding', () => {
+test('release candidate requires the host verifier and runs the PostgreSQL legacy upgrade after seeding', () => {
   const rc = releaseCandidate.jobs['rc-gate'];
   assert.equal(rc.if, undefined);
   assert.equal(rc['continue-on-error'], undefined);
-  assert.equal(rc.services.postgres.image, 'postgres:16');
+  assert.equal(
+    rc.services.postgres.image,
+    'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7'
+  );
   const checkout = rc.steps.find(step => step.uses === 'actions/checkout@v5');
   assert.equal(checkout?.with?.['fetch-depth'], 0);
   assertRequiredRcStep(findStep(rc.steps, releaseHostVerifier.name), releaseHostVerifier);

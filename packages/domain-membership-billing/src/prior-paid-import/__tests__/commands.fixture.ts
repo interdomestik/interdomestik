@@ -6,7 +6,7 @@ import type { TenantAuthority } from '../../../../database/src/tenant-authority'
 import { commandAuthority, registeredCommandMatches } from './registered-authority.test-support';
 
 import { openDisposableClient } from '../../../../database/src/disposable-client';
-import { openScratchFixture } from '../../../../database/test/pg16/scratch-database';
+import { openScratchFixture } from '../../../../database/test/pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from '../../../../database/test/rls-test-connection';
 import {
   type PeriodsFixture,
@@ -21,7 +21,7 @@ import { installFinanceCommands } from './finance-commands.test-support';
 import { withSourceRecorder, recordSource } from './source-recorder.test-support';
 
 assert.ok(process.env.VITEST, 'B2a commands require the test runner');
-// The failing M4 cases shared a 5 s default while this PG16 fixture already took 8–10 s.
+// The failing M4 cases shared a 5 s default while this PostgreSQL fixture already took 8–10 s.
 export const B2A_LONG_CASE_TIMEOUT_MS = 45_000;
 const FIXTURE_DRAIN_BUDGET_MS = 60_000;
 let fileTemplate: ReturnType<typeof openScratchFixture<PeriodsTemplate>> | undefined;
@@ -97,7 +97,7 @@ async function runCommandCase(
   { db, runtime, scratchUrl }: PeriodsFixture
 ) {
   const [{ version }] = await db`select current_setting('server_version_num')::int as version`;
-  assert.ok(version >= 160000 && version < 170000, 'B2a requires PG16');
+  assert.ok(version === 170012, 'B2a requires PostgreSQL 17.12');
   const [{ count }] = await db`select count(*)::int as count from drizzle.__drizzle_migrations`;
   assert.equal(count, 121, 'all 121 real journal entries were applied');
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12);

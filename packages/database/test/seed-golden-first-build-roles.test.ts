@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { Socket } from 'node:net';
 import test, { type TestContext } from 'node:test';
+import { RELEASE_PROOF_POSTGRES_VERSION } from '../src/release-postgres-version';
 
 const names = ['anon', 'authenticated', 'service_role'];
 const safeRoles = names.map(rolname => ({
@@ -11,6 +12,7 @@ const safeRoles = names.map(rolname => ({
   rolbypassrls: rolname === 'service_role',
 }));
 const versionQuery = 'show server_version_num';
+const roleVersionQuery = "select pg_catalog.current_setting('server_version_num')::int as version";
 const roleQuery =
   'select rolname, rolcanlogin, rolsuper, rolbypassrls ' +
   'from pg_catalog.pg_roles where rolname::text = any(?::text[])';
@@ -42,11 +44,11 @@ test('the scratch fixture checks PostgreSQL 17 API roles before creating a datab
     delete child.seedScratchTestDriver;
     process.env = previousEnv;
   });
-  const { withSeedScratch } = await import('./pg16/seed-golden-first-build.fixture');
+  const { withSeedScratch } = await import('./pg/seed-golden-first-build.fixture');
 
   async function check(
     scenario: TestContext,
-    version: '160011' | '170008',
+    version: number,
     roles: typeof safeRoles,
     refusedRole?: string
   ) {
@@ -57,9 +59,11 @@ test('the scratch fixture checks PostgreSQL 17 API roles before creating a datab
     child.seedScratchTestDriver = () =>
       Object.assign(
         (parts: TemplateStringsArray, ...parameters: unknown[]) => {
-          const statement = parts.join('?').replace(/\s+/gu, ' ').trim();
+          const statement = parts.join('?').replace(/\s+/gu, ' ').trim().toLowerCase();
           statements.push(statement);
-          if (statement === versionQuery) return Promise.resolve([{ server_version_num: version }]);
+          if (statement === versionQuery)
+            return Promise.resolve([{ server_version_num: String(version) }]);
+          if (statement === roleVersionQuery) return Promise.resolve([{ version }]);
           assert.equal(statement, roleQuery);
           assert.deepEqual(parameters, [names]);
           return Promise.resolve(roles);
@@ -69,18 +73,21 @@ test('the scratch fixture checks PostgreSQL 17 API roles before creating a datab
     const work = scenario.mock.fn(() =>
       Promise.resolve().then(() => assert.fail('Probe opened a scratch database'))
     );
-    await assert.rejects(withSeedScratch(work), {
-      message: refusedRole
+    const pinnedVersion = version === RELEASE_PROOF_POSTGRES_VERSION;
+    const expectedFailure = pinnedVersion
+      ? refusedRole
         ? `Missing or unsafe PostgreSQL 17 scratch API role ${refusedRole}`
-        : creationStopped.message,
-    });
+        : creationStopped.message
+      : 'Scratch test requires PostgreSQL 17.12';
+    await assert.rejects(withSeedScratch(work), { message: expectedFailure });
 
     assert.deepEqual(
       statements,
-      version.startsWith('17') ? [versionQuery, roleQuery] : [versionQuery]
+      pinnedVersion ? [versionQuery, roleVersionQuery, roleQuery] : [versionQuery]
     );
-    assert.equal(unsafe.mock.callCount(), refusedRole ? 0 : 1);
-    if (!refusedRole) {
+    const createsDatabase = pinnedVersion && !refusedRole;
+    assert.equal(unsafe.mock.callCount(), createsDatabase ? 1 : 0);
+    if (createsDatabase) {
       assert.match(unsafe.mock.calls[0].arguments[0], /^create database "seed_b2_[a-f0-9]{12}"$/u);
     }
     assert.equal(work.mock.callCount(), 0);
@@ -91,7 +98,7 @@ test('the scratch fixture checks PostgreSQL 17 API roles before creating a datab
     await t.test(`refuses missing ${role.rolname}`, scenario =>
       check(
         scenario,
-        '170008',
+        RELEASE_PROOF_POSTGRES_VERSION,
         safeRoles.filter(row => row !== role),
         role.rolname
       )
@@ -105,15 +112,15 @@ test('the scratch fixture checks PostgreSQL 17 API roles before creating a datab
         row === role ? { ...row, [attribute]: value } : row
       );
       await t.test(`refuses unsafe ${role.rolname} ${attribute}`, scenario =>
-        check(scenario, '170008', unsafeRoles, role.rolname)
+        check(scenario, RELEASE_PROOF_POSTGRES_VERSION, unsafeRoles, role.rolname)
       );
     }
   }
   await t.test('admits all three safe PostgreSQL 17 roles', scenario =>
-    check(scenario, '170008', safeRoles)
+    check(scenario, RELEASE_PROOF_POSTGRES_VERSION, safeRoles)
   );
-  await t.test('does not require PostgreSQL 16 API roles', scenario =>
-    check(scenario, '160011', [])
+  await t.test('refuses PostgreSQL 16 before API role discovery or scratch creation', scenario =>
+    check(scenario, 160011, [])
   );
   assert.equal(network.mock.callCount(), 0);
 });

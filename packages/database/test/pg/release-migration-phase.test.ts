@@ -182,7 +182,7 @@ async function assertOldWriter(client: ScratchClient) {
   assert.equal(written.replacement, 0);
 }
 
-test('PG16 synthetic CLI stops at expand, refuses bad approvals and verifies recovery', async t => {
+test('PostgreSQL synthetic CLI stops at expand, refuses bad approvals and verifies recovery', async t => {
   const missing = scratchServerMissing(requireDatabase, releasePhaseDatabaseUrl());
   if (missing) return t.skip(missing);
   const { dir, registry } = makeJournal(t);
@@ -232,7 +232,7 @@ test('PG16 synthetic CLI stops at expand, refuses bad approvals and verifies rec
   );
 });
 
-test('PG16 CLI rolls back a failed contract and refuses divergent ordered history and ACLs', async t => {
+test('PostgreSQL CLI rolls back a failed contract and refuses divergent ordered history and ACLs', async t => {
   const missing = scratchServerMissing(requireDatabase, releasePhaseDatabaseUrl());
   if (missing) return t.skip(missing);
   const { dir, registry } = makeJournal(t, {
@@ -271,7 +271,7 @@ test('PG16 CLI rolls back a failed contract and refuses divergent ordered histor
   );
 });
 
-test('PG16 disposable full migration still applies the pair and suffix', async t => {
+test('PostgreSQL disposable full migration still applies the pair and suffix', async t => {
   const missing = scratchServerMissing(requireDatabase);
   if (missing) return t.skip(missing);
   const { dir, registry } = makeJournal(t);

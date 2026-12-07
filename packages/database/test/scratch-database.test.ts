@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { withDisposableCleanup } from '../src/disposable-client';
-import { type ScratchClient, withCreatedScratchDatabase } from './pg16/scratch-database';
+import { type ScratchClient, withCreatedScratchDatabase } from './pg/scratch-database';
 
 const SUFFIX = '_0123456789ab';
 const NAME = `${'a'.repeat(50)}${SUFFIX}`;

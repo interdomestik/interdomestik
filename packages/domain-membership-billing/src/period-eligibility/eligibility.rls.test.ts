@@ -17,7 +17,7 @@ import { binding, source } from './eligibility.rls.test-support';
 import type { PeriodBinding, PeriodKind } from './types';
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
-  'synthetic PG16 proves all three eligibility kinds, tenant scope and SELECT-only reader privileges',
+  'synthetic PostgreSQL proves all three eligibility kinds, tenant scope and SELECT-only reader privileges',
   async context => {
     const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (skip) return context.skip(skip);

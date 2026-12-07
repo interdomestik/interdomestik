@@ -37,11 +37,9 @@ export function deferred() {
 type ScratchWork<T> = (client: ScratchClient, admin: ScratchClient, url: URL) => Promise<T>;
 
 export function withSeedScratch<T>(work: ScratchWork<T>) {
-  let pg17 = false;
   return withScratchDatabase(
     'seed_b2',
     async (client, admin, url) => {
-      if (!pg17) return work(client, admin, url);
       await client`create schema auth`;
       await client`create table auth.users (id uuid primary key)`;
       await client`create schema extensions`;
@@ -64,7 +62,7 @@ export function withSeedScratch<T>(work: ScratchWork<T>) {
     {
       loopbackOnly: true,
       async beforeCreate(admin) {
-        pg17 = await checkSeedScratchRoles(admin);
+        await checkSeedScratchRoles(admin);
       },
     }
   );

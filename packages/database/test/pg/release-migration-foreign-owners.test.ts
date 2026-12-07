@@ -38,7 +38,7 @@ import {
 import { assertLedger, assertRefusal } from './release-migration-fixture';
 import { folder, makeJournal } from './release-migration-journal.fixture';
 
-test('PG16 real release CLI enforces the seven 0114 function owners', async t => {
+test('PostgreSQL real release CLI enforces the seven 0114 function owners', async t => {
   await withForeignOwnerCluster(async () => {
     await t.test(
       'superuser creator admits the exact 0114–0115 suffix and preserves 0113 recovery',

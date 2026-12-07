@@ -28,8 +28,8 @@ const workflow = name => readYaml(`.github/workflows/${name}.yml`);
 const lanes = workflow('database-lanes');
 const job = lanes.jobs['database-lanes-advisory'];
 
-test('PG16 refuses to run without a successful journal build', () => {
-  const step = job.steps.find(candidate => candidate.id === 'pg16');
+test('PG refuses to run without a successful journal build', () => {
+  const step = job.steps.find(candidate => candidate.id === 'pg');
   assert.equal(step.env.MIGRATION_OUTCOME, '${{ steps.migration.outcome }}');
   for (const outcome of ['failure', 'skipped', '']) {
     const run = spawnSync('bash', ['-ec', step.run], {
@@ -37,7 +37,7 @@ test('PG16 refuses to run without a successful journal build', () => {
       encoding: 'utf8',
     });
     assert.equal(run.status, 1);
-    assert.match(run.stdout, /PG16 tests require a successful journal build/u);
+    assert.match(run.stdout, /PG tests require a successful journal build/u);
   }
 });
 
@@ -51,7 +51,7 @@ test('the advisory summary reports each execution and fails on failed or missing
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   const summary = job.steps.at(-1);
   const success = { GITHUB_STEP_SUMMARY: join(scratch, 'summary') };
-  for (const id of ['contract', 'inventory', 'unit', 'migration', 'pg16']) {
+  for (const id of ['contract', 'inventory', 'unit', 'migration', 'pg']) {
     const key = `${id.toUpperCase()}_OUTCOME`;
     const expected = ['inventory', 'unit'].includes(id)
       ? `\${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.${id} }}`
@@ -62,9 +62,9 @@ test('the advisory summary reports each execution and fails on failed or missing
   for (const [changes, status, expected] of [
     [{}, 0, /UNIT: success/u],
     [{ UNIT_OUTCOME: 'failure' }, 1, /UNIT: failure/u],
-    [{ PG16_OUTCOME: 'failure' }, 1, /PG16: failure/u],
-    [{ PG16_OUTCOME: 'skipped' }, 1, /PG16: skipped/u],
-    [{ PG16_OUTCOME: '' }, 1, /PG16: missing/u],
+    [{ PG_OUTCOME: 'failure' }, 1, /PG: failure/u],
+    [{ PG_OUTCOME: 'skipped' }, 1, /PG: skipped/u],
+    [{ PG_OUTCOME: '' }, 1, /PG: missing/u],
   ]) {
     const run = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
       env: { ...success, ...changes },
@@ -199,15 +199,15 @@ for (const [label, command, problem] of [
       existing.flatMap(lane => lane.files)
     );
     assert.deepEqual(buildInventory(files, existing, []).slice(0, 4), [
-      { file: restricted, lanes: ['advisory/node-pg16'] },
-      { file: exchangeRates, lanes: ['advisory/node-pg16'] },
-      { file: correspondence, lanes: ['advisory/node-pg16'] },
-      { file: writer, lanes: ['advisory/node-pg16'] },
+      { file: restricted, lanes: ['advisory/node-pg'] },
+      { file: exchangeRates, lanes: ['advisory/node-pg'] },
+      { file: correspondence, lanes: ['advisory/node-pg'] },
+      { file: writer, lanes: ['advisory/node-pg'] },
     ]);
   });
 }
 
-test('a disabled prerequisite removes protected PG16 credit', t => {
+test('a disabled prerequisite removes protected PG credit', t => {
   const root = scratch(t);
   copyProtectedSelectors(root);
   updateWorkflow(root, ({ jobs }) => {

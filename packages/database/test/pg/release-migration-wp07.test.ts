@@ -74,7 +74,7 @@ test('release paths accept both root spellings and refuse a symlink leaf with no
   );
 });
 
-test('PG16 WP-07 candidate CLI preserves same-week publications and checks the active guard', async t => {
+test('PostgreSQL WP-07 candidate CLI preserves same-week publications and checks the active guard', async t => {
   const candidatePath = process.env.RELEASE_PHASE_WP07_CANDIDATE;
   const { dir: candidate, candidateRoot } = wp07Candidate(
     candidatePath,
