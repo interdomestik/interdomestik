@@ -14,11 +14,15 @@ export {
 
 export const LANES = Object.freeze(['pr-verify', 'security-guard']);
 export const MODES = Object.freeze({
-  gate: 'GATE-EVIDENCE', preCheck: 'PRE-CHECK', trial: 'TRIAL-EVIDENCE',
+  gate: 'GATE-EVIDENCE',
+  preCheck: 'PRE-CHECK',
+  trial: 'TRIAL-EVIDENCE',
 });
 
 export function gateRoleErrors(marker) {
-  return machineRole(marker) === MACHINE_ROLES.m4 ? [] : ['the marker is limited to delegated M5 lanes'];
+  return machineRole(marker) === MACHINE_ROLES.m4
+    ? []
+    : ['the marker is limited to delegated M5 lanes'];
 }
 
 export function gateRecordRole(marker, composition) {
