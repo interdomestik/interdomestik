@@ -49,7 +49,7 @@ export { getMemberClaimTitle } from './member-claims/get-member-claim-detail';
 export { getMemberPendingInformationRequest } from './claims/member-pending-information-request';
 export * from './claims/transition-guard';
 export { buildScopedStaffClaimWhere, buildStaffClaimReadScope } from './staff-claims/scope';
-export { getStaffClaimsList } from './staff-claims/get-staff-claims-list';
+export { countStaffClaims, getStaffClaimsList } from './staff-claims/get-staff-claims-list';
 export { getAssignedStaffClaimAttention } from './staff-claims/assigned-claim-attention';
 export type { AssignedClaimAttention } from './staff-claims/assigned-claim-attention';
 export type { StaffClaimsListItem } from './staff-claims/get-staff-claims-list';

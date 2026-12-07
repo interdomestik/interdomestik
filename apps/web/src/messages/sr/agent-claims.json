@@ -81,7 +81,13 @@
           "no_member_number": "Nema članskog broja",
           "unavailable": "Nije dostupno"
         },
-        "origin_badge": "Dijaspora / Zeleni karton"
+        "origin_badge": "Dijaspora / Zeleni karton",
+        "pagination": {
+          "label": "Stranice reda",
+          "previous": "Prethodna",
+          "next": "Sledeća",
+          "status": "Stranica {page} od {pages}"
+        }
       },
       "queue": "Red zahteva",
       "claims_queue": "Red zahteva",

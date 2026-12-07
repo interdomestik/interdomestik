@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   })),
   getClaims: vi.fn<() => Promise<StaffClaimsListItem[]>>(() => Promise.resolve([])),
   getAttention: vi.fn(async () => ({})),
+  countClaims: vi.fn(async () => 0),
 }));
 
 vi.mock('@/i18n/routing', () => ({
@@ -48,6 +49,7 @@ vi.mock('@/components/shell/session', () => ({
 }));
 vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
+  countStaffClaims: mocks.countClaims,
   getStaffClaimsList: mocks.getClaims,
   getAssignedStaffClaimAttention: mocks.getAttention,
   parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
@@ -147,6 +149,7 @@ describe('staff claim attention', () => {
       },
     });
     mocks.getClaims.mockReset().mockResolvedValue([]);
+    mocks.countClaims.mockReset().mockResolvedValue(0);
     mocks.getAttention.mockReset().mockResolvedValue({});
   });
 

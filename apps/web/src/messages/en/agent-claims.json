@@ -81,7 +81,13 @@
           "no_member_number": "No member number",
           "unavailable": "Unavailable"
         },
-        "origin_badge": "Diaspora / Green Card"
+        "origin_badge": "Diaspora / Green Card",
+        "pagination": {
+          "label": "Queue pages",
+          "previous": "Previous",
+          "next": "Next",
+          "status": "Page {page} of {pages}"
+        }
       },
       "support_handoffs": {
         "nav": "Support handoffs",

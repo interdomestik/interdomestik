@@ -19,6 +19,7 @@ const hoisted = vi.hoisted(() => ({
     },
   })),
   getStaffClaimsListMock: vi.fn(async () => []),
+  countStaffClaimsMock: vi.fn(async () => 0),
   getAssignedStaffClaimAttentionMock: vi.fn(async () => ({})),
 }));
 
@@ -53,6 +54,7 @@ vi.mock('@/components/shell/session', () => ({
 
 vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
+  countStaffClaims: hoisted.countStaffClaimsMock,
   getStaffClaimsList: hoisted.getStaffClaimsListMock,
   getAssignedStaffClaimAttention: hoisted.getAssignedStaffClaimAttentionMock,
   parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
@@ -134,6 +136,7 @@ describe('StaffClaimsPage', () => {
     hoisted.getSessionMock.mockClear();
     hoisted.getStaffClaimsListMock.mockClear();
     hoisted.getStaffClaimsListMock.mockResolvedValue([]);
+    hoisted.countStaffClaimsMock.mockReset().mockResolvedValue(0);
     hoisted.getAssignedStaffClaimAttentionMock.mockReset().mockResolvedValue({});
   });
 
@@ -152,10 +155,18 @@ describe('StaffClaimsPage', () => {
     expect(hoisted.authorizeMock).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'manager-1', role: 'branch_manager', branchId: 'branch-1' })
     );
+    expect(hoisted.countStaffClaimsMock).toHaveBeenCalledExactlyOnceWith({
+      assignment: 'unassigned',
+      diasporaOrigin: 'all',
+      search: 'Acme',
+      status: 'verification',
+      authority,
+    });
     expect(hoisted.getStaffClaimsListMock).toHaveBeenCalledWith({
       assignment: 'unassigned',
       diasporaOrigin: 'all',
       limit: 20,
+      offset: 0,
       search: 'Acme',
       status: 'verification',
       authority,
@@ -178,6 +189,7 @@ describe('StaffClaimsPage', () => {
         branchId: 'branch-1',
       },
     });
+    hoisted.countStaffClaimsMock.mockResolvedValueOnce(3);
     hoisted.getStaffClaimsListMock.mockResolvedValueOnce([
       {
         id: 'claim-mine',

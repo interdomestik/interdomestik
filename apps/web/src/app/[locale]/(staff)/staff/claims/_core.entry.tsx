@@ -2,6 +2,7 @@ import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/ses
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
 import {
   ACTIONABLE_CLAIM_STATUSES,
+  countStaffClaims,
   getAssignedStaffClaimAttention,
   getStaffClaimsList,
   parseDiasporaOriginFilter,
@@ -11,10 +12,17 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
 import { StaffClaimsControls } from './staff-claims-controls';
+import { StaffClaimsPagination } from './staff-claims-pagination';
 import { StaffClaimsQueue } from './staff-claims-queue';
 import { buildResultsSummary } from './staff-claims-results-summary';
 import { StaffClaimsRow } from './staff-claims-row';
-import { getSingleParam, parseStaffAssignmentFilter, buildStaffClaimsHref } from './_claims-href';
+import {
+  STAFF_CLAIMS_PAGE_SIZE,
+  buildStaffClaimsHref,
+  getSingleParam,
+  parseStaffAssignmentFilter,
+  parseStaffClaimsPage,
+} from './_claims-href';
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -69,13 +77,23 @@ export default async function StaffClaimsPage({
     session.user.role
   );
 
-  const claims = await getStaffClaimsList({
+  const queueFilters = {
     assignment: currentAssignment,
     diasporaOrigin: currentDiasporaOrigin,
-    limit: 20,
     search: currentSearch,
     status: currentStatus,
     authority,
+  };
+  // The true total comes from the list's own scope; a page past the end falls back to the last.
+  const total = await countStaffClaims(queueFilters);
+  if (total === null) return notFound();
+  const pageCount = Math.max(1, Math.ceil(total / STAFF_CLAIMS_PAGE_SIZE));
+  const currentPage = Math.min(parseStaffClaimsPage(resolvedSearchParams.page), pageCount);
+
+  const claims = await getStaffClaimsList({
+    ...queueFilters,
+    limit: STAFF_CLAIMS_PAGE_SIZE,
+    offset: (currentPage - 1) * STAFF_CLAIMS_PAGE_SIZE,
   });
   if (!claims) return notFound();
 
@@ -119,6 +137,12 @@ export default async function StaffClaimsPage({
             label: tClaims('staff_queue.assignment_state.unassigned'),
           },
         ];
+  const hrefFilters = {
+    assigned: currentAssignment,
+    diasporaOrigin: currentDiasporaOrigin,
+    search: currentSearch,
+    status: currentStatus,
+  };
   const hasActiveFilters =
     !!currentSearch ||
     !!currentStatus ||
@@ -205,7 +229,7 @@ export default async function StaffClaimsPage({
   ];
 
   const { resultsCount, resultsFilters } = buildResultsSummary({
-    count: claims.length,
+    count: total,
     filterOptions: [...assignmentFilterOptions, ...statusFilterOptions, ...diasporaFilterOptions],
     search: currentSearch,
     tClaims,
@@ -276,6 +300,27 @@ export default async function StaffClaimsPage({
           tClaims={tClaims}
         />
       </div>
+
+      <StaffClaimsPagination
+        label={tClaims('staff_queue.pagination.label')}
+        next={
+          currentPage < pageCount
+            ? {
+                href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage + 1 })}`,
+                label: tClaims('staff_queue.pagination.next'),
+              }
+            : undefined
+        }
+        previous={
+          currentPage > 1
+            ? {
+                href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage - 1 })}`,
+                label: tClaims('staff_queue.pagination.previous'),
+              }
+            : undefined
+        }
+        status={tClaims('staff_queue.pagination.status', { page: currentPage, pages: pageCount })}
+      />
     </div>
   );
 }
