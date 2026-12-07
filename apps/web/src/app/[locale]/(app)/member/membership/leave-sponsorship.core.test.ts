@@ -70,6 +70,20 @@ describe('leave company programme action', () => {
     });
     expect(h.resolve).not.toHaveBeenCalled();
   });
+  it('refuses another member principal before resolving entries or revalidating', async () => {
+    h.authorize.mockResolvedValue(
+      mintTestTenantAuthority('tenant-ks', { userId: 'another-member', role: 'member' })
+    );
+
+    await expect(leaveCompanyProgramme({ entryId: 'my-entry' })).resolves.toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+
+    expect(h.resolve).not.toHaveBeenCalled();
+    expect(h.leave).not.toHaveBeenCalled();
+    expect(h.revalidate).not.toHaveBeenCalled();
+  });
   it('refuses another person’s entry before invoking the mutation', async () => {
     expect(await leaveCompanyProgramme({ entryId: 'other-entry' })).toEqual({
       ok: false,
