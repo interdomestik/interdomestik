@@ -46,6 +46,17 @@ const auditTenant = (tenantId: string) =>
     (authority: TenantAuthority) => readTenantAuthority(authority).tenantId === tenantId
   );
 
+const claimDocument = {
+  bucket: 'claim-evidence',
+  claimId: 'claim-1',
+  filePath: 'pii/tenants/tenant_access/claims/claim-1/file.pdf',
+  fileSize: 123,
+  fileType: 'application/pdf',
+  id: 'doc-1',
+  name: 'file.pdf',
+  uploadedBy: 'someone-else',
+};
+
 describe('GET /api/documents/[id]/download access tenant audit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -72,16 +83,7 @@ describe('GET /api/documents/[id]/download access tenant audit', () => {
     mockSelectChain.where.mockResolvedValueOnce([]).mockResolvedValueOnce([
       {
         claimOwnerId: 'user-1',
-        doc: {
-          bucket: 'claim-evidence',
-          claimId: 'claim-1',
-          filePath: 'pii/tenants/tenant_access/claims/claim-1/file.pdf',
-          fileSize: 123,
-          fileType: 'application/pdf',
-          id: 'doc-1',
-          name: 'file.pdf',
-          uploadedBy: 'someone-else',
-        },
+        doc: claimDocument,
       },
     ]);
 
@@ -97,6 +99,42 @@ describe('GET /api/documents/[id]/download access tenant audit', () => {
     );
     expect(hoisted.logAuditEvent).not.toHaveBeenCalledWith(
       expect.objectContaining({ authority: auditTenant('tenant_legal_compat') })
+    );
+  });
+
+  it.each([
+    ['branch_manager', false],
+    ['user', true],
+  ])('audits a denied %s download only under its access tenant', async (role, readsMetadata) => {
+    hoisted.getSession.mockResolvedValue({
+      user: {
+        accessTenantId: 'tenant_access',
+        id: 'user-1',
+        role,
+        tenantId: 'tenant_legal_compat',
+      },
+    });
+    if (readsMetadata) {
+      mockSelectChain.where
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ claimOwnerId: 'other-user', doc: claimDocument }]);
+    }
+
+    const request = new Request('http://localhost:3000/api/documents/doc-1/download');
+    const response = await GET(request, { params: Promise.resolve({ id: 'doc-1' }) });
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'Forbidden' });
+    expect(hoisted.dbSelect.mock.calls.length > 0).toBe(readsMetadata);
+    expect(hoisted.storageDownload).not.toHaveBeenCalled();
+    expect(hoisted.logAuditEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        action: 'document.forbidden',
+        actorId: 'user-1',
+        actorRole: role,
+        authority: auditTenant('tenant_access'),
+        entityId: 'doc-1',
+      })
     );
   });
 });
