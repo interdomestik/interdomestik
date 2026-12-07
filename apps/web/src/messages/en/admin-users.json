@@ -3,6 +3,7 @@
     "users_page": {
       "title": "User Management",
       "description": "Manage platform users and role assignments.",
+      "pending_classification_in_results": "Accounts awaiting tenant classification in these results: {count}",
       "add_agent": "Add Agent",
       "add_agent_title": "Add New Agent",
       "add_agent_description": "Select a staff member to promote to agent.",

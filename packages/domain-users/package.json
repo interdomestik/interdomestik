@@ -27,6 +27,7 @@
   "scripts": {
     "type-check": "tsc --noEmit",
     "test:unit": "vitest run",
+    "test:rls": "REQUIRE_RLS_INTEGRATION=1 vitest run --no-file-parallelism src/admin/roles-audit.postgres.test.ts",
     "test": "vitest run"
   },
   "dependencies": {

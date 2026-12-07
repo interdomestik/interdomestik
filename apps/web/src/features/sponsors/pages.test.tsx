@@ -111,6 +111,26 @@ describe('sponsor surfaces', () => {
     expect(screen.queryByLabelText('Employee CSV file')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Mark as left the company' })).toHaveLength(2);
   });
+  it('shows unapproved capacity rather than a zero-seat total for an empty unapproved term', async () => {
+    render(
+      await SponsorRoster({
+        roster: {
+          ...roster,
+          term: { ...roster.term, effective: false, seatCount: null },
+          entries: [],
+          counts: { registered: 0, awaiting_employee: 0, left_programme: 0 },
+        },
+        uploadEnabled: true,
+        locale: 'en',
+      })
+    );
+    expect(screen.getByText(messages.sponsors.notApproved)).toBeInTheDocument();
+    expect(screen.getByText(messages.sponsors.emptyRoster)).toBeInTheDocument();
+    expect(screen.getByText(messages.sponsors.approvalRequired)).toBeInTheDocument();
+    expect(screen.queryByText('0 of 0 seats used')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(messages.sponsors.fields.csv)).not.toBeInTheDocument();
+  });
+
   it('exposes upload only for an effective term with the switch enabled', async () => {
     const view = render(await SponsorRoster({ roster, uploadEnabled: true, locale: 'en' }));
     expect(screen.getByLabelText('Employee CSV file')).toHaveAttribute('accept', '.csv,text/csv');

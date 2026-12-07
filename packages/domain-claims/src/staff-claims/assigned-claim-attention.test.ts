@@ -97,16 +97,20 @@ describe('getAssignedStaffClaimAttention', () => {
     mocks.query.groupBy.mockReset().mockResolvedValue([]);
   });
 
-  it('denies non-staff and never queries their claim IDs', async () => {
-    await expect(
-      getAssignedStaffClaimAttention(
-        { user: { ...staffSession.user, role: 'branch_manager' } } as ClaimsSession,
-        authority,
-        ['claim-1']
-      )
-    ).rejects.toThrow('Staff access required');
-    expect(mocks.select).not.toHaveBeenCalled();
-  });
+  it.each(['branch_manager', 'member', 'agent', 'admin', 'tenant_admin', 'auditor', 'unknown'])(
+    'denies %s and never opens tenant context for their claim IDs',
+    async role => {
+      await expect(
+        getAssignedStaffClaimAttention(
+          { user: { ...staffSession.user, role } } as ClaimsSession,
+          authority,
+          ['claim-1']
+        )
+      ).rejects.toThrow('Staff access required');
+      expect(mocks.contexts).toHaveLength(0);
+      expect(mocks.select).not.toHaveBeenCalled();
+    }
+  );
 
   it('denies a missing authority and never queries', async () => {
     await expect(getAssignedStaffClaimAttention(staffSession, null, ['claim-1'])).rejects.toThrow(

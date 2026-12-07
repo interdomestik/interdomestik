@@ -76,13 +76,16 @@ describe('received document options action', () => {
     }
   );
 
-  it.each(['tenantId', 'actorId'])('rejects an extra %s before the lookup', async field => {
-    await expect(
-      readReceivedDocumentOptions({ ...input, [field]: 'unexpected-fixture' })
-    ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
-    expect(mocks.listDocuments).not.toHaveBeenCalled();
-    expect(mocks.audit).not.toHaveBeenCalled();
-  });
+  it.each(['tenantId', 'accessTenantId', 'actorId', 'role', 'caseScopedAccessGrants'])(
+    'rejects an extra %s before the lookup',
+    async field => {
+      await expect(
+        readReceivedDocumentOptions({ ...input, [field]: 'unexpected-fixture' })
+      ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+      expect(mocks.listDocuments).not.toHaveBeenCalled();
+      expect(mocks.audit).not.toHaveBeenCalled();
+    }
+  );
 
   it('conceals an out-of-scope claim and records the refusal', async () => {
     mocks.listDocuments.mockResolvedValue({ ok: false, code: 'forbidden' });

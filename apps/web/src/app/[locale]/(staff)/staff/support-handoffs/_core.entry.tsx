@@ -38,6 +38,8 @@ import { SupportHandoffClaimLink } from './support-handoff-claim-link';
 import { SupportHandoffDetailPanel } from './support-handoff-detail-panel';
 import { SupportHandoffMemberCell } from './support-handoff-member-cell';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import styles from './support-handoffs-workspace.module.css';
+import { buildSupportHandoffDetailLabels } from './support-handoff-detail-labels';
 
 export { generateMetadata, generateViewport } from '@/app/_segment-exports';
 
@@ -235,48 +237,11 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
   if (currentStatus !== 'open') hiddenFields.push({ name: 'status', value: currentStatus });
   if (currentUrgency !== 'all') hiddenFields.push({ name: 'urgency', value: currentUrgency });
   if (currentClaim !== 'all') hiddenFields.push({ name: 'claim', value: currentClaim });
-  const detailLabels = {
-    collapse: t('detail.collapse'),
-    contactPreference: t('detail.contact_preference'),
-    contactPreferenceEmail: t('detail.contact_preference_email'),
-    contactPreferencePhone: t('detail.contact_preference_phone'),
-    contactPreferenceStaffReply: t('detail.contact_preference_staff_reply'),
-    contactPreferenceWhatsapp: t('detail.contact_preference_whatsapp'),
-    expand: t('detail.expand'),
-    fullMessage: t('detail.full_message'),
-    lifecycle: t('detail.lifecycle'),
-    lifecycleAccepted: t('detail.lifecycle_accepted'),
-    lifecycleClosed: t('detail.lifecycle_closed'),
-    lifecycleCreated: t('detail.lifecycle_created'),
-    lifecyclePending: t('detail.lifecycle_pending'),
-    lifecycleReassigned: t('detail.lifecycle_reassigned'),
-    lifecycleReason: t('detail.lifecycle_reason'),
-    loading: t('detail.loading'),
-    memberReplyAt: t('detail.member_reply_at', { date: '{date}' }),
-    memberReplyEmpty: t('detail.member_reply_empty'),
-    memberReplyTitle: t('detail.member_reply_title'),
-    memberReplyWarning: t('detail.member_reply_warning'),
-    publicResponseEmpty: t('detail.public_response_empty'),
-    publicResponseAcknowledgedAt: t('detail.public_response_acknowledged_at', {
-      date: '{date}',
-    }),
-    publicResponseAwaitingAcknowledgement: t('detail.public_response_awaiting_acknowledgement'),
-    publicResponseLabel: t('detail.public_response_label'),
-    publicResponsePlaceholder: t('detail.public_response_placeholder'),
-    publicResponseReadonly: t('detail.public_response_readonly'),
-    publicResponseSubmit: t('detail.public_response_submit'),
-    publicResponseTitle: t('detail.public_response_title'),
-    publicResponseUpdate: t('detail.public_response_update'),
-    source: t('detail.source'),
-    sourceClaimDetail: t('detail.source_claim_detail'),
-    sourceMemberHelp: t('detail.source_member_help'),
-    sourceUnknown: t('detail.source_unknown'),
-    unavailable: t('detail.unavailable'),
-  };
+  const detailLabels = buildSupportHandoffDetailLabels(t);
 
   return (
     <div className="space-y-6" data-testid="staff-page-ready">
-      <div>
+      <header className={styles.heading}>
         <h1 className="text-3xl font-bold tracking-tight" data-testid="page-title">
           {t('title')}
         </h1>
@@ -289,10 +254,10 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
             {t('branch_manager_readonly')}
           </p>
         ) : null}
-      </div>
+      </header>
 
       <div
-        className="rounded-lg border bg-white p-4 shadow-sm"
+        className={`${styles.filters} rounded-lg border bg-white p-4 shadow-sm`}
         data-testid="staff-support-handoffs-filters"
       >
         <form
@@ -308,6 +273,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
             name="search"
             defaultValue={currentSearch ?? ''}
             placeholder={t('filters.search_placeholder')}
+            aria-label={t('filters.search_placeholder')}
             data-testid="staff-support-handoffs-search-input"
           />
           <Button
@@ -367,10 +333,10 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
       </div>
 
       <div
-        className="rounded-lg border bg-white shadow-sm"
+        className={`${styles.queue} rounded-lg border bg-white shadow-sm`}
         data-testid="staff-support-handoffs-queue"
       >
-        <div className="grid grid-cols-1 gap-4 border-b px-4 py-3 text-sm font-medium text-muted-foreground md:grid-cols-6">
+        <div className={styles.columnHeadings} aria-hidden="true">
           <span>{t('table.request')}</span>
           <span>{t('table.member')}</span>
           <span>{t('table.relationship')}</span>
@@ -385,7 +351,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
               handoffId={handoff.id}
               isAttentionQueue={currentAttention === 'needs_follow_up'}
             >
-              <div>
+              <div className={styles.request}>
                 <div
                   className="font-medium text-slate-900"
                   data-testid="staff-support-handoff-subject"
@@ -419,19 +385,24 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                   noClaimLabel={t('table.no_claim')}
                 />
               </div>
-              <SupportHandoffMemberCell
-                member={handoff.member}
-                noMemberNumberLabel={t('table.no_member_number')}
-              />
+              <div>
+                <span className={styles.cellLabel}>{t('table.member')}</span>
+                <SupportHandoffMemberCell
+                  member={handoff.member}
+                  noMemberNumberLabel={t('table.no_member_number')}
+                />
+              </div>
               <div
                 className="space-y-1 text-xs text-muted-foreground"
                 data-testid="staff-support-handoff-relationship"
               >
+                <span className={styles.cellLabel}>{t('table.relationship')}</span>
                 <div>{handoff.relationship.branchName || t('table.no_branch')}</div>
                 <div>{handoff.relationship.planName || t('table.no_plan')}</div>
                 <div>{handoff.relationship.agentName || t('table.no_agent')}</div>
               </div>
               <div>
+                <span className={styles.cellLabel}>{t('table.risk')}</span>
                 <div className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-900">
                   {t(`urgency.${handoff.urgency}`)}
                 </div>
@@ -443,6 +414,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                 </div>
               </div>
               <div>
+                <span className={styles.cellLabel}>{t('table.owner')}</span>
                 <div className="font-medium text-slate-900">
                   {handoff.staffName || t('table.unassigned')}
                 </div>
@@ -450,7 +422,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                   {new Date(handoff.createdAt).toLocaleDateString(locale)}
                 </div>
               </div>
-              <div className="space-y-3 text-right">
+              <div className={`${styles.actions} space-y-3`}>
                 {staffSession.user.role === 'staff' && handoff.status === 'open' ? (
                   <form
                     action={acceptSupportHandoff}
@@ -475,6 +447,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                     <input type="hidden" name="expectedVersion" value={handoff.lifecycleVersion} />
                     <select
                       name="nextStaffId"
+                      aria-label={t('table.owner')}
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
                       defaultValue={handoff.staffId ?? staffSession.user.id}
                       data-testid="staff-support-handoff-reassign-staff"
@@ -491,6 +464,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                       name="reason"
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
                       placeholder={t('actions.reassign_reason')}
+                      aria-label={t('actions.reassign_reason')}
                       required
                       data-testid="staff-support-handoff-reassign-reason"
                     />
@@ -518,6 +492,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                       name="reason"
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
                       placeholder={t('actions.close_reason')}
+                      aria-label={t('actions.close_reason')}
                       required
                       data-testid="staff-support-handoff-close-reason"
                     />

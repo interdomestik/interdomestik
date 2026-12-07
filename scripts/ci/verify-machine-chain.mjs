@@ -9,10 +9,12 @@ import path from 'node:path';
 
 import { runCommand } from './verify-machine-probe.mjs';
 import { COMPOSED_CHAIN, M4_SCRIPT } from './verification-evidence/manifest.mjs';
+import { M4_HOSTED_CHAIN, M4_HOSTED_LANE, M4_HOSTED_SCRIPT } from './verify-machine-m4-profile.mjs';
 
 export const LANE_SCRIPTS = Object.freeze({
   'pr-verify': 'pr:verify',
   'security-guard': 'security:guard',
+  [M4_HOSTED_LANE]: M4_HOSTED_SCRIPT,
 });
 
 export function defaultChainProbe(shellPid) {
@@ -64,6 +66,9 @@ export function chainErrors(lane, { env, repoRoot, chain, composed = false }) {
   }
   if (scriptName === M4_SCRIPT && script !== COMPOSED_CHAIN) {
     errors.push('the composed chain does not match the evidence manifest');
+  }
+  if (lane === M4_HOSTED_LANE && script !== M4_HOSTED_CHAIN) {
+    errors.push('the shortened M4 chain does not match its fixed profile');
   }
   return [...errors, ...lifecycle];
 }

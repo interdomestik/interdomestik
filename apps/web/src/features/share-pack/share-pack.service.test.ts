@@ -230,6 +230,24 @@ describe('share-pack.service token security', () => {
     expect(hoisted.withTenantContext).not.toHaveBeenCalled();
   });
 
+  it('does not read documents when the resolved pack is no longer available', async () => {
+    const token = generateShareToken({ packId: 'pack-1', tenantId: 'tenant_mk' });
+    const authority = mintTestTenantAuthority('tenant_mk');
+    hoisted.resolveSharePackTenant.mockResolvedValueOnce({ tenantId: 'tenant_mk', authority });
+    hoisted.findPack.mockResolvedValueOnce(undefined);
+
+    await expect(getSharePack({ token })).resolves.toBeNull();
+
+    expect(hoisted.resolveSharePackTenant).toHaveBeenCalledExactlyOnceWith(
+      'pack-1',
+      'tenant_mk',
+      expect.any(Date)
+    );
+    expect(hoisted.withTenantContext).toHaveBeenCalledExactlyOnceWith(authority);
+    expect(hoisted.findPack).toHaveBeenCalledTimes(1);
+    expect(hoisted.select).not.toHaveBeenCalled();
+  });
+
   it('never resolves a pack for an unsigned or forged token', async () => {
     process.env = { ...process.env, SHARE_PACK_SECRET: 'share-pack-test-secret' };
 
