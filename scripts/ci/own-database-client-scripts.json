@@ -57,6 +57,11 @@
       "reason": "Supplies guarded loopback scratch clients and reopens the shaped PostgreSQL 17 writer through the disposable factory. Drizzle wraps the existing scratch client."
     },
     {
+      "path": "packages/database/test/pg/seed-golden-service.ts",
+      "kind": "launcher",
+      "reason": "Owns the local pinned disposable Docker service and checks its loopback endpoint and cleanup identity. The guarded caller opens all SQL clients; this module performs no SQL or client command."
+    },
+    {
       "path": "packages/database/test/pg/seed-golden-suite-runner.ts",
       "kind": "guarded",
       "reason": "Runs the unchanged five golden suites on one task-owned pinned PG17.12 container, never the inherited stock URL. Uses withDisposableClient only after owned lifetime and endpoint readback; capture validates role identity inside the creation transaction before cleanup is armed."

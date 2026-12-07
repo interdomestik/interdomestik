@@ -198,16 +198,16 @@ const PINNED_GUARDED = Object.freeze({
   'packages/database/test/pg/seed-golden-first-build-sessions.test.ts':
     '5ef4ee1cd90ad9a101ab4aa7b0409f5ad28cddee1064722c39201510fb7bc7b5',
   'packages/database/test/pg/seed-golden-first-build.fixture.ts':
-    'bf4f6d998df566e6ab9f83b1e8541743bbda9e08621d02044cb1cec90a2937a6',
+    'ce9456c3e29625d28e2f593e25d4ce398f5f3cd5e40737dd2d45b81be59fa4e9',
   'packages/database/test/pg/wp16-1-runtime-grants-opt-out.ts':
     'def536f99940919683e3996d89be2fda35fd9a67949fd2ce6e314d2ff0787f9b',
   'packages/database/test/pg/wp16-1-runtime-grants.test-support.ts':
-    'b4085603dd244e073d4d43586b1c1437c70f8afdca5b534274dbcb80e964f6c4',
+    'b8254e619e495ab321d61a5af6414fa5a41fb0d7399689896aaa256f4b5113ca',
 });
 // The release entry point applies journaled migrations through admin connection preflight.
 const PINNED_RELEASE_MIGRATIONS = Object.freeze({
   'scripts/ci/migration-phase/run.mjs':
-    'b8834310d86d91aa8d676abe68c0006687336da16ee09753bc6c7da07a68ab29',
+    'ba4bd66af4acf6dd96bb9efc53da15e08a512ff966c7818510a2eb35c754303a',
 });
 
 const pinnedCheck = (pins, what) => (entry, source) => {

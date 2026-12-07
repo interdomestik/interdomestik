@@ -117,7 +117,7 @@ function lane(source, name) {
   return { projects, shared: definition[2] === 'true' && projects.length > 0 };
 }
 // The pre-install resolver accepts only the reviewed workflow, including gate failure semantics.
-const PR_WORKFLOW_SHA256 = '1a90604268e94448eff739b00125a50da45ac894b68c22108b860d0d2fbf6b3b';
+const PR_WORKFLOW_SHA256 = '69f2c02abb1eb27de08218be11639af597dd8d36df0828c8383286c13fea4cbc';
 const hasStrictPrGate = source => sha256(source) === PR_WORKFLOW_SHA256;
 function hasExactCommandChain(input) {
   try {
