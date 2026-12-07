@@ -56,6 +56,21 @@ describe('case register reads', () => {
     expect(mocks.capture).not.toHaveBeenCalled();
   });
 
+  it('skips citation lookup when both register reads deny access', async () => {
+    const denied = { ok: false, code: 'forbidden' };
+    mocks.fields.mockResolvedValue(denied);
+    mocks.authorities.mockResolvedValue(denied);
+    mocks.correspondence.mockResolvedValue(denied);
+
+    await expect(readStaffCaseRegister(null, null, 'c1')).resolves.toEqual([
+      denied,
+      denied,
+      denied,
+      { ok: true, documents: [] },
+    ]);
+    expect(mocks.citationNames).not.toHaveBeenCalled();
+  });
+
   it('resolves distinct authority and current-page citations in one read', async () => {
     const documents = [{ id: 'older', name: 'Older cited evidence.pdf' }];
     mocks.fields.mockResolvedValue({ ok: true, fields: {} });

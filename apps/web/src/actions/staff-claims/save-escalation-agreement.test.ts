@@ -115,6 +115,34 @@ describe('saveClaimEscalationAgreementCore', () => {
     expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
   });
 
+  it('preserves the domain refusal without refreshing staff claim paths', async () => {
+    vi.clearAllMocks();
+    mockRunCommercialActionWithIdempotency.mockImplementation(({ execute }) => execute());
+    const denial = { success: false, error: 'Claim not found or access denied' } as const;
+    vi.mocked(domainSave.saveClaimEscalationAgreementCore).mockResolvedValueOnce(denial);
+
+    await expect(
+      saveClaimEscalationAgreementCore({
+        authority,
+        claimId: 'other-claim',
+        decisionNextStatus: 'negotiation',
+        decisionReason: 'Member accepted negotiation as the next recovery path.',
+        feePercentage: 15,
+        idempotencyKey: 'agreement-outside-scope',
+        legalActionCapPercentage: 25,
+        minimumFee: 25,
+        paymentAuthorizationState: 'authorized',
+        session: {
+          user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' },
+          session: { id: 'session-1' },
+        } as never,
+        termsVersion: '2026-03-v1',
+      })
+    ).resolves.toEqual(denial);
+    expect(domainSave.saveClaimEscalationAgreementCore).toHaveBeenCalledOnce();
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled();
+  });
+
   it.each(['member', 'agent'] as const)(
     'refuses an authenticated %s before checking idempotency or saving',
     async role => {

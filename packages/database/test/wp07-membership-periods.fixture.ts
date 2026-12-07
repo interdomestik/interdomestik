@@ -9,7 +9,13 @@ import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
-import { migrateJournal, type ScratchClient, withScratchDatabase } from './pg16/scratch-database';
+import {
+  migrateJournal,
+  type ScratchClient,
+  type ScratchDatabaseIdentity,
+  withScratchDatabase,
+  withScratchDatabaseTemplate,
+} from './pg16/scratch-database';
 import { quoteSqlLiteral } from './rls-test-connection';
 import { credential, provision } from './runtime-grants-fixture';
 
@@ -100,53 +106,49 @@ async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string) {
     ${db(apiRoles[0])}, ${db(apiRoles[1])}, ${db(apiRoles[2])}, ${db(sponsorRuntimeRole)}, ${db(carrier)}`;
 }
 
-type PeriodsFixture = {
+export type PeriodsFixture = {
   db: ScratchClient;
   runtime: ScratchClient;
   runtimeRole: string;
   scratchUrl: URL;
 };
 
-export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Promise<void>) {
-  const suffix = randomBytes(6).toString('hex');
-  const carrier = `wp07_acl_${suffix}`;
-  const runtimeRole = `interdomestik_e2e_runtime_wp07${suffix}`;
-  const password = randomBytes(24).toString('hex');
-  await withDisposableClient(
+export type PeriodsTemplate = Readonly<{ database: ScratchDatabaseIdentity; carrier: string }>;
+type CreateFixtureRole = (role: string, create: () => Promise<unknown>) => Promise<void>;
+
+function withPeriodsRoles<T>(
+  work: (maintenance: ScratchClient, createRole: CreateFixtureRole) => Promise<T>
+): Promise<T> {
+  return withDisposableClient(
     process.env.DATABASE_URL ?? '',
     { applicationName: 'wp07_periods_roles' },
     async maintenance => {
       const createdRoles: string[] = [];
-      await withDisposableCleanup(
+      return withDisposableCleanup(
         async () => {
+          const createRole: CreateFixtureRole = async (role, create) => {
+            await create();
+            createdRoles.push(role);
+          };
           await runSequentially(applicationRoles, async role => {
             const [existing] =
               await maintenance`select 1 from pg_catalog.pg_roles where rolname = ${role}`;
             if (!existing) {
               if (role === 'service_role') {
-                await maintenance`create role ${maintenance(role)} nologin nosuperuser bypassrls`;
+                await createRole(
+                  role,
+                  () => maintenance`create role ${maintenance(role)} nologin nosuperuser bypassrls`
+                );
               } else {
-                await maintenance`create role ${maintenance(role)} nologin nosuperuser nobypassrls`;
+                await createRole(
+                  role,
+                  () =>
+                    maintenance`create role ${maintenance(role)} nologin nosuperuser nobypassrls`
+                );
               }
-              createdRoles.push(role);
             }
           });
-          await maintenance`create role ${maintenance(carrier)} nologin nosuperuser nobypassrls`;
-          createdRoles.push(carrier);
-          await maintenance`create role ${maintenance(runtimeRole)} login noinherit nosuperuser nobypassrls password ${maintenance.unsafe(quoteSqlLiteral(password))}`;
-          createdRoles.push(runtimeRole);
-
-          await withScratchDatabase('wp07_periods', async (db, _maintenance, scratchUrl) => {
-            await buildWithSupabaseDefaults(db, carrier);
-            await provision(db, sponsorRuntimeRole);
-            await provision(db, runtimeRole);
-            await expectNoEffectivePrivileges(db, [...applicationRoles, carrier, runtimeRole]);
-            await withDisposableClient(
-              credential(scratchUrl, runtimeRole, password),
-              { applicationName: 'wp07_periods_runtime' },
-              runtime => work({ db, runtime, runtimeRole, scratchUrl })
-            );
-          });
+          return work(maintenance, createRole);
         },
         async () => {
           createdRoles.reverse();
@@ -158,4 +160,69 @@ export async function withPeriodsFixture(work: (fixture: PeriodsFixture) => Prom
       );
     }
   );
+}
+
+function createFixtureCarrier(
+  maintenance: ScratchClient,
+  createRole: CreateFixtureRole,
+  carrier: string
+): Promise<void> {
+  return createRole(
+    carrier,
+    () => maintenance`create role ${maintenance(carrier)} nologin nosuperuser nobypassrls`
+  );
+}
+
+export function withPeriodsTemplate<T>(
+  work: (template: PeriodsTemplate) => Promise<T>
+): Promise<T> {
+  const carrier = `wp07_acl_${randomBytes(6).toString('hex')}`;
+  return withPeriodsRoles(async (maintenance, createRole) => {
+    await createFixtureCarrier(maintenance, createRole, carrier);
+    return withScratchDatabaseTemplate(
+      'wp07_periods_template',
+      async db => {
+        try {
+          await buildWithSupabaseDefaults(db, carrier);
+        } finally {
+          // The default-grant witness is complete. Do not expose its membership to other files.
+          await maintenance`revoke ${maintenance(carrier)} from authenticated`;
+        }
+      },
+      database => work({ database, carrier })
+    );
+  });
+}
+
+export async function withPeriodsFixture(
+  work: (fixture: PeriodsFixture) => Promise<void>,
+  template?: PeriodsTemplate
+) {
+  const suffix = randomBytes(6).toString('hex');
+  const carrier = template?.carrier ?? `wp07_acl_${suffix}`;
+  const runtimeRole = `interdomestik_e2e_runtime_wp07${suffix}`;
+  const password = randomBytes(24).toString('hex');
+  return withPeriodsRoles(async (maintenance, createRole) => {
+    if (!template) await createFixtureCarrier(maintenance, createRole, carrier);
+    await createRole(
+      runtimeRole,
+      () =>
+        maintenance`create role ${maintenance(runtimeRole)} login noinherit nosuperuser nobypassrls password ${maintenance.unsafe(quoteSqlLiteral(password))}`
+    );
+    await withScratchDatabase(
+      'wp07_periods',
+      async (db, _maintenance, scratchUrl) => {
+        if (!template) await buildWithSupabaseDefaults(db, carrier);
+        await provision(db, sponsorRuntimeRole);
+        await provision(db, runtimeRole);
+        await expectNoEffectivePrivileges(db, [...applicationRoles, carrier, runtimeRole]);
+        await withDisposableClient(
+          credential(scratchUrl, runtimeRole, password),
+          { applicationName: 'wp07_periods_runtime' },
+          runtime => work({ db, runtime, runtimeRole, scratchUrl })
+        );
+      },
+      { template: template?.database }
+    );
+  });
 }

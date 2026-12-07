@@ -100,6 +100,18 @@ describe('changeClaimAssignment', () => {
     }
   );
 
+  it.each([
+    { tenantId: 'another-tenant' },
+    { actorId: 'another-actor' },
+    { assignedById: 'another-actor' },
+    { role: 'tenant_admin' },
+  ])('refuses a supplied authority field before the assignment transaction: %j', async fields => {
+    await expect(
+      changeClaimAssignment(authority('staff'), { claimId: 'claim', ...fields })
+    ).resolves.toEqual({ ok: false, code: 'invalid_input' });
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
   it.each(['admin', 'tenant_admin', 'super_admin'])(
     'applies the admin matrix to %s',
     async role => {

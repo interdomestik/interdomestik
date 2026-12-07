@@ -1,0 +1,133 @@
+.heading {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid hsl(var(--border-strong));
+  border-radius: 1rem;
+  background: hsl(var(--primary-soft));
+}
+
+.heading h1 {
+  margin-block-end: 0.5rem;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 600;
+}
+
+.filters,
+.queue {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  border-color: hsl(var(--border-strong));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+  box-shadow: none;
+}
+
+.filters > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1.25rem;
+}
+
+.queue :global([data-testid='staff-support-handoffs-row']) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border-color: hsl(var(--border-strong));
+}
+
+.queue :global([data-testid='staff-support-handoffs-row']) > * {
+  min-inline-size: 0;
+}
+
+.queue :global([data-hydrated]) {
+  grid-column: 1 / -1;
+}
+
+.queue :global([data-testid='staff-support-handoff-subject']) {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.queue :global([data-testid='staff-support-handoff-detail-panel']) {
+  background: hsl(var(--background));
+  border-color: hsl(var(--border-strong));
+  border-radius: 0.75rem;
+}
+
+.columnHeadings {
+  display: none;
+}
+
+.cellLabel {
+  display: block;
+  margin-block-end: 0.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.actions {
+  text-align: start;
+}
+
+.filters :is(input, select, textarea, button, a),
+.queue :is(input, select, textarea, button, a) {
+  max-inline-size: 100%;
+}
+
+@media (min-width: 44rem) and (max-width: 79.999rem) {
+  .queue :global([data-testid='staff-support-handoffs-row']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .request,
+  .actions,
+  .queue :global([data-hydrated]) {
+    grid-column: 1 / -1;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .actions > * {
+    flex: 1 1 12rem;
+    margin-block: 0;
+  }
+}
+
+@media (min-width: 80rem) {
+  .columnHeadings,
+  .queue :global([data-testid='staff-support-handoffs-row']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.2fr);
+    gap: 1.25rem;
+  }
+
+  .columnHeadings {
+    padding: 1rem 1.5rem;
+    border-block-end: 1px solid hsl(var(--border-strong));
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .cellLabel {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .heading,
+  .queue,
+  .queue :global([data-testid='staff-support-handoffs-row']) {
+    border-color: CanvasText;
+  }
+}

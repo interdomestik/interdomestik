@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import postgres from 'postgres';
 
 import { insert, rejected, row, START, uid } from './sponsor-test-fixture';
@@ -9,8 +9,10 @@ import {
   asPrincipal,
   insertRecord,
   staffOf,
-  withWp09Fixture,
+  wp09FileFixture,
 } from './wp09-import.fixture';
+
+const withWp09Fixture = wp09FileFixture(after);
 
 test('WP-09 years for the same signed agreement exclude overlap and allow adjacent windows', async t => {
   await withWp09Fixture(t, async ({ db, a, home }) => {

@@ -2,7 +2,12 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 
 import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
 import type { CommandFixture, Sql, Tx } from './__tests__/commands.fixture';
 import {
   decide,
@@ -11,6 +16,8 @@ import {
 } from './__tests__/decision-operators.fixture';
 import type { DecisionOperator } from './__tests__/decision-operators.fixture';
 import { installFinanceWithdrawal } from './__tests__/finance-withdrawal.test-support';
+
+usePriorPaidCommandTemplate();
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

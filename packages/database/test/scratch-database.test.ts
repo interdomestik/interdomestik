@@ -66,6 +66,40 @@ test('refuses cleanup when the identity could not be recorded at creation', asyn
   assert.equal(work.mock.callCount(), 0);
 });
 
+test('clones a sealed template whose recorded identity still matches', async t => {
+  const template = { oid: '4712', name: `template${SUFFIX}`, owner: '10' };
+  const { admin, unsafe } = maintenanceClient(t, [
+    [{ ...template, sealed: true }],
+    [],
+    [CREATED],
+    [CREATED],
+    [],
+  ]);
+  await withCreatedScratchDatabase(admin, NAME, async () => {}, undefined, template);
+  assert.deepEqual(unsafe.mock.calls[1].arguments, [
+    `create database "${NAME}" template "${template.name}"`,
+  ]);
+  assert.deepEqual(unsafe.mock.calls[4].arguments, [`drop database "${NAME}" with (force)`]);
+});
+
+test('refuses to clone an open or replaced template before creating a database', async t => {
+  const template = { oid: '4712', name: `template${SUFFIX}`, owner: '10' };
+  for (const candidate of [
+    [],
+    [{ ...template, sealed: false }],
+    [{ ...template, oid: '4713', sealed: true }],
+    [{ ...template, owner: '20', sealed: true }],
+  ]) {
+    const { admin, unsafe } = maintenanceClient(t, [candidate]);
+    await assert.rejects(
+      withCreatedScratchDatabase(admin, NAME, async () => {}, undefined, template),
+      /Scratch template identity changed/u
+    );
+    assert.equal(unsafe.mock.callCount(), 1);
+    assert.deepEqual(unsafe.mock.calls[0].arguments[1], [template.name]);
+  }
+});
+
 for (const { description, current, message } of [
   { description: 'OID is missing', current: [], message: /OID 4711 is missing/u },
   {

@@ -51,7 +51,13 @@ test('CI RLS integration requires both integration and coverage guards', () => {
   ).scripts;
   assert.equal(
     rootScripts['db:rls:test'],
-    'pnpm --filter @interdomestik/database test:rls && pnpm --filter @interdomestik/domain-communications test:rls && pnpm --filter @interdomestik/domain-membership-billing test:rls && pnpm db:rls:test:staff-detail'
+    [
+      'pnpm --filter @interdomestik/database test:rls',
+      'pnpm --filter @interdomestik/domain-communications test:rls',
+      'pnpm --filter @interdomestik/domain-membership-billing test:rls',
+      'pnpm --filter @interdomestik/domain-users test:rls',
+      'pnpm db:rls:test:staff-detail',
+    ].join(' && ')
   );
   assert.equal(rootScripts['db:rls:test:staff-detail'], 'node scripts/run-staff-detail-rls.mjs');
   assert.equal(

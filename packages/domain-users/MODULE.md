@@ -12,3 +12,36 @@ restricted transaction. It searches name and email within that tenant's
 `staff` role, returning up to 25 rows ordered by ID. A continuation uses the
 last emitted ID. The list projects only ID, name and email. Assignment
 eligibility is checked again by the existing assignment command on submission.
+
+The public `./admin/rbac` export includes
+`grantUserRoleCore({ session, authority, userId, role, branchId? })` and
+`revokeUserRoleCore({ session, authority, userId, role, branchId? })`.
+Both commands take one request argument. The previous optional audit logger
+argument is replaced by audit persistence owned by the role transaction.
+
+A successful grant writes `user.role_granted` after the primary role and
+assignment have persisted. A successful revoke writes `user.role_revoked`
+after the scoped assignment is deleted and any primary role fallback is
+applied. `admin/role-audit.ts` inserts exactly one event in that same
+transaction. The tenant comes from the verified authority, the actor ID and
+role come from the session, and the target is the user ID. Metadata contains
+the normalized assigned or revoked role and its effective branch. A
+tenant-wide assignment records a null branch. Revocation records the
+deleted assignment's branch.
+
+An audit insert error or an unexpected returned row count rejects the
+transaction and rolls back the role and assignment writes. The existing
+web action wrapper handles that rejection through its failure response.
+Rejected grants, missing assignments, branch conflicts and denied targets
+produce no successful role-change event.
+
+The role writer inventory is `admin/roles.ts` for the locked grant and revoke
+transactions and `admin/role-audit.ts` for their audit insert.
+`roles.test.ts`, `roles.revoke.test.ts` and `roles.authorization.test.ts`
+cover authoritative metadata, scope, denial and audit failure.
+`roles-audit.postgres.test.ts` uses the test-owned
+`__tests__/role-audit.pg-fixture.ts` to exercise the actual commands and
+transaction rollback on disposable PG16 with a restricted runtime role and
+forced tenant RLS. That fixture uses a minimal schema for the columns touched
+by these commands. The ordinary database lanes retain journal and runtime
+grant coverage.

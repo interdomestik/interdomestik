@@ -2,9 +2,16 @@ import { expect, it } from 'vitest';
 
 import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
 import { subjectColumns } from './__tests__/command-schema.test-support';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
 import type { CommandFixture, Tx } from './__tests__/commands.fixture';
 import { installFinanceWithdrawal } from './__tests__/finance-withdrawal.test-support';
+
+usePriorPaidCommandTemplate();
 
 type WithdrawalState =
   'pending' | 'rejected' | 'approved-no-row' | 'active' | 'row-revoked' | 'root-revoked';

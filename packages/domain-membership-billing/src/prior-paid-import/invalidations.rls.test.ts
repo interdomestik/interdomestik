@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { scratchServerMissing } from '../../../database/test/pg16/scratch-database';
-import { verify, withCommandFixture, withCommandLocks } from './__tests__/commands.fixture';
+import {
+  verify,
+  usePriorPaidCommandTemplate,
+  withCommandFixture,
+  withCommandLocks,
+} from './__tests__/commands.fixture';
 import {
   decide,
   seedAddressMapping,
@@ -8,6 +13,8 @@ import {
   withDecisionOperator,
 } from './__tests__/decision-operators.fixture';
 import { installInvalidationCommands } from './__tests__/invalidation-commands.test-support';
+
+usePriorPaidCommandTemplate();
 
 it.runIf(process.env.BILLING_RLS_INTEGRATION === '1').for([false, true])(
   'B2a terminal invalidation row=%s preserves immutable approval and retry outcome',
