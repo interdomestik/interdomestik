@@ -1,0 +1,84 @@
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { listFailedNotificationDeliveries } from '@/actions/notification-deliveries';
+import { canAccessAdminUsers } from '@/features/admin/access/admin-capabilities';
+import { Link } from '@/i18n/routing';
+import { auth } from '@/lib/auth';
+import { formatPilotDateTime } from '@/lib/utils/date';
+import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
+import { notFound } from 'next/navigation';
+
+import styles from './failed-deliveries.module.css';
+import { RedriveDeliveryButton } from './RedriveDeliveryButton';
+import { RedriveResults } from './RedriveResults';
+
+const PAGE_SIZE = 50;
+
+/**
+ * `/admin/failed-deliveries`: the roles the list/redrive actions admit (admin, tenant_admin,
+ * super_admin) see the failed message deliveries of their tenant; everyone else gets a 404.
+ * Message bodies, e-mail addresses and error details are never shown.
+ */
+export async function FailedDeliveriesPage({
+  locale,
+}: Readonly<{ locale: string }>): Promise<React.JSX.Element> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session || !canAccessAdminUsers(session.user.role)) notFound();
+  const t = await getTranslations({ locale, namespace: 'admin.failedDeliveries' });
+  const result = await listFailedNotificationDeliveries({ limit: PAGE_SIZE });
+  const items = result.success ? (result.data?.items ?? []) : [];
+
+  return (
+    <div className="space-y-6" data-testid="failed-deliveries-page">
+      <AdminPageHeader title={t('title')} subtitle={t('subtitle')} className={styles.heading} />
+      <RedriveResults>
+        {!result.success ? (
+          // A failed load must never read as "nothing failed": say so and offer a retry.
+          <div
+            role="alert"
+            data-testid="failed-deliveries-error"
+            className={`${styles.state} space-y-2 text-sm`}
+          >
+            <p>{t('load_error')}</p>
+            <Link
+              href="/admin/failed-deliveries"
+              data-testid="failed-deliveries-retry"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {t('retry')}
+            </Link>
+          </div>
+        ) : items.length === 0 ? (
+          <p data-testid="failed-deliveries-empty" className={`${styles.state} text-sm`}>
+            {t('empty')}
+          </p>
+        ) : (
+          <ul className={styles.list} data-testid="failed-deliveries-list">
+            {items.map(item => (
+              <li key={item.id} className={styles.row} data-testid="failed-delivery-row">
+                <div>
+                  <span className={styles.cellLabel}>{t('columns.claim')}</span>
+                  <span className="font-medium">{item.claimId}</span>
+                  <div className="text-xs text-muted-foreground">{t(`kinds.${item.kind}`)}</div>
+                </div>
+                <div>
+                  <span className={styles.cellLabel}>{t('columns.channel')}</span>
+                  {t(`channels.${item.channel}`)}
+                </div>
+                <div>
+                  <span className={styles.cellLabel}>{t('columns.failed_at')}</span>
+                  {formatPilotDateTime(item.terminalAt ?? item.createdAt, locale, '-')}
+                </div>
+                <div className={styles.attempts}>
+                  <span className={styles.cellLabel}>{t('columns.attempts')}</span>
+                  {item.attempts}
+                </div>
+                <RedriveDeliveryButton id={item.id} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </RedriveResults>
+    </div>
+  );
+}
