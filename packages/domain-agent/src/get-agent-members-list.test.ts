@@ -209,6 +209,23 @@ describe('getAgentMembersList', () => {
     }
   );
 
+  it.each([
+    ['a different agent', 'tenant-1', 'agent-2'],
+    ['another tenant', 'tenant-2', 'agent-1'],
+  ])(
+    'refuses a member search for %s before opening a transaction',
+    async (_, tenantId, agentId) => {
+      const authority = mintTestTenantAuthority('tenant-1', { userId: 'agent-1', role: 'agent' });
+
+      await expect(
+        readMembers({ authority, tenantId, agentId, role: 'agent', query: 'Synthetic member' })
+      ).rejects.toThrow('Forbidden');
+
+      expect(mocks.withTenantAuthority).not.toHaveBeenCalled();
+      expect(mocks.tx.select).not.toHaveBeenCalled();
+    }
+  );
+
   it('enforces assignee + tenant + member role scope and deterministic ordering tie-break', async () => {
     mocks.chain.limit.mockResolvedValue([]);
 

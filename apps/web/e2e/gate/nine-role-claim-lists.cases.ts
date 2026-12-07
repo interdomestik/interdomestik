@@ -21,6 +21,7 @@ export type OpsRow = readonly [filter: OpsFilter, caseId: string, listed: boolea
 export type ListActorCases = {
   actor: E2EUserKey;
   rows: readonly ListRow[];
+  memberSearchRedirect?: string;
   opsRows?: readonly OpsRow[];
   /** Surfaces whose list page must render the not-found boundary for this actor. */
   deniedSurfaces: readonly DeniableSurface[];
@@ -104,9 +105,8 @@ export const KS_LIST_CASES: readonly ListActorCases[] = [
       ['workspace', ANCHOR, true],
       ['workspace', OTHER_BRANCH, false],
       ['workspace', FOREIGN, false],
-      // The agent's member surface lists only claims the agent owns, never its clients' claims.
-      ['member', ANCHOR, false],
     ],
+    memberSearchRedirect: ANCHOR,
     deniedSurfaces: OPERATIONS_ONLY,
   },
   {

@@ -7,7 +7,7 @@ import { APP_NAMESPACES, pickMessages } from '@/i18n/messages';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { withMemberActorRoleOnSession } from './actor-role-on-session';
 
 export default async function DashboardLayout({
@@ -23,6 +23,11 @@ export default async function DashboardLayout({
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
   const sessionNonNull = admission.authorized.session;
+  if (sessionNonNull.user.role === 'agent') {
+    const agentHome = getCanonicalRouteForRole('agent', locale);
+    if (!agentHome) notFound();
+    redirect(`${agentHome}/workspace`);
+  }
 
   const memberSession = withMemberActorRoleOnSession(sessionNonNull);
   const actorRoleOnSession = memberSession.user.role;
