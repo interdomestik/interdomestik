@@ -81,43 +81,45 @@ vi.mock('@interdomestik/database/tenant-security', () => ({
     store.ops.and(store.ops.eq(column, tenantId), condition),
 }));
 
-const tx = vi.hoisted(() => {
-  function select() {
-    let predicate: InboxPredicate = () => true;
-    const query = {
-      from: () => query,
-      leftJoin: () => query,
-      where: (condition: typeof predicate) => {
-        predicate = condition;
-        return query;
-      },
-      orderBy: () => query,
-      limit: (limit: number) =>
-        Promise.resolve(
-          store.rows
-            .filter(row => predicate(row) === true)
-            .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))
-            .slice(0, limit)
-            .map(row => ({ ...row, previewRestricted: null }))
-        ),
-    };
-    return query;
-  }
+function selectInboxRows() {
+  let predicate: InboxPredicate = () => true;
+  const query = {
+    from: () => query,
+    leftJoin: () => query,
+    where: (condition: typeof predicate) => {
+      predicate = condition;
+      return query;
+    },
+    orderBy: () => query,
+    limit: (limit: number) =>
+      Promise.resolve(
+        store.rows
+          .filter(row => predicate(row) === true)
+          .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))
+          .slice(0, limit)
+          .map(row => ({ ...row, previewRestricted: null }))
+      ),
+  };
+  return query;
+}
 
-  function applyUpdate(values: InboxRow, condition: InboxPredicate) {
-    const changed = store.rows.filter(row => condition(row) === true);
-    for (const row of changed) Object.assign(row, values);
-    const ids = changed.map(row => ({ id: row.id }));
-    return Object.assign(Promise.resolve({ count: changed.length }), {
-      returning: () => Promise.resolve(ids),
-    });
-  }
-
-  const set = (values: InboxRow) => ({
-    where: (condition: InboxPredicate) => applyUpdate(values, condition),
+function applyInboxUpdate(values: InboxRow, condition: InboxPredicate) {
+  const changed = store.rows.filter(row => condition(row) === true);
+  for (const row of changed) Object.assign(row, values);
+  const ids = changed.map(row => ({ id: row.id }));
+  return Object.assign(Promise.resolve({ count: changed.length }), {
+    returning: () => Promise.resolve(ids),
   });
-  return { select, update: () => ({ set }) };
-});
+}
+
+const tx = vi.hoisted(() => ({
+  select: selectInboxRows,
+  update: () => ({
+    set: (values: InboxRow) => ({
+      where: (condition: InboxPredicate) => applyInboxUpdate(values, condition),
+    }),
+  }),
+}));
 
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (_authority: unknown, run: (t: typeof tx) => unknown) => run(tx),
