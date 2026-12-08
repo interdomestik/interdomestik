@@ -119,6 +119,7 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['entityDisclosure.json', 'qa-localization-i18n-contract'],
   ['pricing.json', 'acq-1-lead-notice-i18n-contract'],
   ['admin-branches.json', 'locale-catalog-integrity-contract'],
+  ['admin-failed-deliveries.json', 'locale-catalog-integrity-contract'],
   ['agent-members.json', 'acq-3b-sponsor-i18n-contract'],
   ['nav.json', 'acq-3b-sponsor-i18n-contract'],
   ['sponsors.json', 'acq-3b-sponsor-i18n-contract'],
