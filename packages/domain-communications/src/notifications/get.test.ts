@@ -81,9 +81,12 @@ describe('notification reader staff-only audience', () => {
     'hides staff-only notices from the same account once its role is %s',
     async role => {
       const query = await readAs(staff, role);
+      // One placeholder per staff-only type, then the sla_warning type and the staff link prefix.
+      const types = STAFF_ONLY_NOTIFICATION_TYPES.map((_, index) => `$${index + 3}`).join(', ');
+      const sla = STAFF_ONLY_NOTIFICATION_TYPES.length + 3;
       expect(query.sql).toContain(
-        'not ("notifications"."type" in ($3, $4, $5) or ("notifications"."type" = $6 and ' +
-          '"notifications"."action_url" is not null and "notifications"."action_url" like $7))'
+        `not ("notifications"."type" in (${types}) or ("notifications"."type" = $${sla} and ` +
+          `"notifications"."action_url" is not null and "notifications"."action_url" like $${sla + 1}))`
       );
       expect(query.params).toEqual(['tenant_ks', staff.id, ...hiddenParams]);
     }
