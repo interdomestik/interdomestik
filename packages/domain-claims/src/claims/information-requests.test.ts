@@ -1,7 +1,16 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  expectScopedClaimLockDenial,
+  mockInformationRequestQuery,
+} from './information-request.test-support';
 
-const h = vi.hoisted(() => ({ rows: [] as unknown[][], insert: vi.fn(), transaction: vi.fn() }));
+const h = vi.hoisted(() => ({
+  rows: [] as unknown[][],
+  insert: vi.fn(),
+  transaction: vi.fn(),
+  where: vi.fn(),
+}));
 vi.mock('@interdomestik/database', async importOriginal => {
   const actual = await importOriginal<typeof import('@interdomestik/database')>();
   return { ...actual, withTenantContext: h.transaction };
@@ -32,29 +41,27 @@ const existing = {
 beforeEach(() => {
   vi.clearAllMocks();
   h.rows = [[owned], [], [{ id: 'request-1' }]];
-  const chain = () => {
-    const rows = h.rows.shift() ?? [];
-    const query: Record<string, unknown> = {
-      then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
-    };
-    for (const name of [
-      'from',
-      'where',
-      'for',
-      'innerJoin',
-      'leftJoin',
-      'orderBy',
-      'onConflictDoNothing',
-      'returning',
-    ])
-      query[name] = () => query;
-    return query;
-  };
+  const chain = () =>
+    mockInformationRequestQuery(
+      h.rows.shift() ?? [],
+      ['from', 'for', 'innerJoin', 'leftJoin', 'orderBy', 'onConflictDoNothing', 'returning'],
+      h.where
+    );
   h.insert.mockImplementation(() => ({ values: vi.fn(() => chain()) }));
   h.transaction.mockImplementation((_context, run) => run({ select: chain, insert: h.insert }));
 });
 
 describe('information request contract', () => {
+  it('scopes the claim lock to the active authority and denies a missing row', async () => {
+    h.rows = [[]];
+    await expectScopedClaimLockDenial({
+      claimId: input.claimId,
+      run: accessAuthority => createInformationRequest(session, accessAuthority, input),
+      where: h.where,
+      writeEffects: [h.insert],
+    });
+  });
+
   it.each([
     null,
     { user: { ...session.user, role: 'member' } },
