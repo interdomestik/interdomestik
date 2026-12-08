@@ -1,0 +1,37 @@
+{
+  "admin": {
+    "sidebar": {
+      "failedDeliveries": "Fehlgeschlagene Nachrichten"
+    },
+    "failedDeliveries": {
+      "title": "Fehlgeschlagene Nachrichten",
+      "subtitle": "Nachrichten, die ein Mitglied nicht erreicht haben. Senden Sie sie erneut, sobald die Ursache behoben ist.",
+      "empty": "Keine fehlgeschlagenen Nachrichten.",
+      "load_error": "Die fehlgeschlagenen Nachrichten konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "send_again": "Erneut senden",
+      "sending": "Wird gesendet...",
+      "redrive_sent": "Zum erneuten Senden eingereiht.",
+      "redrive_conflict": "Diese Nachricht ist nicht mehr fehlgeschlagen.",
+      "redrive_error": "Erneutes Senden fehlgeschlagen. Bitte erneut versuchen.",
+      "columns": {
+        "claim": "Fall",
+        "channel": "Kanal",
+        "failed_at": "Fehlgeschlagen am",
+        "attempts": "Versuche"
+      },
+      "kinds": {
+        "claim_submitted": "Anspruch eingereicht",
+        "claim_status_changed": "Anspruchsstatus geändert",
+        "claim_recovery_decision": "Entscheidung zur Rückforderung",
+        "claim_message_to_member": "Nachricht an Mitglied",
+        "staff_claim_submitted": "Team: Anspruch eingereicht",
+        "staff_member_message": "Team: Mitgliedernachricht"
+      },
+      "channels": {
+        "email": "E-Mail",
+        "push": "Push-Benachrichtigung"
+      }
+    }
+  }
+}

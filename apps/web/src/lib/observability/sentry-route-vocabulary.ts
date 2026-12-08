@@ -65,6 +65,7 @@ const ROUTE_SEGMENTS = new Set([
   'env',
   'evidence',
   'evidence-upload',
+  'failed-deliveries',
   'forecast-snapshots',
   'forgot-password',
   'get-session',

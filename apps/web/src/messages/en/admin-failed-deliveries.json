@@ -1,0 +1,37 @@
+{
+  "admin": {
+    "sidebar": {
+      "failedDeliveries": "Failed messages"
+    },
+    "failedDeliveries": {
+      "title": "Failed messages",
+      "subtitle": "Messages that did not reach a member. Send them again once the cause is fixed.",
+      "empty": "No failed messages.",
+      "load_error": "The failed messages could not be loaded.",
+      "retry": "Try again",
+      "send_again": "Send again",
+      "sending": "Sending...",
+      "redrive_sent": "Queued to send again.",
+      "redrive_conflict": "This message is no longer failed.",
+      "redrive_error": "Could not send again. Try again.",
+      "columns": {
+        "claim": "Case",
+        "channel": "Channel",
+        "failed_at": "Failed at",
+        "attempts": "Attempts"
+      },
+      "kinds": {
+        "claim_submitted": "Claim submitted",
+        "claim_status_changed": "Claim status changed",
+        "claim_recovery_decision": "Recovery decision",
+        "claim_message_to_member": "Message to member",
+        "staff_claim_submitted": "Staff: claim submitted",
+        "staff_member_message": "Staff: member message"
+      },
+      "channels": {
+        "email": "Email",
+        "push": "Push"
+      }
+    }
+  }
+}

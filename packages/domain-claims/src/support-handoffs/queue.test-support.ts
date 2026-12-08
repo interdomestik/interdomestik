@@ -172,7 +172,12 @@ vi.mock('@interdomestik/database/tenant-security', () => ({
   withTenant: mocks.withTenant,
 }));
 vi.mock('drizzle-orm', () => ({
-  aliasedTable: vi.fn((table, alias) => ({ ...table, alias })),
+  aliasedTable: vi.fn((table, alias) => ({
+    ...table,
+    alias,
+    id: `${alias}.id`,
+    tenantId: `${alias}.tenant_id`,
+  })),
   gt: mocks.gt,
   isNotNull: mocks.isNotNull,
   isNull: mocks.isNull,
