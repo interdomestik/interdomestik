@@ -4,7 +4,6 @@ import { BranchManagerStatusHistory } from '@/features/claims/communication/bran
 import {
   getInformationRequests,
   getStaffClaimDetail,
-  INFORMATION_REQUEST_STATUSES,
   readNoFeeEvidenceForAssignedStaff,
 } from '@interdomestik/domain-claims';
 import { ClaimInformationRequestForm } from '@/features/staff/claims/components/ClaimInformationRequestForm';
@@ -17,14 +16,15 @@ import {
   SECTION_REQUESTS,
   buildStaffClaimContextGroups,
   buildStaffClaimSections,
+  canRequestInformation,
   findAssigneeLabel,
   hasSuccessfulMessageRead,
   isVerificationGuidancePhase,
   readInitialMessages,
+  toClaimStatus,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
 import { StaffStatusHistory } from '@/features/staff/claims/components/StaffStatusHistory';
 import { deriveClaimSlaPhase } from '@/features/claims/policy';
-import { CLAIM_STATUSES, type ClaimStatus } from '@interdomestik/database/constants';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
@@ -45,10 +45,6 @@ import {
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
   searchParams?: Promise<StaffClaimRegisterSearchParams>;
-}
-
-function toClaimStatus(value: unknown): ClaimStatus {
-  return CLAIM_STATUSES.includes(value as ClaimStatus) ? (value as ClaimStatus) : 'draft';
 }
 
 type PageSession = NonNullable<Parameters<typeof getMessagesForClaimCore>[0]['session']>;
@@ -237,7 +233,7 @@ export default async function StaffClaimDetailsPage({
             <h2 className={SECTION_HEADING} id={`${SECTION_REQUESTS}-title`}>
               {tClaims('details.workspace.requests')}
             </h2>
-            {isAssignedStaff && INFORMATION_REQUEST_STATUSES.includes(claimStatus) && (
+            {canRequestInformation(isAssignedStaff, claimStatus) && (
               <ClaimInformationRequestForm claimId={id} />
             )}
             <ClaimInformationRequests

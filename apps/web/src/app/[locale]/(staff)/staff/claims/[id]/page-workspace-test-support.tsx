@@ -159,11 +159,7 @@ vi.mock('@/components/shell/session', () => ({
   requireSessionOrRedirect: (session: unknown) => session,
 }));
 
-vi.mock('@interdomestik/domain-claims', async importOriginal => ({
-  // The page gates its request form on the domain's own admitted status list.
-  INFORMATION_REQUEST_STATUSES: (
-    await importOriginal<typeof import('@interdomestik/domain-claims')>()
-  ).INFORMATION_REQUEST_STATUSES,
+vi.mock('@interdomestik/domain-claims', () => ({
   getInformationRequests: hoisted.getInformationRequestsMock,
   getStaffClaimDetail: hoisted.getStaffClaimDetailMock,
   readNoFeeEvidenceForAssignedStaff: hoisted.readNoFeeEvidenceMock,

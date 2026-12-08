@@ -59,7 +59,8 @@ writes the claim's current assignee an in-app notice (`information_request_answe
 `createInformationRequest` accepts a request while the claim is in an active status
 (`INFORMATION_REQUEST_STATUSES`: submitted, submitted_to_airline, verification, evaluation,
 negotiation, court) and refuses draft, resolved and rejected claims. The staff claim page shows the
-request form to the assignee for the same list. A new request first locks the claim member as a
+request form to the assignee for the same list, read from the dependency-light
+`./claims/information-request-statuses` export. A new request first locks the claim member as a
 recipient in the claim tenant (refused with `invalid_state` otherwise), then writes that member an
 in-app `document_requested` notice in the request's transaction; a replay writes none. `changeClaimAssignment` writes a new assignee other than the actor an in-app
 `claim_assigned` notice in the assignment transaction. These notices are in-app only: the e-mail
