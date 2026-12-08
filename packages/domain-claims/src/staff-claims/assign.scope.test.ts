@@ -1,4 +1,3 @@
-import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeClaimAssignment } from './assign';
 import { authority, currentClaim, useTransaction } from './assign.test-support';
