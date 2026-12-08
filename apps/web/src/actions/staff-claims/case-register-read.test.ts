@@ -1,3 +1,4 @@
+import { authorizedSession, STAFF_A } from '@/test/safe-action-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -121,5 +122,52 @@ describe('case register reads', () => {
       documentIds: ['older', 'recent'],
     });
     expect(names).toEqual({ ok: true, documents });
+  });
+
+  it.each([
+    {
+      rejection: 'domain refusal',
+      read: () => Promise.resolve({ ok: false, code: 'forbidden' }),
+      code: 'forbidden',
+      reports: [],
+    },
+    {
+      rejection: 'database failure',
+      read: () =>
+        Promise.reject(
+          new Error('citation query failed', {
+            cause: { code: '57014', parameters: ['Synthetic citation reference'] },
+          })
+        ),
+      code: 'INTERNAL_SERVER_ERROR',
+      reports: [[new Error('Unexpected case register read failure (SQLSTATE 57014)')]],
+    },
+  ])('keeps citation names unavailable after a $rejection', async ({ read, code, reports }) => {
+    const { session, authority } = authorizedSession({ ...STAFF_A, branchId: 'branch-a' });
+    const authorities = { ok: true, authorities: [{ evidenceDocumentId: 'cited-doc' }] };
+    const correspondence = { ok: false, code: 'forbidden' };
+    mocks.fields.mockResolvedValue({ ok: true, fields: {} });
+    mocks.authorities.mockResolvedValue(authorities);
+    mocks.correspondence.mockResolvedValue(correspondence);
+
+    mocks.citationNames.mockImplementationOnce(read);
+
+    const [, authorityResult, correspondenceResult, names] = await readStaffCaseRegister(
+      session,
+      authority,
+      'c1'
+    );
+
+    expect(authorityResult).toEqual(authorities);
+    expect(correspondenceResult).toEqual(correspondence);
+    expect(names).toEqual({ ok: false, code });
+    expect(mocks.citationNames).toHaveBeenCalledExactlyOnceWith(session, authority, {
+      claimId: 'c1',
+      documentIds: ['cited-doc'],
+    });
+    expect(mocks.citationNames.mock.calls[0]?.[0]).toBe(session);
+    expect(mocks.citationNames.mock.calls[0]?.[1]).toBe(authority);
+    expect(mocks.capture.mock.calls).toEqual(reports);
+    expect(mocks.capture.mock.calls[0]?.[0]?.cause).toBeUndefined();
   });
 });

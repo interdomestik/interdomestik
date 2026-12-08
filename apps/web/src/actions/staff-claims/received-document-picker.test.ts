@@ -102,6 +102,18 @@ describe('received document options action', () => {
     expectRefusal(staff);
   });
 
+  it.each([
+    { label: 'empty', after: '' },
+    { label: 'too long', after: 'd'.repeat(129) },
+  ])('does not dispatch a $label cursor from an admitted staff session', async ({ after }) => {
+    await expect(readReceivedDocumentOptions({ ...input, after })).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
+    });
+    expect(mocks.listDocuments).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
   it('returns the permitted page for the bound staff authority', async () => {
     const page = {
       documents: [{ id: 'document-fixture', name: 'receipt.pdf' }],
