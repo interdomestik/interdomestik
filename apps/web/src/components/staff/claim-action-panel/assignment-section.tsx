@@ -13,6 +13,8 @@ type AssignmentSectionProps = {
   setSelectedAssigneeId: (value: string) => void;
   hasAssignmentChanged: boolean;
   hasAssignableOptions: boolean;
+  /** Staff may change the assignment only of an unassigned case or their own (order #112.5b). */
+  canChangeAssignment: boolean;
   onAssign: () => void;
 };
 
@@ -23,6 +25,7 @@ export function AssignmentSection({
   setSelectedAssigneeId,
   hasAssignmentChanged,
   hasAssignableOptions,
+  canChangeAssignment,
   onAssign,
 }: AssignmentSectionProps) {
   const { isPending, t } = useClaimActionPanel();
@@ -44,7 +47,7 @@ export function AssignmentSection({
             id="staff-assignment-select"
             className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
             data-testid="staff-assignment-select"
-            disabled={isPending || !hasAssignableOptions}
+            disabled={isPending || !hasAssignableOptions || !canChangeAssignment}
             onChange={event => setSelectedAssigneeId(event.target.value)}
             value={selectedAssigneeId}
           >
@@ -60,7 +63,7 @@ export function AssignmentSection({
         <Button
           size="sm"
           onClick={onAssign}
-          disabled={isPending || !hasAssignmentChanged}
+          disabled={isPending || !hasAssignmentChanged || !canChangeAssignment}
           data-testid="staff-assign-claim-button"
         >
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

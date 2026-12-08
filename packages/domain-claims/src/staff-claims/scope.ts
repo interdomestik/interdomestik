@@ -55,7 +55,8 @@ export function buildScopedStaffClaimWhere(args: StaffClaimScopeArgs) {
 
 /**
  * Which assignment a staff case-changing command admits: only the actor's own case, or for a
- * status change also an unassigned case, which that same transaction then assigns to the actor.
+ * status change or an assignment also an unassigned case, which that same transaction then
+ * assigns to the actor (status change) or to the chosen staff member (assignment).
  */
 export type StaffCaseChangeAssignment = 'assignee' | 'assignee_or_unassigned';
 

@@ -304,7 +304,7 @@
       "staff_actions": {
         "title": "Aktionen für Mitarbeitende",
         "staff_only": "Nur Mitarbeitende",
-        "assignee_only": "Nur die diesem Fall zugewiesene Mitarbeiterin oder der zugewiesene Mitarbeiter kann ihn ändern. Weisen Sie sich den Fall zu, um eine Entscheidung zur Durchsetzung, eine Eskalationsvereinbarung oder den Einzug des Erfolgshonorars zu erfassen.",
+        "assignee_only": "Nur die diesem Fall zugewiesene Mitarbeiterin oder der zugewiesene Mitarbeiter kann ihn ändern. Einen nicht zugewiesenen Fall können Sie übernehmen, indem Sie ihn sich zuweisen; den Fall einer Kollegin oder eines Kollegen weist nur die zugewiesene Person oder die Büroleitung neu zu.",
         "common": {
           "pending": "Ausstehend",
           "ready": "Bereit",
