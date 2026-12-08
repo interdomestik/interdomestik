@@ -96,7 +96,9 @@ describe('StaffClaimDetailsPage', () => {
       expect(screen.getByText('Plan allowance')).toBeInTheDocument();
       expect(screen.getByText('0')).toBeInTheDocument();
       expect(screen.getAllByText('2')).toHaveLength(2);
-      if (failed) expect(screen.getByRole('status')).toHaveTextContent('loadError');
+      // The assignee also sees the request form, whose own live region is empty.
+      if (failed)
+        expect(screen.getAllByRole('status').map(node => node.textContent)).toContain('loadError');
     }
   );
 
