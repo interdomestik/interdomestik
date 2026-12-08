@@ -52,6 +52,54 @@
   background: hsl(var(--surface));
 }
 
+.workspace :global(:is(#staff-claim-case-basis, #staff-claim-procedure)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: 0.75rem;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+}
+
+.workspace :global(:is(#staff-claim-case-basis, #staff-claim-procedure)) > h2 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.workspace :global(#staff-claim-procedure) {
+  border-block-start: 0.25rem solid hsl(var(--primary));
+}
+
+.workspace :global(#staff-claim-procedure) > dl {
+  padding-inline-start: 0.7rem;
+  border-inline-start: 0.2rem solid hsl(var(--primary));
+}
+
+.workspace :global(#staff-claim-procedure) > dl dt {
+  font-weight: 650;
+}
+
+.workspace :global(#staff-claim-procedure) > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.workspace :global(#staff-claim-case-basis) > a,
+.workspace :global(#staff-claim-procedure) > ul a {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .context dl {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -89,6 +137,10 @@
 }
 
 @media (max-width: 639px) {
+  .workspace :global(:is(#staff-claim-case-basis, #staff-claim-procedure)) {
+    padding-inline: min(0.875rem, 4vw);
+  }
+
   .workspace :global([data-testid='staff-case-register']) fieldset {
     grid-template-columns: minmax(0, 1fr);
   }

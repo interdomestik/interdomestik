@@ -8,6 +8,8 @@ const SQ_SECTION_LABELS = [
   'Veprimet e trajtimit',
   'Kërkesat për informacion',
   'Mesazhet',
+  'Baza e kërkesës',
+  'Procedura e kërkesës',
   'Konteksti i rastit',
   'Historiku i statusit',
 ];
@@ -33,9 +35,15 @@ describe('StaffClaimDetailsPage', () => {
   it('localizes section labels on non-English staff claim detail routes', async () => {
     await renderPage('sq');
 
-    expect(screen.getAllByText('Negociim')).toHaveLength(2);
+    const header = within(screen.getByTestId('staff-claim-workspace-header'));
+    const context = within(screen.getByTestId('staff-claim-context'));
+    const procedure = within(screen.getByRole('region', { name: 'Procedura e kërkesës' }));
+    for (const region of [header, context, procedure]) {
+      expect(region.getAllByText('Negociim')).toHaveLength(1);
+    }
     expect(screen.getByText('Rasti')).toBeInTheDocument();
-    expect(screen.getByText('Statusi')).toBeInTheDocument();
+    expect(context.getByText('Statusi')).toBeInTheDocument();
+    expect(procedure.getByText('Statusi')).toBeInTheDocument();
     expect(screen.getByText('Përditësuar')).toBeInTheDocument();
     expect(screen.getByText('Dorëzuar')).toBeInTheDocument();
     expect(screen.getByText('Anëtari')).toBeInTheDocument();

@@ -135,11 +135,14 @@ export default async function StaffClaimDetailsPage({
     ? tClaims('details.verification_guidance')
     : tClaims(`details.sla_phase.${slaPhase}`);
 
+  const statusLabel = tStatus(claimStatus);
   const sections = buildStaffClaimSections(isStaff, {
     context: tClaims('details.workspace.context'),
     handling: tClaims('details.workspace.handling'),
     history: tClaims('details.workspace.history'),
     messages: tClaims('details.messages'),
+    basis: tClaims('details.workspace.basis'),
+    procedure: tClaims('details.workspace.procedure'),
     requests: tClaims('details.workspace.requests'),
     documents: isAssignedStaff ? tEvidence('detail.evidence') : undefined,
   });
@@ -168,12 +171,12 @@ export default async function StaffClaimDetailsPage({
     membershipNumber: detail.member.membershipNumber,
     slaPhase,
     slaPhaseLabel,
-    statusValue: tStatus(claimStatus),
+    statusValue: statusLabel,
     submittedAt: detail.claim.submittedAt,
     updatedAt: detail.claim.updatedAt,
   });
 
-  const register = await readRegister();
+  const register = await readRegister(tClaims, sections, statusLabel);
   return (
     <div
       className={`${styles.workspace} min-w-0 space-y-6 [&_section]:scroll-mt-80 md:[&_section]:scroll-mt-20`}
@@ -186,7 +189,7 @@ export default async function StaffClaimDetailsPage({
         navLabel={tClaims('details.workspace.nav_label')}
         referenceLabel={tClaims('details.workspace.reference_label')}
         sections={sections}
-        statusLabel={tStatus(claimStatus)}
+        statusLabel={statusLabel}
       />
 
       {session.user.role === 'branch_manager' ? (
