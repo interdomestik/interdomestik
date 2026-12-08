@@ -1,4 +1,5 @@
 import type { TenantTransaction } from '@interdomestik/database';
+import type { StaffOnlyNotificationType } from '../notifications/audience';
 import { enqueueClaimInboxNotification } from './in-app';
 
 /**
@@ -21,7 +22,7 @@ export async function enqueueClaimAssignedNotification(
     id: `ntf_claim_assigned:${tenantId}:${args.assignmentAuditId}`,
     tenantId,
     userId: staffId,
-    type: 'claim_assigned',
+    type: 'claim_assigned' satisfies StaffOnlyNotificationType,
     title: 'Claim assigned',
     content: `Update on: ${args.claimTitle}`,
     actionUrl: `/staff/claims/${claimId}`,

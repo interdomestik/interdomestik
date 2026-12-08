@@ -225,6 +225,23 @@ describe('inbox after a staff account is demoted', () => {
     ]);
   });
 
+  it('hides an answered information request notice once the assignee is demoted', async () => {
+    store.rows.push(
+      inboxRow('answered', 'staff-1', 'information_request_answered', '/staff/claims/c6', 9)
+    );
+    expect(ids(await getNotificationsCore(login('staff-1')))).toContain('answered');
+
+    users.set('staff-1', { role: 'member', tenantId: TENANT });
+
+    expect(ids(await getNotificationsCore(login('staff-1')))).not.toContain('answered');
+    expect(await markAsReadCore({ ...login('staff-1'), notificationId: 'answered' })).toEqual({
+      success: false,
+      error: 'Notification not found',
+    });
+    expect(await markAllAsReadCore(login('staff-1'))).toEqual({ success: true });
+    expect(row('answered').isRead).toBe(false);
+  });
+
   it('keeps seasonal reminders visible and markable for a member', async () => {
     users.set('staff-1', { role: 'member', tenantId: TENANT });
     const rows = await getNotificationsCore(login('staff-1'));

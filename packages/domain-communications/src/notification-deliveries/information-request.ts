@@ -1,5 +1,6 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { auditLog } from '@interdomestik/database/schema';
+import type { StaffOnlyNotificationType } from '../notifications/audience';
 import { ROLES } from '@interdomestik/shared-auth';
 import { randomUUID } from 'node:crypto';
 import { lockClaimNotificationRecipient } from './claim-owner';
@@ -66,7 +67,7 @@ export async function enqueueInformationRequestAnsweredNotification(
     id: `ntf_information_request_answered:${tenantId}:${requestId}:${documentId}:${recipient.id}`,
     tenantId,
     userId: recipient.id,
-    type: 'information_request_answered',
+    type: 'information_request_answered' satisfies StaffOnlyNotificationType,
     title: 'Information received',
     content: `Update on: ${claimTitle}`,
     actionUrl: `/staff/claims/${claimId}`,
