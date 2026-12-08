@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeClaimAssignment } from './assign';
 import { authority, currentClaim, useTransaction } from './assign.test-support';
 
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: vi.fn(),
+}));
+
 beforeEach(() => vi.resetAllMocks());
 
 describe('staff assignment scope (order #112.5b)', () => {

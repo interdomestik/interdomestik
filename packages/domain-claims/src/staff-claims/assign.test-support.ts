@@ -5,10 +5,6 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, vi } from 'vitest';
 
-vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: vi.fn(),
-}));
-
 export const runTransaction = vi.mocked(withTenantAuthority);
 export const pg = new PgDialect();
 export const currentClaim = {
