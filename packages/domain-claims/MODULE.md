@@ -191,3 +191,57 @@ Tests cover both revocation
 orders, expiry while waiting, rollback and interruption. The package has no public export or
 application caller for this contract. D2 must define the live principal and assignment producers,
 cover every invalidator and prove the live route, grants and WP-12 integration before activation.
+
+## Dormant staff pre-intake policy
+
+`src/staff-claims/pre-intake-policy.ts` and `pre-intake-proof.ts` hold pure decision functions for
+a staff member who records a phone or office contact as an internal draft and later converts it.
+They read nothing and write nothing. A caller loads the draft, follow-up owner, member
+verification and eligibility values and passes them in as data. Neither file is exported from the
+package root.
+
+**Creation.** `decideDraftCreation(authority, input, { actorActive, owner })` returns
+`create_internal_draft` with a plan, or a refusal. The input is a strict object: `source`
+(`phone` or `office`), trimmed `received` and `missing` text of at most 1000 characters (at least
+one non-empty) and `followUpOwnerId`. Any other field, including a tenant, actor, storage path,
+submitted flag or verification flag, gives `invalid`. The plan takes the tenant, branch and
+creator from the admitted actor, never from the input.
+
+**Conversion.** `decideDraftConversion(authority, input, context)` takes a strict
+`{ draftId, expectedRevision, requestId }`; a member number or any other field gives `invalid`.
+The context carries the loaded draft, follow-up owner, verification, eligibility, clock value and
+an optional receipt. Only the draft's creator, or its designated follow-up staff member, can act
+on it. Results: `convert` with a plan that names the draft, actor, member, verification and case
+fields digest; `replay` with the existing claim ID; `conflict`; `verification_required`;
+`invalid`; `not_found`. A draft that is already converted returns `replay` only for the receipt's
+own actor and an identical request, and `conflict` for a different request. Otherwise the draft
+must be `internal` and its revision must equal `expectedRevision`, or the result is `conflict`.
+
+**Trusted inputs.** The member verification and the eligibility result are separate values that
+the caller must produce from trusted lookups; the policy checks their binding but does not obtain
+them. A conversion needs a verification that is `verified`, has a non-blank ID and member, and
+matches the actor's tenant and branch, the member's tenant, the actor, the draft ID and the draft
+revision. It must be current (`issuedAtMs <= now < expiresAtMs`, safe integers) and carry a
+64-character lowercase hexadecimal case-fields digest. The eligibility must be `eligible` with
+`legalAcceptanceVerified`, and name the same verification ID and digest. Anything else gives
+`verification_required`. The follow-up owner counts only if active, with role `staff`, the
+expected ID and the same tenant and branch.
+
+**Tenant and branch.** Both functions first admit the actor through `readActiveBranchStaff`: the
+caller's `actorActive` flag must be `true`, the authority must be a `session` authority whose
+home and access tenants match, with role `staff`, a user ID and a non-blank branch. A failed
+admission, a missing draft, a draft of another tenant or branch, a caller who is neither creator
+nor follow-up owner, and an unfit follow-up owner at creation all return the same
+`{ ok: false, code: 'not_found' }`. An unadmitted caller therefore learns nothing about drafts.
+
+**Tests.** `pre-intake-policy.test.ts` covers refusal for a non-staff, non-session or inactive
+actor; both sources; client-supplied fields; the received-or-missing rule; an inactive or foreign
+follow-up owner; a conversion plan; the follow-up staff member's own verification; concealment
+for other actors, branches and tenants and for a missing draft; each verification and
+eligibility binding failure; and replay and conflict on an exact and a different retry.
+
+**Activation limits.** The module is dormant. No route, server action, command, schema, table or
+transaction uses it, and no draft, verification or receipt is stored. The writer, the loaders,
+the verification and eligibility producers, the receipt store, claim creation on
+`convert` and audit are all unbuilt. Activation is a separate reviewed PR (#112 item 2) that must
+update this contract with its caller, storage and tests.
