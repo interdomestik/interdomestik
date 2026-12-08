@@ -20,7 +20,8 @@ export function RedriveDeliveryButton({ id }: Readonly<{ id: string }>) {
       // A transport failure (rejected action) reads as the same recoverable error as a refusal.
       const result = await redriveNotificationDelivery({ id }).catch(() => null);
       const conflict = !result?.success && /conflict/i.test(result?.code ?? '');
-      report(result?.success ? 'sent' : conflict ? 'conflict' : 'error');
+      const failureOutcome = conflict ? 'conflict' : 'error';
+      report(result?.success ? 'sent' : failureOutcome);
       if (result?.success || conflict) router.refresh();
     });
   };

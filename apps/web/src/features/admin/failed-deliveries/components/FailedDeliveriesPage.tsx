@@ -28,57 +28,64 @@ export async function FailedDeliveriesPage({
   const result = await listFailedNotificationDeliveries({ limit: PAGE_SIZE });
   const items = result.success ? (result.data?.items ?? []) : [];
 
+  let content: React.JSX.Element;
+  if (!result.success) {
+    content = (
+      // A failed load must never read as "nothing failed": say so and offer a retry.
+      <div
+        role="alert"
+        data-testid="failed-deliveries-error"
+        className={`${styles.state} space-y-2 text-sm`}
+      >
+        <p>{t('load_error')}</p>
+        <Link
+          href="/admin/failed-deliveries"
+          data-testid="failed-deliveries-retry"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          {t('retry')}
+        </Link>
+      </div>
+    );
+  } else if (items.length === 0) {
+    content = (
+      <p data-testid="failed-deliveries-empty" className={`${styles.state} text-sm`}>
+        {t('empty')}
+      </p>
+    );
+  } else {
+    content = (
+      <ul className={styles.list} data-testid="failed-deliveries-list">
+        {items.map(item => (
+          <li key={item.id} className={styles.row} data-testid="failed-delivery-row">
+            <div>
+              <span className={styles.cellLabel}>{t('columns.claim')}</span>
+              <span className="font-medium">{item.claimId}</span>
+              <div className="text-xs text-muted-foreground">{t(`kinds.${item.kind}`)}</div>
+            </div>
+            <div>
+              <span className={styles.cellLabel}>{t('columns.channel')}</span>
+              {t(`channels.${item.channel}`)}
+            </div>
+            <div>
+              <span className={styles.cellLabel}>{t('columns.failed_at')}</span>
+              {formatPilotDateTime(item.terminalAt ?? item.createdAt, locale, '-')}
+            </div>
+            <div className={styles.attempts}>
+              <span className={styles.cellLabel}>{t('columns.attempts')}</span>
+              {item.attempts}
+            </div>
+            <RedriveDeliveryButton id={item.id} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <div className="space-y-6" data-testid="failed-deliveries-page">
       <AdminPageHeader title={t('title')} subtitle={t('subtitle')} className={styles.heading} />
-      <RedriveResults>
-        {!result.success ? (
-          // A failed load must never read as "nothing failed": say so and offer a retry.
-          <div
-            role="alert"
-            data-testid="failed-deliveries-error"
-            className={`${styles.state} space-y-2 text-sm`}
-          >
-            <p>{t('load_error')}</p>
-            <Link
-              href="/admin/failed-deliveries"
-              data-testid="failed-deliveries-retry"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              {t('retry')}
-            </Link>
-          </div>
-        ) : items.length === 0 ? (
-          <p data-testid="failed-deliveries-empty" className={`${styles.state} text-sm`}>
-            {t('empty')}
-          </p>
-        ) : (
-          <ul className={styles.list} data-testid="failed-deliveries-list">
-            {items.map(item => (
-              <li key={item.id} className={styles.row} data-testid="failed-delivery-row">
-                <div>
-                  <span className={styles.cellLabel}>{t('columns.claim')}</span>
-                  <span className="font-medium">{item.claimId}</span>
-                  <div className="text-xs text-muted-foreground">{t(`kinds.${item.kind}`)}</div>
-                </div>
-                <div>
-                  <span className={styles.cellLabel}>{t('columns.channel')}</span>
-                  {t(`channels.${item.channel}`)}
-                </div>
-                <div>
-                  <span className={styles.cellLabel}>{t('columns.failed_at')}</span>
-                  {formatPilotDateTime(item.terminalAt ?? item.createdAt, locale, '-')}
-                </div>
-                <div className={styles.attempts}>
-                  <span className={styles.cellLabel}>{t('columns.attempts')}</span>
-                  {item.attempts}
-                </div>
-                <RedriveDeliveryButton id={item.id} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </RedriveResults>
+      <RedriveResults>{content}</RedriveResults>
     </div>
   );
 }
