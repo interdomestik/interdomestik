@@ -72,6 +72,15 @@ export function useTransaction(
     }),
   });
 
+  const readBackWhere = (where: Where) => ({
+    limit: () => {
+      claimWheres.push(pg.sqlToQuery(where));
+      effects.push('read');
+      const row = options.readBack === undefined ? null : options.readBack;
+      return Promise.resolve(row ? [{ ...row, reason: 'hidden', id: 'x' }] : []);
+    },
+  });
+
   const tx = {
     select: vi.fn((columns: Record<string, unknown>) => {
       selectedColumns = Object.keys(columns);
@@ -81,14 +90,7 @@ export function useTransaction(
           innerJoin: (joined: unknown) => {
             expect(joined).toBe(claims);
             return {
-              where: (where: Where) => ({
-                limit: () => {
-                  claimWheres.push(pg.sqlToQuery(where));
-                  effects.push('read');
-                  const row = options.readBack === undefined ? null : options.readBack;
-                  return Promise.resolve(row ? [{ ...row, reason: 'hidden', id: 'x' }] : []);
-                },
-              }),
+              where: readBackWhere,
             };
           },
         }),

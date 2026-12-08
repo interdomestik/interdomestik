@@ -16,12 +16,12 @@ import {
 
 type NoFeeEvidenceReasonOption = ReturnType<typeof getNoFeeEvidenceReasonOptions>[number];
 
-type NoFeeEvidenceSectionProps = {
+type NoFeeEvidenceSectionProps = Readonly<{
   /** Only the claim's assigned staff member records; the server enforces the same rule. */
   canRecord: boolean;
   /** Reason code and date already recorded, read for the assigned staff member only. */
   recordedEvidence: NoFeeEvidenceReadBack | null;
-};
+}>;
 
 /** Records why a case closes as resolved without a success fee; shown beside the fee section. */
 export function NoFeeEvidenceSection({ canRecord, recordedEvidence }: NoFeeEvidenceSectionProps) {

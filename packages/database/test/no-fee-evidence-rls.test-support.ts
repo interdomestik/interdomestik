@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { auditLog, claimRecoveryNoFeeEvidence } from '../src/schema';
 import { grantTablePrivileges } from './activity-access-rls.support';
@@ -41,13 +41,14 @@ export async function withNoFeeGrants(fixture: StatusFixture, run: () => Promise
 }
 
 export async function evidenceRows(fixture: StatusFixture, claimId: string) {
-  return fixture.adminDb
+  const rows = await fixture.adminDb
     .select({
       reasonCode: claimRecoveryNoFeeEvidence.reasonCode,
       documentedById: claimRecoveryNoFeeEvidence.documentedById,
     })
     .from(claimRecoveryNoFeeEvidence)
     .where(eq(claimRecoveryNoFeeEvidence.claimId, claimId));
+  return rows;
 }
 
 export async function noFeeAudits(fixture: StatusFixture, claimId: string) {

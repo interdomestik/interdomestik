@@ -17,6 +17,7 @@ import {
   buildStaffClaimContextGroups,
   buildStaffClaimSections,
   findAssigneeLabel,
+  hasSuccessfulMessageRead,
   isVerificationGuidancePhase,
   readInitialMessages,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
@@ -118,9 +119,7 @@ export default async function StaffClaimDetailsPage({
     ? await readNoFeeEvidenceForAssignedStaff(authority, id)
     : null;
   // Failed staff reads remain recoverable failures; do not flatten them into empty conversations.
-  const serverReadSucceeded =
-    initialMessagesResult.success === true &&
-    Array.isArray((initialMessagesResult as { messages?: unknown }).messages);
+  const serverReadSucceeded = hasSuccessfulMessageRead(initialMessagesResult);
   const initialReadFailed = isStaff && !serverReadSucceeded;
   const { readRegister, renderEvidence } = await prepareStaffClaimRegister({
     session,
