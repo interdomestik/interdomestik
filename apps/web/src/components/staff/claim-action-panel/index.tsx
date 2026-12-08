@@ -37,6 +37,8 @@ export function ClaimActionPanel(props: ClaimActionPanelProps) {
   // also take over an unassigned case. Summaries stay visible; only the controls are disabled.
   const isAssignee = props.assigneeId === props.staffId;
   const canChangeStatus = isAssignee || props.assigneeId === null;
+  // Same rule for the assignment: a colleague's assigned case is reassigned only by the office lead.
+  const canChangeAssignment = canChangeStatus;
 
   return (
     <ClaimActionPanelProvider value={model.contextValue}>
@@ -55,6 +57,7 @@ export function ClaimActionPanel(props: ClaimActionPanelProps) {
           setSelectedAssigneeId={model.setSelectedAssigneeId}
           hasAssignmentChanged={model.hasAssignmentChanged}
           hasAssignableOptions={props.assignmentOptions.length > 0}
+          canChangeAssignment={canChangeAssignment}
           onAssign={model.handleAssign}
         />
 

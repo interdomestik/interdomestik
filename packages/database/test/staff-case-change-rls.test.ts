@@ -10,6 +10,7 @@ import {
   caseWrites,
   loadCaseCommands,
   newBranchClaim,
+  runAssignment,
   runCaseCommand,
   scopeRefusal,
   seedAcceptedAgreement,
@@ -122,6 +123,103 @@ test('staff case-changing commands are scoped to the assignee', async suite => {
           const writes = await caseWrites(fixture, claimId);
           assert.equal(writes.claim?.staffId, fixture.peerStaffId);
           assert.deepEqual(writes.history, [{ toStatus: 'verification' }]);
+        }
+      );
+
+      // Order #112.5b: the assignment itself is scoped the same way (assignee, unassigned, office lead).
+      await suite.test(
+        'assignment: the assignee hands over or unassigns, and takeover of an unassigned case works',
+        async () => {
+          const owned = await newBranchClaim(fixture, office, 'submitted', fixture.staffId);
+          const handover = await runAssignment(commands, assignee, owned, fixture.peerStaffId);
+          assert.deepEqual(handover, { ok: true, refusal: null });
+          const handed = await caseWrites(fixture, owned);
+          assert.equal(handed.claim?.staffId, fixture.peerStaffId);
+          assert.ok(handed.audits.includes('claim.assigned'));
+
+          const mine = await newBranchClaim(fixture, office, 'submitted', fixture.staffId);
+          assert.deepEqual(await runAssignment(commands, assignee, mine, null), {
+            ok: true,
+            refusal: null,
+          });
+          const cleared = await caseWrites(fixture, mine);
+          assert.equal(cleared.claim?.staffId, null);
+          assert.ok(cleared.audits.includes('claim.unassigned'));
+
+          const free = await newBranchClaim(fixture, office, 'submitted', null);
+          assert.deepEqual(await runAssignment(commands, peer, free, fixture.peerStaffId), {
+            ok: true,
+            refusal: null,
+          });
+          assert.equal((await caseWrites(fixture, free)).claim?.staffId, fixture.peerStaffId);
+        }
+      );
+
+      await suite.test(
+        'assignment: a colleague, another branch and another tenant are refused without a write',
+        async () => {
+          const claimId = await newBranchClaim(fixture, office, 'submitted', fixture.staffId);
+          const before = await caseWrites(fixture, claimId);
+          const refused = [
+            ['same-branch colleague takes over', peer, fixture.peerStaffId],
+            ['same-branch colleague hands to another', peer, fixture.staffId],
+            ['same-branch colleague unassigns', peer, null],
+            [
+              'other branch',
+              staffActor(commands, fixture.staffId, KS_TENANT_ID, office.otherBranchId),
+              null,
+            ],
+            ['other tenant', staffActor(commands, fixture.staffId, MK_TENANT_ID, null), null],
+          ] as const;
+          for (const [label, actor, target] of refused) {
+            const result = await runAssignment(commands, actor, claimId, target);
+            assert.deepEqual(result, { ok: false, refusal: 'not_found' }, label);
+          }
+          assert.deepEqual(await caseWrites(fixture, claimId), before);
+        }
+      );
+
+      await suite.test(
+        'assignment: the office lead (tenant admin) reassigns a colleague case unchanged',
+        async () => {
+          const claimId = await newBranchClaim(fixture, office, 'submitted', fixture.peerStaffId);
+          const admin = commands.mintTestTenantAuthority(KS_TENANT_ID, {
+            userId: fixture.adminId,
+            role: 'tenant_admin',
+          });
+          const result = await runAssignment(
+            commands,
+            { authority: admin },
+            claimId,
+            fixture.staffId
+          );
+          assert.deepEqual(result, { ok: true, refusal: null });
+          const writes = await caseWrites(fixture, claimId);
+          assert.equal(writes.claim?.staffId, fixture.staffId);
+          assert.ok(writes.audits.includes('assign_owner'));
+        }
+      );
+
+      await suite.test(
+        'assignment: a reassignment committed while the handover waits is seen and refused',
+        async subtest => {
+          const claimId = await newBranchClaim(fixture, office, 'submitted', fixture.staffId);
+          const before = await caseWrites(fixture, claimId);
+          let reassigned: unknown;
+          const result = await whileClaimWriterHoldsLock(
+            fixture,
+            subtest.signal,
+            async tx => {
+              [reassigned] = await tx
+                .update(claims)
+                .set({ staffId: fixture.peerStaffId })
+                .where(eq(claims.id, claimId))
+                .returning();
+            },
+            () => runAssignment(commands, assignee, claimId, null)
+          );
+          assert.deepEqual(result, { ok: false, refusal: 'not_found' });
+          assert.deepEqual(await caseWrites(fixture, claimId), { ...before, claim: reassigned });
         }
       );
 

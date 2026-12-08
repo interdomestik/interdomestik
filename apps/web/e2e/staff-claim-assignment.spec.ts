@@ -11,15 +11,25 @@ test.describe('Staff Claim Assignment MVP', () => {
     });
 
     await expect(page.getByTestId('staff-claims-row').first()).toBeVisible();
-    const detailHref = await page.getByTestId('staff-claims-view').first().getAttribute('href');
-    if (!detailHref) {
-      throw new Error('Expected the staff queue row to expose a detail link.');
+    // Order #112.5b: staff change an assignment only on an unassigned case or their own, so open
+    // the first queue case whose assignment control is enabled.
+    const detailHrefs = await page
+      .getByTestId('staff-claims-view')
+      .evaluateAll(links => links.map(link => link.getAttribute('href')));
+    let found = false;
+    for (const detailHref of detailHrefs) {
+      if (!detailHref) continue;
+      await page.goto(detailHref);
+      await expect(page).toHaveURL(/\/staff\/claims\/[^/]+$/);
+      await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
+      if (await page.getByTestId('staff-assignment-select').isEnabled()) {
+        found = true;
+        break;
+      }
     }
-
-    await page.goto(detailHref);
-
-    await expect(page).toHaveURL(/\/staff\/claims\/[^/]+$/);
-    await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
+    if (!found) {
+      throw new Error('Expected a queue case the seeded staff member may reassign.');
+    }
 
     const assignmentSelect = page.getByTestId('staff-assignment-select');
     await expect(assignmentSelect).toBeVisible();
