@@ -143,6 +143,46 @@ describe('NoFeeEvidenceSection', () => {
     );
   });
 
+  it('hides a locally saved summary as soon as assignment is revoked with an unchanged null prop', async () => {
+    const evidence = {
+      reasonCode: 'no_recovery' as const,
+      documentedAt: '2026-12-01T10:00:00.000Z',
+    };
+    mocks.saveNoFeeEvidence.mockResolvedValueOnce({ success: true, data: evidence });
+    const view = (canRecord: boolean) => (
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ 'agent-claims': enAgent['agent-claims'] }}
+        timeZone="UTC"
+      >
+        <Section canRecord={canRecord} recordedEvidence={null} />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(view(true));
+    const copy = enAgent['agent-claims'].claims.staff_actions.no_fee;
+    chooseAndConfirm(copy, 'no_recovery');
+    fireEvent.click(screen.getByRole('button', { name: copy.save }));
+    await waitFor(() => expect(screen.getByTestId('staff-no-fee-evidence-result')).toBeVisible());
+
+    rerender(view(false));
+    expect(screen.queryByTestId('staff-no-fee-evidence-result')).not.toBeInTheDocument();
+    expect(screen.queryByText(/01\/12\/2026/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-no-fee-evidence-locked')).toBeVisible();
+
+    rerender(view(true));
+    expect(screen.queryByTestId('staff-no-fee-evidence-result')).not.toBeInTheDocument();
+  });
+
+  it('never renders a supplied saved summary for a non-assignee', () => {
+    renderSection('en', {
+      canRecord: false,
+      recordedEvidence: { reasonCode: 'no_recovery', documentedAt: '2026-12-01T10:00:00.000Z' },
+    });
+    expect(screen.queryByTestId('staff-no-fee-evidence-result')).not.toBeInTheDocument();
+    expect(screen.queryByText(/01\/12\/2026/)).not.toBeInTheDocument();
+  });
+
   it('offers no recording controls to staff who are not the assignee', () => {
     const copy = renderSection('en', { canRecord: false, recordedEvidence: null });
     expect(screen.getByTestId('staff-no-fee-evidence-locked')).toHaveTextContent(

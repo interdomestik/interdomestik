@@ -35,8 +35,8 @@ export function NoFeeEvidenceSection({ canRecord, recordedEvidence }: NoFeeEvide
   const savedReasonLabel = reasonOptions.find(option => option.value === saved?.reasonCode)?.label;
 
   useEffect(() => {
-    setSaved(recordedEvidence);
-  }, [recordedEvidence]);
+    setSaved(canRecord ? recordedEvidence : null);
+  }, [canRecord, recordedEvidence]);
 
   const handleSave = () => {
     if (!canRecord || !reasonCode || !confirmed) return;
@@ -68,7 +68,7 @@ export function NoFeeEvidenceSection({ canRecord, recordedEvidence }: NoFeeEvide
         <p className="text-xs text-muted-foreground">{t('staff_actions.no_fee.description')}</p>
       </div>
 
-      {saved ? (
+      {canRecord && saved ? (
         <p className="text-sm text-muted-foreground" data-testid="staff-no-fee-evidence-result">
           {t('staff_actions.no_fee.saved_summary', {
             reason: savedReasonLabel ?? saved.reasonCode,

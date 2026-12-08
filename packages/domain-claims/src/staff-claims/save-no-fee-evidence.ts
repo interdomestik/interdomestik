@@ -18,7 +18,7 @@ import { buildScopedStaffClaimWhere } from './scope';
 import { NO_FEE_EVIDENCE_REASON_CODES, type NoFeeEvidenceReasonCode } from './types';
 
 export const saveNoFeeEvidenceInputSchema = z.strictObject({
-  claimId: z.string().trim().min(1).max(128),
+  claimId: z.string().min(1).max(128),
   reasonCode: z.enum(NO_FEE_EVIDENCE_REASON_CODES),
 });
 
@@ -180,9 +180,11 @@ export async function saveNoFeeEvidenceCore(
 
   const parsed = saveNoFeeEvidenceInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: 'invalid_input' };
+  const normalized = { ...parsed.data, claimId: parsed.data.claimId.trim() };
+  if (!normalized.claimId) return { ok: false, code: 'invalid_input' };
 
   try {
-    return await withTenantAuthority(authority, tx => saveInTransaction(tx, actor, parsed.data));
+    return await withTenantAuthority(authority, tx => saveInTransaction(tx, actor, normalized));
   } catch (error) {
     reportServerError('No-fee evidence transaction failed', error);
     return { ok: false, code: 'transaction_failed' };

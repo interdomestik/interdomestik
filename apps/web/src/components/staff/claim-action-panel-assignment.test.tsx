@@ -1,0 +1,108 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  ClaimActionPanel,
+  actionMocks,
+  assignmentOptions,
+  pendingRecoveryDecision,
+  pendingAcceptedRecoveryPrerequisites,
+  renderPanel,
+} from './claim-action-panel.test-support';
+
+describe('ClaimActionPanel assigned controls', () => {
+  it('submits a selected staff assignment manually', async () => {
+    render(
+      <ClaimActionPanel
+        acceptedRecoveryPrerequisites={pendingAcceptedRecoveryPrerequisites}
+        assigneeId={null}
+        assignmentOptions={assignmentOptions}
+        claimId="claim-1"
+        commercialAgreement={null}
+        currentStatus="submitted"
+        recoveryDecision={pendingRecoveryDecision}
+        staffId="staff-me"
+        successFeeCollection={null}
+      />
+    );
+
+    fireEvent.change(screen.getByTestId('staff-assignment-select'), {
+      target: { value: 'staff-other' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Assignment' }));
+
+    await waitFor(() => {
+      expect(actionMocks.assignClaim).toHaveBeenCalledWith('claim-1', 'staff-other');
+    });
+  });
+
+  it('renders the no-fee evidence section right after the success-fee section', () => {
+    renderPanel({ assigneeId: 'staff-me' });
+
+    const panel = screen.getByTestId('staff-claim-action-panel');
+    const feeSummary = within(panel).getByTestId('staff-success-fee-collection-summary');
+    const noFeeSection = within(panel).getByTestId('staff-no-fee-evidence-section');
+    expect(
+      feeSummary.compareDocumentPosition(noFeeSection) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      within(noFeeSection).getByRole('button', { name: 'Save No-Fee Evidence' })
+    ).toBeDisabled();
+    expect(actionMocks.saveNoFeeEvidence).not.toHaveBeenCalled();
+  });
+
+  it('locks no-fee recording for staff who are not the assignee', () => {
+    renderPanel({ assigneeId: 'staff-other' });
+
+    const noFeeSection = screen.getByTestId('staff-no-fee-evidence-section');
+    expect(within(noFeeSection).getByTestId('staff-no-fee-evidence-locked')).toBeInTheDocument();
+    expect(
+      within(noFeeSection).queryByRole('button', { name: 'Save No-Fee Evidence' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps manual assignment save disabled when selection matches the current assignee', () => {
+    render(
+      <ClaimActionPanel
+        acceptedRecoveryPrerequisites={pendingAcceptedRecoveryPrerequisites}
+        assigneeId="staff-other"
+        assignmentOptions={assignmentOptions}
+        claimId="claim-1"
+        commercialAgreement={null}
+        currentStatus="submitted"
+        recoveryDecision={pendingRecoveryDecision}
+        staffId="staff-me"
+        successFeeCollection={null}
+      />
+    );
+
+    expect(screen.getByTestId('staff-assignment-select')).toHaveValue('staff-other');
+    expect(screen.getByRole('button', { name: 'Save Assignment' })).toBeDisabled();
+  });
+
+  it('preserves an out-of-scope current assignee until staff pick a new in-scope option', () => {
+    render(
+      <ClaimActionPanel
+        acceptedRecoveryPrerequisites={pendingAcceptedRecoveryPrerequisites}
+        assigneeId="staff-out"
+        assignmentOptions={assignmentOptions}
+        claimId="claim-1"
+        commercialAgreement={null}
+        currentAssigneeLabel="Outside Staff"
+        currentStatus="submitted"
+        recoveryDecision={pendingRecoveryDecision}
+        staffId="staff-me"
+        successFeeCollection={null}
+      />
+    );
+
+    expect(screen.getByTestId('staff-assignment-select')).toHaveValue('staff-out');
+    expect(screen.getByRole('option', { name: 'Outside Staff (out of scope)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save Assignment' })).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId('staff-assignment-select'), {
+      target: { value: 'staff-other' },
+    });
+
+    expect(screen.getByRole('button', { name: 'Save Assignment' })).toBeEnabled();
+  });
+});
