@@ -67,7 +67,8 @@ async function lockAssignableTarget(
   return target;
 }
 
-function recordAssignmentAudit(
+/** Writes the assignment audit row and returns its id, which keys the assignee's notice. */
+async function recordAssignmentAudit(
   tx: TenantTransaction,
   actor: ClaimStatusActor,
   claim: Pick<typeof claims.$inferSelect, 'id' | 'staffId' | 'claimNumber'>,
@@ -94,9 +95,10 @@ function recordAssignmentAudit(
           ...(staffId === null ? {} : { newStaffId: staffId }),
         };
 
+  const id = nanoid();
   // db-access-guard: tenant-scoped -- reason: the assignment audit commits with the scoped update.
-  return tx.insert(auditLog).values({
-    id: nanoid(),
+  await tx.insert(auditLog).values({
+    id,
     tenantId: actor.tenantId,
     actorId: actor.id,
     actorRole: actor.kind === 'staff' ? 'staff' : actor.role,
@@ -106,6 +108,7 @@ function recordAssignmentAudit(
     metadata,
     createdAt: now,
   });
+  return id;
 }
 
 function findAdminAssignmentDenial(
@@ -186,7 +189,7 @@ async function assignInTransaction(
     });
   if (!assignment) throw new AssignmentConflict();
 
-  await recordAssignmentAudit(tx, actor, claim, staffId, now, requestHeaders);
+  const auditId = await recordAssignmentAudit(tx, actor, claim, staffId, now, requestHeaders);
   // A new assignee other than the actor learns of the case in the same transaction.
   if (staffId !== null && staffId !== claim.staffId && staffId !== actor.id) {
     await enqueueClaimAssignedNotification(tx, {
@@ -194,7 +197,7 @@ async function assignInTransaction(
       claimId: claim.id,
       claimTitle: claim.title,
       staffId,
-      assignedAt: now,
+      assignmentAuditId: auditId,
     });
   }
   return { ok: true, changed: true, assignment };

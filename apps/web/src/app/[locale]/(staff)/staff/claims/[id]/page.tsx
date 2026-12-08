@@ -4,6 +4,7 @@ import { BranchManagerStatusHistory } from '@/features/claims/communication/bran
 import {
   getInformationRequests,
   getStaffClaimDetail,
+  INFORMATION_REQUEST_STATUSES,
   readNoFeeEvidenceForAssignedStaff,
 } from '@interdomestik/domain-claims';
 import { ClaimInformationRequestForm } from '@/features/staff/claims/components/ClaimInformationRequestForm';
@@ -233,7 +234,7 @@ export default async function StaffClaimDetailsPage({
             <h2 className={SECTION_HEADING} id={`${SECTION_REQUESTS}-title`}>
               {tClaims('details.workspace.requests')}
             </h2>
-            {isAssignedStaff && claimStatus === 'verification' && (
+            {isAssignedStaff && INFORMATION_REQUEST_STATUSES.includes(claimStatus) && (
               <ClaimInformationRequestForm claimId={id} />
             )}
             <ClaimInformationRequests

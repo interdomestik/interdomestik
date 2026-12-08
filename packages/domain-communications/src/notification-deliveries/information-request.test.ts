@@ -53,12 +53,10 @@ function setup(users: Array<{ id: string; tenantId: string; role: string }> = []
 }
 
 describe('information request notices', () => {
-  it('notifies the claim member once per request, in the claim tenant', async () => {
-    const h = setup([{ id: 'member-1', tenantId: 'tenant-ks', role: 'member' }]);
-    await expect(
-      enqueueInformationRequestCreatedNotification(h.tx, { ...scope, memberId: 'member-1' })
-    ).resolves.toBe(true);
-    expect(h.lookups).toEqual([{ params: ['tenant-ks', 'member-1'] }]);
+  it('writes the member notice for the locked recipient, once per request', async () => {
+    const h = setup();
+    await enqueueInformationRequestCreatedNotification(h.tx, { ...scope, recipientId: 'member-1' });
+    expect(h.lookups).toEqual([]);
     expect(h.rowsFor(notifications)).toEqual([
       expect.objectContaining({
         id: 'ntf_information_request:tenant-ks:request-1:in_app',
@@ -69,23 +67,7 @@ describe('information request notices', () => {
         actionUrl: '/member/claims/claim-1',
       }),
     ]);
-  });
-
-  it('records an unrouted notice instead of reaching a member of another tenant', async () => {
-    const h = setup([{ id: 'member-1', tenantId: 'tenant-mk', role: 'member' }]);
-    await expect(
-      enqueueInformationRequestCreatedNotification(h.tx, { ...scope, memberId: 'member-1' })
-    ).resolves.toBe(false);
-    expect(h.rowsFor(notifications)).toEqual([]);
-    expect(h.rowsFor(auditLog)).toEqual([
-      expect.objectContaining({
-        tenantId: 'tenant-ks',
-        action: 'notification.unrouted',
-        entityType: 'claim_information_request',
-        entityId: 'request-1',
-        metadata: { kind: 'document_requested' },
-      }),
-    ]);
+    expect(h.rowsFor(auditLog)).toEqual([]);
   });
 
   it('notifies the assigned staff member of an answer, keyed by request and document', async () => {
@@ -136,20 +118,21 @@ describe('information request notices', () => {
     if (staffId === null) expect(h.lookups).toEqual([]);
   });
 
-  it('writes one assignment notice per assignment to the staff inbox', async () => {
+  it('keys each assignment notice by its audit row, not by the clock', async () => {
     const h = setup();
-    const assignedAt = new Date('2026-12-08T10:00:00.000Z');
-    const args = { ...scope, staffId: 'staff-2', assignedAt };
-    await enqueueClaimAssignedNotification(h.tx, args);
+    const args = { ...scope, staffId: 'staff-2' };
+    await enqueueClaimAssignedNotification(h.tx, { ...args, assignmentAuditId: 'audit-a' });
+    await enqueueClaimAssignedNotification(h.tx, { ...args, assignmentAuditId: 'audit-b' });
     expect(h.rowsFor(notifications)).toEqual([
       expect.objectContaining({
-        id: `ntf_claim_assigned:tenant-ks:claim-1:staff-2:${assignedAt.getTime()}`,
+        id: 'ntf_claim_assigned:tenant-ks:audit-a',
         tenantId: 'tenant-ks',
         userId: 'staff-2',
         type: 'claim_assigned',
         content: 'Update on: Car damage',
         actionUrl: '/staff/claims/claim-1',
       }),
+      expect.objectContaining({ id: 'ntf_claim_assigned:tenant-ks:audit-b', userId: 'staff-2' }),
     ]);
   });
 });

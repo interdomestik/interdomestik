@@ -27,28 +27,26 @@ async function recordUnrouted(
   });
 }
 
-/** The claim's member learns of a new request; one row per request (replays keep the first). */
+/**
+ * The claim's member learns of a new request; one row per request (replays keep the first). The
+ * caller has already locked the member as a recipient in this tenant and refuses the request
+ * otherwise, so an open request always has its notice.
+ */
 export async function enqueueInformationRequestCreatedNotification(
   tx: TenantTransaction,
-  scope: RequestScope & { memberId: string }
-): Promise<boolean> {
-  const { tenantId, claimId, requestId, claimTitle } = scope;
-  const recipient = await lockClaimNotificationRecipient(tx, tenantId, scope.memberId);
-  if (!recipient) {
-    await recordUnrouted(tx, scope, 'document_requested');
-    return false;
-  }
+  scope: RequestScope & { recipientId: string }
+): Promise<void> {
+  const { tenantId, claimId, requestId, claimTitle, recipientId } = scope;
   await enqueueClaimInboxNotification(tx, {
     id: `ntf_information_request:${tenantId}:${requestId}:in_app`,
     tenantId,
-    userId: recipient.id,
+    userId: recipientId,
     type: 'document_requested',
     title: 'Documents requested',
     content: `Update on: ${claimTitle}`,
     actionUrl: `/member/claims/${claimId}`,
     previewRestricted: false,
   });
-  return true;
 }
 
 /** The claim's current assignee learns of a member answer; one row per answered document. */

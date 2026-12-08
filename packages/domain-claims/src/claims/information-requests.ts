@@ -15,7 +15,10 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import type { ClaimStatus } from '@interdomestik/database/constants';
-import { enqueueInformationRequestCreatedNotification } from '@interdomestik/domain-communications/notification-deliveries';
+import {
+  enqueueInformationRequestCreatedNotification,
+  lockClaimNotificationRecipient,
+} from '@interdomestik/domain-communications/notification-deliveries';
 import { z } from 'zod';
 import { LIFECYCLE_ACTIVE_STATUSES } from './lifecycle-read-sql';
 import { CLAIM_STATUS_LIFECYCLE_STATE_MAP } from './lifecycle-state';
@@ -104,6 +107,9 @@ export async function createInformationRequest(
     if (!allowsInformationRequest(claim.caseState, claim.recoveryState)) {
       return { success: false, error: 'invalid_state' };
     }
+    // A request the member cannot be told about is not opened: the owner must be routable here.
+    const member = await lockClaimNotificationRecipient(tx, tenantId, claim.userId);
+    if (!member) return { success: false, error: 'invalid_state' };
     const [created] = await tx
       .insert(claimInformationRequests)
       .values({
@@ -126,7 +132,7 @@ export async function createInformationRequest(
         claimId: data.claimId,
         requestId: created.id,
         claimTitle: claim.title,
-        memberId: claim.userId,
+        recipientId: member.id,
       });
       return { success: true, requestId: created.id };
     }

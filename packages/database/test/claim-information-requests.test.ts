@@ -56,6 +56,8 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
     );
     await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
       select value, 'tenant_ks', 'S4 fixture', value || '@example.test', true, 'staff', now(), now() from unnest(${ids}::text[]) as value`;
+    // The claim owners are real member accounts, so the request notice proves member delivery.
+    await admin`update "user" set role = 'member' where id in (${member}, ${otherMember})`;
     for (const [id, tenantId, owner] of [
       [claimId, 'tenant_ks', member],
       [otherClaim, 'tenant_ks', otherMember],
@@ -194,8 +196,10 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       'the application upload path persists request evidence through the RLS tenant boundary'
     );
     assert.deepEqual(
-      await admin`select tenant_id, user_id, action_url from notifications
-        where type = 'information_request_answered' and user_id = any(${ids}::text[])`,
+      [
+        ...(await admin`select tenant_id, user_id, action_url from notifications
+        where type = 'information_request_answered' and user_id = any(${ids}::text[])`),
+      ],
       [{ tenant_id: 'tenant_ks', user_id: staff, action_url: `/staff/claims/${claimId}` }],
       'only the assigned staff member is notified of the answer, in the claim tenant'
     );

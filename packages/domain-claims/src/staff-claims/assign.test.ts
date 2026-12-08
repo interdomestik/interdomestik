@@ -284,15 +284,36 @@ describe('changeClaimAssignment', () => {
       staffId: 'assignee',
     });
     expect(result).toMatchObject({ ok: true, changed: true });
-    const assignedAt = result.ok ? result.assignment.assignedAt : null;
+    const [audit] = tx.audits.mock.calls[0] as unknown as [{ id: string }];
     expect(notifyAssigned).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
       tenantId: 'tenant-1',
       claimId: 'claim',
       claimTitle: 'Car damage',
       staffId: 'assignee',
-      assignedAt,
+      assignmentAuditId: audit.id,
     });
     expect(tx.commits()).toBe(1);
+  });
+
+  it('keys a returning assignee notice to its own assignment even on the same clock tick', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T10:00:00.000Z'));
+    try {
+      const assign = async (previous: string | null, staffId: string) => {
+        useTransaction({ claim: { ...currentClaim, staffId: previous }, target: staffId });
+        await changeClaimAssignment(authority('admin'), { claimId: 'claim', staffId });
+      };
+      await assign(null, 'assignee');
+      await assign('assignee', 'other');
+      await assign('other', 'assignee');
+      const toAssignee = notifyAssigned.mock.calls
+        .map(([, args]) => args as { staffId: string; assignmentAuditId: string })
+        .filter(args => args.staffId === 'assignee');
+      expect(toAssignee).toHaveLength(2);
+      expect(toAssignee[0].assignmentAuditId).not.toBe(toAssignee[1].assignmentAuditId);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('notifies a staff colleague assigned by staff', async () => {

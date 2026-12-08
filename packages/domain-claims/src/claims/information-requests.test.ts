@@ -9,11 +9,13 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[][],
   insert: vi.fn(),
   notify: vi.fn(),
+  lockRecipient: vi.fn(),
   transaction: vi.fn(),
   where: vi.fn(),
 }));
 vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
   enqueueInformationRequestCreatedNotification: h.notify,
+  lockClaimNotificationRecipient: h.lockRecipient,
 }));
 vi.mock('@interdomestik/database', async importOriginal => {
   const actual = await importOriginal<typeof import('@interdomestik/database')>();
@@ -57,6 +59,7 @@ const existing = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.lockRecipient.mockResolvedValue({ id: 'member-1', role: 'member', emailVerified: true });
   h.rows = [[owned], [], [{ id: 'request-1' }]];
   const chain = () =>
     mockInformationRequestQuery(
@@ -182,8 +185,20 @@ describe('information request contract', () => {
       claimId: 'claim-1',
       requestId: 'request-1',
       claimTitle: 'Car damage',
-      memberId: 'member-1',
+      recipientId: 'member-1',
     });
+    expect(h.lockRecipient).toHaveBeenCalledExactlyOnceWith(transaction, 'tenant-1', 'member-1');
+  });
+  it('opens no request when the claim member cannot be routed in the claim tenant', async () => {
+    // The owner lookup is scoped to the claim tenant; a member of another tenant is not found.
+    h.lockRecipient.mockResolvedValueOnce(undefined);
+    expect(await createInformationRequest(session, authority, input)).toEqual({
+      success: false,
+      error: 'invalid_state',
+    });
+    expect(h.lockRecipient).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'member-1');
+    expect(h.insert).not.toHaveBeenCalled();
+    expect(h.notify).not.toHaveBeenCalled();
   });
   it('fails the request when its member notice cannot be written', async () => {
     h.notify.mockRejectedValueOnce(new Error('notification insert failed'));
