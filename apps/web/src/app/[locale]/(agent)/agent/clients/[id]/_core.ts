@@ -13,9 +13,7 @@ import { resolveEffectiveMembership } from '@interdomestik/domain-membership-bil
 import { getAgentMemberDetail } from '@interdomestik/domain-agent';
 import { and, desc, eq } from 'drizzle-orm';
 
-import { getAgentClientClaimSummary, type AgentClientClaimCounts } from './_claim-summary';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-export type { AgentClientClaimCounts } from './_claim-summary';
 
 const membershipStatusStyles: Record<string, string> = {
   active: 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -41,8 +39,6 @@ export type AgentClientProfileOk = {
   member: MemberRecord;
   membership: AgentClientMembership;
   preferences: PreferencesRecord | null;
-  claimCounts: AgentClientClaimCounts;
-  recentClaims: Array<{ id: string; status: string | null }>;
   activities: MemberActivities;
 };
 
@@ -70,7 +66,7 @@ export async function getAgentClientProfileCore(args: {
 
   if (!(await canViewMember(viewer, member, authority))) return { kind: 'forbidden' };
 
-  const [memberships, preferences, claimSummary, activities] = await Promise.all([
+  const [memberships, preferences, activities] = await Promise.all([
     withTenantAuthority(authority, tx =>
       resolveEffectiveMembership(tx, tenantId, [member.id], new Date())
     ),
@@ -82,7 +78,6 @@ export async function getAgentClientProfileCore(args: {
         ),
       })
     ),
-    getAgentClientClaimSummary(member.id, authority),
     withTenantAuthority(authority, tx =>
       tx.query.memberActivities.findMany({
         where: and(
@@ -132,8 +127,6 @@ export async function getAgentClientProfileCore(args: {
       subscription: (subscription ?? null) as SubscriptionRecord | null,
     },
     preferences: (preferences ?? null) as PreferencesRecord | null,
-    claimCounts: claimSummary.claimCounts,
-    recentClaims: claimSummary.recentClaims,
     activities: (activities ?? []) as MemberActivities,
   };
 }

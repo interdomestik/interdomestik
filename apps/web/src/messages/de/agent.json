@@ -213,45 +213,6 @@
       "startRapidPosSale": "Schnellen POS-Verkauf starten",
       "viewAllClients": "Alle Kunden ansehen"
     },
-    "claimsPage": {
-      "title": "Fälle der Kunden verfolgen",
-      "empty": "Keine Kunden mit Fällen gefunden."
-    },
-    "claimsPro": {
-      "title": "Fall-Arbeitsliste (Pro)",
-      "subtitle": "Fälle der Mitglieder überwachen und verfolgen.",
-      "backToWorkspace": "Zurück zum Arbeitsbereich",
-      "switchToLite": "Zu Lite wechseln",
-      "claimNotAccessible": "Auf diesen Fall kann nicht zugegriffen werden.",
-      "searchPlaceholder": "Nach Fallnummer oder Mitglied suchen...",
-      "empty": "Keine Fälle entsprechen den Filtern.",
-      "readOnlyDetails": "Details (nur lesen)",
-      "statusLabel": "Status:",
-      "branchLabel": "Filiale:",
-      "na": "k. A.",
-      "timelineComingSoon": "Zeitverlauf und Dokumente folgen im nächsten Update.",
-      "closeMessaging": "Nachrichten schließen",
-      "closeLabel": "Schließen",
-      "dialogDescription": "Details zum ausgewählten Fall",
-      "drawerTitle": "Fall {claimNumber}",
-      "unknownMember": "Unbekannt",
-      "updatedPrefix": "Akt.:",
-      "actions": {
-        "uploadEvidence": "Nachweise hochladen",
-        "sendMessage": "Nachricht senden"
-      },
-      "tabs": {
-        "all": "Alle Fälle",
-        "open": "Offen / Aktiv",
-        "closed": "Geschlossen / Gelöst"
-      },
-      "columns": {
-        "claim": "Fall",
-        "status": "Status",
-        "member": "Mitglied",
-        "meta": "Erstellt / Letzte Aktualisierung"
-      }
-    },
     "leads_page": {
       "backToLeads": "Zurück zu den Leads",
       "detailTitleFallback": "Lead-Details",
@@ -313,12 +274,6 @@
           "headline": "Alle verwalten",
           "description": "Erweiterte Filter, Massenaktionen und Exporte.",
           "action_text": "Leads öffnen"
-        },
-        "claims": {
-          "title": "Fall-Warteschlange",
-          "headline": "Bearbeitung",
-          "description": "Detaillierte Werkzeuge zur Prüfung und Entscheidung von Fällen.",
-          "action_text": "Warteschlange öffnen"
         },
         "reports": {
           "title": "Berichte",

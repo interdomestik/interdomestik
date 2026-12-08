@@ -11,10 +11,6 @@ const hoisted = vi.hoisted(() => ({
       'cards.leads.headline': 'Menaxho të gjitha',
       'cards.leads.description': 'Filtrim i avancuar, veprime në grup dhe eksporte.',
       'cards.leads.action_text': 'Hap Lead-et',
-      'cards.claims.title': 'Radha e kërkesave',
-      'cards.claims.headline': 'Procesim',
-      'cards.claims.description': 'Mjete të detajuara për shqyrtim dhe vendimmarrje mbi kërkesat.',
-      'cards.claims.action_text': 'Hap Radhën',
       'cards.reports.title': 'Raportet',
       'cards.reports.headline': 'Analitikë',
       'cards.reports.description': 'Metrika të performancës dhe raporte komisionesh.',
@@ -45,11 +41,20 @@ describe('Agent workspace localization', () => {
     expect(screen.getByText('Kalo në Lite')).toBeInTheDocument();
     expect(screen.getByText('Lead-et (Pro)')).toBeInTheDocument();
     expect(screen.getByText('Hap Lead-et')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Hap Radhën' })).toHaveAttribute(
-      'href',
-      '/agent/workspace/claims'
-    );
     expect(screen.getByTestId('agent-switch-lite')).toHaveAttribute('href', '/agent/members');
     expect(screen.getByRole('button', { name: 'Së shpejti' })).toBeDisabled();
+  });
+
+  it('offers no claim card or claim link to agents', async () => {
+    const tree = await AgentWorkspacePage({ params: Promise.resolve({ locale: 'en' }) });
+
+    const { container } = render(tree);
+
+    expect(screen.queryByTestId('workspace-card-claims')).not.toBeInTheDocument();
+    expect(container.querySelector('a[href*="claims"]')).toBeNull();
+    expect(screen.getAllByTestId(/^workspace-card-/).map(card => card.dataset.testid)).toEqual([
+      'workspace-card-leads',
+      'workspace-card-reports',
+    ]);
   });
 });

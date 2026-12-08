@@ -4,23 +4,7 @@ import { credsFor } from '../fixtures/auth-users';
 import { getProjectUrlInfo, ipForRole } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
-import {
-  withAgentMessageFixture,
-  type AgentMessageFixture,
-} from './agent-message-visibility.fixture';
-import {
-  withRestrictedAgentClaimsRole,
-  type RestrictedRoleHandle,
-} from './test/agent-claims-restricted-role';
-
-async function runWithoutMessageSelect(role: RestrictedRoleHandle, fixture: AgentMessageFixture) {
-  await role.setClaimMessagesSelect(false);
-  try {
-    return await role.runReader(fixture, 'failure');
-  } finally {
-    await role.setClaimMessagesSelect(true);
-  }
-}
+import { withAgentMessageFixture } from './agent-message-visibility.fixture';
 
 async function signInFixtureAgent(page: Page, info: TestInfo, email: string, agentId: string) {
   const { origin } = getProjectUrlInfo(info, null);
@@ -73,127 +57,61 @@ async function assertAnonymousSelectedPathsDenied(
   }
 }
 
-test.describe('Agent message visibility', () => {
+// Owner decision 2026-12-08: the agent portal has no claim views (ACT-04 deny-by-default;
+// attribution never grants claim access, IDA-CRM-007). The fixture's 105 attributed claims and
+// their public and internal messages must not reach any agent page.
+async function expectNoFixtureClaimData(page: Page, claimIds: readonly string[], label: string) {
+  const html = await page.content();
+  expect(html.includes('S1 '), `${label} claim message content`).toBe(false);
+  expect(
+    claimIds.filter(id => html.includes(id)),
+    `${label} claim ids or titles`
+  ).toEqual([]);
+  for (const testId of ['agent-claims-page', 'agent-claims-pro-page', 'messaging-panel']) {
+    await expect(page.getByTestId(testId), `${label} ${testId}`).toHaveCount(0);
+  }
+  await expect(page.locator('a[href*="/claims"]'), `${label} claim links`).toHaveCount(0);
+}
+
+test.describe('Agent portal claim absence', () => {
   // This spec verifies its own synthetic login; it never consumes cached gate identities.
   test.use({ storageState: { cookies: [], origins: [] } });
-  test('real agent claim readers keep tenant context under a restricted NOBYPASSRLS role', async ({}, info) => {
-    test.setTimeout(360_000);
-    await withAgentMessageFixture(info.project.name, async fixture => {
-      await withRestrictedAgentClaimsRole(async role => {
-        const full = await role.runReader(fixture, 'full');
-        expect(full.posture).toEqual({
-          currentUserMatches: true,
-          superuser: false,
-          bypassRls: false,
-        });
-        expect(full.counts).toMatchObject({
-          listClaims: 105,
-          workspaceClaims: 100,
-          selectedClaims: 100,
-          deniedSelections: 3,
-          deniedRoles: 6,
-          adminFamilyRoles: 3,
-        });
-        const failure = await runWithoutMessageSelect(role, fixture);
-        expect(failure.counts).toMatchObject({ listClaims: 105, workspaceRejected: 1 });
-        await info.attach('restricted-role-evidence', {
-          body: JSON.stringify({ posture: role.posture, full, failure }),
-          contentType: 'application/json',
-        });
-      });
-    });
-  });
 
-  test('mounted agent list opens the workspace with public snippets and no internal content', async ({
+  test('attributed claims and messages reach no agent page', async ({
     page: agentPage,
     browser,
   }, info) => {
+    test.setTimeout(180_000);
     await withAgentMessageFixture(
       info.project.name,
       async ({ agentId, email, claimIds, memberId }) => {
         await assertAnonymousSelectedPathsDenied(browser, info, memberId);
         await signInFixtureAgent(agentPage, info, email, agentId);
-        await gotoApp(agentPage, `/${routes.getLocale(info)}/agent/claims`, info, {
-          marker: 'agent-claims-page',
+        const locale = routes.getLocale(info);
+        const workspace = routes.agentWorkspace(info);
+        for (const path of [
+          `/${locale}/agent/claims`,
+          routes.agentWorkspaceClaims(info),
+          `${routes.agentWorkspaceClaims(info)}?claimId=${encodeURIComponent(claimIds[0])}`,
+          `${routes.agentWorkspaceClaims(info)}?selected=${encodeURIComponent(claimIds[104])}`,
+        ]) {
+          await gotoApp(agentPage, path, info, { marker: 'agent-pro-shell' });
+          await expect(agentPage, path).toHaveURL(
+            url => url.pathname === workspace && url.search === ''
+          );
+          await expectNoFixtureClaimData(agentPage, claimIds, path);
+        }
+        for (const path of [
+          routes.agentMemberDetail(memberId, info),
+          `/${locale}/agent/clients/${encodeURIComponent(memberId)}`,
+        ]) {
+          await gotoApp(agentPage, path, info, { marker: 'agent-member-detail-ready' });
+          await expectNoFixtureClaimData(agentPage, claimIds, path);
+        }
+        await gotoApp(agentPage, routes.agentMembers(info), info, {
+          marker: 'agent-members-ready',
         });
-        await expect(agentPage.locator('body')).not.toContainText('secret');
-        const decline = agentPage.getByTestId('cookie-consent-decline');
-        await expect(decline).toHaveCount(1);
-        await decline.click();
-        await expect(agentPage.getByTestId('cookie-consent-banner')).toHaveCount(0);
-
-        const link = agentPage.locator(
-          `a[data-testid="agent-claim-row"][href$="claimId=${encodeURIComponent(claimIds[0])}"]`
-        );
-        await expect(link).toHaveCount(1);
-        await link.click();
-        await agentPage.waitForURL(
-          url =>
-            url.pathname.endsWith('/agent/workspace/claims') &&
-            url.searchParams.get('claimId') === claimIds[0]
-        );
-
-        const workspace = agentPage.locator('[data-testid="agent-claims-pro-page"]:visible');
-        const drawer = agentPage.locator('[data-testid="ops-drawer"]:visible');
-        const rowFor = (id: string) =>
-          workspace
-            .getByRole('row', { includeHidden: true })
-            .filter({ has: agentPage.getByText(id, { exact: true }) });
-        const assertSelectedWorkspace = async () => {
-          await expect(workspace).toBeVisible();
-          const row = rowFor(claimIds[0]);
-          await expect(row).toContainText('S1 public agent reply');
-          await expect(row.getByTestId(`unread-badge-${claimIds[0]}`)).toHaveText('1');
-          await expect(drawer.getByTestId('workspace-selected-claim-id')).toHaveAttribute(
-            'data-claim-id',
-            claimIds[0]
-          );
-          for (const index of [1, 2, 3]) {
-            await expect(rowFor(claimIds[index])).toBeVisible();
-            await expect(workspace.getByTestId(`unread-badge-${claimIds[index]}`)).toHaveCount(0);
-          }
-          await expect(agentPage.locator('body')).not.toContainText('secret');
-          await expect(agentPage.locator('body')).not.toContainText('S1 unspecified visibility');
-        };
-        // The selected page passes isAgent but not allowInternal: the composer is public-only.
-        const assertPublicOnlyComposer = async () => {
-          const open = drawer.getByTestId('action-message');
-          await expect(open).toHaveCount(1);
-          await open.click();
-          await expect(agentPage.locator('[data-testid="message-input"]:visible')).toHaveCount(1);
-          await expect(agentPage.locator('[data-testid="internal-note-toggle"]')).toHaveCount(0);
-          await expect(agentPage.getByTestId('messaging-panel')).toBeVisible();
-          await expect(agentPage.getByTestId('messaging-panel')).toHaveAttribute(
-            'aria-busy',
-            'false'
-          );
-          await expect(agentPage.getByTestId('messaging-public-audience')).toBeVisible();
-          const close = agentPage.locator('[data-testid="close-messaging-view"]:visible');
-          await expect(close).toHaveCount(1);
-          await close.click();
-          await expect(agentPage.locator('[data-testid="message-input"]')).toHaveCount(0);
-        };
-        await assertSelectedWorkspace();
-
-        await agentPage.reload();
-        await assertSelectedWorkspace();
-        // Opening history records read receipts; preserve the earlier unread/reload assertions first.
-        await assertPublicOnlyComposer();
-
-        await gotoApp(
-          agentPage,
-          `${routes.agentWorkspaceClaims(info)}?claimId=${claimIds[104]}`,
-          info,
-          { marker: 'agent-claims-pro-page' }
-        );
-        await expect(workspace).toBeVisible();
-        await expect(drawer.getByTestId('workspace-selected-claim-id')).toHaveAttribute(
-          'data-claim-id',
-          claimIds[104]
-        );
-        await expect(workspace.getByTestId(`unread-badge-${claimIds[104]}`)).toHaveText('1');
-        await expect(agentPage.locator('body')).toContainText('S1 selected public');
-        await expect(agentPage.locator('body')).not.toContainText('secret');
+        await expectNoFixtureClaimData(agentPage, claimIds, 'agent members');
       }
     );
   });

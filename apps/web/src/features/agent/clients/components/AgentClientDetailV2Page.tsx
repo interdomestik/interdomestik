@@ -10,11 +10,9 @@ import { notFound } from 'next/navigation';
 
 import { getAgentClientProfileCore } from '@/app/[locale]/(agent)/agent/clients/[id]/_core';
 import { AgentCard } from '@/app/[locale]/(agent)/agent/clients/[id]/components/agent-card';
-import { ClaimsOverviewCard } from '@/app/[locale]/(agent)/agent/clients/[id]/components/claims-overview-card';
 import { MemberHeader } from '@/app/[locale]/(agent)/agent/clients/[id]/components/member-header';
 import { MembershipCard } from '@/app/[locale]/(agent)/agent/clients/[id]/components/membership-card';
 import { PreferencesCard } from '@/app/[locale]/(agent)/agent/clients/[id]/components/preferences-card';
-import { RecentClaimsCard } from '@/app/[locale]/(agent)/agent/clients/[id]/components/recent-claims-card';
 
 export async function AgentClientDetailV2Page({
   id,
@@ -50,7 +48,6 @@ export async function AgentClientDetailV2Page({
 
   const t = await getTranslations({ locale, namespace: 'agent-members.members.profile' });
   const tCommon = await getTranslations({ locale, namespace: 'common' });
-  const tClaims = await getTranslations({ locale, namespace: 'claims' });
   const tAgent = await getTranslations({ locale, namespace: 'agent' });
 
   const result = await getAgentClientProfileCore({
@@ -63,9 +60,9 @@ export async function AgentClientDetailV2Page({
     return notFound();
   }
 
-  const { member, membership, preferences, claimCounts: counts, recentClaims, activities } = result;
+  const { member, membership, preferences, activities } = result;
 
-  const translationProps = { t, tCommon, tClaims, locale };
+  const translationProps = { t, tCommon, locale };
 
   return (
     <section
@@ -78,11 +75,6 @@ export async function AgentClientDetailV2Page({
         <MembershipCard membership={membership} {...translationProps} />
         <AgentCard member={member} {...translationProps} />
         <PreferencesCard preferences={preferences} {...translationProps} />
-      </div>
-
-      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-        <ClaimsOverviewCard counts={counts} {...translationProps} />
-        <RecentClaimsCard recentClaims={recentClaims} {...translationProps} />
       </div>
 
       {/* Member Activities Section */}

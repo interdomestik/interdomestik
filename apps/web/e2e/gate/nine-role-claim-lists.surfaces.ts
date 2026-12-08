@@ -17,8 +17,9 @@ const READY_MARKERS: Record<ListSurface, string> = {
   staff: 'staff-page-ready',
   admin: 'admin-claims-v2-ready',
   ops: 'ops-center-page',
-  agent: 'agent-claims-page',
-  workspace: 'agent-claims-pro-page',
+  // Retired agent claim URLs land on the workspace hub.
+  agent: 'agent-pro-shell',
+  workspace: 'agent-pro-shell',
   member: 'member-claims-filter-region',
 };
 
@@ -64,15 +65,16 @@ function surfacePath(surface: ListSurface, info: TestInfo, search?: string): str
 async function openRow(page: Page, info: TestInfo, surface: ListSurface, caseId: string) {
   const marker = READY_MARKERS[surface];
   const title = await caseTitle(caseId);
-  if (surface === 'agent') {
+  if (surface === 'agent' || surface === 'workspace') {
     await gotoApp(page, surfacePath(surface, info), info, { marker });
-    const href = `claimId=${encodeURIComponent(caseId)}`;
-    return page.locator(`[data-testid="agent-claim-row"][href*="${href}"]`);
-  }
-  if (surface === 'workspace') {
-    await gotoApp(page, surfacePath(surface, info), info, { marker });
-    await page.getByTestId('claims-search').filter({ visible: true }).fill(title);
-    return page.getByTestId('claim-row').locator(`[title="${title}"]`);
+    await expect(page).toHaveURL(
+      url => url.pathname === routes.agentWorkspace(info) && url.search === ''
+    );
+    await expect(page.locator('body')).not.toContainText(title);
+    await expect(page.locator('body')).not.toContainText(caseId);
+    return page.locator(
+      '[data-testid="agent-claim-row"], [data-testid="claim-row"], a[href*="/claims"]'
+    );
   }
   if (surface === 'member') {
     const read = page.waitForResponse(response => {

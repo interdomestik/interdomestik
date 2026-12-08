@@ -10,9 +10,6 @@
         "title": "Agenten-Cockpit",
         "description": "Priorisieren Sie Nachfassaktionen bei Mitgliedern und halten Sie Übergaben auf Kurs.",
         "my_members_cta": "Meine Mitglieder",
-        "claims_queue_cta": "Warteschlange der Schadensfälle",
-        "needs_attention_label": "Erfordert jetzt Aufmerksamkeit",
-        "open_claims_label": "Offene Schadensfälle",
         "support_link": "Agenten-Support"
       },
       "register": {
@@ -45,15 +42,12 @@
       },
       "profile": {
         "actions": {
-          "back": "Zurück zu den Mitgliedern",
-          "view_claim": "Schadensfall ansehen"
+          "back": "Zurück zu den Mitgliedern"
         },
         "sections": {
           "membership": "Mitgliedschaft",
           "agent": "Zugewiesener Agent",
-          "preferences": "Benachrichtigungseinstellungen",
-          "claims_overview": "Übersicht der Schadensfälle",
-          "recent_claims": "Letzte Schadensfälle"
+          "preferences": "Benachrichtigungseinstellungen"
         },
         "labels": {
           "member_id": "Mitglieds-ID",
@@ -66,7 +60,6 @@
           "cancel_at_period_end": "Kündigung zum Laufzeitende",
           "no_agent": "Kein Agent zugewiesen",
           "preferences_unset": "Keine Einstellungen festgelegt",
-          "no_claims": "Noch keine Schadensfälle",
           "unknown": "Unbekannt",
           "not_set": "Nicht festgelegt",
           "source": "Quelle",
@@ -86,12 +79,6 @@
           "push_claims": "Push-Aktualisierungen zu Schadensfällen",
           "push_messages": "Push-Nachrichten",
           "in_app": "In-App-Benachrichtigungen"
-        },
-        "claims": {
-          "total": "Schadensfälle gesamt",
-          "open": "Offene Schadensfälle",
-          "resolved": "Gelöst",
-          "rejected": "Abgelehnt"
         },
         "source": {
           "sponsor": "Sponsoring",
@@ -129,9 +116,7 @@
       "list": {
         "noResults": "Keine Ergebnisse gefunden.",
         "memberNumber": "Mitgliedsnummer",
-        "attention": "Handlungsbedarf",
         "view": "Mitglied anzeigen",
-        "upToDate": "Aktuell",
         "viewMember": "Mitglied {name} anzeigen",
         "viewMemberNumber": "Mitglied {name} anzeigen (Mitgliedschaft {number})"
       }

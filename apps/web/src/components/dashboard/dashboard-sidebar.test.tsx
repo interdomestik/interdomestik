@@ -176,7 +176,11 @@ describe('DashboardSidebar consumers', () => {
         .getAllByRole('link')
         .map(link => link.getAttribute('href'));
     expect(links()).toContain(role === 'agent' ? '/agent' : '/member');
-    expect(links()).toContain(role === 'agent' ? '/agent/claims' : '/member/claims');
+    // Agents have no claim views; members keep their own claims list.
+    expect(links().includes('/member/claims')).toBe(role !== 'agent');
+    expect(links().filter(href => href?.startsWith('/agent') && href.includes('claims'))).toEqual(
+      []
+    );
     expect(links()).not.toContain(role === 'agent' ? '/member' : '/agent');
     expect(links().includes('/admin/overview')).toBe(role === 'admin');
     expect(screen.getByText('Account')).toBeInTheDocument();

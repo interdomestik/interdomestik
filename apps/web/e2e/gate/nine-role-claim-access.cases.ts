@@ -81,7 +81,8 @@ export const KS_ACTOR_CASES: readonly ActorCases[] = [
   {
     actor: rel.AGENT_ACTIVE_VS_INACTIVE_LINK.allowedActor,
     rows: [
-      ['agent', rel.AGENT_ACTIVE_VS_INACTIVE_LINK.caseId, true],
+      // Attribution never grants claim access: the agent portal has no claim views.
+      ['agent', rel.AGENT_ACTIVE_VS_INACTIVE_LINK.caseId, false],
       ['staff', ANCHOR, false],
       ['admin', ANCHOR, false],
     ],
@@ -138,7 +139,7 @@ export const MK_ACTOR_CASES: readonly ActorCases[] = [
   {
     actor: 'MK_AGENT',
     rows: [
-      ['agent', FOREIGN, true],
+      ['agent', FOREIGN, false],
       ['agent', ANCHOR, false],
     ],
   },

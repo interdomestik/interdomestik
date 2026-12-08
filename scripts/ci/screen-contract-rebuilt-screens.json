@@ -1,4 +1,6 @@
 [
+  "apps/web/src/app/[locale]/(agent)/agent/_core.ts",
+  "apps/web/src/app/[locale]/(agent)/agent/claims/page.tsx",
   "apps/web/src/app/[locale]/(staff)/staff/claims/_core.entry.tsx",
   "apps/web/src/app/[locale]/(staff)/staff/claims/staff-claims-controls.tsx",
   "apps/web/src/app/[locale]/(staff)/staff/claims/staff-claims-filter-group.tsx",

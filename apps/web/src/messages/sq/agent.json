@@ -213,45 +213,6 @@
       "startRapidPosSale": "Fillo shitjen e shpejtë POS",
       "viewAllClients": "Shih të gjithë klientët"
     },
-    "claimsPage": {
-      "title": "Gjurmo Kërkesat e Klientëve",
-      "empty": "Nuk u gjetën klientë me kërkesa."
-    },
-    "claimsPro": {
-      "title": "Lista e kërkesave (Pro)",
-      "subtitle": "Monitoroni dhe ndiqni kërkesat e anëtarëve.",
-      "backToWorkspace": "Kthehu te hapësira e punës",
-      "switchToLite": "Kalo në Lite",
-      "claimNotAccessible": "Kjo kërkesë nuk është e qasshme.",
-      "searchPlaceholder": "Kërko sipas numrit të kërkesës ose anëtarit...",
-      "empty": "Nuk u gjet asnjë kërkesë që përputhet me filtrat.",
-      "readOnlyDetails": "Detajet (vetëm për lexim)",
-      "statusLabel": "Statusi:",
-      "branchLabel": "Dega:",
-      "na": "Nuk aplikohet",
-      "timelineComingSoon": "Kronologjia dhe dokumentet do të vijnë së shpejti në përditësimin tjetër.",
-      "closeMessaging": "Mbyll mesazhet",
-      "closeLabel": "Mbyll",
-      "dialogDescription": "Detajet e kërkesës së zgjedhur",
-      "drawerTitle": "Kërkesa {claimNumber}",
-      "unknownMember": "I panjohur",
-      "updatedPrefix": "Përd:",
-      "actions": {
-        "uploadEvidence": "Ngarko dëshmi",
-        "sendMessage": "Dërgo mesazh"
-      },
-      "tabs": {
-        "all": "Të gjitha kërkesat",
-        "open": "Të hapura / aktive",
-        "closed": "Të mbyllura / të zgjidhura"
-      },
-      "columns": {
-        "claim": "Kërkesa",
-        "status": "Statusi",
-        "member": "Anëtari",
-        "meta": "Krijuar / përditësimi i fundit"
-      }
-    },
     "leads_page": {
       "backToLeads": "Kthehu te kontaktet e mundshme",
       "detailTitleFallback": "Detajet e kontaktit të mundshëm",
@@ -313,12 +274,6 @@
           "headline": "Menaxho të gjitha",
           "description": "Filtrim i avancuar, veprime në grup dhe eksporte.",
           "action_text": "Hap Kontaktet e mundshme"
-        },
-        "claims": {
-          "title": "Radha e kërkesave",
-          "headline": "Procesim",
-          "description": "Mjete të detajuara për shqyrtim dhe vendimmarrje mbi kërkesat.",
-          "action_text": "Hap Radhën"
         },
         "reports": {
           "title": "Raportet",

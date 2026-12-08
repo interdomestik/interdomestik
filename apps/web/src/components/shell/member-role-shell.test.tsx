@@ -200,59 +200,53 @@ describe('MemberRoleShell', () => {
 });
 
 describe('AgentRoleShell', () => {
-  it.each(['/agent/workspace/claims', '/agent/claims'])(
-    'retains the query only for the current destination %s',
-    async pathname => {
-      const user = userEvent.setup();
-      state.pathname = pathname;
-      state.query = 'claimId=A&tab=open';
-      const shell = () => (
-        <AgentRoleShell agentTier="pro" user={{ id: 'agent-1', role: 'agent', name: 'Agent' }}>
-          Case workspace
-        </AgentRoleShell>
-      );
-      const view = render(shell());
-      const bottom = screen.getByTestId('role-shell-bottom-nav');
-      const claimsHref =
-        pathname === '/agent/claims' ? `${pathname}?${state.query}` : '/agent/claims';
-      expect(within(bottom).getByRole('link', { name: 'trackClaims' })).toHaveAttribute(
-        'href',
-        claimsHref
-      );
-      await user.click(screen.getByRole('button', { name: 'more' }));
-      const dialog = screen.getByRole('dialog');
-      const workspaceHref =
-        pathname === '/agent/workspace/claims'
-          ? `${pathname}?${state.query}`
-          : '/agent/workspace/claims';
-      expect(within(dialog).getByRole('link', { name: 'claimsPro.title' })).toHaveAttribute(
-        'href',
-        workspaceHref
-      );
-      expect(within(dialog).queryByRole('link', { name: 'rapidPos' })).not.toBeInTheDocument();
-      expect(within(dialog).getByRole('link', { name: 'workspace.title' })).toHaveAttribute(
-        'href',
-        '/agent/workspace'
-      );
-      // After leaving claims, returning through More uses the bare destination.
-      state.pathname = '/agent/workspace';
-      state.query = '';
-      view.rerender(shell());
-      expect(within(dialog).getByRole('link', { name: 'claimsPro.title' })).toHaveAttribute(
-        'href',
-        '/agent/workspace/claims'
-      );
-    }
-  );
+  it('offers agents no claim destination and retains a query only for the current one', async () => {
+    const user = userEvent.setup();
+    state.pathname = '/agent/members';
+    state.query = 'q=Arta';
+    const shell = () => (
+      <AgentRoleShell agentTier="pro" user={{ id: 'agent-1', role: 'agent', name: 'Agent' }}>
+        Members
+      </AgentRoleShell>
+    );
+    const view = render(shell());
+    const bottom = screen.getByTestId('role-shell-bottom-nav');
+    expect(within(bottom).getByRole('link', { name: 'members' })).toHaveAttribute(
+      'href',
+      '/agent/members?q=Arta'
+    );
+    await user.click(screen.getByRole('button', { name: 'more' }));
+    const dialog = screen.getByRole('dialog');
+    const hrefs = () =>
+      within(dialog)
+        .getAllByRole('link')
+        .map(link => link.getAttribute('href') ?? '');
+    expect(hrefs().filter(href => href.includes('claims'))).toEqual([]);
+    expect(within(dialog).queryByRole('link', { name: 'rapidPos' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'workspace.title' })).toHaveAttribute(
+      'href',
+      '/agent/workspace'
+    );
+    // After leaving members, returning through the bottom navigation uses the bare destination.
+    state.pathname = '/agent/workspace';
+    state.query = '';
+    view.rerender(shell());
+    // The open More dialog hides the bottom navigation from the accessibility tree.
+    expect(within(bottom).getByRole('link', { name: 'members', hidden: true })).toHaveAttribute(
+      'href',
+      '/agent/members'
+    );
+    expect(hrefs().filter(href => href.includes('claims'))).toEqual([]);
+  });
 
   it.each(['standard', 'pro', 'office'])(
     'preserves %s navigation admission and account slots',
     async tier => {
       const user = userEvent.setup();
-      state.pathname = '/agent/workspace/claims';
+      state.pathname = '/agent/workspace';
       render(
         <AgentRoleShell agentTier={tier} user={{ id: 'agent-1', role: 'agent', name: 'Agent' }}>
-          <div data-testid="agent-content">Case workspace</div>
+          <div data-testid="agent-content">Workspace</div>
         </AgentRoleShell>
       );
       const bottom = screen.getByTestId('role-shell-bottom-nav');
@@ -260,8 +254,8 @@ describe('AgentRoleShell', () => {
         within(bottom)
           .getAllByRole('link')
           .map(link => link.getAttribute('href'))
-      ).toEqual(['/agent', '/agent/members', '/agent/claims']);
-      expect(screen.getByTestId('agent-content')).toHaveTextContent('Case workspace');
+      ).toEqual(['/agent', '/agent/members']);
+      expect(screen.getByTestId('agent-content')).toHaveTextContent('Workspace');
       expect(await screen.findByTestId('user-nav')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'toggleSidebar' }));
       const navigation = within(screen.getByRole('dialog')).getByRole('navigation');
@@ -274,12 +268,13 @@ describe('AgentRoleShell', () => {
         agentTier: tier,
         adminAccess: false,
       }).agentItems.map(item => item.href);
-      expect(paths).toEqual([...previous, '/agent/workspace', '/agent/workspace/claims']);
+      expect(paths).toEqual([...previous, '/agent/workspace']);
+      expect(paths.some(path => path?.includes('claims'))).toBe(false);
       expect(paths.includes('/agent/leads')).toBe(tier !== 'standard');
       expect(paths.includes('/agent/sponsors')).toBe(tier === 'office');
       expect(paths).not.toContain('/agent/pos');
       expect(paths.every(path => !path?.includes('?'))).toBe(true);
-      expect(within(navigation).getByRole('link', { name: 'claimsPro.title' })).toHaveAttribute(
+      expect(within(navigation).getByRole('link', { name: 'workspace.title' })).toHaveAttribute(
         'aria-current',
         'page'
       );
