@@ -13,7 +13,7 @@
         "success": "Zahtev za informacije je sačuvan.",
         "invalid_input": "Unesite potrebne informacije, objašnjenje i važeći datum i vreme.",
         "access_denied": "Samo dodeljeni zaposleni može da kreira ovaj zahtev.",
-        "invalid_state": "Informacije se mogu tražiti samo tokom provere predmeta.",
+        "invalid_state": "Informacije se mogu tražiti samo dok je predmet otvoren, ne za nacrt ili zatvoren predmet.",
         "conflict": "Ovaj pokušaj je već korišćen sa drugim podacima. Osvežite i pokušajte ponovo.",
         "failed": "Zahtev nije mogao biti potvrđen. Pokušajte ponovo sa istim podacima."
       },

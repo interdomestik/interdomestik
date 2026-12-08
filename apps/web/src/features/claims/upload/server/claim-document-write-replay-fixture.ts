@@ -114,6 +114,7 @@ const fake = vi.hoisted(() => {
     return run;
   };
   return {
+    notifyAnswered: vi.fn(),
     state,
     withTenantContext,
     tables: {
@@ -147,6 +148,11 @@ const fake = vi.hoisted(() => {
     },
   };
 });
+
+// The answered-request notice is covered by the domain tests; here it is a recorded boundary.
+vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
+  enqueueInformationRequestAnsweredNotification: fake.notifyAnswered,
+}));
 
 vi.mock('@interdomestik/database', () => ({
   and: (...all: unknown[]) => ({ all }),

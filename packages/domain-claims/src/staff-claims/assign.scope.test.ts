@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import {
+  authority,
+  currentClaim,
+  notifyAssigned,
+  useAssignmentHarness,
+  useTransaction,
+} from './assign.test-support';
 import { changeClaimAssignment } from './assign';
-import { authority, currentClaim, useTransaction } from './assign.test-support';
 
-vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: vi.fn(),
-}));
-
-beforeEach(() => vi.resetAllMocks());
+useAssignmentHarness();
 
 describe('staff assignment scope (order #112.5b)', () => {
   const ownCase = { ...currentClaim, staffId: 'actor' };
@@ -31,6 +33,10 @@ describe('staff assignment scope (order #112.5b)', () => {
         metadata: expect.objectContaining({ previousStaffId: 'actor', newStaffId: 'colleague' }),
       })
     );
+    expect(notifyAssigned).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ tenantId: 'tenant-1', claimId: 'claim', staffId: 'colleague' })
+    );
   });
 
   it('lets the assignee unassign their own case', async () => {
@@ -53,6 +59,7 @@ describe('staff assignment scope (order #112.5b)', () => {
       expect(tx.effects).toEqual(['no key update']);
       expect(tx.writes).not.toHaveBeenCalled();
       expect(tx.audits).not.toHaveBeenCalled();
+      expect(notifyAssigned).not.toHaveBeenCalled();
       const [read] = tx.claimReads;
       expect(read.sql).toMatch(/"staffId" = \$\d+ or .*"staffId" is null|"staffId" is null or/);
       expect(read.params).toContain('actor');

@@ -146,6 +146,9 @@
       "documentRequested": {
         "title": "Dokumente angefordert"
       },
+      "informationRequestAnswered": {
+        "title": "Mitglied hat eine Informationsanfrage beantwortet"
+      },
       "triageComplete": {
         "title": "Erstprüfung abgeschlossen"
       },
