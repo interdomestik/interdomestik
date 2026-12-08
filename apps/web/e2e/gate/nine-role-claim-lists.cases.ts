@@ -1,8 +1,9 @@
 import { E2E_CASE_FIXTURES, E2E_USER_IDS, type E2EUserKey } from '@interdomestik/database';
 
 /**
- * Mounted claim-list surfaces: the staff queue, the admin list and its ops view, the agent client
- * list and workspace, and the member claims page.
+ * Mounted claim-list surfaces: the staff queue, the admin list and its ops view, and the member
+ * claims page. `agent` and `workspace` are the retired agent claim URLs (owner decision
+ * 2026-12-08): they redirect to the agent workspace hub and must never list a claim.
  */
 export type ListSurface = 'staff' | 'admin' | 'ops' | 'agent' | 'workspace' | 'member';
 export type DeniableSurface = 'staff' | 'admin' | 'ops';
@@ -99,10 +100,10 @@ export const KS_LIST_CASES: readonly ListActorCases[] = [
   {
     actor: 'KS_AGENT',
     rows: [
-      ['agent', ANCHOR, true],
+      ['agent', ANCHOR, false],
       ['agent', OTHER_BRANCH, false],
       ['agent', FOREIGN, false],
-      ['workspace', ANCHOR, true],
+      ['workspace', ANCHOR, false],
       ['workspace', OTHER_BRANCH, false],
       ['workspace', FOREIGN, false],
     ],

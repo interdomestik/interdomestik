@@ -75,11 +75,13 @@ test.describe('RBAC Isolation Invariants', () => {
       await expect(page.getByTestId('new-claim-page-ready')).toHaveCount(0);
     });
 
-    test('Agent cannot handle/resolve claims', async ({ page }, testInfo) => {
-      // Agents should NOT see "Resolve" buttons on claims
+    test('Agent cannot open or handle claims', async ({ page }, testInfo) => {
+      // The agent portal has no claim views; the retired URL lands on the workspace hub.
       await gotoApp(page, routes.agentWorkspaceClaims(testInfo), testInfo, {
-        marker: 'agent-claims-pro-page',
+        marker: 'agent-pro-shell',
       });
+      await expect(page).toHaveURL(url => url.pathname === routes.agentWorkspace(testInfo));
+      await expect(page.getByTestId('agent-claims-pro-page')).toHaveCount(0);
       await expect(page.getByText('Resolve Claim')).not.toBeVisible();
       await expect(page.getByText('Approve')).not.toBeVisible();
     });

@@ -7,7 +7,6 @@ const h = vi.hoisted(() => ({
   assignment: vi.fn(),
   tenant: vi.fn(),
   select: vi.fn(),
-  claims: vi.fn(),
 }));
 vi.mock('@interdomestik/database', async original => ({
   ...(await original<typeof import('@interdomestik/database')>()),
@@ -17,7 +16,6 @@ vi.mock('@interdomestik/domain-membership-billing/sponsor-coverage', () => ({
   resolveEffectiveMembership: h.resolve,
 }));
 vi.mock('@interdomestik/domain-agent', () => ({ getAgentMemberDetail: h.assignment }));
-vi.mock('./_claim-summary', () => ({ getAgentClientClaimSummary: h.claims }));
 import { getAgentClientProfileCore } from './_core';
 
 const authority = mintTestTenantAuthority('tenant-1');
@@ -62,10 +60,6 @@ describe('agent linked member effective membership', () => {
       (_authority: unknown, action: (value: typeof tx) => Promise<unknown>) => action(tx)
     );
     h.select.mockResolvedValue([{ id: 'existing-link' }]);
-    h.claims.mockResolvedValue({
-      claimCounts: { total: 0, open: 0, resolved: 0, rejected: 0 },
-      recentClaims: [],
-    });
   });
 
   it.each([
@@ -102,6 +96,5 @@ describe('agent linked member effective membership', () => {
     h.resolve.mockResolvedValue(new Map([['member-1', sponsor]]));
     expect(await load()).toEqual({ kind: 'forbidden' });
     expect(h.resolve).not.toHaveBeenCalled();
-    expect(h.claims).not.toHaveBeenCalled();
   });
 });

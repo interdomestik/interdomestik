@@ -22,19 +22,12 @@ const mocks = vi.hoisted(() => {
     and: vi.fn((...conditions) => ({ conditions, op: 'and' })),
     eq: vi.fn((left, right) => ({ left, right, op: 'eq' })),
     desc: vi.fn(value => ({ value, op: 'desc' })),
-    claimLifecycleStatusIn: vi.fn((statuses: readonly string[]) => ({ statuses })),
     agentClients: {
       memberId: 'agent_clients.member_id',
       agentId: 'agent_clients.agent_id',
       tenantId: 'agent_clients.tenant_id',
       status: 'agent_clients.status',
       joinedAt: 'agent_clients.joined_at',
-    },
-    claims: {
-      id: 'claims.id',
-      updatedAt: 'claims.updated_at',
-      userId: 'claims.user_id',
-      tenantId: 'claims.tenant_id',
     },
     user: {
       id: 'user.id',
@@ -52,7 +45,6 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@interdomestik/database', () => ({
   agentClients: mocks.agentClients,
-  claims: mocks.claims,
   db: mocks.db,
   asc: mocks.asc,
   desc: mocks.desc,
@@ -63,10 +55,6 @@ vi.mock('@interdomestik/database', () => ({
   sql: mocks.sql,
   user: mocks.user,
   withTenantAuthority: mocks.withTenantAuthority,
-}));
-
-vi.mock('@interdomestik/domain-claims/claims/lifecycle-read-sql', () => ({
-  claimLifecycleStatusIn: mocks.claimLifecycleStatusIn,
 }));
 
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
@@ -105,8 +93,6 @@ describe('getAgentMembersList', () => {
         membershipNumber: 'MEM-2026-000002',
         userUpdatedAt: new Date('2026-01-01T00:00:00Z'),
         joinedAt: new Date('2026-01-01T00:00:00Z'),
-        activeClaimsCount: 0,
-        lastClaimUpdatedAt: null,
       },
     ]);
 
@@ -122,11 +108,8 @@ describe('getAgentMembersList', () => {
     expect(mocks.or).toHaveBeenCalledTimes(1);
     expect(mocks.eq).toHaveBeenCalledWith(mocks.agentClients.agentId, 'agent-1');
     expect(mocks.eq).toHaveBeenCalledWith(mocks.agentClients.tenantId, 'tenant-1');
-    expect(mocks.claimLifecycleStatusIn).toHaveBeenCalledTimes(1);
     expect(result.members).toHaveLength(1);
     expect(result.members[0].name).toBe('Arben Krasniqi');
-    expect(result.members[0].openClaimsCount).toBe(0);
-    expect(result.members[0].attentionState).toBe('up_to_date');
   });
 
   it('returns members when query matches membership number', async () => {
@@ -137,8 +120,6 @@ describe('getAgentMembersList', () => {
         membershipNumber: 'MEM-2026-000010',
         userUpdatedAt: new Date('2026-01-02T00:00:00Z'),
         joinedAt: new Date('2026-01-02T00:00:00Z'),
-        activeClaimsCount: 1,
-        lastClaimUpdatedAt: new Date('2026-01-03T00:00:00Z'),
       },
     ]);
 
@@ -152,8 +133,6 @@ describe('getAgentMembersList', () => {
     expect(mocks.ilike).toHaveBeenCalledWith(mocks.user.memberNumber, '%000010%');
     expect(result.members).toHaveLength(1);
     expect(result.members[0].membershipNumber).toBe('MEM-2026-000010');
-    expect(result.members[0].openClaimsCount).toBe(1);
-    expect(result.members[0].attentionState).toBe('needs_attention');
   });
 
   it('returns empty when query matches nothing', async () => {
@@ -258,8 +237,6 @@ describe('getAgentMembersList', () => {
       membershipNumber: `PILOT-PR-00000${idx + 1}`,
       userUpdatedAt: now,
       joinedAt: now,
-      activeClaimsCount: 0,
-      lastClaimUpdatedAt: null,
     }));
     const pilotRowsAgent2 = ['Driton Ahmeti', 'Fisnik Bytyqi', 'Luan Morina'].map((name, idx) => ({
       memberId: `pilot-member-0${idx + 8}`,
@@ -267,8 +244,6 @@ describe('getAgentMembersList', () => {
       membershipNumber: `PILOT-PR-00000${idx + 8}`,
       userUpdatedAt: now,
       joinedAt: now,
-      activeClaimsCount: 0,
-      lastClaimUpdatedAt: null,
     }));
 
     mocks.chain.limit
@@ -293,5 +268,28 @@ describe('getAgentMembersList', () => {
     expect(bekimResult.members).toHaveLength(3);
     expect(bekimResult.members[0].name).toBe('Driton Ahmeti');
     expect(bekimResult.members[2].name).toBe('Luan Morina');
+  });
+
+  it('reads no claim table or claim-derived field (attribution grants no claims)', async () => {
+    const at = new Date('2026-03-01T00:00:00Z');
+    const row = { memberId: 'm-9', name: 'Synthetic', membershipNumber: null, userUpdatedAt: at };
+    mocks.chain.limit.mockResolvedValue([{ ...row, joinedAt: at }]);
+
+    const { members } = await getAgentMembersList({
+      agentId: 'a-9',
+      tenantId: 't-9',
+      role: 'agent',
+    });
+
+    expect(mocks.chain.leftJoin).not.toHaveBeenCalled();
+    expect(mocks.chain.innerJoin.mock.calls).toEqual([[mocks.user, expect.anything()]]);
+    expect(members).toEqual([
+      {
+        memberId: 'm-9',
+        name: 'Synthetic',
+        membershipNumber: null,
+        lastUpdatedAt: at.toISOString(),
+      },
+    ]);
   });
 });
