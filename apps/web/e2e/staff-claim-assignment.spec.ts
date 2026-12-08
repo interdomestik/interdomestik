@@ -21,7 +21,7 @@ test.describe('Staff Claim Assignment MVP', () => {
       if (!detailHref) continue;
       await page.goto(detailHref);
       await expect(page).toHaveURL(/\/staff\/claims\/[^/]+$/);
-      await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
+      await expect(page.getByTestId('staff-claim-detail-ready').first()).toBeVisible();
       const select = page.getByTestId('staff-assignment-select');
       if (
         (await select.isEnabled()) &&
