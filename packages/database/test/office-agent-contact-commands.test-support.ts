@@ -4,9 +4,16 @@ import type { TestContext } from 'node:test';
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
-import { agentClients, auditLog, notifications, officeAgentContactRequests } from '../src/schema';
+import {
+  agentClients,
+  auditLog,
+  claims,
+  notifications,
+  officeAgentContactRequests,
+} from '../src/schema';
 import type { TenantAuthority } from '../src/tenant-authority';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
+import { verifyOfficeContactOutcomes } from './office-agent-contact-outcomes.test-support';
 import { verifyInboxWithoutContactRls } from './office-agent-contact-readbacks.test-support';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { grantRlsTestRole } from './rls-test-grants';
@@ -181,8 +188,42 @@ export async function verifyContactCommands(
           actorId: actors.staff,
           linkedNoticeId: saved.officeNoticeId,
         });
+        const assign = (staffId: string) =>
+          adminDb.update(claims).set({ staffId }).where(eq(claims.id, create.caseId));
+        try {
+          await assign(actors.peerStaff);
+          assert.ok(
+            !(await inbox.getNotificationsCore(officeInbox)).some(
+              row => row.id === saved.officeNoticeId
+            )
+          );
+          assert.equal(
+            (
+              await mark.markAsReadCore({
+                ...officeInbox,
+                notificationId: saved.officeNoticeId,
+              })
+            ).success,
+            false
+          );
+          await mark.markAllAsReadCore(officeInbox);
+          const [hidden] = await adminDb
+            .select()
+            .from(notifications)
+            .where(eq(notifications.id, saved.officeNoticeId));
+          assert.equal(hidden?.isRead, false);
+        } finally {
+          await assign(actors.staff);
+        }
       }
     );
+    await verifyOfficeContactOutcomes(t, session, {
+      office: principals.office,
+      agent: principals.agent,
+      staffId: actors.staff,
+      peerId: actors.peerStaff,
+      branchId: actors.office,
+    });
   } finally {
     await adminDb
       .update(agentClients)
