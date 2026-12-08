@@ -1,6 +1,6 @@
-import { agentClients, claims, user, type TenantTransaction } from '@interdomestik/database';
+import { claims, type TenantTransaction } from '@interdomestik/database';
 import { hasPermission, PERMISSIONS, ROLES } from '@interdomestik/shared-auth';
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, isNull, ne, or } from 'drizzle-orm';
 
 type ClaimAccessRecord = {
   branchId?: string | null;
@@ -28,9 +28,8 @@ export function isMemberMessageRole(role: string | null | undefined): boolean {
 
 export function isMessageParticipant(role: string | null | undefined): boolean {
   return (
-    hasPermission(role, PERMISSIONS['claims.update']) ||
-    role === ROLES.agent ||
-    isMemberMessageRole(role)
+    role !== ROLES.agent &&
+    (hasPermission(role, PERMISSIONS['claims.update']) || isMemberMessageRole(role))
   );
 }
 
@@ -103,54 +102,6 @@ function buildStaffScopedClaimFilter(args: {
   return and(submitted, or(eq(claims.staffId, args.userId), isNull(claims.staffId)));
 }
 
-export async function readAgentScope(
-  tx: TenantTransaction,
-  args: { tenantId: string; userId: string }
-): Promise<{ branchId: string | null } | null> {
-  const actor = await tx.query.user.findFirst({
-    where: and(eq(user.id, args.userId), eq(user.tenantId, args.tenantId)),
-    columns: { branchId: true },
-  });
-  return actor ? { branchId: actor.branchId ?? null } : null;
-}
-
-export async function hasAgentClaimAccess(args: {
-  agentId: string;
-  agentBranchId: string | null;
-  claimBranchId: string | null;
-  memberId: string;
-  tenantId: string;
-  tx: TenantTransaction;
-}): Promise<boolean> {
-  // Read the same current tenant identity used by the workspace, not a cached session branch.
-  const scope = await readAgentScope(args.tx, {
-    tenantId: args.tenantId,
-    userId: args.agentId,
-  });
-  if (!scope) return false;
-  if (
-    scope.branchId !== null &&
-    args.claimBranchId !== null &&
-    args.claimBranchId !== scope.branchId
-  ) {
-    return false;
-  }
-
-  // Plain fields are copied out so the query predicate closure never retains the transaction.
-  const { agentId, memberId, tenantId } = args;
-  const linkedClient = await args.tx.query.agentClients.findFirst({
-    where: (table, { and, eq }) =>
-      and(
-        eq(table.tenantId, tenantId),
-        eq(table.agentId, agentId),
-        eq(table.memberId, memberId),
-        eq(table.status, 'active')
-      ),
-  });
-
-  return linkedClient != null;
-}
-
 export function buildAccessibleClaimIdsSubquery(args: {
   branchId?: string | null;
   role: string | null | undefined;
@@ -179,35 +130,8 @@ export function buildAccessibleClaimIdsSubquery(args: {
       .where(and(eq(claims.tenantId, args.tenantId), scope));
   }
 
-  if (args.role === 'agent') {
-    const activeMemberIds = database
-      .select({ memberId: agentClients.memberId })
-      .from(agentClients)
-      .where(
-        and(
-          eq(agentClients.tenantId, args.tenantId),
-          eq(agentClients.agentId, args.userId),
-          eq(agentClients.status, 'active')
-        )
-      );
-
-    if (branchId !== null && typeof branchId !== 'string') {
-      throw new Error('Invalid agent branch context');
-    }
-
-    const branchScope =
-      branchId === null ? undefined : or(eq(claims.branchId, branchId), isNull(claims.branchId));
-
-    return database
-      .select({ id: claims.id })
-      .from(claims)
-      .where(
-        and(
-          eq(claims.tenantId, args.tenantId),
-          inArray(claims.userId, activeMemberIds),
-          branchScope
-        )
-      );
+  if (args.role === ROLES.agent) {
+    return buildForbiddenClaimIdsSubquery(args.tenantId, database);
   }
 
   if (!isMemberMessageRole(args.role) && !hasPermission(args.role, PERMISSIONS['claims.read'])) {

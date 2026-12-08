@@ -161,25 +161,30 @@ describe('getMessagesForClaimCore', () => {
     expect(mocks.selectChain.orderBy).not.toHaveBeenCalled();
   });
 
-  it('denies a linked agent messages on a wrong-branch claim', async () => {
-    mocks.findFirst.mockResolvedValue({
-      id: 'claim-1',
-      userId: 'member-1',
-      branchId: 'branch-b',
-    });
-    mocks.findAgentClient.mockResolvedValue({ memberId: 'member-1' });
+  it.each(['branch-a', 'branch-b', null])(
+    'denies a linked agent before reading a claim in branch %s',
+    async claimBranch => {
+      mocks.findFirst.mockResolvedValue({
+        id: 'claim-1',
+        userId: 'member-1',
+        branchId: claimBranch,
+      });
+      mocks.findAgentClient.mockResolvedValue({ memberId: 'member-1' });
 
-    const result = await getMessagesForClaimCore({
-      session: {
-        user: { id: 'agent-1', role: 'agent', tenantId: 'tenant-1', branchId: 'branch-a' },
-      } as never,
-      claimId: 'claim-1',
-    });
+      const result = await getMessagesForClaimCore({
+        session: {
+          user: { id: 'agent-1', role: 'agent', tenantId: 'tenant-1', branchId: 'branch-a' },
+        } as never,
+        claimId: 'claim-1',
+      });
 
-    expect(result).toEqual({ success: false, error: 'Access denied' });
-    expect(mocks.findAgentClient).not.toHaveBeenCalled();
-    expect(mocks.selectChain.orderBy).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({ success: false, error: 'Access denied' });
+      expect(mocks.context).not.toHaveBeenCalled();
+      expect(mocks.findFirst).not.toHaveBeenCalled();
+      expect(mocks.findAgentClient).not.toHaveBeenCalled();
+      expect(mocks.selectChain.orderBy).not.toHaveBeenCalled();
+    }
+  );
 
   it('allows branch manager reads for claims in their branch', async () => {
     mocks.findFirst.mockResolvedValue({

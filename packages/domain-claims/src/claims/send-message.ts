@@ -12,7 +12,6 @@ import {
 import { normalizeSelectedMessages } from '@interdomestik/domain-communications/messages/normalize';
 import { sendMessageSchema } from '@interdomestik/domain-communications/messages/schemas';
 import {
-  hasAgentClaimAccess,
   hasScopedStaffClaimAccess,
   isFullTenantClaimsRole,
   isMemberMessageRole,
@@ -80,25 +79,12 @@ async function findMessageSendDenial(args: {
   const { role, userId, branchId, claim } = args;
   const isScopedStaff = role === 'staff';
   const isStaff = isScopedStaff || isFullTenantClaimsRole(role);
-  const isAgent = role === 'agent';
 
   if (!isMessageParticipant(role)) return 'Access denied';
   if (isScopedStaff && !hasScopedStaffClaimAccess({ branchId, claim, userId })) {
     return 'Access denied';
   }
-  if (!isStaff && !isAgent && claim.userId !== userId) return 'Access denied';
-
-  if (isAgent) {
-    const canAccess = await hasAgentClaimAccess({
-      agentId: userId,
-      agentBranchId: branchId,
-      claimBranchId: claim.branchId ?? null,
-      memberId: claim.userId,
-      tenantId: args.tenantId,
-      tx: args.tx,
-    });
-    if (!canAccess) return 'Access denied: You can only message your assigned clients';
-  }
+  if (!isStaff && claim.userId !== userId) return 'Access denied';
 
   if (!args.isInternal) return null;
   if (!hasPermission(role, PERMISSIONS['claims.update'])) {
@@ -130,6 +116,7 @@ export async function sendMessageDbCore(params: {
   const actor = resolveBoundClaimPrincipal(authority, session);
   if (!authority || !actor) return { success: false, error: 'Unauthorized' };
   const { principal, tenantId } = actor;
+  if (principal.role === 'agent') return { success: false, error: 'Access denied' };
   const { userId, branchId } = principal;
   const userRole = principal.role || 'user';
   const parsed = sendMessageCommandSchema.safeParse(input);

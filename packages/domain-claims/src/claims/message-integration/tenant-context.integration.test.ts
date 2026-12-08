@@ -92,7 +92,7 @@ suite('message operations on a real NOBYPASSRLS connection', () => {
     );
     expect(context.tenant || null).toBeNull();
   });
-  it('preserves member/tenant denial, staff assignment and linked-agent visibility', async () => {
+  it('preserves member/tenant denial, staff assignment and linked-agent denial', async () => {
     expect(
       await fixture.get({ ...asActor(ids.otherMember, 'member'), claimId: ids.claim })
     ).toMatchObject({ success: false });
@@ -110,7 +110,7 @@ suite('message operations on a real NOBYPASSRLS connection', () => {
       expect.arrayContaining([ids.public, ids.internal])
     );
     const agent = await fixture.get({ ...asActor(ids.agent, 'agent'), claimId: ids.claim });
-    expect(agent.messages?.map(message => message.id)).toEqual([ids.public]);
+    expect(agent).toEqual({ success: false, error: 'Access denied' });
   });
   it('persists visible recipient receipts while rejecting internal/own/out-of-scope mutations', async () => {
     await fixture.markRead({

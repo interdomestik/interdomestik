@@ -4,7 +4,6 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { vi, type Mock } from 'vitest';
 
 export const mocks: {
-  agentAccess: Mock;
   lockClaim: Mock;
   lockLocalActor: Mock;
   lockRecipient: Mock;
@@ -17,7 +16,6 @@ export const mocks: {
   };
   withTenantContext: Mock;
 } = {
-  agentAccess: vi.fn(),
   lockClaim: vi.fn(),
   lockLocalActor: vi.fn(),
   lockRecipient: vi.fn(),
@@ -52,10 +50,6 @@ vi.mock('@interdomestik/database/tenant-security', () => ({
 }));
 
 vi.mock('drizzle-orm', () => ({ eq: vi.fn() }));
-vi.mock('@interdomestik/domain-communications/messages/store', async importOriginal => ({
-  ...(await importOriginal<typeof import('@interdomestik/domain-communications/messages/store')>()),
-  hasAgentClaimAccess: mocks.agentAccess,
-}));
 vi.mock('nanoid', () => ({ nanoid: () => 'message-1' }));
 vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
   lockClaimNotificationRecipient: mocks.lockRecipient,
