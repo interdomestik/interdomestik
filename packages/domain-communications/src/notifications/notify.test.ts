@@ -1,6 +1,11 @@
 import { authority, mocks } from './notify.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearSupportHandoffPublicResponseNotifications, sendNotification } from './notify';
+import { sendClaimAssignedEmail } from '../email';
+import {
+  clearSupportHandoffPublicResponseNotifications,
+  notifyClaimAssigned,
+  sendNotification,
+} from './notify';
 
 describe('sendNotification', () => {
   beforeEach(() => {
@@ -94,6 +99,70 @@ describe('sendNotification', () => {
       'tenant-1',
       'notifications.tenant_id',
       expect.any(Object)
+    );
+  });
+});
+
+describe('notifyClaimAssigned staff eligibility', () => {
+  const recipient = (role: string) => ({
+    email: 'staff@example.com',
+    emailVerified: true,
+    tenantId: 'tenant-1',
+    role,
+  });
+  const assign = () =>
+    notifyClaimAssigned(
+      'staff-1',
+      'staff@example.com',
+      { id: 'claim-1', title: 'CLAIM-TITLE' },
+      'Assigner',
+      { authority }
+    );
+  // The email lookup runs after the write, without being awaited by the writer.
+  const settle = async () => {
+    await vi.waitFor(() => expect(mocks.findFirst).toHaveBeenCalledTimes(3));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.findFirst.mockReset();
+    mocks.insert.mockReturnValue({ values: mocks.insertValues });
+  });
+
+  it('writes no row when the recipient is demoted before the insert transaction', async () => {
+    mocks.findFirst
+      .mockResolvedValueOnce(recipient('staff'))
+      .mockResolvedValueOnce(recipient('member'));
+
+    expect(await assign()).toEqual({ success: false, error: 'Recipient is not staff' });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(sendClaimAssignedEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends no assignment email when the dispatch lookup finds a member', async () => {
+    mocks.findFirst
+      .mockResolvedValueOnce(recipient('staff'))
+      .mockResolvedValueOnce(recipient('staff'))
+      .mockResolvedValueOnce(recipient('member'));
+
+    expect(await assign()).toEqual({ success: true });
+    expect(mocks.insertValues).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'claim_assigned', actionUrl: '/staff/claims/claim-1' })
+    );
+    await settle();
+    expect(sendClaimAssignedEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends the assignment email while the recipient is still staff', async () => {
+    mocks.findFirst.mockResolvedValue(recipient('staff'));
+
+    expect(await assign()).toEqual({ success: true });
+    await settle();
+    expect(sendClaimAssignedEmail).toHaveBeenCalledWith(
+      'staff@example.com',
+      { id: 'claim-1', title: 'CLAIM-TITLE' },
+      'Assigner'
     );
   });
 });

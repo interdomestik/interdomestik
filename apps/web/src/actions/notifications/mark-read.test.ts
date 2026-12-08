@@ -21,6 +21,7 @@ describe('actions/notifications markAsReadCore', () => {
     await expect(
       markAsReadCore({
         session: { user: { id: 'u1' } } as never,
+        authority: null,
         notificationId: '',
         requestHeaders: new Headers(),
       })
@@ -30,6 +31,7 @@ describe('actions/notifications markAsReadCore', () => {
   it('calls domain function for valid notificationId', async () => {
     const result = await markAsReadCore({
       session: { user: { id: 'u1' } } as never,
+      authority: null,
       notificationId: 'notif-123',
       requestHeaders: new Headers(),
     });
@@ -43,6 +45,7 @@ describe('actions/notifications markAsReadCore', () => {
     await expect(
       markAsReadCore({
         session: { user: { id: 'member-1', role: 'member', tenantId: 'tenant_ks' } } as never,
+        authority: null,
         notificationId: 'notif-123',
         requestHeaders: new Headers(),
       })

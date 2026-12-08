@@ -24,10 +24,10 @@ export async function getNotifications(limit = 20) {
  * Mark a notification as read
  */
 export async function markAsRead(notificationId: string) {
-  const { session, requestHeaders } = await getActionContext();
+  const { session, authority, requestHeaders } = await getActionContext();
   let result;
   try {
-    result = await markAsReadCore({ session, notificationId, requestHeaders });
+    result = await markAsReadCore({ session, authority, notificationId, requestHeaders });
   } catch (error) {
     if (isUnauthorizedError(error)) {
       return { success: false, error: 'Unauthorized' } as const;
@@ -42,10 +42,10 @@ export async function markAsRead(notificationId: string) {
  * Mark all notifications as read for current user
  */
 export async function markAllAsRead() {
-  const { session } = await getActionContext();
+  const { session, authority } = await getActionContext();
   let result;
   try {
-    result = await markAllAsReadCore({ session });
+    result = await markAllAsReadCore({ session, authority });
   } catch (error) {
     if (isUnauthorizedError(error)) {
       return { success: false, error: 'Unauthorized' } as const;
