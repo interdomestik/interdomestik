@@ -85,7 +85,8 @@ export async function withFormerMemberAgent<T>(
     });
     await dbAdmin.insert(account).values({
       id: `${prefix}-credential`,
-      accountId: userId,
+      // R-27: the credential account id equals the e-mail.
+      accountId: email,
       providerId: 'credential',
       userId,
       password: credential.password,
