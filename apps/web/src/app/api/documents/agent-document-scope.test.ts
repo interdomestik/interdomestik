@@ -62,6 +62,31 @@ describe('hasAgentClaimDocumentScope', () => {
     expect(select).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['the same agent in the access tenant', { id: 'agent-1', tenantId: 'tenant-ks' }, true],
+    ['the same agent in another tenant', { id: 'agent-1', tenantId: 'tenant-mk' }, false],
+    ['another agent in the access tenant', { id: 'agent-2', tenantId: 'tenant-ks' }, false],
+  ])('binds the agent lookup to both identity and tenant for %s', async (_label, row, allowed) => {
+    const linkLookup = vi.fn().mockResolvedValue([{ id: 'link-1' }]);
+    const select = vi
+      .fn()
+      .mockReturnValueOnce({
+        from: () => ({
+          where: (condition: SQL) => {
+            const { sql, params } = dialect.sqlToQuery(condition);
+            expect(sql).toMatch(/"user"\."id" = \$1 and "user"\."tenant_id" = \$2/);
+            const [actorId, tenantId] = params;
+            const found = row.id === actorId && row.tenantId === tenantId;
+            return Promise.resolve(found ? [{ branchId: 'branch-a' }] : []);
+          },
+        }),
+      })
+      .mockReturnValueOnce({ from: () => ({ where: linkLookup }) });
+
+    await expect(scope({ select } as never)).resolves.toBe(allowed);
+    expect(linkLookup).toHaveBeenCalledTimes(allowed ? 1 : 0);
+  });
+
   it('denies a claim in another branch before reading client links', async () => {
     const { db, select } = fakeDb([{ branchId: 'branch-b' }]);
 

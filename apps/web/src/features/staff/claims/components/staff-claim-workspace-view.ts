@@ -64,6 +64,13 @@ export function findAssigneeLabel(
   return options.find(option => option.id === assigneeId)?.label ?? null;
 }
 
+/** Only a successful array result clears the conversation's recoverable failure state. */
+export function hasSuccessfulMessageRead(
+  result: Readonly<{ success: boolean; messages?: unknown }>
+) {
+  return result.success === true && Array.isArray(result.messages);
+}
+
 /** Messages already loaded on the server; a failed read renders the panel with no history. */
 export function readInitialMessages<TMessage>(
   result: Readonly<{ success: boolean; messages?: TMessage[] | null }>

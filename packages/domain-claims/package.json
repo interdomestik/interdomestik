@@ -41,6 +41,7 @@
     "./staff-claims/get-staff-claims-list": "./src/staff-claims/get-staff-claims-list.ts",
     "./staff-claims/get-staff-claim-detail": "./src/staff-claims/get-staff-claim-detail.ts",
     "./staff-claims/save-escalation-agreement": "./src/staff-claims/save-escalation-agreement.ts",
+    "./staff-claims/save-no-fee-evidence": "./src/staff-claims/save-no-fee-evidence.ts",
     "./staff-claims/save-success-fee-collection": "./src/staff-claims/save-success-fee-collection.ts",
     "./staff-claims/types": "./src/staff-claims/types.ts",
     "./staff-claims/recovery-decision-public-copy": "./src/staff-claims/recovery-decision-public-copy.ts",

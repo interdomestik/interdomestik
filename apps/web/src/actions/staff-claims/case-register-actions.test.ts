@@ -130,11 +130,13 @@ const actions = [
   },
 ];
 
-function expectRefusal(name: string) {
+function expectRefusal(name: string, context: ReturnType<typeof authorizedSession>) {
   expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       action: 'action.refused',
-      actorId: STAFF_A.id,
+      actorId: context.session.user.id,
+      actorRole: context.session.user.role,
+      authority: context.authority,
       entityId: `staffClaims.${name}`,
       metadata: { code: 'FORBIDDEN', basis: 'role', subject: { type: 'claim', id: claimId } },
     })
@@ -173,12 +175,11 @@ describe.each(actions)('staffClaims.$name', ({ name, action, command, input, out
   it.each(['member', 'agent', 'branch_manager', 'auditor', 'global_support', 'super_admin'])(
     'records a %s refusal before the command',
     async role => {
-      mocks.authorize.mockResolvedValue(
-        authorizedSession({ ...STAFF_A, role, branchId: 'branch-a' })
-      );
+      const context = authorizedSession({ ...STAFF_A, role, branchId: 'branch-a' });
+      mocks.authorize.mockResolvedValue(context);
       expect(await action(input)).toMatchObject({ success: false, code: 'FORBIDDEN' });
       expect(command).not.toHaveBeenCalled();
-      expectRefusal(name);
+      expectRefusal(name, context);
     }
   );
 
@@ -198,10 +199,12 @@ describe.each(actions)('staffClaims.$name', ({ name, action, command, input, out
   });
 
   it('records and conceals a domain refusal', async () => {
+    const context = authorizedSession(STAFF_A);
+    mocks.authorize.mockResolvedValue(context);
     command.mockResolvedValue({ ok: false, code: 'forbidden' });
     expect(await action(input)).toMatchObject({ success: false, code: 'NOT_FOUND' });
-    expect(command).toHaveBeenCalledOnce();
-    expectRefusal(name);
+    expect(command).toHaveBeenCalledExactlyOnceWith(context.session, context.authority, input);
+    expectRefusal(name, context);
   });
 
   it.each(['invalid', 'invalid_state', 'authority_invalid', 'document_invalid', 'conflict'])(

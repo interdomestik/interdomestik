@@ -26,6 +26,16 @@ export const RECOVERY_DECLINE_REASON_CODES = [
   'conflict_or_integrity_concern',
 ] as const;
 export type RecoveryDeclineReasonCode = (typeof RECOVERY_DECLINE_REASON_CODES)[number];
+export const NO_FEE_EVIDENCE_REASON_CODES = [
+  'no_recovery',
+  'not_billable_under_recovery_scope',
+] as const;
+export type NoFeeEvidenceReasonCode = (typeof NO_FEE_EVIDENCE_REASON_CODES)[number];
+export type {
+  NoFeeEvidenceReadBack,
+  SaveNoFeeEvidenceInput,
+  SaveNoFeeEvidenceResult,
+} from './save-no-fee-evidence';
 export type MemberRecoveryDeclineReasonCode =
   Exclude<RecoveryDeclineReasonCode, 'conflict_or_integrity_concern'> | 'other';
 export type CommercialHandlingScopeSnapshot = {

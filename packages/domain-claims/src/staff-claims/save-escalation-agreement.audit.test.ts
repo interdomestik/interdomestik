@@ -8,6 +8,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveClaimEscalationAgreementCore } from './save-escalation-agreement';
 
+const validTerms = {
+  claimId: 'claim-1',
+  decisionNextStatus: 'negotiation',
+  decisionReason: 'Member accepted commercial terms for negotiation.',
+  feePercentage: 15,
+  legalActionCapPercentage: 25,
+  minimumFee: 25,
+  paymentAuthorizationState: 'authorized',
+  termsVersion: '2026-03-v1',
+} as const;
+
 describe('saveClaimEscalationAgreementCore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -123,5 +134,61 @@ describe('saveClaimEscalationAgreementCore', () => {
       termsVersion: '2026-03-v2',
     });
     expect(result.data?.acceptedAt).not.toBe('2026-03-11T09:00:00.000Z');
+  });
+
+  it.each([
+    { label: 'a staff session without tenant authority', role: 'staff', tenantAuthority: null },
+    { label: 'a branch manager', role: 'branch_manager', tenantAuthority: authority },
+  ])(
+    'refuses $label before saving or auditing commercial terms',
+    async ({ role, tenantAuthority }) => {
+      await expect(
+        saveClaimEscalationAgreementCore(
+          {
+            ...validTerms,
+            authority: tenantAuthority,
+            session: createSession({ userId: 'actor-1', branchId: 'branch-1', role }),
+          },
+          { logAuditEvent: mocks.logAuditEvent }
+        )
+      ).resolves.toEqual({ success: false, error: 'Unauthorized' });
+
+      expect(mocks.db.transaction).not.toHaveBeenCalled();
+      expect(mocks.appendEvent).not.toHaveBeenCalled();
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses an out-of-scope claim before agreement reads, writes or audit', async () => {
+    mocks.txSelect.mockReturnValueOnce(mocks.claimSelectChain);
+    mocks.claimSelectChain.limit.mockResolvedValueOnce([]);
+
+    await expect(
+      saveClaimEscalationAgreementCore(
+        {
+          ...validTerms,
+          authority,
+          session: createSession({ userId: 'staff-1', branchId: 'branch-1' }),
+        },
+        { logAuditEvent: mocks.logAuditEvent }
+      )
+    ).resolves.toEqual({ success: false, error: 'Claim not found or access denied' });
+
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-1', mocks.claims.tenantId, {
+      op: 'and',
+      conditions: expect.arrayContaining([
+        { op: 'eq', left: mocks.claims.id, right: validTerms.claimId },
+        { op: 'eq', left: mocks.claims.branchId, right: 'branch-1' },
+      ]),
+    });
+    expect(mocks.claimSelectChain.where).toHaveBeenCalledTimes(1);
+    expect(mocks.claimSelectChain.where.mock.calls[0][0]).toBe(
+      mocks.withTenant.mock.results[0].value
+    );
+    expect(mocks.txSelect).toHaveBeenCalledTimes(1);
+    expect(mocks.txInsert).not.toHaveBeenCalled();
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+    expect(mocks.appendEvent).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,12 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { buildCommercialHandlingScopeSnapshot } from '@interdomestik/domain-claims/staff-claims/commercial-handling-scope';
 
 const hoisted = vi.hoisted(() => ({
+  readNoFeeEvidenceMock: vi.fn(
+    (
+      _authority: unknown,
+      _claimId: string
+    ): Promise<{ reasonCode: string; documentedAt: string } | null> => Promise.resolve(null)
+  ),
   locale: 'en',
   claimActionPanelMock: vi.fn(),
   current: { session: null as unknown, authority: null as TenantAuthority | null },
@@ -239,6 +245,7 @@ vi.mock('@/components/shell/session', () => ({
 vi.mock('@interdomestik/domain-claims', () => ({
   getInformationRequests: hoisted.getInformationRequestsMock,
   getStaffClaimDetail: hoisted.getStaffClaimDetailMock,
+  readNoFeeEvidenceForAssignedStaff: hoisted.readNoFeeEvidenceMock,
 }));
 
 vi.mock('./_core', () => ({
