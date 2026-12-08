@@ -249,19 +249,22 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
       });
 
       // A reassignment committed after the pre-check, before the helper replays the completed key:
-      // the re-check refuses instead of answering the stored success, and nothing is written.
+      // the re-check refuses instead of answering the stored success. Accepted residual: only the
+      // helper's INSERT ... ON CONFLICT DO NOTHING on the completed key runs; no row changes.
       const reassign = (staffId: string, claimId: string) =>
         dbAdmin.execute(sql`update claim set "staffId" = ${staffId} where id = ${claimId}`);
+      const keyRows = () =>
+        dbAdmin
+          .select()
+          .from(commercialActionIdempotency)
+          .where(eq(commercialActionIdempotency.tenantId, tenantId));
+      const keyRowsBefore = await keyRows();
+      const inFlight = { result: refused, tables: ['insert:commercial_action_idempotency'] };
       hooks.afterPreCheck = () => reassign(colleagueId, claim.decision);
-      expect(await writesDuring(() => decide(assigneeId, `${prefix}-d-own`))).toEqual({
-        result: refused,
-        tables: [],
-      });
+      expect(await writesDuring(() => decide(assigneeId, `${prefix}-d-own`))).toEqual(inFlight);
       hooks.afterPreCheck = () => reassign(colleagueId, claim.agreement);
-      expect(await writesDuring(() => agree(assigneeId, `${prefix}-a-own`))).toEqual({
-        result: refused,
-        tables: [],
-      });
+      expect(await writesDuring(() => agree(assigneeId, `${prefix}-a-own`))).toEqual(inFlight);
+      expect(await keyRows()).toEqual(keyRowsBefore);
       expect(hooks.afterPreCheck).toBeNull();
 
       // Once reassigned, the former assignee's completed key is refused by the pre-check itself.
