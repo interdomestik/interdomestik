@@ -215,6 +215,9 @@ it('shows request-linked evidence and lets assigned staff acknowledge it once', 
     </NextIntlClientProvider>
   );
 
+  const receiptTime = screen.getByText('Submitted on').querySelector('time');
+  expect(receiptTime).toHaveAttribute('datetime', '2026-09-17T09:00:00.000Z');
+  expect(receiptTime).toHaveTextContent('09:00 UTC');
   expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
     'href',
     '/api/documents/document-1/download'

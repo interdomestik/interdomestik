@@ -13,6 +13,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { formatPilotDateTime, resolveDateLocale } from '@/lib/utils/date';
+import { InformationRequestEvidenceReceipt } from './information-request-evidence-receipt';
+import styles from './information-request-documents.module.css';
 
 function getRequestNextAction(request: PublicInformationRequest): {
   actor: 'member' | 'assignedStaff' | 'none';
@@ -132,16 +134,16 @@ export function ClaimInformationRequests({
             key={request.requestId}
             id={audience === 'member' ? `information-request-${request.requestId}` : undefined}
             tabIndex={audience === 'member' ? -1 : undefined}
-            className={audience === 'member' ? 'scroll-mt-24' : undefined}
+            className={audience === 'member' ? `${styles.card} scroll-mt-24` : styles.card}
             data-testid="claim-information-request"
           >
             <CardHeader>
               <CardTitle>{t('title')}</CardTitle>
             </CardHeader>
             <CardContent className="min-w-0 space-y-3 break-words [overflow-wrap:anywhere]">
-              <p className="whitespace-pre-wrap font-medium">{request.requestedInformation}</p>
+              <p className={styles.request}>{request.requestedInformation}</p>
               <p className="whitespace-pre-wrap">{request.explanationForMember}</p>
-              <dl className="space-y-2 text-sm">
+              <dl className={styles.facts}>
                 <div>
                   <dt className="text-muted-foreground">{t('reference')}</dt>
                   <dd>{request.requestId}</dd>
@@ -192,23 +194,41 @@ export function ClaimInformationRequests({
               </dl>
               <p className="text-sm text-muted-foreground">{t('incomplete')}</p>
               {request.status === 'open' ? (
-                <p className="text-sm font-medium" data-testid="information-request-progress">
+                <p className={styles.progress} data-testid="information-request-progress">
                   {t(`progress.${request.progress}`)}
                 </p>
               ) : null}
+              {audience === 'member' && request.status === 'open' ? (
+                <ClaimEvidenceUploadDialog
+                  claimId={claimId}
+                  informationRequestId={request.requestId}
+                  onUploadSuccess={evidence => {
+                    setDisplayRequests(current =>
+                      appendRequestEvidence(current, request.requestId, {
+                        ...evidence,
+                        acknowledgedAt: null,
+                      })
+                    );
+                  }}
+                  trigger={
+                    <Button type="button" className="h-auto min-h-10 max-w-full whitespace-normal">
+                      {t('upload')}
+                    </Button>
+                  }
+                />
+              ) : null}
               {request.evidence.length ? (
-                <ul className="space-y-2" aria-label={t('evidenceList')}>
+                <ul className={styles.receipts} aria-label={t('evidenceList')}>
                   {request.evidence.map(evidence => (
-                    <li
-                      key={evidence.documentId}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
-                    >
-                      <div className="min-w-0 max-w-full">
-                        <p className="font-medium">{evidence.documentName}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {evidence.acknowledgedAt ? t('acknowledged') : t('submitted')}
-                        </p>
-                      </div>
+                    <li key={evidence.documentId} className={styles.receipt}>
+                      <InformationRequestEvidenceReceipt
+                        evidence={evidence}
+                        submittedAtLabel={
+                          audience === 'member'
+                            ? formatPilotDateTime(evidence.submittedAt, locale, '')
+                            : `${deadlineFormatter.format(new Date(evidence.submittedAt))} UTC`
+                        }
+                      />
                       <div className="flex max-w-full flex-wrap items-center gap-2">
                         {audience === 'member' ? (
                           <MemberEvidenceDownloadButton
@@ -259,25 +279,6 @@ export function ClaimInformationRequests({
                     </li>
                   ))}
                 </ul>
-              ) : null}
-              {audience === 'member' && request.status === 'open' ? (
-                <ClaimEvidenceUploadDialog
-                  claimId={claimId}
-                  informationRequestId={request.requestId}
-                  onUploadSuccess={evidence => {
-                    setDisplayRequests(current =>
-                      appendRequestEvidence(current, request.requestId, {
-                        ...evidence,
-                        acknowledgedAt: null,
-                      })
-                    );
-                  }}
-                  trigger={
-                    <Button type="button" className="h-auto min-h-10 max-w-full whitespace-normal">
-                      {t('upload')}
-                    </Button>
-                  }
-                />
               ) : null}
             </CardContent>
           </Card>

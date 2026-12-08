@@ -291,6 +291,7 @@
       "empty": "Für diesen Fall gibt es keine Informationsanfragen.",
       "upload": "Angeforderte Nachweise hochladen",
       "evidenceList": "Für diese Anfrage eingereichte Nachweise",
+      "receiptSubmittedAt": "Eingereicht am",
       "download": "Herunterladen",
       "downloadPreparing": "Sicherer Download wird vorbereitet...",
       "downloadSuccess": "Download gestartet. Wenn er sich nicht öffnet, wählen Sie erneut „Herunterladen“, um einen neuen privaten Link zu erhalten.",
