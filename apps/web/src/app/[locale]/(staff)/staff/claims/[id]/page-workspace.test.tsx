@@ -51,6 +51,16 @@ describe('staff case workspace hierarchy', () => {
 
     expect(screen.getByTestId('staff-claim-detail-ready')).toBeInTheDocument();
     expect(screen.getByTestId('staff-claim-workspace-reference')).toHaveTextContent('KS-0001');
+    expect(screen.getByTestId('staff-claim-workspace-header')).toHaveTextContent(
+      claimText(locale, 'details.workspace.dossier_label')
+    );
+    const summary = within(screen.getByTestId('staff-claim-dossier-summary'));
+    expect(summary.getByText(claimText(locale, 'details.staff_claim.status'))).toBeVisible();
+    expect(
+      summary.getByText(claimText(locale, 'staff_queue.assignment_state.assigned'))
+    ).toBeVisible();
+    expect(summary.getByText(claimText(locale, 'details.staff_claim.submitted'))).toBeVisible();
+    expect(summary.getByText(claimText(locale, 'details.staff_claim.updated'))).toBeVisible();
     expect(screen.getByTestId('staff-claim-workspace-back')).toHaveAttribute(
       'href',
       `/${locale}/staff/claims`
@@ -229,6 +239,10 @@ describe('staff case workspace hierarchy', () => {
     await renderWorkspacePage('en');
 
     expect(screen.getByTestId('staff-claim-readonly-notice')).toBeInTheDocument();
+    const summary = within(screen.getByTestId('staff-claim-dossier-summary'));
+    expect(
+      summary.queryByText(claimText('en', 'staff_queue.table.assignment'))
+    ).not.toBeInTheDocument();
     expect(sectionLinks()).toEqual(MANAGER_REGIONS);
     expect(regionOrder()).toEqual(MANAGER_REGIONS);
     expect(screen.queryByTestId('staff-claim-detail-actions')).not.toBeInTheDocument();

@@ -102,6 +102,7 @@ export function buildControlsProps(href: string): ControlsProps {
       ? staffClaimsHref({ ...current, search: undefined })
       : undefined,
     clearSearchLabel: 'Clear',
+    filtersLabel: 'Filters',
     currentSearch: current.search,
     diasporaFilterLabel: 'Origin filter',
     diasporaOptions: [

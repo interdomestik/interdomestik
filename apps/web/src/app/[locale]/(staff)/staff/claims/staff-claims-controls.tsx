@@ -3,10 +3,11 @@
 import { OUTLINED_LINK, PRIMARY_LINK } from '@/components/dashboard/member-portal-link-styles';
 import { Link, useRouter } from '@/i18n/routing';
 import { Input } from '@interdomestik/ui';
-import type { FormEvent, MouseEvent } from 'react';
-import { useId, useLayoutEffect, useRef, useState, useTransition } from 'react';
+import type { FormEvent, MouseEvent, ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from 'react';
 
 import { StaffClaimsFilterGroup, type FilterOption } from './staff-claims-filter-group';
+import styles from './staff-queue-workspace.module.css';
 
 type HiddenField = Readonly<{
   name: string;
@@ -16,11 +17,13 @@ type HiddenField = Readonly<{
 type Props = Readonly<{
   assignmentFilterLabel: string;
   assignmentOptions: readonly FilterOption[];
+  children?: ReactNode;
   clearSearchHref?: string;
   clearSearchLabel: string;
   currentSearch?: string;
   diasporaFilterLabel: string;
   diasporaOptions: readonly FilterOption[];
+  filtersLabel: string;
   formAction: string;
   hiddenFields: readonly HiddenField[];
   pendingFilterLabel: string;
@@ -41,11 +44,13 @@ function isPrimaryNavigationClick(event: MouseEvent<HTMLAnchorElement>) {
 export function StaffClaimsControls({
   assignmentFilterLabel,
   assignmentOptions,
+  children,
   clearSearchHref,
   clearSearchLabel,
   currentSearch,
   diasporaFilterLabel,
   diasporaOptions,
+  filtersLabel,
   formAction,
   hiddenFields,
   pendingFilterLabel,
@@ -60,6 +65,21 @@ export function StaffClaimsControls({
   const id = useId();
   const searchId = `${id}-search`;
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const filtersRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const panel = filtersRef.current;
+    if (!panel) return;
+    const wide = window.matchMedia('(min-width: 768px)');
+    // Set the default at a breakpoint change. Native toggling still works without hydration.
+    const setDefault = () => {
+      panel.open = wide.matches;
+    };
+    setDefault();
+    wide.addEventListener('change', setDefault);
+    return () => wide.removeEventListener('change', setDefault);
+  }, []);
+
   // The router runs the navigation inside this transition, so isPending stays
   // true until the destination tree commits (or a history traversal supersedes
   // it). It is the only signal that releases the controls; no timer does.
@@ -155,12 +175,12 @@ export function StaffClaimsControls({
   return (
     <section
       aria-busy={controlsBusy ? 'true' : undefined}
-      className="min-w-0 space-y-6 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface-strong))] p-4 [overflow-wrap:anywhere] sm:p-5 forced-colors:border-[CanvasText]"
+      className={styles.controls}
       data-testid="staff-claims-filters"
     >
       <form
         action={formAction}
-        className="space-y-2"
+        className={styles.search}
         data-testid="staff-claims-search-form"
         method="get"
         role="search"
@@ -172,7 +192,9 @@ export function StaffClaimsControls({
         <label className="block text-sm font-semibold" htmlFor={searchId}>
           {searchInputLabel}
         </label>
-        <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-start xl:flex-col">
+        <div
+          className={`${styles.searchFields} flex min-w-0 flex-col gap-2 md:flex-row md:flex-wrap md:items-start`}
+        >
           <Input
             className="h-auto min-h-11 min-w-11 scroll-my-24 border-foreground/60 bg-[hsl(var(--surface))] placeholder:text-foreground/70 forced-colors:border-[CanvasText] forced-colors:focus-visible:outline"
             id={searchId}
@@ -182,7 +204,7 @@ export function StaffClaimsControls({
             placeholder={searchPlaceholder}
             data-testid="staff-claims-search-input"
           />
-          <div className="flex min-w-0 flex-wrap gap-2 md:max-w-[55%] md:shrink-0 xl:max-w-full">
+          <div className="flex min-w-0 flex-wrap gap-2">
             <button
               disabled={controlsBusy}
               className={`${PRIMARY_LINK} scroll-my-24 text-start disabled:cursor-not-allowed disabled:opacity-50`}
@@ -220,27 +242,33 @@ export function StaffClaimsControls({
         </output>
       )}
 
-      <StaffClaimsFilterGroup
-        isPending={controlsBusy}
-        label={assignmentFilterLabel}
-        onNavigate={startFilterPending}
-        options={assignmentOptions}
-        testId="staff-claims-assignment-filters"
-      />
-      <StaffClaimsFilterGroup
-        isPending={controlsBusy}
-        label={statusFilterLabel}
-        onNavigate={startFilterPending}
-        options={statusOptions}
-        testId="staff-claims-status-filters"
-      />
-      <StaffClaimsFilterGroup
-        isPending={controlsBusy}
-        label={diasporaFilterLabel}
-        onNavigate={startFilterPending}
-        options={diasporaOptions}
-        testId="staff-claims-diaspora-filters"
-      />
+      <details className={styles.filterPanel} ref={filtersRef}>
+        <summary>{filtersLabel}</summary>
+        <div className={styles.filters}>
+          <StaffClaimsFilterGroup
+            isPending={controlsBusy}
+            label={assignmentFilterLabel}
+            onNavigate={startFilterPending}
+            options={assignmentOptions}
+            testId="staff-claims-assignment-filters"
+          />
+          <StaffClaimsFilterGroup
+            isPending={controlsBusy}
+            label={statusFilterLabel}
+            onNavigate={startFilterPending}
+            options={statusOptions}
+            testId="staff-claims-status-filters"
+          />
+          <StaffClaimsFilterGroup
+            isPending={controlsBusy}
+            label={diasporaFilterLabel}
+            onNavigate={startFilterPending}
+            options={diasporaOptions}
+            testId="staff-claims-diaspora-filters"
+          />
+        </div>
+      </details>
+      <div className={styles.board}>{children}</div>
     </section>
   );
 }

@@ -31,6 +31,7 @@
         "clear_filters": "Исчисти ги филтрите",
         "pending_search": "Се пребаруваат барањата...",
         "pending_filter": "Се ажурираат филтрите...",
+        "filters_label": "Филтри",
         "assignment_filter_label": "Филтер за доделување",
         "status_filter_label": "Филтер за статус",
         "diaspora_filter_label": "Филтер за потекло",
@@ -173,6 +174,7 @@
         "workspace": {
           "back": "Назад на листата со случаи",
           "nav_label": "Делови од случајот",
+          "dossier_label": "Досие на барањето",
           "reference_label": "Референца на случајот",
           "handling": "Дејства за обработка",
           "requests": "Барања за информации",

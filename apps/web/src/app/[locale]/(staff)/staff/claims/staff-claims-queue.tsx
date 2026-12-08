@@ -2,6 +2,8 @@ import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles'
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import { Fragment, type ReactNode } from 'react';
 
+import styles from './staff-queue-workspace.module.css';
+
 type QueueGroup = 'staff' | 'member' | 'untracked' | 'unassigned' | null;
 
 type Props = Readonly<{
@@ -45,9 +47,7 @@ export function StaffClaimsQueue({
           // WebKit drops the list role of a list with list-style none, so keep a native marker
           // and make it transparent.
           const list = (
-            <ul className="list-disc overflow-hidden rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] pl-0 marker:text-transparent [&>li+li]:border-t [&>li+li]:border-[hsl(var(--border-strong))] forced-colors:border-[CanvasText]">
-              {groupClaims.map(claim => renderRow(claim, heading))}
-            </ul>
+            <ul className={styles.list}>{groupClaims.map(claim => renderRow(claim, heading))}</ul>
           );
 
           if (group === null) return <Fragment key="manager">{list}</Fragment>;

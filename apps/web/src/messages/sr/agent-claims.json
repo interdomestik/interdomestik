@@ -31,6 +31,7 @@
         "clear_filters": "Obriši filtere",
         "pending_search": "Pretraživanje zahteva...",
         "pending_filter": "Ažuriranje filtera...",
+        "filters_label": "Filteri",
         "assignment_filter_label": "Filter dodele",
         "status_filter_label": "Filter statusa",
         "diaspora_filter_label": "Filter porekla",
@@ -173,6 +174,7 @@
         "workspace": {
           "back": "Nazad na listu predmeta",
           "nav_label": "Delovi predmeta",
+          "dossier_label": "Dosije predmeta",
           "reference_label": "Referenca predmeta",
           "handling": "Radnje obrade",
           "requests": "Zahtevi za informacije",

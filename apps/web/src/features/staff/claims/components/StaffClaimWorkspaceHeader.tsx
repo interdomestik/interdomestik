@@ -1,5 +1,8 @@
 import Link from 'next/link';
 
+import styles from './staff-claim-dossier.module.css';
+import type { StaffClaimDossier } from './staff-claim-workspace-view';
+
 export type StaffClaimSectionLink = Readonly<{
   id: string;
   label: string;
@@ -12,7 +15,7 @@ export type StaffClaimSectionLink = Readonly<{
 export function StaffClaimWorkspaceHeader({
   backHref,
   backLabel,
-  caseReference,
+  dossier,
   navLabel,
   referenceLabel,
   sections,
@@ -20,33 +23,47 @@ export function StaffClaimWorkspaceHeader({
 }: Readonly<{
   backHref: string;
   backLabel: string;
-  caseReference: string;
+  dossier: StaffClaimDossier;
   navLabel: string;
   referenceLabel: string;
-  sections: readonly StaffClaimSectionLink[];
   statusLabel: string;
+  sections: readonly StaffClaimSectionLink[];
 }>) {
   return (
     <header className="space-y-4" data-testid="staff-claim-workspace-header">
-      <Link
-        className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-muted-foreground underline underline-offset-4 motion-safe:transition-colors hover:text-slate-900"
-        data-testid="staff-claim-workspace-back"
-        href={backHref}
-      >
-        {backLabel}
-      </Link>
-      <div className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {referenceLabel}
-        </p>
-        <h1
-          className="break-words text-3xl font-bold tracking-tight"
-          data-testid="staff-claim-workspace-reference"
+      <div className={styles.identity}>
+        <Link
+          className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-muted-foreground underline underline-offset-4 motion-safe:transition-colors hover:text-slate-900"
+          data-testid="staff-claim-workspace-back"
+          href={backHref}
         >
-          {caseReference}
-        </h1>
-        <p className="text-muted-foreground">{statusLabel}</p>
+          {backLabel}
+        </Link>
+        <div className={styles.reference}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {dossier.label}
+          </p>
+          <h1
+            className="break-words text-3xl font-bold tracking-tight"
+            data-testid="staff-claim-workspace-reference"
+          >
+            <span className="sr-only">{referenceLabel} </span>
+            {dossier.reference}
+          </h1>
+        </div>
       </div>
+      <dl className={styles.summary} data-testid="staff-claim-dossier-summary">
+        <div>
+          <dt>{dossier.statusTerm}</dt>
+          <dd>{statusLabel}</dd>
+        </div>
+        {dossier.facts.map(({ label, value }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       {sections.length ? (
         <nav aria-label={navLabel} data-testid="staff-claim-workspace-nav">
           <ul className="flex flex-wrap gap-2">
