@@ -1,0 +1,111 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AgentContactPanel } from './agent-contact-panel';
+import { OfficeContactPanel } from './office-contact-panel';
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  loadOffice: vi.fn(),
+  loadAgent: vi.fn(),
+  record: vi.fn(),
+}));
+
+vi.mock('@/actions/office-agent-contact', () => ({
+  requestAgentContact: mocks.create,
+  loadOfficeAgentContactRequests: mocks.loadOffice,
+  loadAgentContactRequests: mocks.loadAgent,
+  recordAgentContactOutcome: mocks.record,
+}));
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  useLocale: () => 'sq',
+}));
+
+const emptyPage = { requests: [], nextCursor: null };
+const request = {
+  id: 'opaque-request-id',
+  name: 'Synthetic Member',
+  email: 'member@example.test',
+};
+
+describe('Office-to-agent contact panels', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it('reuses the same create key after an unconfirmed attempt', async () => {
+    mocks.create.mockRejectedValueOnce(new Error('network error'));
+    mocks.create.mockResolvedValueOnce({ success: true, data: { requestId: request.id } });
+    mocks.loadOffice.mockResolvedValue({ success: true, data: emptyPage });
+
+    render(<OfficeContactPanel caseId="case-1" initial={emptyPage} />);
+    const send = screen.getByRole('button', { name: 'create' });
+    fireEvent.click(send);
+    expect(await screen.findByRole('alert')).toHaveTextContent('failed');
+    fireEvent.click(send);
+
+    await waitFor(() => expect(mocks.loadOffice).toHaveBeenCalledOnce());
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(mocks.create.mock.calls[0]?.[0]).toEqual(mocks.create.mock.calls[1]?.[0]);
+    expect(mocks.create.mock.calls[1]?.[0]).toEqual({
+      caseId: 'case-1',
+      createKey: expect.any(String),
+    });
+  });
+
+  it('shows an outcome note only in the office panel', () => {
+    render(
+      <OfficeContactPanel
+        caseId="case-1"
+        initial={{
+          requests: [
+            {
+              id: request.id,
+              status: 'contacted',
+              note: 'Phone call completed',
+              createdAt: '2026-12-08T09:00:00Z',
+              completedAt: '2026-12-08T10:00:00Z',
+            },
+          ],
+          nextCursor: null,
+        }}
+      />
+    );
+    expect(screen.getByText('Phone call completed')).toBeInTheDocument();
+  });
+
+  it('shows the agent only the member contact and sends the outcome with the opaque ID', async () => {
+    mocks.record.mockResolvedValue({ success: true, data: { requestId: request.id } });
+    mocks.loadAgent.mockResolvedValue({ success: true, data: emptyPage });
+
+    const { container } = render(
+      <AgentContactPanel initial={{ requests: [request], nextCursor: null }} />
+    );
+
+    expect(screen.getByText(request.name)).toBeInTheDocument();
+    expect(screen.getByText(request.email)).toBeInTheDocument();
+    expect(screen.getByText('reason')).toBeInTheDocument();
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.querySelector('[name="caseId"], [name="memberId"]')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('outcome'), { target: { value: 'contacted' } });
+    fireEvent.change(screen.getByLabelText('note'), { target: { value: 'Client reached' } });
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+
+    await waitFor(() => expect(screen.queryByText(request.email)).not.toBeInTheDocument());
+    expect(mocks.record).toHaveBeenCalledExactlyOnceWith({
+      requestId: request.id,
+      outcome: 'contacted',
+      note: 'Client reached',
+    });
+  });
+
+  it('drops the previous agent rows when a refresh is refused', async () => {
+    mocks.loadAgent.mockResolvedValue({ success: false, code: 'NOT_FOUND' });
+
+    render(<AgentContactPanel initial={{ requests: [request], nextCursor: null }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'refresh' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('loadFailed');
+    expect(screen.queryByText(request.name)).not.toBeInTheDocument();
+  });
+});

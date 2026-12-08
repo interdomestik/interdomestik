@@ -11,6 +11,7 @@ import type { Session } from '../types';
  * user; otherwise nothing is read or changed.
  */
 export type InboxOwner = Readonly<{
+  contactScope: boolean;
   authority: TenantAuthority;
   tenantId: string;
   userId: string;
@@ -23,8 +24,14 @@ export function readInboxOwner(
 ): InboxOwner {
   const sessionUserId = session?.user?.id;
   if (!sessionUserId || !authority) throw new Error('Not authenticated');
-  const { tenantId, principal } = readTenantAuthority(authority);
+  const { tenantId, accessTenantId, purpose, principal } = readTenantAuthority(authority);
   // A missing principal never equals the (non-empty) session user id.
   if (principal?.userId !== sessionUserId) throw new Error('Not authenticated');
-  return { authority, tenantId, userId: principal.userId, role: principal.role };
+  return {
+    authority,
+    tenantId,
+    userId: principal.userId,
+    role: principal.role,
+    contactScope: purpose === 'session' && tenantId === accessTenantId,
+  };
 }

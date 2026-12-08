@@ -1,4 +1,6 @@
 import { deniesClaimMessageContent } from '@/lib/branch-manager-message-boundary';
+import { OfficeContactPanel } from '@/features/office-agent-contact/office-contact-panel';
+import { readOfficeContactPage } from '@/features/office-agent-contact/read.server';
 import { ClaimMessageSummary } from '@/features/claims/communication/claim-message-summary';
 import { BranchManagerStatusHistory } from '@/features/claims/communication/branch-manager-status-history';
 import {
@@ -31,11 +33,9 @@ import { notFound } from 'next/navigation';
 
 import { StaffCaseHandling } from './staff-case-handling';
 import { StaffCaseMessages } from './staff-case-messages';
+import { loadStaffClaimReads } from './staff-claim-load-reads';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
-import { getMessagesForClaimCore } from '@/actions/messages/get.core';
-import { getStaffAssignmentOptions } from '@/features/staff/claims/assignment-options';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
-import { getPublicStatusHistoryCore } from './_core';
 import styles from './staff-case-workspace.module.css';
 import {
   prepareStaffClaimRegister,
@@ -46,27 +46,6 @@ import {
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
   searchParams?: Promise<StaffClaimRegisterSearchParams>;
-}
-
-type PageSession = NonNullable<Parameters<typeof getMessagesForClaimCore>[0]['session']>;
-type PageAuthority = NonNullable<Awaited<ReturnType<typeof authorizeStaffClaimPage>>>;
-
-/** Staff-only reads; branch managers get empty, content-free defaults. */
-function loadStaffClaimReads(
-  session: PageSession,
-  authority: PageAuthority,
-  claimId: string,
-  restricted: boolean
-) {
-  const isStaff = session.user.role === 'staff';
-  const branchId = session.user.branchId ?? null;
-  return Promise.all([
-    restricted ? Promise.resolve([]) : getPublicStatusHistoryCore({ claimId, authority }),
-    isStaff ? getStaffAssignmentOptions({ branchId, authority }) : Promise.resolve([]),
-    isStaff
-      ? getMessagesForClaimCore({ session, authority, claimId })
-      : Promise.resolve({ success: true as const, messages: [], canAcknowledge: false }),
-  ]);
 }
 
 export default async function StaffClaimDetailsPage({
@@ -111,6 +90,10 @@ export default async function StaffClaimDetailsPage({
 
   const isStaff = session.user.role === 'staff';
   const isAssignedStaff = isStaff && detail.claim.staffId === session.user.id;
+  const contactRequests =
+    isAssignedStaff || session.user.role === 'branch_manager'
+      ? await readOfficeContactPage(authority, id)
+      : undefined;
   // Reason code and date only, for the assigned staff member; nobody else gets a no-fee read.
   const noFeeEvidence = isAssignedStaff
     ? await readNoFeeEvidenceForAssignedStaff(authority, id)
@@ -242,6 +225,9 @@ export default async function StaffClaimDetailsPage({
               claimId={id}
               requests={informationRequests}
             />
+            {contactRequests !== undefined ? (
+              <OfficeContactPanel key={id} caseId={id} initial={contactRequests} />
+            ) : null}
             {renderEvidence(tEvidence, tCommon)}
           </section>
 

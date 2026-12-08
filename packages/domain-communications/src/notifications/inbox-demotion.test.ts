@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Load the harness before the readers so Vitest can register its module mocks.
 import {
@@ -12,6 +12,11 @@ import {
 } from './inbox-demotion.test-support';
 import { getNotificationsCore } from './get';
 import { markAllAsReadCore, markAsReadCore } from './mark-read';
+
+vi.mock('@interdomestik/database/free-start-drafts', () => ({
+  withPrincipalTenantContext: vi.fn(),
+}));
+vi.mock('./contact-audience', () => import('./contact-audience.test-support'));
 
 describe('inbox after a staff account is demoted', () => {
   beforeEach(() => {

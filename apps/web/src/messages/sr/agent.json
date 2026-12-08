@@ -265,6 +265,22 @@
       "viewAllClients": "Pogledaj sve klijente"
     },
     "workspace": {
+      "contactRequests": {
+        "title": "Zahtevi za kontakt",
+        "reason": "Kancelarija traži da kontaktirate ovog klijenta.",
+        "refresh": "Osveži",
+        "more": "Prikaži više",
+        "empty": "Nemate otvorenih zahteva za kontakt.",
+        "loadFailed": "Zahtevi nisu učitani.",
+        "outcome": "Ishod",
+        "chooseOutcome": "Izaberite ishod",
+        "contacted": "Kontaktiran",
+        "notFound": "Nije pronađen",
+        "note": "Kratka napomena za kancelariju",
+        "submit": "Sačuvaj ishod",
+        "saved": "Ishod je sačuvan.",
+        "failed": "Ishod nije sačuvan."
+      },
       "title": "Pro radni prostor agenta",
       "subtitle": "Napredni alati i kontrole za napredne korisnike.",
       "switch_to_lite": "Prebaci na Lite",

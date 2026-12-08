@@ -1,3 +1,5 @@
+import { AgentContactPanel } from '@/features/office-agent-contact/agent-contact-panel';
+import { readAgentContactPage } from '@/features/office-agent-contact/read.server';
 import { Link } from '@/i18n/routing';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui';
 import { ArrowLeft, BarChart3, FileText, LucideIcon, Users } from 'lucide-react';
@@ -18,7 +20,10 @@ export default async function AgentWorkspacePage({
   const { locale } = await params;
   // Purity: Page fetches data/context, then delegates to core
   const data = getAgentWorkspaceNavCore({});
-  const t = await getTranslations({ locale, namespace: 'agent.workspace' });
+  const [t, contactRequests] = await Promise.all([
+    getTranslations({ locale, namespace: 'agent.workspace' }),
+    readAgentContactPage(),
+  ]);
 
   return (
     <div
@@ -38,6 +43,8 @@ export default async function AgentWorkspacePage({
           </Link>
         </Button>
       </div>
+
+      {contactRequests !== undefined ? <AgentContactPanel initial={contactRequests} /> : null}
 
       {/* Pro Tools Grid */}
       <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-3">

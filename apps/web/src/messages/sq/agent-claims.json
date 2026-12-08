@@ -1,6 +1,23 @@
 {
   "agent-claims": {
     "claims": {
+      "officeContact": {
+        "title": "Kontaktimi i anëtarit nga agjenti",
+        "description": "Agjenti merr emrin dhe emailin që sheh tashmë për këtë anëtar.",
+        "create": "Kërko kontaktim",
+        "refresh": "Rifresko",
+        "more": "Shfaq më shumë",
+        "saved": "Kërkesa u dërgua.",
+        "failed": "Kërkesa nuk mund të dërgohej.",
+        "loadFailed": "Kërkesat nuk u ngarkuan.",
+        "empty": "Nuk ka kërkesa për kontaktim.",
+        "status": {
+          "open": "E hapur",
+          "contacted": "U kontaktua",
+          "not_found": "Nuk u gjet",
+          "attribution_changed": "Atribuimi ndryshoi"
+        }
+      },
       "informationRequest": {
         "title": "Kërko informacionin që mungon",
         "description": "Përshkruaj saktësisht çfarë mungon dhe pse anëtari duhet ta japë.",

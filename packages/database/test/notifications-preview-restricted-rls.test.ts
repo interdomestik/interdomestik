@@ -38,6 +38,11 @@ test('the notification inbox under the restricted role', async t => {
         try {
           revoke = await grantTablePrivileges(adminDb, [
             ['select', 'notifications'],
+            ['select', 'office_agent_contact_requests'],
+            ['select', 'agent_clients'],
+            ['select', 'user'],
+            ['select', 'branches'],
+            ['select', 'claim'],
             ['select', 'notification_preview_restrictions'],
           ]);
           const account = (id: string, name: string, role: string) => ({
@@ -178,6 +183,11 @@ test('the notification inbox under the restricted role', async t => {
         try {
           revoke = await grantTablePrivileges(adminDb, [
             ['select', 'notifications'],
+            ['select', 'office_agent_contact_requests'],
+            ['select', 'agent_clients'],
+            ['select', 'user'],
+            ['select', 'branches'],
+            ['select', 'claim'],
             ['update', 'notifications'],
             ['select', 'notification_preview_restrictions'],
           ]);
