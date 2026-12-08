@@ -53,6 +53,34 @@ export function buildScopedStaffClaimWhere(args: StaffClaimScopeArgs) {
   return withTenant(args.tenantId, claims.tenantId, buildStaffClaimReadScope(args));
 }
 
+/**
+ * Which assignment a staff case-changing command admits: only the actor's own case, or for a
+ * status change also an unassigned case, which that same transaction then assigns to the actor.
+ */
+export type StaffCaseChangeAssignment = 'assignee' | 'assignee_or_unassigned';
+
+/**
+ * The one scope of staff case-changing commands (status change, recovery decision, escalation
+ * agreement, success fee, no-fee evidence): the staff read scope (tenant, branch, submitted)
+ * narrowed to the claim's assignee, so a branch colleague cannot change someone else's case.
+ * Commands use it for the locked claim read inside their write transaction, so a reassignment
+ * that commits first is seen and refused.
+ */
+export function buildStaffCaseChangeWhere(
+  args: Omit<StaffClaimScopeArgs, 'role'>,
+  assignment: StaffCaseChangeAssignment = 'assignee'
+) {
+  const ownCase = eq(claims.staffId, args.userId);
+  return withTenant(
+    args.tenantId,
+    claims.tenantId,
+    and(
+      buildStaffClaimReadScope({ ...args, role: 'staff' }),
+      assignment === 'assignee' ? ownCase : or(ownCase, isNull(claims.staffId))
+    )
+  );
+}
+
 export function resolveScopedStaffClaimAccess(params: {
   claimId: string;
   session: ClaimsSession;

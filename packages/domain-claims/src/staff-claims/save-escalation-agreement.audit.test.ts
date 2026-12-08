@@ -1,5 +1,6 @@
 import {
   mocks,
+  asBoundSession,
   createSession,
   mockAgreementSaveSelects,
   authority,
@@ -95,7 +96,6 @@ describe('saveClaimEscalationAgreementCore', () => {
     });
 
     const result = await saveClaimEscalationAgreementCore({
-      authority,
       claimId: 'claim-1',
       decisionNextStatus: 'court',
       decisionReason: 'Member requested escalation directly into the court path.',
@@ -103,7 +103,7 @@ describe('saveClaimEscalationAgreementCore', () => {
       legalActionCapPercentage: 30,
       minimumFee: 40,
       paymentAuthorizationState: 'authorized',
-      session: createSession({ userId: 'staff-2', branchId: 'branch-1' }),
+      ...asBoundSession(createSession({ userId: 'staff-2', branchId: 'branch-1' })),
       termsVersion: '2026-03-v2',
     });
 
@@ -174,13 +174,21 @@ describe('saveClaimEscalationAgreementCore', () => {
       )
     ).resolves.toEqual({ success: false, error: 'Claim not found or access denied' });
 
+    // Branch read scope narrowed to the assignee (staff_id = actor), read under the claim lock.
     expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-1', mocks.claims.tenantId, {
       op: 'and',
-      conditions: expect.arrayContaining([
-        { op: 'eq', left: mocks.claims.id, right: validTerms.claimId },
-        { op: 'eq', left: mocks.claims.branchId, right: 'branch-1' },
-      ]),
+      conditions: [
+        {
+          op: 'and',
+          conditions: expect.arrayContaining([
+            { op: 'eq', left: mocks.claims.id, right: validTerms.claimId },
+            { op: 'eq', left: mocks.claims.branchId, right: 'branch-1' },
+          ]),
+        },
+        { op: 'eq', left: mocks.claims.staffId, right: 'staff-1' },
+      ],
     });
+    expect(mocks.claimSelectChain.for).toHaveBeenCalledExactlyOnceWith('no key update');
     expect(mocks.claimSelectChain.where).toHaveBeenCalledTimes(1);
     expect(mocks.claimSelectChain.where.mock.calls[0][0]).toBe(
       mocks.withTenant.mock.results[0].value

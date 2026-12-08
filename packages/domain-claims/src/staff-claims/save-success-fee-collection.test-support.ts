@@ -61,7 +61,11 @@ export function createAcceptedAgreement(
     ...overrides,
   };
 }
-export const authority: TenantAuthority = mintTestTenantAuthority('tenant-1');
+// Bound to the default staff session (staff-1, no branch): the actor comes from the principal.
+export const authority: TenantAuthority = mintTestTenantAuthority('tenant-1', {
+  userId: 'staff-1',
+  role: 'staff',
+});
 
 export async function runSaveSuccessFeeCollection(
   overrides: Partial<Parameters<typeof saveSuccessFeeCollectionCore>[0]> = {},

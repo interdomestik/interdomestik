@@ -1,7 +1,25 @@
 import type { ClaimStatus } from '@interdomestik/database/constants';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { vi, type Mock } from 'vitest';
 import { mapClaimStatusToLifecycleStates } from './lifecycle-state';
 import type { ClaimsSession } from './types';
+
+/** A session with the tenant authority bound to it, as the action context mints the pair. */
+export function asBoundSession(session: ClaimsSession): {
+  authority: TenantAuthority;
+  session: ClaimsSession;
+} {
+  const { id: userId, role, tenantId, branchId } = session.user;
+  return {
+    authority: mintTestTenantAuthority(tenantId ?? 'tenant-1', {
+      userId,
+      role: role ?? 'staff',
+      branchId: branchId ?? null,
+    }),
+    session,
+  };
+}
 
 export function createStaffSessionFixture(options: {
   userId: string;
@@ -33,6 +51,7 @@ type RecoveryDecisionMocks<Columns> = {
   claimEscalationAgreements: Columns;
   enqueue: Mock;
   recipient: Mock;
+  withTenant: Mock;
 };
 
 export function mockRecoveryDecisionTransaction<Columns extends Record<string, string>>(
@@ -60,7 +79,12 @@ export function mockRecoveryDecisionTransaction<Columns extends Record<string, s
   const appendEvent = vi.fn().mockResolvedValue({ id: 'event-1' });
   const and = vi.fn((...conditions) => ({ op: 'and', conditions }));
   const eq = vi.fn((left, right) => ({ op: 'eq', left, right }));
-  const claims = { id: 'claims.id', tenantId: 'claims.tenant_id' };
+  const claims = {
+    id: 'claims.id',
+    tenantId: 'claims.tenant_id',
+    branchId: 'claims.branch_id',
+    staffId: 'claims.staff_id',
+  };
   const withTenant = vi.fn((_tenantId, _column, condition) => ({ scoped: true, condition }));
 
   vi.doMock('@interdomestik/database', () => ({
@@ -90,6 +114,7 @@ export function mockRecoveryDecisionTransaction<Columns extends Record<string, s
     claimEscalationAgreements,
     enqueue,
     recipient,
+    withTenant,
   };
 }
 

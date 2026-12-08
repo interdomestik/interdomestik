@@ -9,7 +9,7 @@ import {
 } from '@interdomestik/domain-communications/notification-deliveries';
 import type { SQL } from 'drizzle-orm';
 
-import { buildScopedStaffClaimWhere } from '../staff-claims/scope';
+import { buildStaffCaseChangeWhere } from '../staff-claims/scope';
 import { lockClaimStatusAgreement } from './change-status-agreement';
 import {
   changeClaimStatusCommandSchema,
@@ -140,14 +140,14 @@ async function changeClaimStatusInTransaction(
 ): Promise<ChangeClaimStatusResult> {
   const { tenantId } = actor;
   const { claimId, toStatus, isPublicNote } = input;
+  // Staff change only their own case; an unassigned case is taken over by this change
+  // (persistClaimStatusChange assigns it to the actor in the same transaction).
   const scope =
     actor.kind === 'staff'
-      ? buildScopedStaffClaimWhere({
-          tenantId,
-          claimId,
-          userId: actor.id,
-          branchId: actor.branchId,
-        })
+      ? buildStaffCaseChangeWhere(
+          { tenantId, claimId, userId: actor.id, branchId: actor.branchId },
+          'assignee_or_unassigned'
+        )
       : withTenant(tenantId, claims.tenantId, eq(claims.id, claimId));
 
   const recoveryTarget = isRecoveryStatus(toStatus);

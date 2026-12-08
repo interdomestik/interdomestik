@@ -302,6 +302,7 @@
       "staff_actions": {
         "title": "Staff Actions",
         "staff_only": "Staff only",
+        "assignee_only": "Only the staff member assigned to this case can change it. Assign the case to yourself to record a recovery decision, escalation agreement or success-fee collection.",
         "common": {
           "pending": "Pending",
           "ready": "Ready",
