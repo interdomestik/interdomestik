@@ -33,6 +33,12 @@ type RegisterPresentation = Readonly<{
   links: readonly StaffClaimSectionLink[];
 }>;
 
+type RegisterOptions = Readonly<{
+  correspondencePage?: number;
+  evidencePage?: number;
+  presentation?: RegisterPresentation;
+}>;
+
 function RegisterPanels({
   presentation: { basisLabel, procedureLabel, statusLabel, status, links },
   fields,
@@ -213,9 +219,7 @@ export async function caseRegister(
   claim: { id: string; staffId: string | null },
   documents: RegisterProps['documents'],
   locale: string,
-  correspondencePage = 1,
-  evidencePage = 1,
-  presentation?: RegisterPresentation
+  { correspondencePage = 1, evidencePage = 1, presentation }: RegisterOptions = {}
 ) {
   const t = await getTranslations({ locale, namespace: 'staff-correspondence.feedback' });
   const props: RegisterProps = {

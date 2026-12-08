@@ -75,14 +75,16 @@ export async function prepareStaffClaimRegister({
       claim,
       picker?.status === 'fulfilled' ? picker.value : null,
       locale,
-      correspondencePage,
-      evidenceResult?.page ?? evidencePage,
       {
-        basisLabel: t('details.workspace.basis'),
-        procedureLabel: t('details.workspace.procedure'),
-        statusLabel: t('details.staff_claim.status'),
-        status,
-        links,
+        correspondencePage,
+        evidencePage: evidenceResult?.page ?? evidencePage,
+        presentation: {
+          basisLabel: t('details.workspace.basis'),
+          procedureLabel: t('details.workspace.procedure'),
+          statusLabel: t('details.staff_claim.status'),
+          status,
+          links,
+        },
       }
     );
   }
