@@ -4,6 +4,7 @@ import {
   claims,
   type TenantTransaction,
 } from '@interdomestik/database';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -29,7 +30,7 @@ export const assignedClaim = {
 
 export function staff(
   options: { tenantId?: string; branchId?: string | null; role?: string } = {}
-) {
+): TenantAuthority {
   return mintTestTenantAuthority(options.tenantId ?? 'tenant-1', {
     userId: 'staff-1',
     role: options.role ?? 'staff',
