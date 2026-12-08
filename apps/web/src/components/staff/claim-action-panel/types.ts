@@ -2,6 +2,7 @@ import type {
   AcceptedRecoveryPrerequisitesSnapshot,
   ClaimEscalationAgreementSnapshot,
   ClaimStatus,
+  NoFeeEvidenceReadBack,
   RecoveryDecisionSnapshot,
   SuccessFeeCollectionSnapshot,
 } from '@/actions/staff-claims.core';
@@ -14,6 +15,8 @@ export interface ClaimActionPanelProps {
   readonly recoveryDecision: RecoveryDecisionSnapshot;
   readonly commercialAgreement: ClaimEscalationAgreementSnapshot | null;
   readonly successFeeCollection: SuccessFeeCollectionSnapshot | null;
+  /** Recorded no-fee reason and date; read only for the claim's assigned staff member. */
+  readonly noFeeEvidence?: NoFeeEvidenceReadBack | null;
   readonly currentStatus: string;
   readonly staffId: string;
   readonly assigneeId: string | null;

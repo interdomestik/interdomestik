@@ -1,10 +1,15 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  expectScopedClaimLockDenial,
+  mockInformationRequestQuery,
+} from './information-request.test-support';
 
 const h = vi.hoisted(() => ({
   auditValues: vi.fn(),
   selectRows: [] as unknown[][],
   transaction: vi.fn(),
+  where: vi.fn(),
   update: vi.fn(),
   updateRows: [] as unknown[][],
 }));
@@ -25,13 +30,8 @@ const staffSession = { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1
 const authority = mintTestTenantAuthority('tenant-1');
 const acknowledgedAt = new Date('2026-09-17T10:00:00.000Z');
 
-function query(rows: unknown[]) {
-  const chain: Record<string, unknown> = {
-    then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
-  };
-  for (const name of ['from', 'where', 'for', 'limit']) chain[name] = () => chain;
-  return chain;
-}
+const query = (rows: unknown[]) =>
+  mockInformationRequestQuery(rows, ['from', 'for', 'limit'], h.where);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -111,6 +111,17 @@ describe('information request evidence acknowledgement', () => {
     });
     expect(h.update).not.toHaveBeenCalled();
     expect(h.auditValues).not.toHaveBeenCalled();
+  });
+
+  it('scopes the claim lock to the active authority and denies a missing row', async () => {
+    h.selectRows = [[]];
+    await expectScopedClaimLockDenial({
+      claimId: input.claimId,
+      run: accessAuthority =>
+        acknowledgeInformationRequestEvidence(staffSession, accessAuthority, input),
+      where: h.where,
+      writeEffects: [h.update, h.auditValues],
+    });
   });
 
   it('refuses caller-provided staff identity before checking the claim', async () => {

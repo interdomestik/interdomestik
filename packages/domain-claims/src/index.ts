@@ -76,5 +76,8 @@ export {
   saveRecoveryDecisionCore as saveStaffRecoveryDecisionCore,
 } from './staff-claims/save-recovery-decision';
 export { saveClaimEscalationAgreementCore as saveStaffClaimEscalationAgreementCore } from './staff-claims/save-escalation-agreement';
-export { saveNoFeeEvidenceCore as saveStaffNoFeeEvidenceCore } from './staff-claims/save-no-fee-evidence';
+export {
+  readNoFeeEvidenceForAssignedStaff,
+  saveNoFeeEvidenceCore as saveStaffNoFeeEvidenceCore,
+} from './staff-claims/save-no-fee-evidence';
 export * from './support-handoffs';

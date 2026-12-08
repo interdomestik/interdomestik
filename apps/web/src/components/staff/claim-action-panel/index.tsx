@@ -5,6 +5,7 @@ import { AssignmentSection } from './assignment-section';
 import { ClaimActionPanelProvider } from './context';
 import { CommercialScopeRestrictionSection } from './commercial-scope-restriction-section';
 import { EscalationAgreementSection } from './escalation-agreement-section';
+import { NoFeeEvidenceSection } from './no-fee-evidence-section';
 import { RecoveryDecisionSection } from './recovery-decision-section';
 import { StatusUpdateSection } from './status-update-section';
 import { SuccessFeeCollectionSection } from './success-fee-collection-section';
@@ -98,6 +99,11 @@ export function ClaimActionPanel(props: ClaimActionPanelProps) {
           onSuccessFeeCollectionSave={model.handleSuccessFeeCollectionSave}
           setDeductionPath={model.setDeductionPath}
           setRecoveredAmount={model.setRecoveredAmount}
+        />
+
+        <NoFeeEvidenceSection
+          canRecord={props.assigneeId === props.staffId}
+          recordedEvidence={props.noFeeEvidence ?? null}
         />
 
         <StatusUpdateSection

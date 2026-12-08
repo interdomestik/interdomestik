@@ -202,7 +202,8 @@
           "recovery_accepted": "Çështja e rikuperimit u pranua",
           "recovery_declined": "Çështja e rikuperimit u refuzua",
           "status_updated": "Statusi i rastit u përditësua",
-          "collection_saved": "Mbledhja e tarifës së suksesit u ruajt"
+          "collection_saved": "Mbledhja e tarifës së suksesit u ruajt",
+          "no_fee_saved": "Dëshmia pa tarifë u ruajt"
         },
         "error": {
           "title": "Gabim",
@@ -305,6 +306,25 @@
           "deduction_path_options": {
             "allowed": "Po, zbritja lejohet ligjërisht",
             "fallback": "Jo, përdor rendin rezervë"
+          }
+        },
+        "no_fee": {
+          "title": "Dëshmia e mbylljes pa tarifë",
+          "description": "Regjistroni pse ky rast mund të mbyllet si i zgjidhur pa tarifë suksesi. Arsyeja ruhet në dosjen e rastit dhe auditohet.",
+          "reason_label": "Arsyeja pa tarifë",
+          "reason_placeholder": "Zgjidhni një arsye",
+          "reasons": {
+            "no_recovery": "Asgjë nuk u rikuperua për anëtarin",
+            "not_billable_under_recovery_scope": "Rikuperimi nuk faturohet sipas fushëveprimit të rënë dakord të rikuperimit"
+          },
+          "confirm_label": "Konfirmoj që për këtë rast nuk detyrohet tarifë suksesi për arsyen e zgjedhur.",
+          "save": "Ruaj dëshminë pa tarifë",
+          "assignee_only": "Vetëm anëtari i stafit i caktuar në këtë rast mund të regjistrojë dëshmi pa tarifë.",
+          "saved_summary": "Dëshmia pa tarifë u ruajt: {reason} ({documentedAt}).",
+          "errors": {
+            "unauthorized": "Vetëm stafi mund të regjistrojë dëshmi pa tarifë.",
+            "access_denied": "Ky rast nuk është në fushën tuaj të trajtimit ose nuk ekziston më.",
+            "save_failed": "Dëshmia pa tarifë nuk u ruajt. Provoni përsëri."
           }
         },
         "status_update": {

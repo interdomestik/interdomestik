@@ -1,7 +1,11 @@
 import { deniesClaimMessageContent } from '@/lib/branch-manager-message-boundary';
 import { ClaimMessageSummary } from '@/features/claims/communication/claim-message-summary';
 import { BranchManagerStatusHistory } from '@/features/claims/communication/branch-manager-status-history';
-import { getInformationRequests, getStaffClaimDetail } from '@interdomestik/domain-claims';
+import {
+  getInformationRequests,
+  getStaffClaimDetail,
+  readNoFeeEvidenceForAssignedStaff,
+} from '@interdomestik/domain-claims';
 import { ClaimInformationRequestForm } from '@/features/staff/claims/components/ClaimInformationRequestForm';
 import { ClaimInformationRequests } from '@/features/member/claims/components/ClaimInformationRequests';
 import { StaffClaimContext } from '@/features/staff/claims/components/StaffClaimContext';
@@ -13,6 +17,7 @@ import {
   buildStaffClaimContextGroups,
   buildStaffClaimSections,
   findAssigneeLabel,
+  hasSuccessfulMessageRead,
   isVerificationGuidancePhase,
   readInitialMessages,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
@@ -109,10 +114,12 @@ export default async function StaffClaimDetailsPage({
 
   const isStaff = session.user.role === 'staff';
   const isAssignedStaff = isStaff && detail.claim.staffId === session.user.id;
+  // Reason code and date only, for the assigned staff member; nobody else gets a no-fee read.
+  const noFeeEvidence = isAssignedStaff
+    ? await readNoFeeEvidenceForAssignedStaff(authority, id)
+    : null;
   // Failed staff reads remain recoverable failures; do not flatten them into empty conversations.
-  const serverReadSucceeded =
-    initialMessagesResult.success === true &&
-    Array.isArray((initialMessagesResult as { messages?: unknown }).messages);
+  const serverReadSucceeded = hasSuccessfulMessageRead(initialMessagesResult);
   const initialReadFailed = isStaff && !serverReadSucceeded;
   const { readRegister, renderEvidence } = await prepareStaffClaimRegister({
     session,
@@ -204,6 +211,7 @@ export default async function StaffClaimDetailsPage({
                 recoveryDecision: detail.recoveryDecision,
                 commercialAgreement: detail.commercialAgreement,
                 successFeeCollection: detail.successFeeCollection,
+                noFeeEvidence,
                 currentStatus: claimStatus,
                 staffId: session.user.id,
                 assigneeId: detail.claim.staffId,
