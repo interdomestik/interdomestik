@@ -186,4 +186,38 @@ describe('support handoff public response', () => {
     });
     expect(mocks.selectLimit).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps both lookups scoped to the member and tenant when neither finds a response', async () => {
+    const memberId = 'member-peer';
+    const tenantId = 'tenant-2';
+    const peerAuthority = mintTestTenantAuthority(tenantId, { userId: memberId, role: 'member' });
+
+    await expect(
+      getMemberLatestPublicResponse({ authority: peerAuthority, claimId: 'claim-1', memberId })
+    ).resolves.toBeNull();
+
+    const memberConditions = [
+      { left: 'support_handoffs.member_id', op: 'eq', right: memberId },
+      { left: 'support_handoffs.status', op: 'inArray', right: ACTIVE_HANDOFF_STATUSES },
+      { column: 'support_handoffs.public_response', op: 'isNotNull' },
+    ];
+    expect(mocks.withTenant.mock.calls).toEqual([
+      [
+        tenantId,
+        'support_handoffs.tenant_id',
+        {
+          conditions: [
+            ...memberConditions,
+            { left: 'support_handoffs.claim_id', op: 'eq', right: 'claim-1' },
+          ],
+          op: 'and',
+        },
+      ],
+      [tenantId, 'support_handoffs.tenant_id', { conditions: memberConditions, op: 'and' }],
+    ]);
+    expect(mocks.selectWhere.mock.calls).toEqual(
+      mocks.withTenant.mock.results.map(({ value }) => [value])
+    );
+    expect(mocks.selectLimit.mock.calls).toEqual([[1], [1]]);
+  });
 });

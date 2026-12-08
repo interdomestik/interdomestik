@@ -173,4 +173,54 @@ describe('getStaffSupportHandoffDetail', () => {
     expect(query.where).toHaveBeenCalledExactlyOnceWith(mocks.withTenant.mock.results[0]?.value);
     expect(query.limit).toHaveBeenCalledExactlyOnceWith(1);
   });
+
+  it('keeps each lifecycle actor lookup inside the detail tenant', async () => {
+    const tenantId = 'tenant-2';
+    const readerId = 'manager-2';
+    const readerAuthority = mintTestTenantAuthority(tenantId, {
+      userId: readerId,
+      role: 'branch_manager',
+    });
+    const query = mockSelectRows([]);
+
+    await expect(
+      getStaffSupportHandoffDetail({
+        authority: readerAuthority,
+        branchId: 'branch-2',
+        handoffId: 'handoff-1',
+        staffId: readerId,
+        viewerRole: 'branch_manager',
+      })
+    ).resolves.toBeNull();
+
+    const actorJoins = [
+      ['support_handoff_accepted_by', 'support_handoffs.accepted_by_id'],
+      ['support_handoff_reassigned_by', 'support_handoffs.reassigned_by_id'],
+      ['support_handoff_closed_by', 'support_handoffs.closed_by_id'],
+    ];
+    expect(query.leftJoin.mock.calls).toEqual(
+      actorJoins.map(([alias, actorColumn]) => [
+        expect.objectContaining({ alias }),
+        {
+          conditions: [
+            { left: actorColumn, op: 'eq', right: `${alias}.id` },
+            { left: `${alias}.tenant_id`, op: 'eq', right: tenantId },
+          ],
+          op: 'and',
+        },
+      ])
+    );
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith(
+      tenantId,
+      'support_handoffs.tenant_id',
+      {
+        conditions: [
+          { left: 'support_handoffs.id', op: 'eq', right: 'handoff-1' },
+          { left: 'support_handoffs.branch_id', op: 'eq', right: 'branch-2' },
+        ],
+        op: 'and',
+      }
+    );
+    expect(query.where).toHaveBeenCalledExactlyOnceWith(mocks.withTenant.mock.results[0]?.value);
+  });
 });
