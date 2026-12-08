@@ -10,7 +10,7 @@ Read models for the agent portal over the members an agent is actively assigned 
 
 `package.json` exports `.`, `./get-agent-members-list` and `./get-agent-member-detail`. `src/index.ts` re-exports the two modules.
 
-- `getAgentMembersList({ authority, agentId, tenantId, role, query?, limit?, cursor? })` returns `{ members, total?, nextCursor? }`.
+- `getAgentMembersList({ authority, agentId, tenantId, role, query?, limit?, cursor? })` declares the result `{ members, total?, nextCursor? }`; today it reads no `cursor` and returns `{ members }` only.
   - Each item is `AgentMemberListItem`: `memberId`, `name`, `membershipNumber` and `lastUpdatedAt`.
   - `lastUpdatedAt` is the member's `updatedAt`, else the assignment's `joinedAt`, as an ISO string, or `null`.
   - Order: that recency, newest first, then `memberId`.
@@ -21,8 +21,10 @@ Read models for the agent portal over the members an agent is actively assigned 
 
 ## Scope
 
-- A member is in scope only through an `agent_clients` row of the agent with `status = 'active'`, in the authority's tenant, for a user whose role is `member`.
-- Every read runs through `withTenantAuthority`.
+- List and count: a member is in scope only through an `agent_clients` row of the agent with `status = 'active'`, in the authority's tenant, for a user whose current role is `member`.
+- Detail: an `agent_clients` row of the agent with `status = 'active'` for that member in the authority's tenant; the target's current role is not checked.
+- Every read runs through `withTenantAuthority`. The package reads existing tables only (`agent_clients`, `user`) and owns no table.
+- Focused tests: `pnpm --filter @interdomestik/domain-agent test:unit`.
 
 ## Boundary: no claim data
 
