@@ -1,6 +1,9 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  expectScopedClaimLockDenial,
+  mockInformationRequestQuery,
+} from './information-request.test-support';
 
 const h = vi.hoisted(() => ({
   rows: [] as unknown[][],
@@ -38,46 +41,25 @@ const existing = {
 beforeEach(() => {
   vi.clearAllMocks();
   h.rows = [[owned], [], [{ id: 'request-1' }]];
-  const chain = () => {
-    const rows = h.rows.shift() ?? [];
-    const query: Record<string, unknown> = {
-      then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
-    };
-    for (const name of [
-      'from',
-      'for',
-      'innerJoin',
-      'leftJoin',
-      'orderBy',
-      'onConflictDoNothing',
-      'returning',
-    ])
-      query[name] = () => query;
-    query.where = (predicate: unknown) => {
-      h.where(predicate);
-      return query;
-    };
-    return query;
-  };
+  const chain = () =>
+    mockInformationRequestQuery(
+      h.rows.shift() ?? [],
+      ['from', 'for', 'innerJoin', 'leftJoin', 'orderBy', 'onConflictDoNothing', 'returning'],
+      h.where
+    );
   h.insert.mockImplementation(() => ({ values: vi.fn(() => chain()) }));
   h.transaction.mockImplementation((_context, run) => run({ select: chain, insert: h.insert }));
 });
 
 describe('information request contract', () => {
   it('scopes the claim lock to the active authority and denies a missing row', async () => {
-    const accessAuthority = mintTestTenantAuthority('active-tenant');
     h.rows = [[]];
-
-    await expect(createInformationRequest(session, accessAuthority, input)).resolves.toEqual({
-      success: false,
-      error: 'access_denied',
+    await expectScopedClaimLockDenial({
+      claimId: input.claimId,
+      run: accessAuthority => createInformationRequest(session, accessAuthority, input),
+      where: h.where,
+      writeEffects: [h.insert],
     });
-    expect(h.where).toHaveBeenCalledOnce();
-    expect(new PgDialect().sqlToQuery(h.where.mock.calls[0][0])).toMatchObject({
-      sql: '("claim"."tenant_id" = $1 and "claim"."id" = $2)',
-      params: ['active-tenant', input.claimId],
-    });
-    expect(h.insert).not.toHaveBeenCalled();
   });
 
   it.each([
