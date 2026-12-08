@@ -98,11 +98,10 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['dashboard.json', 't117b-member-portal-i18n-contract'],
   ['claims.json', 'member-evidence-upload-locale-contract'],
   // Owns WP-12 staff case register fields, authorities, correspondence and pages. German follows English.
-  ['de/staff-correspondence.json', 'wp-12-staff-case-register-i18n-contract'],
-  ['en/staff-correspondence.json', 'wp-12-staff-case-register-i18n-contract'],
-  ['mk/staff-correspondence.json', 'wp-12-staff-case-register-i18n-contract'],
-  ['sq/staff-correspondence.json', 'wp-12-staff-case-register-i18n-contract'],
-  ['sr/staff-correspondence.json', 'wp-12-staff-case-register-i18n-contract'],
+  ...['de', 'en', 'mk', 'sq', 'sr'].map(locale => [
+    `${locale}/staff-correspondence.json`,
+    'wp-12-staff-case-register-i18n-contract',
+  ]),
   // Owns the claim evidence upload allowlist copy (formats, limits, refusals); de follows en.
   ['en/evidence.json', 'claim-evidence-file-upload-i18n-contract'],
   // Owns member messaging and D1c branch-manager communication metadata copy in all five locales.
@@ -119,6 +118,7 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['entityDisclosure.json', 'qa-localization-i18n-contract'],
   ['pricing.json', 'acq-1-lead-notice-i18n-contract'],
   ['admin-branches.json', 'locale-catalog-integrity-contract'],
+  ['admin-failed-deliveries.json', 'locale-catalog-integrity-contract'],
   ['agent-members.json', 'acq-3b-sponsor-i18n-contract'],
   ['nav.json', 'acq-3b-sponsor-i18n-contract'],
   ['sponsors.json', 'acq-3b-sponsor-i18n-contract'],

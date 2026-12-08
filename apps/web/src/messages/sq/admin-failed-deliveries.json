@@ -1,0 +1,37 @@
+{
+  "admin": {
+    "sidebar": {
+      "failedDeliveries": "Mesazhe të dështuara"
+    },
+    "failedDeliveries": {
+      "title": "Mesazhe të dështuara",
+      "subtitle": "Mesazhe që nuk i arritën anëtarit. Dërgojini përsëri pasi të zgjidhet shkaku.",
+      "empty": "Nuk ka mesazhe të dështuara.",
+      "load_error": "Mesazhet e dështuara nuk u ngarkuan.",
+      "retry": "Provo përsëri",
+      "send_again": "Dërgo përsëri",
+      "sending": "Duke dërguar...",
+      "redrive_sent": "U vu në radhë për dërgim të ri.",
+      "redrive_conflict": "Ky mesazh nuk është më i dështuar.",
+      "redrive_error": "Nuk u dërgua përsëri. Provo përsëri.",
+      "columns": {
+        "claim": "Çështja",
+        "channel": "Kanali",
+        "failed_at": "Dështoi më",
+        "attempts": "Përpjekje"
+      },
+      "kinds": {
+        "claim_submitted": "Kërkesa u dorëzua",
+        "claim_status_changed": "Statusi i kërkesës u ndryshua",
+        "claim_recovery_decision": "Vendim rikuperimi",
+        "claim_message_to_member": "Mesazh për anëtarin",
+        "staff_claim_submitted": "Stafi: kërkesa u dorëzua",
+        "staff_member_message": "Stafi: mesazh nga anëtari"
+      },
+      "channels": {
+        "email": "Postë elektronike",
+        "push": "Njoftim push"
+      }
+    }
+  }
+}

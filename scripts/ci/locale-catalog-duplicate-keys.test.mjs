@@ -85,6 +85,22 @@ test('this contract owns the branch catalogs it repaired', () => {
   assert.equal(structuredArtifactOwner('apps/web/src/messages/hr/admin-branches.json'), null);
 });
 
+test('this contract owns the five failed-delivery catalogs with exact paths', () => {
+  for (const locale of ['en', 'sq', 'mk', 'sr', 'de']) {
+    const file = `apps/web/src/messages/${locale}/admin-failed-deliveries.json`;
+    assert.equal(structuredArtifactOwner(file), 'locale-catalog-integrity-contract', file);
+    assert.ok(fs.existsSync(new URL(`${locale}/admin-failed-deliveries.json`, MESSAGES_DIR)));
+  }
+  for (const file of [
+    'apps/web/src/messages/hr/admin-failed-deliveries.json',
+    'apps/web/src/messages/en/admin-failed-deliveries.json.bak',
+    'apps/web/src/messages/en/archive/admin-failed-deliveries.json',
+    'apps/web/src/messages/en/admin-other-deliveries.json',
+  ]) {
+    assert.equal(structuredArtifactOwner(file), null, file);
+  }
+});
+
 test('single-branch limit copy is owned, present and consistent across the five branch catalogs', () => {
   for (const locale of ['en', 'sq', 'mk', 'sr', 'de']) {
     const catalog = JSON.parse(

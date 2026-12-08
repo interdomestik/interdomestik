@@ -1,0 +1,37 @@
+{
+  "admin": {
+    "sidebar": {
+      "failedDeliveries": "Neuspele poruke"
+    },
+    "failedDeliveries": {
+      "title": "Neuspele poruke",
+      "subtitle": "Poruke koje nisu stigle do člana. Pošaljite ih ponovo kada se uzrok otkloni.",
+      "empty": "Nema neuspelih poruka.",
+      "load_error": "Neuspele poruke nisu učitane.",
+      "retry": "Pokušajte ponovo",
+      "send_again": "Pošalji ponovo",
+      "sending": "Šalje se...",
+      "redrive_sent": "Stavljeno u red za ponovno slanje.",
+      "redrive_conflict": "Ova poruka više nije neuspela.",
+      "redrive_error": "Ponovno slanje nije uspelo. Pokušajte ponovo.",
+      "columns": {
+        "claim": "Slučaj",
+        "channel": "Kanal",
+        "failed_at": "Neuspelo u",
+        "attempts": "Pokušaji"
+      },
+      "kinds": {
+        "claim_submitted": "Zahtev podnet",
+        "claim_status_changed": "Status zahteva promenjen",
+        "claim_recovery_decision": "Odluka o naplati",
+        "claim_message_to_member": "Poruka članu",
+        "staff_claim_submitted": "Osoblje: zahtev podnet",
+        "staff_member_message": "Osoblje: poruka člana"
+      },
+      "channels": {
+        "email": "E-pošta",
+        "push": "Push obaveštenje"
+      }
+    }
+  }
+}
