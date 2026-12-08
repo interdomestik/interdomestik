@@ -173,6 +173,8 @@ vi.mock('next-intl/server', () => ({
           'details.workspace.handling': 'Handling actions',
           'details.workspace.requests': 'Information requests',
           'details.workspace.context': 'Case context',
+          'details.workspace.basis': 'Basis of the claim',
+          'details.workspace.procedure': 'Claim procedure',
           'details.workspace.history': 'Status history',
         },
         sq: {
@@ -206,6 +208,8 @@ vi.mock('next-intl/server', () => ({
           'details.workspace.handling': 'Veprimet e trajtimit',
           'details.workspace.requests': 'Kërkesat për informacion',
           'details.workspace.context': 'Konteksti i rastit',
+          'details.workspace.basis': 'Baza e kërkesës',
+          'details.workspace.procedure': 'Procedura e kërkesës',
           'details.workspace.history': 'Historiku i statusit',
         },
       };

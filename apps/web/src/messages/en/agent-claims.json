@@ -292,6 +292,8 @@
           "handling": "Handling actions",
           "requests": "Information requests",
           "context": "Case context",
+          "basis": "Basis of the claim",
+          "procedure": "Claim procedure",
           "history": "Status history",
           "internal_note_guidance": "Choose “Internal Note” in the conversation to share a note with office staff.",
           "reassignment_guidance": "Save the internal note, then assign the case. Each action confirms its own result."
