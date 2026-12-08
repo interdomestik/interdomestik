@@ -6,6 +6,7 @@ import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
 
 import { OUTLINED_LINK, PRIMARY_LINK } from './member-portal-link-styles';
+import styles from './member-document-turn.module.css';
 
 type PendingRequest = Awaited<ReturnType<typeof getMemberPendingInformationRequest>>;
 
@@ -49,39 +50,26 @@ export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) 
   const overdue = Date.parse(request.dueAt) < Date.now();
   const requestUrl = `/member/claims/${encodeURIComponent(request.claimId)}#information-request-${encodeURIComponent(request.requestId)}`;
   return (
-    <section
-      aria-label={copy.title}
-      className="grid min-w-0 gap-3 rounded-2xl border-2 border-[hsl(var(--warning-soft-foreground))] bg-[hsl(var(--warning-soft))] p-4 text-[hsl(var(--warning-soft-foreground))] [overflow-wrap:anywhere] sm:p-5 forced-colors:border-[CanvasText]"
-      data-testid="member-turn"
-    >
-      <h2 className="flex items-center gap-2 font-semibold">
-        <span
-          aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-full border border-current"
-        >
+    <section aria-label={copy.title} className={styles.card} data-testid="member-turn">
+      <h2 className={styles.turn}>
+        <span aria-hidden="true" className={styles.turnIcon}>
           <ArrowRight className="size-4" />
         </span>
         {copy.title}
       </h2>
-      <p className="whitespace-pre-wrap text-xl font-semibold leading-tight">
-        {request.requestedInformation}
-      </p>
+      <p className={styles.request}>{request.requestedInformation}</p>
       <p className="whitespace-pre-wrap">{request.explanationForMember}</p>
-      <dl className="grid gap-1">
+      <dl className={styles.officeDeadline}>
         <dt className="font-semibold">{copy.office_deadline}</dt>
         <dd>
           <time dateTime={request.dueAt}>{officeDeadline}</time> ({copy.office_time_zone})
         </dd>
       </dl>
       {overdue && <p className="text-sm">{copy.late_upload}</p>}
-      <Link
-        className={`${PRIMARY_LINK} w-full text-center sm:w-fit`}
-        href={requestUrl}
-        prefetch={false}
-      >
+      <Link className={`${PRIMARY_LINK} w-full text-center`} href={requestUrl} prefetch={false}>
         <span className="mx-auto">{copy.open_request}</span>
       </Link>
-      <dl className="grid gap-1 border-t border-current pt-3 text-sm">
+      <dl className={styles.insurerDeadline}>
         <dt className="font-semibold">{copy.insurer_deadline}</dt>
         <dd>{copy.insurer_unconfirmed}</dd>
       </dl>
