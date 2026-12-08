@@ -62,7 +62,7 @@ export async function countStaffClaims(filters: StaffClaimsQueueFilters): Promis
   const [row] = await withTenantAuthority(filters.authority, async tx => {
     const scopedWhere = buildQueueScope(filters, tenantId, tx);
     // db-access-guard: tenant-scoped -- reason: scopedWhere is consumed under RLS context
-    return tx
+    return await tx
       .select({ total: sql<number>`count(*)::int` })
       .from(claims)
       .leftJoin(user, eq(claims.userId, user.id))

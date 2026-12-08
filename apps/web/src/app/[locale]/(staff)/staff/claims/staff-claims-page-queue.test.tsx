@@ -196,7 +196,9 @@ describe('StaffClaimsPage queue wiring', () => {
       mocks.countClaims.mockResolvedValue(45);
       await renderPage({ page: '2', search: 'Acme' });
 
-      const { limit: _limit, offset: _offset, ...listFilters } = lastCall();
+      const listFilters = { ...lastCall() };
+      delete listFilters.limit;
+      delete listFilters.offset;
       expect(mocks.countClaims).toHaveBeenCalledExactlyOnceWith(listFilters);
     });
 

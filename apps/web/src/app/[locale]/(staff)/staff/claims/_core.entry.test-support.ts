@@ -32,9 +32,10 @@ export function translateStaffQueueTestMessage(
   }
   if (key === 'staff_queue.results_count') {
     const count = values?.count ?? 0;
-    return locale === 'sq'
-      ? `${count} ${count === 1 ? 'rast' : 'raste'}`
-      : `${count} ${count === 1 ? 'claim' : 'claims'}`;
+    const singular = locale === 'sq' ? 'rast' : 'claim';
+    const plural = locale === 'sq' ? 'raste' : 'claims';
+    const unit = count === 1 ? singular : plural;
+    return `${count} ${unit}`;
   }
   const catalogs = { en: enCatalog, mk: mkCatalog, sq: sqCatalog, sr: srCatalog };
   const catalog = catalogs[locale as keyof typeof catalogs];

@@ -17,7 +17,7 @@ export function buildStaffClaimsFilterOptions({
   currentAssignment: QueueFilters['assigned'];
   currentDiasporaOrigin: QueueFilters['diasporaOrigin'];
   currentSearch?: string;
-  currentStatus?: QueueFilters['status'];
+  currentStatus: QueueFilters['status'];
   role: string | null | undefined;
   tClaims: Translator;
   tStatus: (key: string) => string;
