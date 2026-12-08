@@ -23,16 +23,6 @@ export function getAgentWorkspaceNavCore(_params: {
         disabled: false,
       },
       {
-        id: 'claims',
-        title: 'Claims Queue',
-        iconRequest: 'file-text',
-        headline: 'Processing',
-        description: 'Detailed claim review and adjudication tools.',
-        actionText: 'Open Queue',
-        href: '/agent/workspace/claims',
-        disabled: false,
-      },
-      {
         id: 'reports',
         title: 'Reports',
         iconRequest: 'bar-chart',

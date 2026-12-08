@@ -51,26 +51,12 @@ test.describe('Claim Tracking KS', () => {
     await expect(mainContent).toBeVisible();
   });
 
-  test('Agent can access claims workspace', async ({ agentPage: page }, testInfo) => {
-    // Using the standard KS agent from fixtures (E2E_USERS.KS_AGENT)
-    // Navigate to agent workspace claims
-    await gotoApp(page, '/agent/workspace/claims', testInfo);
-    await page.waitForLoadState('domcontentloaded');
-
-    // Verify we're on the claims workspace
-    await expect(page).toHaveURL(/\/agent\/workspace\/claims/);
-
-    // Page should load without errors
-    const mainContent = page.locator('main').first();
-    await expect(mainContent).toBeVisible();
-
-    // Check for either claims table OR empty state
-    const emptyState = page.getByText(/No claims found|Nuk ka kërkesa/i);
-    const table = page.getByTestId('ops-table');
-
-    await Promise.race([
-      emptyState.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {}),
-      table.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {}),
-    ]);
+  test('Agent has no claims workspace', async ({ agentPage: page }, testInfo) => {
+    // The agent portal has no claim views (owner decision 2026-12-08); the retired URL lands on
+    // the agent workspace hub.
+    await gotoApp(page, '/agent/workspace/claims', testInfo, { marker: 'agent-pro-shell' });
+    await expect(page).toHaveURL(url => url.pathname.endsWith('/agent/workspace'));
+    await expect(page.getByTestId('agent-claims-pro-page')).toHaveCount(0);
+    await expect(page.getByTestId('ops-table')).toHaveCount(0);
   });
 });

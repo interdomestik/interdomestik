@@ -10,9 +10,6 @@
         "title": "Paneli i Agjentit",
         "description": "Jepni përparësi ndjekjeve me anëtarët dhe mbani dorëzimet në rregull.",
         "my_members_cta": "Anëtarët e mi",
-        "claims_queue_cta": "Radha e kërkesave",
-        "needs_attention_label": "Kërkojnë vëmendje tani",
-        "open_claims_label": "Kërkesa të hapura",
         "support_link": "Ndihmë për agjentin"
       },
       "register": {
@@ -45,15 +42,12 @@
       },
       "profile": {
         "actions": {
-          "back": "Kthehu te anëtarët",
-          "view_claim": "Shiko kërkesën"
+          "back": "Kthehu te anëtarët"
         },
         "sections": {
           "membership": "Anëtarësimi",
           "agent": "Agjenti i caktuar",
-          "preferences": "Preferencat e njoftimeve",
-          "claims_overview": "Përmbledhja e kërkesave për dëmshpërblim",
-          "recent_claims": "Kërkesat e fundit për dëmshpërblim"
+          "preferences": "Preferencat e njoftimeve"
         },
         "labels": {
           "member_id": "ID i anëtarit",
@@ -66,7 +60,6 @@
           "cancel_at_period_end": "Anulim në fund të periudhës",
           "no_agent": "Nuk ka agjent të caktuar",
           "preferences_unset": "Preferencat nuk janë vendosur",
-          "no_claims": "Nuk ka ende kërkesa për dëmshpërblim",
           "unknown": "E panjohur",
           "not_set": "Nuk është vendosur",
           "source": "Burimi",
@@ -86,12 +79,6 @@
           "push_claims": "Njoftime push për kërkesat",
           "push_messages": "Njoftime push për mesazhe",
           "in_app": "Njoftime në aplikacion"
-        },
-        "claims": {
-          "total": "Kërkesa gjithsej",
-          "open": "Kërkesa të hapura",
-          "resolved": "Të zgjidhura",
-          "rejected": "Të refuzuara"
         },
         "source": {
           "sponsor": "Sponsorizim",
@@ -129,9 +116,7 @@
       "list": {
         "noResults": "Nuk u gjetën rezultate.",
         "memberNumber": "Numri i anëtarit",
-        "attention": "Vëmendje",
         "view": "Shiko anëtarin",
-        "upToDate": "Të gjitha të përditësuara",
         "viewMember": "Shiko anëtarin {name}",
         "viewMemberNumber": "Shiko anëtarin {name} (anëtarësia {number})"
       }

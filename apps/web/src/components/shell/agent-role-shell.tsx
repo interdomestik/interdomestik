@@ -3,7 +3,7 @@
 import { SidebarUserMenu } from '@/components/dashboard/sidebar-user-menu';
 import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation';
 import { usePathname } from '@/i18n/routing';
-import { FileText, LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -11,8 +11,7 @@ import type { ClientShellUser } from './client-shell-user';
 import { RoleShell } from './role-shell';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
 
-const PRIMARY_PATHS = new Set(['/agent', '/agent/members', '/agent/claims']);
-const CASE_QUERY_KEYS = ['claimId', 'selected'] as const;
+const PRIMARY_PATHS = new Set(['/agent', '/agent/members']);
 
 export function AgentRoleShell({
   children,
@@ -40,7 +39,6 @@ export function AgentRoleShell({
       icon: LayoutDashboard,
       exact: true,
     },
-    { title: tAgent('claimsPro.title'), href: '/agent/workspace/claims', icon: FileText },
   ].map(item => {
     if (item.href !== pathname || !query) return item;
     return { ...item, href: `${item.href}?${query}` };
@@ -60,14 +58,7 @@ export function AgentRoleShell({
         menu: t('menu'),
         toggleSidebar: t('toggleSidebar'),
       }}
-      sidebarAccount={
-        <SidebarUserMenu
-          user={user}
-          retainedLocaleQueryKeys={
-            pathname === '/agent/workspace/claims' ? CASE_QUERY_KEYS : undefined
-          }
-        />
-      }
+      sidebarAccount={<SidebarUserMenu user={user} />}
     >
       <div className="min-w-0 space-y-6 p-4 md:p-0">{children}</div>
     </RoleShell>

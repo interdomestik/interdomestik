@@ -1,37 +1,49 @@
-import { E2E_USERS, agentClients, claimMessages, claims, db, user } from '@interdomestik/database';
+import { E2E_USERS, agentClients, claims, db, user } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
-import { and, desc, eq, like } from 'drizzle-orm';
+import type { Page, TestInfo } from '@playwright/test';
+import { and, desc, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
-import {
-  cleanupCrossAgentClaim,
-  resolveCrossAgentClaimId,
-} from './agent-workspace-cross-agent-fixtures';
+
+// Owner decision 2026-12-08: the agent portal has no claim views. Agent claim access is
+// deny-by-default (ACT-04) and client attribution never grants it (IDA-CRM-007).
 const SUBMITTED_LIFECYCLE = claimLifecycleFieldsForStatus('submitted');
-function isMkProject(testInfo: import('@playwright/test').TestInfo): boolean {
-  return testInfo.project.name.includes('mk');
-}
-type AccessibleClaimResult = {
+const CLAIM_SURFACE_TEST_IDS = [
+  'agent-claims-page',
+  'agent-claim-row',
+  'agent-claims-pro-page',
+  'claim-row',
+  'workspace-selected-claim-id',
+  'workspace-claim-not-accessible',
+  'workspace-card-claims',
+  'agent-claims-queue-cta',
+  'messaging-panel',
+] as const;
+
+type AttributedClaim = {
   claimId: string;
+  title: string;
+  memberId: string;
   createdFallback: boolean;
 };
-async function resolveAccessibleClaimId(agentEmail: string): Promise<AccessibleClaimResult> {
+
+function isMkProject(testInfo: TestInfo): boolean {
+  return testInfo.project.name.includes('mk');
+}
+
+/** A claim of a member actively attributed to the seeded agent: attribution must not open it. */
+async function resolveAttributedClaim(agentEmail: string): Promise<AttributedClaim> {
   const seededAgent = await db.query.user.findFirst({
     where: eq(user.email, agentEmail),
     columns: { id: true, tenantId: true, branchId: true },
   });
-
-  if (!seededAgent?.tenantId) {
+  if (!seededAgent?.id || !seededAgent.tenantId) {
     throw new Error(`Expected seeded agent with tenant context for ${agentEmail}`);
   }
 
-  if (!seededAgent.id) {
-    throw new Error(`Expected seeded agent id for ${agentEmail}`);
-  }
-
-  const seededAssignment = await db.query.agentClients.findFirst({
+  const assignment = await db.query.agentClients.findFirst({
     where: and(
       eq(agentClients.tenantId, seededAgent.tenantId),
       eq(agentClients.agentId, seededAgent.id),
@@ -40,237 +52,122 @@ async function resolveAccessibleClaimId(agentEmail: string): Promise<AccessibleC
     columns: { memberId: true },
     orderBy: [desc(agentClients.id)],
   });
-
-  if (!seededAssignment?.memberId) {
+  if (!assignment?.memberId) {
     throw new Error(`Expected seeded active assignment for ${agentEmail}`);
   }
 
   const existing = await db.query.claims.findFirst({
     where: and(
       eq(claims.tenantId, seededAgent.tenantId),
-      eq(claims.userId, seededAssignment.memberId),
+      eq(claims.userId, assignment.memberId),
       eq(claims.caseLifecycleState, SUBMITTED_LIFECYCLE.caseLifecycleState),
-      eq(claims.recoveryLifecycleState, SUBMITTED_LIFECYCLE.recoveryLifecycleState),
-      ...(seededAgent.branchId ? [eq(claims.branchId, seededAgent.branchId)] : [])
+      eq(claims.recoveryLifecycleState, SUBMITTED_LIFECYCLE.recoveryLifecycleState)
     ),
-    columns: { id: true },
+    columns: { id: true, title: true },
     orderBy: [desc(claims.createdAt)],
   });
-
   if (existing?.id) {
-    return { claimId: existing.id, createdFallback: false };
+    return {
+      claimId: existing.id,
+      title: existing.title,
+      memberId: assignment.memberId,
+      createdFallback: false,
+    };
   }
 
-  const fallbackClaimId = `e2e-${randomUUID()}`;
+  const claimId = `e2e-${randomUUID()}`;
+  const title = `E2E attributed claim ${claimId}`;
   await db.insert(claims).values({
-    id: fallbackClaimId,
+    id: claimId,
     tenantId: seededAgent.tenantId,
-    userId: seededAssignment.memberId,
-    title: `E2E fallback claim ${fallbackClaimId}`,
+    userId: assignment.memberId,
+    title,
     companyName: 'Interdomestik QA',
     category: 'vehicle',
     branchId: seededAgent.branchId ?? null,
-    ...claimLifecycleFieldsForStatus('submitted'),
+    ...SUBMITTED_LIFECYCLE,
   });
-
-  return { claimId: fallbackClaimId, createdFallback: true };
+  return { claimId, title, memberId: assignment.memberId, createdFallback: true };
 }
 
-async function cleanupFallbackClaim(claimId: string, wasCreatedFallback: boolean): Promise<void> {
-  if (!wasCreatedFallback) return;
-
+async function cleanupFallbackClaim(claim: AttributedClaim): Promise<void> {
+  if (!claim.createdFallback) return;
   try {
-    await db.delete(claims).where(eq(claims.id, claimId));
+    await db.delete(claims).where(eq(claims.id, claim.claimId));
   } catch (error) {
     console.warn(
-      `[agent-workspace-e2e] Failed to cleanup fallback claim ${claimId}:`,
+      `[agent-no-claim-views-e2e] Failed to cleanup fallback claim ${claim.claimId}:`,
       error instanceof Error ? error.message : String(error)
     );
   }
 }
 
-const MESSAGE_PERSISTENCE_PREFIX = 'E2E persistence agent-workspace-claims-selection';
-
-async function cleanupPersistenceMessages(claimId: string, content?: string): Promise<void> {
-  try {
-    if (content) {
-      await db
-        .delete(claimMessages)
-        .where(and(eq(claimMessages.claimId, claimId), eq(claimMessages.content, content)));
-      return;
-    }
-
-    await db
-      .delete(claimMessages)
-      .where(
-        and(
-          eq(claimMessages.claimId, claimId),
-          like(claimMessages.content, `${MESSAGE_PERSISTENCE_PREFIX}%`)
-        )
-      );
-  } catch (error) {
-    console.warn(
-      `[agent-workspace-e2e] Failed to cleanup persistence messages for claim ${claimId}:`,
-      error instanceof Error ? error.message : String(error)
-    );
+async function expectNoClaimData(page: Page, claim: AttributedClaim, label: string) {
+  for (const testId of CLAIM_SURFACE_TEST_IDS) {
+    await expect(page.getByTestId(testId), `${label} ${testId}`).toHaveCount(0);
   }
+  await expect(page.locator('a[href*="/claims"]'), `${label} claim links`).toHaveCount(0);
+  const html = await page.content();
+  expect(html.includes(claim.claimId), `${label} claim id`).toBe(false);
+  expect(html.includes(claim.title), `${label} claim title`).toBe(false);
 }
 
-async function waitForPersistedMessage(claimId: string, content: string): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        const persistedMessage = await db.query.claimMessages.findFirst({
-          where: and(eq(claimMessages.claimId, claimId), eq(claimMessages.content, content)),
-          columns: { id: true },
-        });
-
-        return Boolean(persistedMessage?.id);
-      },
-      { timeout: 15000, intervals: [250, 500, 1000] }
-    )
-    .toBe(true);
-}
-
-async function waitForMessagingPanelReady(
-  panel: import('@playwright/test').Locator
-): Promise<void> {
-  await expect(panel).toBeVisible({ timeout: 15000 });
-  await expect(panel.locator('svg.animate-spin')).toHaveCount(0, { timeout: 15000 });
-}
-
-async function waitForSelectedClaimReady(
-  page: import('@playwright/test').Page,
-  claimId: string
-): Promise<void> {
-  const selectedClaimId = page.getByTestId('workspace-selected-claim-id');
-  await expect(selectedClaimId).toBeVisible({ timeout: 20000 });
-  await expect(selectedClaimId).toHaveAttribute('data-claim-id', claimId, { timeout: 20000 });
-  await expect(page.getByTestId('ops-drawer')).toBeVisible({ timeout: 20000 });
-  await expect(page.getByTestId('ops-drawer-content')).toBeVisible({ timeout: 20000 });
-}
-
-test.describe('Agent Workspace Claims claimId selection', () => {
-  test('claimId selects accessible claim and flags inaccessible claimId', async ({
+test.describe('Agent portal has no claim views', () => {
+  test('retired agent claim URLs land on the workspace without claim data', async ({
     agentPage: page,
   }, testInfo) => {
     const agentEmail = isMkProject(testInfo) ? E2E_USERS.MK_AGENT.email : E2E_USERS.KS_AGENT.email;
-    const { claimId: accessibleClaimId, createdFallback } =
-      await resolveAccessibleClaimId(agentEmail);
+    const claim = await resolveAttributedClaim(agentEmail);
+    const id = encodeURIComponent(claim.claimId);
+    const workspace = routes.agentWorkspace(testInfo);
+    const locale = routes.getLocale(testInfo);
 
     try {
-      const accessiblePath = `${routes.agentWorkspaceClaims(
-        testInfo
-      )}?claimId=${encodeURIComponent(accessibleClaimId)}`;
-
-      await gotoApp(page, accessiblePath, testInfo, { marker: 'agent-claims-pro-page' });
-
-      await waitForSelectedClaimReady(page, accessibleClaimId);
-      await expect(page.getByTestId('action-message')).toBeVisible();
-
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('ops-drawer')).not.toBeVisible({ timeout: 10000 });
-      await expect(page.getByTestId('workspace-selected-claim-id')).toHaveCount(0);
-      await expect(page).not.toHaveURL(/claimId=/);
-
-      const inaccessibleClaimId = 'e2e-not-accessible-claim-id';
-
-      const inaccessiblePath = `${routes.agentWorkspaceClaims(
-        testInfo
-      )}?claimId=${encodeURIComponent(inaccessibleClaimId)}`;
-
-      await gotoApp(page, inaccessiblePath, testInfo, { marker: 'agent-claims-pro-page' });
-
-      await expect(page.getByTestId('workspace-claim-not-accessible').first()).toBeVisible();
-      await expect(page.getByTestId('workspace-selected-claim-id')).toHaveCount(0);
+      for (const path of [
+        `/${locale}/agent/claims`,
+        `/${locale}/agent/claims?claimId=${id}`,
+        routes.agentWorkspaceClaims(testInfo),
+        `${routes.agentWorkspaceClaims(testInfo)}?claimId=${id}`,
+        `${routes.agentWorkspaceClaims(testInfo)}?selected=${id}`,
+      ]) {
+        await gotoApp(page, path, testInfo, { marker: 'agent-pro-shell' });
+        await expect(page, path).toHaveURL(url => url.pathname === workspace && url.search === '');
+        await expectNoClaimData(page, claim, path);
+      }
     } finally {
-      await cleanupFallbackClaim(accessibleClaimId, createdFallback);
+      await cleanupFallbackClaim(claim);
     }
   });
 
-  test('message persists after reload when opening claim by claimId', async ({
+  test('attributed client detail, member list and workspace carry no claim data', async ({
     agentPage: page,
   }, testInfo) => {
     const agentEmail = isMkProject(testInfo) ? E2E_USERS.MK_AGENT.email : E2E_USERS.KS_AGENT.email;
-    const { claimId: accessibleClaimId, createdFallback } =
-      await resolveAccessibleClaimId(agentEmail);
-    const uniqueText = `${MESSAGE_PERSISTENCE_PREFIX} ${Date.now()} ${Math.random()
-      .toString(36)
-      .slice(2, 8)}`;
+    const claim = await resolveAttributedClaim(agentEmail);
+    const locale = routes.getLocale(testInfo);
 
     try {
-      // Keep this probe deterministic and bounded across repeated/CI runs.
-      await cleanupPersistenceMessages(accessibleClaimId);
+      for (const path of [
+        routes.agentMemberDetail(claim.memberId, testInfo),
+        `/${locale}/agent/clients/${encodeURIComponent(claim.memberId)}`,
+      ]) {
+        await gotoApp(page, path, testInfo, { marker: 'agent-member-detail-ready' });
+        await expectNoClaimData(page, claim, path);
+      }
 
-      const targetUrl = `${routes.agentWorkspaceClaims(testInfo)}?claimId=${encodeURIComponent(
-        accessibleClaimId
-      )}`;
-
-      await gotoApp(page, targetUrl, testInfo, { marker: 'agent-claims-pro-page' });
-
-      await waitForSelectedClaimReady(page, accessibleClaimId);
-      const actionMessage = page.getByTestId('action-message');
-      await expect(actionMessage).toBeVisible();
-
-      // Open messaging panel for deterministic claim context.
-      await actionMessage.evaluate(el => (el as HTMLElement).click());
-      const messagingPanel = page.locator('[data-testid="messaging-panel"]:visible');
-      await waitForMessagingPanelReady(messagingPanel);
-
-      const messageInput = messagingPanel.getByTestId('message-input');
-      await messageInput.fill(uniqueText);
-
-      const sendButton = messagingPanel.getByTestId('send-message-button');
-      await expect(sendButton).toBeEnabled();
-      await sendButton.evaluate(el => (el as HTMLElement).click());
-
-      const sentMessage = messagingPanel
-        .locator('p.whitespace-pre-wrap')
-        .filter({ hasText: uniqueText });
-      await expect(sentMessage).toBeVisible({ timeout: 10000 });
-      await waitForPersistedMessage(accessibleClaimId, uniqueText);
-
-      await page.reload();
-
-      await waitForSelectedClaimReady(page, accessibleClaimId);
-
-      const actionMessageAfterReload = page.getByTestId('action-message');
-      await expect(actionMessageAfterReload).toBeVisible();
-      await actionMessageAfterReload.evaluate(el => (el as HTMLElement).click());
-
-      const refreshedMessagingPanel = page.locator('[data-testid="messaging-panel"]:visible');
-      await waitForMessagingPanelReady(refreshedMessagingPanel);
-      await expect(
-        refreshedMessagingPanel.locator('p.whitespace-pre-wrap').filter({ hasText: uniqueText })
-      ).toBeVisible({ timeout: 10000 });
-    } finally {
-      await cleanupPersistenceMessages(accessibleClaimId, uniqueText);
-      await cleanupFallbackClaim(accessibleClaimId, createdFallback);
-    }
-  });
-
-  test('claimId denies cross-agent messaging thread selection', async ({
-    agentPage: page,
-  }, testInfo) => {
-    const agentEmail = isMkProject(testInfo) ? E2E_USERS.MK_AGENT.email : E2E_USERS.KS_AGENT.email;
-    const crossAgentClaim = await resolveCrossAgentClaimId(agentEmail);
-
-    try {
-      const targetUrl = `${routes.agentWorkspaceClaims(testInfo)}?claimId=${encodeURIComponent(
-        crossAgentClaim.claimId
-      )}`;
-
-      await gotoApp(page, targetUrl, testInfo, { marker: 'agent-claims-pro-page' });
-
-      await expect(page.getByTestId('workspace-claim-not-accessible').first()).toBeVisible({
-        timeout: 15000,
+      await gotoApp(page, routes.agentMembers(testInfo), testInfo, {
+        marker: 'agent-members-ready',
       });
-      await expect(page.getByTestId('workspace-selected-claim-id')).toHaveCount(0);
-      await expect(page.getByTestId('ops-drawer-content')).toHaveCount(0);
-      await expect(page.getByTestId('action-message')).toHaveCount(0);
-      await expect(page.getByTestId('messaging-panel')).toHaveCount(0);
+      await expect(page.getByTestId('agent-attention-queue')).toHaveCount(0);
+      await expect(page.getByTestId('agent-member-attention-badge')).toHaveCount(0);
+      await expectNoClaimData(page, claim, 'agent members');
+
+      await gotoApp(page, routes.agentWorkspace(testInfo), testInfo, {
+        marker: 'agent-pro-shell',
+      });
+      await expectNoClaimData(page, claim, 'agent workspace');
     } finally {
-      await cleanupCrossAgentClaim(crossAgentClaim);
+      await cleanupFallbackClaim(claim);
     }
   });
 });

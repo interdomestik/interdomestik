@@ -38,9 +38,6 @@ describe('getAgentMembersListReadModel', () => {
           memberId: 'member-1',
           name: 'Arben Krasniqi',
           membershipNumber: 'MEM-2026-000002',
-          openClaimsCount: 2,
-          activeClaimsCount: 2,
-          attentionState: 'needs_attention',
           lastUpdatedAt: '2026-02-07T10:00:00.000Z',
         },
       ],
@@ -66,8 +63,6 @@ describe('getAgentMembersListReadModel', () => {
           memberId: 'member-1',
           name: 'Arben Krasniqi',
           memberNumber: 'MEM-2026-000002',
-          openClaimsCount: 2,
-          attentionState: 'needs_attention',
         },
       ],
     });

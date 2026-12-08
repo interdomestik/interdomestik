@@ -48,19 +48,10 @@ describe('getAgentMemberDetail', () => {
     vi.clearAllMocks();
   });
 
-  it('returns member detail with recent claims when assigned', async () => {
+  it('returns assigned member identity and reads no claim', async () => {
     mocks.findAssignment.mockResolvedValue({
       member: { id: 'member-1', name: 'Member One', memberNumber: 'MEM-1' },
     });
-    mocks.findClaims.mockResolvedValue([
-      {
-        caseLifecycleState: 'submitted',
-        id: 'claim-1',
-        claimNumber: 'CLM-1',
-        recoveryLifecycleState: 'not_started',
-        updatedAt: new Date('2026-01-10T00:00:00Z'),
-      },
-    ]);
 
     const result = await getAgentMemberDetail({
       agentId: 'agent-1',
@@ -68,10 +59,10 @@ describe('getAgentMemberDetail', () => {
       memberId: 'member-1',
     });
 
-    expect(result?.member.fullName).toBe('Member One');
-    expect(result?.member.membershipNumber).toBe('MEM-1');
-    expect(result?.recentClaims).toHaveLength(1);
-    expect(result?.recentClaims[0].stageLabel).toBe('Submitted');
+    expect(result).toEqual({
+      member: { id: 'member-1', fullName: 'Member One', membershipNumber: 'MEM-1' },
+    });
+    expect(mocks.findClaims).not.toHaveBeenCalled();
   });
 
   it('returns null when agent does not own the member', async () => {

@@ -90,8 +90,7 @@ export function buildDashboardNavigationModel(params: {
   if (isAgent) {
     agentItems.push(
       { title: t('agentHub'), href: '/agent', icon: Home },
-      { title: t('members'), href: '/agent/members', icon: Users },
-      { title: t('trackClaims'), href: '/agent/claims', icon: FileText }
+      { title: t('members'), href: '/agent/members', icon: Users }
     );
 
     // Tier Gating: Leads only for Pro/Office

@@ -60,7 +60,12 @@ export async function loginFixture(page: Page, info: TestInfo, email: string, us
   await page.context().addCookies(transport.cookies());
 }
 
-/** Learn current-build action references from the shipped UI; no manifest or auth test seam. */
+/**
+ * Learn current-build action references from the shipped UI; no manifest or auth test seam. The
+ * agent portal has no claim views (owner decision 2026-12-08), so the shared messaging panel is
+ * observed on the assigned staff member's case page; the page then signs in as the agent, whose
+ * direct action admission the specs below exercise.
+ */
 async function captureActions(
   page: Page,
   info: TestInfo,
@@ -69,10 +74,12 @@ async function captureActions(
 ): Promise<ActionIds> {
   const claimId = fixture.claimIds[0];
   const content = `U3-2 action discovery ${claimId}`;
-  const workspacePath = routes.agentWorkspaceClaims(info);
-  const workspace = new URL(workspacePath, getProjectUrlInfo(info, null).origin);
+  const casePath = routes.staffClaimDetail(claimId, info);
+  const workspace = new URL(casePath, getProjectUrlInfo(info, null).origin);
   const history = createSignal<string>();
   const receipt = createSignal<string>();
+  // The staff case page runs other single-claimId actions on load; only the panel refresh counts.
+  let refreshed = false;
   const observe = (request: Request) => {
     const id = request.headers()['next-action'];
     if (request.method() !== 'POST' || !id) return;
@@ -85,7 +92,7 @@ async function captureActions(
       return;
     }
     if (!Array.isArray(args)) return;
-    if (args.length === 1 && args[0] === claimId) history.resolve(id);
+    if (refreshed && args.length === 1 && args[0] === claimId) history.resolve(id);
     if (
       args.length === 1 &&
       Array.isArray(args[0]) &&
@@ -96,13 +103,14 @@ async function captureActions(
   };
   page.on('request', observe);
   try {
-    await loginFixture(page, info, fixture.email, fixture.agentId);
-    await gotoApp(page, `${workspacePath}?claimId=${claimId}`, info, {
-      marker: 'agent-claims-pro-page',
-    });
-    await page.locator('[data-testid="ops-drawer"]:visible').getByTestId('action-message').click();
-    const panel = page.getByTestId('messaging-panel');
+    await loginFixture(page, info, fixture.staffEmail, fixture.staffId);
+    await gotoApp(page, casePath, info, { marker: 'staff-claim-detail-ready' });
+    const panel = page
+      .locator('[data-testid="staff-claim-detail-ready"]:visible')
+      .last()
+      .getByTestId('messaging-panel');
     await expect(panel).toContainText('S1 public incoming');
+    refreshed = true;
     await panel.getByTestId('messaging-refresh').click();
     const historyId = await waitForSignal('Discover messaging history request', history.promise);
     const receiptId = await waitForSignal('Discover messaging receipt request', receipt.promise);
@@ -140,6 +148,7 @@ async function captureActions(
     );
     await page.goto('about:blank', { timeout: DISCOVERY_TEARDOWN_TIMEOUT_MS });
     page.off('request', observe);
+    await loginFixture(page, info, fixture.email, fixture.agentId);
     return { history: historyId, send: sendId, receipt: receiptId };
   } catch (error) {
     // Cancel in-flight browser work while the discovery observer is still attached.

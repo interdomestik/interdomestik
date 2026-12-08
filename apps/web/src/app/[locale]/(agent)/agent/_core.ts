@@ -1,69 +1,17 @@
 import type { LeadStage } from '@interdomestik/database/constants';
 import {
   agentCommissions,
-  claims,
   crmDeals,
   crmLeads,
-  memberLeads,
   subscriptions,
 } from '@interdomestik/database/schema';
 import type * as DatabaseModule from '@interdomestik/database';
-import { claimLifecycleStatusNotIn } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
 import { and, count, eq, sql } from 'drizzle-orm';
 
 type DatabaseClient = typeof DatabaseModule.db | DatabaseModule.TenantTransaction;
 
 export interface AgentDashboardServices {
   db: DatabaseClient;
-}
-
-/**
- * LITE: Logic for the standard Agent Dashboard (using MemberLeads/Claims).
- */
-export async function getAgentDashboardLiteCore(
-  params: { agentId: string; tenantId?: string | null },
-  services: AgentDashboardServices
-) {
-  const { agentId, tenantId } = params;
-  const { db } = services;
-
-  if (!tenantId) {
-    return {
-      newLeadsCount: 0,
-      activeClaimsCount: 0,
-      followUpsCount: 0,
-    };
-  }
-
-  // db-access-guard: tenant-scoped -- reason: tenantId from validated function parameter at current DB boundary
-  const [newLeads] = await db
-    .select({ count: count() })
-    .from(memberLeads)
-    .where(
-      and(
-        eq(memberLeads.agentId, agentId),
-        eq(memberLeads.tenantId, tenantId),
-        eq(memberLeads.status, 'new')
-      )
-    );
-
-  // db-access-guard: tenant-scoped -- reason: tenantId from validated function parameter at current DB boundary
-  const [activeClaims] = await db
-    .select({ count: count() })
-    .from(claims)
-    .where(
-      and(
-        eq(claims.tenantId, tenantId),
-        eq(claims.agentId, agentId),
-        claimLifecycleStatusNotIn(['resolved', 'rejected'])
-      )
-    );
-
-  return {
-    newLeadsCount: Number(newLeads?.count ?? 0),
-    activeClaimsCount: Number(activeClaims?.count ?? 0),
-    followUpsCount: 0,
-  };
 }
 
 /**

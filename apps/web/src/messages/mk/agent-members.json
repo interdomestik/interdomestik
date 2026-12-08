@@ -10,9 +10,6 @@
         "title": "Кокпит за агенти",
         "description": "Приоритизирајте ги следните чекори со членовите и следете ги предавањата на обврските.",
         "my_members_cta": "Мои членови",
-        "claims_queue_cta": "Ред за барања",
-        "needs_attention_label": "Потребно е внимание веднаш",
-        "open_claims_label": "Отворени барања",
         "support_link": "Поддршка за агенти"
       },
       "register": {
@@ -45,15 +42,12 @@
       },
       "profile": {
         "actions": {
-          "back": "Назад кон членови",
-          "view_claim": "Погледни барање"
+          "back": "Назад кон членови"
         },
         "sections": {
           "membership": "Членство",
           "agent": "Доделен агент",
-          "preferences": "Поставки за известувања",
-          "claims_overview": "Преглед на барања",
-          "recent_claims": "Неодамнешни барања"
+          "preferences": "Поставки за известувања"
         },
         "labels": {
           "member_id": "ID на член",
@@ -66,7 +60,6 @@
           "cancel_at_period_end": "Откажи на крај на период",
           "no_agent": "Нема доделен агент",
           "preferences_unset": "Поставките не се поставени",
-          "no_claims": "Сè уште нема барања",
           "unknown": "Непознато",
           "not_set": "Не е поставено",
           "source": "Извор",
@@ -86,12 +79,6 @@
           "push_claims": "Push ажурирања за барања",
           "push_messages": "Push пораки",
           "in_app": "Известувања во апликација"
-        },
-        "claims": {
-          "total": "Вкупно барања",
-          "open": "Отворени барања",
-          "resolved": "Решени",
-          "rejected": "Одбиени"
         },
         "source": {
           "sponsor": "Спонзор",
@@ -129,9 +116,7 @@
       "list": {
         "noResults": "Нема резултати.",
         "memberNumber": "Број на член",
-        "attention": "Внимание",
         "view": "Прикажи член",
-        "upToDate": "Ажурирано",
         "viewMember": "Прикажи член {name}",
         "viewMemberNumber": "Прикажи член {name} (членство {number})"
       }

@@ -9,8 +9,6 @@ export type AgentMembersListReadModel = {
     memberId: string;
     name: string;
     memberNumber: string | null;
-    openClaimsCount: number;
-    attentionState: 'needs_attention' | 'up_to_date';
   }>;
 };
 
@@ -32,8 +30,6 @@ export async function getAgentMembersListReadModel(params: {
       memberId: member.memberId,
       name: member.name,
       memberNumber: member.membershipNumber,
-      openClaimsCount: member.openClaimsCount,
-      attentionState: member.attentionState,
     })),
   };
 }

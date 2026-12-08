@@ -10,9 +10,6 @@
         "title": "Agent Cockpit",
         "description": "Prioritize member follow-ups and keep handoffs on track.",
         "my_members_cta": "My Members",
-        "claims_queue_cta": "Claims Queue",
-        "needs_attention_label": "Needs attention now",
-        "open_claims_label": "Open claims",
         "support_link": "Agent support"
       },
       "register": {
@@ -45,15 +42,12 @@
       },
       "profile": {
         "actions": {
-          "back": "Back to members",
-          "view_claim": "View claim"
+          "back": "Back to members"
         },
         "sections": {
           "membership": "Membership",
           "agent": "Assigned agent",
-          "preferences": "Notification preferences",
-          "claims_overview": "Claims overview",
-          "recent_claims": "Recent claims"
+          "preferences": "Notification preferences"
         },
         "labels": {
           "member_id": "Member ID",
@@ -66,7 +60,6 @@
           "cancel_at_period_end": "Cancel at period end",
           "no_agent": "No agent assigned",
           "preferences_unset": "Preferences not set",
-          "no_claims": "No claims yet",
           "unknown": "Unknown",
           "not_set": "Not set",
           "source": "Source",
@@ -86,12 +79,6 @@
           "push_claims": "Push claim updates",
           "push_messages": "Push messages",
           "in_app": "In-app notifications"
-        },
-        "claims": {
-          "total": "Total claims",
-          "open": "Open claims",
-          "resolved": "Resolved",
-          "rejected": "Rejected"
         },
         "source": {
           "sponsor": "Sponsor",
@@ -129,9 +116,7 @@
       "list": {
         "noResults": "No results found.",
         "memberNumber": "Member number",
-        "attention": "Attention",
         "view": "View member",
-        "upToDate": "Up to date",
         "viewMember": "View member {name}",
         "viewMemberNumber": "View member {name} (membership {number})"
       }
