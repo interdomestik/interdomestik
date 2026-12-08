@@ -5,18 +5,21 @@ import { useRef, useState } from 'react';
 import type { ContactPage } from '@/actions/office-agent-contact.projection';
 import type { ActionResult } from '@/lib/safe-action.types';
 
+// An unavailable result still has its own identity when the server sends a fresh snapshot.
+export type ContactPanelSnapshot<Row> = Readonly<{ page: ContactPage<Row> | null }>;
+
 export function useContactPanelState<Row>(
-  initial: ContactPage<Row> | null,
+  initial: ContactPanelSnapshot<Row>,
   load: (cursor?: string) => ActionResult<ContactPage<Row>>
 ) {
-  const [snapshot, setSnapshot] = useState(() => ({ source: { initial }, page: initial }));
+  const [snapshot, setSnapshot] = useState(() => ({ source: initial, page: initial.page }));
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'failed' | null>(null);
   const inFlight = useRef(false);
 
   const { source } = snapshot;
-  if (source.initial !== initial) {
-    setSnapshot({ source: { initial }, page: initial });
+  if (source !== initial) {
+    setSnapshot({ source: initial, page: initial.page });
   }
 
   function replacePage(next: ContactPage<Row> | null, append: boolean) {

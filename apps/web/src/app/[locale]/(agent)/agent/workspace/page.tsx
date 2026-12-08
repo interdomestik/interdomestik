@@ -44,7 +44,9 @@ export default async function AgentWorkspacePage({
         </Button>
       </div>
 
-      {contactRequests !== undefined ? <AgentContactPanel initial={contactRequests} /> : null}
+      {contactRequests !== undefined ? (
+        <AgentContactPanel initial={{ page: contactRequests }} />
+      ) : null}
 
       {/* Pro Tools Grid */}
       <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-3">

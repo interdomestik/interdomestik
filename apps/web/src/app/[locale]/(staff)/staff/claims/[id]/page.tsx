@@ -226,7 +226,7 @@ export default async function StaffClaimDetailsPage({
               requests={informationRequests}
             />
             {contactRequests !== undefined ? (
-              <OfficeContactPanel key={id} caseId={id} initial={contactRequests} />
+              <OfficeContactPanel key={id} caseId={id} initial={{ page: contactRequests }} />
             ) : null}
             {renderEvidence(tEvidence, tCommon)}
           </section>

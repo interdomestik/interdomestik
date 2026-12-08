@@ -8,13 +8,13 @@ import {
   loadAgentContactRequests,
   recordAgentContactOutcome,
 } from '@/actions/office-agent-contact';
-import type { AgentContactRow, ContactPage } from '@/actions/office-agent-contact.projection';
+import type { AgentContactRow } from '@/actions/office-agent-contact.projection';
 
-import { useContactPanelState } from './contact-panel-state';
+import { useContactPanelState, type ContactPanelSnapshot } from './contact-panel-state';
 
 export function AgentContactPanel({
   initial,
-}: Readonly<{ initial: ContactPage<AgentContactRow> | null }>) {
+}: Readonly<{ initial: ContactPanelSnapshot<AgentContactRow> }>) {
   const heading = useId();
   const t = useTranslations('agent.workspace.contactRequests');
   const panel = useContactPanelState(initial, cursor =>

@@ -11,14 +11,14 @@ import {
 import type { ContactPage, OfficeContactRow } from '@/actions/office-agent-contact.projection';
 import { formatPilotDateTime, toPilotDateTimeAttribute } from '@/lib/utils/date';
 
-import { useContactPanelState } from './contact-panel-state';
+import { useContactPanelState, type ContactPanelSnapshot } from './contact-panel-state';
 
 export function OfficeContactPanel({
   caseId,
   initial,
 }: Readonly<{
   caseId: string;
-  initial: ContactPage<OfficeContactRow> | null;
+  initial: ContactPanelSnapshot<OfficeContactRow>;
 }>) {
   const heading = useId();
   const locale = useLocale();

@@ -35,9 +35,13 @@ vi.mock('@/features/office-agent-contact/read.server', () => ({
 }));
 
 vi.mock('@/features/office-agent-contact/agent-contact-panel', () => ({
-  AgentContactPanel: ({ initial }: { initial: null | { requests: { name: string }[] } }) => (
+  AgentContactPanel: ({
+    initial,
+  }: {
+    initial: { page: null | { requests: { name: string }[] } };
+  }) => (
     <aside data-testid="agent-contact-request-panel">
-      {initial?.requests.map(row => row.name).join(', ')}
+      {initial.page?.requests.map(row => row.name).join(', ')}
     </aside>
   ),
 }));
