@@ -6,6 +6,9 @@ test.describe('Staff Claim Assignment MVP', () => {
   test('seeded staff can assign a claim manually from the detail page', async ({
     staffPage: page,
   }, testInfo) => {
+    // The case page can mount the dossier markers and the action panel more than once (responsive
+    // layouts); act on the visible one.
+    const visible = (testId: string) => page.getByTestId(testId).filter({ visible: true }).first();
     await gotoApp(page, routes.staffClaims(testInfo), testInfo, {
       marker: 'staff-page-ready',
     });
@@ -21,8 +24,8 @@ test.describe('Staff Claim Assignment MVP', () => {
       if (!detailHref) continue;
       await page.goto(detailHref);
       await expect(page).toHaveURL(/\/staff\/claims\/[^/]+$/);
-      await expect(page.getByTestId('staff-claim-detail-ready').first()).toBeVisible();
-      const select = page.getByTestId('staff-assignment-select');
+      await expect(visible('staff-claim-detail-ready')).toBeVisible();
+      const select = visible('staff-assignment-select');
       if (
         (await select.isEnabled()) &&
         (await select.locator('option:not([disabled])').count()) >= 2
@@ -35,7 +38,7 @@ test.describe('Staff Claim Assignment MVP', () => {
       throw new Error('Expected a queue case the seeded staff member may reassign.');
     }
 
-    const assignmentSelect = page.getByTestId('staff-assignment-select');
+    const assignmentSelect = visible('staff-assignment-select');
     await expect(assignmentSelect).toBeVisible();
     const assignableStaffCount = await assignmentSelect.locator('option:not([disabled])').count();
 
@@ -58,13 +61,13 @@ test.describe('Staff Claim Assignment MVP', () => {
     });
 
     await assignmentSelect.selectOption(targetAssignment.value);
-    await expect(page.getByTestId('staff-assign-claim-button')).toBeEnabled();
-    await page.getByTestId('staff-assign-claim-button').click();
+    await expect(visible('staff-assign-claim-button')).toBeEnabled();
+    await visible('staff-assign-claim-button').click();
 
     await page.waitForLoadState('networkidle');
     await page.reload();
-    await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
-    await expect(page.getByTestId('staff-assignment-select')).toHaveValue(targetAssignment.value);
-    await expect(page.getByTestId('staff-assign-claim-button')).toBeDisabled();
+    await expect(visible('staff-claim-detail-ready')).toBeVisible();
+    await expect(visible('staff-assignment-select')).toHaveValue(targetAssignment.value);
+    await expect(visible('staff-assign-claim-button')).toBeDisabled();
   });
 });
