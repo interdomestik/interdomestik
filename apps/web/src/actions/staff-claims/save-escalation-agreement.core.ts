@@ -1,3 +1,8 @@
+import {
+  canStaffChangeCase,
+  resolveRecoveryDecisionActor,
+  STAFF_SCOPE_ACCESS_DENIED_ERROR,
+} from '@interdomestik/domain-claims';
 import { saveClaimEscalationAgreementCore as saveClaimEscalationAgreementCoreDomain } from '@interdomestik/domain-claims/staff-claims/save-escalation-agreement';
 
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
@@ -29,15 +34,25 @@ export async function saveClaimEscalationAgreementCore(
     session: NonNullable<Session> | null;
   }
 ): Promise<ActionResult<ClaimEscalationAgreementSnapshot>> {
-  if (params.session?.user?.role !== 'staff' || !params.authority) {
+  // The staff actor bound to the authority principal (the session must match it), as the command
+  // binds it; its id owns the reservation.
+  const actor = resolveRecoveryDecisionActor(params.authority, params.session);
+  if (params.session?.user?.role !== 'staff' || !params.authority || !actor) {
     return { success: false, error: 'Unauthorized' };
+  }
+  const claimId = typeof params.claimId === 'string' ? params.claimId.trim() : '';
+  if (!claimId) return { success: false, error: 'Claim ID is required' };
+  // Only the assignee reaches the idempotency helper: anyone else is refused before a key is
+  // reserved or a stored outcome replayed. The command re-checks under its claim lock.
+  if (!(await canStaffChangeCase(params.authority, claimId))) {
+    return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR };
   }
 
   const result = await runCommercialActionWithIdempotency({
     action: 'staff-claims.save-escalation-agreement',
     scope: {
       kind: 'tenant',
-      actorUserId: params.session?.user?.id ?? null,
+      actorUserId: actor.id,
       authority: params.authority,
     },
     idempotencyKey: params.idempotencyKey,
@@ -53,6 +68,12 @@ export async function saveClaimEscalationAgreementCore(
     },
     execute: () => saveClaimEscalationAgreementCoreDomain(params, { logAuditEvent }),
   });
+
+  // A replay returns a stored success without reaching the command's locked check: re-check the
+  // assignment before answering success, so a reassignment that landed meanwhile is refused.
+  if (result.success && !(await canStaffChangeCase(params.authority, claimId))) {
+    return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR };
+  }
 
   if (result.success) {
     revalidatePathForAllLocales(`/staff/claims/${params.claimId}`);

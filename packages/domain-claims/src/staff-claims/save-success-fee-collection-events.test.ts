@@ -4,7 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveSuccessFeeCollectionCore } from './save-success-fee-collection';
 
 const mocks = vi.hoisted(() => {
-  const chain = () => ({ from: vi.fn(), where: vi.fn(), limit: vi.fn() });
+  const chain = () => {
+    const select = { from: vi.fn(), where: vi.fn(), for: vi.fn(), limit: vi.fn() };
+    select.for.mockImplementation(() => select);
+    return select;
+  };
   const table = (name: string) =>
     new Proxy({}, { get: (_target, prop) => `${name}.${String(prop)}` });
   const claimSelect = chain();
@@ -88,7 +92,8 @@ function collect(overrides: Partial<Parameters<typeof saveSuccessFeeCollectionCo
   });
 }
 
-const authority = mintTestTenantAuthority('tenant-1');
+// Bound to session(): the command takes the actor from the authority principal.
+const authority = mintTestTenantAuthority('tenant-1', { userId: 'staff-1', role: 'staff' });
 
 describe('saveSuccessFeeCollectionCore success-fee events', () => {
   beforeEach(() => {
@@ -178,7 +183,11 @@ describe('saveSuccessFeeCollectionCore success-fee events', () => {
     await expect(
       saveSuccessFeeCollectionCore(
         {
-          authority,
+          authority: mintTestTenantAuthority('tenant-1', {
+            userId: 'staff-1',
+            role: 'staff',
+            branchId: 'branch-staff',
+          }),
           claimId: 'claim-outside-branch',
           deductionAllowed: false,
           recoveredAmount: 100,
@@ -188,13 +197,21 @@ describe('saveSuccessFeeCollectionCore success-fee events', () => {
       )
     ).resolves.toEqual({ success: false, error: 'Claim not found or access denied' });
 
+    // Branch read scope narrowed to the assignee (staff_id = actor), read under the claim lock.
     expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-1', 'claims.tenantId', {
       op: 'and',
-      conditions: expect.arrayContaining([
-        { op: 'eq', left: 'claims.id', right: 'claim-outside-branch' },
-        { op: 'eq', left: 'claims.branchId', right: 'branch-staff' },
-      ]),
+      conditions: [
+        {
+          op: 'and',
+          conditions: expect.arrayContaining([
+            { op: 'eq', left: 'claims.id', right: 'claim-outside-branch' },
+            { op: 'eq', left: 'claims.branchId', right: 'branch-staff' },
+          ]),
+        },
+        { op: 'eq', left: 'claims.staffId', right: 'staff-1' },
+      ],
     });
+    expect(mocks.claimSelect.for).toHaveBeenCalledExactlyOnceWith('no key update');
     expect(mocks.claimSelect.where).toHaveBeenCalledTimes(1);
     expect(mocks.claimSelect.where.mock.calls[0][0]).toBe(mocks.withTenant.mock.results[0].value);
     expect(mocks.txSelect).toHaveBeenCalledTimes(1);

@@ -31,6 +31,7 @@
         "clear_filters": "Clear filters",
         "pending_search": "Searching claims...",
         "pending_filter": "Updating filters...",
+        "filters_label": "Filters",
         "assignment_filter_label": "Assignment filter",
         "status_filter_label": "Status filter",
         "diaspora_filter_label": "Origin filter",
@@ -288,6 +289,7 @@
         "workspace": {
           "back": "Back to case list",
           "nav_label": "Case sections",
+          "dossier_label": "Case dossier",
           "reference_label": "Case reference",
           "handling": "Handling actions",
           "requests": "Information requests",
@@ -302,6 +304,7 @@
       "staff_actions": {
         "title": "Staff Actions",
         "staff_only": "Staff only",
+        "assignee_only": "Only the staff member assigned to this case can change it. Assign the case to yourself to record a recovery decision, escalation agreement or success-fee collection.",
         "common": {
           "pending": "Pending",
           "ready": "Ready",

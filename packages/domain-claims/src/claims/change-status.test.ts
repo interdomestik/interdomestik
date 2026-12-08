@@ -78,6 +78,17 @@ describe('changeClaimStatus', () => {
     expect(result.writes).toEqual({});
   });
 
+  it('narrows branch staff to their own or an unassigned case, not the whole branch', async () => {
+    const branchStaff = { ...staff, branchId: 'branch-1' };
+    const result = statusTransaction({});
+    expect(await run(branchStaff)).toEqual({ ok: false, code: 'not_found' });
+    const { sql, params } = result.conditions['read:claim'];
+    expect(params).toEqual(expect.arrayContaining(['tenant-1', 'claim-1', 'branch-1', 'staff-1']));
+    expect(sql).toContain('"claim"."branch_id" = $');
+    expect(sql).toMatch(/"claim"\."staffId" = \$\d+ or "claim"\."staffId" is null/);
+    expect(result.writes).toEqual({});
+  });
+
   it.each([
     [claimFixture('draft', { lifecycleVersion: 6 }), 'submitted', 'draft_not_changeable'],
     [{ caseLifecycleState: 'invalid' }, 'verification', 'invalid_current_status'],

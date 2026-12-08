@@ -1,5 +1,7 @@
 import {
+  canStaffChangeCase,
   resolveRecoveryDecisionActor,
+  STAFF_SCOPE_ACCESS_DENIED_ERROR,
   saveRecoveryDecisionSchema,
   saveStaffRecoveryDecisionCore as saveRecoveryDecisionCoreDomain,
 } from '@interdomestik/domain-claims';
@@ -44,6 +46,11 @@ export async function saveRecoveryDecisionCore(
     };
   }
   const { claimId } = parsed.data;
+  // Only the assignee reaches the idempotency helper: anyone else is refused before a key is
+  // reserved or a stored outcome replayed. The command re-checks under its claim lock.
+  if (!(await canStaffChangeCase(authority, claimId))) {
+    return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR };
+  }
 
   const result = await runCommercialActionWithIdempotency({
     action: 'staff-claims.save-recovery-decision',
@@ -63,6 +70,12 @@ export async function saveRecoveryDecisionCore(
       return outcome;
     },
   });
+
+  // A replay returns a stored success without reaching the command's locked check: re-check the
+  // assignment before answering success, so a reassignment that landed meanwhile is refused.
+  if (result.success && !(await canStaffChangeCase(authority, claimId))) {
+    return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR };
+  }
 
   if (result.success) {
     try {
