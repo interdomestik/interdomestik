@@ -7,11 +7,7 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { and, eq, like } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import {
-  sendClaimAssignedEmail,
-  sendNewMessageEmail,
-  sendPaymentVerificationEmail,
-} from '../email';
+import { sendNewMessageEmail, sendPaymentVerificationEmail } from '../email';
 import { sendPushToUser } from '../push';
 import {
   queryUserById,
@@ -19,6 +15,8 @@ import {
   sendLifecycleEmail,
   sendVerifiedEmail,
 } from './notify-helpers';
+import { STAFF_NOTICE_URL_PREFIX, type StaffOnlyNotificationType } from './audience';
+import { isStaffRecipient, sendStaffClaimAssignedEmail } from './staff-recipient';
 import type {
   NotificationChannelOptions,
   NotificationDeps,
@@ -40,6 +38,8 @@ export async function sendNotification(
     notificationId?: string;
     title?: string;
     authority: TenantAuthority;
+    /** Staff-only notice: written only while the recipient is staff (see staff-recipient.ts). */
+    staffRecipientOnly?: boolean;
   }
 ) {
   try {
@@ -57,12 +57,14 @@ export async function sendNotification(
     if (resolvedTenantId !== requestedTenantId) {
       return { success: false, error: 'Tenant mismatch for notification' };
     }
-
     const title = options.title ?? event.replaceAll('_', ' ').toUpperCase();
     const content = resolveNotificationContent(event, payload, options.content);
 
     // db-access-guard: tenant-scoped -- reason: tenantId from validated session or authScope in current call path
-    await withTenantAuthority(authority, async tx => {
+    const written = await withTenantAuthority(authority, async tx => {
+      const eligible =
+        !options.staffRecipientOnly || (await isStaffRecipient(tx, requestedTenantId, userId));
+      if (!eligible) return false;
       const insertNotification = tx.insert(notifications).values({
         id: options.notificationId ?? `ntf_${nanoid()}`,
         tenantId: resolvedTenantId,
@@ -79,9 +81,10 @@ export async function sendNotification(
       } else {
         await insertNotification;
       }
+      return true;
     });
 
-    return { success: true };
+    return written ? { success: true } : { success: false, error: 'Recipient is not staff' };
   } catch (error) {
     console.error(`Failed to create in-app notification [${event}]:`, error);
     return { success: false, error: 'Database error' };
@@ -118,19 +121,17 @@ export async function clearSupportHandoffPublicResponseNotifications(
   }
 }
 
-/**
- * Notify agent about new claim assignment
- */
+/** Notify a staff member about a new claim assignment; a non-staff recipient is refused. */
 export async function notifyClaimAssigned(
-  agentId: string,
-  _agentEmail: string,
+  staffUserId: string,
+  _staffEmail: string,
   claim: { id: string; title: string },
   agentName: string,
   options: NotificationChannelOptions
 ) {
   const result = await sendNotification(
-    agentId,
-    'claim_assigned',
+    staffUserId,
+    'claim_assigned' satisfies StaffOnlyNotificationType,
     {
       claimId: claim.id,
       claimTitle: claim.title,
@@ -138,15 +139,14 @@ export async function notifyClaimAssigned(
     },
     {
       title: 'New Claim Assigned',
-      actionUrl: `/staff/claims/${claim.id}`,
+      actionUrl: `${STAFF_NOTICE_URL_PREFIX}claims/${claim.id}`,
       authority: options.authority,
+      staffRecipientOnly: true,
     }
   );
 
   if (result.success) {
-    sendVerifiedEmail(agentId, options.authority, 'claim assigned', verifiedEmail =>
-      sendClaimAssignedEmail(verifiedEmail, claim, agentName)
-    );
+    sendStaffClaimAssignedEmail(staffUserId, options.authority, claim, agentName);
   }
 
   return result;
@@ -364,7 +364,7 @@ export async function notifySlaWarning(
     },
     {
       title: 'SLA warning',
-      actionUrl: `/staff/claims/${claim.id}`,
+      actionUrl: `${STAFF_NOTICE_URL_PREFIX}claims/${claim.id}`,
       authority: options.authority,
     }
   );
