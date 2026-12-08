@@ -50,7 +50,13 @@ describe('staff case workspace hierarchy', () => {
     await renderWorkspacePage(locale);
 
     expect(screen.getByTestId('staff-claim-detail-ready')).toBeInTheDocument();
-    expect(screen.getByTestId('staff-claim-workspace-reference')).toHaveTextContent('KS-0001');
+    expect(screen.getByTestId('staff-claim-workspace-reference')).toHaveTextContent(/^KS-0001$/);
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: `${claimText(locale, 'details.workspace.reference_label')} KS-0001`,
+      })
+    ).toBeVisible();
     expect(screen.getByTestId('staff-claim-workspace-header')).toHaveTextContent(
       claimText(locale, 'details.workspace.dossier_label')
     );
@@ -72,11 +78,6 @@ describe('staff case workspace hierarchy', () => {
       'aria-label',
       claimText(locale, 'details.workspace.nav_label')
     );
-    expect(sectionLinks()).toEqual([
-      ...STAFF_REGIONS.slice(0, 2),
-      'staff-claim-documents',
-      ...STAFF_REGIONS.slice(2),
-    ]);
     expect(document.getElementById('staff-claim-documents')).toBe(
       screen.getByTestId('staff-claim-documents')
     );

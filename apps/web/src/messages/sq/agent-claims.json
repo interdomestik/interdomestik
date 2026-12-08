@@ -179,6 +179,8 @@
           "handling": "Veprimet e trajtimit",
           "requests": "Kërkesat për informacion",
           "context": "Konteksti i rastit",
+          "basis": "Baza e kërkesës",
+          "procedure": "Procedura e kërkesës",
           "history": "Historiku i statusit",
           "internal_note_guidance": "Zgjidhni “Shënim i Brendshëm” te biseda për të ndarë një shënim me stafin e zyrës.",
           "reassignment_guidance": "Ruajeni shënimin e brendshëm, pastaj caktojeni rastin. Çdo veprim konfirmon rezultatin e vet."

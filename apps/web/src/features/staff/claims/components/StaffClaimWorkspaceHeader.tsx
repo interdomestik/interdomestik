@@ -44,10 +44,10 @@ export function StaffClaimWorkspaceHeader({
             {dossier.label}
           </p>
           <h1
+            aria-label={`${referenceLabel} ${dossier.reference}`}
             className="break-words text-3xl font-bold tracking-tight"
             data-testid="staff-claim-workspace-reference"
           >
-            <span className="sr-only">{referenceLabel} </span>
             {dossier.reference}
           </h1>
         </div>

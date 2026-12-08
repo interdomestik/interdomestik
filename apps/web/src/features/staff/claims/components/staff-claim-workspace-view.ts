@@ -7,6 +7,8 @@ export const SECTION_HANDLING = 'staff-claim-handling';
 export const SECTION_REQUESTS = 'staff-claim-requests';
 export const SECTION_DOCUMENTS = 'staff-claim-documents';
 export const SECTION_MESSAGES = 'staff-claim-messages';
+export const SECTION_CASE_BASIS = 'staff-claim-case-basis';
+export const SECTION_PROCEDURE = 'staff-claim-procedure';
 export const SECTION_CONTEXT = 'staff-claim-context';
 // StaffStatusHistory owns this anchor; the workspace only links to it.
 export const SECTION_HISTORY = 'staff-status-history';
@@ -18,6 +20,8 @@ export type StaffClaimSectionLabels = Readonly<{
   handling: string;
   history: string;
   messages: string;
+  basis?: string;
+  procedure?: string;
   requests: string;
   documents?: string;
 }>;
@@ -35,6 +39,8 @@ export function buildStaffClaimSections(
     { id: SECTION_REQUESTS, label: labels.requests },
     ...(isStaff && labels.documents ? [{ id: SECTION_DOCUMENTS, label: labels.documents }] : []),
     ...(isStaff ? [{ id: SECTION_MESSAGES, label: labels.messages }] : []),
+    ...(isStaff && labels.basis ? [{ id: SECTION_CASE_BASIS, label: labels.basis }] : []),
+    ...(isStaff && labels.procedure ? [{ id: SECTION_PROCEDURE, label: labels.procedure }] : []),
     { id: SECTION_CONTEXT, label: labels.context },
     { id: SECTION_HISTORY, label: labels.history },
   ];

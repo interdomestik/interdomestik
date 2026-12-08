@@ -179,6 +179,8 @@
           "handling": "Radnje obrade",
           "requests": "Zahtevi za informacije",
           "context": "Kontekst predmeta",
+          "basis": "Osnov zahteva",
+          "procedure": "Postupak po zahtevu",
           "history": "Istorija statusa",
           "internal_note_guidance": "Izaberite „Interna beleška” u razgovoru da podelite belešku sa osobljem kancelarije.",
           "reassignment_guidance": "Sačuvajte internu belešku, a zatim dodelite predmet. Svaka radnja ima zasebnu potvrdu."

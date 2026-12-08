@@ -8,6 +8,7 @@ import { clampPage } from '@/lib/pagination';
 import * as Sentry from '@sentry/nextjs';
 import type { getTranslations } from 'next-intl/server';
 import { StaffClaimDocumentsSection } from './staff-claim-documents-section';
+import type { StaffClaimSectionLink } from '@/features/staff/claims/components/StaffClaimWorkspaceHeader';
 
 export type StaffClaimRegisterSearchParams = {
   correspondencePage?: string | string[];
@@ -63,16 +64,30 @@ export async function prepareStaffClaimRegister({
     const search = params.size > 0 ? `?${params}` : '';
     return `/${locale}/staff/claims/${encodeURIComponent(claimId)}${search}`;
   }
-  const readRegister = () =>
-    caseRegister(
+  function readRegister(
+    t: Awaited<ReturnType<typeof getTranslations<'agent-claims.claims'>>>,
+    links: readonly StaffClaimSectionLink[],
+    status: string
+  ) {
+    return caseRegister(
       session,
       authority,
       claim,
       picker?.status === 'fulfilled' ? picker.value : null,
       locale,
-      correspondencePage,
-      evidenceResult?.page ?? evidencePage
+      {
+        correspondencePage,
+        evidencePage: evidenceResult?.page ?? evidencePage,
+        presentation: {
+          basisLabel: t('details.workspace.basis'),
+          procedureLabel: t('details.workspace.procedure'),
+          statusLabel: t('details.staff_claim.status'),
+          status,
+          links,
+        },
+      }
     );
+  }
 
   function renderEvidence(
     tEvidence: Awaited<ReturnType<typeof getTranslations<'claims'>>>,
