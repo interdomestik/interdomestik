@@ -7,7 +7,13 @@ export function createStaffClaimsListMocks() {
     leftJoin: fn(),
     where: fn(),
     orderBy: fn(),
+    offset: fn(),
     limit: fn(),
+  };
+  const countChain = {
+    from: fn(),
+    leftJoin: fn(),
+    where: fn(),
   };
   const historyChain = {
     from: fn(),
@@ -21,6 +27,7 @@ export function createStaffClaimsListMocks() {
   return {
     contexts: [] as unknown[],
     claimChain,
+    countChain,
     historyChain,
     diasporaClaimsChain,
     db: { select: fn(), selectDistinctOn: fn() },
@@ -85,6 +92,12 @@ export function resetStaffClaimsListMocks(mocks: ReturnType<typeof createStaffCl
   mocks.claimChain.leftJoin.mockReturnValue(mocks.claimChain);
   mocks.claimChain.where.mockReturnValue(mocks.claimChain);
   mocks.claimChain.orderBy.mockReturnValue(mocks.claimChain);
+  // Call history is per test: the paging assertions count calls on these two.
+  mocks.claimChain.offset.mockClear();
+  mocks.claimChain.limit.mockClear();
+  mocks.claimChain.offset.mockReturnValue(mocks.claimChain);
+  mocks.countChain.from.mockReturnValue(mocks.countChain);
+  mocks.countChain.leftJoin.mockReturnValue(mocks.countChain);
   mocks.historyChain.from.mockReturnValue(mocks.historyChain);
   mocks.historyChain.where.mockReturnValue(mocks.historyChain);
   mocks.historyChain.orderBy.mockResolvedValue([]);

@@ -81,7 +81,13 @@
           "no_member_number": "Нема членски број",
           "unavailable": "Недостапно"
         },
-        "origin_badge": "Дијаспора / Зелен картон"
+        "origin_badge": "Дијаспора / Зелен картон",
+        "pagination": {
+          "label": "Страници на редот",
+          "previous": "Претходна",
+          "next": "Следна",
+          "status": "Страница {page} од {pages}"
+        }
       },
       "queue": "Редица на барања",
       "claims_queue": "Редица на барања",

@@ -2,6 +2,7 @@ import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/ses
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
 import {
   ACTIONABLE_CLAIM_STATUSES,
+  countStaffClaims,
   getAssignedStaffClaimAttention,
   getStaffClaimsList,
   parseDiasporaOriginFilter,
@@ -10,11 +11,19 @@ import {
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
+import { buildStaffClaimsFilterOptions } from './staff-claims-filter-options';
 import { StaffClaimsControls } from './staff-claims-controls';
+import { StaffClaimsPagination } from './staff-claims-pagination';
 import { StaffClaimsQueue } from './staff-claims-queue';
 import { buildResultsSummary } from './staff-claims-results-summary';
 import { StaffClaimsRow } from './staff-claims-row';
-import { getSingleParam, parseStaffAssignmentFilter, buildStaffClaimsHref } from './_claims-href';
+import {
+  STAFF_CLAIMS_PAGE_SIZE,
+  buildStaffClaimsHref,
+  getSingleParam,
+  parseStaffAssignmentFilter,
+  parseStaffClaimsPage,
+} from './_claims-href';
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -69,13 +78,23 @@ export default async function StaffClaimsPage({
     session.user.role
   );
 
-  const claims = await getStaffClaimsList({
+  const queueFilters = {
     assignment: currentAssignment,
     diasporaOrigin: currentDiasporaOrigin,
-    limit: 20,
     search: currentSearch,
     status: currentStatus,
     authority,
+  };
+  // The true total comes from the list's own scope; a page past the end falls back to the last.
+  const total = await countStaffClaims(queueFilters);
+  if (total === null) return notFound();
+  const pageCount = Math.max(1, Math.ceil(total / STAFF_CLAIMS_PAGE_SIZE));
+  const currentPage = Math.min(parseStaffClaimsPage(resolvedSearchParams.page), pageCount);
+
+  const claims = await getStaffClaimsList({
+    ...queueFilters,
+    limit: STAFF_CLAIMS_PAGE_SIZE,
+    offset: (currentPage - 1) * STAFF_CLAIMS_PAGE_SIZE,
   });
   if (!claims) return notFound();
 
@@ -102,23 +121,12 @@ export default async function StaffClaimsPage({
             (groupOrder[queueGroup(left)!] ?? 3) - (groupOrder[queueGroup(right)!] ?? 3)
         )
       : claims;
-  const assignmentOptions =
-    session.user.role === 'staff'
-      ? [
-          { value: 'all' as const, label: tClaims('staff_queue.assignment_filter.all_staff') },
-          { value: 'mine' as const, label: tClaims('staff_queue.assignment_filter.mine') },
-          {
-            value: 'unassigned' as const,
-            label: tClaims('staff_queue.assignment_state.unassigned'),
-          },
-        ]
-      : [
-          { value: 'all' as const, label: tClaims('staff_queue.assignment_filter.all_branch') },
-          {
-            value: 'unassigned' as const,
-            label: tClaims('staff_queue.assignment_state.unassigned'),
-          },
-        ];
+  const hrefFilters = {
+    assigned: currentAssignment,
+    diasporaOrigin: currentDiasporaOrigin,
+    search: currentSearch,
+    status: currentStatus,
+  };
   const hasActiveFilters =
     !!currentSearch ||
     !!currentStatus ||
@@ -141,71 +149,19 @@ export default async function StaffClaimsPage({
         status: currentStatus,
       })
     : undefined;
-  const assignmentFilterOptions = assignmentOptions.map(option => ({
-    ...option,
-    href: buildStaffClaimsHref({
-      assigned: option.value,
-      diasporaOrigin: currentDiasporaOrigin,
-      search: currentSearch,
-      status: currentStatus,
-    }),
-    isActive: currentAssignment === option.value,
-    testId: `staff-claims-assigned-filter-${option.value}`,
-  }));
-  const statusFilterOptions = [
-    {
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: currentDiasporaOrigin,
-        search: currentSearch,
-      }),
-      isActive: !currentStatus,
-      label: tClaims('staff_queue.all_actionable'),
-      testId: 'staff-claims-status-filter-all',
-      value: 'all',
-    },
-    ...ACTIONABLE_CLAIM_STATUSES.map(status => ({
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: currentDiasporaOrigin,
-        search: currentSearch,
-        status,
-      }),
-      isActive: currentStatus === status,
-      label: tStatus(status),
-      testId: `staff-claims-status-filter-${status}`,
-      value: status,
-    })),
-  ];
-  const diasporaFilterOptions = [
-    {
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: 'all',
-        search: currentSearch,
-        status: currentStatus,
-      }),
-      isActive: currentDiasporaOrigin === 'all',
-      label: tClaims('staff_queue.diaspora_filter.all'),
-      testId: 'staff-claims-diaspora-filter-all',
-      value: 'all',
-    },
-    {
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: 'diaspora',
-        search: currentSearch,
-        status: currentStatus,
-      }),
-      isActive: currentDiasporaOrigin === 'diaspora',
-      label: tClaims('staff_queue.diaspora_filter.diaspora'),
-      testId: 'staff-claims-diaspora-filter-diaspora',
-      value: 'diaspora',
-    },
-  ];
+  const { assignmentFilterOptions, statusFilterOptions, diasporaFilterOptions } =
+    buildStaffClaimsFilterOptions({
+      currentAssignment,
+      currentDiasporaOrigin,
+      currentSearch,
+      currentStatus,
+      role: session.user.role,
+      tClaims,
+      tStatus,
+    });
 
   const { resultsCount, resultsFilters } = buildResultsSummary({
-    count: claims.length,
+    count: total,
     filterOptions: [...assignmentFilterOptions, ...statusFilterOptions, ...diasporaFilterOptions],
     search: currentSearch,
     tClaims,
@@ -276,6 +232,27 @@ export default async function StaffClaimsPage({
           tClaims={tClaims}
         />
       </div>
+
+      <StaffClaimsPagination
+        label={tClaims('staff_queue.pagination.label')}
+        next={
+          currentPage < pageCount
+            ? {
+                href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage + 1 })}`,
+                label: tClaims('staff_queue.pagination.next'),
+              }
+            : undefined
+        }
+        previous={
+          currentPage > 1
+            ? {
+                href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage - 1 })}`,
+                label: tClaims('staff_queue.pagination.previous'),
+              }
+            : undefined
+        }
+        status={tClaims('staff_queue.pagination.status', { page: currentPage, pages: pageCount })}
+      />
     </div>
   );
 }

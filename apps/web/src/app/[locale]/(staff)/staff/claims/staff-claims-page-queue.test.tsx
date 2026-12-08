@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   getClaims: vi.fn(),
   getAttention: vi.fn(),
+  countClaims: vi.fn(),
 }));
 
 vi.mock('@/i18n/routing', () => ({
@@ -38,6 +39,7 @@ vi.mock('@/components/shell/session', () => ({
 }));
 vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
+  countStaffClaims: mocks.countClaims,
   getStaffClaimsList: mocks.getClaims,
   getAssignedStaffClaimAttention: mocks.getAttention,
   parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
@@ -99,6 +101,7 @@ describe('StaffClaimsPage queue wiring', () => {
     mocks.authorize.mockReset().mockResolvedValue(mintTestTenantAuthority('tenant-ks'));
     mocks.getSession.mockReset().mockResolvedValue(sessionFor('branch_manager'));
     mocks.getClaims.mockReset().mockResolvedValue([]);
+    mocks.countClaims.mockReset().mockResolvedValue(0);
     mocks.getAttention.mockReset().mockResolvedValue({});
   });
 
@@ -154,5 +157,85 @@ describe('StaffClaimsPage queue wiring', () => {
     expect(screen.getByRole('status').textContent).toBe(
       '0 claims for “Acme” Filters: Unassigned, Verification and Diaspora / Green Card'
     );
+  });
+
+  describe('paging', () => {
+    const lastCall = () => mocks.getClaims.mock.calls.at(-1)?.[0];
+
+    it('shows the true total and the next link on the first of several pages', async () => {
+      mocks.countClaims.mockResolvedValue(45);
+      mocks.getClaims.mockResolvedValueOnce([queueClaim]);
+      await renderPage({ status: 'verification' });
+
+      expect(lastCall()).toMatchObject({ limit: 20, offset: 0 });
+      expect(screen.getByTestId('staff-claims-results-count')).toHaveTextContent(/^45 claims/);
+      expect(screen.getByTestId('staff-claims-page-status')).toHaveTextContent('Page 1 of 3');
+      expect(screen.queryByTestId('staff-claims-page-previous')).not.toBeInTheDocument();
+      expect(screen.getByTestId('staff-claims-page-next')).toHaveAttribute(
+        'href',
+        '/en/staff/claims?status=verification&page=2'
+      );
+    });
+
+    it('reads the next rows for page 2 and links both ways', async () => {
+      mocks.countClaims.mockResolvedValue(45);
+      await renderPage({ page: '2' });
+
+      expect(lastCall()).toMatchObject({ limit: 20, offset: 20 });
+      expect(screen.getByTestId('staff-claims-page-previous')).toHaveAttribute(
+        'href',
+        '/en/staff/claims'
+      );
+      expect(screen.getByTestId('staff-claims-page-next')).toHaveAttribute(
+        'href',
+        '/en/staff/claims?page=3'
+      );
+    });
+
+    it('counts and lists with the same filters and authority', async () => {
+      mocks.countClaims.mockResolvedValue(45);
+      await renderPage({ page: '2', search: 'Acme' });
+
+      const listCall = lastCall();
+      expect(listCall).toBeDefined();
+      const listFilters = { ...listCall };
+      delete listFilters.limit;
+      delete listFilters.offset;
+      expect(mocks.countClaims).toHaveBeenCalledExactlyOnceWith(listFilters);
+    });
+
+    it.each(['0', '-1', 'abc', '2.5', '1e3', '', '99999', ' 2'])(
+      'falls back to page 1 for page=%j',
+      async page => {
+        mocks.countClaims.mockResolvedValue(45);
+        await renderPage({ page });
+
+        // 99999 is not digits-only within the bound and 2.5 / 1e3 are not integers.
+        expect(lastCall()).toMatchObject({ offset: 0 });
+        expect(screen.getByTestId('staff-claims-page-status')).toHaveTextContent('Page 1 of 3');
+      }
+    );
+
+    it('fits a page past the end to the last page and hides next', async () => {
+      mocks.countClaims.mockResolvedValue(45);
+      await renderPage({ page: '9999' });
+
+      expect(lastCall()).toMatchObject({ offset: 40 });
+      expect(screen.getByTestId('staff-claims-page-status')).toHaveTextContent('Page 3 of 3');
+      expect(screen.queryByTestId('staff-claims-page-next')).not.toBeInTheDocument();
+    });
+
+    it('shows no paging controls when everything fits on one page', async () => {
+      mocks.countClaims.mockResolvedValue(20);
+      await renderPage();
+      expect(screen.queryByTestId('staff-claims-pagination')).not.toBeInTheDocument();
+    });
+
+    it('shows not found and reads no rows when the authority grants no count', async () => {
+      mocks.countClaims.mockResolvedValue(null);
+
+      await expect(renderPage()).rejects.toThrow('notFound');
+      expect(mocks.getClaims).not.toHaveBeenCalled();
+    });
   });
 });
