@@ -21,6 +21,7 @@ describe('admin claim detail search params', () => {
     const element = await AdminClaimDetailPage({
       params,
       searchParams: Promise.resolve({
+        correspondencePage: '2',
         documentsAfter: 'doc-25',
         staffAfter: 'staff-25',
         staffSearch: '  Alex  ',
@@ -33,7 +34,12 @@ describe('admin claim detail search params', () => {
     expect(element.props).toEqual({
       id: 'claim-1',
       locale: 'en',
-      search: { documentsAfter: 'doc-25', staffAfter: 'staff-25', staffSearch: 'Alex' },
+      search: {
+        correspondencePage: '2',
+        documentsAfter: 'doc-25',
+        staffAfter: 'staff-25',
+        staffSearch: 'Alex',
+      },
     });
   });
 
@@ -57,6 +63,9 @@ describe('admin claim detail search params', () => {
   });
 
   it.each([
+    { correspondencePage: ['1', '2'] },
+    { correspondencePage: '100001' },
+    { correspondencePage: '0' },
     { documentsAfter: ['doc-1', 'doc-2'] },
     { documentsAfter: '' },
     { documentsAfter: 'doc\u0000' },

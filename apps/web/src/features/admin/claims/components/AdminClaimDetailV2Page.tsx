@@ -1,4 +1,6 @@
 import { isInboundPilotCase } from '@interdomestik/domain-claims/claims/inbound-upload';
+import { caseRegister } from '@/features/staff/claims/components/StaffClaimCaseRegister';
+import { clampPage } from '@/lib/pagination';
 import { deniesClaimMessageContent } from '@/lib/branch-manager-message-boundary';
 import { ClaimMessageSummary } from '@/features/claims/communication/claim-message-summary';
 import { MessagingPanel } from '@/components/messaging/messaging-panel';
@@ -14,6 +16,7 @@ import {
   type OpsClaimDetailSearch,
 } from '@/features/admin/claims/server/getOpsClaimDetail';
 import { ClaimDetailPageLinks, ClaimStaffSearch } from './detail/ClaimDetailReadControls';
+import { ROLES } from '@interdomestik/shared-auth';
 import { Card, CardContent } from '@interdomestik/ui/components/card';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -44,6 +47,14 @@ export async function AdminClaimDetailV2Page({
   const branchManager = session.user.role === 'branch_manager';
   const inboundPilot = !branchManager && (await isInboundPilotCase(authority, id));
   const nextActions = getNextActions(data, session.user.id);
+  const { correspondencePage, ...adminQuery } = search;
+  const officeRegister =
+    session.user.role === ROLES.admin || session.user.role === ROLES.tenant_admin
+      ? await caseRegister(session, authority, { id: data.id, staffId: null }, null, locale, {
+          correspondencePage: clampPage(Number(correspondencePage)),
+          adminQuery,
+        })
+      : null;
   const showStaffSearch =
     staffPage &&
     [nextActions.primary, ...nextActions.secondary].some(
@@ -112,6 +123,8 @@ export async function AdminClaimDetailV2Page({
               allowInternal={canAssign}
             />
           )}
+
+          {officeRegister}
 
           {/* 3. Timeline (Audit Trail) */}
           <div id="timeline-section">

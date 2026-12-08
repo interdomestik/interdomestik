@@ -11,6 +11,11 @@ const cursor = z
   .regex(/^[^\s\p{Cc}]+$/u)
   .optional();
 const searchSchema = z.object({
+  correspondencePage: z
+    .string()
+    .regex(/^[1-9][0-9]{0,5}$/)
+    .refine(value => Number(value) <= 100_000)
+    .optional(),
   documentsAfter: cursor,
   staffAfter: cursor,
   staffSearch: z

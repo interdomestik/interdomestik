@@ -89,6 +89,14 @@ test('WP-12 branch-scoped reader queries run through the restricted runtime conn
         'branch_manager', ${ownBranch}, now(), now())`;
     const own = await insertClaim(admin, { branch: ownBranch });
     const foreign = await insertClaim(admin, { branch: foreignBranch });
+    const otherTenant = await insertClaim(admin, { tenant: foreignTenant });
+    const officeLeads = ['admin', 'tenant_admin'] as const;
+    for (const role of officeLeads) {
+      const id = `wp12-${role}`;
+      await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", role, branch_id, "createdAt", "updatedAt")
+        values (${id}, ${homeTenant}, 'Fixture office lead', ${`${id}@example.test`}, true,
+          ${role}, ${ownBranch}, now(), now())`;
+    }
     const noRecords = await insertClaim(admin, { branch: ownBranch });
     const draft = await insertClaim(admin, { branch: ownBranch, lifecycle: 'draft' });
     const { answered, unanswered } = await restricted(runtime, async tx => {
@@ -172,6 +180,22 @@ test('WP-12 branch-scoped reader queries run through the restricted runtime conn
         { ok: true, summary: { total: 0, dates: [] } }
       );
       const forbidden = { ok: false, code: 'forbidden' };
+      for (const role of officeLeads) {
+        const lead = actor(`wp12-${role}`, role);
+        const branchCase = await listClaimCorrespondence(lead.session, lead.authority, {
+          claimId: foreign.id,
+          ...firstPage,
+        });
+        assert.ok(branchCase.ok, JSON.stringify(branchCase));
+        assert.equal(branchCase.total, 1);
+        for (const claimId of [otherTenant.id, draft.id, 'missing']) {
+          const denied = await listClaimCorrespondence(lead.session, lead.authority, {
+            claimId,
+            ...firstPage,
+          });
+          assert.deepEqual(denied, forbidden);
+        }
+      }
       assert.deepEqual(
         await listClaimCorrespondence(branchManager.session, branchManager.authority, {
           claimId: own.id,
