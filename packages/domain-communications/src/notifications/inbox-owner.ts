@@ -10,7 +10,17 @@ import type { Session } from '../types';
  * staff-only notices all come from the request authority, whose principal must be the session
  * user; otherwise nothing is read or changed.
  */
-export function readInboxOwner(session: Session | null, authority: TenantAuthority | null) {
+export type InboxOwner = Readonly<{
+  authority: TenantAuthority;
+  tenantId: string;
+  userId: string;
+  role: string | null;
+}>;
+
+export function readInboxOwner(
+  session: Session | null,
+  authority: TenantAuthority | null
+): InboxOwner {
   const sessionUserId = session?.user?.id;
   if (!sessionUserId || !authority) throw new Error('Not authenticated');
   const { tenantId, principal } = readTenantAuthority(authority);
