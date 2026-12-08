@@ -5,7 +5,8 @@ import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lif
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { beforeEach, expect, vi } from 'vitest';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import { beforeEach, expect, vi, type Mock } from 'vitest';
 
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: vi.fn(),
@@ -27,9 +28,19 @@ export const currentClaim = {
   title: 'Car damage',
 };
 
-export function authority(role: string) {
+export function authority(role: string): TenantAuthority {
   return mintTestTenantAuthority('tenant-1', { role, userId: 'actor' });
 }
+
+/** What a scripted assignment transaction records. */
+export type AssignmentTransaction = {
+  effects: string[];
+  select: Mock;
+  writes: Mock;
+  audits: Mock;
+  guard: Mock;
+  commits: () => number;
+};
 
 export function useTransaction(
   options: {
@@ -38,7 +49,7 @@ export function useTransaction(
     conflict?: boolean;
     failsAudit?: boolean;
   } = {}
-) {
+): AssignmentTransaction {
   const effects: string[] = [];
   const select = vi.fn(() => ({
     from: (table: unknown) => ({
@@ -99,4 +110,4 @@ export function useAssignmentHarness() {
 }
 
 // vi.hoisted bindings cannot be exported directly; these aliases are the shared handles.
-export const notifyAssigned = notifyAssignedMocks;
+export const notifyAssigned: Mock = notifyAssignedMocks;

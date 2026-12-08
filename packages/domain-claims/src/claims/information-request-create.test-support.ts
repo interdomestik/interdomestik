@@ -1,7 +1,8 @@
 // Shared harness for the information request command suites: module mocks, canonical input and
 // a mocked tenant transaction whose reads return `h.rows` in order.
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { beforeEach, vi } from 'vitest';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import { beforeEach, vi, type Mock } from 'vitest';
 import { mockInformationRequestQuery } from './information-request.test-support';
 
 const hMocks = vi.hoisted(() => ({
@@ -23,7 +24,7 @@ vi.mock('@interdomestik/database', async importOriginal => {
 import { CLAIM_STATUS_LIFECYCLE_STATE_MAP } from './lifecycle-state';
 
 export const session = { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' } };
-export const authority = mintTestTenantAuthority('tenant-1');
+export const authority: TenantAuthority = mintTestTenantAuthority('tenant-1');
 export const input = {
   claimId: 'claim-1',
   correlationId: '12345678-1234-4234-8234-123456789012',
@@ -69,4 +70,12 @@ export function useInformationRequestHarness() {
 }
 
 // vi.hoisted bindings cannot be exported directly; these aliases are the shared handles.
-export const h = hMocks;
+type HarnessMocks = {
+  rows: unknown[][];
+  insert: Mock;
+  notify: Mock;
+  lockRecipient: Mock;
+  transaction: Mock;
+  where: Mock;
+};
+export const h: HarnessMocks = hMocks;
