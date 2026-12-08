@@ -12,7 +12,7 @@ test.describe('Staff Claim Assignment MVP', () => {
 
     await expect(page.getByTestId('staff-claims-row').first()).toBeVisible();
     // Order #112.5b: staff change an assignment only on an unassigned case or their own, so open
-    // the first queue case whose assignment control is enabled.
+    // the first queue case whose assignment control is enabled with another staff option.
     const detailHrefs = await page
       .getByTestId('staff-claims-view')
       .evaluateAll(links => links.map(link => link.getAttribute('href')));
@@ -22,7 +22,11 @@ test.describe('Staff Claim Assignment MVP', () => {
       await page.goto(detailHref);
       await expect(page).toHaveURL(/\/staff\/claims\/[^/]+$/);
       await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
-      if (await page.getByTestId('staff-assignment-select').isEnabled()) {
+      const select = page.getByTestId('staff-assignment-select');
+      if (
+        (await select.isEnabled()) &&
+        (await select.locator('option:not([disabled])').count()) >= 2
+      ) {
         found = true;
         break;
       }
