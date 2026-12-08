@@ -113,7 +113,7 @@ export async function verifyOfficeContactOutcomes(
         assert.ok(office.success);
         for (const row of rows)
           assert.ok(
-            office.data.requests.some(item => item.id === row.id && item.outcome === 'contacted')
+            office.data.requests.some(item => item.id === row.id && item.status === 'contacted')
           );
       }
     );
