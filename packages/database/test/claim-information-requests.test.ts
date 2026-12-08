@@ -102,8 +102,10 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
     assert.equal(one.success && typeof one.requestId, 'string');
     const requestId = one.success ? one.requestId : assert.fail('request creation failed');
     assert.deepEqual(
-      await admin`select tenant_id, user_id, action_url from notifications
-        where type = 'document_requested' and user_id = any(${ids}::text[])`,
+      [
+        ...(await admin`select tenant_id, user_id, action_url from notifications
+        where type = 'document_requested' and user_id = any(${ids}::text[])`),
+      ],
       [{ tenant_id: 'tenant_ks', user_id: member, action_url: `/member/claims/${claimId}` }],
       'only the claim member is notified, once, in the claim tenant, despite the concurrent retry'
     );
