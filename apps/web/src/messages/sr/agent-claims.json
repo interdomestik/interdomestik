@@ -31,6 +31,7 @@
         "clear_filters": "Obriši filtere",
         "pending_search": "Pretraživanje zahteva...",
         "pending_filter": "Ažuriranje filtera...",
+        "filters_label": "Filteri",
         "assignment_filter_label": "Filter dodele",
         "status_filter_label": "Filter statusa",
         "diaspora_filter_label": "Filter porekla",
@@ -173,10 +174,13 @@
         "workspace": {
           "back": "Nazad na listu predmeta",
           "nav_label": "Delovi predmeta",
+          "dossier_label": "Dosije predmeta",
           "reference_label": "Referenca predmeta",
           "handling": "Radnje obrade",
           "requests": "Zahtevi za informacije",
           "context": "Kontekst predmeta",
+          "basis": "Osnov zahteva",
+          "procedure": "Postupak po zahtevu",
           "history": "Istorija statusa",
           "internal_note_guidance": "Izaberite „Interna beleška” u razgovoru da podelite belešku sa osobljem kancelarije.",
           "reassignment_guidance": "Sačuvajte internu belešku, a zatim dodelite predmet. Svaka radnja ima zasebnu potvrdu."
@@ -185,6 +189,7 @@
       "staff_actions": {
         "title": "Radnje osoblja",
         "staff_only": "Samo za osoblje",
+        "assignee_only": "Samo član osoblja kome je dodeljen ovaj slučaj može da ga menja. Dodelite slučaj sebi da biste evidentirali odluku o naplati, sporazum o eskalaciji ili naplatu naknade za uspeh.",
         "common": {
           "pending": "Na čekanju",
           "ready": "Spremno",

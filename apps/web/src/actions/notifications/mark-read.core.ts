@@ -3,12 +3,14 @@ import {
   markAsReadCore as markAsReadCoreDomain,
 } from '@interdomestik/domain-communications/notifications/mark-read';
 import { markNotificationReadSchema } from '@interdomestik/domain-communications/notifications/schemas';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { Session } from './context';
 
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 export async function markAsReadCore(params: {
   session: Session | null;
+  authority: TenantAuthority | null;
   notificationId: string;
   requestHeaders: Headers;
 }) {
@@ -34,6 +36,9 @@ export async function markAsReadCore(params: {
   return markAsReadCoreDomain(params);
 }
 
-export async function markAllAsReadCore(params: { session: Session | null }) {
+export async function markAllAsReadCore(params: {
+  session: Session | null;
+  authority: TenantAuthority | null;
+}) {
   return markAllAsReadCoreDomain(params);
 }

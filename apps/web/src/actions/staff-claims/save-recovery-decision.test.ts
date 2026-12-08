@@ -8,10 +8,12 @@ import { kickClaimNotificationDeliveries } from '@/lib/claim-notification-delive
 import { saveRecoveryDecisionCore } from './save-recovery-decision.core';
 
 const mockRunCommercialActionWithIdempotency = vi.fn();
+const mockCanStaffChangeCase = vi.fn();
 
 vi.mock('@interdomestik/domain-claims', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/domain-claims')>()),
   saveStaffRecoveryDecisionCore: vi.fn(),
+  canStaffChangeCase: (...args: unknown[]) => mockCanStaffChangeCase(...args),
 }));
 
 vi.mock('@/lib/audit', () => ({
@@ -45,6 +47,24 @@ describe('saveRecoveryDecisionCore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRunCommercialActionWithIdempotency.mockImplementation(async ({ execute }) => execute());
+    mockCanStaffChangeCase.mockResolvedValue(true);
+  });
+
+  it('refuses a staff member who is not the assignee before reserving or replaying a key', async () => {
+    mockCanStaffChangeCase.mockResolvedValueOnce(false);
+
+    const result = await saveRecoveryDecisionCore({
+      authority,
+      claimId: 'colleague-claim',
+      decisionType: 'accepted',
+      idempotencyKey: 'decision-colleague',
+      session: { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' } } as never,
+    });
+
+    expect(result).toEqual({ success: false, error: 'Claim not found or access denied' });
+    expect(mockCanStaffChangeCase).toHaveBeenCalledWith(authority, 'colleague-claim');
+    expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
+    expect(domainSave.saveStaffRecoveryDecisionCore).not.toHaveBeenCalled();
   });
 
   it('uses business inputs for idempotency and revalidates staff and member claim paths', async () => {
@@ -212,6 +232,25 @@ describe('saveRecoveryDecisionCore', () => {
     ).resolves.toEqual(denial);
     expect(domainSave.saveStaffRecoveryDecisionCore).toHaveBeenCalledOnce();
     expect(kickClaimNotificationDeliveries).not.toHaveBeenCalled();
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('re-checks the assignment before answering a replayed success', async () => {
+    // A replayed success: the helper returns the stored outcome without running the command.
+    mockRunCommercialActionWithIdempotency.mockResolvedValueOnce({ success: true, data: {} });
+    mockCanStaffChangeCase.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    const result = await saveRecoveryDecisionCore({
+      authority,
+      claimId: 'claim-1',
+      decisionType: 'accepted',
+      idempotencyKey: 'decision-replayed',
+      session: { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' } } as never,
+    });
+
+    expect(result).toEqual({ success: false, error: 'Claim not found or access denied' });
+    expect(mockCanStaffChangeCase).toHaveBeenCalledTimes(2);
+    expect(domainSave.saveStaffRecoveryDecisionCore).not.toHaveBeenCalled();
     expect(nextCache.revalidatePath).not.toHaveBeenCalled();
   });
 });

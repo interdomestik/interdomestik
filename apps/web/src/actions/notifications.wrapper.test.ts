@@ -32,6 +32,7 @@ describe('actions/notifications wrapper', () => {
 
     (getActionContext as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       session: { user: { id: 'u1' } },
+      authority,
     });
     (getAuthorizedActionContext as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       session: { user: { id: 'u1' } },
@@ -53,9 +54,13 @@ describe('actions/notifications wrapper', () => {
     });
     expect(markAsReadCore).toHaveBeenCalledWith({
       session: { user: { id: 'u1' } },
+      authority,
       notificationId: 'n1',
     });
-    expect(markAllAsReadCore).toHaveBeenCalledWith({ session: { user: { id: 'u1' } } });
+    expect(markAllAsReadCore).toHaveBeenCalledWith({
+      session: { user: { id: 'u1' } },
+      authority,
+    });
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard');
   });
 
@@ -69,6 +74,7 @@ describe('actions/notifications wrapper', () => {
 
     (getActionContext as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       session: null,
+      authority: null,
       requestHeaders: new Headers(),
     });
     (getAuthorizedActionContext as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({

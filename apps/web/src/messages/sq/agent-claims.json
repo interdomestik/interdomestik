@@ -31,6 +31,7 @@
         "clear_filters": "Hiqi filtrat",
         "pending_search": "Duke kërkuar rastet...",
         "pending_filter": "Duke përditësuar filtrat...",
+        "filters_label": "Filtrat",
         "assignment_filter_label": "Filtri i caktimit",
         "status_filter_label": "Filtri i statusit",
         "diaspora_filter_label": "Filtri i origjinës",
@@ -173,10 +174,13 @@
         "workspace": {
           "back": "Kthehu te lista e rasteve",
           "nav_label": "Seksionet e rastit",
+          "dossier_label": "Dosja e kërkesës",
           "reference_label": "Referenca e rastit",
           "handling": "Veprimet e trajtimit",
           "requests": "Kërkesat për informacion",
           "context": "Konteksti i rastit",
+          "basis": "Baza e kërkesës",
+          "procedure": "Procedura e kërkesës",
           "history": "Historiku i statusit",
           "internal_note_guidance": "Zgjidhni “Shënim i Brendshëm” te biseda për të ndarë një shënim me stafin e zyrës.",
           "reassignment_guidance": "Ruajeni shënimin e brendshëm, pastaj caktojeni rastin. Çdo veprim konfirmon rezultatin e vet."
@@ -185,6 +189,7 @@
       "staff_actions": {
         "title": "Veprimet e stafit",
         "staff_only": "Vetëm për stafin",
+        "assignee_only": "Vetëm anëtari i stafit i caktuar në këtë rast mund ta ndryshojë. Caktojeni rastin te vetja për të regjistruar vendimin e rikuperimit, marrëveshjen e përshkallëzimit ose mbledhjen e tarifës së suksesit.",
         "common": {
           "pending": "Në pritje",
           "ready": "Gati",

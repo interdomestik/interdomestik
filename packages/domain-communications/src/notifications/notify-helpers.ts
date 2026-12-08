@@ -13,7 +13,7 @@ export function queryUserById(userId: string, authority: TenantAuthority) {
   return withTenantAuthority(authority, tx =>
     tx.query.user.findFirst({
       where: (users, { eq }) => withTenant(tenantId, users.tenantId, eq(users.id, userId)),
-      columns: { email: true, emailVerified: true, tenantId: true },
+      columns: { email: true, emailVerified: true, tenantId: true, role: true },
     })
   );
 }
@@ -22,11 +22,15 @@ export function sendVerifiedEmail(
   userId: string,
   authority: TenantAuthority,
   label: string,
-  dispatch: (verifiedEmail: string) => Promise<unknown>
+  dispatch: (verifiedEmail: string) => Promise<unknown>,
+  isEligible: (recipient: { role: string | null }) => boolean = () => true
 ) {
   queryUserById(userId, authority)
     .then(userRecord => {
       if (!userRecord?.email || !userRecord.emailVerified) {
+        return;
+      }
+      if (!isEligible(userRecord)) {
         return;
       }
 

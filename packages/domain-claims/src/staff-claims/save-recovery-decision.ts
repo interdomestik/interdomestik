@@ -9,7 +9,7 @@ import { reportServerError } from '@interdomestik/domain-communications/server-e
 import { resolveBoundClaimPrincipal } from '../claims/status-actor';
 import type { ClaimsDeps, ClaimsSession } from '../claims/types';
 import { saveRecoveryDecisionSchema } from './recovery-decision-schema';
-import { buildScopedStaffClaimWhere, STAFF_SCOPE_ACCESS_DENIED_ERROR } from './scope';
+import { buildStaffCaseChangeWhere, STAFF_SCOPE_ACCESS_DENIED_ERROR } from './scope';
 import type { ActionResult, RecoveryDecisionSnapshot, SaveRecoveryDecisionInput } from './types';
 import { upsertRecoveryDecisionRecord } from './recovery-decision-record';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
@@ -69,7 +69,7 @@ export async function saveRecoveryDecisionCore(
           userId: claims.userId,
         })
         .from(claims)
-        .where(buildScopedStaffClaimWhere(scopeArgs))
+        .where(buildStaffCaseChangeWhere(scopeArgs))
         .limit(1)
         .for('no key update');
 

@@ -7,6 +7,8 @@ export const SECTION_HANDLING = 'staff-claim-handling';
 export const SECTION_REQUESTS = 'staff-claim-requests';
 export const SECTION_DOCUMENTS = 'staff-claim-documents';
 export const SECTION_MESSAGES = 'staff-claim-messages';
+export const SECTION_CASE_BASIS = 'staff-claim-case-basis';
+export const SECTION_PROCEDURE = 'staff-claim-procedure';
 export const SECTION_CONTEXT = 'staff-claim-context';
 // StaffStatusHistory owns this anchor; the workspace only links to it.
 export const SECTION_HISTORY = 'staff-status-history';
@@ -18,6 +20,8 @@ export type StaffClaimSectionLabels = Readonly<{
   handling: string;
   history: string;
   messages: string;
+  basis?: string;
+  procedure?: string;
   requests: string;
   documents?: string;
 }>;
@@ -35,6 +39,8 @@ export function buildStaffClaimSections(
     { id: SECTION_REQUESTS, label: labels.requests },
     ...(isStaff && labels.documents ? [{ id: SECTION_DOCUMENTS, label: labels.documents }] : []),
     ...(isStaff ? [{ id: SECTION_MESSAGES, label: labels.messages }] : []),
+    ...(isStaff && labels.basis ? [{ id: SECTION_CASE_BASIS, label: labels.basis }] : []),
+    ...(isStaff && labels.procedure ? [{ id: SECTION_PROCEDURE, label: labels.procedure }] : []),
     { id: SECTION_CONTEXT, label: labels.context },
     { id: SECTION_HISTORY, label: labels.history },
   ];
@@ -55,6 +61,56 @@ export function formatClaimDate(value: unknown, locale: string): string {
   if (!value) return '-';
   const date = toDate(value);
   return date ? formatPilotDate(date, locale, '-') : '-';
+}
+
+type StaffDossierClaim = Readonly<{
+  id: string;
+  claimNumber: string | null;
+  staffId: string | null;
+  submittedAt: string | null;
+  updatedAt: string | null;
+}>;
+
+export type StaffClaimDossier = Readonly<{
+  label: string;
+  reference: string;
+  statusTerm: string;
+  facts: readonly Readonly<{ label: string; value: string }>[];
+}>;
+
+export function buildDossier(
+  claim: StaffDossierClaim,
+  locale: string,
+  showAssignment: boolean,
+  assigneeLabel: string | null,
+  t: (key: string) => string
+): StaffClaimDossier {
+  const facts = [];
+  if (showAssignment) {
+    facts.push({
+      label: t('staff_queue.table.assignment'),
+      value:
+        assigneeLabel ??
+        t(
+          claim.staffId
+            ? 'staff_queue.assignment_state.assigned'
+            : 'staff_queue.assignment_state.unassigned'
+        ),
+    });
+  }
+  facts.push(
+    {
+      label: t('details.staff_claim.submitted'),
+      value: formatClaimDate(claim.submittedAt, locale),
+    },
+    { label: t('details.staff_claim.updated'), value: formatClaimDate(claim.updatedAt, locale) }
+  );
+  return {
+    label: t('details.workspace.dossier_label'),
+    reference: claim.claimNumber || claim.id,
+    statusTerm: t('details.staff_claim.status'),
+    facts,
+  };
 }
 
 export function findAssigneeLabel(

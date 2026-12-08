@@ -2,6 +2,7 @@ import type { TenantTransaction } from '@interdomestik/database';
 import { auditLog } from '@interdomestik/database/schema';
 import { randomUUID } from 'node:crypto';
 import { CLAIM_MAIL_COPY } from '../claim-mail';
+import type { StaffOnlyNotificationType } from '../notifications/audience';
 import { enqueueClaimInboxNotifications } from './in-app';
 import { notificationDeliveryKey } from './keys';
 import { enqueueNotificationDeliveries } from './enqueue';
@@ -11,8 +12,10 @@ type StaffRecipient = {
   id: string;
   emailVerified: boolean;
 };
-type StaffSource =
-  { kind: 'staff_claim_submitted' } | { kind: 'staff_member_message'; messageId: string };
+// Inbox type = kind; each is staff-only, so the inbox reader hides it from non-staff readers.
+type StaffSource = (
+  { kind: 'staff_claim_submitted' } | { kind: 'staff_member_message'; messageId: string }
+) & { kind: StaffOnlyNotificationType };
 
 type StaffClaim = ClaimScope & { claimNumber: string | null; category: string };
 

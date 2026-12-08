@@ -99,7 +99,7 @@ it('reads the requested correspondence page for staff', async () => {
     { id: 'claim-a', staffId: 'staff-a' },
     [],
     'en',
-    2
+    { correspondencePage: 2 }
   );
   const stream = await renderToReadableStream(view);
   await stream.allReady;

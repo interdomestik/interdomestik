@@ -31,6 +31,7 @@
         "clear_filters": "Filter zurücksetzen",
         "pending_search": "Fälle werden gesucht...",
         "pending_filter": "Filter werden aktualisiert...",
+        "filters_label": "Filter",
         "assignment_filter_label": "Filter nach Zuweisung",
         "status_filter_label": "Filter nach Status",
         "diaspora_filter_label": "Filter nach Herkunft",
@@ -288,10 +289,13 @@
         "workspace": {
           "back": "Zurück zur Fallliste",
           "nav_label": "Abschnitte des Falls",
+          "dossier_label": "Fallakte",
           "reference_label": "Fallreferenz",
           "handling": "Bearbeitungsaktionen",
           "requests": "Informationsanfragen",
           "context": "Kontext des Falls",
+          "basis": "Grundlage des Anspruchs",
+          "procedure": "Verfahren zum Anspruch",
           "history": "Statusverlauf",
           "internal_note_guidance": "Wählen Sie im Gespräch „Interne Notiz“, um eine Notiz mit dem Büroteam zu teilen.",
           "reassignment_guidance": "Speichern Sie die interne Notiz und weisen Sie dann den Fall zu. Jede Aktion hat eine eigene Rückmeldung."
@@ -300,6 +304,7 @@
       "staff_actions": {
         "title": "Aktionen für Mitarbeitende",
         "staff_only": "Nur Mitarbeitende",
+        "assignee_only": "Nur die diesem Fall zugewiesene Mitarbeiterin oder der zugewiesene Mitarbeiter kann ihn ändern. Weisen Sie sich den Fall zu, um eine Entscheidung zur Durchsetzung, eine Eskalationsvereinbarung oder den Einzug des Erfolgshonorars zu erfassen.",
         "common": {
           "pending": "Ausstehend",
           "ready": "Bereit",
