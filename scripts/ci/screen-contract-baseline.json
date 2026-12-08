@@ -24,9 +24,6 @@
         "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/claims/_core.ts|@interdomestik/database",
         "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/claims/_core.ts|@interdomestik/database/schema",
         "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/claims/_core.ts|drizzle-orm",
-        "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/claims/page.tsx|@interdomestik/database/constants",
-        "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/claims/page.tsx|@interdomestik/database/tenant-authority",
-        "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/claims/page.tsx|@interdomestik/database/tenant-authority-context",
         "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/clients/[id]/_claim-summary.ts|@interdomestik/database/schema",
         "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/clients/[id]/_claim-summary.ts|@interdomestik/database/tenant-authority",
         "CHK-15c|apps/web/src/app/[locale]/(agent)/agent/clients/[id]/_claim-summary.ts|@interdomestik/database/tenant-authority-context",
@@ -781,7 +778,6 @@
         "file": 1045
       },
       "items": [
-        "CHK-09|apps/web/src/app/[locale]/(agent)/agent/claims/page.tsx|toLocaleDateString",
         "CHK-09|apps/web/src/app/[locale]/(agent)/agent/crm/page.tsx|Intl.DateTimeFormat",
         "CHK-09|apps/web/src/app/[locale]/(agent)/agent/crm/page.tsx|next-intl.number",
         "CHK-09|apps/web/src/app/[locale]/(app)/member/help/_advisory-banner.tsx|next-intl.dateTime",

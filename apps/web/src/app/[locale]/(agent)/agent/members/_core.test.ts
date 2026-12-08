@@ -19,13 +19,13 @@ describe('getAgentMembersPageData', () => {
     vi.clearAllMocks();
     hoisted.getAgentMembersListReadModelMock.mockResolvedValue({
       members: [
-        { memberId: 'member-1', attentionState: 'needs_attention', openClaimsCount: 2 },
-        { memberId: 'member-2', attentionState: 'up_to_date', openClaimsCount: 1 },
+        { memberId: 'member-1', name: 'Arta', memberNumber: 'MEM-1' },
+        { memberId: 'member-2', name: 'Besa', memberNumber: null },
       ],
     });
   });
 
-  it('loads members with trimmed search and summary counts', async () => {
+  it('loads members with trimmed search and no claim summary', async () => {
     const data = await getAgentMembersPageData({ searchParams: { q: '  arta  ' }, authority });
 
     expect(hoisted.getAgentMembersListReadModelMock).toHaveBeenCalledWith({
@@ -34,9 +34,13 @@ describe('getAgentMembersPageData', () => {
       role: 'agent',
       query: 'arta',
     });
-    expect(data.attentionCount).toBe(1);
-    expect(data.openClaimsTotal).toBe(3);
-    expect(data.search).toBe('arta');
+    expect(data).toEqual({
+      members: [
+        { memberId: 'member-1', name: 'Arta', memberNumber: 'MEM-1' },
+        { memberId: 'member-2', name: 'Besa', memberNumber: null },
+      ],
+      search: 'arta',
+    });
   });
 
   it('forwards the effective access tenant read from the session capability', async () => {

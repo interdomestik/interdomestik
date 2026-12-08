@@ -32,7 +32,7 @@ async function signInFixtureUser(
   expect((await login.json()).user.id).toBe(userId);
 }
 
-test('synthetic member message reaches assigned staff, whose public acknowledgement reaches agent and member', async ({
+test('synthetic member message reaches assigned staff, whose public acknowledgement reaches the member and never the agent portal', async ({
   page: agentPage,
   browser,
 }, info) => {
@@ -41,7 +41,6 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
     const claimId = fixture.claimIds[0];
     const memberText = `S8 member handoff ${claimId}`;
     const staffText = `S8 assigned staff acknowledgement ${claimId}`;
-    const agentText = `S8 agent acknowledgement ${claimId}`;
     const newContext = () =>
       browser.newContext({
         baseURL: info.project.use.baseURL,
@@ -88,30 +87,22 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
       await staffPanel.getByTestId('send-message-button').click();
       await expect(staffPanel).toContainText(staffText);
 
+      // The agent portal has no claim views (owner decision 2026-12-08): the former case link
+      // lands on the workspace and the attributed member's conversation never renders there.
       await gotoApp(agentPage, `${routes.agentWorkspaceClaims(info)}?claimId=${claimId}`, info, {
-        marker: 'agent-claims-pro-page',
+        marker: 'agent-pro-shell',
       });
-      const drawer = agentPage.locator('[data-testid="ops-drawer"]:visible');
-      await expect(drawer.getByTestId('workspace-selected-claim-id')).toHaveAttribute(
-        'data-claim-id',
-        claimId
+      await expect(agentPage).toHaveURL(
+        url => url.pathname === routes.agentWorkspace(info) && url.search === ''
       );
-      await drawer.getByTestId('action-message').click();
-      const agentPanel = agentPage.getByTestId('messaging-panel');
-      await expect(agentPanel).toContainText(memberText);
-      await expect(agentPanel).toContainText(staffText);
-      await expect(agentPage.getByTestId('messaging-public-audience')).toBeVisible();
-      await expect(agentPanel.getByTestId('internal-note-toggle')).toHaveCount(0);
-      await expect(agentPanel).not.toContainText('S1 old internal');
-      await expect(agentPanel).not.toContainText('S1 newest internal secret');
-      await expect(agentPanel).not.toContainText('S1 foreign message secret');
-      await agentPanel.getByTestId('message-input').fill(agentText);
-      await agentPanel.getByTestId('send-message-button').click();
-      await expect(agentPanel).toContainText(agentText);
+      await expect(agentPage.getByTestId('messaging-panel')).toHaveCount(0);
+      const agentHtml = await agentPage.content();
+      expect(agentHtml).not.toContain(claimId);
+      expect(agentHtml).not.toContain(memberText);
+      expect(agentHtml).not.toContain(staffText);
 
       await memberPage.reload();
       await expect(memberPanel).toContainText(staffText);
-      await expect(memberPanel).toContainText(agentText);
       await expect(memberPanel).not.toContainText('S1 old internal');
       await expect(memberPanel).not.toContainText('S1 newest internal secret');
       await expect(memberPanel).not.toContainText('S1 foreign message secret');
@@ -124,10 +115,10 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
       expect(messages.filter(message => message.content === staffText)).toEqual([
         expect.objectContaining({ senderId: fixture.staffId, isInternal: false }),
       ]);
-      expect(messages.filter(message => message.content === agentText)).toEqual([
-        expect.objectContaining({ senderId: fixture.agentId, isInternal: false }),
+      expect(messages.filter(message => message.senderId === fixture.agentId)).toEqual([
+        expect.objectContaining({ content: 'S1 public agent reply' }),
       ]);
-      const notificationIds = [memberText, staffText, agentText].map(content => {
+      const notificationIds = [memberText, staffText].map(content => {
         const message = messages.find(row => row.content === content);
         if (!message) throw new Error('Expected persisted S8 public message');
         return `ntf_new_message_${message.id}`;
@@ -166,15 +157,9 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
             entityType: 'claim',
             metadata: expect.objectContaining({ internal: false }),
           }),
-          expect.objectContaining({
-            tenantId: fixture.tenantId,
-            actorId: fixture.agentId,
-            entityType: 'claim',
-            metadata: expect.objectContaining({ internal: false }),
-          }),
         ])
       );
-      expect(auditRows).toHaveLength(3);
+      expect(auditRows).toHaveLength(2);
       expect(
         (await dbAdmin.query.claims.findFirst({ where: eq(claims.id, claimId) }))?.staffId
       ).toBe(fixture.staffId);

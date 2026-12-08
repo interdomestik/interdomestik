@@ -1,4 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -22,7 +23,9 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('./_core', () => ({ getAgentMembersPageData: mocks.read }));
 vi.mock('./components/agent-members-search', () => ({ AgentMembersSearch: () => null }));
-vi.mock('@/i18n/routing', () => ({ Link: () => null }));
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a>,
+}));
 
 import AgentMembersPage from './page';
 
@@ -40,7 +43,7 @@ describe('AgentMembersPage session capability', () => {
       },
       authority,
     });
-    mocks.read.mockResolvedValue({ attentionCount: 0, members: [], openClaimsTotal: 0 });
+    mocks.read.mockResolvedValue({ members: [] });
   });
 
   it('authenticates request headers and forwards the exact access-tenant authority', async () => {
@@ -71,5 +74,19 @@ describe('AgentMembersPage session capability', () => {
     mocks.authorize.mockRejectedValue(new Error('Missing tenant'));
     await expect(AgentMembersPage({ params })).rejects.toThrow('Missing tenant');
     expect(mocks.read).not.toHaveBeenCalled();
+  });
+
+  it('renders attributed members without any claim link, count or attention signal', async () => {
+    mocks.read.mockResolvedValue({
+      members: [{ memberId: 'member-1', name: 'Arta', memberNumber: 'MEM-1' }],
+      search: undefined,
+    });
+    const { container } = render(await AgentMembersPage({ params }));
+    expect(screen.getByTestId('agent-member-row')).toHaveTextContent('Arta');
+    expect(container.querySelector('a[href*="claims"]')).toBeNull();
+    expect(screen.queryByTestId('agent-claims-queue-cta')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agent-attention-queue')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agent-member-attention-badge')).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/claim/i);
   });
 });

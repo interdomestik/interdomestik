@@ -54,15 +54,6 @@ vi.mock('@interdomestik/database/schema', () => ({
     memberId: 'agentClients.memberId',
     status: 'agentClients.status',
   },
-  claims: {
-    id: 'claims.id',
-    tenantId: 'claims.tenantId',
-    userId: 'claims.userId',
-    status: 'claims.status',
-    caseLifecycleState: 'claims.caseLifecycleState',
-    recoveryLifecycleState: 'claims.recoveryLifecycleState',
-    createdAt: 'claims.createdAt',
-  },
   memberActivities: {
     memberId: 'memberActivities.memberId',
     tenantId: 'memberActivities.tenantId',
@@ -150,12 +141,7 @@ describe('getAgentClientProfileCore', () => {
     hoisted.userFindFirst.mockResolvedValue({ id: 'm1', agentId: null, agent: null });
 
     // No agentClients link.
-    hoisted.dbSelect
-      .mockReturnValueOnce(createSelectChain([]))
-      // claimCounts
-      .mockReturnValueOnce(createSelectChain([]))
-      // recentClaims
-      .mockReturnValueOnce(createSelectChain([]));
+    hoisted.dbSelect.mockReturnValueOnce(createSelectChain([]));
 
     hoisted.getAgentMemberDetail.mockResolvedValue({ member: { id: 'm1' } });
     hoisted.subscriptionsFindFirst.mockResolvedValue(null);
@@ -201,22 +187,13 @@ describe('getAgentClientProfileCore', () => {
     expect(hoisted.resolveEffectiveMembership).not.toHaveBeenCalled();
   });
 
-  it('computes claim counts and normalizes membership status', async () => {
+  it('returns no claim data and normalizes membership status', async () => {
     hoisted.userFindFirst.mockResolvedValue({ id: 'm1', agentId: 'agent-1', agent: null });
     hoisted.subscriptionsFindFirst.mockResolvedValue({ status: 'active', planId: 'standard' });
     hoisted.prefsFindFirst.mockResolvedValue({ emailClaimUpdates: true });
     hoisted.memberActivitiesFindMany.mockResolvedValue([{ id: 'a1' }]);
 
-    hoisted.dbSelect
-      .mockReturnValueOnce(createSelectChain([{ id: 'assignment-1' }]))
-      .mockReturnValueOnce(
-        createSelectChain([
-          { status: 'resolved', total: 2 },
-          { status: 'rejected', total: 1 },
-          { status: 'submitted', total: 3 },
-        ])
-      )
-      .mockReturnValueOnce(createSelectChain([{ id: 'c1', status: 'submitted' }]));
+    hoisted.dbSelect.mockReturnValueOnce(createSelectChain([{ id: 'assignment-1' }]));
 
     const res = await getAgentClientProfileCore({
       memberId: 'm1',
@@ -228,10 +205,18 @@ describe('getAgentClientProfileCore', () => {
       throw new Error('Expected ok result');
     }
 
-    expect(res.claimCounts).toEqual({ total: 6, open: 3, resolved: 2, rejected: 1 });
     expect(res.membership.status).toBe('active');
     expect(res.membership.badgeClass).toContain('bg-emerald-100');
-    expect(res.recentClaims).toEqual([{ id: 'c1', status: 'submitted' }]);
+    // Attribution never grants claim access: the profile carries no claim fields and reads
+    // nothing beyond the one assignment check.
+    expect(Object.keys(res).sort()).toEqual([
+      'activities',
+      'kind',
+      'member',
+      'membership',
+      'preferences',
+    ]);
+    expect(hoisted.dbSelect).toHaveBeenCalledTimes(1);
   });
 
   it('falls back membership status to none for unknown status', async () => {
@@ -240,10 +225,7 @@ describe('getAgentClientProfileCore', () => {
     hoisted.prefsFindFirst.mockResolvedValue(null);
     hoisted.memberActivitiesFindMany.mockResolvedValue([]);
 
-    hoisted.dbSelect
-      .mockReturnValueOnce(createSelectChain([{ id: 'assignment-1' }]))
-      .mockReturnValueOnce(createSelectChain([]))
-      .mockReturnValueOnce(createSelectChain([]));
+    hoisted.dbSelect.mockReturnValueOnce(createSelectChain([{ id: 'assignment-1' }]));
 
     const res = await getAgentClientProfileCore({
       memberId: 'm1',

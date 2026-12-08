@@ -6,13 +6,6 @@ vi.mock('@interdomestik/database/schema', () => ({
     status: 'agentCommissions.status',
     amount: 'agentCommissions.amount',
   },
-  claims: {
-    tenantId: 'claims.tenantId',
-    agentId: 'claims.agentId',
-    status: 'claims.status',
-    caseLifecycleState: 'claims.caseLifecycleState',
-    recoveryLifecycleState: 'claims.recoveryLifecycleState',
-  },
   crmDeals: {
     tenantId: 'crmDeals.tenantId',
     agentId: 'crmDeals.agentId',
@@ -23,11 +16,6 @@ vi.mock('@interdomestik/database/schema', () => ({
     agentId: 'crmLeads.agentId',
     stage: 'crmLeads.stage',
   },
-  memberLeads: {
-    tenantId: 'memberLeads.tenantId',
-    agentId: 'memberLeads.agentId',
-    status: 'memberLeads.status',
-  },
   subscriptions: {
     tenantId: 'subscriptions.tenantId',
     referredByAgentId: 'subscriptions.referredByAgentId',
@@ -37,23 +25,15 @@ vi.mock('drizzle-orm', () => ({
   and: vi.fn((...args: unknown[]) => ({ and: args })),
   count: vi.fn(() => ({ kind: 'count' })),
   eq: vi.fn((a: unknown, b: unknown) => ({ eq: [a, b] })),
-  inArray: vi.fn((col: unknown, vals: unknown) => ({ inArray: [col, vals] })),
-  not: vi.fn((arg: unknown) => ({ not: arg })),
   sql: (strings: TemplateStringsArray, ...values: unknown[]) => ({ sql: { strings, values } }),
 }));
 import {
   agentCommissions,
-  claims,
   crmDeals,
   crmLeads,
-  memberLeads,
   subscriptions,
 } from '@interdomestik/database/schema';
-import {
-  getAgentDashboardLiteCore,
-  getAgentDashboardV2StatsCore,
-  type AgentDashboardServices,
-} from './_core';
+import { getAgentDashboardV2StatsCore, type AgentDashboardServices } from './_core';
 
 describe('agent dashboard core', () => {
   const mockDb = {
@@ -72,56 +52,6 @@ describe('agent dashboard core', () => {
     vi.clearAllMocks();
     mockDb.select.mockReturnThis();
     mockDb.from.mockReturnThis();
-  });
-
-  describe('getAgentDashboardLiteCore', () => {
-    it('calculates counts correctly for an agent', async () => {
-      mockDb.where.mockResolvedValueOnce([{ count: 5 }]).mockResolvedValueOnce([{ count: 3 }]);
-
-      const result = await getAgentDashboardLiteCore(
-        { agentId: 'agent-1', tenantId: 'tenant-1' },
-        services
-      );
-
-      expect(result.newLeadsCount).toBe(5);
-      expect(result.activeClaimsCount).toBe(3);
-      expect(result.followUpsCount).toBe(0);
-      expect(mockDb.from).toHaveBeenCalledWith(memberLeads);
-      expect(mockDb.from).toHaveBeenCalledWith(claims);
-      expectWhereCall(0, [
-        { eq: ['memberLeads.agentId', 'agent-1'] },
-        { eq: ['memberLeads.tenantId', 'tenant-1'] },
-        { eq: ['memberLeads.status', 'new'] },
-      ]);
-      expectWhereCall(1, [
-        { eq: ['claims.tenantId', 'tenant-1'] },
-        { eq: ['claims.agentId', 'agent-1'] },
-        { not: { inArray: [expect.anything(), ['resolved', 'rejected']] } },
-      ]);
-    });
-
-    it('handles empty results', async () => {
-      mockDb.where.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
-
-      const result = await getAgentDashboardLiteCore(
-        { agentId: 'agent-1', tenantId: 'tenant-1' },
-        services
-      );
-
-      expect(result.newLeadsCount).toBe(0);
-      expect(result.activeClaimsCount).toBe(0);
-    });
-
-    it('does not run lite dashboard reads without tenant context', async () => {
-      const result = await getAgentDashboardLiteCore({ agentId: 'agent-1' }, services);
-
-      expect(result).toEqual({
-        newLeadsCount: 0,
-        activeClaimsCount: 0,
-        followUpsCount: 0,
-      });
-      expect(mockDb.select).not.toHaveBeenCalled();
-    });
   });
 
   describe('getAgentDashboardV2StatsCore', () => {
