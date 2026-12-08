@@ -300,6 +300,7 @@
       "staff_actions": {
         "title": "Aktionen für Mitarbeitende",
         "staff_only": "Nur Mitarbeitende",
+        "assignee_only": "Nur die diesem Fall zugewiesene Mitarbeiterin oder der zugewiesene Mitarbeiter kann ihn ändern. Weisen Sie sich den Fall zu, um eine Entscheidung zur Durchsetzung, eine Eskalationsvereinbarung oder den Einzug des Erfolgshonorars zu erfassen.",
         "common": {
           "pending": "Ausstehend",
           "ready": "Bereit",

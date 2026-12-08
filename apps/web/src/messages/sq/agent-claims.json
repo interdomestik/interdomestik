@@ -185,6 +185,7 @@
       "staff_actions": {
         "title": "Veprimet e stafit",
         "staff_only": "Vetëm për stafin",
+        "assignee_only": "Vetëm anëtari i stafit i caktuar në këtë rast mund ta ndryshojë. Caktojeni rastin te vetja për të regjistruar vendimin e rikuperimit, marrëveshjen e përshkallëzimit ose mbledhjen e tarifës së suksesit.",
         "common": {
           "pending": "Në pritje",
           "ready": "Gati",

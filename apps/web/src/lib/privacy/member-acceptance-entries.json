@@ -770,7 +770,7 @@
   "actions/staff-claims.core.ts#saveSuccessFeeCollection": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-claims/src/staff-claims/save-success-fee-collection.ts:57",
-    "proof": "8d15c02b4884"
+    "proof": "945f6f342e65"
   },
   "actions/staff-claims.core.ts#updateClaimStatus": {
     "disposition": "not_member_reachable",

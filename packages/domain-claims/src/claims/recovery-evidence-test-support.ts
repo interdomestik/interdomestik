@@ -33,6 +33,7 @@ type RecoveryDecisionMocks<Columns> = {
   claimEscalationAgreements: Columns;
   enqueue: Mock;
   recipient: Mock;
+  withTenant: Mock;
 };
 
 export function mockRecoveryDecisionTransaction<Columns extends Record<string, string>>(
@@ -60,7 +61,12 @@ export function mockRecoveryDecisionTransaction<Columns extends Record<string, s
   const appendEvent = vi.fn().mockResolvedValue({ id: 'event-1' });
   const and = vi.fn((...conditions) => ({ op: 'and', conditions }));
   const eq = vi.fn((left, right) => ({ op: 'eq', left, right }));
-  const claims = { id: 'claims.id', tenantId: 'claims.tenant_id' };
+  const claims = {
+    id: 'claims.id',
+    tenantId: 'claims.tenant_id',
+    branchId: 'claims.branch_id',
+    staffId: 'claims.staff_id',
+  };
   const withTenant = vi.fn((_tenantId, _column, condition) => ({ scoped: true, condition }));
 
   vi.doMock('@interdomestik/database', () => ({
@@ -90,6 +96,7 @@ export function mockRecoveryDecisionTransaction<Columns extends Record<string, s
     claimEscalationAgreements,
     enqueue,
     recipient,
+    withTenant,
   };
 }
 

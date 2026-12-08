@@ -41,7 +41,7 @@ const mocks: {
   and: Mock;
   withTenant: Mock;
   ensureTenantId: Mock;
-  claimSelectChain: { from: Mock; where: Mock; limit: Mock };
+  claimSelectChain: { from: Mock; where: Mock; for: Mock; limit: Mock };
   agreementSelectChain: { from: Mock; where: Mock; limit: Mock };
   txInsert: Mock;
   txInsertValues: Mock;
@@ -53,8 +53,11 @@ const mocks: {
   const claimSelectChain = {
     from: vi.fn(),
     where: vi.fn(),
+    for: vi.fn(),
     limit: vi.fn(),
   };
+  // The claim read is locked; the lock clause returns the same chain.
+  claimSelectChain.for.mockImplementation(() => claimSelectChain);
   const agreementSelectChain = {
     from: vi.fn(),
     where: vi.fn(),

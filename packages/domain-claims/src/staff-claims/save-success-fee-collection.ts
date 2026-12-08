@@ -31,7 +31,7 @@ import type {
 import { buildCommercialAgreementSnapshot } from './accepted-recovery-prerequisites';
 import { buildCommercialHandlingScopeFailure } from './commercial-handling-scope';
 import {
-  buildScopedStaffClaimWhere,
+  buildStaffCaseChangeWhere,
   resolveScopedStaffClaimAccess,
   STAFF_SCOPE_ACCESS_DENIED_ERROR,
 } from './scope';
@@ -87,7 +87,9 @@ export async function saveSuccessFeeCollectionCore(
           userId: claims.userId,
         })
         .from(claims)
-        .where(buildScopedStaffClaimWhere(scopeArgs))
+        .where(buildStaffCaseChangeWhere(scopeArgs))
+        // Locked: a reassignment that commits first is seen here and refused.
+        .for('no key update')
         .limit(1);
 
       if (!claim) {
