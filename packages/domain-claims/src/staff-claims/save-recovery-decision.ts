@@ -8,11 +8,7 @@ import { reportServerError } from '@interdomestik/domain-communications/server-e
 
 import { resolveBoundClaimPrincipal } from '../claims/status-actor';
 import type { ClaimsSession } from '../claims/types';
-import {
-  lookupCaseWriteReplay,
-  recordCaseWriteReplay,
-  type CaseWriteDeps,
-} from './case-write-replay';
+import { beginCaseWriteKey, finishCaseWriteKey, type CaseWriteDeps } from './case-write-replay';
 import { saveRecoveryDecisionSchema } from './recovery-decision-schema';
 import { buildStaffCaseChangeWhere, STAFF_SCOPE_ACCESS_DENIED_ERROR } from './scope';
 import type { ActionResult, RecoveryDecisionSnapshot, SaveRecoveryDecisionInput } from './types';
@@ -87,14 +83,15 @@ export async function saveRecoveryDecisionCore(
         } as ActionResult<RecoveryDecisionSnapshot>;
       }
 
-      const stored = await lookupCaseWriteReplay<ActionResult<RecoveryDecisionSnapshot>>(
+      // The key's owner is resolved after the assignment lock and before any business write.
+      const key = await beginCaseWriteKey<ActionResult<RecoveryDecisionSnapshot>>(
         tx,
         replayActor,
         deps.replay
       );
-      if (stored) {
-        replayed = true;
-        return stored;
+      if (key.done) {
+        replayed = key.replayed;
+        return key.result;
       }
 
       const recipient = await lockClaimNotificationRecipient(tx, tenantId, claim.userId);
@@ -119,8 +116,12 @@ export async function saveRecoveryDecisionCore(
             decisionDomainEventId,
           })
         : [];
-      await recordCaseWriteReplay(tx, replayActor, deps.replay, { success: true, data: snapshot });
-      return { success: true as const, data: snapshot, deliveryIds };
+      return finishCaseWriteKey(
+        tx,
+        key.key,
+        { success: true as const, data: snapshot, deliveryIds },
+        { success: true, data: snapshot }
+      );
     });
 
     if (result.success && result.data && !replayed && deps.logAuditEvent) {

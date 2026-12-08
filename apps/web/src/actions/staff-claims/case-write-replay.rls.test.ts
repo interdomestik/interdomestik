@@ -1,8 +1,10 @@
+import { getTableName, type Table } from 'drizzle-orm';
+import { PgDatabase } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 
 // Explicit runner: pnpm db:rls:test:staff-detail (scripts/run-staff-detail-rls.mjs). Order #112.5:
-// the recovery decision and escalation agreement web actions look up and record their idempotency
-// key only inside the command's transaction, after its locked assignment check.
+// the recovery decision and escalation agreement actions take their idempotency key inside the
+// command's transaction, after its locked assignment check and before any business write.
 const enabled =
   process.env.S8_STAFF_DETAIL_DB_PROOF === '1' || process.env.REQUIRE_RLS_INTEGRATION === '1';
 
@@ -12,18 +14,37 @@ vi.mock('@/lib/claim-notification-delivery-kick', () => ({
   kickClaimNotificationDeliveries: vi.fn(),
 }));
 
+/** Every insert, update and delete statement built during `run`, by table (a statement log). */
+async function writesDuring<T>(run: () => Promise<T>) {
+  const tables: string[] = [];
+  const spies = (['insert', 'update', 'delete'] as const).map(method => {
+    const original = PgDatabase.prototype[method];
+    return vi.spyOn(PgDatabase.prototype, method).mockImplementation(function (
+      this: unknown,
+      table: Table
+    ) {
+      tables.push(`${method}:${getTableName(table)}`);
+      return Reflect.apply(original, this, [table]);
+    } as never);
+  });
+  try {
+    return { result: await run(), tables };
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+}
+
 describe.skipIf(!enabled)('staff case-write idempotency under the restricted role', () => {
-  it('refuses a colleague and a former assignee without a reservation or a replay', async () => {
+  it('refuses a colleague and a former assignee without a reservation, and keeps key owners', async () => {
     const adminUrl = process.env.E2E_DATABASE_URL!;
     expect(new URL(adminUrl).hostname).toBe('127.0.0.1');
     expect(new URL(process.env.DATABASE_URL_RLS!).username).not.toBe(new URL(adminUrl).username);
     vi.stubEnv('DATABASE_URL', adminUrl);
 
     const db = await import('@interdomestik/database');
-    const { and, branches, claimEscalationAgreements, claims, commercialActionIdempotency } = db;
-    const { auditLog, dbAdmin, domainEvents, eq, inArray, notificationDeliveries } = db;
-    const { notifications } = db;
-    const { tenants, user } = db;
+    const { and, auditLog, branches, claimEscalationAgreements, claims } = db;
+    const { commercialActionIdempotency, dbAdmin, domainEvents, eq, inArray } = db;
+    const { notificationDeliveries, notifications, tenants, user } = db;
     const { assertRlsConnectionRoleReady } = await import('@interdomestik/database/db');
     await assertRlsConnectionRoleReady();
     const { mintTestTenantAuthority } =
@@ -37,8 +58,13 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
     const [assigneeId, colleagueId, memberId] = ['assignee', 'colleague', 'member'].map(
       role => `${prefix}-${role}`
     );
-    const [decisionClaimId, agreementClaimId] = [`${prefix}-decision`, `${prefix}-agreement`];
-    const claimIds = [decisionClaimId, agreementClaimId];
+    const claim = {
+      decision: `${prefix}-decision`,
+      agreement: `${prefix}-agreement`,
+      ownOther: `${prefix}-own-other`,
+      colleagues: `${prefix}-colleagues`,
+    };
+    const claimIds = Object.values(claim);
     const userIds = [assigneeId, colleagueId, memberId];
     const keys = (action: string) =>
       dbAdmin
@@ -52,7 +78,7 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
         );
     const agreementRows = (claimId: string) =>
       dbAdmin
-        .select({ acceptedById: claimEscalationAgreements.acceptedById })
+        .select()
         .from(claimEscalationAgreements)
         .where(eq(claimEscalationAgreements.claimId, claimId));
     const staff = (userId: string) => ({
@@ -62,16 +88,21 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
     const decide = (userId: string, idempotencyKey: string) =>
       saveRecoveryDecisionCore({
         ...staff(userId),
-        claimId: decisionClaimId,
+        claimId: claim.decision,
         decisionType: 'accepted',
         idempotencyKey,
       });
-    const agree = (userId: string, idempotencyKey: string) =>
+    const agree = (
+      userId: string,
+      idempotencyKey: string,
+      claimId = claim.agreement,
+      decisionReason = 'Member accepted the negotiation path.'
+    ) =>
       saveClaimEscalationAgreementCore({
         ...staff(userId),
-        claimId: agreementClaimId,
+        claimId,
         decisionNextStatus: 'negotiation',
-        decisionReason: 'Member accepted the negotiation path.',
+        decisionReason,
         feePercentage: 15,
         legalActionCapPercentage: 25,
         minimumFee: 25,
@@ -105,7 +136,7 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
           tenantId,
           branchId,
           userId: memberId,
-          staffId: assigneeId,
+          staffId: id === claim.colleagues ? colleagueId : assigneeId,
           title: 'Case write replay fixture',
           category: 'vehicle',
           companyName: 'Fixture',
@@ -113,39 +144,68 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
         }))
       );
 
-      // A colleague's fresh key: refused before any reservation, so nothing at all is written.
-      expect(await decide(colleagueId, `${prefix}-d-colleague`)).toEqual(refused);
-      expect(await agree(colleagueId, `${prefix}-a-colleague`)).toEqual(refused);
+      // A colleague's fresh key: refused with no statement written at all, not even a reservation
+      // that is deleted again.
+      const colleagueDecision = await writesDuring(() => decide(colleagueId, `${prefix}-d-col`));
+      const colleagueAgreement = await writesDuring(() => agree(colleagueId, `${prefix}-a-col`));
+      expect(colleagueDecision).toEqual({ result: refused, tables: [] });
+      expect(colleagueAgreement).toEqual({ result: refused, tables: [] });
       expect(await keys('staff-claims.save-recovery-decision')).toEqual([]);
       expect(await keys('staff-claims.save-escalation-agreement')).toEqual([]);
-      expect(await agreementRows(decisionClaimId)).toEqual([]);
-      expect(await agreementRows(agreementClaimId)).toEqual([]);
 
-      // The assignee completes each key once; a retry replays it without a second write.
-      const decided = await decide(assigneeId, `${prefix}-d-own`);
-      const agreed = await agree(assigneeId, `${prefix}-a-own`);
-      expect(decided.success).toBe(true);
-      expect(agreed.success).toBe(true);
-      expect(await decide(assigneeId, `${prefix}-d-own`)).toEqual(decided);
-      expect(await agree(assigneeId, `${prefix}-a-own`)).toEqual(agreed);
-      expect(await keys('staff-claims.save-recovery-decision')).toEqual([
-        { key: `${prefix}-d-own` },
-      ]);
-      expect(await keys('staff-claims.save-escalation-agreement')).toEqual([
-        { key: `${prefix}-a-own` },
-      ]);
-      expect(await agreementRows(agreementClaimId)).toEqual([{ acceptedById: assigneeId }]);
+      // The assignee completes each key once (the statement log sees the key and the case write);
+      // a retry replays without a second write.
+      const decided = await writesDuring(() => decide(assigneeId, `${prefix}-d-own`));
+      const agreed = await writesDuring(() => agree(assigneeId, `${prefix}-a-own`));
+      expect(decided.result.success).toBe(true);
+      expect(agreed.result.success).toBe(true);
+      expect(agreed.tables).toEqual(
+        expect.arrayContaining([
+          'insert:commercial_action_idempotency',
+          'insert:claim_escalation_agreements',
+          'update:commercial_action_idempotency',
+        ])
+      );
+      const agreementAfterSave = await agreementRows(claim.agreement);
+      expect(await decide(assigneeId, `${prefix}-d-own`)).toEqual(decided.result);
+      expect(await agree(assigneeId, `${prefix}-a-own`)).toEqual(agreed.result);
+      expect(await agreementRows(claim.agreement)).toEqual(agreementAfterSave);
 
-      // After reassignment the former assignee's completed key is refused, not replayed.
+      // Key collisions keep the helper's answers, and the losing claim is unchanged.
+      expect(await agree(assigneeId, `${prefix}-a-own`, claim.ownOther)).toMatchObject({
+        success: false,
+        code: 'IDEMPOTENCY_KEY_REUSED',
+      });
+      expect(await agree(colleagueId, `${prefix}-a-own`, claim.colleagues)).toMatchObject({
+        success: false,
+        code: 'IDEMPOTENCY_SCOPE_CONFLICT',
+      });
+      expect(await agreementRows(claim.ownOther)).toEqual([]);
+      expect(await agreementRows(claim.colleagues)).toEqual([]);
+      // A keyed retry with invalid terms answers as reuse, not as a validation error.
+      expect(await agree(assigneeId, `${prefix}-a-own`, claim.agreement, '')).toMatchObject({
+        success: false,
+        code: 'IDEMPOTENCY_KEY_REUSED',
+      });
+      expect(await agreementRows(claim.agreement)).toEqual(agreementAfterSave);
+
+      // After reassignment the former assignee's completed key is refused, not replayed, and
+      // nothing is written for it.
       await dbAdmin
         .update(claims)
         .set({ staffId: colleagueId })
-        .where(inArray(claims.id, claimIds));
-      expect(await decide(assigneeId, `${prefix}-d-own`)).toEqual(refused);
-      expect(await agree(assigneeId, `${prefix}-a-own`)).toEqual(refused);
+        .where(inArray(claims.id, [claim.decision, claim.agreement]));
+      expect(await writesDuring(() => decide(assigneeId, `${prefix}-d-own`))).toEqual({
+        result: refused,
+        tables: [],
+      });
+      expect(await writesDuring(() => agree(assigneeId, `${prefix}-a-own`))).toEqual({
+        result: refused,
+        tables: [],
+      });
       expect(await keys('staff-claims.save-recovery-decision')).toHaveLength(1);
       expect(await keys('staff-claims.save-escalation-agreement')).toHaveLength(1);
-      expect(await agreementRows(agreementClaimId)).toEqual([{ acceptedById: assigneeId }]);
+      expect(await agreementRows(claim.agreement)).toEqual(agreementAfterSave);
     } finally {
       await dbAdmin
         .delete(commercialActionIdempotency)

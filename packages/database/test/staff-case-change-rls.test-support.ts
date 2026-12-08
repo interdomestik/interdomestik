@@ -144,18 +144,23 @@ export function runCaseCommand(
 }
 
 /** Everything a case-changing command writes for the claim, read with the owner connection. */
+/** Rows in a stable order, keeping their object shape. */
+function sorted<T>(rows: T[]): T[] {
+  return rows
+    .map(row => ({ row, key: JSON.stringify(row) }))
+    .sort((a, b) => a.key.localeCompare(b.key, 'en'))
+    .map(({ row }) => row);
+}
+
+/**
+ * Everything a case-changing command can write for the claim, read with the owner connection:
+ * the whole claim row (both lifecycle states, version, assignment, timestamps), every agreement
+ * and fee column, history, audits, domain events, notification deliveries and response requests.
+ */
 export async function caseWrites(fixture: StatusFixture, claimId: string) {
-  const [claim] = await fixture.adminDb
-    .select({ staffId: claims.staffId, lifecycleVersion: claims.lifecycleVersion })
-    .from(claims)
-    .where(eq(claims.id, claimId));
+  const [claim] = await fixture.adminDb.select().from(claims).where(eq(claims.id, claimId));
   const agreements = await fixture.adminDb
-    .select({
-      acceptedById: claimEscalationAgreements.acceptedById,
-      decisionType: claimEscalationAgreements.decisionType,
-      feePercentage: claimEscalationAgreements.feePercentage,
-      successFeeResolvedById: claimEscalationAgreements.successFeeResolvedById,
-    })
+    .select()
     .from(claimEscalationAgreements)
     .where(eq(claimEscalationAgreements.claimId, claimId));
   const history = await fixture.adminDb
@@ -175,15 +180,9 @@ export async function caseWrites(fixture: StatusFixture, claimId: string) {
     .from(notificationDeliveries)
     .where(eq(notificationDeliveries.claimId, claimId));
   const requests = await fixture.adminDb
-    .select({
-      id: claimResponseRequests.id,
-      answeredAt: claimResponseRequests.answeredAt,
-      answeredBy: claimResponseRequests.answeredBy,
-      answerKind: claimResponseRequests.answerKind,
-    })
+    .select()
     .from(claimResponseRequests)
     .where(eq(claimResponseRequests.claimId, claimId));
-  const sorted = <T>(rows: T[]) => rows.map(row => JSON.stringify(row)).sort();
   return {
     claim,
     agreements: sorted(agreements),

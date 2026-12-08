@@ -12,17 +12,19 @@ type Refusal = Readonly<{ success: false; error: string; code?: string }>;
 
 /**
  * An idempotency key for a staff case write, in the shape the web action's commercial-action
- * idempotency helper stores (`commercial_action_idempotency`). The command looks it up and records
- * the outcome inside its own transaction, only after its locked assignment check admitted the
- * actor: a refused actor neither reserves a key nor reads a stored outcome, and the outcome
- * commits with the case write or not at all. Concurrent requests for one case serialize on the
- * case lock, so the second one replays the first one's outcome.
+ * idempotency helper stores (`commercial_action_idempotency`, unique on action and key). The
+ * command takes the key inside its own transaction, after its locked assignment check and before
+ * any business write: a refused actor neither reserves a key nor reads a stored outcome, the
+ * outcome commits with the case write or not at all, and a write that fails rolls both back.
+ * Concurrent requests with one key wait on the key's unique index; the loser then sees the
+ * winner's committed outcome and answers as the helper did.
  */
 export type CaseWriteReplay = Readonly<{
   action: string;
   idempotencyKey: string;
   requestFingerprintHash: string;
-  /** The caller's refusals for a key reused with other input, or a reservation still pending. */
+  /** The helper's refusals: the key is another actor's or tenant's, reused for other input, or pending. */
+  scopeConflict: Refusal;
   reusedKey: Refusal;
   inProgress: Refusal;
 }>;
@@ -30,8 +32,21 @@ export type CaseWriteReplay = Readonly<{
 export type CaseWriteDeps = ClaimsDeps & { replay?: CaseWriteReplay };
 
 type ReplayActor = Readonly<{ tenantId: string; userId: string }>;
+type TakenKey = Readonly<{ actor: ReplayActor; reservationId: string }>;
 
-function reservationWhere(actor: ReplayActor, replay: CaseWriteReplay) {
+export type CaseWriteKeyStart<TResult> =
+  | { done: true; replayed: boolean; result: TResult | Refusal }
+  | { done: false; key: TakenKey | null };
+
+/** Thrown to roll back a keyed write that failed: its key and its writes go together. */
+export class CaseWriteRollback extends Error {
+  constructor(readonly outcome: Readonly<{ success: boolean; error?: string }>) {
+    super('Case write refused after its key was taken');
+    this.name = 'CaseWriteRollback';
+  }
+}
+
+function ownReservationWhere(actor: ReplayActor, replay: CaseWriteReplay) {
   return withTenant(
     actor.tenantId,
     commercialActionIdempotency.tenantId,
@@ -43,8 +58,8 @@ function reservationWhere(actor: ReplayActor, replay: CaseWriteReplay) {
   );
 }
 
-/** The stored outcome (or a key-misuse refusal) for this key, or null to run the write. */
-export async function lookupCaseWriteReplay<TResult>(
+/** The actor's own stored outcome or refusal for this key; null when the actor has none. */
+export async function peekCaseWriteKey<TResult>(
   tx: TenantTransaction,
   actor: ReplayActor,
   replay: CaseWriteReplay | undefined
@@ -58,7 +73,7 @@ export async function lookupCaseWriteReplay<TResult>(
       status: commercialActionIdempotency.status,
     })
     .from(commercialActionIdempotency)
-    .where(reservationWhere(actor, replay))
+    .where(ownReservationWhere(actor, replay))
     .limit(1);
   if (!existing) return null;
   if (existing.requestFingerprintHash !== replay.requestFingerprintHash) return replay.reusedKey;
@@ -66,16 +81,18 @@ export async function lookupCaseWriteReplay<TResult>(
   return existing.responsePayload as TResult;
 }
 
-/** Records a successful outcome with the case write; throws (rolling it back) if the key is taken. */
-export async function recordCaseWriteReplay(
+/**
+ * Takes the key for this write, or answers without writing: a stored outcome replays; a key held
+ * by another actor or tenant is a scope conflict; other input on the actor's own key is reuse.
+ */
+export async function beginCaseWriteKey<TResult>(
   tx: TenantTransaction,
   actor: ReplayActor,
-  replay: CaseWriteReplay | undefined,
-  result: Record<string, unknown>
-): Promise<void> {
-  if (!replay) return;
+  replay: CaseWriteReplay | undefined
+): Promise<CaseWriteKeyStart<TResult>> {
+  if (!replay) return { done: false, key: null };
   // db-access-guard: tenant-scoped -- reason: tenant and actor come from the bound principal.
-  const [recorded] = await tx
+  const [taken] = await tx
     .insert(commercialActionIdempotency)
     .values({
       id: crypto.randomUUID(),
@@ -84,10 +101,38 @@ export async function recordCaseWriteReplay(
       action: replay.action,
       idempotencyKey: replay.idempotencyKey,
       requestFingerprintHash: replay.requestFingerprintHash,
-      responsePayload: result,
-      status: 'completed',
+      responsePayload: {},
+      status: 'pending',
     })
     .onConflictDoNothing()
     .returning({ id: commercialActionIdempotency.id });
-  if (!recorded) throw new Error('Idempotency key is already reserved for a different scope.');
+  if (taken) return { done: false, key: { actor, reservationId: taken.id } };
+
+  const own = await peekCaseWriteKey<TResult>(tx, actor, replay);
+  if (!own) return { done: true, replayed: false, result: replay.scopeConflict };
+  const replayed = own !== replay.reusedKey && own !== replay.inProgress;
+  return { done: true, replayed, result: own };
+}
+
+/** Completes the key with the write's outcome, or rolls both back when the write failed. */
+export async function finishCaseWriteKey<TResult extends { success: boolean; error?: string }>(
+  tx: TenantTransaction,
+  key: TakenKey | null,
+  outcome: TResult,
+  stored: Record<string, unknown>
+): Promise<TResult> {
+  if (!key) return outcome;
+  if (!outcome.success) throw new CaseWriteRollback(outcome);
+  // db-access-guard: tenant-scoped -- reason: the reservation id and tenant from this transaction.
+  await tx
+    .update(commercialActionIdempotency)
+    .set({ responsePayload: stored, status: 'completed', updatedAt: new Date() })
+    .where(
+      withTenant(
+        key.actor.tenantId,
+        commercialActionIdempotency.tenantId,
+        eq(commercialActionIdempotency.id, key.reservationId)
+      )
+    );
+  return outcome;
 }

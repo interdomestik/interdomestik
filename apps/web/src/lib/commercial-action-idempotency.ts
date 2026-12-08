@@ -171,7 +171,8 @@ export async function runCommercialActionWithIdempotency<
  * The idempotency key of a staff case write (`CaseWriteReplay` in `@interdomestik/domain-claims`).
  * Unlike `runCommercialActionWithIdempotency`, nothing is reserved or read here: the case command
  * looks the key up and records its outcome in `commercial_action_idempotency` inside its own
- * transaction, after its locked assignment check. Same fingerprint and refusals as above.
+ * transaction, after its locked assignment check and before any business write. Same
+ * fingerprint and refusals (scope conflict, reuse, in progress) as above.
  */
 export function buildCaseWriteReplay(params: {
   action: string;
@@ -183,6 +184,7 @@ export function buildCaseWriteReplay(params: {
     action: params.action,
     idempotencyKey: params.idempotencyKey,
     requestFingerprintHash: hashFingerprint(params.requestFingerprint),
+    scopeConflict: buildScopeConflictError(),
     reusedKey: buildReusedKeyError(),
     inProgress: buildInProgressError(),
   };

@@ -131,26 +131,28 @@ test('staff case-changing commands are scoped to the assignee', async suite => {
           async subtest => {
             const claimId = await prepare(command);
             const before = await caseWrites(fixture, claimId);
+            let reassigned: unknown;
             const result = await whileClaimWriterHoldsLock(
               fixture,
               subtest.signal,
               async tx => {
-                await tx
+                [reassigned] = await tx
                   .update(claims)
                   .set({ staffId: fixture.peerStaffId })
-                  .where(eq(claims.id, claimId));
+                  .where(eq(claims.id, claimId))
+                  .returning();
               },
               () => runCaseCommand(commands, command, assignee, claimId)
             );
             // The scope refusal itself, not any failure (a transaction error would not do).
             assert.deepEqual(result, { ok: false, refusal: scopeRefusal(command) });
-            assert.ok(before.claim);
-            // Everything as before except the committed reassignment: no lifecycle change, events,
-            // deliveries, answered requests, history, audits or agreement writes.
-            assert.deepEqual(await caseWrites(fixture, claimId), {
-              ...before,
-              claim: { ...before.claim, staffId: fixture.peerStaffId },
-            });
+            assert.equal(
+              (reassigned as { staffId?: string } | undefined)?.staffId,
+              fixture.peerStaffId
+            );
+            // The claim row is exactly what the reassignment wrote (lifecycle states, version,
+            // timestamps); agreements, history, audits, events, deliveries and requests as before.
+            assert.deepEqual(await caseWrites(fixture, claimId), { ...before, claim: reassigned });
           }
         );
       }

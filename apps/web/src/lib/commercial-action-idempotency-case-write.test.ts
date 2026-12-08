@@ -30,6 +30,10 @@ describe('buildCaseWriteReplay', () => {
       action,
       idempotencyKey: 'key-1',
       requestFingerprintHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      scopeConflict: expect.objectContaining({
+        success: false,
+        code: 'IDEMPOTENCY_SCOPE_CONFLICT',
+      }),
       reusedKey: expect.objectContaining({ success: false, code: 'IDEMPOTENCY_KEY_REUSED' }),
       inProgress: expect.objectContaining({ success: false, code: 'IDEMPOTENCY_IN_PROGRESS' }),
     });
