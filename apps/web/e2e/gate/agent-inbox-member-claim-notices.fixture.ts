@@ -124,7 +124,9 @@ export async function withFormerMemberAgent<T>(
       ],
       step =>
         Promise.resolve()
-          .then(step)
+          .then(async () => {
+            await step();
+          })
           .catch((error: unknown) => {
             cleanupError ??= error;
           })
