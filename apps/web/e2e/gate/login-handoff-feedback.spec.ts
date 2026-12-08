@@ -13,6 +13,13 @@ import { expireOwnedSession } from './test/login-handoff-expiry';
 
 const locales = ['en', 'sq', 'mk', 'sr', 'de'] as const;
 
+async function expectMemberDashboardReady(page: Page) {
+  // React can stage a hidden Suspense segment outside the role shell as the document streams.
+  const dashboards = page.getByTestId('member-dashboard-ready');
+  await expect(dashboards.filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByTestId('role-shell').getByTestId('member-dashboard-ready')).toBeVisible();
+}
+
 test.describe('Login handoff feedback continuity', () => {
   for (const locale of locales) {
     test(`verified ${locale} member handoff stays busy until the real document commits`, async ({
@@ -41,7 +48,7 @@ test.describe('Login handoff feedback continuity', () => {
         const login = await heldLogin(page, info, locale);
         await login.release();
         await expect(page).toHaveURL(new RegExp(`/${locale}/member(?:\\?|$)`));
-        await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+        await expectMemberDashboardReady(page);
         if (locale === 'en') {
           await expect.poll(() => actualPageShows.length >= 2).toBe(true);
           const beforeBack = actualPageShows.length;
@@ -58,7 +65,7 @@ test.describe('Login handoff feedback continuity', () => {
             }),
           });
           await page.reload();
-          await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+          await expectMemberDashboardReady(page);
           expect(login.passwordPostCount()).toBe(1);
         }
         await normalLogout(page, locale);
@@ -115,7 +122,7 @@ test.describe('Login handoff feedback continuity', () => {
             const peer = await page.context().newPage();
             try {
               await gotoApp(peer, login.target, currentInfo, { marker: 'member-dashboard-ready' });
-              await expect(peer.getByTestId('member-dashboard-ready')).toBeVisible();
+              await expectMemberDashboardReady(peer);
               await normalLogout(peer, locale);
             } finally {
               await peer.close();
@@ -168,7 +175,7 @@ test.describe('Login handoff feedback continuity', () => {
           expect(login.passwordPostCount()).toBe(1);
           if (state === 'valid') {
             await expect(page).toHaveURL(new RegExp(`/${locale}/member(?:\\?|$)`));
-            await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+            await expectMemberDashboardReady(page);
             await normalLogout(page, locale);
           } else {
             await interactiveLogin(page, locale);
@@ -190,7 +197,7 @@ test.describe('Login handoff feedback continuity', () => {
               });
               expect(login.passwordPostCount()).toBe(1);
             }).toPass({ timeout: 10_000, intervals: [250, 500, 1000] });
-            await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+            await expectMemberDashboardReady(page);
             await normalLogout(page, locale);
           }
           expect(login.passwordPostCount()).toBe(1);
@@ -229,7 +236,7 @@ test.describe('Login handoff feedback continuity', () => {
         await page.getByTestId('login-submit').click();
         expect((await password).status()).toBe(200);
         await expect(page).toHaveURL(new RegExp(String.raw`/${locale}/member(?:\?|$)`));
-        await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+        await expectMemberDashboardReady(page);
         await expect.poll(() => role.read() !== null).toBe(true);
         expect(role.read()?.status === 200 && role.read()?.bodyRead && role.read()?.validated).toBe(
           true
@@ -284,7 +291,7 @@ test.describe('Login handoff feedback continuity', () => {
       await expect(page.getByTestId('login-email')).toBeEditable();
       await expect(page.getByTestId('login-submit')).toBeEnabled();
       await page.reload();
-      await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+      await expectMemberDashboardReady(page);
       await normalLogout(page, locale);
       await login.close();
     });
