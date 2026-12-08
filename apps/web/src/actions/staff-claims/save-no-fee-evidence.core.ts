@@ -34,8 +34,9 @@ export const saveNoFeeEvidenceCore = defineAction({
     const result = await saveNoFeeEvidenceCommand(authority, input);
     if (!result.ok) return noFeeEvidenceFailure(result.code);
     try {
+      const claimId = input.claimId.trim();
       for (const locale of LOCALES) {
-        revalidatePath(`/${locale}/staff/claims/${input.claimId}`);
+        revalidatePath(`/${locale}/staff/claims/${claimId}`);
       }
     } catch (error) {
       console.error('Staff claim refresh failed after commit', error);

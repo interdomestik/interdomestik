@@ -61,6 +61,20 @@ describe('saveNoFeeEvidence server action', () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
+  it('revalidates the canonical claim path after a padded-id save', async () => {
+    const context = authorizedSession(STAFF_A);
+    const padded = { ...input, claimId: ' claim-1 ' };
+    mocks.authorize.mockResolvedValue(context);
+    command.mockResolvedValue({ ok: true, evidence });
+
+    expect(await saveNoFeeEvidence(padded)).toEqual({ success: true, data: evidence });
+    expect(command).toHaveBeenCalledExactlyOnceWith(context.authority, padded);
+    expect(mocks.refresh.mock.calls.map(([path]) => path)).toEqual(
+      LOCALES.map(locale => `/${locale}/staff/claims/claim-1`)
+    );
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
   it('refuses a missing session before the domain command', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     mocks.authorize.mockResolvedValue(null);
