@@ -31,6 +31,7 @@
         "clear_filters": "Hiqi filtrat",
         "pending_search": "Duke kërkuar rastet...",
         "pending_filter": "Duke përditësuar filtrat...",
+        "filters_label": "Filtrat",
         "assignment_filter_label": "Filtri i caktimit",
         "status_filter_label": "Filtri i statusit",
         "diaspora_filter_label": "Filtri i origjinës",
@@ -173,6 +174,7 @@
         "workspace": {
           "back": "Kthehu te lista e rasteve",
           "nav_label": "Seksionet e rastit",
+          "dossier_label": "Dosja e kërkesës",
           "reference_label": "Referenca e rastit",
           "handling": "Veprimet e trajtimit",
           "requests": "Kërkesat për informacion",

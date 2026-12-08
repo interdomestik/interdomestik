@@ -20,13 +20,24 @@ function renderControls(href?: string) {
   return renderRoutedControls(props => <StaffClaimsControls {...props} />, href);
 }
 
+function stubDisplayWidth(wide: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    media: query,
+    matches: wide,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
 describe('StaffClaimsControls', () => {
   beforeEach(() => {
     resetNavigationHarness();
+    stubDisplayWidth(true);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('lets search controls wrap while keeping their touch targets', () => {
@@ -39,6 +50,15 @@ describe('StaffClaimsControls', () => {
       'flex-col',
       'md:flex-row'
     );
+  });
+
+  it('keeps filters behind a native disclosure on narrow screens', () => {
+    stubDisplayWidth(false);
+    renderControls();
+    const summary = screen.getByText('Filters', { selector: 'summary' });
+    expect(summary.parentElement).not.toHaveAttribute('open');
+    expect(screen.getByTestId('staff-claims-search-input')).toBeVisible();
+    expect(screen.getByTestId('staff-claims-assignment-filters')).not.toBeVisible();
   });
 
   it('binds the visible search label to the search input', () => {
