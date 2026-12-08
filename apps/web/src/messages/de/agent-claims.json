@@ -311,7 +311,8 @@
           "recovery_accepted": "Durchsetzung angenommen",
           "recovery_declined": "Durchsetzung abgelehnt",
           "status_updated": "Fallstatus aktualisiert",
-          "collection_saved": "Einzug des Erfolgshonorars gespeichert"
+          "collection_saved": "Einzug des Erfolgshonorars gespeichert",
+          "no_fee_saved": "Nachweis ohne Honorar gespeichert"
         },
         "error": {
           "title": "Fehler",
@@ -414,6 +415,25 @@
           "deduction_path_options": {
             "allowed": "Ja, der Abzug ist rechtlich zulässig",
             "fallback": "Nein, Ersatzreihenfolge verwenden"
+          }
+        },
+        "no_fee": {
+          "title": "Nachweis für Abschluss ohne Erfolgshonorar",
+          "description": "Halten Sie fest, warum dieser Fall ohne Erfolgshonorar als gelöst abgeschlossen werden kann. Der Grund wird in der Fallakte gespeichert und protokolliert.",
+          "reason_label": "Grund ohne Honorar",
+          "reason_placeholder": "Grund auswählen",
+          "reasons": {
+            "no_recovery": "Für das Mitglied wurde nichts beigetrieben",
+            "not_billable_under_recovery_scope": "Die Beitreibung ist im vereinbarten Umfang nicht honorarpflichtig"
+          },
+          "confirm_label": "Ich bestätige, dass für diesen Fall aus dem gewählten Grund kein Erfolgshonorar geschuldet ist.",
+          "save": "Nachweis ohne Honorar speichern",
+          "assignee_only": "Nur die diesem Fall zugewiesene Mitarbeiterin oder der zugewiesene Mitarbeiter kann einen Nachweis ohne Honorar erfassen.",
+          "saved_summary": "Nachweis ohne Honorar gespeichert: {reason} ({documentedAt}).",
+          "errors": {
+            "unauthorized": "Nur Mitarbeitende können einen Nachweis ohne Honorar erfassen.",
+            "access_denied": "Dieser Fall liegt nicht in Ihrem Bearbeitungsbereich oder existiert nicht mehr.",
+            "save_failed": "Der Nachweis ohne Honorar konnte nicht gespeichert werden. Bitte erneut versuchen."
           }
         },
         "status_update": {

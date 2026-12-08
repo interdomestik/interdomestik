@@ -3,6 +3,7 @@
 import { assignClaimCore } from './staff-claims/assign';
 import { getActionContext } from './staff-claims/context';
 import { saveClaimEscalationAgreementCore } from './staff-claims/save-escalation-agreement.core';
+import { saveNoFeeEvidenceCore } from './staff-claims/save-no-fee-evidence.core';
 import { saveRecoveryDecisionCore } from './staff-claims/save-recovery-decision.core';
 import { saveSuccessFeeCollectionCore } from './staff-claims/save-success-fee-collection.core';
 import type {
@@ -12,6 +13,7 @@ import type {
   RecoveryDecisionSnapshot,
   RecoveryDeclineReasonCode,
   SaveClaimEscalationAgreementInput,
+  SaveNoFeeEvidenceInput,
   SaveRecoveryDecisionInput,
   SaveSuccessFeeCollectionInput,
   SuccessFeeCollectionSnapshot,
@@ -24,6 +26,8 @@ export type {
   ClaimEscalationAgreementSnapshot,
   ClaimStatus,
   EscalationDecisionNextStatus,
+  NoFeeEvidenceReadBack,
+  NoFeeEvidenceReasonCode,
   RecoveryDecisionSnapshot,
   RecoveryDeclineReasonCode,
   PaymentAuthorizationState,
@@ -97,4 +101,15 @@ export async function saveSuccessFeeCollection(
     requestHeaders,
     session,
   });
+}
+
+/**
+ * Record why an assigned case closes as resolved without a success fee. The wrapper admits staff
+ * only, takes the actor, tenant and branch from the session and refuses any input beyond
+ * claimId and reasonCode.
+ */
+export async function saveNoFeeEvidence(
+  input: SaveNoFeeEvidenceInput
+): ReturnType<typeof saveNoFeeEvidenceCore> {
+  return saveNoFeeEvidenceCore(input);
 }

@@ -311,7 +311,8 @@
           "recovery_accepted": "Recovery matter accepted",
           "recovery_declined": "Recovery matter declined",
           "status_updated": "Claim status updated",
-          "collection_saved": "Success-fee collection saved"
+          "collection_saved": "Success-fee collection saved",
+          "no_fee_saved": "No-fee evidence saved"
         },
         "error": {
           "title": "Error",
@@ -414,6 +415,25 @@
           "deduction_path_options": {
             "allowed": "Yes, deduction is legally allowed",
             "fallback": "No, use fallback order"
+          }
+        },
+        "no_fee": {
+          "title": "No-Fee Closure Evidence",
+          "description": "Record why this case can close as resolved without a success fee. The reason is kept in the case record and audited.",
+          "reason_label": "No-fee reason",
+          "reason_placeholder": "Select a reason",
+          "reasons": {
+            "no_recovery": "Nothing was recovered for the member",
+            "not_billable_under_recovery_scope": "Recovery is not billable under the agreed recovery scope"
+          },
+          "confirm_label": "I confirm that no success fee is due on this case for the selected reason.",
+          "save": "Save No-Fee Evidence",
+          "assignee_only": "Only the staff member assigned to this case can record no-fee evidence.",
+          "saved_summary": "No-fee evidence saved: {reason} ({documentedAt}).",
+          "errors": {
+            "unauthorized": "Only staff can record no-fee evidence.",
+            "access_denied": "This case is not in your handling scope, or it no longer exists.",
+            "save_failed": "The no-fee evidence could not be saved. Try again."
           }
         },
         "status_update": {
