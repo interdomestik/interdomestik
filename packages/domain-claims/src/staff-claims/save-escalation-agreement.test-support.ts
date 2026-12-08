@@ -135,7 +135,9 @@ vi.mock('@interdomestik/database', () => ({
 vi.mock('@interdomestik/database/tenant-security', () => ({
   withTenant: mocks.withTenant,
 }));
-vi.mock('@interdomestik/shared-auth', () => ({
+// The real access-tenant reader binds the session to the authority principal.
+vi.mock('@interdomestik/shared-auth', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/shared-auth')>()),
   ensureTenantId: mocks.ensureTenantId,
 }));
 function mockAgreementSaveSelects(options?: {
@@ -155,7 +157,15 @@ function mockAgreementSaveSelects(options?: {
   ]);
   mocks.agreementSelectChain.limit.mockResolvedValue(options?.agreements ?? []);
 }
-const authority: TenantAuthority = mintTestTenantAuthority('tenant-1');
+// Bound to the default staff session (staff-1, branch-1); other actors use asBoundSession.
+const authority: TenantAuthority = mintTestTenantAuthority('tenant-1', {
+  userId: 'staff-1',
+  role: 'staff',
+  branchId: 'branch-1',
+});
 
 export { mocks, mockAgreementSaveSelects, authority };
-export { createStaffSessionFixture as createSession } from '../claims/recovery-evidence-test-support';
+export {
+  asBoundSession,
+  createStaffSessionFixture as createSession,
+} from '../claims/recovery-evidence-test-support';

@@ -50,6 +50,7 @@ async function run() {
       'src/features/admin/branches/branch-dashboard-rls.integration.test.ts',
       'src/actions/membership-billing/record-rate-verification.rls.test.ts',
       'src/lib/refusal-audit-rls.integration.test.ts',
+      'src/actions/staff-claims/case-write-replay.rls.test.ts',
     ],
     {
       cwd: webRoot,

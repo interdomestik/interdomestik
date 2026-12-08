@@ -4,8 +4,11 @@ import {
   auditLog,
   branches,
   claimEscalationAgreements,
+  claimResponseRequests,
   claims,
   claimStageHistory,
+  domainEvents,
+  notificationDeliveries,
   user,
 } from '../src/schema';
 import { KS_TENANT_ID } from './s8-claim-restricted-rls.fixture';
@@ -163,7 +166,38 @@ export async function caseWrites(fixture: StatusFixture, claimId: string) {
     .select({ action: auditLog.action })
     .from(auditLog)
     .where(eq(auditLog.entityId, claimId));
-  return { claim, agreements, history, audits: audits.map(row => row.action).sort() };
+  const events = await fixture.adminDb
+    .select({ eventName: domainEvents.eventName })
+    .from(domainEvents)
+    .where(eq(domainEvents.entityId, claimId));
+  const deliveries = await fixture.adminDb
+    .select({ id: notificationDeliveries.id })
+    .from(notificationDeliveries)
+    .where(eq(notificationDeliveries.claimId, claimId));
+  const requests = await fixture.adminDb
+    .select({
+      id: claimResponseRequests.id,
+      answeredAt: claimResponseRequests.answeredAt,
+      answeredBy: claimResponseRequests.answeredBy,
+      answerKind: claimResponseRequests.answerKind,
+    })
+    .from(claimResponseRequests)
+    .where(eq(claimResponseRequests.claimId, claimId));
+  const sorted = <T>(rows: T[]) => rows.map(row => JSON.stringify(row)).sort();
+  return {
+    claim,
+    agreements: sorted(agreements),
+    history: sorted(history),
+    audits: audits.map(row => row.action).sort(),
+    events: events.map(row => row.eventName).sort(),
+    deliveries: sorted(deliveries),
+    requests: sorted(requests),
+  };
+}
+
+/** The scope refusal each command answers with: the same as for an unknown claim. */
+export function scopeRefusal(command: 'status' | 'recovery' | 'agreement' | 'success_fee') {
+  return command === 'status' ? 'not_found' : 'Claim not found or access denied';
 }
 
 /** Puts an accepted escalation agreement on the claim, saved by its assignee. */

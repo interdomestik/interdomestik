@@ -149,7 +149,9 @@ vi.mock('@interdomestik/database', () => ({
 vi.mock('@interdomestik/database/tenant-security', () => ({
   withTenant: mocks.withTenant,
 }));
-vi.mock('@interdomestik/shared-auth', () => ({
+// The real access-tenant reader binds the session to the authority principal.
+vi.mock('@interdomestik/shared-auth', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/shared-auth')>()),
   ensureTenantId: mocks.ensureTenantId,
 }));
 function mockSaveSelects(options?: {

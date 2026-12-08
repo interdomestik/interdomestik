@@ -7,7 +7,12 @@ import {
 import { reportServerError } from '@interdomestik/domain-communications/server-error';
 
 import { resolveBoundClaimPrincipal } from '../claims/status-actor';
-import type { ClaimsDeps, ClaimsSession } from '../claims/types';
+import type { ClaimsSession } from '../claims/types';
+import {
+  lookupCaseWriteReplay,
+  recordCaseWriteReplay,
+  type CaseWriteDeps,
+} from './case-write-replay';
 import { saveRecoveryDecisionSchema } from './recovery-decision-schema';
 import { buildStaffCaseChangeWhere, STAFF_SCOPE_ACCESS_DENIED_ERROR } from './scope';
 import type { ActionResult, RecoveryDecisionSnapshot, SaveRecoveryDecisionInput } from './types';
@@ -33,7 +38,7 @@ export async function saveRecoveryDecisionCore(
     requestHeaders?: Headers;
     session: ClaimsSession | null;
   },
-  deps: ClaimsDeps = {}
+  deps: CaseWriteDeps = {}
 ): Promise<ActionResult<RecoveryDecisionSnapshot> & { deliveryIds?: string[] }> {
   const { authority, session, requestHeaders, ...input } = params;
   const actor = resolveRecoveryDecisionActor(authority, session);
@@ -57,6 +62,8 @@ export async function saveRecoveryDecisionCore(
     branchId,
     tenantId,
   };
+  const replayActor = { tenantId, userId };
+  let replayed = false;
 
   try {
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
@@ -78,6 +85,16 @@ export async function saveRecoveryDecisionCore(
           success: false,
           error: STAFF_SCOPE_ACCESS_DENIED_ERROR,
         } as ActionResult<RecoveryDecisionSnapshot>;
+      }
+
+      const stored = await lookupCaseWriteReplay<ActionResult<RecoveryDecisionSnapshot>>(
+        tx,
+        replayActor,
+        deps.replay
+      );
+      if (stored) {
+        replayed = true;
+        return stored;
       }
 
       const recipient = await lockClaimNotificationRecipient(tx, tenantId, claim.userId);
@@ -102,10 +119,11 @@ export async function saveRecoveryDecisionCore(
             decisionDomainEventId,
           })
         : [];
+      await recordCaseWriteReplay(tx, replayActor, deps.replay, { success: true, data: snapshot });
       return { success: true as const, data: snapshot, deliveryIds };
     });
 
-    if (result.success && result.data && deps.logAuditEvent) {
+    if (result.success && result.data && !replayed && deps.logAuditEvent) {
       try {
         await deps.logAuditEvent({
           actorId: userId,

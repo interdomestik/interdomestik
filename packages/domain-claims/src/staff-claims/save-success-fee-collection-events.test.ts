@@ -92,7 +92,8 @@ function collect(overrides: Partial<Parameters<typeof saveSuccessFeeCollectionCo
   });
 }
 
-const authority = mintTestTenantAuthority('tenant-1');
+// Bound to session(): the command takes the actor from the authority principal.
+const authority = mintTestTenantAuthority('tenant-1', { userId: 'staff-1', role: 'staff' });
 
 describe('saveSuccessFeeCollectionCore success-fee events', () => {
   beforeEach(() => {
@@ -182,7 +183,11 @@ describe('saveSuccessFeeCollectionCore success-fee events', () => {
     await expect(
       saveSuccessFeeCollectionCore(
         {
-          authority,
+          authority: mintTestTenantAuthority('tenant-1', {
+            userId: 'staff-1',
+            role: 'staff',
+            branchId: 'branch-staff',
+          }),
           claimId: 'claim-outside-branch',
           deductionAllowed: false,
           recoveredAmount: 100,

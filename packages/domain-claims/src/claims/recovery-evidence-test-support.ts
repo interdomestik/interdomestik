@@ -1,7 +1,25 @@
 import type { ClaimStatus } from '@interdomestik/database/constants';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { vi, type Mock } from 'vitest';
 import { mapClaimStatusToLifecycleStates } from './lifecycle-state';
 import type { ClaimsSession } from './types';
+
+/** A session with the tenant authority bound to it, as the action context mints the pair. */
+export function asBoundSession(session: ClaimsSession): {
+  authority: TenantAuthority;
+  session: ClaimsSession;
+} {
+  const { id: userId, role, tenantId, branchId } = session.user;
+  return {
+    authority: mintTestTenantAuthority(tenantId ?? 'tenant-1', {
+      userId,
+      role: role ?? 'staff',
+      branchId: branchId ?? null,
+    }),
+    session,
+  };
+}
 
 export function createStaffSessionFixture(options: {
   userId: string;

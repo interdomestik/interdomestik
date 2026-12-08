@@ -7,7 +7,7 @@ import {
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
 import { logAuditEvent } from '@/lib/audit';
-import { runCommercialActionWithIdempotency } from '@/lib/commercial-action-idempotency';
+import { buildCaseWriteReplay } from '@/lib/commercial-action-idempotency';
 import { kickClaimNotificationDeliveries } from '@/lib/claim-notification-delivery-kick';
 import { revalidatePath } from 'next/cache';
 
@@ -45,24 +45,18 @@ export async function saveRecoveryDecisionCore(
   }
   const { claimId } = parsed.data;
 
-  const result = await runCommercialActionWithIdempotency({
+  // The command looks the key up and records it inside its transaction, after its locked
+  // assignment check, so a refused actor neither reserves a key nor replays a stored outcome.
+  const replay = buildCaseWriteReplay({
     action: 'staff-claims.save-recovery-decision',
-    scope: {
-      kind: 'tenant',
-      actorUserId: actor.id,
-      authority,
-    },
     idempotencyKey,
     requestFingerprint: { ...input, explanation: input.explanation },
-    execute: async () => {
-      const { deliveryIds, ...outcome } = await saveRecoveryDecisionCoreDomain(
-        { ...parsed.data, authority, requestHeaders, session },
-        { logAuditEvent }
-      );
-      if (outcome.success) await kickClaimNotificationDeliveries(authority, deliveryIds ?? []);
-      return outcome;
-    },
   });
+  const { deliveryIds, ...result } = await saveRecoveryDecisionCoreDomain(
+    { ...parsed.data, authority, requestHeaders, session },
+    { logAuditEvent, replay }
+  );
+  if (result.success) await kickClaimNotificationDeliveries(authority, deliveryIds ?? []);
 
   if (result.success) {
     try {

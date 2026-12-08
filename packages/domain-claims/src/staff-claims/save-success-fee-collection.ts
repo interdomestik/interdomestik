@@ -6,10 +6,7 @@ import {
   subscriptions,
   type DomainEventTx,
 } from '@interdomestik/database';
-import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import {
   buildRecoverySuccessFeeCollectionSnapshot,
@@ -22,6 +19,7 @@ import {
 } from '@interdomestik/domain-membership-billing/success-fees/policy';
 import { z } from 'zod';
 
+import { resolveBoundClaimPrincipal } from '../claims/status-actor';
 import type { ClaimsDeps, ClaimsSession } from '../claims/types';
 import type {
   ActionResult,
@@ -30,11 +28,7 @@ import type {
 } from './types';
 import { buildCommercialAgreementSnapshot } from './accepted-recovery-prerequisites';
 import { buildCommercialHandlingScopeFailure } from './commercial-handling-scope';
-import {
-  buildStaffCaseChangeWhere,
-  resolveScopedStaffClaimAccess,
-  STAFF_SCOPE_ACCESS_DENIED_ERROR,
-} from './scope';
+import { buildStaffCaseChangeWhere, STAFF_SCOPE_ACCESS_DENIED_ERROR } from './scope';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
 const saveSuccessFeeCollectionSchema = z.object({
@@ -53,10 +47,12 @@ export async function saveSuccessFeeCollectionCore(
   deps: ClaimsDeps = {}
 ): Promise<ActionResult<SuccessFeeCollectionSnapshot>> {
   const { authority, session } = params;
-
-  if (!authority || session?.user?.role !== 'staff') {
+  // Actor, branch and tenant come from the authority principal; the session must match it.
+  const bound = resolveBoundClaimPrincipal(authority, session);
+  if (!authority || bound?.principal.role !== 'staff') {
     return { success: false, error: 'Unauthorized' };
   }
+  const actor = { id: bound.principal.userId, role: 'staff' as const };
 
   const parsed = saveSuccessFeeCollectionSchema.safeParse(params);
   if (!parsed.success) {
@@ -66,12 +62,11 @@ export async function saveSuccessFeeCollectionCore(
     };
   }
 
-  const { tenantId } = readTenantAuthority(authority);
+  const { tenantId } = bound;
   const scopeArgs = {
-    ...resolveScopedStaffClaimAccess({
-      claimId: parsed.data.claimId,
-      session,
-    }),
+    claimId: parsed.data.claimId,
+    userId: actor.id,
+    branchId: bound.principal.branchId,
     tenantId,
   };
   const now = params.now ?? new Date();
@@ -182,7 +177,7 @@ export async function saveSuccessFeeCollectionCore(
           successFeeHasStoredPaymentMethod: hasStoredPaymentMethod,
           successFeeInvoiceDueAt: invoiceDueAt,
           successFeeResolvedAt: now,
-          successFeeResolvedById: session.user.id,
+          successFeeResolvedById: actor.id,
           successFeeSubscriptionId: subscriptionId,
           updatedAt: now,
         })
@@ -195,7 +190,7 @@ export async function saveSuccessFeeCollectionCore(
         );
 
       await recordRecoverySuccessFeeCollectedEvent({
-        actor: { id: session.user.id, role: session.user.role },
+        actor,
         claimId: parsed.data.claimId,
         collectionMethod: collectionPlan.method,
         currencyCode,
@@ -228,8 +223,8 @@ export async function saveSuccessFeeCollectionCore(
 
     if (result.success && result.data && deps.logAuditEvent) {
       await deps.logAuditEvent({
-        actorId: session.user.id,
-        actorRole: session.user.role,
+        actorId: actor.id,
+        actorRole: actor.role,
         authority,
         action: 'claim.success_fee_collection_saved',
         entityType: 'claim',

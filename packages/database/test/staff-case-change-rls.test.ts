@@ -11,6 +11,7 @@ import {
   loadCaseCommands,
   newBranchClaim,
   runCaseCommand,
+  scopeRefusal,
   seedAcceptedAgreement,
   staffActor,
   withBranchOffice,
@@ -64,12 +65,7 @@ test('staff case-changing commands are scoped to the assignee', async suite => {
             ] as const;
             for (const [label, actor] of refused) {
               const result = await runCaseCommand(commands, command, actor, claimId);
-              assert.equal(result.ok, false, label);
-              assert.equal(
-                result.refusal,
-                command === 'status' ? 'not_found' : 'Claim not found or access denied',
-                label
-              );
+              assert.deepEqual(result, { ok: false, refusal: scopeRefusal(command) }, label);
             }
             assert.deepEqual(await caseWrites(fixture, claimId), before);
           }
@@ -146,14 +142,15 @@ test('staff case-changing commands are scoped to the assignee', async suite => {
               },
               () => runCaseCommand(commands, command, assignee, claimId)
             );
-            assert.equal(result.ok, false);
-            const after = await caseWrites(fixture, claimId);
-            assert.equal(after.claim?.staffId, fixture.peerStaffId);
-            assert.deepEqual(
-              { ...after, claim: before.claim },
-              { ...before },
-              'no write beyond the reassignment'
-            );
+            // The scope refusal itself, not any failure (a transaction error would not do).
+            assert.deepEqual(result, { ok: false, refusal: scopeRefusal(command) });
+            assert.ok(before.claim);
+            // Everything as before except the committed reassignment: no lifecycle change, events,
+            // deliveries, answered requests, history, audits or agreement writes.
+            assert.deepEqual(await caseWrites(fixture, claimId), {
+              ...before,
+              claim: { ...before.claim, staffId: fixture.peerStaffId },
+            });
           }
         );
       }

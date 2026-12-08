@@ -1,25 +1,26 @@
 import { claimEscalationAgreements, claims, eq, type DomainEventTx } from '@interdomestik/database';
-import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { z } from 'zod';
 
-import type { ClaimsDeps, ClaimsSession } from '../claims/types';
+import { resolveBoundClaimPrincipal } from '../claims/status-actor';
+import type { ClaimsSession } from '../claims/types';
+import {
+  lookupCaseWriteReplay,
+  recordCaseWriteReplay,
+  type CaseWriteDeps,
+} from './case-write-replay';
 import { buildCommercialHandlingScopeFailure } from './commercial-handling-scope';
 import {
   buildEscalationAgreementSnapshot,
   recordEscalationAgreementEvent,
 } from './escalation-agreement-record';
-import {
-  buildStaffCaseChangeWhere,
-  resolveScopedStaffClaimAccess,
-  STAFF_SCOPE_ACCESS_DENIED_ERROR,
-} from './scope';
+import { buildStaffCaseChangeWhere, STAFF_SCOPE_ACCESS_DENIED_ERROR } from './scope';
 import type { ActionResult, SaveClaimEscalationAgreementInput } from './types';
 import { ESCALATION_DECISION_NEXT_STATUSES, PAYMENT_AUTHORIZATION_STATES } from './types';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+
+type EscalationAgreementResult = ActionResult<ReturnType<typeof buildEscalationAgreementSnapshot>>;
 
 const saveClaimEscalationAgreementSchema = z
   .object({
@@ -43,13 +44,15 @@ export async function saveClaimEscalationAgreementCore(
     requestHeaders?: Headers;
     session: ClaimsSession | null;
   },
-  deps: ClaimsDeps = {}
-): Promise<ActionResult<ReturnType<typeof buildEscalationAgreementSnapshot>>> {
+  deps: CaseWriteDeps = {}
+): Promise<EscalationAgreementResult> {
   const { authority, session } = params;
-
-  if (!authority || session?.user?.role !== 'staff') {
+  // Actor, branch and tenant come from the authority principal; the session must match it.
+  const bound = resolveBoundClaimPrincipal(authority, session);
+  if (!authority || bound?.principal.role !== 'staff') {
     return { success: false, error: 'Unauthorized' };
   }
+  const actor = { id: bound.principal.userId, role: 'staff' as const };
 
   const parsed = saveClaimEscalationAgreementSchema.safeParse(params);
   if (!parsed.success) {
@@ -59,14 +62,15 @@ export async function saveClaimEscalationAgreementCore(
     };
   }
 
-  const { tenantId } = readTenantAuthority(authority);
+  const { tenantId } = bound;
   const scopeArgs = {
-    ...resolveScopedStaffClaimAccess({
-      claimId: parsed.data.claimId,
-      session,
-    }),
+    claimId: parsed.data.claimId,
+    userId: actor.id,
+    branchId: bound.principal.branchId,
     tenantId,
   };
+  const replayActor = { tenantId, userId: actor.id };
+  let replayed = false;
   const now = new Date();
   const decisionReason = parsed.data.decisionReason.trim();
   const minimumFee = parsed.data.minimumFee.toFixed(2);
@@ -88,6 +92,16 @@ export async function saveClaimEscalationAgreementCore(
 
       if (!claim) {
         return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR };
+      }
+
+      const stored = await lookupCaseWriteReplay<EscalationAgreementResult>(
+        tx,
+        replayActor,
+        deps.replay
+      );
+      if (stored) {
+        replayed = true;
+        return stored;
       }
 
       const commercialScopeFailure = buildCommercialHandlingScopeFailure({
@@ -131,7 +145,7 @@ export async function saveClaimEscalationAgreementCore(
           .update(claimEscalationAgreements)
           .set({
             acceptedAt: now,
-            acceptedById: session.user.id,
+            acceptedById: actor.id,
             decisionNextStatus: parsed.data.decisionNextStatus,
             decisionReason,
             feePercentage: parsed.data.feePercentage,
@@ -173,12 +187,14 @@ export async function saveClaimEscalationAgreementCore(
           minimumFee,
           now,
           paymentAuthorizationState: parsed.data.paymentAuthorizationState,
-          session,
+          session: { user: actor },
           tenantId,
           tx: tx as DomainEventTx,
         });
 
-        return { success: true, data };
+        const saved = { success: true, data };
+        await recordCaseWriteReplay(tx, replayActor, deps.replay, saved);
+        return saved;
       }
 
       // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
@@ -189,7 +205,7 @@ export async function saveClaimEscalationAgreementCore(
         decisionNextStatus: parsed.data.decisionNextStatus,
         decisionReason,
         signedByUserId: claim.userId,
-        acceptedById: session.user.id,
+        acceptedById: actor.id,
         feePercentage: parsed.data.feePercentage,
         minimumFee,
         legalActionCapPercentage: parsed.data.legalActionCapPercentage,
@@ -223,18 +239,20 @@ export async function saveClaimEscalationAgreementCore(
         minimumFee,
         now,
         paymentAuthorizationState: parsed.data.paymentAuthorizationState,
-        session,
+        session: { user: actor },
         tenantId,
         tx: tx as DomainEventTx,
       });
 
-      return { success: true, data };
+      const saved = { success: true, data };
+      await recordCaseWriteReplay(tx, replayActor, deps.replay, saved);
+      return saved;
     });
 
-    if (result.success && result.data && deps.logAuditEvent) {
+    if (result.success && result.data && !replayed && deps.logAuditEvent) {
       await deps.logAuditEvent({
-        actorId: session.user.id,
-        actorRole: session.user.role,
+        actorId: actor.id,
+        actorRole: actor.role,
         authority,
         action: 'claim.commercial_terms_saved',
         entityType: 'claim',

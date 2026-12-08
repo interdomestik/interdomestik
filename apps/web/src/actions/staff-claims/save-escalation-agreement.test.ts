@@ -6,15 +6,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { logAuditEvent } from '@/lib/audit';
 import { saveClaimEscalationAgreementCore } from './save-escalation-agreement.core';
 
-const mockRunCommercialActionWithIdempotency = vi.hoisted(() => vi.fn());
+const mockBuildCaseWriteReplay = vi.hoisted(() => vi.fn());
+const replay = { idempotencyKey: 'replay-marker' };
 
 vi.mock('@interdomestik/domain-claims/staff-claims/save-escalation-agreement', () => ({
   saveClaimEscalationAgreementCore: vi.fn(),
 }));
 
+// The action only builds the key; the domain command reads and records it in its locked transaction.
 vi.mock('@/lib/commercial-action-idempotency', () => ({
-  runCommercialActionWithIdempotency: (...args: unknown[]) =>
-    mockRunCommercialActionWithIdempotency(...args),
+  buildCaseWriteReplay: (...args: unknown[]) => mockBuildCaseWriteReplay(...args),
 }));
 
 const LOCALES = ['sq', 'en', 'sr', 'mk', 'de'] as const;
@@ -28,7 +29,7 @@ const authority = mintTestTenantAuthority('tenant-1');
 describe('saveClaimEscalationAgreementCore', () => {
   it('revalidates locale-scoped staff claim paths after a successful save', async () => {
     vi.clearAllMocks();
-    mockRunCommercialActionWithIdempotency.mockImplementation(async ({ execute }) => execute());
+    mockBuildCaseWriteReplay.mockReturnValue(replay);
     const requestHeaders = new Headers({ 'user-agent': 'Vitest escalation agreement' });
     const revalidatePathSpy = vi
       .spyOn(nextCache, 'revalidatePath')
@@ -77,15 +78,11 @@ describe('saveClaimEscalationAgreementCore', () => {
       decisionReason: 'Member accepted negotiation as the next recovery path.',
       requestHeaders,
     });
-    expect(domainDeps).toEqual({ logAuditEvent });
-    expect(mockRunCommercialActionWithIdempotency).toHaveBeenCalledWith(
+    // Nothing is reserved or replayed outside the command: it receives the key for its transaction.
+    expect(domainDeps).toEqual({ logAuditEvent, replay });
+    expect(mockBuildCaseWriteReplay).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'staff-claims.save-escalation-agreement',
-        scope: {
-          kind: 'tenant',
-          actorUserId: 'staff-1',
-          authority,
-        },
         idempotencyKey: 'agreement-1',
       })
     );
@@ -112,12 +109,12 @@ describe('saveClaimEscalationAgreementCore', () => {
     });
 
     expect(result).toEqual({ success: false, error: 'Unauthorized' });
-    expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
+    expect(mockBuildCaseWriteReplay).not.toHaveBeenCalled();
   });
 
   it('preserves the domain refusal without refreshing staff claim paths', async () => {
     vi.clearAllMocks();
-    mockRunCommercialActionWithIdempotency.mockImplementation(({ execute }) => execute());
+    mockBuildCaseWriteReplay.mockReturnValue(replay);
     const denial = { success: false, error: 'Claim not found or access denied' } as const;
     vi.mocked(domainSave.saveClaimEscalationAgreementCore).mockResolvedValueOnce(denial);
 
@@ -167,7 +164,7 @@ describe('saveClaimEscalationAgreementCore', () => {
       });
 
       expect(result).toEqual({ success: false, error: 'Unauthorized' });
-      expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
+      expect(mockBuildCaseWriteReplay).not.toHaveBeenCalled();
       expect(domainSave.saveClaimEscalationAgreementCore).not.toHaveBeenCalled();
       expect(revalidatePath).not.toHaveBeenCalled();
     }

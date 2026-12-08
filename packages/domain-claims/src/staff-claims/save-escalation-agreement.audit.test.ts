@@ -1,5 +1,6 @@
 import {
   mocks,
+  asBoundSession,
   createSession,
   mockAgreementSaveSelects,
   authority,
@@ -95,7 +96,6 @@ describe('saveClaimEscalationAgreementCore', () => {
     });
 
     const result = await saveClaimEscalationAgreementCore({
-      authority,
       claimId: 'claim-1',
       decisionNextStatus: 'court',
       decisionReason: 'Member requested escalation directly into the court path.',
@@ -103,7 +103,7 @@ describe('saveClaimEscalationAgreementCore', () => {
       legalActionCapPercentage: 30,
       minimumFee: 40,
       paymentAuthorizationState: 'authorized',
-      session: createSession({ userId: 'staff-2', branchId: 'branch-1' }),
+      ...asBoundSession(createSession({ userId: 'staff-2', branchId: 'branch-1' })),
       termsVersion: '2026-03-v2',
     });
 

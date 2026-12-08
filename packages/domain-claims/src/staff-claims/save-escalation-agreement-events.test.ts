@@ -101,7 +101,12 @@ function agreementParams(overrides = {}) {
   };
 }
 
-const authority = mintTestTenantAuthority('tenant-1');
+// Bound to session(): the command takes the actor from the authority principal.
+const authority = mintTestTenantAuthority('tenant-1', {
+  userId: 'staff-1',
+  role: 'staff',
+  branchId: 'branch-1',
+});
 
 describe('saveClaimEscalationAgreementCore escalation agreement events', () => {
   beforeEach(() => vi.clearAllMocks());

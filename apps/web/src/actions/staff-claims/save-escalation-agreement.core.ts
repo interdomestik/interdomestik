@@ -3,7 +3,7 @@ import { saveClaimEscalationAgreementCore as saveClaimEscalationAgreementCoreDom
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
 import { logAuditEvent } from '@/lib/audit';
-import { runCommercialActionWithIdempotency } from '@/lib/commercial-action-idempotency';
+import { buildCaseWriteReplay } from '@/lib/commercial-action-idempotency';
 import { revalidatePath } from 'next/cache';
 
 import type { Session } from './context';
@@ -33,13 +33,10 @@ export async function saveClaimEscalationAgreementCore(
     return { success: false, error: 'Unauthorized' };
   }
 
-  const result = await runCommercialActionWithIdempotency({
+  // The command looks the key up and records it inside its transaction, after its locked
+  // assignment check, so a refused actor neither reserves a key nor replays a stored outcome.
+  const replay = buildCaseWriteReplay({
     action: 'staff-claims.save-escalation-agreement',
-    scope: {
-      kind: 'tenant',
-      actorUserId: params.session?.user?.id ?? null,
-      authority: params.authority,
-    },
     idempotencyKey: params.idempotencyKey,
     requestFingerprint: {
       claimId: params.claimId,
@@ -51,8 +48,8 @@ export async function saveClaimEscalationAgreementCore(
       paymentAuthorizationState: params.paymentAuthorizationState,
       termsVersion: params.termsVersion,
     },
-    execute: () => saveClaimEscalationAgreementCoreDomain(params, { logAuditEvent }),
   });
+  const result = await saveClaimEscalationAgreementCoreDomain(params, { logAuditEvent, replay });
 
   if (result.success) {
     revalidatePathForAllLocales(`/staff/claims/${params.claimId}`);
