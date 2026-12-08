@@ -9,9 +9,9 @@ import { saveClaimEscalationAgreementCore } from './save-escalation-agreement.co
 const mockRunCommercialActionWithIdempotency = vi.hoisted(() => vi.fn());
 const mockCanStaffChangeCase = vi.hoisted(() => vi.fn(async () => true));
 
-vi.mock('@interdomestik/domain-claims', () => ({
+vi.mock('@interdomestik/domain-claims', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/domain-claims')>()),
   canStaffChangeCase: (...args: unknown[]) => mockCanStaffChangeCase(...(args as [])),
-  STAFF_SCOPE_ACCESS_DENIED_ERROR: 'Claim not found or access denied',
 }));
 
 vi.mock('@interdomestik/domain-claims/staff-claims/save-escalation-agreement', () => ({
@@ -29,7 +29,8 @@ const REVALIDATED_LOCALE_PATHS = [
   ...LOCALES.map(locale => `/${locale}/staff/claims`),
 ];
 
-const authority = mintTestTenantAuthority('tenant-1');
+// Bound to the staff-1 session the tests send: the reservation belongs to the bound principal.
+const authority = mintTestTenantAuthority('tenant-1', { userId: 'staff-1', role: 'staff' });
 
 describe('saveClaimEscalationAgreementCore', () => {
   it('revalidates locale-scoped staff claim paths after a successful save', async () => {

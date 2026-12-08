@@ -234,4 +234,23 @@ describe('saveRecoveryDecisionCore', () => {
     expect(kickClaimNotificationDeliveries).not.toHaveBeenCalled();
     expect(nextCache.revalidatePath).not.toHaveBeenCalled();
   });
+
+  it('re-checks the assignment before answering a replayed success', async () => {
+    // A replayed success: the helper returns the stored outcome without running the command.
+    mockRunCommercialActionWithIdempotency.mockResolvedValueOnce({ success: true, data: {} });
+    mockCanStaffChangeCase.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    const result = await saveRecoveryDecisionCore({
+      authority,
+      claimId: 'claim-1',
+      decisionType: 'accepted',
+      idempotencyKey: 'decision-replayed',
+      session: { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' } } as never,
+    });
+
+    expect(result).toEqual({ success: false, error: 'Claim not found or access denied' });
+    expect(mockCanStaffChangeCase).toHaveBeenCalledTimes(2);
+    expect(domainSave.saveStaffRecoveryDecisionCore).not.toHaveBeenCalled();
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled();
+  });
 });

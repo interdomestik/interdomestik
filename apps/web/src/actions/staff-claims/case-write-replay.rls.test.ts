@@ -9,6 +9,21 @@ import { describe, expect, it, vi } from 'vitest';
 const enabled =
   process.env.S8_STAFF_DETAIL_DB_PROOF === '1' || process.env.REQUIRE_RLS_INTEGRATION === '1';
 
+// One-shot hook run right after the actions' assignment pre-check, before the idempotency helper.
+const hooks = vi.hoisted(() => ({ afterPreCheck: null as null | (() => Promise<unknown>) }));
+vi.mock('@interdomestik/domain-claims', async importOriginal => {
+  const actual = await importOriginal<typeof import('@interdomestik/domain-claims')>();
+  return {
+    ...actual,
+    canStaffChangeCase: async (...args: Parameters<typeof actual.canStaffChangeCase>) => {
+      const admitted = await actual.canStaffChangeCase(...args);
+      const hook = hooks.afterPreCheck;
+      hooks.afterPreCheck = null;
+      if (hook) await hook();
+      return admitted;
+    },
+  };
+});
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/lib/claim-notification-delivery-kick', () => ({
@@ -45,7 +60,7 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
     const db = await import('@interdomestik/database');
     const { and, auditLog, branches, claimEscalationAgreements, claims } = db;
     const { commercialActionIdempotency, dbAdmin, domainEvents, eq, inArray } = db;
-    const { notificationDeliveries, notifications, tenants, user } = db;
+    const { notificationDeliveries, notifications, sql, tenants, user } = db;
     const { assertRlsConnectionRoleReady } = await import('@interdomestik/database/db');
     await assertRlsConnectionRoleReady();
     const { mintTestTenantAuthority } =
@@ -203,12 +218,53 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
       expect(await agreementRows(claim.colleagues)).toEqual([]);
       expect(await agreementRows(claim.agreement)).toEqual(agreementAfterSave);
 
-      // After reassignment the former assignee's completed key is refused by the pre-check, not
-      // replayed, and nothing is written for it.
-      await dbAdmin
-        .update(claims)
-        .set({ staffId: colleagueId })
-        .where(inArray(claims.id, [claim.decision, claim.agreement]));
+      // Identity: the reservation belongs to the bound principal. A session that does not match the
+      // authority is refused before the helper, for a fresh and for a completed key.
+      const mismatched = {
+        authority: staff(assigneeId).authority,
+        session: staff(colleagueId).session,
+      };
+      for (const idempotencyKey of [`${prefix}-a-fresh`, `${prefix}-a-own`]) {
+        expect(
+          await writesDuring(() =>
+            saveClaimEscalationAgreementCore({
+              ...mismatched,
+              claimId: claim.agreement,
+              decisionNextStatus: 'negotiation',
+              decisionReason: 'Member accepted the negotiation path.',
+              feePercentage: 15,
+              legalActionCapPercentage: 25,
+              minimumFee: 25,
+              paymentAuthorizationState: 'authorized',
+              termsVersion: '2026-12-v1',
+              idempotencyKey,
+            })
+          )
+        ).toEqual({ result: { success: false, error: 'Unauthorized' }, tables: [] });
+      }
+      // A blank claim ID is answered before the helper: no reservation.
+      expect(await writesDuring(() => agree(assigneeId, `${prefix}-a-blank`, '  '))).toEqual({
+        result: { success: false, error: 'Claim ID is required' },
+        tables: [],
+      });
+
+      // A reassignment committed after the pre-check, before the helper replays the completed key:
+      // the re-check refuses instead of answering the stored success, and nothing is written.
+      const reassign = (staffId: string, claimId: string) =>
+        dbAdmin.execute(sql`update claim set "staffId" = ${staffId} where id = ${claimId}`);
+      hooks.afterPreCheck = () => reassign(colleagueId, claim.decision);
+      expect(await writesDuring(() => decide(assigneeId, `${prefix}-d-own`))).toEqual({
+        result: refused,
+        tables: [],
+      });
+      hooks.afterPreCheck = () => reassign(colleagueId, claim.agreement);
+      expect(await writesDuring(() => agree(assigneeId, `${prefix}-a-own`))).toEqual({
+        result: refused,
+        tables: [],
+      });
+      expect(hooks.afterPreCheck).toBeNull();
+
+      // Once reassigned, the former assignee's completed key is refused by the pre-check itself.
       expect(await writesDuring(() => decide(assigneeId, `${prefix}-d-own`))).toEqual({
         result: refused,
         tables: [],

@@ -71,6 +71,12 @@ export async function saveRecoveryDecisionCore(
     },
   });
 
+  // A replay returns a stored success without reaching the command's locked check: re-check the
+  // assignment before answering success, so a reassignment that landed meanwhile is refused.
+  if (result.success && !(await canStaffChangeCase(authority, claimId))) {
+    return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR };
+  }
+
   if (result.success) {
     try {
       revalidatePathForAllLocales(`/staff/claims/${claimId}`);
