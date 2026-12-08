@@ -38,7 +38,7 @@ describe('claims API role projection', () => {
     });
   });
 
-  it.each(['member', 'user', 'agent'])('minimizes operational data for %s', async role => {
+  it.each(['member', 'user'])('minimizes operational data for %s', async role => {
     h.session.mockResolvedValue({ user: { id: 'member-1', tenantId: 'tenant-ks', role } });
     const response = await GET(new Request('http://localhost/api/claims?scope=admin'));
     const body = await response.json();
@@ -56,6 +56,32 @@ describe('claims API role projection', () => {
     expect(JSON.stringify(body)).not.toContain('BR-PRIVATE');
     expect(body.totalCount).toBe(1);
   });
+
+  it.each(['', '?scope=member', '?scope=admin', '?scope=agent_queue'])(
+    'refuses an agent before reading claims at %s',
+    async query => {
+      h.session.mockResolvedValue({
+        user: { id: 'agent-1', tenantId: 'tenant-ks', role: 'agent', branchId: 'ks_branch_a' },
+      });
+      const response = await GET(new Request(`http://localhost/api/claims${query}`));
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({ error: 'FORBIDDEN' });
+      expect(h.query).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['member', 'staff', 'tenant_admin'])(
+    'refuses the retired agent queue for %s even when another scope precedes it',
+    async role => {
+      h.session.mockResolvedValue({ user: { id: 'user-1', tenantId: 'tenant-ks', role } });
+      const response = await GET(
+        new Request('http://localhost/api/claims?scope=member&scope=agent_queue')
+      );
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({ error: 'FORBIDDEN' });
+      expect(h.query).not.toHaveBeenCalled();
+    }
+  );
 
   it.each(['unknown', undefined])(
     'refuses raw role %s before projecting or reading claims',
