@@ -24,6 +24,7 @@ export function readInboxOwner(
   const sessionUserId = session?.user?.id;
   if (!sessionUserId || !authority) throw new Error('Not authenticated');
   const { tenantId, principal } = readTenantAuthority(authority);
-  if (!principal || principal.userId !== sessionUserId) throw new Error('Not authenticated');
+  // A missing principal never equals the (non-empty) session user id.
+  if (principal?.userId !== sessionUserId) throw new Error('Not authenticated');
   return { authority, tenantId, userId: principal.userId, role: principal.role };
 }
