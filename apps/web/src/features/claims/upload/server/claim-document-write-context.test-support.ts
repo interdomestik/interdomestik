@@ -1,6 +1,7 @@
 // Shared setup for the claim document write context suites: module mocks, a staged tenant
 // transaction and the canonical member and admin inputs.
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { QueryPromise } from 'drizzle-orm';
 import { beforeEach, vi } from 'vitest';
 
 type StagedWrite = { table: string; values: Record<string, unknown> };
@@ -112,8 +113,28 @@ export function params(overrides: Partial<PersistParams> = {}): PersistParams {
   };
 }
 
+class StagedInsert extends QueryPromise<void> {
+  constructor(
+    private readonly write: () => void,
+    private readonly id: unknown
+  ) {
+    super();
+  }
+
+  execute() {
+    return new Promise<void>(resolve => {
+      this.write();
+      resolve();
+    });
+  }
+
+  onConflictDoNothing() {
+    return { returning: () => this.execute().then(() => [{ id: this.id }]) };
+  }
+}
+
 function createTx(staged: StagedWrite[]) {
-  const write = async (table: string, values: Record<string, unknown>) => {
+  const write = (table: string, values: Record<string, unknown>) => {
     if (hoistedMocks.failTable.value === table) {
       throw new Error('new row violates row-level security policy');
     }
@@ -124,24 +145,16 @@ function createTx(staged: StagedWrite[]) {
     select: vi.fn(() => {
       const rows = hoistedMocks.selectRows.shift() ?? [];
       const chain: QueryChain = {
-        for: async () => rows,
+        for: () => Promise.resolve(rows),
         from: () => chain,
-        limit: async () => rows,
+        limit: () => Promise.resolve(rows),
         where: () => chain,
       };
       return chain;
     }),
     insert: vi.fn((target: { tableName: string }) => ({
-      values: (values: Record<string, unknown>) => ({
-        onConflictDoNothing: () => ({
-          returning: async () => {
-            await write(target.tableName, values);
-            return [{ id: values.id }];
-          },
-        }),
-        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
-          write(target.tableName, values).then(resolve, reject),
-      }),
+      values: (values: Record<string, unknown>) =>
+        new StagedInsert(() => write(target.tableName, values), values.id),
     })),
   };
 }

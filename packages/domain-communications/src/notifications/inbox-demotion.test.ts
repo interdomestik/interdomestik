@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // Load the harness before the readers so Vitest can register its module mocks.
-import { inboxRow, ids, login, row, store, TENANT, users } from './inbox-demotion.test-support';
+import {
+  inboxRow,
+  ids,
+  login,
+  resetUsers,
+  row,
+  setUserRole,
+  store,
+} from './inbox-demotion.test-support';
 import { getNotificationsCore } from './get';
 import { markAllAsReadCore, markAsReadCore } from './mark-read';
 
 describe('inbox after a staff account is demoted', () => {
   beforeEach(() => {
-    users.clear();
-    users.set('staff-1', { role: 'staff', tenantId: TENANT });
-    users.set('staff-2', { role: 'staff', tenantId: TENANT });
+    resetUsers();
+    setUserRole('staff-1', 'staff');
+    setUserRole('staff-2', 'staff');
     store.rows.splice(
       0,
       store.rows.length,
@@ -38,7 +46,7 @@ describe('inbox after a staff account is demoted', () => {
       'staff-submitted',
     ]);
 
-    users.set('staff-1', { role: 'member', tenantId: TENANT });
+    setUserRole('staff-1', 'member');
 
     const asMember = await getNotificationsCore(login('staff-1'));
     expect(ids(asMember)).toEqual(['no-link-sla', 'ordinary', 'seasonal']);
@@ -61,7 +69,7 @@ describe('inbox after a staff account is demoted', () => {
     expect(row('colleague').isRead).toBe(false);
     expect(row('other-tenant').isRead).toBe(false);
 
-    users.set('staff-1', { role: 'staff', tenantId: TENANT });
+    setUserRole('staff-1', 'staff');
     const promoted = await getNotificationsCore(login('staff-1'));
     expect(promoted.filter(candidate => !candidate.isRead).map(candidate => candidate.id)).toEqual([
       'staff-assigned',
@@ -76,7 +84,7 @@ describe('inbox after a staff account is demoted', () => {
     );
     expect(ids(await getNotificationsCore(login('staff-1')))).toContain('answered');
 
-    users.set('staff-1', { role: 'member', tenantId: TENANT });
+    setUserRole('staff-1', 'member');
 
     expect(ids(await getNotificationsCore(login('staff-1')))).not.toContain('answered');
     expect(await markAsReadCore({ ...login('staff-1'), notificationId: 'answered' })).toEqual({
@@ -88,7 +96,7 @@ describe('inbox after a staff account is demoted', () => {
   });
 
   it('keeps seasonal reminders visible and markable for a member', async () => {
-    users.set('staff-1', { role: 'member', tenantId: TENANT });
+    setUserRole('staff-1', 'member');
     const rows = await getNotificationsCore(login('staff-1'));
     expect(ids(rows)).toContain('seasonal');
     expect(await markAsReadCore({ ...login('staff-1'), notificationId: 'seasonal' })).toEqual({
@@ -100,9 +108,9 @@ describe('inbox after a staff account is demoted', () => {
 
 describe('inbox after a member account becomes an agent', () => {
   beforeEach(() => {
-    users.clear();
-    users.set('member-1', { role: 'member', tenantId: TENANT });
-    users.set('member-2', { role: 'member', tenantId: TENANT });
+    resetUsers();
+    setUserRole('member-1', 'member');
+    setUserRole('member-2', 'member');
     store.rows.splice(
       0,
       store.rows.length,
@@ -127,7 +135,7 @@ describe('inbox after a member account becomes an agent', () => {
       'claim-status',
     ]);
 
-    users.set('member-1', { role: 'agent', tenantId: TENANT });
+    setUserRole('member-1', 'agent');
 
     // The list also feeds the unread badge, so the count follows it.
     const asAgent = await getNotificationsCore(login('member-1'));
@@ -135,7 +143,7 @@ describe('inbox after a member account becomes an agent', () => {
   });
 
   it('refuses single and bulk acknowledgement of claim notices for the agent', async () => {
-    users.set('member-1', { role: 'agent', tenantId: TENANT });
+    setUserRole('member-1', 'agent');
 
     const refused = await markAsReadCore({ ...login('member-1'), notificationId: 'claim-status' });
     await markAllAsReadCore(login('member-1'));

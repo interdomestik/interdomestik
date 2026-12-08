@@ -47,18 +47,23 @@ export async function assertCreateRefusals(
     success: false,
     error: 'conflict',
   });
-  for (const denied of [
+  const deniedActors = [
     actor(otherStaff),
     actor(member, 'member'),
     actor(staff, 'agent'),
     actor(staff, 'branch_manager'),
     actor(staff, 'staff', 'tenant_mk'),
-  ]) {
-    assert.deepEqual(await create(denied, { ...input, correlationId: randomUUID() }), {
-      success: false,
-      error: 'access_denied',
-    });
-  }
+  ];
+  await deniedActors.reduce(
+    (previous, denied) =>
+      previous.then(async () => {
+        assert.deepEqual(await create(denied, { ...input, correlationId: randomUUID() }), {
+          success: false,
+          error: 'access_denied',
+        });
+      }),
+    Promise.resolve()
+  );
   assert.deepEqual(
     await create(actor(staff), {
       ...input,
