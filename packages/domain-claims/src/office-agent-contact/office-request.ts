@@ -68,7 +68,7 @@ export async function requestAgentContact(
   return runContactTransaction(
     authority,
     async tx => {
-      const office = await resolveOfficeCase(tx, actor, caseId, true);
+      const office = await resolveOfficeCase(tx, actor, caseId, 'no key update');
       if (!office) return deniedContact;
       const attribution = await readActiveAttribution(tx, actor.tenantId, office.memberId, true);
       if (!attribution) return deniedContact;

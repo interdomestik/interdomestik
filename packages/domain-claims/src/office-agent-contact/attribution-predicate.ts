@@ -1,19 +1,52 @@
-import { officeAgentContactRequests as requests } from '@interdomestik/database/schema';
-import { sql } from 'drizzle-orm';
+import type { TenantTransaction } from '@interdomestik/database';
+import {
+  agentClients,
+  officeAgentContactRequests as requests,
+  user,
+} from '@interdomestik/database/schema';
+import { and, eq, exists, ne, notExists } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
-export function officeContactAttribution() {
-  return sql`exists (
-    select 1
-    from public.agent_clients link
-    join public."user" member on member.tenant_id = link.tenant_id and member.id = link.member_id
-    join public."user" agent on agent.tenant_id = link.tenant_id and agent.id = link.agent_id
-    where link.tenant_id = ${requests.tenantId} and link.id = ${requests.attributionId}
-      and link.member_id = ${requests.memberId} and link.agent_id = ${requests.agentId}
-      and link.status = 'active' and member.role = 'member' and agent.role = 'agent'
-      and not exists (
-        select 1 from public.agent_clients other
-        where other.tenant_id = link.tenant_id and other.member_id = link.member_id
-          and other.id <> link.id and other.status = 'active'
+export function officeContactAttribution(tx: TenantTransaction) {
+  const member = alias(user, 'member');
+  const agent = alias(user, 'agent');
+  const other = alias(agentClients, 'other');
+  // db-access-guard: tenant-scoped -- reason: every attribution and profile join follows the parent request tenant.
+  return exists(
+    tx
+      .select({ id: agentClients.id })
+      .from(agentClients)
+      .innerJoin(
+        member,
+        and(eq(member.tenantId, agentClients.tenantId), eq(member.id, agentClients.memberId))
       )
-  )`;
+      .innerJoin(
+        agent,
+        and(eq(agent.tenantId, agentClients.tenantId), eq(agent.id, agentClients.agentId))
+      )
+      .where(
+        and(
+          eq(agentClients.tenantId, requests.tenantId),
+          eq(agentClients.id, requests.attributionId),
+          eq(agentClients.memberId, requests.memberId),
+          eq(agentClients.agentId, requests.agentId),
+          eq(agentClients.status, 'active'),
+          eq(member.role, 'member'),
+          eq(agent.role, 'agent'),
+          notExists(
+            tx
+              .select({ id: other.id })
+              .from(other)
+              .where(
+                and(
+                  eq(other.tenantId, agentClients.tenantId),
+                  eq(other.memberId, agentClients.memberId),
+                  ne(other.id, agentClients.id),
+                  eq(other.status, 'active')
+                )
+              )
+          )
+        )
+      )
+  );
 }

@@ -78,7 +78,7 @@ export async function resolveOfficeCase(
   tx: TenantTransaction,
   actor: ContactActor,
   caseId: string,
-  lock: boolean
+  lock: 'share' | 'no key update'
 ) {
   if (actor.role === 'agent' || !actor.branchId) return null;
   const scope = {
@@ -101,9 +101,9 @@ export async function resolveOfficeCase(
         sql`coalesce(${claims.accessTenantId}, ${claims.tenantId}) = ${actor.tenantId}`
       )
     );
-  const [claim] = await (lock ? query.for('no key update') : query);
-  if (!claim?.branchId || !(await actorStillCurrent(tx, actor, lock))) return null;
-  if (!(await readActiveOfficeBranch(tx, actor.tenantId, claim.branchId, lock))) return null;
+  const [claim] = await query.for(lock);
+  if (!claim?.branchId || !(await actorStillCurrent(tx, actor, true))) return null;
+  if (!(await readActiveOfficeBranch(tx, actor.tenantId, claim.branchId, true))) return null;
   return { memberId: claim.memberId, branchId: claim.branchId };
 }
 

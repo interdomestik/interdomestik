@@ -9,24 +9,34 @@ export function useContactPanelState<Row>(
   initial: ContactPage<Row> | null,
   load: (cursor?: string) => ActionResult<ContactPage<Row>>
 ) {
-  const [page, setPage] = useState(initial);
+  const [snapshot, setSnapshot] = useState(() => ({ source: { initial }, page: initial }));
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'failed' | null>(null);
   const inFlight = useRef(false);
 
+  const { source } = snapshot;
+  if (source.initial !== initial) {
+    setSnapshot({ source: { initial }, page: initial });
+  }
+
+  function replacePage(next: ContactPage<Row> | null, append: boolean) {
+    // A response started for an earlier server snapshot cannot repopulate its rows.
+    setSnapshot(current => {
+      if (current.source !== source) return current;
+      const page =
+        append && next && current.page
+          ? { ...next, requests: current.page.requests.concat(next.requests) }
+          : next;
+      return { source, page };
+    });
+  }
+
   async function read(cursor?: string) {
     try {
       const result = await load(cursor);
-      const next = result.success ? result.data : undefined;
-      if (!next) {
-        setPage(null);
-        return;
-      }
-      setPage(previous =>
-        cursor && previous ? { ...next, requests: previous.requests.concat(next.requests) } : next
-      );
+      replacePage(result.success ? (result.data ?? null) : null, Boolean(cursor));
     } catch {
-      setPage(null);
+      replacePage(null, false);
     }
   }
 
@@ -45,5 +55,5 @@ export function useContactPanelState<Row>(
     }
   }
 
-  return { page, busy, feedback, setFeedback, read, run };
+  return { page: snapshot.page, busy, feedback, setFeedback, read, run };
 }

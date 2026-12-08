@@ -26,8 +26,7 @@ async function resolveCursor(tx: TenantTransaction, scope: SQL, cursor?: string)
     .select({ id: requests.id, createdAt: sql<string>`${requests.createdAt}::text` })
     .from(requests)
     .where(and(scope, eq(requests.id, cursor)));
-  if (!anchor) return null;
-  return sql`(${requests.createdAt}, ${requests.id}) < (${anchor.createdAt}::timestamptz, ${anchor.id})`;
+  return anchor ?? null;
 }
 
 function page<Row, Dto>(rows: Array<Row & { id: string }>, project: (row: Row) => Dto) {
@@ -44,13 +43,17 @@ export async function listOpenAgentContactRequests(
   const parsed = agentContactListSchema.safeParse(input);
   if (!actor || !parsed.success) return deniedContact;
 
-  const scope = withTenant(
-    actor.tenantId,
-    requests.tenantId,
-    and(eq(requests.agentId, actor.userId), isNull(requests.outcome), officeContactAttribution())
-  )!;
   return runContactTransaction(authority, async tx => {
     if (!(await actorStillCurrent(tx, actor, false))) return deniedContact;
+    const scope = withTenant(
+      actor.tenantId,
+      requests.tenantId,
+      and(
+        eq(requests.agentId, actor.userId),
+        isNull(requests.outcome),
+        officeContactAttribution(tx)
+      )
+    )!;
     const after = await resolveCursor(tx, scope, parsed.data.cursor);
     if (after === null) return deniedContact;
     // db-access-guard: tenant-scoped -- reason: select only the profile of each currently sole attributed member, in the agent's own tenant.
@@ -58,7 +61,13 @@ export async function listOpenAgentContactRequests(
       .select({ id: requests.id, name: user.name, email: user.email })
       .from(requests)
       .innerJoin(user, and(eq(user.id, requests.memberId), eq(user.tenantId, requests.tenantId)))
-      .where(and(scope, after))
+      .where(
+        and(
+          scope,
+          after &&
+            sql`(${requests.createdAt}, ${requests.id}) < (${after.createdAt}::timestamptz, ${after.id})`
+        )
+      )
       .orderBy(desc(requests.createdAt), desc(requests.id))
       .limit(pageSize + 1);
     return page(rows, agentContactRequestDto);
@@ -73,7 +82,9 @@ export async function listOfficeAgentContactRequests(
   const parsed = officeContactListSchema.safeParse(input);
   if (!actor || !parsed.success) return deniedContact;
   return runContactTransaction(authority, async tx => {
-    const office = await resolveOfficeCase(tx, actor, parsed.data.caseId, false);
+    // The row policy can admit a request through another eligible case for the same member.
+    // Keep this exact case, actor and branch valid until both scoped reads have completed.
+    const office = await resolveOfficeCase(tx, actor, parsed.data.caseId, 'share');
     if (!office) return deniedContact;
     const scope = withTenant(
       actor.tenantId,
@@ -90,10 +101,16 @@ export async function listOfficeAgentContactRequests(
         note: requests.outcomeNote,
         createdAt: requests.createdAt,
         completedAt: requests.completedAt,
-        attributed: sql<boolean>`${officeContactAttribution()}`,
+        attributed: sql<boolean>`${officeContactAttribution(tx)}`,
       })
       .from(requests)
-      .where(and(scope, after))
+      .where(
+        and(
+          scope,
+          after &&
+            sql`(${requests.createdAt}, ${requests.id}) < (${after.createdAt}::timestamptz, ${after.id})`
+        )
+      )
       .orderBy(desc(requests.createdAt), desc(requests.id))
       .limit(pageSize + 1);
     return page(rows, row => {

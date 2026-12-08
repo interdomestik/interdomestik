@@ -7,6 +7,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { agentClients, auditLog, notifications, officeAgentContactRequests } from '../src/schema';
 import type { TenantAuthority } from '../src/tenant-authority';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
+import { verifyInboxWithoutContactRls } from './office-agent-contact-readbacks.test-support';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { grantRlsTestRole } from './rls-test-grants';
 import { KS_TENANT_ID, type S8RestrictedSession } from './s8-claim-restricted-rls.fixture';
@@ -21,10 +22,11 @@ type Actors = {
 
 export async function verifyContactCommands(
   t: TestContext,
-  { adminDb, fixture }: S8RestrictedSession,
+  session: S8RestrictedSession,
   principals: { office: TenantAuthority; agent: TenantAuthority },
   actors: Actors
 ) {
+  const { adminDb, fixture } = session;
   const table = officeAgentContactRequests;
   const restricted = quoteIdentifier(TEST_DB_ROLE);
   await grantRlsTestRole(adminDb, [
@@ -81,7 +83,7 @@ export async function verifyContactCommands(
         const officeActor = resolveContactActor(principals.office, 'office');
         assert.ok(officeActor);
         await withPrincipalTenantContext(principals.office, async tx => {
-          const scoped = await resolveOfficeCase(tx, officeActor, create.caseId, true);
+          const scoped = await resolveOfficeCase(tx, officeActor, create.caseId, 'no key update');
           assert.equal(scoped?.memberId, fixture.ks.userId);
           assert.equal(
             (await readActiveAttribution(tx, KS_TENANT_ID, fixture.ks.userId, true))?.id,
@@ -131,6 +133,11 @@ export async function verifyContactCommands(
           .set({ status: 'active' })
           .where(eq(agentClients.id, actors.attribution));
         assert.ok((await rows()).some(item => item.id === saved.agentNoticeId));
+        await verifyInboxWithoutContactRls(session, {
+          authority: principals.agent,
+          actorId: actors.agent,
+          linkedNoticeId: saved.agentNoticeId,
+        });
 
         const payload = { requestId, outcome: 'contacted' as const, note: ' Synthetic follow-up ' };
         const writes = await Promise.all([
@@ -160,6 +167,20 @@ export async function verifyContactCommands(
         assert.equal(deliveries.length, 2);
         assert.equal(deliveries.find(row => row.id === saved.officeNoticeId)?.userId, actors.staff);
         assert.ok(deliveries.every(row => !JSON.stringify(row).includes('Synthetic follow-up')));
+        const officeInbox = {
+          session: { user: { id: actors.staff } },
+          authority: principals.office,
+        };
+        assert.ok(
+          (await inbox.getNotificationsCore(officeInbox)).some(
+            row => row.id === saved.officeNoticeId
+          )
+        );
+        await verifyInboxWithoutContactRls(session, {
+          authority: principals.office,
+          actorId: actors.staff,
+          linkedNoticeId: saved.officeNoticeId,
+        });
       }
     );
   } finally {

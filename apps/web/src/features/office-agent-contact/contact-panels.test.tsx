@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentContactPanel } from './agent-contact-panel';
@@ -97,6 +97,55 @@ describe('Office-to-agent contact panels', () => {
       outcome: 'contacted',
       note: 'Client reached',
     });
+  });
+
+  it('drops the office notes when the server returns an empty or unavailable snapshot', () => {
+    const initial = {
+      requests: [
+        {
+          id: request.id,
+          status: 'contacted' as const,
+          note: 'Previous office note',
+          createdAt: '2026-12-08T09:00:00Z',
+          completedAt: '2026-12-08T10:00:00Z',
+        },
+      ],
+      nextCursor: null,
+    };
+    const { rerender } = render(<OfficeContactPanel caseId="case-1" initial={initial} />);
+    expect(screen.getByText('Previous office note')).toBeInTheDocument();
+
+    rerender(<OfficeContactPanel caseId="case-1" initial={emptyPage} />);
+    expect(screen.getByRole('status')).toHaveTextContent('empty');
+    expect(screen.queryByText('Previous office note')).not.toBeInTheDocument();
+
+    rerender(<OfficeContactPanel caseId="case-1" initial={initial} />);
+    expect(screen.getByText('Previous office note')).toBeInTheDocument();
+    rerender(<OfficeContactPanel caseId="case-1" initial={null} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('loadFailed');
+    expect(screen.queryByText('Previous office note')).not.toBeInTheDocument();
+  });
+
+  it('ignores a late agent page after a server refresh revokes access', async () => {
+    const next = { requests: [{ ...request, name: 'Stale member' }], nextCursor: null };
+    let finish!: (result: { success: true; data: typeof next }) => void;
+    mocks.loadAgent.mockReturnValue(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
+    const initial = { requests: [request], nextCursor: request.id };
+    const { rerender } = render(<AgentContactPanel initial={initial} />);
+    fireEvent.click(screen.getByRole('button', { name: 'more' }));
+    expect(mocks.loadAgent).toHaveBeenCalledExactlyOnceWith({ cursor: request.id });
+
+    rerender(<AgentContactPanel initial={null} />);
+    expect(screen.queryByText(request.name)).not.toBeInTheDocument();
+    await act(async () => finish({ success: true, data: next }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('loadFailed');
+    expect(screen.queryByText('Stale member')).not.toBeInTheDocument();
+    expect(screen.queryByText(request.email)).not.toBeInTheDocument();
   });
 
   it('drops the previous agent rows when a refresh is refused', async () => {

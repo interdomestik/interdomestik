@@ -1,5 +1,6 @@
+import type { TenantTransaction } from '@interdomestik/database';
 import { notifications, officeAgentContactRequests } from '@interdomestik/database/schema';
-import { and, eq, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm';
 
 import {
   CONTACT_OUTCOME_NOTICE,
@@ -20,18 +21,41 @@ export function requiresContactPrincipal(owner: InboxOwner): boolean {
   return contactRole(owner) !== null;
 }
 
-function hasVisibleRequestLink(role: 'agent' | 'office'): SQL {
-  const request = officeAgentContactRequests;
-  const link =
-    role === 'agent'
-      ? and(eq(request.agentNoticeId, notifications.id), eq(request.agentId, notifications.userId))
-      : and(eq(request.officeNoticeId, notifications.id), isNotNull(request.outcome));
-  const scoped = and(eq(request.tenantId, notifications.tenantId), link);
-  // The linked request is visible only under its current, forced row policy for this principal.
-  return sql`exists (select 1 from ${request} where ${scoped})`;
+function hasVisibleRequestLink(
+  tx: Pick<TenantTransaction, 'select'>,
+  role: 'agent' | 'office'
+): SQL {
+  // A table owner or BYPASSRLS connection must not substitute a linked row for a policy decision.
+  // Keep this check inside the linked-notice branch so ordinary notifications remain available.
+  return and(
+    sql`pg_catalog.row_security_active('public.office_agent_contact_requests'::pg_catalog.regclass)`,
+    exists(
+      // db-access-guard: tenant-scoped -- reason: the correlated request must match the inbox tenant and its current row policy.
+      tx
+        .select({ id: officeAgentContactRequests.id })
+        .from(officeAgentContactRequests)
+        .where(
+          and(
+            eq(officeAgentContactRequests.tenantId, notifications.tenantId),
+            role === 'agent'
+              ? and(
+                  eq(officeAgentContactRequests.agentNoticeId, notifications.id),
+                  eq(officeAgentContactRequests.agentId, notifications.userId)
+                )
+              : and(
+                  eq(officeAgentContactRequests.officeNoticeId, notifications.id),
+                  isNotNull(officeAgentContactRequests.outcome)
+                )
+          )
+        )
+    )
+  )!;
 }
 
-export function contactRequestInboxCondition(owner: InboxOwner): SQL {
+export function contactRequestInboxCondition(
+  tx: Pick<TenantTransaction, 'select'>,
+  owner: InboxOwner
+): SQL {
   const ordinary = not(
     inArray(notifications.type, [CONTACT_REQUEST_NOTICE, CONTACT_OUTCOME_NOTICE])
   );
@@ -45,7 +69,7 @@ export function contactRequestInboxCondition(owner: InboxOwner): SQL {
     and(
       eq(notifications.type, noticeType),
       eq(notifications.actionUrl, actionUrl),
-      hasVisibleRequestLink(role)
+      hasVisibleRequestLink(tx, role)
     )
   )!;
 }

@@ -1,6 +1,7 @@
+import { officeAgentContactRequests } from '@interdomestik/database/schema';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { SQL } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { PgDialect, QueryBuilder } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { contactRequestInboxCondition, requiresContactPrincipal } from './contact-audience';
@@ -16,6 +17,8 @@ vi.mock('@interdomestik/database/free-start-drafts', () => ({ withPrincipalTenan
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({ withTenantAuthority }));
 
 const dialect = new PgDialect();
+const selectOnly = new QueryBuilder();
+const activeRequestPolicy = "pg_catalog.row_security_active('public.office_agent_contact_requests'";
 
 function owner(role: string, accessTenantId?: string, purpose: 'session' | 'test' = 'session') {
   const authority = mintTestTenantAuthority('tenant_ks', {
@@ -29,9 +32,10 @@ function owner(role: string, accessTenantId?: string, purpose: 'session' | 'test
 
 describe('office/agent inbox link verification', () => {
   it('admits an agent request only if a visible same-tenant request links back to that recipient', () => {
-    const query = dialect.sqlToQuery(contactRequestInboxCondition(owner('agent')));
+    const query = dialect.sqlToQuery(contactRequestInboxCondition(selectOnly, owner('agent')));
 
     expect(query.sql).toContain('exists');
+    expect(query.sql).toContain(activeRequestPolicy);
     expect(query.sql).toContain(
       '"office_agent_contact_requests"."tenant_id" = "notifications"."tenant_id"'
     );
@@ -53,9 +57,10 @@ describe('office/agent inbox link verification', () => {
   it.each(['staff', 'branch_manager'])(
     'admits only the exact terminal office link for %s',
     role => {
-      const query = dialect.sqlToQuery(contactRequestInboxCondition(owner(role)));
+      const query = dialect.sqlToQuery(contactRequestInboxCondition(selectOnly, owner(role)));
 
       expect(query.sql).toContain('exists');
+      expect(query.sql).toContain(activeRequestPolicy);
       expect(query.sql).toContain(
         '"office_agent_contact_requests"."office_notice_id" = "notifications"."id"'
       );
@@ -77,8 +82,9 @@ describe('office/agent inbox link verification', () => {
     owner('agent', 'tenant_mk'),
     owner('agent', undefined, 'test'),
   ])('blocks both linked notice types without a qualifying registered session', inboxOwner => {
-    const query = dialect.sqlToQuery(contactRequestInboxCondition(inboxOwner));
+    const query = dialect.sqlToQuery(contactRequestInboxCondition(selectOnly, inboxOwner));
     expect(query.sql).not.toContain('exists');
+    expect(query.sql).not.toContain(activeRequestPolicy);
     expect(query.params).toEqual([
       'office_agent_contact_requested',
       'office_agent_contact_outcome_recorded',
@@ -90,7 +96,10 @@ describe('office/agent inbox link verification', () => {
     const request = { session: { user: { id: agent.userId } }, authority: agent.authority };
     const statements: SQL[] = [];
     const query = {
-      select: () => query,
+      select: (fields: { id?: unknown }) =>
+        fields.id === officeAgentContactRequests.id && Object.keys(fields).length === 1
+          ? selectOnly.select({ id: officeAgentContactRequests.id })
+          : query,
       from: () => query,
       leftJoin: () => query,
       orderBy: () => query,
@@ -114,6 +123,7 @@ describe('office/agent inbox link verification', () => {
     expect(statements).toHaveLength(3);
     for (const statement of statements) {
       const parsed = dialect.sqlToQuery(statement);
+      expect(parsed.sql).toContain(activeRequestPolicy);
       expect(parsed.sql).toContain(
         '"office_agent_contact_requests"."agent_notice_id" = "notifications"."id"'
       );

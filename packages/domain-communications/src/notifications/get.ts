@@ -40,7 +40,11 @@ export async function getNotificationsCore(params: {
         withTenant(
           owner.tenantId,
           notifications.tenantId,
-          and(eq(notifications.userId, owner.userId), audience, contactRequestInboxCondition(owner))
+          and(
+            eq(notifications.userId, owner.userId),
+            audience,
+            contactRequestInboxCondition(tx, owner)
+          )
         )
       )
       .orderBy(desc(notifications.createdAt))

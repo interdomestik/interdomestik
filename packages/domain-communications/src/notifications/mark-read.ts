@@ -27,7 +27,7 @@ export async function markAsReadCore(params: {
           eq(notifications.id, notificationId),
           eq(notifications.userId, owner.userId),
           inboxAudienceCondition(owner.role),
-          contactRequestInboxCondition(owner)
+          contactRequestInboxCondition(tx, owner)
         )
       )
       .returning({ id: notifications.id });
@@ -58,7 +58,7 @@ export async function markAllAsReadCore(params: {
           eq(notifications.userId, owner.userId),
           eq(notifications.isRead, false),
           inboxAudienceCondition(owner.role),
-          contactRequestInboxCondition(owner)
+          contactRequestInboxCondition(tx, owner)
         )
       );
   if (requiresContactPrincipal(owner)) {
