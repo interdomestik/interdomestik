@@ -13,6 +13,8 @@ const WORKSPACE_SECTIONS = [
   'staff-claim-requests',
   'staff-claim-documents',
   'staff-claim-messages',
+  'staff-claim-case-basis',
+  'staff-claim-procedure',
   'staff-claim-context',
   'staff-status-history',
 ] as const;
@@ -194,6 +196,8 @@ test('branch-manager mobile detail retains read-only controls and permitted navi
     const sectionNav = page.getByTestId('staff-claim-workspace-nav');
     await expect(sectionNav.locator('a[href="#staff-claim-handling"]')).toHaveCount(0);
     await expect(sectionNav.locator('a[href="#staff-claim-messages"]')).toHaveCount(0);
+    await expect(sectionNav.locator('a[href="#staff-claim-case-basis"]')).toHaveCount(0);
+    await expect(sectionNav.locator('a[href="#staff-claim-procedure"]')).toHaveCount(0);
     await expect(
       page.getByTestId('staff-claim-detail-ready').filter({ visible: true }).locator('form')
     ).toHaveCount(0);

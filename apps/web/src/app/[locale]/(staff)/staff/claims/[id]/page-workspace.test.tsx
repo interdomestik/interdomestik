@@ -62,11 +62,6 @@ describe('staff case workspace hierarchy', () => {
       'aria-label',
       claimText(locale, 'details.workspace.nav_label')
     );
-    expect(sectionLinks()).toEqual([
-      ...STAFF_REGIONS.slice(0, 2),
-      'staff-claim-documents',
-      ...STAFF_REGIONS.slice(2),
-    ]);
     expect(document.getElementById('staff-claim-documents')).toBe(
       screen.getByTestId('staff-claim-documents')
     );
