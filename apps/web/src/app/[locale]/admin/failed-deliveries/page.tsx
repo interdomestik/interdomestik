@@ -3,8 +3,18 @@ import { setRequestLocale } from 'next-intl/server';
 
 export default async function AdminFailedDeliveriesRoute({
   params,
-}: Readonly<{ params: Promise<{ locale: string }> }>): Promise<React.JSX.Element> {
+  searchParams,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}>): Promise<React.JSX.Element> {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <FailedDeliveriesPage locale={locale} />;
+  const query = await searchParams;
+  return (
+    <FailedDeliveriesPage
+      locale={locale}
+      cursorInput={{ createdAt: query.beforeCreatedAt, id: query.beforeId }}
+    />
+  );
 }

@@ -98,6 +98,70 @@ describe('FailedDeliveriesPage', () => {
     expect(html).not.toContain('failed-deliveries-empty');
   });
 
+  it('links to the returned cursor and reads page two with the same bounded action', async () => {
+    const cursor = { createdAt: row.createdAt, id: row.id };
+    hoisted.list.mockResolvedValueOnce({ success: true, data: { items: [row], cursor } });
+    hoisted.list.mockResolvedValueOnce({
+      success: true,
+      data: { items: [{ ...row, id: 'older-delivery' }], cursor: null },
+    });
+
+    const first = await render();
+    const href = first.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+    expect(href).toBeDefined();
+    const url = new URL(href ?? '', 'https://example.invalid');
+    expect(url.pathname).toBe('/admin/failed-deliveries');
+    expect([...url.searchParams]).toEqual([
+      ['beforeCreatedAt', cursor.createdAt],
+      ['beforeId', cursor.id],
+    ]);
+
+    const second = renderToStaticMarkup(
+      await FailedDeliveriesPage({
+        locale: 'en',
+        cursorInput: {
+          createdAt: url.searchParams.get('beforeCreatedAt') ?? undefined,
+          id: url.searchParams.get('beforeId') ?? undefined,
+        },
+      })
+    );
+
+    expect(hoisted.list).toHaveBeenNthCalledWith(1, { limit: 50 });
+    expect(hoisted.list).toHaveBeenNthCalledWith(2, { limit: 50, cursor });
+    expect(second).toContain('data-redrive="older-delivery"');
+    expect(second).not.toContain('beforeCreatedAt=');
+  });
+
+  it.each([
+    { id: 'delivery-1' },
+    { createdAt: row.createdAt, id: ['delivery-1', 'delivery-2'] },
+    { createdAt: row.createdAt },
+  ])('refuses an invalid cursor before the list action', async cursorInput => {
+    const html = renderToStaticMarkup(await FailedDeliveriesPage({ locale: 'en', cursorInput }));
+
+    expect(html).toContain('failed-deliveries-error');
+    expect(html).toContain('href="/admin/failed-deliveries"');
+    expect(html).not.toContain('failed-deliveries-empty');
+    expect(hoisted.list).not.toHaveBeenCalled();
+  });
+
+  it('renders the action validation failure for a complete scalar cursor', async () => {
+    const cursor = { createdAt: 'not-a-timestamp', id: 'delivery-1' };
+    hoisted.list.mockResolvedValue({
+      success: false,
+      error: 'Invalid input',
+      code: 'VALIDATION_ERROR',
+    });
+
+    const html = renderToStaticMarkup(
+      await FailedDeliveriesPage({ locale: 'en', cursorInput: cursor })
+    );
+
+    expect(hoisted.list).toHaveBeenCalledExactlyOnceWith({ limit: 50, cursor });
+    expect(html).toContain('failed-deliveries-error');
+    expect(html).not.toContain('failed-deliveries-empty');
+  });
+
   it.each(['member', 'staff', 'agent', 'branch_manager'])(
     'returns nothing for %s and never reads deliveries',
     async role => {

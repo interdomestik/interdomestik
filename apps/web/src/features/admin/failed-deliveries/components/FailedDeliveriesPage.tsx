@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import styles from './failed-deliveries.module.css';
 import { RedriveDeliveryButton } from './RedriveDeliveryButton';
 import { RedriveResults } from './RedriveResults';
+import { parseFailedDeliveriesCursor } from './failed-deliveries-cursor';
 
 const PAGE_SIZE = 50;
 
@@ -21,12 +22,27 @@ const PAGE_SIZE = 50;
  */
 export async function FailedDeliveriesPage({
   locale,
-}: Readonly<{ locale: string }>): Promise<React.JSX.Element> {
+  cursorInput,
+}: Readonly<{
+  locale: string;
+  cursorInput?: Readonly<{ createdAt?: string | string[]; id?: string | string[] }>;
+}>): Promise<React.JSX.Element> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !canAccessAdminUsers(session.user.role)) notFound();
   const t = await getTranslations({ locale, namespace: 'admin.failedDeliveries' });
-  const result = await listFailedNotificationDeliveries({ limit: PAGE_SIZE });
+  const tCommon = await getTranslations({ locale, namespace: 'common' });
+  const cursor = parseFailedDeliveriesCursor(cursorInput);
+  const result = cursor.success
+    ? await listFailedNotificationDeliveries({
+        limit: PAGE_SIZE,
+        ...(cursor.data ? { cursor: cursor.data } : {}),
+      })
+    : { success: false as const };
   const items = result.success ? (result.data?.items ?? []) : [];
+  const nextCursor = result.success ? result.data?.cursor : null;
+  const nextQuery = nextCursor
+    ? new URLSearchParams({ beforeCreatedAt: nextCursor.createdAt, beforeId: nextCursor.id })
+    : null;
 
   let content: React.JSX.Element;
   if (!result.success) {
@@ -85,7 +101,18 @@ export async function FailedDeliveriesPage({
   return (
     <div className="space-y-6" data-testid="failed-deliveries-page">
       <AdminPageHeader title={t('title')} subtitle={t('subtitle')} className={styles.heading} />
-      <RedriveResults>{content}</RedriveResults>
+      <RedriveResults>
+        {content}
+        {nextQuery && (
+          <Link
+            href={`/admin/failed-deliveries?${nextQuery.toString()}`}
+            data-testid="failed-deliveries-next"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {tCommon('next')}
+          </Link>
+        )}
+      </RedriveResults>
     </div>
   );
 }
