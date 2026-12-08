@@ -42,7 +42,10 @@ export async function sendNotification(
     notificationId?: string;
     title?: string;
     authority: TenantAuthority;
-    /** Refuse unless the recipient's stored role is staff-side (staff-only notice types). */
+    /**
+     * Staff-only notice: the recipient's stored role is re-read in the insert transaction and the
+     * row is written only while it is staff-side.
+     */
     staffRecipientOnly?: boolean;
   }
 ) {
@@ -61,15 +64,20 @@ export async function sendNotification(
     if (resolvedTenantId !== requestedTenantId) {
       return { success: false, error: 'Tenant mismatch for notification' };
     }
-    if (options.staffRecipientOnly && !isStaffOrHigher(userRecord.role)) {
-      return { success: false, error: 'Recipient is not staff' };
-    }
-
     const title = options.title ?? event.replaceAll('_', ' ').toUpperCase();
     const content = resolveNotificationContent(event, payload, options.content);
 
     // db-access-guard: tenant-scoped -- reason: tenantId from validated session or authScope in current call path
-    await withTenantAuthority(authority, async tx => {
+    const written = await withTenantAuthority(authority, async tx => {
+      if (options.staffRecipientOnly) {
+        // Eligibility at write time: a demotion committed after the lookup above refuses the row.
+        const recipient = await tx.query.user.findFirst({
+          where: (users, { eq }) =>
+            withTenant(requestedTenantId, users.tenantId, eq(users.id, userId)),
+          columns: { role: true },
+        });
+        if (!isStaffOrHigher(recipient?.role)) return false;
+      }
       const insertNotification = tx.insert(notifications).values({
         id: options.notificationId ?? `ntf_${nanoid()}`,
         tenantId: resolvedTenantId,
@@ -86,9 +94,10 @@ export async function sendNotification(
       } else {
         await insertNotification;
       }
+      return true;
     });
 
-    return { success: true };
+    return written ? { success: true } : { success: false, error: 'Recipient is not staff' };
   } catch (error) {
     console.error(`Failed to create in-app notification [${event}]:`, error);
     return { success: false, error: 'Database error' };
@@ -153,8 +162,13 @@ export async function notifyClaimAssigned(
   );
 
   if (result.success) {
-    sendVerifiedEmail(staffUserId, options.authority, 'claim assigned', verifiedEmail =>
-      sendClaimAssignedEmail(verifiedEmail, claim, agentName)
+    sendVerifiedEmail(
+      staffUserId,
+      options.authority,
+      'claim assigned',
+      verifiedEmail => sendClaimAssignedEmail(verifiedEmail, claim, agentName),
+      // The claim title and id go only to a recipient who is still staff when the mail is sent.
+      recipient => isStaffOrHigher(recipient.role)
     );
   }
 

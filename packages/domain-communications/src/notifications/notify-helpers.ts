@@ -22,11 +22,15 @@ export function sendVerifiedEmail(
   userId: string,
   authority: TenantAuthority,
   label: string,
-  dispatch: (verifiedEmail: string) => Promise<unknown>
+  dispatch: (verifiedEmail: string) => Promise<unknown>,
+  isEligible: (recipient: { role: string | null }) => boolean = () => true
 ) {
   queryUserById(userId, authority)
     .then(userRecord => {
       if (!userRecord?.email || !userRecord.emailVerified) {
+        return;
+      }
+      if (!isEligible(userRecord)) {
         return;
       }
 

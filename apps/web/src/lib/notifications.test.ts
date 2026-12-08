@@ -122,7 +122,10 @@ describe('Notifications Service', () => {
 
     it('sends the staff-only assignment notice to a staff recipient', async () => {
       const { db } = await import('@interdomestik/database');
-      vi.mocked(db.query.user.findFirst).mockResolvedValueOnce(recipient('staff') as never);
+      // The tenant lookup and the write-time eligibility re-read both find a staff recipient.
+      vi.mocked(db.query.user.findFirst)
+        .mockResolvedValueOnce(recipient('staff') as never)
+        .mockResolvedValueOnce(recipient('staff') as never);
       const result = await notifyClaimAssigned(
         'staff-1',
         'staff@example.com',
