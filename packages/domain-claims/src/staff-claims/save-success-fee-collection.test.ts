@@ -126,4 +126,31 @@ describe('saveSuccessFeeCollectionCore', () => {
       subscriptionId: null,
     });
   });
+
+  it.each([
+    ['another user', { userId: 'staff-2' }],
+    ['another branch', { branchId: 'branch-2' }],
+    ['another role', { role: 'branch_manager' }],
+    ['another tenant', { tenantId: 'tenant-2' }],
+  ])(
+    'refuses a session that does not match the authority principal (%s) before any read',
+    async (_label, mismatch) => {
+      const { tenantId = 'tenant-1', ...principal } = mismatch as { tenantId?: string };
+      const mismatched = mintTestTenantAuthority(tenantId, {
+        userId: 'staff-1',
+        role: 'staff',
+        ...principal,
+      });
+      const result = await saveSuccessFeeCollectionCore({
+        claimId: 'claim-1',
+        deductionAllowed: false,
+        recoveredAmount: 1000,
+        authority: mismatched,
+        session: createSession({ userId: 'staff-1' }),
+      });
+
+      expect(result).toEqual({ success: false, error: 'Unauthorized' });
+      expect(mocks.db.transaction).not.toHaveBeenCalled();
+    }
+  );
 });

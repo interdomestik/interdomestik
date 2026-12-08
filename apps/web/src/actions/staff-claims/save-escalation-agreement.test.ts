@@ -7,6 +7,12 @@ import { logAuditEvent } from '@/lib/audit';
 import { saveClaimEscalationAgreementCore } from './save-escalation-agreement.core';
 
 const mockRunCommercialActionWithIdempotency = vi.hoisted(() => vi.fn());
+const mockCanStaffChangeCase = vi.hoisted(() => vi.fn(async () => true));
+
+vi.mock('@interdomestik/domain-claims', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/domain-claims')>()),
+  canStaffChangeCase: (...args: unknown[]) => mockCanStaffChangeCase(...(args as [])),
+}));
 
 vi.mock('@interdomestik/domain-claims/staff-claims/save-escalation-agreement', () => ({
   saveClaimEscalationAgreementCore: vi.fn(),
@@ -23,7 +29,8 @@ const REVALIDATED_LOCALE_PATHS = [
   ...LOCALES.map(locale => `/${locale}/staff/claims`),
 ];
 
-const authority = mintTestTenantAuthority('tenant-1');
+// Bound to the staff-1 session the tests send: the reservation belongs to the bound principal.
+const authority = mintTestTenantAuthority('tenant-1', { userId: 'staff-1', role: 'staff' });
 
 describe('saveClaimEscalationAgreementCore', () => {
   it('revalidates locale-scoped staff claim paths after a successful save', async () => {
@@ -172,4 +179,31 @@ describe('saveClaimEscalationAgreementCore', () => {
       expect(revalidatePath).not.toHaveBeenCalled();
     }
   );
+
+  it('refuses a staff member who is not the assignee before reserving or replaying a key', async () => {
+    vi.clearAllMocks();
+    mockCanStaffChangeCase.mockResolvedValueOnce(false);
+
+    const result = await saveClaimEscalationAgreementCore({
+      authority,
+      claimId: 'colleague-claim',
+      decisionNextStatus: 'negotiation',
+      decisionReason: 'Member accepted negotiation as the next recovery path.',
+      feePercentage: 15,
+      idempotencyKey: 'agreement-colleague',
+      legalActionCapPercentage: 25,
+      minimumFee: 25,
+      paymentAuthorizationState: 'authorized',
+      session: {
+        user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' },
+        session: { id: 'session-1' },
+      } as never,
+      termsVersion: '2026-03-v1',
+    });
+
+    expect(result).toEqual({ success: false, error: 'Claim not found or access denied' });
+    expect(mockCanStaffChangeCase).toHaveBeenCalledWith(authority, 'colleague-claim');
+    expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
+    expect(domainSave.saveClaimEscalationAgreementCore).not.toHaveBeenCalled();
+  });
 });

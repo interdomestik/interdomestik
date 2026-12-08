@@ -203,6 +203,19 @@ describe('saveRecoveryDecisionCore', () => {
       success: false,
       error: 'Claim not found or access denied',
     });
+    // Branch read scope narrowed to the assignee (staff_id = actor), not the whole branch.
+    expect(mocks.withTenant).toHaveBeenCalledExactlyOnceWith('tenant-1', 'claims.tenant_id', {
+      op: 'and',
+      conditions: [
+        {
+          op: 'and',
+          conditions: expect.arrayContaining([
+            { op: 'eq', left: 'claims.branch_id', right: 'branch-1' },
+          ]),
+        },
+        { op: 'eq', left: 'claims.staff_id', right: 'staff-1' },
+      ],
+    });
     expect(mocks.txUpdate).not.toHaveBeenCalled();
     expect(mocks.txInsert).not.toHaveBeenCalled();
   });
