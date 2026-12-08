@@ -1,6 +1,11 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { STAFF_ONLY_NOTIFICATION_TYPES } from './audience';
+import {
+  DASHBOARD_CLAIM_URL_PREFIX,
+  MEMBER_CLAIM_NOTIFICATION_TYPES,
+  MEMBER_CLAIM_URL_PREFIX,
+  STAFF_ONLY_NOTIFICATION_TYPES,
+} from './audience';
 import { markAllAsReadCore, markAsReadCore } from './mark-read';
 
 const mocks = vi.hoisted(() => ({
@@ -60,6 +65,34 @@ const hideStaffOnly = {
           { operator: 'eq', column: 'notifications.type', value: 'sla_warning' },
           { operator: 'isNotNull', column: 'notifications.actionUrl' },
           { operator: 'like', column: 'notifications.actionUrl', value: '/staff/%' },
+        ],
+      },
+    ],
+  },
+};
+
+const hideMemberClaim = {
+  operator: 'not',
+  condition: {
+    operator: 'or',
+    args: [
+      {
+        operator: 'inArray',
+        column: 'notifications.type',
+        values: [...MEMBER_CLAIM_NOTIFICATION_TYPES],
+      },
+      {
+        operator: 'and',
+        args: [
+          { operator: 'isNotNull', column: 'notifications.actionUrl' },
+          {
+            operator: 'or',
+            args: [MEMBER_CLAIM_URL_PREFIX, DASHBOARD_CLAIM_URL_PREFIX].map(prefix => ({
+              operator: 'like',
+              column: 'notifications.actionUrl',
+              value: `${prefix}%`,
+            })),
+          },
         ],
       },
     ],
@@ -199,4 +232,31 @@ describe('notifications/markAsReadCore', () => {
     expect(mocks.where.mock.calls[0][0].args).toContainEqual(hideStaffOnly);
     expect(mocks.where.mock.calls[1][0].args).toContainEqual(hideStaffOnly);
   });
+
+  it('leaves member-claim notices untouched for a former member who is an agent now', async () => {
+    mocks.returning.mockResolvedValue([]);
+    const request = login('agent');
+
+    const single = await markAsReadCore({ ...request, notificationId: 'claim-notice' });
+    await markAllAsReadCore(request);
+
+    expect(single).toEqual({ success: false, error: 'Notification not found' });
+    expect(mocks.where.mock.calls[0][0].args).toContainEqual({
+      operator: 'and',
+      args: [hideStaffOnly, hideMemberClaim],
+    });
+    expect(mocks.where.mock.calls[1][0].args).toContainEqual({
+      operator: 'and',
+      args: [hideStaffOnly, hideMemberClaim],
+    });
+  });
+
+  it.each(['member', 'staff', 'branch_manager'])(
+    'does not hide member-claim notices from acknowledgement by a reader who holds %s',
+    async role => {
+      await markAllAsReadCore(login(role));
+
+      expect(JSON.stringify(mocks.where.mock.calls[0][0])).not.toContain('claim_status_changed');
+    }
+  );
 });

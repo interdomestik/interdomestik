@@ -10,9 +10,6 @@
         "title": "Kokpit za agente",
         "description": "Prioritizujte naknadne kontakte sa članovima i pratite preuzimanje obaveza.",
         "my_members_cta": "Moji članovi",
-        "claims_queue_cta": "Red za zahteve",
-        "needs_attention_label": "Potrebna pažnja odmah",
-        "open_claims_label": "Otvoreni zahtevi",
         "support_link": "Podrška za agente"
       },
       "register": {
@@ -45,15 +42,12 @@
       },
       "profile": {
         "actions": {
-          "back": "Nazad na članove",
-          "view_claim": "Pogledaj zahtev"
+          "back": "Nazad na članove"
         },
         "sections": {
           "membership": "Članstvo",
           "agent": "Dodeljeni agent",
-          "preferences": "Podešavanja notifikacija",
-          "claims_overview": "Pregled zahteva",
-          "recent_claims": "Nedavni zahtevi"
+          "preferences": "Podešavanja notifikacija"
         },
         "labels": {
           "member_id": "ID člana",
@@ -66,7 +60,6 @@
           "cancel_at_period_end": "Otkaži na kraju perioda",
           "no_agent": "Nema dodeljenog agenta",
           "preferences_unset": "Podešavanja nisu postavljena",
-          "no_claims": "Još nema zahteva",
           "unknown": "Nepoznato",
           "not_set": "Nije postavljeno",
           "source": "Izvor",
@@ -86,12 +79,6 @@
           "push_claims": "Push ažuriranja zahteva",
           "push_messages": "Push poruke",
           "in_app": "Notifikacije u aplikaciji"
-        },
-        "claims": {
-          "total": "Ukupno zahteva",
-          "open": "Otvoreni zahtevi",
-          "resolved": "Rešeni",
-          "rejected": "Odbijeni"
         },
         "source": {
           "sponsor": "Sponzor",
@@ -129,9 +116,7 @@
       "list": {
         "noResults": "Nema rezultata.",
         "memberNumber": "Broj člana",
-        "attention": "Pažnja",
         "view": "Prikaži člana",
-        "upToDate": "Ažurno",
         "viewMember": "Prikaži člana {name}",
         "viewMemberNumber": "Prikaži člana {name} (članstvo {number})"
       }

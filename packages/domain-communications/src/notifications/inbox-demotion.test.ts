@@ -235,3 +235,62 @@ describe('inbox after a staff account is demoted', () => {
     });
   });
 });
+
+describe('inbox after a member account becomes an agent', () => {
+  beforeEach(() => {
+    users.clear();
+    users.set('member-1', { role: 'member', tenantId: TENANT });
+    users.set('member-2', { role: 'member', tenantId: TENANT });
+    store.rows.splice(
+      0,
+      store.rows.length,
+      inboxRow('claim-status', 'member-1', 'claim_status_changed', '/member/claims/c1', 1),
+      inboxRow('claim-submitted', 'member-1', 'claim_submitted', null, 2),
+      inboxRow('claim-message', 'member-1', 'new_message', '/member/claims/c2', 3),
+      inboxRow('dashboard-message', 'member-1', 'new_message', '/dashboard/claims/c3', 4),
+      inboxRow('seasonal', 'member-1', 'sla_warning', '/dashboard', 5),
+      inboxRow('no-link-system', 'member-1', 'system', null, 6),
+      inboxRow('colleague-claim', 'member-2', 'claim_status_changed', '/member/claims/c4', 7)
+    );
+  });
+
+  it('hides claim notices from the same login once its stored role is agent', async () => {
+    const asMember = await getNotificationsCore(login('member-1'));
+    expect(ids(asMember)).toEqual([
+      'no-link-system',
+      'seasonal',
+      'dashboard-message',
+      'claim-message',
+      'claim-submitted',
+      'claim-status',
+    ]);
+
+    users.set('member-1', { role: 'agent', tenantId: TENANT });
+
+    // The list also feeds the unread badge, so the count follows it.
+    const asAgent = await getNotificationsCore(login('member-1'));
+    expect(ids(asAgent)).toEqual(['no-link-system', 'seasonal']);
+  });
+
+  it('refuses single and bulk acknowledgement of claim notices for the agent', async () => {
+    users.set('member-1', { role: 'agent', tenantId: TENANT });
+
+    const refused = await markAsReadCore({ ...login('member-1'), notificationId: 'claim-status' });
+    await markAllAsReadCore(login('member-1'));
+
+    expect(refused).toEqual({ success: false, error: 'Notification not found' });
+    for (const id of ['claim-status', 'claim-submitted', 'claim-message', 'dashboard-message']) {
+      expect(row(id).isRead).toBe(false);
+    }
+    expect(row('seasonal').isRead).toBe(true);
+    expect(row('no-link-system').isRead).toBe(true);
+    expect(row('colleague-claim').isRead).toBe(false);
+  });
+
+  it('lets a member acknowledge their own claim notice', async () => {
+    const result = await markAsReadCore({ ...login('member-1'), notificationId: 'claim-status' });
+
+    expect(result).toEqual({ success: true, notificationId: 'claim-status' });
+    expect(row('claim-status').isRead).toBe(true);
+  });
+});

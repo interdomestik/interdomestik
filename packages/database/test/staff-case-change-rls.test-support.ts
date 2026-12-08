@@ -65,12 +65,14 @@ export async function loadCaseCommands() {
     { saveRecoveryDecisionCore },
     { saveClaimEscalationAgreementCore },
     { saveSuccessFeeCollectionCore },
+    { changeClaimAssignment },
   ] = await Promise.all([
     import('../src/testing/tenant-authority'),
     import('../../domain-claims/src/claims/change-status'),
     import('../../domain-claims/src/staff-claims/save-recovery-decision'),
     import('../../domain-claims/src/staff-claims/save-escalation-agreement'),
     import('../../domain-claims/src/staff-claims/save-success-fee-collection'),
+    import('../../domain-claims/src/staff-claims/assign'),
   ]);
   return {
     mintTestTenantAuthority,
@@ -78,6 +80,7 @@ export async function loadCaseCommands() {
     saveRecoveryDecisionCore,
     saveClaimEscalationAgreementCore,
     saveSuccessFeeCollectionCore,
+    changeClaimAssignment,
   };
 }
 
@@ -207,4 +210,15 @@ export async function seedAcceptedAgreement(
 ) {
   const saved = await runCaseCommand(commands, 'agreement', assignee, claimId);
   if (!saved.ok) throw new Error(`Agreement seed failed: ${String(saved.refusal)}`);
+}
+
+/** An assignment change by any actor; `staffId` null unassigns. Refusals are the command's codes. */
+export async function runAssignment(
+  commands: CaseCommands,
+  actor: Pick<StaffActor, 'authority'>,
+  claimId: string,
+  staffId: string | null
+): Promise<{ ok: boolean; refusal: unknown }> {
+  const result = await commands.changeClaimAssignment(actor.authority, { claimId, staffId });
+  return { ok: result.ok, refusal: result.ok ? null : result.code };
 }

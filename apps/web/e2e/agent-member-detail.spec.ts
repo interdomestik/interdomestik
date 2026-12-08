@@ -38,16 +38,10 @@ test.describe('Agent Member Detail', () => {
     await expect(header).toBeVisible();
     await expect(header).toHaveText(/.+/);
 
-    const claimsSection = page.getByTestId('agent-member-detail-claims');
-    await expect(claimsSection).toBeVisible();
-
-    const noClaims = page.getByTestId('agent-member-detail-no-claims');
-    const firstRow = claimsSection.locator('tbody tr').first();
-
-    const hasNoClaims = await noClaims.isVisible().catch(() => false);
-    if (!hasNoClaims) {
-      await expect(firstRow).toBeVisible();
-    }
+    // Attribution never grants claim access: the member detail has no claim section or link.
+    await expect(page.getByTestId('agent-member-detail-claims')).toHaveCount(0);
+    await expect(page.getByTestId('agent-member-detail-no-claims')).toHaveCount(0);
+    await expect(page.locator('a[href*="/claims"]')).toHaveCount(0);
   });
 
   test('agent cannot access unassigned member', async ({ agentPage: page }, testInfo) => {

@@ -1,91 +1,11 @@
-import { auditLog, claims, user, type TenantTransaction } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
-import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeClaimAssignment } from './assign';
+import { authority, currentClaim, runTransaction, useTransaction } from './assign.test-support';
 
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: vi.fn(),
 }));
-
-const runTransaction = vi.mocked(withTenantAuthority);
-const pg = new PgDialect();
-const currentClaim = {
-  ...claimLifecycleFieldsForStatus('submitted'),
-  id: 'claim',
-  staffId: null as string | null,
-  assignedAt: null,
-  assignedById: null,
-  claimNumber: 'C-1',
-};
-
-function authority(role: string) {
-  return mintTestTenantAuthority('tenant-1', { role, userId: 'actor' });
-}
-
-function useTransaction(
-  options: {
-    claim?: typeof currentClaim | null;
-    target?: string | null;
-    conflict?: boolean;
-    failsAudit?: boolean;
-  } = {}
-) {
-  const effects: string[] = [];
-  const select = vi.fn(() => ({
-    from: (table: unknown) => ({
-      where: (where: Parameters<typeof pg.sqlToQuery>[0]) => ({
-        for: (strength: string) => {
-          effects.push(strength);
-          expect(pg.sqlToQuery(where).params).toContain('tenant-1');
-          if (table === claims) {
-            const result = options.claim === undefined ? currentClaim : options.claim;
-            return Promise.resolve(result ? [result] : []);
-          }
-          expect(table).toBe(user);
-          expect(pg.sqlToQuery(where).params).toContain('staff');
-          return Promise.resolve(
-            options.target === null ? [] : [{ id: options.target ?? 'assignee' }]
-          );
-        },
-      }),
-    }),
-  }));
-  const writes = vi.fn((fields: Record<string, unknown>) => fields);
-  const guard = vi.fn();
-  const audits = vi.fn(() => {
-    effects.push('audit');
-    if (options.failsAudit) return Promise.reject(new Error('Audit insert failed'));
-    return Promise.resolve();
-  });
-  const tx = {
-    select,
-    update: vi.fn(() => ({
-      set: (fields: Record<string, unknown>) => ({
-        where: (where: Parameters<typeof pg.sqlToQuery>[0]) => ({
-          returning: () => {
-            guard(pg.sqlToQuery(where));
-            effects.push('write');
-            return Promise.resolve(options.conflict ? [] : [{ id: 'claim', ...writes(fields) }]);
-          },
-        }),
-      }),
-    })),
-    insert: vi.fn((table: unknown) => {
-      expect(table).toBe(auditLog);
-      return { values: audits };
-    }),
-  };
-  let commits = 0;
-  runTransaction.mockImplementation(async (_authority, execute) => {
-    const result = await execute(tx as unknown as TenantTransaction);
-    commits++;
-    return result;
-  });
-  return { effects, select, writes, audits, guard, commits: () => commits };
-}
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -203,9 +123,9 @@ describe('changeClaimAssignment', () => {
   });
 
   it('keeps an unchanged staff assignment audit-free', async () => {
-    const tx = useTransaction({ claim: { ...currentClaim, staffId: 'assignee' } });
+    const tx = useTransaction({ claim: { ...currentClaim, staffId: 'actor' } });
     await expect(
-      changeClaimAssignment(authority('staff'), { claimId: 'claim', staffId: 'assignee' })
+      changeClaimAssignment(authority('staff'), { claimId: 'claim', staffId: 'actor' })
     ).resolves.toMatchObject({ ok: true, changed: false });
     expect(tx.effects).toEqual(['no key update']);
   });

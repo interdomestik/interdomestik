@@ -304,7 +304,7 @@
       "staff_actions": {
         "title": "Staff Actions",
         "staff_only": "Staff only",
-        "assignee_only": "Only the staff member assigned to this case can change it. Assign the case to yourself to record a recovery decision, escalation agreement or success-fee collection.",
+        "assignee_only": "Only the staff member assigned to this case can change it. An unassigned case can be taken over by assigning it to yourself; a colleague's case is reassigned only by its assignee or the office lead.",
         "common": {
           "pending": "Pending",
           "ready": "Ready",
