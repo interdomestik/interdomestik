@@ -153,7 +153,7 @@ export async function assertOfficeAgentMemberReads(
   const list = await getAgentMembersList(roster);
   expect(list.members.map(member => member.memberId)).toEqual([ownMember]);
   // The agent roster carries no claim data, even for a member who has claims (ACT-04).
-  expect(Object.keys(list.members[0] ?? {}).sort()).toEqual([
+  expect(Object.keys(list.members[0] ?? {}).sort((a, b) => a.localeCompare(b))).toEqual([
     'lastUpdatedAt',
     'memberId',
     'membershipNumber',

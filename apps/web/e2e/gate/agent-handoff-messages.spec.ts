@@ -97,9 +97,9 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
       );
       await expect(agentPage.getByTestId('messaging-panel')).toHaveCount(0);
       const agentHtml = await agentPage.content();
-      expect(agentHtml.includes(claimId)).toBe(false);
-      expect(agentHtml.includes(memberText)).toBe(false);
-      expect(agentHtml.includes(staffText)).toBe(false);
+      expect(agentHtml).not.toContain(claimId);
+      expect(agentHtml).not.toContain(memberText);
+      expect(agentHtml).not.toContain(staffText);
 
       await memberPage.reload();
       await expect(memberPanel).toContainText(staffText);
