@@ -1,75 +1,23 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+// The harness registers the module mocks, so it loads before the module under test.
 import {
-  expectScopedClaimLockDenial,
-  mockInformationRequestQuery,
-} from './information-request.test-support';
-
-const h = vi.hoisted(() => ({
-  rows: [] as unknown[][],
-  insert: vi.fn(),
-  notify: vi.fn(),
-  lockRecipient: vi.fn(),
-  transaction: vi.fn(),
-  where: vi.fn(),
-}));
-vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
-  enqueueInformationRequestCreatedNotification: h.notify,
-  lockClaimNotificationRecipient: h.lockRecipient,
-}));
-vi.mock('@interdomestik/database', async importOriginal => {
-  const actual = await importOriginal<typeof import('@interdomestik/database')>();
-  return { ...actual, withTenantContext: h.transaction };
-});
+  authority,
+  existing,
+  h,
+  input,
+  owned,
+  session,
+  useInformationRequestHarness,
+} from './information-request-create.test-support';
+import { expectScopedClaimLockDenial } from './information-request.test-support';
 import {
-  allowsInformationRequest,
   createInformationRequest,
   getInformationRequests,
-  INFORMATION_REQUEST_STATUSES,
   informationRequestInput,
 } from './information-requests';
-import { CLAIM_STATUS_LIFECYCLE_STATE_MAP } from './lifecycle-state';
 
-const session = { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' } };
-const authority = mintTestTenantAuthority('tenant-1');
-const input = {
-  claimId: 'claim-1',
-  correlationId: '12345678-1234-4234-8234-123456789012',
-  requestedInformation: 'Repair estimate',
-  explanationForMember: 'Needed to assess the damage.',
-  dueAt: '2026-01-01T10:00:00.000Z',
-};
-const owned = {
-  staffId: 'staff-1',
-  userId: 'member-1',
-  title: 'Car damage',
-  caseState: 'verification',
-  recoveryState: 'not_started',
-};
-const statesOf = (status: keyof typeof CLAIM_STATUS_LIFECYCLE_STATE_MAP) => ({
-  caseState: CLAIM_STATUS_LIFECYCLE_STATE_MAP[status].caseLifecycleState,
-  recoveryState: CLAIM_STATUS_LIFECYCLE_STATE_MAP[status].recoveryLifecycleState,
-});
-const existing = {
-  ...input,
-  id: 'request-1',
-  createdByStaffId: 'staff-1',
-  dueAt: new Date(input.dueAt),
-};
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  h.lockRecipient.mockResolvedValue({ id: 'member-1', role: 'member', emailVerified: true });
-  h.rows = [[owned], [], [{ id: 'request-1' }]];
-  const chain = () =>
-    mockInformationRequestQuery(
-      h.rows.shift() ?? [],
-      ['from', 'for', 'innerJoin', 'leftJoin', 'orderBy', 'onConflictDoNothing', 'returning'],
-      h.where
-    );
-  h.insert.mockImplementation(() => ({ values: vi.fn(() => chain()) }));
-  h.transaction.mockImplementation((_context, run) => run({ select: chain, insert: h.insert }));
-});
+useInformationRequestHarness();
 
 describe('information request contract', () => {
   it('scopes the claim lock to the active authority and denies a missing row', async () => {
@@ -139,72 +87,6 @@ describe('information request contract', () => {
       error: 'access_denied',
     });
     expect(h.insert).not.toHaveBeenCalled();
-  });
-  it('admits every active status and no draft or closed one', () => {
-    expect(INFORMATION_REQUEST_STATUSES).toEqual([
-      'submitted',
-      'submitted_to_airline',
-      'verification',
-      'evaluation',
-      'negotiation',
-      'court',
-    ]);
-    // A lifecycle pair that names no status is refused, not mapped to a neighbour.
-    expect(allowsInformationRequest('recovery', 'not_started')).toBe(false);
-    expect(allowsInformationRequest('verification', 'negotiation')).toBe(false);
-  });
-  it.each(['draft', 'resolved', 'rejected'] as const)(
-    'refuses a request in %s without a write or a notice',
-    async status => {
-      h.rows = [[{ ...owned, ...statesOf(status) }], []];
-      expect(await createInformationRequest(session, authority, input)).toEqual({
-        success: false,
-        error: 'invalid_state',
-      });
-      expect(h.insert).not.toHaveBeenCalled();
-      expect(h.notify).not.toHaveBeenCalled();
-    }
-  );
-  it.each([
-    'submitted',
-    'submitted_to_airline',
-    'verification',
-    'evaluation',
-    'negotiation',
-    'court',
-  ] as const)('creates in %s and notifies the member in the same transaction', async status => {
-    h.rows = [[{ ...owned, ...statesOf(status) }], [], [{ id: 'request-1' }]];
-    expect(await createInformationRequest(session, authority, input)).toEqual({
-      success: true,
-      requestId: 'request-1',
-    });
-    expect(h.insert).toHaveBeenCalledOnce();
-    const transaction = expect.objectContaining({ select: expect.any(Function) });
-    expect(h.notify).toHaveBeenCalledExactlyOnceWith(transaction, {
-      tenantId: 'tenant-1',
-      claimId: 'claim-1',
-      requestId: 'request-1',
-      claimTitle: 'Car damage',
-      recipientId: 'member-1',
-    });
-    expect(h.lockRecipient).toHaveBeenCalledExactlyOnceWith(transaction, 'tenant-1', 'member-1');
-  });
-  it('opens no request when the claim member cannot be routed in the claim tenant', async () => {
-    // The owner lookup is scoped to the claim tenant; a member of another tenant is not found.
-    h.lockRecipient.mockResolvedValueOnce(undefined);
-    expect(await createInformationRequest(session, authority, input)).toEqual({
-      success: false,
-      error: 'invalid_state',
-    });
-    expect(h.lockRecipient).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'member-1');
-    expect(h.insert).not.toHaveBeenCalled();
-    expect(h.notify).not.toHaveBeenCalled();
-  });
-  it('fails the request when its member notice cannot be written', async () => {
-    h.notify.mockRejectedValueOnce(new Error('notification insert failed'));
-    await expect(createInformationRequest(session, authority, input)).rejects.toThrow(
-      'notification insert failed'
-    );
   });
   it('replays canonical payload even after claim advances without another insert', async () => {
     h.rows = [[{ ...owned, caseState: 'evaluation' }], [existing]];

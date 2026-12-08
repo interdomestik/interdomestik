@@ -12,6 +12,11 @@ import {
   assertSubmittedMemberTurn,
   selectMemberTurn,
 } from './claim-information-request-member-turn.proof';
+import {
+  assertClosedCaseRefusal,
+  assertCreateRefusals,
+  assertOnlyNotice,
+} from './claim-information-request-create.proof';
 import { assertRequestTenantIsolation } from './claim-information-request-rls.proof';
 import { grantInformationRequestNotificationPrivileges } from './information-request-notification-grants';
 import {
@@ -103,12 +108,11 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
     assert.deepEqual(two, one);
     assert.equal(one.success && typeof one.requestId, 'string');
     const requestId = one.success ? one.requestId : assert.fail('request creation failed');
-    assert.deepEqual(
-      [
-        ...(await admin`select tenant_id, user_id, action_url from notifications
-        where type = 'document_requested' and user_id = any(${ids}::text[])`),
-      ],
-      [{ tenant_id: 'tenant_ks', user_id: member, action_url: `/member/claims/${claimId}` }],
+    await assertOnlyNotice(
+      admin,
+      ids,
+      'document_requested',
+      { tenant_id: 'tenant_ks', user_id: member, action_url: `/member/claims/${claimId}` },
       'only the claim member is notified, once, in the claim tenant, despite the concurrent retry'
     );
     assert.equal(
@@ -120,34 +124,13 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       before,
       'request must not mutate claim lifecycle, assignment or timers'
     );
-    assert.deepEqual(
-      await createInformationRequest(actor(staff), { ...input, requestedInformation: 'Changed' }),
-      { success: false, error: 'conflict' }
-    );
-    assert.deepEqual(
-      await createInformationRequest(actor(staff), { ...input, claimId: otherClaim }),
-      { success: false, error: 'conflict' }
-    );
-    for (const denied of [
-      actor(otherStaff),
-      actor(member, 'member'),
-      actor(staff, 'agent'),
-      actor(staff, 'branch_manager'),
-      actor(staff, 'staff', 'tenant_mk'),
-    ]) {
-      assert.deepEqual(
-        await createInformationRequest(denied, { ...input, correlationId: randomUUID() }),
-        { success: false, error: 'access_denied' }
-      );
-    }
-    assert.deepEqual(
-      await createInformationRequest(actor(staff), {
-        ...input,
-        claimId: foreignClaim,
-        correlationId: randomUUID(),
-      }),
-      { success: false, error: 'access_denied' }
-    );
+    await assertCreateRefusals(createInformationRequest, actor, input, {
+      foreignClaim,
+      member,
+      otherClaim,
+      otherStaff,
+      staff,
+    });
     const visible = await getInformationRequests(actor(member, 'member'), claimId);
     assert.deepEqual(await getInformationRequests(actor(member, 'user'), claimId), visible);
     assertOpenRequestProjection(visible, input.dueAt);
@@ -195,12 +178,11 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       1,
       'the application upload path persists request evidence through the RLS tenant boundary'
     );
-    assert.deepEqual(
-      [
-        ...(await admin`select tenant_id, user_id, action_url from notifications
-        where type = 'information_request_answered' and user_id = any(${ids}::text[])`),
-      ],
-      [{ tenant_id: 'tenant_ks', user_id: staff, action_url: `/staff/claims/${claimId}` }],
+    await assertOnlyNotice(
+      admin,
+      ids,
+      'information_request_answered',
+      { tenant_id: 'tenant_ks', user_id: staff, action_url: `/staff/claims/${claimId}` },
       'only the assigned staff member is notified of the answer, in the claim tenant'
     );
 
@@ -275,16 +257,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       staff,
     });
     assert.equal(await selectMemberTurn(member), null, 'fulfilled requests stay off the dashboard');
-    await admin`update "claim" set case_lifecycle_state = 'resolved', recovery_lifecycle_state = 'resolved' where id = ${claimId}`;
-    assert.deepEqual(
-      await createInformationRequest(actor(staff), input),
-      one,
-      'retry survives a later state change'
-    );
-    assert.deepEqual(
-      await createInformationRequest(actor(staff), { ...input, correlationId: randomUUID() }),
-      { success: false, error: 'invalid_state' }
-    );
+    await assertClosedCaseRefusal(admin, createInformationRequest, actor(staff), input, one);
   } finally {
     try {
       await admin.begin(async tx => {

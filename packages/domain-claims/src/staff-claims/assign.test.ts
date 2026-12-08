@@ -1,98 +1,16 @@
-import { auditLog, claims, user, type TenantTransaction } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
-import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// The harness registers the module mocks, so it loads before the module under test.
+import {
+  authority,
+  currentClaim,
+  runTransaction,
+  useAssignmentHarness,
+  useTransaction,
+} from './assign.test-support';
 import { changeClaimAssignment } from './assign';
 
-vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: vi.fn(),
-}));
-const notifyAssigned = vi.hoisted(() => vi.fn());
-vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
-  enqueueClaimAssignedNotification: notifyAssigned,
-}));
-
-const runTransaction = vi.mocked(withTenantAuthority);
-const pg = new PgDialect();
-const currentClaim = {
-  ...claimLifecycleFieldsForStatus('submitted'),
-  id: 'claim',
-  staffId: null as string | null,
-  assignedAt: null,
-  assignedById: null,
-  claimNumber: 'C-1',
-  title: 'Car damage',
-};
-
-function authority(role: string) {
-  return mintTestTenantAuthority('tenant-1', { role, userId: 'actor' });
-}
-
-function useTransaction(
-  options: {
-    claim?: typeof currentClaim | null;
-    target?: string | null;
-    conflict?: boolean;
-    failsAudit?: boolean;
-  } = {}
-) {
-  const effects: string[] = [];
-  const select = vi.fn(() => ({
-    from: (table: unknown) => ({
-      where: (where: Parameters<typeof pg.sqlToQuery>[0]) => ({
-        for: (strength: string) => {
-          effects.push(strength);
-          expect(pg.sqlToQuery(where).params).toContain('tenant-1');
-          if (table === claims) {
-            const result = options.claim === undefined ? currentClaim : options.claim;
-            return Promise.resolve(result ? [result] : []);
-          }
-          expect(table).toBe(user);
-          expect(pg.sqlToQuery(where).params).toContain('staff');
-          return Promise.resolve(
-            options.target === null ? [] : [{ id: options.target ?? 'assignee' }]
-          );
-        },
-      }),
-    }),
-  }));
-  const writes = vi.fn((fields: Record<string, unknown>) => fields);
-  const guard = vi.fn();
-  const audits = vi.fn(() => {
-    effects.push('audit');
-    if (options.failsAudit) return Promise.reject(new Error('Audit insert failed'));
-    return Promise.resolve();
-  });
-  const tx = {
-    select,
-    update: vi.fn(() => ({
-      set: (fields: Record<string, unknown>) => ({
-        where: (where: Parameters<typeof pg.sqlToQuery>[0]) => ({
-          returning: () => {
-            guard(pg.sqlToQuery(where));
-            effects.push('write');
-            return Promise.resolve(options.conflict ? [] : [{ id: 'claim', ...writes(fields) }]);
-          },
-        }),
-      }),
-    })),
-    insert: vi.fn((table: unknown) => {
-      expect(table).toBe(auditLog);
-      return { values: audits };
-    }),
-  };
-  let commits = 0;
-  runTransaction.mockImplementation(async (_authority, execute) => {
-    const result = await execute(tx as unknown as TenantTransaction);
-    commits++;
-    return result;
-  });
-  return { effects, select, writes, audits, guard, commits: () => commits };
-}
-
-beforeEach(() => vi.resetAllMocks());
+useAssignmentHarness();
 
 describe('changeClaimAssignment', () => {
   it.each(['user', 'member', 'agent', 'branch_manager', 'auditor', 'global_support', ''])(
@@ -272,88 +190,6 @@ describe('changeClaimAssignment', () => {
       expect(tx.effects).toEqual(['no key update', 'share', 'write', 'audit']);
       expect(tx.commits()).toBe(0);
       expect(log).toHaveBeenCalledWith('Claim assignment transaction failed', expect.any(Error));
-    } finally {
-      log.mockRestore();
-    }
-  });
-
-  it('notifies a new assignee other than the actor inside the assignment transaction', async () => {
-    const tx = useTransaction({ claim: { ...currentClaim, staffId: 'previous' } });
-    const result = await changeClaimAssignment(authority('admin'), {
-      claimId: 'claim',
-      staffId: 'assignee',
-    });
-    expect(result).toMatchObject({ ok: true, changed: true });
-    const [audit] = tx.audits.mock.calls[0] as unknown as [{ id: string }];
-    expect(notifyAssigned).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      tenantId: 'tenant-1',
-      claimId: 'claim',
-      claimTitle: 'Car damage',
-      staffId: 'assignee',
-      assignmentAuditId: audit.id,
-    });
-    expect(tx.commits()).toBe(1);
-  });
-
-  it('keys a returning assignee notice to its own assignment even on the same clock tick', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-08T10:00:00.000Z'));
-    try {
-      const assign = async (previous: string | null, staffId: string) => {
-        useTransaction({ claim: { ...currentClaim, staffId: previous }, target: staffId });
-        await changeClaimAssignment(authority('admin'), { claimId: 'claim', staffId });
-      };
-      await assign(null, 'assignee');
-      await assign('assignee', 'other');
-      await assign('other', 'assignee');
-      const toAssignee = notifyAssigned.mock.calls
-        .map(([, args]) => args as { staffId: string; assignmentAuditId: string })
-        .filter(args => args.staffId === 'assignee');
-      expect(toAssignee).toHaveLength(2);
-      expect(toAssignee[0].assignmentAuditId).not.toBe(toAssignee[1].assignmentAuditId);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('notifies a staff colleague assigned by staff', async () => {
-    useTransaction();
-    await changeClaimAssignment(authority('staff'), { claimId: 'claim', staffId: 'assignee' });
-    expect(notifyAssigned).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      expect.objectContaining({ staffId: 'assignee', tenantId: 'tenant-1' })
-    );
-  });
-
-  it.each([
-    { label: 'a self-assignment', role: 'staff', input: {}, claim: currentClaim },
-    {
-      label: 'an unchanged admin refresh',
-      role: 'admin',
-      input: { staffId: 'assignee' },
-      claim: { ...currentClaim, staffId: 'assignee' },
-    },
-    {
-      label: 'an unassignment',
-      role: 'admin',
-      input: { staffId: null },
-      claim: { ...currentClaim, staffId: 'assignee' },
-    },
-  ])('sends no assignment notice for $label', async ({ role, input, claim }) => {
-    useTransaction({ claim, target: 'actor' });
-    await changeClaimAssignment(authority(role), { claimId: 'claim', ...input });
-    expect(notifyAssigned).not.toHaveBeenCalled();
-  });
-
-  it('rolls back the assignment when its notice cannot be written', async () => {
-    const tx = useTransaction();
-    notifyAssigned.mockRejectedValueOnce(new Error('notification insert failed'));
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    try {
-      await expect(
-        changeClaimAssignment(authority('admin'), { claimId: 'claim', staffId: 'assignee' })
-      ).resolves.toEqual({ ok: false, code: 'transaction_failed' });
-      expect(tx.commits()).toBe(0);
     } finally {
       log.mockRestore();
     }
