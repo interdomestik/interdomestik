@@ -27,9 +27,14 @@ export async function getNotificationsCore(params: {
   }
 
   const { tenantId, principal } = readTenantAuthority(authority);
-  // Staff-only notices follow the role the reader holds now (the authority's principal), not the
-  // role held when the row was written; an authority without a principal sees no staff notice.
-  const audience = inboxAudienceCondition(principal?.role);
+  // The inbox owner and the role that admits staff-only notices come from one identity: the
+  // authority's principal must be the session user, or nothing is read.
+  if (!principal || principal.userId !== user.id) {
+    throw new Error('Not authenticated');
+  }
+  // Staff-only notices follow the role the reader holds now, not the role held when the row was
+  // written.
+  const audience = inboxAudienceCondition(principal.role);
   return withTenantAuthority(authority, tx =>
     tx
       .select({

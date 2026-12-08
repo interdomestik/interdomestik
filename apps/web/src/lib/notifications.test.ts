@@ -113,7 +113,30 @@ describe('Notifications Service', () => {
   });
 
   describe('notifyClaimAssigned', () => {
-    it('should send claim assigned notification to agent', async () => {
+    const recipient = (role: string) => ({
+      email: 'verified@example.com',
+      emailVerified: true,
+      tenantId: 'tenant_mk',
+      role,
+    });
+
+    it('sends the staff-only assignment notice to a staff recipient', async () => {
+      const { db } = await import('@interdomestik/database');
+      vi.mocked(db.query.user.findFirst).mockResolvedValueOnce(recipient('staff') as never);
+      const result = await notifyClaimAssigned(
+        'staff-1',
+        'staff@example.com',
+        { id: 'claim-1', title: 'Member Claim' },
+        'Staff Smith',
+        { authority: authorityMk }
+      );
+
+      expect(result).toEqual({ success: true });
+    });
+
+    it.each(['agent', 'member'])('refuses a %s recipient and writes no row', async role => {
+      const { db } = await import('@interdomestik/database');
+      vi.mocked(db.query.user.findFirst).mockResolvedValueOnce(recipient(role) as never);
       const result = await notifyClaimAssigned(
         'agent-1',
         'agent@example.com',
@@ -122,7 +145,8 @@ describe('Notifications Service', () => {
         { authority: authorityMk }
       );
 
-      expect(result.success).toBe(true);
+      expect(result).toEqual({ success: false, error: 'Recipient is not staff' });
+      expect(db.insert).not.toHaveBeenCalled();
     });
   });
 

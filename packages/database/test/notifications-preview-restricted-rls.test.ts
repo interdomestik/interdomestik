@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 import { notificationPreviewRestrictions, notifications, user } from '../src/schema';
 import { grantTablePrivileges } from './activity-access-rls.support';
@@ -21,7 +21,14 @@ test('the inbox reader returns only its user’s rows with their stored preview 
     open: 'wp11-inbox-open',
     restricted: 'wp11-inbox-restricted',
     neighbour: 'wp11-inbox-neighbour-row',
-    staffOnly: 'wp11-inbox-staff-only',
+  };
+  // A staff account demoted between two requests of the same login.
+  const demoted = 'wp11-inbox-demoted';
+  const demotedIds = {
+    staffNotice: 'wp11-inbox-demoted-staff-notice',
+    staffSla: 'wp11-inbox-demoted-staff-sla',
+    seasonal: 'wp11-inbox-demoted-seasonal',
+    ordinary: 'wp11-inbox-demoted-ordinary',
   };
   let revoke: (() => Promise<void>) | undefined;
   try {
@@ -29,34 +36,47 @@ test('the inbox reader returns only its user’s rows with their stored preview 
       ['select', 'notifications'],
       ['select', 'notification_preview_restrictions'],
     ]);
-    await adminDb.insert(user).values({
-      id: neighbour,
+    const account = (id: string, name: string, role: string) => ({
+      id,
       tenantId: KS_TENANT_ID,
-      name: 'Neighbour',
-      email: `${neighbour}@example.test`,
+      name,
+      email: `${id}@example.test`,
       emailVerified: true,
-      role: 'member',
+      role,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    const inbox = (id: string, userId: string, minute: number, type = 'new_message') => ({
+    await adminDb
+      .insert(user)
+      .values([account(neighbour, 'Neighbour', 'member'), account(demoted, 'Demoted', 'staff')]);
+    const inbox = (
+      id: string,
+      userId: string,
+      minute: number,
+      type = 'new_message',
+      actionUrl = '/member'
+    ) => ({
       id,
       tenantId: KS_TENANT_ID,
       userId,
       type,
       title: 'New Message',
       content: 'Update',
-      actionUrl: '/member',
+      actionUrl,
       createdAt: new Date(Date.UTC(2026, 10, 23, 10, minute)),
     });
-    await adminDb.insert(notifications).values([
-      inbox(ids.unflagged, owner, 1),
-      inbox(ids.open, owner, 2),
-      inbox(ids.restricted, owner, 3),
-      inbox(ids.neighbour, neighbour, 4),
-      // Written while the account held a staff role; the reader's current role decides.
-      inbox(ids.staffOnly, owner, 5, 'staff_claim_submitted'),
-    ]);
+    await adminDb
+      .insert(notifications)
+      .values([
+        inbox(ids.unflagged, owner, 1),
+        inbox(ids.open, owner, 2),
+        inbox(ids.restricted, owner, 3),
+        inbox(ids.neighbour, neighbour, 4),
+        inbox(demotedIds.staffNotice, demoted, 5, 'staff_claim_submitted', '/staff/claims/c1'),
+        inbox(demotedIds.staffSla, demoted, 6, 'sla_warning', '/staff/claims/c2'),
+        inbox(demotedIds.seasonal, demoted, 7, 'sla_warning', '/dashboard'),
+        inbox(demotedIds.ordinary, demoted, 8),
+      ]);
     await adminDb.insert(notificationPreviewRestrictions).values([
       { tenantId: KS_TENANT_ID, notificationId: ids.open, restricted: false },
       { tenantId: KS_TENANT_ID, notificationId: ids.restricted, restricted: true },
@@ -82,19 +102,39 @@ test('the inbox reader returns only its user’s rows with their stored preview 
     ]);
     assert.ok(rows.every(row => row.userId === owner && row.tenantId === KS_TENANT_ID));
 
-    // The same account read with a staff-side role sees the staff-only notice again.
-    const staffRows = await getNotificationsCore({
-      session: { user: { id: owner, role: 'staff', tenantId: KS_TENANT_ID } },
-      authority: mintTestTenantAuthority(KS_TENANT_ID, { userId: owner, role: 'staff' }),
-    });
-    assert.deepEqual(
-      staffRows.filter(row => Object.values(ids).includes(row.id)).map(row => row.id),
-      [ids.staffOnly, ids.restricted, ids.open, ids.unflagged]
-    );
+    // Each request of the same login loads the stored user and mints its authority from that row,
+    // as the session reader does; the stored role changes between the two requests.
+    const readAsLogin = async () => {
+      const [stored] = await adminDb
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, demoted));
+      assert.ok(stored);
+      const inboxRows = await getNotificationsCore({
+        session: { user: { id: demoted, role: stored.role, tenantId: KS_TENANT_ID } },
+        authority: mintTestTenantAuthority(KS_TENANT_ID, {
+          userId: demoted,
+          role: stored.role,
+          purpose: 'session',
+        }),
+      });
+      return inboxRows.map(row => row.id);
+    };
+    assert.deepEqual(await readAsLogin(), [
+      demotedIds.ordinary,
+      demotedIds.seasonal,
+      demotedIds.staffSla,
+      demotedIds.staffNotice,
+    ]);
+    await adminDb.update(user).set({ role: 'member' }).where(eq(user.id, demoted));
+    // Staff notices are gone; the seasonal sla_warning reminder and the ordinary row stay.
+    assert.deepEqual(await readAsLogin(), [demotedIds.ordinary, demotedIds.seasonal]);
   } finally {
     try {
-      await adminDb.delete(notifications).where(inArray(notifications.id, Object.values(ids)));
-      await adminDb.delete(user).where(inArray(user.id, [neighbour]));
+      await adminDb
+        .delete(notifications)
+        .where(inArray(notifications.id, [...Object.values(ids), ...Object.values(demotedIds)]));
+      await adminDb.delete(user).where(inArray(user.id, [neighbour, demoted]));
     } finally {
       try {
         await revoke?.();

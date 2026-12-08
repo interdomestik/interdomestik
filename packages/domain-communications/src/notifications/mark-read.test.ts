@@ -22,19 +22,40 @@ vi.mock('@interdomestik/database/schema', () => ({
     userId: 'notifications.userId',
     isRead: 'notifications.isRead',
     type: 'notifications.type',
+    actionUrl: 'notifications.actionUrl',
   },
 }));
 
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((column, value) => ({ operator: 'eq', column, value })),
   and: vi.fn((...args) => ({ operator: 'and', args: args.filter(arg => arg !== undefined) })),
-  notInArray: vi.fn((column, values) => ({ operator: 'notInArray', column, values })),
+  or: vi.fn((...args) => ({ operator: 'or', args })),
+  not: vi.fn(condition => ({ operator: 'not', condition })),
+  inArray: vi.fn((column, values) => ({ operator: 'inArray', column, values })),
+  isNotNull: vi.fn(column => ({ operator: 'isNotNull', column })),
+  like: vi.fn((column, value) => ({ operator: 'like', column, value })),
 }));
 
 const hideStaffOnly = {
-  operator: 'notInArray',
-  column: 'notifications.type',
-  values: [...STAFF_ONLY_NOTIFICATION_TYPES],
+  operator: 'not',
+  condition: {
+    operator: 'or',
+    args: [
+      {
+        operator: 'inArray',
+        column: 'notifications.type',
+        values: [...STAFF_ONLY_NOTIFICATION_TYPES],
+      },
+      {
+        operator: 'and',
+        args: [
+          { operator: 'eq', column: 'notifications.type', value: 'sla_warning' },
+          { operator: 'isNotNull', column: 'notifications.actionUrl' },
+          { operator: 'like', column: 'notifications.actionUrl', value: '/staff/%' },
+        ],
+      },
+    ],
+  },
 };
 
 describe('notifications/markAsReadCore', () => {

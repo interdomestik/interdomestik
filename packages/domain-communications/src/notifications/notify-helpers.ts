@@ -13,7 +13,7 @@ export function queryUserById(userId: string, authority: TenantAuthority) {
   return withTenantAuthority(authority, tx =>
     tx.query.user.findFirst({
       where: (users, { eq }) => withTenant(tenantId, users.tenantId, eq(users.id, userId)),
-      columns: { email: true, emailVerified: true, tenantId: true },
+      columns: { email: true, emailVerified: true, tenantId: true, role: true },
     })
   );
 }

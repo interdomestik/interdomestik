@@ -70,32 +70,46 @@ describe('notification reader staff-only audience', () => {
     'returns staff-only notices to a reader who holds %s now',
     async role => {
       const query = await readAs(staff, role);
-      expect(query.sql).not.toContain('not in');
+      expect(query.sql).not.toContain('not (');
       expect(query.params).toEqual(['tenant_ks', staff.id]);
     }
   );
+
+  const hiddenParams = [...STAFF_ONLY_NOTIFICATION_TYPES, 'sla_warning', '/staff/%'];
 
   it.each(['member', 'agent', 'user', 'promoter'])(
     'hides staff-only notices from the same account once its role is %s',
     async role => {
       const query = await readAs(staff, role);
-      expect(query.sql).toMatch(/"notifications"\."type" not in \(\$3, \$4, \$5, \$6\)/);
-      expect(query.params).toEqual(['tenant_ks', staff.id, ...STAFF_ONLY_NOTIFICATION_TYPES]);
+      expect(query.sql).toContain(
+        'not ("notifications"."type" in ($3, $4, $5) or ("notifications"."type" = $6 and ' +
+          '"notifications"."action_url" is not null and "notifications"."action_url" like $7))'
+      );
+      expect(query.params).toEqual(['tenant_ks', staff.id, ...hiddenParams]);
     }
   );
-
-  it('hides staff-only notices when the authority carries no principal role', async () => {
-    const authority = mintTestTenantAuthority(staff.tenantId, { userId: staff.id, role: null });
-    await getNotificationsCore({ session: { user: staff }, authority });
-    const query = dialect.sqlToQuery(where.mock.calls[0][0]);
-    expect(query.params).toEqual(['tenant_ks', staff.id, ...STAFF_ONLY_NOTIFICATION_TYPES]);
-  });
 
   it('reads the role from the authority, not the session or the stored row', async () => {
     const authority = mintTestTenantAuthority(staff.tenantId, { userId: staff.id, role: 'member' });
     await getNotificationsCore({ session: { user: staff }, authority });
     const query = dialect.sqlToQuery(where.mock.calls[0][0]);
-    expect(query.params).toEqual(['tenant_ks', staff.id, ...STAFF_ONLY_NOTIFICATION_TYPES]);
+    expect(query.params).toEqual(['tenant_ks', staff.id, ...hiddenParams]);
+  });
+
+  it('refuses an authority whose principal is another user of the same tenant', async () => {
+    const authority = mintTestTenantAuthority(staff.tenantId, { userId: 'staff-2', role: 'staff' });
+    await expect(getNotificationsCore({ session: { user: member }, authority })).rejects.toThrow(
+      'Not authenticated'
+    );
+    expect(withTenantAuthority).not.toHaveBeenCalled();
+  });
+
+  it('refuses an authority without a principal', async () => {
+    const authority = mintTestTenantAuthority(staff.tenantId);
+    await expect(getNotificationsCore({ session: { user: staff }, authority })).rejects.toThrow(
+      'Not authenticated'
+    );
+    expect(withTenantAuthority).not.toHaveBeenCalled();
   });
 
   it('keeps member notices and tenant scoping for a member reader', async () => {

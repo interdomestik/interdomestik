@@ -5,6 +5,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
+import { isStaffOrHigher } from '@interdomestik/shared-auth';
 import { and, eq, like } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import {
@@ -19,7 +20,7 @@ import {
   sendLifecycleEmail,
   sendVerifiedEmail,
 } from './notify-helpers';
-import type { StaffOnlyNotificationType } from './audience';
+import { STAFF_NOTICE_URL_PREFIX, type StaffOnlyNotificationType } from './audience';
 import type {
   NotificationChannelOptions,
   NotificationDeps,
@@ -41,6 +42,8 @@ export async function sendNotification(
     notificationId?: string;
     title?: string;
     authority: TenantAuthority;
+    /** Refuse unless the recipient's stored role is staff-side (staff-only notice types). */
+    staffRecipientOnly?: boolean;
   }
 ) {
   try {
@@ -57,6 +60,9 @@ export async function sendNotification(
     }
     if (resolvedTenantId !== requestedTenantId) {
       return { success: false, error: 'Tenant mismatch for notification' };
+    }
+    if (options.staffRecipientOnly && !isStaffOrHigher(userRecord.role)) {
+      return { success: false, error: 'Recipient is not staff' };
     }
 
     const title = options.title ?? event.replaceAll('_', ' ').toUpperCase();
@@ -120,17 +126,18 @@ export async function clearSupportHandoffPublicResponseNotifications(
 }
 
 /**
- * Notify agent about new claim assignment
+ * Notify a staff member about a new claim assignment. The notice links into the staff workspace,
+ * so a recipient without a staff-side role is refused (the inbox would never show it).
  */
 export async function notifyClaimAssigned(
-  agentId: string,
-  _agentEmail: string,
+  staffUserId: string,
+  _staffEmail: string,
   claim: { id: string; title: string },
   agentName: string,
   options: NotificationChannelOptions
 ) {
   const result = await sendNotification(
-    agentId,
+    staffUserId,
     'claim_assigned' satisfies StaffOnlyNotificationType,
     {
       claimId: claim.id,
@@ -139,13 +146,14 @@ export async function notifyClaimAssigned(
     },
     {
       title: 'New Claim Assigned',
-      actionUrl: `/staff/claims/${claim.id}`,
+      actionUrl: `${STAFF_NOTICE_URL_PREFIX}claims/${claim.id}`,
       authority: options.authority,
+      staffRecipientOnly: true,
     }
   );
 
   if (result.success) {
-    sendVerifiedEmail(agentId, options.authority, 'claim assigned', verifiedEmail =>
+    sendVerifiedEmail(staffUserId, options.authority, 'claim assigned', verifiedEmail =>
       sendClaimAssignedEmail(verifiedEmail, claim, agentName)
     );
   }
@@ -357,7 +365,7 @@ export async function notifySlaWarning(
 ) {
   return sendNotification(
     staffUserId,
-    'sla_warning' satisfies StaffOnlyNotificationType,
+    'sla_warning',
     {
       claimId: claim.id,
       claimTitle: claim.title,
@@ -365,7 +373,8 @@ export async function notifySlaWarning(
     },
     {
       title: 'SLA warning',
-      actionUrl: `/staff/claims/${claim.id}`,
+      // The staff prefix is what makes this sla_warning staff-only (see audience.ts).
+      actionUrl: `${STAFF_NOTICE_URL_PREFIX}claims/${claim.id}`,
       authority: options.authority,
     }
   );
