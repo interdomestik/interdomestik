@@ -7,14 +7,14 @@ export function mockInformationRequestQuery(
   chainMethods: string[],
   captureWhere: Mock
 ): Record<string, unknown> {
-  const query: Record<string, unknown> = {
-    then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
+  const methods: Record<string, unknown> = {
+    where(predicate: unknown) {
+      captureWhere(predicate);
+      return query;
+    },
   };
+  const query = Object.assign(Promise.resolve(rows), methods);
   for (const method of chainMethods) query[method] = () => query;
-  query.where = (predicate: unknown) => {
-    captureWhere(predicate);
-    return query;
-  };
   return query;
 }
 
