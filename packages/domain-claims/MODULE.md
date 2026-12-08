@@ -59,7 +59,7 @@ to both the claim lock and the web upload validators.
 
 `./claims/send-message` composes the message write, response requests and notifications in one tenant transaction. Message and recovery decision commands take the actor from the tenant authority principal and require the session to match. The recovery decision action uses `resolveRecoveryDecisionActor` to apply the same check before reserving an idempotency key. An admin can post an internal message only in their home tenant. Staff routing and the send-time staff eligibility check use the same staff claim read scope. `./claims/notification-delivery-runner` drives the queue through the communications worker operations.
 
-Reads and writes run inside `withTenantAuthority`; the staff read scope adds branch and ownership predicates on top (`src/staff-claims/scope.ts:24-36`). Document access on this journey is tenant-bound and role-bound. A current agent principal is refused claim content and evidence uploads, including formerly owned claims and claims with an active client link. Eligible staff, administrators, owners and office grant holders still pass their existing claim checks. The historical R1 review is recorded at `A/modules/case-handoff.md:204-206`.
+Reads and writes run inside `withTenantAuthority`; the staff read scope adds branch and ownership predicates on top (`src/staff-claims/scope.ts:24-36`). Document access on this journey is tenant-bound and role-bound. The evidence-upload commands refuse a current agent principal, including for formerly owned claims and claims with an active client link. Document reads use their existing role and claim checks. The historical R1 review is recorded at `A/modules/case-handoff.md:204-206`.
 
 ## Live and not live
 

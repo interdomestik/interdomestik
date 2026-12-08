@@ -30,7 +30,7 @@ Builds and asserts every storage path, holds the two private buckets behind a se
 
 ## Tenant boundary
 
-Signed downloads and streamed downloads share the tenant-bound document access decision. A current agent principal is refused legacy and polymorphic claim content, including own uploads and claim grants. Claim documents are also ineligible for new agent share packs, so including one rejects the whole request. Existing bearer credentials follow their recorded expiry and revocation rules.
+Signed downloads and streamed downloads share the tenant-bound document access decision. Download checks the actor’s role and claim relationship, including the existing scoped agent relationship and durable case grants. Staff cannot read a member draft. Existing bearer credentials follow their recorded expiry and revocation rules.
 
 The verified session principal governs claim evidence. The signed upload API, direct evidence route, member sign and confirm actions and voice-note action refuse agents before claim lookup or storage work. The initial-evidence verifier refuses an agent's previously issued intent during claim submission or draft update. Member and legacy user uploads keep the ownership and tenant checks; staff and administrators use the separate office predicate in `features/claims/upload/server/access.ts`. Own member, user and policy documents continue to use their existing authorization rules. Historical R1 observations are recorded in `A/modules/tenancy.md:158-163` and `A/modules/case-handoff.md:206`.
 
