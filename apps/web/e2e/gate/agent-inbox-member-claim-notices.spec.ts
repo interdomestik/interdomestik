@@ -36,14 +36,17 @@ test.describe('Agent inbox after a member to agent role change', () => {
       await gotoApp(page, routes.agentMembers(info), info, { marker: 'agent-members-ready' });
       await page.getByTestId('notification-center-trigger').click();
 
-      const control = page
-        .getByTestId('notification-item-new_message')
-        .filter({ hasText: fixture.controlTitle });
-      await expect(control).toBeVisible();
+      // The bell renders generic copy, not the stored title. The synthetic account owns exactly
+      // three notices (two member-claim, one `/dashboard` control), so exactly one item is the
+      // control: both claim rows, including the `new_message` one, are absent.
+      const items = page.locator('[data-testid^="notification-item-"]');
+      await expect(page.getByTestId('notification-item-new_message')).toHaveCount(1);
+      await expect(items).toHaveCount(1);
       await expect(page.getByText(fixture.claimTitle)).toHaveCount(0);
       await expect(page.getByText(fixture.typedClaimTitle)).toHaveCount(0);
       await expect(page.getByTestId('notification-item-claim_status_changed')).toHaveCount(0);
-      await expect(page.locator('a[href*="/member/claims/"]')).toHaveCount(0);
+      await expect(page.locator('a[href*="/member/claims"]')).toHaveCount(0);
+      await expect(page.locator('a[href*="/dashboard/claims/"]')).toHaveCount(0);
 
       await page.getByTestId('notification-mark-all').click();
       const stored = () =>
