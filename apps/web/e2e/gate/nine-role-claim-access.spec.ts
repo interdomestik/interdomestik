@@ -22,7 +22,6 @@ const ALLOWED_MARKERS = {
   member: 'member-claim-detail-page',
   staff: 'staff-claim-detail-ready',
   admin: 'admin-page-ready',
-  agent: 'agent-claims-pro-page',
 } as const;
 
 const RENDER_ERROR = 'Something went wrong!';
@@ -48,16 +47,17 @@ async function expectRow(page: Page, info: TestInfo, row: AccessRow) {
   const title = CASE_TITLES[caseId];
   const body = page.locator('body');
   if (surface === 'agent') {
-    await gotoApp(page, claimPath(row, info), info, { marker: ALLOWED_MARKERS.agent });
-    const selected = page.getByTestId('workspace-selected-claim-id');
-    if (allowed) {
-      await expect(selected, label).toHaveAttribute('data-claim-id', caseId);
-    } else {
-      await expect(page.getByTestId('workspace-claim-not-accessible').first(), label).toBeVisible();
-      await expect(selected, label).toHaveCount(0);
-      await expect(page.getByTestId('ops-drawer-content'), label).toHaveCount(0);
-      await expect(body, label).not.toContainText(title);
-    }
+    // The agent portal has no claim views (owner decision 2026-12-08): every former case link
+    // lands on the workspace hub without the case query or any case content.
+    expect(allowed, `${label} agents are never admitted`).toBe(false);
+    await gotoApp(page, claimPath(row, info), info, { marker: 'agent-pro-shell' });
+    await expect(page, label).toHaveURL(
+      url => url.pathname === routes.agentWorkspace(info) && url.search === ''
+    );
+    await expect(page.getByTestId('workspace-selected-claim-id'), label).toHaveCount(0);
+    await expect(page.getByTestId('agent-claims-pro-page'), label).toHaveCount(0);
+    await expect(body, label).not.toContainText(title);
+    await expect(body, label).not.toContainText(caseId);
     return;
   }
   const marker = allowed ? ALLOWED_MARKERS[surface] : 'not-found-page';

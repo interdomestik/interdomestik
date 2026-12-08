@@ -46,7 +46,7 @@ describe('ClaimActionPanel', () => {
     render(
       <ClaimActionPanel
         acceptedRecoveryPrerequisites={readyAcceptedRecoveryPrerequisites}
-        assigneeId="staff-other"
+        assigneeId="staff-me"
         assignmentOptions={assignmentOptions}
         claimId="claim-1"
         commercialAgreement={savedAgreement}
@@ -79,7 +79,7 @@ describe('ClaimActionPanel', () => {
     render(
       <ClaimActionPanel
         acceptedRecoveryPrerequisites={pendingAcceptedRecoveryPrerequisites}
-        assigneeId={null}
+        assigneeId="staff-me"
         assignmentOptions={assignmentOptions}
         claimId="claim-1"
         commercialAgreement={null}

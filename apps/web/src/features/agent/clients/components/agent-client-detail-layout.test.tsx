@@ -24,8 +24,6 @@ vi.mock('@/app/[locale]/(agent)/agent/clients/[id]/_core', () => ({
     },
     membership: { status: 'active', badgeClass: '' },
     preferences: null,
-    claimCounts: {},
-    recentClaims: [],
     activities: [],
   }),
 }));
@@ -52,12 +50,6 @@ vi.mock('@/app/[locale]/(agent)/agent/clients/[id]/components/agent-card', () =>
 vi.mock('@/app/[locale]/(agent)/agent/clients/[id]/components/preferences-card', () => ({
   PreferencesCard: () => null,
 }));
-vi.mock('@/app/[locale]/(agent)/agent/clients/[id]/components/claims-overview-card', () => ({
-  ClaimsOverviewCard: () => null,
-}));
-vi.mock('@/app/[locale]/(agent)/agent/clients/[id]/components/recent-claims-card', () => ({
-  RecentClaimsCard: () => null,
-}));
 
 describe('Macedonian client detail reflow', () => {
   it('stacks the activity action on phones and wraps the member email', async () => {
@@ -81,5 +73,12 @@ describe('Macedonian client detail reflow', () => {
     );
     for (const grid of root.querySelectorAll(':scope > .grid'))
       expect(grid).toHaveClass('min-w-0', 'grid-cols-1');
+  });
+
+  it('renders no claim section for an attributed client', async () => {
+    render(await AgentClientDetailV2Page({ id: 'member', locale: 'mk' }));
+    const root = screen.getByTestId('agent-member-detail-ready');
+    expect(root.textContent).not.toMatch(/claims_overview|recent_claims|claims\./);
+    expect(root.querySelector('a[href*="claims"]')).toBeNull();
   });
 });

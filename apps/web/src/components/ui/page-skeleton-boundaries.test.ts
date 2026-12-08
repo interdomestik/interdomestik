@@ -14,10 +14,11 @@ vi.mock('@/i18n/routing', async () => {
   return { routing: { defaultLocale: DEFAULT_LOCALE } };
 });
 
-const boundarySources = import.meta.glob<string>(
-  ['/src/app/**/loading.tsx', '/src/app/**/agent/workspace/claims/page.tsx'],
-  { eager: true, import: 'default', query: '?raw' }
-);
+const boundarySources = import.meta.glob<string>('/src/app/**/loading.tsx', {
+  eager: true,
+  import: 'default',
+  query: '?raw',
+});
 const skeletonSources = import.meta.glob<string>('./*page-skeleton.tsx', {
   eager: true,
   import: 'default',
@@ -58,7 +59,7 @@ describe('loading boundary locale isolation', () => {
     'provides every localized boundary title and loading label in %s',
     async locale => {
       const allMessages = await loadAllMessages(locale, { strict: true });
-      expect(localizedBoundaries).toHaveLength(20);
+      expect(localizedBoundaries).toHaveLength(18);
       for (const [path, source] of localizedBoundaries) {
         const namespaces = getShellNamespaces(path);
         const titleKey = /titleKey="([^"]+)"/.exec(source)?.[1];

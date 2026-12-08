@@ -27,8 +27,12 @@ describe('StaffClaimDetailsPage', () => {
     expect(screen.getByText('Rasti')).toBeInTheDocument();
     expect(context.getByText('Statusi')).toBeInTheDocument();
     expect(procedure.getByText('Statusi')).toBeInTheDocument();
-    expect(screen.getByText('Përditësuar')).toBeInTheDocument();
-    expect(screen.getByText('Dorëzuar')).toBeInTheDocument();
+    for (const region of ['staff-claim-dossier-summary', 'staff-claim-detail-claim']) {
+      const fields = within(screen.getByTestId(region));
+      for (const label of ['Statusi', 'Përditësuar', 'Dorëzuar']) {
+        expect(fields.getByText(label)).toBeInTheDocument();
+      }
+    }
     expect(screen.getByText('Anëtari')).toBeInTheDocument();
     expect(screen.getByText('Nr. anëtarësie')).toBeInTheDocument();
     expect(screen.getByText('Kuota e rastit')).toBeInTheDocument();

@@ -213,45 +213,6 @@
       "startRapidPosSale": "Start Rapid POS Sale",
       "viewAllClients": "View All Clients"
     },
-    "claimsPage": {
-      "title": "Track Client Claims",
-      "empty": "No clients with claims found."
-    },
-    "claimsPro": {
-      "title": "Claims Worklist (Pro)",
-      "subtitle": "Monitor and track member claims.",
-      "backToWorkspace": "Back to Workspace",
-      "switchToLite": "Switch to Lite",
-      "claimNotAccessible": "This claim is not accessible.",
-      "searchPlaceholder": "Search by Claim # or Member...",
-      "empty": "No claims found matching filters.",
-      "readOnlyDetails": "Details (Read Only)",
-      "statusLabel": "Status:",
-      "branchLabel": "Branch:",
-      "na": "N/A",
-      "timelineComingSoon": "Timeline and Documents are coming soon in next update.",
-      "closeMessaging": "Close Messaging",
-      "closeLabel": "Close",
-      "dialogDescription": "Details for the selected claim",
-      "drawerTitle": "Claim {claimNumber}",
-      "unknownMember": "Unknown",
-      "updatedPrefix": "Upd:",
-      "actions": {
-        "uploadEvidence": "Upload Evidence",
-        "sendMessage": "Send Message"
-      },
-      "tabs": {
-        "all": "All Claims",
-        "open": "Open / Active",
-        "closed": "Closed / Resolved"
-      },
-      "columns": {
-        "claim": "Claim",
-        "status": "Status",
-        "member": "Member",
-        "meta": "Created / Last Update"
-      }
-    },
     "leads_page": {
       "backToLeads": "Back to Leads",
       "detailTitleFallback": "Lead Details",
@@ -313,12 +274,6 @@
           "headline": "Manage All",
           "description": "Advanced filtering, bulk actions, and exports.",
           "action_text": "Open Leads"
-        },
-        "claims": {
-          "title": "Claims Queue",
-          "headline": "Processing",
-          "description": "Detailed claim review and adjudication tools.",
-          "action_text": "Open Queue"
         },
         "reports": {
           "title": "Reports",

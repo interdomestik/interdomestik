@@ -3,6 +3,8 @@ import { Link } from '@/i18n/routing';
 import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik/domain-claims';
 
+import styles from './staff-queue-workspace.module.css';
+
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 type Props = Readonly<{
@@ -48,10 +50,15 @@ export function StaffClaimsRow({
       : 'staff_queue.attention.overdue_follow_up';
 
   return (
-    <li
-      className="min-w-0 space-y-4 p-4 [overflow-wrap:anywhere] hover:bg-[hsl(var(--surface-strong))] focus-within:bg-[hsl(var(--surface-strong))] sm:p-5"
-      data-testid="staff-claims-row"
-    >
+    <li className={styles.row} data-testid="staff-claims-row">
+      {attention && (
+        <dl className={styles.turn} data-actor={attention.nextActor}>
+          <dt>{tClaims('staff_queue.table.next_step')}</dt>
+          <dd data-testid="staff-claim-next-actor">
+            {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+          </dd>
+        </dl>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Heading className="min-w-0">
           <Link
@@ -75,15 +82,7 @@ export function StaffClaimsRow({
         )}
       </div>
 
-      <dl className="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2 2xl:grid-cols-3 [&_dt]:text-xs [&_dt]:font-medium [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:leading-relaxed">
-        {attention && (
-          <div className="border-l-2 border-primary pl-3">
-            <dt>{tClaims('staff_queue.table.next_step')}</dt>
-            <dd className="font-semibold" data-testid="staff-claim-next-actor">
-              {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
-            </dd>
-          </div>
-        )}
+      <dl className={styles.facts}>
         <div>
           <dt>{tClaims('staff_queue.table.reference')}</dt>
           <dd>

@@ -14,6 +14,7 @@ import {
   SECTION_CONTEXT,
   SECTION_HEADING,
   SECTION_REQUESTS,
+  buildDossier,
   buildStaffClaimContextGroups,
   buildStaffClaimSections,
   canRequestInformation,
@@ -92,7 +93,6 @@ export default async function StaffClaimDetailsPage({
   const detail = await getStaffClaimDetail({ claimId: id, authority });
 
   if (!detail) return notFound();
-
   const restricted = deniesClaimMessageContent(session.user.role);
   const [statusHistory, assignmentOptions, initialMessagesResult] = await loadStaffClaimReads(
     session,
@@ -182,7 +182,7 @@ export default async function StaffClaimDetailsPage({
       <StaffClaimWorkspaceHeader
         backHref={`/${locale}/staff/claims`}
         backLabel={tClaims('details.workspace.back')}
-        caseReference={detail.claim.claimNumber || detail.claim.id}
+        dossier={buildDossier(detail.claim, locale, isStaff, currentAssigneeLabel, tClaims)}
         navLabel={tClaims('details.workspace.nav_label')}
         referenceLabel={tClaims('details.workspace.reference_label')}
         sections={sections}

@@ -28,15 +28,5 @@ export async function getAgentMembersPageData({
     query: search,
   });
 
-  const attentionCount = members.filter(
-    member => member.attentionState === 'needs_attention'
-  ).length;
-  const openClaimsTotal = members.reduce((sum, member) => sum + member.openClaimsCount, 0);
-
-  return {
-    attentionCount,
-    members,
-    openClaimsTotal,
-    search,
-  };
+  return { members, search };
 }

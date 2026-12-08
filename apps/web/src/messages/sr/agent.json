@@ -264,45 +264,6 @@
       "startRapidPosSale": "Pokreni brzu POS prodaju",
       "viewAllClients": "Pogledaj sve klijente"
     },
-    "claimsPage": {
-      "title": "Praćenje zahteva klijenata",
-      "empty": "Nema pronađenih klijenata sa zahtevima."
-    },
-    "claimsPro": {
-      "title": "Radna lista zahteva (Pro)",
-      "subtitle": "Pratite i nadgledajte zahteve članova.",
-      "backToWorkspace": "Nazad u radni prostor",
-      "switchToLite": "Prebaci na Lite",
-      "claimNotAccessible": "Ovaj zahtev nije dostupan.",
-      "searchPlaceholder": "Pretraži po broju zahteva ili članu...",
-      "empty": "Nema zahteva koji odgovaraju filterima.",
-      "readOnlyDetails": "Detalji (samo za čitanje)",
-      "statusLabel": "Status slučaja:",
-      "branchLabel": "Filijala:",
-      "na": "Nije primenljivo",
-      "timelineComingSoon": "Vremenska linija i dokumenta uskoro dolaze u sledećem ažuriranju.",
-      "closeMessaging": "Zatvori poruke",
-      "closeLabel": "Zatvori",
-      "dialogDescription": "Detalji izabranog zahteva",
-      "drawerTitle": "Zahtev {claimNumber}",
-      "unknownMember": "Nepoznat",
-      "updatedPrefix": "Až:",
-      "actions": {
-        "uploadEvidence": "Otpremi dokaze",
-        "sendMessage": "Pošalji poruku"
-      },
-      "tabs": {
-        "all": "Svi zahtevi",
-        "open": "Otvoreni / aktivni",
-        "closed": "Zatvoreni / rešeni"
-      },
-      "columns": {
-        "claim": "Zahtev",
-        "status": "Status slučaja",
-        "member": "Član",
-        "meta": "Kreirano / poslednje ažuriranje"
-      }
-    },
     "workspace": {
       "title": "Pro radni prostor agenta",
       "subtitle": "Napredni alati i kontrole za napredne korisnike.",
@@ -313,12 +274,6 @@
           "headline": "Upravljaj svima",
           "description": "Napredno filtriranje, grupne akcije i izvoz.",
           "action_text": "Otvori potencijalne klijente"
-        },
-        "claims": {
-          "title": "Red zahteva",
-          "headline": "Obrada",
-          "description": "Detaljni alati za pregled i odlučivanje o zahtevima.",
-          "action_text": "Otvori red"
         },
         "reports": {
           "title": "Izveštaji",

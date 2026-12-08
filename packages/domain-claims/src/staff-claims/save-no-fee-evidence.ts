@@ -14,7 +14,7 @@ import { nanoid } from 'nanoid';
 import { z } from 'zod';
 
 import { resolveClaimStatusActor } from '../claims/status-actor';
-import { buildScopedStaffClaimWhere } from './scope';
+import { buildStaffCaseChangeWhere } from './scope';
 import { NO_FEE_EVIDENCE_REASON_CODES, type NoFeeEvidenceReasonCode } from './types';
 
 export const saveNoFeeEvidenceInputSchema = z.strictObject({
@@ -48,16 +48,12 @@ function resolveStaffActor(authority: TenantAuthority): StaffActor | null {
 
 /** Tenant, branch and staff scope of the claim, narrowed to the claim's assigned staff member. */
 function assignedClaimWhere(actor: StaffActor, claimId: string) {
-  return and(
-    buildScopedStaffClaimWhere({
-      role: 'staff',
-      tenantId: actor.tenantId,
-      claimId,
-      userId: actor.id,
-      branchId: actor.branchId,
-    }),
-    eq(claims.staffId, actor.id)
-  );
+  return buildStaffCaseChangeWhere({
+    tenantId: actor.tenantId,
+    claimId,
+    userId: actor.id,
+    branchId: actor.branchId,
+  });
 }
 
 /**

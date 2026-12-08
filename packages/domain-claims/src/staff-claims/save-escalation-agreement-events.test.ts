@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveClaimEscalationAgreementCore } from './save-escalation-agreement';
 
 const mocks = vi.hoisted(() => {
-  const claimSelect = { from: vi.fn(), where: vi.fn(), limit: vi.fn() };
+  const claimSelect = { from: vi.fn(), where: vi.fn(), for: vi.fn(), limit: vi.fn() };
+  claimSelect.for.mockImplementation(() => claimSelect);
   const agreementSelect = { from: vi.fn(), where: vi.fn(), limit: vi.fn() };
   const txInsertValues = vi.fn();
   const txInsert = vi.fn(() => ({ values: txInsertValues }));
@@ -100,7 +101,12 @@ function agreementParams(overrides = {}) {
   };
 }
 
-const authority = mintTestTenantAuthority('tenant-1');
+// Bound to session(): the command takes the actor from the authority principal.
+const authority = mintTestTenantAuthority('tenant-1', {
+  userId: 'staff-1',
+  role: 'staff',
+  branchId: 'branch-1',
+});
 
 describe('saveClaimEscalationAgreementCore escalation agreement events', () => {
   beforeEach(() => vi.clearAllMocks());

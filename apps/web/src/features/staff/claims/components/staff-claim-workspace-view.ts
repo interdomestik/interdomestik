@@ -65,6 +65,56 @@ export function formatClaimDate(value: unknown, locale: string): string {
   return date ? formatPilotDate(date, locale, '-') : '-';
 }
 
+type StaffDossierClaim = Readonly<{
+  id: string;
+  claimNumber: string | null;
+  staffId: string | null;
+  submittedAt: string | null;
+  updatedAt: string | null;
+}>;
+
+export type StaffClaimDossier = Readonly<{
+  label: string;
+  reference: string;
+  statusTerm: string;
+  facts: readonly Readonly<{ label: string; value: string }>[];
+}>;
+
+export function buildDossier(
+  claim: StaffDossierClaim,
+  locale: string,
+  showAssignment: boolean,
+  assigneeLabel: string | null,
+  t: (key: string) => string
+): StaffClaimDossier {
+  const facts = [];
+  if (showAssignment) {
+    facts.push({
+      label: t('staff_queue.table.assignment'),
+      value:
+        assigneeLabel ??
+        t(
+          claim.staffId
+            ? 'staff_queue.assignment_state.assigned'
+            : 'staff_queue.assignment_state.unassigned'
+        ),
+    });
+  }
+  facts.push(
+    {
+      label: t('details.staff_claim.submitted'),
+      value: formatClaimDate(claim.submittedAt, locale),
+    },
+    { label: t('details.staff_claim.updated'), value: formatClaimDate(claim.updatedAt, locale) }
+  );
+  return {
+    label: t('details.workspace.dossier_label'),
+    reference: claim.claimNumber || claim.id,
+    statusTerm: t('details.staff_claim.status'),
+    facts,
+  };
+}
+
 export function findAssigneeLabel(
   options: readonly Readonly<{ id: string; label: string }>[],
   assigneeId: string | null | undefined

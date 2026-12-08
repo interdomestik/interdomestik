@@ -4,6 +4,7 @@ import {
   mockAgreementSaveSelects,
   authority,
 } from './save-escalation-agreement.test-support';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveClaimEscalationAgreementCore } from './save-escalation-agreement';
@@ -130,4 +131,37 @@ describe('saveClaimEscalationAgreementCore', () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled();
     expect(mocks.txInsert).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['another user', { userId: 'staff-2' }],
+    ['another branch', { branchId: 'branch-2' }],
+    ['another role', { role: 'branch_manager' }],
+    ['another tenant', { tenantId: 'tenant-2' }],
+  ])(
+    'refuses a session that does not match the authority principal (%s) before any read',
+    async (_label, mismatch) => {
+      const { tenantId = 'tenant-1', ...principal } = mismatch as { tenantId?: string };
+      const mismatched = mintTestTenantAuthority(tenantId, {
+        userId: 'staff-1',
+        role: 'staff',
+        branchId: 'branch-1',
+        ...principal,
+      });
+      const result = await saveClaimEscalationAgreementCore({
+        claimId: 'claim-1',
+        decisionNextStatus: 'negotiation',
+        decisionReason: 'Member accepted the negotiation path.',
+        feePercentage: 15,
+        legalActionCapPercentage: 25,
+        minimumFee: 25,
+        paymentAuthorizationState: 'authorized',
+        termsVersion: '2026-03-v1',
+        authority: mismatched,
+        session: createSession({ userId: 'staff-1', branchId: 'branch-1' }),
+      });
+
+      expect(result).toEqual({ success: false, error: 'Unauthorized' });
+      expect(mocks.db.transaction).not.toHaveBeenCalled();
+    }
+  );
 });

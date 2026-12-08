@@ -6,6 +6,7 @@ import {
   pendingRecoveryDecision,
   pendingAcceptedRecoveryPrerequisites,
   renderPanel,
+  savedAgreement,
 } from './claim-action-panel.test-support';
 import { ClaimActionPanel } from './claim-action-panel';
 
@@ -58,6 +59,43 @@ describe('ClaimActionPanel assigned controls', () => {
     expect(
       within(noFeeSection).queryByRole('button', { name: 'Save No-Fee Evidence' })
     ).not.toBeInTheDocument();
+  });
+
+  it('disables case-changing controls for staff who are not the assignee, keeping assignment', () => {
+    renderPanel({ assigneeId: 'staff-other', commercialAgreement: savedAgreement });
+
+    expect(screen.getByTestId('staff-assignee-only-notice')).toHaveTextContent(
+      'Only the staff member assigned to this case can change it.'
+    );
+    expect(screen.getByTestId('staff-assignee-case-actions')).toBeDisabled();
+    expect(screen.getByTestId('staff-status-update-actions')).toBeDisabled();
+    for (const name of [
+      'Accept Recovery Matter',
+      'Save Escalation Agreement',
+      'Save Success-Fee Collection',
+      'Update Claim',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    expect(screen.getByTestId('staff-success-fee-collection-summary')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-assignment-select')).toBeEnabled();
+  });
+
+  it('lets staff take over an unassigned case only through a status change', () => {
+    renderPanel({ assigneeId: null });
+
+    expect(screen.getByTestId('staff-assignee-only-notice')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-assignee-case-actions')).toBeDisabled();
+    expect(screen.getByTestId('staff-status-update-actions')).toBeEnabled();
+  });
+
+  it('enables case-changing controls for the assignee', () => {
+    renderPanel({ assigneeId: 'staff-me' });
+
+    expect(screen.queryByTestId('staff-assignee-only-notice')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-assignee-case-actions')).toBeEnabled();
+    expect(screen.getByTestId('staff-status-update-actions')).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Accept Recovery Matter' })).toBeEnabled();
   });
 
   it('keeps manual assignment save disabled when selection matches the current assignee', () => {

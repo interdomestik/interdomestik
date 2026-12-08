@@ -17,6 +17,7 @@ import { StaffClaimsPagination } from './staff-claims-pagination';
 import { StaffClaimsQueue } from './staff-claims-queue';
 import { buildResultsSummary } from './staff-claims-results-summary';
 import { StaffClaimsRow } from './staff-claims-row';
+import styles from './staff-queue-workspace.module.css';
 import {
   STAFF_CLAIMS_PAGE_SIZE,
   buildStaffClaimsHref,
@@ -168,8 +169,8 @@ export default async function StaffClaimsPage({
   });
 
   return (
-    <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]" data-testid="staff-page-ready">
-      <header className="space-y-3 border-b border-[hsl(var(--border-strong))] pb-5 forced-colors:border-[CanvasText]">
+    <div className={styles.workspace} data-testid="staff-page-ready">
+      <header className={styles.heading}>
         <h1
           className="text-3xl font-semibold tracking-tight sm:text-4xl"
           data-testid="page-title"
@@ -180,34 +181,31 @@ export default async function StaffClaimsPage({
         <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
           {tClaims('staff_queue.subtitle')}
         </p>
-        <output
-          className="block text-sm leading-relaxed text-muted-foreground"
-          data-testid="staff-claims-results-count"
-        >
+      </header>
+
+      <StaffClaimsControls
+        assignmentFilterLabel={tClaims('staff_queue.assignment_filter_label')}
+        assignmentOptions={assignmentFilterOptions}
+        clearSearchHref={clearSearchHref}
+        clearSearchLabel={tClaims('staff_queue.clear_search')}
+        currentSearch={currentSearch}
+        diasporaFilterLabel={tClaims('staff_queue.diaspora_filter_label')}
+        diasporaOptions={diasporaFilterOptions}
+        filtersLabel={tClaims('staff_queue.filters_label')}
+        formAction={`/${locale}/staff/claims`}
+        hiddenFields={hiddenFields}
+        pendingFilterLabel={tClaims('staff_queue.pending_filter')}
+        pendingSearchLabel={tClaims('staff_queue.pending_search')}
+        searchInputLabel={tClaims('staff_queue.search_label')}
+        searchLabel={tClaims('staff_queue.search')}
+        searchPlaceholder={tClaims('staff_queue.search_placeholder')}
+        statusFilterLabel={tClaims('staff_queue.status_filter_label')}
+        statusOptions={statusFilterOptions}
+      >
+        <output className={styles.results} data-testid="staff-claims-results-count">
           {resultsCount}
           {resultsFilters && <> {resultsFilters}</>}
         </output>
-      </header>
-
-      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
-        <StaffClaimsControls
-          assignmentFilterLabel={tClaims('staff_queue.assignment_filter_label')}
-          assignmentOptions={assignmentFilterOptions}
-          clearSearchHref={clearSearchHref}
-          clearSearchLabel={tClaims('staff_queue.clear_search')}
-          currentSearch={currentSearch}
-          diasporaFilterLabel={tClaims('staff_queue.diaspora_filter_label')}
-          diasporaOptions={diasporaFilterOptions}
-          formAction={`/${locale}/staff/claims`}
-          hiddenFields={hiddenFields}
-          pendingFilterLabel={tClaims('staff_queue.pending_filter')}
-          pendingSearchLabel={tClaims('staff_queue.pending_search')}
-          searchInputLabel={tClaims('staff_queue.search_label')}
-          searchLabel={tClaims('staff_queue.search')}
-          searchPlaceholder={tClaims('staff_queue.search_placeholder')}
-          statusFilterLabel={tClaims('staff_queue.status_filter_label')}
-          statusOptions={statusFilterOptions}
-        />
 
         <StaffClaimsQueue
           claims={displayedClaims}
@@ -231,28 +229,28 @@ export default async function StaffClaimsPage({
           )}
           tClaims={tClaims}
         />
-      </div>
 
-      <StaffClaimsPagination
-        label={tClaims('staff_queue.pagination.label')}
-        next={
-          currentPage < pageCount
-            ? {
-                href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage + 1 })}`,
-                label: tClaims('staff_queue.pagination.next'),
-              }
-            : undefined
-        }
-        previous={
-          currentPage > 1
-            ? {
-                href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage - 1 })}`,
-                label: tClaims('staff_queue.pagination.previous'),
-              }
-            : undefined
-        }
-        status={tClaims('staff_queue.pagination.status', { page: currentPage, pages: pageCount })}
-      />
+        <StaffClaimsPagination
+          label={tClaims('staff_queue.pagination.label')}
+          next={
+            currentPage < pageCount
+              ? {
+                  href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage + 1 })}`,
+                  label: tClaims('staff_queue.pagination.next'),
+                }
+              : undefined
+          }
+          previous={
+            currentPage > 1
+              ? {
+                  href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage - 1 })}`,
+                  label: tClaims('staff_queue.pagination.previous'),
+                }
+              : undefined
+          }
+          status={tClaims('staff_queue.pagination.status', { page: currentPage, pages: pageCount })}
+        />
+      </StaffClaimsControls>
     </div>
   );
 }

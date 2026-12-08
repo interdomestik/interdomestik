@@ -1,7 +1,6 @@
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Badge } from '@interdomestik/ui';
 import { Link } from '@/i18n/routing';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getAgentMembersPageData } from './_core';
@@ -29,7 +28,7 @@ export default async function AgentMembersPage({
   }
 
   const resolvedSearchParams = await searchParams;
-  const { attentionCount, members, openClaimsTotal, search } = await getAgentMembersPageData({
+  const { members, search } = await getAgentMembersPageData({
     searchParams: resolvedSearchParams,
     authority,
   });
@@ -51,28 +50,6 @@ export default async function AgentMembersPage({
             >
               {t('members.cockpit.my_members_cta')}
             </Link>
-            <Link
-              href="/agent/claims"
-              className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium"
-              data-testid="agent-claims-queue-cta"
-            >
-              {t('members.cockpit.claims_queue_cta')}
-            </Link>
-          </div>
-
-          <div className="grid gap-2 sm:grid-cols-2" data-testid="agent-attention-queue">
-            <div className="rounded-md border bg-background p-3">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {t('members.cockpit.needs_attention_label')}
-              </p>
-              <p className="mt-1 text-xl font-semibold">{attentionCount}</p>
-            </div>
-            <div className="rounded-md border bg-background p-3">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {t('members.cockpit.open_claims_label')}
-              </p>
-              <p className="mt-1 text-xl font-semibold">{openClaimsTotal}</p>
-            </div>
           </div>
 
           <Link
@@ -103,8 +80,6 @@ export default async function AgentMembersPage({
                 <tr className="text-left text-muted-foreground">
                   <th className="py-2">{t('members.table.headers.user')}</th>
                   <th className="py-2">{t('members.list.memberNumber')}</th>
-                  <th className="py-2">{t('members.cockpit.open_claims_label')}</th>
-                  <th className="py-2">{t('members.list.attention')}</th>
                   <th className="py-2">{t('members.list.view')}</th>
                 </tr>
               </thead>
@@ -121,19 +96,6 @@ export default async function AgentMembersPage({
                       </Link>
                     </td>
                     <td className="py-3">{member.memberNumber ?? '—'}</td>
-                    <td className="py-3">{member.openClaimsCount}</td>
-                    <td className="py-3">
-                      <Badge
-                        variant={
-                          member.attentionState === 'needs_attention' ? 'warning' : 'success'
-                        }
-                        data-testid="agent-member-attention-badge"
-                      >
-                        {member.attentionState === 'needs_attention'
-                          ? t('members.table.sections.attention')
-                          : t('members.list.upToDate')}
-                      </Badge>
-                    </td>
                     <td className="py-3" data-testid="agent-member-view-cell">
                       <Link
                         href={`/agent/members/${member.memberId}`}
