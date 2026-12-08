@@ -10,4 +10,9 @@ export {
   lockClaimNotificationRecipient,
 } from './claim-owner';
 export { enqueueStaffClaimNotification } from './staff';
+export { enqueueClaimAssignedNotification } from './claim-assigned';
+export {
+  enqueueInformationRequestAnsweredNotification,
+  enqueueInformationRequestCreatedNotification,
+} from './information-request';
 export { enqueueSupportHandoffResponseNotification } from './support-handoff';

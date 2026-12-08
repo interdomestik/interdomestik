@@ -13,7 +13,7 @@
         "success": "Informationsanfrage gespeichert.",
         "invalid_input": "Geben Sie die benötigten Informationen, eine Erklärung sowie ein gültiges Datum und eine gültige Uhrzeit ein.",
         "access_denied": "Nur die zugewiesene zuständige Person kann diese Anfrage erstellen.",
-        "invalid_state": "Informationen können nur angefordert werden, solange sich der Fall in der Verifizierung befindet.",
+        "invalid_state": "Informationen können nur angefordert werden, solange der Fall offen ist, nicht für einen Entwurf oder einen abgeschlossenen Fall.",
         "conflict": "Dieser Anfrageversuch wurde bereits mit anderen Angaben verwendet. Aktualisieren Sie und versuchen Sie es erneut.",
         "failed": "Die Anfrage konnte nicht bestätigt werden. Versuchen Sie es mit denselben Angaben erneut."
       },

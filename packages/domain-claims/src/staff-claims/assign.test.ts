@@ -9,6 +9,10 @@ import { changeClaimAssignment } from './assign';
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: vi.fn(),
 }));
+const notifyAssigned = vi.hoisted(() => vi.fn());
+vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
+  enqueueClaimAssignedNotification: notifyAssigned,
+}));
 
 const runTransaction = vi.mocked(withTenantAuthority);
 const pg = new PgDialect();
@@ -19,6 +23,7 @@ const currentClaim = {
   assignedAt: null,
   assignedById: null,
   claimNumber: 'C-1',
+  title: 'Car damage',
 };
 
 function authority(role: string) {
@@ -267,6 +272,67 @@ describe('changeClaimAssignment', () => {
       expect(tx.effects).toEqual(['no key update', 'share', 'write', 'audit']);
       expect(tx.commits()).toBe(0);
       expect(log).toHaveBeenCalledWith('Claim assignment transaction failed', expect.any(Error));
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('notifies a new assignee other than the actor inside the assignment transaction', async () => {
+    const tx = useTransaction({ claim: { ...currentClaim, staffId: 'previous' } });
+    const result = await changeClaimAssignment(authority('admin'), {
+      claimId: 'claim',
+      staffId: 'assignee',
+    });
+    expect(result).toMatchObject({ ok: true, changed: true });
+    const assignedAt = result.ok ? result.assignment.assignedAt : null;
+    expect(notifyAssigned).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      tenantId: 'tenant-1',
+      claimId: 'claim',
+      claimTitle: 'Car damage',
+      staffId: 'assignee',
+      assignedAt,
+    });
+    expect(tx.commits()).toBe(1);
+  });
+
+  it('notifies a staff colleague assigned by staff', async () => {
+    useTransaction();
+    await changeClaimAssignment(authority('staff'), { claimId: 'claim', staffId: 'assignee' });
+    expect(notifyAssigned).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ staffId: 'assignee', tenantId: 'tenant-1' })
+    );
+  });
+
+  it.each([
+    { label: 'a self-assignment', role: 'staff', input: {}, claim: currentClaim },
+    {
+      label: 'an unchanged admin refresh',
+      role: 'admin',
+      input: { staffId: 'assignee' },
+      claim: { ...currentClaim, staffId: 'assignee' },
+    },
+    {
+      label: 'an unassignment',
+      role: 'admin',
+      input: { staffId: null },
+      claim: { ...currentClaim, staffId: 'assignee' },
+    },
+  ])('sends no assignment notice for $label', async ({ role, input, claim }) => {
+    useTransaction({ claim, target: 'actor' });
+    await changeClaimAssignment(authority(role), { claimId: 'claim', ...input });
+    expect(notifyAssigned).not.toHaveBeenCalled();
+  });
+
+  it('rolls back the assignment when its notice cannot be written', async () => {
+    const tx = useTransaction();
+    notifyAssigned.mockRejectedValueOnce(new Error('notification insert failed'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(
+        changeClaimAssignment(authority('admin'), { claimId: 'claim', staffId: 'assignee' })
+      ).resolves.toEqual({ ok: false, code: 'transaction_failed' });
+      expect(tx.commits()).toBe(0);
     } finally {
       log.mockRestore();
     }

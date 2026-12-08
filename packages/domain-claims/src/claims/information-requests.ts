@@ -14,8 +14,27 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import type { ClaimStatus } from '@interdomestik/database/constants';
+import { enqueueInformationRequestCreatedNotification } from '@interdomestik/domain-communications/notification-deliveries';
 import { z } from 'zod';
+import { LIFECYCLE_ACTIVE_STATUSES } from './lifecycle-read-sql';
+import { CLAIM_STATUS_LIFECYCLE_STATE_MAP } from './lifecycle-state';
 import type { ClaimsSession } from './types';
+
+/**
+ * Staff collect information while a case is open: every active status, never a member's draft or a
+ * closed (resolved, rejected) case. Reopening a closed case is a status transition, not a request.
+ */
+export const INFORMATION_REQUEST_STATUSES: readonly ClaimStatus[] = LIFECYCLE_ACTIVE_STATUSES;
+
+export function allowsInformationRequest(caseState: string, recoveryState: string): boolean {
+  return INFORMATION_REQUEST_STATUSES.some(status => {
+    const states = CLAIM_STATUS_LIFECYCLE_STATE_MAP[status];
+    return (
+      states.caseLifecycleState === caseState && states.recoveryLifecycleState === recoveryState
+    );
+  });
+}
 
 const publicText = z
   .string()
@@ -55,6 +74,8 @@ export async function createInformationRequest(
     const [claim] = await tx
       .select({
         staffId: claims.staffId,
+        userId: claims.userId,
+        title: claims.title,
         caseState: claims.caseLifecycleState,
         recoveryState: claims.recoveryLifecycleState,
       })
@@ -79,8 +100,8 @@ export async function createInformationRequest(
       matches(row) ? { success: true, requestId: row.id } : { success: false, error: 'conflict' };
     const [existing] = await tx.select().from(claimInformationRequests).where(correlationScope);
     if (existing) return replay(existing);
-    // The accepted S3 handoff is verification; its established SLA presentation is incomplete.
-    if (claim.caseState !== 'verification' || claim.recoveryState !== 'not_started') {
+    // The SLA posture stays 'incomplete' (database check); only the admitted statuses widen.
+    if (!allowsInformationRequest(claim.caseState, claim.recoveryState)) {
       return { success: false, error: 'invalid_state' };
     }
     const [created] = await tx
@@ -98,7 +119,17 @@ export async function createInformationRequest(
         target: [claimInformationRequests.tenantId, claimInformationRequests.correlationId],
       })
       .returning({ id: claimInformationRequests.id });
-    if (created) return { success: true, requestId: created.id };
+    if (created) {
+      // Same transaction: the member's notice commits with the request or not at all.
+      await enqueueInformationRequestCreatedNotification(tx, {
+        tenantId,
+        claimId: data.claimId,
+        requestId: created.id,
+        claimTitle: claim.title,
+        memberId: claim.userId,
+      });
+      return { success: true, requestId: created.id };
+    }
     const [concurrent] = await tx.select().from(claimInformationRequests).where(correlationScope);
     return concurrent ? replay(concurrent) : { success: false, error: 'conflict' };
   });

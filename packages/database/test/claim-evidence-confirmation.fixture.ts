@@ -24,6 +24,7 @@ import {
   quoteIdentifier,
   TEST_DB_ROLE,
 } from './rls-test-connection';
+import { grantInformationRequestNotificationPrivileges } from './information-request-notification-grants';
 import { grantRlsTestRole } from './rls-test-grants';
 import {
   KS_TENANT_ID,
@@ -60,6 +61,7 @@ export async function openEvidenceConfirmationFixture(t: TestContext) {
   const otherUserId = fixture.newId('evidence_staff');
   const branchId = fixture.newId('evidence_branch');
   const otherBranchId = fixture.newId('evidence_other_branch');
+  let revokeNotificationGrants: (() => Promise<void>) | undefined;
 
   const cleanup = async () => {
     await adminDb
@@ -95,6 +97,7 @@ export async function openEvidenceConfirmationFixture(t: TestContext) {
     try {
       await cleanup();
     } finally {
+      await revokeNotificationGrants?.();
       await Promise.all([
         session.close(),
         peerClient.end({ timeout: 2 }),
@@ -107,6 +110,10 @@ export async function openEvidenceConfirmationFixture(t: TestContext) {
   await adminDb.execute(sql.raw(`grant insert on ${evidenceTables.join(', ')} to ${testRole}`));
   await adminDb.execute(sql.raw(grantInboundDocumentPathCheck));
   await adminDb.execute(sql.raw(`grant update on claim_information_requests to ${testRole}`));
+  // A request-linked answer notifies the claim's assignee in the same transaction.
+  revokeNotificationGrants = await grantInformationRequestNotificationPrivileges(text =>
+    adminDb.execute(sql.raw(text))
+  );
   const [login] = await dbRls.execute<{ role: string; login: string }>(
     sql`select current_user as role, session_user as login`
   );

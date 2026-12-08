@@ -1,3 +1,4 @@
+import { enqueueClaimAssignedNotification } from '@interdomestik/domain-communications/notification-deliveries';
 import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import { and, auditLog, claims, eq, user, type TenantTransaction } from '@interdomestik/database';
 import { claimStatusFromLifecycleFields } from '@interdomestik/database/claim-lifecycle';
@@ -186,6 +187,16 @@ async function assignInTransaction(
   if (!assignment) throw new AssignmentConflict();
 
   await recordAssignmentAudit(tx, actor, claim, staffId, now, requestHeaders);
+  // A new assignee other than the actor learns of the case in the same transaction.
+  if (staffId !== null && staffId !== claim.staffId && staffId !== actor.id) {
+    await enqueueClaimAssignedNotification(tx, {
+      tenantId,
+      claimId: claim.id,
+      claimTitle: claim.title,
+      staffId,
+      assignedAt: now,
+    });
+  }
   return { ok: true, changed: true, assignment };
 }
 

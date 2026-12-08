@@ -13,6 +13,7 @@ import {
   selectMemberTurn,
 } from './claim-information-request-member-turn.proof';
 import { assertRequestTenantIsolation } from './claim-information-request-rls.proof';
+import { grantInformationRequestNotificationPrivileges } from './information-request-notification-grants';
 import {
   applyRlsTestConnectionEnv,
   grantInboundDocumentPathCheck,
@@ -39,6 +40,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
   const [claimId, otherClaim, foreignClaim, nextOwnClaim] = claimIds;
   let restore: ReturnType<typeof applyRlsTestConnectionEnv> | undefined;
   let rls: postgres.Sql | undefined;
+  let revokeNotificationGrants: (() => Promise<void>) | undefined;
   try {
     await admin`select pg_advisory_lock(hashtextextended('ui03a1_rls_test_role', 0))`;
     await admin.unsafe(
@@ -49,6 +51,9 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       `grant select, insert, update, delete on "claim_information_requests", "claim_information_request_evidence", "claim_documents", "audit_log", "claim" to ${quoteIdentifier(TEST_DB_ROLE)}`
     );
     await admin.unsafe(grantInboundDocumentPathCheck);
+    revokeNotificationGrants = await grantInformationRequestNotificationPrivileges(text =>
+      admin.unsafe(text)
+    );
     await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
       select value, 'tenant_ks', 'S4 fixture', value || '@example.test', true, 'staff', now(), now() from unnest(${ids}::text[]) as value`;
     for (const [id, tenantId, owner] of [
@@ -96,6 +101,12 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
     assert.deepEqual(two, one);
     assert.equal(one.success && typeof one.requestId, 'string');
     const requestId = one.success ? one.requestId : assert.fail('request creation failed');
+    assert.deepEqual(
+      await admin`select tenant_id, user_id, action_url from notifications
+        where type = 'document_requested' and user_id = any(${ids}::text[])`,
+      [{ tenant_id: 'tenant_ks', user_id: member, action_url: `/member/claims/${claimId}` }],
+      'only the claim member is notified, once, in the claim tenant, despite the concurrent retry'
+    );
     assert.equal(
       (await admin`select id from claim_information_requests where claim_id = ${claimId}`).length,
       1
@@ -180,6 +191,12 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       1,
       'the application upload path persists request evidence through the RLS tenant boundary'
     );
+    assert.deepEqual(
+      await admin`select tenant_id, user_id, action_url from notifications
+        where type = 'information_request_answered' and user_id = any(${ids}::text[])`,
+      [{ tenant_id: 'tenant_ks', user_id: staff, action_url: `/staff/claims/${claimId}` }],
+      'only the assigned staff member is notified of the answer, in the claim tenant'
+    );
 
     const submitted = await getInformationRequests(actor(member, 'member'), claimId);
     assert.equal(submitted[0]?.progress, 'submitted');
@@ -252,7 +269,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       staff,
     });
     assert.equal(await selectMemberTurn(member), null, 'fulfilled requests stay off the dashboard');
-    await admin`update "claim" set case_lifecycle_state = 'evaluation' where id = ${claimId}`;
+    await admin`update "claim" set case_lifecycle_state = 'resolved', recovery_lifecycle_state = 'resolved' where id = ${claimId}`;
     assert.deepEqual(
       await createInformationRequest(actor(staff), input),
       one,
@@ -279,6 +296,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
         0
       );
     } finally {
+      await revokeNotificationGrants?.();
       await rls?.end({ timeout: 5 });
       const clients = globalThis as {
         queryClientAdmin?: postgres.Sql;

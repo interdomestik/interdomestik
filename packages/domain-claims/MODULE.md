@@ -53,7 +53,16 @@ WP-19 evidence confirmation calls `./claims/evidence-confirmation` inside the ex
 tenant transaction. `lockClaimForEvidence` rechecks home and effective access, member ownership
 or workforce scope on the locked claim, then locks the open information request when applicable.
 The same transaction checks request linkage on replay and uses `linkInformationRequestEvidence`
-to append the link and its audit row after a new document is created.
+to append the link and its audit row after a new document is created; the same transaction
+writes the claim's current assignee an in-app notice (`information_request_answered`).
+
+`createInformationRequest` accepts a request while the claim is in an active status
+(`INFORMATION_REQUEST_STATUSES`: submitted, submitted_to_airline, verification, evaluation,
+negotiation, court) and refuses draft, resolved and rejected claims. A new request writes the
+claim member an in-app `document_requested` notice in the request's transaction; a replay writes
+none. `changeClaimAssignment` writes a new assignee other than the actor an in-app
+`claim_assigned` notice in the assignment transaction. These notices are in-app only: the e-mail
+outbox admits a fixed set of kinds.
 The dependency-free `./claims/member-upload-role` export supplies the member-side role predicate
 to both the claim lock and the web upload validators.
 

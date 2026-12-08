@@ -146,6 +146,9 @@
       "documentRequested": {
         "title": "Dokumenti su zatraženi"
       },
+      "informationRequestAnswered": {
+        "title": "Član je odgovorio na zahtev za informacije"
+      },
       "triageComplete": {
         "title": "Trijaža je završena"
       },
