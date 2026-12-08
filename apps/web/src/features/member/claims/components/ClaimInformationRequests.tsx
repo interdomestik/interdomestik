@@ -223,11 +223,7 @@ export function ClaimInformationRequests({
                     <li key={evidence.documentId} className={styles.receipt}>
                       <InformationRequestEvidenceReceipt
                         evidence={evidence}
-                        submittedAtLabel={
-                          audience === 'member'
-                            ? formatPilotDateTime(evidence.submittedAt, locale, '')
-                            : `${deadlineFormatter.format(new Date(evidence.submittedAt))} UTC`
-                        }
+                        submittedAtLabel={formatPilotDateTime(evidence.submittedAt, locale, '')}
                       />
                       <div className="flex max-w-full flex-wrap items-center gap-2">
                         {audience === 'member' ? (

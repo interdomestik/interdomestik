@@ -128,8 +128,8 @@ it.each([
             {
               documentId: 'document-1',
               documentName: 'estimate.pdf',
-              submittedAt: '2026-09-17T09:00:00.000Z',
-              acknowledgedAt: progress === 'acknowledged' ? '2026-09-17T10:00:00.000Z' : null,
+              submittedAt: '2026-09-17T23:30:00.000Z',
+              acknowledgedAt: progress === 'acknowledged' ? '2026-09-18T00:00:00.000Z' : null,
             },
           ];
     for (const audience of ['member', 'staff'] as const) {
@@ -156,6 +156,13 @@ it.each([
       expect(
         screen.getByText(request.requestId).closest('section')?.querySelector('time')
       ).toHaveAttribute('datetime', request.dueAt);
+      if (evidence[0]) {
+        const receiptTime = screen
+          .getByText(en.claims.informationRequests.receiptSubmittedAt)
+          .querySelector('time');
+        expect(receiptTime).toHaveAttribute('datetime', evidence[0].submittedAt);
+        expect(receiptTime).toHaveTextContent('09/18/2026 01:30');
+      }
       unmount();
     }
   }
@@ -217,7 +224,7 @@ it('shows request-linked evidence and lets assigned staff acknowledge it once', 
 
   const receiptTime = screen.getByText('Submitted on').querySelector('time');
   expect(receiptTime).toHaveAttribute('datetime', '2026-09-17T09:00:00.000Z');
-  expect(receiptTime).toHaveTextContent('09:00 UTC');
+  expect(receiptTime).toHaveTextContent('09/17/2026 11:00');
   expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
     'href',
     '/api/documents/document-1/download'
