@@ -3,8 +3,9 @@ import { PgDatabase } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 
 // Explicit runner: pnpm db:rls:test:staff-detail (scripts/run-staff-detail-rls.mjs). Order #112.5:
-// the recovery decision and escalation agreement actions take their idempotency key inside the
-// command's transaction, after its locked assignment check and before any business write.
+// the recovery decision and escalation agreement actions refuse anyone but the assignee with a
+// read-only pre-check before the commercial idempotency helper reserves or replays a key; the
+// helper itself behaves exactly as before for the assignee.
 const enabled =
   process.env.S8_STAFF_DETAIL_DB_PROOF === '1' || process.env.REQUIRE_RLS_INTEGRATION === '1';
 
@@ -144,8 +145,8 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
         }))
       );
 
-      // A colleague's fresh key: refused with no statement written at all, not even a reservation
-      // that is deleted again.
+      // A colleague's fresh key: refused by the read-only pre-check, so no statement at all is
+      // written (not even a reservation that is deleted again).
       const colleagueDecision = await writesDuring(() => decide(colleagueId, `${prefix}-d-col`));
       const colleagueAgreement = await writesDuring(() => agree(colleagueId, `${prefix}-a-col`));
       expect(colleagueDecision).toEqual({ result: refused, tables: [] });
@@ -153,8 +154,7 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
       expect(await keys('staff-claims.save-recovery-decision')).toEqual([]);
       expect(await keys('staff-claims.save-escalation-agreement')).toEqual([]);
 
-      // The assignee completes each key once (the statement log sees the key and the case write);
-      // a retry replays without a second write.
+      // The assignee goes through the unchanged helper: reserve, write, complete; a retry replays.
       const decided = await writesDuring(() => decide(assigneeId, `${prefix}-d-own`));
       const agreed = await writesDuring(() => agree(assigneeId, `${prefix}-a-own`));
       expect(decided.result.success).toBe(true);
@@ -171,7 +171,8 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
       expect(await agree(assigneeId, `${prefix}-a-own`)).toEqual(agreed.result);
       expect(await agreementRows(claim.agreement)).toEqual(agreementAfterSave);
 
-      // Key collisions keep the helper's answers, and the losing claim is unchanged.
+      // The helper's own answers for the assignee, unchanged: reuse on other input, a key held by
+      // another actor, and a reservation still in progress. The losing claims stay unchanged.
       expect(await agree(assigneeId, `${prefix}-a-own`, claim.ownOther)).toMatchObject({
         success: false,
         code: 'IDEMPOTENCY_KEY_REUSED',
@@ -180,17 +181,30 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
         success: false,
         code: 'IDEMPOTENCY_SCOPE_CONFLICT',
       });
+      const [completed] = await dbAdmin
+        .select({ hash: commercialActionIdempotency.requestFingerprintHash })
+        .from(commercialActionIdempotency)
+        .where(eq(commercialActionIdempotency.idempotencyKey, `${prefix}-a-own`));
+      await dbAdmin.insert(commercialActionIdempotency).values({
+        id: `${prefix}-pending`,
+        tenantId,
+        actorUserId: assigneeId,
+        action: 'staff-claims.save-escalation-agreement',
+        idempotencyKey: `${prefix}-a-pending`,
+        requestFingerprintHash: completed!.hash,
+        responsePayload: {},
+        status: 'pending',
+      });
+      expect(await agree(assigneeId, `${prefix}-a-pending`)).toMatchObject({
+        success: false,
+        code: 'IDEMPOTENCY_IN_PROGRESS',
+      });
       expect(await agreementRows(claim.ownOther)).toEqual([]);
       expect(await agreementRows(claim.colleagues)).toEqual([]);
-      // A keyed retry with invalid terms answers as reuse, not as a validation error.
-      expect(await agree(assigneeId, `${prefix}-a-own`, claim.agreement, '')).toMatchObject({
-        success: false,
-        code: 'IDEMPOTENCY_KEY_REUSED',
-      });
       expect(await agreementRows(claim.agreement)).toEqual(agreementAfterSave);
 
-      // After reassignment the former assignee's completed key is refused, not replayed, and
-      // nothing is written for it.
+      // After reassignment the former assignee's completed key is refused by the pre-check, not
+      // replayed, and nothing is written for it.
       await dbAdmin
         .update(claims)
         .set({ staffId: colleagueId })
@@ -204,7 +218,6 @@ describe.skipIf(!enabled)('staff case-write idempotency under the restricted rol
         tables: [],
       });
       expect(await keys('staff-claims.save-recovery-decision')).toHaveLength(1);
-      expect(await keys('staff-claims.save-escalation-agreement')).toHaveLength(1);
       expect(await agreementRows(claim.agreement)).toEqual(agreementAfterSave);
     } finally {
       await dbAdmin

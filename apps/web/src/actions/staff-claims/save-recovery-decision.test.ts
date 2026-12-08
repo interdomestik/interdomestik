@@ -7,12 +7,13 @@ import { logAuditEvent } from '@/lib/audit';
 import { kickClaimNotificationDeliveries } from '@/lib/claim-notification-delivery-kick';
 import { saveRecoveryDecisionCore } from './save-recovery-decision.core';
 
-const mockBuildCaseWriteReplay = vi.fn();
-const replay = { idempotencyKey: 'replay-marker' };
+const mockRunCommercialActionWithIdempotency = vi.fn();
+const mockCanStaffChangeCase = vi.fn();
 
 vi.mock('@interdomestik/domain-claims', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/domain-claims')>()),
   saveStaffRecoveryDecisionCore: vi.fn(),
+  canStaffChangeCase: (...args: unknown[]) => mockCanStaffChangeCase(...args),
 }));
 
 vi.mock('@/lib/audit', () => ({
@@ -23,9 +24,9 @@ vi.mock('@/lib/claim-notification-delivery-kick', () => ({
   kickClaimNotificationDeliveries: vi.fn(),
 }));
 
-// The action only builds the key; the domain command reads and records it in its locked transaction.
 vi.mock('@/lib/commercial-action-idempotency', () => ({
-  buildCaseWriteReplay: (...args: unknown[]) => mockBuildCaseWriteReplay(...args),
+  runCommercialActionWithIdempotency: (...args: unknown[]) =>
+    mockRunCommercialActionWithIdempotency(...args),
 }));
 
 vi.mock('next/cache', () => ({
@@ -45,7 +46,25 @@ describe('saveRecoveryDecisionCore', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockBuildCaseWriteReplay.mockReturnValue(replay);
+    mockRunCommercialActionWithIdempotency.mockImplementation(async ({ execute }) => execute());
+    mockCanStaffChangeCase.mockResolvedValue(true);
+  });
+
+  it('refuses a staff member who is not the assignee before reserving or replaying a key', async () => {
+    mockCanStaffChangeCase.mockResolvedValueOnce(false);
+
+    const result = await saveRecoveryDecisionCore({
+      authority,
+      claimId: 'colleague-claim',
+      decisionType: 'accepted',
+      idempotencyKey: 'decision-colleague',
+      session: { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' } } as never,
+    });
+
+    expect(result).toEqual({ success: false, error: 'Claim not found or access denied' });
+    expect(mockCanStaffChangeCase).toHaveBeenCalledWith(authority, 'colleague-claim');
+    expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
+    expect(domainSave.saveStaffRecoveryDecisionCore).not.toHaveBeenCalled();
   });
 
   it('uses business inputs for idempotency and revalidates staff and member claim paths', async () => {
@@ -83,9 +102,14 @@ describe('saveRecoveryDecisionCore', () => {
     });
 
     expect(result.success).toBe(true);
-    expect(mockBuildCaseWriteReplay).toHaveBeenCalledWith(
+    expect(mockRunCommercialActionWithIdempotency).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'staff-claims.save-recovery-decision',
+        scope: {
+          kind: 'tenant',
+          actorUserId: 'staff-1',
+          authority,
+        },
         idempotencyKey: 'decision-1',
         requestFingerprint: {
           claimId: 'claim-1',
@@ -105,8 +129,7 @@ describe('saveRecoveryDecisionCore', () => {
       explanation: 'Not enough evidence for staff-led recovery.',
       requestHeaders,
     });
-    // Nothing is reserved or replayed outside the command: it receives the key for its transaction.
-    expect(domainDeps).toEqual({ logAuditEvent, replay });
+    expect(domainDeps).toEqual({ logAuditEvent });
     expect(kickClaimNotificationDeliveries).toHaveBeenCalledWith(authority, ['delivery-1']);
     expect(revalidatePathSpy.mock.calls.map(([path]) => path)).toEqual(REVALIDATED_LOCALE_PATHS);
     expect(revalidatePathSpy).toHaveBeenCalledTimes(REVALIDATED_LOCALE_PATHS.length);
@@ -124,7 +147,7 @@ describe('saveRecoveryDecisionCore', () => {
     });
 
     expect(result).toEqual({ success: false, error: 'Unauthorized' });
-    expect(mockBuildCaseWriteReplay).not.toHaveBeenCalled();
+    expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
   });
 
   it('preserves a claim-scope refusal without scheduling delivery or refreshing claims', async () => {
@@ -166,7 +189,7 @@ describe('saveRecoveryDecisionCore', () => {
       });
 
       expect(result).toEqual({ success: false, error: 'Unauthorized' });
-      expect(mockBuildCaseWriteReplay).not.toHaveBeenCalled();
+      expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
       expect(domainSave.saveStaffRecoveryDecisionCore).not.toHaveBeenCalled();
       expect(logAuditEvent).not.toHaveBeenCalled();
       expect(kickClaimNotificationDeliveries).not.toHaveBeenCalled();
@@ -184,7 +207,7 @@ describe('saveRecoveryDecisionCore', () => {
     });
 
     expect(result).toEqual({ success: false, error: 'Unauthorized' });
-    expect(mockBuildCaseWriteReplay).not.toHaveBeenCalled();
+    expect(mockRunCommercialActionWithIdempotency).not.toHaveBeenCalled();
   });
 
   it('does not dispatch deliveries or refresh claims when the domain refuses the decision', async () => {

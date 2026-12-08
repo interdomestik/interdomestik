@@ -7,8 +7,7 @@ import {
 import { reportServerError } from '@interdomestik/domain-communications/server-error';
 
 import { resolveBoundClaimPrincipal } from '../claims/status-actor';
-import type { ClaimsSession } from '../claims/types';
-import { beginCaseWriteKey, finishCaseWriteKey, type CaseWriteDeps } from './case-write-replay';
+import type { ClaimsDeps, ClaimsSession } from '../claims/types';
 import { saveRecoveryDecisionSchema } from './recovery-decision-schema';
 import { buildStaffCaseChangeWhere, STAFF_SCOPE_ACCESS_DENIED_ERROR } from './scope';
 import type { ActionResult, RecoveryDecisionSnapshot, SaveRecoveryDecisionInput } from './types';
@@ -34,7 +33,7 @@ export async function saveRecoveryDecisionCore(
     requestHeaders?: Headers;
     session: ClaimsSession | null;
   },
-  deps: CaseWriteDeps = {}
+  deps: ClaimsDeps = {}
 ): Promise<ActionResult<RecoveryDecisionSnapshot> & { deliveryIds?: string[] }> {
   const { authority, session, requestHeaders, ...input } = params;
   const actor = resolveRecoveryDecisionActor(authority, session);
@@ -58,8 +57,6 @@ export async function saveRecoveryDecisionCore(
     branchId,
     tenantId,
   };
-  const replayActor = { tenantId, userId };
-  let replayed = false;
 
   try {
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
@@ -81,17 +78,6 @@ export async function saveRecoveryDecisionCore(
           success: false,
           error: STAFF_SCOPE_ACCESS_DENIED_ERROR,
         } as ActionResult<RecoveryDecisionSnapshot>;
-      }
-
-      // The key's owner is resolved after the assignment lock and before any business write.
-      const key = await beginCaseWriteKey<ActionResult<RecoveryDecisionSnapshot>>(
-        tx,
-        replayActor,
-        deps.replay
-      );
-      if (key.done) {
-        replayed = key.replayed;
-        return key.result;
       }
 
       const recipient = await lockClaimNotificationRecipient(tx, tenantId, claim.userId);
@@ -116,15 +102,10 @@ export async function saveRecoveryDecisionCore(
             decisionDomainEventId,
           })
         : [];
-      return finishCaseWriteKey(
-        tx,
-        key.key,
-        { success: true as const, data: snapshot, deliveryIds },
-        { success: true, data: snapshot }
-      );
+      return { success: true as const, data: snapshot, deliveryIds };
     });
 
-    if (result.success && result.data && !replayed && deps.logAuditEvent) {
+    if (result.success && result.data && deps.logAuditEvent) {
       try {
         await deps.logAuditEvent({
           actorId: userId,

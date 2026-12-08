@@ -1,5 +1,7 @@
 import {
+  canStaffChangeCase,
   resolveRecoveryDecisionActor,
+  STAFF_SCOPE_ACCESS_DENIED_ERROR,
   saveRecoveryDecisionSchema,
   saveStaffRecoveryDecisionCore as saveRecoveryDecisionCoreDomain,
 } from '@interdomestik/domain-claims';
@@ -7,7 +9,7 @@ import {
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
 import { logAuditEvent } from '@/lib/audit';
-import { buildCaseWriteReplay } from '@/lib/commercial-action-idempotency';
+import { runCommercialActionWithIdempotency } from '@/lib/commercial-action-idempotency';
 import { kickClaimNotificationDeliveries } from '@/lib/claim-notification-delivery-kick';
 import { revalidatePath } from 'next/cache';
 
@@ -44,19 +46,30 @@ export async function saveRecoveryDecisionCore(
     };
   }
   const { claimId } = parsed.data;
+  // Only the assignee reaches the idempotency helper: anyone else is refused before a key is
+  // reserved or a stored outcome replayed. The command re-checks under its claim lock.
+  if (!(await canStaffChangeCase(authority, claimId))) {
+    return { success: false, error: STAFF_SCOPE_ACCESS_DENIED_ERROR };
+  }
 
-  // The command looks the key up and records it inside its transaction, after its locked
-  // assignment check, so a refused actor neither reserves a key nor replays a stored outcome.
-  const replay = buildCaseWriteReplay({
+  const result = await runCommercialActionWithIdempotency({
     action: 'staff-claims.save-recovery-decision',
+    scope: {
+      kind: 'tenant',
+      actorUserId: actor.id,
+      authority,
+    },
     idempotencyKey,
     requestFingerprint: { ...input, explanation: input.explanation },
+    execute: async () => {
+      const { deliveryIds, ...outcome } = await saveRecoveryDecisionCoreDomain(
+        { ...parsed.data, authority, requestHeaders, session },
+        { logAuditEvent }
+      );
+      if (outcome.success) await kickClaimNotificationDeliveries(authority, deliveryIds ?? []);
+      return outcome;
+    },
   });
-  const { deliveryIds, ...result } = await saveRecoveryDecisionCoreDomain(
-    { ...parsed.data, authority, requestHeaders, session },
-    { logAuditEvent, replay }
-  );
-  if (result.success) await kickClaimNotificationDeliveries(authority, deliveryIds ?? []);
 
   if (result.success) {
     try {
