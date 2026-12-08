@@ -11,6 +11,7 @@ import {
   user,
 } from '../src/schema';
 import { verifyContactCommands } from './office-agent-contact-commands.test-support';
+import { verifyContactCreateWitnesses } from './office-agent-contact-create.test-support';
 import { verifySubmittedCaseWitness } from './office-agent-contact-readbacks.test-support';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { grantRlsTestRole } from './rls-test-grants';
@@ -220,6 +221,12 @@ test('office contact request RLS requires current office or sole attributed agen
       session,
       { office: own, agent: recipient },
       { office, staff, peerStaff, agent, attribution }
+    );
+    await verifyContactCreateWitnesses(
+      t,
+      session,
+      { office: own, manager: officeLead },
+      { office, otherOffice, staff, manager, agent, attribution }
     );
     await t.test(
       'a concurrent reassignment revokes the requested case despite a second eligible case',
