@@ -106,6 +106,20 @@ describe('notification and preferred-locale actions', () => {
     });
   });
 
+  it.each([
+    { createdAt: 'not-a-timestamp', id: 'delivery-1' },
+    { createdAt: '2026-12-01T08:00:00.123456Z', id: '' },
+  ])('refuses malformed cursors in the existing action schema', async cursor => {
+    mocks.authorize.mockResolvedValue(authorizedSession({ ...STAFF_A, role: 'tenant_admin' }));
+
+    await expect(listFailedNotificationDeliveries({ limit: 50, cursor })).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
+    });
+    expect(mocks.transact).not.toHaveBeenCalled();
+    expect(mocks.list).not.toHaveBeenCalled();
+  });
+
   it('rejects caller-provided identity and writes the permitted locale with self authority', async () => {
     const admitted = authorizedSession(MEMBER_A);
     mocks.authorize.mockResolvedValue(admitted);

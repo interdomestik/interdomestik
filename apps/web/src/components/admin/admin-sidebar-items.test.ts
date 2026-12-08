@@ -88,3 +88,14 @@ describe('admin navigation capabilities', () => {
     ).not.toContain('/admin/analytics');
   });
 });
+
+describe('failed deliveries navigation', () => {
+  const href = '/admin/failed-deliveries';
+  const caps = { canAccessUsers: true, canReadAnalytics: true };
+  it.each([ROLES.admin, ROLES.tenant_admin, ROLES.super_admin])('admits %s', role => {
+    expect(adminSidebarItems(role, null, caps).some(item => item.href === href)).toBe(true);
+  });
+  it.each([ROLES.member, ROLES.branch_manager, 'staff', 'agent'])('hides it from %s', role => {
+    expect(adminSidebarItems(role, 'branch-1', caps).some(item => item.href === href)).toBe(false);
+  });
+});
