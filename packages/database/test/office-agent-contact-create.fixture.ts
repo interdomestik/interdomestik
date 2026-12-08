@@ -21,6 +21,7 @@ export type CreateActors = {
   staff: string;
   manager: string;
   agent: string;
+  otherAgent: string;
   office: string;
   otherOffice: string;
   attribution: string;

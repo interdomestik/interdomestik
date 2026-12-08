@@ -226,7 +226,7 @@ test('office contact request RLS requires current office or sole attributed agen
       t,
       session,
       { office: own, manager: officeLead },
-      { office, otherOffice, staff, manager, agent, attribution }
+      { office, otherOffice, staff, manager, agent, otherAgent, attribution }
     );
     await t.test(
       'a concurrent reassignment revokes the requested case despite a second eligible case',

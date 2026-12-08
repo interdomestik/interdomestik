@@ -20,7 +20,7 @@ import {
   withSecondMemberCase,
   type CreateActors,
 } from './office-agent-contact-create.fixture';
-import type { S8RestrictedSession } from './s8-claim-restricted-rls.fixture';
+import { KS_TENANT_ID, type S8RestrictedSession } from './s8-claim-restricted-rls.fixture';
 
 type AdminTx = Parameters<Parameters<S8RestrictedSession['adminDb']['transaction']>[0]>[0];
 
@@ -98,6 +98,7 @@ export async function verifyContactCreateWitnesses(
     }
   );
 
+  const competingAttribution = fixture.newId('contact_competing_attribution');
   const cases = [
     {
       label: 'staff role loss',
@@ -124,6 +125,18 @@ export async function verifyContactCreateWitnesses(
           .update(agentClients)
           .set({ status: 'active' })
           .where(eq(agentClients.id, actors.attribution)),
+    },
+    {
+      label: 'competing active attribution insertion',
+      hold: (tx: AdminTx) =>
+        tx.insert(agentClients).values({
+          id: competingAttribution,
+          tenantId: KS_TENANT_ID,
+          agentId: actors.otherAgent,
+          memberId: fixture.ks.userId,
+          status: 'active',
+        }),
+      restore: () => adminDb.delete(agentClients).where(eq(agentClients.id, competingAttribution)),
     },
   ];
   for (const { label, hold, restore } of cases) {
