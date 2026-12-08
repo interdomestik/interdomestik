@@ -10,9 +10,9 @@ import { beforeEach, expect, vi } from 'vitest';
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: vi.fn(),
 }));
-export const notifyAssigned = vi.hoisted(() => vi.fn());
+const notifyAssignedMocks = vi.hoisted(() => vi.fn());
 vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
-  enqueueClaimAssignedNotification: notifyAssigned,
+  enqueueClaimAssignedNotification: notifyAssignedMocks,
 }));
 
 export const runTransaction = vi.mocked(withTenantAuthority);
@@ -97,3 +97,6 @@ export function useTransaction(
 export function useAssignmentHarness() {
   beforeEach(() => vi.resetAllMocks());
 }
+
+// vi.hoisted bindings cannot be exported directly; these aliases are the shared handles.
+export const notifyAssigned = notifyAssignedMocks;

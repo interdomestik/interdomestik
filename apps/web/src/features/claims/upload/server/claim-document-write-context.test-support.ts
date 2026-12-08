@@ -11,12 +11,12 @@ type QueryChain = {
   where: () => QueryChain;
 };
 
-export const notifyAnswered = vi.hoisted(() => vi.fn());
+const notifyAnsweredMocks = vi.hoisted(() => vi.fn());
 vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
-  enqueueInformationRequestAnsweredNotification: notifyAnswered,
+  enqueueInformationRequestAnsweredNotification: notifyAnsweredMocks,
 }));
 
-export const hoisted = vi.hoisted(() => {
+const hoistedMocks = vi.hoisted(() => {
   const table = (tableName: string, columns: string[]) => ({
     tableName,
     ...Object.fromEntries(columns.map(column => [column, `${tableName}.${column}`])),
@@ -46,16 +46,16 @@ export const hoisted = vi.hoisted(() => {
 
 vi.mock('@interdomestik/database', () => ({
   and: (...args: unknown[]) => ({ op: 'and', args }),
-  auditLog: hoisted.tables.auditLog,
-  claimDocumentAiExtractionConsents: hoisted.tables.consents,
-  claimDocuments: hoisted.tables.claimDocuments,
-  claimInformationRequestEvidence: hoisted.tables.requestEvidence,
-  claimInformationRequests: hoisted.tables.requests,
-  claims: hoisted.tables.claims,
+  auditLog: hoistedMocks.tables.auditLog,
+  claimDocumentAiExtractionConsents: hoistedMocks.tables.consents,
+  claimDocuments: hoistedMocks.tables.claimDocuments,
+  claimInformationRequestEvidence: hoistedMocks.tables.requestEvidence,
+  claimInformationRequests: hoistedMocks.tables.requests,
+  claims: hoistedMocks.tables.claims,
   // Exposed only so the tests prove metadata writes never use the ambient global client.
-  db: { transaction: hoisted.globalTransaction },
+  db: { transaction: hoistedMocks.globalTransaction },
   eq: (left: unknown, right: unknown) => ({ op: 'eq', left, right }),
-  withTenantContext: hoisted.withTenantContext,
+  withTenantContext: hoistedMocks.withTenantContext,
 }));
 
 import type { persistClaimDocumentMetadata } from './claim-document-write';
@@ -114,7 +114,7 @@ export function params(overrides: Partial<PersistParams> = {}): PersistParams {
 
 function createTx(staged: StagedWrite[]) {
   const write = async (table: string, values: Record<string, unknown>) => {
-    if (hoisted.failTable.value === table) {
+    if (hoistedMocks.failTable.value === table) {
       throw new Error('new row violates row-level security policy');
     }
     staged.push({ table, values });
@@ -122,7 +122,7 @@ function createTx(staged: StagedWrite[]) {
   return {
     execute: () => Promise.resolve([]),
     select: vi.fn(() => {
-      const rows = hoisted.selectRows.shift() ?? [];
+      const rows = hoistedMocks.selectRows.shift() ?? [];
       const chain: QueryChain = {
         for: async () => rows,
         from: () => chain,
@@ -150,20 +150,24 @@ function createTx(staged: StagedWrite[]) {
 export function useClaimDocumentWriteContext() {
   beforeEach(() => {
     vi.clearAllMocks();
-    hoisted.committed.length = 0;
-    hoisted.contexts.length = 0;
-    hoisted.failTable.value = null;
-    hoisted.selectRows.length = 0;
-    hoisted.selectRows.push([CLAIM_ROW]);
+    hoistedMocks.committed.length = 0;
+    hoistedMocks.contexts.length = 0;
+    hoistedMocks.failTable.value = null;
+    hoistedMocks.selectRows.length = 0;
+    hoistedMocks.selectRows.push([CLAIM_ROW]);
     // Mirrors a real transaction: staged writes commit only when the callback resolves.
-    hoisted.withTenantContext.mockImplementation(
+    hoistedMocks.withTenantContext.mockImplementation(
       async (context: unknown, action: (tx: unknown) => Promise<unknown>) => {
-        hoisted.contexts.push(context);
+        hoistedMocks.contexts.push(context);
         const staged: StagedWrite[] = [];
         const result = await action(createTx(staged));
-        hoisted.committed.push(...staged);
+        hoistedMocks.committed.push(...staged);
         return result;
       }
     );
   });
 }
+
+// vi.hoisted bindings cannot be exported directly; these aliases are the shared handles.
+export const notifyAnswered = notifyAnsweredMocks;
+export const hoisted = hoistedMocks;

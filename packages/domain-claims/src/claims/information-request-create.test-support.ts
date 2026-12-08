@@ -4,7 +4,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { beforeEach, vi } from 'vitest';
 import { mockInformationRequestQuery } from './information-request.test-support';
 
-export const h = vi.hoisted(() => ({
+const hMocks = vi.hoisted(() => ({
   rows: [] as unknown[][],
   insert: vi.fn(),
   notify: vi.fn(),
@@ -13,12 +13,12 @@ export const h = vi.hoisted(() => ({
   where: vi.fn(),
 }));
 vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
-  enqueueInformationRequestCreatedNotification: h.notify,
-  lockClaimNotificationRecipient: h.lockRecipient,
+  enqueueInformationRequestCreatedNotification: hMocks.notify,
+  lockClaimNotificationRecipient: hMocks.lockRecipient,
 }));
 vi.mock('@interdomestik/database', async importOriginal => {
   const actual = await importOriginal<typeof import('@interdomestik/database')>();
-  return { ...actual, withTenantContext: h.transaction };
+  return { ...actual, withTenantContext: hMocks.transaction };
 });
 import { CLAIM_STATUS_LIFECYCLE_STATE_MAP } from './lifecycle-state';
 
@@ -53,15 +53,20 @@ export const existing = {
 export function useInformationRequestHarness() {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.lockRecipient.mockResolvedValue({ id: 'member-1', role: 'member', emailVerified: true });
-    h.rows = [[owned], [], [{ id: 'request-1' }]];
+    hMocks.lockRecipient.mockResolvedValue({ id: 'member-1', role: 'member', emailVerified: true });
+    hMocks.rows = [[owned], [], [{ id: 'request-1' }]];
     const chain = () =>
       mockInformationRequestQuery(
-        h.rows.shift() ?? [],
+        hMocks.rows.shift() ?? [],
         ['from', 'for', 'innerJoin', 'leftJoin', 'orderBy', 'onConflictDoNothing', 'returning'],
-        h.where
+        hMocks.where
       );
-    h.insert.mockImplementation(() => ({ values: vi.fn(() => chain()) }));
-    h.transaction.mockImplementation((_context, run) => run({ select: chain, insert: h.insert }));
+    hMocks.insert.mockImplementation(() => ({ values: vi.fn(() => chain()) }));
+    hMocks.transaction.mockImplementation((_context, run) =>
+      run({ select: chain, insert: hMocks.insert })
+    );
   });
 }
+
+// vi.hoisted bindings cannot be exported directly; these aliases are the shared handles.
+export const h = hMocks;
