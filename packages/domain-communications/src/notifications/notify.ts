@@ -5,14 +5,9 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { isStaffOrHigher } from '@interdomestik/shared-auth';
 import { and, eq, like } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import {
-  sendClaimAssignedEmail,
-  sendNewMessageEmail,
-  sendPaymentVerificationEmail,
-} from '../email';
+import { sendNewMessageEmail, sendPaymentVerificationEmail } from '../email';
 import { sendPushToUser } from '../push';
 import {
   queryUserById,
@@ -21,6 +16,7 @@ import {
   sendVerifiedEmail,
 } from './notify-helpers';
 import { STAFF_NOTICE_URL_PREFIX, type StaffOnlyNotificationType } from './audience';
+import { isStaffRecipient, sendStaffClaimAssignedEmail } from './staff-recipient';
 import type {
   NotificationChannelOptions,
   NotificationDeps,
@@ -42,10 +38,7 @@ export async function sendNotification(
     notificationId?: string;
     title?: string;
     authority: TenantAuthority;
-    /**
-     * Staff-only notice: the recipient's stored role is re-read in the insert transaction and the
-     * row is written only while it is staff-side.
-     */
+    /** Staff-only notice: written only while the recipient is staff (see staff-recipient.ts). */
     staffRecipientOnly?: boolean;
   }
 ) {
@@ -69,15 +62,9 @@ export async function sendNotification(
 
     // db-access-guard: tenant-scoped -- reason: tenantId from validated session or authScope in current call path
     const written = await withTenantAuthority(authority, async tx => {
-      if (options.staffRecipientOnly) {
-        // Eligibility at write time: a demotion committed after the lookup above refuses the row.
-        const recipient = await tx.query.user.findFirst({
-          where: (users, { eq }) =>
-            withTenant(requestedTenantId, users.tenantId, eq(users.id, userId)),
-          columns: { role: true },
-        });
-        if (!isStaffOrHigher(recipient?.role)) return false;
-      }
+      const eligible =
+        !options.staffRecipientOnly || (await isStaffRecipient(tx, requestedTenantId, userId));
+      if (!eligible) return false;
       const insertNotification = tx.insert(notifications).values({
         id: options.notificationId ?? `ntf_${nanoid()}`,
         tenantId: resolvedTenantId,
@@ -134,10 +121,7 @@ export async function clearSupportHandoffPublicResponseNotifications(
   }
 }
 
-/**
- * Notify a staff member about a new claim assignment. The notice links into the staff workspace,
- * so a recipient without a staff-side role is refused (the inbox would never show it).
- */
+/** Notify a staff member about a new claim assignment; a non-staff recipient is refused. */
 export async function notifyClaimAssigned(
   staffUserId: string,
   _staffEmail: string,
@@ -162,14 +146,7 @@ export async function notifyClaimAssigned(
   );
 
   if (result.success) {
-    sendVerifiedEmail(
-      staffUserId,
-      options.authority,
-      'claim assigned',
-      verifiedEmail => sendClaimAssignedEmail(verifiedEmail, claim, agentName),
-      // The claim title and id go only to a recipient who is still staff when the mail is sent.
-      recipient => isStaffOrHigher(recipient.role)
-    );
+    sendStaffClaimAssignedEmail(staffUserId, options.authority, claim, agentName);
   }
 
   return result;
@@ -387,7 +364,6 @@ export async function notifySlaWarning(
     },
     {
       title: 'SLA warning',
-      // The staff prefix is what makes this sla_warning staff-only (see audience.ts).
       actionUrl: `${STAFF_NOTICE_URL_PREFIX}claims/${claim.id}`,
       authority: options.authority,
     }
