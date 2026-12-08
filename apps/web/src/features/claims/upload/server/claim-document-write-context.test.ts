@@ -9,6 +9,11 @@ type QueryChain = {
   where: () => QueryChain;
 };
 
+const notifyAnswered = vi.hoisted(() => vi.fn());
+vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
+  enqueueInformationRequestAnsweredNotification: notifyAnswered,
+}));
+
 const hoisted = vi.hoisted(() => {
   const table = (tableName: string, columns: string[]) => ({
     tableName,
@@ -267,6 +272,15 @@ describe('persistClaimDocumentMetadata request-linked path', () => {
         actorRole: 'member',
         entityId: REQUEST_ID,
         metadata: { documentId: 'doc-1' },
+      })
+    );
+    expect(notifyAnswered).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        tenantId: 'tenant-1',
+        claimId: 'claim-1',
+        requestId: REQUEST_ID,
+        documentId: 'doc-1',
       })
     );
   });

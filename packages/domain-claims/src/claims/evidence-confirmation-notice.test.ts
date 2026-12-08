@@ -38,7 +38,7 @@ function setup(claimRow: { staffId: string | null; title: string } | null) {
         return {
           where: (where: SQL) => {
             claimReads.push(pg.sqlToQuery(where).params);
-            return Promise.resolve(claimRow ? [claimRow] : []);
+            return { limit: () => Promise.resolve(claimRow ? [claimRow] : []) };
           },
         };
       },

@@ -95,6 +95,7 @@ beforeEach(() => {
   fake.state.faults.selectTable = null;
   fake.state.reads.length = 0;
   fake.state.tail = Promise.resolve();
+  fake.notifyAnswered.mockReset();
 });
 
 describe('persistClaimDocumentMetadata uncertain-response replay', () => {
@@ -243,6 +244,12 @@ describe('persistClaimDocumentMetadata request-linked replay', () => {
     expect(rowsOf('claim_information_request_evidence')).toHaveLength(1);
     expect(rowsOf('audit_log')).toHaveLength(1);
     expect(consentDocumentIds()).toEqual([document.id]);
+    // Only the created link notifies the assignee; the replay does not.
+    expect(fake.notifyAnswered).toHaveBeenCalledOnce();
+    expect(fake.notifyAnswered).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ tenantId, claimId, requestId: REQUEST_ID, documentId: document.id })
+    );
     expect(fake.state.contexts).toHaveLength(2);
     for (const context of fake.state.contexts) expect(context).toBe(authority);
   });

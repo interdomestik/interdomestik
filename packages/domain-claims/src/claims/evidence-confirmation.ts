@@ -180,7 +180,8 @@ export async function linkInformationRequestEvidence(
   const [claim] = await tx
     .select({ staffId: claims.staffId, title: claims.title })
     .from(claims)
-    .where(and(eq(claims.tenantId, tenantId), eq(claims.id, claimId)));
+    .where(and(eq(claims.tenantId, tenantId), eq(claims.id, claimId)))
+    .limit(1);
   await enqueueInformationRequestAnsweredNotification(tx, {
     tenantId,
     claimId,
