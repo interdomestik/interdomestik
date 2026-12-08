@@ -11,6 +11,7 @@ import {
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
+import { buildStaffClaimsFilterOptions } from './staff-claims-filter-options';
 import { StaffClaimsControls } from './staff-claims-controls';
 import { StaffClaimsPagination } from './staff-claims-pagination';
 import { StaffClaimsQueue } from './staff-claims-queue';
@@ -120,23 +121,6 @@ export default async function StaffClaimsPage({
             (groupOrder[queueGroup(left)!] ?? 3) - (groupOrder[queueGroup(right)!] ?? 3)
         )
       : claims;
-  const assignmentOptions =
-    session.user.role === 'staff'
-      ? [
-          { value: 'all' as const, label: tClaims('staff_queue.assignment_filter.all_staff') },
-          { value: 'mine' as const, label: tClaims('staff_queue.assignment_filter.mine') },
-          {
-            value: 'unassigned' as const,
-            label: tClaims('staff_queue.assignment_state.unassigned'),
-          },
-        ]
-      : [
-          { value: 'all' as const, label: tClaims('staff_queue.assignment_filter.all_branch') },
-          {
-            value: 'unassigned' as const,
-            label: tClaims('staff_queue.assignment_state.unassigned'),
-          },
-        ];
   const hrefFilters = {
     assigned: currentAssignment,
     diasporaOrigin: currentDiasporaOrigin,
@@ -165,68 +149,16 @@ export default async function StaffClaimsPage({
         status: currentStatus,
       })
     : undefined;
-  const assignmentFilterOptions = assignmentOptions.map(option => ({
-    ...option,
-    href: buildStaffClaimsHref({
-      assigned: option.value,
-      diasporaOrigin: currentDiasporaOrigin,
-      search: currentSearch,
-      status: currentStatus,
-    }),
-    isActive: currentAssignment === option.value,
-    testId: `staff-claims-assigned-filter-${option.value}`,
-  }));
-  const statusFilterOptions = [
-    {
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: currentDiasporaOrigin,
-        search: currentSearch,
-      }),
-      isActive: !currentStatus,
-      label: tClaims('staff_queue.all_actionable'),
-      testId: 'staff-claims-status-filter-all',
-      value: 'all',
-    },
-    ...ACTIONABLE_CLAIM_STATUSES.map(status => ({
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: currentDiasporaOrigin,
-        search: currentSearch,
-        status,
-      }),
-      isActive: currentStatus === status,
-      label: tStatus(status),
-      testId: `staff-claims-status-filter-${status}`,
-      value: status,
-    })),
-  ];
-  const diasporaFilterOptions = [
-    {
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: 'all',
-        search: currentSearch,
-        status: currentStatus,
-      }),
-      isActive: currentDiasporaOrigin === 'all',
-      label: tClaims('staff_queue.diaspora_filter.all'),
-      testId: 'staff-claims-diaspora-filter-all',
-      value: 'all',
-    },
-    {
-      href: buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: 'diaspora',
-        search: currentSearch,
-        status: currentStatus,
-      }),
-      isActive: currentDiasporaOrigin === 'diaspora',
-      label: tClaims('staff_queue.diaspora_filter.diaspora'),
-      testId: 'staff-claims-diaspora-filter-diaspora',
-      value: 'diaspora',
-    },
-  ];
+  const { assignmentFilterOptions, statusFilterOptions, diasporaFilterOptions } =
+    buildStaffClaimsFilterOptions({
+      currentAssignment,
+      currentDiasporaOrigin,
+      currentSearch,
+      currentStatus,
+      role: session.user.role,
+      tClaims,
+      tStatus,
+    });
 
   const { resultsCount, resultsFilters } = buildResultsSummary({
     count: total,
