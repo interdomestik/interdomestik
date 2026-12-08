@@ -81,7 +81,13 @@
           "no_member_number": "Pa numër anëtarësie",
           "unavailable": "Nuk disponohet"
         },
-        "origin_badge": "Diaspora / Kartoni i Gjelbër"
+        "origin_badge": "Diaspora / Kartoni i Gjelbër",
+        "pagination": {
+          "label": "Faqet e radhës",
+          "previous": "Para",
+          "next": "Pas",
+          "status": "Faqja {page} nga {pages}"
+        }
       },
       "queue": "Radha Operative e Kërkesave",
       "claims_queue": "Radha Operative e Kërkesave",

@@ -25,7 +25,7 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
       await import('@interdomestik/database/tenant-authority-context');
     const { assertRlsConnectionRoleReady } = await import('@interdomestik/database/db');
     await assertRlsConnectionRoleReady();
-    const { getStaffClaimDetail, getStaffClaimsList } =
+    const { countStaffClaims, getStaffClaimDetail, getStaffClaimsList } =
       await import('@interdomestik/domain-claims');
     const { getPublicStatusHistoryCore, getStaffClaimDetailsCore } = await import('./_core');
     const { mintTestTenantAuthority } =
@@ -235,6 +235,13 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
       const queueIds = queue?.map(claim => claim.id);
       expect(queueIds).toContain(assignedClaimId);
       expect(queueIds).not.toContain(memberDraftId);
+      await expect(countStaffClaims({ authority: staffKs })).resolves.toBe(1);
+      await expect(
+        getStaffClaimsList({ authority: staffKs, limit: 1, offset: 1 })
+      ).resolves.toEqual([]);
+      await expect(
+        countStaffClaims({ authority: staffKs, search: 'Other assignment' })
+      ).resolves.toBe(0);
       expect(await getStaffClaimDetail({ claimId: memberDraftId, authority: staffKs })).toBeNull();
       expect(
         await getStaffClaimDetailsCore({ claimId: memberDraftId, staffId, authority: staffKs })

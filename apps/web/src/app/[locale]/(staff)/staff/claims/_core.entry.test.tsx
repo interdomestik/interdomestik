@@ -2,10 +2,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import enCatalog from '@/messages/en/agent-claims.json';
-import mkCatalog from '@/messages/mk/agent-claims.json';
-import sqCatalog from '@/messages/sq/agent-claims.json';
-import srCatalog from '@/messages/sr/agent-claims.json';
+import { translateStaffQueueTestMessage } from './_core.entry.test-support';
 
 const hoisted = vi.hoisted(() => ({
   authorizeMock: vi.fn(),
@@ -19,6 +16,7 @@ const hoisted = vi.hoisted(() => ({
     },
   })),
   getStaffClaimsListMock: vi.fn(async () => []),
+  countStaffClaimsMock: vi.fn(async () => 0),
   getAssignedStaffClaimAttentionMock: vi.fn(async () => ({})),
 }));
 
@@ -53,6 +51,7 @@ vi.mock('@/components/shell/session', () => ({
 
 vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
+  countStaffClaims: hoisted.countStaffClaimsMock,
   getStaffClaimsList: hoisted.getStaffClaimsListMock,
   getAssignedStaffClaimAttention: hoisted.getAssignedStaffClaimAttentionMock,
   parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
@@ -67,49 +66,7 @@ vi.mock('@/components/dashboard/claims/claim-status-badge', () => ({
 vi.mock('next-intl/server', () => ({
   getTranslations: vi.fn(
     async (namespace?: string) => (key: string, values?: Record<string, string | number>) => {
-      const locale = hoisted.locale;
-      if (namespace === 'claims-tracking.status') {
-        const status = {
-          en: {
-            submitted: 'Submitted',
-            verification: 'Verification',
-            evaluation: 'Evaluation',
-            negotiation: 'Negotiation',
-            court: 'Court',
-          },
-          sq: {
-            submitted: 'Dorëzuar',
-            verification: 'Verifikim',
-            evaluation: 'Vlerësim',
-            negotiation: 'Negociim',
-            court: 'Gjykatë',
-          },
-        };
-        return (
-          (status[locale as keyof typeof status] as Record<string, string> | undefined)?.[key] ??
-          key
-        );
-      }
-      if (key === 'staff_queue.results_count') {
-        const count = values?.count ?? 0;
-        return locale === 'sq'
-          ? `${count} ${count === 1 ? 'rast' : 'raste'}`
-          : `${count} ${count === 1 ? 'claim' : 'claims'}`;
-      }
-      const catalogs = { en: enCatalog, mk: mkCatalog, sq: sqCatalog, sr: srCatalog };
-      const catalog = catalogs[locale as keyof typeof catalogs];
-      const value = key
-        .split('.')
-        .reduce<unknown>(
-          (current, part) =>
-            current && typeof current === 'object'
-              ? (current as Record<string, unknown>)[part]
-              : undefined,
-          catalog?.['agent-claims'].claims
-        );
-      return typeof value === 'string'
-        ? value.replace(/\{(\w+)\}/g, (_, field: string) => String(values?.[field] ?? ''))
-        : key;
+      return translateStaffQueueTestMessage(hoisted.locale, namespace, key, values);
     }
   ),
   setRequestLocale: vi.fn((locale: string) => {
@@ -134,6 +91,7 @@ describe('StaffClaimsPage', () => {
     hoisted.getSessionMock.mockClear();
     hoisted.getStaffClaimsListMock.mockClear();
     hoisted.getStaffClaimsListMock.mockResolvedValue([]);
+    hoisted.countStaffClaimsMock.mockReset().mockResolvedValue(0);
     hoisted.getAssignedStaffClaimAttentionMock.mockReset().mockResolvedValue({});
   });
 
@@ -152,10 +110,18 @@ describe('StaffClaimsPage', () => {
     expect(hoisted.authorizeMock).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'manager-1', role: 'branch_manager', branchId: 'branch-1' })
     );
+    expect(hoisted.countStaffClaimsMock).toHaveBeenCalledExactlyOnceWith({
+      assignment: 'unassigned',
+      diasporaOrigin: 'all',
+      search: 'Acme',
+      status: 'verification',
+      authority,
+    });
     expect(hoisted.getStaffClaimsListMock).toHaveBeenCalledWith({
       assignment: 'unassigned',
       diasporaOrigin: 'all',
       limit: 20,
+      offset: 0,
       search: 'Acme',
       status: 'verification',
       authority,
@@ -178,6 +144,7 @@ describe('StaffClaimsPage', () => {
         branchId: 'branch-1',
       },
     });
+    hoisted.countStaffClaimsMock.mockResolvedValueOnce(3);
     hoisted.getStaffClaimsListMock.mockResolvedValueOnce([
       {
         id: 'claim-mine',

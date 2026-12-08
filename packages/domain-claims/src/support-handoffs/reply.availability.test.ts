@@ -50,6 +50,47 @@ describe('support handoff member reply', () => {
     mocks.selectLimit.mockResolvedValue([]);
   });
 
+  it.each(['agent', 'admin', 'tenant_admin', 'legal', 'finance_verifier'])(
+    'refuses a %s session before querying or auditing a member reply',
+    async role => {
+      await expect(
+        submitSupportHandoffMemberReplyCore(
+          {
+            authority,
+            expectedPublicResponseVersion: 2,
+            handoffId: 'handoff-1',
+            replyText: 'This resolves my request.',
+            session: memberSession({ role }),
+          },
+          { logAuditEvent: mocks.logAuditEvent }
+        )
+      ).resolves.toEqual({ code: 'UNAUTHORIZED', error: 'Unauthorized', success: false });
+
+      expect(mocks.db.update).not.toHaveBeenCalled();
+      expect(mocks.db.select).not.toHaveBeenCalled();
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses an authenticated member without authority before querying or auditing', async () => {
+    await expect(
+      submitSupportHandoffMemberReplyCore(
+        {
+          authority: null,
+          expectedPublicResponseVersion: 2,
+          handoffId: 'handoff-1',
+          replyText: 'This resolves my request.',
+          session: memberSession(),
+        },
+        { logAuditEvent: mocks.logAuditEvent }
+      )
+    ).resolves.toEqual({ code: 'UNAUTHORIZED', error: 'Unauthorized', success: false });
+
+    expect(mocks.db.update).not.toHaveBeenCalled();
+    expect(mocks.db.select).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
   it('keeps the bounded reply model terminal after staff follow-up', async () => {
     mocks.updateReturning.mockResolvedValueOnce([]);
     mocks.selectLimit.mockResolvedValueOnce([

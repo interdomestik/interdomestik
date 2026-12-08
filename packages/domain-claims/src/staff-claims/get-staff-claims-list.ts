@@ -1,8 +1,17 @@
-import { and, claimStageHistory, claims, desc, eq, inArray, user } from '@interdomestik/database';
+import {
+  and,
+  claimStageHistory,
+  claims,
+  desc,
+  eq,
+  inArray,
+  user,
+  type TenantTransaction,
+} from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { aliasedTable } from 'drizzle-orm';
+import { aliasedTable, sql } from 'drizzle-orm';
 import type { DiasporaOriginFilter } from '../claims/diaspora-origin-filter';
 import { claimLifecycleStatusSql } from '../claims/lifecycle-read-sql';
 import { buildValidDiasporaOriginNoteCondition } from './staff-claims-diaspora-origin-notes';
@@ -15,6 +24,53 @@ import { resolveStaffClaimReader } from './reader-policy';
 
 export type { StaffClaimsAssignmentFilter, StaffClaimsListItem };
 
+type StaffClaimsQueueFilters = {
+  authority: TenantAuthority;
+  assignment?: StaffClaimsAssignmentFilter;
+  diasporaOrigin?: DiasporaOriginFilter;
+  search?: string;
+  status?: string;
+};
+
+// The list and its count build their scope here, so they cannot disagree on who may be counted.
+function buildQueueScope(
+  filters: StaffClaimsQueueFilters,
+  tenantId: string,
+  tx: TenantTransaction
+) {
+  const { authority, assignment = 'all', diasporaOrigin = 'all', search, status } = filters;
+  const conditions = buildStaffClaimsListConditions({
+    assignment,
+    authority,
+    diasporaOrigin,
+    search,
+    status,
+    tx,
+  });
+  return withTenant(tenantId, claims.tenantId, and(...conditions));
+}
+
+/**
+ * The size of the queue the authority grants under the same scope and filters as the list. Null
+ * when the authority grants no staff claim reader; no query runs then.
+ */
+export async function countStaffClaims(filters: StaffClaimsQueueFilters): Promise<number | null> {
+  const reader = resolveStaffClaimReader(filters.authority);
+  if (!reader) return null;
+  const { tenantId } = reader;
+
+  const [row] = await withTenantAuthority(filters.authority, async tx => {
+    const scopedWhere = buildQueueScope(filters, tenantId, tx);
+    // db-access-guard: tenant-scoped -- reason: scopedWhere is consumed under RLS context
+    return await tx
+      .select({ total: sql<number>`count(*)::int` })
+      .from(claims)
+      .leftJoin(user, eq(claims.userId, user.id))
+      .where(scopedWhere);
+  });
+  return Number(row?.total ?? 0);
+}
+
 /**
  * The staff queue for the reader the authority grants. Null when the authority grants no staff
  * claim reader; no query runs then. Filters only narrow the reader's queue.
@@ -24,25 +80,30 @@ export async function getStaffClaimsList(params: {
   assignment?: StaffClaimsAssignmentFilter;
   diasporaOrigin?: DiasporaOriginFilter;
   limit: number;
+  offset?: number;
   search?: string;
   status?: string;
 }): Promise<StaffClaimsListItem[] | null> {
-  const { authority, assignment = 'all', diasporaOrigin = 'all', limit, search, status } = params;
+  const {
+    authority,
+    assignment = 'all',
+    diasporaOrigin = 'all',
+    limit,
+    offset = 0,
+    search,
+    status,
+  } = params;
   const reader = resolveStaffClaimReader(authority);
   if (!reader) return null;
   const { tenantId } = reader;
   const assignee = aliasedTable(user, 'assignee');
 
   const { rows, historyRows } = await withTenantAuthority(authority, async tx => {
-    const conditions = buildStaffClaimsListConditions({
-      assignment,
-      authority,
-      diasporaOrigin,
-      search,
-      status,
-      tx,
-    });
-    const scopedWhere = withTenant(tenantId, claims.tenantId, and(...conditions));
+    const scopedWhere = buildQueueScope(
+      { authority, assignment, diasporaOrigin, search, status },
+      tenantId,
+      tx
+    );
     // db-access-guard: tenant-scoped -- reason: scopedWhere is consumed under RLS context
     const rows = await tx
       .select({
@@ -65,6 +126,7 @@ export async function getStaffClaimsList(params: {
       .leftJoin(assignee, eq(claims.staffId, assignee.id))
       .where(scopedWhere)
       .orderBy(desc(claims.updatedAt), desc(claims.id))
+      .offset(offset)
       .limit(limit);
 
     const claimIds = rows.map(row => row.id);

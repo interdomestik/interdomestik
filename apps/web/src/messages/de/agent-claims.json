@@ -81,7 +81,13 @@
           "no_member_number": "Keine Mitgliedsnummer",
           "unavailable": "Nicht verfügbar"
         },
-        "origin_badge": "Diaspora / Grüne Karte"
+        "origin_badge": "Diaspora / Grüne Karte",
+        "pagination": {
+          "label": "Seiten der Warteschlange",
+          "previous": "Zurück",
+          "next": "Weiter",
+          "status": "Seite {page} von {pages}"
+        }
       },
       "support_handoffs": {
         "nav": "Support-Übergaben",
