@@ -3,7 +3,12 @@ import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { STAFF_ONLY_NOTIFICATION_TYPES } from './audience';
+import {
+  DASHBOARD_CLAIM_URL_PREFIX,
+  MEMBER_CLAIM_NOTIFICATION_TYPES,
+  MEMBER_CLAIM_URL_PREFIX,
+  STAFF_ONLY_NOTIFICATION_TYPES,
+} from './audience';
 import { getNotificationsCore } from './get';
 
 const { withTenantAuthority } = vi.hoisted(() => ({ withTenantAuthority: vi.fn() }));
@@ -77,7 +82,7 @@ describe('notification reader staff-only audience', () => {
 
   const hiddenParams = [...STAFF_ONLY_NOTIFICATION_TYPES, 'sla_warning', '/staff/%'];
 
-  it.each(['member', 'agent', 'user', 'promoter'])(
+  it.each(['member', 'user', 'promoter'])(
     'hides staff-only notices from the same account once its role is %s',
     async role => {
       const query = await readAs(staff, role);
@@ -126,4 +131,34 @@ describe('notification reader staff-only audience', () => {
       expect(query.params).not.toContain(type);
     }
   });
+
+  const claimParams = [
+    ...MEMBER_CLAIM_NOTIFICATION_TYPES,
+    `${MEMBER_CLAIM_URL_PREFIX}%`,
+    `${DASHBOARD_CLAIM_URL_PREFIX}%`,
+  ];
+
+  it('hides staff-only and member-claim notices from an account whose current role is agent', async () => {
+    const query = await readAs(member, 'agent');
+    expect(query.sql).toContain('not ("notifications"."type" in ($3, $4, $5) or');
+    expect(query.sql).toContain(
+      'not ("notifications"."type" in ($8, $9, $10, $11, $12, $13, $14, $15) or ' +
+        '("notifications"."action_url" is not null and ("notifications"."action_url" like $16 or ' +
+        '"notifications"."action_url" like $17)))'
+    );
+    expect(query.params).toEqual(['tenant_ks', member.id, ...hiddenParams, ...claimParams]);
+  });
+
+  it('keeps link-less rows in the agent inbox by guarding the link rule with a not-null check', async () => {
+    const query = await readAs(member, 'agent');
+    expect(query.sql).toContain('"notifications"."action_url" is not null and');
+  });
+
+  it.each(['member', 'staff', 'tenant_admin', 'admin', 'super_admin', 'branch_manager'])(
+    'leaves member-claim notices visible to a reader who holds %s now',
+    async role => {
+      const query = await readAs(member, role);
+      for (const param of claimParams) expect(query.params).not.toContain(param);
+    }
+  );
 });
