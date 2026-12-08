@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
-  ClaimActionPanel,
   actionMocks,
   assignmentOptions,
   pendingRecoveryDecision,
   pendingAcceptedRecoveryPrerequisites,
   renderPanel,
 } from './claim-action-panel.test-support';
+import { ClaimActionPanel } from './claim-action-panel';
 
 describe('ClaimActionPanel assigned controls', () => {
   it('submits a selected staff assignment manually', async () => {

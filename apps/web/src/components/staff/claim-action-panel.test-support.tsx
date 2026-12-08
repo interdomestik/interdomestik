@@ -6,7 +6,6 @@ import enClaimsTracking from '@/messages/en/claims-tracking.json';
 import sqAgentClaims from '@/messages/sq/agent-claims.json';
 import sqClaimsTracking from '@/messages/sq/claims-tracking.json';
 import { ClaimActionPanel } from './claim-action-panel';
-export { ClaimActionPanel };
 
 const routerMocks = vi.hoisted(() => ({
   refresh: vi.fn(),

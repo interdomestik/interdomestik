@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
-  ClaimActionPanel,
   actionMocks,
   assignmentOptions,
   savedAgreement,
@@ -14,6 +13,7 @@ import {
   invoiceFallbackSuccessFeeCollection,
   renderPanel,
 } from './claim-action-panel.test-support';
+import { ClaimActionPanel } from './claim-action-panel';
 
 describe('ClaimActionPanel', () => {
   it('localizes visible action-panel copy on non-English routes', () => {
