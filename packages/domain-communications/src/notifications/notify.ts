@@ -19,6 +19,7 @@ import {
   sendLifecycleEmail,
   sendVerifiedEmail,
 } from './notify-helpers';
+import type { StaffOnlyNotificationType } from './audience';
 import type {
   NotificationChannelOptions,
   NotificationDeps,
@@ -130,7 +131,7 @@ export async function notifyClaimAssigned(
 ) {
   const result = await sendNotification(
     agentId,
-    'claim_assigned',
+    'claim_assigned' satisfies StaffOnlyNotificationType,
     {
       claimId: claim.id,
       claimTitle: claim.title,
@@ -356,7 +357,7 @@ export async function notifySlaWarning(
 ) {
   return sendNotification(
     staffUserId,
-    'sla_warning',
+    'sla_warning' satisfies StaffOnlyNotificationType,
     {
       claimId: claim.id,
       claimTitle: claim.title,

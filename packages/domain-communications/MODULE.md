@@ -20,6 +20,8 @@ The internal `src/claim-mail/catalogues` directory defines the copy keys and req
 
 Claim producers write deterministic inbox rows and queue eligible email and push deliveries in the same transaction as the claim event or message. Restricted inbox rows record the preview restriction. Domain claims selects staff recipients at enqueue and re-applies the same selection before delivery.
 
+Staff-only inbox types are listed in `src/notifications/audience.ts` (`STAFF_ONLY_NOTIFICATION_TYPES`); their writers name their type through that list. `./notifications/get` returns them, and `./notifications/mark-read` acknowledges them, only while the reader's current role (the authority's principal for the read, the session for acknowledgement) is staff-side by `isStaffOrHigher`. An account that loses its staff role keeps its rows but no longer sees or changes them.
+
 `./messages/store` handles idempotent message insertion for `@interdomestik/domain-claims/claims/send-message`. That command locks the claim, records the message and its qualifying public response effects in one transaction, and returns the new delivery IDs for post-commit dispatch.
 
 `./messages/select` shares the message and sender projection for reads and command results. It scopes the query to the supplied tenant and applies the caller's operation-specific predicate within the existing transaction.

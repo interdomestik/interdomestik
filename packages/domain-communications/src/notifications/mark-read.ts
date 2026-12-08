@@ -4,6 +4,7 @@ import { ensureTenantId } from '@interdomestik/shared-auth';
 import { and, eq } from 'drizzle-orm';
 
 import type { Session } from '../types';
+import { inboxAudienceCondition } from './audience';
 
 export async function markAsReadCore(params: { session: Session | null; notificationId: string }) {
   const { session, notificationId } = params;
@@ -23,7 +24,8 @@ export async function markAsReadCore(params: { session: Session | null; notifica
         and(
           eq(notifications.tenantId, tenantId),
           eq(notifications.id, notificationId),
-          eq(notifications.userId, userId)
+          eq(notifications.userId, userId),
+          inboxAudienceCondition(userRole)
         )
       )
       .returning({ id: notifications.id })
@@ -55,7 +57,8 @@ export async function markAllAsReadCore(params: { session: Session | null }) {
         and(
           eq(notifications.tenantId, tenantId),
           eq(notifications.userId, userId),
-          eq(notifications.isRead, false)
+          eq(notifications.isRead, false),
+          inboxAudienceCondition(userRole)
         )
       )
   );

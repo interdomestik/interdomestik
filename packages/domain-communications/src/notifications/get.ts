@@ -8,6 +8,7 @@ import { and, desc, eq, getTableColumns } from 'drizzle-orm';
 
 import type { Session } from '../types';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { inboxAudienceCondition } from './audience';
 
 export async function getNotificationsCore(params: {
   session: Session | null;
@@ -25,7 +26,10 @@ export async function getNotificationsCore(params: {
     throw new Error('Not authenticated');
   }
 
-  const { tenantId } = readTenantAuthority(authority);
+  const { tenantId, principal } = readTenantAuthority(authority);
+  // Staff-only notices follow the role the reader holds now (the authority's principal), not the
+  // role held when the row was written; an authority without a principal sees no staff notice.
+  const audience = inboxAudienceCondition(principal?.role);
   return withTenantAuthority(authority, tx =>
     tx
       .select({
@@ -40,7 +44,13 @@ export async function getNotificationsCore(params: {
           eq(notificationPreviewRestrictions.notificationId, notifications.id)
         )
       )
-      .where(withTenant(tenantId, notifications.tenantId, eq(notifications.userId, user.id)))
+      .where(
+        withTenant(
+          tenantId,
+          notifications.tenantId,
+          and(eq(notifications.userId, user.id), audience)
+        )
+      )
       .orderBy(desc(notifications.createdAt))
       .limit(limit)
   );
