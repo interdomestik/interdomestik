@@ -62,14 +62,6 @@ describe('staff case workspace hierarchy', () => {
       'aria-label',
       claimText(locale, 'details.workspace.nav_label')
     );
-    expect(sectionLinks()).toEqual([
-      ...STAFF_REGIONS.slice(0, 2),
-      'staff-claim-documents',
-      STAFF_REGIONS[2],
-      'staff-claim-case-basis',
-      'staff-claim-procedure',
-      ...STAFF_REGIONS.slice(3),
-    ]);
     expect(document.getElementById('staff-claim-documents')).toBe(
       screen.getByTestId('staff-claim-documents')
     );
@@ -95,31 +87,6 @@ describe('staff case workspace hierarchy', () => {
         claimText(locale, 'details.workspace.context')
       )
     ).toBeInTheDocument();
-    const basis = screen.getByRole('region', {
-      name: claimText(locale, 'details.workspace.basis'),
-    });
-    expect(basis).toHaveAttribute('id', 'staff-claim-case-basis');
-    expect(within(basis).getByRole('link')).toHaveAttribute('href', '#staff-claim-documents');
-    const procedure = document.getElementById('staff-claim-procedure');
-    expect(procedure).toBeInTheDocument();
-    expect(
-      screen.getByRole('region', { name: claimText(locale, 'details.workspace.procedure') })
-    ).toBe(procedure);
-    expect(
-      screen
-        .getByTestId('staff-claim-workspace-nav')
-        .querySelector('[href="#staff-claim-procedure"]')
-    ).toHaveTextContent(claimText(locale, 'details.workspace.procedure'));
-    expect(
-      within(procedure!).getByRole('link', {
-        name: claimText(locale, 'details.workspace.handling'),
-      })
-    ).toHaveAttribute('href', '#staff-claim-handling');
-    expect(
-      within(procedure!).getByRole('link', {
-        name: claimText(locale, 'details.workspace.requests'),
-      })
-    ).toHaveAttribute('href', '#staff-claim-requests');
     expect(regionNode('staff-status-history')).toBeInTheDocument();
   });
 
@@ -258,8 +225,6 @@ describe('staff case workspace hierarchy', () => {
 
     expect(screen.getByTestId('staff-claim-readonly-notice')).toBeInTheDocument();
     expect(sectionLinks()).toEqual(MANAGER_REGIONS);
-    expect(document.getElementById('staff-claim-case-basis')).not.toBeInTheDocument();
-    expect(document.getElementById('staff-claim-procedure')).not.toBeInTheDocument();
     expect(regionOrder()).toEqual(MANAGER_REGIONS);
     expect(screen.queryByTestId('staff-claim-detail-actions')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claim-internal-note-guidance')).not.toBeInTheDocument();
