@@ -1,7 +1,6 @@
 // @vitest-environment node
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { getTestInstance } from 'better-auth/test';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
