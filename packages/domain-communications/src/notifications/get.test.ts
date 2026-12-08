@@ -4,8 +4,9 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  MEMBER_CLAIM_NOTICE_URL_PREFIXES,
+  DASHBOARD_CLAIM_URL_PREFIX,
   MEMBER_CLAIM_NOTIFICATION_TYPES,
+  MEMBER_CLAIM_URL_PREFIX,
   STAFF_ONLY_NOTIFICATION_TYPES,
 } from './audience';
 import { getNotificationsCore } from './get';
@@ -133,7 +134,8 @@ describe('notification reader staff-only audience', () => {
 
   const claimParams = [
     ...MEMBER_CLAIM_NOTIFICATION_TYPES,
-    ...MEMBER_CLAIM_NOTICE_URL_PREFIXES.map(prefix => `${prefix}%`),
+    `${MEMBER_CLAIM_URL_PREFIX}%`,
+    `${DASHBOARD_CLAIM_URL_PREFIX}%`,
   ];
 
   it('hides staff-only and member-claim notices from an account whose current role is agent', async () => {

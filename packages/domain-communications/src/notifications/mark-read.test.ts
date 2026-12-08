@@ -1,8 +1,9 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  MEMBER_CLAIM_NOTICE_URL_PREFIXES,
+  DASHBOARD_CLAIM_URL_PREFIX,
   MEMBER_CLAIM_NOTIFICATION_TYPES,
+  MEMBER_CLAIM_URL_PREFIX,
   STAFF_ONLY_NOTIFICATION_TYPES,
 } from './audience';
 import { markAllAsReadCore, markAsReadCore } from './mark-read';
@@ -86,7 +87,7 @@ const hideMemberClaim = {
           { operator: 'isNotNull', column: 'notifications.actionUrl' },
           {
             operator: 'or',
-            args: MEMBER_CLAIM_NOTICE_URL_PREFIXES.map(prefix => ({
+            args: [MEMBER_CLAIM_URL_PREFIX, DASHBOARD_CLAIM_URL_PREFIX].map(prefix => ({
               operator: 'like',
               column: 'notifications.actionUrl',
               value: `${prefix}%`,

@@ -26,12 +26,13 @@ export type StaffOnlyNotificationType = (typeof STAFF_ONLY_NOTIFICATION_TYPES)[n
 export const STAFF_NOTICE_URL_PREFIX = '/staff/';
 
 /**
- * Inbox types written only about a member's own claim (`/member/claims/{id}` links, claim titles
- * and numbers in the copy). Claim access is the member's alone: attribution to an agent never
- * grants it (owner R-37, 2026-12-08), so an account that held `member` and is now `agent` must not
- * keep reading these. The stored row records no audience, so visibility follows the reader's
- * current role. Every writer of these types names its type through this list; a new member-claim
- * type is added here, or former members now holding the agent role keep seeing it.
+ * Reader-side classification of inbox types that are about a member's own claim (`/member/claims/{id}`
+ * links, claim titles and numbers in the copy). Claim access is the member's alone: attribution to
+ * an agent never grants it (owner R-37, 2026-12-08), so an account that held `member` and is now
+ * `agent` must not keep reading these. The stored row records no audience, so visibility follows
+ * the reader's current role. The writers name their type and link as literals (claim-owner.ts,
+ * notify.ts), not through this list: when a new claim-bearing notice type or link is added there,
+ * extend this classification too, or former members now holding the agent role keep seeing it.
  */
 export const MEMBER_CLAIM_NOTIFICATION_TYPES = [
   'claim_submitted',
@@ -44,14 +45,13 @@ export const MEMBER_CLAIM_NOTIFICATION_TYPES = [
   'escalation_declined',
 ] as const;
 
-export type MemberClaimNotificationType = (typeof MEMBER_CLAIM_NOTIFICATION_TYPES)[number];
-
 /**
  * `new_message` is shared across claim and non-claim uses, so any row (of any type) whose link
- * starts with one of these prefixes is also a claim notice. The claim writers build their link from
- * these prefixes.
+ * starts with one of these prefixes is also a claim notice. Same reader-side rule as above: extend
+ * the prefixes when a writer adds a new claim link form.
  */
-export const MEMBER_CLAIM_NOTICE_URL_PREFIXES = ['/member/claims', '/dashboard/claims/'] as const;
+export const MEMBER_CLAIM_URL_PREFIX = '/member/claims';
+export const DASHBOARD_CLAIM_URL_PREFIX = '/dashboard/claims/';
 
 function staffOnlyNotice(): SQL {
   // isNotNull keeps a link-less row a definite non-match, so NOT (...) never turns NULL and drops it.
@@ -72,9 +72,8 @@ function memberClaimNotice(): SQL {
     and(
       isNotNull(notifications.actionUrl),
       or(
-        ...MEMBER_CLAIM_NOTICE_URL_PREFIXES.map(prefix =>
-          like(notifications.actionUrl, `${prefix}%`)
-        )
+        like(notifications.actionUrl, `${MEMBER_CLAIM_URL_PREFIX}%`),
+        like(notifications.actionUrl, `${DASHBOARD_CLAIM_URL_PREFIX}%`)
       )
     )
   )!;
