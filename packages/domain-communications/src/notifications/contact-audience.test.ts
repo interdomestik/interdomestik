@@ -1,7 +1,8 @@
 import { officeAgentContactRequests } from '@interdomestik/database/schema';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { SQL } from 'drizzle-orm';
-import { PgDialect, QueryBuilder } from 'drizzle-orm/pg-core';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { contactRequestInboxCondition, requiresContactPrincipal } from './contact-audience';
@@ -17,7 +18,7 @@ vi.mock('@interdomestik/database/free-start-drafts', () => ({ withPrincipalTenan
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({ withTenantAuthority }));
 
 const dialect = new PgDialect();
-const selectOnly = new QueryBuilder();
+const selectOnly = drizzle.mock();
 const activeRequestPolicy = "pg_catalog.row_security_active('public.office_agent_contact_requests'";
 
 function owner(role: string, accessTenantId?: string, purpose: 'session' | 'test' = 'session') {
