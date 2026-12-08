@@ -1,9 +1,10 @@
 import { auditLog, claims, user, type TenantTransaction } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { expect, vi } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
 
 export const runTransaction = vi.mocked(withTenantAuthority);
 export const pg = new PgDialect();
@@ -16,9 +17,21 @@ export const currentClaim = {
   claimNumber: 'C-1',
 };
 
-export function authority(role: string) {
+export function authority(role: string): TenantAuthority {
   return mintTestTenantAuthority('tenant-1', { role, userId: 'actor' });
 }
+
+type ClaimRead = ReturnType<typeof pg.sqlToQuery>;
+
+export type AssignmentTransaction = {
+  effects: string[];
+  claimReads: ClaimRead[];
+  select: Mock;
+  writes: Mock<(fields: Record<string, unknown>) => Record<string, unknown>>;
+  audits: Mock<() => Promise<void>>;
+  guard: Mock;
+  commits: () => number;
+};
 
 export function useTransaction(
   options: {
@@ -27,9 +40,9 @@ export function useTransaction(
     conflict?: boolean;
     failsAudit?: boolean;
   } = {}
-) {
+): AssignmentTransaction {
   const effects: string[] = [];
-  const claimReads: ReturnType<typeof pg.sqlToQuery>[] = [];
+  const claimReads: ClaimRead[] = [];
   const select = vi.fn(() => ({
     from: (table: unknown) => ({
       where: (where: Parameters<typeof pg.sqlToQuery>[0]) => ({
