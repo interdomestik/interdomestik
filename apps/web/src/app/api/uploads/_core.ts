@@ -6,7 +6,6 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
-import { hasAgentClaimDocumentScope } from '@/app/api/documents/agent-document-scope';
 import { matchesAccessTenant } from '@/lib/db/access-tenant-predicate';
 import { DEFAULT_EVIDENCE_BUCKET } from '@/lib/storage/evidence-bucket';
 import { isMemberUploadRole } from '@/features/claims/upload/server/member-upload-role';
@@ -50,38 +49,27 @@ type InitialUploadIntentResult =
 async function resolveUploadTenantId(args: {
   authority: TenantAuthority;
   claimId?: string;
-  user: SessionUser;
+  role?: string | null;
+  tenantId: string;
+  userId: string;
 }): Promise<{ ok: true; tenantId: string } | { ok: false; result: UploadErr }> {
-  const { authority, claimId, user } = args;
-  const { tenantId } = readTenantAuthority(authority);
-  const role = user.role ?? '';
+  const { authority, claimId, role, tenantId, userId } = args;
   if (!claimId) {
     return isMemberUploadRole(role) ? { ok: true, tenantId } : { ok: false, result: FORBIDDEN };
   }
-  const access = await withTenantAuthority(authority, async tx => {
-    const claim = await tx.query.claims.findFirst({
+  const claim = await withTenantAuthority(authority, tx =>
+    tx.query.claims.findFirst({
       where: and(eq(claims.id, claimId), matchesAccessTenant(claims, tenantId)),
-      columns: { id: true, tenantId: true, userId: true, agentId: true, branchId: true },
-    });
-    if (!claim) return null;
-    if (!isMemberUploadRole(role)) return { claim, allowed: false };
-    if (claim.userId === user.id) return { claim, allowed: true };
-    // An agent uploads to an attributed claim only within its active client and branch scope.
-    const allowed =
-      role === 'agent' &&
-      (await hasAgentClaimDocumentScope({
-        agentId: user.id,
-        claim: { agentId: claim.agentId, branchId: claim.branchId, ownerId: claim.userId },
-        db: tx,
-        tenantId,
-      }));
-    return { claim, allowed };
-  });
-  if (!access) {
+      columns: { tenantId: true, userId: true },
+    })
+  );
+  if (!claim) {
     return { ok: false, result: { ok: false, status: 404, error: 'Claim not found' } };
   }
-  if (!access.allowed) return { ok: false, result: FORBIDDEN };
-  return { ok: true, tenantId: access.claim.tenantId };
+  if (!isMemberUploadRole(role) || claim.userId !== userId) {
+    return { ok: false, result: FORBIDDEN };
+  }
+  return { ok: true, tenantId: claim.tenantId };
 }
 
 export async function createSignedUploadCore(args: {
@@ -91,6 +79,16 @@ export async function createSignedUploadCore(args: {
   bucket: string;
 }): Promise<UploadResult> {
   const { session, authority, input, bucket } = args;
+  const { principal, tenantId } = readTenantAuthority(authority);
+  if (
+    !principal ||
+    principal.userId !== session.user.id ||
+    principal.role !== (session.user.role ?? null) ||
+    principal.role === 'agent'
+  ) {
+    return FORBIDDEN;
+  }
+  const { role, userId } = principal;
 
   const { fileName, fileType, fileSize, claimId } = input;
 
@@ -105,7 +103,13 @@ export async function createSignedUploadCore(args: {
   }
   const mimeType = validation.format.mimeType;
 
-  const uploadTenant = await resolveUploadTenantId({ authority, claimId, user: session.user });
+  const uploadTenant = await resolveUploadTenantId({
+    authority,
+    claimId,
+    role,
+    tenantId,
+    userId,
+  });
   if (!uploadTenant.ok) return uploadTenant.result;
   const storageTenantId = uploadTenant.tenantId;
   if (claimId && (await isClaimUploadPaused(authority, storageTenantId, claimId, 'self-supply'))) {
@@ -118,7 +122,7 @@ export async function createSignedUploadCore(args: {
     : `e${generatedEvidenceId}`;
   const classification = DEFAULT_CLASSIFICATION;
   const pathResult = createEvidenceUploadPath({
-    actorId: session.user.id,
+    actorId: userId,
     bucket,
     claimId,
     evidenceId,
@@ -132,7 +136,7 @@ export async function createSignedUploadCore(args: {
   let intentToken: string | undefined;
   if (!claimId) {
     const intent = createUnassignedUploadIntentToken({
-      actorId: session.user.id,
+      actorId: userId,
       bucket,
       fileId: evidenceId,
       fileSize,

@@ -117,7 +117,8 @@ async function isEvidenceUploadClosed(
 
 async function uploadEvidence(authorized: AuthorizedSession, request: Request) {
   const { session, authority } = authorized;
-  const { tenantId } = readTenantAuthority(authority);
+  const { principal, tenantId } = readTenantAuthority(authority);
+  if (principal?.role === 'agent') return jsonError('Forbidden', 403);
   const form = await parseEvidenceUploadForm(request);
   if (!form.success) return form.response;
 
