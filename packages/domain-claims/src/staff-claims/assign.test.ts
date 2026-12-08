@@ -126,9 +126,9 @@ describe('changeClaimAssignment', () => {
   });
 
   it('keeps an unchanged staff assignment audit-free', async () => {
-    const tx = useTransaction({ claim: { ...currentClaim, staffId: 'assignee' } });
+    const tx = useTransaction({ claim: { ...currentClaim, staffId: 'actor' } });
     await expect(
-      changeClaimAssignment(authority('staff'), { claimId: 'claim', staffId: 'assignee' })
+      changeClaimAssignment(authority('staff'), { claimId: 'claim', staffId: 'actor' })
     ).resolves.toMatchObject({ ok: true, changed: false });
     expect(tx.effects).toEqual(['no key update']);
   });

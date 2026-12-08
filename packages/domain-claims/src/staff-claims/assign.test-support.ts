@@ -2,10 +2,10 @@
 // transaction recording lock, write and audit effects.
 import { auditLog, claims, user, type TenantTransaction } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { beforeEach, expect, vi, type Mock } from 'vitest';
 
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
@@ -35,9 +35,10 @@ export function authority(role: string): TenantAuthority {
 /** What a scripted assignment transaction records. */
 export type AssignmentTransaction = {
   effects: string[];
+  claimReads: ReturnType<typeof pg.sqlToQuery>[];
   select: Mock;
-  writes: Mock;
-  audits: Mock;
+  writes: Mock<(fields: Record<string, unknown>) => Record<string, unknown>>;
+  audits: Mock<() => Promise<void>>;
   guard: Mock;
   commits: () => number;
 };
@@ -51,18 +52,21 @@ export function useTransaction(
   } = {}
 ): AssignmentTransaction {
   const effects: string[] = [];
+  const claimReads: AssignmentTransaction['claimReads'] = [];
   const select = vi.fn(() => ({
     from: (table: unknown) => ({
       where: (where: Parameters<typeof pg.sqlToQuery>[0]) => ({
         for: (strength: string) => {
           effects.push(strength);
-          expect(pg.sqlToQuery(where).params).toContain('tenant-1');
+          const query = pg.sqlToQuery(where);
+          expect(query.params).toContain('tenant-1');
           if (table === claims) {
+            claimReads.push(query);
             const result = options.claim === undefined ? currentClaim : options.claim;
             return Promise.resolve(result ? [result] : []);
           }
           expect(table).toBe(user);
-          expect(pg.sqlToQuery(where).params).toContain('staff');
+          expect(query.params).toContain('staff');
           return Promise.resolve(
             options.target === null ? [] : [{ id: options.target ?? 'assignee' }]
           );
@@ -101,7 +105,7 @@ export function useTransaction(
     commits++;
     return result;
   });
-  return { effects, select, writes, audits, guard, commits: () => commits };
+  return { effects, claimReads, select, writes, audits, guard, commits: () => commits };
 }
 
 /** Resets every mock before each case. */

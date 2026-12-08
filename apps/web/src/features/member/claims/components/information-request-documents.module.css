@@ -1,0 +1,83 @@
+.card {
+  min-inline-size: 0;
+  border-block-start: 3px solid hsl(var(--primary));
+  background: hsl(var(--surface));
+  overflow-wrap: anywhere;
+}
+
+.request {
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem 1rem;
+  padding: clamp(0.625rem, 2vw, 0.875rem);
+  border-radius: 0.625rem;
+  background: hsl(var(--surface-strong));
+  font-size: 0.875rem;
+}
+
+.progress {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.375rem;
+  background: hsl(var(--primary-soft));
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.receipts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1rem;
+  padding: clamp(0.625rem, 2vw, 0.875rem);
+  border: 1px solid hsl(var(--border-strong));
+  border-inline-start: 3px solid hsl(var(--primary));
+  border-radius: 0.625rem;
+  background: hsl(var(--surface));
+}
+
+.receiptIdentity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.receiptStatus,
+.receiptDate {
+  font-size: 0.875rem;
+}
+
+.receiptDate {
+  color: hsl(var(--muted-foreground));
+}
+
+@media (min-width: 48rem) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .card,
+  .receipt {
+    border-color: CanvasText;
+  }
+}

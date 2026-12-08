@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import { resolveClaimStatusActor, type ClaimStatusActor } from '../claims/status-actor';
 import { assignClaimSchema } from '../validators/claims';
-import { buildScopedStaffClaimWhere } from './scope';
+import { buildStaffCaseChangeWhere } from './scope';
 
 export const changeClaimAssignmentInputSchema = z.strictObject({
   claimId: z.string().min(1).max(128),
@@ -129,14 +129,15 @@ async function assignInTransaction(
   requestHeaders?: Headers
 ): Promise<ChangeClaimAssignmentResult> {
   const tenantId = actor.tenantId;
+  // Order #112.5b: staff change an assignment only on an unassigned case or their own; a colleague's
+  // case reads as not found (the scope is in the locked read, so a reassignment that commits first
+  // is seen and refused). The office lead (admin) keeps any case of the tenant.
   const claimScope =
     actor.kind === 'staff'
-      ? buildScopedStaffClaimWhere({
-          tenantId,
-          claimId,
-          userId: actor.id,
-          branchId: actor.branchId,
-        })
+      ? buildStaffCaseChangeWhere(
+          { tenantId, claimId, userId: actor.id, branchId: actor.branchId },
+          'assignee_or_unassigned'
+        )
       : withTenant(tenantId, claims.tenantId, eq(claims.id, claimId));
   // db-access-guard: tenant-scoped -- reason: scoped claim lock uses the actor's validated tenant.
   const [claim] = await tx.select().from(claims).where(claimScope).for('no key update');

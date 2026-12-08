@@ -302,6 +302,7 @@
       "empty": "There are no information requests for this case.",
       "upload": "Upload requested evidence",
       "evidenceList": "Evidence submitted for this request",
+      "receiptSubmittedAt": "Submitted on",
       "download": "Download",
       "downloadPreparing": "Preparing secure download...",
       "downloadSuccess": "Download started. If it does not open, select Download again for a fresh private link.",

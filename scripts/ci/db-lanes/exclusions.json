@@ -120,6 +120,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/gate/agent-inbox-member-claim-notices.spec.ts",
+    "reason": "The gate/agent-inbox-member-claim-notices browser spec requires a running web application and Playwright project fixtures.",
+    "owner": "Web E2E",
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
+  },
+  {
     "file": "apps/web/e2e/gate/agent-members-list.spec.ts",
     "reason": "The gate/agent-members-list browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",

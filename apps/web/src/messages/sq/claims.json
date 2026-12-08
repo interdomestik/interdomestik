@@ -302,6 +302,7 @@
       "empty": "Nuk ka kërkesa për informacion për këtë rast.",
       "upload": "Ngarko provën e kërkuar",
       "evidenceList": "Provat e dorëzuara për këtë kërkesë",
+      "receiptSubmittedAt": "Dorëzuar më",
       "download": "Shkarko",
       "downloadPreparing": "Po përgatitet shkarkimi i sigurt...",
       "downloadSuccess": "Shkarkimi filloi. Nëse nuk hapet, zgjidhni përsëri Shkarko për një lidhje të re private.",

@@ -302,6 +302,7 @@
       "empty": "Nema zahteva za informacije za ovaj predmet.",
       "upload": "Otpremi traženi dokaz",
       "evidenceList": "Dokazi poslati za ovaj zahtev",
+      "receiptSubmittedAt": "Dostavljeno",
       "download": "Preuzmi",
       "downloadPreparing": "Priprema se bezbedno preuzimanje...",
       "downloadSuccess": "Preuzimanje je počelo. Ako se ne otvori, ponovo izaberite Preuzmi za novu privatnu vezu.",

@@ -189,7 +189,7 @@
       "staff_actions": {
         "title": "Radnje osoblja",
         "staff_only": "Samo za osoblje",
-        "assignee_only": "Samo član osoblja kome je dodeljen ovaj slučaj može da ga menja. Dodelite slučaj sebi da biste evidentirali odluku o naplati, sporazum o eskalaciji ili naplatu naknade za uspeh.",
+        "assignee_only": "Samo član osoblja kome je dodeljen ovaj slučaj može da ga menja. Nedodeljen slučaj možete preuzeti tako što ćete ga dodeliti sebi; slučaj kolege ponovo dodeljuje samo dodeljeni član ili rukovodilac kancelarije.",
         "common": {
           "pending": "Na čekanju",
           "ready": "Spremno",

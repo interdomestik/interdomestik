@@ -61,7 +61,7 @@ describe('ClaimActionPanel assigned controls', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('disables case-changing controls for staff who are not the assignee, keeping assignment', () => {
+  it('disables case-changing and assignment controls for staff who are not the assignee', () => {
     renderPanel({ assigneeId: 'staff-other', commercialAgreement: savedAgreement });
 
     expect(screen.getByTestId('staff-assignee-only-notice')).toHaveTextContent(
@@ -78,6 +78,12 @@ describe('ClaimActionPanel assigned controls', () => {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
     expect(screen.getByTestId('staff-success-fee-collection-summary')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-assignment-select')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save Assignment' })).toBeDisabled();
+  });
+
+  it.each(['staff-me', null])('keeps assignment controls enabled when the assignee is %s', id => {
+    renderPanel({ assigneeId: id });
     expect(screen.getByTestId('staff-assignment-select')).toBeEnabled();
   });
 
@@ -128,7 +134,7 @@ describe('ClaimActionPanel assigned controls', () => {
         currentAssigneeLabel="Outside Staff"
         currentStatus="submitted"
         recoveryDecision={pendingRecoveryDecision}
-        staffId="staff-me"
+        staffId="staff-out"
         successFeeCollection={null}
       />
     );
