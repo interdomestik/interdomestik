@@ -1,14 +1,12 @@
 import { notificationPreviewRestrictions, notifications } from '@interdomestik/database/schema';
-import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { and, desc, eq, getTableColumns } from 'drizzle-orm';
 
 import type { Session } from '../types';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { inboxAudienceCondition } from './audience';
+import { readInboxOwner } from './inbox-owner';
 
 export async function getNotificationsCore(params: {
   session: Session | null;
@@ -17,25 +15,11 @@ export async function getNotificationsCore(params: {
 }) {
   const { session, authority, limit = 20 } = params;
 
-  const user = session?.user;
-  if (!user?.id) {
-    throw new Error('Not authenticated');
-  }
-
-  if (!authority) {
-    throw new Error('Not authenticated');
-  }
-
-  const { tenantId, principal } = readTenantAuthority(authority);
-  // The inbox owner and the role that admits staff-only notices come from one identity: the
-  // authority's principal must be the session user, or nothing is read.
-  if (!principal || principal.userId !== user.id) {
-    throw new Error('Not authenticated');
-  }
+  const owner = readInboxOwner(session, authority);
   // Staff-only notices follow the role the reader holds now, not the role held when the row was
   // written.
-  const audience = inboxAudienceCondition(principal.role);
-  return withTenantAuthority(authority, tx =>
+  const audience = inboxAudienceCondition(owner.role);
+  return withTenantAuthority(owner.authority, tx =>
     tx
       .select({
         ...getTableColumns(notifications),
@@ -51,9 +35,9 @@ export async function getNotificationsCore(params: {
       )
       .where(
         withTenant(
-          tenantId,
+          owner.tenantId,
           notifications.tenantId,
-          and(eq(notifications.userId, user.id), audience)
+          and(eq(notifications.userId, owner.userId), audience)
         )
       )
       .orderBy(desc(notifications.createdAt))

@@ -122,11 +122,6 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: async (_authority: unknown, read: (tx: unknown) => unknown) =>
     read(inboxTx.tx),
 }));
-vi.mock('@interdomestik/database', async importOriginal => ({
-  ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  withTenantContext: async (_context: unknown, write: (tx: unknown) => unknown) =>
-    write(inboxTx.tx),
-}));
 
 import { authRequestAuthority } from '@/lib/auth/auth-request-authority';
 import { authConfig } from '@/lib/auth/config';

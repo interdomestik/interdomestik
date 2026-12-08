@@ -1,4 +1,4 @@
-import { MissingTenantError } from '@interdomestik/shared-auth';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STAFF_ONLY_NOTIFICATION_TYPES } from './audience';
 import { markAllAsReadCore, markAsReadCore } from './mark-read';
@@ -8,12 +8,20 @@ const mocks = vi.hoisted(() => ({
   set: vi.fn(),
   where: vi.fn(),
   returning: vi.fn(),
-  withTenantContext: vi.fn(),
+  withTenantAuthority: vi.fn(),
 }));
 
-vi.mock('@interdomestik/database', () => ({
-  withTenantContext: mocks.withTenantContext,
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: mocks.withTenantAuthority,
 }));
+
+/** One request: the session user and the authority minted for that same user and role. */
+function login(role: string, userId = 'u1', tenantId = 't1') {
+  return {
+    session: { user: { id: userId, role, tenantId } },
+    authority: mintTestTenantAuthority(tenantId, { userId, role, purpose: 'session' }),
+  };
+}
 
 vi.mock('@interdomestik/database/schema', () => ({
   notifications: {
@@ -65,24 +73,17 @@ describe('notifications/markAsReadCore', () => {
     mocks.set.mockReturnValue({ where: mocks.where });
     mocks.where.mockReturnValue({ returning: mocks.returning });
     mocks.returning.mockResolvedValue([{ id: 'n1' }]);
-    mocks.withTenantContext.mockImplementation((_context, action) =>
+    mocks.withTenantAuthority.mockImplementation((_authority, action) =>
       action({ update: mocks.update })
     );
   });
 
   it('marks notification as read scoped to user', async () => {
-    await markAsReadCore({
-      session: {
-        user: { id: 'u1', role: 'user', tenantId: 't1' },
-      } as any,
-      notificationId: 'n1',
-    });
+    const request = login('user');
+    await markAsReadCore({ ...request, notificationId: 'n1' });
 
     expect(mocks.update).toHaveBeenCalled();
-    expect(mocks.withTenantContext).toHaveBeenCalledWith(
-      { tenantId: 't1', role: 'user' },
-      expect.any(Function)
-    );
+    expect(mocks.withTenantAuthority).toHaveBeenCalledWith(request.authority, expect.any(Function));
     const whereCall = mocks.where.mock.calls[0][0];
 
     expect(whereCall.operator).toBe('and');
@@ -96,34 +97,47 @@ describe('notifications/markAsReadCore', () => {
   });
 
   it('refuses single and bulk acknowledgement before storage when unauthenticated', async () => {
-    await expect(markAsReadCore({ session: null, notificationId: 'n1' })).rejects.toThrow(
+    const { authority } = login('member');
+    await expect(
+      markAsReadCore({ session: null, authority, notificationId: 'n1' })
+    ).rejects.toThrow('Not authenticated');
+    await expect(markAllAsReadCore({ session: null, authority })).rejects.toThrow(
       'Not authenticated'
     );
-    await expect(markAllAsReadCore({ session: null })).rejects.toThrow('Not authenticated');
 
-    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.withTenantAuthority).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it('refuses single and bulk acknowledgement when the member has no tenant', async () => {
-    const session = { user: { id: 'u1', role: 'member', tenantId: null } };
+  it('refuses acknowledgement without an authority or with another user as its principal', async () => {
+    const { session } = login('member');
+    const colleague = login('staff', 'u2');
 
-    await expect(markAsReadCore({ session, notificationId: 'n1' })).rejects.toThrow(
-      MissingTenantError
-    );
-    await expect(markAllAsReadCore({ session })).rejects.toThrow(MissingTenantError);
+    for (const authority of [null, colleague.authority, mintTestTenantAuthority('t1')]) {
+      await expect(markAsReadCore({ session, authority, notificationId: 'n1' })).rejects.toThrow(
+        'Not authenticated'
+      );
+      await expect(markAllAsReadCore({ session, authority })).rejects.toThrow('Not authenticated');
+    }
 
-    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.withTenantAuthority).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('takes the role from the authority, not from the session', async () => {
+    const session = { user: { id: 'u1', role: 'staff', tenantId: 't1' } };
+    const { authority } = login('member');
+
+    await markAllAsReadCore({ session, authority });
+
+    expect(mocks.where.mock.calls[0][0].args).toContainEqual(hideStaffOnly);
   });
 
   it('reports a failed acknowledgement when no notification row was updated', async () => {
     mocks.returning.mockResolvedValue([]);
 
     const result = await markAsReadCore({
-      session: {
-        user: { id: 'u1', role: 'user', tenantId: 't1' },
-      } as any,
+      ...login('user'),
       notificationId: 'missing-notification',
     });
 
@@ -133,11 +147,7 @@ describe('notifications/markAsReadCore', () => {
   it('confirms the bulk write without materializing an unbounded ID response', async () => {
     // Another tab may have already acknowledged the entire unread backlog.
     mocks.where.mockResolvedValueOnce({ count: 0 });
-    const result = await markAllAsReadCore({
-      session: {
-        user: { id: 'u1', role: 'user', tenantId: 't1' },
-      } as any,
-    });
+    const result = await markAllAsReadCore(login('user'));
 
     expect(result).toEqual({ success: true });
     expect(mocks.where).toHaveBeenCalledWith({
@@ -155,9 +165,9 @@ describe('notifications/markAsReadCore', () => {
   it.each(['staff', 'tenant_admin', 'admin', 'super_admin', 'branch_manager'])(
     'lets a reader who holds %s now acknowledge staff-only notices',
     async role => {
-      const session = { user: { id: 'u1', role, tenantId: 't1' } } as any;
-      await markAsReadCore({ session, notificationId: 'n1' });
-      await markAllAsReadCore({ session });
+      const request = login(role);
+      await markAsReadCore({ ...request, notificationId: 'n1' });
+      await markAllAsReadCore(request);
 
       expect(mocks.where).toHaveBeenNthCalledWith(1, {
         operator: 'and',
@@ -180,10 +190,10 @@ describe('notifications/markAsReadCore', () => {
 
   it('leaves staff-only notices untouched for an account demoted to member', async () => {
     mocks.returning.mockResolvedValue([]);
-    const session = { user: { id: 'u1', role: 'member', tenantId: 't1' } } as any;
+    const request = login('member');
 
-    const single = await markAsReadCore({ session, notificationId: 'staff-notice' });
-    await markAllAsReadCore({ session });
+    const single = await markAsReadCore({ ...request, notificationId: 'staff-notice' });
+    await markAllAsReadCore(request);
 
     expect(single).toEqual({ success: false, error: 'Notification not found' });
     expect(mocks.where.mock.calls[0][0].args).toContainEqual(hideStaffOnly);
