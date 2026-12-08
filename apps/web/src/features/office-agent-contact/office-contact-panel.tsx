@@ -8,7 +8,7 @@ import {
   loadOfficeAgentContactRequests,
   requestAgentContact,
 } from '@/actions/office-agent-contact';
-import type { ContactPage, OfficeContactRow } from '@/actions/office-agent-contact.projection';
+import type { OfficeContactRow } from '@/actions/office-agent-contact.projection';
 import { formatPilotDateTime, toPilotDateTimeAttribute } from '@/lib/utils/date';
 
 import { useContactPanelState, type ContactPanelSnapshot } from './contact-panel-state';

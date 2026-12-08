@@ -31,8 +31,11 @@ export async function verifyContactCreateWitnesses(
   actors: CreateActors
 ) {
   const { adminDb, fixture } = session;
-  const { requestAgentContact, listOfficeAgentContactRequests } =
-    await import('../../domain-claims/src/office-agent-contact');
+  const [{ requestAgentContact, listOfficeAgentContactRequests }, { revokeAgentClientReadScope }] =
+    await Promise.all([
+      import('../../domain-claims/src/office-agent-contact'),
+      import('../../domain-membership-billing/src/ownership-attribution'),
+    ]);
   const caseId = fixture.ks.claimId;
   const receipts = () => getCreateReceipts(adminDb, actors);
   const refused = { success: false, error: 'not_found' };
@@ -116,10 +119,7 @@ export async function verifyContactCreateWitnesses(
     {
       label: 'attribution revocation',
       hold: (tx: AdminTx) =>
-        tx
-          .update(agentClients)
-          .set({ status: 'inactive' })
-          .where(eq(agentClients.id, actors.attribution)),
+        revokeAgentClientReadScope(tx, { tenantId: KS_TENANT_ID, memberId: fixture.ks.userId }),
       restore: () =>
         adminDb
           .update(agentClients)
