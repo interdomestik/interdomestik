@@ -1,7 +1,10 @@
 // v2.0.0-ops — Admin Claims lifecycle hardening
 import * as Sentry from '@sentry/nextjs';
 import 'server-only';
-import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import {
+  readTenantAuthority,
+  type TenantAuthority,
+} from '@interdomestik/database/tenant-authority';
 import { UnauthorizedError } from '@interdomestik/shared-auth';
 import { ensureClaimsAccess, type ClaimsSession } from './guards';
 import { getTenantSafeClaimsListQuery } from './list-query';
@@ -15,6 +18,13 @@ export async function getClaimsListV2(
   authorized: ClaimsListAuthorization | null,
   params: Omit<ClaimsListV2Filters, 'tenantId' | 'role' | 'branchId' | 'userId'>
 ): Promise<ClaimsListV2Dto> {
+  if (
+    !authorized ||
+    authorized.session.user.role === 'agent' ||
+    readTenantAuthority(authorized.authority).principal?.role === 'agent'
+  ) {
+    throw new UnauthorizedError();
+  }
   return Sentry.withServerActionInstrumentation(
     'claims.list.fetch',
     { recordResponse: true },
@@ -22,7 +32,6 @@ export async function getClaimsListV2(
       try {
         // 1. Guard / Permissions
         // Scope and the transaction's authority come from the same authenticated session.
-        if (!authorized) throw new UnauthorizedError();
         const accessConfig = ensureClaimsAccess(authorized.session);
 
         Sentry.setTag('tenantId', accessConfig.tenantId);
