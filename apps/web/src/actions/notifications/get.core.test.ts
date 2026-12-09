@@ -57,6 +57,21 @@ describe('in-app BM notification reader boundary', () => {
     }
   );
   it.each([
+    ['office_agent_contact_requested', 'officeAgentContactRequested'],
+    ['office_agent_contact_outcome_recorded', 'officeAgentContactOutcomeRecorded'],
+  ])(
+    'gives a branch manager the event-specific title and redacted body for %s',
+    async (type, key) => {
+      mocks.read.mockResolvedValue([{ ...row, type, actionUrl: '/staff/claims' }]);
+      const result = await getNotificationsCore({ authority, session: session('branch_manager') });
+      expect(result[0]).toMatchObject({
+        title: `trusted:${key}.title`,
+        content: `trusted:${key}.content`,
+      });
+      expect(JSON.stringify(result)).not.toContain('SENTINEL');
+    }
+  );
+  it.each([
     'tenant_admin',
     'admin',
     'super_admin',

@@ -66,9 +66,7 @@ describe('PricingTable', () => {
     fireEvent.click(screen.getByTestId('precheckout-continue-cta'));
 
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith(
-        'Payment system unavailable. Please check configuration.'
-      );
+      expect(mockToastError).toHaveBeenCalledWith('checkoutUnavailable');
     });
 
     expect(screen.getByTestId('pricing-precheckout-confirmation')).toBeInTheDocument();
@@ -216,9 +214,7 @@ describe('PricingTable', () => {
       expect(consoleWarn).not.toHaveBeenCalledWith(
         'Paddle client token missing in development, checkout is unavailable locally.'
       );
-      expect(mockToastError).toHaveBeenCalledWith(
-        'Payment system unavailable. Please check configuration.'
-      );
+      expect(mockToastError).toHaveBeenCalledWith('checkoutUnavailable');
       expect(mockRouterPush).not.toHaveBeenCalled();
       expect(mockPaddle.Checkout.open).not.toHaveBeenCalled();
     } finally {
@@ -248,9 +244,7 @@ describe('PricingTable', () => {
     fireEvent.click(screen.getByTestId('precheckout-continue-cta'));
 
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith(
-        'Payment system unavailable. Please check configuration.'
-      );
+      expect(mockToastError).toHaveBeenCalledWith('checkoutUnavailable');
     });
 
     expect(mockRouterPush).not.toHaveBeenCalled();

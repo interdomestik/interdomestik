@@ -17,6 +17,15 @@ export const NOTIFICATION_EVENT_KEYS: Readonly<Record<string, string>> = {
   support_handoff_public_response: 'supportHandoffPublicResponse',
 };
 
+/**
+ * Office-agent contact notices are written in the recipient's locale and carry fixed copy, so the
+ * stored body is kept; only the title follows the viewer's locale through the catalogue.
+ */
+const CONTACT_NOTICE_TITLE_KEYS: Readonly<Record<string, string>> = {
+  office_agent_contact_requested: 'officeAgentContactRequested',
+  office_agent_contact_outcome_recorded: 'officeAgentContactOutcomeRecorded',
+};
+
 type StoredNotification = Readonly<{
   type: string;
   title?: string;
@@ -87,6 +96,12 @@ export function notificationDisplayCopy(
         event: t(`events.${notification.type}.title`),
         category: t(`staff.categories.${category}`),
       }),
+    };
+  }
+  if (Object.hasOwn(CONTACT_NOTICE_TITLE_KEYS, notification.type)) {
+    return {
+      title: t(`events.${CONTACT_NOTICE_TITLE_KEYS[notification.type]}.title`),
+      content: notification.content,
     };
   }
   const event = Object.hasOwn(NOTIFICATION_EVENT_KEYS, notification.type)

@@ -57,6 +57,7 @@ export function PricingTable({
     isPilotMode,
     isBillingTestMode,
     shouldUseDevCheckoutFallback,
+    checkoutUnavailableMessage: t('checkoutUnavailable'),
     push: router.push,
   });
   const otpPlan = findPlanById(plans, view.otpPlanId);
