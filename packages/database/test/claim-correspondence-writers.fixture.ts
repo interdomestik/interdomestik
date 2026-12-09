@@ -49,6 +49,7 @@ export type Domain = {
     followUpAt: string | null;
   }>;
   revokeCaseAuthority: Command<{ claimId: string; authorityId: string }>;
+  recordOutboundCorrespondence: Command<Record<string, unknown> & { claimId: string }>;
   recordCaseAuthority: Command<{
     claimId: string;
     correlationId: string;
@@ -80,7 +81,9 @@ export const conflict = { ok: false, code: 'conflict' };
 async function loadDomain(): Promise<Domain> {
   const [fields, followUp, authorities, root, reads] = await Promise.all([
     importDomain<Pick<Domain, 'updateGreenCardCaseFields'>>('/claims/green-card-case-fields'),
-    importDomain<Pick<Domain, 'setCorrespondenceFollowUp'>>('/claims/correspondence'),
+    importDomain<Pick<Domain, 'setCorrespondenceFollowUp' | 'recordOutboundCorrespondence'>>(
+      '/claims/correspondence'
+    ),
     importDomain<Pick<Domain, 'recordCaseAuthority' | 'revokeCaseAuthority'>>(
       '/claims/case-authorities'
     ),
@@ -92,6 +95,7 @@ async function loadDomain(): Promise<Domain> {
   return {
     updateGreenCardCaseFields: fields.updateGreenCardCaseFields,
     setCorrespondenceFollowUp: followUp.setCorrespondenceFollowUp,
+    recordOutboundCorrespondence: followUp.recordOutboundCorrespondence,
     revokeCaseAuthority: authorities.revokeCaseAuthority,
     recordCaseAuthority: authorities.recordCaseAuthority,
     getAssignedStaffClaimAttention: root.getAssignedStaffClaimAttention,

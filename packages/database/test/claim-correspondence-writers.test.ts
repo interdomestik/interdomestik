@@ -147,15 +147,6 @@ async function proveWriters(t: TestContext, connections: Connection, domain: Dom
       });
     assert.equal((await followUp(null, past)).ok, true);
     assert.deepEqual(await followUp(null, earlier), conflict);
-    // One audit row for the change that took effect, none for the refused one; ids only.
-    const audited =
-      await admin`select actor_id, entity_id, metadata->>'claimId' as claim_id from audit_log
-      where action = 'claim_correspondence.follow_up_set' and entity_id = ${entry.id}`;
-    assert.deepEqual(
-      audited.map(row => [row.actor_id, row.entity_id, row.claim_id]),
-      [[homeActor, entry.id, claim.id]]
-    );
-
     const result = await whilePeerHolds(
       connections,
       tx => tx`update claim_correspondence set follow_up_at = ${earlier} where id = ${entry.id}`,
@@ -166,6 +157,14 @@ async function proveWriters(t: TestContext, connections: Connection, domain: Dom
     const [stored] =
       await admin`select follow_up_at from claim_correspondence where id = ${entry.id}`;
     assert.equal(new Date(stored.follow_up_at).toISOString(), earlier);
+    // One audit row for the change that took effect; none for either refused (conflicting) save.
+    const audited =
+      await admin`select actor_id, entity_id, metadata->>'claimId' as claim_id from audit_log
+      where action = 'claim_correspondence.follow_up_set' and entity_id = ${entry.id}`;
+    assert.deepEqual(
+      audited.map(row => [row.actor_id, row.entity_id, row.claim_id]),
+      [[homeActor, entry.id, claim.id]]
+    );
   });
 
   await t.test(
