@@ -68,7 +68,8 @@ export function AgentContactPanel({
       {panel.page?.requests.length ? (
         <ul className="divide-y rounded-md border">
           {panel.page.requests.map((request, index) => {
-            const id = `${heading}-${index}`;
+            const outcomeId = `${heading}-${index}-outcome`;
+            const noteId = `${heading}-${index}-note`;
             return (
               <li
                 key={request.id}
@@ -81,9 +82,9 @@ export function AgentContactPanel({
                   <p className="text-sm text-muted-foreground">{t('reason')}</p>
                 </div>
                 <form className="grid gap-2" onSubmit={event => void submit(event, request)}>
-                  <Label htmlFor={`${id}-outcome`}>{t('outcome')}</Label>
+                  <Label htmlFor={outcomeId}>{t('outcome')}</Label>
                   <select
-                    id={`${id}-outcome`}
+                    id={outcomeId}
                     className="min-h-10 rounded-md border bg-background px-3 py-2"
                     name="outcome"
                     defaultValue=""
@@ -96,9 +97,9 @@ export function AgentContactPanel({
                     <option value="contacted">{t('contacted')}</option>
                     <option value="not_found">{t('notFound')}</option>
                   </select>
-                  <Label htmlFor={`${id}-note`}>{t('note')}</Label>
+                  <Label htmlFor={noteId}>{t('note')}</Label>
                   <Textarea
-                    id={`${id}-note`}
+                    id={noteId}
                     name="note"
                     rows={2}
                     maxLength={240}
