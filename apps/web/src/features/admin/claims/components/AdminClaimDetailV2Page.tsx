@@ -17,6 +17,7 @@ import {
 } from '@/features/admin/claims/server/getOpsClaimDetail';
 import { ClaimDetailPageLinks, ClaimStaffSearch } from './detail/ClaimDetailReadControls';
 import { ROLES } from '@interdomestik/shared-auth';
+import registerStyles from './admin-office-register.module.css';
 import { Card, CardContent } from '@interdomestik/ui/components/card';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -124,9 +125,7 @@ export async function AdminClaimDetailV2Page({
             />
           )}
 
-          {officeRegister && (
-            <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">{officeRegister}</div>
-          )}
+          {officeRegister && <div className={registerStyles.register}>{officeRegister}</div>}
 
           {/* 3. Timeline (Audit Trail) */}
           <div id="timeline-section">
