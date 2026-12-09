@@ -33,6 +33,16 @@
         "apps__web>better-auth>vitest>@vitest/mocker>vite>picomatch"
       ],
       "reason": "GHSA-fc5q-39xc-vjpf (picomatch): not reachable from requests. The reported installs are build or test tooling: @rollup/plugin-commonjs runs in the Sentry webpack loader at build time with fixed patterns, and the vite copy belongs to the vitest peer of better-auth, used only by its test entry point. pnpm reports a shared install once; the same 4.0.4 install also serves @parcel/watcher under next-intl (ignore globs of its file watcher; the app configures no message extraction), also without request input. scripts/ci/pnpm-audit-allowlist-consumers.test.mjs pins the production consumers of both versions so a new one needs a fresh assessment. No patched version exists. Owner-approved 2026-11-18 (assess, then allowlist)."
+    },
+    {
+      "id": "1252398",
+      "path": "apps__web>better-auth>mongodb",
+      "reason": "GHSA-qmhq-mh7j-xr7c: not applicable, mongodb is only an optional peer of better-auth's mongo adapter; the app runs on Postgres (drizzle adapter) and nothing in apps/, packages/ or scripts/ imports mongodb. Owner-approved 2026-12-09 (option A); removing the driver via a workspace override needs a protected tenant-guard S2 pin transition."
+    },
+    {
+      "id": "1252399",
+      "path": "apps__web>better-auth>mongodb",
+      "reason": "GHSA-77w5-j825-v4qm: not applicable, mongodb is only an optional peer of better-auth's mongo adapter; the app runs on Postgres (drizzle adapter) and nothing in apps/, packages/ or scripts/ imports mongodb. Owner-approved 2026-12-09 (option A); removing the driver via a workspace override needs a protected tenant-guard S2 pin transition."
     }
   ]
 }
