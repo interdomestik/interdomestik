@@ -86,7 +86,7 @@ export async function AdminClaimDetailV2Page({
         </div>
 
         {/* CENTER PANE: Action Workflow */}
-        <div className="col-span-1 md:col-span-12 lg:col-span-6 flex flex-col gap-6">
+        <div className="col-span-1 md:col-span-12 lg:col-span-6 flex min-w-0 flex-col gap-6">
           {/* 1. Next Actions (Primary) */}
           <div data-admin-claim-handling="" data-workspace-controls="">
             {showStaffSearch && (
@@ -124,7 +124,9 @@ export async function AdminClaimDetailV2Page({
             />
           )}
 
-          {officeRegister}
+          {officeRegister && (
+            <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">{officeRegister}</div>
+          )}
 
           {/* 3. Timeline (Audit Trail) */}
           <div id="timeline-section">
