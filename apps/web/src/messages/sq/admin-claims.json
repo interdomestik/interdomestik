@@ -158,6 +158,7 @@
         },
         "queue": {
           "all": "Të gjitha",
+          "unknown_staff": "Punonjës i panjohur",
           "needs_action": "Kërkon veprim",
           "sla_breach": "Rrezik SLA",
           "unassigned": "Pa caktuar",

@@ -1,5 +1,8 @@
 {
   "admin": {
+    "sidebar": {
+      "branchDashboard": "Filialübersicht"
+    },
     "branches": {
       "title": "Filialverwaltung",
       "description": "Verwalten Sie die Filialen Ihrer Organisation.",

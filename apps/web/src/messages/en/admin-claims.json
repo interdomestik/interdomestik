@@ -155,6 +155,7 @@
         },
         "queue": {
           "all": "All",
+          "unknown_staff": "Unknown staff member",
           "needs_action": "Needs Action",
           "sla_breach": "SLA Risk",
           "unassigned": "Unassigned",

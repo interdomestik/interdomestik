@@ -1,5 +1,8 @@
 {
   "admin": {
+    "sidebar": {
+      "branchDashboard": "Branch dashboard"
+    },
     "branches": {
       "title": "Branch Management",
       "description": "Manage your organization's branches.",
