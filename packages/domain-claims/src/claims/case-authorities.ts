@@ -29,6 +29,7 @@ import {
   normalizeRegisterInput,
 } from './case-register-access';
 import { caseAuthorityScopes } from './outward-action-requirements';
+import { insertRegisterAudit } from './register-audit';
 import type { ClaimsSession } from './types';
 
 type AuthorityKind = keyof typeof caseAuthorityScopes;
@@ -102,7 +103,8 @@ function replayAuthority(
   return { ok: false, code: 'conflict' } as const;
 }
 
-async function insertAuthority({ tx, tenantId, actorId }: LockedRegister, input: RecordAuthority) {
+async function insertAuthority(context: LockedRegister, input: RecordAuthority) {
+  const { tx, tenantId, actorId } = context;
   const fields = toGrantFields(input);
   const [existing] = await tx
     .select()
@@ -142,7 +144,16 @@ async function insertAuthority({ tx, tenantId, actorId }: LockedRegister, input:
     })
     .onConflictDoNothing({ target: [claimAuthorities.tenantId, claimAuthorities.correlationId] })
     .returning({ id: claimAuthorities.id });
-  if (created) return { ok: true, authorityId: created.id } as const;
+  if (created) {
+    await insertRegisterAudit(context, {
+      action: 'claim_authority.granted',
+      entityType: 'claim_authority',
+      entityId: created.id,
+      claimId: input.claimId,
+      detail: { kind: input.kind },
+    });
+    return { ok: true, authorityId: created.id } as const;
+  }
   const [concurrent] = await tx
     .select()
     .from(claimAuthorities)
@@ -171,14 +182,15 @@ export async function recordCaseAuthority(
   try {
     return await withTenantAuthority(access.authority, async tx => {
       if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) return registerForbidden;
-      return insertAuthority({ tx, tenantId, actorId: actor.userId }, data);
+      return insertAuthority({ tx, tenantId, actorId: actor.userId, actorRole: actor.role }, data);
     });
   } catch (error) {
     return registerFailure(error);
   }
 }
 
-async function revokeAuthority({ tx, tenantId, actorId }: LockedRegister, input: RevokeAuthority) {
+async function revokeAuthority(context: LockedRegister, input: RevokeAuthority) {
+  const { tx, tenantId, actorId } = context;
   const [existing] = await tx
     .select({ id: claimAuthorities.id, revokedBy: claimAuthorities.revokedByUserId })
     .from(claimAuthorities)
@@ -211,9 +223,14 @@ async function revokeAuthority({ tx, tenantId, actorId }: LockedRegister, input:
       )
     )
     .returning({ id: claimAuthorities.id });
-  return updated
-    ? ({ ok: true, authorityId: updated.id } as const)
-    : ({ ok: false, code: 'conflict' } as const);
+  if (!updated) return { ok: false, code: 'conflict' } as const;
+  await insertRegisterAudit(context, {
+    action: 'claim_authority.revoked',
+    entityType: 'claim_authority',
+    entityId: updated.id,
+    claimId: input.claimId,
+  });
+  return { ok: true, authorityId: updated.id } as const;
 }
 
 export async function revokeCaseAuthority(
@@ -231,7 +248,10 @@ export async function revokeCaseAuthority(
         if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) {
           return registerForbidden;
         }
-        return revokeAuthority({ tx, tenantId, actorId: actor.userId }, data);
+        return revokeAuthority(
+          { tx, tenantId, actorId: actor.userId, actorRole: actor.role },
+          data
+        );
       });
     } catch (error) {
       if (!retryRegisterDeadlock(error, attempt)) return registerFailure(error);

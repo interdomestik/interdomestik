@@ -14,7 +14,7 @@ import {
   queryWhere,
   tenantId,
 } from './case-register.test-support';
-import { claimDocuments, claims } from '@interdomestik/database';
+import { auditLog, claimAuthorities, claimDocuments, claims } from '@interdomestik/database';
 import { describe, expect, it } from 'vitest';
 import { recordCaseAuthority, revokeCaseAuthority } from './case-authorities';
 import { updateGreenCardCaseFields } from './green-card-case-fields';
@@ -36,6 +36,7 @@ describe('case authority commands', () => {
       [{ eligible: true }],
       now,
       [{ id: ids.representation }],
+      [], // audit row
     ];
     const input = {
       ...grantInput,
@@ -60,7 +61,9 @@ describe('case authority commands', () => {
         [claimDocuments, 'share'],
       ]
     );
-    expect(db.statements.at(-1)?.values).toMatchObject({
+    const writes = db.statements.filter(item => item.kind === 'insert');
+    expect(writes.map(item => item.table)).toEqual([claimAuthorities, auditLog]);
+    expect(writes[0]?.values).toMatchObject({
       tenantId,
       recordedByStaffId: actorId,
       jurisdictionAttestedByUserId: actorId,
@@ -68,6 +71,17 @@ describe('case authority commands', () => {
       evidenceFilePath: document.filePath,
       evidenceBucket: document.bucket,
       scope: 'representation',
+    });
+    // Ids and the enumerated kind only: no purpose, no evidence path, no jurisdiction.
+    expect(writes[1]?.values).toEqual({
+      id: expect.any(String),
+      tenantId,
+      actorId,
+      actorRole: 'staff',
+      action: 'claim_authority.granted',
+      entityType: 'claim_authority',
+      entityId: ids.representation,
+      metadata: { claimId, kind: 'power_of_attorney' },
     });
   });
 
@@ -86,7 +100,7 @@ describe('case authority commands', () => {
         grantedAt: '2026-11-23T09:00:00Z',
       })
     ).toEqual({ ok: false, code: 'authority_invalid' });
-    expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false); // no audit row either
   });
 
   it('replays an exact grant and refuses changed evidence details under the same correlation', async () => {
@@ -108,7 +122,7 @@ describe('case authority commands', () => {
     expect(
       await recordCaseAuthority(session, authority, { ...grantInput, version: '2026-2' })
     ).toEqual(conflict);
-    expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false); // a replay audits nothing
   });
 
   it('refuses off-case revocation, treats zero changed rows as conflict and replays the original actor', async () => {
@@ -123,6 +137,7 @@ describe('case authority commands', () => {
     expect(db.statements.map(statement => statement.kind)).toEqual(['select', 'select']);
     db.results = [admitted, [{ id: ids.recovery, revokedBy: null }], []];
     expect(await revokeCaseAuthority(session, authority, input)).toEqual(conflict);
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false); // lost update: no audit
     expect(queryWhere(4).sql).toContain('"claim_authorities"."revoked_at" is null');
     db.results = [
       admitted,
@@ -135,6 +150,45 @@ describe('case authority commands', () => {
       ok: true,
       authorityId: ids.recovery,
     });
+  });
+});
+
+describe('revocation audit', () => {
+  it('writes one audit row with the revocation, ids only', async () => {
+    db.results = [
+      admitted,
+      [{ id: ids.recovery, revokedBy: null }],
+      [{ id: ids.recovery }],
+      [], // audit row
+    ];
+    expect(
+      await revokeCaseAuthority(caller(), authority, { claimId, authorityId: ids.recovery })
+    ).toEqual({ ok: true, authorityId: ids.recovery });
+    const writes = db.statements.filter(item => ['insert', 'update'].includes(item.kind));
+    expect(writes.map(item => [item.kind, item.table])).toEqual([
+      ['update', claimAuthorities],
+      ['insert', auditLog],
+    ]);
+    expect(writes[1]?.values).toEqual({
+      id: expect.any(String),
+      tenantId,
+      actorId,
+      actorRole: 'staff',
+      action: 'claim_authority.revoked',
+      entityType: 'claim_authority',
+      entityId: ids.recovery,
+      metadata: { claimId },
+    });
+  });
+
+  it('writes no audit row when the case is refused or the authority is off-case', async () => {
+    db.results = [[]];
+    expect(
+      await revokeCaseAuthority(caller(), authority, { claimId, authorityId: ids.recovery })
+    ).toMatchObject({ ok: false });
+    db.results = [admitted, []];
+    await revokeCaseAuthority(caller(), authority, { claimId, authorityId: ids.recovery });
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
   });
 });
 
