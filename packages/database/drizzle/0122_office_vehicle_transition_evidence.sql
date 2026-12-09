@@ -150,6 +150,10 @@ DECLARE
   document_hash text;
   old_grant constant text := 'GRANT SELECT, UPDATE (id) ON public.claim_transition_evidence TO %I';
   new_grant constant text := 'GRANT SELECT, INSERT (id, tenant_id, claim_id, evidence_type, evidence_status, recorded_by_id, source_document_id), UPDATE (id, evidence_status) ON public.claim_transition_evidence TO %I';
+  forced_old constant text := $forced_old$    'office_agent_contact_requests',
+    'sponsor_handover_cancel_attempts'$forced_old$;
+  forced_new constant text := $forced_new$    'claim_transition_evidence', 'office_agent_contact_requests',
+    'sponsor_handover_cancel_attempts'$forced_new$;
   anchor constant text := '  -- The lock-only UPDATE(id) privileges depend on the original 0099 and 0101 trigger bodies.';
   guard_check constant text := $guard_check$
   -- The vehicle writer is valid only while its exact invoker guard is installed.
@@ -206,7 +210,8 @@ BEGIN
   definition := pg_catalog.pg_get_functiondef(before_routine.oid);
   IF strpos(definition, old_grant) = 0 OR split_part(definition, old_grant, 3) <> ''
     OR length(definition) - length(replace(definition, old_grant, '')) <> length(old_grant)
-    OR length(definition) - length(replace(definition, anchor, '')) <> length(anchor) THEN
+    OR length(definition) - length(replace(definition, anchor, '')) <> length(anchor)
+    OR length(definition) - length(replace(definition, forced_old, '')) <> length(forced_old) THEN
     RAISE EXCEPTION 'Runtime provisioner vehicle grant preimage rejected';
   END IF;
   SELECT encode(sha256(convert_to(prosrc, 'UTF8')), 'hex') INTO STRICT guard_hash
@@ -215,7 +220,8 @@ BEGIN
   SELECT encode(sha256(convert_to(prosrc, 'UTF8')), 'hex') INTO STRICT document_hash
     FROM pg_catalog.pg_proc
     WHERE oid = 'public.vehicle_transition_document_change_fn()'::pg_catalog.regprocedure;
-  definition := replace(definition, old_grant, new_grant);
+  -- The provisioner pins which relations are forced; the evidence relation joins them.
+  definition := replace(replace(definition, old_grant, new_grant), forced_old, forced_new);
   definition := replace(definition, anchor,
     replace(replace(guard_check, '@VEHICLE_GUARD_SHA256@', guard_hash),
       '@DOCUMENT_GUARD_SHA256@', document_hash) || anchor);
