@@ -15,6 +15,36 @@ type RegisterAuditEvent = {
   detail?: Record<string, string>;
 };
 
+/** Audit rows of the authority commands (ids and kind only); each returns the command success. */
+export async function auditAuthorityGranted(
+  context: LockedRegister,
+  authorityId: string,
+  input: { claimId: string; kind: string }
+) {
+  await insertRegisterAudit(context, {
+    action: 'claim_authority.granted',
+    entityType: 'claim_authority',
+    entityId: authorityId,
+    claimId: input.claimId,
+    detail: { kind: input.kind },
+  });
+  return { ok: true, authorityId } as const;
+}
+
+export async function auditAuthorityRevoked(
+  context: LockedRegister,
+  authorityId: string,
+  input: { claimId: string }
+) {
+  await insertRegisterAudit(context, {
+    action: 'claim_authority.revoked',
+    entityType: 'claim_authority',
+    entityId: authorityId,
+    claimId: input.claimId,
+  });
+  return { ok: true, authorityId } as const;
+}
+
 /**
  * One audit row for a case-register write. The caller writes it inside the same tenant
  * transaction as the change, only when the change took effect (never for a replay or a refusal),

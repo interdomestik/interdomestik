@@ -28,8 +28,9 @@ import {
   retryRegisterDeadlock,
   normalizeRegisterInput,
 } from './case-register-access';
+import { replayAuthority, toGrantFields } from './case-authority-fields';
 import { caseAuthorityScopes } from './outward-action-requirements';
-import { insertRegisterAudit } from './register-audit';
+import { auditAuthorityGranted, auditAuthorityRevoked } from './register-audit';
 import type { ClaimsSession } from './types';
 
 type AuthorityKind = keyof typeof caseAuthorityScopes;
@@ -68,40 +69,6 @@ export { registerClaimInput as listCaseAuthoritiesInputSchema } from './case-reg
 
 type RecordAuthority = z.infer<typeof recordCaseAuthorityInputSchema>;
 type RevokeAuthority = z.infer<typeof revokeCaseAuthorityInputSchema>;
-type AuthorityRow = typeof claimAuthorities.$inferSelect;
-
-function toGrantFields(input: RecordAuthority) {
-  return {
-    kind: input.kind,
-    scope: caseAuthorityScopes[input.kind],
-    version: input.version,
-    evidenceDocumentId: input.evidenceDocumentId,
-    jurisdictionCountryCode: input.jurisdictionCountryCode ?? null,
-    purpose: input.purpose ?? null,
-    grantedAt: new Date(input.grantedAt),
-    expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-  };
-}
-
-function replayAuthority(
-  row: AuthorityRow | undefined,
-  fields: ReturnType<typeof toGrantFields>,
-  actorId: string
-) {
-  if (
-    row?.recordedByStaffId === actorId &&
-    row.kind === fields.kind &&
-    row.version === fields.version &&
-    row.evidenceDocumentId === fields.evidenceDocumentId &&
-    row.jurisdictionCountryCode === fields.jurisdictionCountryCode &&
-    row.purpose === fields.purpose &&
-    row.grantedAt.getTime() === fields.grantedAt.getTime() &&
-    row.expiresAt?.getTime() === fields.expiresAt?.getTime()
-  ) {
-    return { ok: true, authorityId: row.id } as const;
-  }
-  return { ok: false, code: 'conflict' } as const;
-}
 
 async function insertAuthority(context: LockedRegister, input: RecordAuthority) {
   const { tx, tenantId, actorId } = context;
@@ -144,16 +111,7 @@ async function insertAuthority(context: LockedRegister, input: RecordAuthority) 
     })
     .onConflictDoNothing({ target: [claimAuthorities.tenantId, claimAuthorities.correlationId] })
     .returning({ id: claimAuthorities.id });
-  if (created) {
-    await insertRegisterAudit(context, {
-      action: 'claim_authority.granted',
-      entityType: 'claim_authority',
-      entityId: created.id,
-      claimId: input.claimId,
-      detail: { kind: input.kind },
-    });
-    return { ok: true, authorityId: created.id } as const;
-  }
+  if (created) return auditAuthorityGranted(context, created.id, input);
   const [concurrent] = await tx
     .select()
     .from(claimAuthorities)
@@ -224,13 +182,7 @@ async function revokeAuthority(context: LockedRegister, input: RevokeAuthority) 
     )
     .returning({ id: claimAuthorities.id });
   if (!updated) return { ok: false, code: 'conflict' } as const;
-  await insertRegisterAudit(context, {
-    action: 'claim_authority.revoked',
-    entityType: 'claim_authority',
-    entityId: updated.id,
-    claimId: input.claimId,
-  });
-  return { ok: true, authorityId: updated.id } as const;
+  return auditAuthorityRevoked(context, updated.id, input);
 }
 
 export async function revokeCaseAuthority(
