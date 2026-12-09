@@ -190,14 +190,14 @@ DECLARE
       AND pg_get_expr(t.tgqual, t.tgrelid) = pg_get_expr(lock_guard.tgqual, lock_guard.tgrelid)
   ) OR NOT EXISTS (
     -- The audit trigger writes the record and revoke audit rows after the row change.
-    SELECT FROM pg_trigger at JOIN pg_trigger lock_guard ON lock_guard.tgrelid = at.tgrelid
+    SELECT FROM pg_trigger audit_trigger JOIN pg_trigger lock_guard ON lock_guard.tgrelid = audit_trigger.tgrelid
       AND lock_guard.tgname = 'wp16_claim_transition_evidence_runtime_id_guard'
-    WHERE at.tgrelid = to_regclass('public.claim_transition_evidence')
-      AND at.tgname = 'office_vehicle_transition_evidence_runtime_audit'
-      AND at.tgfoid = to_regprocedure('public.vehicle_transition_evidence_runtime_guard_fn()')
-      AND at.tgenabled = 'O' AND NOT at.tgisinternal AND at.tgtype = 21
-      AND at.tgnargs = 0 AND at.tgattr::text = '' AND at.tgconstraint = 0
-      AND pg_get_expr(at.tgqual, at.tgrelid) = pg_get_expr(lock_guard.tgqual, lock_guard.tgrelid)
+    WHERE audit_trigger.tgrelid = to_regclass('public.claim_transition_evidence')
+      AND audit_trigger.tgname = 'office_vehicle_transition_evidence_runtime_audit'
+      AND audit_trigger.tgfoid = to_regprocedure('public.vehicle_transition_evidence_runtime_guard_fn()')
+      AND audit_trigger.tgenabled = 'O' AND NOT audit_trigger.tgisinternal AND audit_trigger.tgtype = 21
+      AND audit_trigger.tgnargs = 0 AND audit_trigger.tgattr::text = '' AND audit_trigger.tgconstraint = 0
+      AND pg_get_expr(audit_trigger.tgqual, audit_trigger.tgrelid) = pg_get_expr(lock_guard.tgqual, lock_guard.tgrelid)
   ) OR NOT EXISTS (
     -- Persistent invalidation must be installed before any runtime role may record a proof.
     SELECT FROM pg_trigger dt JOIN pg_proc dp ON dp.oid = dt.tgfoid
