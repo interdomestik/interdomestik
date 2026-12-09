@@ -498,8 +498,8 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "611e65e400625381335acf52fe5331c5",
-      "migration": "0121_office_agent_contact_requests"
+      "value": "4dfdfae4933b9516a1f41ced429a77c0",
+      "migration": "0122_office_vehicle_transition_evidence"
     },
     {
       "key": "function [\"public\",\"legal_acceptance_reject_mutation()\"]",
@@ -640,6 +640,11 @@
       "key": "function [\"public\",\"sponsor_terms_guard_fn()\"]",
       "value": "0df49e20782ee8b487f420972ab1593c",
       "migration": "0099_acq3b_sponsor_seats"
+    },
+    {
+      "key": "function [\"public\",\"vehicle_transition_evidence_runtime_guard_fn()\"]",
+      "value": "b39b7fcdbc1e48c3a4168f9ce93f4b8e",
+      "migration": "0122_office_vehicle_transition_evidence"
     },
     {
       "key": "function [\"public\",\"wp09_update_scope_guard()\"]",
@@ -2345,6 +2350,11 @@
       "key": "trigger [\"public\",\"claim_inbound_upload_decisions\",\"claim_inbound_decisions_immutable\"]",
       "value": "CREATE TRIGGER claim_inbound_decisions_immutable BEFORE DELETE OR UPDATE ON public.claim_inbound_upload_decisions FOR EACH ROW EXECUTE FUNCTION claim_register_reject_mutation_fn()",
       "migration": "0114_wp12_1_inbound_documents"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_transition_evidence\",\"office_vehicle_transition_evidence_runtime_guard\"]",
+      "value": "CREATE TRIGGER office_vehicle_transition_evidence_runtime_guard BEFORE INSERT OR UPDATE ON public.claim_transition_evidence FOR EACH ROW WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION vehicle_transition_evidence_runtime_guard_fn()",
+      "migration": "0122_office_vehicle_transition_evidence"
     },
     {
       "key": "trigger [\"public\",\"claim_transition_evidence\",\"wp16_claim_transition_evidence_runtime_id_guard\"]",

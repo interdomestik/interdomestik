@@ -54,17 +54,17 @@ test(
       });
     });
 
-    await t.test('full 0 to 122 postflight and second call are stable', async () => {
+    await t.test('full 0 to 123 postflight and second call are stable', async () => {
       await withFreshPg17(async (client, url) => {
         const before = await state(client);
         assert.deepEqual(before.relations, []);
         await client.end();
         const applied = await protectedRun(url);
         assert.equal(applied.status, 'migrated');
-        assert.equal(applied.journalCount, 122);
+        assert.equal(applied.journalCount, 123);
         assert.equal(
           applied.journalSha256,
-          '8c75b317a779a3135d9e7fd33998542b0f739fe6e82679a03302f351698a2624'
+          'ffb090890a4f03c70b61b6b27bdc8b97e8456ee7b6cec90e0a53f289017498a4'
         );
         assert.equal(applied.schemaFingerprint, expectedFingerprint);
         await withDisposableClient(
@@ -73,7 +73,7 @@ test(
           async client => {
             const declared = journal();
             const ledger = await readVerifiedLedger(client, declared.migrations);
-            assert.equal(ledger.length, 122);
+            assert.equal(ledger.length, 123);
             const baseline = await checkJournalBaseline(client);
             assert.deepEqual(baseline, { baseline: true });
             const first = await state(client);

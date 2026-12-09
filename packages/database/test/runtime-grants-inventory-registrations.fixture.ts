@@ -56,4 +56,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
       reason: 'Replaces and reapplies runtime grants for the tenant-scoped contact request table.',
     },
   ],
+  [
+    'packages/database/drizzle/0122_office_vehicle_transition_evidence.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: '0fb4cba158c419ec581c1921bbbe924b1bbd5e1218137adbf0ce6ba1a362372a',
+      reason:
+        'Extends the runtime grant provisioner with the guarded vehicle evidence INSERT and revoke columns.',
+    },
+  ],
 ]);
