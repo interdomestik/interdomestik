@@ -60,7 +60,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0122_office_vehicle_transition_evidence.sql',
     {
       kind: 'acl-replacement',
-      sha256: '844a3b3b74e489ee3b44d084b6dc900b17dfda8ac2a3a227c1859ce254c2dc23',
+      sha256: '62091ced864fde6345dbb1bb431111b4536354376beb0c523558914c4559316a',
       reason:
         'Extends the runtime grant provisioner with the guarded vehicle evidence INSERT and revoke columns.',
     },

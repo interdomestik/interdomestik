@@ -498,7 +498,7 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "5e2ea02e38bb0e04d0b60b9384d1fb4f",
+      "value": "cc01bd2655614045e176320bf8be2d08",
       "migration": "0122_office_vehicle_transition_evidence"
     },
     {
@@ -648,7 +648,7 @@
     },
     {
       "key": "function [\"public\",\"vehicle_transition_evidence_runtime_guard_fn()\"]",
-      "value": "ea17fdfba323f5d1e8926a53d26f4af0",
+      "value": "060774cfeef6f4b83236280b09d1a59b",
       "migration": "0122_office_vehicle_transition_evidence"
     },
     {
@@ -2364,6 +2364,11 @@
     {
       "key": "trigger [\"public\",\"claim_documents\",\"office_vehicle_transition_document_change\"]",
       "value": "CREATE TRIGGER office_vehicle_transition_document_change AFTER UPDATE OF id, tenant_id, claim_id, bucket, file_path, file_type, file_size, name, category, classification, uploaded_by, created_at ON public.claim_documents FOR EACH ROW WHEN (((((((((((((old.id IS DISTINCT FROM new.id) OR (old.tenant_id IS DISTINCT FROM new.tenant_id)) OR (old.claim_id IS DISTINCT FROM new.claim_id)) OR (old.bucket IS DISTINCT FROM new.bucket)) OR (old.file_path IS DISTINCT FROM new.file_path)) OR (old.file_type IS DISTINCT FROM new.file_type)) OR (old.file_size IS DISTINCT FROM new.file_size)) OR (old.name IS DISTINCT FROM new.name)) OR (old.category IS DISTINCT FROM new.category)) OR (old.classification IS DISTINCT FROM new.classification)) OR (old.uploaded_by IS DISTINCT FROM new.uploaded_by)) OR (old.created_at IS DISTINCT FROM new.created_at))) EXECUTE FUNCTION vehicle_transition_document_change_fn()",
+      "migration": "0122_office_vehicle_transition_evidence"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_transition_evidence\",\"office_vehicle_transition_evidence_runtime_audit\"]",
+      "value": "CREATE TRIGGER office_vehicle_transition_evidence_runtime_audit AFTER INSERT OR UPDATE ON public.claim_transition_evidence FOR EACH ROW WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION vehicle_transition_evidence_runtime_guard_fn()",
       "migration": "0122_office_vehicle_transition_evidence"
     },
     {
