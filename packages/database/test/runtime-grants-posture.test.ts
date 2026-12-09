@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
@@ -218,17 +217,11 @@ test('post-0105 legacy grants converge and a replacement provides forward recove
       restricted => provePushVersionFence(admin, restricted, 'after')
     );
 
-    const migration = readFileSync(
-      new URL('../drizzle/0116_wp15_runtime_grants.sql', import.meta.url),
-      'utf8'
-    );
-    const replacement = migration
-      .split('--> statement-breakpoint')
-      .find(part =>
-        part
-          .trimStart()
-          .startsWith('CREATE OR REPLACE FUNCTION public.interdomestik_apply_runtime_grants')
-      );
+    const [{ definition: replacement }] = await sql<{ definition: string }[]>`
+      select pg_catalog.pg_get_functiondef(
+        'public.interdomestik_apply_runtime_grants(name)'::regprocedure
+      ) as definition
+    `;
     assert.ok(replacement);
     const modified = replacement.replace(
       'GRANT SELECT ON public.referrals TO %I',
