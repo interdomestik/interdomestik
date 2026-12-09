@@ -143,7 +143,7 @@ describe('Office-to-agent contact panels', () => {
 
     rerender(<AgentContactPanel initial={{ page: null }} />);
     expect(screen.queryByText(request.name)).not.toBeInTheDocument();
-    await act(async () => finish({ success: true, data: next }));
+    await act(() => Promise.resolve(finish({ success: true, data: next })));
 
     expect(screen.getByRole('alert')).toHaveTextContent('loadFailed');
     expect(screen.queryByText('Stale member')).not.toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('Office-to-agent contact panels', () => {
     const { rerender } = render(<AgentContactPanel initial={{ page: null }} />);
     fireEvent.click(screen.getByRole('button', { name: 'refresh' }));
     rerender(<AgentContactPanel initial={{ page: null }} />);
-    await act(async () => finish({ success: true, data: available }));
+    await act(() => Promise.resolve(finish({ success: true, data: available })));
 
     expect(screen.getByRole('alert')).toHaveTextContent('loadFailed');
     expect(screen.queryByText(request.email)).not.toBeInTheDocument();

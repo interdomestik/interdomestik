@@ -70,7 +70,11 @@ export async function readActiveOfficeBranch(
         and(eq(branches.id, branchId), eq(branches.isActive, true))
       )
     );
-  const [branch] = await (lock ? query.for(lock === 'update' ? 'update' : 'share') : query);
+  if (!lock) {
+    const [branch] = await query;
+    return Boolean(branch);
+  }
+  const [branch] = await query.for(lock === 'update' ? 'update' : 'share');
   return Boolean(branch);
 }
 

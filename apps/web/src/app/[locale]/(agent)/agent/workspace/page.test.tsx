@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
-  readAgentContactPageMock: vi.fn<() => Promise<unknown>>(async () => undefined),
-  getTranslationsMock: vi.fn(async () => (key: string) => {
+  readAgentContactPageMock: vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined)),
+  getTranslationsMock: vi.fn(() => {
     const translations: Record<string, string> = {
       title: 'Hapësira Pro e Agjentit',
       subtitle: 'Mjete të avancuara dhe kontrolle për përdoruesit e avancuar.',
@@ -18,7 +18,7 @@ const hoisted = vi.hoisted(() => ({
       'cards.reports.action_text': 'Së shpejti',
     };
 
-    return translations[key] || key;
+    return Promise.resolve((key: string) => translations[key] || key);
   }),
 }));
 

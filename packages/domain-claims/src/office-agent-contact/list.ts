@@ -32,7 +32,10 @@ async function resolveCursor(tx: TenantTransaction, scope: SQL, cursor?: string)
 function page<Row, Dto>(rows: Array<Row & { id: string }>, project: (row: Row) => Dto) {
   const visible = rows.slice(0, pageSize);
   const nextCursor = rows.length > pageSize ? (visible.at(-1)?.id ?? null) : null;
-  return { success: true, data: { requests: visible.map(project), nextCursor } } as const;
+  return {
+    success: true,
+    data: { requests: visible.map(row => project(row)), nextCursor },
+  } as const;
 }
 
 export async function listOpenAgentContactRequests(
@@ -114,12 +117,9 @@ export async function listOfficeAgentContactRequests(
       .orderBy(desc(requests.createdAt), desc(requests.id))
       .limit(pageSize + 1);
     return page(rows, row => {
-      const status: 'contacted' | 'not_found' | 'open' | 'attribution_changed' =
-        row.outcome === 'contacted' || row.outcome === 'not_found'
-          ? row.outcome
-          : row.attributed
-            ? 'open'
-            : 'attribution_changed';
+      const pendingStatus = row.attributed ? 'open' : 'attribution_changed';
+      const status =
+        row.outcome === 'contacted' || row.outcome === 'not_found' ? row.outcome : pendingStatus;
       return {
         id: row.id,
         status,

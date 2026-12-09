@@ -115,7 +115,9 @@ export async function verifyContactCommands(
         assert.equal(listed.success, true);
         if (!listed.success) return;
         assert.deepEqual(
-          Object.keys(listed.data.requests.find(row => row.id === requestId) ?? {}).sort(),
+          Object.keys(listed.data.requests.find(row => row.id === requestId) ?? {}).sort(
+            (left, right) => left.localeCompare(right)
+          ),
           ['email', 'id', 'name']
         );
         assert.ok((await rows()).some(item => item.id === saved.agentNoticeId));

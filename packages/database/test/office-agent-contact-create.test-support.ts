@@ -13,6 +13,7 @@ import {
 } from '../src/schema';
 import type { TenantAuthority } from '../src/tenant-authority';
 import { raceAgainstHeldWrite } from './activity-access-rls.support';
+import { runSequentially } from './in-order';
 import {
   getCreateReceipts,
   withCreateCleanup,
@@ -139,7 +140,7 @@ export async function verifyContactCreateWitnesses(
       restore: () => adminDb.delete(agentClients).where(eq(agentClients.id, competingAttribution)),
     },
   ];
-  for (const { label, hold, restore } of cases) {
+  await runSequentially(cases, async ({ label, hold, restore }) => {
     await t.test(
       `real create waits for concurrent ${label} and refuses without side effects`,
       async () => {
@@ -158,5 +159,5 @@ export async function verifyContactCreateWitnesses(
         }
       }
     );
-  }
+  });
 }

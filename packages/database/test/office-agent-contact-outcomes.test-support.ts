@@ -6,6 +6,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { auditLog, claims, notifications, officeAgentContactRequests, user } from '../src/schema';
 import type { TenantAuthority } from '../src/tenant-authority';
+import { runSequentially } from './in-order';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { KS_TENANT_ID, type S8RestrictedSession } from './s8-claim-restricted-rls.fixture';
 
@@ -88,7 +89,7 @@ export async function verifyOfficeContactOutcomes(
           await setRole(peerId, 'branch_manager');
           assert.deepEqual(await finish(rows[2].id), { success: true, requestId: rows[2].id });
 
-          for (const row of rows.slice(1)) {
+          await runSequentially(rows.slice(1), async row => {
             assert.deepEqual(
               (await readNotices(row)).map(notice => notice.id),
               [row.agentNoticeId]
@@ -102,7 +103,7 @@ export async function verifyOfficeContactOutcomes(
               notificationReason: 'no_eligible_office_recipient',
             });
             assert.equal((await readRequest(row.id)).outcome, 'contacted');
-          }
+          });
         } finally {
           await setRole(peerId, 'staff');
           await setRole(manager.id, 'branch_manager');

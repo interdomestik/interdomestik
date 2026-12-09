@@ -37,11 +37,7 @@ export async function recordAgentContactOutcome(
         .where(scope);
       if (!locator) return deniedContact;
       const attribution = await readActiveAttribution(tx, actor.tenantId, locator.memberId, true);
-      if (
-        !attribution ||
-        attribution.agentId !== actor.userId ||
-        !(await actorStillCurrent(tx, actor, true))
-      ) {
+      if (attribution?.agentId !== actor.userId || !(await actorStillCurrent(tx, actor, true))) {
         return deniedContact;
       }
 

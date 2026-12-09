@@ -59,11 +59,12 @@ export function AgentContactPanel({
       >
         {t('refresh')}
       </Button>
-      {panel.feedback ? (
-        <p role={panel.feedback === 'failed' ? 'alert' : 'status'}>{t(panel.feedback)}</p>
-      ) : null}
+      {panel.feedback === 'failed' && <p role="alert">{t('failed')}</p>}
+      {panel.feedback && panel.feedback !== 'failed' && (
+        <output className="block">{t(panel.feedback)}</output>
+      )}
       {!panel.page ? <p role="alert">{t('loadFailed')}</p> : null}
-      {panel.page?.requests.length === 0 ? <p role="status">{t('empty')}</p> : null}
+      {panel.page?.requests.length === 0 ? <output className="block">{t('empty')}</output> : null}
       {panel.page?.requests.length ? (
         <ul className="divide-y rounded-md border">
           {panel.page.requests.map((request, index) => {

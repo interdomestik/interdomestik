@@ -2,8 +2,8 @@ import { vi } from 'vitest';
 
 export const readOfficeContactPage = vi.fn<
   (authority: unknown, claimId: string) => Promise<unknown>
->(async () => undefined);
+>(() => Promise.resolve(undefined));
 
-export function OfficeContactPanel({ caseId }: { caseId: string }) {
+export function OfficeContactPanel({ caseId }: Readonly<{ caseId: string }>) {
   return <aside data-testid="office-agent-contact-panel" data-case={caseId} />;
 }

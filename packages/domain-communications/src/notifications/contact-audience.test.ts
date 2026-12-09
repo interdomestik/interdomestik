@@ -110,8 +110,8 @@ describe('office/agent inbox link verification', () => {
         statements.push(predicate);
         return query;
       },
-      limit: async () => [],
-      returning: async () => [],
+      limit: () => Promise.resolve([]),
+      returning: () => Promise.resolve([]),
     };
     withPrincipalTenantContext.mockImplementation((_authority, run) => run(query));
 
