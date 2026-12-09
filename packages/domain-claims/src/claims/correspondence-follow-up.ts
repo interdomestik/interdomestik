@@ -25,6 +25,12 @@ export const setCorrespondenceFollowUpInputSchema = registerClaimInput.extend({
 
 type FollowUp = z.infer<typeof setCorrespondenceFollowUpInputSchema>;
 
+/** IS DISTINCT FROM between the matched expectation and the new value. */
+function followUpChanged({ expectedFollowUpAt, followUpAt }: FollowUp) {
+  if (expectedFollowUpAt === null || followUpAt === null) return expectedFollowUpAt !== followUpAt;
+  return Date.parse(expectedFollowUpAt) !== Date.parse(followUpAt);
+}
+
 async function setFollowUp(context: LockedRegister, input: FollowUp) {
   const { tx, tenantId } = context;
   const [entry] = await tx
@@ -61,12 +67,15 @@ async function setFollowUp(context: LockedRegister, input: FollowUp) {
     )
     .returning({ id: claimCorrespondence.id });
   if (!updated) return { ok: false, code: 'conflict' } as const;
-  await insertRegisterAudit(context, {
-    action: 'claim_correspondence.follow_up_set',
-    entityType: 'claim_correspondence',
-    entityId: updated.id,
-    claimId: input.claimId,
-  });
+  // A resubmitted value (same date, or null to null) changed nothing and is not audited.
+  if (followUpChanged(input)) {
+    await insertRegisterAudit(context, {
+      action: 'claim_correspondence.follow_up_set',
+      entityType: 'claim_correspondence',
+      entityId: updated.id,
+      claimId: input.claimId,
+    });
+  }
   return { ok: true, correspondenceId: updated.id } as const;
 }
 

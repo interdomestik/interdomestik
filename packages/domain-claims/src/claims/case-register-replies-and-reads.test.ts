@@ -161,6 +161,22 @@ describe('correspondence replies, follow-ups and reads', () => {
       entityId: ids.outbound,
       metadata: { claimId },
     });
+    // A resubmitted value changed nothing: same instant in another offset, and null to null.
+    for (const [expectedFollowUpAt, followUpAt] of [
+      [occurredAt, '2026-11-20T10:00:00+01:00'],
+      [null, null],
+    ]) {
+      db.statements.length = 0;
+      db.results = [admitted, [{ id: ids.outbound }], [{ id: ids.outbound }]];
+      expect(
+        await setCorrespondenceFollowUp(caller(), authority, {
+          ...followUpInput,
+          expectedFollowUpAt,
+          followUpAt,
+        })
+      ).toEqual({ ok: true, correspondenceId: ids.outbound });
+      expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
+    }
     db.statements.length = 0;
     db.results = [admitted, [], []];
     await recordInboundCorrespondence(caller(), authority, {
