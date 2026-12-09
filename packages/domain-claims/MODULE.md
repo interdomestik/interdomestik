@@ -8,6 +8,10 @@ Owns the claim case: its lifecycle state and the guarded transition between stat
 
 ## Public API
 
+`listClaims` refuses an agent session, an agent authority, or the retired `agent_queue` scope before opening a transaction. Claims listing for other roles continues through the existing tenant and caller scope.
+
+The claim message write command refuses an agent principal before reading the claim or opening a transaction.
+
 The staff and admin actions call `changeClaimStatus` from `./claims/change-status` and `changeClaimAssignment` from `./staff-claims/assign`. Both commands take the actor from the tenant authority principal. A successful status change returns the canonical claim ID for cache refresh. `./claims/transition-guard` exposes the status graph and guard. Submission, creation and draft updates use `./claims/submit`, `./claims/create` and `./claims/draft`.
 
 `./claims/service-level` calculates deadlines in Europe/Skopje. `./claims/service-level-report` reports claim submissions in `claims` (`claim_submitted`), member messages in `memberMessages` (`member_message`), and Help Now handoffs in `supportHandoffs`. Set the server environment variable `SERVICE_LEVEL_REPORTING_START` to an ISO date in UTC or an ISO instant with an offset. The report returns `reporting_start_unset` when that setting is missing or unparseable.

@@ -190,32 +190,17 @@ describe('markMessagesAsReadCore', () => {
     });
   });
 
-  it('keeps agents on active linked-client claims and public messages', async () => {
-    await markMessagesAsReadCore({
-      session: {
-        user: { id: 'agent-1', role: 'agent', tenantId: 'tenant-1' },
-      } as never,
-      messageIds: ['msg-1'],
-    });
-
-    expect(evaluate(getBasePredicate(), readableMessage)).toBe(true);
-    expect(
-      evaluate(getBasePredicate(), { ...readableMessage, 'claimMessages.isInternal': true })
-    ).toBe(false);
-    expect(mocks.from).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ memberId: 'agentClients.memberId' })
-    );
-    expect(mocks.subqueryWhere).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        conditions: expect.arrayContaining([
-          { op: 'eq', column: 'agentClients.tenantId', value: 'tenant-1' },
-          { op: 'eq', column: 'agentClients.agentId', value: 'agent-1' },
-          { op: 'eq', column: 'agentClients.status', value: 'active' },
-        ]),
+  it('refuses an agent receipt before resolving the claim or updating messages', async () => {
+    await expect(
+      markMessagesAsReadCore({
+        session: { user: { id: 'agent-1', role: 'agent', tenantId: 'tenant-1' } } as never,
+        messageIds: ['msg-1'],
       })
-    );
+    ).resolves.toEqual({ success: false, error: 'Access denied' });
+    expect(mocks.context).not.toHaveBeenCalled();
+    expect(mocks.actorFindFirst).not.toHaveBeenCalled();
+    expect(mocks.select).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it.each([['staff', 'staff-1', 'branch-1']])(

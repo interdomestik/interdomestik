@@ -24,6 +24,8 @@ Staff-only inbox notices are defined in `src/notifications/audience.ts`: the typ
 
 `./messages/store` handles idempotent message insertion for `@interdomestik/domain-claims/claims/send-message`. That command locks the claim, records the message and its qualifying public response effects in one transaction, and returns the new delivery IDs for post-commit dispatch.
 
+Claim message reads and receipts refuse an agent role before accessing claims or messages. An active client attribution does not grant message access.
+
 `./messages/select` shares the message and sender projection for reads and command results. It scopes the query to the supplied tenant and applies the caller's operation-specific predicate within the existing transaction.
 
 `./recipient-locale` resolves the stored locale and applies the tenant default. Its preference writer binds the authenticated user to the session authority principal and writes within the authority when it covers the same profile tenant. A session outside that tenant receives a distinct scope-unavailable outcome. `./tenant-locale` exports the tenant default rule.

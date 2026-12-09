@@ -1,22 +1,12 @@
-import {
-  agentClients,
-  and,
-  claimMessages,
-  claims,
-  eq,
-  ilike,
-  inArray,
-  or,
-  user,
-} from '@interdomestik/database';
+import { and, claimMessages, claims, eq, ilike, inArray, or, user } from '@interdomestik/database';
 import { CLAIM_STATUSES } from '@interdomestik/database/constants';
 import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { scopeFilter, type SessionWithTenant } from '@interdomestik/shared-auth';
-import { SQL, count, desc, isNotNull, isNull } from 'drizzle-orm';
+import { scopeFilter, type ScopeFilter, type SessionWithTenant } from '@interdomestik/shared-auth';
+import { SQL, count, desc, isNull } from 'drizzle-orm';
 import { claimLifecycleStatusIn, claimLifecycleStatusSql } from './lifecycle-read-sql';
 import { listDraftExclusion } from './list-draft-scope';
 import { mapClaimsToResponse } from './list-response';
@@ -38,21 +28,22 @@ export async function listClaims(params: ListClaimsParams): Promise<ClaimsListRe
     perPage,
   } = params;
 
+  const { tenantId, principal } = readTenantAuthority(authority);
+  if (scope === 'agent_queue' || principal?.role === 'agent' || session?.user?.role === 'agent') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
   // 1. Auth & Scope Validation
   const authScope = scopeFilter(session);
-  const access = validateClaimsAccess(scope, authScope, session);
+  const access = validateClaimsAccess(scope, authScope);
 
   if (!access.allowed) {
     return { success: false, error: 'Unauthorized' };
   }
 
   const { isPrivileged } = access;
-  const { tenantId } = readTenantAuthority(authority);
-  const role = session?.user?.role || 'user';
-  const isAgent = role === 'agent';
 
   // 2. Build Query Conditions
-  const agentClientsJoinOn = buildAgentClientsJoin(scope, authScope, tenantId);
   const whereClause = buildClaimsWhereClause({
     scope,
     authScope,
@@ -66,7 +57,6 @@ export async function listClaims(params: ListClaimsParams): Promise<ClaimsListRe
   // 3. Fetch Data
   const { totalCount, totalPages, rows } = await executeClaimsQuery(
     whereClause,
-    agentClientsJoinOn,
     page,
     perPage,
     authority
@@ -81,7 +71,7 @@ export async function listClaims(params: ListClaimsParams): Promise<ClaimsListRe
 
   return {
     success: true,
-    claims: mapClaimsToResponse(rows, scope, isAgent, unreadCounts),
+    claims: mapClaimsToResponse(rows, scope, unreadCounts),
     page,
     perPage,
     totalCount,
@@ -91,8 +81,7 @@ export async function listClaims(params: ListClaimsParams): Promise<ClaimsListRe
 
 function validateClaimsAccess(
   scope: ClaimsScope,
-  authScope: any,
-  session: SessionWithTenant
+  authScope: ScopeFilter
 ): { allowed: boolean; isPrivileged?: boolean } {
   // Permission Checks based on requested scope param
   if (scope === 'admin' && !authScope.isFullTenantScope) {
@@ -109,34 +98,12 @@ function validateClaimsAccess(
     return { allowed: false };
   }
 
-  // Agents access agent_queue
-  if (scope === 'agent_queue' && !authScope.agentId && !isPrivileged) {
-    return { allowed: false };
-  }
-
   return { allowed: true, isPrivileged };
-}
-
-function buildAgentClientsJoin(scope: ClaimsScope, authScope: any, tenantId: string) {
-  const useAgentClientsJoin =
-    scope === 'agent_queue' && !!authScope.agentId && !authScope.isFullTenantScope;
-
-  return useAgentClientsJoin
-    ? withTenant(
-        tenantId,
-        agentClients.tenantId,
-        and(
-          eq(agentClients.memberId, claims.userId),
-          eq(agentClients.agentId, authScope.agentId!),
-          eq(agentClients.status, 'active')
-        )
-      )
-    : null;
 }
 
 function buildClaimsWhereClause(params: {
   scope: ClaimsScope;
-  authScope: any;
+  authScope: ScopeFilter;
   tenantId: string;
   session: SessionWithTenant;
   isPrivileged?: boolean;
@@ -168,20 +135,17 @@ function buildClaimsWhereClause(params: {
 }
 
 function buildScopeConditions( // NOSONAR - complexity justified by RBAC requirements
-  authScope: any,
+  authScope: ScopeFilter,
   scope: ClaimsScope,
   session: SessionWithTenant,
   isPrivileged?: boolean
 ): SQL<unknown>[] {
   const conditions: SQL<unknown>[] = [];
 
-  // Branch / Agent Scoping
+  // Branch scoping
   if (!authScope.isFullTenantScope) {
     if (authScope.branchId) {
       conditions.push(eq(claims.branchId, authScope.branchId));
-    }
-    if (authScope.agentId && scope !== 'agent_queue') {
-      conditions.push(eq(claims.agentId, authScope.agentId));
     }
   }
 
@@ -196,8 +160,6 @@ function buildScopeConditions( // NOSONAR - complexity justified by RBAC require
     conditions.push(eq(claims.staffId, userId));
   } else if (scope === 'staff_unassigned') {
     conditions.push(isNull(claims.staffId));
-  } else if (scope === 'agent_queue' && isPrivileged) {
-    conditions.push(isNotNull(claims.agentId));
   }
   conditions.push(...listDraftExclusion(scope, session));
   return conditions;
@@ -221,18 +183,16 @@ function buildSearchConditions(scope: ClaimsScope, searchQuery: string) {
 
 async function executeClaimsQuery(
   whereClause: SQL | undefined,
-  agentClientsJoinOn: any,
   page: number,
   perPage: number,
   authority: TenantAuthority
 ) {
-  const totalCount = await fetchTotalCount(whereClause, agentClientsJoinOn, authority);
+  const totalCount = await fetchTotalCount(whereClause, authority);
   const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
   const offset = (page - 1) * perPage;
 
   const rows = await fetchClaimRows({
     whereClause,
-    agentClientsJoinOn,
     perPage,
     offset,
     authority,
@@ -241,39 +201,29 @@ async function executeClaimsQuery(
   return { totalCount, totalPages, rows };
 }
 
-async function fetchTotalCount(
-  whereClause: SQL | undefined,
-  agentClientsJoinOn: any,
-  authority: TenantAuthority
-) {
+async function fetchTotalCount(whereClause: SQL | undefined, authority: TenantAuthority) {
   // db-access-guard: tenant-scoped -- reason: tenant predicate built by local helper and consumed by this DB call
   const [countRow] = await withTenantAuthority(authority, tx => {
-    let countQuery = tx
+    return tx
       .select({ total: count() })
       .from(claims)
-      .leftJoin(user, eq(claims.userId, user.id));
-
-    if (agentClientsJoinOn) {
-      countQuery = countQuery.innerJoin(agentClients, agentClientsJoinOn);
-    }
-
-    return countQuery.where(whereClause);
+      .leftJoin(user, eq(claims.userId, user.id))
+      .where(whereClause);
   });
   return Number(countRow?.total || 0);
 }
 
 async function fetchClaimRows(params: {
   whereClause: SQL | undefined;
-  agentClientsJoinOn: any;
   perPage: number;
   offset: number;
   authority: TenantAuthority;
 }) {
-  const { whereClause, agentClientsJoinOn, perPage, offset, authority } = params;
+  const { whereClause, perPage, offset, authority } = params;
 
   // db-access-guard: tenant-scoped -- reason: tenant predicate built by local helper and consumed by this DB call
-  return withTenantAuthority(authority, async tx => {
-    let rowsQuery = tx
+  return withTenantAuthority(authority, tx => {
+    return tx
       .select({
         id: claims.id,
         title: claims.title,
@@ -290,13 +240,7 @@ async function fetchClaimRows(params: {
         claimNumber: claims.claimNumber,
       })
       .from(claims)
-      .leftJoin(user, eq(claims.userId, user.id));
-
-    if (agentClientsJoinOn) {
-      rowsQuery = rowsQuery.innerJoin(agentClients, agentClientsJoinOn);
-    }
-
-    return await rowsQuery
+      .leftJoin(user, eq(claims.userId, user.id))
       .where(whereClause)
       .orderBy(desc(claims.createdAt))
       .limit(perPage)
