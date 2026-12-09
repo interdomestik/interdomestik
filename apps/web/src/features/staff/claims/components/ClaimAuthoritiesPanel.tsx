@@ -229,7 +229,11 @@ export function ClaimAuthoritiesPanel({
 }>) {
   const t = useTranslations('staff-correspondence.authorities');
   const title = useId();
-  const availableKinds = kinds.filter(kind => !authorities.some(entry => entry.kind === kind));
+  // A kind is open for a new grant only when no unrevoked row holds it. An expired but unrevoked
+  // authority still holds the slot until it is revoked explicitly; revoked rows stay as history.
+  const availableKinds = kinds.filter(
+    kind => !authorities.some(entry => entry.kind === kind && !entry.revokedAt)
+  );
   const names = new Map(citedDocuments.map(document => [document.id, document.name]));
 
   return (

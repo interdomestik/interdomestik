@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  auditLog,
   claimAuthorities,
   eq,
   isNull,
@@ -10,6 +11,7 @@ import {
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   lockCaseForRegister,
@@ -102,7 +104,52 @@ function replayAuthority(
   return { ok: false, code: 'conflict' } as const;
 }
 
-async function insertAuthority({ tx, tenantId, actorId }: LockedRegister, input: RecordAuthority) {
+// Same kind on the same case: an unrevoked row (active or merely expired) keeps the slot and the
+// answer stays `conflict`; only explicitly revoked rows leave it open for a NEW row. A revoked or
+// expired row is never updated back to active.
+async function priorKindRows(
+  { tx, tenantId }: LockedRegister,
+  input: Pick<RecordAuthority, 'claimId' | 'kind'>
+) {
+  return tx
+    .select({ id: claimAuthorities.id, revokedAt: claimAuthorities.revokedAt })
+    .from(claimAuthorities)
+    .where(
+      withTenant(
+        tenantId,
+        claimAuthorities.tenantId,
+        and(eq(claimAuthorities.claimId, input.claimId), eq(claimAuthorities.kind, input.kind))
+      )
+    )
+    .orderBy(asc(claimAuthorities.createdAt), asc(claimAuthorities.id));
+}
+
+async function auditRegrant(
+  { tx, tenantId, actorId }: LockedRegister,
+  actorRole: string,
+  input: RecordAuthority,
+  authorityId: string,
+  replacedAuthorityIds: readonly string[]
+) {
+  const rows = await tx
+    .insert(auditLog)
+    .values({
+      id: randomUUID(),
+      tenantId,
+      actorId,
+      actorRole,
+      action: 'claim.case_authority_regranted',
+      entityType: 'claim',
+      entityId: input.claimId,
+      metadata: { authorityId, kind: input.kind, replacedAuthorityIds },
+    })
+    .returning({ id: auditLog.id });
+  // A missing audit row aborts the whole transaction, so the new grant is not kept.
+  if (rows.length !== 1) throw new Error('Case authority regrant audit row was not persisted');
+}
+
+async function insertAuthority(locked: LockedRegister, actorRole: string, input: RecordAuthority) {
+  const { tx, tenantId, actorId } = locked;
   const fields = toGrantFields(input);
   const [existing] = await tx
     .select()
@@ -118,6 +165,9 @@ async function insertAuthority({ tx, tenantId, actorId }: LockedRegister, input:
       )
     );
   if (existing) return replayAuthority(existing, fields, actorId);
+
+  const prior = await priorKindRows(locked, input);
+  if (prior.some(row => !row.revokedAt)) return { ok: false, code: 'conflict' } as const;
 
   const documents = await lockRegisterDocuments(tx, tenantId, input.claimId, [
     input.evidenceDocumentId,
@@ -142,7 +192,18 @@ async function insertAuthority({ tx, tenantId, actorId }: LockedRegister, input:
     })
     .onConflictDoNothing({ target: [claimAuthorities.tenantId, claimAuthorities.correlationId] })
     .returning({ id: claimAuthorities.id });
-  if (created) return { ok: true, authorityId: created.id } as const;
+  if (created) {
+    if (prior.length > 0) {
+      await auditRegrant(
+        locked,
+        actorRole,
+        input,
+        created.id,
+        prior.map(row => row.id)
+      );
+    }
+    return { ok: true, authorityId: created.id } as const;
+  }
   const [concurrent] = await tx
     .select()
     .from(claimAuthorities)
@@ -171,7 +232,7 @@ export async function recordCaseAuthority(
   try {
     return await withTenantAuthority(access.authority, async tx => {
       if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) return registerForbidden;
-      return insertAuthority({ tx, tenantId, actorId: actor.userId }, data);
+      return insertAuthority({ tx, tenantId, actorId: actor.userId }, actor.role ?? '', data);
     });
   } catch (error) {
     return registerFailure(error);

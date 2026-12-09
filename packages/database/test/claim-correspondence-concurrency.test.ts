@@ -125,7 +125,7 @@ test('WP-12 concurrent correspondence and authority decisions', async t => {
     );
 
     await t.test(
-      'same-kind grants are refused before and after revocation and at both isolation levels',
+      'same-kind grants are refused while one is unrevoked, admitted after revocation and have one winner',
       async () => {
         const violation = unique('claim_authorities_claim_kind_uq');
         for (const isolation of isolationLevels) {
@@ -148,13 +148,33 @@ test('WP-12 concurrent correspondence and authority decisions', async t => {
           );
           await restricted(runtime, tx => revoke(tx, first));
           await assert.rejects(
-            restricted(runtime, tx => insertGrant(tx, second), { isolation }),
-            violation
-          );
-          await assert.rejects(
             restricted(runtime, tx => revoke(tx, first)),
             { code: 'P1205' }
           );
+          // After the explicit revocation a NEW row is admitted; two racing re-grants have one winner.
+          const third = grantInput(claim, doc);
+          const fourth = grantInput(claim, doc);
+          await assert.rejects(
+            overlap(
+              connections,
+              tx => insertGrant(tx, third),
+              tx => insertGrant(tx, fourth),
+              { isolation }
+            ),
+            violation
+          );
+          const rows = await restricted(
+            runtime,
+            tx => tx<{ id: string; revoked_at: Date | null }[]>`
+          select id, revoked_at from claim_authorities
+          where claim_id = ${claim.id} and kind = 'recovery_agreement'`
+          );
+          assert.equal(rows.length, 2, 'the revoked row and exactly one new row');
+          assert.deepEqual(
+            rows.filter(row => row.revoked_at === null).map(row => row.id),
+            [third.id]
+          );
+          assert.ok(rows.find(row => row.id === first.id)?.revoked_at);
         }
       }
     );

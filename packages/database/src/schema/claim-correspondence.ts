@@ -51,7 +51,9 @@ export const claimAuthorities = pgTable(
   t => [
     uniqueIndex('claim_authorities_correlation_uq').on(t.tenantId, t.correlationId),
     uniqueIndex('claim_authorities_tenant_claim_id_uq').on(t.tenantId, t.claimId, t.id),
-    uniqueIndex('claim_authorities_claim_kind_uq').on(t.tenantId, t.claimId, t.kind),
+    uniqueIndex('claim_authorities_claim_kind_uq')
+      .on(t.tenantId, t.claimId, t.kind)
+      .where(sql`${t.revokedAt} is null`),
     index('claim_authorities_claim_idx').on(t.tenantId, t.claimId, t.createdAt),
     index('claim_authorities_evidence_idx').on(t.tenantId, t.claimId, t.evidenceDocumentId),
     foreignKey({
