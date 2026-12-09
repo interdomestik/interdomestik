@@ -35,33 +35,22 @@ test.describe('API Permission Enforcement', () => {
 
     test('Member API cannot fetch agent queue', async ({ authenticatedPage: page }) => {
       const response = await page.request.get('/api/claims?scope=agent_queue');
+      expect(response.status()).toBe(403);
+      expect(await response.json()).toEqual({ error: 'FORBIDDEN' });
+    });
 
-      // Should be denied (403) or return empty/filtered results (200)
-      const status = response.status();
-      if (status === 200) {
-        const data = await response.json();
-        // If 200, should have empty or filtered claims
-        expect(data.claims).toBeDefined();
-      } else {
-        expect(status).toBe(403);
+    test('Agent API cannot read claim lists', async ({ agentPage: page }) => {
+      for (const url of ['/api/claims', '/api/claims?scope=agent_queue']) {
+        const response = await page.request.get(url);
+        expect(response.status()).toBe(403);
+        expect(await response.json()).toEqual({ error: 'FORBIDDEN' });
       }
     });
 
-    test('Agent API can fetch agent queue', async ({ agentPage: page }) => {
+    test('Staff API cannot fetch the retired agent queue', async ({ staffPage: page }) => {
       const response = await page.request.get('/api/claims?scope=agent_queue');
-
-      // Agent should get 200 or 403 based on implementation
-      const status = response.status();
-      // Agent typically has limited access
-      expect([200, 403].includes(status)).toBeTruthy();
-    });
-
-    test('Staff API can fetch agent queue', async ({ staffPage: page }) => {
-      const response = await page.request.get('/api/claims?scope=agent_queue');
-
-      // Staff access depends on business rules - any valid HTTP response is acceptable
-      // 200 = access granted, 403 = access denied (both are valid outcomes)
-      expect(response.status()).toBeLessThan(500);
+      expect(response.status()).toBe(403);
+      expect(await response.json()).toEqual({ error: 'FORBIDDEN' });
     });
 
     test('Admin API can fetch all scopes', async ({ adminPage: page }) => {
