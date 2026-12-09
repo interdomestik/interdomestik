@@ -143,7 +143,7 @@ describe('mark-read scalar admission', () => {
     }
   );
 
-  it.each(['member', 'agent', 'staff', 'admin', 'tenant_admin', 'super_admin'])(
+  it.each(['member', 'staff', 'admin', 'tenant_admin', 'super_admin'])(
     'keeps valid %s scope',
     async role => {
       const actor = user(role);
@@ -153,8 +153,8 @@ describe('mark-read scalar admission', () => {
     }
   );
 
-  it.each(['branch_manager', 'global_support', 'auditor', 'unknown'])(
-    'denies read-only or unknown %s before opening a write transaction',
+  it.each(['agent', 'branch_manager', 'global_support', 'auditor', 'unknown'])(
+    'denies non-participating %s before opening a write transaction',
     async role => {
       expect(await markMessagesAsReadCore(input(user(role)))).toEqual({
         success: false,
@@ -165,18 +165,21 @@ describe('mark-read scalar admission', () => {
     }
   );
 
-  it('uses one admitted agent identity for its current scope, sender exclusion and client links', async () => {
-    const readId = vi.fn().mockReturnValueOnce('agent-1').mockReturnValue('different-agent');
+  it('does not read an agent identity for sender exclusion or client links', async () => {
+    const readId = vi.fn(() => 'agent-1');
     const actor = {
       ...user('agent'),
       get id() {
         return readId();
       },
     };
-    expect(await markMessagesAsReadCore(input(actor))).toEqual({ success: true });
-    expect(readId).toHaveBeenCalledOnce();
-    expect(serialized().params).toContain('agent-1');
-    expect(serialized().params).not.toContain('different-agent');
+    expect(await markMessagesAsReadCore(input(actor))).toEqual({
+      success: false,
+      error: 'Access denied',
+    });
+    expect(readId).not.toHaveBeenCalled();
+    expect(calls.context).not.toHaveBeenCalled();
+    expect(calls.update).not.toHaveBeenCalled();
   });
 
   it('preserves empty IDs and missing-session paths before scalar reads', async () => {

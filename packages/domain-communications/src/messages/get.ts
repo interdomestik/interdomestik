@@ -5,11 +5,10 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { hasPermission, PERMISSIONS } from '@interdomestik/shared-auth';
+import { hasPermission, PERMISSIONS, ROLES } from '@interdomestik/shared-auth';
 import { and, eq } from 'drizzle-orm';
 import type { Session } from '../types';
 import {
-  hasAgentClaimAccess,
   hasScopedClaimsReadAccess,
   isMemberMessageRole,
   isFullTenantClaimsRole,
@@ -45,11 +44,13 @@ export async function getMessagesForClaimCore(params: {
     const actor = session.user;
     const userId = actor.id;
     const userRole = actor.role || 'user';
-    const { tenantId } = readTenantAuthority(authority);
+    const { tenantId, principal } = readTenantAuthority(authority);
+    if (userRole === ROLES.agent || principal?.role === ROLES.agent) {
+      return { success: false, error: 'Access denied' };
+    }
     const isScopedStaff = isScopedClaimsReadRole(userRole);
     const isPrivilegedStaff = isFullTenantClaimsRole(userRole);
     const isStaff = isScopedStaff || isPrivilegedStaff;
-    const isAgent = userRole === 'agent';
 
     return await withTenantAuthority(authority, async tx => {
       const claim = await tx.query.claims.findFirst({
@@ -77,23 +78,8 @@ export async function getMessagesForClaimCore(params: {
         })
       ) {
         return { success: false, error: 'Access denied' };
-      } else if (!isStaff && !isAgent && claim.userId !== userId) {
+      } else if (!isStaff && claim.userId !== userId) {
         return { success: false, error: 'Access denied' };
-      }
-
-      if (isAgent) {
-        const canAccess = await hasAgentClaimAccess({
-          agentId: userId,
-          agentBranchId: actor.branchId ?? null,
-          claimBranchId: claim.branchId ?? null,
-          memberId: claim.userId,
-          tenantId,
-          tx,
-        });
-
-        if (!canAccess) {
-          return { success: false, error: 'Access denied' };
-        }
       }
 
       const canAcknowledge = await canAcknowledgeClaim({

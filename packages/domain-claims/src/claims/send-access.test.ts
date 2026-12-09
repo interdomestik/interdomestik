@@ -4,7 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { sendMessageDbCore } from './send-message';
 
-function send(user: Record<string, string>, isInternal = false) {
+function send(
+  user: Record<string, string>,
+  isInternal = false,
+  input: { claimId?: string; content?: string } = {}
+) {
   return sendMessageDbCore({
     session: { user: { tenantId: 'tenant-1', ...user } } as typeof staffSession,
     authority: mintTestTenantAuthority('tenant-1', {
@@ -16,6 +20,7 @@ function send(user: Record<string, string>, isInternal = false) {
     claimId: 'claim-1',
     content: 'Hello',
     isInternal,
+    ...input,
   });
 }
 
@@ -25,7 +30,6 @@ describe('sendMessageDbCore send access', () => {
 
   const DENIED = 'Access denied';
   const INTERNAL_DENIED = 'Only staff can send internal messages';
-  const AGENT_DENIED = 'Access denied: You can only message your assigned clients';
 
   beforeEach(() => {
     mocks.lockClaim.mockResolvedValue([
@@ -65,25 +69,27 @@ describe('sendMessageDbCore send access', () => {
     expect(mocks.tx.insert).not.toHaveBeenCalled();
   });
 
-  it('denies an agent without an active link to the member', async () => {
-    mocks.agentAccess.mockResolvedValue(false);
+  it.each([
+    ['a public message', false, { claimId: 'claim-1' }],
+    ['an internal note', true, { claimId: 'claim-1' }],
+    ['an unknown claim', false, { claimId: 'missing-claim' }],
+    ['invalid input', false, { claimId: 'claim-1', content: '' }],
+  ])(
+    'refuses an agent uniformly for %s before opening a claim transaction',
+    async (_label, internal, input) => {
+      const result = await send(
+        { id: 'agent-1', role: 'agent', branchId: 'branch-1' },
+        internal,
+        input
+      );
 
-    const result = await send({ id: 'agent-1', role: 'agent', branchId: 'branch-1' });
-
-    expect(result).toEqual({ success: false, error: AGENT_DENIED });
-    expect(mocks.agentAccess).toHaveBeenCalledWith(
-      expect.objectContaining({ agentId: 'agent-1', memberId: 'member-1', tenantId: 'tenant-1' })
-    );
-    expect(mocks.tx.insert).not.toHaveBeenCalled();
-  });
-
-  it('keeps internal messages staff-only for a linked agent', async () => {
-    mocks.agentAccess.mockResolvedValue(true);
-
-    const result = await send({ id: 'agent-1', role: 'agent', branchId: 'branch-1' }, true);
-
-    expect(result).toEqual({ success: false, error: INTERNAL_DENIED });
-  });
+      expect(result).toEqual({ success: false, error: DENIED });
+      expect(mocks.withTenantContext).not.toHaveBeenCalled();
+      expect(mocks.lockClaim).not.toHaveBeenCalled();
+      expect(mocks.tx.select).not.toHaveBeenCalled();
+      expect(mocks.tx.insert).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     ['staff of the claim branch', { id: 'staff-2', role: 'staff', branchId: 'branch-1' }, true],

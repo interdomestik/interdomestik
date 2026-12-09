@@ -1,5 +1,4 @@
 export {
-  hasAgentClaimAccess,
   hasScopedStaffClaimAccess,
   isFullTenantClaimsRole,
   isMemberMessageRole,
