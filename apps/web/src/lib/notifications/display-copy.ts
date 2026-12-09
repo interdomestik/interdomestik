@@ -5,6 +5,7 @@ export const NOTIFICATION_EVENT_KEYS: Readonly<Record<string, string>> = {
   claim_pack_generated: 'claimPackGenerated',
   claim_pack_upgraded: 'claimPackUpgraded',
   document_requested: 'documentRequested',
+  information_request_answered: 'informationRequestAnswered',
   triage_complete: 'triageComplete',
   escalation_accepted: 'escalationAccepted',
   escalation_declined: 'escalationDeclined',

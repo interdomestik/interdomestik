@@ -13,7 +13,7 @@
         "success": "Kërkesa për informacion u ruajt.",
         "invalid_input": "Shkruaj informacionin e nevojshëm, shpjegimin dhe një datë e orë të vlefshme.",
         "access_denied": "Vetëm punonjësi i caktuar mund ta krijojë këtë kërkesë.",
-        "invalid_state": "Informacioni mund të kërkohet vetëm gjatë verifikimit të rastit.",
+        "invalid_state": "Informacioni mund të kërkohet vetëm kur rasti është i hapur, jo për një draft ose rast të mbyllur.",
         "conflict": "Kjo përpjekje është përdorur me të dhëna të tjera. Rifresko dhe provo sërish.",
         "failed": "Kërkesa nuk mund të konfirmohej. Provo sërish me të njëjtat të dhëna."
       },

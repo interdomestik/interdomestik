@@ -1,13 +1,16 @@
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// The harness registers the module mocks, so it loads before the module under test.
+import {
+  authority,
+  currentClaim,
+  runTransaction,
+  useAssignmentHarness,
+  useTransaction,
+} from './assign.test-support';
 import { changeClaimAssignment } from './assign';
-import { authority, currentClaim, runTransaction, useTransaction } from './assign.test-support';
 
-vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: vi.fn(),
-}));
-
-beforeEach(() => vi.resetAllMocks());
+useAssignmentHarness();
 
 describe('changeClaimAssignment', () => {
   it.each(['user', 'member', 'agent', 'branch_manager', 'auditor', 'global_support', ''])(

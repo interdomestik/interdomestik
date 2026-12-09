@@ -146,6 +146,9 @@
       "documentRequested": {
         "title": "Kërkohen dokumente"
       },
+      "informationRequestAnswered": {
+        "title": "Anëtari iu përgjigj kërkesës për informacion"
+      },
       "triageComplete": {
         "title": "Vlerësimi përfundoi"
       },
