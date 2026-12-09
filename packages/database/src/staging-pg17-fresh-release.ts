@@ -19,7 +19,7 @@ import {
 type Journal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
 const JOURNAL_SHA = 'ffb090890a4f03c70b61b6b27bdc8b97e8456ee7b6cec90e0a53f289017498a4';
-const LEDGER_SHA = 'b3c58f6f557ccf602cd12ed5fbb9e398d812c5420766f59ca1d7fb5ec331d14a';
+const LEDGER_SHA = 'cab866ef261e86fad7a3f3d77794a7f060a50ff37b9063803c4c2df54582fab2';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
 const HEAD = '0122_office_vehicle_transition_evidence';
 const PREFIX = 'STAGING_PG17_';
