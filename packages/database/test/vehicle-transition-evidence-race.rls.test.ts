@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import type postgres from 'postgres';
+import { withDisposableClient } from '../src/disposable-client';
 import { scratchServerMissing } from './pg/scratch-database';
 import { credential, runtime, withMigrationOwner } from './runtime-grants-fixture';
 import {
@@ -50,6 +51,7 @@ function startChild(runtimeUrl: string, cases: unknown, phase: RacePhase) {
           resolve(found()!);
         });
       }),
+    dump: () => `${seen.join('\n')}\n${stderr}`,
     finish: async () => {
       const code = await exit;
       assert.equal(code, 0, `${seen.join('\n')}\n${stderr}`);
@@ -94,75 +96,87 @@ test(
     await withMigrationOwner('late', async (_owner, admin, url, password) => {
       const cases = await seedVehicleCommandCases(admin);
       const runtimeUrl = credential(url, runtime, password);
-
-      await t.test(
-        'transition first: the document change waits for the commit and then revokes the proof',
-        async () => {
-          const fixture = cases.raceFirst;
-          const child = startChild(runtimeUrl, cases, 'race-first');
-          t.after(() => child.kill());
-          const held = await child.line('RACE_HELD ');
-          assert.deepEqual(JSON.parse(held.slice('RACE_HELD '.length)), {
-            success: true,
-            fromStatus: 'evaluation',
-            lifecycleVersion: 1,
-            status: 'negotiation',
-          });
-          let settled = false;
-          const change = admin`update claim_documents set file_size = file_size + 1
+      // `admin` holds one connection: the blocked writers use their own, so it stays free to watch.
+      const writerUrl = new URL(process.env.DATABASE_URL!);
+      writerUrl.pathname = url.pathname;
+      await withDisposableClient(
+        writerUrl.toString(),
+        { applicationName: 'vehicle_race_writer', max: 2 },
+        async writer => {
+          await t.test(
+            'transition first: the document change waits for the commit and then revokes the proof',
+            async () => {
+              const fixture = cases.raceFirst;
+              const child = startChild(runtimeUrl, cases, 'race-first');
+              t.after(() => child.kill());
+              const held = await child.line('RACE_HELD ');
+              assert.deepEqual(JSON.parse(held.slice('RACE_HELD '.length)), {
+                success: true,
+                fromStatus: 'evaluation',
+                lifecycleVersion: 1,
+                status: 'negotiation',
+              });
+              t.diagnostic(child.dump());
+              let settled = false;
+              const change = writer`update claim_documents set file_size = file_size + 1
             where id = ${fixture.documentId}`.then(() => (settled = true));
-          // The source document stays locked until the transition commits.
-          await waitBlocked(admin, 'writer');
-          await sleep(300);
-          assert.equal(settled, false, 'the change must not commit under the open transition');
-          assert.deepEqual(await evidenceStatuses(admin, fixture), ['signed', 'reviewed']);
-          child.send('COMMIT');
-          await change;
-          const receipt = await child.finish();
-          assert.deepEqual(receipt.outcome, {
-            success: true,
-            fromStatus: 'evaluation',
-            lifecycleVersion: 1,
-            status: 'negotiation',
-          });
-          assert.deepEqual(await claimState(admin, fixture), { state: 'recovery', version: 1 });
-          assert.deepEqual(await evidenceStatuses(admin, fixture), ['revoked', 'revoked']);
-        }
-      );
-
-      await t.test(
-        'document change first: the transition waits, sees the change and is refused',
-        async () => {
-          const fixture = cases.raceSecond;
-          const child = startChild(runtimeUrl, cases, 'race-second');
-          t.after(() => child.kill());
-          await child.line('RACE_READY');
-          let release!: () => void;
-          const gate = new Promise<void>(resolve => (release = resolve));
-          let updated!: () => void;
-          const updatedPromise = new Promise<void>(resolve => (updated = resolve));
-          const writer = admin.begin(async tx => {
-            await tx`update claim_documents set file_size = file_size + 1
-              where id = ${fixture.documentId}`;
-            updated();
-            await gate;
-          });
-          await updatedPromise;
-          child.send('GO');
-          // The transition must queue behind the uncommitted change instead of reading the old row.
-          await waitBlocked(admin, 'transition');
-          await sleep(300);
-          assert.equal(
-            (await claimState(admin, fixture)).state,
-            'evaluation',
-            'the transition has not committed while the change is open'
+              // The source document stays locked until the transition commits.
+              await waitBlocked(admin, 'writer');
+              await sleep(300);
+              assert.equal(settled, false, 'the change must not commit under the open transition');
+              assert.deepEqual(await evidenceStatuses(admin, fixture), ['signed', 'reviewed']);
+              child.send('COMMIT');
+              await change;
+              const receipt = await child.finish();
+              assert.deepEqual(receipt.outcome, {
+                success: true,
+                fromStatus: 'evaluation',
+                lifecycleVersion: 1,
+                status: 'negotiation',
+              });
+              assert.deepEqual(await claimState(admin, fixture), { state: 'recovery', version: 1 });
+              assert.deepEqual(await evidenceStatuses(admin, fixture), ['revoked', 'revoked']);
+            }
           );
-          release();
-          await writer;
-          const receipt = await child.finish();
-          assert.deepEqual(receipt.outcome, { success: false, error: 'transition_rejected' });
-          assert.deepEqual(await claimState(admin, fixture), { state: 'evaluation', version: 0 });
-          assert.deepEqual(await evidenceStatuses(admin, fixture), ['revoked', 'revoked']);
+
+          await t.test(
+            'document change first: the transition waits, sees the change and is refused',
+            async () => {
+              const fixture = cases.raceSecond;
+              const child = startChild(runtimeUrl, cases, 'race-second');
+              t.after(() => child.kill());
+              await child.line('RACE_READY');
+              let release!: () => void;
+              const gate = new Promise<void>(resolve => (release = resolve));
+              let updated!: () => void;
+              const updatedPromise = new Promise<void>(resolve => (updated = resolve));
+              const blocker = writer.begin(async tx => {
+                await tx`update claim_documents set file_size = file_size + 1
+              where id = ${fixture.documentId}`;
+                updated();
+                await gate;
+              });
+              await updatedPromise;
+              child.send('GO');
+              // The transition must queue behind the uncommitted change instead of reading the old row.
+              await waitBlocked(admin, 'transition');
+              await sleep(300);
+              assert.equal(
+                (await claimState(admin, fixture)).state,
+                'evaluation',
+                'the transition has not committed while the change is open'
+              );
+              release();
+              await blocker;
+              const receipt = await child.finish();
+              assert.deepEqual(receipt.outcome, { success: false, error: 'transition_rejected' });
+              assert.deepEqual(await claimState(admin, fixture), {
+                state: 'evaluation',
+                version: 0,
+              });
+              assert.deepEqual(await evidenceStatuses(admin, fixture), ['revoked', 'revoked']);
+            }
+          );
         }
       );
     });

@@ -97,10 +97,12 @@ EXECUTE FUNCTION public.vehicle_transition_evidence_runtime_guard_fn();
 -- Persistent invalidation: when a fact covered by the reviewed digest changes (by any writer; the
 -- runtime role holds no UPDATE privilege on these columns), the active vehicle proof that names the
 -- document is revoked and audited in the same statement. Restoring the old value later leaves the
--- revoked row revoked, so a new review is needed. The relation is forced, so the tenant the policies
--- read is set for the statement only (the evidence tenant is the document tenant by composite FK).
+-- revoked row revoked, so a new review is needed. It runs with the owner's privileges so that any
+-- writer of a document fact, whatever its grants, persists the invalidation. The relation is forced,
+-- so the tenant the policies read is set for the statement only and restored (the evidence tenant is
+-- the document tenant by composite FK).
 CREATE FUNCTION public.vehicle_transition_document_change_fn() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $vehicle_document$
 DECLARE
   previous text := current_setting('app.current_access_tenant_id', true);
@@ -181,7 +183,7 @@ DECLARE
       AND dt.tgname = 'office_vehicle_transition_document_change'
       AND dt.tgenabled = 'O' AND NOT dt.tgisinternal AND dt.tgtype = 17
       AND dp.oid = to_regprocedure('public.vehicle_transition_document_change_fn()')
-      AND dp.proowner = owner_oid AND NOT dp.prosecdef
+      AND dp.proowner = owner_oid AND dp.prosecdef
       AND dp.proconfig = ARRAY['search_path=pg_catalog, pg_temp']
       AND encode(sha256(convert_to(dp.prosrc, 'UTF8')), 'hex') = '@DOCUMENT_GUARD_SHA256@'
   ) THEN

@@ -133,6 +133,33 @@ test('a changed document fact revokes the active vehicle proof for good and audi
           assert.equal((await stateOf(secondInput.id)).status, 'signed');
         });
         await t.test(
+          'a writer without any evidence privilege still persists the invalidation of its change',
+          async () => {
+            const writer = 'vehicle_document_writer_proof';
+            await admin.unsafe(`create role ${writer} nologin bypassrls`);
+            try {
+              await admin.unsafe(`grant usage on schema public to ${writer};
+                grant select, update (name) on public.claim_documents to ${writer}`);
+              const document = await newDocument();
+              const id = await witness(login, document.id);
+              await admin.begin(async tx => {
+                await tx.unsafe(`set local role ${writer}`);
+                await assert.rejects(
+                  tx.savepoint(sp => sp`select id from claim_transition_evidence`),
+                  {
+                    code: '42501',
+                  }
+                );
+                await tx`update claim_documents set name = 'Writer rename' where id = ${document.id}`;
+              });
+              assert.equal((await stateOf(id)).status, 'revoked');
+              assert.equal((await revocations(id)).length, 1);
+            } finally {
+              await admin.unsafe(`drop owned by ${writer}; drop role ${writer}`);
+            }
+          }
+        );
+        await t.test(
           'the forced relation does not stop the non-bypass migration owner from persisting the invalidation',
           async () => {
             const [{ bypass }] =

@@ -64,6 +64,7 @@ test('a covered document fact change persistently revokes and audits the active 
   const sql = migration();
   for (const literal of [
     'CREATE FUNCTION public.vehicle_transition_document_change_fn() RETURNS trigger',
+    'LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp',
     'AFTER UPDATE OF id, tenant_id, claim_id, bucket, file_path, file_type, file_size, name, category,',
     'classification, uploaded_by, created_at ON public.claim_documents',
     'EXECUTE FUNCTION public.vehicle_transition_document_change_fn();',
