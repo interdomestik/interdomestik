@@ -3,66 +3,10 @@ import test from 'node:test';
 import { sha256 } from '../src/release-migration-journal';
 import { pendingRuntimeGrantsBoundaries } from '../src/release-runtime-grants-expand';
 import { runtimeGrantsMigrationTags } from '../src/release-runtime-grants-migrations';
-
-type RuntimeGrantRegistration = {
-  kind: 'acl-replacement' | 'reviewed-false-positive';
-  sha256: string;
-  reason: string;
-};
-
-export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistration> = new Map([
-  [
-    'packages/database/drizzle/0116_wp15_runtime_grants.sql',
-    {
-      kind: 'acl-replacement',
-      sha256: 'e58525a9b7a66ccb2cae0326fc60e46e72dc0d9634fe45f9b5513605b571365c',
-      reason: 'Reviewed historical runtime grant provisioner and reapplication.',
-    },
-  ],
-  [
-    'packages/database/drizzle/0117_p0001_platform_jwt_exp.sql',
-    {
-      kind: 'acl-replacement',
-      sha256: 'ce4b8c133d05ed7ea341463586615a8e618c63cc4ec9b1573ba84404953a9efc',
-      reason: 'P0001 preserves the complete grant list with one database-local platform default.',
-    },
-  ],
-  [
-    'packages/database/drizzle/0118_wp09_import_assignment_capacity.sql',
-    {
-      kind: 'reviewed-false-positive',
-      sha256: '9ad8d76195b82373a95d96c00bc477f7d72e69ecd07261ef3e8d7ec79ffb25a1',
-      reason:
-        'Invokes triggers and revokes privileges on dormant objects without replacing runtime grants.',
-    },
-  ],
-  [
-    'packages/database/drizzle/0119_wp07_dormant_membership_periods.sql',
-    {
-      kind: 'reviewed-false-positive',
-      sha256: 'bd37c5ee3b4330dcdee783938d2d53f72e29921a175a53a88de16235d9abe9db',
-      reason:
-        'Clears and checks effective privileges only on the new dormant membership periods table.',
-    },
-  ],
-  [
-    'packages/database/drizzle/0120_wp07_prior_paid_list_revisions.sql',
-    {
-      kind: 'reviewed-false-positive',
-      sha256: 'cc51116e6e9c72f168911338b1bd580ddbda45cccce78b503daaa7a0d1dde85c',
-      reason:
-        'Clears and checks effective privileges on the new dormant prior-paid list revision table.',
-    },
-  ],
-  [
-    'packages/database/drizzle/0121_office_agent_contact_requests.sql',
-    {
-      kind: 'acl-replacement',
-      sha256: '5ff3d01a42d4c477a369dd5f49c1d707c3ec755092cd408877d5c22f0de13c74',
-      reason: 'Replaces and reapplies runtime grants for the tenant-scoped contact request table.',
-    },
-  ],
-]);
+import {
+  runtimeGrantRegistrations,
+  type RuntimeGrantRegistration,
+} from './runtime-grants-inventory-registrations.fixture';
 
 // The inventory matches raw text, including comments and literals.
 const migrationKeyword =
