@@ -15,6 +15,26 @@ export async function enqueueClaimInboxNotification(
   await insertInboxBatches(tx, [notification], 0);
 }
 
+/** A command that owns a new inbox ID must roll back if it cannot write its row and flag. */
+export async function enqueueStrictInboxNotification(
+  tx: TenantTransaction,
+  notification: InboxNotification
+): Promise<void> {
+  const inserted = await insertInboxRows(tx, [notification]);
+  if (inserted.length !== 1 || inserted[0].id !== notification.id) {
+    throw new Error('Could not create contact request inbox notice');
+  }
+
+  // db-access-guard: tenant-scoped -- reason: linked flag inherits the tenant and ID of the exact inbox row just inserted
+  const flags = await tx
+    .insert(notificationPreviewRestrictions)
+    .values(flagRow(notification))
+    .returning({ id: notificationPreviewRestrictions.notificationId });
+  if (flags.length !== 1 || flags[0].id !== notification.id) {
+    throw new Error('Could not create contact request inbox restriction');
+  }
+}
+
 function inboxRow({ previewRestricted: _flag, ...row }: InboxNotification) {
   return row;
 }
@@ -42,12 +62,7 @@ async function insertInboxBatches(
 ): Promise<void> {
   const batch = rows.slice(from, from + INSERT_BATCH_ROWS);
   if (batch.length === 0) return;
-  // db-access-guard: tenant-scoped -- reason: tenant from the command's transaction and recipients from a scoped read
-  const inserted = await tx
-    .insert(notifications)
-    .values(batch.map(inboxRow))
-    .onConflictDoNothing({ target: notifications.id })
-    .returning({ id: notifications.id });
+  const inserted = await insertInboxRows(tx, batch);
   // A conflicting id is an earlier row (possibly a flagless legacy row): it keeps its own state.
   const created = new Set(inserted.map(row => row.id));
   const flags = batch.filter(row => created.has(row.id)).map(flagRow);
@@ -59,4 +74,13 @@ async function insertInboxBatches(
       .onConflictDoNothing({ target: notificationPreviewRestrictions.notificationId });
   }
   await insertInboxBatches(tx, rows, from + INSERT_BATCH_ROWS);
+}
+
+function insertInboxRows(tx: TenantTransaction, batch: readonly InboxNotification[]) {
+  // db-access-guard: tenant-scoped -- reason: tenant from the command's transaction and recipients from a scoped read
+  return tx
+    .insert(notifications)
+    .values(batch.map(inboxRow))
+    .onConflictDoNothing({ target: notifications.id })
+    .returning({ id: notifications.id });
 }

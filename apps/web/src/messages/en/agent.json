@@ -265,6 +265,22 @@
       "activityHistory": "Activity History"
     },
     "workspace": {
+      "contactRequests": {
+        "title": "Contact requests",
+        "reason": "The office asks you to contact this client.",
+        "refresh": "Refresh",
+        "more": "Show more",
+        "empty": "You have no open contact requests.",
+        "loadFailed": "The requests could not be loaded.",
+        "outcome": "Outcome",
+        "chooseOutcome": "Choose an outcome",
+        "contacted": "Contacted",
+        "notFound": "Not found",
+        "note": "Short note for the office",
+        "submit": "Save outcome",
+        "saved": "Outcome saved.",
+        "failed": "The outcome could not be saved."
+      },
       "title": "Agent Pro Workspace",
       "subtitle": "Advanced tools and controls for power users.",
       "switch_to_lite": "Switch to Lite",

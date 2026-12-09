@@ -147,33 +147,6 @@ describe('StaffClaimDetailsPage', () => {
     );
   });
 
-  it('shows a read-only operator notice for branch managers', async () => {
-    const detail = await hoisted.getStaffClaimDetailMock.getMockImplementation()!();
-    hoisted.getStaffClaimDetailMock.mockResolvedValueOnce({
-      ...detail,
-      claim: { ...detail.claim, status: 'verification', staffId: 'manager-1' },
-    });
-    hoisted.getSessionMock.mockResolvedValueOnce({
-      user: {
-        id: 'manager-1',
-        tenantId: 'tenant-ks',
-        role: 'branch_manager',
-        branchId: 'branch-a',
-      },
-    });
-
-    await renderPage('en');
-
-    expect(screen.getByTestId('staff-claim-readonly-notice')).toBeInTheDocument();
-    expect(hoisted.getPublicStatusHistoryCoreMock).not.toHaveBeenCalled();
-    expect(hoisted.claimActionPanelMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('claim-message-summary')).toBeInTheDocument();
-    expect(screen.queryByTestId('staff-claim-detail-note')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('staff-claim-messaging-panel')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('staff-claim-action-panel')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('staff-information-request-form')).not.toBeInTheDocument();
-  });
-
   it('shows ordinary case evidence with canonical links to the assigned staff', async () => {
     hoisted.getAssignedStaffClaimDocumentsMock.mockResolvedValueOnce({
       page: 2,

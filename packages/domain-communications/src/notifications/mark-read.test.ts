@@ -8,6 +8,12 @@ import {
 } from './audience';
 import { markAllAsReadCore, markAsReadCore } from './mark-read';
 
+vi.mock('@interdomestik/database/free-start-drafts', () => ({
+  withPrincipalTenantContext: vi.fn(),
+}));
+
+vi.mock('./contact-audience', () => import('./contact-audience.test-support'));
+
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   set: vi.fn(),

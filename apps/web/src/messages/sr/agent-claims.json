@@ -1,6 +1,23 @@
 {
   "agent-claims": {
     "claims": {
+      "officeContact": {
+        "title": "Kontakt sa članom preko agenta",
+        "description": "Agent dobija ime i adresu e-pošte koji su mu već dostupni za ovog člana.",
+        "create": "Zatraži kontakt",
+        "refresh": "Osveži",
+        "more": "Prikaži više",
+        "saved": "Zahtev je poslat.",
+        "failed": "Zahtev nije mogao biti poslat.",
+        "loadFailed": "Zahtevi nisu učitani.",
+        "empty": "Nema zahteva za kontakt.",
+        "status": {
+          "open": "Otvoren",
+          "contacted": "Kontaktiran",
+          "not_found": "Nije pronađen",
+          "attribution_changed": "Dodela agentu je promenjena"
+        }
+      },
       "informationRequest": {
         "title": "Zatraži nedostajuće informacije",
         "description": "Opišite tačno šta nedostaje i zašto član treba to da dostavi.",

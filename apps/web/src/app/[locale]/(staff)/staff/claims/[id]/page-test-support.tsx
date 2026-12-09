@@ -1,3 +1,4 @@
+import './page-contact-mocks.setup';
 import { render } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';

@@ -722,6 +722,26 @@
     "disposition": "deferred_13a2",
     "reason": "before accepting, a member can still reach, by direct link, the documents the existing access rules already allow them (own claims and case grants), plus their own notification flags"
   },
+  "actions/office-agent-contact.ts#loadAgentContactRequests": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:56",
+    "proof": "3cea83c0a67d"
+  },
+  "actions/office-agent-contact.ts#loadOfficeAgentContactRequests": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:45",
+    "proof": "4a8408f426c5"
+  },
+  "actions/office-agent-contact.ts#recordAgentContactOutcome": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:67",
+    "proof": "17b51300b741"
+  },
+  "actions/office-agent-contact.ts#requestAgentContact": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:34",
+    "proof": "a5d2187ee1a5"
+  },
   "actions/preferred-locale.ts#updatePreferredLocale": {
     "disposition": "exempt",
     "reason": "Saves the caller's own display-language preference; reads only the caller's own profile row and returns only the locale",

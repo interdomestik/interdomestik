@@ -11,6 +11,8 @@ import {
 } from './audience';
 import { getNotificationsCore } from './get';
 
+vi.mock('./contact-audience', () => import('./contact-audience.test-support'));
+
 const { withTenantAuthority } = vi.hoisted(() => ({ withTenantAuthority: vi.fn() }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({ withTenantAuthority }));
 
