@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
@@ -15,7 +14,7 @@ import {
   withMigrationOwner,
 } from './runtime-grants-fixture';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
-import { assertRuntimeAcl, dormantMembershipRelations } from './runtime-grants.manifest';
+import { assertCurrentRuntimeAcl, dormantMembershipRelations } from './runtime-grants.manifest';
 import {
   provePushTenantOperations,
   proveRuntimeLockGuards,
@@ -133,7 +132,7 @@ test('direct provisioning refuses drift before granting to a late role', async t
           to ${tx(runtime)}`;
         await provision(tx);
       });
-      assertRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
+      assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
       await withDisposableClient(
         credential(url, runtime, password),
         { applicationName: 'runtime_grants_attestation_reader' },
@@ -154,12 +153,12 @@ test('the integrated role-present and role-after journal converge with stock pub
 
   const present = await withMigrationOwner('present', async sql => {
     const acl = await readRuntimeAcl(sql);
-    assertRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
     return effectiveOnly(acl);
   });
   await withMigrationOwner('late', async (sql, admin, url, password) => {
     const acl = await readRuntimeAcl(sql);
-    assertRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
     assert.deepEqual(effectiveOnly(acl), present);
     await sql.unsafe(`
       alter role ${runtime} set statement_timeout = '15s';
@@ -167,7 +166,7 @@ test('the integrated role-present and role-after journal converge with stock pub
       alter role ${runtime} set idle_in_transaction_session_timeout = '15s';
     `);
     await provision(sql);
-    assertRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
     await withDisposableClient(
       credential(url, runtime, password),
       { applicationName: 'runtime_grants_fresh_login' },
@@ -210,7 +209,7 @@ test('post-0105 legacy grants converge and a replacement provides forward recove
   if (missing) return t.skip(missing);
   await withMigrationOwner('legacy', async (sql, admin, url, password) => {
     const acl = await readRuntimeAcl(sql);
-    assertRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
     const before = effectiveOnly(acl);
     await withDisposableClient(
       credential(url, runtime, password),
@@ -218,17 +217,11 @@ test('post-0105 legacy grants converge and a replacement provides forward recove
       restricted => provePushVersionFence(admin, restricted, 'after')
     );
 
-    const migration = readFileSync(
-      new URL('../drizzle/0116_wp15_runtime_grants.sql', import.meta.url),
-      'utf8'
-    );
-    const replacement = migration
-      .split('--> statement-breakpoint')
-      .find(part =>
-        part
-          .trimStart()
-          .startsWith('CREATE OR REPLACE FUNCTION public.interdomestik_apply_runtime_grants')
-      );
+    const [{ definition: replacement }] = await sql<{ definition: string }[]>`
+      select pg_catalog.pg_get_functiondef(
+        'public.interdomestik_apply_runtime_grants(name)'::regprocedure
+      ) as definition
+    `;
     assert.ok(replacement);
     const modified = replacement.replace(
       'GRANT SELECT ON public.referrals TO %I',

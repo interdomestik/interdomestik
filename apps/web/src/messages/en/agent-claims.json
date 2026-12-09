@@ -1,6 +1,23 @@
 {
   "agent-claims": {
     "claims": {
+      "officeContact": {
+        "title": "Member contact through the agent",
+        "description": "The agent receives the name and email already visible to them for this member.",
+        "create": "Request contact",
+        "refresh": "Refresh",
+        "more": "Show more",
+        "saved": "Request sent.",
+        "failed": "The request could not be sent.",
+        "loadFailed": "The requests could not be loaded.",
+        "empty": "There are no contact requests.",
+        "status": {
+          "open": "Open",
+          "contacted": "Contacted",
+          "not_found": "Not found",
+          "attribution_changed": "Agent attribution changed"
+        }
+      },
       "informationRequest": {
         "title": "Request missing information",
         "description": "Describe exactly what is missing and why the member needs to provide it.",

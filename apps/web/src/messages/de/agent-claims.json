@@ -1,6 +1,23 @@
 {
   "agent-claims": {
     "claims": {
+      "officeContact": {
+        "title": "Mitgliedskontakt über den Vermittler",
+        "description": "Der Vermittler erhält den Namen und die E-Mail-Adresse, die für dieses Mitglied bereits sichtbar sind.",
+        "create": "Kontakt anfragen",
+        "refresh": "Aktualisieren",
+        "more": "Mehr anzeigen",
+        "saved": "Anfrage gesendet.",
+        "failed": "Die Anfrage konnte nicht gesendet werden.",
+        "loadFailed": "Die Anfragen konnten nicht geladen werden.",
+        "empty": "Es liegen keine Kontaktanfragen vor.",
+        "status": {
+          "open": "Offen",
+          "contacted": "Kontaktiert",
+          "not_found": "Nicht gefunden",
+          "attribution_changed": "Vermittlerzuordnung geändert"
+        }
+      },
       "informationRequest": {
         "title": "Fehlende Informationen anfordern",
         "description": "Beschreiben Sie genau, was fehlt und warum das Mitglied es bereitstellen muss.",

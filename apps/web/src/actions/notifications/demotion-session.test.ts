@@ -1,16 +1,15 @@
 // @vitest-environment node
 import type { DatabaseSync } from 'node:sqlite';
 
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { officeAgentContactRequests } from '@interdomestik/database/schema';
+import { PgDialect, type SelectedFields } from 'drizzle-orm/pg-core';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { getTestInstance } from 'better-auth/test';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-// One Better Auth session cookie is reused across a stored-role change. Everything that turns the
-// cookie into a role runs as in production: Better Auth's getSession (no cookie cache configured,
-// so each request loads the session and its user row), authorizeSessionTenant, the action
-// contexts, the action wrappers and the domain reader and acknowledgement commands. Only the
-// transports are replaced: the auth database (SQLite through Better Auth's test instance), the
-// request headers, and the inbox storage (the domain's own SQL, executed by SQLite).
+// Reuse one Better Auth cookie across a stored-role change and run the production session,
+// authority, action and inbox commands. The fixture replaces request headers and storage;
+// Better Auth and the domain SQL both use SQLite in this test.
 
 const state = vi.hoisted(() => ({
   cookie: '',
@@ -66,13 +65,26 @@ const inboxTx = vi.hoisted(() => {
         typeof value === 'boolean' ? Number(value) : (value as string | number | null),
       ])
     );
-    return state.inbox!.prepare(statement(query.sql)).all(params) as Record<string, unknown>[];
+    // SQLite executes the scoped predicates. The real PostgreSQL RLS guard has its own proof.
+    const condition = query.sql.replaceAll(
+      "pg_catalog.row_security_active('public.office_agent_contact_requests'::pg_catalog.regclass)",
+      '1'
+    );
+    return state.inbox!.prepare(statement(condition)).all(params) as Record<string, unknown>[];
   };
   const tx = {
-    select: () => {
+    execute: (statement: unknown) => {
+      const { sql } = dialect.current!.sqlToQuery(statement);
+      if (!sql.includes("set_config('app.current_actor_id'")) throw new Error('unexpected SQL');
+      return Promise.resolve([]);
+    },
+    select: (fields: SelectedFields) => {
       let where: unknown;
       const query = {
-        from: () => query,
+        from: (table: unknown) =>
+          table === officeAgentContactRequests
+            ? contactQuery.select(fields).from(officeAgentContactRequests)
+            : query,
         leftJoin: () => query,
         where: (condition: unknown) => {
           where = condition;
@@ -130,6 +142,7 @@ import { userSchemaConfig } from '@/lib/auth/schema';
 
 import { getNotifications, markAllAsRead, markAsRead } from '../notifications';
 
+const contactQuery = drizzle.mock();
 const BASE = 'http://ida.localhost:3000';
 
 async function createHarness() {
@@ -201,7 +214,10 @@ beforeAll(async () => {
   state.inbox.exec(`create table notifications (
     id text primary key, tenant_id text not null, user_id text not null, type text not null,
     title text not null, content text not null, action_url text, is_read integer not null,
-    created_at text not null)`);
+    created_at text not null);
+    create table office_agent_contact_requests (
+      id text primary key, tenant_id text not null, office_notice_id text not null, outcome text
+    )`);
   const insert = state.inbox.prepare(
     'insert into notifications values (?, ?, ?, ?, ?, ?, ?, 0, ?)'
   );
