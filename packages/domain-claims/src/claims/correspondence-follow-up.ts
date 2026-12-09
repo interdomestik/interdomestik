@@ -25,12 +25,6 @@ export const setCorrespondenceFollowUpInputSchema = registerClaimInput.extend({
 
 type FollowUp = z.infer<typeof setCorrespondenceFollowUpInputSchema>;
 
-/** IS DISTINCT FROM between the matched expectation and the new value. */
-function followUpChanged({ expectedFollowUpAt, followUpAt }: FollowUp) {
-  if (expectedFollowUpAt === null || followUpAt === null) return expectedFollowUpAt !== followUpAt;
-  return Date.parse(expectedFollowUpAt) !== Date.parse(followUpAt);
-}
-
 async function setFollowUp(context: LockedRegister, input: FollowUp) {
   const { tx, tenantId } = context;
   const [entry] = await tx
@@ -65,10 +59,14 @@ async function setFollowUp(context: LockedRegister, input: FollowUp) {
         )
       )
     )
-    .returning({ id: claimCorrespondence.id });
+    .returning({
+      id: claimCorrespondence.id,
+      // The new value against the expectation, both as PostgreSQL stores and casts them.
+      changed: sql<boolean>`${claimCorrespondence.followUpAt} is distinct from ${input.expectedFollowUpAt}::timestamptz`,
+    });
   if (!updated) return { ok: false, code: 'conflict' } as const;
-  // A resubmitted value (same date, or null to null) changed nothing and is not audited.
-  if (followUpChanged(input)) {
+  // A resubmitted value (same instant, or null to null) changed nothing and is not audited.
+  if (updated.changed) {
     await insertRegisterAudit(context, {
       action: 'claim_correspondence.follow_up_set',
       entityType: 'claim_correspondence',

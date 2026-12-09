@@ -141,7 +141,7 @@ describe('correspondence replies, follow-ups and reads', () => {
   });
 
   it('audits a changed follow-up with ids only, and not a refused inbound reply', async () => {
-    db.results = [admitted, [{ id: ids.outbound }], [{ id: ids.outbound }], []];
+    db.results = [admitted, [{ id: ids.outbound }], [{ id: ids.outbound, changed: true }], []];
     expect(await setCorrespondenceFollowUp(caller(), authority, followUpInput)).toEqual({
       ok: true,
       correspondenceId: ids.outbound,
@@ -161,22 +161,14 @@ describe('correspondence replies, follow-ups and reads', () => {
       entityId: ids.outbound,
       metadata: { claimId },
     });
-    // A resubmitted value changed nothing: same instant in another offset, and null to null.
-    for (const [expectedFollowUpAt, followUpAt] of [
-      [occurredAt, '2026-11-20T10:00:00+01:00'],
-      [null, null],
-    ]) {
-      db.statements.length = 0;
-      db.results = [admitted, [{ id: ids.outbound }], [{ id: ids.outbound }]];
-      expect(
-        await setCorrespondenceFollowUp(caller(), authority, {
-          ...followUpInput,
-          expectedFollowUpAt,
-          followUpAt,
-        })
-      ).toEqual({ ok: true, correspondenceId: ids.outbound });
-      expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
-    }
+    // The database decides the change: an unchanged saved value returns changed = false.
+    db.statements.length = 0;
+    db.results = [admitted, [{ id: ids.outbound }], [{ id: ids.outbound, changed: false }]];
+    expect(await setCorrespondenceFollowUp(caller(), authority, followUpInput)).toEqual({
+      ok: true,
+      correspondenceId: ids.outbound,
+    });
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
     db.statements.length = 0;
     db.results = [admitted, [], []];
     await recordInboundCorrespondence(caller(), authority, {

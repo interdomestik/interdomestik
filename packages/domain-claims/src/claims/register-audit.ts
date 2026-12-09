@@ -1,6 +1,9 @@
 import { auditLog } from '@interdomestik/database';
 import { randomUUID } from 'node:crypto';
 import type { LockedRegister } from './case-register-access';
+import type { caseAuthorityScopes } from './outward-action-requirements';
+
+type AuthorityKind = keyof typeof caseAuthorityScopes;
 
 type Subject = { entityId: string; claimId: string };
 /**
@@ -22,7 +25,7 @@ type RegisterAuditEvent = Subject &
     | {
         action: 'claim_authority.granted';
         entityType: 'claim_authority';
-        detail: { kind: string };
+        detail: { kind: AuthorityKind };
       }
     | { action: 'claim_authority.revoked'; entityType: 'claim_authority'; detail?: undefined }
     | {
@@ -36,7 +39,7 @@ type RegisterAuditEvent = Subject &
 export async function auditAuthorityGranted(
   context: LockedRegister,
   authorityId: string,
-  input: { claimId: string; kind: string }
+  input: { claimId: string; kind: AuthorityKind }
 ) {
   await insertRegisterAudit(context, {
     action: 'claim_authority.granted',
@@ -62,6 +65,18 @@ export async function auditAuthorityRevoked(
   return { ok: true, authorityId } as const;
 }
 
+/** Each action's metadata is built from its allowed fields only; nothing is spread. */
+function metadataOf(event: RegisterAuditEvent): Record<string, string> {
+  switch (event.action) {
+    case 'claim_correspondence.recorded':
+      return { claimId: event.claimId, direction: event.detail.direction };
+    case 'claim_authority.granted':
+      return { claimId: event.claimId, kind: event.detail.kind };
+    default:
+      return { claimId: event.claimId };
+  }
+}
+
 /**
  * One audit row for a case-register write. The caller writes it inside the same tenant
  * transaction as the change, only when the change took effect (never for a replay or a refusal),
@@ -80,6 +95,6 @@ export async function insertRegisterAudit(
     action: event.action,
     entityType: event.entityType,
     entityId: event.entityId,
-    metadata: { claimId: event.claimId, ...event.detail },
+    metadata: metadataOf(event),
   });
 }

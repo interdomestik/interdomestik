@@ -5,6 +5,9 @@ import { foreignTenant, homeActor, homeTenant } from './claim-correspondence.fix
 import { asTenant } from './runtime-grants-restricted.proof';
 
 /**
+ * Residual (accepted): the commands themselves are proven under the restricted fixture role; this
+ * proof shows the journal-provisioned role holds the same grant and tenant scope.
+ *
  * The journal-provisioned runtime role (not a fixture grant) writes the register audit row shape
  * for its own tenant, reads it back, cannot write one for another tenant, and the other tenant
  * cannot read it.

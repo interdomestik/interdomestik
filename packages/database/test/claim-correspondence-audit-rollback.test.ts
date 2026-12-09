@@ -14,6 +14,7 @@ import {
   restricted,
 } from './claim-correspondence.fixture';
 import { actor, ownBranch } from './claim-correspondence-domain.fixture';
+import { auditInsertRefused } from './claim-information-request-audit.proof';
 import { withWriterRegister } from './claim-correspondence-writers.fixture';
 
 // The register commands write their audit row in the command's own transaction. When the runtime
@@ -32,7 +33,7 @@ test('a refused audit insert rolls back the register change on the restricted ru
     const refuseAudit = async <T>(run: () => Promise<T>) => {
       await admin.unsafe(`revoke insert on audit_log from "${role}"`);
       try {
-        await assert.rejects(run());
+        await assert.rejects(run(), auditInsertRefused);
       } finally {
         await admin.unsafe(`grant insert on audit_log to "${role}"`);
       }
@@ -57,6 +58,80 @@ test('a refused audit insert rolls back the register change on the restricted ru
       assert.deepEqual(after.follow_up_at, before.follow_up_at);
       assert.equal(await audited(entry.id), 0);
     });
+
+    await t.test(
+      'follow-up audit follows the stored microsecond value, not JavaScript dates',
+      async () => {
+        const followUp = (expectedFollowUpAt: string | null, followUpAt: string) =>
+          domain.setCorrespondenceFollowUp(staff.session, staff.authority, {
+            claimId: claim.id,
+            correspondenceId: entry.id,
+            expectedFollowUpAt,
+            followUpAt,
+          });
+        const count = async () =>
+          (
+            await admin`select 1 from audit_log
+            where action = 'claim_correspondence.follow_up_set' and entity_id = ${entry.id}`
+          ).length;
+        const store = (value: string) =>
+          admin`update claim_correspondence set follow_up_at = ${value}::timestamptz
+          where id = ${entry.id}`;
+        const base = await count();
+        const cases: [string, string, string, string, number][] = [
+          // stored, expectation, new value, label, audit rows added
+          [
+            '2031-01-01 00:00:00.001+00',
+            '2031-01-01T00:00:00.001Z',
+            '2031-01-01T00:00:00.001Z',
+            'same ms',
+            0,
+          ],
+          [
+            '2031-01-01 00:00:00.001+00',
+            '2031-01-01T00:00:00.0009999Z',
+            '2031-01-01T00:00:00.001Z',
+            'rounds to stored',
+            0,
+          ],
+          [
+            '2031-01-01 00:00:00.001+00',
+            '2031-01-01T00:00:00.0009999Z',
+            '2031-01-01T00:00:00.000Z',
+            'real change by 1 ms',
+            1,
+          ],
+          [
+            '2031-01-01 00:00:00.001+00',
+            '2031-01-01T00:00:00.0010004Z',
+            '2031-01-01T00:00:00.001Z',
+            'rounds to stored (above)',
+            0,
+          ],
+        ];
+        let expected = base;
+        for (const [stored, before, after, label, added] of cases) {
+          await store(stored);
+          assert.equal((await followUp(before, after)).ok, true, label);
+          expected += added;
+          assert.equal(await count(), expected, label);
+        }
+        const nullEntry = await restricted(runtime, async tx => {
+          const row = outboundInput(claim, bases);
+          await insertEntry(tx, row);
+          return row;
+        });
+        await admin`update claim_correspondence set follow_up_at = null where id = ${nullEntry.id}`;
+        const result = await domain.setCorrespondenceFollowUp(staff.session, staff.authority, {
+          claimId: claim.id,
+          correspondenceId: nullEntry.id,
+          expectedFollowUpAt: null,
+          followUpAt: null,
+        });
+        assert.equal(result.ok, true);
+        assert.equal(await audited(nullEntry.id), 0, 'null to null');
+      }
+    );
 
     await t.test('authority revocation', async () => {
       const authorityId = bases.recovery.id;
