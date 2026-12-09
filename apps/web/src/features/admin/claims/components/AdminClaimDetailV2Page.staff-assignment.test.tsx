@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   claimHeader: vi.fn<(props: HeaderProps) => void>(),
   nextActionsCard: vi.fn<(props: CardProps) => void>(),
   evidencePanel: vi.fn(),
+  caseRegister: vi.fn(),
   messagingPanel: vi.fn<(props: { allowInternal?: boolean }) => void>(),
 }));
 
@@ -30,6 +31,9 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/features/admin/claims/server/getOpsClaimDetail', () => ({
   getOpsClaimDetail: mocks.getOpsClaimDetail,
+}));
+vi.mock('@/features/staff/claims/components/StaffClaimCaseRegister', () => ({
+  caseRegister: mocks.caseRegister.mockResolvedValue(<section data-testid="office-register" />),
 }));
 vi.mock('./detail/ClaimDetailReadControls', () => ({
   ClaimStaffSearch: () => <div data-testid="staff-search" />,
@@ -206,6 +210,34 @@ describe('AdminClaimDetailV2Page ops read-only forwarding', () => {
       await renderPage();
 
       expect(lastCardProps()).toMatchObject({ canAssign: false, readOnly: true });
+    }
+  );
+});
+
+describe('the office case register', () => {
+  it.each(['admin', 'tenant_admin'])('opens the admitted case for %s', async role => {
+    signIn(role);
+    const search = { correspondencePage: '2', documentsAfter: 'doc-1', staffSearch: 'Alex' };
+    render(await AdminClaimDetailV2Page({ id: 'claim-1', locale: 'en', search }));
+
+    expect(screen.getByTestId('office-register')).toBeVisible();
+    expect(mocks.caseRegister).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ user: expect.objectContaining({ role, tenantId: 'tenant-1' }) }),
+      expect.any(Object),
+      { id: 'claim-1', staffId: null },
+      null,
+      'en',
+      { correspondencePage: 2, adminQuery: { documentsAfter: 'doc-1', staffSearch: 'Alex' } }
+    );
+  });
+
+  it.each(['branch_manager', 'super_admin', 'staff', 'agent', 'member'])(
+    'adds no office register to the shared case screen for %s',
+    async role => {
+      signIn(role);
+      await renderPage();
+      expect(mocks.caseRegister).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('office-register')).not.toBeInTheDocument();
     }
   );
 });

@@ -97,6 +97,25 @@ describe('correspondence list', () => {
     );
   });
 
+  it('keeps the office lead on the admin dossier and preserves the read-only view', () => {
+    show(
+      <ClaimCorrespondenceList
+        claimId={claimId}
+        canWrite={false}
+        entries={[outbound]}
+        documents={[]}
+        perPage={20}
+        total={21}
+        adminQuery={{ documentsAfter: 'doc-3', staffSearch: 'Alex A' }}
+      />
+    );
+    expect(screen.getByRole('link', { name: copy.list.next })).toHaveAttribute(
+      'href',
+      `/admin/claims/${claimId}?correspondencePage=2&documentsAfter=doc-3&staffSearch=Alex+A`
+    );
+    expect(screen.queryByRole('button', { name: copy.list.saveFollowUp })).not.toBeInTheDocument();
+  });
+
   it('shows no page links when the register fits on one page', () => {
     show(
       <ClaimCorrespondenceList
