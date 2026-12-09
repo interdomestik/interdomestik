@@ -37,6 +37,8 @@ const eventKeys = [
   'membershipRenewal',
   'paymentVerificationUpdate',
   'supportHandoffPublicResponse',
+  'officeAgentContactRequested',
+  'officeAgentContactOutcomeRecorded',
   'unknown',
 ];
 const read = (locale, file) =>

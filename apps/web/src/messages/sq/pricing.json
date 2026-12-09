@@ -272,6 +272,7 @@
     "sponsorNotice": {
       "coveredUntil": "Anëtarësia përmes kompanisë suaj ju mbulon deri më {date}. Nuk keni nevojë të blini anëtarësi.",
       "startsOn": "Anëtarësia përmes kompanisë suaj fillon më {date}. Nuk keni nevojë të blini anëtarësi."
-    }
+    },
+    "checkoutUnavailable": "Pagesa nuk mund të hapet tani. Provoni përsëri më vonë."
   }
 }
