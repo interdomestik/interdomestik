@@ -154,6 +154,8 @@ export async function withWriterRegister(
     await connections.admin.unsafe(
       `grant select on claim_information_requests, claim_information_request_evidence, case_scoped_access_grants to "${connections.role}"`
     );
+    // The register commands write their audit rows; the runtime role holds SELECT, INSERT on it.
+    await connections.admin.unsafe(`grant select, insert on audit_log to "${connections.role}"`);
     // The domain binds its database client on import: load it once the pools are in place.
     await withDomainPools(connections.admin, connections.runtime, async () =>
       work(connections, await loadDomain())

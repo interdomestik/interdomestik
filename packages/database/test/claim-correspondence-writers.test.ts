@@ -147,6 +147,14 @@ async function proveWriters(t: TestContext, connections: Connection, domain: Dom
       });
     assert.equal((await followUp(null, past)).ok, true);
     assert.deepEqual(await followUp(null, earlier), conflict);
+    // One audit row for the change that took effect, none for the refused one; ids only.
+    const audited =
+      await admin`select actor_id, entity_id, metadata->>'claimId' as claim_id from audit_log
+      where action = 'claim_correspondence.follow_up_set' and entity_id = ${entry.id}`;
+    assert.deepEqual(
+      audited.map(row => [row.actor_id, row.entity_id, row.claim_id]),
+      [[homeActor, entry.id, claim.id]]
+    );
 
     const result = await whilePeerHolds(
       connections,
@@ -206,6 +214,10 @@ async function proveWriters(t: TestContext, connections: Connection, domain: Dom
         peerOutcome === 'deadlock' || (!result.ok && result.code === 'conflict'),
         `no deadlock observed: peer ${peerOutcome}, command ${JSON.stringify(result)}`
       );
+      // The revocation that took effect is audited once; a lost one leaves no audit row.
+      const audited = await admin`select 1 from audit_log
+        where action = 'claim_authority.revoked' and entity_id = ${authorityId}`;
+      assert.equal(audited.length, peerOutcome === 'deadlock' ? 1 : 0);
       const revoked = await admin`select revoked_by_user_id from claim_authorities
       where id = ${authorityId} and revoked_at is not null`;
       assert.equal(revoked.length, 1);
