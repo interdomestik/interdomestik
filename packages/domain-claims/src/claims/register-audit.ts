@@ -2,18 +2,35 @@ import { auditLog } from '@interdomestik/database';
 import { randomUUID } from 'node:crypto';
 import type { LockedRegister } from './case-register-access';
 
-type RegisterAuditEvent = {
-  action:
-    | 'claim_correspondence.recorded'
-    | 'claim_correspondence.follow_up_set'
-    | 'claim_authority.granted'
-    | 'claim_authority.revoked';
-  entityType: 'claim_correspondence' | 'claim_authority';
-  entityId: string;
-  claimId: string;
-  /** Short enumerated labels only (direction, kind): never text, names or document contents. */
-  detail?: Record<string, string>;
-};
+type Subject = { entityId: string; claimId: string };
+/**
+ * Each action names the only metadata it may carry: the claim id and an enumerated label, never
+ * text, names, party data or document contents (R-26, R-35).
+ */
+type RegisterAuditEvent = Subject &
+  (
+    | {
+        action: 'claim_correspondence.recorded';
+        entityType: 'claim_correspondence';
+        detail: { direction: 'outbound' | 'inbound' };
+      }
+    | {
+        action: 'claim_correspondence.follow_up_set';
+        entityType: 'claim_correspondence';
+        detail?: undefined;
+      }
+    | {
+        action: 'claim_authority.granted';
+        entityType: 'claim_authority';
+        detail: { kind: string };
+      }
+    | { action: 'claim_authority.revoked'; entityType: 'claim_authority'; detail?: undefined }
+    | {
+        action: 'claim_information_request.created';
+        entityType: 'claim_information_request';
+        detail?: undefined;
+      }
+  );
 
 /** Audit rows of the authority commands (ids and kind only); each returns the command success. */
 export async function auditAuthorityGranted(
