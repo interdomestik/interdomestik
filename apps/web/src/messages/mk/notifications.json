@@ -176,6 +176,12 @@
       "supportHandoffPublicResponse": {
         "title": "Барањето за поддршка е ажурирано"
       },
+      "officeAgentContactRequested": {
+        "title": "Барање за контакт"
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Одговор на барањето за контакт"
+      },
       "unknown": {
         "title": "Известување"
       }

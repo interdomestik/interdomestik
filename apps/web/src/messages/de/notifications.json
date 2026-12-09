@@ -176,6 +176,12 @@
       "supportHandoffPublicResponse": {
         "title": "Supportanfrage aktualisiert"
       },
+      "officeAgentContactRequested": {
+        "title": "Kontaktanfrage"
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Rückmeldung zur Kontaktanfrage"
+      },
       "unknown": {
         "title": "Benachrichtigung"
       }

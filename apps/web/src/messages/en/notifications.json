@@ -176,6 +176,12 @@
       "supportHandoffPublicResponse": {
         "title": "Support request updated"
       },
+      "officeAgentContactRequested": {
+        "title": "Contact request"
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Contact request update"
+      },
       "unknown": {
         "title": "Notification"
       }

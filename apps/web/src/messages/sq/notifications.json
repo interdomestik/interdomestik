@@ -176,6 +176,12 @@
       "supportHandoffPublicResponse": {
         "title": "Kërkesa për mbështetje u përditësua"
       },
+      "officeAgentContactRequested": {
+        "title": "Kërkesë për kontakt"
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Përgjigje për kërkesën e kontaktit"
+      },
       "unknown": {
         "title": "Njoftim"
       }

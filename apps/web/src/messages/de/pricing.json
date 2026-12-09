@@ -272,6 +272,7 @@
     "sponsorNotice": {
       "coveredUntil": "Ihre Mitgliedschaft über Ihr Unternehmen gilt bis {date}. Sie müssen keine Mitgliedschaft kaufen.",
       "startsOn": "Ihre Mitgliedschaft über Ihr Unternehmen beginnt am {date}. Sie müssen keine Mitgliedschaft kaufen."
-    }
+    },
+    "checkoutUnavailable": "Die Zahlung ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut."
   }
 }
