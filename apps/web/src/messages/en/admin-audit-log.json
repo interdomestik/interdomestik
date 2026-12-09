@@ -1,0 +1,31 @@
+{
+  "admin": {
+    "sidebar": {
+      "auditLog": "Audit log"
+    },
+    "auditLog": {
+      "title": "Audit log",
+      "subtitle": "Who did what and when in your office. Names of actions and record ids only; no message or document contents.",
+      "empty": "No audit entries match.",
+      "load_error": "The audit log could not be loaded.",
+      "retry": "Try again",
+      "filters": {
+        "action": "Action",
+        "all_actions": "All actions",
+        "from": "From",
+        "to": "To",
+        "apply": "Apply",
+        "reset": "Reset"
+      },
+      "columns": {
+        "when": "When",
+        "actor": "Actor",
+        "action": "Action",
+        "record": "Record",
+        "branch": "Branch"
+      },
+      "no_branch": "No branch",
+      "system_actor": "System"
+    }
+  }
+}

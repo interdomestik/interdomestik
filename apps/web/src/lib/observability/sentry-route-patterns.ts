@@ -11,6 +11,7 @@ const ROUTE_SHAPES = new Set([
   '/:id/admin/account',
   '/:id/admin/agents',
   '/:id/admin/analytics',
+  '/:id/admin/audit-log',
   '/:id/admin/branches',
   '/:id/admin/branches/:id',
   '/:id/admin/claims',

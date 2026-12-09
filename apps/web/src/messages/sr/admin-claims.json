@@ -155,6 +155,7 @@
         },
         "queue": {
           "all": "Sve",
+          "unknown_staff": "Nepoznat zaposleni",
           "needs_action": "Traži akciju",
           "sla_breach": "SLA rizik",
           "unassigned": "Nedodeljeno",

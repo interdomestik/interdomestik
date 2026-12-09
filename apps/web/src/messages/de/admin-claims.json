@@ -155,6 +155,7 @@
         },
         "queue": {
           "all": "Alle",
+          "unknown_staff": "Unbekannte Person",
           "needs_action": "Aktion erforderlich",
           "sla_breach": "SLA-Risiko",
           "unassigned": "Nicht zugewiesen",

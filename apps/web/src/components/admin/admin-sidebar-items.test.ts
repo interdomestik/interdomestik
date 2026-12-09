@@ -99,3 +99,40 @@ describe('failed deliveries navigation', () => {
     expect(adminSidebarItems(role, 'branch-1', caps).some(item => item.href === href)).toBe(false);
   });
 });
+
+describe('audit log navigation', () => {
+  const href = '/admin/audit-log';
+  const caps = { canAccessUsers: true, canReadAnalytics: true };
+  it.each([ROLES.admin, ROLES.tenant_admin])('admits %s', role => {
+    expect(adminSidebarItems(role, null, caps).some(item => item.href === href)).toBe(true);
+  });
+  it.each([ROLES.super_admin, ROLES.member, ROLES.branch_manager, 'staff', 'agent'])(
+    'hides it from %s',
+    role => {
+      expect(adminSidebarItems(role, 'branch-1', caps).some(item => item.href === href)).toBe(
+        false
+      );
+    }
+  );
+});
+
+describe('branch dashboard navigation', () => {
+  const caps = { canAccessUsers: true, canReadAnalytics: true };
+  const dashboards = (role: string, branchId: string | null) =>
+    adminSidebarItems(role, branchId, caps).filter(item => item.title === 'branchDashboard');
+
+  it('links a branch manager to their own branch dashboard', () => {
+    expect(dashboards(ROLES.branch_manager, 'branch-1').map(item => item.href)).toEqual([
+      '/admin/branches/branch-1',
+    ]);
+  });
+  it.each([null, '', '   '])('hides it from a branch manager without a branch (%j)', branchId => {
+    expect(dashboards(ROLES.branch_manager, branchId)).toHaveLength(0);
+  });
+  it.each([ROLES.admin, ROLES.tenant_admin, ROLES.super_admin, 'staff', 'agent'])(
+    'does not add it for %s',
+    role => {
+      expect(dashboards(role, 'branch-1')).toHaveLength(0);
+    }
+  );
+});

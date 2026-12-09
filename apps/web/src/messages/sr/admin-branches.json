@@ -1,5 +1,8 @@
 {
   "admin": {
+    "sidebar": {
+      "branchDashboard": "Tabla filijale"
+    },
     "branches": {
       "title": "Upravljanje filijalama",
       "description": "Upravljajte filijalama vašeg subjekta.",

@@ -155,6 +155,7 @@
         },
         "queue": {
           "all": "Сите",
+          "unknown_staff": "Непознат вработен",
           "needs_action": "Бара акција",
           "sla_breach": "SLA ризик",
           "unassigned": "Неназначени",
