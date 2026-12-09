@@ -489,6 +489,26 @@
           "public_response_submit": "Pošalji odgovor",
           "public_response_update": "Ažuriraj odgovor"
         }
+      },
+      "vehicleEvidence": {
+        "title": "Dokazi za pregovore o vozilu",
+        "vehicle_valuation_delta": "Pregledana procena",
+        "service_consent": "Potpisana saglasnost za uslugu",
+        "recorded": "Dokaz je evidentiran",
+        "stale": "Dokument je promenjen posle pregleda. Poništite ovaj dokaz i ponovo pregledajte aktuelni dokument.",
+        "source_document": "Izvorni dokument",
+        "choose_document": "Izaberite završen dokument",
+        "no_documents": "Otpremite završen dokument predmeta pre evidentiranja dokaza.",
+        "valuation_attestation": "Pregledao sam procenu i razliku u proceni navedene u ovom dokumentu.",
+        "consent_attestation": "Proverio sam da ovaj dokument sadrži papirnu saglasnost za uslugu koju je član potpisao.",
+        "record": "Evidentiraj dokaz",
+        "saving": "Evidentiranje…",
+        "invalidate": "Poništi dokaz",
+        "saved": "Dokaz je sačuvan.",
+        "invalidated": "Dokaz je poništen.",
+        "failed": "Dokaz nije sačuvan. Osvežite predmet i pokušajte ponovo.",
+        "read_failed": "Dokazi nisu učitani. Osvežite predmet pre nego što nastavite.",
+        "requirements": "Za pregovore je potrebno pregledano poređenje i potpisana saglasnost."
       }
     }
   }

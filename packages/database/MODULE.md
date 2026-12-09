@@ -204,6 +204,10 @@ From `package.json:31-48`: `pnpm --filter @interdomestik/database test:unit`; `t
 
 DATA-02 to DATA-09, DATA-11, DATA-12 (`A/modules/data-layer.md:239-252`), DATA-13 and DATA-14 (`docs/engineering/DB-BASELINE.md:18,89`), TEN-01…TEN-05 (`A/modules/tenancy.md:215-221`), SEC-12 (S3 since R3) and SEC-13 (`docs/engineering/DB-BASELINE.md`, part 12). Work packages: WP-04 and WP-15 for the build path, the role settings and the seed guard (`docs/engineering/DB-BASELINE.md:210-220`); WP-17 for the rehearsal and storage.
 
+## Office vehicle transition evidence
+
+Migration `0122_office_vehicle_transition_evidence.sql` adds named runtime INSERT columns and revoke-only mutation for the existing `claim_transition_evidence` relation. The runtime trigger checks the registered actor, home tenant, vehicle category, finalized case document and attestation kind and status. It preserves the existing row-lock-only UPDATE(id) contract and rejects unrelated proof kinds. The claims domain owns record and revoke commands, and inserts their audit rows in the same transaction. The trigger records `document-sha256:<digest>` of the exact document version reviewed (frozen storage coordinates and recorded file facts) in the existing `reference_id` column, which the runtime role cannot name. The transition reader accepts a vehicle proof only while that digest still matches the current document row. No table or column is added and no historical data are rewritten.
+
 ## WP-12.1 pilot evidence
 
 `test/claim-correspondence-inbound-pilot.test.ts` runs the restricted-role proofs in `test:rls` with one shared fixture setup. Its fixtures cover decision, branch, storage verification, publication, reservation, vault and receipt scenarios. The S4 `test/claim-information-requests.test.ts` suite in the same lane runs its direct tenant-isolation assertions through `claim-information-request-rls.proof.ts`.

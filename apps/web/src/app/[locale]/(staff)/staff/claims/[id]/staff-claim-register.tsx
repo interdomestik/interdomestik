@@ -8,12 +8,17 @@ import { clampPage } from '@/lib/pagination';
 import * as Sentry from '@sentry/nextjs';
 import type { getTranslations } from 'next-intl/server';
 import { StaffClaimDocumentsSection } from './staff-claim-documents-section';
+import { readAssignedVehicleTransitionEvidence } from './vehicle-evidence-read';
+import { VehicleTransitionEvidence } from './vehicle-transition-evidence';
 import type { StaffClaimSectionLink } from '@/features/staff/claims/components/StaffClaimWorkspaceHeader';
 
 export type StaffClaimRegisterSearchParams = {
   correspondencePage?: string | string[];
   evidencePage?: string | string[];
 };
+
+// Mirrors the vehicle categories the transition guard requires evidence for (transition-evidence.ts).
+const vehicleEvidenceCategories = new Set(['vehicle', 'vehicle_damage', 'car_damage']);
 
 export function readStaffClaimRegisterPages(query?: StaffClaimRegisterSearchParams) {
   const correspondencePage = clampPage(
@@ -36,7 +41,7 @@ export async function prepareStaffClaimRegister({
 }: {
   session: Parameters<typeof caseRegister>[0];
   authority: Parameters<typeof caseRegister>[1];
-  claim: Parameters<typeof caseRegister>[2];
+  claim: Parameters<typeof caseRegister>[2] & { category?: string | null };
   claimId: string;
   locale: string;
   isAssignedStaff: boolean;
@@ -57,6 +62,13 @@ export async function prepareStaffClaimRegister({
     Sentry.captureException(parameterFreeFailure(picker.reason, 'register picker read'));
   }
   const evidenceResult = evidence?.status === 'fulfilled' ? evidence.value : null;
+  const pickerDocuments = picker?.status === 'fulfilled' ? picker.value : null;
+  // Only the assigned staff member sees and writes vehicle witnesses; a failed read stays distinct.
+  const vehicleEvidenceVisible =
+    isAssignedStaff && vehicleEvidenceCategories.has(claim.category?.trim().toLowerCase() ?? '');
+  const vehicleEvidence = vehicleEvidenceVisible
+    ? await readAssignedVehicleTransitionEvidence({ authority, claimId }).catch(() => null)
+    : null;
   function evidenceHref(page: number) {
     const params = new URLSearchParams();
     if (correspondencePage > 1) params.set('correspondencePage', String(correspondencePage));
@@ -69,24 +81,17 @@ export async function prepareStaffClaimRegister({
     links: readonly StaffClaimSectionLink[],
     status: string
   ) {
-    return caseRegister(
-      session,
-      authority,
-      claim,
-      picker?.status === 'fulfilled' ? picker.value : null,
-      locale,
-      {
-        correspondencePage,
-        evidencePage: evidenceResult?.page ?? evidencePage,
-        presentation: {
-          basisLabel: t('details.workspace.basis'),
-          procedureLabel: t('details.workspace.procedure'),
-          statusLabel: t('details.staff_claim.status'),
-          status,
-          links,
-        },
-      }
-    );
+    return caseRegister(session, authority, claim, pickerDocuments, locale, {
+      correspondencePage,
+      evidencePage: evidenceResult?.page ?? evidencePage,
+      presentation: {
+        basisLabel: t('details.workspace.basis'),
+        procedureLabel: t('details.workspace.procedure'),
+        statusLabel: t('details.staff_claim.status'),
+        status,
+        links,
+      },
+    });
   }
 
   function renderEvidence(
@@ -94,26 +99,35 @@ export async function prepareStaffClaimRegister({
     tCommon: Awaited<ReturnType<typeof getTranslations<'common'>>>
   ) {
     return (
-      <StaffClaimDocumentsSection
-        documents={evidenceResult?.documents ?? null}
-        emptyLabel={tEvidence('detail.documentsEmpty')}
-        errorLabel={tCommon('errors.generic')}
-        isAssignedStaff={isAssignedStaff}
-        nextPage={
-          evidenceResult?.hasNextPage
-            ? { href: evidenceHref(evidenceResult.page + 1), label: tCommon('next') }
-            : undefined
-        }
-        previousPage={
-          evidenceResult && evidenceResult.page > 1
-            ? { href: evidenceHref(evidenceResult.page - 1), label: tCommon('previous') }
-            : undefined
-        }
-        retryHref={evidenceHref(evidencePage)}
-        retryLabel={tCommon('tryAgain')}
-        title={tEvidence('detail.evidence')}
-        viewLabel={tEvidence('informationRequests.download')}
-      />
+      <>
+        <StaffClaimDocumentsSection
+          documents={evidenceResult?.documents ?? null}
+          emptyLabel={tEvidence('detail.documentsEmpty')}
+          errorLabel={tCommon('errors.generic')}
+          isAssignedStaff={isAssignedStaff}
+          nextPage={
+            evidenceResult?.hasNextPage
+              ? { href: evidenceHref(evidenceResult.page + 1), label: tCommon('next') }
+              : undefined
+          }
+          previousPage={
+            evidenceResult && evidenceResult.page > 1
+              ? { href: evidenceHref(evidenceResult.page - 1), label: tCommon('previous') }
+              : undefined
+          }
+          retryHref={evidenceHref(evidencePage)}
+          retryLabel={tCommon('tryAgain')}
+          title={tEvidence('detail.evidence')}
+          viewLabel={tEvidence('informationRequests.download')}
+        />
+        {vehicleEvidenceVisible ? (
+          <VehicleTransitionEvidence
+            claimId={claimId}
+            documents={pickerDocuments}
+            evidence={vehicleEvidence}
+          />
+        ) : null}
+      </>
     );
   }
 

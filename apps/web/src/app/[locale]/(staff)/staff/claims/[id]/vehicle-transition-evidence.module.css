@@ -1,0 +1,50 @@
+.panel {
+  min-inline-size: 0;
+  padding: clamp(13px, 2.6vw, 23px);
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background: hsl(var(--card));
+}
+
+.panel :is(select, button) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+}
+
+.panel select {
+  font: inherit;
+}
+
+.attestation {
+  display: flex;
+  align-items: start;
+  min-block-size: 44px;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+
+.attestation input {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-start: 3px;
+  accent-color: hsl(var(--primary));
+}
+
+.attestation:has(input:checked) {
+  background: hsl(var(--primary-soft));
+}
+
+.attestation:has(:focus-visible) {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .panel,
+  .attestation {
+    border-color: CanvasText;
+  }
+}

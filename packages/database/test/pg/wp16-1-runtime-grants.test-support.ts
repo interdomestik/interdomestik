@@ -83,7 +83,12 @@ export function scratchOptions(database: string, folder = migrationsFolder) {
       acl.push(evidence);
     },
     async attestFinal(sql, { owner, ledger }) {
-      proveSponsorRuntimeAcl(await inspectReleaseSponsorAcl(sql), owner, ledger.length > 116);
+      proveSponsorRuntimeAcl(
+        await inspectReleaseSponsorAcl(sql),
+        owner,
+        ledger.length > 116,
+        ledger.length > 122
+      );
     },
   };
   return { options, checkpoint, acl };

@@ -83,4 +83,13 @@ export {
   readNoFeeEvidenceForAssignedStaff,
   saveNoFeeEvidenceCore as saveStaffNoFeeEvidenceCore,
 } from './staff-claims/save-no-fee-evidence';
+export {
+  readAssignedVehicleTransitionEvidence,
+  writeVehicleTransitionEvidence,
+} from './staff-claims/vehicle-transition-evidence';
+export {
+  invalidateVehicleTransitionEvidenceInput,
+  recordVehicleTransitionEvidenceInput,
+} from './staff-claims/vehicle-transition-evidence-input';
+
 export * from './support-handoffs';

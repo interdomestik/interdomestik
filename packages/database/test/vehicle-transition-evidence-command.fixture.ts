@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import type postgres from 'postgres';
+import { assertDisposableUrl } from '../src/disposable-client';
+import {
+  documentInput,
+  homeActor,
+  homeTenant,
+  insertClaim,
+  insertDocument,
+  seedActors,
+} from './claim-correspondence.fixture';
+import { runtime } from './runtime-grants-fixture';
+
+export type CommandCase = { claimId: string; documentId: string };
+export type CommandCases = Record<
+  'accepted' | 'revoked' | 'auditRecord' | 'auditRevoke' | 'scoped' | 'noncanonical' | 'changed',
+  CommandCase
+>;
+export type ChangedPhase = 'record' | 'verify';
+export type CommandReceipt = {
+  role: string;
+  passed: string[];
+  evidence: Record<'accepted' | 'revoked' | 'auditRevoke', [string, string]> & { scoped: string };
+};
+
+export const scopedAssignee = 'vehicle-command-assignee';
+export const scopedNonAssignee = 'vehicle-command-non-assignee';
+export const scopedBranch = 'vehicle-command-branch';
+
+export async function seedVehicleCommandCases(admin: postgres.Sql): Promise<CommandCases> {
+  await seedActors(admin);
+  const make = async (canonical = true): Promise<CommandCase> => {
+    const claim = await insertClaim(admin);
+    await admin`update claim set case_lifecycle_state = 'evaluation' where id = ${claim.id}`;
+    const input = documentInput(claim);
+    if (!canonical) input.file_path = `legacy/${input.id}.pdf`;
+    const document = await insertDocument(admin, input);
+    const [provenance] = await admin`select public.claim_document_provenance_ok(
+      tenant_id, claim_id, id) as valid from claim_documents where id = ${document.id}`;
+    assert.equal(provenance.valid, canonical, 'fixture document provenance matches its case');
+    await admin`insert into claim_escalation_agreements (
+      id, tenant_id, claim_id, accepted_by_id, accepted_at, signed_at,
+      decision_type, decision_next_status, payment_authorization_state,
+      legal_action_cap_percentage, fee_percentage, minimum_fee, terms_version
+    ) values (${randomUUID()}, ${homeTenant}, ${claim.id}, ${homeActor}, now(), now(),
+      'accepted', 'negotiation', 'authorized', 25, 15, '10.00', 'fixture-v1')`;
+    return { claimId: claim.id, documentId: document.id };
+  };
+  const cases = {
+    accepted: await make(),
+    revoked: await make(),
+    auditRecord: await make(),
+    auditRevoke: await make(),
+    scoped: await seedScopedCase(admin),
+    noncanonical: await make(false),
+    changed: await make(),
+  };
+  // Isolated scratch-only fault: real audit INSERT is rejected after evidence persistence.
+  // This constraint grants nothing and is never installed outside this disposable database.
+  await admin.unsafe(`alter table public.audit_log add constraint vehicle_command_audit_fault
+    check (not (
+      (entity_id = '${cases.auditRecord.claimId}' and action = 'claim.vehicle_transition_evidence_recorded')
+      or (entity_id = '${cases.auditRevoke.claimId}' and action = 'claim.vehicle_transition_evidence_revoked')
+    )) not valid`);
+  return cases;
+}
+
+async function seedScopedCase(admin: postgres.Sql): Promise<CommandCase> {
+  await admin`insert into branches (id, tenant_id, name, slug)
+    values (${scopedBranch}, ${homeTenant}, 'Synthetic scope branch', ${scopedBranch})`;
+  for (const id of [scopedAssignee, scopedNonAssignee]) {
+    await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", role, branch_id, "createdAt", "updatedAt")
+      values (${id}, ${homeTenant}, 'Synthetic scope staff', ${`${id}@example.invalid`}, true, 'staff',
+        ${scopedBranch}, now(), now())`;
+  }
+  const claim = await insertClaim(admin, { branch: scopedBranch });
+  await admin`update claim set "staffId" = ${scopedAssignee} where id = ${claim.id}`;
+  const document = await insertDocument(admin, documentInput(claim));
+  return { claimId: claim.id, documentId: document.id };
+}
+
+export type PhaseReceipt = { phase: ChangedPhase; evidence: string[] };
+
+export async function runVehicleCommandChild<T = CommandReceipt>(
+  runtimeUrl: string,
+  cases: CommandCases,
+  phase?: ChangedPhase
+) {
+  assertDisposableUrl(runtimeUrl);
+  const child = fileURLToPath(
+    new URL('./vehicle-transition-evidence-command.test-support.ts', import.meta.url)
+  );
+  const result = await new Promise<{ code: number | string; stdout: string; stderr: string }>(
+    resolve => {
+      execFile(
+        process.execPath,
+        ['--import', 'tsx', child],
+        {
+          cwd: fileURLToPath(new URL('..', import.meta.url)),
+          timeout: 60_000,
+          maxBuffer: 256 * 1024,
+          env: {
+            PATH: process.env.PATH,
+            NODE_ENV: 'test',
+            REQUIRE_RLS_INTEGRATION: '1',
+            DB_RLS_ROLE: runtime,
+            DB_MAX_CONNECTIONS: '2',
+            DATABASE_URL: runtimeUrl,
+            DATABASE_URL_RLS: runtimeUrl,
+            OFFICE_VEHICLE_COMMAND_PROOF: JSON.stringify(cases),
+            ...(phase ? { OFFICE_VEHICLE_PHASE: phase } : {}),
+          },
+        },
+        (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })
+      );
+    }
+  );
+  assert.equal(result.code, 0, `${result.stdout}\n${result.stderr}`);
+  const lines = result.stdout
+    .split('\n')
+    .filter(line => line.startsWith('VEHICLE_COMMAND_RESULT '));
+  assert.equal(lines.length, 1, 'child returns exactly one proof receipt');
+  return JSON.parse(lines[0].slice('VEHICLE_COMMAND_RESULT '.length)) as T;
+}
