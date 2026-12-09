@@ -4,7 +4,6 @@ import {
   buildAccessibleClaimIdsSubquery,
   isFullTenantClaimsRole,
   isMessageParticipant,
-  readAgentScope,
 } from './access';
 
 type AcknowledgementScope = Parameters<typeof buildAccessibleClaimIdsSubquery>[0];
@@ -31,12 +30,6 @@ export async function canAcknowledgeClaim(
   args: AcknowledgementScope & { claimId: string }
 ): Promise<boolean> {
   if (!isMessageParticipant(args.role)) return false;
-  let branchId = args.branchId;
-  if (args.role === 'agent') {
-    const scope = await readAgentScope(args.tx, args);
-    if (!scope) return false;
-    branchId = scope.branchId;
-  }
   const admitted = await args.tx.query.claims.findFirst({
     columns: { id: true },
     where: and(
@@ -48,7 +41,7 @@ export async function canAcknowledgeClaim(
           tenantId: args.tenantId,
           userId: args.userId,
           role: args.role,
-          branchId,
+          branchId: args.branchId,
         },
         'claim'
       )

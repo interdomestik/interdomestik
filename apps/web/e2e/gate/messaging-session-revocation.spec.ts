@@ -67,7 +67,8 @@ async function expectScopeDenied(
   page: Page,
   info: TestInfo,
   fixture: AgentMessageFixture,
-  ids: ActionIds
+  ids: ActionIds,
+  actor: 'scoped-staff' | 'agent' = 'scoped-staff'
 ): Promise<void> {
   const messageIds = await resetReceipts(fixture);
   const before = await messagingSnapshot(fixture);
@@ -77,10 +78,11 @@ async function expectScopeDenied(
   const send = await callMessaging(page, info, ids, 'send', fixture, messageIds);
   expect(send.success).toBe(false);
   expect(send.error).toMatch(/^Access denied/);
-  // Bulk receipts skip out-of-scope rows in the UPDATE predicate and report success, so the
-  // response never reveals which message ids exist. The zero-write snapshot is the denial proof.
+  // Scoped staff receipts skip inaccessible rows. Agent sessions are refused before any update.
   const receipt = await callMessaging(page, info, ids, 'receipt', fixture, messageIds);
-  expect(receipt.success).toBe(true);
+  expect(receipt).toMatchObject(
+    actor === 'agent' ? { success: false, error: 'Access denied' } : { success: true }
+  );
   expect(await messagingSnapshot(fixture)).toEqual(before);
 }
 
@@ -89,12 +91,13 @@ test('revoked cookie cannot read, send or acknowledge messages and causes zero w
   waitForSignal,
 }, info) => {
   await withMessagingFixture(page, info, waitForSignal, async (fixture, ids) => {
-    await expectAdmitted(page, info, fixture, ids, fixture.agentId);
+    await loginFixture(page, info, fixture.memberEmail, fixture.memberId);
+    await expectAdmitted(page, info, fixture, ids, fixture.memberId);
     const transport = transportFor(page, info);
     const captured = transport.cookies().filter(cookie => cookie.name.endsWith('session_token'));
     expect(captured.length, 'captured a session cookie without serializing it').toBeGreaterThan(0);
     expect((await authPost(page, info, 'sign-out', {})).ok).toBe(true);
-    await assertNoSessions(fixture.agentId);
+    await assertNoSessions(fixture.memberId);
     const messageIds = await resetReceipts(fixture);
     const before = await messagingSnapshot(fixture);
     // Each operation receives the original cookie even if the previous rejection cleared it.
@@ -108,16 +111,17 @@ test('revoked cookie cannot read, send or acknowledge messages and causes zero w
     await replay('history');
     await replay('send');
     await replay('receipt');
-    await assertNoSessions(fixture.agentId);
+    await assertNoSessions(fixture.memberId);
   });
 });
 
-test('active agent link becomes inactive in the same session and denies messaging without writes', async ({
+test('an agent is denied all messaging with either an active or inactive member link', async ({
   page,
   waitForSignal,
 }, info) => {
   await withMessagingFixture(page, info, waitForSignal, async (fixture, ids) => {
-    await expectAdmitted(page, info, fixture, ids, fixture.agentId);
+    await assertSession(page, info, fixture.agentId);
+    await expectScopeDenied(page, info, fixture, ids, 'agent');
     const changed = await dbAdmin
       .update(agentClients)
       .set({ status: 'inactive' })
@@ -131,7 +135,7 @@ test('active agent link becomes inactive in the same session and denies messagin
       .returning({ id: agentClients.id });
     expect(changed).toHaveLength(1);
     await assertSession(page, info, fixture.agentId);
-    await expectScopeDenied(page, info, fixture, ids);
+    await expectScopeDenied(page, info, fixture, ids, 'agent');
   });
 });
 

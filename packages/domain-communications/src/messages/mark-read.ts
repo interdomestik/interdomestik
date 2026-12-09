@@ -4,11 +4,11 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { hasPermission, PERMISSIONS } from '@interdomestik/shared-auth';
+import { hasPermission, PERMISSIONS, ROLES } from '@interdomestik/shared-auth';
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 
 import type { Session } from '../types';
-import { isMessageParticipant, readAgentScope } from './access';
+import { isMessageParticipant } from './access';
 import { buildAcknowledgementClaimFilter } from './acknowledgement';
 
 function requireMessageScopeString(value: unknown): string {
@@ -39,37 +39,30 @@ export async function markMessagesAsReadCore(params: {
     }
 
     const actor = session.user;
-    const { tenantId } = readTenantAuthority(authority);
+    const { tenantId, principal } = readTenantAuthority(authority);
     const userRole = requireMessageScopeString(actor.role || 'user');
-    if (!isMessageParticipant(userRole)) {
+    if (principal?.role === ROLES.agent || !isMessageParticipant(userRole)) {
       return { success: false, error: 'Access denied' };
     }
     const isStaff = hasPermission(userRole, PERMISSIONS['claims.update']);
 
     return await withTenantAuthority(authority, async tx => {
-      const agentUserId = userRole === 'agent' ? requireMessageScopeString(actor.id) : null;
-      const agentScope =
-        agentUserId !== null ? await readAgentScope(tx, { tenantId, userId: agentUserId }) : null;
-      if (userRole === 'agent' && !agentScope) {
-        return { success: false, error: 'Access denied' };
-      }
       // A read receipt must be created by a recipient for a message visible to their role.
       const baseCondition = and(
         eq(claimMessages.tenantId, tenantId),
         inArray(claimMessages.id, messageIds),
         isNull(claimMessages.readAt),
-        ne(claimMessages.senderId, agentUserId ?? requireMessageScopeString(actor.id)),
+        ne(claimMessages.senderId, requireMessageScopeString(actor.id)),
         isStaff ? undefined : eq(claimMessages.isInternal, false)
       );
 
       const accessCondition = buildAcknowledgementClaimFilter(
         {
-          branchId:
-            userRole === 'agent' ? (agentScope?.branchId ?? null) : (actor.branchId ?? null),
+          branchId: actor.branchId ?? null,
           role: userRole,
           tenantId,
           tx,
-          userId: agentUserId ?? requireMessageScopeString(actor.id),
+          userId: requireMessageScopeString(actor.id),
         },
         'message'
       );
