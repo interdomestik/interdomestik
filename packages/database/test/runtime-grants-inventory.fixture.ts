@@ -54,6 +54,14 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Clears and checks effective privileges on the new dormant prior-paid list revision table.',
     },
   ],
+  [
+    'packages/database/drizzle/0121_office_agent_contact_requests.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: '5ff3d01a42d4c477a369dd5f49c1d707c3ec755092cd408877d5c22f0de13c74',
+      reason: 'Replaces and reapplies runtime grants for the tenant-scoped contact request table.',
+    },
+  ],
 ]);
 
 // The inventory matches raw text, including comments and literals.
