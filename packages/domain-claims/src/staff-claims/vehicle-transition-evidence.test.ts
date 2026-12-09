@@ -3,11 +3,8 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  readAssignedVehicleDocumentVersions,
-  readAssignedVehicleTransitionEvidence,
-  writeVehicleTransitionEvidence,
-} from './vehicle-transition-evidence';
+import { writeVehicleTransitionEvidence } from './vehicle-transition-evidence';
+import { rowsFor } from './vehicle-transition-evidence.test-support';
 
 const mocks = vi.hoisted(() => ({
   withTenantAuthority: vi.fn(),
@@ -47,28 +44,6 @@ const record = {
 };
 const revoke = { action: 'invalidate', claimId: 'claim-1', evidenceId: 'proof-1' };
 
-type Chain = {
-  joins: ReturnType<typeof vi.fn>[];
-  limit: ReturnType<typeof vi.fn>;
-  lock: ReturnType<typeof vi.fn>;
-};
-function rowsFor(...rows: unknown[][]) {
-  const chains: Chain[] = [];
-  for (const result of rows) {
-    const lock = vi.fn().mockResolvedValue(result);
-    const limit = vi.fn().mockReturnValue(Object.assign(Promise.resolve(result), { for: lock }));
-    const where = vi.fn().mockReturnValue(Object.assign(Promise.resolve(result), { limit }));
-    const innerJoin = vi.fn();
-    const leftJoin = vi.fn();
-    const from: Record<string, unknown> = { where, innerJoin, leftJoin };
-    innerJoin.mockReturnValue(from);
-    leftJoin.mockReturnValue(from);
-    mocks.select.mockReturnValueOnce({ from: vi.fn().mockReturnValue(from) });
-    chains.push({ joins: [innerJoin, leftJoin], limit, lock });
-  }
-  return chains;
-}
-
 describe('vehicle transition evidence lifecycle', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -107,14 +82,14 @@ describe('vehicle transition evidence lifecycle', () => {
   });
 
   it('refuses an unavailable document without reading or writing proof rows', async () => {
-    rowsFor([]);
+    rowsFor(mocks.select, []);
     expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(false);
     expect(mocks.select).toHaveBeenCalledTimes(1);
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
   it('refuses a document whose version differs from the one reviewed and writes nothing', async () => {
-    const [document] = rowsFor([
+    const [document] = rowsFor(mocks.select, [
       { id: 'document-1', version: `document-sha256:${'d'.repeat(64)}` },
     ]);
     expect(await writeVehicleTransitionEvidence(authority, record)).toEqual({
@@ -132,7 +107,7 @@ describe('vehicle transition evidence lifecycle', () => {
   ])(
     'records %s as %s after locking the reviewed document version shared',
     async (kind, evidenceStatus) => {
-      const [document] = rowsFor([{ id: 'document-1', version }], []);
+      const [document] = rowsFor(mocks.select, [{ id: 'document-1', version }], []);
       mocks.execute.mockResolvedValueOnce([{ id: 'proof-1' }]);
       expect(await writeVehicleTransitionEvidence(authority, { ...record, kind })).toEqual({
         success: true,
@@ -160,11 +135,13 @@ describe('vehicle transition evidence lifecycle', () => {
 
   it('replays the same witness at the same version and refuses a competing witness', async () => {
     rowsFor(
+      mocks.select,
       [{ id: 'document-1', version }],
       [{ id: 'proof-1', documentId: 'document-1', current: true }]
     );
     expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(true);
     rowsFor(
+      mocks.select,
       [{ id: 'document-1', version }],
       [{ id: 'proof-1', documentId: 'document-2', current: true }]
     );
@@ -174,6 +151,7 @@ describe('vehicle transition evidence lifecycle', () => {
 
   it('never replays a proof whose reviewed document version changed; it must be invalidated first', async () => {
     rowsFor(
+      mocks.select,
       [{ id: 'document-1', version }],
       [{ id: 'proof-1', documentId: 'document-1', current: false }]
     );
@@ -186,6 +164,7 @@ describe('vehicle transition evidence lifecycle', () => {
 
   it('compares the recorded digest with the digest of the current document row, never a missing document', async () => {
     rowsFor(
+      mocks.select,
       [{ id: 'document-1', version }],
       [{ id: 'proof-1', documentId: 'document-1', current: true }]
     );
@@ -212,78 +191,8 @@ describe('vehicle transition evidence lifecycle', () => {
       expect(rendered).toContain(`"claim_documents"."${column}"`);
   });
 
-  it('reports an unverifiable proof as stale, including a row without any document', async () => {
-    const [read] = rowsFor([
-      {
-        id: 'proof-1',
-        kind: 'service_consent',
-        documentId: 'document-1',
-        category: 'vehicle',
-        current: true,
-      },
-      {
-        id: 'proof-2',
-        kind: 'vehicle_valuation_delta',
-        documentId: 'document-2',
-        category: 'Vehicle ',
-        current: false,
-      },
-      {
-        id: 'proof-3',
-        kind: 'human_review',
-        documentId: 'document-3',
-        category: 'vehicle',
-        current: true,
-      },
-      {
-        id: 'proof-4',
-        kind: 'service_consent',
-        documentId: null,
-        category: 'vehicle',
-        current: false,
-      },
-      {
-        id: 'proof-5',
-        kind: 'service_consent',
-        documentId: 'document-5',
-        category: 'travel',
-        current: true,
-      },
-    ]);
-    expect(await readAssignedVehicleTransitionEvidence({ authority, claimId: 'claim-1' })).toEqual([
-      { id: 'proof-1', kind: 'service_consent', documentId: 'document-1', stale: false },
-      { id: 'proof-2', kind: 'vehicle_valuation_delta', documentId: 'document-2', stale: true },
-      { id: 'proof-4', kind: 'service_consent', documentId: null, stale: true },
-    ]);
-    // Assignment, branch, submitted-claim and vehicle predicates ride in the evidence statement.
-    expect(mocks.scopedClaim).not.toHaveBeenCalled();
-    expect(mocks.select).toHaveBeenCalledTimes(1);
-    expect(mocks.caseScope).toHaveBeenCalledExactlyOnceWith(actor, 'claim-1');
-    expect(read.joins[0]).toHaveBeenCalledTimes(1);
-  });
-
-  it('reads the document versions through the same single-statement case scope', async () => {
-    const [read] = rowsFor([
-      { id: 'document-1', category: 'vehicle', version },
-      { id: 'document-2', category: 'travel', version },
-    ]);
-    expect(
-      await readAssignedVehicleDocumentVersions({
-        authority,
-        claimId: 'claim-1',
-        documentIds: ['document-1', 'document-2'],
-      })
-    ).toEqual({ 'document-1': version });
-    expect(mocks.scopedClaim).not.toHaveBeenCalled();
-    expect(mocks.caseScope).toHaveBeenCalledExactlyOnceWith(actor, 'claim-1');
-    expect(read.joins[0]).toHaveBeenCalledTimes(1);
-    expect(
-      await readAssignedVehicleDocumentVersions({ authority, claimId: 'claim-1', documentIds: [] })
-    ).toEqual({});
-  });
-
   it('revokes only the scoped row and leaves the audit row to the database trigger', async () => {
-    rowsFor([{ id: 'proof-1', status: 'signed' }]);
+    rowsFor(mocks.select, [{ id: 'proof-1', status: 'signed' }]);
     const set = vi.fn().mockReturnValue({
       where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: 'proof-1' }]) }),
     });
@@ -302,7 +211,7 @@ describe('vehicle transition evidence lifecycle', () => {
       committed();
       return result;
     });
-    rowsFor([{ id: 'document-1', version }], []);
+    rowsFor(mocks.select, [{ id: 'document-1', version }], []);
     mocks.execute.mockRejectedValueOnce(new Error('audit insert refused'));
     expect(await writeVehicleTransitionEvidence(authority, record)).toEqual({
       success: false,
