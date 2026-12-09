@@ -179,7 +179,6 @@ export const MK_LIST_CASES: readonly ListActorCases[] = [
 export const KS_API_ACTORS: readonly E2EUserKey[] = [
   'KS_MEMBER',
   'KS_MEMBER_EMPTY',
-  'KS_AGENT',
   'KS_STAFF',
   'KS_STAFF_UNASSIGNED',
   'KS_BRANCH_MANAGER',
@@ -188,7 +187,6 @@ export const KS_API_ACTORS: readonly E2EUserKey[] = [
 ];
 export const MK_API_ACTORS: readonly E2EUserKey[] = [
   'MK_MEMBER',
-  'MK_AGENT',
   'MK_STAFF',
   'MK_BRANCH_MANAGER',
   'MK_ADMIN',
@@ -198,3 +196,7 @@ export const MK_API_ACTORS: readonly E2EUserKey[] = [
 
 /** Cases whose ids a tampered search must never surface for an actor that does not own them. */
 export const API_PROBE_CASES = [ANCHOR, PEER_STAFF, UNASSIGNED, OTHER_BRANCH, FOREIGN] as const;
+
+/** R-37: agents are refused by /api/claims before any claim query, whatever scope they ask for. */
+export const KS_API_REFUSED_ACTORS: readonly E2EUserKey[] = ['KS_AGENT'];
+export const MK_API_REFUSED_ACTORS: readonly E2EUserKey[] = ['MK_AGENT'];
