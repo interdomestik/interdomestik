@@ -20983,7 +20983,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"claim_authorities\".\"revoked_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

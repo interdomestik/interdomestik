@@ -10,5 +10,8 @@
 -- Rollback is a forward correction: once a replacement row exists the old full index cannot be
 -- rebuilt over the retained history, so the correction stops the writer creating replacements
 -- and keeps every audit row; it never deletes history to restore the old index.
+-- The TS schema module is protected by the tenant guard, so it keeps the full index and
+-- meta/0123_snapshot.json deliberately declares the full index too; the declared-versus-built
+-- difference is a reviewed drift pinned in test/journal-schema-parity.support.ts.
 DROP INDEX "claim_authorities_claim_kind_uq";--> statement-breakpoint
 CREATE UNIQUE INDEX "claim_authorities_claim_kind_uq" ON "claim_authorities" USING btree ("tenant_id","claim_id","kind") WHERE "claim_authorities"."revoked_at" is null;

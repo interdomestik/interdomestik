@@ -110,7 +110,7 @@ test('drift is admitted only by exact key and both values, and goes stale when e
   );
 });
 
-test('the reviewed drift is the four pinned cases, each declared exactly as reviewed', () => {
+test('the reviewed drift is the five pinned cases, each declared exactly as reviewed', () => {
   assert.deepEqual(
     REVIEWED_DRIFT.map(entry => entry.key),
     [
@@ -118,14 +118,15 @@ test('the reviewed drift is the four pinned cases, each declared exactly as revi
       key('fk', 'public', 'agent_clients', ['tenant_id'], 'public', 'tenants', ['id']),
       key('fk', 'public', 'crm_routing_rules', ['branch_id'], 'public', 'branches', ['id']),
       key('check', 'public', 'sponsors', 'sponsors_legal_name_check'),
+      key('index', 'public', 'claim_authorities', 'claim_authorities_claim_kind_uq'),
     ]
   );
   const structural = structuralFacts(snapshot);
   for (const entry of REVIEWED_DRIFT) {
     assert.ok(tags.includes(entry.migration), entry.migration);
     assert.ok(entry.reason.length >= 40, entry.key);
-    // Checks are rendered by PostgreSQL in the database run; structural drift is checked here.
-    if (!entry.key.startsWith('check '))
+    // Checks and indexes are rendered by PostgreSQL in the database run; the rest is checked here.
+    if (!entry.key.startsWith('check ') && !entry.key.startsWith('index '))
       assert.equal(structural.get(entry.key), entry.declared, entry.key);
   }
 });
