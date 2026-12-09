@@ -1,0 +1,31 @@
+{
+  "admin": {
+    "sidebar": {
+      "auditLog": "Prüfprotokoll"
+    },
+    "auditLog": {
+      "title": "Prüfprotokoll",
+      "subtitle": "Wer wann was in Ihrem Büro getan hat. Nur Aktionsnamen und Datensatz-IDs, keine Nachrichten- oder Dokumentinhalte.",
+      "empty": "Keine passenden Protokolleinträge.",
+      "load_error": "Das Prüfprotokoll konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "filters": {
+        "action": "Aktion",
+        "all_actions": "Alle Aktionen",
+        "from": "Von",
+        "to": "Bis",
+        "apply": "Anwenden",
+        "reset": "Zurücksetzen"
+      },
+      "columns": {
+        "when": "Zeitpunkt",
+        "actor": "Akteur",
+        "action": "Aktion",
+        "record": "Datensatz",
+        "branch": "Filiale"
+      },
+      "no_branch": "Keine Filiale",
+      "system_actor": "Systemvorgang"
+    }
+  }
+}
