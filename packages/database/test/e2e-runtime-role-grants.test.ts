@@ -12,7 +12,7 @@ import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { withReleaseInspection } from './release-inspection.test-support';
 import { quoteIdentifier } from './rls-test-connection';
-import { assertRuntimeAcl, dormantMembershipRelations } from './runtime-grants.manifest';
+import { assertCurrentRuntimeAcl, dormantMembershipRelations } from './runtime-grants.manifest';
 
 const suffix = randomBytes(6).toString('hex');
 
@@ -34,14 +34,14 @@ test('E2E provisioning and reprovisioning match the journaled runtime grants', a
     const inspect = () => withReleaseInspection(admin, sql => inspectReleaseRuntimeAcl(sql, role));
     try {
       await provision();
-      assertRuntimeAcl(await inspect(), role, extraRelations);
+      assertCurrentRuntimeAcl(await inspect(), role, extraRelations);
       await admin.unsafe(`grant insert, update, delete, truncate on
         public.exchange_rate_verifications, public.exchange_rate_verification_limits,
         public.exchange_rate_check_events, public.exchange_rate_check_windows,
         public.claim_correspondence, public.claim_authorities, public.claim_case_fields,
         public.claim_correspondence_documents, public.${ordinary} to ${quotedRole}`);
       await provision();
-      assertRuntimeAcl(await inspect(), role, extraRelations);
+      assertCurrentRuntimeAcl(await inspect(), role, extraRelations);
 
       const asTenant = <T>(run: (tx: postgres.TransactionSql) => Promise<T>) =>
         restricted(admin, 'e2e-grants-tenant', run, role);
