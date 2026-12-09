@@ -13,6 +13,91 @@ import { parseAuditLogSearch, type AuditLogSearchInput } from './audit-log-query
 
 const PAGE_SIZE = 50;
 
+type AuditLogT = Awaited<ReturnType<typeof getTranslations<'admin.auditLog'>>>;
+type AuditLogRow = NonNullable<
+  Extract<Awaited<ReturnType<typeof listAuditLog>>, { success: true }>['data']
+>['items'][number];
+
+function buildNextQuery(
+  filters: { action?: string; from?: string; to?: string },
+  cursor: { createdAt: string; id: string }
+): URLSearchParams {
+  const query = new URLSearchParams();
+  if (filters.action) query.set('action', filters.action);
+  if (filters.from) query.set('from', filters.from);
+  if (filters.to) query.set('to', filters.to);
+  query.set('beforeCreatedAt', cursor.createdAt);
+  query.set('beforeId', cursor.id);
+  return query;
+}
+
+function AuditLogContent({
+  ok,
+  items,
+  t,
+  locale,
+}: Readonly<{ ok: boolean; items: AuditLogRow[]; t: AuditLogT; locale: string }>) {
+  if (!ok) {
+    return (
+      <div
+        role="alert"
+        data-testid="audit-log-error"
+        className={`${styles.state} space-y-2 text-sm`}
+      >
+        <p>{t('load_error')}</p>
+        <Link
+          href="/admin/audit-log"
+          data-testid="audit-log-retry"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          {t('retry')}
+        </Link>
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <p data-testid="audit-log-empty" className={`${styles.state} text-sm`}>
+        {t('empty')}
+      </p>
+    );
+  }
+  return (
+    <ul className={styles.list} data-testid="audit-log-list">
+      {items.map(item => (
+        <li key={item.id} className={styles.row} data-testid="audit-log-row">
+          <div>
+            <span className={styles.cellLabel}>{t('columns.when')}</span>
+            {formatPilotDateTime(item.createdAt, locale, '-')}
+          </div>
+          <div>
+            <span className={styles.cellLabel}>{t('columns.actor')}</span>
+            <span className="font-medium">
+              {item.actorName ?? item.actorId ?? t('system_actor')}
+            </span>
+            {item.actorRole && (
+              <div className="text-xs text-muted-foreground">{item.actorRole}</div>
+            )}
+          </div>
+          <div>
+            <span className={styles.cellLabel}>{t('columns.action')}</span>
+            <span className={styles.mono}>{item.action}</span>
+          </div>
+          <div>
+            <span className={styles.cellLabel}>{t('columns.record')}</span>
+            {item.entityType}
+            {item.entityId && <div className="text-xs text-muted-foreground">{item.entityId}</div>}
+          </div>
+          <div>
+            <span className={styles.cellLabel}>{t('columns.branch')}</span>
+            {item.branchName ?? t('no_branch')}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * `/admin/audit-log`: a read-only list of the tenant's audit rows for admin and tenant_admin; every
  * other role gets a 404. Shows who, which action, which record, when and the actor's branch. Only
@@ -42,77 +127,8 @@ export async function AuditLogPage({
   const filters: { action?: string; from?: string; to?: string } = parsed.success
     ? parsed.filters
     : {};
-  const nextQuery = nextCursor ? new URLSearchParams() : null;
-  if (nextQuery && nextCursor) {
-    if (filters.action) nextQuery.set('action', filters.action);
-    if (filters.from) nextQuery.set('from', filters.from);
-    if (filters.to) nextQuery.set('to', filters.to);
-    nextQuery.set('beforeCreatedAt', nextCursor.createdAt);
-    nextQuery.set('beforeId', nextCursor.id);
-  }
-
-  let content: React.JSX.Element;
-  if (!result.success) {
-    content = (
-      <div
-        role="alert"
-        data-testid="audit-log-error"
-        className={`${styles.state} space-y-2 text-sm`}
-      >
-        <p>{t('load_error')}</p>
-        <Link
-          href="/admin/audit-log"
-          data-testid="audit-log-retry"
-          className="font-medium text-primary underline-offset-4 hover:underline"
-        >
-          {t('retry')}
-        </Link>
-      </div>
-    );
-  } else if (items.length === 0) {
-    content = (
-      <p data-testid="audit-log-empty" className={`${styles.state} text-sm`}>
-        {t('empty')}
-      </p>
-    );
-  } else {
-    content = (
-      <ul className={styles.list} data-testid="audit-log-list">
-        {items.map(item => (
-          <li key={item.id} className={styles.row} data-testid="audit-log-row">
-            <div>
-              <span className={styles.cellLabel}>{t('columns.when')}</span>
-              {formatPilotDateTime(item.createdAt, locale, '-')}
-            </div>
-            <div>
-              <span className={styles.cellLabel}>{t('columns.actor')}</span>
-              <span className="font-medium">
-                {item.actorName ?? item.actorId ?? t('system_actor')}
-              </span>
-              {item.actorRole && (
-                <div className="text-xs text-muted-foreground">{item.actorRole}</div>
-              )}
-            </div>
-            <div>
-              <span className={styles.cellLabel}>{t('columns.action')}</span>
-              <span className={styles.mono}>{item.action}</span>
-            </div>
-            <div>
-              <span className={styles.cellLabel}>{t('columns.record')}</span>
-              {item.entityType}
-              {item.entityId && (
-                <div className="text-xs text-muted-foreground">{item.entityId}</div>
-              )}
-            </div>
-            <div>
-              <span className={styles.cellLabel}>{t('columns.branch')}</span>
-              {item.branchName ?? t('no_branch')}
-            </div>
-          </li>
-        ))}
-      </ul>
-    );
-  }
+  const nextQuery = nextCursor ? buildNextQuery(filters, nextCursor) : null;
+  const content = <AuditLogContent ok={result.success} items={items} t={t} locale={locale} />;
 
   return (
     <div className="space-y-6" data-testid="audit-log-page">

@@ -1,11 +1,11 @@
 type Param = string | string[] | undefined;
 
 export type AuditLogSearchInput = Readonly<{
-  action?: Param;
-  from?: Param;
-  to?: Param;
-  beforeCreatedAt?: Param;
-  beforeId?: Param;
+  action?: string | string[];
+  from?: string | string[];
+  to?: string | string[];
+  beforeCreatedAt?: string | string[];
+  beforeId?: string | string[];
 }>;
 
 const one = (value: Param): string | undefined =>
