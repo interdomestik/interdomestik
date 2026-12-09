@@ -29,6 +29,7 @@ import {
   outboundAuthoritiesAreValid,
   outboundSharingIsAttested,
 } from './outward-action-requirements';
+import { insertRegisterAudit } from './register-audit';
 import type { ClaimsSession } from './types';
 
 export {
@@ -131,6 +132,13 @@ async function recordOutbound(context: LockedRegister, input: Outbound) {
         tenantId,
       }))
     );
+  await insertRegisterAudit(context, {
+    action: 'claim_correspondence.recorded',
+    entityType: 'claim_correspondence',
+    entityId: created.id,
+    claimId: input.claimId,
+    detail: { direction: 'outbound' },
+  });
   return { ok: true, correspondenceId: created.id } as const;
 }
 
@@ -149,7 +157,7 @@ export async function recordOutboundCorrespondence(
         if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) {
           return registerForbidden;
         }
-        return recordOutbound({ tx, tenantId, actorId: actor.userId }, data);
+        return recordOutbound({ tx, tenantId, actorId: actor.userId, actorRole: actor.role }, data);
       });
     } catch (error) {
       if (!retryRegisterDeadlock(error, attempt)) return registerFailure(error);
