@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  auditLog,
   claimDocuments,
   claimInformationRequestEvidence,
   claimInformationRequests,
@@ -18,6 +19,7 @@ import {
   enqueueInformationRequestCreatedNotification,
   lockClaimNotificationRecipient,
 } from '@interdomestik/domain-communications/notification-deliveries';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { allowsInformationRequest } from './information-request-statuses';
 import type { ClaimsSession } from './types';
@@ -121,6 +123,17 @@ export async function createInformationRequest(
         requestId: created.id,
         claimTitle: claim.title,
         recipientId: member.id,
+      });
+      // Ids only: no request text, no member data. Same transaction as the request.
+      await tx.insert(auditLog).values({
+        id: randomUUID(),
+        tenantId,
+        actorId,
+        actorRole: 'staff',
+        action: 'claim_information_request.created',
+        entityType: 'claim_information_request',
+        entityId: created.id,
+        metadata: { claimId: data.claimId },
       });
       return { success: true, requestId: created.id };
     }
