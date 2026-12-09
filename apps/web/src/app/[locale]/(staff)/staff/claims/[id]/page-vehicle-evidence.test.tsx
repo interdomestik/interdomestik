@@ -67,7 +67,9 @@ describe('vehicle evidence page admission', () => {
       ...detail,
       claim: { ...detail.claim, ...{ category: 'vehicle' } },
     });
-    hoisted.getRegisterPickerDocumentsMock.mockResolvedValueOnce([{ id: 'picker-1', name: 'Old' }]);
+    hoisted.getRegisterPickerDocumentsMock.mockResolvedValueOnce([
+      { id: 'picker-1', name: 'Old' },
+    ] as never);
     candidatesMock.mockResolvedValueOnce([
       { id: 'candidate-1', name: 'Shown', version: `document-sha256:${'a'.repeat(64)}` },
     ]);

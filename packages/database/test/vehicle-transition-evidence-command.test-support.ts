@@ -66,8 +66,7 @@ async function proveCommands(): Promise<CommandReceipt> {
         hostId: null,
       })
     );
-  // The version the staff screen shows for the candidate document; a document that cannot be a
-  // witness has none, and a well-formed stand-in is refused for that reason.
+  // A document that cannot be a witness has no shown version: a well-formed stand-in is refused.
   const unseen = `document-sha256:${'0'.repeat(64)}`;
   const versionOf = async (fixture: CommandCase) =>
     (
@@ -207,9 +206,7 @@ async function proveCommands(): Promise<CommandReceipt> {
     error: 'transition_rejected',
   });
   await assertNoTransition(cases.noncanonical);
-  // Finding 8: a stored category of mixed case and padding is a vehicle case for the writer, as it
-  // is for intake and the evaluator. Finding 3: an attestation of a version the staff member
-  // was not shown is refused and writes nothing.
+  // A padded category is a vehicle case; an attestation of an unseen version is refused.
   for (const kind of ['vehicle_valuation_delta', 'service_consent'] as const) {
     assert.deepEqual(
       await command.writeVehicleTransitionEvidence(authority, {
