@@ -142,7 +142,7 @@ describe('createSignedUploadCore access tenant isolation', () => {
     ['mp4', 'video/mp4', 50 * 1024 * 1024],
   ])('signs initial .%s with canonical MIME and shared size limit', async (ext, mime, size) => {
     const result = await createSignedUploadCore({
-      authority: mintTestTenantAuthority('tenant_home'),
+      authority: mintTestTenantAuthority('tenant_home', { userId: 'member-1', role: 'member' }),
       bucket: 'claim-evidence',
       input: {
         fileName: `proof.${ext}`,

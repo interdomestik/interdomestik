@@ -61,7 +61,11 @@ export async function assertPendingMemberTurn(
     'earliest owned request wins even when overdue'
   );
   assert.deepEqual(await selectMemberTurn(member, 'user'), expected);
-  assert.deepEqual(await selectMemberTurn(member, 'agent'), expected);
+  assert.equal(
+    await selectMemberTurn(member, 'agent'),
+    null,
+    'agents no longer see pending requests on formerly owned claims'
+  );
   assert.equal((await selectMemberTurn(otherMember))?.requestId, otherRequest);
   assert.equal((await selectMemberTurn(member, 'member', 'tenant_mk'))?.requestId, foreignRequest);
   assert.equal(

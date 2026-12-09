@@ -40,6 +40,10 @@ export async function validateConfirmedClaimUpload(params: {
   tenantId: string;
 }): Promise<ConfirmedUploadValidationResult> {
   const { actorId, bucket, confirmation, logPrefix, tenantId } = params;
+  const { principal, tenantId: authorityTenantId } = readTenantAuthority(params.authority);
+  if (principal?.role === 'agent') {
+    return { success: false, error: 'evidence_upload_forbidden', status: 409 };
+  }
   const {
     claimId,
     fileId,
@@ -93,7 +97,6 @@ export async function validateConfirmedClaimUpload(params: {
     return intentResult;
   }
 
-  const { principal, tenantId: authorityTenantId } = readTenantAuthority(params.authority);
   if (principal?.userId !== actorId || authorityTenantId !== tenantId) {
     return {
       success: false,

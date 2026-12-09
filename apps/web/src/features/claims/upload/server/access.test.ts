@@ -1,56 +1,10 @@
+import { uploadAccessMocks as hoisted } from './access.test-support';
 import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const hoisted = vi.hoisted(() => ({
-  contextState: { active: false },
-  findClaimFirst: vi.fn(),
-  globalFindClaimFirst: vi.fn(),
-  requestLimit: vi.fn(),
-  requestWhere: vi.fn(),
-  requestInnerJoin: vi.fn(),
-  requestFrom: vi.fn(),
-  requestSelect: vi.fn(),
-  withTenantContext: vi.fn(),
-  and: vi.fn((...args: unknown[]) => ({ op: 'and', args })),
-  eq: vi.fn((left: unknown, right: unknown) => ({ op: 'eq', left, right })),
-}));
-
-vi.mock('@interdomestik/database', () => ({
-  db: {
-    query: {
-      claims: {
-        findFirst: hoisted.globalFindClaimFirst,
-      },
-    },
-  },
-  claims: {
-    id: 'claims.id',
-    tenantId: 'claims.tenant_id',
-    userId: 'claims.user_id',
-  },
-  claimInformationRequests: {
-    id: 'claim_information_requests.id',
-    claimId: 'claim_information_requests.claim_id',
-    tenantId: 'claim_information_requests.tenant_id',
-    status: 'claim_information_requests.status',
-  },
-  withTenantContext: hoisted.withTenantContext,
-}));
-
-vi.mock('drizzle-orm', () => ({
-  and: hoisted.and,
-  eq: hoisted.eq,
-}));
-
-// access.ts reaches evidence-confirmation, whose notice writer loads the full schema; the
-// drizzle-orm stub above cannot build it, and no access path sends a notice.
-vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
-  enqueueInformationRequestAnsweredNotification: vi.fn(),
-}));
 
 import {
   canAccessClaimFromAdminUploadSurface,
@@ -204,11 +158,30 @@ describe('canAccessClaimFromAdminUploadSurface', () => {
     expect(hoisted.globalFindClaimFirst).not.toHaveBeenCalled();
   });
 
-  it.each(['agent', 'user'])(
-    'carries the session actor role %s through its tenant authority into the lookup',
+  it('carries the legacy user actor role through its tenant authority into the lookup', async () => {
+    const actorAuthority = mintTestTenantAuthority('tenant-1', { userId: 'actor-1', role: 'user' });
+    hoisted.findClaimFirst.mockResolvedValueOnce({ id: 'claim-1' });
+    await expect(
+      findOwnedMemberUploadClaim({
+        claimId: 'claim-1',
+        authority: actorAuthority,
+        role: 'user',
+        userId: 'actor-1',
+      })
+    ).resolves.toEqual({ id: 'claim-1' });
+    expect(hoisted.withTenantContext).toHaveBeenCalledWith(actorAuthority, expect.any(Function));
+    const [context] = hoisted.withTenantContext.mock.calls[0] as [TenantAuthority];
+    expect(readTenantAuthority(context).principal?.role).toBe('user');
+    expect(hoisted.globalFindClaimFirst).not.toHaveBeenCalled();
+  });
+
+  it.each(['agent', 'member'])(
+    'refuses a verified agent before lookup even with role %s',
     async role => {
-      const actorAuthority = mintTestTenantAuthority('tenant-1', { userId: 'actor-1', role });
-      hoisted.findClaimFirst.mockResolvedValueOnce({ id: 'claim-1' });
+      const actorAuthority = mintTestTenantAuthority('tenant-1', {
+        userId: 'actor-1',
+        role: 'agent',
+      });
       await expect(
         findOwnedMemberUploadClaim({
           claimId: 'claim-1',
@@ -216,10 +189,9 @@ describe('canAccessClaimFromAdminUploadSurface', () => {
           role,
           userId: 'actor-1',
         })
-      ).resolves.toEqual({ id: 'claim-1' });
-      expect(hoisted.withTenantContext).toHaveBeenCalledWith(actorAuthority, expect.any(Function));
-      const [context] = hoisted.withTenantContext.mock.calls[0] as [TenantAuthority];
-      expect(readTenantAuthority(context).principal?.role).toBe(role);
+      ).resolves.toBeNull();
+      expect(hoisted.withTenantContext).not.toHaveBeenCalled();
+      expect(hoisted.findClaimFirst).not.toHaveBeenCalled();
       expect(hoisted.globalFindClaimFirst).not.toHaveBeenCalled();
     }
   );

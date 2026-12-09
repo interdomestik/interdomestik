@@ -1,6 +1,7 @@
 'use server';
 
 import { memberGuarded } from '@/lib/privacy/require-member-acceptance';
+import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { enforceRateLimitForAction } from '@/lib/rate-limit';
 import {
   validateEvidenceFile,
@@ -26,7 +27,10 @@ export type UploadResult =
   | { success: false; error: string };
 
 const guardedUploadVoiceNote = memberGuarded(
-  async ({ session }, formData: FormData): Promise<UploadResult> => {
+  async ({ session, authority }, formData: FormData): Promise<UploadResult> => {
+    if (readTenantAuthority(authority).principal?.role === 'agent') {
+      return { success: false, error: 'Forbidden' };
+    }
     const file = formData.get('file');
 
     if (!file || typeof file === 'string') {

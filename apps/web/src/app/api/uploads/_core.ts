@@ -6,7 +6,6 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
-import { hasAgentClaimDocumentScope } from '@/app/api/documents/agent-document-scope';
 import { matchesAccessTenant } from '@/lib/db/access-tenant-predicate';
 import { DEFAULT_EVIDENCE_BUCKET } from '@/lib/storage/evidence-bucket';
 import { isMemberUploadRole } from '@/features/claims/upload/server/member-upload-role';
@@ -50,38 +49,50 @@ type InitialUploadIntentResult =
 async function resolveUploadTenantId(args: {
   authority: TenantAuthority;
   claimId?: string;
-  user: SessionUser;
+  role?: string | null;
+  tenantId: string;
+  userId: string;
 }): Promise<{ ok: true; tenantId: string } | { ok: false; result: UploadErr }> {
-  const { authority, claimId, user } = args;
-  const { tenantId } = readTenantAuthority(authority);
-  const role = user.role ?? '';
+  const { authority, claimId, role, tenantId, userId } = args;
   if (!claimId) {
     return isMemberUploadRole(role) ? { ok: true, tenantId } : { ok: false, result: FORBIDDEN };
   }
-  const access = await withTenantAuthority(authority, async tx => {
-    const claim = await tx.query.claims.findFirst({
+  const claim = await withTenantAuthority(authority, tx =>
+    tx.query.claims.findFirst({
       where: and(eq(claims.id, claimId), matchesAccessTenant(claims, tenantId)),
-      columns: { id: true, tenantId: true, userId: true, agentId: true, branchId: true },
-    });
-    if (!claim) return null;
-    if (!isMemberUploadRole(role)) return { claim, allowed: false };
-    if (claim.userId === user.id) return { claim, allowed: true };
-    // An agent uploads to an attributed claim only within its active client and branch scope.
-    const allowed =
-      role === 'agent' &&
-      (await hasAgentClaimDocumentScope({
-        agentId: user.id,
-        claim: { agentId: claim.agentId, branchId: claim.branchId, ownerId: claim.userId },
-        db: tx,
-        tenantId,
-      }));
-    return { claim, allowed };
-  });
-  if (!access) {
+      columns: { tenantId: true, userId: true },
+    })
+  );
+  if (!claim) {
     return { ok: false, result: { ok: false, status: 404, error: 'Claim not found' } };
   }
-  if (!access.allowed) return { ok: false, result: FORBIDDEN };
-  return { ok: true, tenantId: access.claim.tenantId };
+  if (!isMemberUploadRole(role) || claim.userId !== userId) {
+    return { ok: false, result: FORBIDDEN };
+  }
+  return { ok: true, tenantId: claim.tenantId };
+}
+
+/** The session's own non-agent principal, or null when session and authority disagree. */
+function admittedUploadPrincipal(session: Session, authority: TenantAuthority) {
+  const { principal, tenantId } = readTenantAuthority(authority);
+  if (
+    principal?.userId !== session.user.id ||
+    principal.role !== (session.user.role ?? null) ||
+    principal.role === 'agent'
+  ) {
+    return null;
+  }
+  return { role: principal.role, userId: principal.userId, tenantId };
+}
+
+// Public API contract (e2e/security/upload-cross-tenant.spec.ts): legacy error texts.
+function fileValidationFailure(
+  error: Extract<ReturnType<typeof validateEvidenceFile>, { success: false }>['error']
+): UploadResult {
+  if (error === 'evidence_too_large') return { ok: false, status: 413, error: 'File too large' };
+  if (error === 'evidence_unsupported')
+    return { ok: false, status: 415, error: 'File type not allowed' };
+  return { ok: false, status: 415, error };
 }
 
 export async function createSignedUploadCore(args: {
@@ -91,21 +102,23 @@ export async function createSignedUploadCore(args: {
   bucket: string;
 }): Promise<UploadResult> {
   const { session, authority, input, bucket } = args;
+  const admitted = admittedUploadPrincipal(session, authority);
+  if (!admitted) return FORBIDDEN;
+  const { role, userId, tenantId } = admitted;
 
   const { fileName, fileType, fileSize, claimId } = input;
 
   const validation = validateEvidenceFile(fileName, fileSize, fileType);
-  if (!validation.success) {
-    // Public API contract (e2e/security/upload-cross-tenant.spec.ts): legacy error texts.
-    if (validation.error === 'evidence_too_large')
-      return { ok: false, status: 413, error: 'File too large' };
-    if (validation.error === 'evidence_unsupported')
-      return { ok: false, status: 415, error: 'File type not allowed' };
-    return { ok: false, status: 415, error: validation.error };
-  }
+  if (!validation.success) return fileValidationFailure(validation.error);
   const mimeType = validation.format.mimeType;
 
-  const uploadTenant = await resolveUploadTenantId({ authority, claimId, user: session.user });
+  const uploadTenant = await resolveUploadTenantId({
+    authority,
+    claimId,
+    role,
+    tenantId,
+    userId,
+  });
   if (!uploadTenant.ok) return uploadTenant.result;
   const storageTenantId = uploadTenant.tenantId;
   if (claimId && (await isClaimUploadPaused(authority, storageTenantId, claimId, 'self-supply'))) {
@@ -118,7 +131,7 @@ export async function createSignedUploadCore(args: {
     : `e${generatedEvidenceId}`;
   const classification = DEFAULT_CLASSIFICATION;
   const pathResult = createEvidenceUploadPath({
-    actorId: session.user.id,
+    actorId: userId,
     bucket,
     claimId,
     evidenceId,
@@ -132,7 +145,7 @@ export async function createSignedUploadCore(args: {
   let intentToken: string | undefined;
   if (!claimId) {
     const intent = createUnassignedUploadIntentToken({
-      actorId: session.user.id,
+      actorId: userId,
       bucket,
       fileId: evidenceId,
       fileSize,
