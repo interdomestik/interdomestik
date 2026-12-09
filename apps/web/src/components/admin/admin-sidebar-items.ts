@@ -11,6 +11,7 @@ import {
   Building2,
   FileText,
   GitBranch,
+  Home,
   LayoutDashboard,
   MailWarning,
   PieChart,
@@ -43,6 +44,12 @@ export function adminSidebarItems(
       href: '/admin/branches',
       icon: GitBranch,
       hidden: !([ROLES.super_admin, ROLES.tenant_admin, ROLES.admin] as string[]).includes(role),
+    },
+    {
+      title: 'branchDashboard',
+      href: `/admin/branches/${branchId?.trim()}`,
+      icon: Home,
+      hidden: role !== ROLES.branch_manager || !branchId?.trim(),
     },
     {
       title: 'claims',

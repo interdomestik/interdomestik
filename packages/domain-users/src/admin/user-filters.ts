@@ -1,5 +1,5 @@
 import { eq, ilike, inArray, or, user } from '@interdomestik/database';
-import { type scopeFilter } from '@interdomestik/shared-auth';
+import { ROLES, type scopeFilter } from '@interdomestik/shared-auth';
 import { isNotNull, isNull, type SQL } from 'drizzle-orm';
 
 export type GetUsersFilters = {
@@ -21,6 +21,21 @@ export function buildScopeConditions(scope: ReturnType<typeof scopeFilter>): SQL
   return conditions;
 }
 
+// The Staff tab lists every office role that handles cases, not only `admin` and `staff`.
+const OFFICE_CASE_HANDLER_ROLES: string[] = [
+  ROLES.admin,
+  ROLES.staff,
+  ROLES.tenant_admin,
+  ROLES.branch_manager,
+];
+
+function expandRoleFilter(roleFilter: string): string[] {
+  const roles = roleFilter.split(',');
+  return roles.includes('staff') && roles.includes('admin')
+    ? Array.from(new Set([...roles, ...OFFICE_CASE_HANDLER_ROLES]))
+    : roles;
+}
+
 export function buildFilterConditions(filters?: GetUsersFilters): SQL<unknown>[] {
   const conditions: SQL<unknown>[] = [];
   const roleFilter = filters?.role && filters.role !== 'all' ? filters.role : null;
@@ -30,7 +45,7 @@ export function buildFilterConditions(filters?: GetUsersFilters): SQL<unknown>[]
   if (roleFilter) {
     conditions.push(
       roleFilter.includes(',')
-        ? inArray(user.role, roleFilter.split(','))
+        ? inArray(user.role, expandRoleFilter(roleFilter))
         : eq(user.role, roleFilter)
     );
   }

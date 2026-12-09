@@ -1,5 +1,8 @@
 {
   "admin": {
+    "sidebar": {
+      "branchDashboard": "Paneli i degës"
+    },
     "branches": {
       "title": "Menaxhimi i Degëve",
       "description": "Menaxhoni degët e subjektit suaj.",

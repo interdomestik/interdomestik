@@ -121,7 +121,7 @@ export function QueueSidebar(props: QueueSidebarProps) {
             {props.assignees.slice(0, 10).map(staff => (
               <QueueItem
                 key={staff.staffId}
-                label={staff.name || 'Unknown Staff'}
+                label={staff.name || t('queue.unknown_staff')}
                 count={staff.countOpen}
                 // No icon for staff list to keep it clean
                 filterKey="assignee"
@@ -132,7 +132,7 @@ export function QueueSidebar(props: QueueSidebarProps) {
                   staff.countNeedsAction > 0 ? (
                     <span
                       className="ml-auto text-[10px] font-bold text-amber-500 flex items-center gap-0.5"
-                      title="Needs Action"
+                      title={t('queue.needs_action')}
                     >
                       <Zap className="w-2.5 h-2.5 fill-current" />
                       {staff.countNeedsAction}
