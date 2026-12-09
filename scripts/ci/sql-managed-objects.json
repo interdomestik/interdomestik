@@ -247,6 +247,11 @@
       "migration": "0105_wp11_notification_deliveries"
     },
     {
+      "key": "fk [\"public\",\"office_agent_contact_requests\",[\"attribution_id\"],\"public\",\"agent_clients\",[\"id\"]]",
+      "value": "delete=restrict update=no action match=s",
+      "migration": "0121_office_agent_contact_requests"
+    },
+    {
       "key": "fk [\"public\",\"sponsor_contract_year_seats\",[\"tenant_id\",\"legal_entity_id\",\"contract_year_id\",\"import_row_id\"],\"public\",\"membership_import_rows\",[\"tenant_id\",\"legal_entity_id\",\"contract_year_id\",\"id\"]]",
       "value": "delete=no action update=no action match=s",
       "migration": "0118_wp09_import_assignment_capacity"
@@ -493,8 +498,8 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "3bd79276ea50ae4dd79df0112c112d36",
-      "migration": "0117_p0001_platform_jwt_exp"
+      "value": "611e65e400625381335acf52fe5331c5",
+      "migration": "0121_office_agent_contact_requests"
     },
     {
       "key": "function [\"public\",\"legal_acceptance_reject_mutation()\"]",
@@ -590,6 +595,11 @@
       "key": "function [\"public\",\"membership_try_insert_individual_sale(candidate jsonb)\"]",
       "value": "05e363a0fd2713bf1200d8c0a1dc8d17",
       "migration": "0103_wp07_sale_insert_outcome"
+    },
+    {
+      "key": "function [\"public\",\"office_agent_contact_guard()\"]",
+      "value": "c2f5070439a58f84025d6b03886d547e",
+      "migration": "0121_office_agent_contact_requests"
     },
     {
       "key": "function [\"public\",\"provision_exchange_rate_book_fn()\"]",
@@ -810,6 +820,11 @@
       "key": "index [\"public\",\"nps_survey_tokens\",\"idx_nps_survey_tokens_tenant_id\"]",
       "value": "btree (tenant_id)",
       "migration": "0008_add_multitenant"
+    },
+    {
+      "key": "index [\"public\",\"office_agent_contact_requests\",\"office_agent_contact_agent_open_idx\"]",
+      "value": "btree (tenant_id, agent_id, created_at, id) WHERE (outcome IS NULL)",
+      "migration": "0121_office_agent_contact_requests"
     },
     {
       "key": "index [\"public\",\"partner_discount_usage\",\"idx_partner_discount_usage_tenant_id\"]",
@@ -2087,6 +2102,11 @@
       "migration": "0105_wp11_notification_deliveries"
     },
     {
+      "key": "rls-force [\"public\",\"office_agent_contact_requests\"]",
+      "value": "forced",
+      "migration": "0121_office_agent_contact_requests"
+    },
+    {
       "key": "rls-force [\"public\",\"sponsor_contract_year_seats\"]",
       "value": "forced",
       "migration": "0118_wp09_import_assignment_capacity"
@@ -2505,6 +2525,11 @@
       "key": "trigger [\"public\",\"membership_sales\",\"membership_sales_z_rate_verification_age\"]",
       "value": "CREATE TRIGGER membership_sales_z_rate_verification_age BEFORE INSERT ON public.membership_sales FOR EACH ROW WHEN ((new.kind = 'individual'::text)) EXECUTE FUNCTION membership_sale_rate_verification_age_fn()",
       "migration": "0104_wp07_rate_verification_age"
+    },
+    {
+      "key": "trigger [\"public\",\"office_agent_contact_requests\",\"office_agent_contact_guard\"]",
+      "value": "CREATE TRIGGER office_agent_contact_guard BEFORE INSERT OR UPDATE ON public.office_agent_contact_requests FOR EACH ROW EXECUTE FUNCTION office_agent_contact_guard()",
+      "migration": "0121_office_agent_contact_requests"
     },
     {
       "key": "trigger [\"public\",\"sponsor_contract_years\",\"sponsor_contract_years_update_scope\"]",

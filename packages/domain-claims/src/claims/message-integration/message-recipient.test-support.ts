@@ -59,13 +59,17 @@ export function registerRecipientBatchCases(): void {
           ...asActor(row.id, row.role),
           session: session(row.id, row.role, homeTenantId, ids.agentBranch),
         };
-        expect(await fixture.markRead({ ...actor, messageIds: batch })).toEqual({ success: true });
+        const expected =
+          row.role === 'agent' ? { success: false, error: 'Access denied' } : { success: true };
+        expect(await fixture.markRead({ ...actor, messageIds: batch })).toEqual(expected);
         const after = await messageEffects();
-        const eligible = row.internal ? [ids.public, ids.internal] : [ids.public];
+        const visible = row.internal ? [ids.public, ids.internal] : [ids.public];
+        // R-37: an agent's receipt batch marks nothing.
+        const eligible = row.role === 'agent' ? [] : visible;
         expectOnlyReceiptChanges(before, after, eligible);
         await expectMessageContextCleared();
         // Repeating the batch must preserve the original receipt timestamps exactly.
-        expect(await fixture.markRead({ ...actor, messageIds: batch })).toEqual({ success: true });
+        expect(await fixture.markRead({ ...actor, messageIds: batch })).toEqual(expected);
         expect(await messageEffects()).toEqual(after);
         await expectMessageContextCleared();
       } finally {

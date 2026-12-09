@@ -16,8 +16,10 @@ import { requireSeededHost, signInAs } from './nine-role-actor';
 import {
   API_PROBE_CASES,
   KS_API_ACTORS,
+  KS_API_REFUSED_ACTORS,
   KS_LIST_CASES,
   MK_API_ACTORS,
+  MK_API_REFUSED_ACTORS,
   MK_LIST_CASES,
   type ListActorCases,
 } from './nine-role-claim-lists.cases';
@@ -149,11 +151,32 @@ function describeApi(project: (name: string) => boolean, actors: readonly E2EUse
   });
 }
 
+function describeApiRefused(project: (name: string) => boolean, actors: readonly E2EUserKey[]) {
+  actors.forEach((actor, index) => {
+    test(`${actor} is refused by the member claims API`, async ({ page }, info) => {
+      requireSeededHost(info, project, 120_000);
+      const ip = `10.0.73.${index + 1}`;
+      await signInAs(page, info, actor, ip);
+      for (const scope of [undefined, 'agent_queue', 'all']) {
+        const url = new URL('/api/claims', getProjectUrlInfo(info, null).origin);
+        url.searchParams.set('page', '1');
+        if (scope) url.searchParams.set('scope', scope);
+        const response = await getRespectingRateLimit(page.request, info, url.toString(), {
+          headers: { ...info.project.use.extraHTTPHeaders, 'x-forwarded-for': ip },
+        });
+        expect(response.status(), `${actor} ${url.search}`).toBe(403);
+      }
+    });
+  });
+}
+
 test.describe('nine-role claim list matrix', () => {
   describeLists(isKsGateProject, KS_LIST_CASES);
   describeLists(isMkGateProject, MK_LIST_CASES);
   describeApi(isKsGateProject, KS_API_ACTORS);
   describeApi(isMkGateProject, MK_API_ACTORS);
+  describeApiRefused(isKsGateProject, KS_API_REFUSED_ACTORS);
+  describeApiRefused(isMkGateProject, MK_API_REFUSED_ACTORS);
 
   test('ops page walk fails when an offered page lists no claims', async () => {
     const walk = (pages: OpsPage[]) => collectOpsPages(async index => pages[index]);

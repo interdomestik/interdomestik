@@ -265,6 +265,22 @@
       "activityHistory": "Historiku i aktivitetit"
     },
     "workspace": {
+      "contactRequests": {
+        "title": "Kërkesat për kontaktim",
+        "reason": "Zyra kërkon që ta kontaktoni këtë klient.",
+        "refresh": "Rifresko",
+        "more": "Shfaq më shumë",
+        "empty": "Nuk keni kërkesa të hapura për kontaktim.",
+        "loadFailed": "Kërkesat nuk u ngarkuan.",
+        "outcome": "Rezultati",
+        "chooseOutcome": "Zgjidhni rezultatin",
+        "contacted": "U kontaktua",
+        "notFound": "Nuk u gjet",
+        "note": "Shënim i shkurtër për zyrën",
+        "submit": "Ruaj rezultatin",
+        "saved": "Rezultati u ruajt.",
+        "failed": "Rezultati nuk u ruajt."
+      },
       "title": "Hapësira Pro e Agjentit",
       "subtitle": "Mjete të avancuara dhe kontrolle për përdoruesit e avancuar.",
       "switch_to_lite": "Kalo në Lite",

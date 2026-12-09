@@ -10,7 +10,6 @@ const hoisted = getUploadActionMocks();
 const ROLE_CASES = [
   ['member', 'member'],
   ['user', 'member'],
-  ['agent', 'member'],
 ] as const;
 // Other roles reach no member upload claim: findOwnedMemberUploadClaim gates member actors.
 
@@ -53,6 +52,22 @@ describe('member upload trusted canonical actor', () => {
       expect(readTenantAuthority(context).tenantId).toBe('tenant-1');
     }
   );
+
+  it('refuses a former member who is now an agent before upload lookup or confirmation', async () => {
+    hoisted.authGetSession.mockResolvedValue({
+      user: { id: 'member-1', tenantId: 'tenant-1', role: 'agent' },
+    });
+    const refused = { success: false, error: 'Forbidden', status: 403 };
+
+    await expect(
+      generateUploadUrl('claim-1', 'evidence.pdf', 'application/pdf', 1024)
+    ).resolves.toEqual(refused);
+    await expect(confirmUpload(createConfirmUploadParams())).resolves.toEqual(refused);
+    expect(hoisted.findOwnedMemberUploadClaim).not.toHaveBeenCalled();
+    expect(hoisted.createSignedUploadUrl).not.toHaveBeenCalled();
+    expect(hoisted.listStorageObjects).not.toHaveBeenCalled();
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
 
   it.each([null, undefined])(
     'denies a missing actor role %s before lookup or write',

@@ -28,7 +28,8 @@ export const KS_MESSAGE_CASES: readonly MessageActorCases[] = [
   },
   { actor: 'KS_STAFF', allowed: KS_A, internal: true },
   { actor: 'KS_STAFF_UNASSIGNED', allowed: ['KS_PEER_STAFF', 'KS_UNASSIGNED'], internal: true },
-  { actor: 'KS_AGENT', allowed: KS_A, internal: false },
+  // R-37: agents read no case messages, attributed or not.
+  { actor: 'KS_AGENT', allowed: [], internal: false },
   { actor: 'KS_AGENT_INACTIVE_LINK', allowed: [], internal: false },
   { actor: 'KS_MEMBER', allowed: ['KS_ANCHOR', 'KS_UNASSIGNED'], internal: false },
   { actor: 'KS_MEMBER_EMPTY', allowed: [], internal: false },
@@ -44,7 +45,7 @@ export const MK_MESSAGE_CASES: readonly MessageActorCases[] = [
     managerProbe: { own: 'MK_FOREIGN_TENANT', foreign: 'KS_ANCHOR' },
   },
   { actor: 'MK_STAFF', allowed: ['MK_FOREIGN_TENANT'], internal: true },
-  { actor: 'MK_AGENT', allowed: ['MK_FOREIGN_TENANT'], internal: false },
+  { actor: 'MK_AGENT', allowed: [], internal: false },
   { actor: 'MK_MEMBER', allowed: ['MK_FOREIGN_TENANT'], internal: false },
   { actor: 'AUDITOR', allowed: [], internal: false },
 ];

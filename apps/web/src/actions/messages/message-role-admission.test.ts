@@ -22,7 +22,8 @@ type Admission = {
 const roles: Admission[] = [
   { role: 'member', send: true, read: true, internal: false },
   { role: 'user', send: true, read: true, internal: false },
-  { role: 'agent', send: true, read: true, internal: false },
+  // R-37: agents neither read nor send case messages.
+  { role: 'agent', send: false, read: false, internal: false },
   { role: 'staff', send: true, read: true, internal: true },
   { role: 'branch_manager', send: false, read: false, internal: false },
   { role: 'admin', send: true, read: true, internal: true },
@@ -192,7 +193,7 @@ describe('explicit messaging role admission', () => {
     noWriteEffects();
   });
 
-  it.each(['member', 'staff', 'agent'])(
+  it.each(['member', 'staff'])(
     '%s can clear unread after an observer reads',
     async participant => {
       state.rows.claimMessages[0].senderId = participant === 'staff' ? ids.member : ids.staff;

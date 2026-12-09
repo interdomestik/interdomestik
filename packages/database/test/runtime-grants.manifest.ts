@@ -5,6 +5,8 @@ import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
 const inventory = readFileSync(new URL('../runtime-grants.md', import.meta.url), 'utf8');
 const [relations, sensitive, routines] = inventory.split(/^## .*$/mu);
+const [, contactRequestsAndLater] = inventory.split(/^## 0121 office-to-agent contact requests$/mu);
+const [contactRequests] = contactRequestsAndLater.split(/^## .*$/mu);
 
 export const dormantMembershipRelations = [
   ...dormantWp09Tables,
@@ -28,28 +30,39 @@ function tableRows(text: string) {
     );
 }
 
-export const runtimeGrantRelations = new Map(
-  tableRows(relations).map(([relation, ...cells]) => [
-    relation.slice(1, -1),
-    Object.fromEntries(
-      privileges.flatMap((privilege, i): [RuntimePrivilege, Grant][] => {
-        const scope = cells[i];
-        if (scope === '—') return [];
-        return [
-          [
-            privilege,
-            scope === '*'
-              ? '*'
-              : scope
-                  .slice(1, -1)
-                  .split(', ')
-                  .map(column => column.replaceAll('"', '')),
-          ],
-        ];
-      })
-    ),
-  ])
-);
+function relationGrants(section: string) {
+  return tableRows(section).map(
+    ([relation, ...cells]) =>
+      [
+        relation.slice(1, -1),
+        Object.fromEntries(
+          privileges.flatMap((privilege, i): [RuntimePrivilege, Grant][] => {
+            const scope = cells[i];
+            if (scope === '—') return [];
+            return [
+              [
+                privilege,
+                scope === '*'
+                  ? '*'
+                  : scope
+                      .slice(1, -1)
+                      .split(', ')
+                      .map(column => column.replaceAll('"', '')),
+              ],
+            ];
+          })
+        ),
+      ] as const
+  );
+}
+
+export const runtimeGrantRelations = new Map(relationGrants(relations));
+
+const currentRuntimeGrantRelations = new Map([
+  ...runtimeGrantRelations,
+  ...relationGrants(contactRequests),
+]);
+
 export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>
   relation.slice(1, -1)
 );
@@ -68,9 +81,10 @@ export function compareCodeUnits(a: string, b: string) {
 
 type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
 export function assertRuntimeRelationAcl(
-  relation: Pick<RuntimeAcl['relations'][number], 'relation' | 'effectiveTable' | 'columns'>
+  relation: Pick<RuntimeAcl['relations'][number], 'relation' | 'effectiveTable' | 'columns'>,
+  expectedRelations = runtimeGrantRelations
 ) {
-  const expected = runtimeGrantRelations.get(relation.relation) ?? {};
+  const expected = expectedRelations.get(relation.relation) ?? {};
   assert.deepEqual(
     [...relation.effectiveTable].sort(compareCodeUnits),
     Object.keys(expected)
@@ -92,12 +106,21 @@ export function assertRuntimeRelationAcl(
   }
 }
 
-export function assertRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: string[] = []) {
+export function assertCurrentRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: string[]) {
+  assertRuntimeAcl(acl, role, extraRelations, currentRuntimeGrantRelations);
+}
+
+export function assertRuntimeAcl(
+  acl: RuntimeAcl,
+  role: string,
+  extraRelations: string[] = [],
+  expectedRelations = runtimeGrantRelations
+) {
   assert.deepEqual(
     acl.relations.map(row => row.relation).sort(compareCodeUnits),
-    [...runtimeGrantRelations.keys(), ...extraRelations].sort(compareCodeUnits)
+    [...expectedRelations.keys(), ...extraRelations].sort(compareCodeUnits)
   );
-  acl.relations.forEach(assertRuntimeRelationAcl);
+  acl.relations.forEach(relation => assertRuntimeRelationAcl(relation, expectedRelations));
   const attestedGuards = acl.routines.filter(({ routine }) => lockGuardRoutines.includes(routine));
   assert.deepEqual(
     attestedGuards.map(({ routine }) => routine).sort(compareCodeUnits),

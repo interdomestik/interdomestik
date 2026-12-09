@@ -272,3 +272,12 @@ counts 102 tenant-scoped relations with grants, including
 are shared lookups. Correspondence sets and membership sale claims use their
 required companion inserts in the same transaction. A fixture or proof
 failure prints the relation in UNPROVEN and fails its subtest.
+
+## 0121 office-to-agent contact requests
+
+This entry extends the current runtime inventory. The 0116 inventory above
+continues to describe the historical release checkpoint.
+
+| Relation                        | SELECT | INSERT | UPDATE                                | DELETE | Evidence and scope                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------- | ------ | ------ | ------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `office_agent_contact_requests` | *      | *      | `outcome, outcome_note, completed_at` | —      | Migration `0121_office_agent_contact_requests`. Request rows carry only routing identifiers and the agent's outcome. FORCE RLS scopes the reads and writes, and the transition guard permits only the terminal outcome fields to change. The restricted proof in `test/office-agent-contact-requests-rls.test.ts` covers the command and role-specific row scope. |

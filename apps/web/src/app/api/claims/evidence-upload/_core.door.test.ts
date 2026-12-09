@@ -103,6 +103,24 @@ describe('canonical direct upload authority', () => {
     expect(m.upload).not.toHaveBeenCalled();
   });
 
+  it('refuses a verified agent before parsing, looking up or storing a claim document', async () => {
+    const user = { id: 'former-member', role: 'agent' };
+    m.authorize.mockResolvedValue({
+      session: { user },
+      authority: fixtureSessionAuthority('tenant_mk', user),
+    });
+
+    const response = await POST(request());
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'Forbidden' });
+    expect(m.parse).not.toHaveBeenCalled();
+    expect(m.admin).not.toHaveBeenCalled();
+    expect(m.member).not.toHaveBeenCalled();
+    expect(m.intent).not.toHaveBeenCalled();
+    expect(m.upload).not.toHaveBeenCalled();
+    expect(m.confirm).not.toHaveBeenCalled();
+  });
+
   it('rejects an unauthenticated request before form parsing or storage', async () => {
     m.authorize.mockResolvedValue(null);
     const response = await POST(request());

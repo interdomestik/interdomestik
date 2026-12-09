@@ -85,7 +85,7 @@ test('WP-19 evidence confirmation locks the authorized claim and request under r
     async () => {
       const claimId = await f.makeClaim({ staffId: null });
       const allowed = [
-        ...['admin', 'tenant_admin', 'super_admin', 'member', 'user', 'agent'].map(role =>
+        ...['admin', 'tenant_admin', 'super_admin', 'member', 'user'].map(role =>
           f.input(claimId, { role })
         ),
         f.input(claimId, { role: 'staff', branchId: f.branchId }),
@@ -101,15 +101,22 @@ test('WP-19 evidence confirmation locks the authorized claim and request under r
         });
       }
 
+      const agentRefusal = /trusted upload actor role/;
+      const formerlyOwnedClaim = f.input(claimId, { role: 'agent' });
       const denied = [
-        f.input(claimId, { role: 'admin', actorId: f.mkUserId, tenantId: MK_TENANT_ID }),
-        f.input(claimId, { role: 'agent', actorId: f.otherUserId }),
-        f.input(claimId, { role: 'member', actorId: f.otherUserId }),
-        f.input(claimId, { role: 'branch_manager' }),
-        f.input(claimId, { role: 'staff', branchId: f.otherBranchId }),
-      ];
-      for (const input of denied) {
-        await assert.rejects(f.confirm(input), conflict);
+        [
+          f.input(claimId, { role: 'admin', actorId: f.mkUserId, tenantId: MK_TENANT_ID }),
+          conflict,
+        ],
+        [f.input(claimId, { role: 'agent', actorId: f.otherUserId }), agentRefusal],
+        [{ ...formerlyOwnedClaim, actorRole: 'agent' }, agentRefusal],
+        [formerlyOwnedClaim, agentRefusal],
+        [f.input(claimId, { role: 'member', actorId: f.otherUserId }), conflict],
+        [f.input(claimId, { role: 'branch_manager' }), conflict],
+        [f.input(claimId, { role: 'staff', branchId: f.otherBranchId }), conflict],
+      ] as const;
+      for (const [input, denial] of denied) {
+        await assert.rejects(f.confirm(input), denial);
         assert.deepEqual(await f.effects(input.fileId), noEffects);
         assert.deepEqual(await f.effects(input.fileId, input.authority), noEffects);
       }

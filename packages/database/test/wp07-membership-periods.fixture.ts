@@ -77,7 +77,7 @@ async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string) {
     await db`drop table public.wp07_default_grants_witness`;
   }
 
-  await migrateJournal(db, migrations);
+  await migrateJournalThrough(db, migrations, '0120_wp07_prior_paid_list_revisions');
   await expectNoEffectivePrivileges(db, [...applicationRoles, carrier]);
   const [posture] = await db`
     select relation.relrowsecurity as enabled, relation.relforcerowsecurity as forced,
@@ -101,9 +101,11 @@ async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string) {
   );
 
   // Stock provisioning rejects creator defaults for PUBLIC or runtime. Reset the scratch defaults
-  // after testing the effect of 0119. This does not alter any ACL on the new relation.
+  // after both dormant WP-07 migrations before applying later entries to the same journal.
+  // This does not alter any ACL on the WP-07 relations.
   await db`alter default privileges in schema public revoke all on tables from PUBLIC,
     ${db(apiRoles[0])}, ${db(apiRoles[1])}, ${db(apiRoles[2])}, ${db(sponsorRuntimeRole)}, ${db(carrier)}`;
+  await migrateJournal(db, migrations);
 }
 
 export type PeriodsFixture = {

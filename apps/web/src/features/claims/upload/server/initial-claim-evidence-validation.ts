@@ -1,5 +1,8 @@
 import type { EvidenceFile } from '@interdomestik/domain-claims/validators/claims';
-import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import {
+  readTenantAuthority,
+  type TenantAuthority,
+} from '@interdomestik/database/tenant-authority';
 import { resolveEvidenceBucketName } from '@/lib/storage/evidence-bucket';
 import { validateEvidenceFile } from '../evidence-file-policy';
 import { verifyInitialClaimUploadIntentToken } from './initial-claim-upload';
@@ -17,6 +20,9 @@ export async function validateInitialClaimEvidenceUpload(params: {
 }): Promise<void> {
   const { actorId, expectedBucket, file, tenantId } = params;
   assertEvidenceTenantAuthority(params);
+  if (readTenantAuthority(params.authority).principal?.role === 'agent') {
+    throw new Error('evidence_upload_forbidden');
+  }
   // The row stores `file.bucket`: it must be the very bucket the intent and object are verified in.
   if (file.bucket !== expectedBucket) throw new Error('evidence_bucket_mismatch');
 

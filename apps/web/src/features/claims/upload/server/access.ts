@@ -61,7 +61,8 @@ export async function findOwnedMemberUploadClaim(args: {
   userId: string;
 }): Promise<MemberClaimOwnershipRecord | null> {
   if (!isMemberUploadRole(args.role)) return null;
-  const { tenantId } = readTenantAuthority(args.authority);
+  const { tenantId, principal } = readTenantAuthority(args.authority);
+  if (principal?.role === 'agent') return null;
   // Member upload ownership is read under the member tenant context so RLS evaluates the same
   // exact id, home-tenant, and owner predicates that the member claim detail already satisfies.
   return withTenantAuthority(args.authority, async tx => {

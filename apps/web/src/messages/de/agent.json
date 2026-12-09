@@ -265,6 +265,22 @@
       "activityHistory": "Aktivitätsverlauf"
     },
     "workspace": {
+      "contactRequests": {
+        "title": "Kontaktanfragen",
+        "reason": "Die Geschäftsstelle bittet Sie, diesen Kunden zu kontaktieren.",
+        "refresh": "Aktualisieren",
+        "more": "Mehr anzeigen",
+        "empty": "Sie haben keine offenen Kontaktanfragen.",
+        "loadFailed": "Die Anfragen konnten nicht geladen werden.",
+        "outcome": "Ergebnis",
+        "chooseOutcome": "Ergebnis auswählen",
+        "contacted": "Kontaktiert",
+        "notFound": "Nicht gefunden",
+        "note": "Kurze Notiz für die Geschäftsstelle",
+        "submit": "Ergebnis speichern",
+        "saved": "Ergebnis gespeichert.",
+        "failed": "Das Ergebnis konnte nicht gespeichert werden."
+      },
       "title": "Agent-Pro-Arbeitsbereich",
       "subtitle": "Erweiterte Werkzeuge und Steuerungen für erfahrene Nutzer.",
       "switch_to_lite": "Zu Lite wechseln",

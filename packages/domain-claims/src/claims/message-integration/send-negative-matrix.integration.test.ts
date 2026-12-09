@@ -24,7 +24,6 @@ const unreadMessage = `${ids.claim}_unread`;
 const inactiveAgent = `${ids.agent}_inactive`;
 const unlinkedAgent = `${ids.agent}_unlinked`;
 const inactiveLink = `${ids.link}_inactive`;
-const AGENT_DENIED = 'Access denied: You can only message your assigned clients';
 const DENIED = 'Access denied';
 
 // Literal expectations, independent of the permission helpers being exercised. Read-only owners
@@ -32,7 +31,7 @@ const DENIED = 'Access denied';
 const roles = [
   { role: 'member', id: ids.member, read: true, write: true, internal: false },
   { role: 'user', id: ids.member, read: true, write: true, internal: false },
-  { role: 'agent', id: ids.agent, read: true, write: true, internal: false },
+  { role: 'agent', id: ids.agent, read: false, write: false, internal: false },
   { role: 'staff', id: ids.otherMember, read: true, write: true, internal: true },
   { role: 'branch_manager', id: ids.member, read: true, write: false, internal: true },
   { role: 'admin', id: ids.otherMember, read: true, write: true, internal: true },
@@ -193,8 +192,7 @@ suite('message send negative matrix on a real NOBYPASSRLS connection', () => {
     });
 
     // The branch-manager row is the claim owner, so only the branch-manager rule can deny it.
-    // The agent rows on the branchless claim are decided by the link alone; the branch-claim row
-    // has an active link, so only its branch denies it.
+    // Agent denial is independent of attribution, branch, claim existence and note visibility.
     const cases: ReadonlyArray<readonly [Actor, string, boolean, string]> = [
       [
         { id: ids.member, role: 'member', tenantId: otherTenantId },
@@ -208,10 +206,12 @@ suite('message send negative matrix on a real NOBYPASSRLS connection', () => {
       [{ id: ids.member, role: 'auditor' }, ids.claim, false, DENIED],
       [{ id: ids.member, role: 'global_support' }, ids.claim, false, DENIED],
       [{ id: ids.staff, role: 'staff', branchId: ids.agentBranch }, branchClaim, false, DENIED],
-      [{ id: ids.agent, role: 'agent' }, branchClaim, false, AGENT_DENIED],
-      [{ id: inactiveAgent, role: 'agent' }, ids.claim, false, AGENT_DENIED],
-      [{ id: unlinkedAgent, role: 'agent' }, ids.claim, false, AGENT_DENIED],
-      [{ id: ids.agent, role: 'agent' }, ids.claim, true, 'Only staff can send internal messages'],
+      [{ id: ids.agent, role: 'agent' }, branchClaim, false, DENIED],
+      [{ id: inactiveAgent, role: 'agent' }, ids.claim, false, DENIED],
+      [{ id: unlinkedAgent, role: 'agent' }, ids.claim, false, DENIED],
+      [{ id: ids.agent, role: 'agent' }, ids.claim, false, DENIED],
+      [{ id: ids.agent, role: 'agent' }, ids.claim, true, DENIED],
+      [{ id: ids.agent, role: 'agent' }, `${ids.claim}_missing`, false, DENIED],
     ];
     it.each(cases)(
       'denies out-of-scope send %# with zero effects and resets context',
@@ -235,14 +235,9 @@ suite('message send negative matrix on a real NOBYPASSRLS connection', () => {
       }
     );
 
-    it('admits the matching branch and active-link controls', async () => {
-      // Controls: the same branch, link and audience rules admit the matching actor.
+    it('admits the matching staff branch control', async () => {
       const inBranch = { id: ids.staff, role: 'staff', branchId: ids.otherBranch };
       expect(await sendAs(inBranch, branchClaim, 'Allowed branch send')).toMatchObject({
-        success: true,
-      });
-      const linkedAgent = { id: ids.agent, role: 'agent' };
-      expect(await sendAs(linkedAgent, ids.claim, 'Allowed agent send')).toMatchObject({
         success: true,
       });
     });

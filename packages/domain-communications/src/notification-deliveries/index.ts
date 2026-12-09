@@ -16,3 +16,4 @@ export {
   enqueueInformationRequestCreatedNotification,
 } from './information-request';
 export { enqueueSupportHandoffResponseNotification } from './support-handoff';
+export { enqueueOfficeAgentContactNotification } from './office-agent-contact';

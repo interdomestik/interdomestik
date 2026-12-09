@@ -24,6 +24,8 @@ Staff-only inbox notices are defined in `src/notifications/audience.ts`: the typ
 
 `./messages/store` handles idempotent message insertion for `@interdomestik/domain-claims/claims/send-message`. That command locks the claim, records the message and its qualifying public response effects in one transaction, and returns the new delivery IDs for post-commit dispatch.
 
+Claim message reads and receipts refuse an agent role before accessing claims or messages. An active client attribution does not grant message access.
+
 `./messages/select` shares the message and sender projection for reads and command results. It scopes the query to the supplied tenant and applies the caller's operation-specific predicate within the existing transaction.
 
 `./recipient-locale` resolves the stored locale and applies the tenant default. Its preference writer binds the authenticated user to the session authority principal and writes within the authority when it covers the same profile tenant. A session outside that tenant receives a distinct scope-unavailable outcome. `./tenant-locale` exports the tenant default rule.
@@ -35,3 +37,9 @@ The single-provider email outcome path logs only the classified failure code at 
 `src/recipient-allow-list.ts` adds the recipient policy to `selectEmailRecipients`, the one recipient filter every application send path uses. A hosted (Vercel) runtime is keyed on `INTERDOMESTIK_DEPLOY_ENV`, set in each Vercel project's settings: `production` sends as before; `staging` sends only to mailboxes `EMAIL_RECIPIENT_ALLOWLIST` names (ASCII dot-atom, case-insensitive) or to their exact domain, and an empty or invalid list refuses every recipient; an unset or unknown value refuses every send. Off Vercel, `staging` is gated the same way, other unrecognised values refuse every send, and unset, `local`, `development` and `production` are unchanged, so local development keeps its loopback catcher. Where the policy is not open, `.invalid` stays refused even through the automated catcher. A refused send ends as `email_suppressed` and logs only its reason (`deploy_env_unknown`, `allowlist_empty` or `recipient_not_allowlisted`), never the address. Claim deliveries pre-check it and record `skipped`; the expiry worker has no pre-check and records such a refusal as a terminal, non-retryable failure with `email_suppressed`.
 
 `src/closed-office-mail-contract.ts` specifies dormant office-only recipient admission and content-free skipped receipts. It reads an opaque authority and accepts a supplied recipient snapshot. It has no runtime callers or package export. The synthetic tests simulate dispatch and receipt recording without reaching a provider or database.
+
+## Office-to-agent contact notices
+
+`./notification-deliveries` exposes `enqueueOfficeAgentContactNotification` for the caller-owned tenant transaction. The two notice kinds use fixed localized copy and static workspace links. They carry no member or case details, with independent notice IDs linked to the originating request. The strict inbox write throws unless it creates exactly the expected notice and preview flag. Claim writers retain their idempotent conflict handling.
+
+The same linked request audience applies to inbox reads and single or bulk acknowledgements. The badge derives from those reads. Eligible sessions open the request RLS principal context. The audience requires the matching notice kind, workspace link, and visible request for the same tenant, plus the linked agent or terminal office outcome. A stale/revoked attribution or loss of office authorization hides the notice and also refuses acknowledgement by a previously collected ID.

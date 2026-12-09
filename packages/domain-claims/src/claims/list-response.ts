@@ -20,27 +20,24 @@ type ClaimListRow = {
 export function mapClaimsToResponse(
   rows: ClaimListRow[],
   scope: ClaimsScope,
-  isAgent: boolean,
   unreadCounts: Map<string, number>
 ): ClaimItem[] {
-  const redactForAgent = scope === 'agent_queue' && isAgent;
-
   return rows.map(row => {
     const lifecycle = resolveClaimLifecycleReadProjection(row);
 
     return {
       id: row.id,
-      title: redactForAgent ? null : row.title,
+      title: row.title,
       status: lifecycle.status,
       createdAt: row.createdAt ? row.createdAt.toISOString() : null,
-      companyName: redactForAgent ? null : row.companyName,
-      claimAmount: redactForAgent ? null : row.claimAmount,
-      currency: redactForAgent ? null : row.currency,
-      category: redactForAgent ? null : row.category,
-      claimantName: redactForAgent ? null : row.claimantName,
-      claimantEmail: redactForAgent ? null : row.claimantEmail,
+      companyName: row.companyName,
+      claimAmount: row.claimAmount,
+      currency: row.currency,
+      category: row.category,
+      claimantName: row.claimantName,
+      claimantEmail: row.claimantEmail,
       claimNumber: row.claimNumber,
-      unreadCount: scope === 'member' || redactForAgent ? 0 : unreadCounts.get(row.id) || 0,
+      unreadCount: scope === 'member' ? 0 : unreadCounts.get(row.id) || 0,
     };
   });
 }
