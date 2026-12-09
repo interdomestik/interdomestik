@@ -19,7 +19,7 @@ import {
 type Journal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
 const JOURNAL_SHA = '10383400bfb6da1a7b92fd7f7d4bc923658a664a0650986c5209212cb8f940ac';
-const LEDGER_SHA = '8f8e50ffcd613e6af87743231b38fbfdd32462c5828078d178101683f0631ff8';
+const LEDGER_SHA = 'ef812072943b0269072b27b0bad07f119597f154c149429b0a8c5e293c0a7f1a';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
 const HEAD = '0123_claim_authority_regrant_after_revocation';
 const PREFIX = 'STAGING_PG17_';
