@@ -17,6 +17,8 @@ const eventKeys = {
   membership_renewal: 'membershipRenewal',
   payment_verification_update: 'paymentVerificationUpdate',
   support_handoff_public_response: 'supportHandoffPublicResponse',
+  office_agent_contact_requested: 'officeAgentContactRequested',
+  office_agent_contact_outcome_recorded: 'officeAgentContactOutcomeRecorded',
 } as const;
 
 /** Only trusted event-type keys reach the catalog. Unknown stored types use neutral copy. */
