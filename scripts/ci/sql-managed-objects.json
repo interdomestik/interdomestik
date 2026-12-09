@@ -498,7 +498,7 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "e5863e0c50d7c2c7a0338307e2e8e8f1",
+      "value": "5e2ea02e38bb0e04d0b60b9384d1fb4f",
       "migration": "0122_office_vehicle_transition_evidence"
     },
     {
@@ -643,7 +643,7 @@
     },
     {
       "key": "function [\"public\",\"vehicle_transition_document_change_fn()\"]",
-      "value": "31a1376963f87e65485ab423eccebeab",
+      "value": "2e7ee6fedc06840533f4a35cc063da8c",
       "migration": "0122_office_vehicle_transition_evidence"
     },
     {
