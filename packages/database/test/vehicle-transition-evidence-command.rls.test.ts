@@ -31,46 +31,80 @@ test(
         'same_branch_non_assignee_refused',
         'foreign_tenant_refused',
         'noncanonical_document_refused',
+        'unseen_version_refused',
+        'padded_category_admits_negotiation',
       ]);
       await t.test(
-        'a document changed after review invalidates the old pair until a new review is attested',
+        'a document changed after review revokes the old pair for good, even when the value is restored',
         async () => {
           const recorded = await runVehicleCommandChild<PhaseReceipt>(
             credential(url, runtime, password),
             cases,
             'record'
           );
-          assert.equal(recorded.evidence.length, 2);
-          const digests = await admin`select id, reference_id as digest
-            from claim_transition_evidence where claim_id = ${cases.changed.claimId}`;
-          assert.equal(digests.length, 2);
-          assert.ok(digests.every(row => /^document-sha256:[0-9a-f]{64}$/u.test(row.digest)));
-          // Change the reviewed version through the migration owner (the runtime role cannot).
+          assert.equal(recorded.evidence.length, 4);
+          const digests = new Map<string, string[]>();
+          for (const [name, fixture] of [
+            ['changed', cases.changed],
+            ['restored', cases.restored],
+          ] as const) {
+            const rows = await admin`select id, reference_id as digest
+              from claim_transition_evidence where claim_id = ${fixture.claimId}`;
+            assert.equal(rows.length, 2);
+            assert.ok(rows.every(row => /^document-sha256:[0-9a-f]{64}$/u.test(row.digest)));
+            digests.set(
+              name,
+              rows.map(row => row.digest)
+            );
+          }
+          // Change the reviewed version through a privileged writer (the runtime role cannot).
           await admin`update claim_documents set file_size = file_size + 1 where id = ${cases.changed.documentId}`;
+          await admin`update claim_documents set file_size = file_size + 1 where id = ${cases.restored.documentId}`;
+          for (const fixture of [cases.changed, cases.restored]) {
+            const stored = await admin`select evidence_status from claim_transition_evidence
+              where claim_id = ${fixture.claimId}`;
+            assert.deepEqual(
+              stored.map(row => row.evidence_status),
+              ['revoked', 'revoked'],
+              'the change itself persists the invalidation'
+            );
+          }
+          // The restored document again has the reviewed digest; the old proof must stay revoked.
+          await admin`update claim_documents set file_size = file_size - 1 where id = ${cases.restored.documentId}`;
           const verified = await runVehicleCommandChild<PhaseReceipt>(
             credential(url, runtime, password),
             cases,
             'verify'
           );
-          const rows = await admin`select id, evidence_status, reference_id as digest
-            from claim_transition_evidence where claim_id = ${cases.changed.claimId}
-            order by recorded_at, id`;
-          assert.deepEqual(rows.map(row => row.evidence_status).sort(), [
-            'reviewed',
-            'revoked',
-            'revoked',
-            'signed',
-          ]);
-          const active = rows.filter(row => row.evidence_status !== 'revoked');
-          assert.deepEqual(active.map(row => row.id).sort(), [...verified.evidence].sort());
-          assert.ok(active.every(row => !digests.some(old => old.digest === row.digest)));
-          const audits =
-            await admin`select action from audit_log where entity_id = ${cases.changed.claimId}`;
-          assert.equal(audits.filter(row => row.action.endsWith('_recorded')).length, 4);
-          assert.equal(audits.filter(row => row.action.endsWith('_revoked')).length, 2);
-          const [claim] =
-            await admin`select case_lifecycle_state as state from claim where id = ${cases.changed.claimId}`;
-          assert.equal(claim.state, 'recovery');
+          assert.equal(verified.evidence.length, 4);
+          for (const [name, fixture] of [
+            ['changed', cases.changed],
+            ['restored', cases.restored],
+          ] as const) {
+            const rows = await admin`select id, evidence_status, reference_id as digest
+              from claim_transition_evidence where claim_id = ${fixture.claimId}
+              order by recorded_at, id`;
+            assert.deepEqual(rows.map(row => row.evidence_status).sort(), [
+              'reviewed',
+              'revoked',
+              'revoked',
+              'signed',
+            ]);
+            const active = rows.filter(row => row.evidence_status !== 'revoked');
+            assert.ok(active.every(row => verified.evidence.includes(row.id)));
+            // A changed document is reviewed at a new digest; a restored one at the old digest, by a new row.
+            const sameAsOld = active.every(row => digests.get(name)!.includes(row.digest));
+            assert.equal(sameAsOld, name === 'restored');
+            const audits =
+              await admin`select action, actor_id, actor_role from audit_log where entity_id = ${fixture.claimId}`;
+            assert.equal(audits.filter(row => row.action.endsWith('_recorded')).length, 4);
+            const revoked = audits.filter(row => row.action.endsWith('_revoked'));
+            assert.equal(revoked.length, 2, 'one persisted revocation per proof');
+            assert.ok(revoked.every(row => row.actor_id === null && row.actor_role === 'system'));
+            const [claim] =
+              await admin`select case_lifecycle_state as state from claim where id = ${fixture.claimId}`;
+            assert.equal(claim.state, 'recovery');
+          }
         }
       );
       await t.test(

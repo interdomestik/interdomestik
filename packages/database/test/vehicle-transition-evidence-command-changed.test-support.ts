@@ -1,123 +1,75 @@
 import assert from 'node:assert/strict';
-import { assertDisposableUrl } from '../src/disposable-client';
 import type { TenantAuthority } from '../src/tenant-authority';
-import { homeActor, homeTenant } from './claim-correspondence.fixture';
 import type {
   ChangedPhase,
   CommandCase,
   CommandCases,
 } from './vehicle-transition-evidence-command.fixture';
+import {
+  advanced,
+  kinds,
+  openHarness,
+  recordPair,
+  refused,
+  rejected,
+} from './vehicle-transition-evidence-command-harness.test-support';
 
-type Kind = 'vehicle_valuation_delta' | 'service_consent';
-const kinds: readonly Kind[] = ['vehicle_valuation_delta', 'service_consent'];
-
-// Owner rule 2026-12-09: a document changed after review needs a new review. The parent changes
-// the document through the migration owner between the two phases.
+// Owner rule 2026-12-09: a document changed after review needs a new review, and restoring the
+// recorded value revives nothing. The parent changes (`changed`) or changes and restores
+// (`restored`) the reviewed document through the migration owner between the two phases.
 export async function proveChangedDocument(phase: ChangedPhase) {
-  assert.equal(process.env.NODE_ENV, 'test');
-  assert.equal(process.env.DATABASE_URL, process.env.DATABASE_URL_RLS);
-  assertDisposableUrl(process.env.DATABASE_URL!);
-  const fixture = (JSON.parse(process.env.OFFICE_VEHICLE_COMMAND_PROOF!) as CommandCases).changed;
-  const [
-    { claims, eq },
-    { withTenantAuthority },
-    { mintTestTenantAuthority },
-    command,
-    transition,
-  ] = await Promise.all([
-    import('../src/index'),
-    import('../src/tenant-authority-context'),
-    import('../src/testing/tenant-authority'),
-    import('../../domain-claims/src/staff-claims/vehicle-transition-evidence'),
-    import('../../domain-claims/src/claims/transition'),
-  ]);
-  const authority = mintTestTenantAuthority(homeTenant, {
-    userId: homeActor,
-    role: 'staff',
-    branchId: null,
-    purpose: 'session',
-  });
-  const advance = () =>
-    withTenantAuthority(authority, tx =>
-      transition.transitionClaimStatusInTransaction(tx, {
-        actor: { id: homeActor, role: 'staff' },
-        tenantId: homeTenant,
-        claimId: fixture.claimId,
-        toStatus: 'negotiation',
-        requiredWhereCondition: eq(claims.staffId, homeActor),
-        hostId: null,
-      })
-    );
-  const record = (kind: Kind) =>
-    command.writeVehicleTransitionEvidence(authority, {
-      action: 'record',
-      claimId: fixture.claimId,
-      documentId: fixture.documentId,
-      kind,
-      attested: true,
-    });
-  const read = () =>
-    command.readAssignedVehicleTransitionEvidence({ authority, claimId: fixture.claimId });
-  const rejected = { success: false, error: 'transition_rejected' };
-  const refused = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' };
+  const cases = JSON.parse(process.env.OFFICE_VEHICLE_COMMAND_PROOF!) as CommandCases;
+  const changed = await openHarness(cases.changed);
+  const restored = await openHarness(cases.restored);
   if (phase === 'record') {
-    const ids: string[] = [];
-    for (const kind of kinds) {
-      const outcome = await record(kind);
-      assert.ok(outcome.success, JSON.stringify(outcome));
-      ids.push(outcome.data.evidenceId);
+    const ids = [...(await recordPair(changed)), ...(await recordPair(restored))];
+    for (const harness of [changed, restored]) {
+      assert.deepEqual(
+        (await harness.read()).map(row => row.stale),
+        [false, false]
+      );
     }
-    assert.deepEqual(
-      (await read()).map(row => row.stale),
-      [false, false]
-    );
     return { phase, evidence: ids };
   }
-  // The document row now differs from the version both witnesses recorded.
-  assert.deepEqual(
-    (await read())
-      .map(row => ({ kind: row.kind, stale: row.stale }))
-      .sort((a, b) => a.kind.localeCompare(b.kind)),
-    [
-      { kind: 'service_consent', stale: true },
-      { kind: 'vehicle_valuation_delta', stale: true },
-    ]
-  );
-  assert.deepEqual(await advance(), rejected, 'the transition reader ignores the stale pair');
-  for (const kind of kinds) {
-    assert.deepEqual(
-      await record(kind),
-      refused,
-      `${kind}: a stale proof is not replayed or replaced`
-    );
-  }
-  assert.deepEqual(await advance(), rejected);
-  for (const row of await read()) {
-    const outcome = await command.writeVehicleTransitionEvidence(authority, {
-      action: 'invalidate',
-      claimId: fixture.claimId,
-      evidenceId: row.id,
-    });
-    assert.ok(outcome.success, JSON.stringify(outcome));
-  }
-  assert.deepEqual(await read(), []);
-  assert.deepEqual(await advance(), rejected, 'invalidation alone never admits negotiation');
   const fresh: string[] = [];
-  for (const kind of kinds) {
-    const outcome = await record(kind);
-    assert.ok(outcome.success, JSON.stringify(outcome));
-    fresh.push(outcome.data.evidenceId);
+  for (const [name, harness, restoredValue] of [
+    ['changed', changed, false],
+    ['restored', restored, true],
+  ] as const) {
+    // The database revoked both proofs when the covered fact changed: nothing is active, so the
+    // reader and the transition see no proof and the staff screen has nothing left to invalidate.
+    assert.deepEqual(await harness.read(), [], `${name}: persisted invalidation`);
+    assert.deepEqual(await harness.advance(), rejected, `${name}: no negotiation on old proof`);
+    const [oldReference] = await harness.recordedReferences();
+    assert.match(String(oldReference), /^document-sha256:[0-9a-f]{64}$/u);
+    const currentVersion = await harness.versionOf();
+    // Restoring the value reproduces the reviewed digest, so only the persisted revocation
+    // keeps the old proof from counting again.
+    assert.equal(currentVersion === oldReference, restoredValue, `${name}: digest relation`);
+    for (const kind of kinds) {
+      if (!restoredValue) {
+        assert.deepEqual(
+          await harness.record(kind, oldReference ?? undefined),
+          refused,
+          `${name}/${kind}: an attestation of the version no longer current is refused`
+        );
+      }
+    }
+    assert.deepEqual(await harness.advance(), rejected);
+    for (const kind of kinds) {
+      const outcome = await harness.record(kind);
+      assert.ok(
+        outcome.success,
+        `${name}/${kind}: a new review is accepted: ${JSON.stringify(outcome)}`
+      );
+      fresh.push(outcome.data.evidenceId);
+    }
+    assert.deepEqual(
+      (await harness.read()).map(row => row.stale),
+      [false, false]
+    );
+    assert.deepEqual(await harness.advance(), advanced);
   }
-  assert.deepEqual(
-    (await read()).map(row => row.stale),
-    [false, false]
-  );
-  assert.deepEqual(await advance(), {
-    success: true,
-    fromStatus: 'evaluation',
-    lifecycleVersion: 1,
-    status: 'negotiation',
-  });
   return { phase, evidence: fresh };
 }
 
@@ -127,6 +79,14 @@ export async function proveScopeRefusals(
   authorities: Record<'assignee' | 'nonAssignee' | 'foreign', TenantAuthority>
 ) {
   const { claimId, documentId } = fixture;
+  const versions = await command.readAssignedVehicleDocumentVersions({
+    authority: authorities.assignee,
+    claimId,
+    documentIds: [documentId],
+  });
+  // The other principals present the real, current version: only their scope can refuse them.
+  const documentVersion = versions[documentId];
+  assert.match(documentVersion, /^document-sha256:[0-9a-f]{64}$/u);
   const record = (
     authority: TenantAuthority,
     kind: 'vehicle_valuation_delta' | 'service_consent'
@@ -135,6 +95,7 @@ export async function proveScopeRefusals(
       action: 'record',
       claimId,
       documentId,
+      documentVersion,
       kind,
       attested: true,
     });
@@ -148,6 +109,17 @@ export async function proveScopeRefusals(
     }),
     [{ id: evidenceId, kind: 'vehicle_valuation_delta', documentId, stale: false }]
   );
+  for (const authority of [authorities.nonAssignee, authorities.foreign]) {
+    assert.deepEqual(
+      await command.readAssignedVehicleDocumentVersions({
+        authority,
+        claimId,
+        documentIds: [documentId],
+      }),
+      {},
+      'the shown version is read only inside the assignee scope'
+    );
+  }
   const denied = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' };
   for (const authority of [authorities.nonAssignee, authorities.foreign]) {
     assert.deepEqual(await record(authority, 'service_consent'), denied);

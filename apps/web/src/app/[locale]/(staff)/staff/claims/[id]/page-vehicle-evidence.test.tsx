@@ -1,6 +1,9 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { readAssignedVehicleTransitionEvidence as vehicleEvidenceMock } from './page-vehicle-evidence-mock';
+import {
+  readAssignedVehicleDocumentVersions as versionsMock,
+  readAssignedVehicleTransitionEvidence as vehicleEvidenceMock,
+} from './page-vehicle-evidence-mock';
 import { hoisted, renderPage } from './page-test-support';
 
 vi.mock('./vehicle-transition-evidence', () => ({
@@ -55,5 +58,31 @@ describe('vehicle evidence page admission', () => {
       'true'
     );
     expect(screen.queryByText('private server failure')).not.toBeInTheDocument();
+  });
+
+  it('reads the shown document versions for the candidate documents only for the assigned staff', async () => {
+    const detail = await hoisted.getStaffClaimDetailMock.getMockImplementation()!();
+    hoisted.getStaffClaimDetailMock.mockResolvedValueOnce({
+      ...detail,
+      claim: { ...detail.claim, ...{ category: 'vehicle' } },
+    });
+    await renderPage();
+    expect(versionsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ authority: hoisted.current.authority, claimId: 'claim-1' })
+    );
+  });
+
+  it('keeps a failed document version read distinct from an empty document list', async () => {
+    const detail = await hoisted.getStaffClaimDetailMock.getMockImplementation()!();
+    hoisted.getStaffClaimDetailMock.mockResolvedValueOnce({
+      ...detail,
+      claim: { ...detail.claim, ...{ category: 'vehicle' } },
+    });
+    versionsMock.mockRejectedValueOnce(new Error('private server failure'));
+    await renderPage();
+    expect(screen.getByTestId('vehicle-transition-evidence')).toHaveAttribute(
+      'data-read-failed',
+      'true'
+    );
   });
 });

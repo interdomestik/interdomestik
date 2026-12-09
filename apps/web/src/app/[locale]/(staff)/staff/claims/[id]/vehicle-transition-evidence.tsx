@@ -14,16 +14,18 @@ type VehicleEvidenceKind = 'vehicle_valuation_delta' | 'service_consent';
 export type VehicleEvidenceItem = {
   id: string;
   kind: VehicleEvidenceKind;
-  documentId: string;
+  documentId: string | null;
   stale: boolean;
 };
-type VehicleEvidenceDocument = { id: string; name: string };
+// `version` is the database digest of the document facts shown for review; null = not eligible.
+type VehicleEvidenceDocument = { id: string; name: string; version: string | null };
 type VehicleEvidenceInput =
   | {
       action: 'record';
       claimId: string;
       kind: VehicleEvidenceKind;
       documentId: string;
+      documentVersion: string;
       attested: true;
     }
   | { action: 'invalidate'; claimId: string; evidenceId: string };
@@ -70,11 +72,17 @@ export function VehicleTransitionEvidence({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const documentId = data.get('documentId');
-    if (typeof documentId !== 'string' || !documentId || data.get('attestation') !== 'on') {
+    const documentVersion = documents?.find(document => document.id === documentId)?.version;
+    if (
+      typeof documentId !== 'string' ||
+      !documentId ||
+      !documentVersion ||
+      data.get('attestation') !== 'on'
+    ) {
       setFeedback('failed');
       return;
     }
-    void save({ action: 'record', claimId, kind, documentId, attested: true });
+    void save({ action: 'record', claimId, kind, documentId, documentVersion, attested: true });
   }
 
   const kinds = ['vehicle_valuation_delta', 'service_consent'] as const;
@@ -92,6 +100,7 @@ export function VehicleTransitionEvidence({
         <p role="alert">{t('read_failed')}</p>
       ) : (
         kinds.map(kind => {
+          const candidates = documents.filter(document => document.version !== null);
           const current = evidence.find(item => item.kind === kind);
           const documentSelectId = `${id}-${kind}-document`;
           const attestationId = `${id}-${kind}-attestation`;
@@ -116,7 +125,7 @@ export function VehicleTransitionEvidence({
                     {t('invalidate')}
                   </Button>
                 </div>
-              ) : documents.length === 0 ? (
+              ) : candidates.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('no_documents')}</p>
               ) : (
                 <form
@@ -137,7 +146,7 @@ export function VehicleTransitionEvidence({
                       <option value="" disabled>
                         {t('choose_document')}
                       </option>
-                      {documents.map(document => (
+                      {candidates.map(document => (
                         <option key={document.id} value={document.id}>
                           {document.name}
                         </option>

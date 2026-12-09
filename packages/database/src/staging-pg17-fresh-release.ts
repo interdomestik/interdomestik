@@ -116,9 +116,9 @@ async function baseline(
     SELECT count(*)::int AS count FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relforcerowsecurity`;
-  if (schema.major !== 17 || force?.count !== 47) refuse('BASELINE_REFUSED');
+  if (schema.major !== 17 || force?.count !== 48) refuse('BASELINE_REFUSED');
   await requireEmptyPlatformData(sql, requireHostedPlatform);
-  return { schemaFingerprint: schema.fingerprint, forceFacts: 47 as const };
+  return { schemaFingerprint: schema.fingerprint, forceFacts: 48 as const };
 }
 
 async function applyMigration(

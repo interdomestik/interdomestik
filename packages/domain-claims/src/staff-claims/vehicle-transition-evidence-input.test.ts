@@ -8,6 +8,7 @@ describe('vehicle evidence input', () => {
     claimId: 'case-a',
     kind: 'service_consent',
     documentId: 'doc-a',
+    documentVersion: `document-sha256:${'a'.repeat(64)}`,
     attested: true,
   };
 
@@ -37,6 +38,10 @@ describe('vehicle evidence input', () => {
     { ...record, actorId: 'staff-other' },
     { ...record, tenantId: 'other-tenant' },
     { ...record, documentId: ' ' },
+    { ...record, documentVersion: undefined },
+    { ...record, documentVersion: 'document-sha256:abc' },
+    { ...record, documentVersion: `document-sha256:${'A'.repeat(64)}` },
+    { ...record, documentVersion: `sha256:${'a'.repeat(64)}` },
     { action: 'invalidate', claimId: 'case-a', evidenceId: 'proof-a', revokedAt: 'now' },
   ])('refuses unsupported proof conditions and caller-supplied authority', input => {
     expect(vehicleTransitionEvidenceInput.safeParse(input).success).toBe(false);

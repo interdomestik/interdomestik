@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 import {
   and,
-  auditLog,
   claimDocuments,
   claimTransitionEvidence,
+  claims,
   eq,
   type TenantTransaction,
 } from '@interdomestik/database';
@@ -13,6 +13,7 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 
+import { isVehicleTransitionEvidenceCategory } from '../claims/transition-evidence';
 import { claimDocumentVersionReferenceSql } from '../claims/transition-evidence-document-digest';
 import {
   vehicleTransitionEvidenceInput,
@@ -22,6 +23,7 @@ import {
 import {
   readVehicleEvidenceAuthority,
   scopedVehicleCase,
+  vehicleCaseScope,
 } from './vehicle-transition-evidence-scope';
 
 const denied = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' } as const;
@@ -29,9 +31,11 @@ const denied = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' } as const;
 export type VehicleEvidenceItem = {
   id: string;
   kind: VehicleTransitionEvidenceKind;
-  documentId: string;
-  // True when the reviewed document no longer has the version that was attested. The transition
-  // reader already ignores such a proof; staff must invalidate it and attest a new review.
+  // Null for an active row that names no document (recorded before 0122): it cannot be verified.
+  documentId: string | null;
+  // True when the row is not verifiable: its document is missing or no longer has the version that
+  // was attested. The transition reader ignores such a proof; staff must invalidate it and attest
+  // a new review.
   stale: boolean;
 };
 
@@ -51,9 +55,10 @@ function vehicleEvidenceScope(tenantId: string, claimId: string) {
   );
 }
 
-// Compares the reference recorded at review with the current document version (no document = stale).
+// Compares the reference recorded at review with the current document version. A row without a
+// document or without a recorded reference is never current.
 function reviewedVersionIsCurrent() {
-  return sql<boolean>`(${claimTransitionEvidence.referenceId} is not distinct from ${claimDocumentVersionReferenceSql()})`;
+  return sql<boolean>`(${claimDocuments.id} is not null and ${claimTransitionEvidence.referenceId} = ${claimDocumentVersionReferenceSql()})`;
 }
 
 function joinReviewedDocument() {
@@ -73,10 +78,18 @@ async function recordEvidence(
   tx: TenantTransaction,
   tenantId: string,
   actorId: string,
-  input: { claimId: string; documentId: string; kind: VehicleTransitionEvidenceKind }
+  input: {
+    claimId: string;
+    documentId: string;
+    documentVersion: string;
+    kind: VehicleTransitionEvidenceKind;
+  }
 ) {
+  // The document is locked shared until commit, so the version compared here is the version the
+  // database guard digests for the new row, and a change committed after the staff member's review
+  // is refused (a new review is needed) instead of being signed.
   const [document] = await tx
-    .select({ id: claimDocuments.id })
+    .select({ id: claimDocuments.id, version: sql<string>`${claimDocumentVersionReferenceSql()}` })
     .from(claimDocuments)
     .where(
       and(
@@ -89,8 +102,9 @@ async function recordEvidence(
         or(isNull(claimDocuments.accessTenantId), eq(claimDocuments.accessTenantId, tenantId))
       )
     )
-    .limit(1);
-  if (!document) return null;
+    .limit(1)
+    .for('share');
+  if (!document || document.version !== input.documentVersion) return null;
   const [prior] = await tx
     .select({
       id: claimTransitionEvidence.id,
@@ -141,7 +155,7 @@ async function invalidateEvidence(
   if (prior.status === 'revoked') return { id: prior.id, replay: true };
   const rows = await tx
     .update(claimTransitionEvidence)
-    .set({ evidenceStatus: 'revoked', updatedAt: new Date() })
+    .set({ evidenceStatus: 'revoked' })
     .where(
       and(
         vehicleEvidenceScope(tenantId, claimId),
@@ -173,34 +187,15 @@ export async function writeVehicleTransitionEvidence(
           ? await recordEvidence(tx, tenantId, principal.userId, command)
           : await invalidateEvidence(tx, tenantId, command.claimId, command.evidenceId);
       if (!result) return denied;
-      if (!result.replay) {
-        const rows = await tx
-          .insert(auditLog)
-          .values({
-            id: randomUUID(),
-            tenantId,
-            actorId: principal.userId,
-            actorRole: principal.role,
-            action:
-              command.action === 'record'
-                ? 'claim.vehicle_transition_evidence_recorded'
-                : 'claim.vehicle_transition_evidence_revoked',
-            entityType: 'claim',
-            entityId: command.claimId,
-            metadata:
-              command.action === 'record'
-                ? { evidenceId: result.id, kind: command.kind }
-                : { evidenceId: result.id },
-          })
-          .returning({ id: auditLog.id });
-        requirePersistedRow(rows);
-      }
+      // The runtime evidence trigger writes the audit row in the same statement.
       return { success: true, data: { evidenceId: result.id, claimId: command.claimId } };
     });
   } catch {
     return { success: false, error: 'VEHICLE_EVIDENCE_WRITE_FAILED' };
   }
 }
+
+type VehicleEvidenceActor = NonNullable<ReturnType<typeof readVehicleEvidenceAuthority>>;
 
 export async function readAssignedVehicleTransitionEvidence({
   authority,
@@ -212,15 +207,25 @@ export async function readAssignedVehicleTransitionEvidence({
   const actor = readVehicleEvidenceAuthority(authority, false);
   if (!authority || !actor) return [];
   return withTenantAuthority(authority, async tx => {
-    if (!(await scopedVehicleCase(tx, actor, claimId))) return [];
+    // One statement: the assignment, branch, submitted-claim and vehicle predicates are part of the
+    // evidence read, so a reassignment between two statements cannot disclose a former assignee's view.
     const rows = await tx
       .select({
         id: claimTransitionEvidence.id,
         kind: claimTransitionEvidence.evidenceType,
         documentId: claimTransitionEvidence.sourceDocumentId,
+        category: claims.category,
         current: reviewedVersionIsCurrent(),
       })
       .from(claimTransitionEvidence)
+      .innerJoin(
+        claims,
+        and(
+          eq(claims.id, claimTransitionEvidence.claimId),
+          eq(claims.tenantId, claimTransitionEvidence.tenantId),
+          vehicleCaseScope(actor, claimId)
+        )
+      )
       .leftJoin(claimDocuments, joinReviewedDocument())
       .where(
         and(
@@ -229,9 +234,61 @@ export async function readAssignedVehicleTransitionEvidence({
         )
       );
     return rows.flatMap(row =>
-      row.documentId && (row.kind === 'service_consent' || row.kind === 'vehicle_valuation_delta')
+      isVehicleTransitionEvidenceCategory(row.category) &&
+      (row.kind === 'service_consent' || row.kind === 'vehicle_valuation_delta')
         ? [{ id: row.id, documentId: row.documentId, kind: row.kind, stale: !row.current }]
         : []
+    );
+  });
+}
+
+// The version of each candidate document, as the database digests it, for the form that attests it.
+// A document that cannot be a witness (empty, unfinished or noncanonical) has no entry.
+export async function readAssignedVehicleDocumentVersions({
+  authority,
+  claimId,
+  documentIds,
+}: {
+  authority: TenantAuthority | null;
+  claimId: string;
+  documentIds: readonly string[];
+}): Promise<Readonly<Record<string, string>>> {
+  const actor: VehicleEvidenceActor | null = readVehicleEvidenceAuthority(authority, false);
+  if (!authority || !actor || documentIds.length === 0) return {};
+  return withTenantAuthority(authority, async tx => {
+    const rows = await tx
+      .select({
+        id: claimDocuments.id,
+        category: claims.category,
+        version: sql<string>`${claimDocumentVersionReferenceSql()}`,
+      })
+      .from(claimDocuments)
+      .innerJoin(
+        claims,
+        and(
+          eq(claims.id, claimDocuments.claimId),
+          eq(claims.tenantId, claimDocuments.tenantId),
+          vehicleCaseScope(actor, claimId)
+        )
+      )
+      .where(
+        and(
+          eq(claimDocuments.tenantId, actor.tenantId),
+          eq(claimDocuments.claimId, claimId),
+          inArray(claimDocuments.id, [...documentIds]),
+          gt(claimDocuments.fileSize, 0),
+          isNotNull(claimDocuments.createdAt),
+          sql`public.claim_document_provenance_ok(${claimDocuments.tenantId}, ${claimDocuments.claimId}, ${claimDocuments.id})`,
+          or(
+            isNull(claimDocuments.accessTenantId),
+            eq(claimDocuments.accessTenantId, actor.tenantId)
+          )
+        )
+      );
+    return Object.fromEntries(
+      rows
+        .filter(row => isVehicleTransitionEvidenceCategory(row.category))
+        .map(row => [row.id, row.version])
     );
   });
 }

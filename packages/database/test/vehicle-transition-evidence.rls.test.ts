@@ -26,6 +26,18 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
         'alter table public.claim_transition_evidence disable trigger office_vehicle_transition_evidence_runtime_guard',
       ],
       [
+        'disabled document change trigger',
+        'alter table public.claim_documents disable trigger office_vehicle_transition_document_change',
+      ],
+      [
+        'unforced evidence relation',
+        'alter table public.claim_transition_evidence no force row level security',
+      ],
+      [
+        'changed document change body',
+        'create or replace function public.vehicle_transition_document_change_fn() returns trigger language plpgsql security invoker set search_path = pg_catalog, pg_temp as $$ begin return null; end; $$',
+      ],
+      [
         'changed guard body',
         'create or replace function public.vehicle_transition_evidence_runtime_guard_fn() returns trigger language plpgsql security invoker set search_path = pg_catalog, pg_temp as $$ begin return new; end; $$',
       ],
@@ -72,7 +84,7 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
           );
           assert.deepEqual(
             columns.filter(c => c.update).map(c => c.name),
-            ['evidence_status', 'id', 'updated_at']
+            ['evidence_status', 'id']
           );
           const [row] =
             await login`select has_table_privilege(current_user, 'public.claim_transition_evidence', 'INSERT, UPDATE, DELETE, TRUNCATE') as wide,
@@ -80,6 +92,73 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
           assert.equal(row.wide, false);
           assert.equal(row.execute, false);
         });
+        await t.test(
+          'a direct runtime evidence write and its revocation each write their audit row',
+          async () => {
+            const witness = evidenceInput(fixture);
+            await asActor(login, async tx => {
+              await insertEvidence(tx, witness);
+              await tx`update claim_transition_evidence set evidence_status = 'revoked' where id = ${witness.id}`;
+            });
+            try {
+              const audits =
+                await admin`select tenant_id, actor_id, actor_role, action, entity_type, entity_id, metadata
+              from audit_log where metadata ->> 'evidenceId' = ${witness.id} order by action`;
+              assert.deepEqual(
+                audits.map(row => ({ ...row })),
+                [
+                  {
+                    tenant_id: homeTenant,
+                    actor_id: homeActor,
+                    actor_role: 'staff',
+                    action: 'claim.vehicle_transition_evidence_recorded',
+                    entity_type: 'claim',
+                    entity_id: fixture.claim.id,
+                    metadata: { evidenceId: witness.id, kind: 'vehicle_valuation_delta' },
+                  },
+                  {
+                    tenant_id: homeTenant,
+                    actor_id: homeActor,
+                    actor_role: 'staff',
+                    action: 'claim.vehicle_transition_evidence_revoked',
+                    entity_type: 'claim',
+                    entity_id: fixture.claim.id,
+                    metadata: { evidenceId: witness.id },
+                  },
+                ]
+              );
+            } finally {
+              await admin`delete from claim_transition_evidence where id = ${witness.id}`;
+            }
+          }
+        );
+        await t.test('a refused runtime evidence write leaves no audit row', async () => {
+          const input = evidenceInput(fixture, { evidence_status: 'signed' });
+          await assert.rejects(
+            asActor(login, tx => insertEvidence(tx, input)),
+            { code: '42501' }
+          );
+          assert.equal(
+            (await admin`select id from audit_log where metadata ->> 'evidenceId' = ${input.id}`)
+              .length,
+            0
+          );
+        });
+        await t.test(
+          'a mixed-case, padded vehicle category is a vehicle case for the writer, as in intake',
+          async () => {
+            await rolledBack(login, async tx => {
+              const witness = evidenceInput(fixture, {
+                claim_id: fixture.paddedVehicleClaim.id,
+                source_document_id: fixture.paddedDocument.id,
+              });
+              await insertEvidence(tx, witness);
+              const [row] =
+                await tx`select reference_id from claim_transition_evidence where id = ${witness.id}`;
+              assert.match(row.reference_id, /^document-sha256:[0-9a-f]{64}$/u);
+            });
+          }
+        );
         await t.test(
           'the assigned staff can record both exact pairs and revoke/re-record a witness',
           async () => {

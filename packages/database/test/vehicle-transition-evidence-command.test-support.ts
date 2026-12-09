@@ -12,11 +12,13 @@ import {
   proveScopeRefusals,
 } from './vehicle-transition-evidence-command-changed.test-support';
 import type {
-  ChangedPhase,
+  ChildPhase,
   CommandCase,
   CommandCases,
   CommandReceipt,
 } from './vehicle-transition-evidence-command.fixture';
+import { proveLegacyRows } from './vehicle-transition-evidence-command-legacy.test-support';
+import { proveRace } from './vehicle-transition-evidence-command-race.test-support';
 
 async function proveCommands(): Promise<CommandReceipt> {
   assert.equal(process.env.NODE_ENV, 'test');
@@ -64,6 +66,17 @@ async function proveCommands(): Promise<CommandReceipt> {
         hostId: null,
       })
     );
+  // The version the staff screen shows for the candidate document; a document that cannot be a
+  // witness has none, and a well-formed stand-in is refused for that reason.
+  const unseen = `document-sha256:${'0'.repeat(64)}`;
+  const versionOf = async (fixture: CommandCase) =>
+    (
+      await command.readAssignedVehicleDocumentVersions({
+        authority,
+        claimId: fixture.claimId,
+        documentIds: [fixture.documentId],
+      })
+    )[fixture.documentId] ?? unseen;
   const record = async (
     fixture: CommandCase,
     kind: 'vehicle_valuation_delta' | 'service_consent'
@@ -72,6 +85,7 @@ async function proveCommands(): Promise<CommandReceipt> {
       action: 'record',
       claimId: fixture.claimId,
       documentId: fixture.documentId,
+      documentVersion: await versionOf(fixture),
       kind,
       attested: true,
     });
@@ -149,6 +163,7 @@ async function proveCommands(): Promise<CommandReceipt> {
     action: 'record',
     claimId: cases.auditRecord.claimId,
     documentId: cases.auditRecord.documentId,
+    documentVersion: await versionOf(cases.auditRecord),
     kind: 'vehicle_valuation_delta',
     attested: true,
   });
@@ -173,6 +188,7 @@ async function proveCommands(): Promise<CommandReceipt> {
         action: 'record',
         claimId: cases.noncanonical.claimId,
         documentId: cases.noncanonical.documentId,
+        documentVersion: unseen,
         kind,
         attested: true,
       }),
@@ -192,6 +208,41 @@ async function proveCommands(): Promise<CommandReceipt> {
     error: 'transition_rejected',
   });
   await assertNoTransition(cases.noncanonical);
+  // Finding 8: a stored category of mixed case and padding is a vehicle case for the writer, as it
+  // is for intake and the evaluator. Finding 3: an attestation of a version the staff member
+  // was not shown is refused and writes nothing.
+  for (const kind of ['vehicle_valuation_delta', 'service_consent'] as const) {
+    assert.deepEqual(
+      await command.writeVehicleTransitionEvidence(authority, {
+        action: 'record',
+        claimId: cases.padded.claimId,
+        documentId: cases.padded.documentId,
+        documentVersion: unseen,
+        kind,
+        attested: true,
+      }),
+      { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' },
+      `${kind}: an unseen document version is never attested`
+    );
+  }
+  assert.deepEqual(
+    await command.readAssignedVehicleTransitionEvidence({
+      authority,
+      claimId: cases.padded.claimId,
+    }),
+    []
+  );
+  assert.deepEqual(await advance(cases.padded.claimId), {
+    success: false,
+    error: 'transition_rejected',
+  });
+  const padded = await pair(cases.padded);
+  assert.deepEqual(await advance(cases.padded.claimId), {
+    success: true,
+    fromStatus: 'evaluation',
+    lifecycleVersion: 1,
+    status: 'negotiation',
+  });
   return {
     role: posture.role,
     passed: [
@@ -205,15 +256,24 @@ async function proveCommands(): Promise<CommandReceipt> {
       'same_branch_non_assignee_refused',
       'foreign_tenant_refused',
       'noncanonical_document_refused',
+      'unseen_version_refused',
+      'padded_category_admits_negotiation',
     ],
-    evidence: { accepted: [valuation, consent], revoked, auditRevoke, scoped },
+    evidence: { accepted: [valuation, consent], revoked, auditRevoke, scoped, padded },
   };
 }
 
 async function main() {
   try {
-    const phase = process.env.OFFICE_VEHICLE_PHASE as ChangedPhase | undefined;
-    const receipt = phase ? await proveChangedDocument(phase) : await proveCommands();
+    const phase = process.env.OFFICE_VEHICLE_PHASE as ChildPhase | undefined;
+    const receipt =
+      phase === 'legacy'
+        ? await proveLegacyRows()
+        : phase === 'race-first' || phase === 'race-second'
+          ? await proveRace(phase)
+          : phase
+            ? await proveChangedDocument(phase)
+            : await proveCommands();
     console.log(`VEHICLE_COMMAND_RESULT ${JSON.stringify(receipt)}`);
   } finally {
     const clients = globalThis as typeof globalThis & {
