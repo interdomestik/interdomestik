@@ -26,6 +26,11 @@ import {
   buildEvidenceStoragePath,
 } from '@/features/claims/upload/server/storage-path';
 
+/** The session's own principal, as a real request carries it (#2368 checks the two agree). */
+function authorityFor(user: { id: string; role: string | null; tenantId: string | null }) {
+  return mintTestTenantAuthority(requireTenant(user), { userId: user.id, role: user.role });
+}
+
 test.describe('upload cross-tenant authorization @security', () => {
   test('createSignedUploadCore returns 404 for a foreign-tenant claimId', async () => {
     const actor = await requireSeededUser(E2E_USERS.KS_MEMBER);
@@ -33,7 +38,7 @@ test.describe('upload cross-tenant authorization @security', () => {
 
     const result = await createSignedUploadCore({
       session: sessionFor(actor),
-      authority: mintTestTenantAuthority(requireTenant(actor)),
+      authority: authorityFor(actor),
       input: {
         ...DEFAULT_UPLOAD,
         claimId: foreignClaim.id,
@@ -82,7 +87,7 @@ test.describe('upload cross-tenant authorization @security', () => {
 
     const result = await createSignedUploadCore({
       session: sessionFor({ ...actor, role: 'member' }),
-      authority: mintTestTenantAuthority(requireTenant(actor)),
+      authority: authorityFor({ ...actor, role: 'member' }),
       input: {
         ...DEFAULT_UPLOAD,
         claimId: otherOwnerClaim.id,
@@ -132,7 +137,7 @@ test.describe('upload cross-tenant authorization @security', () => {
 
     const result = await createSignedUploadCore({
       session: sessionFor(actor),
-      authority: mintTestTenantAuthority(requireTenant(actor)),
+      authority: authorityFor(actor),
       input: {
         ...DEFAULT_UPLOAD,
         fileSize: MAX_FILE_SIZE_BYTES + 1,
@@ -148,7 +153,7 @@ test.describe('upload cross-tenant authorization @security', () => {
 
     const result = await createSignedUploadCore({
       session: sessionFor(actor),
-      authority: mintTestTenantAuthority(requireTenant(actor)),
+      authority: authorityFor(actor),
       input: {
         ...DEFAULT_UPLOAD,
         fileName: 'cross-tenant-proof.exe',

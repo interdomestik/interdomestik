@@ -72,6 +72,29 @@ async function resolveUploadTenantId(args: {
   return { ok: true, tenantId: claim.tenantId };
 }
 
+/** The session's own non-agent principal, or null when session and authority disagree. */
+function admittedUploadPrincipal(session: Session, authority: TenantAuthority) {
+  const { principal, tenantId } = readTenantAuthority(authority);
+  if (
+    principal?.userId !== session.user.id ||
+    principal.role !== (session.user.role ?? null) ||
+    principal.role === 'agent'
+  ) {
+    return null;
+  }
+  return { role: principal.role, userId: principal.userId, tenantId };
+}
+
+// Public API contract (e2e/security/upload-cross-tenant.spec.ts): legacy error texts.
+function fileValidationFailure(
+  error: Extract<ReturnType<typeof validateEvidenceFile>, { success: false }>['error']
+): UploadResult {
+  if (error === 'evidence_too_large') return { ok: false, status: 413, error: 'File too large' };
+  if (error === 'evidence_unsupported')
+    return { ok: false, status: 415, error: 'File type not allowed' };
+  return { ok: false, status: 415, error };
+}
+
 export async function createSignedUploadCore(args: {
   session: Session;
   authority: TenantAuthority;
@@ -79,28 +102,14 @@ export async function createSignedUploadCore(args: {
   bucket: string;
 }): Promise<UploadResult> {
   const { session, authority, input, bucket } = args;
-  const { principal, tenantId } = readTenantAuthority(authority);
-  if (
-    !principal ||
-    principal.userId !== session.user.id ||
-    principal.role !== (session.user.role ?? null) ||
-    principal.role === 'agent'
-  ) {
-    return FORBIDDEN;
-  }
-  const { role, userId } = principal;
+  const admitted = admittedUploadPrincipal(session, authority);
+  if (!admitted) return FORBIDDEN;
+  const { role, userId, tenantId } = admitted;
 
   const { fileName, fileType, fileSize, claimId } = input;
 
   const validation = validateEvidenceFile(fileName, fileSize, fileType);
-  if (!validation.success) {
-    // Public API contract (e2e/security/upload-cross-tenant.spec.ts): legacy error texts.
-    if (validation.error === 'evidence_too_large')
-      return { ok: false, status: 413, error: 'File too large' };
-    if (validation.error === 'evidence_unsupported')
-      return { ok: false, status: 415, error: 'File type not allowed' };
-    return { ok: false, status: 415, error: validation.error };
-  }
+  if (!validation.success) return fileValidationFailure(validation.error);
   const mimeType = validation.format.mimeType;
 
   const uploadTenant = await resolveUploadTenantId({
