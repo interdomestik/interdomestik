@@ -146,6 +146,9 @@
       "documentRequested": {
         "title": "Documents requested"
       },
+      "informationRequestAnswered": {
+        "title": "Member answered an information request"
+      },
       "triageComplete": {
         "title": "Triage completed"
       },

@@ -1,3 +1,5 @@
+import { CLAIM_STATUSES, type ClaimStatus } from '@interdomestik/database/constants';
+import { INFORMATION_REQUEST_STATUSES } from '@interdomestik/domain-claims/claims/information-request-statuses';
 import { formatPilotDate } from '@/lib/utils/date';
 import type { StaffClaimContextGroup } from './StaffClaimContext';
 import type { StaffClaimSectionLink } from './StaffClaimWorkspaceHeader';
@@ -132,6 +134,16 @@ export function readInitialMessages<TMessage>(
   result: Readonly<{ success: boolean; messages?: TMessage[] | null }>
 ): TMessage[] {
   return result.success && result.messages ? result.messages : [];
+}
+
+/** A stored status outside the known set reads as draft, the most restrictive state. */
+export function toClaimStatus(value: unknown): ClaimStatus {
+  return CLAIM_STATUSES.includes(value as ClaimStatus) ? (value as ClaimStatus) : 'draft';
+}
+
+/** The assignee may request information in every status the domain admits for a request. */
+export function canRequestInformation(isAssignedStaff: boolean, status: ClaimStatus): boolean {
+  return isAssignedStaff && INFORMATION_REQUEST_STATUSES.includes(status);
 }
 
 /**

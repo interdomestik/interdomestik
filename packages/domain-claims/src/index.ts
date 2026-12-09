@@ -16,6 +16,7 @@ export { outwardActionRequirements } from './claims/outward-action-requirements'
 export {
   createInformationRequest,
   getInformationRequests,
+  INFORMATION_REQUEST_STATUSES,
   informationRequestInput,
   type InformationRequestEvidence,
   type InformationRequestInput,

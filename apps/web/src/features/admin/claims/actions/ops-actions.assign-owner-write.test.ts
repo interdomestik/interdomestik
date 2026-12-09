@@ -41,6 +41,10 @@ describe('assignOwner tenant transaction', () => {
     });
 
     expect(outcomes).toEqual(['returned']);
+    expect(mocks.notifyAssigned).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ tenantId: 'tenant-1', claimId: 'claim-1', staffId: 'staff-1' })
+    );
     expect(updateSet).toHaveBeenCalledWith({
       staffId: 'staff-1',
       assignedAt: expect.any(Date),

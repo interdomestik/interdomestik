@@ -98,7 +98,9 @@ it('rejects whitespace and preserves input on a domain error', async () => {
   fill();
   h.create.mockResolvedValue({ success: false, error: 'invalid_state' });
   fireEvent.submit(screen.getByRole('form'));
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('verification'));
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent('while the case is open')
+  );
   expect(screen.getByLabelText('Information needed')).toHaveValue('Repair estimate');
 });
 
