@@ -118,7 +118,7 @@ export async function listOfficeAgentContactRequests(
       .limit(pageSize + 1);
     return page(rows, row => {
       const pendingStatus = row.attributed ? 'open' : 'attribution_changed';
-      const status =
+      const status: 'contacted' | 'not_found' | 'open' | 'attribution_changed' =
         row.outcome === 'contacted' || row.outcome === 'not_found' ? row.outcome : pendingStatus;
       return {
         id: row.id,
