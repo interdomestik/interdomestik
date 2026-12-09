@@ -48,6 +48,26 @@ interface PageProps {
   searchParams?: Promise<StaffClaimRegisterSearchParams>;
 }
 
+/** Reads that depend on the viewer's role and assignment, kept out of the page's main flow. */
+async function loadRoleScopedReads(
+  user: { id: string; role?: string | null },
+  authority: NonNullable<Awaited<ReturnType<typeof authorizeStaffClaimPage>>>,
+  claimId: string,
+  claimStaffId: string | null | undefined
+) {
+  const isStaff = user.role === 'staff';
+  const isAssignedStaff = isStaff && claimStaffId === user.id;
+  const contactRequests =
+    isAssignedStaff || user.role === 'branch_manager'
+      ? await readOfficeContactPage(authority, claimId)
+      : undefined;
+  // Reason code and date only, for the assigned staff member; nobody else gets a no-fee read.
+  const noFeeEvidence = isAssignedStaff
+    ? await readNoFeeEvidenceForAssignedStaff(authority, claimId)
+    : null;
+  return { isStaff, isAssignedStaff, contactRequests, noFeeEvidence };
+}
+
 export default async function StaffClaimDetailsPage({
   params,
   searchParams,
@@ -88,16 +108,12 @@ export default async function StaffClaimDetailsPage({
     () => null
   );
 
-  const isStaff = session.user.role === 'staff';
-  const isAssignedStaff = isStaff && detail.claim.staffId === session.user.id;
-  const contactRequests =
-    isAssignedStaff || session.user.role === 'branch_manager'
-      ? await readOfficeContactPage(authority, id)
-      : undefined;
-  // Reason code and date only, for the assigned staff member; nobody else gets a no-fee read.
-  const noFeeEvidence = isAssignedStaff
-    ? await readNoFeeEvidenceForAssignedStaff(authority, id)
-    : null;
+  const { isStaff, isAssignedStaff, contactRequests, noFeeEvidence } = await loadRoleScopedReads(
+    session.user,
+    authority,
+    id,
+    detail.claim.staffId
+  );
   // Failed staff reads remain recoverable failures; do not flatten them into empty conversations.
   const serverReadSucceeded = hasSuccessfulMessageRead(initialMessagesResult);
   const initialReadFailed = isStaff && !serverReadSucceeded;
