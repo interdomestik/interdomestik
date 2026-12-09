@@ -69,6 +69,7 @@ export async function persistClaimDocumentMetadata(
   if (
     !principal ||
     !role ||
+    role === 'agent' ||
     principal.userId !== params.userId ||
     (informationRequestId === undefined
       ? params.actorRole !== expectedRole

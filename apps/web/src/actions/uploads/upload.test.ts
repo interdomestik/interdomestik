@@ -67,6 +67,21 @@ describe('uploadVoiceNote', () => {
     expect(hoisted.upload).not.toHaveBeenCalled();
   });
 
+  it('refuses a verified agent before reading or storing the voice-note file', async () => {
+    hoisted.getSession.mockResolvedValue({
+      user: { id: 'user-1', role: 'agent', tenantId: 'tenant_mk' },
+    });
+    const form = new FormData();
+    const getFile = vi.spyOn(form, 'get');
+    form.set('file', new File([new Uint8Array([0x49, 0x44, 0x33, 0x00])], 'voice.mp3'));
+
+    await expect(uploadVoiceNote(form)).resolves.toEqual({ success: false, error: 'Forbidden' });
+    expect(getFile).not.toHaveBeenCalled();
+    expect(hoisted.rateLimit).not.toHaveBeenCalled();
+    expect(hoisted.upload).not.toHaveBeenCalled();
+    expect(hoisted.createSignedUrl).not.toHaveBeenCalled();
+  });
+
   it('prevents Stored XSS by overriding malicious content-type', async () => {
     // Valid MP3 magic bytes (ID3)
     const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x00]);

@@ -71,6 +71,7 @@ export async function lockClaimForEvidence(
   const { tenantId, accessTenantId, principal, purpose } = readTenantAuthority(authority);
   if (
     !principal ||
+    principal.role === 'agent' ||
     (purpose !== 'session' && purpose !== 'test') ||
     tenantId !== accessTenantId ||
     (surface === 'member' && !isMemberUploadRole(principal.role)) ||

@@ -1,7 +1,10 @@
 import { zipFixture } from '../../../../../../../packages/domain-claims/src/test/evidence-container-fixtures';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { validateInitialClaimEvidenceUpload } from './initial-claim-evidence-validation';
+import {
+  initialClaimEvidenceValidatorFor,
+  validateInitialClaimEvidenceUpload,
+} from './initial-claim-evidence-validation';
 import { buildEvidenceStoragePath } from './storage-path';
 import { createInitialClaimUploadIntentToken } from './initial-claim-upload';
 
@@ -97,6 +100,24 @@ it.each([
     expect(m.remove).not.toHaveBeenCalled();
   }
 );
+
+it('refuses an already-issued initial intent for a former member who is now an agent', async () => {
+  const args = evidence();
+  const agent = mintTestTenantAuthority('tenant-1', { userId: args.actorId, role: 'agent' });
+
+  await expect(validateInitialClaimEvidenceUpload({ ...args, authority: agent })).rejects.toThrow(
+    'evidence_upload_forbidden'
+  );
+  await expect(initialClaimEvidenceValidatorFor(agent)(args)).rejects.toThrow(
+    'evidence_upload_forbidden'
+  );
+  await expect(
+    initialClaimEvidenceValidatorFor(agent, { actorRole: 'member' })(args)
+  ).rejects.toThrow('evidence_upload_forbidden');
+  expect(m.list).not.toHaveBeenCalled();
+  expect(m.prefix).not.toHaveBeenCalled();
+  expect(m.remove).not.toHaveBeenCalled();
+});
 
 it('rejects a spoofed initial PDF without deleting the private object', async () => {
   m.prefix.mockResolvedValue(new TextEncoder().encode('renamed text'));

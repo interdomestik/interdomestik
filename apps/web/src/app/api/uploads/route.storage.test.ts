@@ -10,11 +10,6 @@ const hoisted = vi.hoisted(() => ({
   storageFrom: vi.fn(),
   createSignedUploadUrl: vi.fn(),
   findClaimFirst: vi.fn(),
-  agentScope: vi.fn(),
-}));
-
-vi.mock('@/app/api/documents/agent-document-scope', () => ({
-  hasAgentClaimDocumentScope: hoisted.agentScope,
 }));
 
 vi.mock('@interdomestik/domain-claims/claims/inbound-upload', () => ({
@@ -128,8 +123,7 @@ describe('POST /api/uploads', () => {
     expect(hoisted.createSignedUploadUrl).not.toHaveBeenCalled();
   });
 
-  it('returns 200 when the claim is in the agent scope', async () => {
-    hoisted.agentScope.mockResolvedValue(true);
+  it('refuses an attributed agent before claim lookup or storage signing', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET', 'claim-evidence');
 
@@ -150,8 +144,10 @@ describe('POST /api/uploads', () => {
     });
 
     const res = await POST(req);
-    expect(res.status).toBe(200);
-    expect(hoisted.createSignedUploadUrl).toHaveBeenCalled();
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toEqual({ error: 'Forbidden' });
+    expect(hoisted.findClaimFirst).not.toHaveBeenCalled();
+    expect(hoisted.createSignedUploadUrl).not.toHaveBeenCalled();
   });
 
   it('returns 200 with signed upload details', async () => {

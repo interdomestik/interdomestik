@@ -58,7 +58,8 @@ export async function generateUploadUrl(
     };
   }
   const { session, authority } = admission.authorized;
-  const { tenantId } = readTenantAuthority(authority);
+  const { tenantId, principal } = readTenantAuthority(authority);
+  if (principal?.role === 'agent') return { success: false, error: 'Forbidden', status: 403 };
   let evidenceBucket: string;
   try {
     evidenceBucket = resolveEvidenceBucketName();
@@ -140,6 +141,8 @@ async function resolveConfirmUploadContext(): Promise<ConfirmUploadContext> {
     };
   }
   const { session, authority } = admission.authorized;
+  const { tenantId, principal } = readTenantAuthority(authority);
+  if (principal?.role === 'agent') return { success: false, error: 'Forbidden', status: 403 };
   const actorRole = resolveMemberActorRoleOnSession(session.user.role);
   if (!actorRole) return { success: false, error: 'Unauthorized', status: 401 };
   try {
@@ -148,7 +151,7 @@ async function resolveConfirmUploadContext(): Promise<ConfirmUploadContext> {
       actorRole,
       session,
       authority,
-      tenantId: readTenantAuthority(authority).tenantId,
+      tenantId,
       resolvedBucket: resolveEvidenceBucketName(),
     };
   } catch (error) {
