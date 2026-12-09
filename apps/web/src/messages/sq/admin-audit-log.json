@@ -1,0 +1,31 @@
+{
+  "admin": {
+    "sidebar": {
+      "auditLog": "Regjistri i auditimit"
+    },
+    "auditLog": {
+      "title": "Regjistri i auditimit",
+      "subtitle": "Kush ka bërë çfarë dhe kur në zyrën tuaj. Vetëm emrat e veprimeve dhe identifikuesit e regjistrimeve, pa përmbajtjen e mesazheve ose dokumenteve.",
+      "empty": "Nuk ka shënime që përputhen.",
+      "load_error": "Regjistri i auditimit nuk u ngarkua.",
+      "retry": "Provo përsëri",
+      "filters": {
+        "action": "Veprimi",
+        "all_actions": "Të gjitha veprimet",
+        "from": "Nga",
+        "to": "Deri",
+        "apply": "Apliko",
+        "reset": "Rivendos"
+      },
+      "columns": {
+        "when": "Kur",
+        "actor": "Kryesi",
+        "action": "Veprimi",
+        "record": "Regjistrimi",
+        "branch": "Dega"
+      },
+      "no_branch": "Pa degë",
+      "system_actor": "Sistemi"
+    }
+  }
+}

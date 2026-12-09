@@ -1,6 +1,7 @@
 import { ROLES } from '@interdomestik/shared-auth';
 import {
   canAccessAdminUsers,
+  canAccessAuditLog,
   canManagePlatformSettings,
   type AdminNavigationCapabilities,
 } from '@/features/admin/access/admin-capabilities';
@@ -15,6 +16,7 @@ import {
   LayoutDashboard,
   MailWarning,
   PieChart,
+  ScrollText,
   Settings,
   Shield,
   Users,
@@ -109,6 +111,12 @@ export function adminSidebarItems(
       href: '/admin/failed-deliveries',
       icon: MailWarning,
       hidden: !canAccessAdminUsers(role),
+    },
+    {
+      title: 'auditLog',
+      href: '/admin/audit-log',
+      icon: ScrollText,
+      hidden: !canAccessAuditLog(role),
     },
     {
       title: 'settings',

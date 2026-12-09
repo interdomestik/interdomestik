@@ -1,0 +1,31 @@
+{
+  "admin": {
+    "sidebar": {
+      "auditLog": "Revizorski dnevnik"
+    },
+    "auditLog": {
+      "title": "Revizorski dnevnik",
+      "subtitle": "Ko je šta i kada uradio u vašoj kancelariji. Samo nazivi radnji i oznake zapisa, bez sadržaja poruka ili dokumenata.",
+      "empty": "Nema odgovarajućih zapisa.",
+      "load_error": "Revizorski dnevnik nije učitan.",
+      "retry": "Pokušajte ponovo",
+      "filters": {
+        "action": "Radnja",
+        "all_actions": "Sve radnje",
+        "from": "Od",
+        "to": "Do",
+        "apply": "Primeni",
+        "reset": "Resetuj"
+      },
+      "columns": {
+        "when": "Kada",
+        "actor": "Izvršilac",
+        "action": "Radnja",
+        "record": "Zapis",
+        "branch": "Filijala"
+      },
+      "no_branch": "Bez filijale",
+      "system_actor": "Sistem"
+    }
+  }
+}

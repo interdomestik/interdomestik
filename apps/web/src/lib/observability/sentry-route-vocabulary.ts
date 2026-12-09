@@ -35,6 +35,7 @@ const ROUTE_SEGMENTS = new Set([
   'analytics',
   'analyze',
   'api',
+  'audit-log',
   'auth',
   'backfill',
   'benefits',

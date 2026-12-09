@@ -16,6 +16,11 @@ export function canAccessAdminUsers(role: string | null | undefined): boolean {
   return role != null && ADMIN_USER_ROLES.includes(role);
 }
 
+/** The audit viewer is for the office lead only: admin and tenant_admin (not super_admin). */
+export function canAccessAuditLog(role: string | null | undefined): boolean {
+  return role === ROLES.admin || role === ROLES.tenant_admin;
+}
+
 export function canReadAdminAnalytics(
   role: string | null | undefined,
   branchId?: string | null,
