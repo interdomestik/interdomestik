@@ -31,7 +31,7 @@ import {
   requestAgentContact,
 } from './office-agent-contact';
 
-const officeInput = { caseId: 'case-1', createKey: '9af86cb8-a4c5-4c54-9c45-e9eeba764542' };
+const officeInput = { caseId: 'case-1', createKey: '00000000-0000-4000-8000-000000000121' };
 const requestId = '0eeb919c-afd2-4c61-b5ee-72b853420f74';
 const agent = { id: 'agent-1', role: 'agent', tenantId: 'tenant-a' };
 const staff = { ...STAFF_A, branchId: 'branch-a' };

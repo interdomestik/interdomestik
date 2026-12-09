@@ -8,7 +8,7 @@ import {
   selectOfficeRecipient,
 } from './contracts';
 
-const key = '75a77d7e-3954-4de6-8e13-9b76b6adcf38';
+const key = '00000000-0000-4000-8000-000000000122';
 
 describe('office-to-agent contact request contracts', () => {
   it('accepts only the case and replay key and trims the case identifier', () => {
