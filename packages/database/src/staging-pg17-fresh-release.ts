@@ -18,10 +18,10 @@ import {
 
 type Journal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
-const JOURNAL_SHA = 'ffb090890a4f03c70b61b6b27bdc8b97e8456ee7b6cec90e0a53f289017498a4';
-const LEDGER_SHA = 'b2e29941443a88462eba4dbd4f74683f13ade8bad5e1d6e66565f6374e2b5939';
+const JOURNAL_SHA = '10383400bfb6da1a7b92fd7f7d4bc923658a664a0650986c5209212cb8f940ac';
+const LEDGER_SHA = '6e5f7ac14f45d9535bd64501e6229f1b5656c3832fe6f4492a294c70d38aade0';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
-const HEAD = '0122_office_vehicle_transition_evidence';
+const HEAD = '0123_claim_authority_regrant_after_revocation';
 const PREFIX = 'STAGING_PG17_';
 const SAFE_CODES = new Set([
   'ABORTED',
@@ -46,8 +46,8 @@ function journalPinsMatch(journal: Journal) {
     journal.registrySha256 === REGISTRY_SHA &&
     journal.ledgerSha256 === LEDGER_SHA &&
     sha256(JSON.stringify(journal.entries)) === LEDGER_SHA &&
-    journal.entries.length === 123 &&
-    journal.migrations.length === 123 &&
+    journal.entries.length === 124 &&
+    journal.migrations.length === 124 &&
     journal.entries.at(-1)?.tag === HEAD
   );
 }
@@ -100,7 +100,7 @@ async function baseline(
   const ledger = await verifiedReleaseLedger(sql, journal.migrations).catch(() =>
     refuse('BASELINE_REFUSED')
   );
-  if (ledger.length !== 123) refuse('BASELINE_REFUSED');
+  if (ledger.length !== 124) refuse('BASELINE_REFUSED');
   // A reserved postgres.js handle intentionally has no pool options or transaction factory.
   // The classifier only needs execute, compiled by the same Drizzle PostgreSQL dialect.
   const dialect = new PgDialect();
@@ -236,7 +236,7 @@ export async function runPg17FreshReleaseOnSession(
     await requireSession(sql, pid);
     result = Object.freeze({
       status,
-      journalCount: 123 as const,
+      journalCount: 124 as const,
       journalSha256: JOURNAL_SHA,
       ...proof,
     });
