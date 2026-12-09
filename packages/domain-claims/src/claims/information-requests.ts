@@ -14,8 +14,18 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import {
+  enqueueInformationRequestCreatedNotification,
+  lockClaimNotificationRecipient,
+} from '@interdomestik/domain-communications/notification-deliveries';
 import { z } from 'zod';
+import { allowsInformationRequest } from './information-request-statuses';
 import type { ClaimsSession } from './types';
+
+export {
+  allowsInformationRequest,
+  INFORMATION_REQUEST_STATUSES,
+} from './information-request-statuses';
 
 const publicText = z
   .string()
@@ -55,6 +65,8 @@ export async function createInformationRequest(
     const [claim] = await tx
       .select({
         staffId: claims.staffId,
+        userId: claims.userId,
+        title: claims.title,
         caseState: claims.caseLifecycleState,
         recoveryState: claims.recoveryLifecycleState,
       })
@@ -79,10 +91,13 @@ export async function createInformationRequest(
       matches(row) ? { success: true, requestId: row.id } : { success: false, error: 'conflict' };
     const [existing] = await tx.select().from(claimInformationRequests).where(correlationScope);
     if (existing) return replay(existing);
-    // The accepted S3 handoff is verification; its established SLA presentation is incomplete.
-    if (claim.caseState !== 'verification' || claim.recoveryState !== 'not_started') {
+    // The SLA posture stays 'incomplete' (database check); only the admitted statuses widen.
+    if (!allowsInformationRequest(claim.caseState, claim.recoveryState)) {
       return { success: false, error: 'invalid_state' };
     }
+    // A request the member cannot be told about is not opened: the owner must be routable here.
+    const member = await lockClaimNotificationRecipient(tx, tenantId, claim.userId);
+    if (!member) return { success: false, error: 'invalid_state' };
     const [created] = await tx
       .insert(claimInformationRequests)
       .values({
@@ -98,7 +113,17 @@ export async function createInformationRequest(
         target: [claimInformationRequests.tenantId, claimInformationRequests.correlationId],
       })
       .returning({ id: claimInformationRequests.id });
-    if (created) return { success: true, requestId: created.id };
+    if (created) {
+      // Same transaction: the member's notice commits with the request or not at all.
+      await enqueueInformationRequestCreatedNotification(tx, {
+        tenantId,
+        claimId: data.claimId,
+        requestId: created.id,
+        claimTitle: claim.title,
+        recipientId: member.id,
+      });
+      return { success: true, requestId: created.id };
+    }
     const [concurrent] = await tx.select().from(claimInformationRequests).where(correlationScope);
     return concurrent ? replay(concurrent) : { success: false, error: 'conflict' };
   });

@@ -31,6 +31,7 @@
     "./claims/response-requests": "./src/claims/response-requests.ts",
     "./claims/service-level-report": "./src/claims/service-level-report.ts",
     "./claims/service-level": "./src/claims/service-level.ts",
+    "./claims/information-request-statuses": "./src/claims/information-request-statuses.ts",
     "./claims/lifecycle-read-sql": "./src/claims/lifecycle-read-sql.ts",
     "./claims/transition-guard": "./src/claims/transition-guard.ts",
     "./claims/draft": "./src/claims/draft.ts",
