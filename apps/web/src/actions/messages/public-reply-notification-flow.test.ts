@@ -109,9 +109,10 @@ for (const mode of ['restricted', 'permissive'] as const) {
       expect(await reply(ids.claim, true)).toMatchObject({ success: true });
       noNotification();
     });
-    it('does not send a staff notification for an agent', async () => {
+    it('refuses an agent reply and sends no staff notification', async () => {
       state.session = session('agent');
-      expect(await reply()).toMatchObject({ success: true });
+      expect(await reply()).toMatchObject({ success: false });
+      expect(state.rows.claimMessages).toHaveLength(0);
       noNotification();
     });
     it('queues a member request and a staff row for an unnumbered claim when the message commits', async () => {
