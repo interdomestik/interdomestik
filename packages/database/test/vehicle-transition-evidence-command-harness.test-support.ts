@@ -42,18 +42,20 @@ export async function openHarness(fixture: CommandCase, as?: TenantAuthority) {
       branchId: null,
       purpose: 'session',
     });
-  const versionOf = async (documentId = fixture.documentId) => {
-    const versions = await command.readAssignedVehicleDocumentVersions({
-      authority,
-      claimId: fixture.claimId,
-      documentIds: [documentId],
-    });
-    return versions[documentId];
-  };
+  const candidates = () =>
+    command.readAssignedVehicleCandidateDocuments({ authority, claimId: fixture.claimId });
+  const versionOf = async (documentId = fixture.documentId) =>
+    (await candidates()).find(candidate => candidate.id === documentId)?.version;
   return {
     authority,
     command,
     versionOf,
+    candidates,
+    // The (name, version) pair of the case document exactly as one read of the staff form gives it.
+    shown: async () => {
+      const found = (await candidates()).find(candidate => candidate.id === fixture.documentId);
+      return found && { name: found.name, version: found.version };
+    },
     // `held` runs after the transition wrote its status and before the transaction commits.
     advance: (held?: (result: unknown) => Promise<void>) =>
       withTenantAuthority(authority, async tx => {

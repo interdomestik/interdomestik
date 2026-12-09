@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
-import { documentInput, insertDocument } from './claim-correspondence.fixture';
+import { documentInput, foreignTenant, insertDocument } from './claim-correspondence.fixture';
 import { scratchServerMissing } from './pg/scratch-database';
 import { credential, runtime, withMigrationOwner } from './runtime-grants-fixture';
 import {
@@ -132,6 +132,30 @@ test('a changed document fact revokes the active vehicle proof for good and audi
           assert.equal((await stateOf(first)).status, 'revoked');
           assert.equal((await stateOf(secondInput.id)).status, 'signed');
         });
+        await t.test(
+          'the definer is not executable by the runtime role and restores a different tenant context',
+          async () => {
+            const [{ execute }] = await login`select has_function_privilege(current_user,
+              'public.vehicle_transition_document_change_fn()', 'EXECUTE') as execute`;
+            assert.equal(execute, false);
+            const document = await newDocument();
+            const id = await witness(login, document.id);
+            const kept = await owner.begin(async tx => {
+              await tx`select set_config('app.current_access_tenant_id', ${foreignTenant}, true)`;
+              await tx`update claim_documents set name = 'Context change' where id = ${document.id}`;
+              const [{ tenant }] =
+                await tx`select current_setting('app.current_access_tenant_id', true) as tenant`;
+              return tenant;
+            });
+            assert.equal(
+              kept,
+              foreignTenant,
+              'the earlier tenant context is restored, not cleared'
+            );
+            assert.equal((await stateOf(id)).status, 'revoked');
+            assert.equal((await revocations(id)).length, 1);
+          }
+        );
         await t.test(
           'a writer without any evidence privilege still persists the invalidation of its change',
           async () => {

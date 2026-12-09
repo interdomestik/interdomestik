@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  readAssignedVehicleDocumentVersions as versionsMock,
+  readAssignedVehicleCandidateDocuments as candidatesMock,
   readAssignedVehicleTransitionEvidence as vehicleEvidenceMock,
 } from './page-vehicle-evidence-mock';
 import { hoisted, renderPage } from './page-test-support';
@@ -11,12 +11,13 @@ vi.mock('./vehicle-transition-evidence', () => ({
     documents,
     evidence,
   }: {
-    documents: unknown;
+    documents: { id: string }[] | null;
     evidence: unknown;
   }) => (
     <div
       data-testid="vehicle-transition-evidence"
       data-read-failed={documents === null || evidence === null}
+      data-documents={documents === null ? '' : documents.map(document => document.id).join(',')}
     />
   ),
 }));
@@ -60,25 +61,34 @@ describe('vehicle evidence page admission', () => {
     expect(screen.queryByText('private server failure')).not.toBeInTheDocument();
   });
 
-  it('reads the shown document versions for the candidate documents only for the assigned staff', async () => {
+  it('builds the panel documents from the one candidate read, never from the picker list', async () => {
     const detail = await hoisted.getStaffClaimDetailMock.getMockImplementation()!();
     hoisted.getStaffClaimDetailMock.mockResolvedValueOnce({
       ...detail,
       claim: { ...detail.claim, ...{ category: 'vehicle' } },
     });
+    hoisted.getRegisterPickerDocumentsMock.mockResolvedValueOnce([{ id: 'picker-1', name: 'Old' }]);
+    candidatesMock.mockResolvedValueOnce([
+      { id: 'candidate-1', name: 'Shown', version: `document-sha256:${'a'.repeat(64)}` },
+    ]);
     await renderPage();
-    expect(versionsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ authority: hoisted.current.authority, claimId: 'claim-1' })
+    expect(candidatesMock).toHaveBeenCalledExactlyOnceWith({
+      authority: hoisted.current.authority,
+      claimId: 'claim-1',
+    });
+    expect(screen.getByTestId('vehicle-transition-evidence')).toHaveAttribute(
+      'data-documents',
+      'candidate-1'
     );
   });
 
-  it('keeps a failed document version read distinct from an empty document list', async () => {
+  it('keeps a failed candidate read distinct from an empty document list', async () => {
     const detail = await hoisted.getStaffClaimDetailMock.getMockImplementation()!();
     hoisted.getStaffClaimDetailMock.mockResolvedValueOnce({
       ...detail,
       claim: { ...detail.claim, ...{ category: 'vehicle' } },
     });
-    versionsMock.mockRejectedValueOnce(new Error('private server failure'));
+    candidatesMock.mockRejectedValueOnce(new Error('private server failure'));
     await renderPage();
     expect(screen.getByTestId('vehicle-transition-evidence')).toHaveAttribute(
       'data-read-failed',

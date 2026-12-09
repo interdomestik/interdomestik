@@ -33,6 +33,7 @@ test(
         'noncanonical_document_refused',
         'unseen_version_refused',
         'padded_category_admits_negotiation',
+        'unicode_padded_category_admits_negotiation',
       ]);
       await t.test(
         'a document changed after review revokes the old pair for good, even when the value is restored',
@@ -58,7 +59,7 @@ test(
             );
           }
           // Change the reviewed version through a privileged writer (the runtime role cannot).
-          await admin`update claim_documents set file_size = file_size + 1 where id = ${cases.changed.documentId}`;
+          await admin`update claim_documents set file_size = file_size + 1, name = 'Renamed after review' where id = ${cases.changed.documentId}`;
           await admin`update claim_documents set file_size = file_size + 1 where id = ${cases.restored.documentId}`;
           for (const fixture of [cases.changed, cases.restored]) {
             const stored = await admin`select evidence_status from claim_transition_evidence
@@ -77,6 +78,13 @@ test(
             'verify'
           );
           assert.equal(verified.evidence.length, 4);
+          // Finding 3: name and version come from one read, so they move together. The form that
+          // showed the old name can only carry the old version, which the command refuses.
+          assert.equal(recorded.shown.changed?.name, 'Fixture evidence');
+          assert.equal(verified.shown.changed?.name, 'Renamed after review');
+          assert.notEqual(verified.shown.changed?.version, recorded.shown.changed?.version);
+          assert.equal(verified.shown.restored?.name, 'Fixture evidence');
+          assert.equal(verified.shown.restored?.version, recorded.shown.restored?.version);
           for (const [name, fixture] of [
             ['changed', cases.changed],
             ['restored', cases.restored],

@@ -28,7 +28,8 @@ test('vehicle runtime guard refuses other kinds, status pairs, actor scope and u
   for (const literal of [
     "NEW.evidence_type = 'vehicle_valuation_delta' AND NEW.evidence_status = 'reviewed'",
     "NEW.evidence_type = 'service_consent' AND NEW.evidence_status = 'signed'",
-    "lower(btrim(c.category, E' \\t\\n\\r\\f\\v')) IN ('vehicle', 'vehicle_damage', 'car_damage')",
+    "U&'\\0009\\000A\\000B\\000C\\000D\\0020\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000\\FEFF'",
+    ") COLLATE pg_catalog.\"C\") IN ('vehicle', 'vehicle_damage', 'car_damage')",
     "actor_role IS DISTINCT FROM 'staff'",
     'NEW.recorded_by_id IS DISTINCT FROM actor',
     'NEW.recorded_by_id IS DISTINCT FROM case_row."staffId"',
@@ -42,8 +43,10 @@ test('vehicle runtime guard refuses other kinds, status pairs, actor scope and u
     "NEW.reference_id := 'document-sha256:' || encode(sha256(convert_to(jsonb_build_array(",
     'NEW.reference_id IS NOT NULL',
     'document_row.file_path, document_row.file_type, document_row.file_size, document_row.name,',
-    "'claim.vehicle_transition_evidence_recorded', 'claim', NEW.claim_id,",
-    "'claim.vehicle_transition_evidence_revoked', 'claim', NEW.claim_id,",
+    "CASE TG_OP WHEN 'INSERT' THEN 'claim.vehicle_transition_evidence_recorded'",
+    "ELSE 'claim.vehicle_transition_evidence_revoked' END,",
+    "IF TG_WHEN = 'AFTER' THEN",
+    'AFTER INSERT OR UPDATE ON public.claim_transition_evidence',
   ])
     assert.ok(sql.includes(literal), literal);
   assert.doesNotMatch(sql, /ADD COLUMN|CREATE TABLE/u);

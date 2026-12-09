@@ -10,7 +10,14 @@ export function rowsFor(select: Mock, ...rows: unknown[][]) {
   for (const result of rows) {
     const lock = vi.fn().mockResolvedValue(result);
     const limit = vi.fn().mockReturnValue(Object.assign(Promise.resolve(result), { for: lock }));
-    const where = vi.fn().mockReturnValue(Object.assign(Promise.resolve(result), { limit }));
+    const ordered = Object.assign(Promise.resolve(result), {
+      limit: vi.fn().mockResolvedValue(result),
+    });
+    const where = vi
+      .fn()
+      .mockReturnValue(
+        Object.assign(Promise.resolve(result), { limit, orderBy: vi.fn().mockReturnValue(ordered) })
+      );
     const innerJoin = vi.fn();
     const leftJoin = vi.fn();
     const from: Record<string, unknown> = { where, innerJoin, leftJoin };

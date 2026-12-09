@@ -20,10 +20,24 @@ DECLARE
   case_row public.claim%ROWTYPE;
   document_row public.claim_documents%ROWTYPE;
 BEGIN
+  -- The audit rows are written after the row change itself, so a skipped or conflicting row
+  -- (ON CONFLICT DO NOTHING, an earlier trigger returning NULL) leaves no audit row.
+  IF TG_WHEN = 'AFTER' THEN
+    INSERT INTO public.audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id, metadata)
+    VALUES (gen_random_uuid()::text, NEW.tenant_id, actor, actor_role,
+      CASE TG_OP WHEN 'INSERT' THEN 'claim.vehicle_transition_evidence_recorded'
+        ELSE 'claim.vehicle_transition_evidence_revoked' END,
+      'claim', NEW.claim_id,
+      CASE TG_OP WHEN 'INSERT' THEN jsonb_build_object('evidenceId', NEW.id, 'kind', NEW.evidence_type)
+        ELSE jsonb_build_object('evidenceId', NEW.id) END);
+    RETURN NULL;
+  END IF;
   SELECT c.* INTO case_row FROM public.claim AS c
     WHERE c.id = NEW.claim_id AND c.tenant_id = NEW.tenant_id
       AND coalesce(c.access_tenant_id, c.tenant_id) = NEW.tenant_id
-      AND lower(btrim(c.category, E' \t\n\r\f\v')) IN ('vehicle', 'vehicle_damage', 'car_damage')
+      AND pg_catalog.lower(pg_catalog.btrim(
+        c.category, U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF'
+      ) COLLATE pg_catalog."C") IN ('vehicle', 'vehicle_damage', 'car_damage')
     FOR NO KEY UPDATE OF c;
   IF NOT FOUND OR actor IS NULL OR actor_role IS NULL
     OR coalesce(NEW.access_tenant_id, NEW.tenant_id) IS DISTINCT FROM NEW.tenant_id
@@ -62,11 +76,6 @@ BEGIN
       document_row.file_path, document_row.file_type, document_row.file_size, document_row.name,
       document_row.category::text, document_row.classification, document_row.uploaded_by,
       document_row.created_at)::text, 'UTF8')), 'hex');
-    -- Evidence mutation and its audit row are inseparable for every runtime caller.
-    INSERT INTO public.audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id, metadata)
-    VALUES (gen_random_uuid()::text, NEW.tenant_id, actor, actor_role,
-      'claim.vehicle_transition_evidence_recorded', 'claim', NEW.claim_id,
-      jsonb_build_object('evidenceId', NEW.id, 'kind', NEW.evidence_type));
   ELSE
     IF OLD.evidence_type NOT IN ('vehicle_valuation_delta', 'service_consent')
       OR OLD.evidence_status = 'revoked'
@@ -78,10 +87,6 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Vehicle transition evidence revocation refused';
     END IF;
     NEW.updated_at := clock_timestamp();
-    INSERT INTO public.audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id, metadata)
-    VALUES (gen_random_uuid()::text, NEW.tenant_id, actor, actor_role,
-      'claim.vehicle_transition_evidence_revoked', 'claim', NEW.claim_id,
-      jsonb_build_object('evidenceId', NEW.id));
   END IF;
   RETURN NEW;
 END;
@@ -91,6 +96,11 @@ REVOKE ALL ON FUNCTION public.vehicle_transition_evidence_runtime_guard_fn() FRO
 --> statement-breakpoint
 CREATE TRIGGER office_vehicle_transition_evidence_runtime_guard
 BEFORE INSERT OR UPDATE ON public.claim_transition_evidence
+FOR EACH ROW WHEN (CURRENT_USER::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$')
+EXECUTE FUNCTION public.vehicle_transition_evidence_runtime_guard_fn();
+--> statement-breakpoint
+CREATE TRIGGER office_vehicle_transition_evidence_runtime_audit
+AFTER INSERT OR UPDATE ON public.claim_transition_evidence
 FOR EACH ROW WHEN (CURRENT_USER::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$')
 EXECUTE FUNCTION public.vehicle_transition_evidence_runtime_guard_fn();
 --> statement-breakpoint
@@ -150,6 +160,8 @@ DECLARE
   definition text;
   guard_hash text;
   document_hash text;
+  document_when text;
+  document_columns text;
   old_grant constant text := 'GRANT SELECT, UPDATE (id) ON public.claim_transition_evidence TO %I';
   new_grant constant text := 'GRANT SELECT, INSERT (id, tenant_id, claim_id, evidence_type, evidence_status, recorded_by_id, source_document_id), UPDATE (id, evidence_status) ON public.claim_transition_evidence TO %I';
   forced_old constant text := $forced_old$    'office_agent_contact_requests',
@@ -177,6 +189,16 @@ DECLARE
       AND t.tgnargs = 0 AND t.tgattr::text = '' AND t.tgconstraint = 0
       AND pg_get_expr(t.tgqual, t.tgrelid) = pg_get_expr(lock_guard.tgqual, lock_guard.tgrelid)
   ) OR NOT EXISTS (
+    -- The audit trigger writes the record and revoke audit rows after the row change.
+    SELECT FROM pg_trigger at JOIN pg_trigger lock_guard ON lock_guard.tgrelid = at.tgrelid
+      AND lock_guard.tgname = 'wp16_claim_transition_evidence_runtime_id_guard'
+    WHERE at.tgrelid = to_regclass('public.claim_transition_evidence')
+      AND at.tgname = 'office_vehicle_transition_evidence_runtime_audit'
+      AND at.tgfoid = to_regprocedure('public.vehicle_transition_evidence_runtime_guard_fn()')
+      AND at.tgenabled = 'O' AND NOT at.tgisinternal AND at.tgtype = 21
+      AND at.tgnargs = 0 AND at.tgattr::text = '' AND at.tgconstraint = 0
+      AND pg_get_expr(at.tgqual, at.tgrelid) = pg_get_expr(lock_guard.tgqual, lock_guard.tgrelid)
+  ) OR NOT EXISTS (
     -- Persistent invalidation must be installed before any runtime role may record a proof.
     SELECT FROM pg_trigger dt JOIN pg_proc dp ON dp.oid = dt.tgfoid
     WHERE dt.tgrelid = to_regclass('public.claim_documents')
@@ -186,6 +208,12 @@ DECLARE
       AND dp.proowner = owner_oid AND dp.prosecdef
       AND dp.proconfig = ARRAY['search_path=pg_catalog, pg_temp']
       AND encode(sha256(convert_to(dp.prosrc, 'UTF8')), 'hex') = '@DOCUMENT_GUARD_SHA256@'
+      AND NOT has_function_privilege(target_role.oid, dp.oid, 'EXECUTE')
+      AND dt.tgnargs = 0 AND dt.tgconstraint = 0
+      AND pg_get_expr(dt.tgqual, dt.tgrelid) = '@DOCUMENT_WHEN@'
+      AND (SELECT string_agg(a.attname::text, ',' ORDER BY a.attnum) FROM pg_attribute a
+        WHERE a.attrelid = dt.tgrelid AND a.attnum = ANY(string_to_array(dt.tgattr::text, ' ')::int2[]))
+        = '@DOCUMENT_COLUMNS@'
   ) THEN
     RAISE EXCEPTION 'Vehicle transition evidence runtime guard rejected';
   END IF;
@@ -223,10 +251,18 @@ BEGIN
     FROM pg_catalog.pg_proc
     WHERE oid = 'public.vehicle_transition_document_change_fn()'::pg_catalog.regprocedure;
   -- The provisioner pins which relations are forced; the evidence relation joins them.
+  SELECT pg_get_expr(t.tgqual, t.tgrelid),
+      (SELECT string_agg(a.attname::text, ',' ORDER BY a.attnum) FROM pg_attribute a
+        WHERE a.attrelid = t.tgrelid AND a.attnum = ANY(string_to_array(t.tgattr::text, ' ')::int2[]))
+    INTO STRICT document_when, document_columns
+    FROM pg_trigger t WHERE t.tgrelid = 'public.claim_documents'::regclass
+      AND t.tgname = 'office_vehicle_transition_document_change';
   definition := replace(replace(definition, old_grant, new_grant), forced_old, forced_new);
   definition := replace(definition, anchor,
-    replace(replace(guard_check, '@VEHICLE_GUARD_SHA256@', guard_hash),
-      '@DOCUMENT_GUARD_SHA256@', document_hash) || anchor);
+    replace(replace(replace(replace(guard_check, '@VEHICLE_GUARD_SHA256@', guard_hash),
+      '@DOCUMENT_GUARD_SHA256@', document_hash),
+      '@DOCUMENT_WHEN@', replace(document_when, '''', '''''')),
+      '@DOCUMENT_COLUMNS@', replace(document_columns, '''', '''''')) || anchor);
   EXECUTE definition;
   SELECT * INTO STRICT after_routine FROM pg_catalog.pg_proc
     WHERE oid = pg_catalog.to_regprocedure('public.interdomestik_apply_runtime_grants(name)');

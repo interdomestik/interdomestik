@@ -84,7 +84,7 @@ export {
   saveNoFeeEvidenceCore as saveStaffNoFeeEvidenceCore,
 } from './staff-claims/save-no-fee-evidence';
 export {
-  readAssignedVehicleDocumentVersions,
+  readAssignedVehicleCandidateDocuments,
   readAssignedVehicleTransitionEvidence,
   writeVehicleTransitionEvidence,
 } from './staff-claims/vehicle-transition-evidence';

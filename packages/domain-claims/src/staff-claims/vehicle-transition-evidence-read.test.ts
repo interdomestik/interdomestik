@@ -2,7 +2,7 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  readAssignedVehicleDocumentVersions,
+  readAssignedVehicleCandidateDocuments,
   readAssignedVehicleTransitionEvidence,
 } from './vehicle-transition-evidence';
 import { rowsFor } from './vehicle-transition-evidence.test-support';
@@ -94,23 +94,20 @@ describe('vehicle transition evidence reads', () => {
     expect(read.joins[0]).toHaveBeenCalledTimes(1);
   });
 
-  it('reads the document versions through the same single-statement case scope', async () => {
+  it('reads the name shown and the version compared in one scoped statement', async () => {
     const [read] = rowsFor(mocks.select, [
-      { id: 'document-1', category: 'vehicle', version },
-      { id: 'document-2', category: 'travel', version },
+      { id: 'document-1', name: 'Valuation.pdf', category: 'vehicle', version },
+      { id: 'document-2', name: 'Trip.pdf', category: 'travel', version },
     ]);
-    expect(
-      await readAssignedVehicleDocumentVersions({
-        authority,
-        claimId: 'claim-1',
-        documentIds: ['document-1', 'document-2'],
-      })
-    ).toEqual({ 'document-1': version });
+    expect(await readAssignedVehicleCandidateDocuments({ authority, claimId: 'claim-1' })).toEqual([
+      { id: 'document-1', name: 'Valuation.pdf', version },
+    ]);
+    // One select produced both the name and the digest: no second read can mix two row versions.
+    expect(mocks.select).toHaveBeenCalledTimes(1);
+    const selected = mocks.select.mock.calls[0][0] as Record<string, unknown>;
+    expect(Object.keys(selected).sort()).toEqual(['category', 'id', 'name', 'version']);
     expect(mocks.scopedClaim).not.toHaveBeenCalled();
     expect(mocks.caseScope).toHaveBeenCalledExactlyOnceWith(actor, 'claim-1');
     expect(read.joins[0]).toHaveBeenCalledTimes(1);
-    expect(
-      await readAssignedVehicleDocumentVersions({ authority, claimId: 'claim-1', documentIds: [] })
-    ).toEqual({});
   });
 });

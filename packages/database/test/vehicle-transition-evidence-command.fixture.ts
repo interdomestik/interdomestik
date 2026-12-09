@@ -25,6 +25,7 @@ export type CommandCases = Record<
   | 'changed'
   | 'restored'
   | 'padded'
+  | 'unicodePadded'
   | 'raceFirst'
   | 'raceSecond',
   CommandCase
@@ -106,6 +107,8 @@ export async function seedVehicleCommandCases(admin: postgres.Sql): Promise<Comm
     restored: await make(),
     // Intake and the evaluator trim and lowercase the category; the SQL writer must agree.
     padded: await make(true, 'Vehicle '),
+    // Intake trims the JavaScript whitespace set: no-break space and vertical tab included.
+    unicodePadded: await make(true, '\u00A0Vehicle\u000B'),
     raceFirst: await make(),
     raceSecond: await make(),
   };
@@ -133,7 +136,12 @@ async function seedScopedCase(admin: postgres.Sql): Promise<CommandCase> {
   return { claimId: claim.id, documentId: document.id };
 }
 
-export type PhaseReceipt = { phase: ChangedPhase; evidence: string[] };
+type Shown = { name: string; version: string } | undefined;
+export type PhaseReceipt = {
+  phase: ChangedPhase;
+  evidence: string[];
+  shown: { changed: Shown; restored: Shown };
+};
 
 export function vehicleChildEnv(runtimeUrl: string, cases: unknown, phase?: ChildPhase) {
   assertDisposableUrl(runtimeUrl);

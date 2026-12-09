@@ -9,7 +9,7 @@ import * as Sentry from '@sentry/nextjs';
 import type { getTranslations } from 'next-intl/server';
 import { StaffClaimDocumentsSection } from './staff-claim-documents-section';
 import {
-  readAssignedVehicleDocumentVersions,
+  readAssignedVehicleCandidateDocuments,
   readAssignedVehicleTransitionEvidence,
 } from './vehicle-evidence-read';
 import { VehicleTransitionEvidence } from './vehicle-transition-evidence';
@@ -72,24 +72,11 @@ export async function prepareStaffClaimRegister({
   const vehicleEvidence = vehicleEvidenceVisible
     ? await readAssignedVehicleTransitionEvidence({ authority, claimId }).catch(() => null)
     : null;
-  // Each candidate document carries the version the staff member is shown; the command refuses the
-  // attestation if the document no longer has it. A document without a version cannot be a witness.
-  const documentVersions =
-    vehicleEvidenceVisible && pickerDocuments
-      ? await readAssignedVehicleDocumentVersions({
-          authority,
-          claimId,
-          documentIds: pickerDocuments.map(document => document.id),
-        }).catch(() => null)
-      : null;
-  const vehicleDocuments =
-    pickerDocuments && documentVersions
-      ? pickerDocuments.map(document => ({
-          id: document.id,
-          name: document.name,
-          version: documentVersions[document.id] ?? null,
-        }))
-      : null;
+  // The candidate documents carry the name shown and the version the command will compare, read in
+  // one scoped statement; the attestation is refused if the document no longer has that version.
+  const vehicleDocuments = vehicleEvidenceVisible
+    ? await readAssignedVehicleCandidateDocuments({ authority, claimId }).catch(() => null)
+    : null;
   function evidenceHref(page: number) {
     const params = new URLSearchParams();
     if (correspondencePage > 1) params.set('correspondencePage', String(correspondencePage));

@@ -242,23 +242,28 @@ export async function readAssignedVehicleTransitionEvidence({
   });
 }
 
-// The version of each candidate document, as the database digests it, for the form that attests it.
-// A document that cannot be a witness (empty, unfinished or noncanonical) has no entry.
-export async function readAssignedVehicleDocumentVersions({
+export type VehicleEvidenceCandidate = { id: string; name: string; version: string };
+
+const candidateDocumentLimit = 200;
+
+// The documents the staff member may attest, each with the name shown and the version the command
+// will compare, read in ONE scoped statement: the name and the digest come from the same row
+// version, so a change between two reads cannot attach a newer digest to an older view. A document
+// that cannot be a witness (empty, unfinished, noncanonical) is absent.
+export async function readAssignedVehicleCandidateDocuments({
   authority,
   claimId,
-  documentIds,
 }: {
   authority: TenantAuthority | null;
   claimId: string;
-  documentIds: readonly string[];
-}): Promise<Readonly<Record<string, string>>> {
+}): Promise<readonly VehicleEvidenceCandidate[]> {
   const actor: VehicleEvidenceActor | null = readVehicleEvidenceAuthority(authority, false);
-  if (!authority || !actor || documentIds.length === 0) return {};
+  if (!authority || !actor) return [];
   return withTenantAuthority(authority, async tx => {
     const rows = await tx
       .select({
         id: claimDocuments.id,
+        name: claimDocuments.name,
         category: claims.category,
         version: sql<string>`${claimDocumentVersionReferenceSql()}`,
       })
@@ -275,7 +280,6 @@ export async function readAssignedVehicleDocumentVersions({
         and(
           eq(claimDocuments.tenantId, actor.tenantId),
           eq(claimDocuments.claimId, claimId),
-          inArray(claimDocuments.id, [...documentIds]),
           gt(claimDocuments.fileSize, 0),
           isNotNull(claimDocuments.createdAt),
           sql`public.claim_document_provenance_ok(${claimDocuments.tenantId}, ${claimDocuments.claimId}, ${claimDocuments.id})`,
@@ -284,11 +288,11 @@ export async function readAssignedVehicleDocumentVersions({
             eq(claimDocuments.accessTenantId, actor.tenantId)
           )
         )
-      );
-    return Object.fromEntries(
-      rows
-        .filter(row => isVehicleTransitionEvidenceCategory(row.category))
-        .map(row => [row.id, row.version])
-    );
+      )
+      .orderBy(sql`${claimDocuments.createdAt} desc nulls last`, claimDocuments.id)
+      .limit(candidateDocumentLimit);
+    return rows
+      .filter(row => isVehicleTransitionEvidenceCategory(row.category))
+      .map(row => ({ id: row.id, name: row.name, version: row.version }));
   });
 }

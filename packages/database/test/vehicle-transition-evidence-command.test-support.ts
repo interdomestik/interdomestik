@@ -71,12 +71,11 @@ async function proveCommands(): Promise<CommandReceipt> {
   const unseen = `document-sha256:${'0'.repeat(64)}`;
   const versionOf = async (fixture: CommandCase) =>
     (
-      await command.readAssignedVehicleDocumentVersions({
+      await command.readAssignedVehicleCandidateDocuments({
         authority,
         claimId: fixture.claimId,
-        documentIds: [fixture.documentId],
       })
-    )[fixture.documentId] ?? unseen;
+    ).find(candidate => candidate.id === fixture.documentId)?.version ?? unseen;
   const record = async (
     fixture: CommandCase,
     kind: 'vehicle_valuation_delta' | 'service_consent'
@@ -243,6 +242,13 @@ async function proveCommands(): Promise<CommandReceipt> {
     lifecycleVersion: 1,
     status: 'negotiation',
   });
+  await pair(cases.unicodePadded);
+  assert.deepEqual(await advance(cases.unicodePadded.claimId), {
+    success: true,
+    fromStatus: 'evaluation',
+    lifecycleVersion: 1,
+    status: 'negotiation',
+  });
   return {
     role: posture.role,
     passed: [
@@ -258,6 +264,7 @@ async function proveCommands(): Promise<CommandReceipt> {
       'noncanonical_document_refused',
       'unseen_version_refused',
       'padded_category_admits_negotiation',
+      'unicode_padded_category_admits_negotiation',
     ],
     evidence: { accepted: [valuation, consent], revoked, auditRevoke, scoped, padded },
   };

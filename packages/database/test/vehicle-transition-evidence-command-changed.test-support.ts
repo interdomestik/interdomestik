@@ -29,7 +29,11 @@ export async function proveChangedDocument(phase: ChangedPhase) {
         [false, false]
       );
     }
-    return { phase, evidence: ids };
+    return {
+      phase,
+      evidence: ids,
+      shown: { changed: await changed.shown(), restored: await restored.shown() },
+    };
   }
   const fresh: string[] = [];
   for (const [name, harness, restoredValue] of [
@@ -70,7 +74,11 @@ export async function proveChangedDocument(phase: ChangedPhase) {
     );
     assert.deepEqual(await harness.advance(), advanced);
   }
-  return { phase, evidence: fresh };
+  return {
+    phase,
+    evidence: fresh,
+    shown: { changed: await changed.shown(), restored: await restored.shown() },
+  };
 }
 
 export async function proveScopeRefusals(
@@ -79,13 +87,12 @@ export async function proveScopeRefusals(
   authorities: Record<'assignee' | 'nonAssignee' | 'foreign', TenantAuthority>
 ) {
   const { claimId, documentId } = fixture;
-  const versions = await command.readAssignedVehicleDocumentVersions({
+  const candidates = await command.readAssignedVehicleCandidateDocuments({
     authority: authorities.assignee,
     claimId,
-    documentIds: [documentId],
   });
   // The other principals present the real, current version: only their scope can refuse them.
-  const documentVersion = versions[documentId];
+  const documentVersion = candidates.find(candidate => candidate.id === documentId)!.version;
   assert.match(documentVersion, /^document-sha256:[0-9a-f]{64}$/u);
   const record = (
     authority: TenantAuthority,
@@ -111,12 +118,8 @@ export async function proveScopeRefusals(
   );
   for (const authority of [authorities.nonAssignee, authorities.foreign]) {
     assert.deepEqual(
-      await command.readAssignedVehicleDocumentVersions({
-        authority,
-        claimId,
-        documentIds: [documentId],
-      }),
-      {},
+      await command.readAssignedVehicleCandidateDocuments({ authority, claimId }),
+      [],
       'the shown version is read only inside the assignee scope'
     );
   }

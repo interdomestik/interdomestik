@@ -73,6 +73,35 @@ test('production runtime vehicle evidence writes carry their own audit row and c
             0
           );
         });
+        await t.test('a skipped insert (ON CONFLICT DO NOTHING) leaves no audit row', async () => {
+          const first = evidenceInput(fixture);
+          const second = evidenceInput(fixture);
+          try {
+            await asActor(login, async tx => {
+              await insertEvidence(tx, first);
+              const skipped = await tx`insert into claim_transition_evidence ${tx(second)}
+                on conflict do nothing returning id`;
+              assert.equal(
+                skipped.length,
+                0,
+                'the active witness already exists: the insert is skipped'
+              );
+            });
+            assert.equal(
+              (await admin`select id from audit_log where metadata ->> 'evidenceId' = ${first.id}`)
+                .length,
+              1
+            );
+            assert.equal(
+              (await admin`select id from audit_log where metadata ->> 'evidenceId' = ${second.id}`)
+                .length,
+              0,
+              'no audit row for an evidence id that was never inserted'
+            );
+          } finally {
+            await admin`delete from claim_transition_evidence where id = ${first.id}`;
+          }
+        });
         await t.test(
           'a mixed-case, padded vehicle category is a vehicle case for the writer, as in intake',
           async () => {
