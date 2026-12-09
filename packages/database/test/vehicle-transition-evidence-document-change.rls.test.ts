@@ -139,17 +139,17 @@ test('a changed document fact revokes the active vehicle proof for good and audi
             await admin.unsafe(`create role ${writer} nologin bypassrls`);
             try {
               await admin.unsafe(`grant usage on schema public to ${writer};
-                grant select, update (name) on public.claim_documents to ${writer}`);
+                grant select on all tables in schema public to ${writer};
+                grant update (name) on public.claim_documents to ${writer};
+                grant execute on all functions in schema public to ${writer}`);
               const document = await newDocument();
               const id = await witness(login, document.id);
               await admin.begin(async tx => {
                 await tx.unsafe(`set local role ${writer}`);
-                await assert.rejects(
-                  tx.savepoint(sp => sp`select id from claim_transition_evidence`),
-                  {
-                    code: '42501',
-                  }
-                );
+                const [privileges] = await tx`select
+                  has_table_privilege(current_user, 'public.claim_transition_evidence', 'UPDATE') as update,
+                  has_table_privilege(current_user, 'public.audit_log', 'INSERT') as audit`;
+                assert.deepEqual({ ...privileges }, { update: false, audit: false });
                 await tx`update claim_documents set name = 'Writer rename' where id = ${document.id}`;
               });
               assert.equal((await stateOf(id)).status, 'revoked');
