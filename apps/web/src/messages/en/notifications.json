@@ -86,6 +86,14 @@
         "title": "Support request updated",
         "content": "An update is available. Message and note content is restricted for branch managers."
       },
+      "officeAgentContactRequested": {
+        "title": "Contact request",
+        "content": "An update is available. Message and note content is restricted for branch managers."
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Contact request update",
+        "content": "An update is available. Message and note content is restricted for branch managers."
+      },
       "unknown": {
         "title": "Notification",
         "content": "An update is available. Message and note content is restricted for branch managers."

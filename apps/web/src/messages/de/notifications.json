@@ -86,6 +86,14 @@
         "title": "Supportanfrage aktualisiert",
         "content": "Eine Aktualisierung ist verfügbar. Nachrichten- und Notizinhalte sind für Filialleiter eingeschränkt."
       },
+      "officeAgentContactRequested": {
+        "title": "Kontaktanfrage",
+        "content": "Eine Aktualisierung ist verfügbar. Nachrichten- und Notizinhalte sind für Filialleiter eingeschränkt."
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Rückmeldung zur Kontaktanfrage",
+        "content": "Eine Aktualisierung ist verfügbar. Nachrichten- und Notizinhalte sind für Filialleiter eingeschränkt."
+      },
       "unknown": {
         "title": "Benachrichtigung",
         "content": "Eine Aktualisierung ist verfügbar. Nachrichten- und Notizinhalte sind für Filialleiter eingeschränkt."
