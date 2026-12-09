@@ -146,6 +146,9 @@
       "documentRequested": {
         "title": "Побарани се документи"
       },
+      "informationRequestAnswered": {
+        "title": "Членот одговори на барањето за информации"
+      },
       "triageComplete": {
         "title": "Тријажата е завршена"
       },

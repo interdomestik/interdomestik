@@ -22,6 +22,12 @@ vi.mock('drizzle-orm', () => ({
   eq: (left: unknown, right: unknown) => ({ left, right }),
 }));
 
+// access.ts reaches evidence-confirmation, whose notice writer loads the full schema; the
+// drizzle-orm stub above cannot build it, and no access path sends a notice.
+vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
+  enqueueInformationRequestAnsweredNotification: vi.fn(),
+}));
+
 import { findOwnedMemberInformationRequest } from './access';
 
 const authority = mintTestTenantAuthority('tenant-1', { userId: 'member-1', role: 'member' });

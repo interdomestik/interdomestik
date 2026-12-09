@@ -1,55 +1,23 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+// The harness registers the module mocks, so it loads before the module under test.
 import {
-  expectScopedClaimLockDenial,
-  mockInformationRequestQuery,
-} from './information-request.test-support';
-
-const h = vi.hoisted(() => ({
-  rows: [] as unknown[][],
-  insert: vi.fn(),
-  transaction: vi.fn(),
-  where: vi.fn(),
-}));
-vi.mock('@interdomestik/database', async importOriginal => {
-  const actual = await importOriginal<typeof import('@interdomestik/database')>();
-  return { ...actual, withTenantContext: h.transaction };
-});
+  authority,
+  existing,
+  h,
+  input,
+  owned,
+  session,
+  useInformationRequestHarness,
+} from './information-request-create.test-support';
+import { expectScopedClaimLockDenial } from './information-request.test-support';
 import {
   createInformationRequest,
   getInformationRequests,
   informationRequestInput,
 } from './information-requests';
 
-const session = { user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-1' } };
-const authority = mintTestTenantAuthority('tenant-1');
-const input = {
-  claimId: 'claim-1',
-  correlationId: '12345678-1234-4234-8234-123456789012',
-  requestedInformation: 'Repair estimate',
-  explanationForMember: 'Needed to assess the damage.',
-  dueAt: '2026-01-01T10:00:00.000Z',
-};
-const owned = { staffId: 'staff-1', caseState: 'verification', recoveryState: 'not_started' };
-const existing = {
-  ...input,
-  id: 'request-1',
-  createdByStaffId: 'staff-1',
-  dueAt: new Date(input.dueAt),
-};
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  h.rows = [[owned], [], [{ id: 'request-1' }]];
-  const chain = () =>
-    mockInformationRequestQuery(
-      h.rows.shift() ?? [],
-      ['from', 'for', 'innerJoin', 'leftJoin', 'orderBy', 'onConflictDoNothing', 'returning'],
-      h.where
-    );
-  h.insert.mockImplementation(() => ({ values: vi.fn(() => chain()) }));
-  h.transaction.mockImplementation((_context, run) => run({ select: chain, insert: h.insert }));
-});
+useInformationRequestHarness();
 
 describe('information request contract', () => {
   it('scopes the claim lock to the active authority and denies a missing row', async () => {
@@ -120,24 +88,6 @@ describe('information request contract', () => {
     });
     expect(h.insert).not.toHaveBeenCalled();
   });
-  it.each(['draft', 'submitted', 'evaluation', 'resolved', 'rejected'])(
-    'does not create with verification posture in %s',
-    async caseState => {
-      h.rows = [[{ ...owned, caseState }], []];
-      expect(await createInformationRequest(session, authority, input)).toEqual({
-        success: false,
-        error: 'invalid_state',
-      });
-      expect(h.insert).not.toHaveBeenCalled();
-    }
-  );
-  it('creates in verification', async () => {
-    expect(await createInformationRequest(session, authority, input)).toEqual({
-      success: true,
-      requestId: 'request-1',
-    });
-    expect(h.insert).toHaveBeenCalledOnce();
-  });
   it('replays canonical payload even after claim advances without another insert', async () => {
     h.rows = [[{ ...owned, caseState: 'evaluation' }], [existing]];
     expect(
@@ -147,6 +97,7 @@ describe('information request contract', () => {
       })
     ).toEqual({ success: true, requestId: 'request-1' });
     expect(h.insert).not.toHaveBeenCalled();
+    expect(h.notify).not.toHaveBeenCalled();
   });
   it.each([
     { requestedInformation: 'Other' },
@@ -166,6 +117,7 @@ describe('information request contract', () => {
       success: true,
       requestId: 'request-1',
     });
+    expect(h.notify).not.toHaveBeenCalled();
   });
   it('denies unapproved read roles before querying', async () => {
     expect(

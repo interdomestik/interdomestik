@@ -11,6 +11,7 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
+import { enqueueInformationRequestAnsweredNotification } from '@interdomestik/domain-communications/notification-deliveries';
 import { isSuperAdmin, isTenantAdmin } from '@interdomestik/shared-auth';
 import { randomUUID } from 'node:crypto';
 import { isMemberUploadRole } from './member-upload-role';
@@ -174,5 +175,20 @@ export async function linkInformationRequestEvidence(
     entityType: 'claim_information_request',
     entityId: informationRequestId,
     metadata: { documentId },
+  });
+  // The claim row is already locked by lockClaimForEvidence; the current assignee gets the notice.
+  // db-access-guard: tenant-scoped -- reason: the read repeats the locked claim's tenant and id.
+  const [claim] = await tx
+    .select({ staffId: claims.staffId, title: claims.title })
+    .from(claims)
+    .where(and(eq(claims.tenantId, tenantId), eq(claims.id, claimId)))
+    .limit(1);
+  await enqueueInformationRequestAnsweredNotification(tx, {
+    tenantId,
+    claimId,
+    requestId: informationRequestId,
+    claimTitle: claim?.title ?? '',
+    documentId,
+    staffId: claim?.staffId ?? null,
   });
 }

@@ -13,6 +13,7 @@ export const STAFF_ONLY_NOTIFICATION_TYPES = [
   'staff_claim_submitted',
   'staff_member_message',
   'claim_assigned',
+  'information_request_answered',
 ] as const;
 
 export type StaffOnlyNotificationType = (typeof STAFF_ONLY_NOTIFICATION_TYPES)[number];

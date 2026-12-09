@@ -42,3 +42,9 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 export { hoisted as uploadAccessMocks };
+
+// access.ts reaches evidence-confirmation, whose notice writer loads the full schema; the
+// drizzle-orm stub above cannot build it, and no access path sends a notice.
+vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
+  enqueueInformationRequestAnsweredNotification: vi.fn(),
+}));

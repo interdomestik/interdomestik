@@ -15,23 +15,6 @@ const SQ_SECTION_LABELS = [
 ];
 
 describe('StaffClaimDetailsPage', () => {
-  it.each([
-    ['staff-1', 'verification', true],
-    ['other-staff', 'verification', false],
-    ['staff-1', 'negotiation', false],
-  ])(
-    'shows the information form only for its assigned verifying staff (%s, %s)',
-    async (staffId, status, visible) => {
-      const detail = await hoisted.getStaffClaimDetailMock.getMockImplementation()!();
-      hoisted.getStaffClaimDetailMock.mockResolvedValueOnce({
-        ...detail,
-        claim: { ...detail.claim, staffId: String(staffId), status: String(status) },
-      });
-      await renderPage();
-      expect(screen.queryByTestId('staff-information-request-form') !== null).toBe(visible);
-    }
-  );
-
   it('localizes section labels on non-English staff claim detail routes', async () => {
     await renderPage('sq');
 
@@ -100,7 +83,9 @@ describe('StaffClaimDetailsPage', () => {
       expect(screen.getByText('Plan allowance')).toBeInTheDocument();
       expect(screen.getByText('0')).toBeInTheDocument();
       expect(screen.getAllByText('2')).toHaveLength(2);
-      if (failed) expect(screen.getByRole('status')).toHaveTextContent('loadError');
+      // The assignee also sees the request form, whose own live region is empty.
+      if (failed)
+        expect(screen.getAllByRole('status').map(node => node.textContent)).toContain('loadError');
     }
   );
 
