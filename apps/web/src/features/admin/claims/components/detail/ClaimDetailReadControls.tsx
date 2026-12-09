@@ -60,6 +60,9 @@ export async function ClaimStaffSearch({ claimId, search, nextCursor }: Readonly
         {search.documentsAfter && (
           <input type="hidden" name="documentsAfter" value={search.documentsAfter} />
         )}
+        {search.correspondencePage && (
+          <input type="hidden" name="correspondencePage" value={search.correspondencePage} />
+        )}
         <label className="grid min-w-0 flex-1 gap-1 text-sm">
           {assignment('search_staff')}
           <Input

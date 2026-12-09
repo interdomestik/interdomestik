@@ -1,0 +1,55 @@
+/* The office case register reuses the staff register; these rules mirror the staff workspace
+   (staff-case-workspace.module.css) so native form controls never widen the admin dossier. */
+.register {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.register :global([data-testid='staff-case-register']) :is(form, fieldset, label) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.register :global([data-testid='staff-case-register']) :is(form, label) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.register
+  :global([data-testid='staff-case-register'])
+  :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.register :global([data-testid='staff-case-register']) button {
+  block-size: auto;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .register :global([data-testid='staff-case-register']) fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The saved case fields are a bare grid whose Tailwind `break-words` outranks the inherited
+   `anywhere`, so one long value sets the track's minimum and widens the page. */
+.register :global([data-testid='staff-case-register']) dl {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.register :global([data-testid='staff-case-register']) dl > * {
+  min-inline-size: 0;
+}
+
+@media (min-width: 640px) {
+  .register :global([data-testid='staff-case-register']) dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

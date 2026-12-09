@@ -164,18 +164,35 @@ function CorrespondenceRow({
   );
 }
 
+export type AdminCorrespondenceQuery = Readonly<{
+  documentsAfter?: string;
+  staffAfter?: string;
+  staffSearch?: string;
+}>;
+
 function RegisterPages({
   claimId,
   page,
   pages,
   evidencePage,
-}: Readonly<{ claimId: string; page: number; pages: number; evidencePage: number }>) {
+  adminQuery,
+}: Readonly<{
+  claimId: string;
+  page: number;
+  pages: number;
+  evidencePage: number;
+  adminQuery?: AdminCorrespondenceQuery;
+}>) {
   const t = useTranslations('staff-correspondence.list');
   const locale = useLocale();
   const href = (target: number) => {
+    const pathname = `/${adminQuery ? 'admin' : 'staff'}/claims/${encodeURIComponent(claimId)}`;
     const query = new URLSearchParams({ correspondencePage: String(target) });
+    for (const [key, value] of Object.entries(adminQuery ?? {})) {
+      if (value) query.set(key, value);
+    }
     if (evidencePage > 1) query.set('evidencePage', String(evidencePage));
-    return `/staff/claims/${encodeURIComponent(claimId)}?${query}`;
+    return `${pathname}?${query}`;
   };
   return (
     <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-3 text-sm">
@@ -209,6 +226,7 @@ export function ClaimCorrespondenceList({
   evidencePage = 1,
   perPage = entries.length,
   total = entries.length,
+  adminQuery,
 }: Readonly<{
   canWrite: boolean;
   claimId: string;
@@ -219,6 +237,7 @@ export function ClaimCorrespondenceList({
   evidencePage?: number;
   perPage?: number;
   total?: number;
+  adminQuery?: AdminCorrespondenceQuery;
 }>) {
   const t = useTranslations('staff-correspondence.list');
   const title = useId();
@@ -258,6 +277,7 @@ export function ClaimCorrespondenceList({
           page={page}
           pages={Math.ceil(total / perPage)}
           evidencePage={evidencePage}
+          adminQuery={adminQuery}
         />
       )}
     </section>
