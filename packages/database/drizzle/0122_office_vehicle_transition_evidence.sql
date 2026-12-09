@@ -210,7 +210,7 @@ DECLARE
       AND encode(sha256(convert_to(dp.prosrc, 'UTF8')), 'hex') = '@DOCUMENT_GUARD_SHA256@'
       AND NOT has_function_privilege(target_role.oid, dp.oid, 'EXECUTE')
       AND dt.tgnargs = 0 AND dt.tgconstraint = 0
-      AND pg_get_expr(dt.tgqual, dt.tgrelid) = '@DOCUMENT_WHEN@'
+      AND substring(pg_get_triggerdef(dt.oid) FROM ' WHEN (.*) EXECUTE FUNCTION ') = '@DOCUMENT_WHEN@'
       AND (SELECT string_agg(a.attname::text, ',' ORDER BY a.attnum) FROM pg_attribute a
         WHERE a.attrelid = dt.tgrelid AND a.attnum = ANY(string_to_array(dt.tgattr::text, ' ')::int2[]))
         = '@DOCUMENT_COLUMNS@'
@@ -251,7 +251,7 @@ BEGIN
     FROM pg_catalog.pg_proc
     WHERE oid = 'public.vehicle_transition_document_change_fn()'::pg_catalog.regprocedure;
   -- The provisioner pins which relations are forced; the evidence relation joins them.
-  SELECT pg_get_expr(t.tgqual, t.tgrelid),
+  SELECT substring(pg_get_triggerdef(t.oid) FROM ' WHEN (.*) EXECUTE FUNCTION '),
       (SELECT string_agg(a.attname::text, ',' ORDER BY a.attnum) FROM pg_attribute a
         WHERE a.attrelid = t.tgrelid AND a.attnum = ANY(string_to_array(t.tgattr::text, ' ')::int2[]))
     INTO STRICT document_when, document_columns
