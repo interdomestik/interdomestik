@@ -218,4 +218,30 @@ describe('case register reads', () => {
     const [, , , names] = await readStaffCaseRegister(null, null, 'c1');
     expect(names).toEqual({ ok: false, code: 'invalid' });
   });
+
+  it('runs citation batches one after another and stops at the first failure', async () => {
+    mocks.fields.mockResolvedValue({ ok: true, fields: {} });
+    mocks.authorities.mockResolvedValue({
+      ok: true,
+      authorities: Array.from({ length: 3_100 }, (_, index) => ({
+        evidenceDocumentId: `a-${index}`,
+      })),
+    });
+    mocks.correspondence.mockResolvedValue({ ok: false, code: 'forbidden' });
+    let running = 0;
+    let overlapped = false;
+    mocks.citationNames.mockImplementation(async () => {
+      running += 1;
+      overlapped ||= running > 1;
+      await new Promise(resolve => setTimeout(resolve, 5));
+      running -= 1;
+      return mocks.citationNames.mock.calls.length === 3
+        ? { ok: false, code: 'invalid' }
+        : { ok: true, documents: [] };
+    });
+    const [, , , names] = await readStaffCaseRegister(null, null, 'c1');
+    expect(overlapped).toBe(false);
+    expect(names).toEqual({ ok: false, code: 'invalid' });
+    expect(mocks.citationNames).toHaveBeenCalledTimes(3);
+  });
 });

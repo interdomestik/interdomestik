@@ -42,17 +42,20 @@ async function resolveCitationNames(
   for (let start = 0; start < documentIds.length; start += REGISTER_CITATION_BATCH_SIZE) {
     batches.push(documentIds.slice(start, start + REGISTER_CITATION_BATCH_SIZE));
   }
-  const results = await Promise.all(
-    batches.map(batch =>
-      settleRead(listRegisterCitationNames(session, authority, { claimId, documentIds: batch }))
-    )
+  const lookup = (batch: string[]) =>
+    settleRead(listRegisterCitationNames(session, authority, { claimId, documentIds: batch }));
+  type Outcome = Awaited<ReturnType<typeof lookup>>;
+  // One batch after another, each its own tenant transaction and claim lock; a failed batch
+  // ends the chain and is the result.
+  return batches.reduce<Promise<Outcome>>(
+    (previous, batch) =>
+      previous.then(async soFar => {
+        if (!soFar.ok) return soFar;
+        const next = await lookup(batch);
+        return next.ok ? { ok: true, documents: [...soFar.documents, ...next.documents] } : next;
+      }),
+    Promise.resolve<Outcome>({ ok: true, documents: [] })
   );
-  const failed = results.find(result => !result.ok);
-  if (failed) return failed;
-  return {
-    ok: true as const,
-    documents: results.flatMap(result => (result.ok ? result.documents : [])),
-  };
 }
 
 export async function readStaffCaseRegister(
