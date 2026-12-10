@@ -67,7 +67,11 @@ describe('T-002b central transition writer paths', () => {
   it('reads transition evidence through the access-tenant RLS visibility predicate', () => {
     const readSource = source('packages/domain-claims/src/claims/transition-evidence-read.ts');
 
-    expect(readSource).toContain('coalesce("access_tenant_id", "tenant_id")');
-    expect(readSource).not.toContain('where "tenant_id" = ${params.tenantId}');
+    expect(readSource).toContain(
+      'coalesce("claim_transition_evidence"."access_tenant_id", "claim_transition_evidence"."tenant_id")'
+    );
+    expect(readSource).not.toContain(
+      'where "claim_transition_evidence"."tenant_id" = ${params.tenantId}'
+    );
   });
 });

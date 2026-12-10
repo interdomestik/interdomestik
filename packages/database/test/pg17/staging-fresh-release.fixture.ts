@@ -23,7 +23,7 @@ export const runtime = 'interdomestik_runtime_rls';
 export const secret = 'synthetic-private-canary-never-returned';
 export const lock = [673167055, -773281837] as const;
 export const expectedFingerprint =
-  'f3d60382168f4df8247ce2e8988dac496f9b0f8277da9ee67a0873542557ce8e';
+  'f6559c4d354fd36fb8ba76740d7d1e99f19592173d2006fc6bfda0b39007fd4a';
 
 export async function withFreshPg17(work: (client: ScratchClient, url: URL) => Promise<void>) {
   const maintenanceUrl = process.env.DATABASE_URL ?? '';

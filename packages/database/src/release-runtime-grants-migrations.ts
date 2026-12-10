@@ -5,6 +5,7 @@ export const runtimeGrantsMigrationTags: readonly string[] = Object.freeze([
   '0116_wp15_runtime_grants',
   '0117_p0001_platform_jwt_exp',
   '0121_office_agent_contact_requests',
+  '0122_office_vehicle_transition_evidence',
 ]);
 
 export const unregisteredRuntimeGrantsBoundary = 'RUNTIME_GRANTS_BOUNDARY_UNREGISTERED';

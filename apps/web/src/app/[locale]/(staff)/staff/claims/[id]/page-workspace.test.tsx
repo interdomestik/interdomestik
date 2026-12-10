@@ -1,3 +1,4 @@
+import './page-vehicle-mocks.setup';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

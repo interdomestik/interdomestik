@@ -173,7 +173,8 @@ export async function proveUpdate(
 ) {
   const name = relation.name;
   const key = rowKey(relation, known.row, selectable);
-  if (granted.length === 1 && granted[0] === 'id') {
+  const lockOnly = granted.length === 1 && granted[0] === 'id';
+  if (lockOnly || (name === 'claim_transition_evidence' && granted.includes('id'))) {
     const baseline = await snapshot(owner, name);
     const where = rowPredicate(name, Object.keys(key));
     const probes = [
@@ -200,7 +201,7 @@ export async function proveUpdate(
         `${name} guarded UPDATE(id) persisted state`
       );
     });
-    return;
+    if (lockOnly) return;
   }
 
   const updates = await withFixtureOwner(owner, known.scope, known.actor, tx =>

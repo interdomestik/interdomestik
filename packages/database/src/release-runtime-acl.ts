@@ -1,8 +1,9 @@
 import { sponsorRuntimeRole, type ReleaseSql } from './release-sponsor-checkpoint';
 
-const lockGuardRoutines = [
+const guardRoutines = [
   'public.sponsor_reject_update_fn()',
   'public.exchange_rate_reject_mutation_fn()',
+  'public.vehicle_transition_evidence_runtime_guard_fn()',
 ];
 
 const routines = [
@@ -20,7 +21,7 @@ const routines = [
   'public.claim_inbound_decision_visible(text, text, text, text, text, text, varchar, varchar)',
   'public.claim_inbound_decision_deadline(timestamptz)',
   'public.interdomestik_apply_runtime_grants(name)',
-  ...lockGuardRoutines,
+  ...guardRoutines,
   // The seven ownership transfers in 0114, in migration order.
   'public.claim_inbound_lock_staff_branch(text, text)',
   'public.claim_inbound_document_home_guard_fn()',
@@ -94,7 +95,7 @@ export async function inspectReleaseRuntimeAcl(sql: ReleaseSql, role = sponsorRu
   `;
   const executions = await sql<RoutineAcl[]>`
     select names.signature as routine, pg_get_userbyid(p.proowner) as owner, p.prosecdef,
-      case when names.signature = any(${lockGuardRoutines}::text[])
+      case when names.signature = any(${guardRoutines}::text[])
         then encode(sha256(convert_to(pg_get_functiondef(p.oid), 'UTF8')), 'hex')
       end as "definitionSha256",
       coalesce((select jsonb_agg(jsonb_build_object(

@@ -852,6 +852,16 @@
     "evidence": "packages/domain-claims/src/claims/fulfil-information-request.ts:38",
     "proof": "9457cdebc581"
   },
+  "actions/staff-claims/transition-evidence.ts#invalidateVehicleTransitionEvidence": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/transition-evidence.ts:37",
+    "proof": "cd1591a00256"
+  },
+  "actions/staff-claims/transition-evidence.ts#recordVehicleTransitionEvidence": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/transition-evidence.ts:29",
+    "proof": "da16f105a1a6"
+  },
   "actions/subscription.core.ts#cancelSubscription": {
     "disposition": "checked",
     "via": "actions/subscription/context.core.ts#getActionContext"

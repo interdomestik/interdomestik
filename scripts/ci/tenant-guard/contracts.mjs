@@ -2,6 +2,7 @@
 // A module, not JSON, so the protected required workflow loads it through its closed .mjs closure.
 import { RATE_CHECK_SCOPE_CONTRACT } from './rate-book-admissions.mjs';
 import { RATE_VERIFICATION_RELEASE_CONTRACT } from './rate-verification-release-admissions.mjs';
+import { VEHICLE_EVIDENCE_CONTRACTS } from './vehicle-evidence-admissions.mjs';
 
 const deepFreeze = value => {
   if (value && typeof value === 'object') {
@@ -237,9 +238,7 @@ const REVIEWED = [
   {
     file: 'packages/domain-claims/src/claims/transition-evidence-read.ts',
     unit: 'lockTransitionEvidence',
-    kinds: {
-      execute: 1,
-    },
+    kinds: { execute: 1 },
     sha256: 'dace638fe8f8288182d76db2e77e42e7591a0cc496c2f38b3066a91310a05907',
     reason:
       "Parameterized FOR UPDATE read of a claim's non-revoked transition evidence scoped by access/home tenant and claim inside the transition tenant transaction.",
@@ -288,6 +287,7 @@ function successorOf(file, unit, sha256, note) {
 
 export const CONTRACTS = deepFreeze([
   ...REVIEWED,
+  ...VEHICLE_EVIDENCE_CONTRACTS,
   RATE_VERIFICATION_RELEASE_CONTRACT,
   successorOf(
     'apps/web/src/lib/auth/different-email-recovery-store.ts',

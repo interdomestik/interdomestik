@@ -66,6 +66,10 @@ export function normalizedClaimCategory(claimCategory: string | null | undefined
   return claimCategory?.trim().toLowerCase() ?? '';
 }
 
+export function isVehicleTransitionEvidenceCategory(category: string | null | undefined): boolean {
+  return VEHICLE_DAMAGE_CATEGORIES.has(normalizedClaimCategory(category));
+}
+
 function needsMedicalProof(params: EvidenceReadParams): boolean {
   return (
     MEDICAL_PROOF_TARGET_STATUSES.has(params.toStatus) &&
@@ -75,8 +79,7 @@ function needsMedicalProof(params: EvidenceReadParams): boolean {
 
 function needsVehicleDamageProof(params: EvidenceReadParams): boolean {
   return (
-    params.toStatus === 'negotiation' &&
-    VEHICLE_DAMAGE_CATEGORIES.has(normalizedClaimCategory(params.claimCategory))
+    params.toStatus === 'negotiation' && isVehicleTransitionEvidenceCategory(params.claimCategory)
   );
 }
 

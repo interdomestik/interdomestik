@@ -10,8 +10,10 @@ import {
   compareCodeUnits,
   lockGuardRoutines,
   runtimeGrantRelations,
+  runtimeGrantRelationsAt0116,
   runtimeGrantRoutines,
   sensitiveRuntimeRelations,
+  vehicleGuardRoutines,
 } from './runtime-grants.manifest';
 
 const folder = new URL('../drizzle/', import.meta.url);
@@ -60,7 +62,7 @@ test('the integrated SQL and inventory describe the same complete runtime grants
   );
   assert.deepEqual(
     granted,
-    new Map([...runtimeGrantRelations].filter(([, grants]) => Object.keys(grants).length > 0))
+    new Map([...runtimeGrantRelationsAt0116].filter(([, grants]) => Object.keys(grants).length > 0))
   );
   const created = new Set(
     journal.entries.slice(0, 116).flatMap(entry => createdRelations(migration(entry.tag)))
@@ -140,6 +142,7 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
       ...runtimeGrantRoutines,
       ...protectedRoutines,
       ...lockGuardRoutines,
+      ...vehicleGuardRoutines,
       'public.interdomestik_apply_runtime_grants(name)',
     ].sort(compareCodeUnits)
   );

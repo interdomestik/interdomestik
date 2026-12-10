@@ -22,6 +22,7 @@ import type {
 
 export type StaffClaimDetail = {
   claim: {
+    category?: string | null;
     id: string;
     claimNumber: string | null;
     status: string | null;
@@ -189,6 +190,7 @@ export async function getStaffClaimDetail(params: {
     });
     return {
       claim: {
+        category: row.claimCategory,
         id: row.claimId,
         claimNumber: row.claimNumber,
         status,

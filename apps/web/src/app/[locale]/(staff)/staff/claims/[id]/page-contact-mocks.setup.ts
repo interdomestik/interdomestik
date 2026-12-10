@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import './page-vehicle-mocks.setup';
 
 vi.mock('@/components/crm/office-member-history', () => ({
   OfficeMemberHistory: ({ member }: { member: { id: string } }) =>

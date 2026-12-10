@@ -99,7 +99,7 @@ const retained = new Set([
   'user_locale_preferences',
 ]);
 
-type MigrationOrder = 'present' | 'late' | 'late-unprovisioned' | 'legacy';
+type MigrationOrder = 'present' | 'late' | 'late-unprovisioned' | 'legacy' | 'populated';
 
 type MigrationOwnerWork<T> = (
   sql: postgres.Sql,
@@ -117,9 +117,10 @@ async function proveMigrationOwner<T>(
     runtimePassword: string;
     order: MigrationOrder;
     work: MigrationOwnerWork<T>;
+    populate?: (admin: postgres.Sql) => Promise<void>;
   }
 ): Promise<T> {
-  const { admin, url, role, runtimePassword, order, work } = context;
+  const { admin, url, role, runtimePassword, order, work, populate } = context;
   assert.deepEqual(
     [
       ...(await sql`select current_user as owner, rolsuper, rolcreaterole
@@ -153,6 +154,13 @@ async function proveMigrationOwner<T>(
     assert.equal(before.length, 37);
     if (order === 'present') assert.deepEqual(privileges(after), privileges(before));
   } else {
+    if (order === 'populated') {
+      // N-1 -> N: the journal stops before the vehicle writer, `populate` fills the database
+      // with rows that earlier code could write, and the rest of the journal is then applied.
+      await migrateJournalThrough(sql, folder, '0121_office_agent_contact_requests');
+      assert.ok(populate, 'the populated order needs its rows');
+      await populate(admin);
+    }
     await migrateJournal(sql, folder);
     await makeRuntime();
     if (order === 'late-unprovisioned') {
@@ -170,7 +178,11 @@ async function proveMigrationOwner<T>(
   return work(sql, admin, url, runtimePassword);
 }
 
-export async function withMigrationOwner<T>(order: MigrationOrder, work: MigrationOwnerWork<T>) {
+export async function withMigrationOwner<T>(
+  order: MigrationOrder,
+  work: MigrationOwnerWork<T>,
+  populate?: (admin: postgres.Sql) => Promise<void>
+) {
   return withDisposableClient(
     process.env.DATABASE_URL!,
     { applicationName: 'runtime_grants_maintenance' },
@@ -201,7 +213,16 @@ export async function withMigrationOwner<T>(order: MigrationOrder, work: Migrati
               withDisposableClient(
                 credential(url, role, ownerPassword),
                 { applicationName: 'runtime_grants_owner' },
-                sql => proveMigrationOwner(sql, { admin, url, role, runtimePassword, order, work })
+                sql =>
+                  proveMigrationOwner(sql, {
+                    admin,
+                    url,
+                    role,
+                    runtimePassword,
+                    order,
+                    work,
+                    populate,
+                  })
               ),
             { owner: role }
           );

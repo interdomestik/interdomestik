@@ -489,6 +489,26 @@
         "verify": "Verify Info",
         "reject": "Reject Claim",
         "notice": "Changing status updates the user's timeline immediately."
+      },
+      "vehicleEvidence": {
+        "title": "Vehicle negotiation evidence",
+        "vehicle_valuation_delta": "Reviewed valuation",
+        "service_consent": "Signed service consent",
+        "recorded": "Evidence recorded",
+        "stale": "The document changed after review. Invalidate this evidence and review the current document again.",
+        "source_document": "Source document",
+        "choose_document": "Choose a finalized document",
+        "no_documents": "Upload a finalized case document before recording this evidence.",
+        "valuation_attestation": "I reviewed the valuation and the valuation difference recorded in this document.",
+        "consent_attestation": "I checked that this document contains the member’s signed paper service consent.",
+        "record": "Record evidence",
+        "saving": "Recording…",
+        "invalidate": "Invalidate evidence",
+        "saved": "Evidence saved.",
+        "invalidated": "Evidence invalidated.",
+        "failed": "The evidence could not be saved. Refresh the case and try again.",
+        "read_failed": "The evidence could not be loaded. Refresh the case before continuing.",
+        "requirements": "Negotiation requires a reviewed comparison and signed consent."
       }
     }
   }
