@@ -53,8 +53,7 @@ describe('memberNoteActorOf', () => {
 });
 
 describe('memberNoteScope', () => {
-  it('keeps the base allow-list: agent assigned, staff and admin tenant-wide', () => {
-    expect(memberNoteScope('agent')).toBe('assigned');
+  it('admits only staff and admin tenant-wide', () => {
     expect(memberNoteScope('staff')).toBe('tenant');
     expect(memberNoteScope('admin')).toBe('tenant');
   });

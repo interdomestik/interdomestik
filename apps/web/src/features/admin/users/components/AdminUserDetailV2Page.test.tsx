@@ -4,6 +4,10 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ load: vi.fn(), card: vi.fn() }));
+vi.mock('@/components/crm/office-member-history', () => ({
+  OfficeMemberHistory: ({ member }: { member: { id: string } }) =>
+    `office-member-history:${member.id}`,
+}));
 vi.mock('@/app/[locale]/admin/users/[id]/_core', () => ({ getAdminUserProfileCore: h.load }));
 vi.mock('next-intl/server', () => ({
   getTranslations: vi.fn(async () => (key: string) => key),
@@ -59,13 +63,13 @@ const sponsor = {
   coverageEnd: new Date('2028-01-01'),
   lifecycle: { status: 'active', cancelAtPeriodEnd: false, gracePeriodEndsAt: null },
 };
-const loadPage = () =>
+const loadPage = (actorRole = 'tenant_admin') =>
   AdminUserDetailV2Page({
     id: 'member-1',
     locale: 'en',
     searchParams: {},
     authority: mintTestTenantAuthority('tenant-1'),
-    actorRole: 'tenant_admin',
+    actorRole,
     actorBranchId: null,
     tenantClassificationOptions: [],
   });
@@ -141,6 +145,24 @@ describe('admin membership projection', () => {
       );
     }
   );
+
+  it.each([
+    ['admin', 'member', true],
+    ['admin', 'staff', false],
+    ['tenant_admin', 'member', false],
+    ['branch_manager', 'member', false],
+    ['super_admin', 'member', false],
+  ] as const)('renders history for viewer %s and target %s: %s', async (role, target, visible) => {
+    h.load.mockResolvedValue({
+      kind: 'ok',
+      member: { id: 'member-1', role: target },
+      membership: { source: 'none' },
+      counts: {},
+      recentClaims: [],
+    });
+    render(await loadPage(role));
+    expect(Boolean(screen.queryByText('office-member-history:member-1'))).toBe(visible);
+  });
 
   it('preserves the not-found outcome before rendering any membership', async () => {
     h.load.mockResolvedValue({ kind: 'not_found' });

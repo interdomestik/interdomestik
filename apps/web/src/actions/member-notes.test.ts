@@ -1,6 +1,6 @@
 import { MANAGER_NO_BRANCH, authorizedSession } from '@/test/safe-action-harness';
 import { MissingTenantError } from '@interdomestik/shared-auth/errors';
-import { AGENT } from './member-notes.test-support';
+import { STAFF } from './member-notes.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -87,7 +87,7 @@ const refusals = () =>
   mocks.write.mock.calls.map(([event]) => event).filter(event => event.action === 'action.refused');
 const noteEvents = () => mocks.audit.mock.calls.map(([event]) => event);
 
-function expectOneRefusal(c: Case, code: string, actorId = AGENT.id) {
+function expectOneRefusal(c: Case, code: string, actorId = STAFF.id) {
   expect(refusals()).toEqual([
     expect.objectContaining({
       entityId: c.name,
@@ -99,13 +99,13 @@ function expectOneRefusal(c: Case, code: string, actorId = AGENT.id) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.authorize.mockResolvedValue(authorizedSession(AGENT));
+  mocks.authorize.mockResolvedValue(authorizedSession(STAFF));
   mocks.write.mockResolvedValue({ ok: true });
 });
 
 describe.each(CASES)('$name', c => {
   it('passes the session, its authority and the parsed input to the domain command', async () => {
-    const context = authorizedSession(AGENT);
+    const context = authorizedSession(STAFF);
     mocks.authorize.mockResolvedValue(context);
     c.command.mockResolvedValue({ ok: false, code: 'FORBIDDEN' });
 
@@ -156,10 +156,10 @@ describe.each(CASES)('$name', c => {
     expect(noteEvents()).toEqual([]);
   });
 
-  it.each(['member', 'user', 'branch_manager', 'tenant_admin', 'super_admin', 'promoter'])(
+  it.each(['agent', 'member', 'user', 'branch_manager', 'tenant_admin', 'super_admin', 'promoter'])(
     'refuses the %s role before the command and records it',
     async role => {
-      const actor = { ...AGENT, id: `${role}-1`, role, branchId: 'branch-1' };
+      const actor = { ...STAFF, id: `${role}-1`, role, branchId: 'branch-1' };
       mocks.authorize.mockResolvedValue(authorizedSession(actor));
       expect(await c.action(c.input)).toMatchObject({ success: false, code: 'FORBIDDEN' });
       expect(c.command).not.toHaveBeenCalled();

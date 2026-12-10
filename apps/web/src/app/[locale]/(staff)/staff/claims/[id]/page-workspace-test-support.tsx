@@ -92,6 +92,11 @@ const hoisted = vi.hoisted(() => ({
 // Server translation seam: `getTranslations` has no request scope under vitest, so this reads the
 // real shipped catalogs for the locale the route set, including claim status copy.
 
+vi.mock('@/components/crm/office-member-history', () => ({
+  OfficeMemberHistory: ({ member }: { member: { id: string } }) =>
+    `office-member-history:${member.id}`,
+}));
+
 vi.mock('@/features/claims/communication/claim-message-summary', () => ({
   ClaimMessageSummary: () => <section data-testid="claim-message-summary" />,
 }));

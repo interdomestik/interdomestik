@@ -10,6 +10,19 @@ beforeEach(() => {
 });
 
 describe('MemberNotesCard answers across members and refreshes', () => {
+  it('renders supplied notes and an empty list without a browser read on mount', () => {
+    const { rerender } = render(
+      <MemberNotesCard memberId="m1" memberName="Member One" initialNotes={[note('n1', 'm1')]} />
+    );
+    expect(screen.getByTestId('note-n1')).toBeTruthy();
+    expect(actions.getMemberNotes).not.toHaveBeenCalled();
+
+    rerender(<MemberNotesCard memberId="m2" memberName="Member Two" initialNotes={[]} />);
+    expect(screen.getByText('noNotes')).toBeTruthy();
+    expect(screen.queryByTestId('note-n1')).toBeNull();
+    expect(actions.getMemberNotes).not.toHaveBeenCalled();
+  });
+
   it('is one instance per member: the card is keyed by the member id', () => {
     // The key is the guarantee: jsdom's act() cannot open the commit-to-effect window.
     const element = MemberNotesCard({ memberId: 'm1', memberName: 'Member One' });

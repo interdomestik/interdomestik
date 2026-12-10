@@ -27,6 +27,7 @@ export const NOTE_GRANTS = [
   ['select, update', 'user'],
   ['select, update', 'agent_clients'],
   ['select, insert, update, delete', 'member_notes'],
+  ['select, insert', 'member_activities'],
 ] as const;
 
 export type NoteSeed = ReturnType<typeof noteSeedIds>;

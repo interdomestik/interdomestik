@@ -107,6 +107,14 @@ test.describe('Agent portal claim absence', () => {
         ]) {
           await gotoApp(agentPage, path, info, { marker: 'agent-member-detail-ready' });
           await expectNoFixtureClaimData(agentPage, claimIds, path);
+          const html = await agentPage.content();
+          for (const note of [
+            'S8 staff authored public note',
+            'S8 pinned internal old note',
+            'S8 recent public note',
+          ]) {
+            expect(html, path).not.toContain(note);
+          }
         }
         await gotoApp(agentPage, routes.agentMembers(info), info, {
           marker: 'agent-members-ready',

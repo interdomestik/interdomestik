@@ -879,7 +879,6 @@
         "A11Y|apps/web/src/components/admin/users-filters.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/agent/agent-claims-filters.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/agent/agent-users-filters.tsx|jsx-a11y/no-autofocus|Input",
-        "A11Y|apps/web/src/components/agent/member-note-dialog.tsx|screen-contract/labelled-control|Textarea",
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|jsx-a11y/no-autofocus|Input",
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/member/referral-card.tsx|screen-contract/labelled-control|Input",

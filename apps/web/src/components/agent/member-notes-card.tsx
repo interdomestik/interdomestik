@@ -21,6 +21,7 @@ import { MemberNoteItem } from './member-note-item';
 interface MemberNotesCardProps {
   memberId: string;
   memberName: string;
+  initialNotes?: readonly MemberNote[];
 }
 
 /**
@@ -31,10 +32,15 @@ export function MemberNotesCard(props: Readonly<MemberNotesCardProps>) {
   return <MemberNotesCardForMember key={props.memberId} {...props} />;
 }
 
-function MemberNotesCardForMember({ memberId, memberName }: Readonly<MemberNotesCardProps>) {
+function MemberNotesCardForMember({
+  memberId,
+  memberName,
+  initialNotes,
+}: Readonly<MemberNotesCardProps>) {
   const t = useTranslations('agent.notes');
-  const [notes, setNotes] = useState<MemberNote[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const needsInitialRead = initialNotes === undefined;
+  const [notes, setNotes] = useState<readonly MemberNote[]>(() => initialNotes ?? []);
+  const [isLoading, setIsLoading] = useState(needsInitialRead);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<MemberNote | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -74,11 +80,12 @@ function MemberNotesCardForMember({ memberId, memberName }: Readonly<MemberNotes
 
   useEffect(() => {
     mounted.current = true;
-    void fetchNotes();
+    // An initial read from the browser can revalidate the surrounding case route.
+    if (needsInitialRead) void fetchNotes();
     return () => {
       mounted.current = false;
     };
-  }, [fetchNotes]);
+  }, [fetchNotes, needsInitialRead]);
 
   // A refused change may mean access ended: show the toast, then re-read the list, which clears
   // the rows and closes the editor if the member is no longer reachable.
@@ -169,11 +176,15 @@ function MemberNotesCardForMember({ memberId, memberName }: Readonly<MemberNotes
   return (
     <>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle className="text-lg font-semibold">{t('title')}</CardTitle>
-          <Button size="sm" onClick={() => handleOpenDialog()}>
-            <Plus className="mr-1 h-4 w-4" />
-            {t('addNote')}
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 px-3 pb-3 sm:px-6">
+          <CardTitle className="min-w-0 break-words text-lg font-semibold">{t('title')}</CardTitle>
+          <Button
+            size="sm"
+            className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start"
+            onClick={() => handleOpenDialog()}
+          >
+            <Plus className="mr-1 h-4 w-4 shrink-0" />
+            <span className="min-w-0 break-words">{t('addNote')}</span>
           </Button>
         </CardHeader>
         <CardContent>

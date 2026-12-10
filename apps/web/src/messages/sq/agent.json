@@ -69,6 +69,7 @@
       "noteType": "Lloji i Shënimit",
       "noteContent": "Përmbajtja",
       "noteContentPlaceholder": "Shkruani shënimin tuaj këtu...",
+      "officeHint": "Shënoni vetëm hollësi për marrëdhënien me anëtarin. Faktet e çështjes i përkasin regjistrit të çështjes. Mos shkruani të dhëna mjekësore këtu.",
       "cancel": "Anulo",
       "create": "Krijo",
       "update": "Përditëso",
@@ -309,6 +310,7 @@
       "anonymous_agent": "Agjenti"
     },
     "activity_dialog": {
+      "officeHint": "Anëtari dhe agjenti i caktuar mund ta shohin këtë aktivitet. Për hollësi private përdorni shënimet e anëtarit.",
       "trigger": "Regjistro aktivitet",
       "title": "Regjistro aktivitet",
       "description": "Regjistro një thirrje, takim ose shënim për këtë {entityType}.",

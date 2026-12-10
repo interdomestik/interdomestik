@@ -1,4 +1,3 @@
-import { MemberNotesCard } from '@/components/agent/member-notes-card';
 import { ActivityFeed } from '@/components/crm/activity-feed';
 import { LogActivityDialog } from '@/components/crm/log-activity-dialog';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
@@ -89,9 +88,6 @@ export async function AgentClientDetailV2Page({
           </CardContent>
         </Card>
       </div>
-
-      {/* Member Notes Section */}
-      <MemberNotesCard memberId={member.id} memberName={member.name || t('labels.unknown')} />
     </section>
   );
 }

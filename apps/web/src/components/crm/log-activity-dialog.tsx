@@ -45,10 +45,15 @@ const formSchema = z.object({
 
 interface LogActivityDialogProps {
   entityId: string;
+  office?: boolean;
   entityType?: 'member' | 'lead';
 }
 
-export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivityDialogProps) {
+export function LogActivityDialog({
+  entityId,
+  entityType = 'member',
+  office = false,
+}: Readonly<LogActivityDialogProps>) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const t = useTranslations('agent.activity_dialog');
@@ -91,16 +96,23 @@ export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivi
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
-          <Plus className="mr-2 h-4 w-4" />
-          {t('trigger')}
+        <Button
+          size="sm"
+          className={
+            office ? 'h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start' : undefined
+          }
+        >
+          <Plus className="mr-2 h-4 w-4 shrink-0" />
+          <span className="min-w-0 break-words">{t('trigger')}</span>
         </Button>
       </DialogTrigger>
       <DialogContent closeLabel={t('close')}>
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>
-            {t('description', { entityType: t(`entity_type.${entityType}`) })}
+            {office
+              ? t('officeHint')
+              : t('description', { entityType: t(`entity_type.${entityType}`) })}
           </DialogDescription>
         </DialogHeader>
 
@@ -123,7 +135,7 @@ export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivi
                         <SelectItem value="call">{t('types.call')}</SelectItem>
                         <SelectItem value="email">{t('types.email')}</SelectItem>
                         <SelectItem value="meeting">{t('types.meeting')}</SelectItem>
-                        <SelectItem value="note">{t('types.note')}</SelectItem>
+                        {office ? null : <SelectItem value="note">{t('types.note')}</SelectItem>}
                         <SelectItem value="other">{t('types.other')}</SelectItem>
                       </SelectContent>
                     </Select>

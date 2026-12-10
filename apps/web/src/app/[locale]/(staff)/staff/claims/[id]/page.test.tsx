@@ -17,6 +17,7 @@ const SQ_SECTION_LABELS = [
 describe('StaffClaimDetailsPage', () => {
   it('localizes section labels on non-English staff claim detail routes', async () => {
     await renderPage('sq');
+    expect(screen.getByText('office-member-history:member-1')).toBeInTheDocument();
 
     const header = within(screen.getByTestId('staff-claim-workspace-header'));
     const context = within(screen.getByTestId('staff-claim-context'));
@@ -226,6 +227,7 @@ describe('StaffClaimDetailsPage', () => {
     await renderPage('en');
 
     expect(screen.queryByTestId('staff-claim-documents')).not.toBeInTheDocument();
+    expect(screen.queryByText('office-member-history:member-1')).not.toBeInTheDocument();
     expect(hoisted.getAssignedStaffClaimDocumentsMock.mock.calls).toHaveLength(callsBefore);
   });
 
