@@ -23,7 +23,7 @@ export const VEHICLE_EVIDENCE_CONTRACTS = [
     file: 'packages/domain-claims/src/staff-claims/vehicle-transition-evidence.ts',
     unit: 'recordEvidence',
     kinds: { execute: 1 },
-    sha256: 'd09cbb6febf9143a6d6be19c2ed224a6af34d3bccdc1f3971a4dc0e34e0255bc',
+    sha256: 'f6c4e17b07f240158037341b352223e396aa054bc1d5fa5895fb9bd09f0c60b0',
     reason:
       'Parameterized single-row INSERT naming only the granted runtime columns; the database guard fixes witness, document and reviewed-version digest inside the claim-locked tenant transaction.',
   },
