@@ -45,6 +45,23 @@ export function VehicleTransitionEvidence({
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'invalidated' | 'failed' | null>(null);
+  // What staff selected, and the (document, digest) that was on screen when they ticked the box.
+  const [selected, setSelected] = useState<Partial<Record<VehicleEvidenceKind, string>>>({});
+  const [ticked, setTicked] = useState<
+    Partial<Record<VehicleEvidenceKind, { documentId: string; version: string }>>
+  >({});
+
+  function versionOf(documentId: string | undefined) {
+    return documents?.find(document => document.id === documentId)?.version ?? null;
+  }
+  // The attestation holds only while the selected document and its digest are the ones ticked.
+  function attestation(kind: VehicleEvidenceKind) {
+    const claim = ticked[kind];
+    const documentId = selected[kind];
+    return claim && documentId === claim.documentId && versionOf(documentId) === claim.version
+      ? claim
+      : null;
+  }
 
   async function save(input: VehicleEvidenceInput) {
     if (pending.current) return;
@@ -70,19 +87,19 @@ export function VehicleTransitionEvidence({
 
   function record(event: FormEvent<HTMLFormElement>, kind: VehicleEvidenceKind) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const documentId = data.get('documentId');
-    const documentVersion = documents?.find(document => document.id === documentId)?.version;
-    if (
-      typeof documentId !== 'string' ||
-      !documentId ||
-      !documentVersion ||
-      data.get('attestation') !== 'on'
-    ) {
+    const bound = attestation(kind);
+    if (!bound) {
       setFeedback('failed');
       return;
     }
-    void save({ action: 'record', claimId, kind, documentId, documentVersion, attested: true });
+    void save({
+      action: 'record',
+      claimId,
+      kind,
+      documentId: bound.documentId,
+      documentVersion: bound.version,
+      attested: true,
+    });
   }
 
   const kinds = ['vehicle_valuation_delta', 'service_consent'] as const;
@@ -140,7 +157,10 @@ export function VehicleTransitionEvidence({
                       name="documentId"
                       required
                       disabled={busy}
-                      defaultValue=""
+                      value={selected[kind] ?? ''}
+                      onChange={event =>
+                        setSelected(previous => ({ ...previous, [kind]: event.target.value }))
+                      }
                       className="w-full min-w-0 rounded-md border bg-background p-2 text-sm"
                     >
                       <option value="" disabled>
@@ -160,6 +180,18 @@ export function VehicleTransitionEvidence({
                       type="checkbox"
                       required
                       disabled={busy}
+                      checked={attestation(kind) !== null}
+                      onChange={event => {
+                        const documentId = selected[kind];
+                        const version = versionOf(documentId);
+                        setTicked(previous => ({
+                          ...previous,
+                          [kind]:
+                            event.target.checked && documentId && version
+                              ? { documentId, version }
+                              : undefined,
+                        }));
+                      }}
                       className="mt-1"
                     />
                     <Label htmlFor={attestationId} className="text-sm leading-relaxed">

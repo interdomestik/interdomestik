@@ -162,6 +162,96 @@ describe('vehicle transition evidence form', () => {
     ).not.toHaveLength(0);
   });
 
+  describe('the attestation is bound to the document and digest ticked', () => {
+    const newer = `document-sha256:${'b'.repeat(64)}`;
+    const second = {
+      id: 'document-2',
+      name: 'Other scan.pdf',
+      version: `document-sha256:${'c'.repeat(64)}`,
+    };
+    function view(props: Partial<Parameters<typeof VehicleTransitionEvidence>[0]>) {
+      return (
+        <NextIntlClientProvider locale="en" messages={en}>
+          <VehicleTransitionEvidence
+            claimId="claim-1"
+            documents={documents}
+            evidence={[]}
+            {...props}
+          />
+        </NextIntlClientProvider>
+      );
+    }
+    const valuation = () => screen.getByRole('form', { name: 'Reviewed valuation' });
+
+    it('resets the box when a refresh brings a newer digest of the selected document', async () => {
+      h.save.mockResolvedValue({ success: true, data: { evidenceId: 'proof-1' } });
+      const { rerender } = render(view({}));
+      fireEvent.change(within(valuation()).getByRole('combobox'), {
+        target: { value: 'document-1' },
+      });
+      fireEvent.click(within(valuation()).getByRole('checkbox'));
+      expect(within(valuation()).getByRole('checkbox')).toBeChecked();
+      // Another save refreshes the page: the same document now carries a newer digest.
+      rerender(view({ documents: [{ ...documents[0], version: newer }] }));
+      expect(within(valuation()).getByRole('checkbox')).not.toBeChecked();
+      fireEvent.submit(valuation());
+      expect(h.save).not.toHaveBeenCalled();
+      fireEvent.click(within(valuation()).getByRole('checkbox'));
+      fireEvent.submit(valuation());
+      await waitFor(() =>
+        expect(h.save).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            documentId: 'document-1',
+            documentVersion: newer,
+            attested: true,
+          })
+        )
+      );
+    });
+
+    it('resets the box when the selected document changes and sends the ticked pair', async () => {
+      h.save.mockResolvedValue({ success: true, data: { evidenceId: 'proof-1' } });
+      render(view({ documents: [...documents, second] }));
+      const select = within(valuation()).getByRole('combobox');
+      fireEvent.change(select, { target: { value: 'document-1' } });
+      fireEvent.click(within(valuation()).getByRole('checkbox'));
+      fireEvent.change(select, { target: { value: 'document-2' } });
+      expect(within(valuation()).getByRole('checkbox')).not.toBeChecked();
+      fireEvent.submit(valuation());
+      expect(h.save).not.toHaveBeenCalled();
+      fireEvent.click(within(valuation()).getByRole('checkbox'));
+      fireEvent.submit(valuation());
+      await waitFor(() =>
+        expect(h.save).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ documentId: 'document-2', documentVersion: second.version })
+        )
+      );
+    });
+
+    it('keeps the box unchecked for the other kind after one kind was saved and refreshed', () => {
+      const { rerender } = render(view({}));
+      const consent = () => screen.getByRole('form', { name: 'Signed service consent' });
+      fireEvent.change(within(consent()).getByRole('combobox'), {
+        target: { value: 'document-1' },
+      });
+      fireEvent.click(within(consent()).getByRole('checkbox'));
+      rerender(
+        view({
+          documents: [{ ...documents[0], version: newer }],
+          evidence: [
+            {
+              id: 'proof-1',
+              kind: 'vehicle_valuation_delta',
+              documentId: 'document-1',
+              stale: false,
+            },
+          ],
+        })
+      );
+      expect(within(consent()).getByRole('checkbox')).not.toBeChecked();
+    });
+  });
+
   it('stops duplicate submits and renders a generic failure without server details', async () => {
     let reject!: (reason: Error) => void;
     h.save.mockImplementationOnce(

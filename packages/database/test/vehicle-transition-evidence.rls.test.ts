@@ -15,6 +15,23 @@ import {
   seedVehicleEvidence,
 } from './vehicle-transition-evidence.fixture';
 
+// The reviewed WHEN predicate, kept intact so a column-only drift is exercised on its own.
+const covered = [
+  'id',
+  'tenant_id',
+  'claim_id',
+  'bucket',
+  'file_path',
+  'file_type',
+  'file_size',
+  'name',
+  'category',
+  'classification',
+  'uploaded_by',
+  'created_at',
+];
+const coveredChange = `row(${covered.map(column => `old.${column}`).join(', ')}) is distinct from row(${covered.map(column => `new.${column}`).join(', ')})`;
+
 test('production runtime vehicle evidence grants and tenant/actor refusals', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
@@ -39,7 +56,7 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
       ],
       [
         'narrowed document change trigger columns',
-        'drop trigger office_vehicle_transition_document_change on public.claim_documents; create trigger office_vehicle_transition_document_change after update of file_size on public.claim_documents for each row execute function public.vehicle_transition_document_change_fn()',
+        `drop trigger office_vehicle_transition_document_change on public.claim_documents; create trigger office_vehicle_transition_document_change after update of file_size on public.claim_documents for each row when (${coveredChange}) execute function public.vehicle_transition_document_change_fn()`,
       ],
       [
         'widened document change trigger predicate',
