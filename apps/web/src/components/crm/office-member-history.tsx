@@ -18,7 +18,7 @@ export async function OfficeMemberHistory({
     <>
       <MemberNotesCard memberId={member.id} memberName={member.fullName} />
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <CardTitle>{t('section_title')}</CardTitle>
           <LogActivityDialog key={member.id} entityId={member.id} office />
         </CardHeader>

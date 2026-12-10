@@ -96,9 +96,14 @@ export function LogActivityDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
-          <Plus className="mr-2 h-4 w-4" />
-          {t('trigger')}
+        <Button
+          size="sm"
+          className={
+            office ? 'h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start' : undefined
+          }
+        >
+          <Plus className="mr-2 h-4 w-4 shrink-0" />
+          <span className="min-w-0 break-words">{t('trigger')}</span>
         </Button>
       </DialogTrigger>
       <DialogContent closeLabel={t('close')}>
