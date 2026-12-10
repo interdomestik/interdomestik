@@ -53,7 +53,7 @@ export function LogActivityDialog({
   entityId,
   entityType = 'member',
   office = false,
-}: LogActivityDialogProps) {
+}: Readonly<LogActivityDialogProps>) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const t = useTranslations('agent.activity_dialog');
