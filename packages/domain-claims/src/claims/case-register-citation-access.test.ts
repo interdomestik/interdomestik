@@ -1,6 +1,6 @@
 import { admitted, authority, branchId, caller, claimId, db } from './case-register.test-support';
 import { describe, expect, it } from 'vitest';
-import { listRegisterCitationNames } from './correspondence-read';
+import { listRegisterCitationNames, REGISTER_CITATION_BATCH_SIZE } from './correspondence-read';
 
 const input = { claimId, documentIds: ['cited-document'] };
 
@@ -39,5 +39,22 @@ describe('case register citation admission', () => {
     });
     expect(db.transaction).toHaveBeenCalledTimes(1);
     expect(db.statements.map(({ kind }) => kind)).toEqual(['select', 'select']);
+  });
+
+  it('keeps the batch bound: one more id than a batch is invalid and opens no transaction', async () => {
+    const ids = (count: number) => Array.from({ length: count }, (_, index) => `doc-${index}`);
+    expect(
+      await listRegisterCitationNames(caller(), authority, {
+        claimId,
+        documentIds: ids(REGISTER_CITATION_BATCH_SIZE + 1),
+      })
+    ).toEqual({ ok: false, code: 'invalid' });
+    expect(db.transaction).not.toHaveBeenCalled();
+    db.results = [admitted, []];
+    const result = await listRegisterCitationNames(caller(), authority, {
+      claimId,
+      documentIds: ids(REGISTER_CITATION_BATCH_SIZE),
+    });
+    expect(result.ok).toBe(true);
   });
 });
