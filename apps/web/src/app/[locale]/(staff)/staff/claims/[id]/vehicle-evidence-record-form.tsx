@@ -2,7 +2,7 @@
 
 import { Button, Label } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from './vehicle-transition-evidence.module.css';
 
 export type VehicleEvidenceCandidate = { id: string; name: string; version: string };
@@ -25,6 +25,8 @@ function Attestation({
   onTick: (pair: { documentId: string; version: string } | null) => void;
 }>) {
   const [checked, setChecked] = useState(false);
+  // The tick the form holds dies with the child that owns it.
+  useEffect(() => () => onTick(null), [onTick]);
   return (
     <div className={styles.attestation}>
       <input
@@ -69,6 +71,9 @@ export function VehicleEvidenceRecordForm({
   const tick = useRef<{ documentId: string; version: string } | null>(null);
   // A selection that is no longer an eligible candidate shows, and counts, as the placeholder.
   const chosen = candidates.find(candidate => candidate.id === selection);
+  const setTick = useCallback((pair: { documentId: string; version: string } | null) => {
+    tick.current = pair;
+  }, []);
   const selectId = `${idPrefix}-${kind}-document`;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -116,9 +121,7 @@ export function VehicleEvidenceRecordForm({
         )}
         busy={busy}
         pair={{ documentId: chosen?.id ?? '', version: chosen?.version ?? '' }}
-        onTick={pair => {
-          tick.current = pair;
-        }}
+        onTick={setTick}
       />
       <Button type="submit" disabled={busy}>
         {t(busy ? 'saving' : 'record')}
