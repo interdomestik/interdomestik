@@ -268,7 +268,6 @@ export default async function StaffClaimDetailsPage({
               }}
             />
           ) : null}
-
           {isStaff ? <OfficeMemberHistory member={detail.member} /> : null}
           {register}
         </div>
