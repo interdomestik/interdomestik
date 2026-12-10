@@ -15,12 +15,13 @@ import {
   notifications,
   notificationDeliveries,
 } from '@interdomestik/database';
+import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
 import { describe, expect, it, vi } from 'vitest';
 import { updateStatus } from './ops-actions';
 
 describe('the staff and admin status entry points', () => {
   it.each(['staff', 'admin', 'tenant_admin', 'super_admin'])(
-    'commits the same history, event, one audit row, delivery and response answer for %s',
+    'commits the same status, history, events, audit, inbox, delivery and response answer for %s',
     async role => {
       const authority = signIn(role);
       const tx = configureTransaction();
@@ -34,6 +35,16 @@ describe('the staff and admin status entry points', () => {
       expect(result).toEqual({ success: true });
       expect(mocks.transaction.mock.calls[0][0]).toBe(authority);
       expect(tx.firstLock.mock.calls[0]).toEqual([claims, 'no key update']);
+      expect(tx.writes.filter(effect => effect.table === claims)).toEqual([
+        {
+          table: claims,
+          row: expect.objectContaining({
+            ...claimLifecycleFieldsForStatus('verification'),
+            lifecycleVersion: expect.any(Object),
+            updatedAt: expect.any(Date),
+          }),
+        },
+      ]);
       const rows = (table: unknown) =>
         tx.inserts.filter(effect => effect.table === table).map(effect => effect.row);
       expect(rows(claimStageHistory)).toEqual([
@@ -51,6 +62,10 @@ describe('the staff and admin status entry points', () => {
       expect(rows(auditLog)).toEqual([
         expect.objectContaining({
           action: 'claim.status_changed',
+          actorId: 'actor',
+          actorRole: role,
+          entityType: 'claim',
+          entityId: claimId,
           metadata: expect.objectContaining({
             previousStatus: 'submitted',
             newStatus: 'verification',
@@ -76,11 +91,17 @@ describe('the staff and admin status entry points', () => {
       expect(deliveries).toEqual([
         expect.objectContaining({
           channel: 'email',
+          claimId,
+          kind: 'claim_status_changed',
+          facts: { fromStatus: 'submitted', toStatus: 'verification' },
           recipientUserId: 'owner',
           idempotencyKey: 'claim-status:claim-1:5:email',
         }),
         expect.objectContaining({
           channel: 'push',
+          claimId,
+          kind: 'claim_status_changed',
+          facts: { fromStatus: 'submitted', toStatus: 'verification' },
           recipientUserId: 'owner',
           idempotencyKey: 'claim-status:claim-1:5:push:push-1',
         }),

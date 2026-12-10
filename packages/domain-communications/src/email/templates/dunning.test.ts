@@ -52,6 +52,50 @@ describe('dunning template variants', () => {
     }
   });
 
+  it.each([
+    {
+      locale: 'sq',
+      intro: 'Përshëndetje Ana, pagesa juaj për IDA është ende në pritje.',
+      plan: 'Plani',
+      end: 'Afati shtesë i pagesës përfundon',
+      days: 'Ditë të mbetura',
+      cta: 'Përditësoni mënyrën e pagesës',
+      footer: 'Ky rikujtim ka të bëjë me pagesën e abonimit tuaj.',
+    },
+    {
+      locale: 'mk',
+      intro: 'Здраво Ana, вашето плаќање за IDA сè уште е на чекање.',
+      plan: 'План',
+      end: 'Дополнителниот рок за плаќање завршува',
+      days: 'Преостанати денови',
+      cta: 'Ажурирајте го начинот на плаќање',
+      footer: 'Овој потсетник се однесува на плаќањето на вашата претплата.',
+    },
+  ])(
+    'renders every payment-only field in $locale',
+    ({ locale, intro, plan, end, days, cta, footer }) => {
+      const input = { ...params, memberName: 'Ana', planName: 'IDA', accessContinues: true };
+      const fields = [
+        intro,
+        `${plan}: IDA`,
+        `${end}: ${params.gracePeriodEndDate}`,
+        `${days}: ${params.daysRemaining}`,
+        cta,
+        footer,
+      ];
+      for (const render of renderers) {
+        const mail = render({ ...input, locale });
+        const english = render({ ...input, locale: 'en' });
+        expect(mail.subject).not.toBe(english.subject);
+        for (const content of [mail.text, mail.html]) {
+          expect(content).not.toContain(english.subject);
+          expect(content).not.toMatch(/\bundefined\b|\bnull\b/);
+          for (const field of fields) expect(content).toContain(field);
+        }
+      }
+    }
+  );
+
   it('uses the existing English default for an unsupported locale', () => {
     expect(renderPaymentFailedEmail({ ...params, accessContinues: true, locale: 'xx' })).toEqual(
       renderPaymentFailedEmail({ ...params, accessContinues: true, locale: 'en' })

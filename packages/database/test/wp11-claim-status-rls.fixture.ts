@@ -183,6 +183,44 @@ function createStatusFixture({ adminDb, dbRls, fixture }: Session) {
 
 export type StatusFixture = ReturnType<typeof createStatusFixture>;
 
+export async function assertVerificationEffects(
+  { adminDb, ownerId }: StatusFixture,
+  claimId: string,
+  actorId: string
+) {
+  const [[claim], history, events, audits, inbox, delivery] = await Promise.all([
+    adminDb.select().from(claims).where(eq(claims.id, claimId)),
+    adminDb.select().from(claimStageHistory).where(eq(claimStageHistory.claimId, claimId)),
+    adminDb.select().from(domainEvents).where(eq(domainEvents.entityId, claimId)),
+    adminDb.select().from(auditLog).where(eq(auditLog.entityId, claimId)),
+    adminDb
+      .select({ userId: notifications.userId, type: notifications.type })
+      .from(notifications)
+      .where(eq(notifications.actionUrl, `/member/claims/${claimId}`)),
+    adminDb
+      .select()
+      .from(notificationDeliveries)
+      .where(eq(notificationDeliveries.claimId, claimId)),
+  ]);
+  assert.equal(claim.lifecycleVersion, 1);
+  assert.equal(claim.caseLifecycleState, 'verification');
+  assert.equal(history.length, 1);
+  assert.equal(history[0].toStatus, 'verification');
+  assert.equal(history[0].fromStatus, 'submitted');
+  assert.equal(history[0].changedById, actorId);
+  assert.equal(events.filter(event => event.eventName === 'claim.status_changed').length, 1);
+  const statusAudits = audits.filter(audit => audit.action === 'claim.status_changed');
+  assert.equal(statusAudits.length, 1);
+  assert.equal(statusAudits[0].actorId, actorId);
+  assert.deepEqual(inbox, [{ userId: ownerId, type: 'claim_status_changed' }]);
+  assert.equal(delivery.length, 1);
+  assert.equal(delivery[0].recipientUserId, ownerId);
+  assert.equal(delivery[0].kind, 'claim_status_changed');
+  assert.equal(delivery[0].channel, 'email');
+  assert.equal(delivery[0].state, 'queued');
+  assert.deepEqual(delivery[0].facts, { fromStatus: 'submitted', toStatus: 'verification' });
+}
+
 const noop = () => {};
 
 export function gate() {
