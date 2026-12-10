@@ -21,6 +21,7 @@ import { MemberNoteItem } from './member-note-item';
 interface MemberNotesCardProps {
   memberId: string;
   memberName: string;
+  initialNotes?: readonly MemberNote[];
 }
 
 /**
@@ -31,10 +32,15 @@ export function MemberNotesCard(props: Readonly<MemberNotesCardProps>) {
   return <MemberNotesCardForMember key={props.memberId} {...props} />;
 }
 
-function MemberNotesCardForMember({ memberId, memberName }: Readonly<MemberNotesCardProps>) {
+function MemberNotesCardForMember({
+  memberId,
+  memberName,
+  initialNotes,
+}: Readonly<MemberNotesCardProps>) {
   const t = useTranslations('agent.notes');
-  const [notes, setNotes] = useState<MemberNote[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const needsInitialRead = initialNotes === undefined;
+  const [notes, setNotes] = useState<readonly MemberNote[]>(() => initialNotes ?? []);
+  const [isLoading, setIsLoading] = useState(needsInitialRead);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<MemberNote | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -74,11 +80,12 @@ function MemberNotesCardForMember({ memberId, memberName }: Readonly<MemberNotes
 
   useEffect(() => {
     mounted.current = true;
-    void fetchNotes();
+    // An initial read from the browser can revalidate the surrounding case route.
+    if (needsInitialRead) void fetchNotes();
     return () => {
       mounted.current = false;
     };
-  }, [fetchNotes]);
+  }, [fetchNotes, needsInitialRead]);
 
   // A refused change may mean access ended: show the toast, then re-read the list, which clears
   // the rows and closes the editor if the member is no longer reachable.
