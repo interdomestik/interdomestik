@@ -1,5 +1,5 @@
 import { authorizedSession } from '@/test/safe-action-harness';
-import { ADMIN, AGENT, NOTE, STAFF } from './member-notes.test-support';
+import { ADMIN, NOTE, STAFF } from './member-notes.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The domain commands are replaced by name; the schemas stay real, so the wrapper parses input.
@@ -38,11 +38,11 @@ const noteEvents = () => mocks.audit.mock.calls.map(([event]) => event);
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.authorize.mockResolvedValue(authorizedSession(AGENT));
+  mocks.authorize.mockResolvedValue(authorizedSession(STAFF));
   mocks.write.mockResolvedValue({ ok: true });
 });
 
-describe('the declared basis admits agent, staff and admin to every action', () => {
+describe('the declared basis admits staff and admin to every action', () => {
   const calls = [
     ['list', () => getMemberNotes({ memberId: 'member-1' }), domain.listMemberNotes, [NOTE]],
     [
@@ -66,7 +66,7 @@ describe('the declared basis admits agent, staff and admin to every action', () 
     ],
   ] as const;
 
-  it.each([AGENT, STAFF, ADMIN])('$role reaches each domain command and succeeds', async who => {
+  it.each([STAFF, ADMIN])('$role reaches each domain command and succeeds', async who => {
     mocks.authorize.mockResolvedValue(authorizedSession(who));
     for (const [name, call, command, data] of calls) {
       command.mockResolvedValue({
@@ -107,8 +107,8 @@ describe('results and audit events', () => {
         action: 'member_note.created',
         entityType: 'member_note',
         entityId: 'note-1',
-        actorId: AGENT.id,
-        actorRole: 'agent',
+        actorId: STAFF.id,
+        actorRole: 'staff',
         authority: expect.anything(),
         metadata: audit,
       }),

@@ -29,7 +29,7 @@ type LockedNote = { id: string; memberId: string; authorId: string; isPinned: bo
 
 /**
  * The note row, locked FOR UPDATE, when the actor may act on its member; otherwise null. The lock
- * order is member, assignment, note: the same as a member deletion, which cascades from the user
+ * order is member, then note. This is the same as a member deletion, which cascades from the user
  * row into the notes. A note that is unknown, foreign, on an inaccessible or non-member target, or
  * gone or moved before the lock, is one answer: null (NOT_FOUND to the caller).
  */
@@ -89,7 +89,7 @@ export async function updateMemberNote(
     type: input.type,
     content,
     isPinned: input.isPinned,
-    isInternal: input.isInternal,
+    isInternal: input.isInternal === true ? true : undefined,
     followUpDate: input.followUpDate,
   };
   const updatedFields = Object.entries(values)

@@ -2,7 +2,7 @@ import { and, desc, eq, memberNotes } from '@interdomestik/database';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { nanoid } from 'nanoid';
 
-import { canActOnMemberNotes, memberNoteScope } from './access';
+import { canActOnMemberNotes } from './access';
 import {
   admit,
   fail,
@@ -35,7 +35,7 @@ export async function listMemberNotes(
     if (!(await canActOnMemberNotes(tx, actor, input.memberId))) {
       // Tenant-wide readers keep the base answer for a missing target: an empty list, so a
       // foreign, unknown or non-member id looks like a member with no notes.
-      return memberNoteScope(actor.role) === 'tenant' ? ok([], null) : fail('FORBIDDEN');
+      return ok([], null);
     }
     const rows = await selectNotesWithAuthor(tx)
       .where(
@@ -67,7 +67,7 @@ export async function createMemberNote(
       type: input.type ?? 'general',
       content,
       isPinned: input.isPinned ?? false,
-      isInternal: input.isInternal ?? true,
+      isInternal: true,
       followUpDate: input.followUpDate ?? null,
       createdAt: new Date(),
       updatedAt: null,

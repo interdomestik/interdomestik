@@ -527,27 +527,27 @@
   "actions/member-notes.ts#createMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "33d5ea1c1f32"
+    "proof": "947d3d59785c"
   },
   "actions/member-notes.ts#deleteMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "273fec9e3bc4"
+    "proof": "b714f0f5fc04"
   },
   "actions/member-notes.ts#getMemberNotes": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "8492eea1207a"
+    "proof": "840830b39036"
   },
   "actions/member-notes.ts#toggleNotePin": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "264b7389dec9"
+    "proof": "bc6e6fa7523a"
   },
   "actions/member-notes.ts#updateMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "d78cf9d651d5"
+    "proof": "4f465fc684bb"
   },
   "actions/member-referrals.core.ts#getMemberReferralCardData": {
     "disposition": "checked",

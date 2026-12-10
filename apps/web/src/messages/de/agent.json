@@ -69,6 +69,7 @@
       "noteType": "Notiztyp",
       "noteContent": "Inhalt",
       "noteContentPlaceholder": "Geben Sie hier Ihre Notiz ein...",
+      "officeHint": "Erfassen Sie hier nur Angaben zum Kontakt mit dem Mitglied. Fallbezogene Fakten gehören ins Fallregister. Tragen Sie hier keine medizinischen Angaben ein.",
       "cancel": "Abbrechen",
       "create": "Anlegen",
       "update": "Aktualisieren",
@@ -309,6 +310,7 @@
       "anonymous_agent": "Agent"
     },
     "activity_dialog": {
+      "officeHint": "Das Mitglied und der zugewiesene Vermittler können diese Aktivität sehen. Nutzen Sie für vertrauliche Angaben die Mitgliedsnotizen.",
       "trigger": "Aktivität erfassen",
       "title": "Aktivität erfassen",
       "description": "Erfassen Sie einen Anruf, einen Termin oder eine Notiz für dieses {entityType}.",

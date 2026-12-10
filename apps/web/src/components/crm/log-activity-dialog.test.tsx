@@ -21,8 +21,8 @@ vi.mock('sonner', () => ({
 
 import { LogActivityDialog } from './log-activity-dialog';
 
-async function submitActivity(): Promise<void> {
-  render(<LogActivityDialog entityId="member-1" />);
+async function submitActivity(office = false): Promise<void> {
+  render(<LogActivityDialog entityId="member-1" office={office} />);
   fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));
   fireEvent.change(await screen.findByPlaceholderText('t:fields.subject.placeholder'), {
     target: { value: 'Follow-up call' },
@@ -50,10 +50,43 @@ describe('LogActivityDialog', () => {
     );
   });
 
+  it('labels office activity visibility and submits through the existing member action', async () => {
+    hoisted.logActivity.mockResolvedValue({ success: false });
+    await submitActivity(true);
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('t:officeHint');
+    await waitFor(() =>
+      expect(hoisted.logActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ memberId: 'member-1', type: 'call' })
+      )
+    );
+  });
+
+  it('offers communication types and omits private notes in the office form', async () => {
+    render(<LogActivityDialog entityId="member-1" office />);
+    fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    try {
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+      expect(await screen.findByRole('option', { name: 't:types.call' })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: 't:types.note' })).not.toBeInTheDocument();
+    } finally {
+      if (original) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
+    }
+  });
+
   it('names the corner close button with the localized label', async () => {
     render(<LogActivityDialog entityId="member-1" />);
     fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));
     expect(await screen.findByRole('button', { name: 't:close' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('t:description');
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 

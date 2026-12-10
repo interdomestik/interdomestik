@@ -23,9 +23,8 @@ import { ROLES } from '@interdomestik/shared-auth';
 
 export type { MemberNote, NoteType } from '@interdomestik/domain-activities/member-notes';
 
-// Who may act on which member's notes is decided in the domain command (R-16): agents on an
-// actively assigned member only; staff and admin tenant-wide. The basis here is the outer gate.
-const NOTE_ROLES = [ROLES.agent, ROLES.staff, ROLES.admin];
+// The domain command keeps the member and author checks. This is the office-only outer gate.
+const NOTE_ROLES = [ROLES.staff, ROLES.admin];
 
 function failureOf(failure: MemberNoteFailure, notAuthorMessage?: string): ActionFailure {
   switch (failure.code) {

@@ -1,3 +1,4 @@
+import type { MemberNote } from '@/actions/member-notes';
 import { vi } from 'vitest';
 
 // Shared doubles for the member-notes card tests. Each test file imports this module before
@@ -85,7 +86,11 @@ export const noteDialogMock = {
     ) : null,
 };
 
-export const note = (id: string, memberId: string, extra: Record<string, unknown> = {}) => ({
+export const note = (
+  id: string,
+  memberId: string,
+  extra: Partial<MemberNote> = {}
+): MemberNote => ({
   id,
   memberId,
   authorId: 'agent-a',

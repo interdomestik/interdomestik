@@ -20,43 +20,42 @@ vi.mock('@interdomestik/database/tenant-authority-context', async () => {
 beforeEach(seed);
 
 describe('updateMemberNote', () => {
-  it('updates its own note on an assigned member, locking member, assignment, then note', async () => {
+  it('updates a note by its staff author, locking the member then the note', async () => {
     const result = await updateMemberNote({
-      ...A(),
-      input: { id: 'n1', content: 'Updated <b>x</b>' },
+      ...S(),
+      input: { id: 'n2', content: 'Updated <b>x</b>', isInternal: false },
     });
     expect(result).toMatchObject({
       ok: true,
-      data: { id: 'n1', content: 'Updated x', authorName: 'Name agent_a' },
+      data: { id: 'n2', content: 'Updated x', authorName: 'Name staff_s', isInternal: true },
       audit: { memberId: 'm1', updatedFields: ['content'] },
     });
     expect(store.statements.map(({ tx, table, kind, lock }) => [tx, table, kind, lock])).toEqual([
       [1, 'memberNotes', 'select', null],
       [1, 'user', 'select', 'share'],
-      [1, 'agentClients', 'select', 'share'],
       [1, 'memberNotes', 'select', 'update'],
       [1, 'memberNotes', 'update', null],
       [1, 'memberNotes', 'select', null],
     ]);
   });
 
-  it.each(['n8', 'n9', 'n3', 'n6', 'n7', 'nt', 'nm', 'nobody'])(
-    'answers the agent NOT_FOUND on note %s and changes nothing',
+  it.each(['n1', 'n2', 'n8', 'n9', 'n3', 'n6', 'n7', 'nt', 'nm', 'nobody'])(
+    'denies the agent before lookup on note %s and changes nothing',
     async id => {
       const before = notesSnapshot();
       expect(await updateMemberNote({ ...A(), input: { id, content: 'x' } })).toEqual({
         ok: false,
-        code: 'NOT_FOUND',
+        code: 'FORBIDDEN',
       });
       expect(notesSnapshot()).toEqual(before);
     }
   );
 
-  it("refuses a colleague's note on its own member as NOT_AUTHOR", async () => {
+  it('denies agent access and keeps the staff author rule', async () => {
     const before = notesSnapshot();
     expect(await updateMemberNote({ ...A(), input: { id: 'n2', content: 'x' } })).toEqual({
       ok: false,
-      code: 'NOT_AUTHOR',
+      code: 'FORBIDDEN',
     });
     expect(await updateMemberNote({ ...S(), input: { id: 'n1', content: 'x' } })).toEqual({
       ok: false,
@@ -86,7 +85,7 @@ describe('updateMemberNote', () => {
   );
 
   it('refuses content that is empty once sanitized and keeps the previous content', async () => {
-    expect(await updateMemberNote({ ...A(), input: { id: 'n1', content: '<p></p>' } })).toEqual({
+    expect(await updateMemberNote({ ...D(), input: { id: 'n1', content: '<p></p>' } })).toEqual({
       ok: false,
       code: 'EMPTY_CONTENT',
     });
@@ -95,24 +94,24 @@ describe('updateMemberNote', () => {
 });
 
 describe('deleteMemberNote', () => {
-  it('deletes its own note on an assigned member', async () => {
-    expect(await deleteMemberNote({ ...A(), input: { noteId: 'n1' } })).toEqual({
+  it('lets the staff author delete their own note', async () => {
+    expect(await deleteMemberNote({ ...S(), input: { noteId: 'n2' } })).toEqual({
       ok: true,
       data: undefined,
       audit: { memberId: 'm1' },
     });
-    expect(store.rows.memberNotes.some(row => row.id === 'n1')).toBe(false);
+    expect(store.rows.memberNotes.some(row => row.id === 'n2')).toBe(false);
   });
 
-  it('refuses its own notes once the assignment ended, and staff on a note they did not write', async () => {
+  it('denies agents and keeps the staff author rule on delete', async () => {
     const before = notesSnapshot();
     expect(await deleteMemberNote({ ...A(), input: { noteId: 'n8' } })).toEqual({
       ok: false,
-      code: 'NOT_FOUND',
+      code: 'FORBIDDEN',
     });
     expect(await deleteMemberNote({ ...A(), input: { noteId: 'n9' } })).toEqual({
       ok: false,
-      code: 'NOT_FOUND',
+      code: 'FORBIDDEN',
     });
     expect(await deleteMemberNote({ ...S(), input: { noteId: 'n1' } })).toEqual({
       ok: false,
@@ -127,25 +126,25 @@ describe('deleteMemberNote', () => {
 });
 
 describe('toggleMemberNotePin', () => {
-  it("lets the agent pin a colleague's note on its own member, and toggles back", async () => {
-    expect(await toggleMemberNotePin({ ...A(), input: { noteId: 'n2' } })).toEqual({
+  it('lets staff pin a historical agent note and toggle back', async () => {
+    expect(await toggleMemberNotePin({ ...S(), input: { noteId: 'n1' } })).toEqual({
       ok: true,
       data: { isPinned: true },
       audit: { memberId: 'm1', isPinned: true },
     });
-    expect(await toggleMemberNotePin({ ...A(), input: { noteId: 'n2' } })).toMatchObject({
+    expect(await toggleMemberNotePin({ ...S(), input: { noteId: 'n1' } })).toMatchObject({
       data: { isPinned: false },
     });
     expect(store.statements.filter(s => s.lock === 'update')).toHaveLength(2);
   });
 
-  it.each(['n3', 'n8', 'n9', 'nt', 'n7', 'nm'])(
-    'answers the agent NOT_FOUND on note %s',
+  it.each(['n1', 'n2', 'n3', 'n8', 'n9', 'nt', 'n7', 'nm'])(
+    'denies the agent before lookup on note %s',
     async noteId => {
       const before = notesSnapshot();
       expect(await toggleMemberNotePin({ ...A(), input: { noteId } })).toEqual({
         ok: false,
-        code: 'NOT_FOUND',
+        code: 'FORBIDDEN',
       });
       expect(notesSnapshot()).toEqual(before);
     }
@@ -166,13 +165,13 @@ describe('updateMemberNote field handling', () => {
   it('changes only the fields given and clears a follow-up date on null', async () => {
     const row = store.rows.memberNotes.find(candidate => candidate.id === 'n1');
     if (row) row.followUpDate = at(30);
-    expect(await updateMemberNote({ ...A(), input: { id: 'n1', isPinned: true } })).toMatchObject({
+    expect(await updateMemberNote({ ...D(), input: { id: 'n1', isPinned: true } })).toMatchObject({
       ok: true,
       data: { content: 'content n1', type: 'general', isPinned: true, followUpDate: at(30) },
       audit: { updatedFields: ['isPinned'] },
     });
     expect(
-      await updateMemberNote({ ...A(), input: { id: 'n1', followUpDate: null, type: 'call' } })
+      await updateMemberNote({ ...D(), input: { id: 'n1', followUpDate: null, type: 'call' } })
     ).toMatchObject({
       ok: true,
       data: { type: 'call', isPinned: true, followUpDate: null },

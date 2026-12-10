@@ -17,6 +17,7 @@ import {
   Textarea,
 } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
+import { useId } from 'react';
 
 import { noteTypeIcons, noteTypes } from './member-notes-constants';
 
@@ -46,6 +47,8 @@ export function MemberNoteDialog({
   onCancel,
 }: MemberNoteDialogProps) {
   const t = useTranslations('agent.notes');
+  const contentId = useId();
+  const hintId = useId();
 
   let submitLabel = t('create');
   if (isPending) {
@@ -81,13 +84,20 @@ export function MemberNoteDialog({
             </Select>
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">{t('noteContent')}</label>
+            <label className="text-sm font-medium" htmlFor={contentId}>
+              {t('noteContent')}
+            </label>
             <Textarea
+              id={contentId}
+              aria-describedby={hintId}
               value={noteContent}
               onChange={e => onContentChange(e.target.value)}
               placeholder={t('noteContentPlaceholder')}
               rows={6}
             />
+            <p id={hintId} className="text-sm text-muted-foreground">
+              {t('officeHint')}
+            </p>
           </div>
         </div>
         <SheetFooter className="gap-2">
