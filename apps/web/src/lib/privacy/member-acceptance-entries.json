@@ -258,6 +258,11 @@
     "evidence": "apps/web/src/actions/analytics/v3.ts:15",
     "proof": "4a1b6c823b50"
   },
+  "actions/audit-log.ts#listAuditLog": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/audit-log.ts:18",
+    "proof": "dfedf2c2d26b"
+  },
   "actions/billing-test.ts#mockActivateSubscription": {
     "disposition": "exempt",
     "reason": "env_guard_test_only",
@@ -839,8 +844,8 @@
   },
   "actions/staff-claims/information-request.ts#createClaimInformationRequest": {
     "disposition": "not_member_reachable",
-    "evidence": "packages/domain-claims/src/claims/information-requests.ts:56",
-    "proof": "05b241ae383b"
+    "evidence": "packages/domain-claims/src/claims/information-requests.ts:57",
+    "proof": "9d3c05c72e30"
   },
   "actions/staff-claims/information-request.ts#fulfilClaimInformationRequest": {
     "disposition": "not_member_reachable",

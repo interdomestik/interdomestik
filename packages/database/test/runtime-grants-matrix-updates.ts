@@ -128,7 +128,7 @@ const identityUpdates: Record<string, (context: UpdateContext) => Promise<Update
 
 const workflowUpdates: Record<string, (context: UpdateContext) => Promise<Update[]> | Update[]> = {
   claim_transition_evidence: () => [
-    { changes: { evidence_status: 'revoked', updated_at: STAMP }, serverTimestamp: 'updated_at' },
+    { changes: { evidence_status: 'revoked' }, serverTimestamp: 'updated_at' },
   ],
   agent_clients: () => [{ changes: { status: 'inactive' } }],
   agent_commissions: () => [{ changes: { status: 'approved' } }],

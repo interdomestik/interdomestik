@@ -86,6 +86,14 @@
         "title": "Zahtev za podršku je ažuriran",
         "content": "Dostupno je ažuriranje. Sadržaj poruka i beležaka je ograničen za rukovodioce filijala."
       },
+      "officeAgentContactRequested": {
+        "title": "Zahtev za kontakt",
+        "content": "Dostupno je ažuriranje. Sadržaj poruka i beležaka je ograničen za rukovodioce filijala."
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Odgovor na zahtev za kontakt",
+        "content": "Dostupno je ažuriranje. Sadržaj poruka i beležaka je ograničen za rukovodioce filijala."
+      },
       "unknown": {
         "title": "Obaveštenje",
         "content": "Dostupno je ažuriranje. Sadržaj poruka i beležaka je ograničen za rukovodioce filijala."
@@ -175,6 +183,12 @@
       },
       "supportHandoffPublicResponse": {
         "title": "Zahtev za podršku je ažuriran"
+      },
+      "officeAgentContactRequested": {
+        "title": "Zahtev za kontakt"
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Odgovor na zahtev za kontakt"
       },
       "unknown": {
         "title": "Obaveštenje"

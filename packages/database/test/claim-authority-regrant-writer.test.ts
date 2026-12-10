@@ -53,16 +53,17 @@ test('explicit re-grant of a case authority through the real writer on the restr
             select id, kind, revoked_at from claim_authorities
             where claim_id = ${claimId} order by created_at, id`;
         const audits = (claimId: string) =>
-          admin<{ metadata: { authorityId: string; replacedAuthorityIds: string[] } }[]>`
-            select metadata from audit_log
-            where entity_id = ${claimId} and action = 'claim.case_authority_regranted'`;
+          admin<{ entity_id: string; metadata: { claimId: string; kind: string } }[]>`
+            select entity_id, metadata from audit_log
+            where metadata->>'claimId' = ${claimId} and action = 'claim_authority.granted'
+            order by created_at, id`;
 
         await t.test('an active authority keeps answering conflict', async () => {
           const { claim, doc } = await seed();
           assert.equal((await grant(claim.id, doc.id)).ok, true);
           assert.deepEqual(await grant(claim.id, doc.id), { ok: false, code: 'conflict' });
           assert.equal((await rows(claim.id)).length, 1);
-          assert.equal((await audits(claim.id)).length, 0);
+          assert.equal((await audits(claim.id)).length, 1, 'only the first grant is audited');
         });
 
         await t.test('an expired but unrevoked authority still blocks a new grant', async () => {
@@ -94,17 +95,18 @@ test('explicit re-grant of a case authority through the real writer on the restr
             assert.ok(stored.find(row => row.id === first.authorityId)?.revoked_at);
             assert.equal(stored.find(row => row.id === second.authorityId)?.revoked_at, null);
             const logged = await audits(claim.id);
-            assert.equal(logged.length, 1);
-            assert.deepEqual(logged[0].metadata, {
-              authorityId: second.authorityId,
-              kind: 'recovery_agreement',
-              replacedAuthorityIds: [first.authorityId],
-            });
+            assert.deepEqual(
+              logged.map(row => [row.entity_id, row.metadata]),
+              [
+                [first.authorityId, { claimId: claim.id, kind: 'recovery_agreement' }],
+                [second.authorityId, { claimId: claim.id, kind: 'recovery_agreement' }],
+              ]
+            );
             // The same correlation id replays the same row without a second row or audit row.
             const replay = await grant(claim.id, doc.id, { correlationId, version: 'v2' });
             assert.deepEqual(replay, { ok: true, authorityId: second.authorityId });
             assert.equal((await rows(claim.id)).length, 2);
-            assert.equal((await audits(claim.id)).length, 1);
+            assert.equal((await audits(claim.id)).length, 2);
             // The new row is now the active one: a further grant is refused again.
             assert.deepEqual(await grant(claim.id, doc.id), { ok: false, code: 'conflict' });
           }
@@ -118,8 +120,8 @@ test('explicit re-grant of a case authority through the real writer on the restr
           // Scratch-only fault: the audit INSERT of this case is rejected after the grant row exists.
           const fault = `regrant_audit_fault_${randomUUID().replaceAll('-', '')}`;
           await admin.unsafe(`alter table public.audit_log add constraint ${fault}
-            check (not (entity_id = '${claim.id}'
-              and action = 'claim.case_authority_regranted')) not valid`);
+            check (not (metadata->>'claimId' = '${claim.id}'
+              and action = 'claim_authority.granted')) not valid`);
           await assert.rejects(grant(claim.id, doc.id), (error: unknown) => {
             const driver = error instanceof Error && error.cause ? error.cause : error;
             assert.equal((driver as { code?: string }).code, '23514');
@@ -128,7 +130,7 @@ test('explicit re-grant of a case authority through the real writer on the restr
           const stored = await rows(claim.id);
           assert.equal(stored.length, 1, 'no replacement row survives the audit failure');
           assert.ok(stored[0].revoked_at, 'the predecessor stays revoked and is never reactivated');
-          assert.equal((await audits(claim.id)).length, 0);
+          assert.equal((await audits(claim.id)).length, 1, 'only the first grant stays audited');
         });
 
         await t.test('two concurrent re-grants leave exactly one active row', async () => {
@@ -145,7 +147,7 @@ test('explicit re-grant of a case authority through the real writer on the restr
           const stored = await rows(claim.id);
           assert.equal(stored.filter(row => row.revoked_at === null).length, 1);
           assert.equal(stored.length, 2);
-          assert.equal((await audits(claim.id)).length, 1);
+          assert.equal((await audits(claim.id)).length, 2);
         });
 
         await t.test('a revoked row of another kind does not free the requested kind', async () => {

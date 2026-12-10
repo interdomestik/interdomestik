@@ -15,6 +15,23 @@ import {
   seedVehicleEvidence,
 } from './vehicle-transition-evidence.fixture';
 
+// The reviewed WHEN predicate, kept intact so a column-only drift is exercised on its own.
+const covered = [
+  'id',
+  'tenant_id',
+  'claim_id',
+  'bucket',
+  'file_path',
+  'file_type',
+  'file_size',
+  'name',
+  'category',
+  'classification',
+  'uploaded_by',
+  'created_at',
+];
+const coveredChange = `row(${covered.map(column => `old.${column}`).join(', ')}) is distinct from row(${covered.map(column => `new.${column}`).join(', ')})`;
+
 test('production runtime vehicle evidence grants and tenant/actor refusals', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
@@ -24,6 +41,34 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
       [
         'disabled trigger',
         'alter table public.claim_transition_evidence disable trigger office_vehicle_transition_evidence_runtime_guard',
+      ],
+      [
+        'disabled document change trigger',
+        'alter table public.claim_documents disable trigger office_vehicle_transition_document_change',
+      ],
+      [
+        'unforced evidence relation',
+        'alter table public.claim_transition_evidence no force row level security',
+      ],
+      [
+        'body-only drift of the document change function (security mode unchanged)',
+        'create or replace function public.vehicle_transition_document_change_fn() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$ begin return null; end; $$',
+      ],
+      [
+        'narrowed document change trigger columns',
+        `drop trigger office_vehicle_transition_document_change on public.claim_documents; create trigger office_vehicle_transition_document_change after update of file_size on public.claim_documents for each row when (${coveredChange}) execute function public.vehicle_transition_document_change_fn()`,
+      ],
+      [
+        'widened document change trigger predicate',
+        'drop trigger office_vehicle_transition_document_change on public.claim_documents; create trigger office_vehicle_transition_document_change after update of id, tenant_id, claim_id, bucket, file_path, file_type, file_size, name, category, classification, uploaded_by, created_at on public.claim_documents for each row when (old.file_size is distinct from new.file_size) execute function public.vehicle_transition_document_change_fn()',
+      ],
+      [
+        'disabled audit trigger',
+        'alter table public.claim_transition_evidence disable trigger office_vehicle_transition_evidence_runtime_audit',
+      ],
+      [
+        'changed document change body',
+        'create or replace function public.vehicle_transition_document_change_fn() returns trigger language plpgsql security invoker set search_path = pg_catalog, pg_temp as $$ begin return null; end; $$',
       ],
       [
         'changed guard body',
@@ -44,6 +89,21 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
         }
       );
     }
+    await t.test(
+      'provisioning refuses a direct runtime EXECUTE on the document change function',
+      async () => {
+        await assert.rejects(
+          owner.begin(async tx => {
+            await tx.unsafe(
+              `grant execute on function public.vehicle_transition_document_change_fn() to ${runtime}`
+            );
+            await tx`select public.interdomestik_apply_runtime_grants(${runtime})`;
+          }),
+          /vehicle_transition_document_change_fn/u
+        );
+        await owner`select public.interdomestik_apply_runtime_grants(${runtime})`;
+      }
+    );
     await withDisposableClient(
       credential(url, runtime, password),
       {
@@ -72,13 +132,20 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
           );
           assert.deepEqual(
             columns.filter(c => c.update).map(c => c.name),
-            ['evidence_status', 'id', 'updated_at']
+            ['evidence_status', 'id']
           );
           const [row] =
             await login`select has_table_privilege(current_user, 'public.claim_transition_evidence', 'INSERT, UPDATE, DELETE, TRUNCATE') as wide,
           has_function_privilege(current_user, 'public.vehicle_transition_evidence_runtime_guard_fn()', 'EXECUTE') as execute`;
           assert.equal(row.wide, false);
           assert.equal(row.execute, false);
+          const [document] = await login`select
+            has_function_privilege(current_user, 'public.vehicle_transition_document_change_fn()', 'EXECUTE') as execute`;
+          assert.equal(
+            document.execute,
+            false,
+            'the runtime role cannot call the definer directly'
+          );
         });
         await t.test(
           'the assigned staff can record both exact pairs and revoke/re-record a witness',

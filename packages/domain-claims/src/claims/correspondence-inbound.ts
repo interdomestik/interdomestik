@@ -39,6 +39,7 @@ import {
 } from './correspondence-entry';
 import { readReceivedDocumentLinks } from './correspondence-links';
 import { readInboundPilotCase } from './inbound-upload';
+import { insertRegisterAudit } from './register-audit';
 import type { ClaimsSession } from './types';
 
 export const recordInboundCorrespondenceInputSchema = correspondenceInput.extend({
@@ -183,6 +184,13 @@ async function recordInbound(context: LockedRegister, input: Inbound) {
       }))
     );
   }
+  await insertRegisterAudit(context, {
+    action: 'claim_correspondence.recorded',
+    entityType: 'claim_correspondence',
+    entityId: created.id,
+    claimId: input.claimId,
+    detail: { direction: 'inbound' },
+  });
   return { ok: true, correspondenceId: created.id } as const;
 }
 
@@ -198,7 +206,7 @@ export async function recordInboundCorrespondence(
   if (data.receivedDocumentIds?.length && actor.role !== 'staff') return registerForbidden;
   const write = async (tx: TenantTransaction) => {
     if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) return registerForbidden;
-    return recordInbound({ tx, tenantId, actorId: actor.userId }, data);
+    return recordInbound({ tx, tenantId, actorId: actor.userId, actorRole: actor.role }, data);
   };
   for (let attempt = 1; ; attempt += 1) {
     try {

@@ -18,8 +18,8 @@ import {
 
 type Journal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
-const JOURNAL_SHA = '10383400bfb6da1a7b92fd7f7d4bc923658a664a0650986c5209212cb8f940ac';
-const LEDGER_SHA = 'ef812072943b0269072b27b0bad07f119597f154c149429b0a8c5e293c0a7f1a';
+const JOURNAL_SHA = 'ffb090890a4f03c70b61b6b27bdc8b97e8456ee7b6cec90e0a53f289017498a4';
+const LEDGER_SHA = '0259833830fcc8e09e032c65e6a000959c2600b9f2abc6c1078bee1ad7bdb460';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
 const HEAD = '0123_claim_authority_regrant_after_revocation';
 const PREFIX = 'STAGING_PG17_';
@@ -116,9 +116,9 @@ async function baseline(
     SELECT count(*)::int AS count FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relforcerowsecurity`;
-  if (schema.major !== 17 || force?.count !== 47) refuse('BASELINE_REFUSED');
+  if (schema.major !== 17 || force?.count !== 48) refuse('BASELINE_REFUSED');
   await requireEmptyPlatformData(sql, requireHostedPlatform);
-  return { schemaFingerprint: schema.fingerprint, forceFacts: 47 as const };
+  return { schemaFingerprint: schema.fingerprint, forceFacts: 48 as const };
 }
 
 async function applyMigration(

@@ -54,6 +54,28 @@ describe('notification presentation mapping', () => {
     });
   });
 
+  it.each(LOCALES)('titles office-agent contact notices from the catalogue in %s', locale => {
+    const messages = modules[`../../messages/${locale}/notifications.json`] as Parameters<
+      typeof createTranslator
+    >[0]['messages'];
+    const t = createTranslator({ locale, messages, namespace: 'notifications' });
+    const unknown = notificationDisplayCopy({ ...row, type: '__unknown__' }, t).title;
+    const stored = { content: 'Stored fixed body', actionUrl: '/agent/workspace' };
+    const titles = ['office_agent_contact_requested', 'office_agent_contact_outcome_recorded'].map(
+      type => {
+        const copy = notificationDisplayCopy({ ...stored, type, title: 'Stale English' }, t);
+        expect(copy.content).toBe('Stored fixed body');
+        return copy.title;
+      }
+    );
+    expect(new Set(titles).size).toBe(2);
+    for (const title of titles) {
+      expect(title).not.toBe(unknown);
+      expect(title).not.toBe('Stale English');
+      expect(title).not.toMatch(/events\.|notifications\./);
+    }
+  });
+
   it('keeps a stored human title and substitutes neutral copy for unavailable claims', () => {
     const t = (key: string, args?: Record<string, string>) => args?.claim ?? key;
     expect(notificationDisplayCopy({ ...row, content: 'Update on: Car damage' }, t).content).toBe(

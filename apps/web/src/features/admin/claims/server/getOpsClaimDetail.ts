@@ -16,6 +16,7 @@ import { readOpsClaimHomeTenantDetails } from './getOpsClaimDetailHomeReads';
 import { signOpsDocuments } from './sign-ops-documents';
 
 export type OpsClaimDetailSearch = {
+  correspondencePage?: string;
   documentsAfter?: string;
   staffAfter?: string;
   staffSearch?: string;

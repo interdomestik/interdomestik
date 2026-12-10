@@ -100,6 +100,22 @@ describe('failed deliveries navigation', () => {
   });
 });
 
+describe('audit log navigation', () => {
+  const href = '/admin/audit-log';
+  const caps = { canAccessUsers: true, canReadAnalytics: true };
+  it.each([ROLES.admin, ROLES.tenant_admin])('admits %s', role => {
+    expect(adminSidebarItems(role, null, caps).some(item => item.href === href)).toBe(true);
+  });
+  it.each([ROLES.super_admin, ROLES.member, ROLES.branch_manager, 'staff', 'agent'])(
+    'hides it from %s',
+    role => {
+      expect(adminSidebarItems(role, 'branch-1', caps).some(item => item.href === href)).toBe(
+        false
+      );
+    }
+  );
+});
+
 describe('branch dashboard navigation', () => {
   const caps = { canAccessUsers: true, canReadAnalytics: true };
   const dashboards = (role: string, branchId: string | null) =>

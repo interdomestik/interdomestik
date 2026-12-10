@@ -12,34 +12,135 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { z } from 'zod';
 import {
-  grantDecisionSchema,
-  insertAuthority,
-  recordCaseAuthorityInputSchema,
-} from './case-authority-grant';
-import {
   lockCaseForRegister,
+  lockRegisterDocuments,
   registerClaimInput,
+  registerDecisionTime,
   registerFailure,
   registerForbidden,
+  registerId,
+  registerText,
+  registerTimestamp,
   resolveRegisterRead,
   resolveRegisterWrite,
+  type LockedRegister,
   registerUuid,
   retryRegisterDeadlock,
-  type LockedRegister,
   normalizeRegisterInput,
 } from './case-register-access';
+import { replayAuthority, toGrantFields } from './case-authority-fields';
 import { caseAuthorityScopes } from './outward-action-requirements';
+import { auditAuthorityGranted, auditAuthorityRevoked } from './register-audit';
 import type { ClaimsSession } from './types';
 
-export { recordCaseAuthorityInputSchema };
-
+type AuthorityKind = keyof typeof caseAuthorityScopes;
 const authorityScope = z.enum(caseAuthorityScopes);
+
+export const recordCaseAuthorityInputSchema = registerClaimInput.extend({
+  correlationId: registerUuid,
+  kind: z.enum(Object.keys(caseAuthorityScopes) as AuthorityKind[]),
+  evidenceDocumentId: registerId,
+  version: registerText(50),
+  grantedAt: registerTimestamp,
+  expiresAt: registerTimestamp.nullish(),
+  jurisdictionCountryCode: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .optional(),
+  jurisdictionAppropriateConfirmed: z.literal(true).optional(),
+  purpose: registerText(500).optional(),
+});
+
+const grantDecisionSchema = recordCaseAuthorityInputSchema.refine(input => {
+  const requiresJurisdiction = input.kind === 'power_of_attorney';
+  const requiresPurpose = input.kind === 'consent_or_lawful_basis';
+  return (
+    requiresJurisdiction === Boolean(input.jurisdictionCountryCode) &&
+    requiresJurisdiction === Boolean(input.jurisdictionAppropriateConfirmed) &&
+    requiresPurpose === Boolean(input.purpose) &&
+    (!input.expiresAt || Date.parse(input.expiresAt) > Date.parse(input.grantedAt))
+  );
+});
 
 export const revokeCaseAuthorityInputSchema = registerClaimInput.extend({
   authorityId: registerUuid,
 });
-type RevokeAuthority = z.infer<typeof revokeCaseAuthorityInputSchema>;
 export { registerClaimInput as listCaseAuthoritiesInputSchema } from './case-register-access';
+
+type RecordAuthority = z.infer<typeof recordCaseAuthorityInputSchema>;
+type RevokeAuthority = z.infer<typeof revokeCaseAuthorityInputSchema>;
+
+async function insertAuthority(context: LockedRegister, input: RecordAuthority) {
+  const { tx, tenantId, actorId } = context;
+  const fields = toGrantFields(input);
+  const [existing] = await tx
+    .select()
+    .from(claimAuthorities)
+    .where(
+      withTenant(
+        tenantId,
+        claimAuthorities.tenantId,
+        and(
+          eq(claimAuthorities.claimId, input.claimId),
+          eq(claimAuthorities.correlationId, input.correlationId)
+        )
+      )
+    );
+  if (existing) return replayAuthority(existing, fields, actorId);
+
+  // An unrevoked row of the same kind (active or merely expired) keeps the slot: `conflict`.
+  // Only explicitly revoked rows leave it open for a NEW row; no row is ever reactivated.
+  const sameKind = await tx
+    .select({ revokedAt: claimAuthorities.revokedAt })
+    .from(claimAuthorities)
+    .where(
+      withTenant(
+        tenantId,
+        claimAuthorities.tenantId,
+        and(eq(claimAuthorities.claimId, input.claimId), eq(claimAuthorities.kind, input.kind))
+      )
+    );
+  if (sameKind.some(row => !row.revokedAt)) return { ok: false, code: 'conflict' } as const;
+
+  const documents = await lockRegisterDocuments(tx, tenantId, input.claimId, [
+    input.evidenceDocumentId,
+  ]);
+  const evidence = documents?.[0];
+  if (!evidence) return { ok: false, code: 'document_invalid' } as const;
+  const decisionAt = await registerDecisionTime(tx);
+  if (fields.grantedAt > decisionAt) return { ok: false, code: 'authority_invalid' } as const;
+  const attests = input.kind === 'power_of_attorney';
+  const [created] = await tx
+    .insert(claimAuthorities)
+    .values({
+      ...fields,
+      claimId: input.claimId,
+      correlationId: input.correlationId,
+      evidenceBucket: evidence.bucket,
+      evidenceFilePath: evidence.filePath,
+      jurisdictionAttestedByUserId: attests ? actorId : null,
+      jurisdictionAttestedAt: attests ? decisionAt : null,
+      recordedByStaffId: actorId,
+      tenantId,
+    })
+    .onConflictDoNothing({ target: [claimAuthorities.tenantId, claimAuthorities.correlationId] })
+    .returning({ id: claimAuthorities.id });
+  if (created) return auditAuthorityGranted(context, created.id, input);
+  const [concurrent] = await tx
+    .select()
+    .from(claimAuthorities)
+    .where(
+      withTenant(
+        tenantId,
+        claimAuthorities.tenantId,
+        and(
+          eq(claimAuthorities.claimId, input.claimId),
+          eq(claimAuthorities.correlationId, input.correlationId)
+        )
+      )
+    );
+  return replayAuthority(concurrent, fields, actorId);
+}
 
 export async function recordCaseAuthority(
   session: ClaimsSession | null,
@@ -53,14 +154,15 @@ export async function recordCaseAuthority(
   try {
     return await withTenantAuthority(access.authority, async tx => {
       if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) return registerForbidden;
-      return insertAuthority({ tx, tenantId, actorId: actor.userId }, actor.role ?? '', data);
+      return insertAuthority({ tx, tenantId, actorId: actor.userId, actorRole: actor.role }, data);
     });
   } catch (error) {
     return registerFailure(error);
   }
 }
 
-async function revokeAuthority({ tx, tenantId, actorId }: LockedRegister, input: RevokeAuthority) {
+async function revokeAuthority(context: LockedRegister, input: RevokeAuthority) {
+  const { tx, tenantId, actorId } = context;
   const [existing] = await tx
     .select({ id: claimAuthorities.id, revokedBy: claimAuthorities.revokedByUserId })
     .from(claimAuthorities)
@@ -93,9 +195,8 @@ async function revokeAuthority({ tx, tenantId, actorId }: LockedRegister, input:
       )
     )
     .returning({ id: claimAuthorities.id });
-  return updated
-    ? ({ ok: true, authorityId: updated.id } as const)
-    : ({ ok: false, code: 'conflict' } as const);
+  if (!updated) return { ok: false, code: 'conflict' } as const;
+  return auditAuthorityRevoked(context, updated.id, input);
 }
 
 export async function revokeCaseAuthority(
@@ -113,7 +214,10 @@ export async function revokeCaseAuthority(
         if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) {
           return registerForbidden;
         }
-        return revokeAuthority({ tx, tenantId, actorId: actor.userId }, data);
+        return revokeAuthority(
+          { tx, tenantId, actorId: actor.userId, actorRole: actor.role },
+          data
+        );
       });
     } catch (error) {
       if (!retryRegisterDeadlock(error, attempt)) return registerFailure(error);

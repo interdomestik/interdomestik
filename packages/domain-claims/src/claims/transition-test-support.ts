@@ -138,6 +138,10 @@ export function makeTransitionTx(options: TransitionTxOptions) {
         calls.operations.push('lock:no-fee');
         return evidence?.noFeeReasonCode ? [evidence] : [];
       }
+      // The shared source-document lock precedes the evidence read and returns nothing here.
+      if (rendered.includes('claim_transition_evidence') && rendered.includes('for share')) {
+        return [];
+      }
       if (rendered.includes('claim_transition_evidence')) {
         calls.operations.push('lock:transition-evidence');
         return options.transitionEvidence ?? [];

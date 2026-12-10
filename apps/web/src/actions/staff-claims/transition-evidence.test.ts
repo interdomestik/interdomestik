@@ -22,6 +22,7 @@ const input = {
   claimId: 'claim-office-vehicle',
   kind: 'service_consent',
   documentId: 'document-paper-consent',
+  documentVersion: `document-sha256:${'b'.repeat(64)}`,
   attested: true,
 };
 

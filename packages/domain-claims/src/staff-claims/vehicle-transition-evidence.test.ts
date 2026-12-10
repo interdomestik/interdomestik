@@ -1,17 +1,16 @@
-import { auditLog, claimTransitionEvidence } from '@interdomestik/database';
+import { claimTransitionEvidence } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  readAssignedVehicleTransitionEvidence,
-  writeVehicleTransitionEvidence,
-} from './vehicle-transition-evidence';
+import { writeVehicleTransitionEvidence } from './vehicle-transition-evidence';
+import { rowsFor } from './vehicle-transition-evidence.test-support';
 
 const mocks = vi.hoisted(() => ({
   withTenantAuthority: vi.fn(),
   readActor: vi.fn(),
   scopedClaim: vi.fn(),
+  caseScope: vi.fn(),
   select: vi.fn(),
   insert: vi.fn(),
   update: vi.fn(),
@@ -26,6 +25,7 @@ vi.mock('@interdomestik/database/free-start-drafts', () => ({
 vi.mock('./vehicle-transition-evidence-scope', () => ({
   readVehicleEvidenceAuthority: mocks.readActor,
   scopedVehicleCase: mocks.scopedClaim,
+  vehicleCaseScope: mocks.caseScope,
 }));
 
 const authority = {} as TenantAuthority;
@@ -33,37 +33,16 @@ const actor = {
   tenantId: 'home',
   principal: { userId: 'staff-1', role: 'staff', branchId: 'branch-1' },
 };
+const version = `document-sha256:${'c'.repeat(64)}`;
 const record = {
   action: 'record',
   claimId: 'claim-1',
   kind: 'service_consent',
   documentId: 'document-1',
+  documentVersion: version,
   attested: true,
 };
 const revoke = { action: 'invalidate', claimId: 'claim-1', evidenceId: 'proof-1' };
-
-function rowsFor(...rows: unknown[][]) {
-  for (const result of rows) {
-    const where = vi
-      .fn()
-      .mockReturnValue(
-        Object.assign(Promise.resolve(result), { limit: vi.fn().mockResolvedValue(result) })
-      );
-    mocks.select.mockReturnValueOnce({
-      from: vi.fn().mockReturnValue({ where, leftJoin: vi.fn().mockReturnValue({ where }) }),
-    });
-  }
-}
-
-function writeReturning(...rows: unknown[][]) {
-  const recorded = rows.map(result =>
-    vi.fn().mockReturnValue({
-      returning: vi.fn().mockResolvedValue(result),
-    })
-  );
-  for (const values of recorded) mocks.insert.mockReturnValueOnce({ values });
-  return recorded;
-}
 
 describe('vehicle transition evidence lifecycle', () => {
   beforeEach(() => {
@@ -85,6 +64,15 @@ describe('vehicle transition evidence lifecycle', () => {
     expect(mocks.withTenantAuthority).not.toHaveBeenCalled();
   });
 
+  it('refuses an attestation without the version the staff member was shown', async () => {
+    const { documentVersion: _omitted, ...withoutVersion } = record;
+    expect(await writeVehicleTransitionEvidence(authority, withoutVersion)).toEqual({
+      success: false,
+      error: 'VEHICLE_EVIDENCE_REFUSED',
+    });
+    expect(mocks.withTenantAuthority).not.toHaveBeenCalled();
+  });
+
   it('locks the assigned vehicle claim and stops before touching evidence when it is out of scope', async () => {
     mocks.scopedClaim.mockResolvedValue(false);
     expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(false);
@@ -94,75 +82,99 @@ describe('vehicle transition evidence lifecycle', () => {
   });
 
   it('refuses an unavailable document without reading or writing proof rows', async () => {
-    rowsFor([]);
+    rowsFor(mocks.select, []);
     expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(false);
     expect(mocks.select).toHaveBeenCalledTimes(1);
-    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it('refuses a document whose version differs from the one reviewed and writes nothing', async () => {
+    const [document] = rowsFor(mocks.select, [
+      { id: 'document-1', version: `document-sha256:${'d'.repeat(64)}` },
+    ]);
+    expect(await writeVehicleTransitionEvidence(authority, record)).toEqual({
+      success: false,
+      error: 'VEHICLE_EVIDENCE_REFUSED',
+    });
+    expect(document.lock).toHaveBeenCalledWith('share');
+    expect(mocks.select).toHaveBeenCalledTimes(1);
+    expect(mocks.execute).not.toHaveBeenCalled();
   });
 
   it.each([
     ['service_consent', 'signed'],
     ['vehicle_valuation_delta', 'reviewed'],
-  ])('records %s as %s and audits the same transaction', async (kind, evidenceStatus) => {
-    rowsFor([{ id: 'document-1' }], []);
-    mocks.execute.mockResolvedValueOnce([{ id: 'proof-1' }]);
-    const [audit] = writeReturning([{ id: 'audit-1' }]);
-    expect(await writeVehicleTransitionEvidence(authority, { ...record, kind })).toEqual({
-      success: true,
-      data: { claimId: 'claim-1', evidenceId: 'proof-1' },
-    });
-    expect(mocks.insert.mock.calls).toEqual([[auditLog]]);
-    const evidenceWrite = new PgDialect().sqlToQuery(mocks.execute.mock.calls[0][0]);
-    expect(evidenceWrite.sql).toContain(
-      '(id, tenant_id, claim_id, source_document_id, evidence_type, evidence_status, recorded_by_id)'
-    );
-    expect(evidenceWrite.params).toEqual([
-      expect.any(String),
-      'home',
-      'claim-1',
-      'document-1',
-      kind,
-      evidenceStatus,
-      'staff-1',
-    ]);
-    expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: 'home',
-        actorId: 'staff-1',
-        entityId: 'claim-1',
-        action: 'claim.vehicle_transition_evidence_recorded',
-        metadata: { evidenceId: 'proof-1', kind },
-      })
-    );
-    expect(mocks.withTenantAuthority).toHaveBeenCalledTimes(1);
-  });
+  ])(
+    'records %s as %s after locking the reviewed document version shared',
+    async (kind, evidenceStatus) => {
+      const [document] = rowsFor(mocks.select, [{ id: 'document-1', version }], []);
+      mocks.execute.mockResolvedValueOnce([{ id: 'proof-1' }]);
+      expect(await writeVehicleTransitionEvidence(authority, { ...record, kind })).toEqual({
+        success: true,
+        data: { claimId: 'claim-1', evidenceId: 'proof-1' },
+      });
+      expect(document.lock).toHaveBeenCalledExactlyOnceWith('share');
+      // The database trigger writes the audit row in the evidence statement itself.
+      expect(mocks.insert).not.toHaveBeenCalled();
+      const evidenceWrite = new PgDialect().sqlToQuery(mocks.execute.mock.calls[0][0]);
+      expect(evidenceWrite.sql).toContain(
+        '(id, tenant_id, claim_id, source_document_id, evidence_type, evidence_status, recorded_by_id)'
+      );
+      expect(evidenceWrite.params).toEqual([
+        expect.any(String),
+        'home',
+        'claim-1',
+        'document-1',
+        kind,
+        evidenceStatus,
+        'staff-1',
+      ]);
+      expect(mocks.withTenantAuthority).toHaveBeenCalledTimes(1);
+    }
+  );
 
-  it('replays the same witness without a second audit and refuses a competing witness', async () => {
-    rowsFor([{ id: 'document-1' }], [{ id: 'proof-1', documentId: 'document-1', current: true }]);
+  it('replays the same witness at the same version and refuses a competing witness', async () => {
+    rowsFor(
+      mocks.select,
+      [{ id: 'document-1', version }],
+      [{ id: 'proof-1', documentId: 'document-1', current: true }]
+    );
     expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(true);
-    rowsFor([{ id: 'document-1' }], [{ id: 'proof-1', documentId: 'document-2', current: true }]);
+    rowsFor(
+      mocks.select,
+      [{ id: 'document-1', version }],
+      [{ id: 'proof-1', documentId: 'document-2', current: true }]
+    );
     expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(false);
-    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.execute).not.toHaveBeenCalled();
   });
 
   it('never replays a proof whose reviewed document version changed; it must be invalidated first', async () => {
-    rowsFor([{ id: 'document-1' }], [{ id: 'proof-1', documentId: 'document-1', current: false }]);
+    rowsFor(
+      mocks.select,
+      [{ id: 'document-1', version }],
+      [{ id: 'proof-1', documentId: 'document-1', current: false }]
+    );
     expect(await writeVehicleTransitionEvidence(authority, record)).toEqual({
       success: false,
       error: 'VEHICLE_EVIDENCE_REFUSED',
     });
-    expect(mocks.insert).not.toHaveBeenCalled();
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
-  it('compares the recorded digest with the digest of the current document row', async () => {
-    rowsFor([{ id: 'document-1' }], [{ id: 'proof-1', documentId: 'document-1', current: true }]);
+  it('compares the recorded digest with the digest of the current document row, never a missing document', async () => {
+    rowsFor(
+      mocks.select,
+      [{ id: 'document-1', version }],
+      [{ id: 'proof-1', documentId: 'document-1', current: true }]
+    );
     await writeVehicleTransitionEvidence(authority, record);
     const select = mocks.select.mock.calls[1][0].current;
     const rendered = new PgDialect().sqlToQuery(select).sql;
     expect(rendered).toContain(
-      `"claim_transition_evidence"."reference_id" is not distinct from ('document-sha256:' || encode(sha256(convert_to(jsonb_build_array(`
+      `"claim_documents"."id" is not null and "claim_transition_evidence"."reference_id" = ('document-sha256:' || encode(sha256(convert_to(jsonb_build_array(`
     );
+    expect(rendered).not.toContain('is not distinct from');
     for (const column of [
       'id',
       'tenant_id',
@@ -179,46 +191,28 @@ describe('vehicle transition evidence lifecycle', () => {
       expect(rendered).toContain(`"claim_documents"."${column}"`);
   });
 
-  it('reports a proof as stale when its document changed after review', async () => {
-    rowsFor([
-      { id: 'proof-1', kind: 'service_consent', documentId: 'document-1', current: true },
-      { id: 'proof-2', kind: 'vehicle_valuation_delta', documentId: 'document-2', current: false },
-      { id: 'proof-3', kind: 'human_review', documentId: 'document-3', current: true },
-    ]);
-    expect(await readAssignedVehicleTransitionEvidence({ authority, claimId: 'claim-1' })).toEqual([
-      { id: 'proof-1', kind: 'service_consent', documentId: 'document-1', stale: false },
-      { id: 'proof-2', kind: 'vehicle_valuation_delta', documentId: 'document-2', stale: true },
-    ]);
-  });
-
-  it('revokes only the scoped row and audits before returning success', async () => {
-    rowsFor([{ id: 'proof-1', status: 'signed' }]);
+  it('revokes only the scoped row and leaves the audit row to the database trigger', async () => {
+    rowsFor(mocks.select, [{ id: 'proof-1', status: 'signed' }]);
     const set = vi.fn().mockReturnValue({
       where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: 'proof-1' }]) }),
     });
     mocks.update.mockReturnValue({ set });
-    const [audit] = writeReturning([{ id: 'audit-1' }]);
     expect((await writeVehicleTransitionEvidence(authority, revoke)).success).toBe(true);
     expect(mocks.update).toHaveBeenCalledWith(claimTransitionEvidence);
-    expect(set).toHaveBeenCalledWith({ evidenceStatus: 'revoked', updatedAt: expect.any(Date) });
-    expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'claim.vehicle_transition_evidence_revoked',
-        metadata: { evidenceId: 'proof-1' },
-      })
-    );
+    // The runtime role holds no UPDATE(updated_at) privilege; the trigger sets the timestamp.
+    expect(set).toHaveBeenCalledExactlyOnceWith({ evidenceStatus: 'revoked' });
+    expect(mocks.insert).not.toHaveBeenCalled();
   });
 
-  it('propagates the audit failure through the transaction instead of reporting a commit', async () => {
+  it('propagates a database failure (including the trigger audit) instead of reporting a commit', async () => {
     const committed = vi.fn();
     mocks.withTenantAuthority.mockImplementation(async (_authority, work) => {
       const result = await work(mocks);
       committed();
       return result;
     });
-    rowsFor([{ id: 'document-1' }], []);
-    mocks.execute.mockResolvedValueOnce([{ id: 'proof-1' }]);
-    writeReturning([]);
+    rowsFor(mocks.select, [{ id: 'document-1', version }], []);
+    mocks.execute.mockRejectedValueOnce(new Error('audit insert refused'));
     expect(await writeVehicleTransitionEvidence(authority, record)).toEqual({
       success: false,
       error: 'VEHICLE_EVIDENCE_WRITE_FAILED',

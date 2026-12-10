@@ -19,7 +19,7 @@ import {
 test('production runtime vehicle evidence revocation, legacy rows and duplicate races', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
-  await withMigrationOwner('late', async (_owner, admin, url, password) => {
+  await withMigrationOwner('late', async (owner, admin, url, password) => {
     const fixture = await seedVehicleEvidence(admin);
     await withDisposableClient(
       credential(url, runtime, password),
@@ -82,6 +82,34 @@ test('production runtime vehicle evidence revocation, legacy rows and duplicate 
             });
           });
         }
+        await t.test(
+          'the relation is forced: its non-bypass owner sees no evidence without a tenant context',
+          async () => {
+            const input = evidenceInput(fixture);
+            await insertEvidence(admin, input);
+            try {
+              const [flags] =
+                await admin`select relrowsecurity as enabled, relforcerowsecurity as forced
+                from pg_class where oid = 'public.claim_transition_evidence'::regclass`;
+              assert.deepEqual({ ...flags }, { enabled: true, forced: true });
+              const [role] =
+                await owner`select rolbypassrls as bypass, rolsuper as super from pg_roles where rolname = current_user`;
+              assert.deepEqual({ ...role }, { bypass: false, super: false });
+              assert.equal(
+                (await owner`select id from claim_transition_evidence where id = ${input.id}`)
+                  .length,
+                0
+              );
+              assert.equal(
+                (await admin`select id from claim_transition_evidence where id = ${input.id}`)
+                  .length,
+                1
+              );
+            } finally {
+              await admin`delete from claim_transition_evidence where id = ${input.id}`;
+            }
+          }
+        );
         await t.test('unassigned cases deny staff revocation', async () => {
           const input = evidenceInput(fixture);
           await asActor(login, tx => insertEvidence(tx, input));

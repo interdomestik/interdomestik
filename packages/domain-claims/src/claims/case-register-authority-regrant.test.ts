@@ -55,7 +55,6 @@ describe('explicit re-grant after revocation', () => {
       [{ eligible: true }],
       now,
       [{ id: ids.recovery }],
-      [{ id: 'audit-1' }],
     ];
     expect(await recordCaseAuthority(caller(), authority, grantInput)).toEqual({
       ok: true,
@@ -73,41 +72,21 @@ describe('explicit re-grant after revocation', () => {
       tenantId,
       actorId,
       actorRole: 'staff',
-      action: 'claim.case_authority_regranted',
-      entityType: 'claim',
-      entityId: claimId,
-      metadata: {
-        authorityId: ids.recovery,
-        kind: 'recovery_agreement',
-        replacedAuthorityIds: [priorId],
-      },
+      action: 'claim_authority.granted',
+      entityType: 'claim_authority',
+      entityId: ids.recovery,
+      metadata: { claimId, kind: 'recovery_agreement' },
     });
     expect(inserted(claimAuthorities)).toHaveLength(1);
   });
 
-  it('writes no audit row for a first grant', async () => {
+  it('writes the same grant audit row for a first grant', async () => {
     db.results = [admitted, [], [], [document], [{ eligible: true }], now, [{ id: ids.recovery }]];
     expect(await recordCaseAuthority(caller(), authority, grantInput)).toEqual({
       ok: true,
       authorityId: ids.recovery,
     });
-    expect(inserted(auditLog)).toHaveLength(0);
-  });
-
-  it('fails the whole transaction when the audit row is not persisted', async () => {
-    db.results = [
-      admitted,
-      [],
-      [{ id: priorId, revokedAt }],
-      [document],
-      [{ eligible: true }],
-      now,
-      [{ id: ids.recovery }],
-      [],
-    ];
-    await expect(recordCaseAuthority(caller(), authority, grantInput)).rejects.toThrow(
-      'audit row was not persisted'
-    );
+    expect(inserted(auditLog)).toHaveLength(1);
   });
 
   it('replays the new grant by correlation id without a second row or audit row', async () => {

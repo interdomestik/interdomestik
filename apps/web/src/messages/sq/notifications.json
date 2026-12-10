@@ -86,6 +86,14 @@
         "title": "Kërkesa për mbështetje u përditësua",
         "content": "Ka një përditësim. Përmbajtja e mesazheve dhe shënimeve është e kufizuar për menaxherët e degëve."
       },
+      "officeAgentContactRequested": {
+        "title": "Kërkesë për kontakt",
+        "content": "Ka një përditësim. Përmbajtja e mesazheve dhe shënimeve është e kufizuar për menaxherët e degëve."
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Përgjigje për kërkesën e kontaktit",
+        "content": "Ka një përditësim. Përmbajtja e mesazheve dhe shënimeve është e kufizuar për menaxherët e degëve."
+      },
       "unknown": {
         "title": "Njoftim",
         "content": "Ka një përditësim. Përmbajtja e mesazheve dhe shënimeve është e kufizuar për menaxherët e degëve."
@@ -175,6 +183,12 @@
       },
       "supportHandoffPublicResponse": {
         "title": "Kërkesa për mbështetje u përditësua"
+      },
+      "officeAgentContactRequested": {
+        "title": "Kërkesë për kontakt"
+      },
+      "officeAgentContactOutcomeRecorded": {
+        "title": "Përgjigje për kërkesën e kontaktit"
       },
       "unknown": {
         "title": "Njoftim"

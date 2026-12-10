@@ -52,10 +52,11 @@ async function openPaddleCheckout(args: {
   priceId: string;
   checkoutEmail?: string;
   checkoutUserId?: string;
+  unavailableMessage: string;
 }) {
   if (!args.checkoutConfig) {
     console.error('Paddle checkout configuration missing');
-    toast.error('Payment system unavailable. Please check configuration.');
+    toast.error(args.unavailableMessage);
     return;
   }
 
@@ -66,7 +67,7 @@ async function openPaddleCheckout(args: {
 
   if (!paddle) {
     console.error('Paddle not initialized');
-    toast.error('Payment system unavailable. Please check configuration.');
+    toast.error(args.unavailableMessage);
     return;
   }
 
@@ -113,6 +114,8 @@ export async function runCheckoutAction(args: {
   push: (href: string) => void;
   setLoading: (priceId: string | null) => void;
   setLocalCheckoutUnavailablePlanId: (planId: string | null) => void;
+  /** Localized by the caller; shown when the payment provider cannot open. */
+  unavailableMessage: string;
   checkoutOverrides?: { email?: string; userId?: string };
 }) {
   if (args.isPilotMode) return;
@@ -151,6 +154,7 @@ export async function runCheckoutAction(args: {
       priceId: args.priceId,
       checkoutEmail: args.checkoutOverrides?.email,
       checkoutUserId: args.checkoutOverrides?.userId,
+      unavailableMessage: args.unavailableMessage,
     });
   } catch (error) {
     console.error('Checkout error:', error);

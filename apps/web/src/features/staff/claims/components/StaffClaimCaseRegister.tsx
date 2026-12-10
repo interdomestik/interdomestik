@@ -13,7 +13,7 @@ import { Suspense, type ReactNode } from 'react';
 import { ClaimAuthoritiesPanel } from './ClaimAuthoritiesPanel';
 import { ClaimCaseFieldsPanel } from './ClaimCaseFieldsPanel';
 import { ClaimCorrespondenceForm } from './ClaimCorrespondenceForm';
-import { ClaimCorrespondenceList } from './ClaimCorrespondenceList';
+import { ClaimCorrespondenceList, type AdminCorrespondenceQuery } from './ClaimCorrespondenceList';
 import { ClaimRegisterDocumentUpload } from './ClaimRegisterDocumentUpload';
 import { RegisterReadError, type RegisterDocument } from './case-register-controls';
 import type { StaffClaimSectionLink } from './StaffClaimWorkspaceHeader';
@@ -36,6 +36,7 @@ type RegisterPresentation = Readonly<{
 type RegisterOptions = Readonly<{
   correspondencePage?: number;
   evidencePage?: number;
+  adminQuery?: AdminCorrespondenceQuery;
   presentation?: RegisterPresentation;
 }>;
 
@@ -86,6 +87,7 @@ type RegisterProps = Readonly<{
   documents: readonly RegisterDocument[] | null;
   correspondencePage: number;
   evidencePage: number;
+  adminQuery?: AdminCorrespondenceQuery;
   presentation?: RegisterPresentation;
 }>;
 
@@ -137,6 +139,7 @@ async function StaffRegister({
   documents,
   correspondencePage,
   evidencePage,
+  adminQuery,
   presentation,
 }: RegisterProps) {
   const [caseFields, authorities, correspondence, citationNames] = await readStaffCaseRegister(
@@ -183,6 +186,7 @@ async function StaffRegister({
           replyParents={correspondence.replyParents}
           page={correspondence.page}
           evidencePage={evidencePage}
+          adminQuery={adminQuery}
           perPage={correspondence.perPage}
           total={correspondence.total}
           canWrite={canWrite}
@@ -219,7 +223,7 @@ export async function caseRegister(
   claim: { id: string; staffId: string | null },
   documents: RegisterProps['documents'],
   locale: string,
-  { correspondencePage = 1, evidencePage = 1, presentation }: RegisterOptions = {}
+  { correspondencePage = 1, evidencePage = 1, adminQuery, presentation }: RegisterOptions = {}
 ) {
   const t = await getTranslations({ locale, namespace: 'staff-correspondence.feedback' });
   const props: RegisterProps = {
@@ -232,6 +236,7 @@ export async function caseRegister(
     documents: documents?.map(({ id, name }) => ({ id, name })) ?? null,
     correspondencePage,
     evidencePage,
+    adminQuery,
     presentation,
   };
   const loading = <p aria-live="polite">{t('loading')}</p>;

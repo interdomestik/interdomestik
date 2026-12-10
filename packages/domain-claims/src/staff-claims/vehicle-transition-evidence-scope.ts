@@ -36,12 +36,12 @@ export function readVehicleEvidenceAuthority(
   }
 }
 
-export async function scopedVehicleCase(
-  tx: TenantTransaction,
+// The staff scope (tenant, branch, submitted claim) narrowed to the assignee, or the office lead's
+// tenant scope. It is one predicate over `claims`, so a read can carry it in its own statement.
+export function vehicleCaseScope(
   { principal, tenantId }: VehicleEvidenceAuthority,
-  claimId: string,
-  lock = false
-): Promise<boolean> {
+  claimId: string
+) {
   const homeAccess = or(isNull(claims.accessTenantId), eq(claims.accessTenantId, tenantId));
   const authorityScope =
     principal.role === 'staff'
@@ -60,10 +60,19 @@ export async function scopedVehicleCase(
           claims.tenantId,
           and(eq(claims.id, claimId), claimLifecycleStatusNotIn(['draft']))
         );
+  return and(authorityScope, homeAccess);
+}
+
+export async function scopedVehicleCase(
+  tx: TenantTransaction,
+  actor: VehicleEvidenceAuthority,
+  claimId: string,
+  lock = false
+): Promise<boolean> {
   const read = tx
     .select({ category: claims.category })
     .from(claims)
-    .where(and(authorityScope, homeAccess))
+    .where(vehicleCaseScope(actor, claimId))
     .limit(1);
   const [claim] = await (lock ? read.for('no key update') : read);
   return Boolean(claim && isVehicleTransitionEvidenceCategory(claim.category));

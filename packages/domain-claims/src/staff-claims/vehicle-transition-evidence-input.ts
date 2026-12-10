@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 const identifier = z.string().min(1).max(256).regex(/^\S+$/u);
+// The version of the document the staff member was shown: the database digest of its recorded facts.
+const documentVersion = z.string().regex(/^document-sha256:[0-9a-f]{64}$/u);
 
 export const vehicleTransitionEvidenceKinds = [
   'vehicle_valuation_delta',
@@ -13,6 +15,7 @@ export const recordVehicleTransitionEvidenceInput = z.strictObject({
   claimId: identifier,
   kind: z.enum(vehicleTransitionEvidenceKinds),
   documentId: identifier,
+  documentVersion,
   attested: z.literal(true),
 });
 

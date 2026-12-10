@@ -15,7 +15,8 @@ vi.mock('@/actions/staff-claims/transition-evidence', () => ({
   invalidateVehicleTransitionEvidence: h.save,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: h.refresh }) }));
-const documents = [{ id: 'document-1', name: 'Scanned valuation.pdf' }];
+const version = `document-sha256:${'a'.repeat(64)}`;
+const documents = [{ id: 'document-1', name: 'Scanned valuation.pdf', version }];
 const messages = { en, sq, mk, sr, de };
 
 function mount(props: Partial<Parameters<typeof VehicleTransitionEvidence>[0]> = {}) {
@@ -46,7 +47,7 @@ describe('vehicle transition evidence form', () => {
     }
   );
 
-  it('requires attestation and sends only document, kind and claim identifiers', async () => {
+  it('requires attestation and sends only document, shown version, kind and claim identifiers', async () => {
     h.save.mockResolvedValue({ success: true, data: { evidenceId: 'proof-1' } });
     mount();
     const form = screen.getByRole('form', { name: 'Reviewed valuation' });
@@ -61,6 +62,7 @@ describe('vehicle transition evidence form', () => {
       claimId: 'claim-1',
       kind: 'vehicle_valuation_delta',
       documentId: 'document-1',
+      documentVersion: version,
       attested: true,
     });
     expect(screen.getByRole('status')).toHaveTextContent('Evidence saved.');
@@ -79,6 +81,7 @@ describe('vehicle transition evidence form', () => {
         claimId: 'claim-1',
         kind: 'service_consent',
         documentId: 'document-1',
+        documentVersion: version,
         attested: true,
       })
     );
@@ -121,6 +124,42 @@ describe('vehicle transition evidence form', () => {
         evidenceId: 'proof-1',
       })
     );
+  });
+
+  it('shows an active row without a document as unverifiable and offers only its invalidation', async () => {
+    h.save.mockResolvedValue({ success: true, data: { evidenceId: 'legacy-1' } });
+    mount({
+      evidence: [{ id: 'legacy-1', kind: 'service_consent', documentId: null, stale: true }],
+    });
+    expect(screen.getByText(en['agent-claims'].claims.vehicleEvidence.stale)).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Signed service consent' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Invalidate evidence' }));
+    await waitFor(() =>
+      expect(h.save).toHaveBeenCalledExactlyOnceWith({
+        action: 'invalidate',
+        claimId: 'claim-1',
+        evidenceId: 'legacy-1',
+      })
+    );
+  });
+
+  it('offers only documents that carry a version to attest', () => {
+    mount({
+      documents: [
+        { id: 'document-1', name: 'Scanned valuation.pdf', version },
+        { id: 'document-2', name: 'Unfinished upload.pdf', version: null },
+      ],
+    });
+    const form = screen.getByRole('form', { name: 'Reviewed valuation' });
+    expect(
+      within(form)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['Choose a finalized document', 'Scanned valuation.pdf']);
+    mount({ documents: [{ id: 'document-2', name: 'Unfinished upload.pdf', version: null }] });
+    expect(
+      screen.getAllByText(en['agent-claims'].claims.vehicleEvidence.no_documents)
+    ).not.toHaveLength(0);
   });
 
   it('stops duplicate submits and renders a generic failure without server details', async () => {

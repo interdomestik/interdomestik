@@ -65,6 +65,7 @@ async function proveCitations(t: TestContext, connections: Connection) {
           ['claim_inbound_document_publication_guard', 'O', true, true, true, false],
           ['claim_inbound_document_scope_guard', 'O', true, true, false, true],
           ['claim_inbound_staff_scope_guard', 'O', true, true, true, false],
+          ['office_vehicle_transition_document_change', 'O', true, true, false, true],
           ['wp15_claim_documents_runtime_id_guard', 'O', false, false, false, true],
         ]
       );

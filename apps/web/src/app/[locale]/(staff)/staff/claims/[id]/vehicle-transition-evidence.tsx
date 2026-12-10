@@ -4,26 +4,29 @@ import {
   invalidateVehicleTransitionEvidence,
   recordVehicleTransitionEvidence,
 } from '@/actions/staff-claims/transition-evidence';
-import { Button, Label } from '@interdomestik/ui';
+import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState } from 'react';
 import styles from './vehicle-transition-evidence.module.css';
+import { VehicleEvidenceRecordForm } from './vehicle-evidence-record-form';
 
 type VehicleEvidenceKind = 'vehicle_valuation_delta' | 'service_consent';
 export type VehicleEvidenceItem = {
   id: string;
   kind: VehicleEvidenceKind;
-  documentId: string;
+  documentId: string | null;
   stale: boolean;
 };
-type VehicleEvidenceDocument = { id: string; name: string };
+// `version` is the database digest of the document facts shown for review; null = not eligible.
+type VehicleEvidenceDocument = { id: string; name: string; version: string | null };
 type VehicleEvidenceInput =
   | {
       action: 'record';
       claimId: string;
       kind: VehicleEvidenceKind;
       documentId: string;
+      documentVersion: string;
       attested: true;
     }
   | { action: 'invalidate'; claimId: string; evidenceId: string };
@@ -43,6 +46,8 @@ export function VehicleTransitionEvidence({
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<'saved' | 'invalidated' | 'failed' | null>(null);
+  // Bumped after every save so every record form remounts with no selection and no tick.
+  const [epoch, setEpoch] = useState(0);
 
   async function save(input: VehicleEvidenceInput) {
     if (pending.current) return;
@@ -57,24 +62,16 @@ export function VehicleTransitionEvidence({
       setFeedback(
         result.success ? (input.action === 'record' ? 'saved' : 'invalidated') : 'failed'
       );
-      if (result.success) router.refresh();
+      if (result.success) {
+        setEpoch(value => value + 1);
+        router.refresh();
+      }
     } catch {
       setFeedback('failed');
     } finally {
       pending.current = false;
       setBusy(false);
     }
-  }
-
-  function record(event: FormEvent<HTMLFormElement>, kind: VehicleEvidenceKind) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const documentId = data.get('documentId');
-    if (typeof documentId !== 'string' || !documentId || data.get('attestation') !== 'on') {
-      setFeedback('failed');
-      return;
-    }
-    void save({ action: 'record', claimId, kind, documentId, attested: true });
   }
 
   const kinds = ['vehicle_valuation_delta', 'service_consent'] as const;
@@ -92,9 +89,12 @@ export function VehicleTransitionEvidence({
         <p role="alert">{t('read_failed')}</p>
       ) : (
         kinds.map(kind => {
+          const candidates = documents.flatMap(document =>
+            document.version === null
+              ? []
+              : [{ id: document.id, name: document.name, version: document.version }]
+          );
           const current = evidence.find(item => item.kind === kind);
-          const documentSelectId = `${id}-${kind}-document`;
-          const attestationId = `${id}-${kind}-attestation`;
           return (
             <div key={kind} className="space-y-3 border-t pt-3">
               <h4 className="font-medium">{t(kind)}</h4>
@@ -116,55 +116,30 @@ export function VehicleTransitionEvidence({
                     {t('invalidate')}
                   </Button>
                 </div>
-              ) : documents.length === 0 ? (
+              ) : candidates.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('no_documents')}</p>
               ) : (
-                <form
-                  aria-label={t(kind)}
-                  onSubmit={event => record(event, kind)}
-                  className="space-y-3"
-                >
-                  <div className="space-y-2">
-                    <Label htmlFor={documentSelectId}>{t('source_document')}</Label>
-                    <select
-                      id={documentSelectId}
-                      name="documentId"
-                      required
-                      disabled={busy}
-                      defaultValue=""
-                      className="w-full min-w-0 rounded-md border bg-background p-2 text-sm"
-                    >
-                      <option value="" disabled>
-                        {t('choose_document')}
-                      </option>
-                      {documents.map(document => (
-                        <option key={document.id} value={document.id}>
-                          {document.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className={styles.attestation}>
-                    <input
-                      id={attestationId}
-                      name="attestation"
-                      type="checkbox"
-                      required
-                      disabled={busy}
-                      className="mt-1"
-                    />
-                    <Label htmlFor={attestationId} className="text-sm leading-relaxed">
-                      {t(
-                        kind === 'vehicle_valuation_delta'
-                          ? 'valuation_attestation'
-                          : 'consent_attestation'
-                      )}
-                    </Label>
-                  </div>
-                  <Button type="submit" disabled={busy}>
-                    {t(busy ? 'saving' : 'record')}
-                  </Button>
-                </form>
+                <VehicleEvidenceRecordForm
+                  key={`${kind}:${epoch}`}
+                  kind={kind}
+                  idPrefix={id}
+                  busy={busy}
+                  candidates={candidates}
+                  onRecord={({ documentId, documentVersion }) => {
+                    if (!documentId || !documentVersion) {
+                      setFeedback('failed');
+                      return;
+                    }
+                    void save({
+                      action: 'record',
+                      claimId,
+                      kind,
+                      documentId,
+                      documentVersion,
+                      attested: true,
+                    });
+                  }}
+                />
               )}
             </div>
           );

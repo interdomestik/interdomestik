@@ -22,6 +22,7 @@ type PricingTableStateArgs = Pick<
     isPilotMode: boolean;
     isBillingTestMode: boolean;
     shouldUseDevCheckoutFallback: boolean;
+    checkoutUnavailableMessage: string;
     push: (href: string) => void;
   }>;
 
@@ -89,6 +90,7 @@ export function usePricingTableState(args: PricingTableStateArgs) {
       push: args.push,
       setLoading,
       setLocalCheckoutUnavailablePlanId,
+      unavailableMessage: args.checkoutUnavailableMessage,
       checkoutOverrides,
     });
 

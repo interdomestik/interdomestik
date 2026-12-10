@@ -17,6 +17,7 @@ import {
   assertCreateRefusals,
   assertOnlyNotice,
 } from './claim-information-request-create.proof';
+import { assertAudit } from './claim-information-request-audit.proof';
 import { assertRequestTenantIsolation } from './claim-information-request-rls.proof';
 import { grantInformationRequestNotificationPrivileges } from './information-request-notification-grants';
 import {
@@ -131,6 +132,7 @@ test('S4 real request command, concurrency, projection and tenant RLS', async t 
       otherStaff,
       staff,
     });
+    await assertAudit(admin, createInformationRequest, actor(staff), input, [member, requestId]);
     const visible = await getInformationRequests(actor(member, 'member'), claimId);
     assert.deepEqual(await getInformationRequests(actor(member, 'user'), claimId), visible);
     assertOpenRequestProjection(visible, input.dueAt);

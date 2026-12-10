@@ -33,7 +33,10 @@ export async function seedVehicleEvidence(owner: postgres.Sql) {
   const otherClaim = await insertClaim(owner);
   const foreignClaim = await insertClaim(owner, { tenant: foreignTenant });
   const nonVehicleClaim = await insertClaim(owner, { category: 'travel' });
+  // Intake and the transition evaluator trim and lowercase the category; the writer must too.
+  const paddedVehicleClaim = await insertClaim(owner, { category: ' Vehicle ' });
   const document = await insertDocument(owner, documentInput(claim));
+  const paddedDocument = await insertDocument(owner, documentInput(paddedVehicleClaim));
   const otherDocument = await insertDocument(owner, documentInput(otherClaim));
   const foreignDocument = await insertDocument(owner, documentInput(foreignClaim));
   const emptyDocument = await insertDocument(owner, { ...documentInput(claim), file_size: 0 });
@@ -52,6 +55,8 @@ export async function seedVehicleEvidence(owner: postgres.Sql) {
   return {
     claim,
     nonVehicleClaim,
+    paddedVehicleClaim,
+    paddedDocument,
     document,
     otherDocument,
     foreignDocument,

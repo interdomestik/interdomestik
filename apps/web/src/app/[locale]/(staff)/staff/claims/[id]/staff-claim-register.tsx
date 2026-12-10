@@ -8,7 +8,10 @@ import { clampPage } from '@/lib/pagination';
 import * as Sentry from '@sentry/nextjs';
 import type { getTranslations } from 'next-intl/server';
 import { StaffClaimDocumentsSection } from './staff-claim-documents-section';
-import { readAssignedVehicleTransitionEvidence } from './vehicle-evidence-read';
+import {
+  readAssignedVehicleCandidateDocuments,
+  readAssignedVehicleTransitionEvidence,
+} from './vehicle-evidence-read';
 import { VehicleTransitionEvidence } from './vehicle-transition-evidence';
 import type { StaffClaimSectionLink } from '@/features/staff/claims/components/StaffClaimWorkspaceHeader';
 
@@ -69,6 +72,11 @@ export async function prepareStaffClaimRegister({
   const vehicleEvidence = vehicleEvidenceVisible
     ? await readAssignedVehicleTransitionEvidence({ authority, claimId }).catch(() => null)
     : null;
+  // The candidate documents carry the name shown and the version the command will compare, read in
+  // one scoped statement; the attestation is refused if the document no longer has that version.
+  const vehicleDocuments = vehicleEvidenceVisible
+    ? await readAssignedVehicleCandidateDocuments({ authority, claimId }).catch(() => null)
+    : null;
   function evidenceHref(page: number) {
     const params = new URLSearchParams();
     if (correspondencePage > 1) params.set('correspondencePage', String(correspondencePage));
@@ -123,7 +131,7 @@ export async function prepareStaffClaimRegister({
         {vehicleEvidenceVisible ? (
           <VehicleTransitionEvidence
             claimId={claimId}
-            documents={pickerDocuments}
+            documents={vehicleDocuments}
             evidence={vehicleEvidence}
           />
         ) : null}

@@ -84,7 +84,7 @@ test(
               [],
               'migration-only runner does not provision runtime access'
             );
-            assert.equal(applied.forceFacts, 47);
+            assert.equal(applied.forceFacts, 48);
             await client.end();
             const again = await protectedRun(url);
             await withDisposableClient(
