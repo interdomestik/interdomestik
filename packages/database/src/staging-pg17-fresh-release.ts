@@ -18,10 +18,10 @@ import {
 
 type Journal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
-const JOURNAL_SHA = '8c75b317a779a3135d9e7fd33998542b0f739fe6e82679a03302f351698a2624';
-const LEDGER_SHA = '324c58981aee5e32e193d3c5b350570fe042e4383cb750e7a64d1691bb536f31';
+const JOURNAL_SHA = 'ffb090890a4f03c70b61b6b27bdc8b97e8456ee7b6cec90e0a53f289017498a4';
+const LEDGER_SHA = '0259833830fcc8e09e032c65e6a000959c2600b9f2abc6c1078bee1ad7bdb460';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
-const HEAD = '0121_office_agent_contact_requests';
+const HEAD = '0122_office_vehicle_transition_evidence';
 const PREFIX = 'STAGING_PG17_';
 const SAFE_CODES = new Set([
   'ABORTED',
@@ -46,8 +46,8 @@ function journalPinsMatch(journal: Journal) {
     journal.registrySha256 === REGISTRY_SHA &&
     journal.ledgerSha256 === LEDGER_SHA &&
     sha256(JSON.stringify(journal.entries)) === LEDGER_SHA &&
-    journal.entries.length === 122 &&
-    journal.migrations.length === 122 &&
+    journal.entries.length === 123 &&
+    journal.migrations.length === 123 &&
     journal.entries.at(-1)?.tag === HEAD
   );
 }
@@ -100,7 +100,7 @@ async function baseline(
   const ledger = await verifiedReleaseLedger(sql, journal.migrations).catch(() =>
     refuse('BASELINE_REFUSED')
   );
-  if (ledger.length !== 122) refuse('BASELINE_REFUSED');
+  if (ledger.length !== 123) refuse('BASELINE_REFUSED');
   // A reserved postgres.js handle intentionally has no pool options or transaction factory.
   // The classifier only needs execute, compiled by the same Drizzle PostgreSQL dialect.
   const dialect = new PgDialect();
@@ -116,9 +116,9 @@ async function baseline(
     SELECT count(*)::int AS count FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relforcerowsecurity`;
-  if (schema.major !== 17 || force?.count !== 47) refuse('BASELINE_REFUSED');
+  if (schema.major !== 17 || force?.count !== 48) refuse('BASELINE_REFUSED');
   await requireEmptyPlatformData(sql, requireHostedPlatform);
-  return { schemaFingerprint: schema.fingerprint, forceFacts: 47 as const };
+  return { schemaFingerprint: schema.fingerprint, forceFacts: 48 as const };
 }
 
 async function applyMigration(
@@ -236,7 +236,7 @@ export async function runPg17FreshReleaseOnSession(
     await requireSession(sql, pid);
     result = Object.freeze({
       status,
-      journalCount: 122 as const,
+      journalCount: 123 as const,
       journalSha256: JOURNAL_SHA,
       ...proof,
     });

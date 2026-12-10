@@ -9,7 +9,7 @@ import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
 import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { withReleaseInspection } from '../release-inspection.test-support';
-import { assertRuntimeAcl } from '../runtime-grants.manifest';
+import { assertRuntimeAcl, runtimeGrantRelationsAt0116 } from '../runtime-grants.manifest';
 import {
   createRuntimeLogin,
   proveRuntimeDenials,
@@ -246,9 +246,14 @@ test('PostgreSQL CLI admits intact 0114 and keeps 0113 recoverable until 0116 AC
           const { target, acl } = event.evidence;
           assert.equal(sha256(JSON.stringify({ posture: target.posture, acl })), expected);
         }
-        assertRuntimeAcl(final.evidence.acl, role);
+        assertRuntimeAcl(final.evidence.acl, role, [], runtimeGrantRelationsAt0116);
         await fixture.withOwner(async owner => {
-          assertRuntimeAcl(await withReleaseInspection(owner, inspectReleaseRuntimeAcl), role);
+          assertRuntimeAcl(
+            await withReleaseInspection(owner, inspectReleaseRuntimeAcl),
+            role,
+            [],
+            runtimeGrantRelationsAt0116
+          );
           await assertLedger(owner, fixture.journal, 117);
           await assertCatalog(owner);
         });

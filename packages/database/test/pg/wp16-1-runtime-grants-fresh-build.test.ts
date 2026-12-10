@@ -93,7 +93,7 @@ test('WP-16.1 release builds and reconciles the PG17.12 runtime grant journal', 
             const sponsor = observed.find(table => table.relation === 'sponsors');
             assert.deepEqual(sponsor?.effectiveTable, ['MAINTAIN', 'MAINTAIN WITH GRANT OPTION']);
             assert.throws(
-              () => proveSponsorRuntimeAcl(observed, final.target.owner, true),
+              () => proveSponsorRuntimeAcl(observed, final.target.owner, true, true),
               /sponsors/u
             );
           } finally {

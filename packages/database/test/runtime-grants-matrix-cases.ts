@@ -189,7 +189,20 @@ export const caseOverrides: Record<string, Override> = {
   claim_recovery_no_fee_evidence: ({ values }) => {
     values.reason_code = 'no_recovery';
   },
-  claim_transition_evidence: ({ values }) => {
-    Object.assign(values, { evidence_type: 'human_review', evidence_status: 'reviewed' });
+  async claim_transition_evidence(context) {
+    const claim = await makeCase(context);
+    const document = await insertDocument(context.tx, documentInput(claim));
+    delete context.values.access_tenant_id;
+    Object.assign(context.values, {
+      claim_id: claim.id,
+      evidence_type: 'vehicle_valuation_delta',
+      evidence_status: 'reviewed',
+      recorded_by_id: context.scope.actor.id,
+      source_document_id: document.id,
+    });
+    return {
+      ...beforeRls('42501', /Vehicle transition evidence scope refused/u),
+      serverColumns: ['recorded_at', 'created_at', 'updated_at'],
+    };
   },
 };

@@ -489,6 +489,26 @@
         "verify": "Angaben verifizieren",
         "reject": "Fall ablehnen",
         "notice": "Eine Statusänderung aktualisiert den Zeitverlauf der Person sofort."
+      },
+      "vehicleEvidence": {
+        "title": "Nachweise für die Fahrzeugverhandlung",
+        "vehicle_valuation_delta": "Geprüfte Bewertung",
+        "service_consent": "Unterzeichnete Serviceeinwilligung",
+        "recorded": "Nachweis erfasst",
+        "stale": "Das Dokument wurde nach der Prüfung geändert. Machen Sie diesen Nachweis ungültig und prüfen Sie das aktuelle Dokument erneut.",
+        "source_document": "Quelldokument",
+        "choose_document": "Abgeschlossenes Dokument auswählen",
+        "no_documents": "Laden Sie ein abgeschlossenes Falldokument hoch, bevor Sie den Nachweis erfassen.",
+        "valuation_attestation": "Ich habe die Bewertung und die in diesem Dokument vermerkte Bewertungsdifferenz geprüft.",
+        "consent_attestation": "Ich habe geprüft, dass dieses Dokument die vom Mitglied auf Papier unterzeichnete Serviceeinwilligung enthält.",
+        "record": "Nachweis erfassen",
+        "saving": "Wird erfasst…",
+        "invalidate": "Nachweis widerrufen",
+        "saved": "Nachweis gespeichert.",
+        "invalidated": "Nachweis widerrufen.",
+        "failed": "Der Nachweis konnte nicht gespeichert werden. Aktualisieren Sie den Fall und versuchen Sie es erneut.",
+        "read_failed": "Die Nachweise konnten nicht geladen werden. Aktualisieren Sie den Fall, bevor Sie fortfahren.",
+        "requirements": "Für Verhandlungen sind ein geprüfter Vergleich und eine unterzeichnete Einwilligung erforderlich."
       }
     }
   }

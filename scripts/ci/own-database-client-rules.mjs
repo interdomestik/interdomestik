@@ -184,7 +184,7 @@ export const PINNED_ADAPTERS = Object.freeze({
   'packages/database/test/pg/journal-migrator.ts':
     '2fca263a0d67cf0b779f76ed6679c71f32ea5cace4e31c6611f4633b995d5ad4',
   'packages/database/test/pg/wp16-1-runtime-grants-access.ts':
-    '25940bc8290a3db56d439bea73a82264758b40035f5a57d1126a5d1fe2e14c9c',
+    '5023ed4339cc37852841cdec8b069b55c5c4ab21fa728dfedcc6f4093f82c9a1',
   'packages/database/test/pg/wp16-1-runtime-grants-rollback.ts':
     '854f4bd7fe285d119b1b4fa7de41d98356053b73809f5941d7a0355a5ed30deb',
 });
@@ -202,7 +202,7 @@ const PINNED_GUARDED = Object.freeze({
   'packages/database/test/pg/wp16-1-runtime-grants-opt-out.ts':
     'def536f99940919683e3996d89be2fda35fd9a67949fd2ce6e314d2ff0787f9b',
   'packages/database/test/pg/wp16-1-runtime-grants.test-support.ts':
-    'b8254e619e495ab321d61a5af6414fa5a41fb0d7399689896aaa256f4b5113ca',
+    '2548b462d5d2f379044cf7bb846f58c16190358b995fc1264f9982a15b56f025',
 });
 // The release entry point applies journaled migrations through admin connection preflight.
 const PINNED_RELEASE_MIGRATIONS = Object.freeze({

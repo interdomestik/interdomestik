@@ -13,7 +13,7 @@ import { inspectReleaseRuntime } from '../../src/release-runtime-posture';
 import { sha256 } from '../../src/release-migrations';
 import { sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { runSequentially } from '../in-order';
-import { assertRuntimeAcl } from '../runtime-grants.manifest';
+import { assertRuntimeAcl, runtimeGrantRelationsAt0116 } from '../runtime-grants.manifest';
 import type { Fixture } from './release-foreign-owner.fixture';
 import { assertLedger, assertRefusal } from './release-migration-fixture';
 
@@ -186,6 +186,6 @@ export async function proveP0001GrantBoundary(
     ]
   );
   assert.equal(events[0].transactionId, events[1].transactionId);
-  assertRuntimeAcl(events[1].evidence.acl, sponsorRuntimeRole);
+  assertRuntimeAcl(events[1].evidence.acl, sponsorRuntimeRole, [], runtimeGrantRelationsAt0116);
   await fixture.withOwner(owner => assertLedger(owner, fixture.journal, 118));
 }

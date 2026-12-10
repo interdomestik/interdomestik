@@ -489,6 +489,26 @@
           "public_response_submit": "Dërgo përgjigjen",
           "public_response_update": "Përditëso përgjigjen"
         }
+      },
+      "vehicleEvidence": {
+        "title": "Provat për negocimin e automjetit",
+        "vehicle_valuation_delta": "Vlerësimi i shqyrtuar",
+        "service_consent": "Pëlqimi i nënshkruar për shërbimin",
+        "recorded": "Prova është regjistruar",
+        "stale": "Dokumenti ka ndryshuar pas shqyrtimit. Anuloni këtë provë dhe shqyrtoni përsëri dokumentin aktual.",
+        "source_document": "Dokumenti burimor",
+        "choose_document": "Zgjidhni një dokument të përfunduar",
+        "no_documents": "Ngarkoni një dokument të përfunduar të rastit para regjistrimit të provës.",
+        "valuation_attestation": "E shqyrtova vlerësimin dhe diferencën e vlerësimit të regjistruar në këtë dokument.",
+        "consent_attestation": "Verifikova se ky dokument përmban pëlqimin në letër për shërbimin, të nënshkruar nga anëtari.",
+        "record": "Regjistro provën",
+        "saving": "Duke regjistruar…",
+        "invalidate": "Çaktivizo provën",
+        "saved": "Prova u ruajt.",
+        "invalidated": "Prova u çaktivizua.",
+        "failed": "Prova nuk u ruajt. Rifreskoni rastin dhe provoni përsëri.",
+        "read_failed": "Provat nuk u ngarkuan. Rifreskoni rastin para se të vazhdoni.",
+        "requirements": "Për negocim duhen krahasimi i shqyrtuar dhe pëlqimi i nënshkruar."
       }
     }
   }

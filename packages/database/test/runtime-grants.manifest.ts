@@ -58,6 +58,10 @@ function relationGrants(section: string) {
 
 export const runtimeGrantRelations = new Map(relationGrants(relations));
 
+// The 0116/0117 immutable migrations predate the explicitly approved vehicle writer.
+export const runtimeGrantRelationsAt0116 = new Map(runtimeGrantRelations);
+runtimeGrantRelationsAt0116.set('claim_transition_evidence', { SELECT: '*', UPDATE: ['id'] });
+
 const currentRuntimeGrantRelations = new Map([
   ...runtimeGrantRelations,
   ...relationGrants(contactRequests),
@@ -73,6 +77,7 @@ export const lockGuardRoutines = [
   'public.exchange_rate_reject_mutation_fn()',
   'public.sponsor_reject_update_fn()',
 ];
+export const vehicleGuardRoutines = ['public.vehicle_transition_evidence_runtime_guard_fn()'];
 
 export function compareCodeUnits(a: string, b: string) {
   if (a === b) return 0;
@@ -121,10 +126,14 @@ export function assertRuntimeAcl(
     [...expectedRelations.keys(), ...extraRelations].sort(compareCodeUnits)
   );
   acl.relations.forEach(relation => assertRuntimeRelationAcl(relation, expectedRelations));
-  const attestedGuards = acl.routines.filter(({ routine }) => lockGuardRoutines.includes(routine));
+  const guards = [...lockGuardRoutines, ...vehicleGuardRoutines];
+  const expectedGuards = expectedRelations.get('claim_transition_evidence')?.INSERT
+    ? guards
+    : lockGuardRoutines;
+  const attestedGuards = acl.routines.filter(({ routine }) => guards.includes(routine));
   assert.deepEqual(
     attestedGuards.map(({ routine }) => routine).sort(compareCodeUnits),
-    lockGuardRoutines
+    expectedGuards
   );
   const migrationOwner = acl.relations.find(({ relation }) => relation === 'branches')?.owner;
   for (const guard of attestedGuards) {
@@ -133,9 +142,7 @@ export function assertRuntimeAcl(
     assert.equal(guard.prosecdef, false);
   }
   // Trigger functions can inherit PUBLIC EXECUTE. They receive no direct runtime grants.
-  const executionRoutines = acl.routines.filter(
-    ({ routine }) => !lockGuardRoutines.includes(routine)
-  );
+  const executionRoutines = acl.routines.filter(({ routine }) => !guards.includes(routine));
   assert.deepEqual(
     executionRoutines
       .filter(routine => routine.effectiveExecute)

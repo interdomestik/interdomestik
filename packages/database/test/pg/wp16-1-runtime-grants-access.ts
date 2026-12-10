@@ -3,7 +3,12 @@ import type postgres from 'postgres';
 import type { inspectReleaseSponsorAcl } from '../../src/release-sponsor-acl';
 import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../../src/release-sponsor-checkpoint';
 import { runSequentially } from '../in-order';
-import { assertRuntimeRelationAcl, compareCodeUnits } from '../runtime-grants.manifest';
+import {
+  assertRuntimeRelationAcl,
+  compareCodeUnits,
+  runtimeGrantRelations,
+  runtimeGrantRelationsAt0116,
+} from '../runtime-grants.manifest';
 import { insert, row, TABLES, uid, type Scope } from '../sponsor-seed.test-support';
 import type { ScratchClient } from './scratch-database';
 
@@ -72,23 +77,40 @@ function proveSponsorIdGuard(table: SponsorAcl[number], journaled: boolean) {
   );
 }
 
-export function proveSponsorRuntimeAcl(acl: SponsorAcl, owner: string, journaled = false) {
+function proveRelationAcl(
+  table: SponsorAcl[number],
+  sponsor: boolean,
+  owner: string,
+  journaled: boolean,
+  vehicleWriter: boolean
+) {
+  if (!sponsor && journaled) {
+    assertRuntimeRelationAcl(
+      table,
+      vehicleWriter ? runtimeGrantRelations : runtimeGrantRelationsAt0116
+    );
+    return;
+  }
+  assert.deepEqual(table.effectiveTable, [], table.relation);
+  if (sponsor) assert.equal(table.forcedRls, true, table.relation);
+  for (const column of table.columns) {
+    proveColumnAcl(table.relation, column, sponsor, owner);
+  }
+}
+
+export function proveSponsorRuntimeAcl(
+  acl: SponsorAcl,
+  owner: string,
+  journaled = false,
+  vehicleWriter = false
+) {
   const sponsorTables = new Set<string>(TABLES);
   assert.deepEqual(
     new Set(acl.map(table => table.relation)),
     new Set([...TABLES, ...sponsorCheckpointGrants.map(([relation]) => relation)])
   );
   for (const table of acl) {
-    const sponsor = sponsorTables.has(table.relation);
-    if (!sponsor && journaled) {
-      assertRuntimeRelationAcl(table);
-    } else {
-      assert.deepEqual(table.effectiveTable, [], table.relation);
-      if (sponsor) assert.equal(table.forcedRls, true, table.relation);
-      for (const column of table.columns) {
-        proveColumnAcl(table.relation, column, sponsor, owner);
-      }
-    }
+    proveRelationAcl(table, sponsorTables.has(table.relation), owner, journaled, vehicleWriter);
     if (guards.has(table.relation)) {
       proveSponsorIdGuard(table, journaled);
     }
