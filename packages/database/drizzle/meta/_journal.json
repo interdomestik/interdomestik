@@ -862,6 +862,13 @@
       "when": 1796837433969,
       "tag": "0122_office_vehicle_transition_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796847249540,
+      "tag": "0123_claim_authority_regrant_after_revocation",
+      "breakpoints": true
     }
   ]
 }

@@ -88,6 +88,20 @@ async function insertAuthority(context: LockedRegister, input: RecordAuthority) 
     );
   if (existing) return replayAuthority(existing, fields, actorId);
 
+  // An unrevoked row of the same kind (active or merely expired) keeps the slot: `conflict`.
+  // Only explicitly revoked rows leave it open for a NEW row; no row is ever reactivated.
+  const sameKind = await tx
+    .select({ revokedAt: claimAuthorities.revokedAt })
+    .from(claimAuthorities)
+    .where(
+      withTenant(
+        tenantId,
+        claimAuthorities.tenantId,
+        and(eq(claimAuthorities.claimId, input.claimId), eq(claimAuthorities.kind, input.kind))
+      )
+    );
+  if (sameKind.some(row => !row.revokedAt)) return { ok: false, code: 'conflict' } as const;
+
   const documents = await lockRegisterDocuments(tx, tenantId, input.claimId, [
     input.evidenceDocumentId,
   ]);

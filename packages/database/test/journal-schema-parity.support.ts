@@ -111,6 +111,14 @@ export const REVIEWED_DRIFT: readonly ReviewedDrift[] = Object.freeze([
     reason:
       'The schema and 0099 spell the same rule differently; both accept and refuse the same values.',
   },
+  {
+    key: factKey('index', ['public', 'claim_authorities', 'claim_authorities_claim_kind_uq']),
+    declared: 'unique btree (tenant_id, claim_id, kind)',
+    built: 'unique btree (tenant_id, claim_id, kind) WHERE (revoked_at IS NULL)',
+    migration: '0123_claim_authority_regrant_after_revocation',
+    reason:
+      'Explicit re-grant after revocation (owner decision 2026-12-09): the TS kernel schema module is tenant-guard protected, so the partial predicate is SQL-owned.',
+  },
 ]);
 
 /** Code-unit order: stable across locales, and the order of the registry file. */

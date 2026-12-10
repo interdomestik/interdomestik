@@ -37,10 +37,11 @@ export {
 } from './case-register-access';
 const correspondenceDirection = z.enum(['outbound', 'inbound']);
 const correspondenceContact = recordInboundCorrespondenceInputSchema.shape;
+/** The most document ids one citation lookup accepts; callers with more resolve in batches. */
+export const REGISTER_CITATION_BATCH_SIZE =
+  REGISTER_MAX_PAGE_SIZE * MAX_SHARED_DOCUMENTS + Object.keys(caseAuthorityScopes).length;
 const citationNamesInput = registerClaimInput.extend({
-  documentIds: z
-    .array(registerId)
-    .max(REGISTER_MAX_PAGE_SIZE * MAX_SHARED_DOCUMENTS + Object.keys(caseAuthorityScopes).length),
+  documentIds: z.array(registerId).max(REGISTER_CITATION_BATCH_SIZE),
 });
 
 export type CorrespondenceReplyParent = Pick<

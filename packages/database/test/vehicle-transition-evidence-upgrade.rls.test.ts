@@ -37,7 +37,7 @@ test(
           );
           const [{ count }] =
             await admin`select count(*)::int as count from drizzle.__drizzle_migrations`;
-          assert.equal(count, 123);
+          assert.equal(count, 124);
         });
         const receipt = await runVehicleCommandChild<{
           receipt: Record<string, { revoked: string[]; fresh: string[] }>;

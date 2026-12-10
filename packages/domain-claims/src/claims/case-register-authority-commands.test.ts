@@ -32,6 +32,7 @@ describe('case authority commands', () => {
     db.results = [
       admitted,
       [],
+      [],
       [document],
       [{ eligible: true }],
       now,
@@ -87,13 +88,13 @@ describe('case authority commands', () => {
 
   it('refuses evidence outside the locked case and a future grant', async () => {
     const session = caller();
-    db.results = [admitted, [], []];
+    db.results = [admitted, [], [], []];
     expect(await recordCaseAuthority(session, authority, grantInput)).toEqual({
       ok: false,
       code: 'document_invalid',
     });
-    expect(queryWhere(2).params).toEqual([tenantId, claimId, document.id]);
-    db.results = [admitted, [], [document], [{ eligible: true }], now];
+    expect(queryWhere(3).params).toEqual([tenantId, claimId, document.id]);
+    db.results = [admitted, [], [], [document], [{ eligible: true }], now];
     expect(
       await recordCaseAuthority(session, authority, {
         ...grantInput,

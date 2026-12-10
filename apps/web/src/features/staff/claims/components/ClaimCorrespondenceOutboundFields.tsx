@@ -6,6 +6,7 @@ import { Button } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { RegisterSelect, type RegisterDocument } from './case-register-controls';
+import { validAuthorities } from './outbound-authority-options';
 
 export type SelectedDocument = RegisterDocument & { confirmedUnlisted?: boolean };
 
@@ -27,7 +28,7 @@ export function ClaimCorrespondenceOutboundFields({
   const t = useTranslations('staff-correspondence');
   const locale = useLocale();
   const pickerHint = useId();
-  const active = authorities.filter(entry => !entry.revokedAt);
+  const active = validAuthorities(authorities, Date.now());
   const recovery = active.find(entry => entry.kind === 'recovery_agreement');
   const representation = active.find(entry => entry.kind === 'power_of_attorney');
   const consent = active.find(entry => entry.kind === 'consent_or_lawful_basis');

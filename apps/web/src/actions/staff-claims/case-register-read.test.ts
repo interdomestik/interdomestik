@@ -22,6 +22,7 @@ vi.mock('@interdomestik/domain-claims/claims/correspondence-read', () => ({
   listClaimCorrespondence: mocks.correspondence,
   listRegisterCitationNames: mocks.citationNames,
   getClaimCorrespondenceSummary: mocks.summary,
+  REGISTER_CITATION_BATCH_SIZE: 1_004,
 }));
 
 import { readBranchCorrespondenceSummary, readStaffCaseRegister } from './case-register-read';
@@ -169,5 +170,78 @@ describe('case register reads', () => {
     expect(mocks.citationNames.mock.calls[0]?.[1]).toBe(authority);
     expect(mocks.capture.mock.calls).toEqual(reports);
     expect(mocks.capture.mock.calls[0]?.[0]?.cause).toBeUndefined();
+  });
+
+  it('resolves more cited documents than one lookup accepts in bounded batches', async () => {
+    const authorityIds = Array.from({ length: 1_200 }, (_, index) => `authority-${index}`);
+    const sharedIds = Array.from({ length: 900 }, (_, index) => `shared-${index}`);
+    mocks.fields.mockResolvedValue({ ok: true, fields: {} });
+    mocks.authorities.mockResolvedValue({
+      ok: true,
+      authorities: authorityIds.map(id => ({ evidenceDocumentId: id })),
+    });
+    mocks.correspondence.mockResolvedValue({
+      ok: true,
+      entries: [{ sharedDocumentIds: sharedIds, receivedDocumentIds: ['received-0'] }],
+    });
+    mocks.citationNames.mockImplementation(
+      async (_session, _authority, input: { documentIds: string[] }) => ({
+        ok: true,
+        documents: input.documentIds.map(id => ({ id, name: `${id}.pdf` })),
+      })
+    );
+
+    const [, , , names] = await readStaffCaseRegister(null, null, 'c1');
+
+    const batches = mocks.citationNames.mock.calls.map(call => call[2].documentIds);
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.every(batch => batch.length <= 1_004)).toBe(true);
+    expect(batches.flat()).toHaveLength(2_101);
+    expect(names.ok && names.documents).toHaveLength(2_101);
+    expect(names.ok && names.documents.map(item => item.id)).toEqual(
+      expect.arrayContaining(['authority-1199', 'shared-899', 'received-0'])
+    );
+  });
+
+  it('returns the first failed batch instead of a partial list', async () => {
+    mocks.fields.mockResolvedValue({ ok: true, fields: {} });
+    mocks.authorities.mockResolvedValue({
+      ok: true,
+      authorities: Array.from({ length: 1_500 }, (_, index) => ({
+        evidenceDocumentId: `a-${index}`,
+      })),
+    });
+    mocks.correspondence.mockResolvedValue({ ok: false, code: 'forbidden' });
+    mocks.citationNames
+      .mockResolvedValueOnce({ ok: true, documents: [{ id: 'a-0', name: 'a.pdf' }] })
+      .mockResolvedValueOnce({ ok: false, code: 'invalid' });
+    const [, , , names] = await readStaffCaseRegister(null, null, 'c1');
+    expect(names).toEqual({ ok: false, code: 'invalid' });
+  });
+
+  it('runs citation batches one after another and stops at the first failure', async () => {
+    mocks.fields.mockResolvedValue({ ok: true, fields: {} });
+    mocks.authorities.mockResolvedValue({
+      ok: true,
+      authorities: Array.from({ length: 3_100 }, (_, index) => ({
+        evidenceDocumentId: `a-${index}`,
+      })),
+    });
+    mocks.correspondence.mockResolvedValue({ ok: false, code: 'forbidden' });
+    let running = 0;
+    let overlapped = false;
+    mocks.citationNames.mockImplementation(async () => {
+      running += 1;
+      overlapped ||= running > 1;
+      await new Promise(resolve => setTimeout(resolve, 5));
+      running -= 1;
+      return mocks.citationNames.mock.calls.length === 3
+        ? { ok: false, code: 'invalid' }
+        : { ok: true, documents: [] };
+    });
+    const [, , , names] = await readStaffCaseRegister(null, null, 'c1');
+    expect(overlapped).toBe(false);
+    expect(names).toEqual({ ok: false, code: 'invalid' });
+    expect(mocks.citationNames).toHaveBeenCalledTimes(3);
   });
 });
