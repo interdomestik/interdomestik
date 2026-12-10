@@ -38,20 +38,21 @@ async function resolveCitationNames(
   claimId: string,
   documentIds: readonly string[]
 ) {
-  const documents: Awaited<ReturnType<typeof listRegisterCitationNames>> extends infer R
-    ? R extends { ok: true; documents: infer D }
-      ? D
-      : never
-    : never = [];
+  const batches: string[][] = [];
   for (let start = 0; start < documentIds.length; start += REGISTER_CITATION_BATCH_SIZE) {
-    const batch = documentIds.slice(start, start + REGISTER_CITATION_BATCH_SIZE);
-    const result = await settleRead(
-      listRegisterCitationNames(session, authority, { claimId, documentIds: batch })
-    );
-    if (!result.ok) return result;
-    documents.push(...result.documents);
+    batches.push(documentIds.slice(start, start + REGISTER_CITATION_BATCH_SIZE));
   }
-  return { ok: true as const, documents };
+  const results = await Promise.all(
+    batches.map(batch =>
+      settleRead(listRegisterCitationNames(session, authority, { claimId, documentIds: batch }))
+    )
+  );
+  const failed = results.find(result => !result.ok);
+  if (failed) return failed;
+  return {
+    ok: true as const,
+    documents: results.flatMap(result => (result.ok ? result.documents : [])),
+  };
 }
 
 export async function readStaffCaseRegister(
