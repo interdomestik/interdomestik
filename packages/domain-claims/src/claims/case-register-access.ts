@@ -41,7 +41,12 @@ export type CaseRegisterResult<T extends object> =
 
 type RegisterMode = 'write' | 'full' | 'summary';
 export type RegisterActor = Pick<TenantAuthorityPrincipal, 'userId' | 'role' | 'branchId'>;
-export type LockedRegister = { tx: TenantTransaction; tenantId: string; actorId: string };
+export type LockedRegister = {
+  tx: TenantTransaction;
+  tenantId: string;
+  actorId: string;
+  actorRole?: string | null;
+};
 
 // Read at call time: importers may load this module under a partial shared-auth mock.
 function isAdminRole(role: string | null | undefined) {

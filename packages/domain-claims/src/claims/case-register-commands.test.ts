@@ -14,6 +14,7 @@ import {
   tenantId,
 } from './case-register.test-support';
 import {
+  auditLog,
   claimAuthorities,
   claimCorrespondence,
   claimCorrespondenceDocuments,
@@ -122,6 +123,8 @@ describe('correspondence decisions', () => {
       now,
       [{ appropriate: true }],
       [{ id: ids.outbound }],
+      [], // document link
+      [], // audit row
     ];
     expect(await recordOutboundCorrespondence(caller(), authority, outboundWithDocument)).toEqual({
       ok: true,
@@ -156,7 +159,59 @@ describe('correspondence decisions', () => {
           }),
         ],
       }),
+      // Ids and the direction only: no body, party, reference or document name.
+      expect.objectContaining({
+        table: auditLog,
+        values: {
+          id: expect.any(String),
+          tenantId,
+          actorId,
+          actorRole: 'staff',
+          action: 'claim_correspondence.recorded',
+          entityType: 'claim_correspondence',
+          entityId: ids.outbound,
+          metadata: { claimId, direction: 'outbound' },
+        },
+      }),
     ]);
+  });
+
+  it('writes no audit row for a replay, a refusal or a failed document link', async () => {
+    db.results = [admitted, [recorded]];
+    await recordOutboundCorrespondence(caller(), authority, outboundInput);
+    db.results = [admitted, [], [recovery, representation, sharing], []];
+    await recordOutboundCorrespondence(caller(), authority, outboundWithDocument);
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
+    // The link insert fails after the entry: the rejection rolls the whole transaction back and
+    // the audit row, which would come next, is never reached.
+    const failure = new Error('link failed');
+    db.statements.length = 0;
+    db.results = [
+      admitted,
+      [],
+      [recovery, representation, sharing],
+      [document],
+      [{ eligible: true }],
+      now,
+      [{ appropriate: true }],
+      [{ id: ids.outbound }],
+    ];
+    const run = db.transaction.getMockImplementation()!;
+    db.transaction.mockImplementationOnce((authorityArg, work) =>
+      run(authorityArg, (tx: { insert: (table: unknown) => unknown }) =>
+        work({
+          ...tx,
+          insert: (table: unknown) => {
+            if (table === claimCorrespondenceDocuments) throw failure;
+            return tx.insert(table);
+          },
+        })
+      )
+    );
+    await expect(
+      recordOutboundCorrespondence(caller(), authority, outboundWithDocument)
+    ).rejects.toBe(failure);
+    expect(db.statements.some(item => item.table === auditLog)).toBe(false);
   });
 
   it('allows 20 shared document IDs and refuses 21', () => {
@@ -182,6 +237,7 @@ describe('correspondence decisions', () => {
       now,
       [{ appropriate: true }],
       [{ id: ids.outbound }],
+      [], // audit row
     ];
     db.results = [...transactionRows, ...transactionRows];
     const session = caller();

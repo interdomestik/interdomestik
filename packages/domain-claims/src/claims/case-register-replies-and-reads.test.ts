@@ -14,6 +14,7 @@ import {
   recorded,
   tenantId,
 } from './case-register.test-support';
+import { auditLog, claimCorrespondence } from '@interdomestik/database';
 import { describe, expect, it } from 'vitest';
 import { recordInboundCorrespondence, setCorrespondenceFollowUp } from './correspondence';
 import { listClaimCorrespondence } from './correspondence-read';
@@ -52,6 +53,7 @@ describe('correspondence replies, follow-ups and reads', () => {
       now,
       [], // unenrolled case
       [{ id: ids.inbound }],
+      [], // audit row
       admitted,
       [{ ...recorded, id: ids.inbound, direction: 'inbound', inReplyToId: ids.outbound }],
     ];
@@ -60,10 +62,20 @@ describe('correspondence replies, follow-ups and reads', () => {
     expect(await recordInboundCorrespondence(session, authority, input)).toEqual(success);
     expect(await recordInboundCorrespondence(session, authority, input)).toEqual(success);
     const writes = db.statements.filter(item => item.kind === 'insert');
-    expect(writes).toHaveLength(1);
+    expect(writes.map(item => item.table)).toEqual([claimCorrespondence, auditLog]); // replay: none
     expect(writes[0]?.values).toMatchObject({
       direction: 'inbound',
       inReplyToId: ids.outbound,
+    });
+    expect(writes[1]?.values).toEqual({
+      id: expect.any(String),
+      tenantId,
+      actorId: 'staff-1',
+      actorRole: 'staff',
+      action: 'claim_correspondence.recorded',
+      entityType: 'claim_correspondence',
+      entityId: ids.inbound,
+      metadata: { claimId, direction: 'inbound' },
     });
   });
 
@@ -84,6 +96,7 @@ describe('correspondence replies, follow-ups and reads', () => {
       [{ enrolledAt: new Date(now[0].now), paused: false }],
       [], // seal insert
       [{ id: ids.inbound }],
+      [], // audit row
       admitted,
       [
         {
@@ -100,7 +113,7 @@ describe('correspondence replies, follow-ups and reads', () => {
     expect(await recordInboundCorrespondence(session, authority, input)).toEqual(success);
     expect(await recordInboundCorrespondence(session, authority, input)).toEqual(success);
     const writes = db.statements.filter(item => item.kind === 'insert');
-    expect(writes).toHaveLength(2);
+    expect(writes).toHaveLength(3); // seal, entry, audit row
     expect(writes[0]?.values).toMatchObject({
       documentCount: 0,
       correspondenceId: expect.any(String),
@@ -124,6 +137,45 @@ describe('correspondence replies, follow-ups and reads', () => {
       '"claim_correspondence"."follow_up_at" is not distinct from $5::timestamptz'
     );
     expect(queryWhere(4).params).toEqual([tenantId, claimId, ids.outbound, 'outbound', null]);
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false); // no audit row
+  });
+
+  it('audits a changed follow-up with ids only, and not a refused inbound reply', async () => {
+    db.results = [admitted, [{ id: ids.outbound }], [{ id: ids.outbound, changed: true }], []];
+    expect(await setCorrespondenceFollowUp(caller(), authority, followUpInput)).toEqual({
+      ok: true,
+      correspondenceId: ids.outbound,
+    });
+    const writes = db.statements.filter(item => ['update', 'insert'].includes(item.kind));
+    expect(writes.map(item => [item.kind, item.table])).toEqual([
+      ['update', claimCorrespondence],
+      ['insert', auditLog],
+    ]);
+    expect(writes[1]?.values).toEqual({
+      id: expect.any(String),
+      tenantId,
+      actorId: 'staff-1',
+      actorRole: 'staff',
+      action: 'claim_correspondence.follow_up_set',
+      entityType: 'claim_correspondence',
+      entityId: ids.outbound,
+      metadata: { claimId },
+    });
+    // The database decides the change: an unchanged saved value returns changed = false.
+    db.statements.length = 0;
+    db.results = [admitted, [{ id: ids.outbound }], [{ id: ids.outbound, changed: false }]];
+    expect(await setCorrespondenceFollowUp(caller(), authority, followUpInput)).toEqual({
+      ok: true,
+      correspondenceId: ids.outbound,
+    });
+    expect(db.statements.some(item => item.kind === 'insert')).toBe(false);
+    db.statements.length = 0;
+    db.results = [admitted, [], []];
+    await recordInboundCorrespondence(caller(), authority, {
+      ...inboundInput,
+      inReplyToId: ids.inbound,
+    });
+    expect(db.statements.some(item => item.table === auditLog)).toBe(false);
   });
 
   it('leaves date alerting to the read and suppresses the replied and inbound entries', async () => {

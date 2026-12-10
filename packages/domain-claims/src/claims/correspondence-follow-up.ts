@@ -14,6 +14,7 @@ import {
   registerUuid,
   normalizeRegisterInput,
 } from './case-register-access';
+import { insertRegisterAudit } from './register-audit';
 import type { ClaimsSession } from './types';
 
 export const setCorrespondenceFollowUpInputSchema = registerClaimInput.extend({
@@ -24,7 +25,8 @@ export const setCorrespondenceFollowUpInputSchema = registerClaimInput.extend({
 
 type FollowUp = z.infer<typeof setCorrespondenceFollowUpInputSchema>;
 
-async function setFollowUp({ tx, tenantId }: LockedRegister, input: FollowUp) {
+async function setFollowUp(context: LockedRegister, input: FollowUp) {
+  const { tx, tenantId } = context;
   const [entry] = await tx
     .select({ id: claimCorrespondence.id })
     .from(claimCorrespondence)
@@ -57,10 +59,22 @@ async function setFollowUp({ tx, tenantId }: LockedRegister, input: FollowUp) {
         )
       )
     )
-    .returning({ id: claimCorrespondence.id });
-  return updated
-    ? ({ ok: true, correspondenceId: updated.id } as const)
-    : ({ ok: false, code: 'conflict' } as const);
+    .returning({
+      id: claimCorrespondence.id,
+      // The new value against the expectation, both as PostgreSQL stores and casts them.
+      changed: sql<boolean>`${claimCorrespondence.followUpAt} is distinct from ${input.expectedFollowUpAt}::timestamptz`,
+    });
+  if (!updated) return { ok: false, code: 'conflict' } as const;
+  // A resubmitted value (same instant, or null to null) changed nothing and is not audited.
+  if (updated.changed) {
+    await insertRegisterAudit(context, {
+      action: 'claim_correspondence.follow_up_set',
+      entityType: 'claim_correspondence',
+      entityId: updated.id,
+      claimId: input.claimId,
+    });
+  }
+  return { ok: true, correspondenceId: updated.id } as const;
 }
 
 export async function setCorrespondenceFollowUp(
@@ -80,7 +94,7 @@ export async function setCorrespondenceFollowUp(
   try {
     return await withTenantAuthority(access.authority, async tx => {
       if (!(await lockCaseForRegister(tx, tenantId, data.claimId, actor))) return registerForbidden;
-      return setFollowUp({ tx, tenantId, actorId: actor.userId }, data);
+      return setFollowUp({ tx, tenantId, actorId: actor.userId, actorRole: actor.role }, data);
     });
   } catch (error) {
     return registerFailure(error);
