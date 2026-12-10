@@ -147,7 +147,7 @@ export function vehicleChildEnv(runtimeUrl: string, cases: unknown, phase?: Chil
   assertDisposableUrl(runtimeUrl);
   return {
     PATH: process.env.PATH,
-    NODE_ENV: 'test',
+    NODE_ENV: 'test' as const,
     REQUIRE_RLS_INTEGRATION: '1',
     DB_RLS_ROLE: runtime,
     DB_MAX_CONNECTIONS: '4',
