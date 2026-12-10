@@ -16,13 +16,13 @@ export type BaselineSnapshot = Readonly<{
 export const firstBuildBaseline: BaselineSnapshot = freezeSnapshot({
   fingerprints: {
     // PostgreSQL 16: stock CI cluster without the Supabase API roles.
-    '16': '251e7ebec8cd5465be74d6197a0623de37694327f357c9c93ce9e9016c56369f',
+    '16': '9d1c36f447e82896ec68964b8d68dbcfef729f24380cb4ba976ae9d01309ca85',
     // PostgreSQL 17 staging shape before migration: auth with an empty auth.users stub,
     // extensions with btree_gist, and public owned by pg_database_owner. NOLOGIN API roles
     // anon, authenticated, and service_role have public USAGE and the writer's default table
     // and sequence grants. Only service_role has BYPASSRLS. The writer has auth/extension
     // USAGE and auth.users SELECT, and its database-specific path is "$user", public, extensions.
-    '17': 'f6559c4d354fd36fb8ba76740d7d1e99f19592173d2006fc6bfda0b39007fd4a',
+    '17': '08d01cd5d68cf3de4ea1197a8a3f57708136574cd1b9c112188b0aaab255bc3d',
   },
   tables: {
     tenants: {
