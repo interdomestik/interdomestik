@@ -59,6 +59,14 @@ describe('LogActivityDialog', () => {
     );
   });
 
+  it('offers communication types and omits private notes in the office form', async () => {
+    render(<LogActivityDialog entityId="member-1" office />);
+    fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+    expect(await screen.findByRole('option', { name: 't:types.call' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 't:types.note' })).not.toBeInTheDocument();
+  });
+
   it('names the corner close button with the localized label', async () => {
     render(<LogActivityDialog entityId="member-1" />);
     fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));

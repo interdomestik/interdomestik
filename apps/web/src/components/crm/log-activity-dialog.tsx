@@ -105,18 +105,15 @@ export function LogActivityDialog({
       <DialogContent closeLabel={t('close')}>
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
-          <DialogDescription>
-            {t('description', { entityType: t(`entity_type.${entityType}`) })}
+          <DialogDescription id={office ? officeHintId : undefined}>
+            {office
+              ? t('officeHint')
+              : t('description', { entityType: t(`entity_type.${entityType}`) })}
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            {office ? (
-              <p id={officeHintId} className="text-sm text-muted-foreground">
-                {t('officeHint')}
-              </p>
-            ) : null}
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}

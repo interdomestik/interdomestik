@@ -81,15 +81,15 @@ test('member notes: actor matrix and tenant isolation under the restricted role'
         });
         assert.ok(created.ok);
         seed.created.push(created.data.id);
-        const edited = await commands.updateMemberNote({
-          ...S(),
-          input: { id: created.data.id, content: 'Private edit' },
-        });
-        assert.ok(edited.ok);
-        assert.doesNotMatch(JSON.stringify([created.audit, edited.audit]), /Private/);
-        assert.deepEqual(await readFeed(A()), beforeAgent);
-        assert.deepEqual(await readFeed(member), beforeMember);
         try {
+          const edited = await commands.updateMemberNote({
+            ...S(),
+            input: { id: created.data.id, content: 'Private edit' },
+          });
+          assert.ok(edited.ok);
+          assert.doesNotMatch(JSON.stringify([created.audit, edited.audit]), /Private/);
+          assert.deepEqual(await readFeed(A()), beforeAgent);
+          assert.deepEqual(await readFeed(member), beforeMember);
           const logged = await logActivityCore({
             ...S(),
             data: { memberId: u.m1, type: 'call', subject: 'Callback recorded' },
@@ -101,6 +101,7 @@ test('member notes: actor matrix and tenant isolation under the restricted role'
             assert.doesNotMatch(JSON.stringify(feed), /Private/);
           }
         } finally {
+          await adminDb.delete(memberNotes).where(eq(memberNotes.id, created.data.id));
           await adminDb.delete(memberActivities).where(eq(memberActivities.memberId, u.m1));
         }
       }
