@@ -37,7 +37,7 @@ export function UpdatePaymentButton({
         window.location.href = result.url;
       }
     } catch {
-      toast.error('Something went wrong. Please try again.');
+      toast.error(t('errors.payment_update_failed'));
     } finally {
       setLoading(false);
     }
