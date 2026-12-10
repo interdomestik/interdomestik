@@ -267,17 +267,17 @@ async function proveCommands(): Promise<CommandReceipt> {
   };
 }
 
+function runPhase(phase: ChildPhase | undefined) {
+  if (phase === 'legacy') return proveLegacyRows();
+  if (phase === 'race-first' || phase === 'race-second') return proveRace(phase);
+  if (phase) return proveChangedDocument(phase);
+  return proveCommands();
+}
+
 async function main() {
   try {
     const phase = process.env.OFFICE_VEHICLE_PHASE as ChildPhase | undefined;
-    const receipt =
-      phase === 'legacy'
-        ? await proveLegacyRows()
-        : phase === 'race-first' || phase === 'race-second'
-          ? await proveRace(phase)
-          : phase
-            ? await proveChangedDocument(phase)
-            : await proveCommands();
+    const receipt = await runPhase(phase);
     console.log(`VEHICLE_COMMAND_RESULT ${JSON.stringify(receipt)}`);
   } finally {
     const clients = globalThis as typeof globalThis & {

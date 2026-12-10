@@ -25,7 +25,8 @@ export async function proveLegacyRows() {
     const harness = await openHarness(fixture);
     assert.deepEqual(await harness.advance(), rejected, `${name}: legacy proof admits nothing`);
     const rows = await harness.read();
-    assert.deepEqual(rows.map(row => row.kind).sort(), [...kinds].sort());
+    const byName = (a: string, b: string) => a.localeCompare(b);
+    assert.deepEqual(rows.map(row => row.kind).sort(byName), [...kinds].sort(byName));
     assert.ok(
       rows.every(row => row.stale && row.documentId === shownDocument),
       `${name}: unverifiable rows are listed so staff can revoke them`

@@ -184,7 +184,7 @@ export const PINNED_ADAPTERS = Object.freeze({
   'packages/database/test/pg/journal-migrator.ts':
     '2fca263a0d67cf0b779f76ed6679c71f32ea5cace4e31c6611f4633b995d5ad4',
   'packages/database/test/pg/wp16-1-runtime-grants-access.ts':
-    '97ee68c6b23273a010859fad82624f3d8491257a96764b34b052cd0d859618ea',
+    '5023ed4339cc37852841cdec8b069b55c5c4ab21fa728dfedcc6f4093f82c9a1',
   'packages/database/test/pg/wp16-1-runtime-grants-rollback.ts':
     '854f4bd7fe285d119b1b4fa7de41d98356053b73809f5941d7a0355a5ed30deb',
 });

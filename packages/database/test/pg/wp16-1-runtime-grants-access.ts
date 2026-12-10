@@ -77,6 +77,27 @@ function proveSponsorIdGuard(table: SponsorAcl[number], journaled: boolean) {
   );
 }
 
+function proveRelationAcl(
+  table: SponsorAcl[number],
+  sponsor: boolean,
+  owner: string,
+  journaled: boolean,
+  vehicleWriter: boolean
+) {
+  if (!sponsor && journaled) {
+    assertRuntimeRelationAcl(
+      table,
+      vehicleWriter ? runtimeGrantRelations : runtimeGrantRelationsAt0116
+    );
+    return;
+  }
+  assert.deepEqual(table.effectiveTable, [], table.relation);
+  if (sponsor) assert.equal(table.forcedRls, true, table.relation);
+  for (const column of table.columns) {
+    proveColumnAcl(table.relation, column, sponsor, owner);
+  }
+}
+
 export function proveSponsorRuntimeAcl(
   acl: SponsorAcl,
   owner: string,
@@ -89,19 +110,7 @@ export function proveSponsorRuntimeAcl(
     new Set([...TABLES, ...sponsorCheckpointGrants.map(([relation]) => relation)])
   );
   for (const table of acl) {
-    const sponsor = sponsorTables.has(table.relation);
-    if (!sponsor && journaled) {
-      assertRuntimeRelationAcl(
-        table,
-        vehicleWriter ? runtimeGrantRelations : runtimeGrantRelationsAt0116
-      );
-    } else {
-      assert.deepEqual(table.effectiveTable, [], table.relation);
-      if (sponsor) assert.equal(table.forcedRls, true, table.relation);
-      for (const column of table.columns) {
-        proveColumnAcl(table.relation, column, sponsor, owner);
-      }
-    }
+    proveRelationAcl(table, sponsorTables.has(table.relation), owner, journaled, vehicleWriter);
     if (guards.has(table.relation)) {
       proveSponsorIdGuard(table, journaled);
     }

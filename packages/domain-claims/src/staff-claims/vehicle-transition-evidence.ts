@@ -104,7 +104,7 @@ async function recordEvidence(
     )
     .limit(1)
     .for('share');
-  if (!document || document.version !== input.documentVersion) return null;
+  if (document?.version !== input.documentVersion) return null;
   const [prior] = await tx
     .select({
       id: claimTransitionEvidence.id,
