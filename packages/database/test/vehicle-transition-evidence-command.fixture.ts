@@ -13,6 +13,7 @@ import {
   seedActors,
 } from './claim-correspondence.fixture';
 import { runtime } from './runtime-grants-fixture';
+import { runSequentially } from './in-order';
 
 export type CommandCase = { claimId: string; documentId: string };
 export type CommandCases = Record<
@@ -75,20 +76,26 @@ export async function seedLegacyVehicleCases(admin: postgres.Sql) {
   await seedActors(admin);
   const documentless = await makeVehicleCase(admin);
   const mismatched = await makeVehicleCase(admin);
-  for (const [fixture, documentId] of [
-    [documentless, null],
-    [mismatched, mismatched.documentId],
-  ] as const) {
-    for (const [type, status] of [
-      ['vehicle_valuation_delta', 'reviewed'],
-      ['service_consent', 'signed'],
-    ]) {
-      await admin`insert into claim_transition_evidence
+  await runSequentially(
+    [
+      [documentless, null],
+      [mismatched, mismatched.documentId],
+    ] as const,
+    async ([fixture, documentId]) => {
+      await runSequentially(
+        [
+          ['vehicle_valuation_delta', 'reviewed'],
+          ['service_consent', 'signed'],
+        ],
+        async ([type, status]) => {
+          await admin`insert into claim_transition_evidence
         (id, tenant_id, claim_id, evidence_type, evidence_status, recorded_by_id, source_document_id)
         values (${randomUUID()}, ${homeTenant}, ${fixture.claimId}, ${type}, ${status}, ${homeActor},
           ${documentId})`;
+        }
+      );
     }
-  }
+  );
   return { documentless, mismatched };
 }
 
@@ -125,11 +132,11 @@ export async function seedVehicleCommandCases(admin: postgres.Sql): Promise<Comm
 async function seedScopedCase(admin: postgres.Sql): Promise<CommandCase> {
   await admin`insert into branches (id, tenant_id, name, slug)
     values (${scopedBranch}, ${homeTenant}, 'Synthetic scope branch', ${scopedBranch})`;
-  for (const id of [scopedAssignee, scopedNonAssignee]) {
+  await runSequentially([scopedAssignee, scopedNonAssignee], async id => {
     await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", role, branch_id, "createdAt", "updatedAt")
       values (${id}, ${homeTenant}, 'Synthetic scope staff', ${`${id}@example.invalid`}, true, 'staff',
         ${scopedBranch}, now(), now())`;
-  }
+  });
   const claim = await insertClaim(admin, { branch: scopedBranch });
   await admin`update claim set "staffId" = ${scopedAssignee} where id = ${claim.id}`;
   const document = await insertDocument(admin, documentInput(claim));

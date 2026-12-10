@@ -11,6 +11,7 @@ import {
   seedActors,
 } from './claim-correspondence.fixture';
 import { asTenant } from './runtime-grants-restricted.proof';
+import { runSequentially } from './in-order';
 
 const defaultActor = { id: homeActor, role: 'staff' };
 export type Query = postgres.Sql | postgres.TransactionSql;
@@ -21,16 +22,19 @@ export const branchManager = 'vehicle-branch-manager';
 
 export async function seedVehicleEvidence(owner: postgres.Sql) {
   await seedActors(owner);
-  for (const [id, role] of [
-    [otherStaff, 'staff'],
-    [lead, 'admin'],
-    [tenantLead, 'tenant_admin'],
-    [branchManager, 'branch_manager'],
-  ]) {
-    const email = `${id}@example.invalid`;
-    await owner`insert into "user" (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
+  await runSequentially(
+    [
+      [otherStaff, 'staff'],
+      [lead, 'admin'],
+      [tenantLead, 'tenant_admin'],
+      [branchManager, 'branch_manager'],
+    ],
+    async ([id, role]) => {
+      const email = `${id}@example.invalid`;
+      await owner`insert into "user" (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
       values (${id}, ${homeTenant}, 'Synthetic office role', ${email}, true, ${role}, now(), now())`;
-  }
+    }
+  );
   const claim = await insertClaim(owner);
   const otherClaim = await insertClaim(owner);
   const foreignClaim = await insertClaim(owner, { tenant: foreignTenant });
