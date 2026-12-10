@@ -186,7 +186,7 @@ export type StatusFixture = ReturnType<typeof createStatusFixture>;
 export async function assertVerificationEffects(
   { adminDb, ownerId }: StatusFixture,
   claimId: string,
-  actorId: string
+  actor: { id: string; role: 'staff' | 'tenant_admin' }
 ) {
   const [[claim], history, events, audits, inbox, delivery] = await Promise.all([
     adminDb.select().from(claims).where(eq(claims.id, claimId)),
@@ -207,11 +207,13 @@ export async function assertVerificationEffects(
   assert.equal(history.length, 1);
   assert.equal(history[0].toStatus, 'verification');
   assert.equal(history[0].fromStatus, 'submitted');
-  assert.equal(history[0].changedById, actorId);
+  assert.equal(history[0].changedById, actor.id);
+  assert.equal(history[0].changedByRole, actor.role);
   assert.equal(events.filter(event => event.eventName === 'claim.status_changed').length, 1);
   const statusAudits = audits.filter(audit => audit.action === 'claim.status_changed');
   assert.equal(statusAudits.length, 1);
-  assert.equal(statusAudits[0].actorId, actorId);
+  assert.equal(statusAudits[0].actorId, actor.id);
+  assert.equal(statusAudits[0].actorRole, actor.role);
   assert.deepEqual(inbox, [{ userId: ownerId, type: 'claim_status_changed' }]);
   assert.equal(delivery.length, 1);
   assert.equal(delivery[0].recipientUserId, ownerId);

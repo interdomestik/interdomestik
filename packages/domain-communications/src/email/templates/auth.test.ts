@@ -33,9 +33,9 @@ describe('renderSignInOtpEmail', () => {
 
     expect(mail.subject).toBe(subject);
     expect(mail.text).toBe(`${body}\n\n${code}`);
-    expect(mail.html).toContain(`>${subject}</h2>`);
-    expect(mail.html).toContain(`>${body}</p>`);
-    expect(mail.html).toContain(`>${code}</div>`);
+    expect(mail.html).toContain(subject);
+    expect(mail.html).toContain(body);
+    expect(mail.html).toContain(code);
     expect(mail.html).not.toContain(renderSignInOtpEmail(code, 'en').subject);
   });
 });

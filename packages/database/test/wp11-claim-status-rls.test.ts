@@ -56,7 +56,7 @@ test(
           );
           assert.equal(results.filter(result => result.ok && result.changed).length, 1);
           assert.equal(results.filter(result => result.ok && !result.changed).length, 1);
-          await assertVerificationEffects(fixture, claimId, staffId);
+          await assertVerificationEffects(fixture, claimId, { id: staffId, role: 'staff' });
           const [request] = await adminDb
             .select()
             .from(claimResponseRequests)
@@ -93,7 +93,7 @@ test(
           const claimId = await newClaim('submitted');
           const result = await advance(claimId, 'verification', admin);
           assert.ok(result.ok && result.changed);
-          await assertVerificationEffects(fixture, claimId, adminId);
+          await assertVerificationEffects(fixture, claimId, { id: adminId, role: 'tenant_admin' });
           const [request] = await adminDb
             .select()
             .from(claimResponseRequests)

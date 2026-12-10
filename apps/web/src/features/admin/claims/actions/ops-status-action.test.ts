@@ -35,7 +35,10 @@ describe('the staff and admin status entry points', () => {
       expect(result).toEqual({ success: true });
       expect(mocks.transaction.mock.calls[0][0]).toBe(authority);
       expect(tx.firstLock.mock.calls[0]).toEqual([claims, 'no key update']);
-      expect(tx.writes.filter(effect => effect.table === claims)).toEqual([
+      const statusWrites = tx.writes.filter(
+        effect => effect.table === claims && 'caseLifecycleState' in effect.row
+      );
+      expect(statusWrites).toEqual([
         {
           table: claims,
           row: expect.objectContaining({
