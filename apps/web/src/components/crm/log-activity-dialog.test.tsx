@@ -54,17 +54,32 @@ describe('LogActivityDialog', () => {
     hoisted.logActivity.mockResolvedValue({ success: false });
     await submitActivity(true);
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription('t:officeHint');
-    expect(hoisted.logActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ memberId: 'member-1', type: 'call' })
+    await waitFor(() =>
+      expect(hoisted.logActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ memberId: 'member-1', type: 'call' })
+      )
     );
   });
 
   it('offers communication types and omits private notes in the office form', async () => {
     render(<LogActivityDialog entityId="member-1" office />);
     fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
-    expect(await screen.findByRole('option', { name: 't:types.call' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 't:types.note' })).not.toBeInTheDocument();
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    try {
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+      expect(await screen.findByRole('option', { name: 't:types.call' })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: 't:types.note' })).not.toBeInTheDocument();
+    } finally {
+      if (original) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
+    }
   });
 
   it('names the corner close button with the localized label', async () => {
