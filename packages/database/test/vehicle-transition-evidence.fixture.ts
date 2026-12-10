@@ -11,7 +11,9 @@ import {
   seedActors,
 } from './claim-correspondence.fixture';
 import { asTenant } from './runtime-grants-restricted.proof';
+import { runSequentially } from './in-order';
 
+const defaultActor = { id: homeActor, role: 'staff' };
 export type Query = postgres.Sql | postgres.TransactionSql;
 export const otherStaff = 'vehicle-other-staff';
 export const lead = 'vehicle-lead';
@@ -20,15 +22,19 @@ export const branchManager = 'vehicle-branch-manager';
 
 export async function seedVehicleEvidence(owner: postgres.Sql) {
   await seedActors(owner);
-  for (const [id, role] of [
-    [otherStaff, 'staff'],
-    [lead, 'admin'],
-    [tenantLead, 'tenant_admin'],
-    [branchManager, 'branch_manager'],
-  ]) {
-    await owner`insert into "user" (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
-      values (${id}, ${homeTenant}, 'Synthetic office role', ${`${id}@example.invalid`}, true, ${role}, now(), now())`;
-  }
+  await runSequentially(
+    [
+      [otherStaff, 'staff'],
+      [lead, 'admin'],
+      [tenantLead, 'tenant_admin'],
+      [branchManager, 'branch_manager'],
+    ],
+    async ([id, role]) => {
+      const email = `${id}@example.invalid`;
+      await owner`insert into "user" (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
+      values (${id}, ${homeTenant}, 'Synthetic office role', ${email}, true, ${role}, now(), now())`;
+    }
+  );
   const claim = await insertClaim(owner);
   const otherClaim = await insertClaim(owner);
   const foreignClaim = await insertClaim(owner, { tenant: foreignTenant });
@@ -86,7 +92,7 @@ export const insertEvidence = (sql: Query, values: ReturnType<typeof evidenceInp
 export function asActor<T>(
   login: postgres.Sql,
   work: (tx: postgres.TransactionSql) => Promise<T>,
-  actor = { id: homeActor, role: 'staff' },
+  actor = defaultActor,
   tenant: string | null = homeTenant,
   access: string | null = tenant
 ) {
@@ -96,7 +102,7 @@ export function asActor<T>(
 export async function rolledBack(
   login: postgres.Sql,
   work: (tx: postgres.TransactionSql) => Promise<void>,
-  actor = { id: homeActor, role: 'staff' }
+  actor = defaultActor
 ) {
   const rollback = new Error('vehicle-proof-rollback');
   await assert.rejects(

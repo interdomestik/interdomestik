@@ -79,7 +79,9 @@ export function VehicleEvidenceRecordForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const bound = tick.current;
-    if (!chosen || !bound || bound.documentId !== chosen.id || bound.version !== chosen.version) {
+    const attested =
+      chosen !== undefined && bound?.documentId === chosen.id && bound.version === chosen.version;
+    if (!attested) {
       tick.current = null;
       onRecord({ kind, documentId: '', documentVersion: '' });
       return;

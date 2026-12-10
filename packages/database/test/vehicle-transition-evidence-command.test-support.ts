@@ -19,6 +19,7 @@ import type {
 } from './vehicle-transition-evidence-command.fixture';
 import { proveLegacyRows } from './vehicle-transition-evidence-command-legacy.test-support';
 import { proveRace } from './vehicle-transition-evidence-command-race.test-support';
+import { runSequentially } from './in-order';
 
 async function proveCommands(): Promise<CommandReceipt> {
   assert.equal(process.env.NODE_ENV, 'test');
@@ -180,7 +181,7 @@ async function proveCommands(): Promise<CommandReceipt> {
     nonAssignee: session(homeTenant, scopedNonAssignee, scopedBranch),
     foreign: session(foreignTenant, foreignActor),
   });
-  for (const kind of ['vehicle_valuation_delta', 'service_consent'] as const) {
+  await runSequentially(['vehicle_valuation_delta', 'service_consent'] as const, async kind => {
     assert.deepEqual(
       await command.writeVehicleTransitionEvidence(authority, {
         action: 'record',
@@ -193,7 +194,7 @@ async function proveCommands(): Promise<CommandReceipt> {
       { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' },
       `${kind}: an active same-case row with noncanonical provenance is not a witness`
     );
-  }
+  });
   assert.deepEqual(
     await command.readAssignedVehicleTransitionEvidence({
       authority,
@@ -206,8 +207,7 @@ async function proveCommands(): Promise<CommandReceipt> {
     error: 'transition_rejected',
   });
   await assertNoTransition(cases.noncanonical);
-  // A padded category is a vehicle case; an attestation of an unseen version is refused.
-  for (const kind of ['vehicle_valuation_delta', 'service_consent'] as const) {
+  await runSequentially(['vehicle_valuation_delta', 'service_consent'] as const, async kind => {
     assert.deepEqual(
       await command.writeVehicleTransitionEvidence(authority, {
         action: 'record',
@@ -220,7 +220,7 @@ async function proveCommands(): Promise<CommandReceipt> {
       { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' },
       `${kind}: an unseen document version is never attested`
     );
-  }
+  });
   assert.deepEqual(
     await command.readAssignedVehicleTransitionEvidence({
       authority,
@@ -267,17 +267,17 @@ async function proveCommands(): Promise<CommandReceipt> {
   };
 }
 
+function runPhase(phase: ChildPhase | undefined) {
+  if (phase === 'legacy') return proveLegacyRows();
+  if (phase === 'race-first' || phase === 'race-second') return proveRace(phase);
+  if (phase) return proveChangedDocument(phase);
+  return proveCommands();
+}
+
 async function main() {
   try {
     const phase = process.env.OFFICE_VEHICLE_PHASE as ChildPhase | undefined;
-    const receipt =
-      phase === 'legacy'
-        ? await proveLegacyRows()
-        : phase === 'race-first' || phase === 'race-second'
-          ? await proveRace(phase)
-          : phase
-            ? await proveChangedDocument(phase)
-            : await proveCommands();
+    const receipt = await runPhase(phase);
     console.log(`VEHICLE_COMMAND_RESULT ${JSON.stringify(receipt)}`);
   } finally {
     const clients = globalThis as typeof globalThis & {

@@ -3,6 +3,7 @@ import { assertDisposableUrl } from '../src/disposable-client';
 import type { TenantAuthority } from '../src/tenant-authority';
 import { homeActor, homeTenant } from './claim-correspondence.fixture';
 import type { CommandCase } from './vehicle-transition-evidence-command.fixture';
+import { runSequentially } from './in-order';
 
 export type Kind = 'vehicle_valuation_delta' | 'service_consent';
 export const kinds: readonly Kind[] = ['vehicle_valuation_delta', 'service_consent'];
@@ -103,10 +104,10 @@ export type Harness = Awaited<ReturnType<typeof openHarness>>;
 
 export async function recordPair(harness: Harness) {
   const ids: string[] = [];
-  for (const kind of kinds) {
+  await runSequentially(kinds, async kind => {
     const outcome = await harness.record(kind);
     assert.ok(outcome.success, JSON.stringify(outcome));
     ids.push(outcome.data.evidenceId);
-  }
+  });
   return ids;
 }

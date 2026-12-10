@@ -13,6 +13,7 @@ import {
   refused,
   rejected,
 } from './vehicle-transition-evidence-command-harness.test-support';
+import { runSequentially } from './in-order';
 
 // Owner rule 2026-12-09: a document changed after review needs a new review, and restoring the
 // recorded value revives nothing. The parent changes (`changed`) or changes and restores
@@ -23,12 +24,12 @@ export async function proveChangedDocument(phase: ChangedPhase) {
   const restored = await openHarness(cases.restored);
   if (phase === 'record') {
     const ids = [...(await recordPair(changed)), ...(await recordPair(restored))];
-    for (const harness of [changed, restored]) {
+    await runSequentially([changed, restored], async harness => {
       assert.deepEqual(
         (await harness.read()).map(row => row.stale),
         [false, false]
       );
-    }
+    });
     return {
       phase,
       evidence: ids,
@@ -36,44 +37,47 @@ export async function proveChangedDocument(phase: ChangedPhase) {
     };
   }
   const fresh: string[] = [];
-  for (const [name, harness, restoredValue] of [
-    ['changed', changed, false],
-    ['restored', restored, true],
-  ] as const) {
-    // The database revoked both proofs when the covered fact changed: nothing is active, so the
-    // reader and the transition see no proof and the staff screen has nothing left to invalidate.
-    assert.deepEqual(await harness.read(), [], `${name}: persisted invalidation`);
-    assert.deepEqual(await harness.advance(), rejected, `${name}: no negotiation on old proof`);
-    const [oldReference] = await harness.recordedReferences();
-    assert.match(String(oldReference), /^document-sha256:[0-9a-f]{64}$/u);
-    const currentVersion = await harness.versionOf();
-    // Restoring the value reproduces the reviewed digest, so only the persisted revocation
-    // keeps the old proof from counting again.
-    assert.equal(currentVersion === oldReference, restoredValue, `${name}: digest relation`);
-    for (const kind of kinds) {
-      if (!restoredValue) {
-        assert.deepEqual(
-          await harness.record(kind, oldReference ?? undefined),
-          refused,
-          `${name}/${kind}: an attestation of the version no longer current is refused`
+  await runSequentially(
+    [
+      ['changed', changed, false],
+      ['restored', restored, true],
+    ] as const,
+    async ([name, harness, restoredValue]) => {
+      // The database revoked both proofs when the covered fact changed: nothing is active, so the
+      // reader and the transition see no proof and the staff screen has nothing left to invalidate.
+      assert.deepEqual(await harness.read(), [], `${name}: persisted invalidation`);
+      assert.deepEqual(await harness.advance(), rejected, `${name}: no negotiation on old proof`);
+      const [oldReference] = await harness.recordedReferences();
+      assert.match(String(oldReference), /^document-sha256:[0-9a-f]{64}$/u);
+      const currentVersion = await harness.versionOf();
+      // Restoring the value reproduces the reviewed digest, so only the persisted revocation
+      // keeps the old proof from counting again.
+      assert.equal(currentVersion === oldReference, restoredValue, `${name}: digest relation`);
+      await runSequentially(kinds, async kind => {
+        if (!restoredValue) {
+          assert.deepEqual(
+            await harness.record(kind, oldReference ?? undefined),
+            refused,
+            `${name}/${kind}: an attestation of the version no longer current is refused`
+          );
+        }
+      });
+      assert.deepEqual(await harness.advance(), rejected);
+      await runSequentially(kinds, async kind => {
+        const outcome = await harness.record(kind);
+        assert.ok(
+          outcome.success,
+          `${name}/${kind}: a new review is accepted: ${JSON.stringify(outcome)}`
         );
-      }
-    }
-    assert.deepEqual(await harness.advance(), rejected);
-    for (const kind of kinds) {
-      const outcome = await harness.record(kind);
-      assert.ok(
-        outcome.success,
-        `${name}/${kind}: a new review is accepted: ${JSON.stringify(outcome)}`
+        fresh.push(outcome.data.evidenceId);
+      });
+      assert.deepEqual(
+        (await harness.read()).map(row => row.stale),
+        [false, false]
       );
-      fresh.push(outcome.data.evidenceId);
+      assert.deepEqual(await harness.advance(), advanced);
     }
-    assert.deepEqual(
-      (await harness.read()).map(row => row.stale),
-      [false, false]
-    );
-    assert.deepEqual(await harness.advance(), advanced);
-  }
+  );
   return {
     phase,
     evidence: fresh,
@@ -116,15 +120,15 @@ export async function proveScopeRefusals(
     }),
     [{ id: evidenceId, kind: 'vehicle_valuation_delta', documentId, stale: false }]
   );
-  for (const authority of [authorities.nonAssignee, authorities.foreign]) {
+  await runSequentially([authorities.nonAssignee, authorities.foreign], async authority => {
     assert.deepEqual(
       await command.readAssignedVehicleCandidateDocuments({ authority, claimId }),
       [],
       'the shown version is read only inside the assignee scope'
     );
-  }
+  });
   const denied = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' };
-  for (const authority of [authorities.nonAssignee, authorities.foreign]) {
+  await runSequentially([authorities.nonAssignee, authorities.foreign], async authority => {
     assert.deepEqual(await record(authority, 'service_consent'), denied);
     assert.deepEqual(
       await command.writeVehicleTransitionEvidence(authority, {
@@ -138,6 +142,6 @@ export async function proveScopeRefusals(
       await command.readAssignedVehicleTransitionEvidence({ authority, claimId }),
       []
     );
-  }
+  });
   return evidenceId;
 }
