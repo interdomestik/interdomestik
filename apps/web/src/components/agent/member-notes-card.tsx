@@ -169,11 +169,15 @@ function MemberNotesCardForMember({ memberId, memberName }: Readonly<MemberNotes
   return (
     <>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle className="text-lg font-semibold">{t('title')}</CardTitle>
-          <Button size="sm" onClick={() => handleOpenDialog()}>
-            <Plus className="mr-1 h-4 w-4" />
-            {t('addNote')}
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 px-3 pb-3 sm:px-6">
+          <CardTitle className="min-w-0 break-words text-lg font-semibold">{t('title')}</CardTitle>
+          <Button
+            size="sm"
+            className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start"
+            onClick={() => handleOpenDialog()}
+          >
+            <Plus className="mr-1 h-4 w-4 shrink-0" />
+            <span className="min-w-0 break-words">{t('addNote')}</span>
           </Button>
         </CardHeader>
         <CardContent>
