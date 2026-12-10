@@ -118,6 +118,7 @@ describe('information request contract', () => {
       requestId: 'request-1',
     });
     expect(h.notify).not.toHaveBeenCalled();
+    expect(h.insert).toHaveBeenCalledOnce(); // the conflicting insert only: no audit row
   });
   it('denies unapproved read roles before querying', async () => {
     expect(
@@ -202,4 +203,32 @@ it('writes under the session authority and stamps its tenant on the row', async 
   expect(h.insert.mock.results[0].value.values).toHaveBeenCalledWith(
     expect.objectContaining({ tenantId: 'tenant-access' })
   );
+});
+
+it('audits the creation in the same transaction with ids only', async () => {
+  expect(await createInformationRequest(session, authority, input)).toEqual({
+    success: true,
+    requestId: 'request-1',
+  });
+  expect(h.insert).toHaveBeenCalledTimes(2);
+  const audit = h.insert.mock.results[1].value.values;
+  expect(audit).toHaveBeenCalledExactlyOnceWith({
+    id: expect.any(String),
+    tenantId: 'tenant-1',
+    actorId: 'staff-1',
+    actorRole: 'staff',
+    action: 'claim_information_request.created',
+    entityType: 'claim_information_request',
+    entityId: 'request-1',
+    metadata: { claimId: 'claim-1' },
+  });
+  expect(JSON.stringify(audit.mock.calls)).not.toContain('Repair estimate');
+});
+
+it('writes no audit row for a replayed or refused creation', async () => {
+  h.rows = [[owned], [existing]];
+  await createInformationRequest(session, authority, input);
+  h.rows = [[{ ...owned, staffId: 'other' }]];
+  await createInformationRequest(session, authority, input);
+  expect(h.insert).not.toHaveBeenCalled();
 });

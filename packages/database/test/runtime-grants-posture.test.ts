@@ -21,6 +21,7 @@ import {
   seedRuntimeGrantGuards,
 } from './runtime-grants-restricted.proof';
 import { proveCaseGrantScope, proveLegalActorScope } from './runtime-grants-actor-scope.proof';
+import { proveRegisterAuditRow } from './runtime-grants-register-audit.proof';
 import { proveRoleGuards } from './runtime-grants-role-guards.proof';
 import { proveAuthenticatedRuntimeEntries } from './runtime-grants-auth.proof';
 import { proveRuntimeIndividualSale } from './runtime-grants-sale.proof';
@@ -260,6 +261,7 @@ test('fresh runtime and E2E logins exercise the guarded locks and tenant scopes'
         await proveRuntimeLockGuards(login, runtime, fixtures);
         await provePushTenantOperations(admin, login);
         await proveCaseGrantScope(admin, login);
+        await proveRegisterAuditRow(admin, login);
         await proveLegalActorScope(owner, admin, login);
         await t.test('WP-11 reports response times by kind only for the session tenant', subtest =>
           proveServiceLevelReport(subtest, admin, login)

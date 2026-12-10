@@ -56,7 +56,7 @@ describe('information request admitted statuses and member notice', () => {
       success: true,
       requestId: 'request-1',
     });
-    expect(h.insert).toHaveBeenCalledOnce();
+    expect(h.insert).toHaveBeenCalledTimes(2); // the request and its audit row
     const transaction = expect.objectContaining({ select: expect.any(Function) });
     expect(h.notify).toHaveBeenCalledExactlyOnceWith(transaction, {
       tenantId: 'tenant-1',
@@ -83,5 +83,6 @@ describe('information request admitted statuses and member notice', () => {
     await expect(createInformationRequest(session, authority, input)).rejects.toThrow(
       'notification insert failed'
     );
+    expect(h.insert).toHaveBeenCalledOnce(); // the request only: no audit row for a failed create
   });
 });
