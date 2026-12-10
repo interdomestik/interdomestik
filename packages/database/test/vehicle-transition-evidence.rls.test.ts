@@ -82,7 +82,7 @@ test('production runtime vehicle evidence grants and tenant/actor refusals', asy
             );
             await tx`select public.interdomestik_apply_runtime_grants(${runtime})`;
           }),
-          /rejected|EXECUTE/iu
+          /vehicle_transition_document_change_fn/u
         );
         await owner`select public.interdomestik_apply_runtime_grants(${runtime})`;
       }
