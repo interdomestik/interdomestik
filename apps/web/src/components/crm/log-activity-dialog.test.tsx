@@ -21,8 +21,8 @@ vi.mock('sonner', () => ({
 
 import { LogActivityDialog } from './log-activity-dialog';
 
-async function submitActivity(): Promise<void> {
-  render(<LogActivityDialog entityId="member-1" />);
+async function submitActivity(office = false): Promise<void> {
+  render(<LogActivityDialog entityId="member-1" office={office} />);
   fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));
   fireEvent.change(await screen.findByPlaceholderText('t:fields.subject.placeholder'), {
     target: { value: 'Follow-up call' },
@@ -47,6 +47,15 @@ describe('LogActivityDialog', () => {
     );
     await waitFor(() =>
       expect(screen.queryByPlaceholderText('t:fields.subject.placeholder')).toBeNull()
+    );
+  });
+
+  it('labels office activity visibility and submits through the existing member action', async () => {
+    hoisted.logActivity.mockResolvedValue({ success: false });
+    await submitActivity(true);
+    expect(screen.getByText('t:officeHint')).toBeInTheDocument();
+    expect(hoisted.logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: 'member-1', type: 'call' })
     );
   });
 

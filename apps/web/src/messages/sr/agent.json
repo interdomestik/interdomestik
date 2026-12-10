@@ -69,6 +69,7 @@
       "noteType": "Tip beleške",
       "noteContent": "Sadržaj",
       "noteContentPlaceholder": "Unesite belešku ovde...",
+      "officeHint": "Beležite samo podatke o odnosu sa članom. Činjenice o predmetu unesite u registar predmeta. Ovde ne unosite medicinske podatke.",
       "cancel": "Otkaži",
       "create": "Kreiraj",
       "update": "Ažuriraj",
@@ -309,6 +310,7 @@
       "anonymous_agent": "Zastupnik"
     },
     "activity_dialog": {
+      "officeHint": "Član i dodeljeni agent mogu videti ovu aktivnost. Za poverljive podatke koristite beleške o članu.",
       "trigger": "Zabeleži aktivnost",
       "title": "Zabeleži aktivnost",
       "description": "Zabeleži poziv, sastanak ili belešku za ovog {entityType}.",

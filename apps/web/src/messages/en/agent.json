@@ -69,6 +69,7 @@
       "noteType": "Note Type",
       "noteContent": "Content",
       "noteContentPlaceholder": "Enter your note here...",
+      "officeHint": "Record relationship details only. Put case facts in the case register. Keep medical details out of this field.",
       "cancel": "Cancel",
       "create": "Create",
       "update": "Update",
@@ -309,6 +310,7 @@
       "anonymous_agent": "Agent"
     },
     "activity_dialog": {
+      "officeHint": "The member and assigned agent may see this activity. Use member notes for private details.",
       "trigger": "Log Activity",
       "title": "Log Activity",
       "description": "Record a call, meeting, or note for this {entityType}.",

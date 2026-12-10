@@ -31,7 +31,7 @@ import {
 import { Textarea } from '@interdomestik/ui/components/textarea';
 import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -45,11 +45,17 @@ const formSchema = z.object({
 
 interface LogActivityDialogProps {
   entityId: string;
+  office?: boolean;
   entityType?: 'member' | 'lead';
 }
 
-export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivityDialogProps) {
+export function LogActivityDialog({
+  entityId,
+  entityType = 'member',
+  office = false,
+}: LogActivityDialogProps) {
   const [open, setOpen] = useState(false);
+  const officeHintId = useId();
   const router = useRouter();
   const t = useTranslations('agent.activity_dialog');
 
@@ -106,6 +112,11 @@ export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivi
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {office ? (
+              <p id={officeHintId} className="text-sm text-muted-foreground">
+                {t('officeHint')}
+              </p>
+            ) : null}
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -123,7 +134,7 @@ export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivi
                         <SelectItem value="call">{t('types.call')}</SelectItem>
                         <SelectItem value="email">{t('types.email')}</SelectItem>
                         <SelectItem value="meeting">{t('types.meeting')}</SelectItem>
-                        <SelectItem value="note">{t('types.note')}</SelectItem>
+                        {office ? null : <SelectItem value="note">{t('types.note')}</SelectItem>}
                         <SelectItem value="other">{t('types.other')}</SelectItem>
                       </SelectContent>
                     </Select>
@@ -139,7 +150,11 @@ export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivi
                   <FormItem>
                     <FormLabel>{t('fields.subject.label')}</FormLabel>
                     <FormControl>
-                      <Input placeholder={t('fields.subject.placeholder')} {...field} />
+                      <Input
+                        aria-describedby={office ? officeHintId : undefined}
+                        placeholder={t('fields.subject.placeholder')}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -155,6 +170,7 @@ export function LogActivityDialog({ entityId, entityType = 'member' }: LogActivi
                   <FormLabel>{t('fields.description.label')}</FormLabel>
                   <FormControl>
                     <Textarea
+                      aria-describedby={office ? officeHintId : undefined}
                       placeholder={t('fields.description.placeholder')}
                       className="resize-none"
                       {...field}

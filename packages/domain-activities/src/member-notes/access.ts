@@ -8,7 +8,6 @@ import { ROLES } from '@interdomestik/shared-auth';
 import { ensureTenantId, type SessionWithTenant } from '@interdomestik/shared-auth/session';
 
 import { isMemberSelfRole, principalActorOf } from '../access';
-import { holdsActiveAssignment } from '../assignment';
 
 // Who may read and write member notes (R-16: the rule lives here, not in the entry points).
 // Deny by default: only the roles named below pass, and each check runs before any read.
@@ -66,32 +65,18 @@ export function memberNoteActorOf(
   return actor ? Object.freeze(actor) : null;
 }
 
-/** tenant: any member of the tenant; assigned: members actively assigned to the agent. */
-export type MemberNoteScope = 'tenant' | 'assigned' | 'denied';
-
-/**
- * The base allow-list, unchanged: agent, staff and admin. Branch managers see no note content
- * (owner decision of 2026-11-17); tenant_admin, super_admin and every other role stay denied.
- */
-export function memberNoteScope(role: string): MemberNoteScope {
-  if (role === ROLES.agent) return 'assigned';
-  if (role === ROLES.staff || role === ROLES.admin) return 'tenant';
-  return 'denied';
+/** The office-only note scope (owner R-37, 2026-12-10). */
+export function memberNoteScope(role: string): 'tenant' | 'denied' {
+  return role === ROLES.staff || role === ROLES.admin ? 'tenant' : 'denied';
 }
 
-/**
- * Whether the actor may act on this member's notes, decided inside the command's transaction.
- * Lock order: the member row (FOR SHARE), then the agent's active assignment (FOR SHARE), so a
- * reassignment, revocation or deletion waits for the command and the next command sees it (R-17).
- * The member's referring agent (`user.agentId`) grants nothing: only an active assignment does.
- */
+/** Lock the same-tenant member before operating on their notes. */
 export async function canActOnMemberNotes(
   tx: TenantTransaction,
   actor: MemberNoteActor,
   memberId: string
 ): Promise<boolean> {
-  const scope = memberNoteScope(actor.role);
-  if (scope === 'denied') return false;
+  if (memberNoteScope(actor.role) === 'denied') return false;
 
   const [target] = await tx
     .select({ id: user.id, role: user.role })
@@ -99,8 +84,5 @@ export async function canActOnMemberNotes(
     .where(and(eq(user.id, memberId), eq(user.tenantId, actor.tenantId)))
     .for('share');
   // A note is about a member account: `member`, or `user`, the legacy default member role.
-  if (!target || !isMemberSelfRole(target.role)) return false;
-  if (scope === 'tenant') return true;
-
-  return holdsActiveAssignment(tx, { tenantId: actor.tenantId, agentId: actor.userId, memberId });
+  return Boolean(target && isMemberSelfRole(target.role));
 }

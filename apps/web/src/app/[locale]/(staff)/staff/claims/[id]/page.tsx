@@ -1,3 +1,4 @@
+import { OfficeMemberHistory } from '@/components/crm/office-member-history';
 import { deniesClaimMessageContent } from '@/lib/branch-manager-message-boundary';
 import { OfficeContactPanel } from '@/features/office-agent-contact/office-contact-panel';
 import { readOfficeContactPage } from '@/features/office-agent-contact/read.server';
@@ -268,6 +269,7 @@ export default async function StaffClaimDetailsPage({
             />
           ) : null}
 
+          {isStaff ? <OfficeMemberHistory member={detail.member} /> : null}
           {register}
         </div>
         <div className={styles.context}>

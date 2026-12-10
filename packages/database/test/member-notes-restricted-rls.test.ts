@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { eq, inArray } from 'drizzle-orm';
 
-import { memberNotes } from '../src/schema';
+import { memberActivities, memberNotes } from '../src/schema';
 import type { TenantAuthority } from '../src/tenant-authority';
 import { assertRestrictedPosture } from './activity-access-rls.support';
 import { withNotesProof } from './member-notes-restricted-rls.harness';
@@ -12,8 +12,7 @@ import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 
 // R-06 proof for the member-notes commands of @interdomestik/domain-activities: the real commands
 // run under the restricted role (no BYPASSRLS) with session authorities, on a disposable
-// database. Owner authorization of 2026-11-23 (R-37): agents act only on an actively assigned
-// member; staff and admin keep tenant scope.
+// database. The office-only rule is authorized by #146.3 (R-37).
 // This file: posture, tenant isolation, the actor and role matrix, list and create. Update,
 // delete and pin are in member-notes-restricted-rls-changes.test.ts, the races in
 // member-notes-restricted-rls-races.test.ts.
@@ -21,12 +20,12 @@ import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 test('member notes: actor matrix and tenant isolation under the restricted role', async t => {
   await withNotesProof(t, async proof => {
     const { access, actor, adminDb, allNoteIds, commands, ctx, ids, n, seed, snapshot, u } = proof;
-    const { A, B, C, D, S } = proof;
+    const { A, D, S } = proof;
     const MKD = () =>
       actor(u.mkAdmin, 'admin', { authorityTenant: MK_TENANT_ID, sessionTenant: MK_TENANT_ID });
     const { memberNoteActorOf } = access;
     type Who = ReturnType<typeof A>;
-    /** The five commands on reachable targets (n1 on m1, which A, S and D may act on). */
+    /** The five commands on reachable targets (n1 on m1, which S and D may act on). */
     const everyCommand = async (who: Who, extra: Record<string, unknown> = {}) => [
       await commands.listMemberNotes({ ...who, input: { memberId: u.m1, ...extra } }),
       await commands.createMemberNote({
@@ -67,6 +66,46 @@ test('member notes: actor matrix and tenant isolation under the restricted role'
       assert.deepEqual(mk, [{ id: n.nm }]);
     });
 
+    await t.test(
+      'keeps both activity audiences separate from private office note writes',
+      async () => {
+        const { getMemberActivitiesCore } = await import('../../domain-activities/src/get-member');
+        const { logActivityCore } = await import('../../domain-activities/src/log-member');
+        const readFeed = (who: Who) => getMemberActivitiesCore({ ...who, memberId: u.m1 });
+        const member = actor(u.m1, 'member');
+        const beforeAgent = await readFeed(A());
+        const beforeMember = await readFeed(member);
+        const created = await commands.createMemberNote({
+          ...S(),
+          input: { memberId: u.m1, content: 'Private relationship note' },
+        });
+        assert.ok(created.ok);
+        seed.created.push(created.data.id);
+        const edited = await commands.updateMemberNote({
+          ...S(),
+          input: { id: created.data.id, content: 'Private edit' },
+        });
+        assert.ok(edited.ok);
+        assert.doesNotMatch(JSON.stringify([created.audit, edited.audit]), /Private/);
+        assert.deepEqual(await readFeed(A()), beforeAgent);
+        assert.deepEqual(await readFeed(member), beforeMember);
+        try {
+          const logged = await logActivityCore({
+            ...S(),
+            data: { memberId: u.m1, type: 'call', subject: 'Callback recorded' },
+          });
+          assert.equal(logged.success, true);
+          for (const who of [A(), member]) {
+            const feed = await readFeed(who);
+            assert.equal(feed.filter(item => item.subject === 'Callback recorded').length, 1);
+            assert.doesNotMatch(JSON.stringify(feed), /Private/);
+          }
+        } finally {
+          await adminDb.delete(memberActivities).where(eq(memberActivities.memberId, u.m1));
+        }
+      }
+    );
+
     await t.test('refuses an actor not bound to its session', async () => {
       const before = await snapshot();
       const unbound = [
@@ -87,24 +126,28 @@ test('member notes: actor matrix and tenant isolation under the restricted role'
       assert.equal(await countOn(u.m1), 2, 'no note was added');
     });
 
-    await t.test(
-      'refuses every role outside agent, staff and admin, on every command',
-      async () => {
-        const before = await snapshot();
-        for (const role of ['member', 'user', 'branch_manager', 'tenant_admin', 'super_admin']) {
-          for (const answer of await everyCommand(actor(u.staffS, role))) {
-            assert.deepEqual(answer, { ok: false, code: 'FORBIDDEN' }, role);
-          }
+    await t.test('refuses every role outside staff and admin on every command', async () => {
+      const before = await snapshot();
+      for (const role of [
+        'agent',
+        'member',
+        'user',
+        'branch_manager',
+        'tenant_admin',
+        'super_admin',
+      ]) {
+        for (const answer of await everyCommand(actor(u.staffS, role))) {
+          assert.deepEqual(answer, { ok: false, code: 'FORBIDDEN' }, role);
         }
-        assert.deepEqual(await snapshot(), before);
-        assert.equal(await countOn(u.m1), 2, 'no note was added');
       }
-    );
+      assert.deepEqual(await snapshot(), before);
+      assert.equal(await countOn(u.m1), 2, 'no note was added');
+    });
 
     await t.test('refuses an injected tenant or author on every command', async () => {
       const before = await snapshot();
       const injected = { tenantId: MK_TENANT_ID, authorId: u.agentB };
-      for (const who of [A(), S(), D()]) {
+      for (const who of [S(), D()]) {
         for (const answer of await everyCommand(who, injected)) {
           assert.partialDeepStrictEqual(answer, { ok: false, code: 'INVALID_INPUT' });
         }
@@ -113,62 +156,47 @@ test('member notes: actor matrix and tenant isolation under the restricted role'
       assert.equal(await countOn(u.m1), 2, 'no note was added');
     });
 
-    await t.test(
-      'lists only for an active assignment, or tenant-wide for staff and admin',
-      async () => {
-        assert.deepEqual(
-          ids(await commands.listMemberNotes({ ...A(), input: { memberId: u.m1 } })),
-          [n.n2, n.n1]
-        );
-        assert.deepEqual(
-          ids(await commands.listMemberNotes({ ...A(), input: { memberId: u.m2 } })),
-          []
-        );
-        for (const memberId of [u.m3, u.m4, u.m6, u.staffT, u.mkMember]) {
-          assert.deepEqual(await commands.listMemberNotes({ ...A(), input: { memberId } }), {
-            ok: false,
-            code: 'FORBIDDEN',
-          });
-        }
-        assert.deepEqual(await commands.listMemberNotes({ ...C(), input: { memberId: u.m1 } }), {
+    await t.test('lists only for admitted office roles in the member tenant', async () => {
+      for (const who of [A(), actor(u.m1, 'member')]) {
+        assert.deepEqual(await commands.listMemberNotes({ ...who, input: { memberId: u.m1 } }), {
           ok: false,
           code: 'FORBIDDEN',
         });
-        assert.deepEqual(
-          ids(await commands.listMemberNotes({ ...B(), input: { memberId: u.m6 } })),
-          [n.n8, n.n6]
-        );
-        assert.deepEqual(
-          ids(await commands.listMemberNotes({ ...S(), input: { memberId: u.m4 } })),
-          [n.n3]
-        );
-        // Staff and admin get an empty list, as on base, for a non-member, a foreign member and
-        // an unknown id; the MK admin, under the MK authority, does read the MK member's note.
-        const empty = { ok: true, data: [], audit: null };
-        for (const who of [S, D]) {
-          for (const memberId of [u.staffT, u.mkMember, `${u.m1}_unknown`]) {
-            assert.deepEqual(
-              await commands.listMemberNotes({ ...who(), input: { memberId } }),
-              empty
-            );
-          }
-        }
-        assert.deepEqual(
-          ids(await commands.listMemberNotes({ ...MKD(), input: { memberId: u.mkMember } })),
-          [n.nm]
-        );
-        assert.deepEqual(
-          await commands.listMemberNotes({ ...MKD(), input: { memberId: u.m1 } }),
-          empty
-        );
       }
-    );
+      assert.deepEqual(ids(await commands.listMemberNotes({ ...S(), input: { memberId: u.m1 } })), [
+        n.n2,
+        n.n1,
+      ]);
+      assert.deepEqual(ids(await commands.listMemberNotes({ ...S(), input: { memberId: u.m4 } })), [
+        n.n3,
+      ]);
+      // Staff and admin get an empty list, as on base, for a non-member, a foreign member and
+      // an unknown id; the MK admin, under the MK authority, does read the MK member's note.
+      const empty = { ok: true, data: [], audit: null };
+      for (const who of [S, D]) {
+        for (const memberId of [u.staffT, u.mkMember, `${u.m1}_unknown`]) {
+          assert.deepEqual(
+            await commands.listMemberNotes({ ...who(), input: { memberId } }),
+            empty
+          );
+        }
+      }
+      assert.deepEqual(
+        ids(await commands.listMemberNotes({ ...MKD(), input: { memberId: u.mkMember } })),
+        [n.nm]
+      );
+      assert.deepEqual(
+        await commands.listMemberNotes({ ...MKD(), input: { memberId: u.m1 } }),
+        empty
+      );
+    });
 
     await t.test(
       'creates with tenant and author from the actor, and only on a reachable member',
       async () => {
         const before = await snapshot();
         for (const [who, memberId] of [
+          [A, u.m1],
           [A, u.m3],
           [A, u.m4],
           [A, u.m6],
@@ -190,8 +218,8 @@ test('member notes: actor matrix and tenant isolation under the restricted role'
         assert.equal(extra.length, 7, 'no note was added to an unreachable member');
 
         const created = await commands.createMemberNote({
-          ...A(),
-          input: { memberId: u.m1, content: ' <b>Called</b> ' },
+          ...S(),
+          input: { memberId: u.m1, content: ' <b>Called</b> ', isInternal: false },
         });
         assert.ok(created.ok);
         seed.created.push(created.data.id);
@@ -200,20 +228,17 @@ test('member notes: actor matrix and tenant isolation under the restricted role'
         assert.partialDeepStrictEqual(await stored(created.data.id), {
           tenantId: KS_TENANT_ID,
           memberId: u.m1,
-          authorId: u.agentA,
+          authorId: u.staffS,
           content: 'Called',
           type: 'general',
           isPinned: false,
           isInternal: true,
         });
 
-        // Every admitted actor on a reachable member: the legacy `user` member, the current
-        // assignee of a member another agent referred, staff and admin tenant-wide, and the MK
-        // admin in its own tenant.
+        // Keep the legacy member role, tenant-wide office access and MK isolation.
         for (const [who, memberId, authorId, tenantId] of [
-          [A, u.m2, u.agentA, KS_TENANT_ID],
-          [B, u.m4, u.agentB, KS_TENANT_ID],
-          [B, u.m6, u.agentB, KS_TENANT_ID],
+          [S, u.m2, u.staffS, KS_TENANT_ID],
+          [D, u.m6, u.adminD, KS_TENANT_ID],
           [S, u.m3, u.staffS, KS_TENANT_ID],
           [D, u.m3, u.adminD, KS_TENANT_ID],
           [MKD, u.mkMember, u.mkAdmin, MK_TENANT_ID],

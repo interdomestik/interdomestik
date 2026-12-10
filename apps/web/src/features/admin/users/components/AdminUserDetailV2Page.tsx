@@ -1,3 +1,4 @@
+import { OfficeMemberHistory } from '@/components/crm/office-member-history';
 import { Link } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui/components/button';
 import {
@@ -164,6 +165,10 @@ export async function AdminUserDetailV2Page({
       />
 
       <AdminUserRolesPanel userId={member.id} tenantId={tenantId} />
+
+      {actorRole === 'admin' && (member.role === 'member' || member.role === 'user') ? (
+        <OfficeMemberHistory member={{ id: member.id, fullName: member.name }} />
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <MembershipInfoCard

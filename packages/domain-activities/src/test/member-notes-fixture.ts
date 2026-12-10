@@ -149,6 +149,7 @@ export function seed() {
 
 export const notesSnapshot = () => structuredClone(store.rows.memberNotes);
 export const DENIED_ROLES = [
+  'agent',
   'member',
   'user',
   'branch_manager',
