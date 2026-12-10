@@ -31,7 +31,7 @@ import {
 import { Textarea } from '@interdomestik/ui/components/textarea';
 import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -55,7 +55,6 @@ export function LogActivityDialog({
   office = false,
 }: LogActivityDialogProps) {
   const [open, setOpen] = useState(false);
-  const officeHintId = useId();
   const router = useRouter();
   const t = useTranslations('agent.activity_dialog');
 
@@ -105,7 +104,7 @@ export function LogActivityDialog({
       <DialogContent closeLabel={t('close')}>
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
-          <DialogDescription id={office ? officeHintId : undefined}>
+          <DialogDescription>
             {office
               ? t('officeHint')
               : t('description', { entityType: t(`entity_type.${entityType}`) })}
@@ -147,11 +146,7 @@ export function LogActivityDialog({
                   <FormItem>
                     <FormLabel>{t('fields.subject.label')}</FormLabel>
                     <FormControl>
-                      <Input
-                        aria-describedby={office ? officeHintId : undefined}
-                        placeholder={t('fields.subject.placeholder')}
-                        {...field}
-                      />
+                      <Input placeholder={t('fields.subject.placeholder')} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -167,7 +162,6 @@ export function LogActivityDialog({
                   <FormLabel>{t('fields.description.label')}</FormLabel>
                   <FormControl>
                     <Textarea
-                      aria-describedby={office ? officeHintId : undefined}
                       placeholder={t('fields.description.placeholder')}
                       className="resize-none"
                       {...field}

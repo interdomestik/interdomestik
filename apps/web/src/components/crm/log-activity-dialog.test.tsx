@@ -53,7 +53,7 @@ describe('LogActivityDialog', () => {
   it('labels office activity visibility and submits through the existing member action', async () => {
     hoisted.logActivity.mockResolvedValue({ success: false });
     await submitActivity(true);
-    expect(screen.getByText('t:officeHint')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('t:officeHint');
     expect(hoisted.logActivity).toHaveBeenCalledWith(
       expect.objectContaining({ memberId: 'member-1', type: 'call' })
     );
@@ -71,6 +71,7 @@ describe('LogActivityDialog', () => {
     render(<LogActivityDialog entityId="member-1" />);
     fireEvent.click(screen.getByRole('button', { name: 't:trigger' }));
     expect(await screen.findByRole('button', { name: 't:close' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('t:description');
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 
