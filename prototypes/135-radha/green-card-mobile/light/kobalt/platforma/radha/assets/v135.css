@@ -577,13 +577,25 @@ html[data-v135-r17p] [data-v135-r17] .v135-id-card-btn { gap: var(--sp-1); }
 html[data-v135-r17p] [data-v135-r17] .v135-id-bico { inline-size: 24px; block-size: 24px; }
 html[data-v135-r17p] [data-v135-r17] .v135-pill-list { grid-template-columns: repeat(auto-fit, minmax(min(8.5em, 100%), 1fr)); }
 @media (max-width: 400px) {
-  html[data-v135-r17p] .m-top { padding-inline: var(--sp-3) !important; }
-  html[data-v135-r17p] [data-v135-r17] .v135-picker-box { padding: var(--sp-2); }
-  html[data-v135-r17p] [data-v135-r17] .v135-row17 { padding: var(--sp-1) var(--sp-2); gap: var(--sp-1); }
+  html[data-v135-r17p] .m-top { padding: var(--sp-1) var(--sp-3) !important; min-height: var(--size-ctl-s); }
+  html[data-v135-r17p] [data-v135-r17].v135-clean-hero { gap: var(--sp-1); }
+  html[data-v135-r17p] [data-v135-r17] .v135-h17 { margin: var(--sp-0) auto; }
+  html[data-v135-r17p] [data-v135-r17] .v135-picker-box { padding: var(--sp-2); gap: var(--sp-1); }
+  html[data-v135-r17p] [data-v135-r17] .v135-pick-tag { padding: var(--sp-0) var(--sp-3); }
+  html[data-v135-r17p] [data-v135-r17] .v135-pill-list { gap: var(--sp-1); }
+  html[data-v135-r17p] [data-v135-r17] .v135-row17 { padding: var(--sp-1) var(--sp-2); gap: var(--sp-1); min-block-size: var(--size-ctl); }
   html[data-v135-r17p] [data-v135-r17] .v135-row17 .v135-tile.v135-circle-icon { inline-size: var(--size-proto); block-size: var(--size-proto); }
   html[data-v135-r17p] [data-v135-r17] .v135-row17 .v135-circle-icon svg { width: var(--size-icon-s); height: var(--size-icon-s); }
-  html[data-v135-r17p] [data-v135-r17] .v135-row17 .v135-pill-title { letter-spacing: -0.02em; }
+  html[data-v135-r17p] [data-v135-r17] .v135-row17 .v135-pill-title { letter-spacing: -0.02em; line-height: 1.25; }
   html[data-v135-r17p] [data-v135-r17] .v135-id-card-btn { padding: var(--sp-2) var(--sp-3); }
+  html[data-v135-r17p] [data-v135-r17] .v135-id-top,
+  html[data-v135-r17p] [data-v135-r17] .v135-id-list,
+  html[data-v135-r17p] [data-v135-r17] .v135-id-invite,
+  html[data-v135-r17p] [data-v135-r17] .v135-calm { line-height: 1.25; }
+  html[data-v135-r17p] [data-v135-r17] .v135-demo17 { padding: var(--sp-1) var(--sp-3); }
+}
+@media (max-width: 380px) {
+  html[data-v135-r17p] [data-v135-r17] .v135-h17 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); }
 }
 
 /* gemini: rrugëtimi i anëtarit */
@@ -649,10 +661,10 @@ body[data-screen="member-135"] .v135-m-picker .v135-tiles-soon a { border-style:
 /* Ngjyrat tematike të rrethit të ikonës (të njëjtat me faqen e parë) */
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="04"] .tile,
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="01"] .tile { color: #0071e3; }
+body[data-screen="member-135"] .v135-tiles a[data-v135-svc="06"] .tile,
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="dosja"] .tile,
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="gc"] .tile,
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="dia"] .tile { color: #007c78; }
-body[data-screen="member-135"] .v135-tiles a[data-v135-svc="06"] .tile,
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="03"] .tile,
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="05"] .tile { color: #c96900; }
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="07"] .tile,
@@ -661,14 +673,15 @@ body[data-screen="member-135"] .v135-tiles a[data-v135-svc="09"] .tile,
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="von"] .tile { color: #5856d6; }
 body[data-screen="member-135"] .v135-tiles a[data-v135-svc="02"] .tile { color: #475569; }
 
-/* Karta e errët IDA e anëtarësisë aktive (#aktiv) */
-body[data-screen="member-135"] .v135-m-idcard { display: grid; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-xl); color: #f5f5f7; background: radial-gradient(circle at 86% 12%, rgba(233, 220, 201, 0.2) 0%, transparent 42%), radial-gradient(circle at 14% 10%, rgba(0, 113, 227, 0.34) 0%, transparent 50%), radial-gradient(circle at 88% 92%, rgba(88, 86, 214, 0.28) 0%, transparent 48%), linear-gradient(135deg, #0b0f19 0%, #141e36 52%, #1b2e59 100%); border: var(--bw-1) solid rgba(255, 255, 255, 0.2); box-shadow: 0 18px 36px rgba(11, 15, 25, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
-body[data-screen="member-135"] .v135-m-idtop { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-block-end: var(--sp-2); border-block-end: var(--bw-1) solid rgba(255, 255, 255, 0.12); }
-body[data-screen="member-135"] .v135-m-idmark { display: inline-flex; align-items: center; padding: var(--sp-0) var(--sp-2); border: var(--bw-1) solid rgba(233, 220, 201, 0.5); border-radius: var(--r-pill); color: #e9dcc9; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--fw-strong); letter-spacing: 0.04em; }
-body[data-screen="member-135"] .v135-m-iddot { inline-size: var(--sp-2); block-size: var(--sp-2); border-radius: var(--r-pill); background: var(--success); box-shadow: 0 0 0 3px rgba(23, 104, 58, 0.35); }
-body[data-screen="member-135"] .v135-m-idbody { color: #f5f5f7; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-regular); }
-body[data-screen="member-135"] .v135-m-idbody b { color: #ffffff; font-weight: var(--fw-strong); }
-body[data-screen="member-135"] .v135-m-idfoot { padding-block-start: var(--sp-2); border-block-start: var(--bw-1) solid rgba(255, 255, 255, 0.12); color: #e9dcc9; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--fw-regular); }
+/* Karta e errët IDA e anëtarësisë aktive (#aktiv) — specifikë e lartë për kontrast ≥7:1 */
+body[data-screen="member-135"] .v135 .v135-m-idcard { display: grid; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-xl); color: #f5f5f7; background: radial-gradient(circle at 86% 12%, rgba(233, 220, 201, 0.2) 0%, transparent 42%), radial-gradient(circle at 14% 10%, rgba(0, 113, 227, 0.34) 0%, transparent 50%), radial-gradient(circle at 88% 92%, rgba(88, 86, 214, 0.28) 0%, transparent 48%), linear-gradient(135deg, #0b0f19 0%, #141e36 52%, #1b2e59 100%); border: var(--bw-1) solid rgba(255, 255, 255, 0.2); box-shadow: 0 18px 36px rgba(11, 15, 25, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
+body[data-screen="member-135"] .v135 .v135-m-idcard .v135-m-idtop { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-block-end: var(--sp-2); border-block-end: var(--bw-1) solid rgba(255, 255, 255, 0.12); }
+body[data-screen="member-135"] .v135 .v135-m-idcard .v135-m-idmark { display: inline-flex; align-items: center; padding: var(--sp-0) var(--sp-2); border: var(--bw-1) solid rgba(233, 220, 201, 0.5); border-radius: var(--r-pill); color: #e9dcc9; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--fw-strong); letter-spacing: 0.04em; }
+body[data-screen="member-135"] .v135 .v135-m-idcard .v135-m-iddot { inline-size: var(--sp-2); block-size: var(--sp-2); border-radius: var(--r-pill); background: var(--success); box-shadow: 0 0 0 3px rgba(23, 104, 58, 0.35); }
+body[data-screen="member-135"] .v135 .v135-m-idcard p.v135-m-idbody { color: #f5f5f7; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-regular); }
+body[data-screen="member-135"] .v135 .v135-m-idcard p.v135-m-idbody b,
+body[data-screen="member-135"] .v135 .v135-m-idcard p.v135-m-idbody strong { color: #ffffff; font-weight: var(--fw-strong); }
+body[data-screen="member-135"] .v135 .v135-m-idcard p.hint.v135-m-idfoot { padding-block-start: var(--sp-2); border-block-start: var(--bw-1) solid rgba(255, 255, 255, 0.12); color: #e9dcc9; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--fw-regular); }
 
 /* Paneli informues / dokumentet (sipas .v135-contact17) */
 body[data-screen="member-135"] .v135-m-docs-panel,
@@ -762,7 +775,7 @@ body[data-screen="member-135"] article.v135[data-v135^="s-"] .v135-example block
   body[data-screen="member-135"] .m-top { padding: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
   body[data-screen="member-135"] main { padding: var(--sp-3) var(--sp-3) var(--sp-6); }
   body[data-screen="member-135"] .v135-m-stage,
-  body[data-screen="member-135"] .v135-m-idcard,
+  body[data-screen="member-135"] .v135 .v135-m-idcard,
   body[data-screen="member-135"] .v135-m-docs-panel,
   body[data-screen="member-135"] .v135-m-panel,
   body[data-screen="member-135"] .v135 .card { padding: var(--sp-3); }
@@ -901,8 +914,10 @@ html[data-v135-r17p] body[data-screen="public"][data-view="help"] .v135-help17 .
   html[data-v135-r17p] body[data-screen="public"][data-view="help"] .v135-help17-box { padding: var(--sp-2); }
 }
 /* claude: R17m (Lead 25, 1b1faab) në repo — lidhja e sigurisë te «Aksident me automjet», «Shërbimet» aktive në kokë (1280) */
-html[data-v135-r17p] .v135 .v135-safety17 { margin: 0 0 var(--sp-2); }
-html[data-v135-r17p] .v135 .v135-safety17 a { display: inline-flex; align-items: center; min-block-size: 44px; font-size: var(--fs-body); font-weight: var(--fw-strong); }
+html[data-v135-r17p] .v135 .v135-free-pill { justify-self: start; display: inline-flex; align-items: center; padding: var(--sp-0) var(--sp-2); border: var(--bw-1) solid rgba(0, 124, 120, 0.35); border-radius: var(--r-pill); background: #ffffff; color: #007c78; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-strong); overflow-wrap: break-word; }
+html[data-v135-r17p] .v135 .v135-safety17 { margin: var(--sp-0) var(--sp-0) var(--sp-2); }
+html[data-v135-r17p] .v135 .v135-safety17 a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-block-size: var(--size-ctl-s); padding: var(--sp-2) var(--sp-3); border: var(--bw-1) solid rgba(0, 124, 120, 0.28); border-radius: var(--r-l); background: #ffffff; color: #1d1d1f; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-strong); text-decoration: none; max-inline-size: 100%; }
+html[data-v135-r17p] .v135 .v135-safety17 a:hover { border-color: #007c78; background: #fafcff; }
 html[data-v135-r17p] .m-top .v135-svc17[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.3em; }
 /* claude: paneli i kontaktit pa tejkalim në 320 px me tekst 200% (MK) */
 html[data-v135-r17p] [data-v135-r17] .v135-contact17 { box-sizing: border-box; inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }

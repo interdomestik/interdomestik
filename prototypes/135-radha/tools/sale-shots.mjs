@@ -123,6 +123,55 @@ if (R17) for (const loc of ['sq', 'mk']) for (const v of ['S', 'P']) for (const 
     return { fake, ctas, demoBottom: demo && location.hash === '#entry' ? Math.round(demo.getBoundingClientRect().bottom) : null, dt: Math.round(dt), text: /02 000 0000|\+389 ?2 ?000/.test(document.body.innerText) };
   });
   res.push({ v: 'honest17-' + v + '-' + h, loc, pn: '390', pass: !c.fake.length && !c.text && c.ctas.every(x => x.r >= 4.5) && (c.demoBottom === null || c.demoBottom <= c.dt), d: c }); await p.close(); }
+// GAZ135 (Astra F14 33/40, pikat 1–3). Vetëm në M5.
+// 1. Kontrasti i tekstit mbi kartën e anëtarit, mbi sfondin real (pikselat e kartës pa tekst), SQ/MK, 390 e 360 px.
+const dec = R17 ? await browser.newPage() : null; // faqe e zbrazët (pa CSP) që dekodon PNG-në e kartës
+const lumOf = (r, g, b) => { const f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const ratio2 = (a, b) => Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100;
+if (R17) for (const loc of ['sq', 'mk']) for (const w of [390, 360]) {
+  const p = await browser.newPage({ viewport: { width: w, height: 844 }, hasTouch: true }); await serve(p);
+  await p.goto(origin + 'member-135.html?pilot=shkup&loc=' + loc + '#aktiv', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
+  const sel = { body: '.v135-m-idbody', foot: '.v135-m-idfoot' };
+  const cols = await p.evaluate(sel => { const o = {}; for (const [k, s] of Object.entries(sel)) { const e = document.querySelector(s); if (!e) { o[k] = null; continue; } o[k] = { cs: [e, ...e.querySelectorAll('*')].map(n => getComputedStyle(n).color), text: e.innerText.trim().slice(0, 50) }; } const st = document.createElement('style'); st.textContent = '.v135-m-idcard * { color: transparent !important; text-shadow: none !important; } nav.ng-pwa-dock, .m-top { visibility: hidden !important; }'; document.head.appendChild(st); return o; }, sel);
+  const d = {};
+  for (const [k, s] of Object.entries(sel)) {
+    if (!cols[k]) { d[k] = null; continue; }
+    await p.locator(s).scrollIntoViewIfNeeded(); const png = (await p.locator(s).screenshot()).toString('base64');
+    const bg = await dec.evaluate(async b64 => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const a = x.getImageData(0, 0, c.width, c.height).data; const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; let mx = 0, mn = 1; for (let i = 0; i < a.length; i += 4) { const L = 0.2126 * f(a[i]) + 0.7152 * f(a[i + 1]) + 0.0722 * f(a[i + 2]); if (L > mx) mx = L; if (L < mn) mn = L; } return { mx, mn }; }, png);
+    const rs = cols[k].cs.map(c => { const m = c.match(/[\d.]+/g).map(Number); const L = lumOf(m[0], m[1], m[2]); return { c, alpha: m.length > 3 ? m[3] : 1, r: Math.min(ratio2(L, bg.mx), ratio2(L, bg.mn)) }; });
+    d[k] = { text: cols[k].text, min: Math.min(...rs.map(x => x.r)), opaque: rs.every(x => x.alpha === 1), colors: [...new Set(rs.map(x => x.c))] };
+  }
+  res.push({ v: 'card17', loc, pn: String(w), pass: !!d.body && !!d.foot && d.body.min >= 4.5 && d.foot.min >= 4.5 && d.body.opaque && d.foot.opaque, d }); await p.close();
+}
+// 2. Udhëzimet falas të sigurisë: nga ballina, çdo aktivizim arrin te sherbimi-06/ (200, titulli në gjuhën e duhur, pa hyrje ose pagesë)
+if (R17) for (const loc of ['sq', 'mk']) for (const v of ['S', 'P']) {
+  const TT = loc === 'mk' ? /^Помош веднаш · Interdomestik$/ : /^Ndihmë tani · Interdomestik$/, H1 = loc === 'mk' ? /Помош веднаш/ : /Ndihmë tani/;
+  const base = origin + 'public.html?pilot=shkup&loc=' + loc + '&r17=' + v;
+  const paths = [
+    ['karta-01', async p => { await p.click('.v135-pill-list a[href="#s-01"]'); await p.waitForTimeout(350); await p.click('main .v135-safety17 a'); }],
+    ['ndihme-ida', async p => { await p.click('nav.ng-pwa-dock a[href*="#help"]'); await p.waitForTimeout(450); await p.click('main .v135-help17-list a[data-urgent]'); }],
+    ['sherbimet-06', async p => { await p.click('nav.ng-pwa-dock a[href*="#guidance"]'); await p.waitForTimeout(450); await p.click('main [data-v135-svc="06"]'); await p.waitForTimeout(350); await p.click('main .v135-actions a[data-urgent]'); }]
+  ];
+  for (const [id, go] of paths) {
+    const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); await serve(p); const navs = []; p.on('response', r => { if (r.request().isNavigationRequest()) navs.push({ url: r.url().replace(origin, '').replace(/^.*\/(sherbimi-06\/)/, '$1'), status: r.status() }); });
+    await p.goto(base + '#entry', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(500);
+    let err = null; try { await go(p); await p.waitForURL(/sherbimi-06\//, { timeout: 8000 }); for (let i = 0; i < 30 && !/Interdomestik$/.test(await p.title()); i++) await p.waitForTimeout(100); } catch (e) { err = String(e).slice(0, 120); }
+    const d = await p.evaluate(() => ({ path: location.pathname.replace(/^.*\/(sherbimi-06\/)/, '$1'), q: location.search, title: document.title, h1: (document.querySelector('h1') || {}).innerText || '', lang: document.documentElement.lang, pw: document.querySelectorAll('input[type=password], form').length, join: document.querySelectorAll('a[href*="member-join"], a[href*="signin"]').length, euro: /€|\bEUR\b/.test(document.body.innerText) }));
+    const doc = navs.filter(n => /sherbimi-06\//.test(n.url)).pop();
+    res.push({ v: 'free06-' + v + '-' + id, loc, pn: '390', pass: !err && /^sherbimi-06\/$/.test(d.path) && !!doc && doc.status === 200 && TT.test(d.title.trim()) && H1.test(d.h1) && d.lang === loc && !d.pw && !d.join && !d.euro && !/member-join/.test(d.path + d.q), d: { ...d, status: doc && doc.status, err } }); await p.close();
+  }
+}
+// 3. «Shiko shembullin» / demonstrimi: fundi mbi shirit dhe prekja arrin lidhjen, 360 e 390 px, P/S, SQ/MK
+if (R17) for (const loc of ['sq', 'mk']) for (const v of ['S', 'P']) for (const [w, h] of [[360, 780], [390, 844]]) {
+  const p = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true }); await serve(p);
+  await p.goto(origin + 'public.html?pilot=shkup&loc=' + loc + '&r17=' + v + '#entry', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(800);
+  const m = await p.evaluate(() => { const d = document.querySelector('main [data-v135-demo]'), n = document.querySelector('nav.ng-pwa-dock'); const b = d.getBoundingClientRect(), nt = n ? n.getBoundingClientRect().top : innerHeight; const hit = [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.1], [0.5, 0.9]].map(([x, y]) => { const e = document.elementFromPoint(b.left + b.width * x, b.top + b.height * y); return !!e && (e === d || d.contains(e)); }); return { demoTop: Math.round(b.top), demoBottom: Math.round(b.bottom), dockTop: Math.round(nt), h: Math.round(b.height), hit: hit.every(Boolean), x: b.left + b.width / 2, y: b.bottom - Math.min(6, b.height / 4) }; });
+  await p.touchscreen.tap(m.x, m.y); await p.waitForTimeout(350);
+  const opened = await p.evaluate(() => !!document.querySelector('[data-v135-next],[data-v135-done]'));
+  delete m.x; delete m.y;
+  res.push({ v: 'demo360-' + v, loc, pn: String(w), pass: m.demoBottom <= m.dockTop && m.hit && m.h >= 44 && opened, d: { ...m, opened } }); await p.close();
+}
+await dec?.close();
 if (['r4', 'r5', 'r6'].includes(process.env.PARAM)) for (const loc of ['sq', 'mk']) { const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); await serve(p);
   await p.goto(origin + 'public.html?pilot=shkup&loc=' + loc + '&' + process.env.PARAM + '=A#entry', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.locator('.v135-doors summary').nth(2).click(); await p.waitForTimeout(400);
   await p.locator('.v135-doors details[open]').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollBy(0, 120)); await p.waitForTimeout(200);

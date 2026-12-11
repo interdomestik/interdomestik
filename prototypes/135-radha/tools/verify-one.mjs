@@ -124,7 +124,9 @@ try {
       const open = await p.evaluate(() => location.hash + '|' + document.activeElement.tagName + '|' + document.documentElement.lang);
       await p.click('main a.v135-back'); await p.waitForTimeout(250);
       const back = await p.evaluate(() => location.hash + '|' + (document.activeElement.getAttribute('data-v135-svc') || document.activeElement.tagName) + '|' + Math.round(document.activeElement.getBoundingClientRect().top));
-      results.tiles.push({ loc, id, open, back, pass: open.startsWith('#s-' + id) && back.split('|')[1] === id });
+      /* GAZ135 (Astra F14, pika 2): «Dëm në banesë» hapet te #home (jo #s-home); pritja e vjetër #s-home ishte gabim i matjes, jo i produktit */
+      const want = id === 'home' ? '#home' : '#s-' + id;
+      results.tiles.push({ loc, id, open, back, pass: open.startsWith(want + '|') && back.split('|')[1] === id && back.startsWith('#entry|') });
     }
     await p.waitForTimeout(400);
     const dockSvc = await p.evaluate(() => { const a = [...document.querySelectorAll('nav.ng-pwa-dock a')][1]; return a ? a.getAttribute('href') : null; });
@@ -148,11 +150,48 @@ try {
     m.after = await p.evaluate(() => location.pathname.split('/').pop() + location.hash + '|' + (document.activeElement.id || document.activeElement.tagName));
     m.pass = m.above && m.hit && m.h >= 56; results.wp18.push({ loc, name, ...m }); await p.close();
   }
+  // GAZ135 (Astra F14 33/40, pika 4): vazhdimësia publik -> anëtar (SQ/MK): katër etiketat, aria-current, statusi, kthimi me fokus, gjuha, Diaspora veç nga VONESA
+  results.nav17 = [];
+  const LAB = { sq: ['Ballina', 'Shërbimet', 'Ndihmë IDA', 'Llogaria'], mk: ['Почетна', 'Услуги', 'Помош IDA', 'Сметка'] };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const dockInfo = p => p.evaluate(() => { const n = document.querySelector('nav.ng-pwa-dock'); const a = n ? [...n.querySelectorAll('a')] : []; return { labels: a.map(x => (x.querySelector('.tab-label') || x).textContent.trim()), cur: a.map((x, i) => x.getAttribute('aria-current') === 'page' ? i : -1).filter(i => i >= 0), visible: !!n && getComputedStyle(n).display !== 'none' }; });
+  for (const loc of ['sq', 'mk']) {
+    const other = loc === 'sq' ? 'mk' : 'sq', G = { sq: /Në përgatitje/, mk: /Во подготовка/ }[loc], GA = /Në përgatitje|Во подготовка/, SOON = /Së shpejti|Наскоро/, DIA = { sq: /Çfarë përdorni sot/, mk: /Што користите денес/ }[loc];
+    const p = await (async () => { const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); await serveCtx(pg); return pg; })();
+    const row = (name, pass, d) => results.nav17.push({ loc, name, pass: !!pass, d });
+    await p.goto(origin + 'public.html?pilot=shkup&loc=' + loc + '&r17=P#entry', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(800);
+    const pub = await dockInfo(p);
+    await p.goto(origin + 'member-135.html?pilot=shkup&loc=' + loc + '#aktiv', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(800);
+    const mem = await dockInfo(p);
+    const status = await p.evaluate(() => { const s = document.querySelector('.v135-activated[role="status"]'); return s ? { txt: s.innerText.trim(), vis: s.offsetParent !== null } : null; });
+    row('labels4', same(mem.labels, LAB[loc]) && same(pub.labels, LAB[loc]) && mem.visible, { pub: pub.labels, mem: mem.labels });
+    row('status', status && status.vis && status.txt.length > 10, status);
+    await p.tap('main a[href="#oferta"]'); await p.waitForTimeout(400); const mid = await dockInfo(p);
+    await p.tap('main a.v135-back'); await p.waitForTimeout(400);
+    const back = await p.evaluate(() => ({ href: document.activeElement.getAttribute('href'), hash: location.hash })); const after = await dockInfo(p);
+    row('aria-current', same(pub.cur, [0]) && same(mem.cur, [3]) && same(mid.cur, [3]) && same(after.cur, [3]), { pub: pub.cur, mem: mem.cur, mid: mid.cur, after: after.cur });
+    row('backFocus', back.href === '#oferta' && back.hash === '#aktiv' && same(mid.labels, LAB[loc]) && same(after.labels, LAB[loc]), { back, mid: mid.labels, after: after.labels });
+    // gjuha ndërrohet: etiketat ndjekin gjuhën, aria-current mbetet te «Llogaria»
+    await p.evaluate(() => { const d = document.querySelector('details.proto-box'); if (d) d.open = true; }); await p.selectOption('#proto-locale', other); await p.waitForTimeout(900);
+    const sw = await dockInfo(p); row('langSwitch', same(sw.labels, LAB[other]) && same(sw.cur, [3]), sw);
+    await p.selectOption('#proto-locale', loc); await p.waitForTimeout(900);
+    // nga anëtari te «Ndihmë IDA»: skeda e ndihmës aktive, etiketa e njëjtë
+    await p.goto(origin + 'public.html?pilot=shkup&loc=' + loc + '&r17=P#help', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(800);
+    const hp = await dockInfo(p); row('helpTab', same(hp.labels, LAB[loc]) && same(hp.cur, [2]), hp);
+    // Diaspora veç nga VONESA te lista e anëtarit
+    await p.goto(origin + 'member-135.html?pilot=shkup&loc=' + loc + '#aktiv', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(600);
+    const sh = await p.evaluate(() => { const hs = [...document.querySelectorAll('main h3')]; const head = a => { const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop(); return h ? h.innerText.trim() : ''; }; const tiles = [...document.querySelectorAll('main [data-v135-svc]')]; const by = id => tiles.find(a => a.getAttribute('data-v135-svc') === id); const dia = by('dia'), von = by('von'); const vh = head(von); return { n: tiles.length, dh: head(dia), vh, dsub: dia ? (dia.querySelector('small') || {}).innerText || '' : '', vsub: von ? (von.querySelector('small') || {}).innerText || '' : '', vGroup: tiles.filter(a => head(a) === vh).map(a => a.getAttribute('data-v135-svc')), text: document.querySelector('main').innerText }; });
+    row('diaVon', sh.n === 13 && sh.dh && sh.vh && sh.dh !== sh.vh && G.test(sh.vh) && !GA.test(sh.dh) && DIA.test(sh.dsub) && G.test(sh.vsub) && same(sh.vGroup, ['von']) && !SOON.test(sh.text), { n: sh.n, dh: sh.dh, vh: sh.vh, dsub: sh.dsub, vsub: sh.vsub, vGroup: sh.vGroup });
+    const sheets = {};
+    for (const id of ['dia', 'von']) { await p.goto(origin + 'member-135.html?pilot=shkup&loc=' + loc + '#s-' + id, { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(400); sheets[id] = await p.evaluate(() => ({ tag: (document.querySelector('main .tag') || {}).innerText || '', txt: document.querySelector('main').innerText, cta: document.querySelectorAll('main [data-v135-pay], main [data-v135-cta]').length })); }
+    row('diaVonSheet', !GA.test(sheets.dia.tag) && DIA.test(sheets.dia.tag + ' ' + sheets.dia.txt) && G.test(sheets.von.tag) && !SOON.test(sheets.dia.txt + sheets.von.txt) && !sheets.von.cta, { dia: sheets.dia.tag, von: sheets.von.tag, cta: sheets.von.cta });
+    await p.close();
+  }
 } catch (e) { results.errors.push(String(e && e.stack || e)); }
 await browser.close();
 await fs.writeFile(out + '/v135-results.json', JSON.stringify(results, null, 1));
 const bad = results.checks.filter(c => c.overflowX > 0 || c.small.length || c.banned.length || c.priceOnHome || c.errors.length || c.lang !== c.loc);
-console.log(JSON.stringify({ total: results.checks.length, bad: bad.length, errors: results.errors, flow: results.flow, wp18: results.wp18, tilesPass: (results.tiles||[]).filter(t => t.pass).length + '/' + (results.tiles||[]).length, tilesFail: (results.tiles||[]).filter(t => !t.pass) }, null, 1));
+console.log(JSON.stringify({ total: results.checks.length, bad: bad.length, errors: results.errors, flow: results.flow, wp18: results.wp18, tilesPass: (results.tiles||[]).filter(t => t.pass).length + '/' + (results.tiles||[]).length, tilesFail: (results.tiles||[]).filter(t => !t.pass), nav17Pass: (results.nav17||[]).filter(t => t.pass).length + '/' + (results.nav17||[]).length, nav17Fail: (results.nav17||[]).filter(t => !t.pass) }, null, 1));
 console.log(JSON.stringify(bad.slice(0, 15).map(c => ({ s: c.loc + '-' + c.profile + '-' + c.screen, o: c.overflowX, small: c.small, b: c.banned, p: c.priceOnHome, e: c.errors })), null, 0));
 const fold = results.checks.filter(c => c.screen === 'home').map(c => ({ s: c.loc + '-' + c.profile, urgentBottom: c.urgent?.bottom, h1Bottom: c.h1?.bottom, ctaBottom: c.cta?.bottom, demoBottom: c.demo?.bottom, limitsTop: c.limits?.top, dockTop: c.dock?.top }));
 console.log(JSON.stringify(fold));

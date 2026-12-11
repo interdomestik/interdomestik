@@ -28,6 +28,8 @@ try:
     d = json.load(open(f'{V}/proof/v135-results.json'))
     bad = [c['loc'] + '-' + c['profile'] + '-' + c['screen'] for c in d['checks'] if c['overflowX'] > 0 or c['small'] or c['banned'] or c['priceOnHome'] or c['errors'] or c['lang'] != c['loc']]
     out['rrjedha'] = f"{len(d['checks']) - len(bad)}/{len(d['checks'])}"; out['rrjedhaDeshton'] = bad[:12]; out['wp18'] = [w['pass'] for w in d.get('wp18', [])]; out['gabime'] = d.get('errors', [])[:3]
+    t = d.get('tiles', []); out['pllakat'] = f"{sum(1 for x in t if x['pass'])}/{len(t)}"; out['pllakatDeshton'] = [x['loc'] + '-' + x['id'] for x in t if not x['pass']]
+    n = d.get('nav17', []); out['anetari17'] = f"{sum(1 for x in n if x['pass'])}/{len(n)}"; out['anetari17Deshton'] = [x['loc'] + '-' + x['name'] for x in n if not x['pass']]
 except Exception as e: out['rrjedha'] = 'mungon: ' + str(e)[:80]
 try:
     k = json.load(open(f'{V}/kontroll-result.json')); out['kontroll'] = f"{len([f for f in k['fails'] if f.strip()])} dështime · {k['tok'][:80]}"

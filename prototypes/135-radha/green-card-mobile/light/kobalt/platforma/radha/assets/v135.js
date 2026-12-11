@@ -251,7 +251,7 @@
           var c = x[LOC], meta = Q17_SVC[x.id] || ['docs', 'cobalt'];
           var isSoon = x.id === 'von';
           var sub = x.id === '06'
-            ? '<small class="v135-g17-sub">' + esc(G.free06) + '</small>'
+            ? '<span class="v135-free-pill">' + esc(LOC === 'mk' ? 'Бесплатно, без најава' : 'Falas, pa hyrje') + '</span><small class="v135-g17-sub">' + esc(LOC === 'mk' ? 'Безбедносни упатства · бесплатно и без членство' : 'Udhëzimet e sigurisë · falas edhe pa anëtarësim') + '</small>'
             : x.id === 'dia'
               ? '<small class="v135-g17-sub">' + esc(diaSub) + '</small>'
               : isSoon
@@ -267,17 +267,30 @@
         r17CtaBlock(v) +
         '</section>';
     }
+    var memberGroups = ['in', 'pay', 'dia', 'soon'];
+    var diaLabel = LOC === 'mk' ? 'За дијаспората' : 'Për diasporën';
+    var diaSubM = LOC === 'mk' ? 'Што користите денес · останатото сè уште не' : 'Çfarë përdorni sot · pjesa tjetër ende jo';
+    var freeSubM = LOC === 'mk' ? 'Безбедносни упатства · бесплатно и без членство' : 'Udhëzime sigurie · falas edhe pa anëtarësim';
     return '<section class="v135-shelf" aria-labelledby="v135-shelf-t"><h2 id="v135-shelf-t">' + esc(G.title) + '</h2>' + (!member && (r6v() || r7v() || r8v() || r9v() || r10v()) ? cmpBlock() : '') +
-      (!member && (r5v() || r6v() || r7v() || r8v() || r9v() || r10v()) ? ['free', 'in', 'pay', 'soon'] : ['in', 'pay', 'soon']).map(function (g) {
-        var R5G = !member && r10v() ? R10[LOC].g : !member && (r6v() || r7v() || r8v() || r9v()) ? R6[LOC].g : !member && r5v() ? R5[LOC].g : null, inG = function (x) { return R5G ? (g === 'free' ? x.id === '06' : x.g === g && x.id !== '06') : x.g === g; };
-        return '<h3 class="v135-shelf-g" id="v135-g-' + g + (member ? '-m' : '') + '">' + esc(R5G ? R5G[g] : G[g]) + '</h3><ul class="v135-tiles v135-tiles-' + g + '">' + SVC.filter(inG).map(function (x) {
+      (member ? memberGroups : (!member && (r5v() || r6v() || r7v() || r8v() || r9v() || r10v()) ? ['free', 'in', 'pay', 'soon'] : ['in', 'pay', 'soon'])).map(function (g) {
+        var R5G = !member && r10v() ? R10[LOC].g : !member && (r6v() || r7v() || r8v() || r9v()) ? R6[LOC].g : !member && r5v() ? R5[LOC].g : null;
+        var inG = function (x) {
+          if (member) {
+            if (g === 'dia') return x.id === 'dia';
+            if (g === 'soon') return x.id === 'von';
+            return x.g === g;
+          }
+          return R5G ? (g === 'free' ? x.id === '06' : x.g === g && x.id !== '06') : x.g === g;
+        };
+        var heading = member ? (g === 'dia' ? diaLabel : G[g]) : (R5G ? R5G[g] : G[g]);
+        return '<h3 class="v135-shelf-g" id="v135-g-' + g + (member ? '-m' : '') + '">' + esc(heading) + '</h3><ul class="v135-tiles v135-tiles-' + g + '">' + SVC.filter(inG).map(function (x) {
           var c = x[LOC];
           var small = x.id === '06'
-            ? '<small>' + esc(G.free06) + '</small>'
+            ? '<small>' + esc(member ? freeSubM : G.free06) + '</small>'
             : x.id === 'von'
               ? '<small>' + esc(LOC === 'mk' ? 'Во подготовка' : 'Në përgatitje') + '</small>'
               : x.id === 'dia'
-                ? '<small>' + esc(LOC === 'mk' ? 'Што користите денес' : 'Çfarë përdorni sot') + '</small>'
+                ? '<small>' + esc(member ? diaSubM : (LOC === 'mk' ? 'Што користите денес' : 'Çfarë përdorni sot')) + '</small>'
                 : '';
           return '<li><a href="' + svcHref(x, member) + '" data-v135-svc="' + x.id + '"' + (x.m === 'help' && member ? ' data-urgent' : '') + '><span class="tile" data-icon="' + x.icon + '"></span><b>' + esc(c[0]) + '</b>' + small + '</a></li>';
         }).join('') + '</ul>';
@@ -290,19 +303,23 @@
   function sheet(id, member) {
     if (!member && r11() && id === 'dia') return diaView();
     if (!member && r11() && id === 'von') return vonView();
+    if (r17()) syncLoc(); /* R17m: gjuha e re para se të ndërtohet faqja */
     var x = svc(id), G = GROUPS[LOC]; if (!x) return '';
     var c = x[LOC];
-    var tag = x.id === '06' ? G.free06 : x.g === 'in' ? G.tagIn : x.g === 'pay' ? G.tagPay : G.tagSoon;
-    if (r17()) syncLoc(); /* R17m: gjuha e re para se të ndërtohet faqja */
+    var diaTag = LOC === 'mk' ? 'Што користите денес' : 'Çfarë përdorni sot';
+    var diaNote = LOC === 'mk' ? 'Денес: безбедносни упатства и Зелен картон во Скопје. Постапувањето во странство сè уште не е дел од членството.' : 'Sot: udhëzimet e sigurisë dhe Green Card në Shkup. Trajtimi i kërkesës jashtë vendit ende nuk është pjesë e anëtarësimit.';
+    var tag = x.id === '06' ? G.free06 : x.id === 'dia' ? diaTag : x.g === 'in' ? G.tagIn : x.g === 'pay' ? G.tagPay : G.tagSoon;
+    var freeTag = LOC === 'mk' ? 'Бесплатно, без најава' : 'Falas, pa hyrje';
     var h = '<p><a class="v135-back" href="' + (member ? '#aktiv' : '#' + (window.__v135from || 'entry')) + '" data-v135-back="' + x.id + '">' + esc(member ? T.back : r17() ? r17Back().label : G.back) + '</a></p>' +
-      '<p><span class="tag">' + esc(tag) + '</span></p><h1 id="h" tabindex="-1" class="page">' + esc(c[0]) + '</h1>' + (!member && r17() && x.id === '01' ? '<p class="v135-safety17"><a href="' + HELP + '" data-urgent>' + esc(R11[LOC].help) + ' →</a></p>' : '') + '<p class="v135-sub">' + esc(c[1]) + '</p>';
+      '<p><span class="tag">' + esc(tag) + '</span></p><h1 id="h" tabindex="-1" class="page">' + esc(c[0]) + '</h1>' + (!member && r17() && x.id === '01' ? '<p class="v135-safety17"><a href="' + HELP + '" data-urgent><span class="v135-free-pill">' + esc(freeTag) + '</span><span>' + esc(R11[LOC].help) + ' →</span></a></p>' : '') + '<p class="v135-sub">' + esc(c[1]) + '</p>';
     if (c[2]) h += '<figure class="card v135-office v135-example"><figcaption><span class="tag">' + esc(T.synth) + '</span></figcaption><blockquote>' + esc(c[2]) + '</blockquote></figure>';
     if (x.g === 'pay') h += '<p class="hint">' + esc(G.payNote) + '</p>';
-    if (x.g === 'soon') h += '<p class="hint">' + esc(G.soonNote) + '</p>';
+    if (x.id === 'dia') h += '<p class="hint">' + esc(diaNote) + '</p>';
+    else if (x.g === 'soon') h += '<p class="hint">' + esc(G.soonNote) + '</p>';
     if (!member) {
       var sale17 = r17() === 'S';
       h += '<div class="v135-actions"><a class="btn btn-pri" href="' + (sale17 ? 'member-join.html?loc=' + LOC + '&offer=synthetic' : 'member-135.html?' + PILOT + '#aktiv') + '" data-v135-cta>' + esc(sale17 ? R17[LOC].go : r17() === 'P' ? R17[LOC].pgo : T.cta) + '</a>' +
-        (x.g === 'in' && x.m !== 'help' ? '' : x.m === 'help' ? '<a class="btn" href="' + HELP + '" data-urgent>' + esc(c[0]) + '</a>' : '') + '</div>';
+        (x.g === 'in' && x.m !== 'help' ? '' : x.m === 'help' ? '<a class="btn" href="' + HELP + '" data-urgent>' + esc(r17() ? R11[LOC].help : c[0]) + '</a>' : '') + '</div>';
     } else if (x.g === 'pay') {
       h += st.pay && st.pay[x.id] ? '<p class="note note-ok" role="status">' + esc(G.asked) + '</p>' : '<button class="btn" type="button" data-v135-pay="' + x.id + '">' + esc(G.ask) + '</button>';
     }
@@ -980,7 +997,7 @@
     court: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8v16.4M7.2 20.2h9.6M4.8 7h14.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m6 7-2.4 5.8h4.8L6 7Zm12 0-2.4 5.8h4.8L18 7Z" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/></svg>',
     wa: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 9.2c.2-.4.5-.4.8-.2l1 1c.2.2.2.5 0 .8l-.5.6c.5.9 1.2 1.6 2.1 2.1l.6-.5c.3-.2.6-.2.8 0l1 1c.2.3.2.6-.2.8-.6.4-1.5.5-2.3.1-1.6-.7-3.1-2.2-3.8-3.8-.4-.8-.3-1.7.1-2.3Z" fill="currentColor"/></svg>'
   };
-  var Q17_SVC = { '06': ['alert', 'amber'], '04': ['offer', 'cobalt'], '02': ['docs', 'cobalt'], '01': ['car', 'cobalt'], dosja: ['folder', 'teal'], '03': ['injury', 'amber'], gc: ['card', 'teal'], '07': ['expert', 'indigo'], med: ['sos', 'indigo'], '05': ['injury', 'amber'], '09': ['court', 'indigo'], von: ['flight', 'indigo'], dia: ['diaspora', 'teal'] };
+  var Q17_SVC = { '06': ['docs', 'teal'], '04': ['offer', 'cobalt'], '02': ['docs', 'cobalt'], '01': ['car', 'cobalt'], dosja: ['folder', 'teal'], '03': ['injury', 'amber'], gc: ['card', 'teal'], '07': ['expert', 'indigo'], med: ['sos', 'indigo'], '05': ['injury', 'amber'], '09': ['court', 'indigo'], von: ['flight', 'indigo'], dia: ['diaspora', 'teal'] };
   var R17 = {
     sq: { h1a: 'Ndihmë praktike kur pësoni ', h1b: 'dëm ose humbje', sub: 'Një vend i vetëm për dëmet dhe të drejtat tuaja — kontroll i pavarur dhe dokumentet e sakta.',
       pick: 'Si mund t\'ju ndihmojmë?', top: 'ANËTARËSIMI VJETOR', go: 'Anëtarësohu', pgo: 'Aktivizo ftesën', price: '20 €', per: ' / vit', demo: 'Shiko shembullin (30 sek)',
@@ -1003,11 +1020,12 @@
       after: 'Jashtë orarit: vetëm udhëzime sigurie; shqyrtimi ditën e ardhshme të punës.',
       note: 'Biseda nuk hap rast dhe nuk krijon përfaqësim ligjor. Kanali i drejtpërdrejtë i zyrës aktivizohet me numrin zyrtar të publikimit.',
       nowT: 'Çfarë mund të bëni tani',
-      s1t: 'Aksident tani në rrugë?',
-      s1d: 'Udhëzimet falas të sigurisë, pa hyrje dhe pa pagesë.',
+      s1tag: 'Falas, pa hyrje',
+      s1t: 'Udhëzimet falas të sigurisë pas aksidentit',
+      s1d: 'Lista praktike hap pas hapi (për emergjencë telefononi 112 në kokën e faqes).',
       s2t: 'Jashtë orarit të zyrës?',
       s2d: 'Jashtë orarit: vetëm udhëzime sigurie; shqyrtimi ditën e ardhshme të punës. Anëtarët mund të lënë kërkesë në portal.',
-      s3t: 'Jeni anëtar?',
+      s3t: 'Jeni anëtar? Hyni në portal',
       s3dP: 'Hyni te dosja dhe kërkesat tuaja në pilot.',
       s3dS: 'Hyni në llogari për dosjen dhe kërkesat.',
       rightsT: 'Të drejtat dhe privatësia',
@@ -1021,11 +1039,12 @@
       after: 'Надвор од работното време: само безбедносни упатства; разгледување следниот работен ден.',
       note: 'Разговорот не отвора предмет и не создава правно застапување. Директниот канал на канцеларијата се активира со официјалниот број при објавување.',
       nowT: 'Што можете да направите сега',
-      s1t: 'Незгода сега на пат?',
-      s1d: 'Бесплатни безбедносни упатства, без најава и без плаќање.',
+      s1tag: 'Бесплатно, без најава',
+      s1t: 'Бесплатни безбедносни упатства по незгода',
+      s1d: 'Практична листа чекор по чекор (за итен случај јавете се на 112 во заглавието).',
       s2t: 'Надвор од работното време?',
       s2d: 'Надвор од работното време: само безбедносни упатства; разгледување следниот работен ден. Членовите можат да остават барање на порталот.',
-      s3t: 'Веќе сте член?',
+      s3t: 'Веќе сте член? Влез во порталот',
       s3dP: 'Отворете ги вашиот предмет и барања во пилотот.',
       s3dS: 'Најавете се на сметката за предметот и барањата.',
       rightsT: 'Права и приватност',
@@ -1050,9 +1069,9 @@
       '<section class="v135-picker-box v135-help17-box" aria-labelledby="v135-h17-now">' +
         '<div class="v135-pick-tag-wrap"><h2 id="v135-h17-now" class="v135-pick-tag">' + esc(H.nowT) + '</h2></div>' +
         '<ul class="v135-help17-list">' +
-          '<li><a class="v135-pill-row v135-row17 v135-tone-amber" href="' + HELP + '" data-urgent><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.alert + '</span><span class="v135-g17-txt"><b>' + esc(H.s1t) + '</b><small class="v135-g17-sub">' + esc(H.s1d) + '</small></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
-          '<li><div class="v135-pill-row v135-row17 v135-row17-info v135-tone-cobalt"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.docs + '</span><span class="v135-g17-txt"><b>' + esc(H.s2t) + '</b><small class="v135-g17-sub">' + esc(H.s2d) + '</small></span></div></li>' +
-          '<li><a class="v135-pill-row v135-row17 v135-tone-teal" href="' + memberHref + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.folder + '</span><span class="v135-g17-txt"><b>' + esc(H.s3t) + '</b><small class="v135-g17-sub">' + esc(pilot ? H.s3dP : H.s3dS) + '</small></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
+          '<li><a class="v135-pill-row v135-row17 v135-tone-teal" href="' + HELP + '" data-urgent><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.docs + '</span><span class="v135-g17-txt"><span class="v135-free-pill">' + esc(H.s1tag) + '</span><b>' + esc(H.s1t) + '</b><small class="v135-g17-sub">' + esc(H.s1d) + '</small></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
+          '<li><div class="v135-pill-row v135-row17 v135-row17-info v135-tone-slate"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.offer + '</span><span class="v135-g17-txt"><b>' + esc(H.s2t) + '</b><small class="v135-g17-sub">' + esc(H.s2d) + '</small></span></div></li>' +
+          '<li><a class="v135-pill-row v135-row17 v135-tone-cobalt" href="' + memberHref + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.folder + '</span><span class="v135-g17-txt"><b>' + esc(H.s3t) + '</b><small class="v135-g17-sub">' + esc(pilot ? H.s3dP : H.s3dS) + '</small></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
         '</ul>' +
       '</section>' +
       '<section class="v135-picker-box v135-help17-box" aria-labelledby="v135-h17-rights">' +
@@ -1229,12 +1248,17 @@
   // Si shiriti PWA i Gemini-t: në faqet e anëtarit seksioni aktiv është «Llogaria» / «Сметка».
   function markNav() {
     var nav = document.querySelector('.m-top-nav'); if (!nav) return;
-    var L = LOC === 'mk' ? ['Почетна', 'Услуги', 'Помош', 'Сметка'] : ['Ballina', 'Shërbimet', 'Ndihmë', 'Llogaria'];
+    var L = LOC === 'mk' ? ['Почетна', 'Услуги', R17.mk.help, 'Сметка'] : ['Ballina', 'Shërbimet', R17.sq.help, 'Llogaria'];
     var base = 'public.html?pilot=shkup&loc=' + LOC;
     var items = [[base + '#entry', 'house'], [base + '#guidance', 'cases'], [base + '#help', 'help'], ['member-135.html?pilot=shkup&loc=' + LOC + '#aktiv', 'person']];
     nav.setAttribute('aria-label', LOC === 'mk' ? 'Главна навигација' : 'Navigimi kryesor');
     nav.innerHTML = items.map(function (it, i) { return '<a href="' + it[0] + '" data-icon="' + it[1] + '"' + (i === 3 ? ' aria-current="page"' : '') + '>' + esc(L[i]) + '</a>'; }).join('');
     if (window.Radha && window.Radha.hydrate) window.Radha.hydrate(nav);
+  }
+  function syncMemberDock() {
+    var nav = document.querySelector('nav.ng-pwa-dock'); if (!nav) return;
+    var lb = nav.querySelector('a[href*="#help"] .tab-label');
+    if (lb && lb.textContent !== R17[LOC].help) lb.textContent = R17[LOC].help;
   }
   var back = function () { return '<p class="v135-m-backrow"><a class="v135-back" href="#aktiv">' + esc(T.back) + '</a></p>'; };
   function mItems(list) {
@@ -1309,12 +1333,16 @@
     function route(keepFocus) {
       var id = location.hash.slice(1); if (!R[id]) id = 'aktiv';
       main.innerHTML = '<div class="v135" data-v135="' + id + '">' + R[id]() + '</div>';
-      markNav(id); save();
+      markNav(id); syncMemberDock(); save();
       if (window.Radha && window.Radha.hydrate) window.Radha.hydrate(main);
       document.title = main.querySelector('h1').textContent + ' · ' + T.mtitle;
       if (keepFocus) return;
       if (id === 'aktiv' && from) { var a = main.querySelector('a[href="#' + from + '"]'); from = null; if (a) { a.focus(); return; } }
       if (location.hash) focusEl(main.querySelector('h1'));
+    }
+    if (!document.body.__v135mdock) {
+      document.body.__v135mdock = true;
+      new MutationObserver(function () { syncMemberDock(); }).observe(document.body, { childList: true, subtree: true });
     }
     function pick(i) { st.ans = i; route(true); focusEl(document.getElementById('tab-' + st.ans)); }
     main.addEventListener('change', function (e) {
