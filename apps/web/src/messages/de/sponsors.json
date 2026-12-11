@@ -34,6 +34,20 @@
     "seatContinues": "Das Ausscheiden aus dem Unternehmen wird nur zur Information erfasst. Der Mitarbeiter behält seinen Platz bis zum Ende der Laufzeit; der Platz kann nicht neu vergeben werden.",
     "uploadDark": "Der Listenimport ist für diese Organisation nicht freigeschaltet. Bestehende Sponsoren und Vertragsaktionen bleiben verfügbar.",
     "approvalRequired": "Genehmigen Sie vor dem Mitarbeiterimport eine Revision.",
+    "memberImportTemplate": {
+      "title": "Vorlage für den Mitgliederimport (v{version})",
+      "help": "Übernehmen Sie die Spaltenüberschriften aus der Vorlage. Erfassen Sie ein Mitglied pro Zeile. Für die Aktivierung sind eine E-Mail-Adresse und eine bestätigte Zahlung erforderlich. Geben Sie keine nationalen Identifikationsnummern ein.",
+      "errors": {
+        "encoding": "Verwenden Sie eine gültige CSV-Datei in UTF-8.",
+        "header": "Übernehmen Sie die Spaltenüberschriften genau aus der Vorlage.",
+        "shape": "Prüfen Sie die Anzahl der Spalten und die Anführungszeichen.",
+        "empty": "Fügen Sie mindestens ein Mitglied hinzu.",
+        "limit": "Die Datei überschreitet die zulässige Größe für den Import.",
+        "duplicate": "Diese E-Mail-Adresse kommt in der Datei mehrfach vor.",
+        "expired": "Das Ende des bezahlten Zeitraums liegt vor dem Eröffnungsdatum.",
+        "field": "Prüfen Sie das markierte Feld."
+      }
+    },
     "csvHelp": "CSV-Spalten: firstName, lastName, email. Höchstens {max} Zeilen; keine weiteren personenbezogenen Angaben.",
     "uploadSummary": "Eingefügt: {inserted}. Ungültig: {invalid}. Duplikate: {duplicates}. Bereits eingetragen: {alreadyListed}.",
     "erased": "Entfernt",

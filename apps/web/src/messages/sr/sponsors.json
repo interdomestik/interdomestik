@@ -34,6 +34,20 @@
     "seatContinues": "Odlazak iz kompanije je samo informacija. Zaposleni zadržava mesto do kraja perioda; ne može se dodeliti drugom.",
     "uploadDark": "Otpremanje spiska nije omogućeno za ovu organizaciju. Postojeći sponzori i ugovorne radnje ostaju dostupni.",
     "approvalRequired": "Odobrite reviziju pre otpremanja spiska zaposlenih.",
+    "memberImportTemplate": {
+      "title": "Obrazac za uvoz članova (v{version})",
+      "help": "Koristite zaglavlja iz obrasca. Unesite jednog člana po redu. Za aktivaciju su potrebni adresa e-pošte i potvrđena uplata. Ne unosite matične brojeve.",
+      "errors": {
+        "encoding": "Koristite ispravnu CSV datoteku u formatu UTF-8.",
+        "header": "Koristite zaglavlja tačno kako su navedena u obrascu.",
+        "shape": "Proverite broj kolona i navodnike.",
+        "empty": "Dodajte bar jednog člana.",
+        "limit": "Datoteka premašuje ograničenje veličine za uvoz.",
+        "duplicate": "Ova adresa e-pošte pojavljuje se više puta u datoteci.",
+        "expired": "Datum do kojeg je članstvo plaćeno prethodi datumu otvaranja.",
+        "field": "Proverite označeno polje."
+      }
+    },
     "csvHelp": "CSV kolone: firstName, lastName, email. Najviše {max} redova; bez drugih ličnih podataka.",
     "uploadSummary": "Uneto: {inserted}. Nevažeće: {invalid}. Duplikati: {duplicates}. Već navedeno: {alreadyListed}.",
     "erased": "Uklonjeno",
