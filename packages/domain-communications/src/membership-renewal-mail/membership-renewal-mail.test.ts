@@ -19,7 +19,7 @@ describe('renderMembershipRenewalMail', () => {
     expect(mail.text).toContain(INPUT.supportEmail);
     expect(mail.html).toContain(`<html lang="${locale}">`);
     expect(mail.html).toContain(`href="${INPUT.renewUrl}"`);
-    expect(mail.text).not.toMatch(/<[^<>]+>/);
+    expect(mail.text).not.toMatch(/(?:^|>)[^<>]*<[^>]+>/);
   });
 
   it('keeps Serbian in Latin script, like the other sponsor copy', () => {
