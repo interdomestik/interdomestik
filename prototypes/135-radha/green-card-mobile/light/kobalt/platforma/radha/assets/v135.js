@@ -784,7 +784,7 @@
   /* R17m (Lead 25, 1b1faab): kthimi emërtohet sipas origjinës: «Kthehu te ballina» nga faqja e parë, «Të gjitha shërbimet» nga Shërbimet */
   function r17Back() { var g = window.__v135from === 'guidance'; return g ? { href: '#guidance', label: GROUPS[LOC].back } : { href: '#entry', label: LOC === 'mk' ? '← Назад кон почетната' : '← Kthehu te ballina' }; }
   function backLink(X) { if (r17()) { var b = r17Back(); return '<a class="v135-back" href="' + b.href + '">' + esc(b.label) + '</a>'; } return '<a class="v135-back" href="#entry">' + esc(X.back) + '</a>'; }
-  function diaView() {
+  function diaView() { if (r17()) syncLoc();
     var X = R11[LOC], cn = dia.c === null ? '…' : dia.c === X.countries.length - 1 ? X.other : X.countries[dia.c];
     return '<article class="v135" data-v135="s-dia" data-v135-r11dia><p>' + backLink(X) + '</p><h1 id="h" tabindex="-1" class="page">' + esc(X.diaT) + '</h1>' +
       (r16() ? '<p class="v135-fly16"><a href="#s-von" data-v135-svc="von"><span class="tile" data-icon="flight" aria-hidden="true"></span><b>' + esc(R16[LOC].fly) + '</b><small>' + esc(R16[LOC].flySub) + ' →</small></a></p>' : '') +
@@ -792,7 +792,7 @@
       (dia.c === null ? '' : '<h2 class="v135-pick">' + esc(X.pickW) + '</h2><div class="v135-chips v135-chips-w" role="group" aria-label="' + esc(X.pickW) + '"><button type="button" data-v135-dia-w="here" aria-pressed="' + (dia.w === 'here') + '">' + esc(X.here.replace('%c', cn)) + '</button><button type="button" data-v135-dia-w="there" aria-pressed="' + (dia.w === 'there') + '">' + esc(X.there.replace('%c', cn)) + '</button></div>') +
       '<div id="v135-dia-res" aria-live="polite">' + diaResult() + '</div></article>';
   }
-  function vonView() {
+  function vonView() { if (r17()) syncLoc();
     var X = R11[LOC];
     return '<article class="v135" data-v135="s-von" data-v135-r11von><p>' + backLink(X) + '</p><p><span class="tag">' + esc(X.vonTag) + '</span></p><h1 id="h" tabindex="-1" class="page">' + esc(X.vonT) + '</h1>' +
       (r12() ? '<p class="v135-vonstatus" role="note">' + esc(X.vonNot) + '</p><p class="v135-sub">' + esc(X.vonText) + '</p>' : '<p class="v135-sub">' + esc(X.vonText) + '</p><p class="hint">' + esc(X.vonNot) + '</p>') + '</article>';
@@ -983,7 +983,7 @@
       r17Contact() + '</header>';
   }
   function r16Dock() {
-    var rp = r16() ? 'r16' : r17() ? 'r17' : null, rv = r16() || r17(); if (!rp) return;
+    var rp = r16() ? 'r16' : r17() ? 'r17' : null, rv = r16() || r17(); if (!rp) return; if (rp === 'r17') syncLoc();
     if (rp === 'r17') { var K0 = R17[LOC], so = document.querySelector('.m-top .ng-sos-top'); if (so && so.textContent !== K0.sos) so.textContent = K0.sos;
       var row0 = document.querySelector('.m-top .row'); if (row0 && !row0.querySelector('[data-v135-svc17]')) { var sv = document.createElement('a'); sv.setAttribute('data-v135-svc17', ''); sv.className = 'v135-svc17'; sv.href = '#guidance'; sv.textContent = LOC === 'mk' ? 'Услуги' : 'Shërbimet'; row0.insertBefore(sv, row0.firstChild); }
       var sv0 = row0 && row0.querySelector('[data-v135-svc17]'), on0 = location.hash === '#guidance' || (/^#(s-|home)/.test(location.hash) && window.__v135from === 'guidance'); if (sv0) { if (on0 && sv0.getAttribute('aria-current') !== 'page') sv0.setAttribute('aria-current', 'page'); else if (!on0 && sv0.hasAttribute('aria-current')) sv0.removeAttribute('aria-current'); }
