@@ -108,6 +108,21 @@ if (R17) for (const loc of ['sq', 'mk']) {
   const dflt = await p.evaluate(() => ({ url: location.search, r17: document.querySelector('[data-v135-r17]')?.dataset.v135R17 || null, svc17: !!document.querySelector('[data-v135-svc17]'), card: !!document.querySelector('.v135-id-card-btn') }));
   res.push({ v: 'default17', loc, pn: '390', pass: /r17=P/.test(dflt.url) && dflt.r17 === 'P' && dflt.card, d: dflt }); /* repo: pa parametër hapet R17 (vendim i pronarit, 2026-12-11) */ await p.close();
 }
+// GAZ135 (Astra 30/40): pa numër zyre ose WhatsApp të rremë; butoni i bardhë me kontrast ≥4,5:1; «Shiko shembullin» mbi shirit
+if (R17) for (const loc of ['sq', 'mk']) for (const v of ['S', 'P']) for (const h of ['entry', 'guidance', 'help']) {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); await serve(p);
+  await p.goto(origin + 'public.html?pilot=shkup&loc=' + loc + '&r17=' + v + '#' + h, { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(400);
+  const c = await p.evaluate(() => {
+    const lum = c => { const m = c.match(/\d+(\.\d+)?/g).map(Number); const f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+    const bgOf = e => { for (let n = e; n; n = n.parentElement) { const b = getComputedStyle(n).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return b; } return 'rgb(255, 255, 255)'; };
+    const ratio = e => { const a = lum(getComputedStyle(e).color), b = lum(bgOf(e)); return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100; };
+    const links = [...document.querySelectorAll('main a[href]')].map(a => a.getAttribute('href'));
+    const fake = links.filter(x => /^tel:/.test(x) && x !== 'tel:112').concat(links.filter(x => /wa\.me|whatsapp\.com/i.test(x)));
+    const ctas = [...document.querySelectorAll('main [data-v135-cta], main .v135-id-go')].filter(e => e.offsetParent).map(e => ({ t: e.innerText.trim().slice(0, 30), r: ratio(e) }));
+    const dock = document.querySelector('nav.ng-pwa-dock'), dt = dock ? dock.getBoundingClientRect().top : innerHeight, demo = document.querySelector('main [data-v135-demo]');
+    return { fake, ctas, demoBottom: demo && location.hash === '#entry' ? Math.round(demo.getBoundingClientRect().bottom) : null, dt: Math.round(dt), text: /02 000 0000|\+389 ?2 ?000/.test(document.body.innerText) };
+  });
+  res.push({ v: 'honest17-' + v + '-' + h, loc, pn: '390', pass: !c.fake.length && !c.text && c.ctas.every(x => x.r >= 4.5) && (c.demoBottom === null || c.demoBottom <= c.dt), d: c }); await p.close(); }
 if (['r4', 'r5', 'r6'].includes(process.env.PARAM)) for (const loc of ['sq', 'mk']) { const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); await serve(p);
   await p.goto(origin + 'public.html?pilot=shkup&loc=' + loc + '&' + process.env.PARAM + '=A#entry', { waitUntil: 'load' }); await p.locator('main h1').first().waitFor(); await p.locator('.v135-doors summary').nth(2).click(); await p.waitForTimeout(400);
   await p.locator('.v135-doors details[open]').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollBy(0, 120)); await p.waitForTimeout(200);
