@@ -10,13 +10,16 @@ import {
   claimResponseRequests,
   claims,
   claimStageHistory,
-  domainEvents,
   notificationDeliveries,
   notifications,
   user,
 } from '../src/schema';
 import { KS_TENANT_ID } from './s8-claim-restricted-rls.fixture';
-import { whileClaimWriterHoldsLock, withStatusFixture } from './wp11-claim-status-rls.fixture';
+import {
+  assertVerificationEffects,
+  whileClaimWriterHoldsLock,
+  withStatusFixture,
+} from './wp11-claim-status-rls.fixture';
 
 test(
   'WP-11 status writes serialize and preserve scoped effects under the restricted role',
@@ -53,33 +56,7 @@ test(
           );
           assert.equal(results.filter(result => result.ok && result.changed).length, 1);
           assert.equal(results.filter(result => result.ok && !result.changed).length, 1);
-          const [claim] = await adminDb.select().from(claims).where(eq(claims.id, claimId));
-          assert.equal(claim.lifecycleVersion, 1);
-          const history = await adminDb
-            .select()
-            .from(claimStageHistory)
-            .where(eq(claimStageHistory.claimId, claimId));
-          assert.equal(history.length, 1);
-          assert.equal(history[0].toStatus, 'verification');
-          const events = await adminDb
-            .select()
-            .from(domainEvents)
-            .where(eq(domainEvents.entityId, claimId));
-          assert.equal(
-            events.filter(event => event.eventName === 'claim.status_changed').length,
-            1
-          );
-          const audits = await adminDb
-            .select()
-            .from(auditLog)
-            .where(eq(auditLog.entityId, claimId));
-          assert.equal(audits.filter(audit => audit.action === 'claim.status_changed').length, 1);
-          const deliveries = await adminDb
-            .select()
-            .from(notificationDeliveries)
-            .where(eq(notificationDeliveries.claimId, claimId));
-          assert.equal(deliveries.length, 1);
-          assert.equal(deliveries[0].recipientUserId, ownerId);
+          await assertVerificationEffects(fixture, claimId, { id: staffId, role: 'staff' });
           const [request] = await adminDb
             .select()
             .from(claimResponseRequests)
@@ -111,11 +88,12 @@ test(
       });
 
       await t.test(
-        'an admitted admin from a different home tenant answers the request',
+        'an admitted admin from a different home tenant writes the same effects and answers the request',
         async () => {
           const claimId = await newClaim('submitted');
           const result = await advance(claimId, 'verification', admin);
           assert.ok(result.ok && result.changed);
+          await assertVerificationEffects(fixture, claimId, { id: adminId, role: 'tenant_admin' });
           const [request] = await adminDb
             .select()
             .from(claimResponseRequests)

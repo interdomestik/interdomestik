@@ -52,6 +52,55 @@ describe('dunning template variants', () => {
     }
   });
 
+  it.each([
+    {
+      locale: 'sq',
+      subject: 'Pagesë në pritje — përditësoni mënyrën e pagesës',
+      intro:
+        'Përshëndetje Ana, pagesa juaj për IDA është ende në pritje. Ju lutemi kontrolloni mënyrën e pagesës.',
+      plan: 'Plani',
+      end: 'Afati shtesë i pagesës përfundon',
+      days: 'Ditë të mbetura',
+      cta: 'Përditësoni mënyrën e pagesës',
+      footer: 'Ky rikujtim ka të bëjë me pagesën e abonimit tuaj.',
+    },
+    {
+      locale: 'mk',
+      subject: 'Плаќање на чекање — ажурирајте го начинот на плаќање',
+      intro:
+        'Здраво Ana, вашето плаќање за IDA сè уште е на чекање. Проверете го начинот на плаќање.',
+      plan: 'План',
+      end: 'Дополнителниот рок за плаќање завршува',
+      days: 'Преостанати денови',
+      cta: 'Ажурирајте го начинот на плаќање',
+      footer: 'Овој потсетник се однесува на плаќањето на вашата претплата.',
+    },
+  ])(
+    'renders every payment-only field in $locale',
+    ({ locale, subject, intro, plan, end, days, cta, footer }) => {
+      const input = { ...params, memberName: 'Ana', planName: 'IDA', accessContinues: true };
+      const fields = [
+        subject,
+        intro,
+        `${plan}: IDA`,
+        `${end}: ${params.gracePeriodEndDate}`,
+        `${days}: ${params.daysRemaining}`,
+        cta,
+        footer,
+      ];
+      for (const render of renderers) {
+        const mail = render({ ...input, locale });
+        const english = render({ ...input, locale: 'en' });
+        expect(mail.subject).toBe(subject);
+        for (const content of [mail.text, mail.html]) {
+          expect(content).not.toContain(english.subject);
+          expect(content).not.toMatch(/\bundefined\b|\bnull\b/);
+          for (const field of fields) expect(content).toContain(field);
+        }
+      }
+    }
+  );
+
   it('uses the existing English default for an unsupported locale', () => {
     expect(renderPaymentFailedEmail({ ...params, accessContinues: true, locale: 'xx' })).toEqual(
       renderPaymentFailedEmail({ ...params, accessContinues: true, locale: 'en' })
