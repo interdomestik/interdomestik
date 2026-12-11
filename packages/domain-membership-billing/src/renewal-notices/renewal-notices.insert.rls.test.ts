@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -9,14 +9,14 @@ import {
   tenantA,
   tenantB,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'derives identity and timestamps in the database and refuses forged inserts under the runtime role',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'member-a', new Date(real + 10 * DAY));
     await seedMember(admin, tenantB, 'member-b', new Date(real + 10 * DAY));
@@ -90,5 +90,6 @@ rlsCase(
       run(a, sql`update membership_renewal_notices set state = 'bogus'`),
       /Invalid membership renewal notice transition|state_ck/
     );
-  }
+  }),
+  120_000
 );

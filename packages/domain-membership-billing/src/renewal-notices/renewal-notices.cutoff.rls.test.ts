@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -10,7 +10,7 @@ import {
   stubProvider,
   tenantA,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 import { transportHook } from './__tests__/transport-hook';
 
@@ -27,9 +27,9 @@ const closeSwitch = (admin: Parameters<typeof openSwitch>[0]) =>
   admin`update tenant_settings set value = ${JSON.stringify({ enabled: false })}::jsonb
     where tenant_id = ${tenantA} and key = 'membership_renewal_notice'`;
 
-rlsCase(
+it(
   'closing the switch stops a send before authorization; an authorized send may still be handed off',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'before-auth', new Date(real + 10 * DAY));
     await seedMember(admin, tenantA, 'after-auth', new Date(real + 11 * DAY));
@@ -83,5 +83,6 @@ rlsCase(
       disabled: true,
     });
     expect(provider).toHaveBeenCalledOnce();
-  }
+  }),
+  120_000
 );

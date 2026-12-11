@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -9,14 +9,14 @@ import {
   tenantA,
   tenantB,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'a valid lease token finishes nothing under another tenant scope, and finishes under its own',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     await seedMember(admin, tenantA, 'owner', new Date(Date.now() + DAY));
     await seedMember(admin, tenantB, 'other', new Date(Date.now() + DAY));
     const { withTenantAuthority } =
@@ -59,5 +59,6 @@ rlsCase(
     // Positive control: the same statement under the owning tenant finishes it.
     expect(await run(a, finish)).toHaveLength(1);
     expect(await notices(admin)).toEqual([expect.objectContaining({ id, state: 'sent' })]);
-  }
+  }),
+  120_000
 );

@@ -18,6 +18,7 @@ import {
   beforeSendFailure,
   deliveryKey,
   failureState,
+  isClaimable,
   LEASE_MS,
   matchesKey,
   MAX_ATTEMPTS,
@@ -97,11 +98,7 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         }
 
         const mark = locked.clock;
-        const due =
-          row.state === 'queued' && row.nextAttemptAt !== null && row.nextAttemptAt <= mark;
-        const abandoned =
-          row.state === 'claimed' && row.lease !== null && row.lease.expiresAt <= mark;
-        if (!due && !abandoned) return refusal('lease_unavailable');
+        if (!isClaimable(row, mark)) return refusal('lease_unavailable');
 
         const attempts = row.attempts + 1;
         if (row.attempts >= MAX_ATTEMPTS || !recipient.ok) {

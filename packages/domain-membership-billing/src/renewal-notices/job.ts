@@ -159,7 +159,7 @@ export async function runMembershipRenewalNotices(
       if (!end) throw new Error('renewal_notice_end_missing');
       return renderMembershipRenewalMail({
         locale: recipient.locale,
-        endDate: deps.formatDate(new Date(`${end}T12:00:00.000Z`), recipient.locale),
+        endDate: deps.formatDate(new Date(`${String(end)}T12:00:00.000Z`), recipient.locale),
         renewUrl: deps.renewUrl(recipient.locale),
         supportEmail: deps.supportEmail,
       });

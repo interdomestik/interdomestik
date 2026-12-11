@@ -1,15 +1,14 @@
-import { expect, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { signal, waitForLockWaiters } from '../../../database/test/exchange-rates-lock.fixture';
 import { tenantA } from '../../../database/test/wp11-verified-recipient-rls.fixture';
-import { fixtureClock, recipientId, expiryCase } from './__tests__/expiry.test-support';
+import { fixtureClock, recipientId, expiryRun } from './__tests__/expiry.test-support';
 
 vi.mock(import('./delivery-queries'), () => import('./__tests__/expiry.test-support'));
 
-expiryCase(
+it(
   'commits one authorization when two workers race the same live lease',
-  2,
-  async ({ admin, authority, enqueue, record, appPoolSize }) => {
+  expiryRun(2, async ({ admin, authority, enqueue, record, appPoolSize }) => {
     const { createExpiryDeliveryWorker } = await import('./index');
     expect(appPoolSize()).toBe(2);
     const entered = signal();
@@ -134,5 +133,6 @@ expiryCase(
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
-  }
+  }),
+  120_000
 );

@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -10,14 +10,14 @@ import {
   stubProvider,
   tenantA,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'a provider acceptance whose finish is lost leaves the notice authorized, out of every later batch, with one handoff',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'accepted', new Date(real + 10 * DAY));
     await openSwitch(admin, tenantA);
@@ -57,5 +57,6 @@ rlsCase(
       });
     }
     expect(provider).toHaveBeenCalledOnce();
-  }
+  }),
+  120_000
 );

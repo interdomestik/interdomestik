@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -11,14 +11,14 @@ import {
   tenantA,
   tenantB,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'queues nothing while the tenant switch is closed, then delivers each period exactly once',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'due-member', new Date(real + 10 * DAY));
     await seedMember(admin, tenantA, 'far-member', new Date(real + 90 * DAY));
@@ -87,5 +87,6 @@ rlsCase(
         tx.execute(sql`select id from membership_renewal_notices`)
       )
     ).toHaveLength(0);
-  }
+  }),
+  120_000
 );

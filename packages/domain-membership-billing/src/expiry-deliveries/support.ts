@@ -40,6 +40,13 @@ export function matchesKey(
   return row !== null && row.tenantId === key.tenantId && row.periodId === key.periodId;
 }
 
+/** A queued delivery that is due, or a claimed one whose lease has expired, at the store clock. */
+export function isClaimable(row: ExpiryDeliveryState, mark: number) {
+  const due = row.state === 'queued' && row.nextAttemptAt !== null && row.nextAttemptAt <= mark;
+  const abandoned = row.state === 'claimed' && row.lease !== null && row.lease.expiresAt <= mark;
+  return due || abandoned;
+}
+
 export function failureState(
   attempts: number,
   now: number,

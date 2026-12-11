@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, vi, type TestContext } from 'vitest';
 
 import {
   scratchServerMissing,
@@ -12,17 +12,17 @@ export const DAY = 86_400_000;
 
 export type RlsBody = Parameters<typeof withPaymentPortDatabase>[0];
 
-/** One database-backed case: skipped without the scratch server, otherwise run in the fixture. */
-export function rlsCase(name: string, body: RlsBody, timeoutMs = 120_000) {
-  it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
-    name,
-    async context => {
-      const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
-      if (skip) return context.skip(skip);
-      await withPaymentPortDatabase(body);
-    },
-    timeoutMs
-  );
+/**
+ * The body of one database-backed case: skipped without the scratch server, otherwise run in the
+ * fixture. The test file calls `it(...)` itself and passes this as the test function.
+ */
+export function rlsRun(body: RlsBody) {
+  return async (context: TestContext) => {
+    if (process.env.BILLING_RLS_INTEGRATION !== '1') return context.skip();
+    const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+    if (skip) return context.skip(skip);
+    await withPaymentPortDatabase(body);
+  };
 }
 
 /** Registers the cleanup every case needs: stubbed globals and environment come back after each. */

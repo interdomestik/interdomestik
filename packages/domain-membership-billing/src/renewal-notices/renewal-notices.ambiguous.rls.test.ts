@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import {
   paymentPortTestScheduledAuthority,
@@ -14,14 +14,14 @@ import {
   stubProvider,
   tenantA,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'an ambiguous provider answer stays authorized and is never requeued or sent again',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'ambiguous', new Date(real + 10 * DAY));
     await openSwitch(admin, tenantA);
@@ -66,5 +66,6 @@ rlsCase(
         lastErrorCode: 'resend_ambiguous',
       }),
     ]);
-  }
+  }),
+  120_000
 );

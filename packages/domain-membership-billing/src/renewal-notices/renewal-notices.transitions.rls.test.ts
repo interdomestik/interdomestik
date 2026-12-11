@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -10,7 +10,7 @@ import {
   stageRow,
   tenantA,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
@@ -29,9 +29,9 @@ const fail = (code: string) => `state = 'failed', ${CLEAR}, last_error_code = '$
 const SENT = `state = 'sent', ${CLEAR}, last_error_code = null`;
 const skipped = (code: string) => `state = 'skipped', ${CLEAR}, last_error_code = '${code}'`;
 
-rlsCase(
+it(
   'the runtime role cannot read the lease capability; a live, authorized claim is finished only with its token, once, and a recorded ambiguous outcome is final',
-  async ({ admin, peer }) => {
+  rlsRun(async ({ admin, peer }) => {
     const real = Date.now();
     const members = ['q', 'qf', 'q7', 'u', 'u2', 'ue', 'ue2', 'a', 'a2', 'a3', 'ah', 'ax'];
     members.push('f', 's', 'k', 'lw');
@@ -283,5 +283,6 @@ rlsCase(
     select count(*)::int as n from membership_renewal_notices where finish_lease is not null`;
     expect(leaked.n).toBe(0);
     expect(await leaseOf(admin, ids.q)).toBe(tokens.q);
-  }
+  }),
+  120_000
 );

@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import {
   paymentPortTestScheduledAuthority,
@@ -15,7 +15,7 @@ import {
   stubProvider,
   tenantA,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 import { transportHook } from './__tests__/transport-hook';
 
@@ -28,9 +28,9 @@ restoreStubsAfterEach(() => {
   transportHook.beforeSend = null;
 });
 
-rlsCase(
+it(
   'a worker stopped after authorization leaves the notice for operators and out of the ordinary batch',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'stranded', new Date(real + 10 * DAY));
     await seedMember(admin, tenantA, 'ordinary', new Date(real + 11 * DAY));
@@ -91,5 +91,6 @@ rlsCase(
     );
     // Only scheduled work enqueues.
     await expectDenied(queueMembershipRenewalNotices(staff, new Date()), /./);
-  }
+  }),
+  120_000
 );

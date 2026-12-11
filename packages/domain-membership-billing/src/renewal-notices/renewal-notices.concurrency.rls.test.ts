@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -11,14 +11,14 @@ import {
   tenantA,
   until,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'two overlapping runs hold distinct notices in flight, and a stale skip cannot overwrite a send',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     for (const member of ['race-1', 'race-2', 'race-3']) {
       await seedMember(admin, tenantA, member, new Date(real + 10 * DAY));
@@ -51,5 +51,6 @@ rlsCase(
       'race-3@example.test',
     ]);
     expect((await notices(admin)).every(row => row.state === 'sent')).toBe(true);
-  }
+  }),
+  120_000
 );

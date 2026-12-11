@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { TenantTransaction } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { sql } from 'drizzle-orm';
-import { it, vi } from 'vitest';
+import { vi, type TestContext } from 'vitest';
 
 import { role } from '../../../../database/test/wp11-notification-deliveries-rls.fixture';
 import {
@@ -165,15 +165,15 @@ export async function saveDeliveryInTx(
 
 type ExpiryBody = Parameters<typeof withExpiryFixture>[1];
 
-/** One database-backed case: skipped without the scratch server, otherwise run in the fixture. */
-export function expiryCase(name: string, maxConnections: number, body: ExpiryBody) {
-  it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
-    name,
-    async context => {
-      const skip = recipientScratchMissing();
-      if (skip) return context.skip(skip);
-      await withExpiryFixture(maxConnections, body);
-    },
-    120_000
-  );
+/**
+ * The body of one database-backed case: skipped without the scratch server, otherwise run in the
+ * fixture. The test file calls `it(...)` itself and passes this as the test function.
+ */
+export function expiryRun(maxConnections: number, body: ExpiryBody) {
+  return async (context: TestContext) => {
+    if (process.env.BILLING_RLS_INTEGRATION !== '1') return context.skip();
+    const skip = recipientScratchMissing();
+    if (skip) return context.skip(skip);
+    await withExpiryFixture(maxConnections, body);
+  };
 }

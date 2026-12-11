@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import { clearClaimGate, gateFirstClaim, gatedWorkerModule } from './__tests__/claim-gate';
@@ -8,7 +8,7 @@ import {
   notices,
   openSwitch,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
   seedMember,
   stubProvider,
   tenantA,
@@ -21,9 +21,9 @@ vi.mock('../expiry-deliveries', async importOriginal =>
 
 restoreStubsAfterEach(clearClaimGate);
 
-rlsCase(
+it(
   'a second run that reaches a notice while the first is still sending counts it neither held nor failed',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     await seedMember(admin, tenantA, 'inflight', new Date(Date.now() + 10 * DAY));
     await openSwitch(admin, tenantA);
     const gate = gateFirstClaim();
@@ -47,5 +47,6 @@ rlsCase(
     provider.release();
     expect(await first).toMatchObject({ sent: 1, held: 0, failed: 0, failures: [] });
     expect(provider).toHaveBeenCalledOnce();
-  }
+  }),
+  120_000
 );

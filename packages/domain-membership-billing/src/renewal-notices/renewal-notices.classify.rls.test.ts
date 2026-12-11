@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -9,14 +9,14 @@ import {
   stubProvider,
   tenantA,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'the job reports a stored outcome after authorization as held, and the same code before authorization as failed',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const authority = paymentPortTestScheduledAuthority(tenantA);
     const { runMembershipRenewalNotices } = await import('./index');
     const provider = stubProvider(() => 429);
@@ -45,5 +45,6 @@ rlsCase(
     const after = await runMembershipRenewalNotices(authority, jobDeps());
     expect(provider.sentTo()).toEqual(['refused@example.test']);
     expect(after).toMatchObject({ sent: 0, held: 1, failed: 0, failures: [] });
-  }
+  }),
+  120_000
 );

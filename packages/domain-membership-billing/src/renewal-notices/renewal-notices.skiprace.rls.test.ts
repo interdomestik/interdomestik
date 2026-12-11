@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
@@ -13,7 +13,7 @@ import {
   tenantA,
   until,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
@@ -40,9 +40,9 @@ async function holdNotice(admin: Admin, id: string, work: (tx: Admin) => Promise
   return { proceed: proceed.release, done };
 }
 
-rlsCase(
+it(
   'a stale candidate waits for the notice lock and then leaves an authorized or finished notice alone',
-  async ({ admin, peer }) => {
+  rlsRun(async ({ admin, peer }) => {
     const real = Date.now();
     for (const member of ['stale-auth', 'stale-sent', 'post-cancel', 'post-renewed']) {
       await seedMember(admin, tenantA, member, new Date(real + 10 * DAY));
@@ -119,5 +119,6 @@ rlsCase(
     expect(final['post-renewed']).toEqual(['skipped', 'period_changed']);
     expect(final['stale-auth']).toEqual(['claimed', null]);
     expect(final['stale-sent']).toEqual(['sent', null]);
-  }
+  }),
+  120_000
 );

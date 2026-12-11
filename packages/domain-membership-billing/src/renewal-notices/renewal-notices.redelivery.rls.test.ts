@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 
 import {
   paymentPortTestScheduledAuthority,
@@ -14,14 +14,14 @@ import {
   stubProvider,
   tenantA,
   restoreStubsAfterEach,
-  rlsCase,
+  rlsRun,
 } from './__tests__/renewal-notices.test-support';
 
 restoreStubsAfterEach();
 
-rlsCase(
+it(
   'redelivers after an expired lease; a refusal after authorization is held for reconciliation, never retried',
-  async ({ admin }) => {
+  rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'crash-member', new Date(real + 10 * DAY));
     await seedMember(admin, tenantA, 'retry-member', new Date(real + 12 * DAY));
@@ -79,7 +79,7 @@ rlsCase(
       "next_attempt_at = now() - interval '1 day', lease_until = now() - interval '1 hour'"
     );
     await runMembershipRenewalNotices(authority, deps);
-    expect(provider.mock.calls.length).toBe(callsBefore);
+    expect(provider.mock.calls).toHaveLength(callsBefore);
     expect(provider.sentTo().filter(to => to.startsWith('retry-member'))).toHaveLength(1);
     const staff = paymentPortTestSession(tenantA, 'staff-1', 'staff');
     expect(await listRenewalNoticesNeedingAttention(staff)).toEqual([
@@ -89,6 +89,6 @@ rlsCase(
         lastErrorCode: 'resend_rejected',
       }),
     ]);
-  },
+  }),
   180_000
 );

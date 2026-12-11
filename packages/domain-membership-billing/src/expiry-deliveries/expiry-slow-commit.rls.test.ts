@@ -1,6 +1,6 @@
-import { expect, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
-import { fixtureClock, expiryCase } from './__tests__/expiry.test-support';
+import { fixtureClock, expiryRun } from './__tests__/expiry.test-support';
 
 vi.mock(import('./delivery-queries'), () => import('./__tests__/expiry.test-support'));
 
@@ -8,10 +8,9 @@ vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal
   (await import('./__tests__/expiry.test-support')).spyOnTransactions(await importOriginal())
 );
 
-expiryCase(
+it(
   'a commit response delayed past the stored deadline makes no provider call and holds the authorized notice',
-  1,
-  async ({ authority, enqueue, record }) => {
+  expiryRun(1, async ({ authority, enqueue, record }) => {
     const transactions = await import('@interdomestik/database/tenant-authority-context');
     const { createExpiryDeliveryWorker } = await import('./index');
     const provider = vi.fn(() => Promise.resolve(Response.json({ id: 'provider-ref' })));
@@ -60,5 +59,6 @@ expiryCase(
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
-  }
+  }),
+  120_000
 );

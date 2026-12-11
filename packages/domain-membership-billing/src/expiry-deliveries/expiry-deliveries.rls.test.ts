@@ -8,7 +8,7 @@ import {
   foreignId,
   recipientId,
   staffId,
-  expiryCase,
+  expiryRun,
 } from './__tests__/expiry.test-support';
 
 vi.mock(import('./delivery-queries'), () => import('./__tests__/expiry.test-support'));
@@ -17,10 +17,9 @@ vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal
   (await import('./__tests__/expiry.test-support')).spyOnTransactions(await importOriginal())
 );
 
-expiryCase(
+it(
   'uses one restricted pool connection and records only fixed outcomes for each delivery key',
-  1,
-  async ({ admin, authority, email, enqueue, record, appPoolSize }) => {
+  expiryRun(1, async ({ admin, authority, email, enqueue, record, appPoolSize }) => {
     // Resolve the async mock before the worker imports it, so both use the same spy.
     const transactions = await import('@interdomestik/database/tenant-authority-context');
     const { createExpiryDeliveryWorker } = await import('./index');
@@ -281,5 +280,6 @@ expiryCase(
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
-  }
+  }),
+  120_000
 );
