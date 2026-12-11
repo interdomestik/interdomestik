@@ -3,6 +3,8 @@ import type { JournalEntry } from './release-migration-journal';
 import { wp08OwnerAnchor, wp08OwnerRole, wp08OwnerRoutines } from './release-wp08-owner-pins';
 
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
+const searchPathHash = '20bd6867b3d59c73bbacde2d9a7e7acd1be5b3c154993be84f528ba9d185bd6d';
+const rowSecurityHash = '5c1033f20729376065f1c2ea0e1af2b9b4807444168ac373a6b609b58c6331be';
 
 export function checkWp08OwnerAnchor(entries: readonly JournalEntry[]) {
   if (entries.length <= wp08OwnerAnchor.idx) return;
@@ -48,8 +50,13 @@ export function queryWp08OwnerAdmission(sql: MigrationExecutionSql) {
           AND pg_catalog.pg_get_function_identity_arguments(p.oid) = e.arguments
           AND pg_catalog.pg_get_function_result(p.oid) = e.result
           AND pg_catalog.array_to_string(p.proargmodes, '') IS NOT DISTINCT FROM e.modes
-          AND p.proconfig = CASE WHEN e.definer THEN ARRAY['search_path=pg_catalog, pg_temp', 'row_security=on']
-            ELSE ARRAY['search_path=pg_catalog, pg_temp'] END
+          AND p.proconfig IS NOT NULL
+          AND ARRAY(
+            SELECT pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(setting, 'UTF8')), 'hex')
+            FROM pg_catalog.unnest(p.proconfig) WITH ORDINALITY settings(setting, position)
+            ORDER BY position
+          ) = CASE WHEN e.definer THEN ARRAY[${searchPathHash}, ${rowSecurityHash}]
+            ELSE ARRAY[${searchPathHash}] END
           AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex')
             = e.body_hash
           AND p.prolang = (SELECT oid FROM pg_catalog.pg_language WHERE lanname = e.language)
