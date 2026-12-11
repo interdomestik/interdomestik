@@ -569,7 +569,7 @@ html[data-v135-r17p] .m-top .row > a[data-icon="person"] { min-inline-size: 44px
 /* gaz/135-one: shigjeta pa hapësirë automatike (porta e tokenëve); pa tejkalim në 320 px @200%; karta më e ngjeshur në 360 px */
 html[data-v135-r17p] [data-v135-r17] .v135-chev17 { margin-inline-start: 0; }
 html[data-v135-r17p] [data-v135-r17] .v135-row17 { min-inline-size: 0; overflow-wrap: break-word; }
-html[data-v135-r17p] [data-v135-r17] .v135-row17 .v135-pill-title { flex: 1 1 0; min-inline-size: 0; overflow-wrap: break-word; }
+html[data-v135-r17p] [data-v135-r17] .v135-row17 .v135-pill-title { flex: 1 1 0; min-inline-size: 0; overflow-wrap: anywhere; }
 html[data-v135-r17p] [data-v135-r17] .v135-pick-tag { max-inline-size: 100%; white-space: normal; text-align: center; }
 html[data-v135-r17p] [data-v135-r17] .v135-pick-tag-wrap, html[data-v135-r17p] [data-v135-r17] .v135-pill-list { min-inline-size: 0; max-inline-size: 100%; }
 html[data-v135-r17p] [data-v135-r17] .v135-demo17 { max-inline-size: 100%; flex-wrap: wrap; justify-content: center; text-align: center; }
