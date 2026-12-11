@@ -9,7 +9,7 @@ export function tableAdmissionProblem(
   anchor,
   added,
   accumulated,
-  { beforeInventory, afterInventory, transition }
+  { beforeInventory, afterInventory, transition, reviewedModules }
 ) {
   const legacy = legacyTableIdentities(before, before.reachable);
   if (legacy.reason) return legacy.reason;
@@ -24,7 +24,10 @@ export function tableAdmissionProblem(
     ? [checks, ...added.filter(file => file !== checks)]
     : added;
   for (const file of ordered) {
-    const proof = proveAddedModule(after, anchor, file, checks, legacy);
+    const fixedModule = file === checks || reviewedModules?.has(file);
+    const proof = fixedModule
+      ? { ...legacyTableIdentities(after, [file]), types: new Set() }
+      : proveBuilderModule(after, anchor, file, legacy.tables);
     if (proof.reason) return `${proof.reason} ${file}`;
     types.set(file, proof.types);
     for (const [key, table] of proof.tables) {
@@ -43,10 +46,4 @@ export function tableAdmissionProblem(
   if (exports.reason) return exports.reason;
   if (added.length === 0) return null;
   return retainedConsumerProblem(before, after, anchor, exports.affected, tableNames);
-}
-
-function proveAddedModule(after, anchor, file, checks, legacy) {
-  return file === checks
-    ? { ...legacyTableIdentities(after, [file]), types: new Set() }
-    : proveBuilderModule(after, anchor, file, legacy.tables);
 }

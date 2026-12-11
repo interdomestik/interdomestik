@@ -3,6 +3,7 @@
 import { RATE_CHECK_SCOPE_CONTRACT } from './rate-book-admissions.mjs';
 import { RATE_VERIFICATION_RELEASE_CONTRACT } from './rate-verification-release-admissions.mjs';
 import { VEHICLE_EVIDENCE_CONTRACTS } from './vehicle-evidence-admissions.mjs';
+import { WP08_PAYMENT_CONTRACTS } from './wp08-payment-admissions.mjs';
 
 const deepFreeze = value => {
   if (value && typeof value === 'object') {
@@ -288,6 +289,7 @@ function successorOf(file, unit, sha256, note) {
 export const CONTRACTS = deepFreeze([
   ...REVIEWED,
   ...VEHICLE_EVIDENCE_CONTRACTS,
+  ...WP08_PAYMENT_CONTRACTS,
   RATE_VERIFICATION_RELEASE_CONTRACT,
   successorOf(
     'apps/web/src/lib/auth/different-email-recovery-store.ts',
