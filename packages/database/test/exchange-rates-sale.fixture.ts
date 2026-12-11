@@ -23,7 +23,8 @@ export async function setSalePilotSwitchFixture(
 
 export async function seedSalePlan(
   tx: postgres.TransactionSql,
-  { tenantId, actor }: ExchangeRateFixture
+  { tenantId, actor }: ExchangeRateFixture,
+  branchId: string | null = null
 ) {
   const entityId = randomUUID();
   const buyerId = randomUUID();
@@ -37,8 +38,8 @@ export async function seedSalePlan(
     (id, tenant_id, legal_name, country_code, governing_law, terms_version)
     values (${entityId}, ${tenantId}, 'Test sale entity', 'MK', 'MK', ${termsVersion})`;
   await tx`insert into public."user"
-    (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
-    values (${buyerId}, ${tenantId}, 'Test buyer', ${email}, true, 'member', now(), now())`;
+    (id, tenant_id, name, email, "emailVerified", role, "createdAt", "updatedAt", branch_id)
+    values (${buyerId}, ${tenantId}, 'Test buyer', ${email}, true, 'member', now(), now(), ${branchId})`;
   await tx`insert into public.membership_plans
     (id, tenant_id, name, tier, interval, currency, price, members_included, is_active, updated_at)
     values (${planId}, ${tenantId}, 'Test sale plan', 'basic', 'year', 'EUR',
@@ -53,7 +54,12 @@ export async function seedSalePlan(
 }
 
 // Seed a valid individual sale on the contracted schema with its triggers active.
-export async function seedRateLinkedSale(fixture: ExchangeRateFixture, bookId: string) {
+export async function seedRateLinkedSale(
+  fixture: ExchangeRateFixture,
+  bookId: string,
+  channel: 'cash' | 'bank_transfer' = 'cash',
+  branchId: string | null = null
+) {
   const { admin, tenantId, actor } = fixture;
   const operationKey = randomUUID();
   const saleId = randomUUID();
@@ -72,7 +78,7 @@ export async function seedRateLinkedSale(fixture: ExchangeRateFixture, bookId: s
 
   return admin.begin('isolation level read committed', async tx => {
     const { entityId, buyerId, planVersionId, planId, termsVersion, priceMinor } =
-      await seedSalePlan(tx, fixture);
+      await seedSalePlan(tx, fixture, branchId);
     const [existing] = await tx`select id from exchange_rates
       where tenant_id = ${tenantId} and book_id = ${bookId} and effective_on = ${day}::date`;
     if (!existing) await insertRate(tx, firstRate(tenantId, bookId, day));
@@ -101,18 +107,18 @@ export async function seedRateLinkedSale(fixture: ExchangeRateFixture, bookId: s
       insert into public.membership_sale_claims (tenant_id, operation_key, request_hash, claimed_at)
       values (${tenantId}, ${operationKey}, public.membership_individual_sale_hash(
         'member', ${buyerId}, ${planVersionId}, ${termsVersion}, ${rate.id},
-        ${rate.amount_mkd_minor}::bigint, 'cash'), clock_timestamp())
+        ${rate.amount_mkd_minor}::bigint, ${channel}), clock_timestamp())
       returning request_hash`;
     const [sale] = await tx<{ id: string; rate_id: string }[]>`
       insert into public.membership_sales
         (id, tenant_id, kind, plan_version_id, plan_id, legal_entity_id, governing_law, terms_version,
           price_currency, price_minor, list_price_minor, plan_tier, plan_members_included,
           rate_id, rate_book_id, rate, rate_base, rate_quote, rate_effective_on, amount_mkd_minor,
-          channel, sold_by, operation_key, request_hash, buyer_kind, member_user_id)
+          channel, sold_by, operation_key, request_hash, buyer_kind, member_user_id, branch_id)
       select ${saleId}, r.tenant_id, 'individual', ${planVersionId}, ${planId}, ${entityId}, 'MK',
         ${termsVersion}, 'EUR', ${priceMinor}::bigint, ${priceMinor}::bigint, 'basic', 1,
         r.id, r.book_id, r.rate, r.base, r.quote, r.effective_on, ${rate.amount_mkd_minor}::bigint,
-        'cash', ${actor.id}, ${operationKey}, ${request_hash}, 'member', ${buyerId}
+        ${channel}, ${actor.id}, ${operationKey}, ${request_hash}, 'member', ${buyerId}, ${branchId}
       from public.exchange_rates r where r.tenant_id = ${tenantId} and r.id = ${rate.id}
       returning id, rate_id`;
     assert.ok(sale, 'the fixture must insert a rate-linked sale');

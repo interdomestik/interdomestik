@@ -74,4 +74,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Extends the runtime grant provisioner with the tenant-scoped membership renewal notice table.',
     },
   ],
+  [
+    'packages/database/drizzle/0125_wp08_dormant_payment_facts.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'a07520d1b1b42146a11fc9484fe4ab3bb18cedd4270ae20f8a4bd7eec938b205',
+      reason:
+        'Admits SELECT and INSERT on the six scoped payment relations through the runtime provisioner.',
+    },
+  ],
 ]);

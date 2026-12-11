@@ -9,11 +9,16 @@ const [, contactRequestsAndLater] = inventory.split(/^## 0121 office-to-agent co
 const [contactRequests] = contactRequestsAndLater.split(/^## .*$/mu);
 const [, renewalNoticesAndLater] = inventory.split(/^## 0124 membership renewal notices$/mu);
 const [renewalNotices] = renewalNoticesAndLater.split(/^## .*$/mu);
+const [, paymentFactsAndLater] = inventory.split(/^## 0125 office payment facts$/mu);
+const [paymentFacts] = paymentFactsAndLater.split(/^## .*$/mu);
 
 export const dormantMembershipRelations = [
   ...dormantWp09Tables,
   'membership_periods',
   'membership_prior_paid_list_revisions',
+  'membership_cash_deposits',
+  'membership_cash_deposit_verifications',
+  'membership_cash_close_variances',
 ];
 
 export const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
@@ -68,6 +73,7 @@ const currentRuntimeGrantRelations = new Map([
   ...runtimeGrantRelations,
   ...relationGrants(contactRequests),
   ...relationGrants(renewalNotices),
+  ...relationGrants(paymentFacts),
 ]);
 
 export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>
