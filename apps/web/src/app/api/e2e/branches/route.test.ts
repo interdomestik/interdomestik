@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expectResponse, mocks, request } from '@/lib/__fixtures__/safe-route/test-support';
 import { authorizedSession, MEMBER_A } from '@/test/safe-action-harness';
+import type { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { handleE2EBranchOperation } from './_core';
 import { POST } from './route';
@@ -25,6 +26,7 @@ function post(operation: unknown) {
 
 beforeEach(() => {
   vi.mocked(handleE2EBranchOperation).mockClear();
+  stubRuntime({ NODE_ENV: 'test', ...loopbackDatabase });
   vi.stubEnv('E2E_API_SECRET', secret);
   mocks.authorize.mockResolvedValue(admin);
 });
@@ -37,6 +39,87 @@ it('returns 404 and runs no branch operation without the e2e secret', async () =
   }
   expect(mocks.authorize).not.toHaveBeenCalled();
   expect(handleE2EBranchOperation).not.toHaveBeenCalled();
+});
+
+const loopbackDatabase = {
+  DATABASE_URL: 'postgres://fixture@127.0.0.1/test',
+  DATABASE_URL_RLS: 'postgres://runtime@127.0.0.1/test',
+};
+const localE2e = {
+  ...loopbackDatabase,
+  NODE_ENV: 'production',
+  PLAYWRIGHT: '1',
+  INTERDOMESTIK_LOCAL_E2E: '1',
+};
+
+function stubRuntime(env: Record<string, string>) {
+  for (const name of [
+    'VERCEL',
+    'VERCEL_URL',
+    'VERCEL_ENV',
+    'VERCEL_TARGET_ENV',
+    'INTERDOMESTIK_PRODUCTION',
+    'INTERDOMESTIK_DEPLOY_ENV',
+    'PLAYWRIGHT',
+    'INTERDOMESTIK_LOCAL_E2E',
+    'DATABASE_URL',
+    'DATABASE_URL_RLS',
+    'SEED_TARGET_CONFIRM',
+  ]) {
+    vi.stubEnv(name, undefined);
+  }
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+}
+
+it.each([
+  ['production signal', { ...localE2e, INTERDOMESTIK_PRODUCTION: '1' }],
+  ['VERCEL_ENV production', { ...localE2e, VERCEL: '1', VERCEL_ENV: 'production' }],
+  ['target production', { ...localE2e, VERCEL_TARGET_ENV: 'production' }],
+  ['deploy env production', { ...localE2e, INTERDOMESTIK_DEPLOY_ENV: 'production' }],
+  ['standalone next start', { NODE_ENV: 'production', ...loopbackDatabase }],
+  ['hosted without an environment label', { ...localE2e, VERCEL: '1' }],
+  ['hosted preview', { VERCEL: '1', VERCEL_ENV: 'preview' }],
+  ['hosted preview with local E2E marker', { ...localE2e, VERCEL: '1', VERCEL_ENV: 'preview' }],
+  ['local E2E without an admin database URL', { ...localE2e, DATABASE_URL: '' }],
+  ['local E2E without an RLS database URL', { ...localE2e, DATABASE_URL_RLS: '' }],
+  [
+    'local E2E with a remote database',
+    { ...localE2e, DATABASE_URL: 'postgres://fixture@outside.invalid/db' },
+  ],
+  [
+    'local E2E with a remote RLS database',
+    { ...localE2e, DATABASE_URL_RLS: 'postgres://runtime@outside.invalid/db' },
+  ],
+  ['local E2E with a malformed RLS database URL', { ...localE2e, DATABASE_URL_RLS: 'invalid' }],
+  [
+    'local E2E with an explicit staging target',
+    { ...localE2e, INTERDOMESTIK_DEPLOY_ENV: 'staging' },
+  ],
+])('returns 404 before the secret check outside local runtimes: %s', async (_label, env) => {
+  stubRuntime(env);
+  await expect(post(update)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+  expect(mocks.authorize).not.toHaveBeenCalled();
+  expect(handleE2EBranchOperation).not.toHaveBeenCalled();
+});
+
+it('decides the runtime before it reads any request header', async () => {
+  stubRuntime({ ...localE2e, INTERDOMESTIK_PRODUCTION: '1' });
+  const headersGet = vi.fn(() => {
+    throw new Error('the secret header was read in a closed runtime');
+  });
+  const closedRequest = { headers: { get: headersGet } } as unknown as NextRequest;
+  await expect(POST(closedRequest)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+  expect(headersGet).not.toHaveBeenCalled();
+  expect(mocks.authorize).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['built local E2E on loopback', localE2e],
+  ['development on loopback', { NODE_ENV: 'development', ...loopbackDatabase }],
+])('stays open with the secret for %s', async (_label, env) => {
+  stubRuntime(env);
+  vi.mocked(handleE2EBranchOperation).mockResolvedValueOnce({ success: true });
+  await expectResponse(await post(update), 200);
 });
 
 it.each([create, update])('denies $action without a session', async body => {
