@@ -9,6 +9,7 @@ import { readReleaseJournal } from '../../src/release-migration-journal';
 import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import * as schema from '../../src/schema';
 import { classifyJournalBaseline } from '../../src/seed-first-build/classify';
+import { wp08OwnerRole } from '../../src/release-wp08-owner-pins';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
 import { withScratchDatabase, type ScratchClient } from '../pg/scratch-database';
 import { checkSeedScratchRoles } from '../pg/seed-golden-first-build-role-preflight';
@@ -37,8 +38,9 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
         String(RELEASE_PROOF_POSTGRES_VERSION),
         'integration fixture requires exact PG17.12'
       );
-      const before = await admin`select oid from pg_roles where rolname=${runtime}`;
-      assert.equal(before.length, 0, 'refuse a cluster with a pre-existing runtime role');
+      const roles = [runtime, wp08OwnerRole];
+      const before = await admin`select oid from pg_roles where rolname in ${admin(roles)}`;
+      assert.equal(before.length, 0, 'refuse a cluster with pre-existing fixture roles');
       try {
         await withScratchDatabase(
           'interdomestik_admin_config_pg17',
@@ -71,8 +73,8 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
         );
       } finally {
         // withScratchDatabase has already dropped its owned database and closed its clients.
-        // This role was absent on admission and can only have been made by this test's runner.
-        await admin`drop role if exists ${admin(runtime)}`;
+        // These roles were absent on admission and can only have been made by this test.
+        await admin`drop role if exists ${admin(runtime)}, ${admin(wp08OwnerRole)}`;
       }
     }
   );
