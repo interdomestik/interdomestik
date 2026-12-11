@@ -14,96 +14,33 @@ export type SalePath = {
   readonly closedCase: string;
 };
 
-export const salePaths: readonly SalePath[] = [
-  {
-    name: 'lead payment start',
-    module: 'packages/domain-leads/src/payment.ts',
-    closedTest: 'packages/domain-leads/src/payment.test.ts',
-    closedDescribe: 'startPayment',
-    closedCase: 'refuses a closed sale before updating a lead or writing an attempt',
-  },
-  {
-    name: 'lead conversion',
-    module: 'packages/domain-leads/src/convert.ts',
-    closedTest: 'packages/domain-leads/src/convert.admission.test.ts',
-    closedDescribe: 'lead conversion admission',
-    closedCase: 'stops a new conversion at the locked lead before writing',
-  },
-  {
-    name: 'agent lead status conversion',
-    module: 'packages/domain-leads/src/agent-status.ts',
-    closedTest: 'packages/domain-leads/src/agent-status.test.ts',
-    closedDescribe: 'updateScopedAgentLeadStatus',
-    closedCase: 'refuses status-only conversion before writing when new sales are closed',
-  },
-  {
-    name: 'cash verification approval',
-    module: 'apps/web/src/features/admin/verification/server/mutations/verify-attempt.ts',
-    closedTest: 'apps/web/src/features/admin/verification/server/mutations/verify-attempt.test.ts',
-    closedDescribe: 'verifyCashAttemptCore approval',
-    closedCase: 'returns CLOSED before changing the pending attempt, lead, or audit',
-  },
-  {
-    name: 'cash resubmission',
-    module: 'apps/web/src/features/admin/verification/server/mutations/resubmit-attempt.ts',
-    closedTest:
-      'apps/web/src/features/admin/verification/server/mutations/resubmit-attempt.test.ts',
-    closedDescribe: 'cash resubmission from isolated catalogue rows (mocked DB)',
-    closedCase: 'returns CLOSED without changing the rejected cash attempt or writing an audit',
-  },
-  {
-    name: 'agent sale of a membership',
-    module: 'apps/web/src/lib/actions/agent/register-member.core.ts',
-    closedTest: 'apps/web/src/lib/actions/agent/register-member.wrapper.test.ts',
-    closedDescribe: 'registerMemberCore',
-    closedCase: 'uses only the authority tenant and writes nothing when sales are closed',
-  },
-  {
-    name: 'recorded individual sale',
-    module: 'packages/domain-membership-billing/src/port/sale-claim.ts',
-    closedTest: 'packages/domain-membership-billing/src/port/sale-claim.test.ts',
-    closedDescribe: 'sale command database refusal',
-    closedCase:
-      'refuses a fresh sale as CLOSED through the public recordSale command without a claim or a sale',
-    alsoCovers: ['packages/domain-membership-billing/src/port/record-sale.ts'],
-  },
-  {
-    name: 'roster provisioning',
-    module: 'packages/domain-membership-billing/src/sponsors/provisioning.ts',
-    closedTest: 'packages/domain-membership-billing/src/sponsors/provisioning.test.ts',
-    closedDescribe: 'provisionEntry case effects',
-    closedCase: 'refuses creation of a new account before any write while sales are closed',
-  },
-  {
-    name: 'roster account binding',
-    module: 'packages/domain-membership-billing/src/sponsors/provisioning-identity.ts',
-    closedTest: 'packages/domain-membership-billing/src/sponsors/provisioning-identity.test.ts',
-    closedDescribe: 'bindEntryIdentity after an insert conflict',
-    closedCase: 'refuses closed sales before inserting an account or writing the binding',
-  },
-  {
-    name: 'sponsor approval decision',
-    module: 'packages/domain-membership-billing/src/sponsors/decisions.ts',
-    closedTest: 'packages/domain-membership-billing/src/sponsors/decisions-audit.test.ts',
-    closedDescribe: 'decision audit',
-    closedCase: 'refuses approval while sales are closed before inserting the decision or audit',
-  },
-  {
-    name: 'test card activation',
-    module: 'apps/web/src/actions/billing-test.ts',
-    closedTest: 'apps/web/src/actions/billing-test.test.ts',
-    closedDescribe: 'billing test admission',
-    closedCase: 'returns CLOSED before the upsert or revalidation when the switch is closed',
-  },
-  {
-    name: 'pricing page checkout',
-    module: 'apps/web/src/app/[locale]/(site)/pricing/_core.entry.tsx',
-    closedTest: 'apps/web/src/app/[locale]/(site)/pricing/_core.entry.checkout.test.tsx',
-    closedDescribe: 'PricingPage server shell',
-    closedCase:
-      'the parked checkout renders display-only plans and skips Paddle config when blocked by new_sales',
-  },
+// One sale path per line: name | module | file of the closed case | describe | title | covered writer.
+const rows: readonly string[] = [
+  'lead payment start | packages/domain-leads/src/payment.ts | packages/domain-leads/src/payment.test.ts | startPayment | refuses a closed sale before updating a lead or writing an attempt',
+  'lead conversion | packages/domain-leads/src/convert.ts | packages/domain-leads/src/convert.admission.test.ts | lead conversion admission | stops a new conversion at the locked lead before writing',
+  'agent lead status conversion | packages/domain-leads/src/agent-status.ts | packages/domain-leads/src/agent-status.test.ts | updateScopedAgentLeadStatus | refuses status-only conversion before writing when new sales are closed',
+  'cash verification approval | apps/web/src/features/admin/verification/server/mutations/verify-attempt.ts | apps/web/src/features/admin/verification/server/mutations/verify-attempt.test.ts | verifyCashAttemptCore approval | returns CLOSED before changing the pending attempt, lead, or audit',
+  'cash resubmission | apps/web/src/features/admin/verification/server/mutations/resubmit-attempt.ts | apps/web/src/features/admin/verification/server/mutations/resubmit-attempt.test.ts | cash resubmission from isolated catalogue rows (mocked DB) | returns CLOSED without changing the rejected cash attempt or writing an audit',
+  'agent sale of a membership | apps/web/src/lib/actions/agent/register-member.core.ts | apps/web/src/lib/actions/agent/register-member.wrapper.test.ts | registerMemberCore | uses only the authority tenant and writes nothing when sales are closed',
+  'recorded individual sale | packages/domain-membership-billing/src/port/sale-claim.ts | packages/domain-membership-billing/src/port/sale-claim.test.ts | sale command database refusal | refuses a fresh sale as CLOSED through the public recordSale command without a claim or a sale | packages/domain-membership-billing/src/port/record-sale.ts',
+  'roster provisioning | packages/domain-membership-billing/src/sponsors/provisioning.ts | packages/domain-membership-billing/src/sponsors/provisioning.test.ts | provisionEntry case effects | refuses creation of a new account before any write while sales are closed',
+  'roster account binding | packages/domain-membership-billing/src/sponsors/provisioning-identity.ts | packages/domain-membership-billing/src/sponsors/provisioning-identity.test.ts | bindEntryIdentity after an insert conflict | refuses closed sales before inserting an account or writing the binding',
+  'sponsor approval decision | packages/domain-membership-billing/src/sponsors/decisions.ts | packages/domain-membership-billing/src/sponsors/decisions-audit.test.ts | decision audit | refuses approval while sales are closed before inserting the decision or audit',
+  'test card activation | apps/web/src/actions/billing-test.ts | apps/web/src/actions/billing-test.test.ts | billing test admission | returns CLOSED before the upsert or revalidation when the switch is closed',
+  'pricing page checkout | apps/web/src/app/[locale]/(site)/pricing/_core.entry.tsx | apps/web/src/app/[locale]/(site)/pricing/_core.entry.checkout.test.tsx | PricingPage server shell | the parked checkout renders display-only plans and skips Paddle config when blocked by new_sales',
 ];
+
+export const salePaths: readonly SalePath[] = rows.map(row => {
+  const [name, module, closedTest, closedDescribe, closedCase, alsoCovers] = row.split(' | ');
+  return {
+    name,
+    module,
+    closedTest,
+    closedDescribe,
+    closedCase,
+    ...(alsoCovers === undefined ? {} : { alsoCovers: [alsoCovers] }),
+  };
+});
 
 // Independent inventory: sources that ask a sales switch, or write a sale effect (including the
 // database function behind the recorded sale). The guards themselves and writers reached only
@@ -160,6 +97,15 @@ export function unlistedSaleFiles(
   return unlisted;
 }
 
+/** A product source file: TypeScript, neither a test, a fixture, test support nor a declaration. */
+export function isProductSourceFile(name: string, full: string): boolean {
+  return (
+    /\.tsx?$/u.test(name) &&
+    !/(?:\.test\.|test-support|\.fixture\.|\.d\.ts$)/u.test(name) &&
+    !/[\\/](?:__tests__|test|testing)[\\/]/u.test(full)
+  );
+}
+
 function sourceFiles(directory: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(directory)) {
@@ -167,11 +113,7 @@ function sourceFiles(directory: string): string[] {
     const full = path.join(directory, entry);
     if (statSync(full).isDirectory()) {
       found.push(...sourceFiles(full));
-    } else if (
-      /\.tsx?$/u.test(entry) &&
-      !/\.test\.|test-support|\.fixture\.|\.d\.ts$/u.test(entry) &&
-      !/[\\/](?:__tests__|test|testing)[\\/]/u.test(full)
-    ) {
+    } else if (isProductSourceFile(entry, full)) {
       found.push(path.relative(root, full).replaceAll(path.sep, '/'));
     }
   }

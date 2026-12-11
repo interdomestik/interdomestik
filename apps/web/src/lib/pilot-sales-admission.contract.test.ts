@@ -11,6 +11,7 @@ import {
   escapeRegExp,
   guardCall,
   guardDefinitions,
+  isProductSourceFile,
   readSources,
   root,
   salePaths,
@@ -153,6 +154,18 @@ describe('new sales admission per sale path', () => {
     expect(unlistedSaleFiles(sources, [])).toContain(
       'packages/domain-membership-billing/src/port/record-sale.ts'
     );
+  });
+
+  it('classifies product source files by the grouped file-name pattern', () => {
+    const dir = '/repo/apps/web/src/lib/';
+    expect(isProductSourceFile('pay.ts', `${dir}pay.ts`)).toBe(true);
+    expect(isProductSourceFile('Page.tsx', `${dir}Page.tsx`)).toBe(true);
+    expect(isProductSourceFile('pay.test.ts', `${dir}pay.test.ts`)).toBe(false);
+    expect(isProductSourceFile('pay.test-support.ts', `${dir}pay.test-support.ts`)).toBe(false);
+    expect(isProductSourceFile('pay.fixture.ts', `${dir}pay.fixture.ts`)).toBe(false);
+    expect(isProductSourceFile('pay.d.ts', `${dir}pay.d.ts`)).toBe(false);
+    expect(isProductSourceFile('pay.ts', `${dir}__tests__/pay.ts`)).toBe(false);
+    expect(isProductSourceFile('pay.js', `${dir}pay.js`)).toBe(false);
   });
 
   it('counts an exact title only inside the report entry of the expected file', () => {
