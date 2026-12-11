@@ -5,9 +5,14 @@ import type {
 } from '@interdomestik/domain-communications/recipient-locale';
 
 export type ExpiryDeliveryKey = Readonly<{ tenantId: string; periodId: string }>;
-export type ExpiryLease = Readonly<{ token: string; expiresAt: number }>;
+/**
+ * `token` is the lease capability. A store that keeps the capability unreadable (the renewal
+ * notice table) reports `null` here; the worker never needs to read it, it only presents the
+ * token it generated at claim time and the store compares it.
+ */
+export type ExpiryLease = Readonly<{ token: string | null; expiresAt: number }>;
 export type ExpiryAuthorization = Readonly<{
-  leaseToken: string;
+  leaseToken: string | null;
   authorizedAt: number;
   transportDeadline: number;
 }>;
@@ -22,8 +27,22 @@ export type ExpiryDeliveryState = Readonly<{
   code: string | null;
 }>;
 
+/**
+ * The locked row. `clock` is the store's own clock at the locked read (epoch milliseconds): the
+ * worker decides due, abandoned and expired from it, never from its process clock.
+ */
 export type ExpiryDeliveryRecord = ExpiryDeliveryKey &
-  Readonly<{ reference: string; metadata: ExpiryDeliveryState }>;
+  Readonly<{ reference: string; clock: number; metadata: ExpiryDeliveryState }>;
+
+/** What a save needs besides the next state: the lease token the caller holds, and the send timing. */
+export type ExpirySaveContext = Readonly<{
+  leaseToken: string | null;
+  timeoutMs: number;
+  finishReserveMs: number;
+}>;
+
+/** The state as stored (authorization times are the store's) and the store clock at the write. */
+export type ExpirySaved = Readonly<{ state: ExpiryDeliveryState; clock: number }>;
 
 export type ClaimedExpiryDelivery = Readonly<{
   periodId: string;
@@ -39,5 +58,6 @@ export type ExpiryDeliveryOptions = Readonly<{
     periodId: string,
     recipient: VerifiedRecipient
   ) => Parameters<typeof sendEmailOutcome>[2];
-  now?: () => number;
+  /** Elapsed-time source in milliseconds; must never step backwards. Defaults to `performance.now`. */
+  monotonic?: () => number;
 }>;

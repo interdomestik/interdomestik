@@ -869,6 +869,13 @@
       "when": 1796847249540,
       "tag": "0123_claim_authority_regrant_after_revocation",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796939433668,
+      "tag": "0124_wp14_membership_renewal_notices",
+      "breakpoints": true
     }
   ]
 }

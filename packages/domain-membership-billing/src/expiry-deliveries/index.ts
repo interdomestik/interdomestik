@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { sendEmailOutcome } from '@interdomestik/domain-communications/email';
 import {
@@ -17,13 +14,22 @@ import {
   lockEligiblePeriodInTx,
   saveDeliveryInTx,
 } from './delivery-queries';
+import {
+  beforeSendFailure,
+  deliveryKey,
+  failureState,
+  LEASE_MS,
+  matchesKey,
+  MAX_ATTEMPTS,
+  refusal,
+} from './support';
 import type {
   ClaimedExpiryDelivery,
   ExpiryAuthorization,
   ExpiryDeliveryKey,
   ExpiryDeliveryOptions,
-  ExpiryDeliveryRecord,
   ExpiryDeliveryState,
+  ExpirySaveContext,
 } from './types';
 
 export type {
@@ -33,6 +39,8 @@ export type {
   ExpiryDeliveryOptions,
   ExpiryDeliveryRecord,
   ExpiryDeliveryState,
+  ExpirySaveContext,
+  ExpirySaved,
 } from './types';
 
 type SuccessfulClaim = {
@@ -44,62 +52,26 @@ type SuccessfulClaim = {
   };
 };
 
-const LEASE_MS = 10 * 60_000;
-const MAX_ATTEMPTS = 8;
-const INITIAL_BACKOFF_MS = 15 * 60_000;
-const MAX_BACKOFF_MS = 86_400_000;
-
-function refusal<Code extends string>(code: Code) {
-  return { ok: false, code } as const;
-}
-
-function beforeSendFailure(code: 'transport_deadline_elapsed' | 'render_failed') {
-  return { ...refusal(code), detail: code, retryable: true, ambiguous: false, preAcceptance: true };
-}
-
-function deliveryKey(authority: TenantAuthority, periodId: string): ExpiryDeliveryKey | null {
-  try {
-    const { tenantId, accessTenantId, purpose, principal } = readTenantAuthority(authority);
-    if (purpose === 'scheduled-work' && principal === null && tenantId === accessTenantId) {
-      return { tenantId, periodId };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function matchesKey(
-  row: ExpiryDeliveryRecord | null,
-  key: ExpiryDeliveryKey
-): row is ExpiryDeliveryRecord {
-  return row !== null && row.tenantId === key.tenantId && row.periodId === key.periodId;
-}
-
-function failureState(
-  attempts: number,
-  now: number,
-  code: string,
-  retryable = true
-): ExpiryDeliveryState {
-  const retry = retryable && attempts < MAX_ATTEMPTS;
-  const delay = Math.min(MAX_BACKOFF_MS, INITIAL_BACKOFF_MS * 2 ** (attempts - 1));
-  return {
-    state: retry ? 'queued' : 'failed',
-    attempts,
-    nextAttemptAt: retry ? now + delay : null,
-    terminalAt: retry ? null : now,
-    lease: null,
-    authorization: null,
-    code,
-  };
-}
-
 export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
-  const { transport, timeoutMs, finishReserveMs, render, now = Date.now } = options;
+  // `monotonic` (milliseconds, never steps backwards) measures elapsed time from just before the
+  // authorization write to the end of the transport call, so the commit and its response are
+  // charged to the store-derived budget. Every due, abandoned, lease and authorization decision
+  // uses the store clock read under the row lock.
+  const {
+    transport,
+    timeoutMs,
+    finishReserveMs,
+    render,
+    monotonic = () => performance.now(),
+  } = options;
   if (![timeoutMs, finishReserveMs].every(value => Number.isSafeInteger(value) && value > 0)) {
     throw new Error('Invalid expiry delivery timeout');
   }
+  const context = (leaseToken: string | null): ExpirySaveContext => ({
+    leaseToken,
+    timeoutMs,
+    finishReserveMs,
+  });
 
   async function claim(authority: TenantAuthority, periodId: string) {
     const key = deliveryKey(authority, periodId);
@@ -117,9 +89,14 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         const locked = await lockDeliveryInTx(tx, key);
         if (!matchesKey(locked, key)) return refusal('lease_unavailable');
         const row = locked.metadata;
-        if (row.authorization !== null) return refusal('reconciliation_required');
+        if (row.authorization !== null) {
+          // A stored outcome means the provider answered and the notice waits for reconciliation.
+          // Without one, the authorizing run may still be sending: that is not held, and the
+          // authorization stays untouched either way.
+          return refusal(row.code !== null ? 'reconciliation_required' : 'authorization_in_flight');
+        }
 
-        const mark = now();
+        const mark = locked.clock;
         const due =
           row.state === 'queued' && row.nextAttemptAt !== null && row.nextAttemptAt <= mark;
         const abandoned =
@@ -133,20 +110,26 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
           const changed = await saveDeliveryInTx(
             tx,
             locked,
-            failureState(Math.min(attempts, MAX_ATTEMPTS), mark, code)
+            failureState(Math.min(attempts, MAX_ATTEMPTS), mark, code),
+            context(null)
           );
           return changed ? refusal(code) : refusal('lease_lost');
         }
 
-        const changed = await saveDeliveryInTx(tx, locked, {
-          state: 'claimed',
-          attempts,
-          nextAttemptAt: null,
-          terminalAt: null,
-          lease: { token: leaseToken, expiresAt: mark + LEASE_MS },
-          authorization: null,
-          code: null,
-        });
+        const changed = await saveDeliveryInTx(
+          tx,
+          locked,
+          {
+            state: 'claimed',
+            attempts,
+            nextAttemptAt: null,
+            terminalAt: null,
+            lease: { token: leaseToken, expiresAt: mark + LEASE_MS },
+            authorization: null,
+            code: null,
+          },
+          context(null)
+        );
         if (!changed) return refusal('lease_lost');
         const result: SuccessfulClaim = {
           ok: true,
@@ -181,26 +164,44 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       const locked = await lockDeliveryInTx(tx, key);
       if (!matchesKey(locked, key)) return refusal('lease_lost');
       const row = locked.metadata;
-      const mark = now();
-      if (row.state !== 'claimed' || !row.lease) return refusal('lease_lost');
-      if (row.lease.token !== claim.leaseToken || row.lease.expiresAt <= mark) {
+      const mark = locked.clock;
+      if (row.state !== 'claimed' || !row.lease || row.lease.expiresAt <= mark) {
         return refusal('lease_lost');
       }
       if (row.authorization !== null) return refusal('authorization_exists');
       const transportDeadline = Math.min(mark + timeoutMs, row.lease.expiresAt - finishReserveMs);
+      const holder = context(claim.leaseToken);
       if (!recipient.ok || transportDeadline <= mark) {
         const code = recipient.ok ? 'transport_deadline_elapsed' : recipient.code;
-        const changed = await saveDeliveryInTx(tx, locked, failureState(row.attempts, mark, code));
+        const changed = await saveDeliveryInTx(
+          tx,
+          locked,
+          failureState(row.attempts, mark, code),
+          holder
+        );
         return changed ? refusal(code) : refusal('lease_lost');
       }
 
-      const authorization = { leaseToken: claim.leaseToken, authorizedAt: mark, transportDeadline };
-      const changed = await saveDeliveryInTx(tx, locked, { ...row, authorization });
-      if (!changed) return refusal('lease_lost');
+      // The store sets the authorization time and the deadline; the worker uses what it returns.
+      // The timer starts before the write: the store clock it returns is sampled after this
+      // point, so everything measured from here (write, commit, response) is charged.
+      const startedAt = monotonic();
+      const saved = await saveDeliveryInTx(
+        tx,
+        locked,
+        {
+          ...row,
+          authorization: { leaseToken: claim.leaseToken, authorizedAt: mark, transportDeadline },
+        },
+        holder
+      );
+      if (!saved?.state.authorization) return refusal('lease_lost');
       return {
         ok: true,
         recipient: recipient.recipient,
-        authorization,
+        authorization: { ...saved.state.authorization, leaseToken: claim.leaseToken },
+        clock: saved.clock,
+        startedAt,
         reference: locked.reference,
       } as const;
     });
@@ -218,15 +219,14 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       const row = locked.metadata;
       if (
         row.state !== 'claimed' ||
-        row.lease?.token !== expected.leaseToken ||
-        row.authorization?.leaseToken !== expected.leaseToken ||
-        row.authorization.authorizedAt !== expected.authorizedAt ||
+        row.authorization?.authorizedAt !== expected.authorizedAt ||
         row.authorization.transportDeadline !== expected.transportDeadline
       ) {
         return refusal('lease_lost');
       }
 
-      const mark = now();
+      // The store checks the lease token and that the lease is still live.
+      const mark = locked.clock;
       let next: ExpiryDeliveryState;
       if (outcome.ok) {
         next = {
@@ -237,13 +237,19 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
           terminalAt: mark,
           code: null,
         };
-      } else if (outcome.ambiguous) {
-        next = { ...row, code: outcome.code };
       } else {
-        next = failureState(row.attempts, mark, outcome.code, outcome.retryable);
+        // The authorization is committed: whatever the provider answered, even a definite
+        // rejection, the notice is held with the code for reconciliation. Only a path outside the
+        // runtime role may requeue it; the worker never does.
+        next = { ...row, code: outcome.code };
       }
-      if (!(await saveDeliveryInTx(tx, locked, next))) return refusal('lease_lost');
-      return outcome.ok ? ({ ok: true, state: 'sent' } as const) : refusal(outcome.code);
+      if (!(await saveDeliveryInTx(tx, locked, next, context(expected.leaseToken)))) {
+        return refusal('lease_lost');
+      }
+      // The outcome is stored: a failure here is a held notice, not a lost step.
+      return outcome.ok
+        ? ({ ok: true, state: 'sent' } as const)
+        : ({ ...refusal(outcome.code), held: true } as const);
     });
   }
 
@@ -256,7 +262,9 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       if (!committed.ok) return committed;
 
       const { authorization, recipient, reference } = committed;
-      if (now() >= authorization.transportDeadline) {
+      // Evaluated after commit returned: the budget already includes the write and the commit.
+      const elapsed = () => committed.clock + (monotonic() - committed.startedAt);
+      if (elapsed() >= authorization.transportDeadline) {
         return await finish(
           authority,
           key,
@@ -271,7 +279,7 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       } catch {
         return await finish(authority, key, authorization, beforeSendFailure('render_failed'));
       }
-      const remaining = authorization.transportDeadline - now();
+      const remaining = authorization.transportDeadline - elapsed();
       const outcome =
         remaining > 0
           ? await sendEmailOutcome(transport, verifiedEmail, message, {

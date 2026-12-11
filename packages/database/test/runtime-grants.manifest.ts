@@ -7,6 +7,8 @@ const inventory = readFileSync(new URL('../runtime-grants.md', import.meta.url),
 const [relations, sensitive, routines] = inventory.split(/^## .*$/mu);
 const [, contactRequestsAndLater] = inventory.split(/^## 0121 office-to-agent contact requests$/mu);
 const [contactRequests] = contactRequestsAndLater.split(/^## .*$/mu);
+const [, renewalNoticesAndLater] = inventory.split(/^## 0124 membership renewal notices$/mu);
+const [renewalNotices] = renewalNoticesAndLater.split(/^## .*$/mu);
 
 export const dormantMembershipRelations = [
   ...dormantWp09Tables,
@@ -65,6 +67,7 @@ runtimeGrantRelationsAt0116.set('claim_transition_evidence', { SELECT: '*', UPDA
 const currentRuntimeGrantRelations = new Map([
   ...runtimeGrantRelations,
   ...relationGrants(contactRequests),
+  ...relationGrants(renewalNotices),
 ]);
 
 export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>

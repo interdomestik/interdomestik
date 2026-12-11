@@ -3,16 +3,37 @@ import assert from 'node:assert/strict';
 import type { TenantTransaction } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { sql } from 'drizzle-orm';
+import { it, vi } from 'vitest';
 
 import { role } from '../../../../database/test/wp11-notification-deliveries-rls.fixture';
 import {
+  recipientScratchMissing,
   seedRecipient,
   tenantA,
   tenantB,
   withVerifiedRecipientDatabase,
 } from '../../../../database/test/wp11-verified-recipient-rls.fixture';
 import { paymentPortTestScheduledAuthority } from '../../../../database/test/exchange-rates.fixture';
-import type { ExpiryDeliveryKey, ExpiryDeliveryRecord, ExpiryDeliveryState } from '../types';
+import type {
+  ExpiryDeliveryKey,
+  ExpiryDeliveryRecord,
+  ExpiryDeliveryState,
+  ExpirySaved,
+  ExpirySaveContext,
+} from '../types';
+
+type TransactionModule = typeof import('@interdomestik/database/tenant-authority-context');
+
+/** The transaction module with `withTenantAuthority` wrapped in a spy that still calls through. */
+export function spyOnTransactions(actual: TransactionModule): TransactionModule {
+  const withTenantAuthority = vi.fn(
+    actual.withTenantAuthority
+  ) as typeof actual.withTenantAuthority;
+  return { ...actual, withTenantAuthority };
+}
+
+/** The fixture has no database clock of its own: each test points it at its injected clock. */
+export const fixtureClock = { now: () => Date.now() };
 
 type FixtureAdmin = Parameters<Parameters<typeof withVerifiedRecipientDatabase>[1]>[0]['admin'];
 type ExpiryFixture = {
@@ -121,18 +142,38 @@ export async function lockDeliveryInTx(
   const [row] = await tx.execute<{ reference: string; metadata: ExpiryDeliveryState }>(sql`
     select reference, metadata from expiry_fixture_delivery
     where tenant_id = ${tenantId} and period_id = ${periodId} for update`);
-  return row ? { tenantId, periodId, ...row } : null;
+  return row ? { tenantId, periodId, clock: fixtureClock.now(), ...row } : null;
 }
 
 export async function saveDeliveryInTx(
   tx: TenantTransaction,
   locked: ExpiryDeliveryRecord,
-  next: ExpiryDeliveryState
-) {
+  next: ExpiryDeliveryState,
+  context: ExpirySaveContext
+): Promise<ExpirySaved | null> {
+  // The presented lease token must be the stored one (the store compares it, as the notice table does).
+  if (context.leaseToken !== null && locked.metadata.lease?.token !== context.leaseToken) {
+    return null;
+  }
   const rows = await tx.execute(sql`
     update expiry_fixture_delivery set metadata = ${JSON.stringify(next)}::jsonb
     where tenant_id = ${locked.tenantId} and period_id = ${locked.periodId}
     and metadata = ${JSON.stringify(locked.metadata)}::jsonb
     returning period_id`);
-  return rows.length === 1;
+  return rows.length === 1 ? { state: next, clock: locked.clock } : null;
+}
+
+type ExpiryBody = Parameters<typeof withExpiryFixture>[1];
+
+/** One database-backed case: skipped without the scratch server, otherwise run in the fixture. */
+export function expiryCase(name: string, maxConnections: number, body: ExpiryBody) {
+  it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
+    name,
+    async context => {
+      const skip = recipientScratchMissing();
+      if (skip) return context.skip(skip);
+      await withExpiryFixture(maxConnections, body);
+    },
+    120_000
+  );
 }
