@@ -34,6 +34,20 @@
     "seatContinues": "Leaving the company is information only. The employee keeps the seat until the term ends; it cannot be reassigned.",
     "uploadDark": "List upload is not enabled for this organization. Existing sponsors and contract actions remain available.",
     "approvalRequired": "Approve a revision before uploading employees.",
+    "memberImportTemplate": {
+      "title": "Member import template (v{version})",
+      "help": "Use the header as supplied. Add one member per row. Email and verified payment are required for activation. Do not add national ID numbers.",
+      "errors": {
+        "encoding": "Use a valid UTF-8 CSV file.",
+        "header": "Use the exact header from the template.",
+        "shape": "Check the number of columns and quotation marks.",
+        "empty": "Add at least one member.",
+        "limit": "This sheet exceeds the import size limit.",
+        "duplicate": "This email address appears more than once in the sheet.",
+        "expired": "The paid-through date is before the opening date.",
+        "field": "Check the highlighted field."
+      }
+    },
     "csvHelp": "CSV columns: firstName, lastName, email. Maximum {max} rows; no other personal information.",
     "uploadSummary": "Inserted: {inserted}. Invalid: {invalid}. Duplicates: {duplicates}. Already listed: {alreadyListed}.",
     "erased": "Removed",

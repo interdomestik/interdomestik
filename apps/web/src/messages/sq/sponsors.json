@@ -34,6 +34,20 @@
     "seatContinues": "Largimi nga kompania është vetëm informacion. Punonjësi e mban vendin deri në fund të periudhës; ai nuk mund të ricaktohet.",
     "uploadDark": "Ngarkimi i listës nuk është aktiv për këtë organizatë. Sponsorët ekzistues dhe veprimet e kontratës mbeten të disponueshme.",
     "approvalRequired": "Miratoni një rishikim para ngarkimit të punonjësve.",
+    "memberImportTemplate": {
+      "title": "Shablloni i importit të anëtarëve (v{version})",
+      "help": "Përdorni titujt e kolonave të shabllonit. Shtoni një anëtar për rresht. Për aktivizim nevojiten emaili dhe pagesa e verifikuar. Mos shtoni numra personalë.",
+      "errors": {
+        "encoding": "Përdorni një skedar CSV të vlefshëm në UTF-8.",
+        "header": "Përdorni titujt e kolonave saktësisht si në shabllon.",
+        "shape": "Kontrolloni numrin e kolonave dhe thonjëzat.",
+        "empty": "Shtoni të paktën një anëtar.",
+        "limit": "Skedari tejkalon kufirin e madhësisë për import.",
+        "duplicate": "Kjo adresë emaili figuron më shumë se një herë në skedar.",
+        "expired": "Data deri kur është paguar anëtarësia është para datës së hapjes.",
+        "field": "Kontrolloni fushën e shënuar."
+      }
+    },
     "csvHelp": "Kolonat CSV: firstName, lastName, email. Maksimumi {max} rreshta; pa të dhëna të tjera personale.",
     "uploadSummary": "Të shtuar: {inserted}. Të pavlefshëm: {invalid}. Dublikatë: {duplicates}. Tashmë në listë: {alreadyListed}.",
     "erased": "I fshirë",

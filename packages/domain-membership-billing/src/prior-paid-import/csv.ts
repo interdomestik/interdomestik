@@ -60,13 +60,17 @@ function cellEnd(record: string, start: number): number {
   return -1;
 }
 
-function readCell(raw: string): CsvCell {
+type CsvFormat = Readonly<{ headers: readonly string[]; phoneColumn?: number }>;
+const priorPaidFormat: CsvFormat = { headers };
+const INTERNATIONAL_PHONE_TEXT = /^\+\d[\d ().-]*$/u;
+
+function readCell(raw: string, phone: boolean): CsvCell {
   const trimmed = (raw.startsWith('"') ? raw.slice(1, -1) : raw).trim();
   const nonblank = trimmed.length > 0;
   if (
     Buffer.byteLength(raw) > MAX_CELL_BYTES ||
     FORBIDDEN_CELL_TEXT.test(raw) ||
-    FORMULA_START.test(trimmed)
+    (FORMULA_START.test(trimmed) && !(phone && INTERNATIONAL_PHONE_TEXT.test(trimmed)))
   ) {
     return { value: null, nonblank };
   }
@@ -74,7 +78,13 @@ function readCell(raw: string): CsvCell {
 }
 
 /** Count recognizable cells even when a record exceeds a row limit. */
-export function readCsvRecord(record: string, byteLength: number, remainingCells: number) {
+export function readCsvRecord(
+  record: string,
+  byteLength: number,
+  remainingCells: number,
+  format: CsvFormat = priorPaidFormat
+) {
+  const width = format.headers.length;
   const withinRecordLimit = byteLength <= MAX_RECORD_BYTES;
   const cellSpans: [start: number, end: number][] = [];
   let cellCount = 0;
@@ -83,14 +93,16 @@ export function readCsvRecord(record: string, byteLength: number, remainingCells
     if (end === -1) return { cellCount, cells: null };
     cellCount += 1;
     if (cellCount > remainingCells) return { cellCount, cells: null };
-    if (withinRecordLimit && cellCount <= CSV_WIDTH) cellSpans.push([start, end]);
+    if (withinRecordLimit && cellCount <= width) cellSpans.push([start, end]);
     start = end + 1;
   }
 
-  if (!withinRecordLimit || cellCount !== CSV_WIDTH) return { cellCount, cells: null };
+  if (!withinRecordLimit || cellCount !== width) return { cellCount, cells: null };
 
-  const cells = cellSpans.map(([start, end]) => readCell(record.slice(start, end)));
-  if (cells.every(({ value }, index) => value === headers[index]))
+  const cells = cellSpans.map(([start, end], index) =>
+    readCell(record.slice(start, end), index === format.phoneColumn)
+  );
+  if (cells.every(({ value }, index) => value === format.headers[index]))
     return { cellCount, cells: null };
   return { cellCount, cells };
 }

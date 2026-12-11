@@ -6,6 +6,10 @@ Module contract, adopted from the review of 2026-11-13 (run A). Paths that begin
 
 Holds memberships and subscriptions, the Paddle integration (**parked**), company sponsors and rosters, commissions and success fees, and the sponsor mail outbox. It is where entitlement is decided today, from a subscription row's status.
 
+## WP-09 fixed member import format
+
+`src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The new template has no web caller in this slice.
+
 ## Public API
 
 `./paddle-closed` exposes the client-safe `PADDLE_CLOSED` constant, `PaddleClosedError` and `assertPaddleOpen`. Paddle clients, webhook routes and member actions refuse before provider or local effects in every environment. Reopening requires a code change.
