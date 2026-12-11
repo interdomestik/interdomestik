@@ -266,9 +266,9 @@
     var x = svc(id), G = GROUPS[LOC]; if (!x) return '';
     var c = x[LOC];
     var tag = x.id === '06' ? G.free06 : x.g === 'in' ? G.tagIn : x.g === 'pay' ? G.tagPay : G.tagSoon;
-    var home17 = !member && r17() && window.__v135from !== 'guidance', back17 = LOC === 'mk' ? '← Назад кон почетната' : '← Kthehu te ballina';
-    var h = '<p><a class="v135-back" href="' + (member ? '#aktiv' : '#' + (window.__v135from || 'entry')) + '" data-v135-back="' + x.id + '">' + esc(member ? T.back : home17 ? back17 : G.back) + '</a></p>' +
-      '<p><span class="tag">' + esc(tag) + '</span></p><h1 id="h" tabindex="-1" class="page">' + esc(c[0]) + '</h1><p class="v135-sub">' + esc(c[1]) + '</p>';
+    if (r17()) syncLoc(); /* R17m: gjuha e re para se të ndërtohet faqja */
+    var h = '<p><a class="v135-back" href="' + (member ? '#aktiv' : '#' + (window.__v135from || 'entry')) + '" data-v135-back="' + x.id + '">' + esc(member ? T.back : r17() ? r17Back().label : G.back) + '</a></p>' +
+      '<p><span class="tag">' + esc(tag) + '</span></p><h1 id="h" tabindex="-1" class="page">' + esc(c[0]) + '</h1>' + (!member && r17() && x.id === '01' ? '<p class="v135-safety17"><a href="' + HELP + '" data-urgent>' + esc(R11[LOC].help) + ' →</a></p>' : '') + '<p class="v135-sub">' + esc(c[1]) + '</p>';
     if (c[2]) h += '<figure class="card v135-office v135-example"><figcaption><span class="tag">' + esc(T.synth) + '</span></figcaption><blockquote>' + esc(c[2]) + '</blockquote></figure>';
     if (x.g === 'pay') h += '<p class="hint">' + esc(G.payNote) + '</p>';
     if (x.g === 'soon') h += '<p class="hint">' + esc(G.soonNote) + '</p>';
@@ -781,9 +781,12 @@
     return '<section class="card v135-dia-now" data-v135-dia-res="there"><h2>' + esc(r12() ? R12[LOC].nowT : X.nowT) + '</h2>' + li(X.nowThere) + '<p class="v135-door-links"><a href="' + HELP + '" data-urgent>' + esc(X.help) + ' →</a></p></section>' +
       '<section class="card v135-dia-not"><h2>' + esc(X.notT) + '</h2>' + li(X.notThere) + '<p class="hint">' + esc(X.notNote) + '</p></section>';
   }
+  /* R17m (Lead 25, 1b1faab): kthimi emërtohet sipas origjinës: «Kthehu te ballina» nga faqja e parë, «Të gjitha shërbimet» nga Shërbimet */
+  function r17Back() { var g = window.__v135from === 'guidance'; return g ? { href: '#guidance', label: GROUPS[LOC].back } : { href: '#entry', label: LOC === 'mk' ? '← Назад кон почетната' : '← Kthehu te ballina' }; }
+  function backLink(X) { if (r17()) { var b = r17Back(); return '<a class="v135-back" href="' + b.href + '">' + esc(b.label) + '</a>'; } return '<a class="v135-back" href="#entry">' + esc(X.back) + '</a>'; }
   function diaView() {
     var X = R11[LOC], cn = dia.c === null ? '…' : dia.c === X.countries.length - 1 ? X.other : X.countries[dia.c];
-    return '<article class="v135" data-v135="s-dia" data-v135-r11dia><p><a class="v135-back" href="#entry">' + esc(X.back) + '</a></p><h1 id="h" tabindex="-1" class="page">' + esc(X.diaT) + '</h1>' +
+    return '<article class="v135" data-v135="s-dia" data-v135-r11dia><p>' + backLink(X) + '</p><h1 id="h" tabindex="-1" class="page">' + esc(X.diaT) + '</h1>' +
       (r16() ? '<p class="v135-fly16"><a href="#s-von" data-v135-svc="von"><span class="tile" data-icon="flight" aria-hidden="true"></span><b>' + esc(R16[LOC].fly) + '</b><small>' + esc(R16[LOC].flySub) + ' →</small></a></p>' : '') +
       '<h2 class="v135-pick">' + esc(X.pickC) + '</h2><div class="v135-chips" role="group" aria-label="' + esc(X.pickC) + '">' + X.countries.map(function (c, i) { return '<button type="button" data-v135-dia-c="' + i + '" aria-pressed="' + (dia.c === i) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
       (dia.c === null ? '' : '<h2 class="v135-pick">' + esc(X.pickW) + '</h2><div class="v135-chips v135-chips-w" role="group" aria-label="' + esc(X.pickW) + '"><button type="button" data-v135-dia-w="here" aria-pressed="' + (dia.w === 'here') + '">' + esc(X.here.replace('%c', cn)) + '</button><button type="button" data-v135-dia-w="there" aria-pressed="' + (dia.w === 'there') + '">' + esc(X.there.replace('%c', cn)) + '</button></div>') +
@@ -791,7 +794,7 @@
   }
   function vonView() {
     var X = R11[LOC];
-    return '<article class="v135" data-v135="s-von" data-v135-r11von><p><a class="v135-back" href="#entry">' + esc(X.back) + '</a></p><p><span class="tag">' + esc(X.vonTag) + '</span></p><h1 id="h" tabindex="-1" class="page">' + esc(X.vonT) + '</h1>' +
+    return '<article class="v135" data-v135="s-von" data-v135-r11von><p>' + backLink(X) + '</p><p><span class="tag">' + esc(X.vonTag) + '</span></p><h1 id="h" tabindex="-1" class="page">' + esc(X.vonT) + '</h1>' +
       (r12() ? '<p class="v135-vonstatus" role="note">' + esc(X.vonNot) + '</p><p class="v135-sub">' + esc(X.vonText) + '</p>' : '<p class="v135-sub">' + esc(X.vonText) + '</p><p class="hint">' + esc(X.vonNot) + '</p>') + '</article>';
   }
   /* ---------- Raundi 12 · R11 + 5 modele × 100 + tri korrigjimet e pronarit (GAZ135, 2026-12-09) ----------
@@ -970,7 +973,7 @@
     var K = R17[LOC];
     document.documentElement.setAttribute('data-v135-r7', v);
     var swoosh = '<svg class="v135-swoosh" viewBox="0 0 180 14" fill="none" aria-hidden="true"><path d="M3 10.5C45 3.5 125 2.5 177 8.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>';
-    var row = function (it) { return '<a data-v135-tile17 class="v135-pill-row v135-row17 v135-tone-' + it[4] + '" href="' + it[0] + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17[it[1]] + '</span><span class="v135-pill-title">' + esc(it[2]) + '</span><span class="v135-chev17" aria-hidden="true">›</span></a>'; };
+    var row = function (it) { return '<a data-v135-tile17 data-v135-svc="' + it[0].replace(/^#(s-)?/, '') + '" class="v135-pill-row v135-row17 v135-tone-' + it[4] + '" href="' + it[0] + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17[it[1]] + '</span><span class="v135-pill-title">' + esc(it[2]) + '</span><span class="v135-chev17" aria-hidden="true">›</span></a>'; };
     var soon = '<a class="v135-pill-row v135-soon-strip v135-tone-' + K.soon[4] + ' v135-tile-soon" href="' + K.soon[0] + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17[K.soon[1]] + '</span><span class="v135-pill-title">' + esc(K.soon[2]) + '</span><span class="v135-soon-pill">' + esc(K.soon[3]) + '</span></a>';
     return '<header class="public-intro pilot-value-hero v135 v135-clean-hero" data-v135="entry" data-v135-r17="' + v + '">' +
       '<h1 id="h" tabindex="-1" class="display v135-h17">' + esc(K.h1a) + '<span class="v135-accent-word">' + esc(K.h1b) + swoosh + '</span>.</h1>' +
@@ -983,6 +986,7 @@
     var rp = r16() ? 'r16' : r17() ? 'r17' : null, rv = r16() || r17(); if (!rp) return;
     if (rp === 'r17') { var K0 = R17[LOC], so = document.querySelector('.m-top .ng-sos-top'); if (so && so.textContent !== K0.sos) so.textContent = K0.sos;
       var row0 = document.querySelector('.m-top .row'); if (row0 && !row0.querySelector('[data-v135-svc17]')) { var sv = document.createElement('a'); sv.setAttribute('data-v135-svc17', ''); sv.className = 'v135-svc17'; sv.href = '#guidance'; sv.textContent = LOC === 'mk' ? 'Услуги' : 'Shërbimet'; row0.insertBefore(sv, row0.firstChild); }
+      var sv0 = row0 && row0.querySelector('[data-v135-svc17]'), on0 = location.hash === '#guidance' || (/^#(s-|home)/.test(location.hash) && window.__v135from === 'guidance'); if (sv0) { if (on0 && sv0.getAttribute('aria-current') !== 'page') sv0.setAttribute('aria-current', 'page'); else if (!on0 && sv0.hasAttribute('aria-current')) sv0.removeAttribute('aria-current'); }
       if (window.__v135tile && (location.hash === '#entry' || location.hash === '')) { var tl = document.querySelector('[data-v135-tile17][href="' + window.__v135tile + '"]'); if (tl) { window.__v135tile = null; setTimeout(function () { tl.focus({ preventScroll: false }); }, 0); } } }
     var nav = document.querySelector('nav.m-nav.ng-pwa-dock'); if (!nav) return;
     var links = [].slice.call(nav.querySelectorAll('a'));
@@ -1089,7 +1093,8 @@
       var dc = e.target.closest('[data-v135-dia-c],[data-v135-dia-w]');
       if (dc) { if (dc.hasAttribute('data-v135-dia-c')) { dia.c = +dc.getAttribute('data-v135-dia-c'); dia.w = null; } else dia.w = dc.getAttribute('data-v135-dia-w');
         var art = main.querySelector('[data-v135-r11dia]'); if (art) { var tmp = document.createElement('div'); tmp.innerHTML = diaView(); art.replaceWith(tmp.firstChild); if (window.Radha && window.Radha.hydrate) window.Radha.hydrate(main);
-          var f = main.querySelector(dc.hasAttribute('data-v135-dia-c') ? '[data-v135-dia-w]' : '#v135-dia-res'); if (f) { if (!f.matches('button')) f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: false }); } } return; }
+          var f = main.querySelector(dc.hasAttribute('data-v135-dia-c') ? '[data-v135-dia-w]' : '#v135-dia-res'); if (f) { if (!f.matches('button')) f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: false }); }
+          if (r17() && dia.w) { var rs = main.querySelector('#v135-dia-res'); announce(((rs && rs.innerText) || '').replace(/\s+/g, ' ').trim().slice(0, 300)); } } return; }
       var gt = e.target.closest('[data-v135-get]');
       if (gt && window.V135R14) { var ans = document.getElementById('v135-get14-a'), was = gt.getAttribute('aria-expanded') === 'true';
         main.querySelectorAll('[data-v135-get]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
@@ -1230,5 +1235,5 @@
     route(!location.hash);
   }
 
-  window.V135 = { sheet: sheet, shelf: shelf, serviceStates: SVC.map(function (x) { return 's-' + x.id; }), get T() { syncLoc(); return T; }, get LOC() { return LOC; }, hero: hero, demo: demo, bindDemo: bindDemo, resetDemo: resetDemo, memberMount: memberMount, help: HELP };
+  window.V135 = { r17: r17, backLink: function () { syncLoc(); var b = r17Back(); return '<p><a class="v135-back" href="' + b.href + '">' + esc(b.label) + '</a></p>'; }, sheet: sheet, shelf: shelf, serviceStates: SVC.map(function (x) { return 's-' + x.id; }), get T() { syncLoc(); return T; }, get LOC() { return LOC; }, hero: hero, demo: demo, bindDemo: bindDemo, resetDemo: resetDemo, memberMount: memberMount, help: HELP };
 })();

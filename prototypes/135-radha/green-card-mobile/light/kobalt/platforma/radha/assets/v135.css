@@ -859,3 +859,7 @@ html[data-v135-r17p] .v135 .v135-contact17 a.v135-c17-call { background: #0071e3
 html[data-v135-r17p] .v135 .v135-contact17 a.v135-c17-call:hover { background: #141e36; border-color: #141e36; color: #ffffff; }
 html[data-v135-r17p] .v135 .v135-contact17 a.v135-c17-wa { background: var(--success-soft); border: var(--bw-1) solid var(--success); color: var(--success); }
 html[data-v135-r17p] .v135 .v135-contact17 a.v135-c17-wa:hover { background: #ffffff; color: var(--success); }
+/* claude: R17m (Lead 25, 1b1faab) në repo — lidhja e sigurisë te «Aksident me automjet», «Shërbimet» aktive në kokë (1280) */
+html[data-v135-r17p] .v135 .v135-safety17 { margin: 0 0 var(--sp-2); }
+html[data-v135-r17p] .v135 .v135-safety17 a { display: inline-flex; align-items: center; min-block-size: 44px; font-size: var(--fs-body); font-weight: var(--fw-strong); }
+html[data-v135-r17p] .m-top .v135-svc17[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.3em; }

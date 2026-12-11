@@ -26,6 +26,7 @@
     car: ['Aksident me veturë', 'Сообраќајна незгода', 'Car accident'],
     injury: ['Lëndim', 'Повреда', 'Injury'],
     home: ['Dëm në pronë', 'Штета на имот', 'Property damage'],
+    homeDwelling: ['Dëm në banesë', 'Штета во домот', 'Damage to your home'],
     flight: ['Vonesa në fluturim · Së shpejti', 'Доцнење на лет · Наскоро', 'Flight delay · Coming soon'],
     other: ['Diçka tjetër', 'Нешто друго', 'Something else'],
     carStep1: ['Mblidhni fotografitë e vendit dhe të veturave, nëse është e sigurt.', 'Соберете фотографии од местото и возилата ако е безбедно.', 'Gather photos of the scene and the cars when safe.'],
@@ -220,13 +221,15 @@
       document.body.dataset.localeView = state;
       document.body.dataset.view = state;
       const root = main.closest('.pub');
+      const r17 = !!(window.V135 && window.V135.r17 && window.V135.r17());
+      const r17Home = r17 && state === 'home'; /* R17: «Dëm në banesë» hap udhëzimin ekzistues #home, me kthimin e emërtuar sipas origjinës */
       const isEntry = state === 'entry' || state === 'referral' || state === 'demo' || svcStates.includes(state);
       root.classList.toggle('pub-entry', isEntry);
       root.classList.toggle('pub-guide', Object.hasOwn(guides, state));
-      main.innerHTML = (views[state] ? views[state]() : '<article class="public-guide">' + heading(state === 'greencard' ? 'diasporaTitle' : state) +
+      main.innerHTML = (views[state] ? views[state]() : '<article class="public-guide' + (r17Home ? ' v135' : '') + '">' + (r17Home ? window.V135.backLink() : '') + heading(state === 'greencard' ? 'diasporaTitle' : r17Home ? 'homeDwelling' : state) +
         (guides[state].length === 1 ? p(guides[state][0]) : '<ol class="do">' + guides[state].map(key => '<li>' + p(key) + '</li>').join('') + '</ol>') +
         p('limits') + (state === 'greencard' ? '<div class="pair">' + button('green-card-shkup.html?loc=' + encodeURIComponent(window.Radha.contentLocale()), 'diasporaCta', true) + button('#help', 'office') + '</div>' : button('#help', 'office', true)) + '</article>') +
-        (isEntry ? '' : '<p><a href="#entry">' + t('entry') + '</a></p>') + (state === 'demo' || svcStates.includes(state) ? '' : footer());
+        (isEntry || r17Home ? '' : '<p><a href="#entry">' + t('entry') + '</a></p>') + (state === 'demo' || svcStates.includes(state) ? '' : footer());
       const header = document.querySelector('.m-top');
       header.querySelector('.wordmark').href = '#entry';
       const login = header.querySelector('a[data-icon="person"]');
@@ -249,7 +252,7 @@
       label.textContent = t(showHelp ? 'helpNow' : 'office');
       const dock = document.querySelector('nav.ng-pwa-dock');
       if (dock) {
-        const activeView = svcStates.includes(state) ? (window.__v135from === 'guidance' ? 'guidance' : 'entry') : isEntry ? 'entry' : state;
+        const activeView = svcStates.includes(state) || r17Home ? (window.__v135from === 'guidance' ? 'guidance' : 'entry') : isEntry ? 'entry' : state;
         dock.querySelectorAll('a').forEach(anchor => {
           if (new URL(anchor.href).hash === '#' + activeView) anchor.setAttribute('aria-current', 'page');
           else anchor.removeAttribute('aria-current');
@@ -262,12 +265,12 @@
       const returned = V.matches(params, 'returnMoment', 'offer') && main.querySelector('#pilot-moment-offer');
       const returnedCase = V.matches(params, 'returnMoment', 'case') && main.querySelector('.pilot-case-action a');
       const fromDemo = (render.lastState === 'demo' && main.querySelector('[data-v135-demo]')) ||
-        (svcStates.includes(render.lastState) && (state === 'entry' || state === 'guidance') && main.querySelector('[data-v135-svc="' + render.lastState.slice(2) + '"]'));
+        ((svcStates.includes(render.lastState) || (r17 && render.lastState === 'home')) && (state === 'entry' || state === 'guidance') && main.querySelector('[data-v135-svc="' + (render.lastState === 'home' ? 'home' : render.lastState.slice(2)) + '"]'));
       const target = fromDemo || returnedCase || returned || main.querySelector('#pilot-a04-title') || title;
       target.focus();
     }
     const wrapped = render;
-    render = function (focus) { const state = resolveState(location.hash.slice(1)); if (state !== 'demo' && window.V135) window.V135.resetDemo(); if (svcStates.includes(state) && (render.lastState === 'entry' || render.lastState === 'guidance')) window.__v135from = render.lastState; else if (!svcStates.includes(state)) window.__v135from = null; wrapped(focus); render.lastState = state; };
+    render = function (focus) { const state = resolveState(location.hash.slice(1)); const sheetLike = svcStates.includes(state) || (state === 'home' && !!(window.V135 && window.V135.r17 && window.V135.r17())); if (state !== 'demo' && window.V135) window.V135.resetDemo(); if (sheetLike && (render.lastState === 'entry' || render.lastState === 'guidance')) window.__v135from = render.lastState; else if (!sheetLike) window.__v135from = null; wrapped(focus); render.lastState = state; };
     if (window.V135) window.V135.bindDemo(main, () => wrapped(false));
     window.addEventListener('hashchange', () => render(true));
     window.RadhaRerender = () => render(false);
