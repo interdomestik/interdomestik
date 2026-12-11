@@ -45,7 +45,12 @@ export function registerOfficeCashCases(fixture: () => Promise<SaleFixture>) {
     const phase = { paymentId };
     const verify = { ...phase, channel: 'cash' };
     expect(await verifyOfficeCash(lead.authority, verify)).toEqual({ ok: false, code: 'conflict' });
-    const handIn = success(await handInOfficeCash(f.staff.authority, phase));
+    const [requestedHandIn, concurrentHandIn] = await Promise.all([
+      handInOfficeCash(f.staff.authority, phase),
+      handInOfficeCash(f.staff.authority, phase),
+    ]);
+    const handIn = success(requestedHandIn);
+    expect(concurrentHandIn).toEqual(handIn);
     expect(await handInOfficeCash(f.staff.authority, phase)).toEqual(handIn);
     expect(await verifyOfficeCash(wrongOffice.authority, verify)).toEqual({
       ok: false,
@@ -55,7 +60,12 @@ export function registerOfficeCashCases(fixture: () => Promise<SaleFixture>) {
       ok: false,
       code: 'not_found',
     });
-    const verified = success(await verifyOfficeCash(lead.authority, verify));
+    const [requestedVerification, concurrentVerification] = await Promise.all([
+      verifyOfficeCash(lead.authority, verify),
+      verifyOfficeCash(lead.authority, verify),
+    ]);
+    const verified = success(requestedVerification);
+    expect(concurrentVerification).toEqual(verified);
     expect(await verifyOfficeCash(lead.authority, verify)).toEqual(verified);
 
     const audit = await f.admin`

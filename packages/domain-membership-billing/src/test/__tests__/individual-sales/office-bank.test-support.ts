@@ -57,7 +57,12 @@ export function registerOfficeBankCases(fixture: () => Promise<SaleFixture>) {
       ok: false,
       code: 'proof_unavailable',
     });
-    const verified = success(await verifyOfficeBankTransfer(verifier.authority, verify));
+    const [requestedVerification, concurrentVerification] = await Promise.all([
+      verifyOfficeBankTransfer(verifier.authority, verify),
+      verifyOfficeBankTransfer(verifier.authority, verify),
+    ]);
+    const verified = success(requestedVerification);
+    expect(concurrentVerification).toEqual(verified);
     expect(await verifyOfficeBankTransfer(verifier.authority, verify)).toEqual(verified);
 
     await f.admin`update public.membership_bank_accounts set active = false
