@@ -8,6 +8,7 @@ import { readReleaseJournal } from '../../src/release-migration-journal';
 import { checkWp08OwnerAnchor, checkWp08OwnerPrefix } from '../../src/release-wp08-owner-admission';
 import { wp08OwnerAnchor, wp08OwnerRole } from '../../src/release-wp08-owner-pins';
 import { migrateJournalThrough } from '../journal-prefix.support';
+import { releasePhaseDatabaseUrl } from './release-migration-fixture';
 import { scratchServerMissing, withScratchDatabase, type ScratchClient } from './scratch-database';
 
 const ledgerMismatch = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
@@ -48,6 +49,9 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
   const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
   if (missing) return t.skip(missing);
 
+  assert.equal(process.env.RELEASE_PHASE_DISPOSABLE_CLUSTER, '1');
+  const adminUrl = releasePhaseDatabaseUrl();
+  assert.ok(adminUrl, 'expected a disposable release cluster URL');
   let ownsCapability = false;
   try {
     await withScratchDatabase(
@@ -78,6 +82,7 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
         assert.deepEqual(await observe(client), { wp12: 7, wp08: 12 });
       },
       {
+        adminUrl,
         loopbackOnly: true,
         beforeCreate: async admin => {
           const roles = await admin`select oid from pg_roles where rolname = ${wp08OwnerRole}`;
@@ -89,7 +94,7 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
   } finally {
     if (ownsCapability) {
       await withDisposableClient(
-        process.env.DATABASE_URL ?? '',
+        adminUrl,
         { applicationName: 'wp08_release_role_cleanup' },
         admin => admin`drop role if exists ${admin(wp08OwnerRole)}`
       );
