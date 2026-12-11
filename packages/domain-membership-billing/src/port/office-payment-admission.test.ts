@@ -32,7 +32,7 @@ function readOnlyTransaction(...rows: readonly unknown[][]) {
   const select = vi.fn(() => ({ from: () => ({ where }) }));
   const writes = { execute: vi.fn(), insert: vi.fn() };
   const tx = { select, ...writes } as unknown as TenantTransaction;
-  vi.mocked(withPrincipalTenantContext).mockImplementationOnce(async (_authority, run) => run(tx));
+  vi.mocked(withPrincipalTenantContext).mockImplementationOnce((_authority, run) => run(tx));
   return { tx, writes };
 }
 
