@@ -204,12 +204,12 @@
       mk: ['Дијаспора', 'Упатства за незгоди во странство.', 'Незгода во Германија со возило со скопски таблички: што да соберете.'] }
   ];
   var GROUPS = {
-    sq: { title: 'Çfarë përfshin anëtarësia juaj', in: 'Në anëtarësim', pay: 'Me çmim anëtari, vetëm kur i kërkoni', soon: 'Së shpejti',
-      tagIn: 'Në anëtarësim', tagPay: 'Me çmim anëtari', tagSoon: 'Së shpejti', free06: 'Falas edhe pa anëtarësim',
+    sq: { title: 'Çfarë përfshin anëtarësia juaj', in: 'Në anëtarësim', pay: 'Me çmim anëtari, vetëm kur i kërkoni', soon: 'Në përgatitje',
+      tagIn: 'Në anëtarësim', tagPay: 'Me çmim anëtari', tagSoon: 'Në përgatitje', free06: 'Falas edhe pa anëtarësim',
       payNote: 'Kostoja dhe autorizimi sqarohen para se të vendosni. Nuk nis asgjë me një prekje.', soonNote: 'Ky shërbim nuk është ende aktiv në pilot.',
       back: '← Të gjitha shërbimet', ask: 'Kërko bisedë me zyrën', asked: 'Kërkesën e morëm. Asgjë nuk ka nisur ende.', open: 'Hape' },
-    mk: { title: 'Што вклучува вашето членство', in: 'Во членството', pay: 'Со цена за членови, само кога ќе побарате', soon: 'Наскоро',
-      tagIn: 'Во членството', tagPay: 'Цена за членови', tagSoon: 'Наскоро', free06: 'Бесплатно и без членство',
+    mk: { title: 'Што вклучува вашето членство', in: 'Во членството', pay: 'Со цена за членови, само кога ќе побарате', soon: 'Во подготовка',
+      tagIn: 'Во членството', tagPay: 'Цена за членови', tagSoon: 'Во подготовка', free06: 'Бесплатно и без членство',
       payNote: 'Трошокот и овластувањето се објаснуваат пред да одлучите. Ништо не почнува со еден допир.', soonNote: 'Оваа услуга сè уште не е активна во пилотот.',
       back: '← Сите услуги', ask: 'Побарајте разговор со канцеларијата', asked: 'Барањето е примено. Сè уште ништо не е започнато.', open: 'Отвори' }
   };
@@ -231,12 +231,33 @@
     var G = GROUPS[LOC];
     if (!member && r17()) {
       var K = R17[LOC], v = r17(), R10G = R10[LOC].g;
-      var groupsHtml = ['free', 'in', 'pay', 'soon'].map(function (g) {
-        var inG = function (x) { return g === 'free' ? x.id === '06' : x.g === g && x.id !== '06'; };
-        return '<div class="v135-g17-group"><div class="v135-pick-tag-wrap"><h3 class="v135-shelf-g v135-pick-tag" id="v135-g-' + g + '">' + esc(R10G[g]) + '</h3></div><ul class="v135-tiles v135-tiles-' + g + '">' + SVC.filter(inG).map(function (x) {
+      var labels = {
+        free: R10G.free,
+        in: R10G.in,
+        dia: LOC === 'mk' ? 'За дијаспората' : 'Për diasporën',
+        pay: R10G.pay,
+        soon: LOC === 'mk' ? 'Во подготовка' : 'Në përgatitje'
+      };
+      var diaSub = LOC === 'mk' ? 'Што користите денес · останатото сè уште не' : 'Çfarë përdorni sot · pjesa tjetër ende jo';
+      var groupsHtml = ['free', 'in', 'dia', 'pay', 'soon'].map(function (g) {
+        var inG = function (x) {
+          if (g === 'free') return x.id === '06';
+          if (g === 'dia') return x.id === 'dia';
+          if (g === 'soon') return x.id === 'von';
+          return x.g === g && x.id !== '06';
+        };
+        var note = g === 'pay' ? '<p class="v135-g17-note">' + esc(G.payNote) + '</p>' : '';
+        return '<div class="v135-g17-group"><div class="v135-pick-tag-wrap"><h3 class="v135-shelf-g v135-pick-tag" id="v135-g-' + g + '">' + esc(labels[g]) + '</h3></div>' + note + '<ul class="v135-tiles v135-tiles-' + g + '">' + SVC.filter(inG).map(function (x) {
           var c = x[LOC], meta = Q17_SVC[x.id] || ['docs', 'cobalt'];
-          var sub = x.id === '06' ? '<small class="v135-g17-sub">' + esc(G.free06) + '</small>' : x.g === 'soon' ? '<small class="v135-soon-pill">' + esc(LOC === 'mk' ? 'Во подготовка' : 'Në përgatitje') + '</small>' : '';
-          return '<li><a class="v135-pill-row v135-row17 v135-tone-' + meta[1] + (x.g === 'soon' ? ' v135-tile-soon' : '') + '" href="' + svcHref(x, false) + '" data-v135-svc="' + x.id + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17[meta[0]] + '</span><span class="v135-g17-txt"><b>' + esc(c[0]) + '</b>' + sub + '</span><span class="v135-chev17" aria-hidden="true">›</span></a></li>';
+          var isSoon = x.id === 'von';
+          var sub = x.id === '06'
+            ? '<small class="v135-g17-sub">' + esc(G.free06) + '</small>'
+            : x.id === 'dia'
+              ? '<small class="v135-g17-sub">' + esc(diaSub) + '</small>'
+              : isSoon
+                ? '<small class="v135-soon-pill">' + esc(LOC === 'mk' ? 'Во подготовка' : 'Në përgatitje') + '</small>'
+                : '';
+          return '<li><a class="v135-pill-row v135-row17 v135-tone-' + meta[1] + (isSoon ? ' v135-tile-soon' : '') + '" href="' + svcHref(x, false) + '" data-v135-svc="' + x.id + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17[meta[0]] + '</span><span class="v135-g17-txt"><b>' + esc(c[0]) + '</b>' + sub + '</span><span class="v135-chev17" aria-hidden="true">›</span></a></li>';
         }).join('') + '</ul></div>';
       }).join('');
       return '<section class="v135-shelf v135-g17" aria-labelledby="h">' +
@@ -244,7 +265,6 @@
         '<div class="v135-picker-box v135-g17-picker">' + groupsHtml + '</div>' +
         cmpBlock() +
         r17CtaBlock(v) +
-        r17Contact() +
         '</section>';
     }
     return '<section class="v135-shelf" aria-labelledby="v135-shelf-t"><h2 id="v135-shelf-t">' + esc(G.title) + '</h2>' + (!member && (r6v() || r7v() || r8v() || r9v() || r10v()) ? cmpBlock() : '') +
@@ -252,7 +272,14 @@
         var R5G = !member && r10v() ? R10[LOC].g : !member && (r6v() || r7v() || r8v() || r9v()) ? R6[LOC].g : !member && r5v() ? R5[LOC].g : null, inG = function (x) { return R5G ? (g === 'free' ? x.id === '06' : x.g === g && x.id !== '06') : x.g === g; };
         return '<h3 class="v135-shelf-g" id="v135-g-' + g + (member ? '-m' : '') + '">' + esc(R5G ? R5G[g] : G[g]) + '</h3><ul class="v135-tiles v135-tiles-' + g + '">' + SVC.filter(inG).map(function (x) {
           var c = x[LOC];
-          return '<li><a href="' + svcHref(x, member) + '" data-v135-svc="' + x.id + '"' + (x.m === 'help' && member ? ' data-urgent' : '') + '><span class="tile" data-icon="' + x.icon + '"></span><b>' + esc(c[0]) + '</b>' + (x.id === '06' ? '<small>' + esc(G.free06) + '</small>' : x.g === 'soon' && r17() ? '<small>' + esc(LOC === 'mk' ? 'Во подготовка' : 'Në përgatitje') + '</small>' : '') + '</a></li>';
+          var small = x.id === '06'
+            ? '<small>' + esc(G.free06) + '</small>'
+            : x.id === 'von'
+              ? '<small>' + esc(LOC === 'mk' ? 'Во подготовка' : 'Në përgatitje') + '</small>'
+              : x.id === 'dia'
+                ? '<small>' + esc(LOC === 'mk' ? 'Што користите денес' : 'Çfarë përdorni sot') + '</small>'
+                : '';
+          return '<li><a href="' + svcHref(x, member) + '" data-v135-svc="' + x.id + '"' + (x.m === 'help' && member ? ' data-urgent' : '') + '><span class="tile" data-icon="' + x.icon + '"></span><b>' + esc(c[0]) + '</b>' + small + '</a></li>';
         }).join('') + '</ul>';
       }).join('') + '</section>';
   }
@@ -476,7 +503,7 @@
       ],
       g: { free: 'Udhëzim falas edhe pa anëtarësim', in: 'Në anëtarësim · 20 € në vit', pay: 'Me marrëveshje më vete · zbritje për anëtarët', soon: 'Shërbime më vete, jo pjesë e dhjetë shërbimeve' },
       cmpT: 'Anëtarësim, sigurim apo marrëveshje më vete?',
-      cmp: [['Sigurimi', 'Siguruesi vendos dhe paguan dëmin sipas policës.'], ['Anëtarësimi · 20 € në vit', 'Ju ndihmon të kuptoni të drejtat, të përgatitni kërkesën dhe të kontrolloni vlerësimin. Nuk e paguan dëmin.'], ['Me marrëveshje më vete', 'Ekspertizë, ndërmjetësim, avokat: kostoja sqarohet dhe nënshkruhet autorizimi para se të nisë. Anëtarët kanë zbritje.']]
+      cmp: [['Sigurimi', 'Siguruesi vendos dhe paguan dëmin sipas policës.'], ['Anëtarësimi · 20 € në vit', 'Ju ndihmon të kuptoni të drejtat, të përgatitni kërkesën dhe të kontrolloni vlerësimin. Nuk e paguan dëmin.'], ['Me marrëveshje më vete', 'Ekspertizë, ndërmjetësim, avokat: kostoja sqarohet dhe nënshkruhet autorizimi para se të nisë.']]
     },
     mk: {
       urgent: 'Незгода сега? Бесплатни упатства →', h1: 'Едно место за вашите штети и права.',
@@ -490,7 +517,7 @@
       ],
       g: { free: 'Бесплатни упатства, и без членство', in: 'Во членството · 20 € годишно', pay: 'Со посебен договор · попуст за членови', soon: 'Посебни услуги, не се дел од десетте услуги' },
       cmpT: 'Членство, осигурување или посебен договор?',
-      cmp: [['Осигурување', 'Осигурителот одлучува и ја плаќа штетата според полисата.'], ['Членство · 20 € годишно', 'Ви помага да ги разберете правата, да го подготвите барањето и да ја проверите проценката. Не ја плаќа штетата.'], ['Со посебен договор', 'Вештачење, посредување, адвокат: трошокот се објаснува и се потпишува овластување пред да почне. Членовите имаат попуст.']]
+      cmp: [['Осигурување', 'Осигурителот одлучува и ја плаќа штетата според полисата.'], ['Членство · 20 € годишно', 'Ви помага да ги разберете правата, да го подготвите барањето и да ја проверите проценката. Не ја плаќа штетата.'], ['Со посебен договор', 'Вештачење, посредување, адвокат: трошокот се објаснува и се потпишува овластување пред да почне.']]
     }
   };
   function r6v() { var v = new URLSearchParams(location.search).get('r6'); return v && v.length === 1 && 'ABC'.indexOf(v) >= 0 ? v : null; }
@@ -510,7 +537,20 @@
       '<p class="v135-urgent v135-urgent2"><a href="' + HELP + '" data-urgent>' + esc(X.urgent) + '</a><span aria-hidden="true">·</span><a href="tel:112" class="v135-112">112</a></p>' +
       '<h1 id="h" tabindex="-1" class="display">' + esc(X.h1) + '</h1><p class="v135-sub">' + esc(X.sub) + '</p>' + body + qs + '</header>';
   }
-  function cmpBlock() { var X = R6[LOC]; return '<section class="card v135-cmp"><h2>' + esc(X.cmpT) + '</h2><dl>' + X.cmp.map(function (c) { return '<div><dt>' + esc(c[0]) + '</dt><dd>' + esc(c[1]) + '</dd></div>'; }).join('') + '</dl>' + (r9v() || r10v() ? '<p class="v135-terms"><b>' + esc(X.termsT) + ':</b> ' + esc(X.terms) + '</p>' : '') + '</section>'; }
+  function cmpBlock() {
+    var X = R6[LOC];
+    if (r17()) {
+      var lead = LOC === 'mk'
+        ? '<b>Осигурување</b>: осигурителот одлучува и ја плаќа штетата според полисата. Членството ви помага со правата и документите — <b>не ја плаќа штетата.</b>'
+        : '<b>Sigurimi</b>: siguruesi vendos dhe paguan dëmin sipas policës. Anëtarësimi ju ndihmon me të drejtat dhe dokumentet — <b>nuk e paguan dëmin.</b>';
+      var sum = esc(X.cmpT) + ' · ' + esc(X.termsT);
+      return '<section class="card v135-cmp" aria-labelledby="v135-cmp-h"><h2 id="v135-cmp-h">' + esc(R17[LOC].calm) + '</h2><p class="v135-cmp-lead">' + lead + '</p>' +
+        '<details class="v135-cmp-det"><summary><span>' + sum + '</span><span class="v135-cmp-chev" aria-hidden="true">▾</span></summary>' +
+        '<div class="v135-cmp-body"><dl>' + X.cmp.map(function (c) { return '<div><dt>' + esc(c[0]) + '</dt><dd>' + esc(c[1]) + '</dd></div>'; }).join('') + '</dl>' +
+        '<p class="v135-terms"><b>' + esc(X.termsT) + ':</b> ' + esc(X.terms) + '</p></div></details></section>';
+    }
+    return '<section class="card v135-cmp"><h2>' + esc(X.cmpT) + '</h2><dl>' + X.cmp.map(function (c) { return '<div><dt>' + esc(c[0]) + '</dt><dd>' + esc(c[1]) + '</dd></div>'; }).join('') + '</dl>' + (r9v() || r10v() ? '<p class="v135-terms"><b>' + esc(X.termsT) + ':</b> ' + esc(X.terms) + '</p>' : '') + '</section>';
+  }
   /* ---------- Raundi 7 · faqja e plotë sipas shënimit të ngjitur nga pronari (GAZ135, 2026-12-09) ----------
      ?r7=S: prova e ekranit të shitjes (20 € · Anëtarësohu). ?r7=P: pilot, vetëm blloku i shitjes zëvendësohet me «Aktivizo ftesën · pa pagesë të re». */
   var R7 = {
@@ -947,14 +987,83 @@
       calm: 'Asistencë, jo sigurim.', hours: 'Orari i zyrës', hoursT: 'Zyra punon hënë–premte 08:00–16:00; jashtë orarit vlejnë udhëzimet e sigurisë.',
       ben: ['Dokumentet e nevojshme për rastin tuaj', 'Kontroll i ofertës para pranimit', 'Shqyrtim i rastit nga ekipi ynë'],
       tiles: [['#s-01', 'car', 'Aksident me automjet', 'Dokumentet për kërkesën', 'cobalt'], ['#home', 'home', 'Dëm në banesë', 'Fotot dhe faturat', 'teal'], ['#s-03', 'injury', 'Lëndim', 'Raportet mjekësore', 'amber'], ['#s-dia', 'diaspora', 'Diaspora', 'Jetoni jashtë vendit', 'teal']],
-      soon: ['#s-von', 'flight', 'Vonesë fluturimi', 'Në përgatitje', 'indigo'], sos: '112 · Emergjencë', help: 'Ndihmë IDA', invite: 'Keni marrë ftesë për pilotin IDA? Aktivizojeni këtu.', cq: 'Keni pyetje për rastin tuaj?', ct: 'Telefononi zyrën ose na shkruani në WhatsApp.', ccall: 'Telefono', cwa: 'WhatsApp', cgo: 'Kontakto zyrën', ch: 'Hënë–premte 08:00–16:00' },
+      soon: ['#s-von', 'flight', 'Vonesë fluturimi', 'Në përgatitje', 'indigo'], sos: '112 · Emergjencë', help: 'Ndihmë IDA', invite: 'Keni marrë ftesë për pilotin IDA? Aktivizojeni këtu.', cq: 'Keni pyetje për rastin tuaj?', ct: 'Flisni me zyrën në Shkup në shqip ose maqedonisht.', cgo: 'Kontakto zyrën', ch: 'Hënë–premte 08:00–16:00' },
     mk: { h1a: 'Практична помош при ', h1b: 'штета или загуба', sub: 'Едно место за вашите штети и права — независна проверка и точни документи.',
       pick: 'Како можеме да ви помогнеме?', top: 'ГОДИШНО ЧЛЕНСТВО', go: 'Зачлени се', pgo: 'Активирајте ја поканата', price: '20 €', per: ' / годишно', demo: 'Погледнете пример (30 сек)',
       calm: 'Асистенција, не осигурување.', hours: 'Работно време на канцеларијата', hoursT: 'Канцеларијата работи пон–пет 08:00–16:00; вон работно време важат безбедносните упатства.',
       ben: ['Потребните документи за вашиот случај', 'Проверка на понудата пред прифаќање', 'Преглед на случајот од нашиот тим'],
       tiles: [['#s-01', 'car', 'Незгода со возило', 'Документи за барањето', 'cobalt'], ['#home', 'home', 'Штета во домот', 'Фотографии и сметки', 'teal'], ['#s-03', 'injury', 'Повреда', 'Медицински извештаи', 'amber'], ['#s-dia', 'diaspora', 'Дијаспора', 'Живеете во странство', 'teal']],
-      soon: ['#s-von', 'flight', 'Доцнење на лет', 'Во подготовка', 'indigo'], sos: '112 · Итно', help: 'Помош IDA', invite: 'Добивте покана за пилотот IDA? Активирајте ја тука.', cq: 'Имате прашање за вашиот случај?', ct: 'Јавете се во канцеларијата или пишете ни на WhatsApp.', ccall: 'Јави се', cwa: 'WhatsApp', cgo: 'Контактирајте ја канцеларијата', ch: 'Пон–пет 08:00–16:00' }
+      soon: ['#s-von', 'flight', 'Доцнење на лет', 'Во подготовка', 'indigo'], sos: '112 · Итно', help: 'Помош IDA', invite: 'Добивте покана за пилотот IDA? Активирајте ја тука.', cq: 'Имате прашање за вашиот случај?', ct: 'Разговарајте со канцеларијата во Скопје на албански или македонски.', cgo: 'Контактирајте ја канцеларијата', ch: 'Пон–пет 08:00–16:00' }
   };
+  var HELP17 = {
+    sq: {
+      title: 'Ndihmë IDA',
+      sub: 'Zyra në Shkup ju ndihmon në shqip ose maqedonisht.',
+      hours: 'Hënë–premte, 08:00–16:00 (ora e Shkupit)',
+      after: 'Jashtë orarit: vetëm udhëzime sigurie; shqyrtimi ditën e ardhshme të punës.',
+      note: 'Biseda nuk hap rast dhe nuk krijon përfaqësim ligjor. Kanali i drejtpërdrejtë i zyrës aktivizohet me numrin zyrtar të publikimit.',
+      nowT: 'Çfarë mund të bëni tani',
+      s1t: 'Aksident tani në rrugë?',
+      s1d: 'Udhëzimet falas të sigurisë, pa hyrje dhe pa pagesë.',
+      s2t: 'Jashtë orarit të zyrës?',
+      s2d: 'Jashtë orarit: vetëm udhëzime sigurie; shqyrtimi ditën e ardhshme të punës. Anëtarët mund të lënë kërkesë në portal.',
+      s3t: 'Jeni anëtar?',
+      s3dP: 'Hyni te dosja dhe kërkesat tuaja në pilot.',
+      s3dS: 'Hyni në llogari për dosjen dhe kërkesat.',
+      rightsT: 'Të drejtat dhe privatësia',
+      privacy: 'Privatësia dhe të dhënat',
+      terms: 'Kushtet e anëtarësisë'
+    },
+    mk: {
+      title: 'Помош IDA',
+      sub: 'Канцеларијата во Скопје ви помага на албански или македонски.',
+      hours: 'Понеделник–петок, 08:00–16:00 (скопско време)',
+      after: 'Надвор од работното време: само безбедносни упатства; разгледување следниот работен ден.',
+      note: 'Разговорот не отвора предмет и не создава правно застапување. Директниот канал на канцеларијата се активира со официјалниот број при објавување.',
+      nowT: 'Што можете да направите сега',
+      s1t: 'Незгода сега на пат?',
+      s1d: 'Бесплатни безбедносни упатства, без најава и без плаќање.',
+      s2t: 'Надвор од работното време?',
+      s2d: 'Надвор од работното време: само безбедносни упатства; разгледување следниот работен ден. Членовите можат да остават барање на порталот.',
+      s3t: 'Веќе сте член?',
+      s3dP: 'Отворете ги вашиот предмет и барања во пилотот.',
+      s3dS: 'Најавете се на сметката за предметот и барањата.',
+      rightsT: 'Права и приватност',
+      privacy: 'Приватност и податоци',
+      terms: 'Услови за членство'
+    }
+  };
+  function helpView() {
+    syncLoc();
+    var H = HELP17[LOC], pilot = r17() === 'P';
+    var memberHref = pilot ? 'member-135.html?' + PILOT + '#aktiv' : 'member-join.html?pilot=shkup&loc=' + LOC + '#signin';
+    return '<article class="v135 v135-help17" data-v135="help">' +
+      '<header class="v135-hero-stage v135-help17-stage">' +
+        '<h1 id="h" tabindex="-1" class="page">' + esc(H.title) + '</h1>' +
+        '<p class="v135-sub">' + esc(H.sub) + '</p>' +
+        '<div class="v135-help17-status">' +
+          '<p class="v135-help17-hours"><span class="v135-c17-dot ' + (OPEN ? 'open' : 'closed') + '" aria-hidden="true"></span><span>' + esc(H.hours) + '</span></p>' +
+          '<p class="v135-help17-after">' + esc(H.after) + '</p>' +
+        '</div>' +
+        '<p class="v135-help17-note">' + esc(H.note) + '</p>' +
+      '</header>' +
+      '<section class="v135-picker-box v135-help17-box" aria-labelledby="v135-h17-now">' +
+        '<div class="v135-pick-tag-wrap"><h2 id="v135-h17-now" class="v135-pick-tag">' + esc(H.nowT) + '</h2></div>' +
+        '<ul class="v135-help17-list">' +
+          '<li><a class="v135-pill-row v135-row17 v135-tone-amber" href="' + HELP + '" data-urgent><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.alert + '</span><span class="v135-g17-txt"><b>' + esc(H.s1t) + '</b><small class="v135-g17-sub">' + esc(H.s1d) + '</small></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
+          '<li><div class="v135-pill-row v135-row17 v135-row17-info v135-tone-cobalt"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.docs + '</span><span class="v135-g17-txt"><b>' + esc(H.s2t) + '</b><small class="v135-g17-sub">' + esc(H.s2d) + '</small></span></div></li>' +
+          '<li><a class="v135-pill-row v135-row17 v135-tone-teal" href="' + memberHref + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.folder + '</span><span class="v135-g17-txt"><b>' + esc(H.s3t) + '</b><small class="v135-g17-sub">' + esc(pilot ? H.s3dP : H.s3dS) + '</small></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
+        '</ul>' +
+      '</section>' +
+      '<section class="v135-picker-box v135-help17-box" aria-labelledby="v135-h17-rights">' +
+        '<div class="v135-pick-tag-wrap"><h2 id="v135-h17-rights" class="v135-pick-tag">' + esc(H.rightsT) + '</h2></div>' +
+        '<ul class="v135-help17-list v135-help17-links">' +
+          '<li><a class="v135-pill-row v135-row17 v135-tone-cobalt" href="#privacy"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.docs + '</span><span class="v135-g17-txt"><b>' + esc(H.privacy) + '</b></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
+          '<li><a class="v135-pill-row v135-row17 v135-tone-cobalt" href="#terms"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17.court + '</span><span class="v135-g17-txt"><b>' + esc(H.terms) + '</b></span><span class="v135-chev17" aria-hidden="true">›</span></a></li>' +
+        '</ul>' +
+      '</section>' +
+    '</article>';
+  }
   function r17CtaBlock(v) {
     var K = R17[LOC], pilot = v === 'P';
     var href = pilot ? 'member-135.html?' + PILOT + '#aktiv' : 'member-join.html?loc=' + LOC + '&offer=synthetic';
@@ -966,8 +1075,7 @@
   function r17Contact() {
     var K = R17[LOC];
     return '<section class="v135-contact17" aria-labelledby="v135-c17"><div class="v135-c17-head"><span class="v135-c17-ico" aria-hidden="true">' + Q17.phone + '</span><div><h2 id="v135-c17">' + esc(K.cq) + '</h2><p>' + esc(K.ct) + '</p></div></div>' +
-      '<div class="v135-c17-actions"><a class="v135-c17-btn v135-c17-call" href="tel:+38920000000" data-v135-call>' + Q17.phone + '<span>' + esc(K.ccall) + '</span></a><a class="v135-c17-btn v135-c17-wa" href="#help" data-v135-wa>' + Q17.wa + '<span>' + esc(K.cwa) + '</span></a></div>' +
-      '<div class="v135-c17-foot"><a href="#help" data-v135-contact>' + esc(K.cgo) + ' <span aria-hidden="true">→</span></a><p class="v135-c17-h"><span class="v135-c17-dot" aria-hidden="true"></span>' + esc(K.ch) + '</p></div></section>';
+      '<div class="v135-c17-foot"><a class="v135-c17-go" href="#help" data-v135-contact><span>' + esc(K.cgo) + '</span><span aria-hidden="true">→</span></a><p class="v135-c17-h"><span class="v135-c17-dot" aria-hidden="true"></span>' + esc(K.ch) + '</p></div></section>';
   }
   function r17Hero(v) {
     var K = R17[LOC];
@@ -1235,5 +1343,5 @@
     route(!location.hash);
   }
 
-  window.V135 = { r17: r17, backLink: function () { syncLoc(); var b = r17Back(); return '<p><a class="v135-back" href="' + b.href + '">' + esc(b.label) + '</a></p>'; }, sheet: sheet, shelf: shelf, serviceStates: SVC.map(function (x) { return 's-' + x.id; }), get T() { syncLoc(); return T; }, get LOC() { return LOC; }, hero: hero, demo: demo, bindDemo: bindDemo, resetDemo: resetDemo, memberMount: memberMount, help: HELP };
+  window.V135 = { r17: r17, helpView: helpView, backLink: function () { syncLoc(); var b = r17Back(); return '<p><a class="v135-back" href="' + b.href + '">' + esc(b.label) + '</a></p>'; }, sheet: sheet, shelf: shelf, serviceStates: SVC.map(function (x) { return 's-' + x.id; }), get T() { syncLoc(); return T; }, get LOC() { return LOC; }, hero: hero, demo: demo, bindDemo: bindDemo, resetDemo: resetDemo, memberMount: memberMount, help: HELP };
 })();

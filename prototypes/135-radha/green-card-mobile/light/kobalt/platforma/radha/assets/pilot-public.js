@@ -27,7 +27,7 @@
     injury: ['Lëndim', 'Повреда', 'Injury'],
     home: ['Dëm në pronë', 'Штета на имот', 'Property damage'],
     homeDwelling: ['Dëm në banesë', 'Штета во домот', 'Damage to your home'],
-    flight: ['Vonesa në fluturim · Së shpejti', 'Доцнење на лет · Наскоро', 'Flight delay · Coming soon'],
+    flight: ['Vonesa në fluturim · Në përgatitje', 'Доцнење на лет · Во подготовка', 'Flight delay · In preparation'],
     other: ['Diçka tjetër', 'Нешто друго', 'Something else'],
     carStep1: ['Mblidhni fotografitë e vendit dhe të veturave, nëse është e sigurt.', 'Соберете фотографии од местото и возилата ако е безбедно.', 'Gather photos of the scene and the cars when safe.'],
     carStep2: ['Ruani dokumentin që ju kërkon policia ose siguruesi.', 'Зачувајте го документот што ќе го побара полицијата или осигурителот.', 'Keep the document requested by the police or your insurer.'],
@@ -200,9 +200,10 @@
     ...Object.fromEntries(svcStates.map(st => [st, () => window.V135.sheet(st.slice(2), false)])),
     referral: () => entry(true),
     guidance,
-    help: () => heading('office') + emergency() + '<section class="card flow">' + p('officeIntro') + p('hours') +
-      '<div class="btn-row">' + button('tel:+38920000000', 'phone', true) + '</div>' +
-      '<p class="hint">' + t('samplePhone') + '</p></section>',
+    help: () => (window.V135 && window.V135.r17 && window.V135.r17() && window.V135.helpView)
+      ? window.V135.helpView()
+      : heading('office') + '<section class="card flow">' + p('officeIntro') + p('hours') +
+        '<p class="hint">' + t('samplePhone') + '</p></section>',
     privacy: () => heading('privacy') + p('draft') + '<section class="card flow">' +
       p('privacyData') + p('privacySharing') + p('privacyRights') + '</section>',
     terms: () => heading('terms') + p('draft') + '<section class="card flow">' + p('termsService') + p('termsCase') + '</section>'
