@@ -91,9 +91,21 @@ export async function verifyOfficeBankTransfer(authority: TenantAuthority, input
     )
       return mismatch;
 
-    await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(
-      pg_catalog.hashtextextended(${'wp08:bank-credit:' + tenantId + ':' + credit.id}, 0)
-    )`);
+    const [lockedCredit] = await tx
+      .select({
+        lock: sql`pg_catalog.pg_advisory_xact_lock(
+          pg_catalog.hashtextextended(${'wp08:bank-credit:' + tenantId + ':' + credit.id}, 0)
+        )`,
+      })
+      .from(membershipBankStatementItems)
+      .where(
+        withTenant(
+          tenantId,
+          membershipBankStatementItems.tenantId,
+          eq(membershipBankStatementItems.id, credit.id)
+        )
+      );
+    if (!lockedCredit) return mismatch;
     const [reversal] = await tx
       .select({ id: membershipBankStatementItems.id })
       .from(membershipBankStatementItems)

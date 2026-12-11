@@ -32,16 +32,29 @@ function byId(tenantId: string, id: string) {
 }
 
 async function cashPayment(tx: TenantTransaction, tenantId: string, id: string) {
-  const [visible] = await tx.select().from(membershipPayments).where(byId(tenantId, id));
+  const scoped = byId(tenantId, id);
+  const [visible] = await tx.select().from(membershipPayments).where(scoped);
   if (!visible?.officeId) return null;
-  await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended('wp08:cash-office:' ||
-      pg_catalog.jsonb_build_array(${tenantId}::text, ${visible.officeId}::text)::text, 0)
-  )`);
-  await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended(${'wp08:cash:' + id}, 0)
-  )`);
-  const [payment] = await tx.select().from(membershipPayments).where(byId(tenantId, id));
+  const [officeLock] = await tx
+    .select({
+      lock: sql`pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended('wp08:cash-office:' ||
+          pg_catalog.jsonb_build_array(${tenantId}::text, ${visible.officeId}::text)::text, 0)
+      )`,
+    })
+    .from(membershipPayments)
+    .where(scoped);
+  if (!officeLock) return null;
+  const [paymentLock] = await tx
+    .select({
+      lock: sql`pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(${'wp08:cash:' + id}, 0)
+      )`,
+    })
+    .from(membershipPayments)
+    .where(scoped);
+  if (!paymentLock) return null;
+  const [payment] = await tx.select().from(membershipPayments).where(scoped);
   return payment ?? null;
 }
 
