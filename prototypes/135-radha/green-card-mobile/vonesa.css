@@ -1,0 +1,423 @@
+.pilot-member .vonesa-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 1.25em;
+  align-items: center;
+  gap: 0.65rem;
+  min-block-size: 64px;
+  margin-block: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.pilot-member .vonesa-card strong { display: block; text-decoration: underline; text-underline-offset: 0.16em; }
+.pilot-member .vonesa-card strong + span { display: block; color: var(--ink-2); font-size: 0.9em; }
+.pilot-member .vonesa-card:hover { border-color: var(--ours); background: var(--ours-soft); }
+.pilot-member .vonesa-card[data-vonesa-entry] {
+  grid-template-columns: 36px minmax(0, 1fr) 1.25em;
+  min-block-size: 48px;
+  margin-block: 0.55rem;
+  padding-block: 0.35rem;
+}
+.pilot-member [data-vonesa-entry] .vonesa-icon { inline-size: 36px; block-size: 36px; }
+.vonesa-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--r-s);
+  color: var(--ours);
+  background: var(--ours-soft);
+}
+.vonesa-icon svg { width: 24px; height: 24px; }
+.vonesa-arrow { justify-self: end; font-size: 1.45em; line-height: 1; }
+.vonesa-panel { max-inline-size: 43rem; min-inline-size: 0; }
+.vonesa-panel :is(h2, h3, p, dl, dd, ul) { margin: 0; }
+.vonesa-panel h2 { font-size: clamp(1.25rem, 4vw, 1.5rem); line-height: 1.2; }
+.vonesa-panel h3 { font-size: 1em; }
+.vonesa-panel ul { padding-inline-start: 1.2em; }
+.vonesa-panel .vonesa-kicker { color: var(--ink-2); font-weight: 700; letter-spacing: 0.04em; font-size: 0.875em; }
+.vonesa-flight-id, .vonesa-note { color: var(--ink-2); }
+.vonesa-panel .vonesa-route { font-size: clamp(1.3rem, 5vw, 1.7rem); line-height: 1.2; font-weight: 720; margin-block: 0.2rem 0.75rem; }
+.vonesa-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.65rem 1.15rem; }
+.vonesa-facts > div { min-inline-size: 0; padding-block-start: 0.45em; border-block-start: 1px solid var(--line); }
+.vonesa-facts dt { color: var(--ink-2); }
+.vonesa-facts dd { font-variant-numeric: tabular-nums; font-weight: 700; }
+.vonesa-notice { color: var(--ink-2); }
+.vonesa-fields { margin: 0; padding: 0; }
+.vonesa-fields legend { margin-block-end: var(--sp-2); font-weight: 700; }
+.vonesa-delete { justify-self: start; min-block-size: 48px; }
+.vonesa-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; }
+.vonesa-actions .btn { min-block-size: 48px; max-inline-size: 100%; white-space: normal; text-align: center; }
+.vonesa-actions .btn-pri { min-block-size: 52px; }
+.vonesa-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-block-size: 48px;
+  padding: 0.6rem 0.65rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.vonesa-choice input { inline-size: 1.15rem; block-size: 1.15rem; flex: none; margin: 0.1rem 0 0; accent-color: var(--ours); }
+.vonesa-choice:focus-within { outline: 2px solid var(--ours); outline-offset: 2px; }
+.vonesa-error { color: var(--error); }
+.vonesa-error:empty { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; }
+.m-nav .vonesa-tab-short { display: none; }
+@media (max-width: 360px) {
+  .pilot-member:has([data-vonesa-compact]) #pilot-heading {
+    font-size: 1.2rem;
+    line-height: 1.2;
+  }
+  html body.pilot-member .m-nav[data-vonesa-compact]:not([hidden]) {
+    min-block-size: 70px;
+    padding-block: 3px max(3px, env(safe-area-inset-bottom, 0px));
+  }
+  html body.pilot-member .m-nav[data-vonesa-compact]:not([hidden]) > a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 3px;
+    min-block-size: 48px;
+    padding: 4px 2px;
+  }
+  .pilot-member .m-nav[data-vonesa-compact] .tab-label { display: none; }
+  .pilot-member .m-nav[data-vonesa-compact] .tab-icon { block-size: 26px; }
+  .pilot-member .m-nav[data-vonesa-compact] svg { inline-size: 20px; block-size: 20px; }
+  .pilot-member .m-nav[data-vonesa-compact] .vonesa-tab-short {
+    display: block;
+    font-size: max(11px, 0.55rem);
+    line-height: 1.2;
+  }
+}
+@media (max-width: 30rem) {
+  .vonesa-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
+.vonesa-scenarios summary {
+  align-content: center;
+  cursor: pointer;
+  min-block-size: 44px;
+}
+.vonesa-scenarios ul {
+  display: grid;
+  gap: .5rem;
+  list-style: none;
+  margin: .5rem 0 0;
+  padding: 0;
+}
+.vonesa-scenarios .btn {
+  justify-content: start;
+  text-align: start;
+  white-space: normal;
+}
+.vonesa-scenarios [aria-current] {
+  display: block;
+  font-weight: 700;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* === FULL LIQUID GLASS LAYER (Unified Light/Dark & All Bars) === */
+:root {
+  --lg-specular: oklch(1 0 0 / 0.85);
+  --lg-border: color-mix(in oklch, var(--line, #d5d8e2) 45%, oklch(1 0 0 / 0.72));
+  --lg-shadow: 0 1px 0 0 var(--lg-specular) inset, 0 -1px 0 0 oklch(0.2 0.04 265 / 0.04) inset, 0 12px 32px -8px oklch(0.22 0.05 265 / 0.14), 0 2px 8px -2px oklch(0.22 0.05 265 / 0.06);
+  --lg-dock-shadow: 0 1px 0 0 oklch(1 0 0 / 0.90) inset, 0 16px 36px -8px oklch(0.20 0.06 265 / 0.20);
+}
+body {
+  background-image: radial-gradient(48rem 34rem at 8% 4%, color-mix(in oklch, var(--ours, #2d4fd6) 17%, transparent), transparent 64%),
+    radial-gradient(42rem 30rem at 92% 14%, color-mix(in oklch, var(--success, #1f7a58) 13%, transparent), transparent 60%),
+    radial-gradient(46rem 34rem at 50% 94%, color-mix(in oklch, var(--yours, #f5e6b3) 38%, transparent), transparent 66%) !important;
+  background-attachment: fixed !important;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .proto, .m-top {
+    background: color-mix(in oklch, var(--surface, #ffffff) 78%, transparent) !important;
+    backdrop-filter: blur(18px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
+    border-bottom-color: var(--lg-border) !important;
+  }
+  .card, .note, .status, .crow, .task, .d-head, .tbl-wrap, .peek, .tile, .panel, .sheet, .turn,
+  .vonesa-card, .svc-card, .svc-header, .svc-examples, .svc-languages, .svc-check, .svc-fixtures button, .svc-panel,
+  .pilot-member .svc-member-entry, .krahasimi-card, .cmp-card, .topbar, .bar, .phead, .exercise-bar,
+  .ws-card, .gc-card, .imp-card, .s6-card, .sm-card, .summary-card {
+    background: color-mix(in oklch, var(--surface, #ffffff) 68%, transparent) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+    border-color: var(--lg-border) !important;
+    box-shadow: var(--lg-shadow) !important;
+  }
+  .d-side {
+    background: oklch(0.205 0.036 265 / 0.88) !important;
+    color: #f8fafc !important;
+    backdrop-filter: blur(22px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+    border-right: 1px solid oklch(1 0 0 / 0.14) !important;
+    box-shadow: 1px 0 0 oklch(1 0 0 / 0.08) inset !important;
+  }
+  .d-side .wordmark, .d-side a, .d-side button.view, .d-side summary {
+    color: #f8fafc !important;
+  }
+  .d-side h2, .d-side .hint, .d-side .muted, .d-side .n {
+    color: rgba(248, 250, 252, 0.72) !important;
+  }
+  .d-side a:hover, .d-side button.view:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+  }
+  .d-side a[aria-current], .d-side button.view[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.20) !important;
+    color: #ffffff !important;
+    border-inline-start-color: #ffffff !important;
+    box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.28) inset !important;
+  }
+  .d-side .wordmark svg, .d-side a svg {
+    color: currentColor !important;
+  }
+  .turn[data-party="member"], .hero-turn {
+    background: linear-gradient(135deg, color-mix(in oklch, var(--yours, #f6e7b8) 76%, transparent), color-mix(in oklch, var(--surface, #ffffff) 60%, transparent)) !important;
+  }
+  .note-error { background: color-mix(in oklch, var(--error-soft, #fdecec) 72%, var(--surface, #ffffff) 28%) !important; }
+  .note-warn  { background: color-mix(in oklch, var(--warn-soft, #fdf5e6) 72%, var(--surface, #ffffff) 28%) !important; }
+  .note-ok    { background: color-mix(in oklch, var(--success-soft, #eaf7f0) 72%, var(--surface, #ffffff) 28%) !important; }
+  .btn, .svc-back, .svc-lang button {
+    background: color-mix(in oklch, var(--surface, #ffffff) 72%, transparent) !important;
+    backdrop-filter: blur(14px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+  }
+  .btn-pri {
+    background-color: var(--ours, #2d4fd6) !important;
+    background-image: linear-gradient(180deg, color-mix(in oklch, var(--ours, #2d4fd6) 86%, white 14%), var(--ours, #2d4fd6)) !important;
+    
+    border-color: oklch(1 0 0 / 0.25) !important;
+    box-shadow: 0 1px 0 0 oklch(1 0 0 / 0.35) inset, 0 8px 20px -6px color-mix(in oklch, var(--ours, #2d4fd6) 55%, transparent) !important;
+  }
+  /* Unified bottom dock for BOTH Member and Office (Agent/Staff/Admin) */
+  .m-nav, [data-screen] .member .m-nav, nav.m-nav[data-office-nav] {
+    background: color-mix(in oklch, var(--surface, #ffffff) 78%, transparent) !important;
+    color: var(--ink-2) !important;
+    backdrop-filter: blur(24px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+    border-top: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-dock-shadow) !important;
+    min-height: 76px !important;
+    padding: var(--sp-1, 0.25rem) var(--sp-2, 0.5rem) !important;
+    padding-bottom: max(var(--sp-1, 0.25rem), env(safe-area-inset-bottom, 0px)) !important;
+  }
+  @media (min-width: 22.5rem) {
+    .m-nav, [data-screen] .member .m-nav, nav.m-nav[data-office-nav] {
+      width: calc(100% - var(--sp-4, 1rem)) !important;
+      left: 0 !important;
+      right: 0 !important;
+      margin-inline: auto !important;
+      margin-bottom: var(--sp-2, 0.5rem) !important;
+      bottom: var(--sp-2, 0.5rem) !important;
+      border: 1px solid var(--lg-border) !important;
+      border-radius: var(--r-xl, 1.375rem) !important;
+    }
+  }
+  .m-nav a, [data-screen] .member .m-nav a, nav.m-nav[data-office-nav] a {
+    color: var(--ink-2) !important;
+    background: transparent !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    padding-top: var(--sp-2, 0.5rem) !important;
+    padding-bottom: var(--sp-1, 0.25rem) !important;
+    border-radius: var(--r-pill, 999px) !important;
+    text-decoration: none !important;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 180ms ease !important;
+  }
+  .m-nav a:hover, nav.m-nav[data-office-nav] a:hover {
+    color: var(--ink) !important;
+    background: color-mix(in oklch, var(--ink) 6%, transparent) !important;
+  }
+  .m-nav a .tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .m-nav a[aria-current], [data-screen] .member .m-nav a[aria-current], nav.m-nav[data-office-nav] a[aria-current] {
+    color: var(--ours) !important;
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 14%, transparent) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+    text-decoration: none !important;
+  }
+  .m-nav a[aria-current] .tab-icon {
+    transform: translateY(-1px) scale(1.06);
+  }
+  /* 10-Service navigation bar (.svc-service-menu & .service-nav) */
+  #trail, .svc-service-menu {
+    margin-block-end: var(--sp-4, 1rem) !important;
+  }
+  .svc-service-menu summary {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: var(--sp-2, 0.5rem) !important;
+    padding: var(--sp-2, 0.5rem) var(--sp-3, 0.75rem) !important;
+    min-height: 44px !important;
+    border-radius: var(--r-pill, 999px) !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 72%, transparent) !important;
+    backdrop-filter: blur(18px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-shadow) !important;
+    cursor: pointer;
+    list-style: none;
+  }
+  .service-nav {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: var(--sp-2, 0.5rem) !important;
+    padding: var(--sp-3, 0.75rem) 0 0 !important;
+    margin: 0 !important;
+    list-style: none !important;
+  }
+  .service-nav a {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: var(--sp-2, 0.5rem) !important;
+    min-height: 44px !important;
+    padding: var(--sp-1, 0.25rem) var(--sp-3, 0.75rem) !important;
+    border-radius: var(--r-pill, 999px) !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 68%, transparent) !important;
+    backdrop-filter: blur(16px) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(165%) !important;
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+    color: var(--ink, #171f31) !important;
+    text-decoration: none !important;
+    font-weight: 500;
+  }
+  .service-nav a[aria-current="page"] {
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 15%, var(--surface, #ffffff) 55%) !important;
+    border-color: color-mix(in oklch, var(--ours, #2d4fd6) 45%, transparent) !important;
+    color: var(--ours, #2d4fd6) !important;
+    font-weight: 600 !important;
+  }
+  .svc-nav-ico { width: 22px; height: 22px; flex: 0 0 auto; }
+  .svc-nav-badge {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--ink, #171f31) 8%, transparent);
+    color: var(--ink-2, #46546a);
+  }
+  /* Fix stacking contexts so open dropdowns/popovers (Shqip, Gjuha e ekranit) NEVER get covered by trail pills or cards below */
+  .d-head, .stage6-top, .stage6-queue-head, .m-top, .topbar, .bar, .phead, .svc-header, .svc-header-inner, .svc-bar, .svc-settings, .svc-locale, #stage6-more {
+    position: relative !important;
+    z-index: 100 !important;
+  }
+  #trail, .svc-service-menu {
+    position: relative !important;
+    z-index: 30 !important;
+  }
+  .svc-languages, .stage6-more-panel {
+    z-index: 120 !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 94%, transparent) !important;
+    backdrop-filter: blur(26px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+    border-color: var(--lg-border) !important;
+    box-shadow: 0 20px 44px -12px oklch(0.18 0.04 260 / 0.30), 0 1px 0 0 var(--lg-specular) inset !important;
+  }
+  .svc-card, .card, .note, .panel, .s6-card {
+    position: relative;
+    z-index: 1;
+  }
+  /* Uniform Liquid Glass cards & HD icon tiles in Dua udhëzime (.pick) */
+  .pick a, .pub-entry .goals > section:nth-child(2) .pick a, [data-screen="public"] .pub-entry .role-entry .pick a {
+    border: 1px solid var(--lg-border) !important;
+    border-radius: var(--r-m, 0.75rem) !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 74%, transparent) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset, 0 4px 12px -6px oklch(0.2 0.04 260 / 0.12) !important;
+    box-sizing: border-box !important;
+  }
+  .pick a:hover, .pub-entry .goals > section:nth-child(2) .pick a:hover {
+    border-color: color-mix(in oklch, var(--ours, #2d4fd6) 45%, transparent) !important;
+    background: color-mix(in oklch, var(--ours-soft, #e8f0fe) 76%, var(--surface, #ffffff) 24%) !important;
+  }
+  .pick .tile {
+    inline-size: 2.75rem !important;
+    block-size: 2.75rem !important;
+    border-radius: var(--r-m, 0.75rem) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 11%, var(--surface, #ffffff) 89%) !important;
+    border: 1px solid color-mix(in oklch, var(--ours, #2d4fd6) 20%, transparent) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+  }
+  .pick .tile svg.i {
+    inline-size: 1.75rem !important;
+    block-size: 1.75rem !important;
+  }
+  .svc-member-entry > span[data-icon]:first-child {
+    inline-size: 2.5rem !important;
+    block-size: 2.5rem !important;
+    border-radius: var(--r-m, 0.75rem) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 11%, var(--surface, #ffffff) 89%) !important;
+    border: 1px solid color-mix(in oklch, var(--ours, #2d4fd6) 18%, transparent) !important;
+    color: var(--ours, #2d4fd6) !important;
+  }
+  .svc-member-entry > span[data-icon]:first-child svg.i {
+    inline-size: 1.5rem !important;
+    block-size: 1.5rem !important;
+  }
+  /* Consistent container width between first screen (public) and second screen (member-join wp18 / signin) */
+  [data-screen="member-join"] .member {
+    max-inline-size: 61rem !important;
+  }
+  @media (max-width: 52rem) {
+    .desk { padding-bottom: var(--sp-16, 4rem) !important; }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .proto, .m-top, .card, .note, .status, .crow, .task, .d-head, .tbl-wrap, .peek, .tile, .panel, .sheet, .turn,
+  .vonesa-card, .svc-card, .svc-header, .btn, .m-nav, [data-screen] .member .m-nav, nav.m-nav[data-office-nav] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--surface, #ffffff) !important;
+  }
+  .d-side {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--ink, #171f31) !important;
+  }
+}

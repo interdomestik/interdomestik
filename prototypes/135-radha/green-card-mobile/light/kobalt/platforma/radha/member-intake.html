@@ -1,0 +1,1419 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rast i ri · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="member-intake">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a href="member-home.html" data-icon="back">Ballina</a>
+    <a href="member-home.html#help" data-icon="help">Ndihmë</a>
+  </header>
+  <main id="main"></main>
+  <nav class="m-nav" data-member-nav="intake"></nav>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'list', label: 'Lista e detyrave: pjesët e rastit, ruajtja dhe kthimi' },
+  { id: 'type', label: '1 · Çfarë ndodhi (pesë lloje)' },
+  { id: 'when', label: '2 · Kur dhe ku (validimi te Vazhdo)' },
+  { id: 'health', label: '2b · Vetëm lëndim: të dhëna shëndetësore, po ose jo' },
+  { id: 'docs', label: '3 · Dokumentet: formatet së pari, kamera ose skedari' },
+  { id: 'docsmixed', label: '3b · Dokumentet: një ruajtur, një refuzuar, një i panjohur' },
+  { id: 'review', label: '4 · Kontrolli dhe paraqitja e kërkesës (demo: serveri përgjigjet)' },
+  { id: 'subunknown', label: '4b · Paraqitja: pa përgjigje, rezultati nuk dihet' },
+  { id: 'saved', label: 'Ruajtur: kthehuni në çdo ditë' },
+  { id: 'savefail', label: 'Ruajtja dështoi' },
+  { id: 'sent', label: 'Kërkesa u paraqit: konfirmimi (CES) · vendimi 6' },
+  { id: 'loading', label: 'Drafti po hapet (pas 1 sekonde)' },
+  { id: 'loadfail', label: 'Drafti nuk u hap (nuk do të thotë se humbi)' }
+];
+window.CARE = {
+  1: 'Shiriti thotë se kërkesa nuk është paraqitur dhe askush nuk po punon ende me të. Konfirmimi tregon kush vepron tani dhe deri kur. Vendimi i pronarit 6 (1 dhjetor 2026): anëtari «paraqet kërkesën»; fjala «dorëzim» mbetet vetëm për kalimin e rastit mes kolegëve.',
+  2: 'Çdo hap para fundit mban etiketën «E paparaqitur». Dokumenti shënohet «u ruajt në draft» me orë, «NUK u ngarkua» vetëm kur e thotë serveri, dhe «nuk e dimë» kur lidhja humbet.',
+  3: 'Pas paraqitjes: «ju shkruajmë deri më {datë}». Asgjë për rezultatin. Paraqitja nuk nënkupton pranim të kërkesës dhe nuk i dërgon asgjë siguruesit.',
+  4: 'Linja e urgjencës 112 është mbi pyetjen e parë.',
+  5: 'Mungesa e një dokumenti pranohet me qetësi («Në rregull») dhe me rrugë vazhdimi.',
+  6: '«Ndihmë» qëndron në krye të çdo hapi; «Ekipi i rastit» mbyll çdo ekran.',
+  7: 'Konfirmimi krijon te zyra detyrën «Lexo rastin e ri» me afat.',
+  8: 'Një pyetje për ekran. Formatet dhe kufijtë tregohen para se anëtari të zgjedhë skedar.',
+  9: 'Asgjë e shkruar nuk humbet në gabim, dështim ruajtjeje apo dështim ngarkimi. Pa kohëmatës.',
+  10: 'Përgjigjja e humbur shënohet e panjohur, me orën e ruajtjes së fundit dhe me kontroll pa krijuar rast të dytë.',
+  11: '«Nuk e kam tani» në çdo dokument; «Do të kthehem më vonë»; të dhënat shëndetësore me dy butona të barabartë.',
+  12: 'Rishikimi tregon çdo përgjigje, dhe konfirmimi përsërit çfarë mbërriti.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/intake-store.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/pdf.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/member-document-followup.js"></script>
+<script>
+(function () {
+  var main = document.getElementById('main'), M = window.RadhaMember, F = Radha.F, Store = window.RadhaIntakeStore;
+  var memberNav = document.querySelector('[data-member-nav]');
+  window.RADHA_TRANSLATED_VIEWS = ['type', 'when', 'health', 'docs', 'docsmixed', 'review', 'subunknown', 'list', 'saved', 'savefail', 'sent'];
+  window.I18N = { sq: { _intake: '1' }, mk: { _intake: '1' }, en: { _intake: '1' } };
+  function uiLocale() {
+    var l = (window.Radha && typeof window.Radha.contentLocale === 'function')
+      ? window.Radha.contentLocale()
+      : (document.documentElement.dataset.uiLocale || 'sq');
+    return l === 'mk' || l === 'en' ? l : 'sq';
+  }
+  function tr(sq, mk, en) {
+    var l = uiLocale();
+    return l === 'mk' ? mk : l === 'en' ? en : sq;
+  }
+  function DT(s) { return F.dateTime(s, uiLocale()); }
+  function TM(s) { return F.time(s, uiLocale()); }
+  var SAVED_AT = '';
+  function getT() {
+    return {
+      injury: { t: tr('Lëndim', 'Повреда', 'Injury'), d: [[tr('Foto të vendit ku ndodhi', 'Фотографии од местото на настанот', 'Photos of the scene'), '', tr('fotot', 'фотографии', 'photos')], [tr('Raporti mjekësor', 'Медицински извештај', 'Medical report'), tr('Ngarkohet vetëm nëse e keni dhënë pëlqimin për të dhëna shëndetësore.', 'Се прикачува само ако сте дале согласност за здравствени податоци.', 'Uploaded only if you gave consent for health data.'), tr('raporti mjekësor', 'медицински извештај', 'medical report')], [tr('Faturat e trajtimit', 'Сметки за лекување', 'Treatment receipts'), tr('Nëse trajtimi vazhdon, mund të vijnë më vonë.', 'Ако лекувањето продолжува, може да се достават подоцна.', 'If treatment continues, they can be added later.'), tr('faturat e trajtimit', 'сметки за лекување', 'treatment receipts')]] },
+      car: { t: tr('Aksident me veturë', 'Сообраќајна незгода', 'Car accident'), d: [[tr('Foto të vendit dhe të veturave', 'Фотографии од местото и возилата', 'Photos of the scene and vehicles'), '', tr('fotot', 'фотографии', 'photos')], [tr('Procesverbali i policisë ose raporti evropian', 'Полициски записник или европски извештај', 'Police report or European accident report'), tr('Nëse nuk e keni, shënoni «nuk e kam tani».', 'Ако го немате, означете «го немам сега».', 'If you do not have it, mark “I do not have it now”.'), tr('procesverbali ose raporti evropian', 'полициски записник или европски извештај', 'police or European report')], [tr('Polica juaj e sigurimit', 'Вашата полиса за осигурување', 'Your insurance policy'), '', tr('polica e sigurimit', 'полиса за осигурување', 'insurance policy')]] },
+      home: { t: tr('Dëm në pronë', 'Штета на имот', 'Property damage'), d: [[tr('Foto të dëmit', 'Фотографии од штетата', 'Photos of the damage'), '', tr('fotot', 'фотографии', 'photos')], [tr('Polica e sigurimit të banesës', 'Полиса за осигурување на домот', 'Home insurance policy'), '<span class="ph">' + tr('Faqja e parë mjafton.', 'Првата страница е доволна.', 'The first page is enough.') + '</span>', tr('polica e sigurimit', 'полиса за осигурување', 'insurance policy')], [tr('Fatura ose oferta e riparimit', 'Фактура или понуда за поправка', 'Repair invoice or estimate'), tr('Nëse riparimi nuk ka nisur, mund të vijë më vonë.', 'Ако поправката не е започната, може да се достави подоцна.', 'If repairs have not started, it can be added later.'), tr('fatura e riparimit', 'фактура за поправка', 'repair invoice')]] },
+      flight: { t: tr('Problem me fluturim (VONESA)', 'Проблем со лет (VONESA)', 'Flight issue (VONESA)'), d: [[tr('Rezervimi dhe karta e imbarkimit', 'Резервација и карта за качување', 'Booking and boarding pass'), '', tr('rezervimi', 'резервација', 'booking')], [tr('Njoftimi i linjës ajrore', 'Известување од авиокомпанијата', 'Airline notice'), tr('Mesazhi ose email-i për vonesën, anulimin ose bagazhin.', 'Порака или е-пошта за доцнење, откажување или багаж.', 'Message or email about the delay, cancellation or baggage.'), tr('njoftimi i linjës ajrore', 'известување од авиокомпанијата', 'airline notice')], [tr('Faturat e shpenzimeve që patët', 'Сметки за направените трошоци', 'Expense receipts'), '', tr('faturat e shpenzimeve', 'сметки за трошоци', 'expense receipts')]] },
+      other: { t: tr('Diçka tjetër', 'Нешто друго', 'Something else'), d: [[tr('Foto ose dokumente që lidhen me ngjarjen', 'Фотографии или документи поврзани со настанот', 'Photos or documents related to the event'), '', tr('fotot ose dokumentet', 'фотографии или документи', 'photos or documents')], [tr('Kontrata ose fatura', 'Договор или фактура', 'Contract or invoice'), '', tr('kontrata ose fatura', 'договор или фактура', 'contract or invoice')], [tr('Letra ose mesazhe nga pala tjetër', 'Писма или пораки од другата страна', 'Letters or messages from the other party'), '', tr('letrat e palës tjetër', 'писма од другата страна', 'letters from the other party')]] }
+    };
+  }
+  var T = getT();
+  var FLIGHT_KIND = { delay: 'Fluturim i vonuar', cancel: 'Fluturim i anuluar', baggage: 'Bagazh i humbur' };
+  function flightKind(value) { return Object.hasOwn(FLIGHT_KIND, value) ? value : 'delay'; }
+  var ORDER = ['injury', 'car', 'home', 'other'];
+  var STEPS = { type: 1, when: 2, health: 2, docs: 3, review: 4, vonesa: 1 };
+  function draftKey() { return 'radha-intake-draft-' + M.activeOwnerKey(); }
+  function flightDraftKey() { return 'radha-vonesa-draft-' + M.activeOwnerKey(); }
+  function completedKey(key, id) { return key + '-submitted-' + encodeURIComponent(id); }
+  function dateIso(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+  function nextBizDayIso(fromDate) {
+    var d = new Date(fromDate.getTime());
+    do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+    return dateIso(d);
+  }
+  var queryType = new URLSearchParams(location.search).get('type');
+  var requestedType = Object.hasOwn(T, queryType) ? queryType : '';
+  var type = requestedType && requestedType !== 'flight' ? requestedType : 'home', health = null;
+  var typeChosen = !!requestedType && requestedType !== 'flight', draftConflict = '', conflictingDraft = null;
+  var draftDocs = {}, healthDecisionAt = null;
+  var demoDocs = { states: { d0: 'ok', d1: 'fail', d2: 'unknown' }, uploads: {}, done: null, errors: {} };
+  var draftProblem = '';
+  var draftId = null;
+  var resumeStep = 'type';
+  var whenDate = '', whenPlace = '', whenDesc = '';
+  var pendingRegularRef = null;
+  var regularUnknown = false;
+  var forceNewVonesa = false;
+  var intakeUpload = null;
+  function documentGroup(kind) {
+    if (!draftDocs[kind]) draftDocs[kind] = { states: {}, uploads: {}, done: null, errors: {} };
+    return draftDocs[kind];
+  }
+  function visibleDocuments() {
+    return Radha.state() === 'docsmixed' ? demoDocs : documentGroup(type);
+  }
+  function medicalBlocked(n) {
+    return type === 'injury' && health !== true && (n === 1 || n === 2);
+  }
+  function verifiedReceipt(receipt) {
+    return receipt && typeof receipt.name === 'string' && receipt.name.trim() &&
+      Number.isFinite(receipt.size) && receipt.size > 0 && typeof receipt.receivedAt === 'string' &&
+      !isNaN(Date.parse(receipt.receivedAt));
+  }
+  function hasDraftFile(receipt) {
+    return verifiedReceipt(receipt) && /^draft-file-[0-9a-f]{32}$/.test(receipt.fileId || '');
+  }
+  function forgetOriginal(id, receipt) {
+    if (!id || !hasDraftFile(receipt)) return;
+    window.RadhaDocumentFollowup?.forgetDraftOriginal?.(id, receipt.fileId).catch(function () {});
+  }
+  function restoreDocuments(kind, saved) {
+    var group = documentGroup(kind);
+    if (!saved) return;
+    [0, 1, 2].forEach(function (n) {
+      if (kind === 'injury' && health !== true && n > 0) return;
+      var slot = 'd' + n;
+      var receipt = saved.uploads && saved.uploads[slot];
+      if (verifiedReceipt(receipt)) group.uploads[slot] = receipt;
+      if (saved.states && saved.states[slot] === 'skip') group.states[slot] = 'skip';
+    });
+    if (saved.done === 'yes' || saved.done === 'later') group.done = saved.done;
+  }
+  function reconcileHealth(latest) {
+    if (!latest || latest.draftId !== draftId || typeof latest.health !== 'boolean' ||
+        !(Date.parse(latest.healthDecisionAt) > (Date.parse(healthDecisionAt) || 0))) return;
+    health = latest.health;
+    healthDecisionAt = latest.healthDecisionAt;
+    var group = documentGroup('injury');
+    var saved = latest.documents?.injury;
+    ['d1', 'd2'].forEach(function (slot) {
+      delete group.uploads[slot];
+      delete group.states[slot];
+      delete group.errors[slot];
+      if (health && verifiedReceipt(saved?.uploads?.[slot])) group.uploads[slot] = saved.uploads[slot];
+      if (health && saved?.states?.[slot] === 'skip') group.states[slot] = 'skip';
+    });
+  }
+
+  function reconcileDocuments(latest, changed) {
+    if (!latest?.documents || latest.draftId !== draftId) return;
+    ORDER.forEach(function (kind) {
+      var group = documentGroup(kind), saved = latest.documents[kind];
+      ['d0', 'd1', 'd2'].forEach(function (slot) {
+        if (changed?.kind === kind && changed.slot === slot) return;
+        var permitted = kind !== 'injury' || slot === 'd0' || health === true;
+        var upload = permitted && saved?.uploads?.[slot];
+        var state = permitted && saved?.states?.[slot];
+        if (verifiedReceipt(upload)) group.uploads[slot] = upload;
+        else delete group.uploads[slot];
+        if (state) group.states[slot] = state;
+        else delete group.states[slot];
+      });
+      if (changed?.kind !== kind || !changed.done) group.done = saved?.done || null;
+    });
+  }
+
+  function slotVersion(draft, kind, slot) {
+    var group = draft?.documents?.[kind];
+    return JSON.stringify([group?.states?.[slot] || '', group?.uploads?.[slot] || null]);
+  }
+
+  function scopeMatches(data, allowLegacy) {
+    return data && ((allowLegacy && !data.memberId && !data.tenantId) ||
+      (data.memberId === M.activeOwnerKey() && data.tenantId === M.activeTenantId()));
+  }
+  function ensureDraftId() {
+    return typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Date.now() + '-' + Math.random();
+  }
+  function storedDraft(key) {
+    var stored = localStorage.getItem(key), legacy = null;
+    if (!stored) legacy = sessionStorage.getItem(key);
+    var data = JSON.parse(stored || legacy || 'null');
+    if (!scopeMatches(data, !!legacy)) return null;
+    if (data.draftId && localStorage.getItem(completedKey(key, data.draftId))) return null;
+    if (legacy && key === draftKey()) {
+      data.memberId = M.activeOwnerKey();
+      data.tenantId = M.activeTenantId();
+      writeDraft(key, data);
+      sessionStorage.removeItem(key);
+    }
+    return data;
+  }
+  function writeDraft(key, data) {
+    var raw = JSON.stringify(data);
+    localStorage.setItem(key, raw);
+    if (localStorage.getItem(key) !== raw) throw new Error('Ruajtja dështoi');
+  }
+  function completeDraft(key, id) {
+    if (!id) return;
+    try {
+      localStorage.setItem(completedKey(key, id), '1');
+      if (JSON.parse(localStorage.getItem(key) || 'null')?.draftId === id) localStorage.removeItem(key);
+    } catch (e) {}
+    try { if (JSON.parse(sessionStorage.getItem(key) || 'null')?.draftId === id) sessionStorage.removeItem(key); } catch (e) {}
+  }
+  function getResumeStep(d) {
+    if (Object.hasOwn(STEPS, d.resumeStep)) return d.resumeStep;
+    if (d.type === 'flight') return 'vonesa';
+    if (d.pendingRegularRef) return 'review';
+    if (Object.keys(d.documents || d.docs || {}).length || d.docsDone) return 'docs';
+    return d.place || d.desc ? 'when' : 'type';
+  }
+  function loadIntakeDraft() {
+    try {
+      var d = storedDraft(draftKey());
+      if (d && d.type !== 'flight') {
+        if (d.draftId && findSubmission(readSubmittedList(), d.draftId, 'intakeDraftId')) {
+          completeDraft(draftKey(), d.draftId);
+          return;
+        }
+        restoreIntakeDraft(d);
+        if (requestedType && requestedType !== 'flight' && requestedType !== type && !regularUnknown) {
+          draftConflict = requestedType;
+          conflictingDraft = d.draftId || d.savedAt;
+        }
+      }
+    } catch (e) {}
+  }
+  function restoreIntakeDraft(d) {
+    regularUnknown = d.regularUnknown == null ? !!d.pendingRegularRef : d.regularUnknown === true;
+    if (d.type && Object.hasOwn(T, d.type)) type = d.type;
+    typeChosen = d.typeChosen !== false;
+    health = typeof d.health === 'boolean' ? d.health : null;
+    healthDecisionAt = health === null ? null : d.healthDecisionAt || d.savedAt || null;
+    draftDocs = {};
+    ORDER.forEach(function (kind) { restoreDocuments(kind, d.documents && d.documents[kind]); });
+    if (!d.documents && T[d.type]) restoreDocuments(d.type, { states: d.docs, done: d.docsDone });
+    if (typeof d.date === 'string') whenDate = d.date;
+    if (typeof d.place === 'string') whenPlace = d.place;
+    if (typeof d.desc === 'string') whenDesc = d.desc;
+    SAVED_AT = d.savedAt ? DT(d.savedAt) : '';
+    draftId = d.draftId || null;
+    pendingRegularRef = d.pendingRegularRef || null;
+    resumeStep = getResumeStep(d);
+  }
+  function persistIntakeDraft(simulateFail, step, resolving, changedDocument) {
+    var dEl = document.getElementById('d'), pEl = document.getElementById('p'), wEl = document.getElementById('w');
+    if (dEl) whenDate = dEl.value;
+    if (pEl) whenPlace = pEl.value;
+    if (wEl) whenDesc = wEl.value;
+    if (simulateFail) throw new Error('Simulim');
+    if (draftId && localStorage.getItem(completedKey(draftKey(), draftId))) throw new Error('Drafti nuk është më i disponueshëm.');
+    var latest = storedDraft(draftKey());
+    if (latest && latest.draftId && latest.draftId !== draftId) throw new Error('Drafti ka ndryshuar në një skedë tjetër.');
+    reconcileHealth(latest);
+    reconcileDocuments(latest, changedDocument);
+    if (!resolving && !regularUnknown && latest && latest.draftId === draftId && latest.regularUnknown) throw new Error('Rezultati i paraqitjes nuk dihet');
+    if (!draftId) draftId = ensureDraftId();
+    var currentStep = Radha.state();
+    var nextStep = step || (Object.hasOwn(STEPS, currentStep) ? currentStep : resumeStep);
+    var nowIso = new Date().toISOString();
+    var documents = {};
+    Object.keys(draftDocs).forEach(function (kind) {
+      var group = draftDocs[kind];
+      documents[kind] = { states: group.states, uploads: group.uploads, done: group.done };
+    });
+    var payload = {
+      draftId: draftId, memberId: M.activeOwnerKey(), tenantId: M.activeTenantId(), type: type, typeChosen: typeChosen,
+      health: health, healthDecisionAt: healthDecisionAt, documents: documents,
+      date: whenDate, place: whenPlace, desc: whenDesc,
+      savedAt: nowIso, resumeStep: nextStep, pendingRegularRef: pendingRegularRef, regularUnknown: regularUnknown
+    };
+    writeDraft(draftKey(), payload);
+    resumeStep = nextStep;
+    SAVED_AT = DT(nowIso);
+    return payload;
+  }
+
+  function readSubmittedList(strict) {
+    return Store.read(strict);
+  }
+
+  function withSubmissionLock(action, done, failed) {
+    var member = M.activeOwnerKey(), tenant = M.activeTenantId();
+    return Store.runLocked(function () {
+      if (member !== M.activeOwnerKey() || tenant !== M.activeTenantId()) throw new Error('Profili ka ndryshuar.');
+      return action();
+    }, done, failed);
+  }
+  function findSubmission(list, id, idField) {
+    if (!id) return null;
+    return list.find(function (item) {
+      return item && item[idField] === id &&
+        item.memberId === M.activeOwnerKey() && item.tenantId === M.activeTenantId();
+    });
+  }
+  function nextFlightRef(list, kind) {
+    var D = window.RadhaData;
+    var number = kind === 'regular' ? 501 : 189;
+    var used = new Set(Object.keys(window.RadhaMatrix.CASES));
+    D.cases.forEach(function (dossier) { used.add(D.id(dossier.n)); });
+    list.forEach(function (dossier) { if (dossier && dossier.ref) used.add(dossier.ref); });
+    // Preserve the first ordinary reference even when VONESA reaches the shared range.
+    if (kind !== 'regular') used.add(D.id(501));
+    var ref = D.id(number);
+    while (used.has(ref)) {
+      number++;
+      ref = D.id(number);
+    }
+    return ref;
+  }
+
+  function status(text) { return '<div class="status" role="status"><span data-mark="draft"></span><div><b>' + tr('E paparaqitur', 'Неподнесено', 'Not submitted') + '</b>' + text + '</div></div>'; }
+  function draftStamp() { return SAVED_AT ? tr('Ruajtur më ', 'Зачувано на ', 'Saved on ') + SAVED_AT + '.' : tr('Drafti ende nuk është ruajtur.', 'Нацртот сè уште не е зачуван.', 'The draft is not saved yet.'); }
+  function draftStatus() { return status('<span data-draft-time>' + draftStamp() + '</span> ' + tr('Askush nuk po punon ende me të.', 'Никој сè уште не работи на него.', 'Nobody is working on it yet.')); }
+  function help() { return M.reachCard(tr('Ngecët? Mund ta plotësojmë bashkë në telefon. Përgjigjemi ', 'Заглавивте? Можеме да го пополниме заедно по телефон. Одговараме ', 'Stuck? We can complete it together by phone. We reply ') + M.HOURS + '.'); }
+  function eyebrow(n) { return '<p class="eyebrow intake-progress"><span>' + (typeChosen ? T[type].t : tr('Rast i ri', 'Нов предмет', 'New case')) + ' · ' + tr('pjesa ', 'дел ', 'part ') + n + ' ' + tr('nga 4', 'од 4', 'of 4') + '</span><a href="#list">' + tr('Të gjitha pjesët', 'Сите делови', 'All parts') + '</a></p>'; }
+  function readVonesaDraft() {
+    var saved = null, legacyFlight = false;
+    try {
+      saved = storedDraft(flightDraftKey());
+      var common = storedDraft(draftKey());
+      if (common?.type === 'flight') {
+        var regularKind = ORDER.find(function (kind) {
+          var group = common.documents?.[kind];
+          return kind !== 'flight' && group && (group.done || Object.keys(group.uploads || {}).length || Object.keys(group.states || {}).length);
+        });
+        if (regularKind) writeDraft(draftKey(), Object.assign({}, common, { type: regularKind, resumeStep: 'docs' }));
+      }
+      // The old VONESA key was unscoped. Recover it only for its original demo owner.
+      if (!saved && M.activeOwnerKey() === 'arta' && M.activeTenantId() === 'tenant_mk') {
+        saved = JSON.parse(sessionStorage.getItem('radha-vonesa-draft') || 'null');
+        if (saved) {
+          saved.draftId = ensureDraftId();
+          saved.memberId = M.activeOwnerKey();
+          saved.tenantId = M.activeTenantId();
+          saved.unknown = !!saved.pendingRef;
+          legacyFlight = true;
+        }
+      }
+      if (!saved && common?.type === 'flight') saved = { draftId: ensureDraftId(), memberId: M.activeOwnerKey(), tenantId: M.activeTenantId() };
+      if (saved && !saved.savedAt) {
+        Object.assign(saved, { type: 'flight', resumeStep: 'vonesa', savedAt: common?.savedAt || new Date().toISOString() });
+        writeDraft(flightDraftKey(), saved);
+      }
+      if (legacyFlight) sessionStorage.removeItem('radha-vonesa-draft');
+    } catch (e) {}
+    return Object.assign({ fl: '', dt: '', flightKind: 'delay', c1: true, c2: true, c3: false, c4: true, pendingRef: null, unknown: false, draftId: null }, saved);
+  }
+  var flightDraft = readVonesaDraft();
+  loadIntakeDraft();
+  function getVonesaValues(form) {
+    return {
+      fl: form.querySelector('#v-fl').value.trim().toUpperCase(),
+      dt: form.querySelector('#v-dt').value,
+      flightKind: flightKind(form.querySelector('#v-kind').value),
+      c1: form.querySelector('#vc-1').checked,
+      c2: form.querySelector('#vc-2').checked,
+      c3: form.querySelector('#vc-3').checked,
+      c4: form.querySelector('#vc-4').checked
+    };
+  }
+  function isFutureDate(value) { return value && value > dateIso(new Date()); }
+  var futureIncidentMessage = tr('Data e ngjarjes nuk mund të jetë në të ardhmen.', 'Датумот на настанот не може да биде во иднина.', 'The incident date cannot be in the future.');
+  function incidentProblem() {
+    if (!typeChosen) return { message: tr('Zgjidhni çfarë ka ndodhur.', 'Изберете што се случило.', 'Choose what happened.'), step: 'type', action: tr('Zgjidh llojin', 'Избери вид', 'Choose type') };
+    if (isFutureDate(whenDate)) return { message: futureIncidentMessage, step: 'when', action: tr('Ndrysho datën', 'Промени датум', 'Change date') };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(whenDate) || !whenPlace.trim()) {
+      return { message: tr('Shënoni datën dhe vendin ku ndodhi ngjarja.', 'Внесете го датумот и местото на настанот.', 'Enter the date and place where it happened.'), step: 'when', action: tr('Plotëso datën dhe vendin', 'Пополни датум и место', 'Fill in date and place') };
+    }
+    return null;
+  }
+  function draftConflictView() {
+    return '<h1 class="page" id="h" tabindex="-1">Keni një draft tjetër</h1>' +
+      '<p>Drafti i ruajtur është «' + T[type].t + '». Nga kjo lidhje zgjodhët «' + T[draftConflict].t + '».</p>' +
+      '<div class="pair"><button class="btn btn-pri" type="button" id="resume-other-draft">Vazhdo draftin e ruajtur</button>' +
+      '<button class="btn" type="button" id="replace-other-draft">Zëvendëso draftin dhe nis kërkesën e re</button></div>' +
+      '<p class="hint">Zëvendësimi heq draftin e ruajtur. Kërkesat që keni paraqitur mbeten te Dosjet e mia.</p>' + help();
+  }
+  function incidentProblemNote(problem) {
+    return '<div class="note note-error" role="alert" tabindex="-1"><span data-mark="error"></span><div><b>' + problem.message +
+      '</b><p>Plotësoni të dhënat e ngjarjes për të paraqitur kërkesën.</p></div><div class="btn-row"><a class="btn btn-s" href="#' +
+      problem.step + '">' + problem.action + '</a></div></div>';
+  }
+  function regularDateError(field) {
+    var error = document.getElementById('d-future');
+    var invalid = isFutureDate(field.value);
+    error.textContent = invalid ? futureIncidentMessage : '';
+    error.hidden = !invalid;
+    if (invalid) {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', 'd-h d-future');
+      field.focus();
+    } else if (field.getAttribute('aria-describedby') === 'd-h d-future') {
+      field.removeAttribute('aria-invalid');
+      field.setAttribute('aria-describedby', 'd-h');
+    }
+    return invalid;
+  }
+  function foot(nextHash, nextLabel, backHash) {
+    return '<div class="foot">' + (nextHash ? '<a class="btn btn-pri btn-l" href="#' + nextHash + '">' + nextLabel + '</a>' : '') +
+      '<div class="pair">' + (backHash ? '<a class="btn" href="#' + backHash + '" data-icon="back">' + tr('Kthehu', 'Назад', 'Back') + '</a>' : '') + '<button class="btn" type="button" id="leave" data-icon="save">' + tr('Ruaje dhe dil', 'Зачувај и излези', 'Save and exit') + '</button></div>' +
+      '<label class="choice choice-demo"><input type="checkbox" id="savefail"><span>' + tr('Demo: bëje ruajtjen të dështojë', 'Демо: нека зачувувањето не успее', 'Demo: make save fail') + '</span></label></div>';
+  }
+  function getLimits() {
+    return '<div class="card"><p><b>' + tr('Çfarë pranojmë', 'Што прифаќаме', 'What we accept') + '</b></p><ul class="bullets"><li>' + tr('PDF, JPG, PNG ose HEIC deri në 10 MB; video MP4 deri në 50 MB.', 'PDF, JPG, PNG или HEIC до 10 MB; MP4 видео до 50 MB.', 'PDF, JPG, PNG or HEIC up to 10 MB; MP4 video up to 50 MB.') + '</li><li>' + tr('Mund të bëni foto me telefon ose të zgjidhni një skedar.', 'Можете да фотографирате со телефон или да изберете датотека.', 'You can take a photo with your phone or choose a file.') + '</li><li>' + tr('Skedari i draftit ruhet në këtë shfletues. Pas paraqitjes mund ta hapni nga dokumentet e dosjes në të njëjtin shfletues.', 'Датотеката на нацртот се чува во овој прелистувач. По поднесувањето можете да ја отворите од документите на предметот во истиот прелистувач.', 'The draft file is stored in this browser. After submission you can open it from the case documents in the same browser.') + '</li><li>' + tr('Mund ta paraqitni kërkesën edhe me dokumente që mungojnë.', 'Можете да го поднесете барањето и со документи што недостигаат.', 'You can submit the request even with missing documents.') + '</li></ul></div>';
+  }
+  function docRow(n) {
+    var group = visibleDocuments(), id = 'd' + n, item = T[type].d[n], receipt = group.uploads[id];
+    var error = group.errors[id], s = receipt ? (hasDraftFile(receipt) || group === demoDocs ? 'ok' : 'historical') : (error ? 'fail' : group.states[id]);
+    var mark = 'future', d = item[1], cls = '', role = '', btn;
+    if (medicalBlocked(n)) {
+      return '<li class="card doc-row" data-file-state="blocked"><span data-mark="draft"></span><div><b>' + item[0] + '</b><p>Pa pëlqim për të dhënat shëndetësore, rasti vazhdon pa këtë dokument.</p></div></li>';
+    }
+    var pick = '<label class="btn btn-s" data-icon="camera"><input class="vh" type="file" accept="image/*" capture="environment" data-up="' + id + '">' + tr('Bëj foto', 'Фотографирај', 'Take photo') + '</label><label class="btn btn-s" data-icon="folder"><input class="vh" type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/heif,video/mp4,.heic,.heif" data-up="' + id + '">' + tr('Zgjidh skedar', 'Избери датотека', 'Choose file') + '</label>';
+    var skip = '<button class="btn btn-s" data-act="skip" data-id="' + id + '">' + tr('Nuk e kam tani', 'Го немам сега', 'Not now') + '</button>';
+    if (s === 'ok') {
+      mark = 'done';
+      d = receipt && group !== demoDocs ? '<b>' + tr('Skedari u ruajt në draft', 'Датотеката е зачувана во нацрт', 'File saved to draft') + '</b> · ' + Radha.esc(receipt.name) + ' · ' + TM(receipt.receivedAt) + '. ' + tr('Ende i paparaqitur.', 'Сè уште неподнесено.', 'Still not submitted.') :
+        '<b>' + tr('Shembull i ruajtjes në draft.', 'Пример за зачувување во нацрт.', 'Draft save example.') + '</b> ' + tr('Ky dokument është pjesë e demonstrimit.', 'Овој документ е дел од демонстрацијата.', 'This document is part of the demonstration.');
+      btn = '<button class="btn btn-s" data-act="del" data-id="' + id + '">' + tr('Hiqe', 'Отстрани', 'Remove') + '</button>';
+    }
+    else if (s === 'historical') {
+      mark = 'warn';
+      d = '<b>' + tr('Zgjedhje e mëparshme', 'Претходен избор', 'Previous selection') + '</b> · ' + Radha.esc(receipt.name) + '. ' + tr('Është ruajtur vetëm emri. Zgjidheni përsëri për të shtuar origjinalin.', 'Зачувано е само името. Изберете го повторно за да го додадете оригиналот.', 'Only the name was saved. Choose it again to attach the original.');
+      btn = pick + '<button class="btn btn-s" data-act="del" data-id="' + id + '">' + tr('Hiqe zgjedhjen e vjetër', 'Отстрани стар избор', 'Remove old selection') + '</button>';
+    }
+    else if (s === 'fail') { mark = 'error'; cls = ' bad'; role = ' role="alert"'; d = '<b>' + tr('NUK u ngarkua.', 'НЕ се прикачи.', 'NOT uploaded.') + '</b> ' + (error ? Radha.esc(error) : tr('Shembull: skedari është 14 MB. Kufiri është 10 MB për foto dhe PDF.', 'Пример: датотеката е 14 MB. Границата е 10 MB за фотографии и PDF.', 'Example: file is 14 MB. Limit is 10 MB for photos and PDF.')); btn = pick + skip; }
+    else if (s === 'unknown') { mark = 'warn'; cls = ' unsure'; role = ' role="alert"'; d = '<b>' + tr('Nuk e dimë nëse u ruajt.', 'Не знаеме дали се зачува.', 'We do not know if it was saved.') + '</b> ' + tr('Lidhja u ndërpre para përgjigjes. Mos e ngarkoni përsëri pa kontrolluar.', 'Врската се прекина пред одговорот. Не прикачувајте повторно пред да проверите.', 'Connection dropped before reply. Do not re-upload without checking.'); btn = '<button class="btn btn-pri btn-s" data-act="check" data-id="' + id + '">' + tr('Kontrollo nëse u ruajt', 'Провери дали е зачувано', 'Check if saved') + '</button><button class="btn btn-s" data-act="skip" data-id="' + id + '">' + tr('Nuk e kam tani', 'Го немам сега', 'Not now') + '</button>'; }
+    else if (s === 'absent') { mark = 'draft'; d = '<b>' + tr('Kontrolluam: nuk është në draft.', 'Проверивме: не е во нацртот.', 'Checked: not in draft.') + '</b> ' + tr('Mund ta ngarkoni përsëri; nuk krijohet kopje.', 'Можете да прикачите повторно; не се создава копија.', 'You can upload again; no duplicate is created.'); btn = pick + skip; }
+    else if (s === 'skip') { d = tr('Shënuar «nuk e kam tani». Mund ta paraqitni kërkesën pa të dhe ta sillni më vonë.', 'Означено «го немам сега». Можете да поднесете без него и да го додадете подоцна.', 'Marked “not now”. You can submit without it and bring it later.'); btn = pick; }
+    else { btn = pick + skip; }
+    return '<li class="card doc-row' + cls + '" data-file-state="' + (s || 'ready') + '"' + role + '><span data-mark="' + mark + '"></span><div><b>' + item[0] + '</b><p>' + d + '</p>' +
+      ((s === 'ok' || s === 'historical') && error ? '<p role="alert">' + Radha.esc(error) + '</p>' : '') + '</div><div class="btn-row">' + btn + '</div></li>';
+  }
+  function applicableDocuments() { return [0, 1, 2].filter(function (n) { return !medicalBlocked(n); }); }
+  function missing() {
+    var group = documentGroup(type);
+    return applicableDocuments().filter(function (n) { return !hasDraftFile(group.uploads['d' + n]); })
+      .map(function (n) { return T[type].d[n][2]; });
+  }
+  function acceptedUploads() {
+    var group = documentGroup(type), uploads = [];
+    applicableDocuments().forEach(function (n) {
+      var receipt = group.uploads['d' + n];
+      if (hasDraftFile(receipt) && !uploads.some(function (item) { return item.fileId === receipt.fileId; })) uploads.push(receipt);
+    });
+    return uploads;
+  }
+  function gate() {
+    return '<h2 class="sec">Te siguruesi nuk është dërguar asgjë</h2><div class="card"><p>Paraqitja e sjell kërkesën te ne. <b>Nuk do të thotë se kërkesa u pranua</b>, nuk na bën përfaqësuesit tuaj dhe nuk i dërgon asgjë siguruesit.</p>' +
+      '<p>Para se t’i dërgojmë diçka një siguruesi duhen të tria:</p><ul class="gate">' +
+      '<li><span data-mark="future" data-size="mark-s"></span><div><b>Marrëveshja me ne</b>Ende jo. Ua shpjegojmë kur ta lexojmë rastin.</div></li>' +
+      '<li><span data-mark="future" data-size="mark-s"></span><div><b>Autorizimi juaj</b>Ende jo.</div></li>' +
+      '<li><span data-mark="future" data-size="mark-s"></span><div><b>Baza për ta ndarë secilin dokument</b>Ende jo. Ju pyesim për çdo dërgim.</div></li></ul></div>';
+  }
+  function unknownBox() {
+    return '<div class="note note-warn" role="alert"><span data-mark="warn"></span><div><b>' + tr('Nuk e dimë nëse kërkesa u paraqit', 'Не знаеме дали барањето е поднесено', 'We do not know if the request was submitted') + '</b><p>' + tr('Nuk morëm përgjigje nga serveri. Kontrolloni gjendjen para se ta provoni përsëri. ', 'Не добивме одговор од серверот. Проверете го статусот пред да се обидете повторно. ', 'We received no reply from the server. Check status before retrying. ') + draftStamp() + '</p></div>' +
+      '<div class="btn-row"><button class="btn btn-pri btn-s" id="check">' + tr('Kontrollo nëse u paraqit', 'Провери дали е поднесено', 'Check if submitted') + '</button><a class="btn btn-s" href="member-home.html#cases">' + tr('Shiko te rastet e mia', 'Види во моите предмети', 'View my cases') + '</a><a class="btn btn-s" href="tel:+38920000000" data-icon="phone">' + tr('Telefono zyrën', 'Јави се во канцеларијата', 'Call the office') + '</a></div></div>';
+  }
+  function flightUnknownBox() {
+    return '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>Rezultati nuk dihet ende</b><p>Kontrolloni statusin e së njëjtës kërkesë para se të provoni përsëri.</p></div>' +
+      '<div class="btn-row"><button type="button" class="btn btn-pri btn-s" id="v-check-status">Kontrollo statusin</button></div></div>';
+  }
+  function reviewBody(preset) {
+    var m = missing(), total = applicableDocuments().length, count = total - m.length;
+    var problem = !preset && incidentProblem();
+    var shownDate = whenDate ? F.date(whenDate, uiLocale()) : tr('Pa datë', 'Без датум', 'No date');
+    var shownPlace = whenPlace ? Radha.esc(whenPlace) : tr('Pa vend të shkruar', 'Без внесено место', 'No place entered');
+    var shownDesc = whenDesc ? Radha.esc(whenDesc) : '';
+    function edit(href, label) { return preset ? '' : ' <a href="#' + href + '">' + tr('Ndrysho', 'Промени', 'Edit') + '<span class="vh"> ' + label + '</span></a>'; }
+    return eyebrow(4) + '<h1 class="page" id="h" tabindex="-1">' + tr('Kontrolloni dhe paraqitni kërkesën', 'Проверете и поднесете го барањето', 'Review and submit request') + '</h1>' +
+      '<div class="card intake-summary"><dl class="kv"><dt>' + tr('Çfarë', 'Што', 'What') + '</dt><dd>' + (typeChosen ? T[type].t : tr('Pa lloj të zgjedhur', 'Нема избран тип', 'No type selected')) + edit('type', tr('llojin', 'типот', 'type')) + '</dd><dt>' + tr('Kur', 'Кога', 'When') + '</dt><dd>' + shownDate + edit('when', tr('datën dhe vendin', 'датумот и местото', 'date and place')) + '</dd><dt>' + tr('Ku', 'Каде', 'Where') + '</dt><dd>' + shownPlace + '</dd>' + (shownDesc ? '<dt>' + tr('Përshkrimi', 'Опис', 'Description') + '</dt><dd>' + shownDesc + '</dd>' : '') + '<dt>' + tr('Dokumente', 'Документи', 'Documents') + '</dt><dd>' + (typeChosen ? count + ' ' + tr('nga', 'од', 'of') + ' ' + total + edit('docs', tr('dokumentet', 'документите', 'documents')) : tr('Zgjidhni fillimisht llojin', 'Прво изберете тип', 'Choose type first')) + '</dd></dl></div>' +
+      (type === 'injury' ? '<div class="note" id="health-summary"><span data-mark="info"></span><div><b>' +
+        (health === true ? tr('Pëlqimi shëndetësor u dha për këtë rast', 'Дадена е здравствена согласност за овој предмет', 'Health consent given for this case') : tr('Rasti vazhdon pa dokumente shëndetësore', 'Предметот продолжува без медицински документи', 'Case continues without medical documents')) + '</b>' +
+        (preset ? '' : '<p><a href="#health">' + tr('Ndrysho zgjedhjen për të dhënat shëndetësore', 'Промени го изборот за здравствени податоци', 'Change health data choice') + '</a></p>') + '</div></div>' : '') +
+      (m.length && !preset ? '<div class="note" id="missing-documents"><span data-mark="info"></span><div><b>' + tr('Mungon', 'Недостига', 'Missing') + ': ' + m.join(', ') + '</b><p>' + tr('Mund ta paraqitni kërkesën tani. <span class="ph">Ekipi i rastit ju thotë nëse duhet dhe deri kur.</span>', 'Можете да го поднесете барањето сега. <span class="ph">Тимот ќе ви каже дали е потребно и до кога.</span>', 'You can submit now. <span class="ph">The case team tells you if needed and by when.</span>') + '</p></div></div>' : '') +
+      '<div class="note"><span data-mark="draft"></span><div><b>' + tr('Çfarë do të thotë «Paraqit kërkesën»', 'Што значи «Поднеси барање»', 'What “Submit request” means') + '</b><p>' + tr('Rasti vjen te Ekipi i rastit dhe ne e lexojmë. Nuk do të thotë se kërkesa u pranua, nuk na bën përfaqësuesit tuaj dhe nuk i dërgon asgjë siguruesit.', 'Предметот стигнува до тимот и ние го читаме. Не значи дека барањето е прифатено, не нè прави ваши застапници и не испраќа ништо до осигурителот.', 'The case reaches our team and we read it. It does not mean acceptance, does not make us your representative, and sends nothing to the insurer.') + '</p></div></div>' +
+      (preset ? '' : status(tr('Deri sa të shtypni «Paraqit kërkesën», askush nuk e sheh dhe askush nuk punon me të.', 'Сè додека не притиснете «Поднеси барање», никој не го гледа и не работи на него.', 'Until you press “Submit request”, nobody sees it or works on it.'))) +
+      '<div class="foot"><div id="subres" aria-live="assertive">' + (preset ? unknownBox() : problem ? incidentProblemNote(problem) : '') + '</div><div id="subwait" aria-live="polite"></div><button class="btn btn-pri btn-l" id="submit"' + (preset ? ' hidden disabled' : problem ? ' disabled' : '') + '>' + tr('Paraqit kërkesën', 'Поднеси барање', 'Submit request') + '</button>' +
+      (preset ? '' : '<div class="pair"><a class="btn" href="#docs" data-icon="back">' + tr('Kthehu', 'Назад', 'Back') + '</a><button class="btn" type="button" id="leave" data-icon="save">' + tr('Ruaje dhe dil', 'Зачувај и излези', 'Save and exit') + '</button></div>') +
+      '<div class="demo"><label for="subdemo">' + tr('Demo: çfarë përgjigjet serveri kur e paraqitni', 'Демо: што одговара серверот при поднесување', 'Demo: server reply on submit') + '</label><select id="subdemo"><option value="ok">' + tr('Konfirmon paraqitjen', 'Потврдува поднесување', 'Confirms submission') + '</option><option value="silent">' + tr('Nuk përgjigjet (rezultati nuk dihet)', 'Не одговара (исходот е непознат)', 'No reply (outcome unknown)') + '</option><option value="no">' + tr('Përgjigjet se nuk u paraqit', 'Одговара дека не е поднесено', 'Replies not submitted') + '</option><option value="slow">' + tr('Konfirmon pas 12 sekondash', 'Потврдува по 12 секунди', 'Confirms after 12s') + '</option></select>' +
+      '<label for="checkdemo">' + tr('Demo: çfarë gjen kontrolli pas heshtjes', 'Демо: што наоѓа проверката по молк', 'Demo: check after timeout') + '</label><select id="checkdemo"><option value="out">' + tr('Kërkesa nuk është paraqitur', 'Барањето не е поднесено', 'Request was not submitted') + '</option><option value="in">' + tr('Kërkesa ishte paraqitur', 'Барањето беше поднесено', 'Request was submitted') + '</option><option value="down">' + tr('As kontrolli nuk merr përgjigje', 'Ниту проверката не добива одговор', 'Check also gets no reply') + '</option></select></div>' +
+      '<input type="checkbox" id="savefail" hidden></div>' + help();
+  }
+
+  var VIEW = {
+    list: function () {
+      if (!typeChosen) return VIEW.type();
+      var m = missing(), total = applicableDocuments().length, nd = total - m.length, done = documentGroup(type).done;
+      var problem = incidentProblem();
+      function li(href, t, cls, tag, d) { return '<li><a href="#' + href + '">' + t + '</a><span class="tag ' + cls + '">' + tag + '</span><span class="d">' + d + '</span></li>'; }
+      return '<p class="eyebrow">' + tr('Rast i ri', 'Нов предмет', 'New case') + ' · ' + T[type].t + '</p><h1 class="page" id="h" tabindex="-1">' + tr('Rasti juaj, pjesë pas pjese', 'Вашиот предмет, дел по дел', 'Your case, step by step') + '</h1>' +
+        '<p class="muted">' + tr('Plotësoni çfarë keni sot. Draftin mund ta vazhdoni në këtë shfletues pa e paraqitur.', 'Пополнете што имате денес. Нацртот можете да го продолжите во овој прелистувач без да го поднесете.', 'Fill in what you have today. You can continue your draft in this browser without submitting.') + '</p>' +
+        draftStatus() +
+        '<div class="pair"><a class="btn btn-pri" href="#' + (problem ? problem.step : 'docs') + '">' + (problem ? problem.action : tr('Vazhdo te dokumentet', 'Продолжи кон документите', 'Continue to documents')) + '</a><button class="btn" type="button" id="leave" data-icon="save">' + tr('Ruaje dhe dil', 'Зачувај и излези', 'Save and exit') + '</button></div>' +
+        '<ul class="tasks" aria-label="' + tr('Pjesët e rastit', 'Делови од предметот', 'Case parts') + '">' +
+        li('type', tr('1 · Çfarë ndodhi', '1 · Што се случи', '1 · What happened'), typeChosen ? 'tag-done' : 'tag-todo', typeChosen ? tr('E kryer', 'Завршено', 'Done') : tr('Ende jo', 'Сè уште не', 'Not yet'), typeChosen ? T[type].t : tr('Zgjidhni llojin', 'Изберете вид', 'Choose type')) +
+        li('when', tr('2 · Kur dhe ku', '2 · Кога и каде', '2 · When and where'), problem ? 'tag-todo' : 'tag-done', problem ? tr('Në vazhdim', 'Во тек', 'In progress') : tr('E kryer', 'Завршено', 'Done'), (whenDate ? F.date(whenDate, uiLoc()) : tr('Pa datë', 'Без датум', 'No date')) + ' · ' + (whenPlace.trim() ? Radha.esc(whenPlace) : tr('Pa vend', 'Без место', 'No place'))) +
+        li('docs', tr('3 · Dokumentet', '3 · Документи', '3 · Documents'), nd === total || done === 'yes' ? 'tag-done' : '', nd === total || done === 'yes' ? tr('E kryer', 'Завршено', 'Done') : tr('Në vazhdim', 'Во тек', 'In progress'), nd + ' / ' + total + ' ' + tr('të ruajtura', 'зачувани', 'saved')) +
+        li('review', tr('4 · Kontrollo dhe paraqit kërkesën', '4 · Провери и поднеси барање', '4 · Review and submit'), 'tag-todo', tr('Ende jo', 'Сè уште не', 'Not yet'), tr('Mund ta paraqitni edhe me dokumente që mungojnë', 'Можете да поднесете и со документи што недостигаат', 'You can submit even with missing documents')) + '</ul>' +
+        '<input type="checkbox" id="savefail" hidden>' + help();
+    },
+    type: function () {
+      return M.sos() + eyebrow(1) + '<h1 class="page" id="q" tabindex="-1">' + tr('Çfarë ju ka ndodhur?', 'Што ви се случи?', 'What happened?') + '</h1><p class="muted">' + tr('Zgjidhni atë që i afrohet më shumë. Mund ta ndryshoni më vonë.', 'Изберете го тоа што е најблиску. Можете да го промените подоцна.', 'Choose the closest option. You can change it later.') + '</p>' +
+        '<div class="types" role="group" aria-labelledby="q">' + ORDER.map(function (k) {
+          return '<button type="button" class="choice" data-intake-type="' + k + '"' + (typeChosen && k === type ? ' aria-current="true"' : '') + '><span data-icon="' + k + '" aria-hidden="true"></span><span>' + T[k].t + '</span></button>';
+        }).join('') + '</div>' + draftStatus() + foot() + help();
+    },
+    when: function () {
+      return eyebrow(2) + '<h1 class="page" id="h" tabindex="-1">' + tr('Kur dhe ku ndodhi?', 'Кога и каде се случи?', 'When and where did it happen?') + '</h1><p class="muted">' + tr('Mjafton një fjali. Detajet i plotësojmë bashkë; nuk do t’ju kërkojmë ta tregoni dy herë.', 'Доволна е една реченица. Деталите ќе ги пополниме заедно; нема да ви бараме да повторувате.', 'One sentence is enough. We will complete the details together; we will not ask you twice.') + '</p>' +
+        '<form class="flow" id="f-when" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="d">' + tr('Data', 'Датум', 'Date') + '</label><span class="hint" id="d-h">' + tr('Nëse nuk e dini saktë, vendosni ditën e përafërt.', 'Ако не го знаете точниот датум, внесете приближен ден.', 'If you are not sure, enter the approximate day.') + '</span><p class="err" id="d-future" role="alert" hidden></p><input id="d" type="date" max="' + dateIso(new Date()) + '" value="' + Radha.esc(whenDate) + '" aria-describedby="d-h" data-req="' + tr('Shkruani datën kur ndodhi, edhe të përafërt', 'Внесете датум кога се случи, макар и приближен', 'Enter the date it happened, even approximately') + '"></div>' +
+        '<div class="field"><label for="p">' + tr('Vendi', 'Место', 'Place') + '</label><input id="p" type="text" value="' + Radha.esc(whenPlace) + '" autocomplete="street-address" data-req="' + tr('Shkruani vendin ku ndodhi: rrugën ose qytetin', 'Внесете каде се случи: улица или град', 'Enter where it happened: street or city') + '"></div>' +
+        '<div class="field"><label for="w">' + tr('Çfarë ndodhi (sipas dëshirës)', 'Што се случи (по желба)', 'What happened (optional)') + '</label><textarea id="w">' + Radha.esc(whenDesc) + '</textarea></div>' +
+        draftStatus() +
+        '<div class="foot"><button class="btn btn-pri btn-l" type="submit">' + tr('Vazhdo', 'Продолжи', 'Continue') + '</button><div class="pair"><a class="btn" href="#type" data-icon="back">' + tr('Kthehu', 'Назад', 'Back') + '</a><button class="btn" type="button" id="leave" data-icon="save">' + tr('Ruaje dhe dil', 'Зачувај и излези', 'Save and exit') + '</button></div><input type="checkbox" id="savefail" hidden></div></form>' +
+        help();
+    },
+    health: function () {
+      return eyebrow(2) + '<h1 class="page" id="h" tabindex="-1">' + tr('A na lejoni të përdorim të dhëna për shëndetin tuaj?', 'Дали ни дозволувате да користиме податоци за вашето здравје?', 'May we use your health data?') + '</h1>' +
+        '<p>' + tr('Për një rast lëndimi zakonisht duhen raporti mjekësor dhe faturat e trajtimit. Këto janë të dhëna shëndetësore dhe i përdorim vetëm me pëlqimin tuaj, vetëm për këtë rast.', 'За предмет со повреда обично се потребни медицински извештај и сметки за лекување. Ова се здравствени податоци и ги користиме само со ваша согласност, само за овој предмет.', 'An injury case usually requires a medical report and treatment receipts. These are health data and we use them only with your consent, only for this case.') + '</p>' +
+        '<div class="card"><dl class="kv"><dt>' + tr('Nëse e jepni', 'Ако дадете согласност', 'If you consent') + '</dt><dd class="ph">' + tr('Mund të ngarkoni raportin mjekësor. E lexon vetëm Ekipi i rastit. Mund ta ndryshoni zgjedhjen këtu para se ta paraqitni rastin.', 'Можете да прикачите медицински извештај. Го чита само тимот за предметот. Можете да го промените изборот тука пред поднесувањето.', 'You can upload the medical report. Only the case team reads it. You can change this choice before submitting.') + '</dd><dt>' + tr('Nëse nuk e jepni', 'Ако не дадете', 'If you do not') + '</dt><dd class="ph">' + tr('Rasti hapet gjithsesi. Nuk ngarkoni dokumente mjekësore dhe ekipi ju shpjegon çfarë mund të bëhet pa to.', 'Предметот се отвора секако. Не прикачувате медицински документи и тимот ќе ви објасни што може да се направи без нив.', 'The case still opens. You do not upload medical documents and the team explains what can be done without them.') + '</dd></dl></div>' +
+        '<p id="hq"><b>' + tr('Zgjidhni njërën.', 'Изберете едно.', 'Choose one.') + '</b></p><div class="pair" role="group" aria-labelledby="hq"><button class="btn" id="h-yes" aria-pressed="' + (health === true) + '">' + tr('E jap pëlqimin', 'Давам согласност', 'I consent') + '</button><button class="btn" id="h-no" aria-pressed="' + (health === false) + '">' + tr('Nuk e jap', 'Не давам', 'I do not consent') + '</button></div>' +
+        (health === null ? '' : '<div class="note note-ok" id="health-result" role="status"><span data-mark="done"></span><div><b>' + (health ? tr('Pëlqimi u regjistrua', 'Согласноста е зачувана', 'Consent recorded') : tr('U regjistrua: nuk e jepni', 'Зачувано: без согласност', 'Recorded: no consent')) + '</b><p>' + tr('Privatësia v2.1 · qëllimi: ky rast.', 'Приватност v2.1 · цел: овој предмет.', 'Privacy v2.1 · purpose: this case.') +
+          (healthDecisionAt ? ' · ' + DT(healthDecisionAt) : '') + '</p></div></div><a class="btn btn-pri btn-l" href="#docs">' + tr('Vazhdo', 'Продолжи', 'Continue') + '</a>') +
+        '<p class="hint">' + tr('Propozim juridik: teksti i qëllimit, versioni dhe rruga pa të dhëna shëndetësore rishikohen ligjërisht. Dy butona të barabartë, pa parazgjedhje.', 'Правен предлог: текстот за целта, верзијата и постапката без здравствени податоци се предмет на правна проверка. Две еднакви копчиња, без стандарден избор.', 'Legal draft: purpose wording, version and non-health path are under legal review. Two equal buttons, no default.') + '</p>' + help();
+    },
+    docs: function () {
+      var done = visibleDocuments().done;
+      return eyebrow(3) + '<h1 class="page" id="h" tabindex="-1">' + tr('Dokumentet që keni', 'Документи што ги имате', 'Documents you have') + '</h1><p class="muted">' + tr('Ngarkoni ato që i keni tani.', 'Прикачете ги тие што ги имате сега.', 'Upload what you have now.') + '</p>' + getLimits() +
+        '<p id="intake-upload-status" role="status" tabindex="-1" hidden></p><ul class="stack" id="doclist" aria-live="polite">' + docRow(0) + docRow(1) + docRow(2) + '</ul>' +
+        '<fieldset class="flow"><legend id="dq">' + tr('A keni mbaruar me dokumentet?', 'Дали завршивте со документите?', 'Are you finished with documents?') + '</legend><div class="pair"><label class="choice"><input type="radio" name="dd" value="yes"' + (done === 'yes' ? ' checked' : '') + '><span>' + tr('Po, kam mbaruar', 'Да, завршив', 'Yes, I am finished') + '</span></label><label class="choice"><input type="radio" name="dd" value="later"' + (done === 'later' ? ' checked' : '') + '><span>' + tr('Jo, do të kthehem më vonë', 'Не, ќе се вратам подоцна', 'No, I will come back later') + '</span></label></div></fieldset>' +
+        draftStatus() + foot('review', tr('Vazhdo te kontrolli', 'Продолжи кон преглед', 'Continue to review'), type === 'injury' ? 'health' : 'when') + help();
+    },
+    docsmixed: function () { return VIEW.docs(); },
+    review: function () { return reviewBody(regularUnknown); },
+    subunknown: function () {
+      return (regularUnknown ? '' : '<p class="hint">Pamje prove për një paraqitje të pakonfirmuar. Këtu mund ta provoni kontrollin pa krijuar dosje.</p>') + reviewBody(true);
+    },
+    saved: function () {
+      var isFlightDraft = new URLSearchParams(location.search).get('savedDraft') === 'flight';
+      var savedStamp = isFlightDraft ? (flightDraft.savedAt ? DT(flightDraft.savedAt) : '') : SAVED_AT;
+      if (!savedStamp) return '<h1 class="page" id="h" tabindex="-1">' + tr('Nuk ka draft të ruajtur', 'Нема зачуван нацрт', 'No saved draft') + '</h1><a class="btn btn-pri" href="#type">' + tr('Fillo kërkesë të re', 'Започни ново барање', 'Start a new request') + '</a>' + help();
+      var step = isFlightDraft ? tr('te formulari VONESA', 'во формуларот VONESA', 'at VONESA form') : tr('te pjesa ', 'во делот ', 'at step ') + STEPS[resumeStep] + ' / 4';
+      var q = new URLSearchParams(location.search);
+      var homeHref = q.get('pilot') === 'shkup' ? 'member-home.html?pilot=shkup&loc=' + encodeURIComponent(uiLocale()) + '#turn' : 'member-home.html#draft';
+      return '<section class="task" data-party="draft" aria-labelledby="h">' + M.who('draft', tr('E paparaqitur', 'Неподнесено', 'Not submitted')) + '<h1 id="h" tabindex="-1">' + tr('Drafti u ruajt. Nuk na është dërguar.', 'Нацртот е зачуван. Не ни е испратен.', 'Draft saved. It has not been sent.') + '</h1>' +
+        '<p class="say">' + tr('E ruajtëm më ', 'Зачувано на ', 'Saved on ') + savedStamp + ', ' + step + '. ' + tr('Askush nuk po punon me të derisa ta paraqitni. E gjeni te Ballina kur ktheheni me të njëjtin profil në këtë shfletues.', 'Никој не работи на него додека не го поднесете. Ќе го најдете на Почетна кога ќе се вратите со истиот профил во овој прелистувач.', 'No one is working on it until you submit it. You can find it on Home when returning with the same profile in this browser.') + '</p>' +
+        M.tpl({ nextFirst: true, what: tr('Drafti u ruajt më ', 'Нацртот е зачуван на ', 'Draft saved on ') + savedStamp + '.', who: tr('Ju, kur të doni. Nuk ka afat.', 'Вие, кога сакате. Нема рок.', 'You, whenever you want. No deadline.'), you: tr('Kthehuni kur të keni dokumentet, ose paraqiteni pa to.', 'Вратете се кога ќе ги имате документите, или поднесете без нив.', 'Come back when you have the documents, or submit without them.'), next: tr('Asnjë nga ne: drafti nuk është te ne.', 'Никој од нас: нацртот не е кај нас.', 'No one here: the draft is not with us.') }) +
+        '<div class="pair"><a class="btn btn-pri" href="#' + (isFlightDraft ? 'vonesa' : resumeStep) + '">' + tr('Vazhdo tani', 'Продолжи сега', 'Continue now') + '</a><a class="btn" href="' + homeHref + '">' + tr('Shko te Ballina', 'Оди на Почетна', 'Go to Home') + '</a></div></section>' + help();
+    },
+    savefail: function () {
+      return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Nuk arritëm ta ruajmë</b><p>Serveri nuk e pranoi ruajtjen. Ajo që shkruat është ende në këtë ekran, por <b>nuk është ruajtur te ne</b>. Mos e mbyllni faqen.</p></div>' +
+        '<div class="btn-row"><button class="btn btn-pri btn-s" type="button" id="leave">Provo ta ruash përsëri</button><a class="btn btn-s" href="#' + resumeStep + '">Kthehu te drafti</a></div></div>' +
+        '<p class="muted">Nëse duhet të largoheni tani, na telefononi dhe e shënojmë ne.</p>' + help();
+    },
+    vonesa: function () {
+      var draft = flightDraft;
+      return '<p class="eyebrow intake-progress"><span>VONESA · Problem me fluturim</span><a id="v-change-type" href="#type">Ndrysho llojin</a></p>' +
+        '<h1 class="page" id="h" tabindex="-1">VONESA · Problem me fluturimin</h1>' +
+        '<p class="muted">Plotësoni të dhënat e fluturimit dhe ndiqni kontrollet e asistencës 1–4. Pasi ta paraqitni, kërkesa shfaqet te «Dosjet e mia».</p>' +
+        '<form class="flow" id="f-vonesa" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="v-kind">Lloji i problemit</label><select id="v-kind">' +
+        Object.keys(FLIGHT_KIND).map(function (kind) { return '<option value="' + kind + '"' + (kind === flightKind(draft.flightKind) ? ' selected' : '') + '>' + FLIGHT_KIND[kind] + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div class="field"><label for="v-fl">Numri i fluturimit</label><input id="v-fl" type="text" value="' + Radha.esc(draft.fl) + '" data-req="Shkruani numrin e fluturimit"></div>' +
+        '<div class="field"><label for="v-dt">Data e fluturimit</label><input id="v-dt" type="date" max="' + dateIso(new Date()) + '" value="' + Radha.esc(draft.dt) + '" data-req="Shkruani datën e fluturimit"></div>' +
+        '<div class="card flow"><h2>Kontrollet e asistencës 1–4</h2>' +
+        '<label class="choice"><input type="checkbox" id="vc-1"' + (draft.c1 ? ' checked' : '') + '><span><b>Kontrolli 1:</b> Siguria dhe ruajtja e kartës së imbarkimit / njoftimit të linjës.</span></label>' +
+        '<label class="choice"><input type="checkbox" id="vc-2"' + (draft.c2 ? ' checked' : '') + '><span><b>Kontrolli 2:</b> Dokumentet e nevojshme (rezervimi, njoftimi, faturat e pritjes).</span></label>' +
+        '<label class="choice"><input type="checkbox" id="vc-3"' + (draft.c3 ? ' checked' : '') + '><span><b>Kontrolli 3:</b> Autorizimi për linjën ajrore (mund ta lini të pazgjedhur tani; kërkohet brenda dosjes para veprimit ndaj linjës ajrore).</span></label>' +
+        '<label class="choice"><input type="checkbox" id="vc-4"' + (draft.c4 ? ' checked' : '') + '><span><b>Kontrolli 4:</b> Shqyrtimi para paraqitjes: përgjigje nga zyra brenda 1 dite pune.</span></label></div>' +
+        '<div id="v-err" aria-live="assertive">' + (draft.unknown ? flightUnknownBox() : '') + '</div>' +
+        (draft.unknown ? '' : status('<span data-flight-time>' + (draft.savedAt ? 'Ruajtur më ' + DT(draft.savedAt) + '.' : 'Drafti ende nuk është ruajtur.') + '</span> Askush nuk po punon ende me të.')) +
+        '<div class="pair"><button class="btn btn-pri btn-l" type="submit" id="v-submit"' + (draft.unknown ? ' disabled' : '') + '>Dërgo për shqyrtim</button><button class="btn" type="button" id="v-leave"' + (draft.unknown ? ' hidden' : '') + ' data-icon="save">Ruaje dhe dil</button></div>' +
+        '<label class="choice choice-demo"><input type="checkbox" id="v-fail"><span>Demo: simulo dështimin para ruajtjes së VONESA</span></label>' +
+        '<label class="choice choice-demo"><input type="checkbox" id="v-postfail"><span>Demo: dosja ruhet, por dështon hapja e konfirmimit</span></label>' +
+        '<label class="choice choice-demo"><input type="checkbox" id="v-unknown"><span>Demo: rezultati nuk dihet ende (kontrollo statusin)</span></label>' +
+        (draft.unknown ? '<div class="demo"><label for="v-checkdemo">Demo: çfarë gjen kontrolli pas heshtjes</label><select id="v-checkdemo"><option value="out">Kërkesa nuk është paraqitur</option><option value="in">Kërkesa ishte paraqitur</option><option value="down">As kontrolli nuk merr përgjigje</option></select></div>' : '') +
+        '</form>' + help();
+    },
+    sent: function () {
+      var list = M.submittedCases();
+      var url = new URL(location.href), lastRef = url.searchParams.get('submittedRef');
+      if (!url.searchParams.has('submittedRef')) try { lastRef = sessionStorage.getItem('radha-last-submitted-ref'); } catch (e) {}
+      var savedSub = null;
+      if (lastRef) {
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].ref === lastRef) { savedSub = list[i]; break; }
+        }
+      }
+      if (!savedSub || !savedSub.ref) {
+        var backHash = url.searchParams.get('type') === 'flight' ? '#vonesa' : '#review';
+        return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Konfirmimi nuk u gjet këtu.</b><p>Kontrolloni te «Dosjet e mia» para se të paraqitni një kërkesë tjetër.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="member-home.html#cases">Shko te Dosjet e mia</a><a class="btn btn-s" href="' + backHash + '">Kthehu te formulari</a></div></div>' + help();
+      }
+      var ref = savedSub.ref;
+      if (!url.searchParams.has('submittedRef')) history.replaceState(history.state, '', receiptUrl(ref));
+      var title = savedSub.title || T[type].t;
+      var subAt = savedSub.submittedAt ? DT(savedSub.submittedAt) : DT('2026-11-30T10:47:00+01:00');
+      var isFlight = savedSub.type === 'flight';
+      var flightFacts = savedSub.fl
+        ? '<div><dt>Numri i fluturimit</dt><dd class="num" id="sent-fl">' + Radha.esc(savedSub.fl) + '</dd></div>' +
+          '<div><dt>Lloji i problemit</dt><dd id="sent-flight-kind">' + FLIGHT_KIND[flightKind(savedSub.flightKind)] + '</dd></div>' +
+          (savedSub.dt ? '<div><dt>Data e fluturimit</dt><dd class="num" id="sent-dt">' + F.date(savedSub.dt, 'sq') + '</dd></div>' : '')
+        : '';
+      var statusLabel = isFlight ? 'Në shqyrtim nga zyra' : 'Kërkesa u paraqit · radha jonë';
+      var statusBadge = isFlight ? '<div><dt>Gjendja</dt><dd id="sent-status">Në shqyrtim nga zyra</dd></div>' : '';
+      return M.relay('office') + '<section class="task" data-party="office" aria-labelledby="h">' + M.who('submitted', statusLabel) + '<h1 id="h" tabindex="-1">E morëm kërkesën tuaj</h1>' +
+        '<p class="say">Na vjen keq për atë që ju ndodhi. Tani radha është e jona: e shqyrtojmë rastin.</p><p class="sign">— Ekipi i rastit</p>' +
+        '<dl class="facts"><div><dt>Numri i rastit</dt><dd class="num"><a href="member-case.html?ref=' + encodeURIComponent(ref) + '#submitted">' + Radha.esc(ref) + '</a></dd></div>' + statusBadge + flightFacts + M.incidentFacts(savedSub) + '<div><dt>U mor më</dt><dd class="num" id="sent-sub-at">' + subAt + '</dd></div></dl>' +
+        M.tpl({ nextFirst: true, what: 'Rasti u mor te ne: ' + Radha.esc(title) + ' (' + Radha.esc(ref) + ').', who: 'Ne (Ekipi i rastit): e lexojmë rastin.', next: 'Ju shkruajmë deri më: ' + F.weekday(savedSub.dueAt || '2026-12-01', 'sq') + (savedSub.dueAt ? ' (afat simulimi, jo SLA pilot).' : '') }) +
+        '<div class="pair"><a class="btn btn-pri" href="member-home.html#cases">Shko te Dosjet e mia</a><button class="btn" type="button" id="save-conf-pdf" data-ref="' + Radha.esc(ref) + '" data-icon="down">Ruaj konfirmimin</button></div><p id="save-conf-error" role="alert" class="muted"></p>' +
+        M.reach(null, 'member-case.html?ref=' + encodeURIComponent(ref) + '#messages') + '</section>' + gate() +
+        M.ask('ces-fnol', 'CES', 'Sa e lehtë ishte ta paraqitnit kërkesën?', 7, 'shumë e vështirë', 'shumë e lehtë', ref) +
+        '<p class="muted">Konfirmimi i simuluar mbetet te dosja. Mund ta ruani edhe si PDF.</p>';
+    },
+    /* Faza 5, Kalimi B: drafti që po hapet dhe drafti që nuk u hap. «Nuk u hap» nuk është njësoj me «nuk ka draft». */
+    loading: function () {
+      return '<div aria-busy="true"><p role="status">Po hapet drafti juaj. Asgjë nuk është dërguar.</p><div class="stack"><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-line"></div><div class="sk sk-block"></div></div></div>' +
+        '<p class="hint">Prototip: ky skelet shfaqet vetëm kur hapja kalon 1 sekondë; kurrë një formular bosh gjatë hapjes.</p>';
+    },
+    loadfail: function () {
+      return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Drafti nuk u hap</b><p>Nuk arritëm ta lexojmë draftin tani. ' + (SAVED_AT ? 'Ruajtja e fundit: ' + SAVED_AT + '. ' : '') + 'Provoni përsëri para se të hapni një rast për të njëjtën ngjarje.</p></div>' +
+        '<div class="btn-row"><a class="btn btn-pri btn-s" href="#list" data-icon="refresh">Provo përsëri</a><a class="btn btn-s" href="member-home.html#draft">Kthehu te Ballina</a></div></div>' + help();
+    }
+  };
+
+  function intakeUnavailable() {
+    return !!(M.membershipEnded?.() || M.unconfirmedCheckoutStatus?.());
+  }
+
+  function unavailableIntake() {
+    var payment = M.unconfirmedCheckoutStatus?.();
+    if (payment) {
+      var state = {
+        pending: { title: 'Pagesa nuk është konfirmuar ende', action: 'Kontrollo pagesën', view: 'unknown' },
+        failed: { title: 'Pagesa nuk u krye', action: 'Shiko si ta provoni përsëri', view: 'failed' },
+        closed: { title: 'Pagesa u mbyll pa konfirmim', action: 'Kthehu te anëtarësimi', view: 'closed' }
+      }[payment];
+      return '<h1 class="page" id="h" tabindex="-1">' + state.title + '</h1>' +
+        '<p class="lead">Për një kërkesë të re duhet anëtarësi aktive. Dosjet që keni hapur mbeten te «Dosjet e mia».</p>' +
+        '<div class="pair"><a class="btn btn-pri" href="member-join.html?skenar=publik#' + state.view + '">' + state.action + '</a>' +
+        '<a class="btn" href="member-home.html#cases">Shiko dosjet e mia</a></div>' + help();
+    }
+    return '<h1 class="page" id="h" tabindex="-1">Anëtarësia ka mbaruar</h1>' +
+      '<p class="lead">Për një dosje të re duhet anëtarësi aktive. Dosjet që keni hapur vazhdojnë deri në mbyllje.</p>' +
+      '<div class="pair"><a class="btn btn-pri" href="member-home.html#cases">Shiko dosjet e hapura</a>' +
+      '<a class="btn" href="member-account.html#membership">Shiko anëtarësinë</a></div>' + help();
+  }
+
+  function render() {
+    T = getT();
+    var topLinks = document.querySelectorAll('.m-top a');
+    if (topLinks[0]) topLinks[0].lastChild.textContent = tr('Ballina', 'Почетна', 'Home');
+    if (topLinks[1]) topLinks[1].lastChild.textContent = tr('Ndihmë', 'Помош', 'Help');
+    var s = Radha.state();
+    document.body.dataset.localeView = s;
+    var query = new URLSearchParams(location.search);
+    var savedFlight = s === 'saved' && query.get('savedDraft') === 'flight';
+    if (window.RadhaMatrix.getCtx().role !== 'member') {
+      memberNav.hidden = true;
+      main.innerHTML = '<h1 class="page" id="h" tabindex="-1">Kërkesat e anëtarit</h1><p>Hyni me profil anëtari për të vazhduar.</p><a class="btn" href="member-join.html#signin">Hyni në llogari</a>';
+      return;
+    }
+    if (regularUnknown && !savedFlight && s !== 'sent' && s !== 'vonesa' && s !== 'review' && s !== 'subunknown') {
+      history.replaceState(history.state, '', '#review');
+      s = 'review';
+    }
+    var canCheck = (s === 'vonesa' && flightDraft.unknown) ||
+      ((s === 'review' || s === 'subunknown') && regularUnknown);
+    if (intakeUnavailable() && s !== 'sent' && !canCheck) {
+      main.innerHTML = unavailableIntake();
+      Radha.hydrate(main);
+      Radha.title(document.getElementById('h').textContent + ' · Radha (prototip)', false);
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (query.get('type') === 'flight' && ['list', 'when', 'health', 'docs', 'docsmixed', 'review'].includes(s) && !regularUnknown) {
+      history.replaceState(history.state, '', '#vonesa');
+      s = 'vonesa';
+    }
+    if (draftConflict && ['list', 'type', 'when', 'health', 'docs', 'docsmixed', 'review'].includes(s)) {
+      main.innerHTML = '<p id="draft-error" role="alert" tabindex="-1" class="note note-error"' + (draftProblem ? '' : ' hidden') + '>' +
+        Radha.esc(draftProblem) + '</p>' + draftConflictView();
+      Radha.hydrate(main);
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!typeChosen && ['when', 'health', 'docs'].includes(s) && !regularUnknown) {
+      history.replaceState(history.state, '', '#type');
+      s = 'type';
+    }
+    if (!regularUnknown && (s === 'docs' || s === 'review') && type === 'injury' && health === null) {
+      history.replaceState(history.state, '', '#health');
+      s = 'health';
+    } else if (s === 'health' && type !== 'injury') {
+      history.replaceState(history.state, '', '#type');
+      s = 'type';
+    }
+    main.innerHTML = '<p id="draft-error" role="alert" tabindex="-1" class="note note-error"' + (draftProblem ? '' : ' hidden') + '>' +
+      Radha.esc(draftProblem) + '</p>' + (VIEW[s] || VIEW.list)();
+    Radha.hydrate(main);
+    if (Radha.applyLocale) Radha.applyLocale();
+    setUploadPending();
+    Radha.title(tr('Rast i ri · Radha (prototip)', 'Нов предмет · Рада (прототип)', 'New case · Radha (prototype)'), s === 'savefail' || s === 'loadfail');
+    var f = document.getElementById('f-when');
+    if (f) f.onsubmit = function (e) {
+      e.preventDefault();
+      if (!Radha.validate(f) || regularDateError(document.getElementById('d'))) return;
+      var nextStep = type === 'injury' ? 'health' : 'docs';
+      if (tryDraft(false, nextStep)) location.hash = nextStep;
+    };
+    var flightForm = document.getElementById('f-vonesa');
+    if (flightForm) bindVonesa(flightForm);
+    window.scrollTo(0, 0);
+  }
+  window.RadhaRerender = render;
+  function flightNotice(box, className, mark, heading, message) {
+    box.innerHTML = '<div class="note ' + className + '" role="status"><span data-mark="' + mark + '"></span><div><b>' + heading + '</b><p>' + message + '</p></div></div>';
+    Radha.hydrate(box);
+  }
+  function flightSaveError(box, button) {
+    flightNotice(box, 'note-error', 'error', 'Nuk arritëm ta ruajmë kërkesën.', 'Të dhënat janë ende këtu. Provoni përsëri.');
+    button.focus();
+  }
+  function storeVonesa(values) {
+    var data = Object.assign({}, flightDraft, values);
+    if (data.draftId && localStorage.getItem(completedKey(flightDraftKey(), data.draftId))) throw new Error('Drafti nuk është më i disponueshëm.');
+    var latest = storedDraft(flightDraftKey());
+    if (latest?.draftId && latest.draftId !== data.draftId) throw new Error('Drafti ka ndryshuar në një skedë tjetër.');
+    if (!flightDraft.unknown && latest && latest.draftId === data.draftId && latest.unknown) throw new Error('Rezultati i paraqitjes nuk dihet');
+    data.draftId = data.draftId || ensureDraftId();
+    data.memberId = M.activeOwnerKey();
+    data.tenantId = M.activeTenantId();
+    data.type = 'flight';
+    data.resumeStep = 'vonesa';
+    data.savedAt = new Date().toISOString();
+    writeDraft(flightDraftKey(), data);
+    flightDraft = data;
+  }
+  function saveVonesaSubmission(checking) {
+    if (!checking && intakeUnavailable()) throw new Error('Anëtarësia nuk është aktive');
+    var list = readSubmittedList(true), existing = findSubmission(list, flightDraft.draftId, 'flightDraftId');
+    if (existing) return existing.ref;
+    if (!flightDraft.fl || !flightDraft.dt || isFutureDate(flightDraft.dt)) throw new Error('Të dhënat e fluturimit janë të paplota');
+    var ref = flightDraft.pendingRef;
+    if (!ref || list.some(function (item) { return item && item.ref === ref; })) ref = nextFlightRef(list);
+    var now = new Date();
+    Store.upsert({
+      ref: ref, flightDraftId: flightDraft.draftId,
+      memberId: M.activeOwnerKey(), tenantId: M.activeTenantId(), type: 'flight',
+      flightKind: flightKind(flightDraft.flightKind), title: FLIGHT_KIND[flightKind(flightDraft.flightKind)] + ' (VONESA)',
+      fl: flightDraft.fl, dt: flightDraft.dt, submittedAt: now.toISOString(), dueAt: nextBizDayIso(now),
+      authorized: !!flightDraft.c3, status: 'Në shqyrtim nga zyra'
+    });
+    return ref;
+  }
+  function finishVonesa(ref, postFail, box) {
+    completeDraft(flightDraftKey(), flightDraft.draftId);
+    try {
+      var common = storedDraft(draftKey());
+      if (common?.type === 'flight' && common.draftId) completeDraft(draftKey(), common.draftId);
+    } catch (e) {}
+    flightDraft = readVonesaDraft();
+    showDraftProblem('');
+    if (!postFail) { showConfirmation(ref); return; }
+    box.innerHTML = '<div class="note note-ok" role="status"><span data-mark="done"></span><div><b>E morëm kërkesën tuaj · <a href="member-case.html?ref=' + encodeURIComponent(ref) + '#submitted">' + Radha.esc(ref) + '</a></b><p>Dosja u ruajt me sukses, edhe pse hapja automatike e konfirmimit dështoi.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="' + Radha.esc(receiptUrl(ref).href) + '">Hap konfirmimin</a><a class="btn btn-s" href="member-home.html#cases">Shko te Dosjet e mia</a></div></div>';
+    box.closest('form').replaceWith(box);
+    Radha.hydrate(box);
+    box.querySelector('.btn-pri').focus();
+  }
+  function bindVonesa(form) {
+    var box = document.getElementById('v-err'), button = document.getElementById('v-submit');
+    var check = document.getElementById('v-check-status');
+    if (flightDraft.unknown) {
+      form.querySelectorAll('.field input, .field select, .card input').forEach(function (field) { field.disabled = true; });
+      check.onclick = function () {
+        var mode = document.getElementById('v-checkdemo').value;
+        check.disabled = true;
+        withSubmissionLock(function () {
+          if (!check.isConnected) return;
+          var existing = findSubmission(readSubmittedList(true), flightDraft.draftId, 'flightDraftId');
+          if (existing || mode === 'in') { finishVonesa(existing ? existing.ref : saveVonesaSubmission(true)); return; }
+          if (mode === 'down') throw new Error('Kontrolli nuk mori përgjigje');
+          storeVonesa({ unknown: false });
+          render();
+          if (intakeUnavailable()) { document.getElementById('h').focus(); return; }
+          flightNotice(document.getElementById('v-err'), 'note-error', 'error', 'Kërkesa nuk u gjet e ruajtur.', 'Të dhënat janë ende këtu. Tani mund ta provoni përsëri.');
+          document.getElementById('v-submit').focus();
+        }, undefined, function () {
+          if (!check.isConnected) return;
+          var message = document.getElementById('v-checkmsg');
+          if (!message) check.closest('.note').insertAdjacentHTML('beforeend', '<p class="wide" id="v-checkmsg">As kontrolli nuk mori përgjigje të konfirmuar. Provoni përsëri kur të keni lidhje.</p>');
+          check.disabled = false;
+          check.focus();
+        });
+      };
+    }
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      if (intakeUnavailable() && !flightDraft.unknown) { render(); document.getElementById('h').focus(); return; }
+      if (flightDraft.unknown || button.disabled) return;
+      box.innerHTML = '';
+      if (!Radha.validate(form)) return;
+      var values = getVonesaValues(form);
+      if (isFutureDate(values.dt)) {
+        flightNotice(box, 'note-error', 'error', 'Data e fluturimit nuk mund të jetë në të ardhmen.', 'Raportoni vetëm një vonesë të ndodhur; të dhënat e formularit mbeten këtu.');
+        document.getElementById('v-dt').focus();
+        return;
+      }
+      button.disabled = true;
+      withSubmissionLock(function () {
+        if (!form.isConnected) return;
+        var list = readSubmittedList(true);
+        var existing = findSubmission(list, flightDraft.draftId, 'flightDraftId');
+        if (existing) { finishVonesa(existing.ref); return; }
+        var latest = storedDraft(flightDraftKey());
+        if (latest?.draftId === flightDraft.draftId && latest.unknown) {
+          flightDraft = latest;
+          render();
+          document.getElementById('v-check-status').focus();
+          return;
+        }
+        var duplicate = !flightDraft.pendingRef && !forceNewVonesa && M.submittedCases().find(function (item) {
+          return item.type === 'flight' && flightKind(item.flightKind) === values.flightKind &&
+            (item.fl || '').trim().toUpperCase() === values.fl && item.dt === values.dt;
+        });
+        if (duplicate) {
+          box.innerHTML = '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>Keni tashmë një dosje për fluturimin ' + Radha.esc(duplicate.fl) + ' më ' + F.date(duplicate.dt, 'sq') + ' (' + Radha.esc(duplicate.ref) + ')</b><p>Mund ta hapni dosjen ekzistuese ose ta paraqitni si kërkesë të veçantë.</p></div>' +
+            '<div class="btn-row"><a class="btn btn-pri btn-s" href="member-case.html?ref=' + encodeURIComponent(duplicate.ref) + '#submitted">Hap dosjen ekzistuese</a>' +
+            '<button type="button" class="btn btn-s" id="v-force-new">Paraqit si kërkesë të veçantë</button></div></div>';
+          Radha.hydrate(box);
+          document.getElementById('v-force-new').onclick = function () { forceNewVonesa = true; form.requestSubmit(); };
+          return;
+        }
+        forceNewVonesa = false;
+        var unknown = document.getElementById('v-unknown').checked;
+        storeVonesa(Object.assign(values, {
+          pendingRef: flightDraft.pendingRef || nextFlightRef(list), unknown: unknown
+        }));
+        if (unknown) {
+          render();
+          document.getElementById('v-check-status').focus();
+          return;
+        }
+        if (document.getElementById('v-fail').checked) { flightSaveError(box, button); return; }
+        var postFail = document.getElementById('v-postfail').checked;
+        finishVonesa(saveVonesaSubmission(), postFail, box);
+      }, function () {
+        if (button.isConnected) button.disabled = false;
+      }, function () {
+        if (!button.isConnected) return;
+        button.disabled = false;
+        flightSaveError(box, button);
+      });
+    };
+  }
+  main.addEventListener('change', function (e) {
+    var t = e.target;
+    if (intakeUpload && (t.name === 'dd' || t.dataset.up)) return;
+    if (t.name === 'dd') {
+      visibleDocuments().done = t.value;
+      if (Radha.state() !== 'docsmixed') tryDraft(false, undefined, false, { kind: type, done: true });
+    }
+    if (t.dataset.up && t.files[0]) upload(t.dataset.up, t.files[0]);
+  });
+  main.addEventListener('input', function (e) {
+    var field = e.target;
+    if (['d', 'p', 'w'].includes(field.id)) {
+      if (field.id === 'd' && !isFutureDate(field.value)) regularDateError(field);
+      tryDraft();
+    }
+    if (field.form?.id === 'f-vonesa' && /^(v-fl|v-dt|v-kind|vc-[1-4])$/.test(field.id)) tryVonesaDraft(field.form);
+  });
+  memberNav.addEventListener('click', function (e) {
+    if (intakeUpload && e.target.closest('a')) {
+      e.preventDefault();
+      document.getElementById('intake-upload-status')?.focus();
+      return;
+    }
+    if (!e.target.closest('a') || !draftProblem) return;
+    var flightForm = document.getElementById('f-vonesa');
+    if (flightForm ? tryVonesaDraft(flightForm) : tryDraft()) return;
+    e.preventDefault();
+    document.getElementById('draft-error').focus();
+  });
+  function showDraftProblem(message) {
+    draftProblem = message;
+    var note = document.getElementById('draft-error');
+    if (note) { note.textContent = message; note.hidden = !message; }
+  }
+  function tryVonesaDraft(form) {
+    try {
+      if (!flightDraft.unknown) {
+        var values = getVonesaValues(form);
+        if (values.fl !== flightDraft.fl || values.dt !== flightDraft.dt || values.flightKind !== flightKind(flightDraft.flightKind)) values.pendingRef = null;
+        storeVonesa(values);
+      }
+      showDraftProblem('');
+      var stamp = main.querySelector('[data-flight-time]');
+      if (stamp && flightDraft.savedAt) stamp.textContent = 'Ruajtur më ' + DT(flightDraft.savedAt) + '.';
+      return true;
+    } catch (err) {
+      showDraftProblem('Drafti nuk u ruajt. Të dhënat janë ende në formular. Provoni përsëri.');
+      return false;
+    }
+  }
+  function tryDraft(simulateFail, step, resolving, changedDocument) {
+    try {
+      persistIntakeDraft(simulateFail, step, resolving, changedDocument);
+      showDraftProblem('');
+      var stamp = main.querySelector('[data-draft-time]');
+      if (stamp) stamp.textContent = draftStamp();
+      return true;
+    } catch (err) {
+      showDraftProblem('Drafti nuk u ruajt. Të dhënat janë ende në formular. Provoni përsëri.');
+      return false;
+    }
+  }
+  function updateDocument(id, state, receipt) {
+    var group = visibleDocuments();
+    var previous = group.uploads[id], previousState = group.states[id];
+    var changed = true;
+    group.states[id] = state;
+    delete group.errors[id];
+    if (receipt) group.uploads[id] = receipt;
+    else delete group.uploads[id];
+    if (group !== demoDocs && !tryDraft(false, undefined, false, { kind: type, slot: id })) {
+      if (previous) group.uploads[id] = previous;
+      else delete group.uploads[id];
+      if (previousState) group.states[id] = previousState;
+      else delete group.states[id];
+      group.errors[id] = 'Ndryshimi nuk u ruajt. Provoni përsëri.';
+      changed = false;
+    }
+    if (changed && group !== demoDocs && previous?.fileId !== receipt?.fileId) forgetOriginal(draftId, previous);
+    if (!intakeUpload) redraw(id);
+    return changed;
+  }
+  function changeDocument(id, state) {
+    var group = visibleDocuments();
+    if (group === demoDocs) { updateDocument(id, state); return; }
+    var activeDraft = draftId, activeType = type;
+    var before = slotVersion({ documents: draftDocs }, activeType, id);
+    withSubmissionLock(function () {
+      var latest = storedDraft(draftKey());
+      if (activeDraft !== draftId || activeType !== type || Radha.state() !== 'docs') return;
+      if ((latest?.draftId || null) !== activeDraft || slotVersion(latest, activeType, id) !== before) {
+        reconcileHealth(latest);
+        reconcileDocuments(latest);
+        group.errors[id] = 'Dokumenti ndryshoi në një skedë tjetër. Kontrollojeni para se të provoni përsëri.';
+        redraw(id);
+        return;
+      }
+      updateDocument(id, state);
+    }, undefined, function () {
+      showDraftProblem('Ndryshimi i dokumentit nuk u konfirmua. Kontrolloni draftin dhe provoni përsëri.');
+    });
+  }
+  function setUploadPending() {
+    var note = document.getElementById('intake-upload-status');
+    if (note) {
+      note.hidden = !intakeUpload;
+      note.textContent = intakeUpload ? 'Po ruajmë skedarin në draft. Prisni para se të vazhdoni.' : '';
+    }
+    var list = document.getElementById('doclist');
+    list?.setAttribute('aria-busy', String(!!intakeUpload));
+    list?.querySelectorAll('input, button').forEach(function (field) { field.disabled = !!intakeUpload; });
+    main.querySelectorAll('input[name="dd"]').forEach(function (field) { field.disabled = !!intakeUpload; });
+    if (intakeUpload) {
+      main.querySelectorAll('#leave, #submit, #h-yes, #h-no, [data-intake-type]').forEach(function (field) { field.disabled = true; });
+    } else {
+      var leave = document.getElementById('leave');
+      if (leave) leave.disabled = false;
+    }
+  }
+  async function upload(id, file) {
+    if (intakeUpload || regularUnknown) return;
+    if (intakeUnavailable()) { render(); return; }
+    try { reconcileHealth(storedDraft(draftKey())); } catch (err) {}
+    var group = visibleDocuments(), n = Number(id.slice(1));
+    if (!Number.isInteger(n) || n < 0 || n > 2) return;
+    if (medicalBlocked(n)) { redraw(); return; }
+    var extension = file.name.split('.').pop()?.toLowerCase();
+    var media = {
+      pdf: ['application/pdf'], jpg: ['image/jpeg'], jpeg: ['image/jpeg'], png: ['image/png'],
+      heic: ['image/heic', 'image/heif'], heif: ['image/heic', 'image/heif'], mp4: ['video/mp4']
+    };
+    var generic = !file.type || file.type === 'application/octet-stream';
+    var supported = /\./.test(file.name) && Object.hasOwn(media, extension) && (generic || media[extension].includes(file.type));
+    var limit = extension === 'mp4' ? 50 : 10;
+    var fault = !supported ? 'Zgjidhni PDF, JPG, PNG, HEIC ose MP4.' :
+      file.size === 0 ? 'Skedari është bosh.' :
+      file.size > limit * 1024 * 1024 ? 'Madhësia është ' + new Intl.NumberFormat('sq', { maximumFractionDigits: 1 }).format(file.size / 1024 / 1024) +
+        ' MB. Kufiri është ' + limit + ' MB.' : '';
+    if (fault) { group.errors[id] = fault; redraw(id); return; }
+    if (group === demoDocs) {
+      updateDocument(id, 'ok');
+      return;
+    }
+    if (!tryDraft(false, 'docs')) { group.errors[id] = 'Drafti nuk u ruajt. Zgjidheni skedarin përsëri.'; redraw(id); return; }
+    var key = draftKey(), owner = M.activeOwnerKey(), tenant = M.activeTenantId();
+    var activeDraft = draftId, activeType = type;
+    var receipt = null;
+    intakeUpload = id;
+    setUploadPending();
+    try {
+      var before = slotVersion(storedDraft(key), activeType, id);
+      receipt = await window.RadhaDocumentFollowup.saveDraftOriginal(activeDraft, activeType + ':' + id, file);
+      await Store.runLocked(function () {
+        var latest = storedDraft(key);
+        reconcileHealth(latest);
+        if (!hasDraftFile(receipt) || latest?.draftId !== activeDraft || activeDraft !== draftId ||
+            activeType !== type || group !== visibleDocuments() ||
+            owner !== M.activeOwnerKey() || tenant !== M.activeTenantId() || intakeUnavailable() ||
+            medicalBlocked(n) || regularUnknown || latest.regularUnknown) throw new Error('Drafti ka ndryshuar.');
+        if (slotVersion(latest, activeType, id) !== before) {
+          reconcileDocuments(latest);
+          forgetOriginal(activeDraft, receipt);
+          group.errors[id] = 'U ruajt një skedar tjetër në këtë vend. Skedari i zgjedhur në këtë skedë nuk u shtua.';
+          return;
+        }
+        if (!updateDocument(id, 'ok', receipt)) forgetOriginal(activeDraft, receipt);
+      });
+    } catch (err) {
+      forgetOriginal(activeDraft, receipt);
+      group.errors[id] = 'Skedari nuk u ruajt. Kontrolloni draftin dhe zgjidheni përsëri.';
+      if (Radha.state() !== 'docs') showDraftProblem(group.errors[id]);
+    } finally {
+      intakeUpload = null;
+      if (Radha.state() === 'docs') {
+        redraw(id);
+        setUploadPending();
+      } else render();
+    }
+  }
+  function saveRegularSubmission(checking) {
+    if (intakeUpload) throw new Error('Prisni sa të ruhet skedari.');
+    if (!checking && intakeUnavailable()) throw new Error('Anëtarësia nuk është aktive');
+    var sl = readSubmittedList(true), existing = findSubmission(sl, draftId, 'intakeDraftId');
+    if (existing) return existing.ref;
+    reconcileHealth(storedDraft(draftKey()));
+    if (type === 'injury' && health === null) throw new Error('Zgjidhni për të dhënat shëndetësore');
+    var problem = incidentProblem();
+    if (type === 'flight' || problem) throw new Error(problem?.message || 'Kjo kërkesë plotësohet te VONESA.');
+    if (!pendingRegularRef || sl.some(function (x) { return x && x.ref === pendingRegularRef; })) {
+      pendingRegularRef = nextFlightRef(sl, 'regular');
+    }
+    persistIntakeDraft(false, 'review');
+    var ref = pendingRegularRef;
+    var subNow = new Date();
+    Store.upsert({
+      ref: ref,
+      intakeDraftId: draftId,
+      memberId: M.activeOwnerKey(),
+      tenantId: M.activeTenantId(),
+      type: type,
+      title: T[type].t,
+      date: whenDate,
+      place: whenPlace.trim(),
+      desc: whenDesc,
+      healthConsent: type === 'injury' ? health : null,
+      healthConsentAt: type === 'injury' ? healthDecisionAt : null,
+      healthConsentVersion: type === 'injury' ? '2.1' : null,
+      uploads: acceptedUploads(),
+      dueAt: nextBizDayIso(subNow),
+      submittedAt: subNow.toISOString()
+    });
+    return ref;
+  }
+  function receiptUrl(ref) {
+    var url = new URL(location.href);
+    url.searchParams.set('submittedRef', ref);
+    url.searchParams.delete('savedDraft');
+    url.hash = 'sent';
+    return url;
+  }
+  function finishIntakeDraft(discarded) {
+    if (!discarded) completeDraft(draftKey(), draftId);
+    draftId = null;
+    SAVED_AT = '';
+    resumeStep = 'type';
+    whenDate = '';
+    whenPlace = '';
+    whenDesc = '';
+    health = null;
+    healthDecisionAt = null;
+    draftDocs = {};
+    pendingRegularRef = null;
+    regularUnknown = false;
+  }
+  function useIntakeRoute(kind, step, push) {
+    var url = new URL(location.href);
+    url.searchParams.set('type', kind);
+    url.searchParams.delete('savedDraft');
+    url.searchParams.delete('submittedRef');
+    url.hash = step;
+    if (push) history.pushState(history.state, '', url);
+    else history.replaceState(history.state, '', url);
+    render();
+    (document.getElementById('h') || document.getElementById('q'))?.focus();
+  }
+  function showConfirmation(ref) {
+    try { sessionStorage.setItem('radha-last-submitted-ref', ref); } catch (err) {}
+    history.replaceState(history.state, '', receiptUrl(ref));
+    render();
+    document.getElementById('h')?.focus();
+  }
+  function confirmRegularSubmission(ref) {
+    finishIntakeDraft();
+    showConfirmation(ref);
+  }
+  function showSaveReceipt(kind) {
+    var url = new URL(location.href);
+    if (kind === 'flight') url.searchParams.set('savedDraft', 'flight');
+    else url.searchParams.delete('savedDraft');
+    url.hash = 'saved';
+    history.pushState(history.state, '', url);
+    render();
+    document.getElementById('h')?.focus();
+  }
+  function showIncidentProblem(res, problem) {
+    res.innerHTML = incidentProblemNote(problem);
+    Radha.hydrate(res);
+    res.firstElementChild.focus();
+  }
+  main.addEventListener('click', function (e) {
+    if (intakeUpload && e.target.closest('a, button')) {
+      e.preventDefault();
+      document.getElementById('intake-upload-status')?.focus();
+      return;
+    }
+    if (e.target.closest('#v-change-type')) {
+      var flightForm = document.getElementById('f-vonesa');
+      if (flightForm && !tryVonesaDraft(flightForm)) {
+        e.preventDefault();
+        document.getElementById('draft-error').focus();
+      }
+      return;
+    }
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'resume-other-draft' || b.id === 'replace-other-draft') {
+      if (!draftConflict) return;
+      if (b.id === 'resume-other-draft') {
+        draftConflict = '';
+        useIntakeRoute(type, resumeStep);
+        return;
+      }
+      try { M.discardIntakeDraft('regular', conflictingDraft); }
+      catch (err) {
+        showDraftProblem('Drafti nuk u zëvendësua. Hape përsëri për të parë gjendjen aktuale.');
+        document.getElementById('draft-error').focus();
+        return;
+      }
+      finishIntakeDraft(true);
+      type = draftConflict;
+      typeChosen = true;
+      draftConflict = '';
+      useIntakeRoute(type, 'when');
+      return;
+    }
+    if (b.dataset.intakeType) {
+      if (b.dataset.intakeType === 'flight') {
+        useIntakeRoute('flight', 'vonesa', true);
+        return;
+      }
+      var previousType = type;
+      var previousChoice = typeChosen;
+      type = b.dataset.intakeType;
+      typeChosen = true;
+      var nextStep = 'when';
+      if (!tryDraft(false, nextStep)) {
+        type = previousType;
+        typeChosen = previousChoice;
+        document.getElementById('draft-error').focus();
+        return;
+      }
+      useIntakeRoute(type, nextStep, true);
+      return;
+    }
+    if (b.id === 'save-conf-pdf') {
+      var pdfError = document.getElementById('save-conf-error');
+      b.disabled = true;
+      pdfError.textContent = '';
+      M.downloadCaseConfirmation(b.dataset.ref).then(function (filename) {
+        Radha.toast('U shkarkua PDF: ' + filename);
+      }).catch(function () {
+        pdfError.textContent = 'Nuk arritëm ta shkarkojmë konfirmimin PDF. Provoni përsëri.';
+      }).finally(function () { b.disabled = false; });
+      return;
+    }
+    if (b.id === 'leave') {
+      var simFail = document.getElementById('savefail') && document.getElementById('savefail').checked;
+      var draftStep = Radha.state() === 'docsmixed' ? 'docs' : undefined;
+      if (tryDraft(simFail, draftStep)) showSaveReceipt();
+      else location.hash = 'savefail';
+      return;
+    }
+    if (b.id === 'v-leave') {
+      if (tryVonesaDraft(document.getElementById('f-vonesa'))) showSaveReceipt('flight');
+      else document.getElementById('draft-error').focus();
+      return;
+    }
+    if (b.id === 'h-yes' || b.id === 'h-no') {
+      if (intakeUnavailable()) { render(); return; }
+      var beforeConsent = health, beforeConsentAt = healthDecisionAt, injury = documentGroup('injury');
+      var previousInjury = Object.assign({}, injury, {
+        uploads: Object.assign({}, injury.uploads), states: Object.assign({}, injury.states), errors: Object.assign({}, injury.errors)
+      });
+      health = b.id === 'h-yes';
+      if (health !== beforeConsent || !healthDecisionAt) healthDecisionAt = new Date().toISOString();
+      if (!health) {
+        ['d1', 'd2'].forEach(function (id) { delete injury.uploads[id]; delete injury.states[id]; delete injury.errors[id]; });
+      }
+      if (!tryDraft(false, 'health')) {
+        health = beforeConsent;
+        healthDecisionAt = beforeConsentAt;
+        draftDocs.injury = previousInjury;
+        render();
+        document.getElementById('draft-error').focus();
+        return;
+      }
+      if (!health) ['d1', 'd2'].forEach(function (slot) { forgetOriginal(draftId, previousInjury.uploads[slot]); });
+      render();
+      document.getElementById(b.id).focus();
+      return;
+    }
+    var res = document.getElementById('subres'), waitEl = document.getElementById('subwait');
+    if (b.id === 'submit') {
+      if (b.disabled || regularUnknown) return;
+      if (intakeUnavailable()) { render(); document.getElementById('h').focus(); return; }
+      try {
+        var latest = storedDraft(draftKey());
+        if (latest?.draftId === draftId && latest.regularUnknown) {
+          restoreIntakeDraft(latest);
+          render();
+          document.getElementById('check').focus();
+          return;
+        }
+      } catch (err) {}
+      if (type === 'flight') { location.hash = 'vonesa'; return; }
+      var problem = incidentProblem();
+      if (problem) { showIncidentProblem(res, problem); return; }
+      var mode = document.getElementById('subdemo').value;
+      if (mode === 'silent') {
+        var beforeRef = pendingRegularRef;
+        if (!pendingRegularRef) pendingRegularRef = nextFlightRef(readSubmittedList(), 'regular');
+        regularUnknown = true;
+        if (!tryDraft(false, 'review')) {
+          regularUnknown = false;
+          pendingRegularRef = beforeRef;
+          document.getElementById('draft-error').focus();
+          return;
+        }
+        b.disabled = true;
+        Radha.wait(waitEl, 2300, 'Po presim konfirmimin…', function () {
+          if (!waitEl.isConnected) return;
+          render();
+          document.getElementById('check').focus();
+        });
+        return;
+      }
+      b.disabled = true;
+      Radha.wait(waitEl, mode === 'slow' ? 12000 : 2300, 'Po paraqitet… ende e paparaqitur.', function () {
+        if (!waitEl.isConnected) return;
+        if (mode === 'ok' || mode === 'slow') {
+          withSubmissionLock(function () {
+            if (!waitEl.isConnected) return null;
+            return saveRegularSubmission();
+          }, function (ref) {
+            if (ref && waitEl.isConnected) confirmRegularSubmission(ref);
+          }, function () {
+            if (!waitEl.isConnected) return;
+            b.disabled = false; b.textContent = 'Provo ta paraqitësh përsëri';
+            res.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Paraqitja nuk u konfirmua</b><p>Të dhënat janë ruajtur në formular. Provojeni përsëri për të kontrolluar nëse ka tashmë një dëftesë.</p></div></div>';
+            Radha.hydrate(res); Radha.title(null, true); b.focus();
+          });
+          return;
+        }
+        if (mode === 'no') {
+          b.disabled = false; b.textContent = 'Provo ta paraqitësh përsëri';
+          res.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Kërkesa NUK u paraqit</b><p>Serveri u përgjigj se nuk e pranoi paraqitjen. ' + draftStamp() + ' Provoni përsëri, ose na telefononi dhe e paraqesim bashkë.</p></div></div>';
+          Radha.hydrate(res); Radha.title(null, true); b.focus();
+          return;
+        }
+      });
+      return;
+    }
+    if (b.id === 'check') {
+      var found = document.getElementById('checkdemo').value;
+      if (!regularUnknown && Radha.state() === 'subunknown') {
+        var examples = { out: 'Në këtë provë kërkesa nuk u gjet.', in: 'Në këtë provë kërkesa u gjet.', down: 'Në këtë provë kontrolli nuk mori përgjigje.' };
+        var example = document.getElementById('checkmsg');
+        if (!example) {
+          b.closest('.note').insertAdjacentHTML('beforeend', '<p class="wide" id="checkmsg" role="status"></p>');
+          example = document.getElementById('checkmsg');
+        }
+        example.textContent = examples[found] || examples.down;
+        return;
+      }
+      if (!regularUnknown) return;
+      b.disabled = true;
+      Radha.wait(waitEl, 1800, 'Po kontrollojmë… ende nuk e dimë.', function () {
+        if (!waitEl.isConnected) return;
+        withSubmissionLock(function () {
+          if (!waitEl.isConnected) return;
+          var existing = findSubmission(readSubmittedList(true), draftId, 'intakeDraftId');
+          if (existing || found === 'in') {
+            confirmRegularSubmission(existing ? existing.ref : saveRegularSubmission(true));
+            return;
+          }
+          if (found === 'down') throw new Error('Kontrolli nuk mori përgjigje');
+          regularUnknown = false;
+          if (!tryDraft(false, 'review', true)) {
+            regularUnknown = true;
+            throw new Error('Gjendja nuk u ruajt');
+          }
+          if (Radha.state() === 'subunknown') history.replaceState(history.state, '', '#review');
+          render();
+          if (intakeUnavailable()) { document.getElementById('h').focus(); return; }
+          var result = document.getElementById('subres');
+          result.innerHTML = '<div class="note" role="status"><span data-mark="draft"></span><div><b>Kontrolluam: kërkesa nuk është paraqitur</b><p>E pamë në ' + TM(new Date().toISOString()) + ': te ne nuk ka rast nga ky draft. Mund ta paraqitni tani; nuk krijohen dy raste.</p></div></div>';
+          Radha.hydrate(result);
+          document.getElementById('submit').focus();
+        }, undefined, function () {
+          if (!b.isConnected) return;
+          b.disabled = false; b.textContent = 'Kontrollo përsëri';
+          if (!document.getElementById('checkmsg')) b.closest('.note').insertAdjacentHTML('beforeend', '<p class="wide" id="checkmsg"><b>As kontrolli nuk mori përgjigje.</b> Ende nuk e dimë. Provoni kur të keni lidhje, ose na telefononi: e shohim ne nëse rasti erdhi.</p>');
+          b.focus();
+        });
+      });
+      return;
+    }
+    var act = b.dataset.act, id = b.dataset.id;
+    if (!act) return;
+    if (act === 'skip') changeDocument(id, 'skip');
+    if (act === 'del') changeDocument(id, 'todo');
+    if (act === 'check') {
+      b.disabled = true; b.textContent = 'Po kontrollojmë…';
+      setTimeout(function () { if (b.isConnected) updateDocument(id, 'absent'); }, 1200);
+    }
+  });
+  window.addEventListener('storage', function (event) {
+    if (event.key !== draftKey() || type !== 'injury' || !draftId || regularUnknown) return;
+    try {
+      var previous = healthDecisionAt;
+      reconcileHealth(storedDraft(draftKey()));
+      if (previous !== healthDecisionAt && ['health', 'docs', 'review'].includes(Radha.state())) {
+        var focus = document.activeElement?.id;
+        render();
+        (document.getElementById(focus) || document.getElementById('h'))?.focus();
+      }
+    } catch (err) {}
+  });
+  window.addEventListener('beforeunload', function (event) {
+    if (!intakeUpload) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
+  function redraw(focusId) {
+    var list = document.getElementById('doclist');
+    if (!list) return;
+    list.innerHTML = docRow(0) + docRow(1) + docRow(2);
+    Radha.hydrate(list);
+    var f = focusId && list.querySelector('[data-up="' + focusId + '"], [data-id="' + focusId + '"]');
+    if (f) f.focus();
+  }
+  window.addEventListener('hashchange', function () {
+    var s = Radha.state();
+    if (draftId && !regularUnknown && (s === 'docs' || s === 'review') && resumeStep !== s &&
+        !intakeUnavailable() && type !== 'flight' && (type !== 'injury' || health !== null)) tryDraft(false, s);
+    render();
+    var h = document.getElementById('h') || document.getElementById('q');
+    if (h) h.focus();
+  });
+  render();
+  (function preservePilotNav() {
+    var q = new URLSearchParams(location.search);
+    if (q.get('pilot') !== 'shkup') return;
+    var loc = q.get('loc') || 'sq';
+    var suffix = '?pilot=shkup&loc=' + encodeURIComponent(loc);
+    var back = document.querySelector('.m-top a[data-icon="back"]');
+    if (back) back.href = 'member-home.html' + suffix + '#turn';
+    var help = document.querySelector('.m-top a[data-icon="help"]');
+    if (help) help.href = 'member-home.html' + suffix + '#help';
+    document.querySelectorAll('.m-nav a').forEach(function (a) {
+      var u = new URL(a.href, location.href);
+      u.searchParams.set('pilot', 'shkup');
+      u.searchParams.set('loc', loc);
+      a.href = u.pathname.split('/').pop() + u.search + u.hash;
+    });
+  })();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

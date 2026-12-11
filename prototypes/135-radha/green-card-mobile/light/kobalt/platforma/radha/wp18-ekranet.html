@@ -1,0 +1,68 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ekranet e punës · WP‑18 · Radha</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="wp18-ekranet">
+<div class="app" id="surface"></div>
+<script>
+window.STATES = [
+  {id:'importi', label:'Importi: rreshtat që duhen korrigjuar'},
+  {id:'importi-gati', label:'Importi: lista e kontrolluar'},
+  {id:'importi-miratuar', label:'Importi: miratimi i regjistruar'},
+  {id:'importi-pakonfirmuar', label:'Importi · E BLLOKUAR: miratimi nuk u konfirmua, kontrollo statusin'},
+  {id:'aktivizimi', label:'Aktivizimi: ftesë e vlefshme'},
+  {id:'aktivizimi-skaduar', label:'Aktivizimi: ftesë e skaduar'},
+  {id:'aktivizimi-perdorur', label:'Aktivizimi: ftesa është përdorur, hyni në llogari'},
+  {id:'aktivizimi-pakonfirmuar', label:'Aktivizimi · E BLLOKUAR: konfirmimi nuk erdhi, kontrollo statusin'},
+  {id:'aktivizuar', label:'Aktivizimi: pranimet u ruajtën'},
+  {id:'korrespondenca', label:'Korrespondenca: pamja e stafit (vendimi 4, pret juristin/DPO)'},
+  {id:'korrespondenca-hyrje', label:'Korrespondenca: regjistro përgjigjen hyrëse dhe ndjekjen'},
+  {id:'korrespondenca-seanca', label:'Korrespondenca: seanca, procesverbali dhe afati'},
+  {id:'korrespondenca-bosh', label:'Korrespondenca: regjistri u lexua dhe është bosh'},
+  {id:'korrespondenca-palexuar', label:'Korrespondenca: regjistri nuk u lexua (nuk është bosh)'},
+  {id:'korrespondenca-menaxheri', label:'Korrespondenca: përmbledhja për menaxheren'},
+  {id:'arka', label:'Arka: regjistrimi i arkëtimit'},
+  {id:'arka-kursi', label:'Arka: kursi i skaduar'},
+  {id:'arka-pakonfirmuar', label:'Arka · E BLLOKUAR: regjistrimi nuk u konfirmua, kontrollo statusin'},
+  {id:'arka-regjistruar', label:'Arka: dëftesa dhe pritja e verifikimit'},
+  {id:'arka-verifikimi', label:'Arka: verifikimi nga një koleg'},
+  {id:'arka-verifikuar', label:'Arka: pagesa u verifikua'},
+  {id:'mbyllja', label:'Mbyllja ditore: rakordimi dhe punët e hapura'},
+  {id:'mbyllja-regjistruar', label:'Mbyllja ditore: regjistri u ruajt'},
+  {id:'fatura', label:'Fatura e kompanisë: pagesa në pritje'},
+  {id:'fatura-diference', label:'Fatura e kompanisë: shuma nuk përputhet'},
+  {id:'fatura-rakorduar', label:'Fatura e kompanisë: pagesa u rakordua'}
+];
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/wp18.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/office-followups.js"></script>
+<script src="assets/office-correspondence.js"></script>
+<script src="assets/import-ftesat-store.js"></script>
+<script src="assets/pilot-access.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const state = location.hash.slice(1);
+  const access = RadhaPilotAccess;
+  if (!access.isPilot(params) || params.get('pamje') === 'admin') return;
+  if (state === 'aktivizuar' || state.startsWith('aktivizimi')) {
+    location.replace(access.href('member-invite.html', 'inbox'));
+  }
+})();
+</script>
+<script src="assets/wp18-ekranet.js"></script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Rivendosja e fjalëkalimit · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="member-reset">
+<div class="app"><div class="member pub">
+  <header class="m-top">
+    <a href="public.html" class="wordmark">Interdomestik</a>
+    <a href="public.html#help" data-icon="help">Ndihmë</a>
+  </header>
+  <main id="main"></main>
+</div></div>
+
+<template id="inbox-view">
+  <p class="eyebrow" data-i18n="prototype">Prototip</p>
+  <h1 class="page" id="h" tabindex="-1" data-i18n="inbox">Kutia postare e simuluar</h1>
+  <p data-i18n="sample_email">Ky është një email shembull. Prototipi nuk dërgon email real.</p>
+  <p id="reset-inbox-empty" data-i18n="inbox_empty" hidden></p>
+  <section class="card" aria-labelledby="email-title">
+    <p class="hint" data-i18n="sender">Nga Interdomestik</p>
+    <h2 class="sec" id="email-title" data-i18n="email_title">Rivendosni fjalëkalimin tuaj</h2>
+    <p data-i18n="email_instruction">Përdoreni lidhjen për të vendosur një fjalëkalim të ri.</p>
+    <div class="btn-row">
+      <a class="btn btn-pri" id="reset-inbox-link" href="member-reset.html?token=prove-reset-01" data-i18n="open_link">Hap lidhjen e rivendosjes</a>
+    </div>
+  </section>
+  <div class="btn-row"><a class="btn" href="member-join.html?skenar=sherbim#signin" data-i18n="return_to_signin">Kthehu te hyrja</a></div>
+</template>
+
+<template id="reset-view">
+  <p class="eyebrow" data-i18n="account_recovery">Rikuperimi i llogarisë</p>
+  <h1 class="page" id="h" tabindex="-1" data-i18n="reset_title">Rivendosni fjalëkalimin</h1>
+  <p id="reset-intro" data-i18n="reset_intro">Përdorni një fjalëkalim prove. Ky simulim nuk ndryshon asnjë llogari reale.</p>
+  <form class="flow" id="reset-form" aria-label="Formulari i rivendosjes së fjalëkalimit" data-i18n-aria="form_label" aria-describedby="reset-intro" novalidate>
+    <div data-errsum></div>
+    <div class="field">
+      <label for="password" data-i18n="new_password">Fjalëkalimi i ri</label>
+      <p class="hint" data-i18n="password_hint">Të paktën 8 shenja.</p>
+      <input id="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"
+        data-req="Shkruani një fjalëkalim me të paktën 8 shenja." data-i18n-req="password_required" data-pattern="^[\s\S]{8,128}$">
+    </div>
+    <div class="field">
+      <label for="confirm-password" data-i18n="confirm_password">Konfirmoni fjalëkalimin e ri</label>
+      <input id="confirm-password" type="password" autocomplete="new-password" required maxlength="128"
+        data-req="Shkruajeni përsëri fjalëkalimin e ri." data-i18n-req="confirm_required">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-quiet" type="button" id="toggle-passwords" aria-controls="password confirm-password" data-i18n="show_passwords">Shfaq fjalëkalimet</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-pri" type="submit" id="submit-reset" data-i18n="submit">Rivendos fjalëkalimin</button>
+      <a class="btn" href="member-join.html?skenar=sherbim#signin" data-i18n="return_to_signin">Kthehu te hyrja</a>
+    </div>
+  </form>
+</template>
+
+<template id="unavailable-view">
+  <p class="eyebrow" data-i18n="account_recovery">Rikuperimi i llogarisë</p>
+  <h1 class="page" id="h" tabindex="-1"></h1>
+  <div class="note note-warn">
+    <span data-mark="warn"></span>
+    <p data-i18n="next_step">Kërkoni një lidhje të re nga faqja e hyrjes, ose vazhdoni me fjalëkalimin tuaj nëse e mbani mend.</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn-pri" href="member-join.html?skenar=sherbim#forgot" data-i18n="request_link">Kërko lidhje të re</a>
+    <a class="btn" href="member-join.html?skenar=sherbim#signin" data-i18n="return_to_signin">Kthehu te hyrja</a>
+  </div>
+</template>
+
+<template id="done-view">
+  <p class="eyebrow" data-i18n="account_recovery">Rikuperimi i llogarisë</p>
+  <h1 class="page" id="h" tabindex="-1" data-i18n="done">Fjalëkalimi u rivendos</h1>
+  <div class="note note-ok">
+    <span data-mark="done"></span>
+    <p data-i18n="done_message">Rivendosja u konfirmua në simulim. Mund të ktheheni te hyrja.</p>
+  </div>
+  <div class="btn-row"><a class="btn btn-pri" href="member-join.html?skenar=sherbim#signin" data-i18n="return_to_signin">Kthehu te hyrja</a></div>
+</template>
+
+<script>
+window.STATES = [{ id: 'inbox', label: 'Emaili i rivendosjes (simulim)' }];
+window.RADHA_TRANSLATED_VIEWS = ['inbox', 'reset', 'expired', 'used', 'invalid', 'done'];
+window.RADHA_ENGLISH_VIEWS = ['*'];
+window.I18N = { sq: {}, en: {}, mk: {} };
+Object.entries({
+  account_recovery: ["Rikuperimi i llogarisë", "Account recovery"],
+  confirm_password: ["Konfirmoni fjalëkalimin e ri", "Confirm your new password"],
+  confirm_required: ["Shkruajeni përsëri fjalëkalimin e ri.", "Enter your new password again."],
+  done: ["Fjalëkalimi u rivendos", "Password reset"],
+  done_message: ["Rivendosja u konfirmua në simulim. Mund të ktheheni te hyrja.", "The simulation confirmed the reset. You can return to sign in."],
+  email_instruction: ["Përdoreni lidhjen për të vendosur një fjalëkalim të ri.", "Use the link to choose a new password."],
+  email_title: ["Rivendosni fjalëkalimin tuaj", "Reset your password"],
+  expired: ["Lidhja e rivendosjes ka skaduar", "The reset link has expired"],
+  form_label: ["Formulari i rivendosjes së fjalëkalimit", "Password reset form"],
+  hide_passwords: ["Fshih fjalëkalimet", "Hide passwords"],
+  inbox: ["Kutia postare e simuluar", "Simulated inbox"],
+  inbox_empty: ["Nuk ka mesazh të ri në këtë kuti postare shembull.", "There is no new message in this sample inbox."],
+  invalid: ["Lidhja e rivendosjes nuk është e vlefshme", "The reset link is invalid"],
+  mismatch: ["Fjalëkalimet nuk përputhen.", "The passwords do not match."],
+  new_password: ["Fjalëkalimi i ri", "New password"],
+  next_step: ["Kërkoni një lidhje të re nga faqja e hyrjes, ose vazhdoni me fjalëkalimin tuaj nëse e mbani mend.", "Request a new link from the sign-in page, or continue with your password if you remember it."],
+  open_link: ["Hap lidhjen e rivendosjes", "Open the reset link"],
+  password_hint: ["Të paktën 8 shenja.", "At least 8 characters."],
+  password_required: ["Shkruani një fjalëkalim me të paktën 8 shenja.", "Enter a password with at least 8 characters."],
+  prototype: ["Prototip", "Prototype"],
+  prototype_suffix: ["Radha (prototip)", "Radha (prototype)"],
+  request_link: ["Kërko lidhje të re", "Request a new link"],
+  reset_failed: ["Fjalëkalimi nuk u rivendos. Provoni përsëri.", "The password was not reset. Try again."],
+  reset_intro: ["Përdorni një fjalëkalim prove. Ky simulim nuk ndryshon asnjë llogari reale.", "Use a test password. This simulation does not change any real account."],
+  reset_title: ["Rivendosni fjalëkalimin", "Reset your password"],
+  return_to_signin: ["Kthehu te hyrja", "Back to sign in"],
+  sample_email: ["Ky është një email shembull. Prototipi nuk dërgon email real.", "This is a sample email. The prototype does not send real email."],
+  save_unconfirmed: ["Ruajtja nuk u konfirmua. Mund të provoni përsëri.", "Saving could not be confirmed. You can try again."],
+  sender: ["Nga Interdomestik", "From Interdomestik"],
+  show_passwords: ["Shfaq fjalëkalimet", "Show passwords"],
+  submit: ["Rivendos fjalëkalimin", "Reset password"],
+  used: ["Kjo lidhje është përdorur tashmë", "This reset link has already been used"],
+}).forEach(function ([key, [sq, en]]) {
+  window.I18N.sq[key] = sq;
+  window.I18N.en[key] = en;
+});
+Object.assign(window.I18N.mk, {
+  account_recovery: 'Обнова на сметката',
+  confirm_password: 'Потврдете ја новата лозинка',
+  confirm_required: 'Повторно внесете ја новата лозинка.',
+  done: 'Лозинката е сменета',
+  done_message: 'Промената е потврдена во симулацијата. Можете да се најавите.',
+  email_instruction: 'Користете ја врската за да поставите нова лозинка.',
+  email_title: 'Променете ја вашата лозинка',
+  expired: 'Врската за промена на лозинка е истечена',
+  form_label: 'Формулар за промена на лозинка',
+  hide_passwords: 'Скриј ги лозинките',
+  inbox: 'Симулирано поштенско сандаче',
+  inbox_empty: 'Во ова пробно сандаче нема нова порака.',
+  invalid: 'Врската за промена на лозинка е неважечка',
+  mismatch: 'Лозинките не се совпаѓаат.',
+  new_password: 'Нова лозинка',
+  next_step: 'Побарајте нова врска на страницата за најава или продолжете со лозинката ако ја знаете.',
+  open_link: 'Отвори ја врската за промена на лозинка',
+  password_hint: 'Најмалку 8 знаци.',
+  password_required: 'Внесете лозинка со најмалку 8 знаци.',
+  prototype: 'Прототип',
+  prototype_suffix: 'Рада (прототип)',
+  request_link: 'Побарај нова врска',
+  reset_failed: 'Лозинката не е сменета. Обидете се повторно.',
+  reset_intro: 'Користете пробна лозинка. Оваа симулација не менува вистински сметки.',
+  reset_title: 'Променете ја лозинката',
+  return_to_signin: 'Назад кон најавата',
+  sample_email: 'Ова е пример на е-пошта. Прототипот не испраќа вистинска е-пошта.',
+  save_unconfirmed: 'Зачувувањето не е потврдено. Обидете се повторно.',
+  sender: 'Од Интердоместик',
+  show_passwords: 'Прикажи ги лозинките',
+  submit: 'Смени ја лозинката',
+  used: 'Оваа врска е веќе искористена'
+});
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/import-ftesat-store.js"></script>
+<script src="assets/pilot-access.js"></script>
+<script>
+(function () {
+  var FAILED_TOKEN = 'prove-reset-gabim';
+  var USED_KEY = 'radha.wp10.import-reset-review.used';
+  var params = new URLSearchParams(location.search);
+  var access = RadhaPilotAccess;
+  var pilot = access.isPilot(params);
+  var scenarios = params.getAll('skenar');
+  var scenario = scenarios.length > 1 ? 'pa-skenar' : scenarios[0] || 'sherbim';
+  var main = document.getElementById('main');
+  var unavailableStates = ['expired', 'used', 'invalid'];
+
+  function tr(key) {
+    return window.I18N[Radha.contentLocale()][key];
+  }
+
+  function receipt() {
+    try {
+      var stored = JSON.parse(sessionStorage.getItem(USED_KEY));
+      var last = typeof stored === 'number' ? stored : stored?.last;
+      return { last: Number.isSafeInteger(last) && last >= 0 ? last : 0, retryUsed: stored?.retryUsed === true };
+    } catch {
+      return { last: 0, retryUsed: false };
+    }
+  }
+
+  function resetToken(number) {
+    return 'prove-reset-' + String(number).padStart(2, '0');
+  }
+
+  function tokenNumber(token) {
+    var match = /^prove-reset-(\d{2,})$/.exec(token || '');
+    var value = match ? Number(match[1]) : 0;
+    return Number.isSafeInteger(value) && value > 0 && resetToken(value) === token ? value : 0;
+  }
+
+  function wasUsed(token, stored) {
+    var number = tokenNumber(token);
+    return token === FAILED_TOKEN ? stored.retryUsed : number > 0 && number <= stored.last;
+  }
+
+  function withScenario(path, hash, token) {
+    if (pilot) return access.href(path, (hash || '').slice(1), token ? { token: token } : {});
+    var query = new URLSearchParams({ skenar: scenario });
+    if (token) query.set('token', token);
+    if (Radha.locale !== 'sq' || new URLSearchParams(location.search).has('loc')) {
+      query.set('loc', Radha.locale);
+    }
+    return path + '?' + query + (hash || '');
+  }
+
+  function show(form, field, key) {
+    var summary = document.createElement('p');
+    summary.className = 'errsum';
+    summary.id = 'reset-password-form-error';
+    summary.setAttribute('role', 'alert');
+    summary.tabIndex = -1;
+    summary.dataset.i18n = key;
+    summary.textContent = tr(key);
+    form.querySelector('[data-errsum]').replaceChildren(summary);
+    if (field) {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', summary.id);
+    }
+    Radha.title(null, true);
+    summary.focus();
+  }
+
+  function wireForm(token) {
+    var form = document.getElementById('reset-form');
+    var password = document.getElementById('password');
+    var confirm = document.getElementById('confirm-password');
+    var failNextSave = token === FAILED_TOKEN;
+    document.getElementById('toggle-passwords').addEventListener('click', function (event) {
+      var reveal = password.type === 'password';
+      password.type = confirm.type = reveal ? 'text' : 'password';
+      var key = reveal ? 'hide_passwords' : 'show_passwords';
+      event.currentTarget.dataset.i18n = key;
+      event.currentTarget.textContent = tr(key);
+    });
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var submit = document.getElementById('submit-reset');
+      if (submit.disabled) return;
+      if (confirm.getAttribute('aria-describedby') === 'reset-password-form-error') {
+        confirm.removeAttribute('aria-describedby');
+      }
+      if (!Radha.validate(form)) return;
+      if (password.value !== confirm.value) {
+        show(form, confirm, 'mismatch');
+        return;
+      }
+      if (pilot) {
+        submit.disabled = true;
+        try {
+          var saved = await access.resetPassword(token, password.value);
+          if (!form.isConnected) return;
+          form.reset();
+          if (saved) history.replaceState({ resetReceipt: token }, '', withScenario('member-reset.html', '#done'));
+          render(true);
+        } catch (_) {
+          if (form.isConnected) show(form, null, 'save_unconfirmed');
+        } finally {
+          submit.disabled = false;
+        }
+        return;
+      }
+      var stored = receipt();
+      var next = stored.last + 1;
+      if (wasUsed(token, stored) || (token !== FAILED_TOKEN && tokenNumber(token) !== next)) {
+        form.reset();
+        render(true);
+        return;
+      }
+      if (failNextSave) {
+        failNextSave = false;
+        show(form, null, 'reset_failed');
+        return;
+      }
+      if (token === FAILED_TOKEN) stored.retryUsed = true;
+      else stored.last = next;
+      try {
+        sessionStorage.setItem(USED_KEY, JSON.stringify(stored));
+      } catch (error) {
+        show(form, null, 'save_unconfirmed');
+        return;
+      }
+      form.reset();
+      history.replaceState({ resetReceipt: token }, '', withScenario('member-reset.html', '#done'));
+      render(true);
+    });
+  }
+
+  function render(focus) {
+    var tokens = new URLSearchParams(location.search).getAll('token');
+    var token = tokens.length === 1 ? tokens[0] : null;
+    var number = tokenNumber(token);
+    var stored = receipt();
+    var state = 'invalid';
+    if (location.hash === '#inbox' && tokens.length === 0) state = 'inbox';
+    else if (pilot) {
+      try {
+        state = location.hash === '#done' && tokens.length === 0 && access.resetState(history.state?.resetReceipt) === 'used'
+          ? 'done'
+          : access.resetState(token);
+      } catch (_) { state = 'invalid'; }
+    } else if (location.hash === '#done' && tokens.length === 0 && wasUsed(history.state?.resetReceipt, stored)) state = 'done';
+    else if (token === 'prove-reset-skaduar') state = 'expired';
+    else if (token === 'prove-reset-perdorur' || wasUsed(token, stored)) state = 'used';
+    else if (number === stored.last + 1 || token === FAILED_TOKEN) state = 'reset';
+    var view = unavailableStates.includes(state) ? 'unavailable' : state;
+    document.body.dataset.localeView = state;
+    var template = document.getElementById(view + '-view');
+    main.replaceChildren(template.content.cloneNode(true));
+    var heading = document.getElementById('h');
+    if (view === 'unavailable') heading.dataset.i18n = state;
+    main.querySelectorAll('a[href^="member-join.html"]').forEach(function (link) {
+      link.href = withScenario('member-join.html', link.hash);
+    });
+    if (view === 'inbox') {
+      var inbox = document.getElementById('reset-inbox-link');
+      var nextToken = null;
+      try { nextToken = pilot ? access.inboxToken() : resetToken(stored.last + 1); } catch (_) {}
+      if (nextToken) inbox.href = withScenario('member-reset.html', '', nextToken);
+      else {
+        inbox.closest('section').hidden = true;
+        document.getElementById('reset-inbox-empty').hidden = false;
+      }
+    }
+    if (pilot) {
+      document.querySelector('.m-top .wordmark').href = withScenario('public.html', '#entry');
+      document.querySelector('.m-top a[data-icon="help"]').href = withScenario('public.html', '#help');
+    }
+    Radha.hydrate(main);
+    refreshCopy();
+    if (view === 'reset') wireForm(token);
+    if (focus) heading.focus();
+  }
+
+  function refreshCopy() {
+    Radha.applyLocale();
+    var hasRequiredError = !!main.querySelector('#errsum');
+    var hasCustomError = !!main.querySelector('#reset-password-form-error');
+    var heading = document.getElementById('h');
+    Radha.title(heading.textContent + ' · ' + tr('prototype_suffix'), hasRequiredError || hasCustomError);
+    if (hasRequiredError) Radha.validate(document.getElementById('reset-form'));
+  }
+
+  window.RadhaRerender = refreshCopy;
+  window.addEventListener('hashchange', function () { render(true); });
+  render(false);
+})();
+</script>
+</body>
+</html>

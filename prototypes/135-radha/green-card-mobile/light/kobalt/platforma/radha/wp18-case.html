@@ -1,0 +1,620 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rasti Green Card · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="wp18-case">
+<div class="app"><div class="desk">
+  <nav class="d-side" id="side" aria-label="Navigimi"></nav>
+  <main class="d-main" id="main"></main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'review', label: 'K1 · Punonjësja 1 shqyrton kërkesën' },
+  { id: 'ask', label: 'K2 · Punonjësja 1 kërkon dokumentin që mungon (formular)' },
+  { id: 'missing', label: 'K3 · E BLLOKUAR: dokument i munguar, vepron anëtarja' },
+  { id: 'docin', label: 'K4 · Dokumenti erdhi: vendimi i shqyrtimit (formular)' },
+  { id: 'decided', label: 'K5 · Vendimi u regjistrua, hapi i radhës me datë' },
+  { id: 'handover', label: 'K6 · Punonjësja 1 dorëzon rastin (formular)' },
+  { id: 'sent', label: 'K7 · E dorëzuar, pret pranimin; ende e saj' },
+  { id: 'accept', label: 'K8 · Punonjësi 2 para pranimit: gjendja, arsyeja, veprimi i radhës, afatet (vendimi 2)' },
+  { id: 'follow', label: 'K9 · Pranuar: mandati dhe baza ligjore veçmas, pastaj dërgimi (vendimi 4, pret juristin/DPO)' },
+  { id: 'nobasis', label: 'B6 · E BLLOKUAR: baza ligjore e dërgimit mungon, dërgimi nuk lejohet' },
+  { id: 'waiting', label: 'K10 · Presim palën e jashtme, ndjekja me datë' },
+  { id: 'answer', label: 'K11 · Erdhi përgjigjja: Punonjësi 2 regjistron rezultatin' },
+  { id: 'outcome', label: 'K12 · Rezultati u ruajt, çfarë i thuhet anëtares' },
+  { id: 'unavailable', label: 'B2 · E BLLOKUAR: marrësi i padisponueshëm' },
+  { id: 'sentcv', label: 'B2a · Dorëzuar te zëvendësuesja e caktuar' },
+  { id: 'noaccess', label: 'B3 · E BLLOKUAR: qasje e pamjaftueshme' },
+  { id: 'saveunknown', label: 'B4 · E BLLOKUAR: ruajtje e pakonfirmuar, kontrollo statusin' },
+  { id: 'savefail', label: 'B4a · Statusi u kontrollua: nuk u ruajt, riprovimi i sigurt' },
+  { id: 'decline', label: 'B5 · ESKALIM: Punonjësi 2 nuk mund ta pranojë (formular)' },
+  { id: 'declinedp2', label: 'B5a · Punonjësi 2: nuk u pranua, mbetet te dërguesja' },
+  { id: 'declined', label: 'B5b · Punonjësja 1: nuk u pranua, përcillet te kryeasistenti' },
+  { id: 'escalated', label: 'B5c · Punonjësja 1: e përcjellë, kontrollon gjendjen' },
+  { id: 'reassigned', label: 'B5d · Punonjësja 1: kryeasistenti e drejtoi, zëvendësuesja pranoi' }
+];
+window.CARE = {
+  1: 'Katër faktet janë blloku i parë në çdo gjendje: kush vepron, përgjegjësi, ndjekja jonë me datë dhe faza. Kur dorëzimi pret, përgjegjësi mbetet dërguesi.',
+  2: '«Pranuar», «U ruajt» dhe «U dërgua» shfaqen vetëm me emër dhe orë. B4: ruajtja pa përgjigje quhet e panjohur dhe riprovimi rri i fikur deri pas kontrollit.',
+  3: 'Te «Çfarë mund t’i thoni»: vetëm fakte të regjistruara dhe hapi ynë. Pala e jashtme dhe siguruesi nuk marrin datë.',
+  5: 'B3 dhe B5 tregojnë çfarë dihet dhe kujt i raportohet para çdo udhëzimi.',
+  7: 'Çdo datë që lexon anëtarja është ndjekja e zyrës me përgjegjës.',
+  8: 'Asnjë pikëzim, asnjë shirit progresi. Platforma regjistron përgjigjen e palës së jashtme; nuk vendos për mbulimin.',
+  10: 'K10 dhe K12 ndajnë çfarë dimë nga çfarë nuk dimë. B4 ruan gjendjen e fundit të konfirmuar.',
+  12: 'Dorëzimi bart çfarë u bë, çfarë mbetet, veprimin dhe datën, që marrësi të mos pyesë përsëri.'
+};
+/* Faza 5, Kalimi B: vendimet e pronarit të 1 dhjetorit 2026, të zbatuara në këtë faqe.
+   2 · Para pranimit (K8, B5, B5a) marrësi sheh vetëm gjendjen, arsyen e dorëzimit, veprimin e radhës dhe afatet.
+       Dosja e plotë hapet pas pranimit (K9).
+   4 · Para dërgimit te pala e jashtme (K9, regjistri) mandati dhe baza ligjore regjistrohen veçmas, bashkë me
+       kushtin për të dhëna shëndetësore dhe kërkesat e transferimit jashtë shtetit. Pa to dërgimi nuk lejohet (B6).
+       Pret konfirmimin e juristit dhe të DPO-së: shënohet vetëm në pamjen e rishikuesit.
+   5 · Anëtarja lexon përditësimin e radhës që zyra mund ta mbajë, jo një datë të parashikuar të siguruesit.
+   6 · Anëtarja «paraqet kërkesën»; mes kolegëve rasti «ricaktohet» kur marrësi e pranon dorëzimin. */
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/wp18.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script>
+(function () {
+  var W = window.WP18, R = window.Radha, esc = R.esc, P = W.P, C = W.CASE, M = window.RadhaMatrix;
+  var main = document.getElementById('main'), side = document.getElementById('side');
+  var D1 = '2026-12-01', D7 = '2026-12-07';
+  var SEND_DOCUMENTS = ['Raporti evropian i aksidentit', 'Foto të dëmit (4)', 'Kopja e Green Card-it të veturës tjetër'];
+
+  function savedDispatch() {
+    var record = null;
+    try { record = JSON.parse(W.mem('send-record', 'null')); } catch (e) {}
+    if (!record) {
+      record = { when: W.mem('send-fu', D7), docs: SEND_DOCUMENTS };
+      try { record.docs = JSON.parse(W.mem('send-docs', 'null')) || SEND_DOCUMENTS; } catch (e) {}
+    }
+    return {
+      when: /^\d{4}-\d\d-\d\d$/.test(record.when) ? record.when : D7,
+      docs: Array.isArray(record.docs) ? SEND_DOCUMENTS.filter(function (name) { return record.docs.includes(name); }) : SEND_DOCUMENTS
+    };
+  }
+
+  var NOWHY = 'Sot largohem nga zyra në 13:00 dhe nuk mund ta ndjek.';
+  function savedAt(result) { return result.attempt === 'retry' ? '15:24' : '15:20'; }
+
+  function EV(s) {
+    var dispatch = s.dispatch, result = s.result;
+    return [
+      ['16:10', 'Anëtarja <b>paraqiti</b> kërkesën me 2 dokumente: Raporti evropian i aksidentit dhe 4 foto të dëmit.', '2026-11-27'],
+      ['08:32', P.mg.n + ' ia caktoi rastin: ' + P.p1.n + '.'],
+      ['09:13', 'Anëtarja telefonoi zyrën. ' + P.p1.n + ' e gjeti me pyetje dhe e verifikoi me telefonatë në numrin e regjistruar. Anëtarësia: aktive. Kërkesa e klientes: ' + esc(W.mem('ask', W.contactExample))],
+      ['09:26', P.p1.n + ' e shqyrtoi kërkesën. Mungon dëshmia e sigurimit të veturës tjetër.'],
+      ['09:28', P.p1.n + ' i kërkoi anëtares kopjen e Green Card-it të veturës tjetër. Arsyeja: ' + esc(s.request.reason) + ' Kontrolli ynë: ' + W.day(s.request.when) + '. Njoftimi: i simuluar, nuk doli jashtë.'],
+      ['11:41', 'Anëtarja ngarkoi kopjen e Green Card-it të veturës tjetër (dokument sintetik). Rasti u kthye te ' + P.p1.n + '.'],
+      ['11:52', P.p1.n + ' regjistroi vendimin e shqyrtimit fillestar: kërkesa është e plotë, vazhdon ndjekja te pala e jashtme.'],
+      ['12:06', P.p1.n + ' ia <b>dorëzoi</b> rastin: ' + P.p2.n + '. Pret pranimin. Deri atëherë rasti mbetet te ' + P.p1.n + '.'],
+      ['12:41', P.p2.n + ' e <b>pranoi</b> dorëzimin. <b>Rasti u ricaktua</b>: përgjegjës ' + P.p2.n + '.'],
+      ['12:58', P.p2.n + ' regjistroi dërgimin te ' + C.outside + ' (i simuluar): ' + dispatch.docs.length + ' dokumente, me mandatin dhe bazën ligjore të regjistruara. Anëtarja u njoftua (njoftim i simuluar). Ndjekja: ' + W.day(dispatch.when) + '.'],
+      ['15:12', 'Erdhi përgjigje nga ' + C.outside + ' (e simuluar): polica e veturës tjetër ishte e vlefshme në ditën e aksidentit.'],
+      [savedAt(result), P.p2.n + ' regjistroi rezultatin: mbulimi u verifikua nga pala e jashtme. Anëtarja u njoftua (njoftim i simuluar). Ndjekja: ' + W.day(result.when) + '.']
+    ];
+  }
+  var X = {
+    away: ['12:06', 'Dorëzimi te ' + P.p2.n + ' <b>nuk u dërgua</b>: marrësi nuk është i disponueshëm sot. Rasti mbetet te ' + P.p1.n + '.'],
+    cover: ['12:09', P.p1.n + ' ia <b>dorëzoi</b> rastin zëvendësueses: ' + P.cv.n + '. Pret pranimin.'],
+    no: ['12:44', P.p2.n + ' <b>nuk e pranoi</b> dorëzimin. Rasti mbetet te ' + P.p1.n + '.'],
+    esc: ['12:50', P.p1.n + ' ia përcolli dorëzimin kryeasistentit të zyrës: ' + P.mg.n + '. Afati ' + W.day(D1) + ' nuk ndryshoi.'],
+    route: ['13:05', P.mg.n + ' e drejtoi dorëzimin te zëvendësuesja: ' + P.cv.n + ', sipas planit të turnit.'],
+    took: ['13:20', P.cv.n + ' e <b>pranoi</b> dorëzimin. <b>Rasti u ricaktua</b>: përgjegjëse ' + P.cv.n + '.']
+  };
+  function log(s) {
+    var list = EV(s).slice(0, s.n).concat(s.x || []);
+    return '<ol class="log">' + list.reverse().map(function (e) { return '<li>' + W.stamp(e[0], e[2]) + '<span>' + e[1] + '</span></li>'; }).join('') + '</ol>';
+  }
+
+  var MV = {
+    got: { party: 'office', who: 'Radha jonë', head: 'E morëm kërkesën tuaj më ' + W.day('2026-11-27') + '.', lines: ['Përditësimi ynë i radhës: deri më ' + W.day(D1) + '.'] },
+    need: { party: 'member', who: 'Radha juaj', head: 'Na duhet kopja e Green Card-it të veturës tjetër.', lines: ['Mjafton një foto e qartë. Nëse nuk e keni, na thoni.', 'Kur ta ngarkoni, e kontrollojmë dhe ju shkruajmë.'] },
+    have: { party: 'office', who: 'Radha jonë', head: 'Dokumentin e morëm më ' + W.day(W.DAY) + ' në ' + W.time('11:41') + '.', lines: ['Hapi i radhës është i yni.'] },
+    out: { party: 'third', who: 'Presim palën tjetër', head: 'Kërkesën ia dërguam palës tjetër më ' + W.day(W.DAY) + '.', lines: ['Për përgjigjen e saj nuk kemi datë.', 'Përditësimi ynë i radhës: {followUp}.'] },
+    res: { party: 'third', who: 'Presim palën tjetër', head: 'Pala tjetër e konfirmoi: sigurimi i veturës tjetër ishte i vlefshëm në ditën e aksidentit.', lines: ['Kjo nuk është vendim për dëmshpërblimin. Vendimin e merr siguruesi; për të nuk kemi datë.', 'Përditësimi ynë i radhës: {followUp}.'] }
+  };
+  var SAY = {
+    got: ['Kërkesa u mor më 27 nëntor dhe është te zyra.', 'Sot shqyrtohet. Nëse mungon diçka, ia thoni saktësisht çfarë.', 'Për rezultatin nuk ka asgjë të regjistruar: mos premtoni datë ose përfundim.'],
+    need: ['Mungon një dokument: kopja e Green Card-it të veturës tjetër. Mjafton një foto.', 'Nëse nuk e ka, ta thotë: shikohet rruga tjetër.', 'Zyra e kontrollon përsëri më {followUp}, edhe nëse ajo nuk shkruan.'],
+    have: ['Dokumenti erdhi dhe u kontrollua.', 'Hapi i radhës është i zyrës: dërgimi i kërkesës te pala që e trajton dëmin.', 'Kush e ka rastin në zyrë mund të ndryshojë. Për të nuk ndryshon asgjë: shkruan e telefonon si më parë.'],
+    out: ['Kërkesa iu dërgua palës që e trajton dëmin më 30 nëntor.', 'Për përgjigjen e saj nuk ka datë. Zyra e kontrollon përsëri më {followUp}.', 'Nuk ka asgjë që ajo duhet të bëjë tani.'],
+    pend: ['Pala e jashtme është përgjigjur, por rezultati nuk është regjistruar ende.', 'Mos ia thoni përmbajtjen si të konfirmuar para se të ruhet.', 'Thuajini se do t’i shkruhet sapo të regjistrohet.'],
+    res: ['Pala tjetër konfirmoi se sigurimi i veturës tjetër ishte i vlefshëm në ditën e aksidentit.', 'Kjo nuk është vendim për dëmshpërblimin: atë e merr siguruesi dhe nuk ka datë.', 'Zyra e kontrollon përsëri më {followUp}.']
+  };
+
+  var BASE = { v: 'p1', party: 'office', own: 'p1', phase: 'Verifikim', doc: 1, cov: 0, corr: 0, mv: 'have', say: 'have', fu: 'Dërgo kërkesën te pala e jashtme', when: D1 };
+  function st(o) { var r = {}, k; for (k in BASE) r[k] = BASE[k]; for (k in o) r[k] = o[k]; return r; }
+  var H2 = { to: 'p2', st: 'wait' };
+  var ST = {
+    review: st({ hm: '09:20', n: 3, fu: 'Shqyrto kërkesën dhe dokumentet', when: 0, phase: 'Kërkesë e paraqitur', doc: 0, mv: 'got', say: 'got', back: 'p1-start' }),
+    ask: st({ hm: '09:26', n: 4, fu: 'Shqyrto kërkesën dhe dokumentet', when: 0, phase: 'Kërkesë e paraqitur', doc: 0, mv: 'got', say: 'got' }),
+    missing: st({ hm: '09:28', n: 5, party: 'member', fu: 'Kontrollo nëse erdhi dokumenti', doc: 0, mv: 'need', say: 'need', back: 'p1-wait',
+      mod: [['Simulo: dokumenti erdhi', '#docin'], ['Radha e Punonjëses 1 në këtë çast', 'wp18-queue.html#p1-wait']] }),
+    docin: st({ hm: '11:42', n: 6, fu: 'Vazhdo shqyrtimin: dokumenti erdhi', when: 0 }),
+    decided: st({ hm: '11:52', n: 7 }),
+    handover: st({ hm: '12:04', n: 7, mod: [['Simulo: marrësi nuk është i disponueshëm', '#unavailable']] }),
+    unavailable: st({ hm: '12:06', n: 7, x: [X.away], mod: [['Kthehu te formulari i dorëzimit', '#handover']] }),
+    sentcv: st({ hm: '12:09', n: 7, x: [X.away, X.cover], pend: true, hand: { to: 'cv', st: 'wait', at: '12:09' }, mod: [['Kthehu te rrjedha e provës', 'wp18.html']] }),
+    sent: st({ hm: '12:06', n: 8, pend: true, hand: H2, back: 'p1-sent', mod: [['Seanca e Punonjësit 2: radha e tij', 'wp18-queue.html#p2-inbox'], ['Simulo: dorëzimi nuk pranohet', '#declined']] }),
+    accept: st({ v: 'p2', hm: '12:38', n: 8, pend: true, hand: H2, back: 'p2-inbox', mod: [['Simulo: qasje e pamjaftueshme', '#noaccess']] }),
+    decline: st({ v: 'p2', hm: '12:42', n: 8, pend: true, hand: H2, back: 'p2-inbox' }),
+    declinedp2: st({ v: 'p2', hm: '12:44', n: 8, x: [X.no], hand: { to: 'p2', st: 'no' }, back: 'p2-start', mod: [['Seanca e Punonjëses 1: çfarë sheh ajo', '#declined']] }),
+    declined: st({ hm: '12:45', n: 8, x: [X.no], hand: { to: 'p2', st: 'no' }, fu: 'Përcille dorëzimin ose dorëzoje sërish', when: 0, back: 'p1-declined' }),
+    escalated: st({ hm: '12:50', n: 8, x: [X.no, X.esc], hand: { to: 'p2', st: 'esc' }, fu: 'Prit vendimin e kryeasistentit të zyrës', when: 0, back: 'p1-declined', mod: [['Seanca e kryeasistentit të zyrës: vendimi', 'wp18-shift.html#escalation']] }),
+    reassigned: st({ hm: '13:22', n: 8, x: [X.no, X.esc, X.route, X.took], own: 'cv', hand: { to: 'cv', st: 'routed' }, back: 'p1-cover', mod: [['Seanca e kryeasistentit: mbyllja e turnit', 'wp18-shift.html#close']] }),
+    follow: st({ v: 'p2', hm: '12:41', n: 9, own: 'p2', hand: { to: 'p2', st: 'ok' }, back: 'p2-mine', mod: [['Seanca e Punonjëses 1: radha e saj', 'wp18-queue.html#p1-done'], ['Simulo: baza ligjore mungon', '#nobasis']] }),
+    nobasis: st({ v: 'p2', hm: '12:52', n: 9, own: 'p2', hand: { to: 'p2', st: 'ok' }, back: 'p2-mine', mod: [['Kthehu te regjistrimi i dërgimit', '#follow']] }),
+    waiting: st({ v: 'p2', hm: '12:58', n: 10, own: 'p2', party: 'third', third: C.outside, phase: 'Vlerësim', fu: 'Pyet palën e jashtme nëse nuk ka përgjigje', when: D7, cov: 1, corr: 1, mv: 'out', say: 'out', hand: { to: 'p2', st: 'ok' },
+      mod: [['Simulo: erdhi përgjigjja e palës së jashtme', '#answer']] }),
+    answer: st({ v: 'p2', hm: '15:14', n: 11, own: 'p2', phase: 'Vlerësim', fu: 'Regjistro rezultatin dhe njofto anëtaren', when: 0, cov: 1, corr: 2, mv: 'out', say: 'pend', hand: { to: 'p2', st: 'ok' } }),
+    saveunknown: st({ v: 'p2', hm: '15:20', n: 11, own: 'p2', phase: 'Vlerësim', fu: 'Regjistro rezultatin dhe njofto anëtaren', when: 0, cov: 1, corr: 2, mv: 'out', say: 'pend', hand: { to: 'p2', st: 'ok' } }),
+    savefail: st({ v: 'p2', hm: '15:22', n: 11, own: 'p2', phase: 'Vlerësim', fu: 'Regjistro rezultatin dhe njofto anëtaren', when: 0, cov: 1, corr: 2, mv: 'out', say: 'pend', hand: { to: 'p2', st: 'ok' } }),
+    outcome: st({ v: 'p2', hm: '15:25', n: 12, own: 'p2', party: 'third', third: C.insurer, phase: 'Vlerësim', fu: 'Pyet Siguruesin Delta për vendimin', cov: 2, corr: 2, mv: 'res', say: 'res', hand: { to: 'p2', st: 'ok' }, back: 'p2-end',
+      mod: [['Seanca e kryeasistentit: mbyllja e turnit', 'wp18-shift.html#close']] })
+  };
+
+  function header(s, title) {
+    return '<header class="d-head"><div><p class="muted num">' + C.ref + '</p><h1 id="title" tabindex="-1">' + (title || C.title) + '</h1>' +
+      (title ? '' : '<p class="sub">' + R.icon('car', 'i-s') + ' Green Card · ' + C.member + ' · anëtarësi aktive · gjuha: sq</p>') + '<p class="sub">' + W.sub(s.v, s.hm) + '</p></div>' +
+      (s.back ? '<a class="btn btn-s" href="wp18-queue.html#' + s.back + '">Kthehu te radha</a>' : '') + '</header>';
+  }
+  function four(s) {
+    var handBar = s.hand ? '<dl class="wp-handover-bar" aria-label="Përmbledhja e dorëzimit"><div><dt>Pronari i rastit</dt><dd>' + esc(P[s.own].n) + (s.pend ? ' (mbetet pronar)' : '') + '</dd></div><div><dt>Marrësi</dt><dd>' + esc(P[s.hand.to].n) + '</dd></div><div><dt>Veprimi i radhës</dt><dd>' + esc(s.fu) + '</dd></div><div><dt>Afati i ruajtur</dt><dd>' + W.chip(s.when) + '</dd></div></dl>' : '';
+    return W.relay(s.party) + handBar + '<dl class="four"><div><dt>Kush vepron</dt><dd>' + R.mark(s.party, 'mark-s') + W.PARTY[s.party] + (s.third ? ' · ' + s.third : '') + '</dd></div>' +
+      '<div><dt>Përgjegjës</dt><dd>' + W.asg(s.own) + (s.pend ? ' <span class="tag">Dorëzim në pritje</span>' : '') + '</dd></div>' +
+      '<div><dt>Ndjekja jonë</dt><dd>' + (s.when === 0 ? R.icon('flag', 'i-s') : '') + esc(s.fu) + ' ' + W.chip(s.when) + '</dd></div>' +
+      '<div><dt>Faza</dt><dd>' + s.phase + '</dd></div></dl>';
+  }
+  function facts(s) {
+    return W.kv([
+      ['Lloji', 'Green Card · dëm material, pa lëndime'],
+      ['Aksidenti', W.day('2026-11-26') + ' · Shkup, Çair · Maqedonia e Veriut'],
+      ['Vetura tjetër', 'E regjistruar në Bullgari'],
+      ['Dëshmia e sigurimit', s.doc ? 'Kopja e Green Card-it të veturës tjetër · marrë ' + W.time('11:41') : 'Mungon'],
+      ['Pala e jashtme', C.outside + ' · trajton dëmin për ' + C.insurer],
+      ['Verifikimi i mbulimit', ['Pa nisur', 'Kërkuar më ' + W.day(W.DAY) + ' · pa rezultat të regjistruar', 'Verifikuar nga pala e jashtme · regjistruar ' + W.time(savedAt(s.result))][s.cov]],
+      ['Kërkesa e klientes', esc(W.mem('ask', W.contactExample)) + ' · ' + W.time('09:13')]
+    ]);
+  }
+  var ACC = {
+    wait: function (h) { return 'Pret pranimin · deri atëherë rasti mbetet te ' + P.p1.n; },
+    ok: function (h) { return 'Pranuar nga ' + P[h.to].n + ' · ' + W.time('12:41') + ' · rasti u ricaktua'; },
+    no: function (h) { return 'Nuk u pranua nga ' + P[h.to].n + ' · ' + W.time('12:44') + ' · arsyeja: ' + esc(W.mem('no-why', NOWHY)); },
+    esc: function (h) { return 'Nuk u pranua · përcjellë te ' + P.mg.n + ' · ' + W.time('12:50') + ' · pret vendimin'; },
+    routed: function (h) { return 'Drejtuar nga ' + P.mg.n + ' · pranuar nga ' + P.cv.n + ' · ' + W.time('13:20') + ' · rasti u ricaktua'; }
+  };
+  /* Kalimi B, vendimi i pronarit 4: mandati dhe baza ligjore janë dy regjistrime të ndara. */
+  var MANDATE = 'Autorizimi i anëtares për këtë rast · ' + W.day('2026-11-27');
+  var BASIS = 'E regjistruar për këtë dërgim · ' + W.day('2026-11-27');
+  var RV_BASIS = 'Vendimi i pronarit 4 (1 dhjetor 2026): mandati dhe baza ligjore regjistrohen veçmas, bashkë me kushtin për të dhënat shëndetësore dhe kërkesat e transferimit jashtë shtetit. <b>Pret konfirmimin e juristit dhe të DPO-së</b> (ligji i Kosovës 06/L-082 dhe ligji i Maqedonisë së Veriut i vitit 2020): cila bazë zbatohet për cilin dërgim dhe kush e regjistron. Vlerat në këtë ekran janë shembuj sintetikë.';
+  /* Kalimi B, vendimi i pronarit 2: çfarë sheh marrësi para se ta pranojë dorëzimin. Asgjë tjetër nga dosja. */
+  function pre(s, banner, title, closed) {
+    var hand = s.handoff;
+    return header(s, title || 'Dorëzim që pret pranimin tuaj') + '<div class="pad">' + banner +
+      '<h2>Çfarë shihni para pranimit</h2>' +
+      W.kv([
+        ['Gjendja', W.PARTY[s.party] + ' · faza: ' + s.phase + ' · ' + (closed ? 'përgjegjës: ' : 'përgjegjës deri në pranim: ') + esc(P[s.own].n)],
+        ['Arsyeja e dorëzimit', esc(hand.why)],
+        ['Veprimi i radhës', esc(hand.next)],
+        ['Afati i veprimit', W.day(D1) + ' · nuk ndryshon me dorëzimin'],
+        ['Data e kontrollit', hand.check ? W.day(hand.check) : 'Nuk është regjistruar'],
+        ['Dorëzuar nga', W.asg('p1') + ' · ' + W.time('12:06')]
+      ]) +
+      '<p class="hint">Para pranimit shihni vetëm gjendjen, arsyen e dorëzimit, veprimin e radhës dhe afatet. Kërkesa, dokumentet, historia dhe korrespondenca hapen pasi ta pranoni rastin.</p>' +
+      W.rv('Vendimi i pronarit 2 (1 dhjetor 2026): para pranimit marrësi sheh gjendjen, arsyen e dorëzimit, veprimin e radhës dhe afatet. Në Fazën 4 ky ekran tregonte gjithë dosjen. Pyetja «çfarë ka ndodhur» e protokollit të provës (hapi 11) tani përgjigjet pas pranimit, te K9.') +
+      (s.mod ? W.mod(s.mod) : '') + '</div>';
+  }
+  function packet(s) {
+    var h = s.hand, hand = s.handoff;
+    return W.kv([
+      ['Nga', W.asg('p1') + ' · ' + W.time(h.at || '12:06')],
+      ['Te', W.asg(h.to)],
+      ['Arsyeja', esc(hand.why)],
+      ['Çfarë u bë', esc(hand.done)],
+      ['Çfarë mbetet', esc(hand.left)],
+      ['Veprimi i radhës', esc(hand.next) + ' · afati ' + W.day(D1)],
+      ['Data e kontrollit', hand.check ? W.day(hand.check) : 'Nuk është regjistruar'],
+      ['Pranimi', ACC[h.st](h)]
+    ]);
+  }
+  function corr(s) {
+    var head = '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">Regjistri i korrespondencës</caption><thead><tr><th scope="col">Kur</th><th scope="col">Drejtimi dhe pala</th><th scope="col">Kush</th><th scope="col">Baza</th><th scope="col">Dokumente</th><th scope="col">Përgjigjja</th><th scope="col">Ndjekja</th></tr></thead><tbody>';
+    var attachments = s.dispatch.docs;
+    var names = attachments.length ? '<span class="meta">' + attachments.map(esc).join(' · ') + '</span>' : '';
+    var followUp = W.chip(s.dispatch.when);
+    var out = '<tr><td class="nw">' + W.stamp('12:58') + '</td><td data-l="Drejtimi dhe pala">Dalëse → ' + C.outside + '</td><td data-l="Kush">' + P.p2.n + '</td><td data-l="Baza">Mandati: autorizimi i anëtares, ' + W.day('2026-11-27') + '<span class="meta">Baza ligjore: e regjistruar veçmas · pa të dhëna shëndetësore · pa dërgim jashtë shtetit</span></td><td data-l="Dokumente">' + attachments.length + names + '</td>' +
+      '<td data-l="Përgjigjja">' + (s.corr > 1 ? 'Erdhi ' + W.time('15:12') : 'Pa përgjigje') + '</td><td data-l="Ndjekja">' + (s.corr > 1 ? 'E mbyllur nga përgjigjja<span class="meta">Afati i regjistruar: ' + followUp + '</span>' : followUp) + '</td></tr>';
+    var inn = s.corr > 1 ? '<tr><td class="nw">' + W.stamp('15:12') + '</td><td data-l="Drejtimi dhe pala">Hyrëse ← ' + C.outside + '</td><td data-l="Kush">Regjistroi ' + P.p2.n + '</td><td data-l="Baza">—</td><td data-l="Dokumente">0</td>' +
+      '<td data-l="Përgjigjja">Polica e veturës tjetër ishte e vlefshme më ' + W.day('2026-11-26') + '</td><td data-l="Ndjekja">' + (s.cov > 1 ? W.chip(s.when) : 'Rezultati i paregjistruar') + '</td></tr>' : '';
+    return head + inn + out + '</tbody></table></div><p class="hint">Në provë çdo dërgim dhe përgjigje simulohet: asgjë nuk del nga mjedisi. Pala e jashtme nuk bëhet kurrë përdorues i platformës.</p>' + W.rv(RV_BASIS);
+  }
+  function docs(s) {
+    function d(ok, name, when) { return '<li>' + R.mark(ok ? 'done' : 'warn', 'mark-s') + '<span><b>' + name + '</b>' + when + '</span></li>'; }
+    return '<ul class="gate">' + d(1, 'Raporti evropian i aksidentit', 'Marrë më ' + W.day('2026-11-27')) + d(1, 'Foto të dëmit (4)', 'Marrë më ' + W.day('2026-11-27')) +
+      d(s.doc, 'Kopja e Green Card-it të veturës tjetër', s.doc ? 'Marrë më ' + W.day(W.DAY) + ' në ' + W.time('11:41') : 'Mungon') + '</ul>';
+  }
+  function mview(s) {
+    var m = MV[s.mv];
+    return '<div class="mview" data-party="' + m.party + '"><p class="task-who">' + R.mark(m.party, 'mark-s') + m.who + '</p><p><b>' + m.head + '</b></p>' +
+      (s.mv === 'need' ? '<p>' + esc(s.request.reason) + '</p>' : '') +
+      m.lines.map(function (l) { return '<p>' + l.replace('{followUp}', W.day(s.cov === 2 ? s.when : s.dispatch.when)) + '</p>'; }).join('') + '<p class="hint">Nënshkruar «Ekipi i rastit». Emrat e stafit dhe dorëzimet mes kolegëve nuk i shfaqen anëtares.</p></div>';
+  }
+  function page(s, banner, extra) {
+    var followUp = s.say === 'need' ? s.request.when : s.cov === 2 ? s.when : s.dispatch.when;
+    return header(s) + '<div class="pad">' + four(s) + banner +
+      '<div class="cols"><div><h2>Kërkesa</h2>' + facts(s) +
+      (s.hand ? '<h2>Dorëzimi</h2>' + packet(s) : '') +
+      (s.corr ? '<h2>Regjistri i korrespondencës</h2>' + corr(s) : '') +
+      '<h2>Historia</h2>' + log(s) + '</div>' +
+      '<aside aria-labelledby="mv"><h2 id="mv">Çfarë sheh anëtarja tani</h2>' + mview(s) +
+      '<h2>Çfarë mund t’i thoni</h2><ul class="bullets">' + SAY[s.say].map(function (t) { return '<li>' + t.replace('{followUp}', W.day(followUp)) + '</li>'; }).join('') + '</ul>' +
+      '<h2>Dokumentet</h2>' + docs(s) + '</aside></div>' +
+      (s.mod || extra ? W.mod(s.mod || [], extra) : '') + '</div>';
+  }
+  function act(title, body) { return '<section class="staff-actions" aria-labelledby="act"><h2 id="act">' + title + '</h2>' + body + '</section>'; }
+  function field(id, label, control, hint) { return '<li class="field"><label for="' + id + '">' + label + '</label>' + (hint ? '<span class="hint">' + hint + '</span>' : '') + control + '</li>'; }
+  function radios(name, legend, opts, req, hint, selected) {
+    return '<li><fieldset class="stack-s"><legend>' + legend + '</legend>' + (hint ? '<span class="hint">' + hint + '</span>' : '') +
+      opts.map(function (o, i) {
+        return '<label class="choice"><input type="radio" name="' + name + '" id="' + name + i + '" value="' + o[0] + '"' + (i === 0 ? ' data-req="' + req + '"' : '') + (selected === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>';
+      }).join('') + '</fieldset></li>';
+  }
+  function picked(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
+  function fixed(label, value, hint) { return '<li class="field"><span><b>' + label + '</b></span><span>' + value + '</span>' + (hint ? '<span class="hint">' + hint + '</span>' : '') + '</li>'; }
+  function form(id, fields, submit, cancel, after) {
+    return '<form class="stack" id="' + id + '" novalidate><div data-errsum></div><ul class="stack">' + fields + '</ul>' + (after || '') +
+      '<div class="btn-row btn-row-end"><button class="btn btn-pri btn-s" type="submit">' + submit + '</button>' + (cancel ? '<a class="btn btn-s" href="#' + cancel + '">Anulo</a>' : '') + '</div></form>';
+  }
+  function draftDetails(s) {
+    var draft = s.draft || W.outcomeExample;
+    return W.kv([['Arsyeja e futur', esc(draft.reason)], ['Mesazhi për anëtaren', esc(draft.message)], ['Data e ndjekjes', W.day(draft.when)]]);
+  }
+  var DEMO_LATER = 'Prototip: në këtë skenar ky veprim ushtrohet në një hap tjetër.';
+
+  var VIEW = {
+    review: function (s) {
+      return page(s, act('Shqyrtimi fillestar', '<p>Kontrolloni faktet dhe dokumentet. Pastaj jepni vendimin, ose kërkoni saktësisht atë që mungon.</p>' +
+        '<div class="btn-row btn-row-end"><a class="btn btn-pri btn-s" href="#ask">Kërko atë që mungon</a><button type="button" class="btn btn-s" data-demo="Prototip: në këtë skenar mungon një dokument. Vendimi jepet pasi të vijë.">Jep vendimin e shqyrtimit</button>' +
+        '<button type="button" class="btn btn-s" data-demo="Prototip: mesazh te anëtarja, i nënshkruar «Ekipi i rastit».">Shkruaji anëtares</button><button type="button" class="btn btn-s" data-demo="' + DEMO_LATER + '">Dorëzo rastin</button></div>'));
+    },
+    ask: function (s) {
+      return page(s, act('Kërko atë që mungon', form('f-ask',
+        radios('a-what', 'Çfarë mungon', [['gc', 'Kopja e Green Card-it të veturës tjetër'], ['pol', 'Procesverbali i policisë'], ['oth', 'Diçka tjetër']], 'Zgjidhni dokumentin ose faktin që mungon') +
+        field('a-why', 'Pse na duhet', '<input type="text" id="a-why" value="' + esc(s.request.reason) + '" data-req="Shkruani pse duhet">', 'Anëtarja e lexon këtë fjali.') +
+        field('a-check', 'Kur e kontrollojmë ne', '<input type="date" id="a-check" value="' + s.request.when + '" data-req="Vendosni datën e kontrollit">', 'Dita kur zyra shikon sërish, edhe nëse anëtarja nuk shkruan.') +
+        fixed('Kush e ndjek nga zyra', W.asg('p1')),
+        'Dërgo kërkesën te anëtarja', 'review', '<div data-save-error role="alert"></div><p class="hint">Në provë njoftimi simulohet: asgjë nuk del jashtë. Anëtarja do të lexojë atë që shihni djathtas pas dërgimit.</p>')));
+    },
+    missing: function (s) {
+      return page(s, W.note('', 'member', 'Mungon një dokument. Rasti pret anëtaren.',
+        W.kv([['Çfarë mungon', 'Kopja e Green Card-it të veturës tjetër'], ['Arsyeja e kërkesës', esc(s.request.reason)], ['Kush e sjell', C.member + ' (anëtarja)'], ['Kush e ndjek', P.p1.n], ['Kontrolli ynë', W.day(s.request.when)], ['Njoftimi', 'I simuluar · ' + W.time('09:28')]]) +
+        '<p>Kur dokumenti vjen, rasti kthehet te ' + P.p1.n + ' për të vazhduar shqyrtimin. Nëse anëtarja thotë se nuk e ka, regjistrojeni dhe pyetni kryeasistentin e zyrës për rrugën tjetër.</p>',
+        '<button type="button" class="btn btn-s" data-demo="Prototip: nuk kryhet telefonatë. Në produkt thirrja shënohet në histori.">Telefono anëtaren</button><button type="button" class="btn btn-s" data-demo="Prototip: anëtarja tha se nuk e ka dokumentin; regjistrohet dhe rasti kthehet te ju.">Regjistro: nuk e ka</button><a class="btn btn-s" href="wp18-queue.html#p1-wait">Kthehu te radha</a>'));
+    },
+    docin: function (s) {
+      return page(s, W.note('ok', 'done', 'Dokumenti erdhi në ' + F(s, '11:41') + '. Rasti u kthye te ju.', '<p>Kontrollojeni dhe vazhdoni shqyrtimin. Vendimi regjistrohet me emrin tuaj dhe me arsyen.</p>', '') +
+        act('Vendimi i shqyrtimit fillestar', form('f-dec',
+          radios('d-what', 'Vendimi', [['full', 'Kërkesa është e plotë: vazhdon ndjekja te pala e jashtme'], ['more', 'Mungon ende diçka: kërkoje nga anëtarja'], ['stop', 'Nuk mund të vazhdojë te ne: regjistro arsyen dhe rrugën tjetër']], 'Zgjidhni vendimin', 'Vendimi ka të bëjë me plotësinë e kërkesës. Për mbulimin dhe dëmshpërblimin nuk vendos zyra.') +
+          field('d-why', 'Pse', '<textarea id="d-why" data-req="Shkruani arsyen e vendimit">Të tria dokumentet janë marrë dhe përputhen me të dhënat e aksidentit.</textarea>'),
+          'Regjistro vendimin', '', '<div data-save-error role="alert"></div>')));
+    },
+    decided: function (s) {
+      return page(s, W.note('ok', 'done', 'Vendimi u regjistrua në ' + F(s, '11:52'),
+        W.kv([['Vendimi', 'Kërkesa është e plotë: vazhdon ndjekja te pala e jashtme'], ['Kush e mori', P.p1.n], ['Pse', esc(W.mem('d-why', 'Të tria dokumentet janë marrë dhe përputhen me të dhënat e aksidentit.'))]]), '') +
+        act('Ndjekja e radhës', '<p>' + s.fu + ' · afati ' + W.day(D1) + '</p><div class="btn-row btn-row-end">' +
+          '<button type="button" class="btn btn-s" data-demo="Prototip: në këtë skenar dërgimin e regjistron kolegu, pas dorëzimit.">Regjistro dërgimin te pala e jashtme</button>' +
+          '<button type="button" class="btn btn-s" data-demo="Prototip: mesazh te anëtarja, i nënshkruar «Ekipi i rastit».">Shkruaji anëtares</button>' +
+          '<button type="button" class="btn btn-s" data-demo="' + DEMO_LATER + '">Kërko dokument tjetër</button><a class="btn btn-pri btn-s" href="#handover">Dorëzo rastin</a></div>'));
+    },
+    handover: function (s) {
+      var example = W.handoverExample;
+      return page(s, act('Dorëzo rastin', '<div class="mode-cue" role="status"><p><b>Po ia dorëzoni rastin kolegut të zgjedhur.</b> Rasti mbetet te ju derisa ta pranojë.</p><a class="btn btn-s btn-quiet" href="#decided">Anulo</a></div>' + form('f-hand',
+        radios('h-to', 'Kujt ia dorëzoni', [['p2', P.p2.n + ' · në turn 12:30–16:30'], ['cv', P.cv.n + ' · zëvendësuese sipas planit të turnit']], 'Zgjidhni marrësin', 'Shfaqen vetëm kolegët që mund ta marrin këtë rast. Dorëzimi nuk i jep askujt qasje më të gjerë.') +
+        field('h-why', 'Pse e dorëzoni', '<input type="text" id="h-why" data-req="Shkruani arsyen e dorëzimit">') +
+        field('h-done', 'Çfarë u bë', '<textarea id="h-done" data-req="Shkruani çfarë u bë">' + example.done + '</textarea>', 'E propozuar nga historia e rastit. Mund ta ndryshoni.') +
+        field('h-left', 'Çfarë mbetet', '<textarea id="h-left" data-req="Shkruani çfarë mbetet për t’u bërë"></textarea>') +
+        field('h-next', 'Veprimi i radhës', '<input type="text" id="h-next" value="' + example.next + '" data-req="Shkruani veprimin e radhës">') +
+        field('h-check', 'Data e kontrollit', '<input type="date" id="h-check" value="' + example.check + '">', 'Kur marrësi duhet ta shohë sërish rastin. Lëreni bosh nëse nuk ka.') +
+        fixed('Afati i veprimit të radhës', W.day(D1), 'Afati i regjistruar nuk ndryshon me dorëzimin.'),
+        'Dorëzo rastin', 'decided', '<div data-save-error role="alert"></div>')));
+    },
+    unavailable: function (s) {
+      return page(s, W.note('warn', 'warn', 'Dorëzimi nuk u dërgua: ' + P.p2.n + ' nuk është i disponueshëm',
+        '<p>Kryeasistenti i zyrës e ka shënuar jashtë turnit për sot në ' + W.time('11:50') + '. Rasti mbetet te ju dhe afati ' + W.day(D1) + ' nuk ndryshon.</p>' +
+        W.kv([['Zëvendësuesja', P.cv.n + ' · sipas planit të turnit'], ['Kujt i raportohet', P.mg.n + ' · kryeasistent i zyrës']]) +
+        '<p>Dorëzojani zëvendësueses, ose përcilleni te kryeasistenti. Askush nuk merr qasje më të gjerë për shkak të mungesës.</p>',
+        '<a class="btn btn-pri btn-s" href="#handover">Hap formularin për zëvendësuesen</a><button type="button" class="btn btn-s" data-demo="Prototip: përcjellja te kryeasistenti ushtrohet në variantin e eskalimit, kur një dorëzim nuk pranohet.">Përcille te kryeasistenti i zyrës</button><a class="btn btn-s" href="#decided">Mbaje rastin</a>'));
+    },
+    sentcv: function (s) {
+      return page(s, W.note('', 'office', 'Dorëzimi u dërgua në ' + F(s, '12:09') + '. Pret pranimin nga zëvendësuesja.',
+        '<p>' + P.cv.n + ' duhet ta pranojë si çdo marrës. Deri atëherë rasti mbetet te ju dhe afati ' + W.day(D1) + ' nuk ndryshon.</p>',
+        '<button type="button" class="btn btn-s" data-demo="Kontrolluar tani: dorëzimi ende pret pranimin. Rasti është te ju.">Kontrollo gjendjen</button>'));
+    },
+    sent: function (s) {
+      return page(s, W.note('', 'office', 'Dorëzimi u dërgua në ' + F(s, '12:06') + '. Pret pranimin.',
+        '<p>' + P.p2.n + ' e sheh rastin në radhën e vet, te «Më janë dorëzuar». Derisa ta pranojë, rasti mbetet te ju dhe afati ' + W.day(D1) + ' nuk ndryshon.</p><p>Nëse nuk pranohet, do ta shihni këtu dhe në radhën tuaj, bashkë me rrugën për t’ia përcjellë kryeasistentit të zyrës.</p>',
+        '<button type="button" class="btn btn-s" data-demo="Kontrolluar tani: dorëzimi ende pret pranimin. Rasti është te ju.">Kontrollo gjendjen</button><button type="button" class="btn btn-s" data-demo="Prototip: dorëzimi tërhiqet dhe rasti mbetet te ju; tërheqja shënohet në histori.">Tërhiq dorëzimin</button><a class="btn btn-s" href="wp18-queue.html#p1-sent">Kthehu te radha</a>'));
+    },
+    accept: function (s) {
+      return pre(s, '<section class="task" data-party="office" aria-labelledby="act"><p class="task-who">' + R.mark('office') + 'Radha jonë</p><h2 id="act">' + P.p1.n + ' ju dorëzoi një rast</h2>' +
+        '<p>Më poshtë janë gjendja, arsyeja e dorëzimit, veprimi i radhës dhe afatet. Nëse e pranoni, rasti ricaktohet te ju me të njëjtin afat, ' + W.day(D1) + ', dhe dosja hapet e plotë. Nëse nuk mundeni, rasti mbetet te ' + P.p1.n + '.</p>' +
+        '<div class="pair"><a class="btn" href="#follow">Prano dorëzimin</a><a class="btn" href="#decline">Nuk mund ta pranoj</a></div></section>');
+    },
+    decline: function (s) {
+      return pre(s, act('Nuk mund ta pranoj', '<p>Rasti mbetet te ' + P.p1.n + '. Ajo dhe kryeasistenti i zyrës e lexojnë arsyen. Afati ' + W.day(D1) + ' nuk ndryshon.</p>' + form('f-no',
+        field('n-why', 'Pse nuk mund ta pranoni', '<textarea id="n-why" data-req="Shkruani arsyen"></textarea>'), 'Mos e prano dorëzimin', 'accept', '<div data-save-error role="alert"></div>')));
+    },
+    declinedp2: function (s) {
+      return pre(s, W.note('', 'info', 'Nuk e pranuat dorëzimin në ' + F(s, '12:44'),
+        '<p>Rasti mbetet te ' + P.p1.n + ' dhe nuk është në radhën tuaj. Ajo e sheh arsyen tuaj dhe vendos: e mban, e dorëzon te dikush tjetër, ose ia përcjell kryeasistentit të zyrës.</p>',
+        '<a class="btn btn-s" href="wp18-queue.html#p2-start">Kthehu te radha</a>'), 'Dorëzim që nuk e pranuat', true);
+    },
+    declined: function (s) {
+      return page(s, W.note('warn', 'warn', 'Dorëzimi nuk u pranua. Rasti mbetet te ju.',
+        W.kv([['Kush', P.p2.n + ' · ' + W.time('12:44')], ['Arsyeja', esc(W.mem('no-why', NOWHY))], ['Afati', W.day(D1) + ' · nuk ndryshon'], ['Kujt i raportohet', P.mg.n + ' · kryeasistent i zyrës']]) +
+        '<p>Nëse nuk mund ta mbani rastin, përcilleni te kryeasistenti i zyrës. Ai vendos kush e merr; ju nuk i jepni askujt qasje.</p>',
+        '<a class="btn btn-pri btn-s" href="#escalated">Përcille te kryeasistenti i zyrës</a><a class="btn btn-s" href="#handover">Dorëzoje te dikush tjetër</a><a class="btn btn-s" href="#decided">Mbaje rastin</a>'));
+    },
+    escalated: function (s) {
+      return page(s, W.note('', 'office', 'Ia përcollët kryeasistentit të zyrës në ' + F(s, '12:50') + '. Pret vendimin e tij.',
+        W.kv([['Kujt', P.mg.n + ' · kryeasistent i zyrës'], ['Çfarë sheh kryeasistenti', 'Dorëzimin, arsyen e mospranimit dhe afatin ' + W.day(D1)], ['Kush e ka rastin', P.p1.n + ' · derisa dikush ta pranojë'], ['Gjendja e rastit', 'E pandryshuar · veprimi i radhës: dërgimi te pala e jashtme, afati ' + W.day(D1)]]) +
+        '<p>Mund ta kontrolloni gjendjen kurdo. Nëse afati afrohet pa vendim, telefonojeni kryeasistentin: rasti është ende i juaji.</p>',
+        '<button type="button" class="btn btn-s" data-demo="Kontrolluar tani: ende pret vendimin e kryeasistentit. Rasti është te ju; afati nuk ka ndryshuar.">Kontrollo gjendjen e rastit</button><a class="btn btn-s" href="wp18-queue.html#p1-declined">Kthehu te radha</a>'));
+    },
+    reassigned: function (s) {
+      try { sessionStorage.removeItem('radha-wp18-routed'); } catch (e) {}
+      return page(s, W.note('ok', 'done', 'Rasti u ricaktua te ' + P.cv.n + ' në ' + F(s, '13:20'),
+        '<p>' + P.mg.n + ' e drejtoi dorëzimin te zëvendësuesja sipas planit të turnit dhe ajo e pranoi. Rasti nuk është më te ju. Mospranimi i parë, përcjellja dhe pranimi janë të gjitha në histori; asnjëra nuk u fshi.</p>',
+        '<a class="btn btn-s" href="wp18-queue.html#p1-cover">Kthehu te radha</a>'));
+    },
+    follow: function (s) {
+      return page(s, W.note('ok', 'done', 'E pranuat dorëzimin në ' + F(s, '12:41') + '. Rasti u ricaktua te ju.', '<p>Dosja tani është e plotë. Vazhdoni nga «Dorëzimi» dhe «Historia». Afati i veprimit të radhës është ' + W.day(D1) + '.</p>', '') +
+        act('Regjistro dërgimin te pala e jashtme', form('f-send',
+          fixed('Kujt i dërgohet', C.outside + ' · trajton dëmin për ' + C.insurer, 'Pala e jashtme e regjistruar te ky rast.') +
+          fixed('Mandati', MANDATE, 'Autorizimi i anëtares regjistrohet veçmas nga baza ligjore.') +
+          fixed('Baza ligjore', BASIS, 'Pa mandat dhe pa bazë ligjore të regjistruar, dërgimi nuk lejohet.') +
+          fixed('Të dhëna shëndetësore', 'Ky dërgim nuk përmban: dëm material, pa lëndime', 'Kur dërgimi përmban të dhëna shëndetësore, kushti i zbatueshëm regjistrohet para dërgimit.') +
+          fixed('Dërgim jashtë shtetit', 'Nuk ka: marrësi është në Maqedoninë e Veriut', 'Kur marrësi është në një shtet tjetër, kërkesat e transferimit regjistrohen para dërgimit.') +
+          '<li><fieldset class="stack-s"><legend>Dokumentet që ndahen</legend>' +
+          SEND_DOCUMENTS.map(function (t, i) { return '<label class="choice"><input type="checkbox" id="c-d' + i + '"' + (s.dispatch.docs.includes(t) ? ' checked' : '') + '><span>' + t + '</span></label>'; }).join('') + '</fieldset></li>' +
+          field('c-fu', 'Kur e ndjekim', '<input type="date" id="c-fu" value="' + s.dispatch.when + '" data-req="Vendosni datën e ndjekjes">', 'Dita kur zyra pyet sërish, nëse nuk ka përgjigje.'),
+          'Regjistro dërgimin', '', '<p class="hint">Në provë dërgimi simulohet: asgjë nuk del nga mjedisi.</p>' + W.rv(RV_BASIS))));
+    },
+    nobasis: function (s) {
+      return page(s, W.note('warn', 'warn', 'Dërgimi nuk lejohet: baza ligjore nuk është regjistruar',
+        '<p>Mandati i anëtares është regjistruar, por baza ligjore për këtë dërgim mungon. Asgjë nuk u dërgua dhe anëtares nuk iu shkrua asgjë. Afati i veprimit të radhës, ' + W.day(D1) + ', nuk ndryshon.</p>' +
+        W.kv([['Mandati', MANDATE + ' · i regjistruar'], ['Baza ligjore', 'Mungon'], ['Të dhëna shëndetësore', 'Ky dërgim nuk përmban'], ['Dërgim jashtë shtetit', 'Nuk ka'], ['Kujt i raportohet', P.mg.n + ' · kryeasistent i zyrës']]) +
+        '<p>Mos i dërgoni dokumentet me email ose me një rrugë tjetër. Njoftoni kryeasistentin e zyrës. Kur baza të regjistrohet, dërgimi hapet përsëri këtu, me të njëjtin afat.</p>',
+        '<button type="button" class="btn btn-pri btn-s" data-demo="Prototip: kryeasistenti i zyrës njoftohet me referimin e rastit dhe me atë që mungon. Asnjë dokument nuk i bashkëngjitet.">Njofto kryeasistentin e zyrës</button><a class="btn btn-s" href="wp18-queue.html#p2-mine">Kthehu te radha</a>') + W.rv(RV_BASIS));
+    },
+    waiting: function (s) {
+      var docsNote = ' Bashkëngjitur: ' + (s.dispatch.docs.length ? s.dispatch.docs.map(esc).join(', ') : 'asnjë dokument i zgjedhur') + '.';
+      return page(s, W.note('', 'third', 'Kërkesa u dërgua në ' + F(s, '12:58') + '. Presim palën e jashtme.',
+        '<p>' + C.outside + ' nuk ka dhënë datë. Dimë vetëm që kërkesa u dërgua. Ndjekja jonë është më ' + W.day(s.when) + ' dhe del në radhën tuaj atë ditë.' + docsNote + '</p>',
+        '<a class="btn btn-s" href="wp18-ekranet.html#korrespondenca-hyrje">Regjistro një përgjigje</a><button type="button" class="btn btn-s" data-demo="Prototip: mesazh te anëtarja, i nënshkruar «Ekipi i rastit».">Shkruaji anëtares</button><button type="button" class="btn btn-s" data-demo="' + DEMO_LATER + '">Dorëzo rastin</button>'));
+    },
+    answer: function (s) {
+      var draft = s.draft || W.outcomeExample;
+      return page(s, W.note('', 'info', 'Erdhi përgjigje nga pala e jashtme në ' + F(s, '15:12'),
+        '<p>Është në regjistrin e korrespondencës. Rezultati nuk është regjistruar ende dhe anëtarja ende sheh gjendjen e mëparshme.</p>', '') +
+        act('Regjistro rezultatin', form('f-out',
+          radios('o-res', 'Rezultati', [['ok', 'Mbulimi u verifikua nga pala e jashtme'], ['no', 'Pala e jashtme nuk e verifikoi mbulimin'], ['more', 'Pala e jashtme kërkon një dokument tjetër']], 'Zgjidhni rezultatin', 'Regjistrohet çfarë u përgjigj pala e jashtme. Zyra nuk vendos për mbulimin.', s.draft ? 'ok' : '') +
+          field('o-why', 'Mbi çfarë mbështetet', '<input type="text" id="o-why" value="' + esc(draft.reason) + '" data-req="Shkruani burimin e rezultatit">') +
+          field('o-msg', 'Çfarë i shkruhet anëtares', '<textarea id="o-msg" data-req="Shkruani çfarë i komunikohet anëtares">' + esc(draft.message) + '</textarea>', 'Vetëm fakti i konfirmuar dhe hapi ynë i radhës. Pa premtuar vendimin e siguruesit.') +
+          field('o-fu', 'Kur e ndjekim', '<input type="date" id="o-fu" value="' + draft.when + '" data-req="Vendosni datën e ndjekjes">'),
+          'Ruaj rezultatin', '', '<div id="wait"></div>')),
+        '<label for="sim-save">Çfarë ndodh kur shtypet «Ruaj rezultatin»</label><select id="sim-save"><option value="ok">Ruajtja konfirmohet</option><option value="unknown">Përgjigjja e ruajtjes nuk vjen</option></select>');
+    },
+    saveunknown: function (s) {
+      return page(s, W.note('warn', 'warn', 'Nuk e dimë nëse rezultati u ruajt',
+        '<p>Përgjigjja e ruajtjes nuk erdhi. Mos e ruani përsëri pa kontrolluar: rezultati mund të regjistrohet dy herë dhe anëtarja të marrë dy njoftime.</p>' +
+        W.kv([['Çfarë provuat', 'Rezultati: mbulimi u verifikua · ' + W.time('15:20')], ['Çfarë dihet', 'Gjendja e fundit e konfirmuar: përgjigjja e marrë në ' + W.time('15:12') + ', rezultati i paregjistruar'], ['Anëtarja', 'Nuk dihet nëse u njoftua. Ekrani i saj tregon gjendjen e mëparshme.'], ['Kujt i raportohet', P.mg.n + ' · nëse kontrolli nuk përgjigjet']]) +
+        draftDetails(s) +
+        '<div id="wait"></div>',
+        '<button type="button" class="btn btn-pri btn-s" id="check">Kontrollo statusin</button><button type="button" class="btn btn-s" aria-disabled="true" data-demo="Kontrolloni statusin më parë. Një ruajtje e dytë mund ta regjistrojë rezultatin dy herë.">Ruaj përsëri</button>'),
+        '<label for="sim-check">Çfarë gjen kontrolli i statusit</label><select id="sim-check"><option value="saved">Rezultati ishte ruajtur</option><option value="not">Rezultati nuk ishte ruajtur</option></select>');
+    },
+    savefail: function (s) {
+      return page(s, W.note('error', 'error', 'Kontrolli u krye në ' + F(s, '15:22') + ': rezultati nuk u ruajt',
+        '<p>Asgjë nuk u regjistrua dhe anëtares nuk iu dërgua asgjë. Tani mund ta ruani përsëri pa rrezik dyfishimi.</p>' + draftDetails(s) + '<div id="wait"></div>',
+        '<button type="button" class="btn btn-pri btn-s" id="resave">Ruaj përsëri</button><a class="btn btn-s" href="#answer">Ndrysho para ruajtjes</a>'));
+    },
+    outcome: function (s) {
+      return page(s, W.note('ok', 'done', 'Rezultati u ruajt në ' + F(s, savedAt(s.result)),
+        W.kv([['Gjendja e ruajtur', 'Mbulimi i veturës tjetër: i verifikuar nga pala e jashtme'], ['Arsyeja', esc(s.result.reason)], ['Kush', P.p2.n], ['Anëtares iu shkrua', esc(s.result.message)], ['Njoftimi', 'I simuluar · nuk doli jashtë'], ['Veprimi pasues', s.fu + ' · ' + W.day(s.when)]]) +
+        '<p>Rasti mbetet i hapur. Siguruesi nuk ka dhënë datë; ndjekja jonë del në radhën tuaj më ' + W.day(s.when) + '.</p>',
+        '<a class="btn btn-s" href="wp18-queue.html#p2-end">Kthehu te radha</a><button type="button" class="btn btn-s" data-demo="' + DEMO_LATER + '">Dorëzo rastin</button>'));
+    },
+    noaccess: function () {
+      var s = { v: 'p2', hm: '12:38', back: 'p2-inbox' };
+      return header(s, 'Nuk keni qasje në këtë rast') + '<div class="pad">' +
+        W.note('warn', 'warn', 'Llogaria juaj nuk e mbulon këtë rast',
+          '<p>Nuk shfaqet asgjë nga rasti: as anëtari, as dokumentet, as historia. Shihni vetëm referimin që hapët.</p>' +
+          W.kv([['Çfarë dihet', 'Një dorëzim me këtë referim është adresuar te ju, por shtrirja e llogarisë suaj nuk e përfshin'], ['Dorëzimi', 'Mbetet në pritje · rasti mbetet te dërguesi me afatin e vet'], ['Kujt i raportohet', P.mg.n + ' · kryeasistent i zyrës'], ['Kush e ndreq', 'Administratorja e entitetit, me kërkesë të kryeasistentit']]) +
+          '<p>Mos hyni me llogarinë e një kolegu dhe mos kërkoni t’ju dërgohen dokumentet me email. Njoftoni kryeasistentin; dërguesi e sheh që dorëzimi nuk është pranuar.</p>',
+          '<button type="button" class="btn btn-s" data-demo="Prototip: kryeasistenti i zyrës njoftohet me referimin dhe orën. Asnjë e dhënë e rastit nuk i bashkëngjitet.">Njofto kryeasistentin e zyrës</button><a class="btn btn-s" href="wp18-queue.html#p2-inbox">Kthehu te radha</a>') +
+        W.mod([['Kthehu te dorëzimi me qasje', '#accept']]) + '</div>';
+    }
+  };
+  function F(s, hm) { return W.time(hm); }
+
+  function go(id, fn) { var f = document.getElementById(id); if (f) f.addEventListener('submit', function (e) { e.preventDefault(); if (R.validate(f)) fn(f); }); }
+  function val(id) { return document.getElementById(id).value.trim(); }
+  function writeError(form, message) {
+    form.querySelector('[data-save-error]').innerHTML = message ? '<p class="err">' + esc(message) + '</p>' : '';
+  }
+  function busy(label, next) {
+    var wait = document.getElementById('wait');
+    main.querySelectorAll('.btn-pri').forEach(function (x) { x.setAttribute('aria-disabled', 'true'); });
+    var at = R.state();
+    R.wait(wait, 1600, label, function () { if (wait.isConnected && R.state() === at) next(); });
+  }
+  var waiting = false;
+  function showSaveError(message) {
+    waiting = false;
+    main.querySelectorAll('.btn-pri').forEach(function (button) { button.removeAttribute('aria-disabled'); });
+    document.getElementById('wait').innerHTML = '<p class="err" role="alert">' + esc(message) + '</p>';
+  }
+  function selectedDossier(actor, focus) {
+    var params = new URLSearchParams(location.search);
+    var refs = params.getAll('ref'), ids = params.getAll('id');
+    var derived = ids.length && /^[1-9]\d{0,5}$/.test(ids[0]) ? 'CLM-MK-2026-' + ids[0].padStart(6, '0') : '';
+    var valid = refs.length <= 1 && ids.length <= 1 && (!refs.length || refs[0]) &&
+      (!ids.length || derived) && (!refs.length || !ids.length || refs[0] === derived);
+    var ref = refs[0] || derived || C.ref;
+    var officeRole = ['staff', 'branch_manager', 'admin', 'tenant_admin'].includes(actor.role);
+    var access = valid && officeRole && M.checkAccess('staff', ref, actor);
+    var pending = access && access.pendingHandover;
+    var href = 'staff-case.html?ref=' + encodeURIComponent(ref) + (pending ? '&recipient=1' : '');
+    var back = actor.role === 'staff' ? 'staff-queue.html' : actor.role === 'branch_manager' ? 'briefing.html' : 'admin-workspace.html#claims';
+    side.innerHTML = '<a href="kalimi-b.html#matrix-switcher">Profilet e provës</a>' + (officeRole ? '<a href="' + back + '">Lista e punës</a>' : '');
+    main.innerHTML = '<header class="d-head"><h1 id="title" tabindex="-1">Dosja në WP-18</h1></header><div class="pad">' +
+      (access && (access.allowed || pending)
+        ? W.note('', 'info', pending ? 'Hapni dorëzimin e kësaj dosjeje' : 'Hapni dosjen me profilin e zgjedhur',
+          '<p>Referimi: <span class="num">' + esc(ref) + '</span>. Gjendja dhe veprimet lexohen te dosja e profilit tuaj.</p>',
+          '<a class="btn btn-pri" href="' + esc(href) + '">' + (pending ? 'Hap dorëzimin' : 'Hap dosjen') + '</a>')
+        : W.note('warn', 'warn', 'Nuk keni qasje në këtë dosje', '<p>Kontrolloni referimin dhe profilin aktiv.</p>',
+          '<a class="btn btn-s" href="kalimi-b.html#matrix-switcher">Kthehu te profilet</a>')) + '</div>';
+    R.hydrate(main);
+    R.title('Dosja në WP-18 · Radha (prototip)', false);
+    if (focus) document.getElementById('title').focus();
+  }
+  function draw(focus) {
+    if (sessionStorage.getItem('radha-matrix-ctx')) {
+      selectedDossier(M.getCtx(), focus);
+      return;
+    }
+    var id = R.state();
+    if (!Object.hasOwn(VIEW, id)) id = 'review';
+    var result = W.resultState();
+    var s = Object.assign({}, ST[id] || { v: 'p2' }, {
+      dispatch: savedDispatch(), result: result.saved || W.outcomeFixture, draft: result.draft,
+      request: W.savedDocumentRequest() || W.documentRequestExample, handoff: W.handover()
+    });
+    if (id === 'waiting') s.when = s.dispatch.when;
+    if (id === 'missing') s.when = s.request.when;
+    if (id === 'outcome') s.when = s.result.when;
+    if (['sent', 'sentcv', 'follow'].includes(id)) s.fu = s.handoff.next;
+    if (id === 'sentcv' && s.handoff.to === 'cv') s.x = [X.cover];
+    waiting = false;
+    side.innerHTML = W.side(s.v, s.v === 'mg' ? 'shift' : 'queue');
+    main.innerHTML = VIEW[id](s);
+    main.insertAdjacentHTML('afterbegin', '<p class="pad hint">Skenar prove WP-18 · një dosje dhe llogari sintetike.</p>');
+    R.hydrate(side);
+    R.hydrate(main);
+    R.title(document.getElementById('title').textContent + ' · ' + C.ref + ' · Radha (prototip)', false);
+
+    go('f-ask', function (form) {
+      writeError(form, '');
+      if (picked('a-what') !== 'gc') { R.toast('Prototip: në këtë skenar kërkohet kopja e Green Card-it të veturës tjetër.'); return; }
+      if (!W.storeDocumentRequest({ reason: val('a-why'), when: val('a-check') })) {
+        writeError(form, 'Kërkesa nuk u ruajt. Arsyeja dhe data mbetën në formular. Provoni përsëri.');
+        return;
+      }
+      location.hash = 'missing';
+    });
+    go('f-dec', function (form) {
+      writeError(form, '');
+      if (picked('d-what') !== 'full') { R.toast('Prototip: në këtë skenar ushtrohet vendimi «kërkesa është e plotë».'); return; }
+      if (!W.put('d-why', val('d-why'))) {
+        writeError(form, 'Vendimi nuk u ruajt. Arsyeja mbeti në formular. Provoni përsëri.');
+        return;
+      }
+      location.hash = 'decided';
+    });
+    go('f-hand', function (form) {
+      var record = { to: picked('h-to'), why: val('h-why'), done: val('h-done'), left: val('h-left'), next: val('h-next'), check: val('h-check') };
+      if (!W.storeHandover(record)) {
+        writeError(form, 'Dorëzimi nuk u ruajt. Të dhënat mbetën në formular. Provoni përsëri.');
+        return;
+      }
+      location.hash = record.to === 'cv' ? 'sentcv' : 'sent';
+    });
+    go('f-no', function (form) {
+      if (!W.put('no-why', val('n-why'))) {
+        writeError(form, 'Mospranimi nuk u ruajt. Arsyeja mbeti në formular. Provoni përsëri.');
+        return;
+      }
+      location.hash = 'declinedp2';
+    });
+    go('f-send', function () {
+      var chosenDocs = SEND_DOCUMENTS.filter(function (t, i) { return document.getElementById('c-d' + i).checked; });
+      var record = JSON.stringify({ when: val('c-fu'), docs: chosenDocs });
+      W.put('send-record', record);
+      if (W.mem('send-record', '') !== record) {
+        R.toast('Dërgimi nuk u regjistrua. Data dhe dokumentet e zgjedhura janë ende këtu. Provoni përsëri.');
+        return;
+      }
+      location.hash = 'waiting';
+    });
+    go('f-out', function () {
+      if (waiting) return;
+      if (picked('o-res') !== 'ok') { R.toast('Prototip: në këtë skenar ushtrohet rezultati «mbulimi u verifikua».'); return; }
+      var record = { reason: val('o-why'), message: val('o-msg'), when: val('o-fu'), attempt: 'first' };
+      var unknown = document.getElementById('sim-save').value === 'unknown';
+      waiting = true;
+      busy('Po ruhet. Rezultati ende nuk është i ruajtur.', function () {
+        if (W.storeOutcome(record, unknown)) {
+          location.hash = unknown ? 'saveunknown' : 'outcome';
+        } else {
+          showSaveError('Rezultati nuk u ruajt. Arsyeja, mesazhi dhe data mbetën në formular. Provoni përsëri.');
+        }
+      });
+    });
+    var check = document.getElementById('check');
+    if (check) check.addEventListener('click', function () {
+      if (waiting) return;
+      var sim = document.getElementById('sim-check').value;
+      waiting = true;
+      busy('Po kontrollohet gjendja e rastit. Asgjë nuk ruhet nga ky kontroll.', function () {
+        if (sim === 'not') {
+          location.hash = 'savefail';
+        } else if (W.storeOutcome(s.draft || W.outcomeExample, false)) {
+          location.hash = 'outcome';
+        } else {
+          showSaveError('Ruajtja nuk u konfirmua. Arsyeja, mesazhi dhe data mbetën këtu. Kontrolloni përsëri.');
+        }
+      });
+    });
+    var resave = document.getElementById('resave');
+    if (resave) resave.addEventListener('click', function () {
+      if (waiting) return;
+      waiting = true;
+      busy('Po ruhet. Rezultati ende nuk është i ruajtur.', function () {
+        var record = Object.assign({}, s.draft || W.outcomeExample, { attempt: 'retry' });
+        if (W.storeOutcome(record, false)) {
+          location.hash = 'outcome';
+        } else {
+          showSaveError('Rezultati nuk u ruajt. Arsyeja, mesazhi dhe data mbetën këtu. Provoni përsëri.');
+        }
+      });
+    });
+    if (focus) document.getElementById('title').focus();
+  }
+  main.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.type !== 'radio' || t.dataset.req) return;
+    var first = main.querySelector('input[name="' + t.name + '"][data-req]');
+    if (first) first.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  window.addEventListener('hashchange', function () { draw(true); });
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) { M.syncProfile(); draw(false); }
+  });
+  draw(false);
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

@@ -1,0 +1,698 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ballina e anëtarit · Radha (prototip)</title>
+<link rel="preload" as="script" href="assets/member-shkup.js?v=fable1" fetchpriority="high">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+<link rel="stylesheet" href="assets/member-shkup.css?v=fable1">
+<link rel="stylesheet" href="../../../../vonesa.css?v=fable1">
+<link rel="stylesheet" href="../../../../../hyrja-sherbimeve.css?v=10">
+</head>
+<body data-screen="member-home">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <span class="wordmark">Interdomestik</span>
+    <nav class="m-top-nav" aria-label="Navigimi kryesor">
+      <a href="member-home.html" aria-current="page" data-icon="house">Ballina</a>
+      <a href="member-home.html#cases" data-icon="cases">Dosjet</a>
+      <a href="member-documents.html" data-icon="folder">Dokumente</a>
+      <a href="#help" data-icon="help">Asistenca</a>
+    </nav>
+    <a href="member-account.html" data-icon="person">Llogaria</a>
+  </header>
+  <main id="main"></main>
+  <nav class="m-nav" data-member-nav="home"></nav>
+</div></div>
+<script>
+window.RADHA_TRANSLATED_VIEWS = ['turn', 'cases', 'first', 'help', 'services', 'guide', 'guide-car', 'guide-injury', 'guide-home'];
+window.I18N = { sq: {}, mk: {}, sr: {}, en: {}, de: {} };
+function loadMemberHomeScript(file) {
+  return new Promise(function (resolve, reject) {
+    var script = document.createElement('script');
+    script.src = 'assets/' + file;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+}
+Object.entries({
+  hello_arta: ['Mirë se erdhët, Arta Krasniqi', 'Добредојдовте, Arta Krasniqi', 'Dobro došli, Arta Krasniqi', 'Welcome, Arta Krasniqi', 'Willkommen, Arta Krasniqi'],
+  intro_turn: ['Veprimi i radhës, përgjegjësi dhe afati në një shikim.', 'Следниот чекор, одговорното лице и рокот на едно место.', 'Sledeći korak, odgovorna osoba i rok na jednom mestu.', 'Your next step, who is responsible and the deadline at a glance.', 'Nächster Schritt, Zuständigkeit und Frist auf einen Blick.'],
+  who: ['Radha juaj', 'Ваш ред', 'Vaš red', 'Your turn', 'Sie sind dran'],
+  case_142_t: ['Aksident me veturë, Rr. Ilindenska', 'Сообраќајна незгода, ул. Илинденска', 'Saobraćajna nezgoda, ul. Ilindenska', 'Car accident, Ilindenska St.', 'Autounfall, Ilindenska-Straße'],
+  task_142_h: ['Ngarkoni procesverbalin e policisë', 'Прикачете го полицискиот записник', 'Priložite policijski zapisnik', 'Upload the police report', 'Polizeibericht hochladen'],
+  task_142_due: ['Afati i zyrës · {reportDay}.', 'До: {reportDay}.', 'Rok: {reportDay}.', 'Due: {reportDay}.', 'Frist: {reportDay}.'],
+  task_142_say: ['Nëse nuk e keni, na tregoni dhe gjejmë një rrugë tjetër.', 'Ако го немате, кажете ни и ќе најдеме друг начин.', 'Ako ga nemate, javite nam i naći ćemo drugo rešenje.', 'If you do not have it, tell us and we will find another way.', 'Wenn er Ihnen fehlt, sagen Sie uns Bescheid. Wir finden eine andere Lösung.'],
+  task_142_cta: ['Shiko si ta ngarkoni', 'Видете како да го прикачите', 'Pogledajte kako da ga priložite', 'See how to upload it', 'So laden Sie ihn hoch'],
+  who_turn: ['Kush e ka radhën', 'Кој е на ред', 'Ko je na redu', 'Whose turn is it?', 'Wer ist dran?'],
+  turn_m_h: ['Afati i anëtarit', 'Рок на членот', 'Rok za člana', 'Member deadline', 'Frist für das Mitglied'],
+  turn_m_case: ['Radha juaj · Aksident me veturë', 'Ваш ред · Сообраќајна незгода', 'Vaš red · Saobraćajna nezgoda', 'Your turn · Car accident', 'Sie sind dran · Autounfall'],
+  turn_o_h: ['Ndjekja e zyrës', 'Следење од канцеларијата', 'Praćenje u kancelariji', 'Office follow-up', 'Rückmeldung des Büros'],
+  turn_o_case: ['Radha jonë · Dëmtim i çatisë', 'Наш ред · Оштетување на покрив', 'Naš red · Oštećenje krova', 'Our turn · Roof damage', 'Wir sind dran · Dachschaden'],
+  turn_o_due: ['Ju shkruajmë deri më: {officeDay}', 'Ќе ви пишеме до: {officeDay}', 'Pisaćemo vam do: {officeDay}', 'We will write by: {officeDay}', 'Wir schreiben Ihnen bis: {officeDay}'],
+  turn_t_h: ['Pritja e palës tjetër', 'Чекаме другата страна', 'Čekamo drugu stranu', 'Waiting for the other party', 'Wir warten auf die Gegenseite'],
+  turn_t_case: ['Bagazh i humbur · data e palës s’dihet', 'Изгубен багаж · рокот на другата страна е непознат', 'Izgubljeni prtljag · rok druge strane nije poznat', 'Lost luggage · no date from the other party yet', 'Verlorenes Gepäck · Termin der Gegenseite unbekannt'],
+  turn_t_due: ['Përditësimi i zyrës (i konfirmuar): {thirdDay}', 'Потврдено известување од канцеларијата: {thirdDay}', 'Potvrđeno obaveštenje iz kancelarije: {thirdDay}', 'Confirmed office update: {thirdDay}', 'Bestätigte Rückmeldung des Büros: {thirdDay}'],
+  case_148_t: ['Dëmtim i çatisë nga stuhia', 'Оштетување на покрив од бура', 'Oštećenje krova usled oluje', 'Storm damage to the roof', 'Sturmschaden am Dach'],
+  case_149_t: ['Bagazh i humbur në kthim nga Vjena', 'Изгубен багаж при враќање од Виена', 'Izgubljeni prtljag na povratku iz Beča', 'Lost luggage on the way back from Vienna', 'Verlorenes Gepäck auf dem Rückweg aus Wien'],
+  case_091_t: ['Lëndim në punë, 2025', 'Повреда на работа, 2025', 'Povreda na radu, 2025.', 'Injury at work, 2025', 'Arbeitsunfall, 2025'],
+  sec_noneed: ['Nuk duhet asgjë nga ju', 'Не е потребно ништо од вас', 'Ne treba ništa da uradite', 'Nothing needed from you', 'Sie müssen nichts tun'],
+  sec_closed: ['Të mbyllura', 'Затворени', 'Zatvoreni predmeti', 'Closed cases', 'Abgeschlossene Fälle'],
+  btn_new_case: ['Nis një rast të ri', 'Започнете нов предмет', 'Pokrenite novi predmet', 'Start a new case', 'Neuen Fall eröffnen'],
+  open: ['Hap', 'Отворете', 'Otvorite', 'Open', 'Öffnen'],
+  owner_office: ['Radha jonë', 'Наш ред', 'Naš red', 'Our turn', 'Wir sind dran'],
+  roof_note: ['Po e vlerësojmë ofertën. Ju shkruajmë deri më {officeDay}.', 'Ја разгледуваме понудата. Ќе ви пишеме до {officeDay}.', 'Razmatramo ponudu. Pisaćemo vam do {officeDay}.', 'We are reviewing the offer. We will write by {officeDay}.', 'Wir prüfen das Angebot. Wir schreiben Ihnen bis zum {officeDay}.'],
+  baggage_note: ['Linja ajrore · pa datë. Përditësimi ynë i radhës: {thirdDay}.', 'Авиокомпанија · без датум. Нашето следно известување: {thirdDay}.', 'Avio-kompanija · bez datuma. Naše sledeće obaveštenje: {thirdDay}.', 'Airline · no date. Our next update: {thirdDay}.', 'Fluggesellschaft · kein Termin. Unsere nächste Rückmeldung: {thirdDay}.'],
+  case_closed: ['U mbyll', 'Затворено', 'Zatvoren', 'Closed', 'Abgeschlossen'],
+  closed_note: ['Mbyllur më {closedDate} · letra përfundimtare', 'Затворен на {closedDate} · завршно писмо', 'Zatvoren {closedDate} · završno pismo', 'Closed on {closedDate} · final letter', 'Abgeschlossen am {closedDate} · abschließendes Schreiben'],
+  another_case: ['Ju ka ndodhur diçka tjetër?', 'Ви се случи нешто друго?', 'Dogodilo vam se još nešto?', 'Has something else happened?', 'Ist noch etwas passiert?'],
+  danger: ['Jeni në rrezik tani?', 'Дали сте во опасност сега?', 'Da li ste sada u opasnosti?', 'Are you in danger now?', 'Sind Sie gerade in Gefahr?'],
+  call_emergency: ['Thirrni', 'Јавете се на', 'Pozovite', 'Call', 'Rufen Sie'],
+  safe_first: ['. Pastaj na shkruani kur të jeni të sigurt.', '. Потоа пишете ни кога ќе бидете на безбедно.', '. Zatim nam pišite kada budete na sigurnom.', '. Then write to us when you are safe.', ' an. Schreiben Sie uns, sobald Sie in Sicherheit sind.'],
+  member_heading: ['Anëtarësia', 'Членство', 'Članstvo', 'Membership', 'Mitgliedschaft'],
+  member_active: ['Aktive', 'Активно', 'Aktivno', 'Active', 'Aktiv'],
+  member_valid: ['Deri më {membershipEnd}', 'До {membershipEnd}', 'Do {membershipEnd}', 'Until {membershipEnd}', 'Bis {membershipEnd}'],
+  member_next: ['Pagesa e radhës: {renewalDate} · {renewalAmount}', 'Следно плаќање: {renewalDate} · {renewalAmount}', 'Sledeća uplata: {renewalDate} · {renewalAmount}', 'Next payment: {renewalDate} · {renewalAmount}', 'Nächste Zahlung: {renewalDate} · {renewalAmount}'],
+  reach_title: ['Flisni me Ekipin e rastit', 'Разговарајте со тимот за предметот', 'Razgovarajte sa timom za predmet', 'Speak to the case team', 'Kontakt zum zuständigen Team'],
+  reach_hours: ['Përgjigjemi hën–pre 08:00–16:00.', 'Одговараме пон–пет, 08:00–16:00.', 'Odgovaramo pon–pet, 08:00–16:00.', 'We reply Mon–Fri, 08:00–16:00.', 'Wir antworten Mo–Fr, 08:00–16:00.'],
+  call: ['Telefono', 'Јавете се', 'Pozovite', 'Call', 'Anrufen'],
+  write: ['Mesazhet e rastit', 'Пораки за предметот', 'Poruke o predmetu', 'Case messages', 'Nachrichten zum Fall'],
+  groups_heading: ['Katër grupet kryesore', 'Четири главни области', 'Četiri glavne oblasti', 'Four main areas', 'Vier Hauptbereiche'],
+  group_help: ['Asistenca', 'Помош сега', 'Pomoć sada', 'Help now', 'Soforthilfe'],
+  group_help_desc: ['Siguria, vendngjarja dhe provat', 'Безбедност, место на настанот и докази', 'Bezbednost, mesto događaja i dokazi', 'Safety, the scene and evidence', 'Sicherheit, Unfallort und Belege'],
+  group_intake: ['Paraqit një kërkesë', 'Поднесете барање', 'Podnesite zahtev', 'Submit a request', 'Antrag einreichen'],
+  group_intake_desc: ['Aksident, lëndim ose dëm në pronë', 'Незгода, повреда или штета на имот', 'Nezgoda, povreda ili šteta na imovini', 'Accident, injury or property damage', 'Unfall, Verletzung oder Sachschaden'],
+  group_cases: ['Dosjet e mia', 'Мои предмети', 'Moji predmeti', 'My cases', 'Meine Fälle'],
+  group_cases_desc: ['Statusi, dokumentet dhe hapi i radhës', 'Статус, документи и следен чекор', 'Status, dokumenti i sledeći korak', 'Status, documents and the next step', 'Status, Dokumente und nächster Schritt'],
+  group_member: ['Anëtarësia ime', 'Мое членство', 'Moje članstvo', 'My membership', 'Meine Mitgliedschaft'],
+  group_member_desc: ['Plani, kartela, fatura, dëshmia, zbritjet', 'План, картичка, фактура, потврда и попусти', 'Plan, kartica, račun, potvrda i popusti', 'Plan, card, invoice, proof and discounts', 'Tarif, Karte, Rechnung, Nachweis und Rabatte'],
+  flight_heading: ['VONESA · Problem me fluturim', 'VONESA · Проблем со лет', 'VONESA · Problem sa letom', 'VONESA · Flight problem', 'VONESA · Probleme mit einem Flug'],
+  flight_desc: ['Fluturim i vonuar, i anuluar ose bagazh i humbur? Nisni drejtpërdrejt rrjedhën e posaçme.', 'Доцнење, откажан лет или изгубен багаж? Отворете ја посебната постапка.', 'Kašnjenje, otkazan let ili izgubljeni prtljag? Pokrenite poseban postupak.', 'Flight delayed or cancelled, or luggage lost? Open the dedicated form.', 'Flug verspätet, annulliert oder Gepäck verloren? Öffnen Sie das passende Formular.'],
+  flight_cta: ['Hap VONESA', 'Отворете VONESA', 'Otvorite VONESA', 'Open VONESA', 'VONESA öffnen'],
+  back_home: ['Kthehu te Ballina', 'Назад на почетна', 'Nazad na početnu', 'Back to home', 'Zurück zur Startseite'],
+  cases_intro: ['Të gjitha dosjet e llogarisë aktive dhe kush e ka radhën.', 'Сите предмети на активната сметка и кој е на ред.', 'Svi predmeti aktivnog naloga i ko je na redu.', 'All cases on this account and whose turn it is.', 'Alle Fälle dieses Kontos und wer an der Reihe ist.'],
+  cases_action: ['Pret veprimin tuaj', 'Се чека ваша постапка', 'Čeka se vaš korak', 'Waiting for you to act', 'Ihre Mitwirkung ist gefragt'],
+  report_note: ['Ngarkoni procesverbalin e policisë · deri më {reportDay}.', 'Прикачете го полицискиот записник · до {reportDay}.', 'Priložite policijski zapisnik · do {reportDay}.', 'Upload the police report · due {reportDay}.', 'Polizeibericht hochladen · bis {reportDay}.'],
+  home_title: ['Ballina e anëtarit', 'Почетна за членот', 'Početna strana člana', 'Member home', 'Startseite für Mitglieder']
+}).forEach(function (entry) {
+  Object.keys(window.I18N).forEach(function (locale, index) { window.I18N[locale][entry[0]] = entry[1][index]; });
+});
+window.STATES = [
+  { id: 'turn', label: 'Një rast pret veprimin e anëtarit' },
+  { id: 'first', label: 'Hyrja e parë pas aktivizimit' },
+  { id: 'invited', label: 'Hyrja e parë pas aktivizimit me ftesë (faza e shërbimit, pa pagesë)' },
+  { id: 'draft', label: 'Draft i ruajtur, kërkesë e paparaqitur' },
+  { id: 'calm', label: 'Asgjë nuk kërkohet nga anëtari' },
+  { id: 'empty', label: 'Pa raste ende (shpjegon çfarë do shfaqet)' },
+  { id: 'loading', label: 'Po ngarkohet (pas 1 sekonde)' },
+  { id: 'loadfail', label: 'Rastet nuk u ngarkuan' }
+];
+window.CARE = {
+  1: 'Rastet grupohen sipas radhës së veprimit. Çdo rresht fillon me shenjën e palës dhe etiketën me fjalë, dhe mbaron me datë ose «pa datë».',
+  2: 'Drafti shënohet «E paparaqitur» me shenjën e vet me vijë të ndërprerë dhe nuk përzihet me kërkesat e paraqitura (vendimi i pronarit 6). Gabimi i ngarkimit sqaron se rastet ruhen te ne.',
+  3: 'Rreshtat përsërisin vetëm hapin e miratuar. Rreshti i palës tjetër thotë «pa datë» për palën tjetër dhe jep përditësimin e radhës së zyrës (vendimi i pronarit 5).',
+  4: 'Linja e urgjencës 112 përsëritet mbi «Nis një rast të ri», dhe «Ndihmë» qëndron në shirit.',
+  6: 'Kur ka detyrë aktive kontakti është brenda bllokut të detyrës; ndryshe «Flisni me Ekipin e rastit» mbyll faqen. «Ndihmë» është gjithmonë e fundit.',
+  7: 'Çdo fjali me datë përputhet me regjistrin e zyrës te staff-case.html.',
+  8: 'Pa statistika, pa banerë dhe pa ilustrime. Nisja e rastit të ri vjen pas rasteve ekzistuese.',
+  9: 'Hyrja e parë ka një veprim kryesor dhe asgjë me pamje alarmi.',
+  10: 'Hyrja e parë tregon çfarë u konfirmua (pagesa, ofruesi, ora) dhe ku gjendet dëshmia.',
+  11: '«Asgjë tani» ka peshë të barabartë me «Më ka ndodhur diçka».',
+  12: 'Një listë e ruajtur më herët në telefon ofrohet një herë për rastin e ri, që të mos shkruhet dy herë.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js" fetchpriority="high"></script>
+<script src="assets/member-document-followup.js" fetchpriority="high"></script>
+<script src="assets/import-ftesat-store.js"></script>
+<script src="assets/green-card-store.js"></script>
+<script src="assets/member-shkup-copy.js?v=fable1" fetchpriority="high"></script>
+<script src="../../../../../sherbimet-gjendja.js"></script>
+<script src="../../../../../hyrja-sherbimeve.js?v=fable1"></script>
+<script src="../../../../vonesa.js?v=fable1"></script>
+<script src="assets/pilot-access.js?v=fable1"></script>
+<script src="assets/member-shkup.js?v=fable1"></script>
+<script>
+var memberHomeReady = (function (mountLegacyHome) {
+  if (window.RadhaShkupMember.mount()) return Promise.resolve();
+  return loadMemberHomeScript('member.js').then(mountLegacyHome, function () {
+    var error = document.createElement('p');
+    error.setAttribute('role', 'alert');
+    error.textContent = 'Ballina nuk u ngarkua. Rifreskoni faqen për të provuar përsëri.';
+    document.getElementById('main').replaceChildren(error);
+  });
+})(function () {
+  var main = document.getElementById('main'), M = window.RadhaMember, F = Radha.F;
+  var pdfReady;
+  function uiLoc() {
+    var l = (window.Radha && typeof window.Radha.contentLocale === 'function' ? window.Radha.contentLocale() : null) || document.documentElement.dataset.uiLocale || 'sq';
+    return l === 'mk' || l === 'en' ? l : 'sq';
+  }
+  function tr(sq, mk, en) {
+    var l = uiLoc();
+    return l === 'mk' ? mk : l === 'en' ? en : sq;
+  }
+  function D(s) { return F.date(s, uiLoc()); }
+  function DY(s) { return F.day(s, uiLoc()); }
+  function getCancellation() {
+    try { return JSON.parse(sessionStorage.getItem('radha-cancel-' + M.activeOwnerKey()) || 'null'); }
+    catch (e) { return null; }
+  }
+  window.I18N_VARS = {
+    reportDay: function (locale) { return F.weekday('2026-12-04', locale); },
+    officeDay: function (locale) { return F.day('2026-12-02', locale); },
+    thirdDay: function (locale) { return F.day('2026-12-07', locale); },
+    closedDate: function (locale) { return F.date('2027-02-02', locale); },
+    membershipEnd: function (locale) { return F.date(M.demoProfile().validTo, locale); },
+    renewalDate: function (locale) { return F.date(M.demoProfile().renewAt, locale); },
+    renewalAmount: function (locale) {
+      var p = M.demoProfile();
+      return F.money(p.amount, p.currency, locale);
+    }
+  };
+  function row(kind, label, title, d, href, keys) {
+    function i18n(name) { return keys?.[name] ? ' data-i18n="' + keys[name] + '"' : ''; }
+    return '<a class="crow card" href="' + href + '"><span data-mark="' + kind + '"></span><span>' +
+      '<span class="lbl"' + i18n('label') + '>' + label + '</span><b' + i18n('title') + '>' + title + '</b>' +
+      '<span class="d"' + i18n('detail') + '>' + d + '</span></span><span data-icon="next"><span class="vh" data-i18n="open">Hap</span></span></a>';
+  }
+  var HELLO = '<h1 class="page" data-i18n="hello_arta">Mirë se erdhët, Arta Krasniqi</h1>';
+  function isArtaProfile() { return M.activeTenantId() === 'tenant_mk' && M.activeOwnerKey() === 'arta'; }
+  function showsArtaGreeting() {
+    return isArtaProfile() && M.demoProfile().email === 'arta.k@shembull.test';
+  }
+  function greeting() {
+    return showsArtaGreeting() ? HELLO : '<h1 class="page">Mirë se erdhët, ' + Radha.esc(M.demoProfile().name) + '</h1>';
+  }
+  function checkoutNotice(status) {
+    var payment = {
+      pending: ['Pagesa po konfirmohet', 'Kontrollo statusin e pagesës', 'unknown'],
+      failed: ['Pagesa nuk u konfirmua', 'Kthehu te pagesa', 'failed'],
+      closed: ['Pagesa nuk u krye', 'Kthehu te pagesa', 'closed']
+    }[status];
+    return greeting() + '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>' + payment[0] +
+      '</b><p>Konfirmimi i pagesës nevojitet për anëtarësinë, faturën dhe paraqitjen e një kërkese të re.</p></div>' +
+      '<div class="btn-row"><a class="btn btn-pri btn-s" href="member-join.html?skenar=publik#' + payment[2] + '">' + payment[1] +
+      '</a><a class="btn btn-s" href="#cases">Shiko dosjet ekzistuese</a></div></div>';
+  }
+  var TASK = '<section class="task home-request" data-party="member" aria-labelledby="t-h">' + '<p class="task-turn-label">' + Radha.mark('member', 'mark-s') + '<span data-i18n="who">Radha juaj</span></p>' +
+    '<p class="task-case"><span class="tile tile-s" data-icon="car"></span><span data-i18n="case_142_t">Aksident me veturë, Rr. Ilindenska</span></p>' +
+    '<h2 class="t" id="t-h" data-i18n="task_142_h">Ngarkoni procesverbalin e policisë</h2><p class="task-due" data-i18n="task_142_due">Afati i zyrës · ' + F.weekday('2026-12-04', 'sq') + '.</p><p class="say" data-i18n="task_142_say">Nëse nuk e keni, na tregoni dhe gjejmë një rrugë tjetër.</p>' +
+    '<a class="btn btn-pri btn-l" href="member-case.html#yours" data-i18n="task_142_cta">Shiko si ta ngarkoni</a></section>';
+  var REPORT_REF = 'CLM-MK-2026-000142';
+  var REPORT_CASE = 'Aksident me veturë, Rr. Ilindenska';
+  var DRAFT_TYPES = {
+    injury: 'Lëndim', car: 'Aksident me veturë', home: 'Dëm në pronë',
+    flight: 'Problem me fluturim (VONESA)', other: 'Diçka tjetër'
+  };
+  var DRAFT_STEPS = { type: 1, when: 2, health: 2, docs: 3, review: 4 };
+  function caseProgress() {
+    if (M.activeTenantId() !== 'tenant_mk' || M.activeOwnerKey() !== 'arta') return null;
+    var directReceipts = window.RadhaDocumentFollowup?.memberReceived?.(REPORT_REF) || [];
+    if (M.uploadReceipts(REPORT_REF).length || directReceipts.some(function (receipt) { return receipt.kind === 'direct'; })) return {
+      title: 'E morëm procesverbalin e policisë',
+      detail: 'Zyra e kontrollon dokumentin dhe ju shkruan me hapin e radhës.',
+      href: 'member-case.html?ref=' + REPORT_REF + '#ours'
+    };
+    var key = ['radha-member-case-no-document', M.activeTenantId(), M.activeOwnerKey(), REPORT_REF].map(encodeURIComponent).join(':');
+    try {
+      var update = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (update && update.reason) return {
+        title: 'E morëm përgjigjen për procesverbalin',
+        detail: 'Zyra ju kontakton për të gjetur një dokument tjetër.',
+        href: 'member-case.html?ref=' + REPORT_REF + '#noalt'
+      };
+    } catch (err) {}
+    return null;
+  }
+  function reportTask(progress) {
+    if (!progress) return TASK;
+    return '<section class="task home-request" data-party="office" aria-labelledby="t-h">' +
+      '<p class="task-turn-label">' + Radha.mark('office', 'mark-s') + 'Radha jonë</p>' +
+      '<p class="task-case"><span class="tile tile-s" data-icon="car"></span>' + REPORT_CASE + '</p>' +
+      '<h2 class="t" id="t-h">' + progress.title + '</h2><p class="say">' + progress.detail + '</p>' +
+      '<a class="btn btn-pri btn-l" href="' + progress.href + '">Shiko dosjen</a></section>';
+  }
+  function draftCards() {
+    var owner = M.activeOwnerKey(), tenant = M.activeTenantId();
+    var draftKey = 'radha-intake-draft-' + owner;
+    var flightKey = 'radha-vonesa-draft-' + owner;
+    function getDraft(key) {
+      try {
+        var saved = localStorage.getItem(key);
+        var draft = JSON.parse(saved || sessionStorage.getItem(key) || 'null');
+        if (!draft) return null;
+        var legacy = !saved && !draft.memberId && !draft.tenantId && key === draftKey;
+        if (!legacy && (draft.memberId !== owner || draft.tenantId !== tenant)) return null;
+        if (draft.draftId && localStorage.getItem(key + '-submitted-' + encodeURIComponent(draft.draftId))) return null;
+        return draft;
+      } catch (err) { return null; }
+    }
+    function card(draft, type, kind) {
+      if (!draft || !Object.hasOwn(DRAFT_TYPES, type)) return '';
+      var step = draft.resumeStep, isFlight = type === 'flight';
+      if (!Object.hasOwn(DRAFT_STEPS, step)) {
+        step = Object.keys(draft.documents || draft.docs || {}).length || draft.docsDone ? 'docs' : (draft.place || draft.desc ? 'when' : 'type');
+      }
+      if (isFlight) step = 'vonesa';
+      var awaitingCheck = isFlight ? draft.unknown === true : draft.regularUnknown === true || (draft.regularUnknown == null && !!draft.pendingRegularRef);
+      var part = isFlight ? '' : ' · pjesa ' + DRAFT_STEPS[step] + ' nga 4';
+      var stamp = draft.savedAt && Number.isFinite(Date.parse(draft.savedAt)) ? ' U ruajt më ' + F.dateTime(draft.savedAt, 'sq') + '.' : '';
+      var heading = 'draft-' + type;
+      var flightLabels = { delay: 'Fluturim i vonuar', cancel: 'Fluturim i anuluar', baggage: 'Bagazh i humbur' };
+      var category = isFlight && Object.hasOwn(flightLabels, draft.flightKind) ? flightLabels[draft.flightKind] + ' (VONESA)' : DRAFT_TYPES[type];
+      var expected = draft.draftId || draft.savedAt;
+      var discard = awaitingCheck || !expected ? '' : '<details data-discard-draft><summary>Fshi draftin</summary>' +
+        '<p>Drafti hiqet nga ky shfletues. Dosjet e paraqitura mbeten në listë.</p><div class="pair">' +
+        '<button class="btn btn-s" type="button" data-draft-cancel>Anulo</button><button class="btn btn-s" type="button" data-draft-discard="' +
+        kind + '" data-draft-token="' + Radha.esc(expected) + '">Konfirmo fshirjen e draftit</button></div><p role="alert"></p></details>';
+      return '<section class="task" data-party="draft" aria-labelledby="' + heading + '">' + M.who('draft', awaitingCheck ? 'Në pritje të kontrollit' : 'E paparaqitur') +
+        '<h2 class="t" id="' + heading + '">' + (awaitingCheck ? 'Kontrolloni statusin e kërkesës' : 'Keni një rast të papërfunduar') + '</h2>' +
+        '<p class="say">' + category + part + '.' + stamp + ' <b>' + (awaitingCheck ? 'Rezultati i paraqitjes ende nuk dihet.' : 'Nuk është paraqitur ende.') + '</b></p>' +
+        '<a class="btn btn-pri" href="member-intake.html?type=' + encodeURIComponent(type) + '#' + step + '">' +
+        (awaitingCheck ? 'Kontrollo statusin' : 'Vazhdo aty ku mbetët') + '</a>' + discard + '</section>';
+    }
+    var regular = getDraft(draftKey), flight = getDraft(flightKey);
+    if (regular && regular.type === 'flight') {
+      if (!flight) return card(regular, 'flight', 'regular');
+      regular = null;
+    }
+    return (regular ? card(regular, regular.type, 'regular') : '') + card(flight, 'flight', 'flight');
+  }
+  function savedListDismissal(list) {
+    return ['radha-saved-list-dismissed', M.activeTenantId(), M.activeOwnerKey(), list.type, list.savedAt || ''].map(encodeURIComponent).join(':');
+  }
+  function submittedList() {
+    return M.submittedCases ? M.submittedCases() : [];
+  }
+  function submittedRow() {
+    return submittedList().map(function (s) {
+      var flInfo = s.fl ? ('Fluturimi ' + Radha.esc(s.fl) + (s.dt ? ' · ' + D(s.dt) : '') + ' · ') : '';
+      var dueStr = s.dueAt ? (DY(s.dueAt) + ' (afat simulimi)') : DY('2026-12-01');
+      return row('office', Radha.esc(s.status || 'Kërkesa u paraqit · radha jonë'), Radha.esc(s.title + ' (' + s.ref + ')'), flInfo + 'Po e lexojmë kërkesën. Ju shkruajmë deri më ' + dueStr + '.', 'member-case.html?ref=' + encodeURIComponent(s.ref) + '#submitted');
+    }).join('');
+  }
+  function othersList() {
+    var progress = caseProgress();
+    return '<h2 class="sec" data-i18n="sec_noneed">Nuk duhet asgjë nga ju</h2><div class="stack case-register">' +
+      (progress ? row('office', 'Radha jonë', REPORT_CASE, progress.title + '. ' + progress.detail, progress.href) : '') +
+      submittedRow() +
+      row('office', 'Radha jonë', 'Dëmtim i çatisë nga stuhia', 'Po e vlerësojmë ofertën. Ju shkruajmë deri më ' + DY('2026-12-02') + '.', 'member-case.html?ref=CLM-MK-2026-000148#ours', { label: 'owner_office', title: 'case_148_t', detail: 'roof_note' }) +
+      row('third', 'Presim palën tjetër', 'Bagazh i humbur në kthim nga Vjena', 'Linja ajrore · pa datë. Përditësimi ynë i radhës: ' + DY('2026-12-07') + '.', 'member-case.html?ref=CLM-MK-2026-000149#theirs', { label: 'turn_t_h', title: 'case_149_t', detail: 'baggage_note' }) + '</div>';
+  }
+  var CLOSED = '<h2 class="sec" data-i18n="sec_closed">Të mbyllura</h2><div class="stack">' + row('done', 'U mbyll', 'Lëndim në punë, 2025', 'Mbyllur më ' + D('2027-02-02') + ' · letra përfundimtare', 'member-case.html?ref=CLM-MK-2025-000091#closed', { label: 'case_closed', title: 'case_091_t', detail: 'closed_note' }) + '</div>';
+  var NEW = '<h2 class="sec" data-i18n="another_case">Ju ka ndodhur diçka tjetër?</h2><div class="card">' +
+    '<p><b data-i18n="danger">Jeni në rrezik tani?</b> <span data-i18n="call_emergency">Thirrni</span> ' +
+    '<a href="tel:112" class="ph"><b>112</b></a><span data-i18n="safe_first">. Pastaj na shkruani kur të jeni të sigurt.</span></p>' +
+    '<a class="btn btn-l" href="member-intake.html#type" data-icon="plus"><span data-i18n="btn_new_case">Nis një rast të ri</span></a></div>';
+  function membershipSummary() {
+    var p = M.demoProfile(), cancellation = getCancellation(), state = M.membershipAccessState();
+    var until = cancellation && cancellation.endDate || p.validTo;
+    var next = state === 'ended' || cancellation ? 'Asnjë' : D(p.renewAt) + ' · ' + F.money(p.amount, p.currency, 'sq');
+    var label = state === 'ended' ? 'Anëtarësia mbaroi' : state === 'pastdue' ? 'Në periudhën e pritjes' : cancellation ? 'Anulim i planifikuar' : 'Aktive';
+    var mark = state === 'ended' ? 'draft' : state === 'pastdue' ? 'warn' : 'done';
+    var showActive = state === 'active' && !cancellation;
+    return '<h2 class="sec" data-i18n="member_heading">Anëtarësia</h2><a class="crow card" href="member-account.html#membership"><span data-mark="' + mark + '"></span><span>' +
+      '<span class="lbl"' + (showActive ? ' data-i18n="member_active"' : '') + '>' + label + '</span><b' + (showActive ? ' data-i18n="member_valid"' : '') + '>Deri më ' + D(until) +
+      '</b><span class="d ph"' + (showActive ? ' data-i18n="member_next"' : '') + '>Pagesa e radhës: ' + next + '</span></span>' +
+      '<span data-icon="next"><span class="vh" data-i18n="open">Hap</span></span></a>';
+  }
+  function officeSupport() {
+    var state = Radha.state();
+    var source = state === 'cases' ? 'dosjet' : 'ballina';
+    return M.reachCard(null, 'member-account.html?teme=anetaresia&kthehu=' + source + '#support');
+  }
+  function caseSupport() {
+    return '<section class="card support-card" aria-labelledby="reach-h"><h2 class="sec" id="reach-h" data-i18n="reach_title">Flisni me Ekipin e rastit</h2>' +
+      '<p class="ph" data-i18n="reach_hours">Përgjigjemi ' + M.HOURS + '.</p><div class="btn-row">' +
+      '<a class="btn btn-s" href="tel:+38920000000" data-icon="phone"><span data-i18n="call">Telefono</span></a>' +
+      '<a class="btn btn-s" href="member-case.html#messages" data-icon="msg"><span data-i18n="write">Mesazhet e rastit</span></a></div></section>';
+  }
+  var GROUPS = '<h2 class="sec" id="groups-h" data-i18n="groups_heading">Katër grupet kryesore</h2>' +
+    '<div class="home-choices" role="group" aria-labelledby="groups-h">' +
+      '<a class="home-choice home-choice-pri" href="#help"><span class="home-choice-ico" data-icon="sos"></span><span class="home-choice-label"><span data-i18n="group_help">Asistenca</span><span class="home-choice-sub" data-i18n="group_help_desc">Siguria, vendngjarja dhe provat</span></span></a>' +
+      '<a class="home-choice home-choice-pri" href="member-intake.html#type"><span class="home-choice-ico" data-icon="plus"></span><span class="home-choice-label"><span data-i18n="group_intake">Paraqit një kërkesë</span><span class="home-choice-sub" data-i18n="group_intake_desc">Aksident, lëndim ose dëm në pronë</span></span></a>' +
+      '<a class="home-choice" href="#cases"><span class="home-choice-ico" data-icon="cases"></span><span class="home-choice-label"><span data-i18n="group_cases">Dosjet e mia</span><span class="home-choice-sub" data-i18n="group_cases_desc">Statusi, dokumentet dhe hapi i radhës</span></span></a>' +
+      '<a class="home-choice" href="#membership"><span class="home-choice-ico" data-icon="card"></span><span class="home-choice-label"><span data-i18n="group_member">Anëtarësia ime</span><span class="home-choice-sub" data-i18n="group_member_desc">Plani, kartela, fatura, dëshmia, zbritjet</span></span></a>' +
+    '</div>';
+  var VIEW = {
+    turn: function () {
+      var p = M.demoProfile();
+      var progress = caseProgress();
+      if (!isArtaProfile()) {
+        var list = submittedList();
+        if (!list.length) return VIEW.first();
+        var subObj = list[0];
+        return '<h1 class="page">Mirë se erdhët, ' + Radha.esc(p.name) + '</h1>' +
+          '<p class="lead muted">Veprimi i radhës, përgjegjësi dhe afati në një shikim.</p>' +
+          '<section class="task home-request" data-party="office" aria-labelledby="t-h">' +
+            '<p class="task-turn-label">' + Radha.mark('office', 'mark-s') + 'Radha jonë</p>' +
+            '<p class="task-case">' + Radha.esc(subObj.title) + ' · <span class="num">' + Radha.esc(subObj.ref) + '</span>' + (subObj.fl ? ' · <span class="num">' + Radha.esc(subObj.fl) + '</span>' : '') + '</p>' +
+            '<h2 class="t" id="t-h">' + Radha.esc(subObj.status || 'Kërkesa u paraqit dhe po lexohet') + '</h2>' +
+            '<p class="task-due">Përditësimi i radhës: ' + (subObj.dueAt ? (DY(subObj.dueAt) + ' (afat simulimi)') : DY('2026-12-01')) + '.</p>' +
+            '<a class="btn btn-pri btn-l" href="member-case.html?ref=' + encodeURIComponent(subObj.ref) + '#submitted">Hap dosjen ' + Radha.esc(subObj.ref) + '</a>' +
+          '</section>' +
+          draftCards() + GROUPS + membershipSummary() + officeSupport();
+      }
+      return greeting() +
+        '<p class="lead muted" data-i18n="intro_turn">Veprimi i radhës, përgjegjësi dhe afati në një shikim.</p>' +
+        draftCards() + '<div class="home-overview">' + reportTask(progress) +
+          '<section class="home-others">' +
+            '<h2 class="sec" data-i18n="who_turn">Kush e ka radhën</h2>' +
+            '<div class="turn-grid">' +
+              (progress ? '' : '<div class="card"><b data-i18n="turn_m_h">Afati i anëtarit</b><p class="muted" data-i18n="turn_m_case">Radha juaj · Aksident me veturë</p><p data-i18n="task_142_due">Afati i zyrës · ' + F.weekday('2026-12-04', 'sq') + '</p></div>') +
+              '<div class="card"><b data-i18n="turn_o_h">Ndjekja e zyrës</b><p class="muted" data-i18n="turn_o_case">Radha jonë · Dëmtim i çatisë</p><p data-i18n="turn_o_due">Ju shkruajmë deri më: ' + DY('2026-12-02') + '</p></div>' +
+              '<div class="card"><b data-i18n="turn_t_h">Pritja e palës tjetër</b><p class="muted" data-i18n="turn_t_case">Bagazh i humbur · data e palës s’dihet</p><p data-i18n="turn_t_due">Përditësimi i zyrës (i konfirmuar): ' + DY('2026-12-07') + '</p></div>' +
+            '</div>' +
+            othersList() +
+          '</section>' +
+        '</div>' +
+        GROUPS + CLOSED + NEW + membershipSummary() + caseSupport();
+    },
+    first: function () {
+      var p = M.demoProfile();
+      var hasSavedList = false, savedObj = null;
+      try {
+        var sl = JSON.parse(localStorage.getItem('radha-saved-list') || 'null');
+        if (sl && Object.hasOwn(DRAFT_TYPES, sl.type) && (!sl.email || sl.email === p.email) &&
+            !sessionStorage.getItem(savedListDismissal(sl))) { hasSavedList = true; savedObj = sl; }
+      } catch (e) {}
+      var savedBanner = hasSavedList
+        ? '<div class="note" id="saved-list-banner"><span data-mark="draft"></span><div><b>' + tr('Keni një listë të ruajtur në këtë telefon', 'Имате зачувана листа на овој телефон', 'You have a saved checklist on this phone') + '</b><p class="ph">«' + Radha.esc(savedObj.title || DRAFT_TYPES[savedObj.type]) + '», ' + tr('e ruajtur para se të bëheshit anëtare. Mund ta përdorni llojin e ngjarjes për kërkesën e re. Nuk dërgohet pa ju.', 'зачувана пред да станете член. Можете да го користите типот на настан за ново барање. Ништо не се испраќа без вас.', 'saved before you joined. You can reuse the incident type for a new request. Nothing is sent without you.') + '</p></div><div class="btn-row"><a class="btn btn-s" href="member-intake.html?type=' + encodeURIComponent(savedObj.type) + '#' +
+          (savedObj.type === 'flight' ? 'vonesa' : 'when') + '" id="import-saved-list">' + tr('Sille te një rast i ri', 'Внеси во нов предмет', 'Bring to a new case') + '</a><button class="btn btn-s" type="button" id="dismiss-saved-list" data-dismiss-key="' +
+          Radha.esc(savedListDismissal(savedObj)) + '">' + tr('Lëre në telefon', 'Остави на телефонот', 'Keep on phone') + '</button><p role="alert"></p></div></div>'
+        : '';
+      var state = M.membershipAccessState();
+      var intro = state === 'ended'
+        ? tr('Anëtarësia juaj ka mbaruar', 'Вашето членство заврши', 'Your membership has ended')
+        : state === 'pastdue'
+        ? tr('Anëtarësia juaj është në periudhën e pritjes', 'Вашето членство е во грејс-период', 'Your membership is in the grace period')
+        : tr('Anëtarësia juaj është aktive', 'Вашето членство е активно', 'Your membership is active');
+      var mark = state === 'ended' ? 'info' : state === 'pastdue' ? 'warn' : 'done';
+      return '<div class="note' + (state === 'pastdue' ? ' note-warn' : state === 'active' ? ' note-ok' : '') + '" role="status"><span data-mark="' + mark + '"></span><div><b>' + intro + '</b><p><b>' + Radha.esc(p.name) + '</b> · ' + tr('Numri i anëtarit', 'Број на член', 'Member no.') + ': <span class="num">' + Radha.esc(p.memberNo) + '</span> · ' + tr('Vlen', 'Важи', 'Valid') + ': <span class="num">' + D(p.validFrom) + ' – ' + D(p.validTo) + '</span>.</p></div><div class="btn-row"><button class="btn btn-pri btn-s" type="button" data-pdf="invoice" data-icon="up">' + tr('Shkarko faturën', 'Преземи фактура', 'Download invoice') + '</button><button class="btn btn-s" type="button" data-pdf="proof" data-icon="up">' + tr('Shkarko dëshminë', 'Преземи потврда', 'Download proof') + '</button></div></div>' +
+        '<h1 class="page">' + tr('Mirë se erdhët', 'Добредојдовте', 'Welcome') + ', ' + Radha.esc(p.name) + '</h1>' +
+        '<p class="lead">' + tr('Këtu shihni çfarë ndihme mund të prisni dhe ku të drejtoheni kur ju duhet.', 'Тука гледате каква помош може да очекувате и каде да се обратите кога ви треба.', 'Here you can see what help to expect and where to turn when you need it.') + '</p>' +
+        draftCards() + GROUPS +
+        '<h2 class="sec" id="fq">' + tr('Çfarë ju ka ndodhur?', 'Што ви се случи?', 'What happened?') + '</h2>' +
+        '<div class="home-choices" role="group" aria-labelledby="fq">' +
+          '<a class="home-choice" href="member-intake.html?type=car#when"><span class="home-choice-ico" data-icon="car"></span><span class="home-choice-label">' + tr('Aksident me veturë', 'Сообраќајна незгода', 'Car accident') + '</span></a>' +
+          '<a class="home-choice" href="member-intake.html?type=injury#when"><span class="home-choice-ico" data-icon="injury"></span><span class="home-choice-label">' + tr('Lëndim', 'Повреда', 'Injury') + '</span></a>' +
+          '<a class="home-choice" href="member-intake.html?type=home#when"><span class="home-choice-ico" data-icon="home"></span><span class="home-choice-label">' + tr('Dëm në pronë', 'Штета на имот', 'Property damage') + '</span></a>' +
+        '</div>' +
+        '<div class="pair"><a class="btn btn-s" href="#services">' + tr('Shiko shërbimet dhe përfitimet', 'Види услуги и придобивки', 'View services and benefits') + '</a><a class="btn btn-s" href="#guide">' + tr('Udhëzimet sipas situatës', 'Упатства по ситуација', 'Guides by situation') + '</a></div>' +
+        savedBanner + officeSupport();
+    },
+    help: function () {
+      return '<p class="eyebrow"><a href="#turn">' + tr('Kthehu te Ballina', 'Назад на почетна', 'Back to home') + '</a></p>' +
+        '<h1 class="page" id="h" tabindex="-1">' + tr('Asistenca', 'Асистенција', 'Assistance') + '</h1>' +
+        (window.renderMemberServiceCards?.(Radha.contentLocale()) || '') +
+        M.sos() +
+        '<div class="card flow"><h2>' + tr('Asistenca nga zyra', 'Помош од канцеларијата', 'Office assistance') + '</h2><p>' + tr('Dërgoni një kërkesë dhe ndiqni përgjigjen e zyrës nga telefoni.', 'Испратете барање и следете го одговорот на канцеларијата од телефонот.', 'Send a request and follow the office reply from your phone.') + '</p>' +
+          '<div><a class="btn btn-pri" href="member-assistance.html" data-icon="help">' + tr('Kërko asistencë nga zyra', 'Побарај помош од канцеларијата', 'Request office assistance') + '</a></div></div>' +
+        '<div class="card flow">' +
+          '<h2>' + tr('Siguria, vendngjarja dhe ruajtja e provave', 'Безбедност, место на настанот и зачувување докази', 'Safety, scene and keeping evidence') + '</h2>' +
+          '<ol class="do">' +
+            '<li><div><b>' + tr('1. Siguria së pari', '1. Безбедноста пред сè', '1. Safety first') + '</b><p>' + tr('Nëse ka të lënduar ose rrezik, thirrni <a href="tel:112"><b>112</b></a> dhe largohuni në vend të sigurt.', 'Ако има повредени или опасност, јавете се на <a href="tel:112"><b>112</b></a> и тргнете се на безбедно место.', 'If anyone is injured or in danger, call <a href="tel:112"><b>112</b></a> and move to a safe place.') + '</p></div></li>' +
+            '<li><div><b>' + tr('2. Hapat në vendngjarje', '2. Чекори на местото на настанот', '2. Steps at the scene') + '</b><p>' + tr('Mos e lëvizni veturën para se të bëni foto të pozicionit dhe targave; merrni të dhënat e palës tjetër ose procesverbalin.', 'Не го поместувајте возилото пред да ги фотографирате положбата и табличките; земете ги податоците на другата страна или записникот.', 'Do not move the vehicle before photographing its position and plates; get the other party’s details or police report.') + '</p></div></li>' +
+            '<li><div><b>' + tr('3. Ruajtja e provave', '3. Зачувување на доказите', '3. Keeping evidence') + '</b><p>' + tr('Ruani fotot origjinale, raportet mjekësore dhe faturat; mund t’i ngarkoni më vonë te «Paraqit një kërkesë».', 'Чувајте ги оригиналните фотографии, медицинските извештаи и сметките; можете да ги прикачите подоцна во «Поднесете барање».', 'Keep original photos, medical reports and receipts; you can upload them later in “Submit a request”.') + '</p></div></li>' +
+          '</ol>' +
+        '</div>' +
+        '<div class="pair"><a class="btn btn-s" href="#services">' + tr('Shiko shërbimet dhe përfitimet', 'Види услуги и придобивки', 'View services and benefits') + '</a><a class="btn btn-s" href="member-extras.html#diaspora">' + tr('Udhëzuesi për diasporën', 'Водич за дијаспората', 'Diaspora guide') + '</a></div>' +
+        officeSupport();
+    },
+    membership: function () {
+      var p = M.demoProfile();
+      var cancellation = getCancellation();
+      var payment = M.membershipEnded() ? '<dt>Gjendja</dt><dd>Anëtarësia ka mbaruar</dd><dt>Pagesa e radhës</dt><dd>Asnjë</dd>' : cancellation
+        ? '<dt>Gjendja</dt><dd>Anulim i planifikuar</dd><dt>Qasja mbaron</dt><dd class="num">' + D(cancellation.endDate || p.validTo) + '</dd><dt>Pagesa e radhës</dt><dd>Asnjë</dd>'
+        : '<dt>Rinovimi i radhës</dt><dd class="num">' + D(p.renewAt) + ' · ' + F.money(p.amount, p.currency, 'sq') + '</dd>';
+      return '<p class="eyebrow"><a href="#turn">Kthehu te Ballina</a></p>' +
+        '<h1 class="page" id="h" tabindex="-1">Anëtarësia ime</h1>' +
+        '<p class="lead">Plani, vlefshmëria, dokumentet dhe zbritjet e disponueshme për ' + Radha.esc(p.name) + '.</p>' +
+        M.membershipCard() +
+        '<div class="card flow">' +
+          '<dl class="kv"><dt>Plani</dt><dd>' + Radha.esc(p.plan) + '</dd><dt>Vlefshmëria</dt><dd class="num">' + D(p.validFrom) + ' – ' + D(p.validTo) + '</dd>' + payment + '</dl>' +
+          '<div class="btn-row"><button class="btn btn-pri btn-s" type="button" data-pdf="invoice" data-icon="up">Shkarko faturën</button><button class="btn btn-s" type="button" data-pdf="proof" data-icon="up">Shkarko dëshminë</button><a class="btn btn-s" href="member-documents.html" data-icon="folder">Dokumentet e mia</a><a class="btn btn-s" href="member-account.html#membership">' + (cancellation ? 'Menaxho anëtarësinë' : 'Menaxho rinovimin') + '</a></div>' +
+        '</div>' +
+        '<div class="card flow">' +
+          '<h2>Zbritjet dhe marrëveshjet e disponueshme</h2>' +
+          '<p><b>Zbritje partnere (faza e shërbimit):</b> Shfaqen vetëm marrëveshjet e miratuara për Shkupin. Kur një marrëveshje ka tarifë ose kusht të veçantë, tarifa tregohet qartë para pranimit:</p>' +
+          '<ul class="bullets">' +
+            '<li>Kontroll teknik partner: <b>0 € tarifë shtesë</b> · zbritje pas verifikimit të kartelës digjitale (nuk hap rast).</li>' +
+            '<li>Ndihmë juridike jashtë mbulimit bazë: <span class="ph">tarifa dhe kushtet shfaqen para pranimit dhe presin miratimin përfundimtar (SRS)</span>.</li>' +
+          '</ul><a class="btn btn-s" href="public-services.html#partners">Shiko partnerët</a>' +
+        '</div>' +
+        '<div class="pair"><a class="btn" href="#turn">Kthehu te Ballina</a><a class="btn" href="member-email.html">Emaili i konfirmimit</a></div>';
+    },
+    services: function () {
+      return '<div class="svc-page">' +
+        '<p class="eyebrow"><a href="#turn">' + tr('Kthehu te Ballina', 'Назад на почетна', 'Back to home') + '</a></p>' +
+        '<section class="svc-hero" aria-labelledby="h">' +
+          '<div class="svc-hero-copy">' +
+            '<h1 class="page" id="h" tabindex="-1">' + tr('Shërbimet dhe përfitimet e anëtarësisë', 'Услуги и придобивки од членството', 'Membership services and benefits') + '</h1>' +
+            '<p class="lead">' + tr('Kur ju duhet ndihmë, ekipi ju orienton nga hapi i parë pa hapur rast pa miratimin tuaj.', 'Кога ви треба помош, тимот ве насочува од првиот чекор без да отвора предмет без ваша согласност.', 'When you need help, the team guides you from step one without opening a case without your approval.') + '</p>' +
+            '<div class="svc-actions">' +
+              '<a class="btn btn-svc-pri" href="#guide" data-icon="list">' + tr('Shiko udhëzimet', 'Види упатства', 'View guides') + '</a>' +
+              '<a class="btn btn-svc-inc" href="member-intake.html#type" data-icon="plus">' + tr('Paraqit një kërkesë', 'Поднесете барање', 'Submit a request') + '</a>' +
+            '</div>' +
+          '</div>' +
+          '<figure class="svc-hero-media"><img src="assets/keshillim-ekipi.jpg" alt="' + tr('Këshilltarja e ekipit duke dëgjuar me vëmendje një anëtare në zyrë', 'Советничка од тимот внимателно слуша член во канцеларијата', 'Team advisor listening carefully to a member in the office') + '" width="640" height="240"></figure>' +
+        '</section>' +
+        '<section class="svc-sec" aria-labelledby="svc-when">' +
+          '<h2 id="svc-when">' + tr('Kur mund të na drejtoheni', 'Кога можете да ни се обратите', 'When you can reach out to us') + '</h2>' +
+          '<div class="svc-grid">' +
+            '<a class="svc-card" href="#guide-car"><span class="svc-ico" data-icon="car"></span><span class="svc-card-body"><span class="svc-card-title">' + tr('Aksident me veturë', 'Сообраќајна незгода', 'Car accident') + '</span><span class="svc-card-desc">' + tr('Ju orientojmë çfarë fotoje dhe procesverbali të ruani në vendngjarje.', 'Ве насочуваме какви фотографии и записник да зачувате на местото на настанот.', 'We guide you on which photos and report to keep at the scene.') + '</span></span><span data-icon="next"><span class="vh">' + tr('Hap', 'Отвори', 'Open') + '</span></span></a>' +
+            '<a class="svc-card" href="#guide-injury"><span class="svc-ico" data-icon="injury"></span><span class="svc-card-body"><span class="svc-card-title">' + tr('Lëndim', 'Повреда', 'Injury') + '</span><span class="svc-card-desc">' + tr('Ju tregojmë cilat raporte mjekësore dhe fatura duhen për kërkesën.', 'Ви кажуваме кои медицински извештаи и сметки се потребни за барањето.', 'We show which medical reports and receipts are needed for the request.') + '</span></span><span data-icon="next"><span class="vh">' + tr('Hap', 'Отвори', 'Open') + '</span></span></a>' +
+            '<a class="svc-card" href="#guide-home"><span class="svc-ico" data-icon="home"></span><span class="svc-card-body"><span class="svc-card-title">' + tr('Dëm në pronë', 'Штета на имот', 'Property damage') + '</span><span class="svc-card-desc">' + tr('Ju ndihmojmë të dokumentoni dëmin me foto dhe ofertë para riparimit.', 'Ви помагаме да ја документирате штетата со фотографии и понуда пред поправка.', 'We help you document damage with photos and an estimate before repairs.') + '</span></span><span data-icon="next"><span class="vh">' + tr('Hap', 'Отвори', 'Open') + '</span></span></a>' +
+          '</div>' +
+        '</section>' +
+        '<section class="svc-sec" aria-labelledby="svc-how">' +
+          '<h2 id="svc-how">' + tr('Çfarë bëjmë bashkë', 'Што правиме заедно', 'What we do together') + '</h2>' +
+          '<ol class="svc-steps">' +
+            '<li class="svc-step"><span class="svc-step-num" aria-hidden="true">1</span><h3>' + tr('Ju dëgjojmë dhe ju orientojmë', 'Ве слушаме и ве насочуваме', 'We listen and guide you') + '</h3><p>' + tr('Shpjegoni çfarë ndodhi dhe ju tregojmë hapin e parë e dokumentet e nevojshme, pa kosto shtesë.', 'Објаснете што се случило и ќе ви ги покажеме првиот чекор и потребните документи, без дополнителен трошок.', 'Explain what happened and we show you the first step and needed documents at no extra cost.') + '</p></li>' +
+            '<li class="svc-step"><span class="svc-step-num" aria-hidden="true">2</span><h3>' + tr('Përgatisim kërkesën me ju', 'Го подготвуваме барањето со вас', 'We prepare the request with you') + '</h3><p>' + tr('Vetëm pasi jepni autorizimin tuaj me shkrim, përgatisim dhe përcjellim kërkesën te siguruesi ose pala tjetër.', 'Само откако ќе дадете писмено овластување, го подготвуваме и го испраќаме барањето до осигурителот или другата страна.', 'Only after your written authorization do we prepare and forward the request to the insurer or other party.') + '</p></li>' +
+            '<li class="svc-step"><span class="svc-step-num" aria-hidden="true">3</span><h3>' + tr('Ju mbajmë në dijeni', 'Ве информираме редовно', 'We keep you informed') + '</h3><p>' + tr('Kur ekziston një afat i konfirmuar, ju tregojmë datën e përditësimit të radhës dhe kush e ka hapin.', 'Кога постои потврден рок, ви го покажуваме датумот на следното известување и кој е на ред.', 'When a deadline is confirmed, we show the next update date and whose turn it is.') + '</p></li>' +
+          '</ol>' +
+          '<p class="svc-note">' + tr('Anëtarësia nuk është sigurim dhe nuk premtojmë rezultatin e një rasti. Përgatitja dhe përcjellja te pala tjetër bëhen vetëm me autorizimin tuaj.', 'Членството не е осигурување и не ветуваме исход на предметот. Подготовката и испраќањето до другата страна се прават само со ваше овластување.', 'Membership is not insurance and we do not promise a case outcome. Preparation and forwarding require your authorization.') + '</p>' +
+        '</section>' +
+        '<section class="svc-contact" aria-labelledby="svc-call">' +
+          '<h2 id="svc-call">' + tr('Kontakto zyrën', 'Контактирај ја канцеларијата', 'Contact the office') + '</h2>' +
+          '<p>' + tr('Mund ta pyesni ekipin edhe para se të hapni rast. Përgjigjemi ', 'Можете да го прашате тимот и пред да отворите предмет. Одговараме ', 'You can ask the team even before opening a case. We reply ') + tr(M.HOURS, 'пон–пет 08:00–16:00', 'Mon–Fri 08:00–16:00') + ' ' + tr('në numrin', 'на бројот', 'at') + ' <a href="tel:+38920000000" class="num">+389 2 000 0000</a>.</p>' +
+          '<div class="svc-actions">' +
+            '<a class="btn btn-svc-sec" href="tel:+38920000000" data-icon="phone">' + tr('Telefono zyrën', 'Јави се во канцеларијата', 'Call the office') + ' (+389 2 000 0000)</a>' +
+          '</div>' +
+        '</section>' +
+      '</div>';
+    },
+    guide: function () {
+      return '<p class="eyebrow"><a href="#services">' + tr('Shërbimet dhe përfitimet', 'Услуги и придобивки', 'Services and benefits') + '</a> · <a href="#turn">' + tr('Ballina', 'Почетна', 'Home') + '</a></p>' +
+        '<h1 class="page" id="h" tabindex="-1">' + tr('Udhëzimet sipas situatës', 'Упатства по ситуација', 'Guides by situation') + '</h1>' +
+        '<p class="lead">' + tr('Zgjidhni situatën për të parë çfarë dokumentesh duhen dhe nga ta nisni. Nuk hap rast pa dashjen tuaj.', 'Изберете ја ситуацијата за да видите кои документи се потребни и од каде да почнете. Не отвора предмет без ваша волја.', 'Choose the situation to see which documents are needed and where to start. Does not open a case without your intent.') + '</p>' +
+        '<div class="svc-grid">' +
+          '<a class="svc-card" href="#guide-car"><span class="svc-ico" data-icon="car"></span><span class="svc-card-body"><span class="svc-card-title">' + tr('Aksident me veturë', 'Сообраќајна незгода', 'Car accident') + '</span><span class="svc-card-desc">' + tr('Foto të vendngjarjes, targat dhe procesverbali i policisë ose raporti evropian.', 'Фотографии од местото, табличките и полициски записник или европски извештај.', 'Scene photos, plates, and police report or European accident report.') + '</span></span><span data-icon="next"><span class="vh">' + tr('Hap', 'Отвори', 'Open') + '</span></span></a>' +
+          '<a class="svc-card" href="#guide-injury"><span class="svc-ico" data-icon="injury"></span><span class="svc-card-body"><span class="svc-card-title">' + tr('Lëndim', 'Повреда', 'Injury') + '</span><span class="svc-card-desc">' + tr('Raportet mjekësore dhe faturat e trajtimit me pëlqimin tuaj.', 'Медицински извештаи и сметки за лекување со ваша согласност.', 'Medical reports and treatment receipts with your consent.') + '</span></span><span data-icon="next"><span class="vh">' + tr('Hap', 'Отвори', 'Open') + '</span></span></a>' +
+          '<a class="svc-card" href="#guide-home"><span class="svc-ico" data-icon="home"></span><span class="svc-card-body"><span class="svc-card-title">' + tr('Dëm në pronë', 'Штета на имот', 'Property damage') + '</span><span class="svc-card-desc">' + tr('Foto para riparimit, polica e banesës dhe oferta e riparimit.', 'Фотографии пред поправка, полиса за домот и понуда за поправка.', 'Photos before repair, home policy and repair estimate.') + '</span></span><span data-icon="next"><span class="vh">' + tr('Hap', 'Отвори', 'Open') + '</span></span></a>' +
+        '</div>' +
+        '<div class="pair"><a class="btn btn-svc-pri" href="#services">' + tr('Shërbimet dhe përfitimet', 'Услуги и придобивки', 'Services and benefits') + '</a><a class="btn btn-svc-inc" href="member-intake.html#type">' + tr('Paraqit një kërkesë', 'Поднесете барање', 'Submit a request') + '</a></div>';
+    },
+    'guide-car': function () {
+      return '<p class="eyebrow"><a href="#services">' + tr('Shërbimet dhe përfitimet', 'Услуги и придобивки', 'Services and benefits') + '</a> · <a href="#guide">' + tr('Të gjitha udhëzimet', 'Сите упатства', 'All guides') + '</a></p>' +
+        '<h1 class="page" id="h" tabindex="-1">' + tr('Udhëzim: Aksident me veturë', 'Упатство: Сообраќајна незгода', 'Guide: Car accident') + '</h1>' +
+        '<p class="lead">' + tr('Çfarë të bëni në vendngjarje dhe cilat dokumente të ruani para se të paraqitni kërkesën.', 'Што да направите на местото на настанот и кои документи да ги зачувате пред да поднесете барање.', 'What to do at the scene and which documents to keep before submitting a request.') + '</p>' +
+        '<div class="card flow"><ol class="do">' +
+          '<li><div><b>' + tr('1. Siguria dhe 112', '1. Безбедност и 112', '1. Safety and 112') + '</b><p>' + tr('Nëse ka të lënduar, thirrni <a href="tel:112"><b>112</b></a> dhe vendosni trekëndëshin e sigurisë.', 'Ако има повредени, јавете се на <a href="tel:112"><b>112</b></a> и поставете безбедносен триаголник.', 'If anyone is injured, call <a href="tel:112"><b>112</b></a> and place the warning triangle.') + '</p></div></li>' +
+          '<li><div><b>' + tr('2. Foto dhe procesverbali', '2. Фотографии и записник', '2. Photos and report') + '</b><p>' + tr('Fotografoni veturat pa i lëvizur, targat dhe dëmet; merrni procesverbalin e policisë ose raportin evropian.', 'Фотографирајте ги возилата без да ги поместувате, табличките и штетата; земете полициски записник или европски извештај.', 'Photograph the vehicles before moving them, plates and damage; get the police or European report.') + '</p></div></li>' +
+          '<li><div><b>' + tr('3. Polica e sigurimit', '3. Полиса за осигурување', '3. Insurance policy') + '</b><p>' + tr('Ruani kopjen e policës tuaj dhe të dhënat e palës tjetër.', 'Зачувајте копија од вашата полиса и податоците од другата страна.', 'Keep a copy of your policy and the other party’s details.') + '</p></div></li>' +
+        '</ol></div>' +
+        '<div class="svc-actions"><a class="btn btn-svc-inc" href="member-intake.html?type=car#when" data-icon="plus">' + tr('Paraqit kërkesë për aksident', 'Поднесете барање за незгода', 'Submit car accident request') + '</a><a class="btn btn-svc-sec" href="tel:+38920000000" data-icon="phone">' + tr('Kontakto zyrën', 'Контактирај ја канцеларијата', 'Contact the office') + '</a><a class="btn" href="#help">' + tr('Kthehu te shërbimet', 'Назад кон услугите', 'Back to services') + '</a></div>';
+    },
+    'guide-injury': function () {
+      return '<p class="eyebrow"><a href="#services">' + tr('Shërbimet dhe përfitimet', 'Услуги и придобивки', 'Services and benefits') + '</a> · <a href="#guide">' + tr('Të gjitha udhëzimet', 'Сите упатства', 'All guides') + '</a></p>' +
+        '<h1 class="page" id="h" tabindex="-1">' + tr('Udhëzim: Lëndim', 'Упатство: Повреда', 'Guide: Injury') + '</h1>' +
+        '<p class="lead">' + tr('Dokumentet mjekësore ngarkohen vetëm me pëlqimin tuaj të veçantë për të dhëna shëndetësore.', 'Медицинските документи се прикачуваат само со ваша посебна согласност за здравствени податоци.', 'Medical documents are uploaded only with your explicit health-data consent.') + '</p>' +
+        '<div class="card flow"><ol class="do">' +
+          '<li><div><b>' + tr('1. Kujdesi mjekësor së pari', '1. Медицинска грижа пред сè', '1. Medical care first') + '</b><p>' + tr('Kërkoni ndihmë mjekësore dhe ruani fletëdaljen ose raportin e mjekut.', 'Побарајте медицинска помош и зачувајте ја отпусната листа или лекарскиот извештај.', 'Seek medical care and keep the discharge note or doctor’s report.') + '</p></div></li>' +
+          '<li><div><b>' + tr('2. Faturat dhe provat', '2. Сметки и докази', '2. Receipts and evidence') + '</b><p>' + tr('Ruani recetat, faturat e trajtimit dhe fotot e vendit ku ndodhi.', 'Зачувајте ги рецептите, сметките за лекување и фотографиите од местото на настанот.', 'Keep prescriptions, treatment receipts and photos of where it happened.') + '</p></div></li>' +
+          '<li><div><b>3. ' + tr('Pëlqimi shëndetësor', 'Здравствена согласност', 'Health consent') + '</b><p>' + tr('Gjatë paraqitjes zgjidhni nëse doni t’i ngarkoni raportet tani apo t’i sjellni më vonë.', 'При поднесувањето изберете дали сакате да ги прикачите извештаите сега или подоцна.', 'During submission choose whether to upload reports now or bring them later.') + '</p></div></li>' +
+        '</ol></div>' +
+        '<div class="svc-actions"><a class="btn btn-svc-inc" href="member-intake.html?type=injury#when" data-icon="plus">' + tr('Paraqit kërkesë për lëndim', 'Поднесете барање за повреда', 'Submit injury request') + '</a><a class="btn btn-svc-sec" href="tel:+38920000000" data-icon="phone">' + tr('Kontakto zyrën', 'Контактирај ја канцеларијата', 'Contact the office') + '</a><a class="btn" href="#help">' + tr('Kthehu te shërbimet', 'Назад кон услугите', 'Back to services') + '</a></div>';
+    },
+    'guide-home': function () {
+      return '<p class="eyebrow"><a href="#services">' + tr('Shërbimet dhe përfitimet', 'Услуги и придобивки', 'Services and benefits') + '</a> · <a href="#guide">' + tr('Të gjitha udhëzimet', 'Сите упатства', 'All guides') + '</a></p>' +
+        '<h1 class="page" id="h" tabindex="-1">' + tr('Udhëzim: Dëm në pronë', 'Упатство: Штета на имот', 'Guide: Property damage') + '</h1>' +
+        '<p class="lead">' + tr('Dokumentoni dëmin para se të nisë riparimi, që vlerësimi të jetë i plotë.', 'Документирајте ја штетата пред да започне поправката, за проценката да биде целосна.', 'Document the damage before repairs start so the assessment is complete.') + '</p>' +
+        '<div class="card flow"><ol class="do">' +
+          '<li><div><b>' + tr('1. Ndaloni dëmin e mëtejshëm', '1. Спречете натамошна штета', '1. Prevent further damage') + '</b><p>' + tr('Mbyllni ujin ose rrymën nëse është e sigurt dhe bëni foto të qarta të dëmit.', 'Затворете ја водата или струјата ако е безбедно и направете јасни фотографии од штетата.', 'Shut off water or power if safe and take clear photos of the damage.') + '</p></div></li>' +
+          '<li><div><b>' + tr('2. Polica dhe oferta', '2. Полиса и понуда', '2. Policy and estimate') + '</b><p>' + tr('Përgatitni faqen e parë të policës së banesës dhe ofertën ose faturën e riparimit.', 'Подгответе ја првата страница од полисата за домот и понудата или фактурата за поправка.', 'Prepare the first page of your home policy and the repair estimate or invoice.') + '</p></div></li>' +
+        '</ol></div>' +
+        '<div class="svc-actions"><a class="btn btn-svc-inc" href="member-intake.html?type=home#when" data-icon="plus">' + tr('Paraqit kërkesë për dëm në pronë', 'Поднесете барање за штета на имот', 'Submit property damage request') + '</a><a class="btn btn-svc-sec" href="tel:+38920000000" data-icon="phone">' + tr('Kontakto zyrën', 'Контактирај ја канцеларијата', 'Contact the office') + '</a><a class="btn" href="#help">' + tr('Kthehu te shërbimet', 'Назад кон услугите', 'Back to services') + '</a></div>';
+    },
+    cases: function () {
+      var sub = submittedRow();
+      if (!isArtaProfile()) {
+        if (sub) {
+          return '<h1 class="page">Dosjet e mia</h1><p class="lead">Kërkesat tuaja të paraqitura dhe kush e ka radhën.</p>' +
+            '<div class="stack case-register">' + sub + '</div>' + NEW + membershipSummary() + officeSupport();
+        }
+        return '<h1 class="page">Dosjet e mia</h1><p class="lead">Ende nuk keni asnjë dosje.</p>' +
+          '<div class="card"><h2>Çfarë do të shihni këtu</h2><p>Kur të hapni një rast, kjo faqe ju tregon gjithmonë kush e ka radhën dhe kur pritet përditësimi i radhës.</p>' +
+          '<a class="btn btn-pri" href="member-intake.html#type" data-icon="plus">Nis një rast të ri</a></div>' + membershipSummary() + officeSupport();
+      }
+      return '<p class="eyebrow"><a href="#turn" data-i18n="back_home">Kthehu te Ballina</a></p>' +
+        '<h1 class="page" data-i18n="group_cases">Dosjet e mia</h1><p class="lead" data-i18n="cases_intro">Të gjitha dosjet e llogarisë aktive dhe kush e ka radhën.</p>' +
+        (caseProgress() ? '' : '<h2 class="sec" data-i18n="cases_action">Pret veprimin tuaj</h2>' +
+        '<div class="stack case-register">' +
+          row('member', 'Radha juaj', REPORT_CASE, 'Ngarkoni procesverbalin e policisë · deri më ' + F.weekday('2026-12-04', 'sq') + '.', 'member-case.html#yours', { label: 'who', title: 'case_142_t', detail: 'report_note' }) +
+        '</div>') +
+        othersList() + CLOSED + NEW + caseSupport();
+    },
+    /* Radha B: aktivizimi me ftesë nuk ka pagesë, ndaj kjo hyrje e parë nuk përmend ofruesin e kartave. */
+    invited: function () {
+      var p = M.demoProfile();
+      return '<div class="note note-ok" role="status"><span data-mark="done"></span><div><b>Llogaria juaj u aktivizua</b><p>Anëtarësia juaj ekzistuese vlen deri më ' + D(p.validTo) + '. Numri juaj: <span class="num">' + Radha.esc(p.memberNo) + '</span>.</p></div></div>' +
+        '<h1 class="page">Mirë se erdhët, ' + Radha.esc(p.name) + '</h1><p class="lead">Te Dosjet mund të shihni rastet dhe kush e ka radhën.</p>' +
+        '<p id="fq"><b>Çfarë doni të bëni tani?</b></p><div class="pair" role="group" aria-labelledby="fq"><a class="btn" href="member-intake.html#type">Më ka ndodhur diçka</a><a class="btn" href="#cases">Shiko dosjet</a></div>' +
+        '<h2 class="sec">Ku i gjeni gjërat</h2><nav class="rights card" aria-label="Ku i gjeni gjërat"><a href="member-documents.html#proof" data-icon="folder">Dëshmia e anëtarësisë</a><a href="member-account.html#rights" data-icon="shield">Pëlqimet dhe të dhënat e mia</a><a href="public.html#help" data-icon="help">Ndihmë tani</a></nav>' + M.reachCard();
+    },
+    draft: function () { return VIEW.turn(); },
+    calm: function () { return isArtaProfile() ? HELLO + '<p class="lead">Sot nuk duhet asgjë nga ju.</p>' + M.relay('office') + othersList() + CLOSED + NEW + membershipSummary() + M.reachCard() : VIEW.turn(); },
+    empty: function () {
+      return greeting() + '<p class="lead">Nuk keni asnjë rast.</p>' +
+        '<div class="card"><h2>Çfarë do të shihni këtu</h2><p>Kur të hapni një rast, kjo faqe ju thotë gjithmonë kush e ka radhën:</p><ul class="stack-s"><li class="row"><span data-mark="member"></span>Radha juaj: na duhet diçka nga ju</li><li class="row"><span data-mark="office"></span>Radha jonë: po punojmë ne</li><li class="row"><span data-mark="third"></span>Presim palën tjetër: nuk varet nga ne</li></ul></div>' + NEW + membershipSummary() + M.reachCard();
+    },
+    loading: function () {
+      return '<div aria-busy="true"><p role="status">Po ngarkohen rastet tuaja.</p><div class="stack"><div class="sk sk-title"></div><div class="sk sk-block"></div><div class="sk sk-line"></div><div class="sk sk-line"></div></div></div>' +
+        '<p class="hint">Prototip: shfaqet vetëm kur ngarkimi kalon 1 sekondë; kurrë «pa raste» gjatë ngarkimit.</p>';
+    },
+    loadfail: function () {
+      return greeting() + '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Rastet nuk u ngarkuan</b><p>Nuk arritëm t’i lexojmë tani. <b>Nuk do të thotë se nuk keni raste</b>: ato janë te ne.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="#turn" data-icon="refresh">Provo përsëri</a></div></div>' + NEW + M.reachCard('Nëse vazhdon, na telefononi: ne i shohim rastet. Përgjigjemi ' + M.HOURS + '.');
+    }
+  };
+  function render(message) {
+    var state = Radha.state();
+    var s = Object.hasOwn(VIEW, state) ? state : 'turn';
+    document.body.dataset.localeView = s;
+    var memberView = window.RadhaMatrix.getCtx().role === 'member';
+    document.querySelector('[data-member-nav]').hidden = !memberView;
+    if (!memberView) {
+      main.innerHTML = '<h1 class="page">' + tr('Ballina e anëtarit', 'Почетна за членот', 'Member home') + '</h1><p>' + tr('Hyni me profil anëtari për të vazhduar.', 'Најавете се со членски профил за да продолжите.', 'Sign in with a member profile to continue.') + '</p><a class="btn" href="member-join.html#signin">' + tr('Hyni në llogari', 'Најавете се', 'Sign in') + '</a>';
+      Radha.hydrate();
+      Radha.applyLocale();
+      return;
+    }
+    var checkout = M.unconfirmedCheckoutStatus();
+    var showNotices = ['turn', 'first', 'cases', 'draft'].includes(s);
+    var notices = showNotices ? (window.RadhaDocumentFollowup?.memberNotices() || '') : '';
+
+    var showCheckout = checkout && ['turn', 'first', 'invited', 'membership'].includes(s);
+    main.innerHTML = showCheckout ? checkoutNotice(checkout) : VIEW[s]();
+    if (notices) main.querySelector('h1')?.insertAdjacentHTML('afterend', notices);
+    if (checkout || M.membershipEnded()) {
+      var unavailable = 'a[href^="member-intake.html"]' + (checkout ? ', button[data-pdf="invoice"], button[data-pdf="proof"]' : '');
+      var newCaseLinks = main.querySelectorAll(unavailable);
+      newCaseLinks.forEach(function (link) { link.remove(); });
+      if (newCaseLinks.length) main.querySelector('h1')?.insertAdjacentHTML('afterend',
+        checkout ? '<div class="note" role="status"><span data-mark="info"></span><div><b>' + tr('Pagesa e pakonfirmuar', 'Непотврдено плаќање', 'Unconfirmed payment') + '</b>' +
+        '<p>' + tr('Dosjet ekzistuese vazhdojnë. Pagesa duhet konfirmuar për të nisur një kërkesë të re.', 'Постоечките предмети продолжуваат. Плаќањето мора да биде потврдено за ново барање.', 'Existing cases continue. Payment must be confirmed to start a new request.') + '</p>' +
+        '<a href="#membership">' + tr('Shiko gjendjen e pagesës', 'Види статус на плаќање', 'View payment status') + '</a></div></div>' :
+        '<div class="note" role="status"><span data-mark="info"></span><div><b>' + tr('Anëtarësia ka mbaruar', 'Членството заврши', 'Membership ended') + '</b>' +
+        '<p>' + tr('Dosjet ekzistuese vazhdojnë. Për të nisur kërkesë të re duhet anëtarësi aktive.', 'Постоечките предмети продолжуваат. За ново барање е потребно активно членство.', 'Existing cases continue. An active membership is required to start a new request.') + '</p>' +
+        '<a href="member-account.html#membership">' + tr('Shiko anëtarësinë', 'Види членство', 'View membership') + '</a></div></div>');
+    }
+    Radha.hydrate();
+    if (Radha.applyLocale) Radha.applyLocale();
+    var locale = document.documentElement.dataset.uiLocale || 'sq';
+    Radha.title(window.I18N[locale].home_title + ' · Radha', s === 'loadfail');
+    window.scrollTo(0, 0);
+  }
+  window.RadhaRerender = render;
+  main.addEventListener('click', function (e) {
+    var dismiss = e.target.closest('[data-dismiss-key]');
+    if (dismiss) {
+      var banner = dismiss.closest('#saved-list-banner');
+      try {
+        sessionStorage.setItem(dismiss.dataset.dismissKey, '1');
+        banner.remove();
+        var heading = main.querySelector('h1');
+        heading.setAttribute('tabindex', '-1');
+        heading.focus();
+      } catch (error) { banner.querySelector('[role="alert"]').textContent = 'Zgjedhja nuk u ruajt. Provoni përsëri.'; }
+      return;
+    }
+    var cancel = e.target.closest('[data-draft-cancel]');
+    if (cancel) {
+      var confirm = cancel.closest('details');
+      confirm.open = false;
+      confirm.querySelector('summary').focus();
+      return;
+    }
+    var discard = e.target.closest('[data-draft-discard]');
+    if (discard) {
+      try {
+        M.discardIntakeDraft(discard.dataset.draftDiscard, discard.dataset.draftToken);
+        render('draft-discarded');
+        var title = main.querySelector('h1');
+        title.insertAdjacentHTML('afterend', '<p role="status" tabindex="-1" id="draft-discarded">Drafti u fshi nga ky shfletues.</p>');
+        document.getElementById('draft-discarded').focus();
+      } catch (error) { discard.closest('details').querySelector('[role="alert"]').textContent = 'Drafti nuk u fshi. Rifreskoni Ballinën dhe kontrolloni gjendjen.'; }
+      return;
+    }
+    var a = e.target.closest('[data-pdf]');
+    if (!a) return;
+    e.preventDefault();
+    a.disabled = true;
+    pdfReady ||= loadMemberHomeScript('pdf.js').catch(function (error) {
+      pdfReady = null;
+      throw error;
+    });
+    pdfReady.then(function () {
+      return M.downloadPdf(a.getAttribute('data-pdf'), false);
+    }).then(function (fn) {
+      Radha.toast('U shkarkua PDF: ' + fn);
+    }).catch(function () {
+      Radha.toast('Dokumenti PDF nuk u shkarkua. Provoni përsëri.');
+    }).finally(function () { a.disabled = false; });
+  });
+  window.addEventListener('hashchange', render);
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    window.RadhaMatrix.syncProfile();
+    render();
+  });
+  window.addEventListener('storage', function (event) {
+    if (event.storageArea === localStorage && event.key === 'radha-submitted-v2') {
+      var recordsForMember = function (raw) {
+        var records = JSON.parse(raw || '[]');
+        return records.filter(function (entry) {
+          return entry.memberId === M.activeOwnerKey() && entry.tenantId === M.activeTenantId();
+        });
+      };
+      try {
+        if (JSON.stringify(recordsForMember(event.oldValue)) !== JSON.stringify(recordsForMember(event.newValue))) render();
+      } catch (_) { render(); }
+      return;
+    }
+    if (['radha-intake-draft-', 'radha-vonesa-draft-'].some(function (prefix) { return event.key === prefix + M.activeOwnerKey(); })) render();
+  });
+  render();
+});
+</script>
+<script>
+memberHomeReady.then(function () {
+  var query = new URLSearchParams(location.search);
+  function toolError(error) { console.warn('Mjeti i prototipit nuk u ngarkua.', error.target.src); }
+  if (window.parent !== window) loadMemberHomeScript('prova-ure.js').catch(toolError);
+  if (query.get('pilot') !== 'shkup' || query.get('controls') === '1' || query.has('kontroll')) {
+    loadMemberHomeScript('audit.js').catch(toolError);
+  }
+});
+</script>
+</body>
+</html>

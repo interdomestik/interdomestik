@@ -1,0 +1,207 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Puna e radhës · Administratori · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="administratori">
+<div class="app" id="surface"></div>
+<script>
+/* Radha B · pamja e administratorit. Të dhëna sintetike.
+   Çdo rresht ka burim në një ekran të miratuar: admin-users.html (klasifikimi, ftesat),
+   admin-branches.html (degët), wp18-setup.html#roles (rolet dhe qasja), wp18-ekranet.html#importi (lista e importit). */
+window.STATES = [
+  { id: 'pune', label: 'Pesë punë presin veprimin e administratores' },
+  { id: 'qete', label: 'Asgjë nuk pret veprim' },
+  { id: 'gabim', label: 'Lista e punëve nuk u lexua (nuk është zero)' },
+  { id: 'po-lexohet', label: 'Lista e punëve po lexohet (pas 1 sekonde): pa numra' }
+];
+window.CARE = {
+  1: 'Ekrani hapet me punën që pret më gjatë dhe me një veprim të vetëm për të.',
+  2: 'Lista e palexuar thotë «nuk dimë sa punë presin», kurrë zero. Ftesa e padorëzuar shfaqet si përjashtim, jo si «e dërguar».',
+  7: 'Çdo rresht tregon prej kur pret dhe çfarë mbetet pa zot derisa të kryhet.',
+  8: 'Degët shfaqen vetëm me numra dhe data; asnjë emër anëtari dhe asnjë përmbajtje rasti.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/wp18.js"></script>
+<script>
+(function () {
+  var R = window.Radha, W = window.WP18, F = R.F, surface = document.getElementById('surface');
+  var IMPORT_REF = 'IMP-PROVË-001';
+  function selectedProfile() {
+    return sessionStorage.getItem('radha-matrix-ctx') ? window.RadhaMatrix.getCtx() : null;
+  }
+  function whoHtml() {
+    var ctx = selectedProfile();
+    var isKs = activeTenantId() === 'tenant_ks';
+    var displayName = ctx && (ctx.name || (ctx.label ? ctx.label.replace(/^[^·]+·\s*/, '').replace(/\s*\([^)]+\)\s*$/, '') : ''));
+    if (isKs) {
+      return '<span class="asg">BK</span> ' + R.esc(displayName || 'Besnik Krasniqi') + ' · administrator i tenantit · Kosovë';
+    }
+    return '<span class="asg">VM</span> ' + R.esc(displayName || 'Vesa Morina') + ' · administratore · Maqedonia e Veriut';
+  }
+
+  /* grupi · çfarë pret · prej kur · çfarë mbetet pa u bërë · veprimi · adresa · çelësi */
+  var WORK_BASE = [
+    ['Klasifikimi', 'Llogaria e Ardit Morinës pret klasifikimin', 'pret 3 ditë', 'Llogaria nuk shërbehet derisa të klasifikohet.', 'Klasifiko llogarinë', 'admin-users.html?classify=ardit#classify', 'ardit'],
+    ['Klasifikimi', 'Llogaria e Sara Ilievës pret klasifikimin', 'pret 1 ditë', 'Llogaria nuk shërbehet derisa të klasifikohet.', 'Klasifiko llogarinë', 'admin-users.html?classify=sara#classify', 'sara'],
+    ['Përjashtim', 'Ftesa e Fatos Dautit nuk u dorëzua', 'që nga ' + F.short('2026-11-27', 'sq'), 'Menaxheri i degës Tetovë nuk ka ende llogari.', 'Ridërgo ftesën ose ndrysho adresën', 'admin-users.html#list', null],
+    ['Degët', 'Dega Tetovë është pa menaxher', '4 raste pa përgjegjës', 'Premtimet ndaj anëtarëve të degës mbeten pa zot.', 'Emëro menaxherin e degës', 'admin-branches.html#list', null],
+    ['Importi', 'Lista ' + IMPORT_REF + ' ka 2 rreshta për korrigjim', '0 anëtarësi të regjistruara', 'Ftesat nuk nisen para miratimit të listës.', 'Shqyrto listën e importit', 'wp18-ekranet.html#importi', null]
+  ];
+  var WORK_KS = [
+    ['Klasifikimi', 'Llogaria e Shqipe Kelmendit pret klasifikimin', 'pret 2 ditë', 'Llogaria nuk shërbehet derisa të klasifikohet.', 'Klasifiko llogarinë', 'admin-users.html?classify=shqipe#classify', 'shqipe']
+  ];
+  function activeTenantId() {
+    return selectedProfile()?.tenantId || 'tenant_mk';
+  }
+  function getClassified() {
+    var saved = JSON.parse(sessionStorage.getItem('radha-classified') || '{}');
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('Klasifikimet nuk u lexuan');
+    return saved;
+  }
+  function importState(tenantId) {
+    var raw = localStorage.getItem(['radha-wp18-import', tenantId, IMPORT_REF].join(':'));
+    if (!raw) return '';
+    var receipt = JSON.parse(raw);
+    if (!receipt || receipt.ref !== IMPORT_REF || receipt.tenantId !== tenantId || receipt.count !== 4 ||
+        !['pending', 'confirmed'].includes(receipt.state)) throw new Error('Dëftesa e importit nuk u lexua');
+    return receipt.state;
+  }
+  function activeWork() {
+    var done = getClassified();
+    var tenantId = activeTenantId();
+    var base = tenantId === 'tenant_ks' ? WORK_KS : WORK_BASE;
+    var imported = tenantId === 'tenant_mk' ? importState(tenantId) : '';
+    var missingBranches = window.RadhaData.adminBranches(tenantId).filter(function (branch) { return !branch[2]; });
+    return base.filter(function (w) {
+      if (w[6] && done[w[6]]) return false;
+      if (w[0] === 'Degët' && !missingBranches.some(function (branch) { return branch[0] === 'Tetovë'; })) return false;
+      if (w[0] === 'Importi' && imported === 'confirmed') return false;
+      return true;
+    }).map(function (w) {
+      if (w[0] !== 'Importi' || imported !== 'pending') return w;
+      return ['Importi', 'Importi ende nuk u konfirmua · ' + IMPORT_REF, 'Pa dëftesë të konfirmuar',
+        'Kontrolloni gjendjen e së njëjtës listë para riprovës.', 'Kontrollo statusin e importit', 'wp18-ekranet.html#importi-pakonfirmuar'];
+    });
+  }
+
+  function facts(pairs) {
+    return '<dl class="four">' + pairs.map(function (p) { return '<div><dt>' + p[0] + '</dt><dd>' + p[1] + '</dd></div>'; }).join('') + '</dl>';
+  }
+  function side() {
+    var isKs = activeTenantId() === 'tenant_ks';
+    return '<nav class="d-side" aria-label="Administrimi"><a class="wordmark" href="kalimi-b.html">Interdomestik</a>' +
+      '<h2>' + (isKs ? 'Administrimi · KS' : 'Administrimi · MK') + '</h2>' +
+      '<a href="administratori.html" aria-current="page"><span>' + R.icon('list', 'i-s') + 'Puna e radhës</span></a>' +
+      '<a href="admin-users.html"><span>' + R.icon('people', 'i-s') + 'Përdoruesit</span></a>' +
+      '<a href="wp18-setup.html#roles"><span>' + R.icon('lock', 'i-s') + 'Rolet dhe qasja</span></a>' +
+      '<a href="admin-workspace.html#crm"><span>' + R.icon('list', 'i-s') + 'Hapësira e administratorit</span></a>' +
+      '<a href="sponsor-management.html?rol=admin#lista"><span>' + R.icon('building', 'i-s') + 'Sponsorët</span></a>' +
+      '<a href="admin-branches.html"><span>' + R.icon('building', 'i-s') + 'Degët</span></a>' +
+      '<a href="wp18-ekranet.html#importi"><span>' + R.icon('folder', 'i-s') + 'Importi i anëtarëve</span></a>' +
+      '<h2>Prova</h2><a href="kalimi-b.html"><span>' + R.icon('flag', 'i-s') + 'Kalimi B</span></a>' +
+      '<a href="index.html"><span>' + R.icon('house', 'i-s') + 'Të gjitha ekranet</span></a></nav>';
+  }
+  function desk(content) {
+    return '<div class="desk">' + side() + '<main class="d-main"><header class="d-head"><div><h1 id="titulli" tabindex="-1">Puna e radhës</h1>' +
+      '<p class="sub">' + whoHtml() + ' · ' + F.weekday(W.DAY, 'sq') + ' · përditësuar ' + W.time('09:30') + '</p></div></header>' +
+      '<div class="pad flow">' + (selectedProfile() ? '' : '<p class="hint">Pamje prove. Zgjidhni një profil administratori për veprimet.</p>') + content + '</div></main></div>';
+  }
+  function overview(waitCount, exceptionCount, branches) {
+    var missing = branches.filter(function (branch) { return !branch[2]; }).length;
+    var brText = '<b class="num">' + (missing || branches.length) + '</b> nga ' + branches.length + (missing ? ' pa menaxher' : ' me menaxher');
+    return facts([
+      ['Klasifikimi', '<b class="num">' + waitCount + '</b> ' + (waitCount === 1 ? 'llogari pret' : 'llogari presin')],
+      ['Rolet dhe qasja', '<b class="num">2</b> ndryshime dje · <a href="wp18-setup.html#roles">shiko rolet</a>'],
+      ['Degët', brText],
+      ['Përjashtimet', '<b class="num">' + exceptionCount + '</b> ' + (exceptionCount === 1 ? 'ftesë e padorëzuar' : 'të hapura')]
+    ]);
+  }
+  function work() {
+    var rows = activeWork();
+    if (!rows.length) return calm();
+    var waitCount = rows.filter(function (w) { return w[0] === 'Klasifikimi'; }).length;
+    var exceptionCount = rows.filter(function (w) { return w[0] === 'Përjashtim'; }).length;
+    return desk(
+      W.note('', 'office', rows.length + ' punë presin veprimin tuaj', '<p>' + (waitCount ? 'Më gjatë pret llogaria e parë në radhë pa klasifikim.' : 'Të gjitha llogaritë në pritje u klasifikuan (simulim).') + '</p>',
+        '<a class="btn btn-pri btn-s" href="' + rows[0][5] + '">' + rows[0][4] + '</a>') +
+      overview(waitCount, exceptionCount, window.RadhaData.adminBranches(activeTenantId())) +
+      '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">Puna e radhës e administratores</caption><thead><tr><th scope="col">Çfarë pret</th><th scope="col">Prej kur</th><th scope="col">Çfarë mbetet pa u bërë</th><th scope="col">Veprimi</th></tr></thead><tbody>' +
+      rows.map(function (w) {
+        return '<tr><td><span class="ttl">' + w[1] + '</span><span class="meta">' + w[0] + '</span></td><td data-l="Prej kur" class="num">' + w[2] + '</td><td data-l="Çfarë mbetet pa u bërë">' + w[3] + '</td><td data-l="Veprimi"><a href="' + w[5] + '">' + w[4] + '</a></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="muted">Degët dhe rastet shfaqen këtu vetëm me numra dhe data. Emrat e anëtarëve dhe përmbajtja e rasteve nuk shfaqen në këtë pamje.</p>');
+  }
+  function calm() {
+    var branches = window.RadhaData.adminBranches(activeTenantId());
+    var hasMissingManager = branches.some(function (branch) { return !branch[2]; });
+    var branchNotice = hasMissingManager ? ' Për emërimet e pambuluara, <a href="admin-branches.html">shikoni inventarin e degëve</a>.' : ' Çdo degë ka menaxher.';
+    return desk(W.note('ok', 'done', 'Asgjë nuk pret veprim nga ju në këtë listë', '<p>Lista u lexua në ' + W.time('09:30') + '. Nuk ka llogari apo ftesa që presin veprim këtu.' + branchNotice + '</p>') + overview(0, 0, branches));
+  }
+  function failed() {
+    return desk('<div class="empty" role="alert">' + R.mark('alert', 'mark-l') + '<h2>Lista e punëve nuk u lexua</h2><p>Nuk dimë sa punë presin. Kjo nuk do të thotë zero.</p>' +
+      '<div class="btn-row"><a class="btn btn-pri btn-s" href="#pune">Provo përsëri</a><a class="btn btn-s" href="admin-users.html">Hap përdoruesit</a></div></div>');
+  }
+
+  /* Faza 5, Kalimi B: gjatë leximit nuk shfaqet as «asgjë nuk pret», as një numër. */
+  function reading() {
+    return desk(W.loading('Lista e punëve po lexohet. Ende nuk dihet sa punë presin; kjo nuk do të thotë zero.'));
+  }
+
+  function denied() {
+    return '<main class="pad flow"><h1 id="titulli" tabindex="-1">Nuk keni qasje te puna e administratorit</h1>' +
+      '<p>Zgjidhni një profil administratori të zyrës për të parë punët e tij.</p><a class="btn btn-pri" href="kalimi-b.html#matrix-switcher">Zgjidh profilin e provës</a></main>';
+  }
+
+  var VIEW = { pune: work, qete: calm, gabim: failed, 'po-lexohet': reading };
+  function render(focus) {
+    var s = R.state();
+    if (!Object.hasOwn(VIEW, s)) s = 'pune';
+    var profile = selectedProfile();
+    if (profile && !['admin', 'tenant_admin'].includes(profile.role)) {
+      s = 'pa-qasje';
+      surface.innerHTML = denied();
+    } else {
+      try { surface.innerHTML = VIEW[s](); }
+      catch (e) { s = 'gabim'; surface.innerHTML = failed(); }
+    }
+    surface.dataset.state = s;
+    R.hydrate(surface);
+    R.title('Puna e radhës · Administratori · Radha (prototip)', s === 'gabim');
+    window.scrollTo(0, 0);
+    if (focus) document.getElementById('titulli').focus({ preventScroll: true });
+  }
+
+  var note = document.querySelector('.proto-note');
+  if (note) note.insertAdjacentHTML('beforeend', '<h2>Vendime të hapura në këtë ekran</h2><ul><li>Emërtimi i rolit: «administratore e tenantit» (admin-users.html) apo «administratore e entitetit» (WP-18)? Ky ekran shkruan vetëm «administratore». Pronari i shërbimit.</li><li>Cilat role mund t’i japë administratori pa operatorin (DIRECTION.md, modeli i roleve; WP-10)? Ky ekran nuk ofron dhënie rolesh.</li><li>Ku ruhen turni dhe zëvendësimi (stage4.md §B.4, pika 4)? Nuk shfaqen këtu.</li><li>«Përjashtimet» sot përmbajnë vetëm ftesat e dështuara. Cilat përjashtime të tjera i takojnë administratorit nuk është vendosur.</li></ul>');
+
+  window.RadhaRerender = function () { render(false); };
+  window.addEventListener('hashchange', function () { render(true); });
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    var active = document.activeElement;
+    var focused = surface.contains(active);
+    var href = focused ? active.getAttribute('href') : null;
+    window.RadhaMatrix.syncProfile();
+    render(false);
+    if (!focused) return;
+    var link = href && Array.from(surface.querySelectorAll('a[href]')).find(function (a) { return a.getAttribute('href') === href; });
+    (link || document.getElementById('titulli')).focus({ preventScroll: true });
+  });
+  render(false);
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

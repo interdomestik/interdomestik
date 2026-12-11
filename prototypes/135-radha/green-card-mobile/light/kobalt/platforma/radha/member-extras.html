@@ -1,0 +1,145 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Policat e mia · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="member-extras">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a class="wordmark" href="member-home.html">Interdomestik</a>
+    <a href="public.html#help" data-icon="help">Ndihmë</a>
+  </header>
+  <main id="main">
+    <nav class="btn-row" aria-label="Policat dhe diaspora" id="member-extra-nav">
+      <a class="btn" href="#policat" data-extra-nav="policat">Policat</a>
+      <a class="btn" href="#diaspora" data-extra-nav="diaspora">Diaspora</a>
+    </nav>
+
+    <section id="policat" class="flow" aria-labelledby="policy-heading">
+      <h1 class="page" id="policy-heading" tabindex="-1">Policat e mia</h1>
+      <p class="lead muted">Policat që keni shtuar në këtë profil prove.</p>
+      <p id="policy-save-result" role="status" hidden></p>
+      <p id="policy-download-result" role="status" hidden></p>
+      <p class="note" id="policy-wallet-error" role="alert" hidden>
+        Policat nuk u lexuan. Kontrolloni nëse shfletuesi lejon ruajtjen lokale dhe riprovoni.
+      </p>
+      <p class="card" id="policy-empty">Ende nuk keni shtuar asnjë policë.</p>
+      <ul class="flow" id="policy-list" aria-label="Policat e ruajtura" hidden></ul>
+      <div class="btn-row"><a class="btn btn-pri" href="#ngarko">Shto një policë</a></div>
+    </section>
+
+    <section id="ngarko" class="flow" aria-labelledby="policy-upload-heading" hidden>
+      <h1 class="page" id="policy-upload-heading" tabindex="-1">Shto një policë</h1>
+      <p class="lead muted">Zgjidhni një skedar prove. Kopja ruhet vetëm në këtë shfletues.</p>
+      <form class="card flow" id="policy-form" novalidate>
+        <div class="field">
+          <label for="policy-file">Skedari i policës</label>
+          <p class="hint" id="policy-file-hint">PDF, JPEG, PNG ose WebP, deri në 15 MB.</p>
+          <input type="file" class="input" id="policy-file" accept="application/pdf,image/jpeg,image/jpg,image/png,image/webp"
+            aria-describedby="policy-file-hint policy-file-error" required>
+          <p class="err" id="policy-file-error" role="alert" hidden></p>
+        </div>
+        <p class="err" id="policy-save-error" role="alert" hidden></p>
+        <div class="btn-row">
+          <button class="btn btn-pri" type="submit">Ruaj policën</button>
+          <a class="btn" href="#policat">Kthehu te policat</a>
+        </div>
+      </form>
+    </section>
+
+    <section id="diaspora" class="flow" aria-labelledby="diaspora-heading" hidden>
+      <h1 class="page" id="diaspora-heading" tabindex="-1">Udhëzuesi për diasporën</h1>
+      <p class="lead muted">Përgatitni dokumentet e udhëtimit dhe gjeni hapat pas një aksidenti jashtë vendit.</p>
+      <div class="card flow">
+        <div class="field">
+          <label for="diaspora-country">Shteti ku ju duhet udhëzimi</label>
+          <select id="diaspora-country">
+            <option value="">Zgjidhni shtetin</option>
+            <option value="DE">Gjermani</option>
+            <option value="CH">Zvicër</option>
+            <option value="AT">Austri</option>
+            <option value="IT">Itali</option>
+          </select>
+        </div>
+        <p class="hint" id="diaspora-empty">Zgjidhni një shtet për të parë udhëzimin.</p>
+        <div id="diaspora-country-guide" class="flow" hidden>
+          <h2 id="diaspora-selected-country" aria-live="polite"></h2>
+          <dl class="facts">
+            <div><dt>Policia</dt><dd id="diaspora-police"></dd></div>
+            <div><dt>Urgjenca e përgjithshme</dt><dd>112</dd></div>
+          </dl>
+          <h3>Pas një aksidenti</h3>
+          <ol class="do">
+            <li><div>Siguroni vendin e ngjarjes dhe ndizni dritat e rrezikut.</div></li>
+            <li><div>Kontrolloni për të lënduar dhe kërkoni ndihmë kur nevojitet.</div></li>
+            <li><div>Bëni fotografi të vendit dhe regjistroni të dhënat e sigurimit të palës tjetër.</div></li>
+          </ol>
+          <p class="hint">Kjo pamje ju ndihmon të përgatiteni. Për kërkesat lokale dhe vlefshmërinë e mbulimit, verifikoni me siguruesin dhe autoritetet e vendit.</p>
+          <div class="btn-row"><a class="btn" href="member-intake.html?type=car#when" id="diaspora-new-case">Nis një kërkesë për aksident</a></div>
+        </div>
+      </div>
+
+      <form class="card flow" id="diaspora-corridor-form" novalidate>
+        <h2>Itinerari i udhëtimit</h2>
+        <p class="hint">Opsionale. Zgjidhni vendet për ta ruajtur itinerarin në lidhjen e kësaj faqeje.</p>
+        <div class="field">
+          <label for="diaspora-origin">Nisja</label>
+          <select id="diaspora-origin" aria-describedby="diaspora-corridor-error" required></select>
+        </div>
+        <div class="field">
+          <label for="diaspora-destination">Destinacioni</label>
+          <select id="diaspora-destination" aria-describedby="diaspora-corridor-error" required></select>
+        </div>
+        <div class="field">
+          <label for="diaspora-transit">Shtet tranziti</label>
+          <select id="diaspora-transit"></select>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="diaspora-add-transit" type="button" disabled>Shto tranzitin</button>
+        </div>
+        <ol id="diaspora-transit-list" class="flow" aria-label="Shtetet e tranzitit sipas rendit" hidden></ol>
+        <p class="err" id="diaspora-corridor-error" role="alert" hidden></p>
+        <div class="btn-row">
+          <button class="btn btn-pri" type="submit">Ruaj itinerarin</button>
+          <button class="btn" id="diaspora-clear-corridor" type="button">Pastro itinerarin</button>
+        </div>
+        <div id="diaspora-corridor-summary" aria-live="polite" class="flow" hidden>
+          <p><strong>Itinerari:</strong> <span id="diaspora-corridor-value"></span></p>
+          <ul class="bullets">
+            <li>Kontrolloni vlefshmërinë e policës në destinacion dhe në secilin shtet tranziti.</li>
+            <li>Mbani lejen e qarkullimit dhe dëshminë e sigurimit; verifikoni me siguruesin nëse ju duhet Kartoni i Gjelbër.</li>
+          </ul>
+        </div>
+      </form>
+    </section>
+
+    <section id="member-extra-refused" class="flow" aria-labelledby="member-extra-refused-heading" hidden>
+      <h1 class="page" id="member-extra-refused-heading" tabindex="-1">Kjo pamje është për anëtarët</h1>
+      <p>Zgjidhni një profil anëtari për ta provuar.</p>
+      <div class="btn-row"><a class="btn" href="kalimi-b.html">Zgjidh profilin e provës</a></div>
+    </section>
+  </main>
+  <nav class="m-nav" data-member-nav="extras"></nav>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'policat', label: 'Portofoli i policave' },
+  { id: 'ngarko', label: 'Shto një policë' },
+  { id: 'diaspora', label: 'Udhëzuesi për diasporën' }
+];
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/member-extras.js"></script>
+</body>
+</html>

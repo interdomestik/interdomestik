@@ -1,0 +1,51 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radha juaj · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+<link rel="stylesheet" href="assets/v135.css">
+<script src="assets/pilot-access.js"></script>
+<script src="assets/v135.js"></script>
+</head>
+<body data-screen="member-135">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a href="public.html" class="wordmark" data-v135-home>Interdomestik</a>
+    <nav class="m-top-nav" aria-label="Navigimi kryesor">
+      <a href="member-135.html" aria-current="page" data-icon="house">Ballina</a>
+      <a href="member-home.html#cases" data-icon="cases">Dosjet</a>
+      <a href="member-documents.html" data-icon="folder">Dokumente</a>
+      <a href="member-home.html#help" data-icon="help">Asistenca</a>
+    </nav>
+    <div class="row"><a href="../../../../../sherbimi-06/?from=public" data-icon="help" data-v135-help><span>Ndihmë tani</span></a></div>
+  </header>
+  <main id="main"></main>
+</div></div>
+<script>
+window.STATES = ['aktiv', 'oferta', 'dosja', 'lendimi', 'ndermjetesim', 'greencard', 's-07', 's-05', 's-09', 's-von', 's-dia'].map(function (id) { return { id: id, label: id }; });
+window.RADHA_TRANSLATED_VIEWS = window.STATES.map(function (s) { return s.id; });
+window.I18N = { sq: {}, mk: {}, en: {} };
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  var V = window.V135, main = document.getElementById('main');
+  var home = document.querySelector('[data-v135-home]'); home.href = 'public.html?pilot=shkup&loc=' + V.LOC + '#entry';
+  var help = document.querySelector('[data-v135-help]'); help.href = V.help; help.querySelector('span').textContent = V.LOC === 'mk' ? 'Помош веднаш' : 'Ndihmë tani';
+  document.documentElement.lang = V.LOC;
+  V.memberMount(main);
+  document.querySelectorAll('.m-top-nav a[href="member-135.html"]').forEach(function (a) { a.href = 'member-135.html?pilot=shkup&loc=' + V.LOC + '#aktiv'; });
+  if (window.Radha && window.Radha.applyLocale) window.Radha.applyLocale();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

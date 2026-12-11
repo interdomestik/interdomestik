@@ -1,0 +1,163 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Largimi nga lista e sponsorizuar · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="sponsor-optout">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a href="public.html#entry" class="wordmark">Interdomestik</a>
+    <a href="public.html#help" data-icon="help">Ndihmë</a>
+  </header>
+  <main id="main">
+    <p class="eyebrow" data-i18n="demo">Provë sintetike</p>
+    <h1 class="page" data-i18n="heading">Largohuni nga lista e sponsorizuar</h1>
+    <div id="optout-action" class="card flow" aria-busy="false">
+      <p id="optout-explanation" data-i18n="explanation">Me konfirmim përfundon anëtarësimi juaj i sponsorizuar nga kompania, për vendet aktuale dhe të ardhshme. Pjesa tjetër e llogarisë, përfshirë një anëtarësim që keni blerë vetë, mbetet siç është.</p>
+      <div id="optout-result" class="note" tabindex="-1" role="status" hidden>
+        <span id="optout-mark" aria-hidden="true"></span>
+        <div><p id="optout-message"></p></div>
+      </div>
+      <div class="btn-row btn-row-end">
+        <button class="btn btn-pri" id="optout-confirm" type="button" aria-describedby="optout-explanation">Konfirmo largimin</button>
+        <a class="btn" id="optout-exit" href="public.html#entry">Kthehu te hyrja publike</a>
+      </div>
+    </div>
+    <noscript><p>Aktivizoni JavaScript për të përdorur këtë provë.</p></noscript>
+  </main>
+</div></div>
+<script>
+window.RADHA_ENGLISH_VIEWS = ['*'];
+window.I18N = {
+  sq: {
+    page_title: 'Largimi nga lista e sponsorizuar · Radha (prototip)',
+    demo: 'Provë sintetike',
+    heading: 'Largohuni nga lista e sponsorizuar',
+    explanation: 'Me konfirmim përfundon anëtarësimi juaj i sponsorizuar nga kompania, për vendet aktuale dhe të ardhshme. Pjesa tjetër e llogarisë, përfshirë një anëtarësim që keni blerë vetë, mbetet siç është.',
+    confirm: 'Konfirmo largimin',
+    retry: 'Provo përsëri',
+    return_public: 'Kthehu te hyrja publike',
+    leave: 'Dil pa ndryshime',
+    pending: 'Po konfirmojmë largimin…',
+    done: 'Jeni larguar nga programi i sponsorizuar. Prova e ruajti konfirmimin në këtë shfletues.',
+    invalid: 'Kjo lidhje nuk është më e vlefshme. Për ndihmë, kontaktoni zyrën.',
+    error: 'Largimi nuk u konfirmua. Zgjedhja juaj është ende këtu. Mund ta provoni përsëri.'
+  },
+  en: {
+    page_title: 'Opt out of company sponsorship · Radha (prototype)',
+    demo: 'Demo with sample data',
+    heading: 'Opt out of company sponsorship',
+    explanation: 'Confirming ends your company-sponsored membership and opts you out of current and future places in the programme. The rest of your account, including any membership you bought yourself, is unaffected.',
+    confirm: 'Confirm opt-out',
+    retry: 'Try again',
+    return_public: 'Back to the public home page',
+    leave: 'Leave without changes',
+    pending: 'Confirming your opt-out…',
+    done: 'You have left the sponsored programme. The prototype saved the confirmation in this browser.',
+    invalid: 'This link is no longer valid. Contact the office for help.',
+    error: 'Your opt-out could not be confirmed. Your choice is still here. You can try again.'
+  }
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  const query = new URLSearchParams(location.search);
+  const choices = query.getAll('lidhje');
+  const link = choices.length === 1 ? choices[0] : null;
+  const validLinks = new Set(['programi-prove', 'programi-prove-2']);
+  const storageKey = validLinks.has(link) ? 'radha:sponsor-optout:v1:' + link : null;
+  let simulateFailure = query.get('ruajtja') === 'deshton';
+  let state = 'idle';
+
+  const action = document.getElementById('optout-action');
+  const explanation = document.getElementById('optout-explanation');
+  const result = document.getElementById('optout-result');
+  const mark = document.getElementById('optout-mark');
+  const message = document.getElementById('optout-message');
+  const confirm = document.getElementById('optout-confirm');
+  const exit = document.getElementById('optout-exit');
+  const tone = { pending: '', done: 'note-ok', invalid: 'note-warn', error: 'note-error' };
+  const marker = { pending: 'info', done: 'done', invalid: 'warn', error: 'error' };
+
+  function show(next, focus) {
+    state = next;
+    const copy = window.I18N[Radha.contentLocale()];
+    const pending = next === 'pending';
+    const finished = next === 'done' || next === 'invalid';
+    const hasResult = Object.hasOwn(tone, next);
+    action.setAttribute('aria-busy', String(pending));
+    explanation.hidden = finished;
+    confirm.hidden = finished;
+    confirm.disabled = pending;
+    confirm.textContent = next === 'error' ? copy.retry : copy.confirm;
+    exit.hidden = pending;
+    exit.textContent = finished ? copy.return_public : copy.leave;
+    result.hidden = !hasResult;
+    result.className = ['note', tone[next]].filter(Boolean).join(' ');
+    message.textContent = hasResult ? copy[next] : '';
+    mark.innerHTML = hasResult ? Radha.mark(marker[next]) : '';
+    Radha.title(copy.page_title);
+    if (focus) result.focus();
+  }
+
+  function complete() {
+    if (!storageKey) {
+      show('invalid', true);
+      return;
+    }
+    try {
+      if (localStorage.getItem(storageKey) === 'done') {
+        show('done', true);
+        return;
+      }
+      if (simulateFailure) {
+        simulateFailure = false;
+        show('error', true);
+        return;
+      }
+      localStorage.setItem(storageKey, 'done');
+      show('done', true);
+    } catch {
+      show('error', true);
+    }
+  }
+
+  function refreshCompletedOptOut() {
+    if (storageKey === null || state === 'done') return;
+    try {
+      if (localStorage.getItem(storageKey) === 'done') {
+        show('done', confirm === document.activeElement && document.hasFocus());
+      }
+    } catch {
+      // A storage refusal is reported only if the user attempts to confirm.
+    }
+  }
+  show(storageKey === null ? 'invalid' : 'idle', false);
+  refreshCompletedOptOut();
+  window.RadhaRerender = function () { show(state, false); };
+  window.addEventListener('pageshow', refreshCompletedOptOut);
+  window.addEventListener('focus', refreshCompletedOptOut);
+  window.addEventListener('storage', function (event) {
+    if (event.key === storageKey) refreshCompletedOptOut();
+  });
+
+  confirm.addEventListener('click', function () {
+    if (state !== 'idle' && state !== 'error') return;
+    show('pending', false);
+    window.setTimeout(complete, 0);
+  });
+})();
+</script>
+</body>
+</html>

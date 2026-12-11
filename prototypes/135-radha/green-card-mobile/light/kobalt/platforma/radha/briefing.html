@@ -1,0 +1,298 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Përmbledhja e mëngjesit · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="briefing">
+<div class="app"><main class="doc">
+  <p><a class="wordmark" href="index.html">Interdomestik</a></p>
+  <h1>Përmbledhja e mëngjesit</h1>
+  <p><a class="btn" href="zyra-shkup.html?view=shift">Mbyllja e turnit · prova e Shkupit</a></p>
+  <section id="communication-tasks" class="brief" aria-labelledby="communication-tasks-title" hidden>
+    <h2 id="communication-tasks-title">Detyrat e zyrës</h2>
+    <div id="communication-task-list"></div>
+  </section>
+  <section id="agent-contact-summary" class="brief" aria-labelledby="agent-contact-title" hidden>
+    <h2 id="agent-contact-title">Rezultatet e ndjekjeve të agjentit</h2>
+    <p id="agent-contact-session" class="muted">Ndjekjet e regjistruara në këtë sesion të provës.</p>
+    <div id="agent-contact-results"></div>
+  </section>
+  <h2 id="roles-title">Shembujt e përmbledhjes sipas rolit</h2>
+  <div class="grid-cards" id="roles"></div>
+  <h2 id="states-title">Gjendjet e tjera (karta e stafit)</h2>
+  <div class="grid-cards" id="states"></div>
+</main></div>
+<script>
+window.CARE = {
+  1: 'Karta e stafit nis me ndjekjet e vonuara ose me afat sot — e njëjta listë si «Për sot» te radha e stafit.',
+  2: 'Bosh, e padisponueshme dhe në ngarkim janë tre tekste të ndryshme. Një numër që nuk u lexua nuk shfaqet kurrë si 0.',
+  7: 'Rreshtat e sotëm lidhen me listën e filtruar te detyrat që mbajnë premtimet ndaj anëtarëve.',
+  8: 'Kartat shembull japin shifra pa renditje punonjësish. Lista e detyrave shfaq përgjegjësin, afatin dhe dosjen për secilin komunikim që përdoruesi ka leje ta ndjekë.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/agent-outcomes.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/staff-contact-log.js"></script>
+<script src="assets/office-followups.js"></script>
+<script>
+(function () {
+  var D = window.RadhaData, F = Radha.F, esc = Radha.esc, outcomes = window.RadhaAgentOutcomes;
+  var scope = D.staffQueueScope();
+  var mine = D.cases.filter(function (c) { return c.asg === D.ME; });
+  var late = mine.filter(function (c) { return c.fu.d < 0; }).length, today = mine.filter(function (c) { return c.fu.d === 0; }).length;
+  var S = D.branchCounts(), branchOpen = S.open, unassigned = S.unassigned;
+  var NOW = F.weekday('2026-11-30', 'sq') + ' · përditësuar ' + F.time('2026-11-30T08:02:00+01:00', 'sq');
+
+  function m(n, label, sub, href, tone) {
+    var status = n > 0 && tone ? ' data-tone="' + tone + '"' : '';
+    var inner = '<span class="n num">' + n + '</span><span><b>' + label + '</b>' + (sub ? '<span class="s">' + sub + '</span>' : '') + '</span>';
+    return href ? '<a class="m" href="' + href + '"' + status + '>' + inner + '</a>' : '<div class="m"' + status + '>' + inner + '</div>';
+  }
+  function na(label, why, retry) {
+    return '<div class="m na"><span class="n">—</span><span><b>' + label + '</b><span class="s">' + why + '</span>' + (retry ? '<button class="btn btn-s" data-demo="Prototip: leximi provohet përsëri për këtë grup; autorizimi kontrollohet nga e para.">Provo përsëri</button>' : '') + '</span></div>';
+  }
+  function card(name, role, scope, y, t) {
+    return '<section class="brief" aria-label="Përmbledhja e mëngjesit, ' + role + '"><p class="who">' + Radha.icon('sun', 'i-s') + role + ' · ' + scope + '</p><h2>Mirëmëngjes, ' + name + '</h2><p class="muted num">' + NOW + '</p>' +
+      '<h3>Dje · <span class="ph">' + F.weekday('2026-11-29', 'sq') + '</span></h3>' + y + '<h3>Sot</h3>' + t + '</section>';
+  }
+  function taskRow(task) {
+    return '<li data-task-id="' + esc(task.id) + '"><a href="' + esc(task.href) + '">' + esc(task.next) + '</a>' +
+      '<time datetime="' + esc(task.due) + '">' + esc(F.date(task.due, 'sq')) + '</time>' +
+      '<span class="d"><span class="num">' + esc(task.ref) + '</span> · ' + esc(task.assignee || 'Pa përgjegjës') + '</span></li>';
+  }
+  function renderCommunicationTasks() {
+    var section = document.getElementById('communication-tasks');
+    var list = document.getElementById('communication-task-list');
+    section.hidden = !scope || scope.preview;
+    list.replaceChildren();
+    if (section.hidden) return;
+    try {
+      var tasks = D.staffQueueTaskProjection().entries;
+      var assigned = tasks.filter(function (task) { return task.assigneeId; });
+      var groups = [
+        { title: 'Të vonuara', tasks: assigned.filter(function (task) { return task.days < 0; }) },
+        { title: 'Për sot', tasks: assigned.filter(function (task) { return task.days === 0; }) },
+        { title: 'Në ditët në vijim', tasks: assigned.filter(function (task) { return task.days > 0; }) },
+        { title: 'Pa përgjegjës', tasks: tasks.filter(function (task) { return !task.assigneeId; }) }
+      ];
+      list.innerHTML = groups.filter(function (group) { return group.tasks.length; }).map(function (group) {
+        return '<h3>' + group.title + '</h3><ul class="tasks">' + group.tasks.map(taskRow).join('') + '</ul>';
+      }).join('') || '<p class="muted">Nuk ka detyra të zyrës për pamjen tuaj.</p>';
+    } catch (_) {
+      list.innerHTML = '<p class="note note-error" role="alert">Detyrat e zyrës nuk u lexuan.</p><button type="button" class="btn btn-s" id="retry-communication-tasks">Provo përsëri</button>';
+      document.getElementById('retry-communication-tasks').onclick = renderCommunicationTasks;
+    }
+  }
+  var agentContactCopy = {
+    sq: {
+      title: 'Rezultatet e ndjekjeve të agjentit', session: 'Rezultatet e ndjekjeve nga skedat e këtij shfletuesi.',
+      reached: 'Kontakti u krye', 'no-answer': 'Nuk u arrit', followup: 'Ndjekja më',
+      pending: 'Rezultat i pakonfirmuar', last: 'Rezultati i fundit i konfirmuar',
+      empty: 'Ende nuk ka rezultate të konfirmuara.', error: 'Rezultatet e ndjekjeve nuk u lexuan.', retry: 'Provo përsëri'
+    },
+    mk: {
+      title: 'Резултати од следењето на агентот', session: 'Резултати од следењето во картичките на овој прелистувач.',
+      reached: 'Контактот е остварен', 'no-answer': 'Контактот не е остварен', followup: 'Следење на',
+      pending: 'Непотврден резултат', last: 'Последен потврден резултат',
+      empty: 'Сè уште нема потврдени резултати.', error: 'Резултатите од следењето не можеа да се вчитаат.', retry: 'Обидете се повторно'
+    },
+    en: {
+      title: 'Agent follow-up results', session: 'Follow-up results from tabs in this browser.',
+      reached: 'Contact made', 'no-answer': 'No contact made', followup: 'Follow-up on',
+      pending: 'Unconfirmed result', last: 'Last confirmed result',
+      empty: 'There are no confirmed results yet.', error: 'The follow-up results could not be loaded.', retry: 'Try again'
+    }
+  };
+  function previousAgentOutcome(agent, ref) {
+    var key = ['radha-agent-service', 'v1', agent.tenantId, agent.branchId, agent.userId].join(':');
+    var saved = sessionStorage.getItem(key);
+    var tasks = saved === null ? {} : JSON.parse(saved)?.tasks;
+    if (!tasks || typeof tasks !== 'object' || Array.isArray(tasks)) throw new Error('Invalid task list');
+    if (!Object.hasOwn(tasks, ref)) return null;
+    var record = tasks[ref];
+    if (!Array.isArray(record?.attempts) || (record.pending !== undefined &&
+        (!record.pending?.attempt || typeof record.pending.stored !== 'boolean'))) throw new Error('Invalid attempt list');
+    var last = record.attempts.at(-1);
+    if (last && !['reached', 'no-answer'].includes(last.outcome)) throw new Error('Invalid attempt result');
+    return { status: last?.outcome, confirmedDue: last?.nextDate, pending: !!record.pending };
+  }
+
+  function renderAgentContactResults() {
+    var section = document.getElementById('agent-contact-summary');
+    var list = document.getElementById('agent-contact-results');
+    var actor = scope && !scope.preview ? scope.actor : null;
+    var agent = RadhaMatrix.PROFILES.nita;
+    section.hidden = !actor || actor.tenantId !== agent.tenantId || actor.branchId !== agent.branchId ||
+      !['staff', 'branch_manager'].includes(actor.role);
+    list.replaceChildren();
+    if (section.hidden) return;
+    var locale = Radha.communicationLocale?.() || 'sq';
+    if (!Object.hasOwn(agentContactCopy, locale)) locale = 'en';
+    var copy = agentContactCopy[locale];
+    section.lang = F.LANG[locale];
+    document.getElementById('agent-contact-title').textContent = copy.title;
+    document.getElementById('agent-contact-session').textContent = copy.session;
+    try {
+      var rows = outcomes.refs.filter(outcomes.canReadForOffice).map(function (ref) {
+        var outcome = outcomes.readForOffice(ref) || previousAgentOutcome(agent, ref);
+        if (!outcome?.status && !outcome?.pending) return '';
+        var confirmed = outcome.status ? esc(copy[outcome.status]) : '';
+        if (outcome.status === 'no-answer') {
+          var date = outcome.confirmedDue;
+          if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+              new Date(date).toISOString().slice(0, 10) !== date) throw new Error('Invalid next date');
+          confirmed += ' · ' + esc(copy.followup) + ' <time datetime="' + esc(date) + '">' + esc(F.date(date, locale)) + '</time>';
+        }
+        var result = outcome.pending ? '<strong>' + esc(copy.pending) + '</strong>' : '';
+        if (confirmed) result += (outcome.pending ? ' · ' + esc(copy.last) + ' · ' : '') + confirmed;
+        return '<li><b class="num">' + esc(ref) + '</b> · ' + result + '</li>';
+      }).join('');
+      list.innerHTML = rows ? '<ul class="tasks">' + rows + '</ul>' : '<p class="muted">' + esc(copy.empty) + '</p>';
+    } catch (_) {
+      list.innerHTML = '<p class="note note-error" role="alert">' + esc(copy.error) + '</p><button type="button" class="btn btn-s" id="retry-agent-contact-results">' + esc(copy.retry) + '</button>';
+      document.getElementById('retry-agent-contact-results').onclick = renderAgentContactResults;
+    }
+  }
+  var Q = 'staff-queue.html#v=';
+  var staffToday = m(late, 'Ndjekje të vonuara', 'në rastet që më janë caktuar', null, 'urgent') + m(today, 'Ndjekje me afat sot', '', null, 'action') + '<p><a class="btn btn-s" href="' + Q + 'today">Hap ndjekjet sot dhe të vonuara</a></p>' + m(mine.length, 'Rastet e mia të hapura', '', Q + 'mine') + m(0, 'Pa afat të caktuar', 'asnjë ndjekje pa datë', null);
+  var roleExamples =
+    card('Drita', 'Staf · trajtuese rastesh', 'rastet e mia', m(6, 'Raste ku e ndryshova fazën', 'vetëm ndryshimet e mia, në rastet e mia', null), staffToday) +
+    card('Nita', 'Agjente', 'ndjekjet e mia CRM', m(4, 'Detyra ndjekjeje që i përfundova', '', null, 'confirmed'), m(2, 'Detyra ndjekjeje të vonuara', '', null, 'urgent') + m(5, 'Detyra ndjekjeje me afat sot', '', null, 'action')) +
+    card('Ljubica', 'Menaxhere dege', 'dega ' + D.BRANCH, m(3, 'Raste që hynë në «Kërkesë e paraqitur»', 'numër për degën; pa emra', null), m(branchOpen, 'Raste të hapura në degë', '', null) + m(unassigned, 'Pa përgjegjës', '', null, 'urgent')) +
+    card('Vesa', 'Administratore e tenantit', 'Maqedonia e Veriut', m(2, 'Ndryshime rolesh që i regjistrova', '', null), m(2, 'Llogari që presin klasifikimin', '', null, 'action'));
+
+  function cap(t, h) { return '<div class="flow"><p class="cap">' + t + '</p>' + h + '</div>'; }
+  var HEAD = '<p class="who">' + Radha.icon('sun', 'i-s') + 'Staf · trajtuese rastesh</p><h2>Mirëmëngjes, Drita</h2>';
+  var stateExamples =
+    cap('Bosh: çdo matës u lexua dhe vlera është zero', card('Drita', 'Staf · trajtuese rastesh', 'rastet e mia', m(0, 'Dje nuk ndryshova fazën në asnjë rast timin', '', null), m(0, 'Asnjë ndjekje e vonuar ose me afat sot', '', null) + m(mine.length, 'Rastet e mia të hapura', '', Q + 'mine'))) +
+    cap('Dështim i pjesshëm: një grup nuk u lexua dot', card('Drita', 'Staf · trajtuese rastesh', 'rastet e mia', na('Ndryshimet e djeshme nuk u lexuan', 'Nuk e dimë numrin. Nuk do të thotë zero.', true), staffToday)) +
+    cap('E padisponueshme: kartela ruhet (burimi nuk është miratuar ende)', card('Drita', 'Staf · trajtuese rastesh', 'rastet e mia', m(6, 'Raste ku e ndryshova fazën', '', null), m(mine.length, 'Rastet e mia të hapura', '', Q + 'mine') + na('Ndjekjet sipas afatit', 'Ende nuk janë të disponueshme për këtë rol.', false))) +
+    cap('Në ngarkim, pas një sekonde: vendi rezervohet, pa numra', '<section class="brief" aria-busy="true" aria-label="Përmbledhja e mëngjesit">' + HEAD + '<p class="muted" role="status">Po lexohen numrat e sotëm…</p><h3>Dje</h3><div class="sk"></div><h3>Sot</h3><div class="sk"></div><div class="sk"></div></section>') +
+    cap('Dështim i tërë panelit', '<section class="brief" aria-label="Përmbledhja e mëngjesit">' + HEAD + '<div class="note note-error" role="alert">' + Radha.mark('error') + '<div><b>Përmbledhja nuk është e disponueshme tani</b><p>Lista e rasteve punon si zakonisht.</p></div><div class="btn-row"><button class="btn btn-s" data-demo="Prototip: provohet përsëri.">Provo përsëri</button><a class="btn btn-s" href="staff-queue.html">Hap listën</a></div></div></section>') +
+    cap('Qasje e mohuar, ose roli apo tenanti ka ndryshuar', '<p class="muted">Asgjë nuk shfaqet: as kartela, as tituj, as numra. Faqja e rolit hapet si zakonisht.</p>');
+  function renderOfficeBriefing() {
+    var roles = document.getElementById('roles');
+    var states = document.getElementById('states');
+    var roleTitle = document.getElementById('roles-title');
+    var stateTitle = document.getElementById('states-title');
+    states.hidden = stateTitle.hidden = !scope || !scope.preview;
+    states.innerHTML = states.hidden ? '' : stateExamples;
+    if (!scope) {
+      roleTitle.hidden = true;
+      roles.innerHTML = '<p class="note note-warn" role="status">Nuk keni qasje te përmbledhja e zyrës. <a href="kalimi-b.html#matrix-switcher">Zgjidhni profilin e zyrës</a>.</p>';
+      return;
+    }
+    roleTitle.hidden = false;
+    roleTitle.textContent = scope.preview ? 'Shembujt e përmbledhjes sipas rolit' : 'Pamja e profilit tuaj';
+    if (scope.preview) {
+      roles.innerHTML = roleExamples;
+      return;
+    }
+    var name = esc(scope.actor.name || scope.actor.label);
+    var role = { staff: 'Staf', branch_manager: 'Menaxhimi i degës', admin: 'Administrimi', tenant_admin: 'Administrimi' }[scope.actor.role];
+    var yesterday = na('Ndryshimet e djeshme', 'Regjistri historik nuk është i lidhur për këtë pamje.', false);
+    try {
+      var open = D.staffQueueCases(scope);
+      if (scope.actor.role !== 'staff') {
+        var missing = open.filter(function (item) { return !D.staffQueueOwner(item); }).length;
+        roles.innerHTML = card(name, role, 'dega ' + esc(scope.branch), yesterday,
+          m(open.length, 'Raste të hapura në degë', '', Q + 'all') + m(missing, 'Pa përgjegjës', '', Q + 'unassigned', 'urgent'));
+        return;
+      }
+      var own = open.filter(function (item) { return D.staffQueueOwner(item) === scope.code; });
+      var due;
+      try {
+        var projection = D.staffQueueTaskProjection();
+        due = own.map(function (item) {
+          var t = projection.byCase.get(D.staffQueueCaseRef(item));
+          return t ? t.days : item.fu.d;
+        });
+      } catch (_) { due = null; }
+      var todayRows = due
+        ? m(due.filter(function (n) { return n != null && n < 0; }).length, 'Ndjekje të vonuara', '', null, 'urgent') +
+          m(due.filter(function (n) { return n === 0; }).length, 'Ndjekje me afat sot', '', null, 'action') +
+          '<p><a class="btn btn-s" href="' + Q + 'today">Hap ndjekjet sot dhe të vonuara</a></p>' +
+          m(due.filter(function (n) { return n == null; }).length, 'Pa afat të caktuar', '', null)
+        : na('Ndjekjet sipas afatit', 'Afatet nuk u lexuan.', false);
+      roles.innerHTML = card(name, role, 'rastet e mia', yesterday, todayRows + m(own.length, 'Rastet e mia të hapura', '', Q + 'mine'));
+    } catch (_) {
+      roles.innerHTML = card(name, role, 'dega ' + esc(scope.branch), yesterday,
+        '<p class="note note-error" role="alert">Rastet nuk u lexuan.</p><button type="button" class="btn btn-s" id="retry-briefing-cases">Provo përsëri</button>');
+      document.getElementById('retry-briefing-cases').onclick = renderOfficeBriefing;
+    }
+  }
+  renderOfficeBriefing();
+  renderCommunicationTasks();
+  renderAgentContactResults();
+  document.addEventListener('radha:communication-locale', renderAgentContactResults);
+  window.addEventListener('storage', function (event) {
+    var intakeChanged = event.key === null || event.key === 'radha-submitted-v2';
+    if (!intakeChanged && !outcomes.changed(event)) return;
+    RadhaMatrix.syncProfile();
+    scope = D.staffQueueScope();
+    if (intakeChanged) {
+      renderOfficeBriefing();
+      renderCommunicationTasks();
+    }
+    if (outcomes.changed(event)) renderAgentContactResults();
+  });
+
+  document.querySelector('.doc').addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest('a[href]');
+    var section = link && link.closest('#roles, #states, #communication-task-list');
+    if (!section || link.origin !== location.origin || link.pathname === location.pathname || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+    var task = link.closest('[data-task-id]');
+    var entry = Object.assign({}, history.state, {
+      briefingFocus: {
+        section: section.id,
+        task: task && task.dataset.taskId,
+        index: Array.from(section.querySelectorAll('a[href]')).indexOf(link),
+        href: link.getAttribute('href')
+      }
+    });
+    try { history.replaceState(entry, ''); } catch (_) { /* navigation still works */ }
+  });
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      RadhaMatrix.syncProfile();
+      scope = D.staffQueueScope();
+      renderOfficeBriefing();
+      renderCommunicationTasks();
+      renderAgentContactResults();
+    }
+    var entry = history.state;
+    if (!entry || !entry.briefingFocus) return;
+    var previous = entry.briefingFocus;
+    delete entry.briefingFocus;
+    try { history.replaceState(entry, ''); } catch (_) { /* focus can still be restored */ }
+    var navigation = performance.getEntriesByType?.('navigation')?.[0];
+    if (!event.persisted && (!navigation || navigation.type !== 'back_forward')) return;
+    var section = document.getElementById(previous.section);
+    if (!section || section.closest('[hidden]')) return;
+    var links = Array.from(section.querySelectorAll('a[href]'));
+    var link = previous.task ? links.find(function (item) {
+      var task = item.closest('[data-task-id]');
+      return task && task.dataset.taskId === previous.task && item.getAttribute('href') === previous.href;
+    }) : links[previous.index];
+    if (link && link.getAttribute('href') === previous.href && link !== document.activeElement) {
+      link.focus({ preventScroll: true });
+    }
+  });
+  Radha.hydrate();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

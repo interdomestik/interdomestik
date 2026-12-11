@@ -1,0 +1,343 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Përgatitja e zyrës · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="wp18-setup">
+<div class="app"><div class="desk">
+  <nav class="d-side" aria-label="Hapat e përgatitjes">
+    <span class="wordmark">Interdomestik</span>
+    <h2>Përgatitja e zyrës</h2>
+    <a href="#env" data-step="env"><span data-icon="shield" data-size="i-s">1 · Mjedisi i provës</span></a>
+    <a href="#roles" data-step="roles"><span data-icon="people" data-size="i-s">2 · Rolet dhe qasja</span></a>
+    <a href="#shift" data-step="shift"><span data-icon="calendar" data-size="i-s">3 · Turni dhe zëvendësimi</span></a>
+    <a href="#ready" data-step="ready"><span data-icon="check" data-size="i-s">4 · Zyra gati</span></a>
+    <h2>Prova</h2>
+    <a href="wp18.html"><span data-icon="flag" data-size="i-s">Rrjedha e provës</span></a>
+    <a href="index.html"><span data-icon="house" data-size="i-s">Të gjitha ekranet</span></a>
+  </nav>
+  <main class="d-main" id="main"></main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'env', label: 'S1 · Operatori: konfirmohet mjedisi i provës' },
+  { id: 'envblock', label: 'S1b · Operatori: dërgesat reale të pakonfirmuara, prova nuk nis' },
+  { id: 'roles', label: 'S2 · Administratorja: llogaritë, rolet dhe shtrirja' },
+  { id: 'rolesblock', label: 'S2b · E BLLOKUAR: një punonjëse nuk ka hyrë vetë, rolet nuk konfirmohen' },
+  { id: 'shift', label: 'S3 · Kryeasistenti: turni dhe zëvendësimi' },
+  { id: 'shiftunknown', label: 'S3b · E BLLOKUAR: ruajtja e turnit nuk u konfirmua, kontrollo statusin' },
+  { id: 'ready', label: 'S4 · Zyra është gati: regjistri i stafit' }
+];
+window.CARE = {
+  1: 'Çdo hap emërton personin e vetëm që vepron (operatori, administratorja, kryeasistenti i zyrës) në rreshtin nën titull.',
+  2: 'Një pikë lexon «E konfirmuar» vetëm me emër dhe orë. Bllokimi i dërgesave reale shfaqet i pakonfirmuar dhe butoni mbetet i çaktivizuar.',
+  7: 'Regjistri i stafit shënon për secilin: rolin, shtrirjen, detyrën e turnit, zëvendësuesin dhe kush e verifikoi hyrjen.',
+  8: 'Asnjë rol i ri nuk krijohet. Faqja përdor rolet ekzistuese. Roli teknik i kryeasistentit mbetet për t’u konfirmuar.',
+  10: 'S1b tregon çfarë dihet (gjashtë pika të konfirmuara) dhe çfarë nuk dihet (mbyllja e dërgesave reale), dhe kujt i raportohet.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/wp18.js"></script>
+<script>
+(function () {
+  var W = window.WP18, R = window.Radha, P = W.P, C = W.CASE, main = document.getElementById('main');
+  var shiftStatus = '', accessStatus = '', environmentStatus = '';
+
+  function sectionMode(section) {
+    try {
+      if (!sessionStorage.getItem('radha-matrix-ctx')) return 'preview';
+      var context = window.RadhaMatrix.getCtx();
+      if (context.tenantId !== 'tenant_mk') return 'denied';
+      var permitted = section === 'env' ? ['super_admin'] : ['admin', 'tenant_admin'];
+      return permitted.includes(context.role) ? 'operate' : 'denied';
+    } catch (e) {
+      return 'denied';
+    }
+  }
+  function preview(mode) {
+    return mode === 'preview' ? '<p class="note muted">Pamje e provës · vetëm për lexim. Konfirmimi kërkon profilin për këtë hap.</p>' : '';
+  }
+  function setupDenied(who) {
+    return head('Hapi nuk është i disponueshëm për këtë profil', who, '08:06') +
+      '<div class="pad"><p>Për ta kryer këtë hap, zgjidhni profilin e duhur të provës së Shkupit.</p>' +
+      '<a class="btn btn-pri btn-s" href="kalimi-b.html#matrix-switcher">Zgjidh profilin e provës</a></div>';
+  }
+  function resultLine(id, message) {
+    return '<p id="' + id + '" role="status">' + R.esc(message) + '</p>';
+  }
+  function setupAction(id, label, enabled) {
+    return '<button type="button" id="' + id + '" class="btn btn-pri btn-s"' +
+      (enabled ? '' : ' disabled') + '>' + label + '</button>';
+  }
+  function setupConfirmation(key) {
+    try {
+      var entry = JSON.parse(W.mem(key, 'null'));
+      return entry && typeof entry.actor === 'string' && Number.isFinite(Date.parse(entry.at)) ? entry : null;
+    } catch (error) {
+      return null;
+    }
+  }
+  function saveSetupConfirmation(key) {
+    var current = window.RadhaMatrix.getCtx();
+    return W.put(key, JSON.stringify({ actor: current.userId, at: new Date().toISOString() }));
+  }
+  function confirmedMessage(entry, message) {
+    return entry ? message + ' · ' + R.F.dateTime(entry.at, 'sq') : '';
+  }
+
+  function head(title, who, hm, right) {
+    return '<header class="d-head"><div><h1 id="title" tabindex="-1">' + title + '</h1><p class="sub">' + W.sub(who, hm) + '</p></div>' + (right || '') + '</header>';
+  }
+  function item(title, detail, state) {
+    return '<tr><td><span class="ttl">' + title + '</span><span class="meta">' + detail + '</span></td>' + state + '</tr>';
+  }
+  function ok(hm) { return '<td data-l="Gjendja">' + R.mark('done', 'mark-s') + ' E konfirmuar</td><td data-l="Kush dhe kur">' + P.op.n + ', ' + W.time(hm) + '</td>'; }
+
+  function env(blocked) {
+    var mode = sectionMode('env');
+    if (mode === 'denied') return setupDenied('op');
+    var confirmed = mode === 'operate' && !blocked ? setupConfirmation('setup-environment-confirmed') : null;
+    var sends = blocked ? '<td data-l="Gjendja">' + R.mark('error', 'mark-s') + ' <b>E pakonfirmuar</b></td><td data-l="Kush dhe kur">Kontrolli i fundit: ' + W.time('08:05') + '</td>' : ok('08:05');
+    return head('Mjedisi i provës', 'op', blocked ? '08:05' : '08:06') + '<div class="pad">' +
+      preview(mode) + resultLine('environment-status', environmentStatus || confirmedMessage(confirmed, 'Mjedisi u konfirmua për provën')) +
+      '<p>Para se të hyjë dikush nga zyra, konfirmoni çdo pikë. Pikat më poshtë janë të dhëna të ushtrimit.</p>' +
+      (blocked ? W.note('error', 'error', 'Mbyllja e dërgesave reale nuk u konfirmua. Prova nuk fillon.',
+        '<p>Nuk e dimë nëse një email ose SMS mund të dalë jashtë. Pikat e tjera janë të konfirmuara dhe mbeten ashtu.</p>' +
+        '<p>Kontrolloni konfigurimin e dërgesave dhe provoni përsëri. Nëse nuk konfirmohet, njoftoni kryeasistentin e zyrës se prova shtyhet.</p>',
+        setupAction('recheck-environment', 'Kontrollo përsëri', mode === 'operate')) : '') +
+      '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">Pikat e mjedisit të provës</caption><thead><tr><th scope="col">Pika</th><th scope="col">Gjendja</th><th scope="col">Kush dhe kur</th></tr></thead><tbody>' +
+      item('Versioni i platformës', 'Versioni që ushtrohet shënohet në evidencën e provës dhe është i njëjtë në të gjitha seancat.', ok('08:01')) +
+      item('Entiteti dhe dega', 'Interdomestik DOOEL Shkup · dega Shkup Qendër. Mjedisi është i izoluar nga të dhënat reale.', ok('08:01')) +
+      item('Anëtarja sintetike', C.member + ' · <span class="num">' + C.memberNo + '</span> · anëtarësi aktive, e përgatitur për provën.', ok('08:02')) +
+      item('Kërkesa sintetike Green Card', 'Një rast i vetëm për gjithë provën: <span class="num">' + C.ref + '</span>.', ok('08:03')) +
+      item('Llogaritë e stafit', 'Katër llogari prove ekzistojnë. Rolin dhe shtrirjen i cakton administratorja e entitetit në hapin 2.', ok('08:04')) +
+      item('Dërgesat reale: të mbyllura', 'Email, SMS dhe njoftime. Një dërgesë prove duhet të ndalet brenda mjedisit dhe të shihet në regjistrin e provës.', sends) +
+      item('Ftesat reale: të mbyllura', 'Asnjë ftesë nuk i shkon një adrese të vërtetë.', ok('08:05')) +
+      '</tbody></table></div>' +
+      '<div class="btn-row btn-row-end">' + (blocked
+        ? setupAction('confirm-environment', 'Konfirmo mjedisin', false)
+        : (confirmed || mode === 'preview'
+          ? '<a class="btn btn-s" href="#roles">Shiko hapin e roleve</a>'
+          : setupAction('confirm-environment', 'Konfirmo mjedisin e provës', true))) + '</div>' +
+      '<p class="hint">Pas konfirmimit, hapi 2 i kalon administratores së entitetit. Operatori nuk cakton role dhe nuk hap raste.</p>' +
+      W.mod(blocked ? [['Kthehu te gjendja e konfirmuar', '#env']] : [['Simulo: dërgesat nuk konfirmohen', '#envblock'], ['Seanca e administratores: hapi 2', '#roles']]) + '</div>';
+  }
+
+  var STAFF = [
+    ['mg', 'kryeasistent@zyra.test', 'Për t’u konfirmuar', 'Kryeasistent (roli teknik për t’u konfirmuar)', '08:14'],
+    ['p1', 'punonjesi-1@zyra.test', 'staff', 'Staf', '08:16'],
+    ['p2', 'punonjesi-2@zyra.test', 'staff', 'Staf', '08:18'],
+    ['cv', 'zevendesuesi@zyra.test', 'staff', 'Staf', '08:19']
+  ];
+  function person(s) { return '<td><span class="ttl"><span class="asg">' + P[s[0]].i + '</span> ' + P[s[0]].n + '</span><span class="meta">' + s[1] + '</span></td>'; }
+
+  /* Kalimi B: «blocked» tregon gjendjen ku një punonjëse nuk ka hyrë ende vetë (procedura, faqja 0, hapi 3). */
+  function roles(blocked) {
+    var mode = sectionMode('roles');
+    if (mode === 'denied') return setupDenied('ad');
+    var confirmed = mode === 'operate' && !blocked ? setupConfirmation('setup-roles-confirmed') : null;
+    return head('Rolet dhe qasja', 'ad', '08:20') + '<div class="pad">' +
+      preview(mode) + resultLine('access-status', accessStatus || confirmedMessage(confirmed, 'Rolet dhe shtrirja u konfirmuan për provën')) +
+      '<p>Lidhni secilin punonjës me llogarinë e vet, rolin dhe shtrirjen e miratuar. Llogaritë dhe rezultatet e hyrjes më poshtë janë shembuj të ushtrimit.</p>' +
+      (blocked ? W.note('warn', 'warn', P.cv.n + ' nuk ka hyrë ende vetë. Rolet nuk konfirmohen.',
+        '<p>Tre llogari janë provuar nga vetë punonjësit dhe mbeten ashtu. Hyrja e katërt nuk mund të shënohet nga dikush tjetër: askush nuk hyn me llogarinë e një kolegu.</p>' +
+        '<p>Kërkojini të hyjë vetë, pastaj kontrolloni përsëri. Nëse nuk është e disponueshme sot, njoftoni kryeasistentin e zyrës: prova nis pa zëvendësuese vetëm me vendimin e tij.</p>',
+        setupAction('recheck-roles', 'Kontrollo përsëri', mode === 'operate')) : '') +
+      '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">Llogaritë e zyrës së Shkupit</caption><thead><tr><th scope="col">Punonjësi dhe llogaria</th><th scope="col">Roli</th><th scope="col">Shtrirja</th><th scope="col">Hyrja e provuar</th></tr></thead><tbody>' +
+      STAFF.map(function (s) {
+        return '<tr>' + person(s) + '<td data-l="Roli">' + s[3] + ' <span class="code rv">' + s[2] + '</span></td><td data-l="Shtrirja">Interdomestik DOOEL Shkup · ' + P[s[0]].scope + '</td>' +
+          '<td data-l="Hyrja e provuar">' + (blocked && s[0] === 'cv' ? R.mark('warn', 'mark-s') + ' <b>Nuk ka hyrë ende</b>' : R.mark('done', 'mark-s') + ' Hyri vetë, ' + W.time(s[4]) + ' · e pa ' + P.ad.n) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<ul class="gate">' +
+      '<li>' + R.mark('done', 'mark-s') + '<span><b>Secili përdor llogarinë e vet</b>Askush nuk hyn me llogarinë e një kolegu, as gjatë provës.</span></li>' +
+      '<li>' + R.mark('done', 'mark-s') + '<span><b>Jashtë shtrirjes nuk shfaqet asgjë</b>Secili punonjës kërkoi një rast të një dege tjetër dhe nuk e pa. Kufijtë e qasjes vërtetohen më vete në provën teknike.</span></li>' +
+      '<li>' + R.mark('info', 'mark-s') + '<span><b>Anëtarja sintetike</b>Ka llogari prove pa rol stafi. Përdoret vetëm kur duhet parë pamja e klientit.</span></li>' +
+      '</ul>' +
+      '<div class="btn-row btn-row-end">' + (blocked
+        ? setupAction('confirm-roles', 'Konfirmo rolet dhe qasjen', false)
+        : (confirmed || mode === 'preview'
+          ? '<a class="btn btn-s" href="#shift">Shiko hapin e turnit</a>'
+          : setupAction('confirm-roles', 'Konfirmo rolet dhe qasjen', true))) +
+      (mode === 'operate' ? '<a class="btn btn-s" href="admin-users.html#list">Hap administrimin e përdoruesve</a>' : '') +
+      '</div>' +
+      '<p class="hint">Pas konfirmimit, hapi 3 i kalon kryeasistentit të zyrës. Administratorja nuk i jep vetes qasje në raste.</p>' +
+      W.mod(blocked ? [['Kthehu te gjendja e konfirmuar', '#roles']] : [['Simulo: një punonjëse nuk ka hyrë ende', '#rolesblock'], ['Seanca e kryeasistentit të zyrës: hapi 3', '#shift']]) + '</div>';
+  }
+  /* Kalimi B: ruajtja e turnit pa përgjigje. E njëjta rregull si te B4: kontrolli i statusit para ruajtjes së dytë. */
+  function shiftUnknown() {
+    var sp = getShiftPlan();
+    return head('Turni dhe zëvendësimi', 'mg', '08:31') + '<div class="pad">' +
+      resultLine('shift-status', shiftStatus) +
+      W.note('warn', 'warn', 'Nuk e dimë nëse turni u ruajt',
+        '<p>Përgjigjja e ruajtjes nuk erdhi. Mos e ruani përsëri pa kontrolluar. Derisa turni të konfirmohet, zyra nuk shënohet gati dhe prova nuk nis.</p>' +
+        W.kv([['Çfarë provuat', 'Kërkesa e parë: ' + sp.first + ' · vazhdimi: ' + sp.next + ' · ' + backupSummary(sp)], ['Gjendja e fundit e konfirmuar', 'Turni i pacaktuar'], ['Kujt i raportohet', '<span class="ph">' + P.op.n + ' · operator i platformës, nëse kontrolli nuk përgjigjet</span>']]),
+        setupAction('check-plan', 'Kontrollo statusin', true) + '<button type="button" class="btn btn-s" disabled>Ruaj përsëri</button>') +
+      W.mod([['Kthehu te formulari i turnit', '#shift']]) + '</div>';
+  }
+
+  function sel(id, label, opts, hint, chosen) {
+    return '<li class="field"><label for="' + id + '">' + label + '</label>' + (hint ? '<span class="hint">' + hint + '</span>' : '') +
+      '<select id="' + id + '">' + opts.map(function (o) { return '<option' + (chosen === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></li>';
+  }
+  var SHIFT_OPTIONS = {
+    first: [P.p1.n, P.p2.n, P.cv.n], next: [P.p2.n, P.p1.n, P.cv.n],
+    c1: [P.cv.n, P.p2.n], c2: [P.cv.n, P.p1.n]
+  };
+  function readShiftPlan() {
+    var raw = sessionStorage.getItem('wp18-shift-plan');
+    if (raw === null) return null;
+    var plan = JSON.parse(raw);
+    if (!plan || !Object.keys(SHIFT_OPTIONS).every(function (key) { return SHIFT_OPTIONS[key].includes(plan[key]); })) {
+      throw new Error('Turni nuk mund të lexohet');
+    }
+    return plan;
+  }
+  function getShiftPlan() {
+    try {
+      var saved = readShiftPlan();
+      if (saved) return saved;
+    } catch (e) {}
+    return Object.keys(SHIFT_OPTIONS).reduce(function (plan, key) {
+      plan[key] = SHIFT_OPTIONS[key][0];
+      return plan;
+    }, {});
+  }
+  function backupSummary(sp) {
+    return 'Në mungesë të ' + P.p1.n + ': ' + sp.c1 + ' · në mungesë të ' + P.p2.n + ': ' + sp.c2;
+  }
+  function shiftDuties(key, sp) {
+    if (key === 'mg') return 'Kryeasistent i zyrës: turni, zëvendësimi, eskalimi';
+    var name = P[key].n, duties = [];
+    if (name === sp.first) duties.push('Merr kërkesën e parë · 08:30–12:30');
+    if (name === sp.next) duties.push('Vazhdon rastin · 12:30–16:30');
+    if (name === sp.c1) duties.push('Zëvendëson ' + P.p1.n);
+    if (name === sp.c2) duties.push('Zëvendëson ' + P.p2.n);
+    return duties.join('<br>') || '—';
+  }
+  function shift() {
+    var sp = getShiftPlan();
+    return head('Turni dhe zëvendësimi', 'mg', '08:30') + '<div class="pad">' +
+      resultLine('shift-status', shiftStatus) +
+      '<p>Emëroni kush e merr kërkesën e parë, kush e vazhdon dhe kujt i kalon puna kur njëri mungon. Ky është një regjistrim organizativ: nuk krijon role dhe nuk zgjeron qasjen e askujt.</p>' +
+      '<form class="stack" id="f" novalidate><ul class="stack">' +
+      sel('s-first', 'Kush e merr kërkesën e parë (08:30–12:30)', SHIFT_OPTIONS.first, '', sp.first) +
+      sel('s-next', 'Kush e vazhdon rastin (12:30–16:30)', SHIFT_OPTIONS.next, '', sp.next) +
+      sel('s-c1', 'Kur mungon ' + P.p1.n + ', puna kalon te', SHIFT_OPTIONS.c1, '', sp.c1) +
+      sel('s-c2', 'Kur mungon ' + P.p2.n + ', puna kalon te', SHIFT_OPTIONS.c2, '', sp.c2) +
+      '<li class="field"><span class="l"><b>Kujt i përcillet një dorëzim që nuk pranohet</b></span><span>' + W.asg('mg') + ' · kryeasistent i zyrës</span><span class="hint">Kryeasistenti vendos kush e merr rastin. Afati i regjistruar i rastit nuk ndryshon nga eskalimi.</span></li>' +
+      '</ul><div class="btn-row btn-row-end"><button class="btn btn-pri btn-s" type="submit">Ruaj turnin</button></div></form>' +
+      W.mod([['Kalo te «Zyra gati»', '#ready'], ['Simulo: ruajtja e turnit nuk konfirmohet', '#shiftunknown']]) + '</div>';
+  }
+
+  function ready() {
+    var sp, missing;
+    try {
+      sp = readShiftPlan();
+      if (!sp) missing = 'Turni nuk është ruajtur në këtë provë.';
+    } catch (error) {
+      missing = 'Statusi i turnit nuk mund të lexohet.';
+    }
+    if (missing) {
+      return head('Gatishmëria nuk u konfirmua', 'mg', '08:32') + '<div class="pad">' +
+        W.note('warn', 'warn', missing, '<p>Kontrolloni turnin përpara nisjes së provës.</p>',
+          '<a class="btn btn-pri btn-s" href="#shiftunknown">Kthehu te kontrolli i turnit</a>') + '</div>';
+    }
+    var G = [
+      ['Mjedisi', P.op.n + ', ' + W.time('08:06') + ' · versioni, entiteti, anëtarja dhe kërkesa sintetike'],
+      ['Llogaritë', P.ad.n + ', ' + W.time('08:20') + ' · katër llogari, secila e provuar nga vetë punonjësi'],
+      ['Shtrirja', P.ad.n + ', ' + W.time('08:20') + ' · dega Shkup Qendër; një rast i një dege tjetër nuk u shfaq'],
+      ['Turni', P.mg.n + ', ' + W.time('08:31') + ' · kërkesa e parë: ' + sp.first + '; vazhdimi: ' + sp.next],
+      ['Zëvendësimi', P.mg.n + ', ' + W.time('08:31') + ' · ' + backupSummary(sp) + ' · eskalimi te kryeasistenti'],
+      ['Ndalimi i dërgesave', P.op.n + ', ' + W.time('08:05') + ' · email, SMS, njoftime dhe ftesa: të mbyllura']
+    ];
+    return head('Zyra është gati për provë', 'mg', '08:32') + '<div class="pad">' +
+      '<p>Turni dhe zëvendësimi u ruajtën. Regjistri më poshtë përmbledh pikat e ushtrimit për rastin <span class="num">' + C.ref + '</span>.</p>' +
+      '<ul class="gate">' + G.map(function (g) { return '<li>' + R.mark('done', 'mark-s') + '<span><b>' + g[0] + '</b>' + g[1] + '</span></li>'; }).join('') + '</ul>' +
+      '<h2>Regjistri i stafit për këtë provë</h2>' +
+      '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">Regjistri i stafit</caption><thead><tr><th scope="col">Emri</th><th scope="col">Roli</th><th scope="col">Shtrirja</th><th scope="col">Detyra e turnit</th><th scope="col">Zëvendësuesi</th><th scope="col">Hyrjen e verifikoi</th></tr></thead><tbody>' +
+      STAFF.map(function (s) {
+        var backup = { p1: sp.c1, p2: sp.c2 }[s[0]] || '—';
+        return '<tr>' + person(s) + '<td data-l="Roli">' + s[3] + ' <span class="code rv">' + s[2] + '</span></td><td data-l="Shtrirja">' + P[s[0]].scope + '</td><td data-l="Detyra e turnit">' + shiftDuties(s[0], sp) + '</td>' +
+          '<td data-l="Zëvendësuesi">' + backup + '</td><td data-l="Hyrjen e verifikoi">' + P.ad.n + ', ' + W.time(s[4]) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<h2>Hapja e ditës</h2><p>Secili hyn me llogarinë e vet dhe zbret në radhën e vet. Aty dallon detyrat e sotme, ato me afat të kaluar dhe rastet që i janë dorëzuar.</p>' +
+      W.mod([['Seanca e Punonjëses 1: ' + P.p1.n, 'wp18-queue.html#p1-start'], ['Seanca e Punonjësit 2: ' + P.p2.n, 'wp18-queue.html#p2-start']]) + '</div>';
+  }
+
+  var VIEW = { env: function () { return env(false); }, envblock: function () { return env(true); }, roles: function () { return roles(false); }, rolesblock: function () { return roles(true); }, shift: shift, shiftunknown: shiftUnknown, ready: ready };
+  var STEP = { env: 'env', envblock: 'env', roles: 'roles', rolesblock: 'roles', shift: 'shift', shiftunknown: 'shift', ready: 'ready' };
+  function draw(focus) {
+    var s = R.state();
+    if (!Object.hasOwn(VIEW, s)) s = 'env';
+    main.innerHTML = VIEW[s]();
+    R.hydrate(main);
+    document.querySelectorAll('.d-side a[data-step]').forEach(function (a) {
+      if (a.dataset.step === STEP[s]) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+    });
+    R.title(document.getElementById('title').textContent + ' · Përgatitja e zyrës · Radha (prototip)', false);
+    var f = document.getElementById('f');
+    if (f) f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var plan = JSON.stringify({
+        first: document.getElementById('s-first').value,
+        next: document.getElementById('s-next').value,
+        c1: document.getElementById('s-c1').value,
+        c2: document.getElementById('s-c2').value
+      });
+      if (!W.put('shift-plan', plan)) {
+        document.getElementById('shift-status').textContent = 'Turni nuk u ruajt. Zgjedhjet tuaja janë ende këtu. Provoni përsëri.';
+        return;
+      }
+      shiftStatus = '';
+      location.hash = 'ready';
+    });
+    if (focus) document.getElementById('title').focus();
+  }
+  main.addEventListener('click', function (event) {
+    var action = event.target.closest('button');
+    if (!action || action.disabled) return;
+    if (action.id === 'check-plan') {
+      try {
+        if (readShiftPlan()) { shiftStatus = ''; location.hash = 'ready'; return; }
+        shiftStatus = 'Kontrolluam: turni nuk u gjet. Kthehuni te formulari dhe ruajeni.';
+      } catch (error) {
+        shiftStatus = 'Kontrolli nuk dha përgjigje. Turni mbetet i pakonfirmuar.';
+      }
+      document.getElementById('shift-status').textContent = shiftStatus;
+      return;
+    }
+    if (action.id === 'confirm-roles' || action.id === 'recheck-roles') {
+      if (sectionMode('roles') !== 'operate') return;
+      accessStatus = action.id === 'recheck-roles' ? 'Hyrja e katërt mbetet e pakonfirmuar.' :
+        (saveSetupConfirmation('setup-roles-confirmed') ? '' :
+          'Miratimi i roleve nuk u ruajt. Provoni përsëri.');
+      draw(true);
+      return;
+    }
+    if (action.id === 'confirm-environment' || action.id === 'recheck-environment') {
+      if (sectionMode('env') !== 'operate') return;
+      environmentStatus = action.id === 'recheck-environment' ? 'Mbyllja e dërgesave mbetet e pakonfirmuar.' :
+        (saveSetupConfirmation('setup-environment-confirmed') ? '' :
+          'Konfirmimi i mjedisit nuk u ruajt. Provoni përsëri.');
+      draw(true);
+    }
+  });
+  window.addEventListener('hashchange', function () {
+    accessStatus = environmentStatus = '';
+    draw(true);
+  });
+  draw(false);
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+[data-screen="kontroll"] .doc { min-inline-size: 0; }
+[data-screen="kontroll"] .frame { max-width: none; display: block; }
+[data-screen="kontroll"] .frame-wrap { position: absolute; inset: 0 100% auto auto; inline-size: var(--w-frame-d); block-size: var(--h-frame); pointer-events: none; }
+[data-screen="kontroll"] .tbl-wrap { max-width: 100%; overflow-x: auto; }
+[data-screen="kontroll"] .tbl-wrap table { min-inline-size: var(--w-frame-640); table-layout: auto; }
+[data-screen="kontroll"] table :is(th, td) { word-break: normal; overflow-wrap: normal; }
+[data-screen="kontroll"] #tok { min-inline-size: calc(var(--w-frame-m) * 2); }
+[data-screen="kontroll"] #tok-sum { padding: var(--sp-2) var(--sp-3); }
+[data-screen="kontroll"] :focus-visible { outline: var(--bw-2) solid var(--ours); outline-offset: calc(-1 * var(--bw-2)); }

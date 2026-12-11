@@ -1,0 +1,486 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kontrolli automatik · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+<link rel="stylesheet" href="assets/kontroll.css">
+</head>
+<body data-screen="kontroll">
+<div class="app"><div class="doc">
+  <h1>Kontrolli automatik i cilësisë</h1>
+  <p>Ky kontroll mat prototipin në dritare me gjerësi të përcaktuar. <a href="rishikimi-stage6.html">Hapni katalogun</a> për t’i provuar vetë ekranet në gjerësinë e telefonit.</p>
+  <p id="run" role="status"><b>Nuk ka nisur.</b></p>
+  <p><button class="btn btn-s" id="again" type="button">Rinise kontrollin e plotë</button></p>
+  <p class="frame-cap" id="framecap"></p>
+  <div class="frame-wrap" aria-hidden="true"><iframe class="frame" id="frame" title="Faqja nën provë" tabindex="-1"></iframe></div>
+
+  <h2>1 · Tokenat: çdo madhësi shkrimi, hapësirë, rreze dhe kontur në çdo faqe e gjendje</h2>
+  <p>DËSHTON nëse ndonjë vlerë nuk vjen nga tokenat, nëse një gjendje përdor më shumë se katër madhësi shkrimi ose më shumë se dy pesha, ose nëse ekziston atributi <span class="code">style=""</span> apo blloku <span class="code">&lt;style&gt;</span>. Faqet e anëtarit maten në 390 px, faqet e stafit në 1440 px.</p>
+  <p id="tok-sum"><b>Në pritje.</b></p>
+  <details id="tok-details">
+    <summary class="btn btn-s">Shih tabelën e tokenave</summary>
+    <p class="hint" id="tok-table-help">Në telefon, lëvizeni tabelën anash për të lexuar kolonat e tjera.</p>
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="Rezultatet e tokenave" aria-describedby="tok-table-help"><table class="c" id="tok"><thead><tr><th>Faqja</th><th>Gjendja</th><th>Elemente</th><th>Madhësitë, px</th><th>Nr.</th><th>Pesha</th><th>Jashtë tokenave</th><th>style / bllok</th><th>Rezultati</th></tr></thead><tbody></tbody></table></div>
+  </details>
+  <h3>Shkalla e tipografisë</h3>
+  <div class="tbl-wrap"><table class="c" id="scale"></table></div>
+  <h3>Titulli rrjedhës në zmadhim (W3C F94), llogaritur</h3>
+  <p>Vetëm <span class="code">--fs-display</span> është rrjedhës, dhe vetëm nga 28 px lart. DËSHTON nëse 500 % nuk arrin 2× e madhësisë fillestare.</p>
+  <div class="tbl-wrap"><table class="c" id="zoom"></table></div>
+
+  <h2>2 · Rrjedhja në ekrane të ngushta (320 px), zmadhimi dhe hapësira e tekstit</h2>
+  <p>Çdo faqe e gjendje provohet në kornizë 320 px (WCAG 1.4.10), 640 px (zmadhim 200 % i 1280 px, 1.4.4) dhe me hapësirat e shtuara të tekstit (1.4.12). DËSHTON nëse shfaqet rrëshqitje horizontale ose teksti pritet brenda kontrollit.</p>
+  <p id="ref-sum"><b>Në pritje.</b></p>
+  <p id="nav320-sum"><b>Menuja e poshtme 320 px (ndarja/prerja e fjalës):</b> në pritje.</p>
+  <div class="tbl-wrap"><table class="c" id="ref"><thead><tr><th>Prova</th><th>Faqja</th><th>Gjuha</th><th>Gjendje</th><th>Rrëshqitje horizontale</th><th>Tekst i prerë</th><th>Rezultati</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>3 · WCAG 2.2, pasqyra e kritereve</h2>
+  <p>Secili nga 86 kriteret e suksesit ka rreshtin e tij: «Matur» tregon kontrollet automatike të kryera në këtë sesion; «Pa matur» tregon kriteret që kërkojnë vlerësim manual apo me lexues ekrani.</p>
+  <div class="tbl-wrap"><table class="c" id="wcag"></table></div>
+
+  <h2>4 · Shkrimi Onest i vetë-strehuar dhe shkronjat për secilën gjuhë</h2>
+  <p id="font"></p>
+  <p id="third"></p>
+  <div class="tbl-wrap"><table class="c" id="gly"></table></div>
+  <p class="spec spec-strong" lang="mk">Ѓ Ќ Ѕ Љ Њ Џ ѓ ќ ѕ љ њ џ — Прикачете го записникот</p>
+  <p class="spec spec-strong" lang="sq">Ë Ç ë ç — Ngarkoni procesverbalin e policisë</p>
+  <p class="spec" lang="sr-Latn">Č Ć Đ Š Ž č ć đ š ž — Otpremite zapisnik</p>
+  <p class="spec" lang="de">Ä Ö Ü ß — Laden Sie das Protokoll hoch</p>
+
+  <h2>5 · Shifrat tabelare</h2>
+  <p id="tnum"></p>
+  <p class="tn"><span class="num" id="t1">1111111111</span><br><span class="num" id="t0">0000000000</span><br><span class="plain" id="p1">1111111111</span> (shifrat e zakonshme)</p>
+
+  <h2>6 · Datat, orët dhe shumat në pesë gjuhë</h2>
+  <p>Gjithçka kalon përmes <span class="code">assets/format.js</span> me zonën kohore <span class="code">Europe/Skopje</span>.</p>
+  <div class="tbl-wrap"><table class="c" id="loc"></table></div>
+
+  <h2>7 · Ngjyrat e tokenave të renderuara (sRGB)</h2>
+  <div class="tbl-wrap"><table class="c" id="col"></table></div>
+  <p id="neutral-check"></p>
+
+  <h2>8 · Kontrasti i çifteve të deklaruara, WCAG 2.2 (tekst 4.5:1 · jo-tekst 3:1)</h2>
+  <div class="tbl-wrap"><table class="c" id="con"></table></div>
+  <p id="sum"></p>
+
+  <h2>9 · Kontrasti i matur mbi elemente reale të DOM-it</h2>
+  <p>Ndërton elementet me klasat reale dhe mat ngjyrat e llogaritura nga shfletuesi.</p>
+  <div class="tbl-wrap"><table class="c" id="live"></table></div>
+  <p id="livesum"></p>
+  <div class="rig" id="rig" aria-hidden="true"></div>
+</div></div>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  var F = Radha.F, esc = Radha.esc;
+  function $(id) { return document.getElementById(id); }
+  function cell(ok, text) { return '<td' + (ok ? '' : ' class="fail"') + '><b>' + text + '</b></td>'; }
+  function stamp() { return F.dateTime(new Date(), 'sq'); }
+
+  var MEMBER = ['public.html', 'public.html?pilot=shkup&loc=sq#entry', 'member-135.html?pilot=shkup&loc=sq', 'member-join.html', 'member-join.html?skenar=sherbim-kod', 'member-home.html', 'member-intake.html', 'member-case.html', 'member-documents.html', 'member-account.html'];
+  var DESK = [
+    'staff-queue.html', 'staff-queue.html#v=tasks', 'staff-queue.html#v=closed',
+    'staff-case.html?id=142', 'staff-case.html?id=119', 'staff-case.html?id=127',
+    'admin-users.html', 'admin-branches.html', 'briefing.html', 'index.html', 'journey.html', 'icons.html',
+    'wp18.html', 'wp18-setup.html', 'wp18-queue.html', 'wp18-find.html', 'wp18-case.html', 'wp18-shift.html',
+    'agjenti.html', 'administratori.html',
+    /* Faza 5, Kalimi B: faqja e rishikuesit, ekranet shtesë të WP-18 dhe dy gjendjet e leximit të listës së zyrës. */
+    'kalimi-b.html', 'wp18-ekranet.html', 'staff-queue.html#v=today&x=unread', 'staff-queue.html#v=today&x=loading'
+  ];
+  var I18N = ['member-case.html', 'member-join.html'];
+  var jobs = [];
+  MEMBER.forEach(function (p) { jobs.push({ page: p, mode: 'tokens', cls: 'frame', label: 'tokena' }); });
+  DESK.forEach(function (p) { jobs.push({ page: p, mode: 'tokens', cls: 'frame frame-d', label: 'tokena' }); });
+  if (new URLSearchParams(location.search).get('jobs') !== 'tokens') {
+    MEMBER.concat(DESK).forEach(function (p) { jobs.push({ page: p, mode: 'reflow', cls: 'frame frame-320', label: '320 px' }); });
+    MEMBER.concat(DESK).forEach(function (p) { jobs.push({ page: p, mode: 'reflow', cls: 'frame frame-640', label: '640 px (200 % e 1280)' }); });
+    MEMBER.forEach(function (p) { jobs.push({ page: p, mode: 'spacing', cls: 'frame', label: 'hapësira teksti' }); });
+    DESK.forEach(function (p) { jobs.push({ page: p, mode: 'spacing', cls: 'frame frame-d', label: 'hapësira teksti' }); });
+    I18N.forEach(function (p) { ['en', 'sr', 'mk', 'de'].forEach(function (l) { jobs.push({ page: p, mode: 'reflow', cls: 'frame frame-320', label: '320 px', loc: l }); }); });
+  }
+  var frame = $('frame'), at = -1, timer = null;
+  var T = { states: 0, fail: 0, missing: 0, sizes: {}, weights: {}, inline: 0, styleTags: 0 };
+  var R = { n: 0, fail: 0, by: { '320 px': [0, 0, 0], '640 px (200 % e 1280)': [0, 0, 0], 'hapësira teksti': [0, 0, 0] }, nav320: { pages: 0, fail: 0, bad: [] } };
+  function checkNav320(doc) {
+    var bad = [];
+    if (!doc) return { count: 0, bad: bad };
+    var links = doc.querySelectorAll('.m-nav a');
+    if (!links.length) return { count: 0, bad: bad };
+    links.forEach(function (a) {
+      var lbl = a.querySelector('span:not(.tab-icon)') || a;
+      var text = (lbl.textContent || '').trim();
+      var clipped = lbl.scrollWidth > lbl.clientWidth + 1 || a.scrollWidth > a.clientWidth + 1;
+      var wordWrap = false;
+      try {
+        var walker = doc.createTreeWalker(lbl, NodeFilter.SHOW_TEXT, null);
+        var tn;
+        while ((tn = walker.nextNode())) {
+          var val = tn.nodeValue || '';
+          var re = /\S+/g, m;
+          while ((m = re.exec(val)) !== null) {
+            var rng = doc.createRange();
+            rng.setStart(tn, m.index);
+            rng.setEnd(tn, m.index + m[0].length);
+            var rects = rng.getClientRects();
+            var first = rects[0];
+            for (var i = 1; i < rects.length; i++) {
+              if (Math.abs(rects[i].top - first.top) >= Math.min(first.height, rects[i].height) / 2) {
+                wordWrap = true;
+                break;
+              }
+            }
+            if (wordWrap) break;
+          }
+          if (wordWrap) break;
+        }
+      } catch (e) {}
+      if (clipped || wordWrap) bad.push(text + (wordWrap ? ' (fjalë në 2 rreshta)' : ' (e prerë)'));
+    });
+    return { count: links.length, bad: bad };
+  }
+  var W = { focusChecked: 0, focusHidden: [], focusPartly: [], targets: 0, small: 0, under44: 0, helpBad: [], helpPages: 0, auto: {}, langParts: 0, measured: '' };
+  var C = { text: [0, 0], nonText: [0, 0] };
+
+  function url(j, index) {
+    var hash = '', p = j.page;
+    if (p.indexOf('#') > -1) { hash = p.slice(p.indexOf('#')); p = p.slice(0, p.indexOf('#')); }
+    return p + (p.indexOf('?') > -1 ? '&' : '?') + 'kontroll=' + j.mode + '&auditJob=' + index + (j.loc ? '&loc=' + j.loc : '') + hash;
+  }
+  function next() {
+    clearTimeout(timer);
+    at++;
+    if (at >= jobs.length) { finish(); return; }
+    var j = jobs[at];
+    $('run').innerHTML = '<b>Po kryhet prova ' + (at + 1) + ' nga ' + jobs.length + ':</b> ' + esc(j.page) + ' · ' + j.label + (j.loc ? ' · ' + j.loc : '');
+    $('framecap').textContent = j.page + ' · ' + j.label;
+    frame.className = j.cls;
+    frame.src = url(j, at);
+    timer = setTimeout(function () { record(j, null); next(); }, 30000);
+  }
+  function list(o) { return Object.keys(o).map(function (k) { return esc(k) + ' ×' + o[k].n + ' (' + esc(o[k].eg) + ')'; }).join('<br>'); }
+  function record(j, d) {
+    if (!d) {
+      var t = j.mode === 'tokens' ? $('tok') : $('ref');
+      t.tBodies[0].insertAdjacentHTML('beforeend', '<tr><td>' + (j.mode === 'tokens' ? '' : j.label + '</td><td>') + esc(j.page) + '</td><td colspan="6" class="fail"><b>PA PËRGJIGJE brenda 30 s.</b> Faqja nuk raportoi ose skripti ka gabim.</td></tr>');
+      if (j.mode === 'tokens') T.missing++; else { R.n++; R.fail++; R.by[j.label][2]++; }
+      return;
+    }
+    var expected = { frame: 390, 'frame frame-d': 1440, 'frame frame-320': 320, 'frame frame-640': 640 }[j.cls];
+    $('framecap').textContent = j.page + ' · ' + j.label + ' · matur në ' + d.width + ' px';
+    if (d.width !== expected) {
+      var table = j.mode === 'tokens' ? $('tok') : $('ref');
+      table.tBodies[0].insertAdjacentHTML('beforeend', '<tr><td>' + esc(j.page) + '</td><td colspan="6" class="fail">Matje e pavlefshme: ' + d.width + ' px, pritej ' + expected + ' px.</td></tr>');
+      if (j.mode === 'tokens') T.missing++; else { R.n++; R.fail++; R.by[j.label][2]++; }
+      return;
+    }
+    if (j.mode === 'tokens') {
+      d.results.forEach(function (r) {
+        T.states++; if (!r.pass) T.fail++;
+        Object.keys(r.sizes).forEach(function (s) { T.sizes[s] = 1; });
+        Object.keys(r.weights).forEach(function (s) { T.weights[s] = 1; });
+        T.inline += r.inline; T.styleTags += r.styleTags;
+        var off = [list(r.offSize), list(r.offSpace), list(r.offRadius), list(r.offStroke)].filter(Boolean).join('<br>');
+        $('tok').tBodies[0].insertAdjacentHTML('beforeend', '<tr><td>' + esc(j.page) + '</td><td>' + esc(r.state) + '</td><td>' + r.elements + '</td><td>' + Object.keys(r.sizes).sort(function (a, b) { return a - b; }).join(', ') + '</td>' + cell(r.nSizes <= 4, r.nSizes) + cell(r.nWeights <= 2, Object.keys(r.weights).join(', ')) + (off ? '<td class="fail">' + off + '</td>' : '<td>asnjë</td>') + cell(!r.inline && !r.styleTags, r.inline + ' / ' + r.styleTags) + cell(r.pass, r.pass ? 'kaloi' : 'DËSHTOI') + '</tr>');
+        if (r.focus) { W.focusChecked += r.focus.checked; r.focus.hidden.forEach(function (x) { W.focusHidden.push(j.page + ' ' + r.state + ' ' + x); }); r.focus.partly.forEach(function (x) { W.focusPartly.push(j.page + ' ' + r.state + ' ' + x); }); }
+        W.targets += r.targets || 0; W.small += r.small; W.under44 += r.under44; W.langParts += r.langParts;
+        if (r.member) { W.helpPages++; if (r.navLast !== 'Ndihmë' && !r.headHelp) W.helpBad.push(j.page + ' ' + r.state); }
+        if (j.page.indexOf('member-join.html') === 0) r.autocomplete.forEach(function (a) { W.auto[a] = 1; });
+      });
+      return;
+    }
+    var hs = d.results.filter(function (r) { return r.hscroll; }).map(function (r) { return r.state; });
+    var ov = d.results.filter(function (r) { return r.overflow.length; }).map(function (r) { return r.state + ': ' + r.overflow.join(', '); });
+    var navRes = (j.mode === 'reflow' && j.label === '320 px') ? checkNav320(frame.contentDocument) : { count: 0, bad: [] };
+    if (navRes.count > 0) {
+      R.nav320.pages++;
+      if (navRes.bad.length) {
+        R.nav320.fail++;
+        R.nav320.bad.push(j.page + ': ' + navRes.bad.join(', '));
+        ov.push('nav 320 px: ' + navRes.bad.join(', '));
+      }
+      var navSumLive = $('nav320-sum');
+      if (navSumLive) {
+        navSumLive.innerHTML = '<b>Menuja e poshtme 320 px (ndarja/prerja e fjalës): ' + (R.nav320.fail ? 'DËSHTOI' : 'KALOI') + '</b> · ' + R.nav320.pages + ' faqe me <code>.m-nav</code> · ' + R.nav320.fail + ' me fjalë të thyer/prerë' + (R.nav320.bad.length ? ' (' + esc(R.nav320.bad.join('; ')) + ')' : '');
+        navSumLive.className = R.nav320.fail ? 'fail' : '';
+      }
+    }
+    var ok = !hs.length && !ov.length;
+    R.n++; if (!ok) R.fail++;
+    R.by[j.label][0]++; if (!ok) R.by[j.label][1]++;
+    $('ref').tBodies[0].insertAdjacentHTML('beforeend', '<tr><td>' + j.label + ' · korniza ' + d.width + ' px</td><td>' + esc(j.page) + '</td><td>' + (d.locale || 'sq') + '</td><td>' + d.results.length + '</td><td>' + (hs.length ? esc(hs.join(', ')) : 'asnjë') + '</td><td>' + (ov.length ? esc(ov.join(' · ')) : 'asnjë') + '</td>' + cell(ok, ok ? 'kaloi' : 'DËSHTOI') + '</tr>');
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (e.origin !== location.origin || e.source !== frame.contentWindow || !d || !d.radhaAudit || at < 0 || at >= jobs.length) return;
+    if (new URLSearchParams(d.search).get('auditJob') !== String(at)) return;
+    if (jobs[at].page.split(/[?#]/)[0] !== d.page || jobs[at].mode !== d.mode) return;
+    record(jobs[at], d);
+    next();
+  });
+  function finish() {
+    W.measured = stamp();
+    var sizes = Object.keys(T.sizes).sort(function (a, b) { return a - b; }), weights = Object.keys(T.weights);
+    var tokOk = !T.fail && !T.missing && T.states && sizes.length <= 7 && weights.length <= 2 && !T.inline && !T.styleTags;
+    $('tok-sum').innerHTML = '<b>' + (tokOk ? 'KALOI' : 'DËSHTOI') + '</b> · matur më ' + W.measured + ' · ' + T.states + ' gjendje të matura · ' + T.fail + ' me shkelje · ' + T.missing + ' prova pa matje të vlefshme · madhësi shkrimi: ' + sizes.join(', ') + ' px (' + sizes.length + ' nga maks. 7 në të gjithë mostrën) · pesha: ' + weights.join(', ') + ' · atribute style të numëruara sipas gjendjes: ' + T.inline + ' · blloqe style të numëruara sipas gjendjes: ' + T.styleTags;
+    $('tok-sum').className = tokOk ? '' : 'fail';
+    $('ref-sum').innerHTML = '<b>' + (R.fail ? 'DËSHTOI' : R.n ? 'KALOI' : 'PA KRYER') + '</b> · matur më ' + W.measured + ' · ' + R.n + ' faqe · ' + R.fail + ' me gabim';
+    $('ref-sum').className = R.fail ? 'fail' : '';
+    var navSumEl = $('nav320-sum');
+    if (navSumEl) {
+      navSumEl.innerHTML = '<b>Menuja e poshtme 320 px (ndarja/prerja e fjalës): ' + (R.nav320.fail ? 'DËSHTOI' : R.nav320.pages ? 'KALOI' : 'PA KRYER') + '</b> · ' + R.nav320.pages + ' faqe me <code>.m-nav</code> · ' + R.nav320.fail + ' me fjalë të thyer/prerë' + (R.nav320.bad.length ? ' (' + esc(R.nav320.bad.join('; ')) + ')' : '');
+      navSumEl.className = R.nav320.fail ? 'fail' : '';
+    }
+    wcag(true);
+    $('run').innerHTML = '<b id="done">Përfundoi.</b> ' + jobs.length + ' prova · ' + W.measured;
+  }
+  function wcag(complete) {
+    function m(ok, text) { return '<td data-result="' + (ok ? 'pass' : 'fail') + '"' + (ok ? '' : ' class="fail"') + '><b>Matur më ' + W.measured + ': ' + (ok ? 'kaloi' : 'DËSHTOI') + ' në mostrën e vëzhguar.</b><br>' + text + '</td>'; }
+    function nm(text) { return '<td data-result="unmeasured"><b>Pa matur.</b><br>' + text + '</td>'; }
+    function reflow(k, detail) {
+      var group = R.by[k];
+      var coverage = group[0] + ' nga ' + (group[0] + group[2]) + ' faqe raportuan, ' + group[1] + ' dështuan, ' + group[2] + ' kaluan kohën. ' + detail;
+      return group[0] ? m(!group[1], coverage) : nm(coverage);
+    }
+    function contrast(group) {
+      return group[0] ? m(!group[1], group[0] + ' çifte të matura, ' + group[1] + ' nën kufirin e kërkuar.') : nm('Asnjë çift kontrasti nuk u mat.');
+    }
+    var auto = Object.keys(W.auto), checks = {};
+    var auth = auto.filter(function (field) { return /^(otp|user|pass)=/.test(field); });
+    function add(id, scope, result) { checks[id] = { scope: scope, result: result }; }
+    add('1.4.3', 'Çiftet e deklaruara të tekstit dhe elementet reale me 4.5:1.', contrast(C.text));
+    add('1.4.4', 'Kornizë 640 px si përafrim i zmadhimit 200 % të 1280 px.', reflow('640 px (200 % e 1280)', 'Zmadhimi real i shfletuesit verifikohet veçmas.'));
+    add('1.4.10', 'Rrëshqitja horizontale në korniza 320 CSS px.', reflow('320 px', 'Menuja e poshtme 320 px (fjalë të thyera/prera): ' + R.nav320.fail + ' nga ' + R.nav320.pages + ' faqe.'));
+    add('1.4.11', 'Çiftet 3:1 për konturet, kontrollet dhe shenjat.', contrast(C.nonText));
+    add('1.4.12', 'Hapësirat e shtuara të tekstit në çdo faqe e gjendje.', reflow('hapësira teksti', 'Kontrolloni vizualisht për tekst të prerë.'));
+    add('2.4.11', 'Fokusi kundrejt shiritit të poshtëm të anëtarit.', W.focusChecked ? m(!W.focusHidden.length, W.focusChecked + ' kontrolle të matura. Të mbuluara plotësisht: ' + W.focusHidden.length + (W.focusHidden.length ? ' (' + esc(W.focusHidden.join('; ')) + ')' : '') + '. Pjesërisht të mbuluara: ' + W.focusPartly.length + '.') : nm('Nuk u vëzhgua asnjë kontroll me fokus kundrejt shiritit.'));
+    add('2.5.7', 'Alternativat e tërheqjes me mi.', nm('Rishikimi i kodit nuk gjeti funksion drag-and-drop.'));
+    add('2.5.8', 'Përmasat e kontrolleve interaktive.', W.targets ? m(!W.small, W.targets + ' kontrolle. Nën 24 × 24 px: ' + W.small + '. Nën 44 px të projektit: ' + W.under44 + '.') : nm('Nuk u matën dimensione kontrollesh.'));
+    add('3.2.6', 'Pozicioni i lidhjes «Ndihmë» në faqet e anëtarit.', W.helpPages ? m(!W.helpBad.length, W.helpPages + ' gjendje anëtari të kontrolluara. Pozicion i gabuar: ' + W.helpBad.length + '.') : nm('Nuk u vëzhguan faqe anëtari.'));
+    add('3.3.7', 'Informacioni i përsëritur gjatë regjistrimit.', nm('Ndiqni rrjedhën e plotë. Autocomplete: ' + esc(auto.join(', ') || 'ende pa mbledhur') + '.'));
+    add('3.3.8', 'Atributet autocomplete të hyrjes.', auth.length ? m(auth.indexOf('otp=one-time-code') > -1 && auth.indexOf('pass=current-password') > -1 && auth.indexOf('user=username') > -1, esc(auth.join(', ')) + '.') : nm('Nuk u vëzhguan fusha autentikimi.'));
+    add('3.1.2', 'Prania e atributeve lang.', T.states ? m(W.langParts > 0, W.langParts + ' elemente të shënuara në ' + T.states + ' gjendje.') : nm('Nuk u vëzhguan gjendje.'));
+    var groups = [['1.1', 1], ['1.2', 9], ['1.3', 6], ['1.4', 13], ['2.1', 4], ['2.2', 6], ['2.3', 3], ['2.4', 13], ['2.5', 8], ['3.1', 6], ['3.2', 6], ['3.3', 9], ['4.1', 3]];
+    var rows = [];
+    groups.forEach(function (group) {
+      for (var n = 1; n <= group[1]; n++) {
+        var id = group[0] + '.' + n;
+        if (id === '4.1.1') continue;
+        var check = checks[id], scope = check ? check.scope : 'Kërkon vlerësim specifik të të gjitha përmbajtjeve dhe gjendjeve.';
+        var result = complete && check ? check.result : nm(complete ? 'Nuk ka matje automatike në këtë provë.' : 'Kontrolli i plotë nuk ka mbaruar ende.');
+        rows.push('<tr><td><a href="https://www.w3.org/TR/WCAG22/">' + id + '</a></td><td>' + scope + '</td>' + result + '</tr>');
+      }
+    });
+    $('wcag').innerHTML = '<tr><th>Kriteri WCAG 2.2</th><th>Fusha e verifikimit</th><th>Rezultati</th></tr>' + rows.join('');
+  }
+  wcag(false);
+  $('again').onclick = function () {
+    var target = new URL(location.href);
+    target.searchParams.delete('jobs');
+    if (target.href === location.href) location.reload();
+    else location.assign(target);
+  };
+
+  var css = getComputedStyle(document.documentElement), rem = parseFloat(css.fontSize) || 16;
+  var STEPS = [['label', 'etiketa, çipa, navigim, tituj tabelash'], ['desk', 'teksti i stafit'], ['body', 'teksti i anëtarit; nëntitujt e zyrës'], ['title-s', 'titull seksioni; titull faqeje zyre'], ['title', 'titulli i faqes dhe detyrës së anëtarit'], ['display', 'vetëm hyrja publike, rrjedhëse']];
+  var clampRe = /^clamp\(\s*([\d.]+)rem\s*,\s*([\d.]+)rem\s*\+\s*([\d.]+)vw\s*,\s*([\d.]+)rem\s*\)$/;
+  function fluid(w) {
+    var raw = css.getPropertyValue('--fs-display').trim();
+    var c = clampRe.exec(raw);
+    if (c) return Math.min(Math.max(c[1] * rem, c[2] * rem + c[3] * w / 100), c[4] * rem);
+    if (/rem$/.test(raw)) return parseFloat(raw) * rem;
+    return parseFloat(raw);
+  }
+  $('scale').innerHTML = '<tr><th>Tokeni</th><th>Madhësia e deklaruar</th><th>Lartësia e rreshtit</th><th>Këtu, px</th><th>Përdoret për</th></tr>' + STEPS.map(function (s) {
+    var v = css.getPropertyValue('--fs-' + s[0]).trim();
+    return '<tr><td>--fs-' + s[0] + '</td><td>' + esc(v) + '</td><td>' + esc(css.getPropertyValue('--lh-' + s[0]).trim()) + '</td><td>' + (s[0] === 'display' ? fluid(window.innerWidth).toFixed(1) : (parseFloat(v) * rem).toFixed(1)) + '</td><td>' + s[1] + '</td></tr>';
+  }).join('');
+  $('zoom').innerHTML = '<tr><th>Dritarja, px</th><th>Në 100 %</th><th>Në zmadhim 200 %</th><th>Rritja</th><th>Zmadhimi për 2×</th><th>Rezultati</th></tr>' + [320, 390, 640, 768, 1024, 1280, 1440, 1920].map(function (w) {
+    var a = fluid(w), b = 2 * fluid(w / 2), need = null;
+    for (var z = 2; z <= 5.001; z += 0.25) if (z * fluid(w / z) >= 2 * a - 0.01) { need = z; break; }
+    return '<tr><td>' + w + '</td><td>' + a.toFixed(1) + ' px</td><td>' + b.toFixed(1) + ' px</td><td>' + Math.round(100 * b / a) + ' %</td><td>' + (need ? Math.round(need * 100) + ' %' : 'nuk u arrit') + '</td>' + cell(!!need, need ? 'kaloi' : 'DËSHTOI') + '</tr>';
+  }).join('');
+
+  var TOKENS = ['bg', 'surface', 'sunken', 'select', 'ink', 'ink-2', 'edge', 'line', 'yours', 'yours-soft', 'ours', 'ours-soft', 'third', 'info', 'success', 'warning', 'error', 'refused', 'role-forest', 'brand-surface-foreground', 'brand-surface-muted', 'brand-surface-raised', 'brand-surface-border'];
+  var cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  var cx = cv.getContext('2d', { willReadFrequently: true });
+  function px(v) { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = v; cx.fillRect(0, 0, 1, 1); var d = cx.getImageData(0, 0, 1, 1).data; return { r: d[0], g: d[1], b: d[2] }; }
+  var RGB = {};
+  TOKENS.forEach(function (t) { var v = css.getPropertyValue('--' + t).trim(); RGB[t] = px(v); RGB[t].css = v; });
+  var resolvedEdge = document.createElement('span');
+  resolvedEdge.style.color = 'var(--turn-member-edge)';
+  document.body.append(resolvedEdge);
+  RGB['turn-member-edge'] = px(getComputedStyle(resolvedEdge).color);
+  resolvedEdge.remove();
+  RGB.white = { css: '#fff', r: 255, g: 255, b: 255 };
+  function hex(c) { return '#' + [c.r, c.g, c.b].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
+  function lum(c) { return [c.r, c.g, c.b].map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (s, v, i) { return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
+  function r2(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function hsl(c) {
+    var r = c.r / 255, g = c.g / 255, b = c.b / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = 0, s = 0, l = (mx + mn) / 2;
+    if (mx !== mn) { var d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+    return Math.round(h) + ' ' + Math.round(s * 100) + '% ' + Math.round(l * 100) + '%';
+  }
+  function sw(c, label) { return '<svg class="i" viewBox="0 0 24 24" role="img" aria-label="' + hex(c) + '"><rect width="24" height="24" fill="' + hex(c) + '" stroke="#77768a"/></svg> ' + (label || hex(c)); }
+  $('col').innerHTML = '<tr><th>Tokeni</th><th>Vlera CSS</th><th>E renderuar</th><th>HSL</th></tr>' + TOKENS.map(function (t) {
+    return '<tr><td>--' + t + '</td><td>' + RGB[t].css + '</td><td>' + sw(RGB[t]) + '</td><td>' + hsl(RGB[t]) + '</td></tr>';
+  }).join('');
+  var neutral = ['ink', 'bg', 'ink-2', 'line', 'edge'].map(function (name) {
+    var c = RGB[name];
+    return [name, Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)];
+  });
+  var neutralPass = neutral.every(function (entry) { return entry[1] <= 12; });
+  $('neutral-check').dataset.pass = String(neutralPass);
+  $('neutral-check').textContent = (neutralPass ? 'Kaloi' : 'DËSHTOI') + ' · Neutralet, maksimumi 12/255 mes kanaleve sRGB · ' +
+    neutral.map(function (entry) { return '--' + entry[0] + ' ' + entry[1] + '/255'; }).join(', ');
+
+  var PAIRS = [
+    ['ink', 'bg', 7, 'teksti kryesor mbi letër të ngrohtë', 'text'],
+    ['ink', 'yours', 7, 'teksti kryesor në kartën Radha juaj', 'text'],
+    ['turn-member-edge', 'yours', 3, 'kufiri i errët përballë kartës së verdhë', 'nonText'],
+    ['turn-member-edge', 'surface', 3, 'kufiri i kartës përballë sfondit neutral', 'nonText'],
+    ['brand-surface-foreground', 'role-forest', 4.5, 'teksti i menusë së zyrës', 'text'],
+    ['brand-surface-muted', 'role-forest', 4.5, 'teksti dytësor në menunë e zyrës', 'text'],
+    ['brand-surface-border', 'role-forest', 3, 'vija e menusë së zyrës', 'nonText'],
+    ['brand-surface-foreground', 'brand-surface-raised', 4.5, 'teksti dhe shenja aktive në menunë e zyrës', 'both'],
+    ['ink', 'surface', 4.5, 'teksti kryesor mbi kartela', 'text'],
+    ['ink', 'bg', 4.5, 'teksti kryesor mbi sfondin e faqes', 'text'],
+    ['ink-2', 'surface', 4.5, 'teksti dytësor', 'text'],
+    ['ink-2', 'bg', 4.5, 'teksti dytësor mbi sfond', 'text'],
+    ['ink-2', 'sunken', 4.5, 'etiketë e çaktivizuar; skelet', 'text'],
+    ['ink', 'select', 4.5, 'tekst i rreshtit të zgjedhur', 'text'],
+    ['ink-2', 'select', 4.5, 'tekst dytësor në rreshtin e zgjedhur', 'text'],
+    ['edge', 'surface', 3, 'kufijtë e fushave dhe vijat e ndërprera', 'nonText'],
+    ['edge', 'bg', 3, 'kufijtë mbi sfond', 'nonText'],
+    ['ink', 'yours', 4.5, 'teksti mbi bllokun e verdhë (Radha juaj)', 'text'],
+    ['ink-2', 'yours', 4.5, 'teksti dytësor mbi bllokun e verdhë', 'text'],
+    ['ink', 'yours-soft', 4.5, 'teksti mbi të verdhën e butë', 'text'],
+    ['ink-2', 'yours-soft', 4.5, 'teksti dytësor mbi të verdhën e butë', 'text'],
+    ['ink', 'white', 3, 'korniza e detyrës dhe rombi i anëtarit', 'nonText'],
+    ['yours', 'ink', 3, 'shigjeta e verdhë brenda rombit', 'nonText'],
+    ['white', 'ours', 4.5, 'simboli mbi harkun e zyrës', 'nonText'],
+    ['ours', 'surface', 3, 'harku i zyrës, logoja dhe unaza e fokusit', 'nonText'],
+    ['ours', 'bg', 3, 'harku i zyrës mbi sfond', 'nonText'],
+    ['ours', 'yours', 3, 'unaza e fokusit mbi bllokun e verdhë', 'nonText'],
+    ['ours', 'select', 3, 'harku i zyrës në rresht të zgjedhur', 'nonText'],
+    ['white', 'third', 4.5, 'simboli mbi katrorin e palës tjetër', 'nonText'],
+    ['third', 'surface', 3, 'katrori i palës tjetër mbi të bardhë', 'nonText'],
+    ['third', 'select', 3, 'katrori i palës tjetër në rresht të zgjedhur', 'nonText'],
+    ['white', 'success', 4.5, 'tiku mbi rrethin e suksesit', 'nonText'],
+    ['success', 'surface', 3, 'rrethi i suksesit mbi të bardhë', 'nonText'],
+    ['white', 'info', 4.5, 'i mbi rrethin e informacionit', 'nonText'],
+    ['info', 'surface', 3, 'rrethi i informacionit mbi të bardhë', 'nonText'],
+    ['white', 'warning', 4.5, 'teksti në etiketën Vonë; ! në trekëndësh', 'both'],
+    ['warning', 'surface', 3, 'trekëndëshi dhe konturi i paralajmërimit', 'nonText'],
+    ['warning', 'select', 3, 'etiketa Vonë në rresht të zgjedhur', 'nonText'],
+    ['warning', 'bg', 3, 'konturi i paralajmërimit mbi sfond', 'nonText'],
+    ['white', 'error', 4.5, '! mbi tetëkëndësh', 'nonText'],
+    ['error', 'surface', 4.5, 'teksti dhe konturi i gabimit mbi të bardhë', 'both'],
+    ['error', 'bg', 4.5, 'teksti i gabimit mbi sfond', 'text'],
+    ['error', 'yours', 3, 'tetëkëndëshi pranë bllokut të verdhë', 'nonText'],
+    ['white', 'ink-2', 4.5, 'x mbi shenjën e refuzimit', 'nonText'],
+    ['ink', 'refused', 4.5, 'teksti mbi bllokun e refuzimit', 'text'],
+    ['ink-2', 'refused', 4.5, 'teksti dytësor mbi refuzimin', 'text'],
+    ['white', 'ink', 4.5, 'butoni kryesor, pamja aktive, navigimi aktiv', 'text'],
+    ['yours', 'surface', 3, 'VETËM INFORMACION: e verdha mbi të bardhë nuk përdoret kurrë për tekst apo vijë'],
+    ['warning', 'error', 3, 'VETËM INFORMACION: dallimi kryesor bëhet me formë e fjalë']
+  ];
+  var fails = 0;
+  $('con').innerHTML = '<tr><th>Përpara</th><th>Prapa</th><th>Raporti</th><th>Kërkohet</th><th>Rezultati</th><th>Përdorimi</th></tr>' + PAIRS.map(function (p) {
+    var r = r2(RGB[p[0]], RGB[p[1]]), type = p[4], info = !type, ok = r >= p[2];
+    if (type === 'text' || type === 'both') { C.text[0]++; if (r < 4.5) C.text[1]++; }
+    if (type === 'nonText' || type === 'both') { C.nonText[0]++; if (r < 3) C.nonText[1]++; }
+    if (!ok && !info) fails++;
+    return '<tr><td>' + sw(RGB[p[0]], p[0]) + '</td><td>' + sw(RGB[p[1]], p[1]) + '</td><td>' + r.toFixed(2) + '</td><td>' + p[2] + '</td><td' + (ok || info ? '' : ' class="fail"') + '><b>' + (ok ? 'kaloi' : info ? 'nën kufi (pritur)' : 'DËSHTOI') + '</b></td><td>' + p[3] + '</td></tr>';
+  }).join('');
+  $('sum').dataset.pass = String(fails === 0);
+  $('sum').innerHTML = '<b>' + (fails ? fails + ' çifte DËSHTUAN dhe duhen rregulluar.' : 'Të gjitha çiftet aktive kaluan.') + '</b>';
+
+  function clear(v) { return !v || v === 'transparent' || /,\s*0\)$/.test(v) || /\/\s*0\)$/.test(v); }
+  // Sfondet gjysmë të tejdukshme (p.sh. «liquid glass» i Gemini-t) përbëhen mbi paraardhësit, si në shfletues.
+  function composite(el) {
+    var chain = []; for (var n = el; n && n.nodeType === 1; n = n.parentNode) chain.push(getComputedStyle(n).backgroundColor);
+    var cv = document.createElement('canvas'); cv.width = cv.height = 1; var cx = cv.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, 1, 1);
+    for (var i = chain.length - 1; i >= 0; i--) if (!clear(chain[i])) { cx.fillStyle = chain[i]; cx.fillRect(0, 0, 1, 1); }
+    var d = cx.getImageData(0, 0, 1, 1).data; return { r: d[0], g: d[1], b: d[2] };
+  }
+  function ground(el) { for (var n = el; n && n.nodeType === 1; n = n.parentNode) { var b = getComputedStyle(n).backgroundColor; if (!clear(b)) return b; } return '#fff'; }
+  var LIVE = [
+    ['<div class="desk"><nav class="d-side"><button class="view" aria-pressed="true"><span>Për sot</span><span class="n">17</span></button></nav></div>', 'button.view', 4.5, 'shiriti i stafit: pamja aktive'],
+    ['<div class="desk"><nav class="d-side"><button class="view" aria-pressed="false"><span>Radha jonë</span><span class="n">14</span></button></nav></div>', 'button.view', 4.5, 'shiriti i stafit: pamje joaktive'],
+    ['<div class="desk"><nav class="d-side"><a href="#" aria-current="page"><span>Degët</span></a></nav></div>', 'a', 4.5, 'shiriti i administratorit: faqja aktuale'],
+    ['<div class="member"><nav class="m-nav"><a href="#" aria-current="page">Ballina</a></nav></div>', 'a', 4.5, 'shiriti i anëtarit: faqja aktuale'],
+    ['<div class="member"><nav class="m-nav"><a href="#">Rastet</a></nav></div>', 'a', 4.5, 'shiriti i anëtarit: lidhje tjetër'],
+    ['<a class="btn btn-pri" href="#">Ngarko dokumentin</a>', 'a', 4.5, 'butoni kryesor'],
+    ['<button class="btn" disabled>Më pas</button>', 'button', 4.5, 'buton i çaktivizuar (përjashtohet nga WCAG)'],
+    ['<span class="chip chip-late">2 ditë vonë</span>', '.chip', 4.5, 'etiketa vonë (paralajmërim)'],
+    ['<span class="chip chip-today">Sot</span>', '.chip', 4.5, 'etiketa sot'],
+    ['<section class="task" data-party="member"><p class="say">Teksti</p></section>', '.say', 4.5, 'teksti mbi bllokun e anëtarit'],
+    ['<section class="task" data-party="member"><p class="hint">Teksti</p></section>', '.hint', 4.5, 'teksti dytësor mbi bllokun e anëtarit'],
+    ['<section class="task" data-party="refused"><p class="hint">Teksti</p></section>', '.hint', 4.5, 'teksti dytësor mbi refuzimin'],
+    ['<div class="field bad"><p class="err">Shkruani vendin</p></div>', '.err', 4.5, 'mesazhi i gabimit pranë fushës'],
+    ['<div class="errsum"><a href="#">Shkruani vendin</a></div>', 'a', 4.5, 'lidhja në përmbledhjen e gabimeve'],
+    ['<span class="tag tag-fail">Nuk u krye</span>', '.tag', 4.5, 'etiketa dështoi'],
+    ['<span class="tag tag-todo">Ende jo</span>', '.tag', 4.5, 'etiketa ende jo'],
+    ['<div class="desk"><table class="q"><tbody><tr class="sel"><td><span class="meta">meta</span></td></tr></tbody></table></div>', '.meta', 4.5, 'teksti dytësor në rreshtin e zgjedhur'],
+    ['<div class="scale"><label><input type="radio" checked><span>5</span></label></div>', 'label', 4.5, 'vlera e zgjedhur e shkallës së vlerësimit']
+  ];
+  var rig = $('rig'), lf = 0;
+  $('live').innerHTML = '<tr><th>Elementi</th><th>Ngjyra e tekstit</th><th>Sfondi</th><th>Raporti</th><th>Kërkohet</th><th>Rezultati</th></tr>' + LIVE.map(function (t) {
+    rig.innerHTML = '<div class="app">' + t[0] + '</div>';
+    var el = rig.querySelector(t[1]), cs = getComputedStyle(el), fg = px(cs.color), bg = composite(el), r = r2(fg, bg);
+    var info = t[3].indexOf('buton i çaktivizuar') === 0, ok = r >= t[2];
+    if (!info) C.text[0]++;
+    if (!ok && !info) { lf++; C.text[1]++; }
+    return '<tr><td>' + t[3] + '</td><td>' + sw(fg) + '</td><td>' + sw(bg) + '</td><td>' + r.toFixed(2) + '</td><td>' + t[2] + '</td><td' + (ok || info ? '' : ' class="fail"') + '><b>' + (ok ? 'kaloi' : info ? 'nën kufi (përjashtuar)' : 'DËSHTOI') + '</b></td></tr>';
+  }).join('');
+  rig.innerHTML = '';
+  $('livesum').dataset.pass = String(lf === 0);
+  $('livesum').innerHTML = '<b>' + (lf ? lf + ' elemente reale DËSHTUAN.' : 'Të gjitha elementet reale kaluan.') + '</b>';
+
+  var S = '2026-11-30T15:05:00+01:00';
+  var expected = {
+    sq: ['e hënë, 30 nëntor', '30 nëntor 2026 në 15:05', '20,00\u00a0€', '12\u00a0345\u00a0den'],
+    mk: ['понеделник, 30 ноември', '30 ноември 2026 г., во 15:05', '20,00\u00a0€', '12.345\u00a0ден.'],
+    sr: ['ponedeljak, 30. novembar', '30. novembar 2026. 15:05', '20,00\u00a0€', '12.345\u00a0MKD'],
+    en: ['Monday 30 November', '30 November 2026 at 15:05', '€20.00', 'MKD\u00a012,345'],
+    de: ['Montag, 30. November', '30. November 2026 um 15:05', '20,00\u00a0€', '12.345\u00a0MKD']
+  };
+  var lrows = Object.keys(expected).map(function (l) {
+    var t = F.time(S, l), weekday = F.weekday(S, l), date = F.dateTime(S, l);
+    var euro = F.money(20, 'EUR', l), denar = F.money(12345, 'MKD', l);
+    var ok = t === '15:05' && [weekday, date, euro, denar].every(function (value, i) { return value === expected[l][i]; });
+    return '<tr><td>' + l + ' → ' + F.tag(l) + '</td><td lang="' + F.LANG[l] + '">' + esc(weekday) + '</td><td lang="' + F.LANG[l] + '">' + esc(date) + '</td><td>' + esc(t) + '</td><td>' + esc(euro) + '</td><td>' + esc(F.money(1240.5, 'EUR', l)) + '</td><td>' + esc(denar) + '</td>' + cell(ok, ok ? 'kaloi' : 'DËSHTOI') + '</tr>';
+  }).join('');
+  $('loc').innerHTML = '<tr><th>Gjuha</th><th>Dita dhe data</th><th>Data dhe ora</th><th>15:05</th><th>20 EUR</th><th>1240.50 EUR</th><th>12345 MKD</th><th>Rezultati</th></tr>' + lrows;
+
+  function fontChecks() {
+    var loaded = document.fonts.check('600 16px Onest'), faces = [], self = 0;
+    document.fonts.forEach(function (f) { if (/Onest/.test(f.family)) { faces.push(f.status); if (f.status === 'loaded') self++; } });
+    $('font').innerHTML = '<span' + (self ? '' : ' class="fail"') + '><b>' + (self ? 'Onest u ngarkua nga skedarët lokalë (' + self + ' nga ' + faces.length + ' nëngrupe aktive).' : 'Skedarët lokalë Onest NUK u ngarkuan (' + (faces.join(', ') || 'pa shkronja') + ').') + '</b></span>';
+    var out = performance.getEntriesByType('resource').map(function (e) { return e.name; }).filter(function (n) { return /^https?:/.test(n) && n.indexOf(location.host || '§') < 0; });
+    $('third').innerHTML = '<span' + (out.length ? ' class="fail"' : '') + '><b>' + (out.length ? 'DËSHTOI: faqja kërkoi ' + out.length + ' burime të jashtme.' : 'Asnjë kërkesë drejt hosteve të jashtme.') + '</b></span>';
+    function w(ch, fam) { cx.font = '600 40px ' + fam; return cx.measureText(ch).width; }
+    var chars = 'ЃЌЅЉЊЏѓќѕљњџËÇëçČĆĐŠŽčćđšžÄÖÜß€'.split('');
+    $('gly').innerHTML = '<tr><th>Shkronja</th>' + chars.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr><tr><th>Nga Onest</th>' + chars.map(function (c) {
+      var same = Math.abs(w(c, 'Onest, serif') - w(c, 'Onest, monospace')) < 0.01 && Math.abs(w(c, 'Onest, serif') - w(c, 'monospace')) > 0.01;
+      return '<td' + (same && loaded ? '' : ' class="fail"') + '><b>' + (same && loaded ? 'po' : 'JO') + '</b></td>';
+    }).join('') + '</tr>';
+    var a = $('t1').getBoundingClientRect().width, b = $('t0').getBoundingClientRect().width, p = $('p1').getBoundingClientRect().width;
+    $('tnum').textContent = 'Gjerësia e dhjetë «1»: ' + a.toFixed(1) + ' px; dhjetë «0»: ' + b.toFixed(1) + ' px; pa veçorinë tabelare: ' + p.toFixed(1) + ' px. ' +
+      (Math.abs(a - b) < 0.5 ? 'Gjerësi e barabartë: shifrat rreshtohen saktë në kolona.' : 'Gjerësi të ndryshme.');
+  }
+  function begin() { fontChecks(); next(); }
+  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 40px Onest', 'ЃëČ'), document.fonts.load('400 40px Onest', 'ЃëČ')]).then(begin, begin); else begin();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

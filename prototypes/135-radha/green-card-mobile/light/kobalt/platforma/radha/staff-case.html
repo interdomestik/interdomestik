@@ -1,0 +1,1451 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Rasti · Radha (prototip)</title>
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/radha.css" />
+    <link rel="stylesheet" href="assets/layout.css" />
+    <link rel="stylesheet" href="assets/sipas-rolit.css" />
+  </head>
+  <body data-screen="staff-case">
+    <div class="app">
+      <div class="desk">
+        <nav class="d-side" data-case-navigation aria-label="Navigimi">
+          <a class="wordmark" href="index.html">Interdomestik</a>
+          <a id="back" href="staff-queue.html"
+            ><span data-icon="back" data-size="i-s"><span data-case-nav-back>Kthehu te lista</span></span
+            ><span class="kbd">Esc</span></a
+          >
+          <p class="hint" data-case-nav-hint>
+            Lista hapet me të njëjtën pamje, kërkim, faqe dhe rresht, me fokusin
+            te ky rast.
+          </p>
+        </nav>
+        <main class="d-main" id="main"></main>
+      </div>
+    </div>
+    <script>
+      /* Faza 5, Kalimi B: gjendjet e dosjes. «Nuk u hap» dhe «pa qasje» nuk tregojnë asgjë nga rasti. */
+      window.STATES = [
+        { id: "dosja", label: "Dosja e rastit" },
+        { id: "po-hapet", label: "Dosja po hapet (pas 1 sekonde)" },
+        {
+          id: "nuk-u-hap",
+          label: "Dosja nuk u hap (nuk do të thotë se rasti nuk ekziston)",
+        },
+        {
+          id: "pa-qasje",
+          label: "E BLLOKUAR: qasja juaj nuk e mbulon këtë rast",
+        },
+        {
+          id: "ruajtja",
+          label: "E BLLOKUAR: ndjekja u shënua, ruajtja nuk u konfirmua",
+        },
+      ];
+      window.CARE = {
+        1: "Katër faktet janë blloku i parë: kush vepron, përgjegjësi, çfarë ndjek zyra dhe kur, dhe faza.",
+        2: "Regjistri dallon «paraqiti kërkesën» (me orë) nga ngarkimet dhe nga mesazhet që nuk u dorëzuan. Një ruajtje pa përgjigje quhet e panjohur.",
+        3: "«Çfarë sheh anëtari tani» tregon gjendjen e anëtarit dhe premtimet e regjistruara fjalë për fjalë, pa sajuar premtime të reja.",
+        5: "Për refuzimin veprimi lidhet me letrën e plotë dhe shënimet e kontaktit shfaqen para çdo shkrimi.",
+        6: "Një njoftim i dështuar kthehet në detyrë telefonate për sot.",
+        7: "Tabela «Premtimet ndaj anëtarit» lidh çdo fjali me detyrën, përgjegjësin dhe afatin. Premtimi pa përgjegjës dallohet menjëherë.",
+        8: "Pa pikëzim ose shirit përparimi të sajuar.",
+        10: "Blloku «Mbi çfarë mbështetet gjendja» jep ngjarjen burim, kur u verifikua së fundi dhe hapin tonë të radhës.",
+        12: "Shënimet e kontaktit qëndrojnë para stafit para se të shkruajë, që anëtari të mos pyetet dy herë.",
+      };
+    </script>
+    <script src="assets/icons.js"></script>
+    <script src="assets/format.js"></script>
+    <script src="assets/data.js"></script>
+    <script src="assets/matrix-guard.js"></script>
+    <script src="assets/case-publication.js"></script>
+    <script src="assets/radha.js"></script>
+    <script src="assets/agent-case-files.js"></script>
+    <script src="assets/member-document-followup.js"></script>
+    <script src="assets/member-decisions.js"></script>
+    <script src="assets/staff-contact-log.js"></script>
+    <script src="assets/stage6-office-copy.js?v=fable1"></script>
+    <script src="assets/office-followups.js"></script>
+    <script src="assets/office-intake.js"></script>
+    <script src="assets/office-payout.js"></script>
+    <script>
+                  (function () {
+                    var D = window.RadhaData,
+                      M = window.RadhaMatrix,
+                      esc = Radha.esc,
+                      F = Radha.F;
+                    var comm = RadhaStaffContactLog;
+
+  var PHASE_TR = {
+    'Kërkesë e paraqitur': ['Kërkesë e paraqitur', 'Поднесено барање', 'Submitted', 'Podnet zahtev'],
+    'Verifikim': ['Verifikim', 'Проверка', 'Verification', 'Provera'],
+    'Vlerësim': ['Vlerësim', 'Проценка', 'Evaluation', 'Procena'],
+    'Negociim': ['Negociim', 'Преговори', 'Negotiation', 'Pregovori'],
+    'Gjykatë': ['Gjykatë', 'Суд', 'Court', 'Sud']
+  };
+  var STEP_TR = {
+    'Telefono anëtaren: njoftimi dështoi': ['Telefono anëtaren: njoftimi dështoi', 'Јави се на членката: известувањето не успеа', 'Call member: notification failed', 'Pozovi članicu: obaveštenje nije uspelo'],
+    'Telefono anëtaren: afati kaloi': ['Telefono anëtaren: afati kaloi', 'Јави се на членката: рокот помина', 'Call member: deadline passed', 'Pozovi članicu: rok je istekao'],
+    'Shqyrto dokumentin që ngarkoi anëtari': ['Shqyrto dokumentin që ngarkoi anëtari', 'Прегледај го документот што го прикачи членот', 'Review document uploaded by member', 'Pregledaj dokument koji je član priložio'],
+    'Shqyrto raportin mjekësor': ['Shqyrto raportin mjekësor', 'Прегледај медицински извештај', 'Review medical report', 'Pregledaj medicinski izveštaj'],
+    'Kontrollo mbulimin dhe konfirmo marrjen': ['Kontrollo mbulimin dhe konfirmo marrjen', 'Провери покритие и потврди прием', 'Check coverage and confirm receipt', 'Proveri pokriće i potvrdi prijem'],
+    'Lexo rastin e ri dhe konfirmo marrjen': ['Lexo rastin e ri dhe konfirmo marrjen', 'Прочитај нов предмет и потврди прием', 'Read new case and confirm receipt', 'Pročitaj novi predmet i potvrdi prijem'],
+    'Lexo rastin e ri dhe shkruaji anëtares': ['Lexo rastin e ri dhe shkruaji anëtares', 'Прочитај нов предмет и пиши на членката', 'Read new case and write to member', 'Pročitaj novi predmet i piši članici'],
+    'Vlerëso ofertën e siguruesit dhe njofto anëtarin': ['Vlerëso ofertën e siguruesit dhe njofto anëtarin', 'Процени ја понудата и извести го членот', 'Evaluate insurer offer and notify member', 'Proceni ponudu osiguravača i obavesti člana'],
+    'Vlerëso ofertën dhe njofto anëtaren': ['Vlerëso ofertën dhe njofto anëtaren', 'Процени понуда и извести членка', 'Evaluate offer and notify member', 'Proceni ponudu i obavesti članicu'],
+    'Përgatit kërkesën për siguruesin': ['Përgatit kërkesën për siguruesin', 'Подготви барање за осигурителот', 'Prepare request for insurer', 'Pripremi zahtev za osiguravača'],
+    'Shkruaji anëtarit: pala tjetër u përgjigj': ['Shkruaji anëtarit: pala tjetër u përgjigj', 'Пиши му на членот: другата страна одговори', 'Write to member: other party replied', 'Piši članu: druga strana je odgovorila'],
+    'Merre rastin ose caktoje': ['Merre rastin ose caktoje', 'Преземи предмет или додели го', 'Claim case or assign it', 'Preuzmi predmet ili ga dodeli'],
+    'Kontrollo nëse erdhi nënshkrimi': ['Kontrollo nëse erdhi nënshkrimi', 'Провери дали стигна потписот', 'Check if signature arrived', 'Proveri da li je stigao potpis'],
+    'Përshkallëzo te linja ajrore': ['Përshkallëzo te linja ajrore', 'Ескалирај до авиокомпанијата', 'Escalate to airline', 'Eskaliraj avio-kompaniji'],
+    'Pyet Siguruesin Alfa': ['Pyet Siguruesin Alfa', 'Прашај го Осигурител Алфа', 'Ask Insurer Alfa', 'Pitaj Osiguravača Alfa'],
+    'Pyet avokatin partner': ['Pyet avokatin partner', 'Прашај партнер адвокат', 'Ask partner lawyer', 'Pitaj partnerskog advokata'],
+    'Pyet Siguruesin Beta': ['Pyet Siguruesin Beta', 'Прашај го Осигурител Бета', 'Ask Insurer Beta', 'Pitaj Osiguravača Beta']
+  };
+  function trMap(map, key, loc) {
+    var row = Object.hasOwn(map, key) ? map[key] : null;
+    if (!row) return null;
+    return loc === 'mk' ? row[1] : loc === 'sr' ? row[3] : loc === 'en' ? row[2] : row[0];
+  }
+                    function trPhase(p) { return trMap(PHASE_TR, p, commLoc()) || p; }
+                    function trStep(s) { return trMap(STEP_TR, s, commLoc()) || sqSpan(esc(s)); }
+                    function trType(t) {
+                      if (t === 'car') return trCol('Aksident me veturë', 'Сообраќајна незгода', 'Car accident', 'Saobraćajna nezgoda');
+                      if (t === 'injury') return trCol('Lëndim', 'Повреда', 'Injury', 'Povreda');
+                      if (t === 'home') return trCol('Dëm në pronë', 'Штета на имот', 'Property damage', 'Šteta na imovini');
+                      if (t === 'flight') return trCol('Fluturim', 'Лет', 'Flight', 'Let');
+                      return trCol('Kërkesë', 'Барање', 'Request', 'Zahtev');
+                    }
+                    function commLoc() {
+                      return Radha.communicationLocale ? Radha.communicationLocale() : 'sq';
+                    }
+                    function trCol(sq, mk, en, sr) {
+                      var l = commLoc();
+                      return l === 'mk' ? mk : l === 'sr' ? sr : l === 'en' ? en : sq;
+                    }
+                    function trParty(party) {
+                      if (party === 'member') return trCol('Anëtari', 'Член', 'Member', 'Član');
+                      if (party === 'office') return trCol('Zyra', 'Канцеларија', 'Office', 'Kancelarija');
+                      if (party === 'third') return trCol('Pala tjetër', 'Друга страна', 'Other party', 'Druga strana');
+                      return D.PARTY[party] || '';
+                    }
+                    function sqSpan(text) {
+                      return commLoc() === 'sq' ? text : '<span lang="sq">' + text + '</span>';
+                    }
+                    function fmtDays(d) {
+                      var dt = new Date(2026, 10, 30 + d);
+                      return F.date(dt.toISOString().slice(0, 10), commLoc());
+                    }
+                    var P = new URLSearchParams(location.search);
+                    var qRef = P.get("ref");
+                    var requestedId = P.get("id");
+                    var idRef = /^[1-9]\d{0,5}$/.test(requestedId || '') ? D.id(Number(requestedId)) : '';
+                    var validSelection = P.getAll('ref').length <= 1 && P.getAll('id').length <= 1 &&
+                      (requestedId === null || !!idRef) && (qRef === null || !!qRef) &&
+                      (qRef === null || requestedId === null || qRef === idRef);
+                    var caseRefLabel = qRef || idRef || D.id(142);
+                    function readSubmittedCase() {
+                      if (!validSelection || !qRef) return null;
+                      try {
+                        var subList = M.readSubmissions();
+                        for (var si = 0; si < subList.length; si++) {
+                          if (subList[si] && subList[si].ref === qRef) {
+                            return subList[si];
+                          }
+                        }
+                      } catch (e) {}
+                      return null;
+                    }
+                    var submittedFlight = readSubmittedCase();
+                    var c = validSelection ? D.cases.find(function (item) {
+                      return D.id(item.n) === caseRefLabel;
+                    }) : null;
+                    // The matrix also has a Tetovo fixture numbered 201. The general queue's
+                    // generated entry with that number belongs to a different synthetic record.
+                    if (caseRefLabel === D.id(201) && activeStaffContext()) c = null;
+                    if (validSelection && caseRefLabel === D.id(164)) {
+                      c = {
+                        n: 164,
+                        refOverride: "CLM-MK-2026-000164",
+                        type: "car",
+                        title: "Green Card: aksident me veturë me targa të huaja, Çair",
+                        member: "Arta Krasniqi",
+                        party: "office",
+                        asg: D.ME,
+                        fu: { t: "Pyet Siguruesin Delta për vendimin", d: 0 },
+                        phase: "negotiation",
+                        why: "Green Card · dorëzimi i turnit WP-18.",
+                        flags: [],
+                        promises: [],
+                      };
+                    } else if (validSelection && caseRefLabel === D.id(165)) {
+                      c = {
+                        n: 165, refOverride: "CLM-MK-2026-000165", type: "other",
+                        title: "Seanca e Sanjës (sintetike)", member: "Arta Krasniqi", party: "third", asg: D.ME,
+                        fu: { t: "Ndiq procesverbalin dhe afatin e seancës", d: 0 }, phase: "court",
+                        why: "Dosje sintetike për ndjekjen e seancës.", flags: [], promises: [],
+                      };
+                    } else if (submittedFlight) {
+                      var mNames = { arta: "Arta Krasniqi", elira: "Elira Kelmendi", bleona: "Bleona Rama", besim: "Besim Berisha", petar: "Petar Georgiev" };
+                      var task = submittedFlight.type === "flight"
+                        ? "Shqyrto kërkesën VONESA dhe kontrollo autorizimin"
+                        : "Shqyrto kërkesën e re";
+                      c = {
+                        n: 189,
+                        refOverride: submittedFlight.ref,
+                        type: submittedFlight.type || "flight",
+                        title:
+                          submittedFlight.title +
+                          (submittedFlight.fl ? " · " + submittedFlight.fl : ""),
+                        member: mNames[submittedFlight.memberId] || submittedFlight.memberId || "Anëtar aktiv",
+                        party: "office",
+                        asg: D.ME,
+                        fu: { t: task, d: 0 },
+                        phase: "submitted",
+                        why:
+                          submittedFlight.desc
+                            ? submittedFlight.desc
+                            : "Kërkesa u dërgua për shqyrtim" +
+                              (submittedFlight.fl ? " (" + submittedFlight.fl + ")" : "") +
+                          ".",
+                        flags: [],
+                        promises: D.submittedPromises(submittedFlight, task),
+                      };
+                    }
+                    var detailedCase = !!c;
+                    var queueSelection = c ? (c.refOverride || String(c.n)) : '';
+                    // The shared template below needs a complete fixture. It is never mounted
+                    // unless the requested reference resolved to a detailed case.
+                    c = c || D.cases.find(function (item) { return item.n === 142; });
+                    var backHash = P.get("back");
+                    var queueState = new URLSearchParams(backHash?.[0] === '#' ? backHash.slice(1) : 'v=mine&p=1&s=&q=');
+                    queueState.set('s', queueSelection);
+                    queueState.set('f', '1');
+                    var staffBackUrl = 'staff-queue.html#' + queueState.toString().replace(/\+/g, '%20');
+                    var backUrl = staffBackUrl;
+                    function adminContext() {
+                      var actor = activeStaffContext();
+                      return actor && (actor.role === 'admin' || actor.role === 'tenant_admin');
+                    }
+                    function navCopy(key, locale = Radha.communicationLocale()) {
+                      return Stage6OfficeCopy(key, locale).text;
+                    }
+                    function updateBackLink() {
+                      var locale = Radha.communicationLocale();
+                      var nav = document.querySelector('[data-case-navigation]');
+                      backUrl = Radha.communicationHref(adminContext() ? 'admin-workspace.html#claims' : staffBackUrl);
+                      nav.lang = F.LANG[locale];
+                      nav.setAttribute('aria-label', navCopy('legacyNavigation', locale));
+                      nav.querySelector('.wordmark').href = Radha.communicationHref('index.html');
+                      nav.querySelector('#back').href = backUrl;
+                      nav.querySelector('[data-case-nav-back]').textContent = navCopy('legacyBack', locale);
+                      nav.querySelector('[data-case-nav-hint]').textContent = navCopy('legacyBackHint', locale);
+                      document.querySelectorAll('[data-case-back]').forEach(function (link) {
+                        link.href = backUrl;
+                        link.lang = F.LANG[locale];
+                        link.textContent = navCopy('legacyBack', locale);
+                      });
+                    }
+                    updateBackLink();
+                    function ST(s) {
+                      return (
+                        '<time class="muted num" datetime="' +
+                        s +
+                        '">' +
+                        F.shortTime(s, commLoc()) +
+                        "</time>"
+                      );
+                    }
+                    function when(d) {
+                      return d < 0
+                        ? '<span class="chip chip-late">' +
+                            Radha.icon("clock", "i-xs") +
+                            fmtDays(d) +
+                            " · " +
+                            -d +
+                            " " + trCol("ditë vonë", "дена доцнење", "days late", "dana kašnjenja") + "</span>"
+                        : d === 0
+                          ? '<span class="chip chip-today">' + trCol("Sot", "Денес", "Today", "Danas") + " · " + fmtDays(d) + "</span>"
+                          : '<span class="chip">' + fmtDays(d) + "</span>";
+                    }
+                    function fuChip(d) {
+                      return d < 0
+                        ? '<span class="chip chip-fu-late">' +
+                            Radha.icon("flag", "i-xs") +
+                            fmtDays(d) +
+                            " · " +
+                            -d +
+                            " " + trCol("ditë vonë", "дена доцнење", "days late", "dana kašnjenja") + "</span>"
+                        : d === 0
+                          ? '<span class="chip chip-fu">' +
+                            Radha.icon("flag", "i-xs") +
+                            trCol("Sot", "Денес", "Today", "Danas") + " · " +
+                            fmtDays(d) +
+                            "</span>"
+                          : '<span class="chip chip-fu">' +
+                            Radha.icon("flag", "i-xs") +
+                            fmtDays(d) +
+                            "</span>";
+                    }
+                    function relayStrip(active) {
+                      var steps = [
+                        ["member", trCol("Anëtari", "Членот", "Member", "Član")],
+                        ["office", trCol("Zyra", "Канцеларијата", "Office", "Kancelarija")],
+                        ["third", trCol("Pala tjetër", "Другата страна", "Other party", "Druga strana")],
+                      ];
+                      return (
+                        '<div class="relay" aria-label="' + esc(trCol("Stafeta e radhës", "Редослед на чекори", "Turn relay", "Redosled koraka")) + '">' +
+                        steps
+                          .map(function (s) {
+                            return (
+                              '<div class="relay-item" data-party="' +
+                              s[0] +
+                              '" data-active="' +
+                              (s[0] === active ? "1" : "0") +
+                              '">' +
+                              Radha.mark(s[0], "mark-s") +
+                              "<span>" +
+                              s[1] +
+                              "</span></div>"
+                            );
+                          })
+                          .join("") +
+                        "</div>"
+                      );
+                    }
+                    var owner = c.asg ? D.PEOPLE[c.asg] : null;
+                    var promises = c.promises.map(function (p) {
+                      return [p.says, p.task, owner, p.due, p.dueText, p.ph, p.key];
+                    });
+                    var EV =
+                      c.party === "member"
+                        ? [
+                            "Kërkesë për dokument, lëshuar nga zyra",
+                            "Anëtari",
+                            "Ngarkon dokumentin ose thotë që nuk e ka",
+                          ]
+                        : c.party === "third"
+                          ? [
+                              "Dërgim i regjistruar te " +
+                                (c.third || "pala tjetër") +
+                                ", pa përgjigje",
+                              c.third || "Pala tjetër",
+                              "Asgjë",
+                            ]
+                          : ["Hapi i fundit i regjistruar: " + c.why, "Zyra", "Asgjë"];
+
+                    function activeStaffContext() {
+                      return sessionStorage.getItem('radha-matrix-ctx') ? M.getCtx() : null;
+                    }
+                    function caseAccess() {
+                      if (!validSelection) return { allowed: false };
+                      var actor = activeStaffContext();
+                      if (!actor) return { allowed: detailedCase && !submittedFlight, readOnlyClaims: true };
+                      var access = M.checkAccess('staff', caseRefLabel, actor);
+                      if (access.allowed && adminContext()) return Object.assign({}, access, { readOnlyClaims: true });
+                      return access;
+                    }
+                    function matchesContactCase() {
+                      return detailedCase && caseRefLabel === (c.refOverride || D.id(c.n));
+                    }
+                    function contactScope() {
+                      if (!matchesContactCase()) return null;
+                      var actor = activeStaffContext();
+                      var access = actor && caseAccess();
+                      if (!access || !access.allowed || access.formerAssignee || !access.dossier) return null;
+                      return {
+                        tenantId: access.dossier.tenantId, ref: access.dossier.ref,
+                        actorId: actor.userId, actor: actor.name || actor.label || actor.userId,
+                        mayWrite: actor.role === 'staff' && !access.readOnlyClaims
+                      };
+                    }
+                    function currentWork(handover) {
+                      var dossier = M.findDossier(caseRefLabel) || {
+                        tenantId: 'tenant_mk', branchId: 'shkup-qender',
+                        assignedStaffId: owner ? owner.split(' ')[0].toLowerCase() : null
+                      };
+                      var ownerId = M.assignedStaffId(dossier, handover);
+                      var ownerProfile = Object.values(M.PROFILES).find(function (p) {
+                        return p.userId === ownerId;
+                      });
+                      return {
+                        dossier: dossier,
+                        ownerId: ownerId,
+                        name: (handover && (handover.accepted ? handover.to : handover.from)) ||
+                          (ownerProfile && ownerProfile.name) || owner,
+                        next: (handover && (handover.accepted ? handover.next : handover.ownerNext)) || c.fu.t
+                      };
+                    }
+                    function mayWrite() {
+                      var access = caseAccess();
+                      if (activeStaffContext()?.role === 'staff' && access.allowed && !access.readOnlyClaims) return true;
+                      draw();
+                      return false;
+                    }
+                    function runStaffCaseMutation(control, action, reportFailure) {
+                      var profile = profileIdentity();
+                      function perform() {
+                        if (!control.isConnected) return;
+                        M.syncProfile();
+                        if (profile !== profileIdentity()) return draw();
+                        action();
+                      }
+                      function failed() {
+                        if (control.isConnected) reportFailure();
+                      }
+                      try {
+                        var operation = M.withHandoverLock(caseRefLabel, perform);
+                        if (operation && typeof operation.catch === 'function') operation.catch(failed);
+                      } catch (_) { failed(); }
+                    }
+                    function mayAccept(handover) {
+                      if (!M.handoverPending(handover)) return false;
+                      var active = activeStaffContext();
+                      if (!active || active.role !== 'staff' || active.userId !== handover.toId) return false;
+                      var assignment = currentWork(handover);
+                      return M.handoverRecipients(assignment.dossier, assignment.ownerId).some(function (p) {
+                        return p.userId === handover.toId;
+                      });
+                    }
+                    function handoverLogEntry(handover) {
+                      return {
+                        from: handover.from, fromId: handover.fromId,
+                        to: handover.to, toId: handover.toId, why: handover.why,
+                        next: handover.next, sentAt: handover.sentAt, acceptedAt: handover.acceptedAt,
+                        declinedAt: handover.declinedAt, declineReason: handover.declineReason, accepted: handover.accepted
+                      };
+                    }
+                    function airlineReceipt() {
+                      var raw = sessionStorage.getItem('radha-airline-sent-' + caseRefLabel);
+                      if (raw === null) return null;
+                      var receipt = JSON.parse(raw);
+                      if (!receipt || typeof receipt.at !== 'string' || !Number.isFinite(Date.parse(receipt.at))) {
+                        throw new Error('Dëftesa e dërgimit nuk u lexua');
+                      }
+                      return receipt;
+                    }
+                    function airlineButton() {
+                      if (!submittedFlight || submittedFlight.type !== 'flight') return '';
+                      var label;
+                      try {
+                        if (airlineReceipt()) label = 'Kërkesa u dërgua te linja ajrore';
+                        else if (readSubmittedCase()?.authorized !== true) label = 'Dërgo kërkesën te linja ajrore (pret autorizimin)';
+                      } catch (e) {
+                        label = 'Gjendja e dërgimit te linja ajrore nuk u lexua';
+                      }
+                      return label
+                        ? '<button class="btn btn-s" type="button" id="staff-airline-send" disabled aria-disabled="true">' + label + '</button>'
+                        : '<button class="btn btn-pri btn-s" type="button" id="staff-airline-send">Dërgo kërkesën te linja ajrore</button>';
+                    }
+                    function caseDocuments(dossier) {
+                      var uploads = dossier ? D.staffUploadReceipts(dossier, submittedFlight) : [];
+                      if (uploads === null) return "<p>Dokumentet nuk u lexuan.</p>";
+                      var summary;
+                      if (submittedFlight) {
+                        if (!dossier) return "<p>Zgjidhni profilin e autorizuar për të parë dokumentet e dosjes.</p>";
+                        if (!uploads.length) return "<p>Asnjë dokument i marrë.</p>";
+                        summary = uploads.length + (uploads.length === 1 ? " dokument i marrë" : " dokumente të marra");
+                      } else {
+                        var reportReceived = caseRefLabel === D.id(142) && uploads.length;
+                        summary = (3 + uploads.length) + ' të marra' +
+                          (c.party === "member" && !reportReceived ? " · <b>mungon 1</b>" : "") +
+                          ' <button class="btn btn-s btn-quiet" type="button" aria-label="Shiko dokumentet e rastit" data-demo="Prototip: dokumentet e rastit.">Shiko</button>';
+                      }
+                      if (!uploads.length) return "<p>" + summary + "</p>";
+                      return '<div><p>' + summary + '</p><ul class="bullets">' + uploads.map(function (receipt) {
+                        var receivedAt = typeof receipt.receivedAt === "string" && Number.isFinite(Date.parse(receipt.receivedAt))
+                          ? ' · u mor më ' + esc(F.dateTime(receipt.receivedAt, "sq")) : "";
+                        var download = submittedFlight && receipt.fileId
+                          ? '<div><button type="button" class="btn btn-s" aria-label="Shkarko ' + esc(receipt.name) +
+                            '" data-staff-submitted-download="' + esc(receipt.fileId) + '">Shkarko dokumentin</button></div>' +
+                            '<p data-staff-submitted-error role="status"></p>'
+                          : '';
+                        return '<li data-staff-submitted-item>' + esc(receipt.name) + receivedAt + download + '</li>';
+                      }).join("") + "</ul></div>";
+                    }
+                    function agentDocumentPanel() {
+                      return '<section class="flow" id="staff-agent-documents" aria-labelledby="staff-agent-documents-title" hidden>' +
+                        '<h3 id="staff-agent-documents-title">Dokumentet nga agjenti</h3>' +
+                        '<div id="staff-agent-document-list"></div><p id="staff-agent-document-status" role="status" tabindex="-1"></p></section>';
+                    }
+                    var h =
+                      '<header class="d-head"><div><p class="muted num">' +
+                      esc(caseRefLabel) +
+                      '</p><h1 id="title" tabindex="-1">' +
+                      esc(c.title) +
+                      '</h1><p class="sub">' +
+                      Radha.icon(c.type, "i-s") +
+                      " " +
+                      trType(c.type) +
+                      " · " +
+                      esc(c.member) +
+                      " · " + trCol("anëtar aktiv · gjuha: sq", "активен член · јазик: sq", "active member · lang: sq", "aktivan član · jezik: sq") + "</p></div>" +
+                      '<a class="btn btn-s" data-case-back href="' +
+                      esc(backUrl) +
+                      '">' + esc(trCol("Kthehu te lista", "Назад кон листата", "Back to list", "Nazad na listu")) + '</a></header><div class="pad">' +
+                      relayStrip(c.party) +
+                      '<dl class="four"><div><dt>' + esc(trCol("Kush vepron", "Кој е на ред", "Whose turn", "Ko je na redu")) + '</dt><dd>' +
+                      Radha.mark(c.party, "mark-s") +
+                      esc(trParty(c.party)) +
+                      (c.third ? " · " + esc(c.third) : "") +
+                      "</dd></div>" +
+                      "<div><dt>" + esc(trCol("Përgjegjës", "Одговорен", "Owner", "Odgovoran")) + "</dt><dd>" +
+                      (owner
+                        ? '<span class="asg">' + c.asg + "</span>" + owner
+                        : '<span class="asg none">–</span>' + esc(trCol("Pa përgjegjës", "Без одговорен", "Unassigned", "Bez odgovornog"))) +
+                      "</dd></div>" +
+                      "<div><dt>" + esc(trCol("Ndjekja jonë", "Наше следење", "Our follow-up", "Naše praćenje")) + "</dt><dd>" +
+                      trStep(c.fu.t) +
+                      " " +
+                      fuChip(c.fu.d) +
+                      "</dd></div>" +
+                      '<div><dt>' + esc(trCol("Faza", "Фаза", "Phase", "Faza")) + '</dt><dd data-staff-case-phase></dd></div>' +
+                      '<div data-staff-publication-slot hidden></div></dl>' +
+                      "<!--njoftim-->" +
+                      '<div class="role-office-work"><div class="role-office-record">' +
+                      (c.flags.length
+                        ? '<section class="flags" aria-labelledby="fl"><h2 id="fl">' +
+                          Radha.mark("warn", "mark-s") +
+                          ' Kujdes në kontakt me këtë anëtar</h2><ul class="bullets ph">' +
+                          c.flags
+                            .map(function (x) {
+                              return "<li>" + esc(x) + "</li>";
+                            })
+                            .join("") +
+                          '</ul><p class="hint">Shënime për mënyrën e kontaktit, jo për të drejtat e anëtarit. Anëtari nuk i sheh si etiketë. Lexojini para se t’i shkruani, sidomos për një refuzim.</p></section>'
+                        : "") +
+                      '<section class="staff-actions" aria-labelledby="staff-actions-title"><h2 id="staff-actions-title">' + esc(trCol("Ndjekja e radhës", "Следен чекор", "Next follow-up", "Sledeće praćenje")) + '</h2><p><b>' +
+                      trStep(c.fu.t) +
+                      "</b> " +
+                      when(c.fu.d) +
+                      "</p>" +
+                      (c.n === 142
+                        ? '<button class="btn btn-pri btn-s" data-demo="Prototip: nuk kryhet telefonatë. Në produkt thirrja shënohet në regjistër.">Telefono anëtaren</button>'
+                        : "") +
+                      '<div class="btn-row btn-row-end">' +
+                      '<!--staff-airline-action-->' +
+                      (owner
+                        ? ""
+                        : '<button class="btn btn-pri btn-s" data-demo="Prototip: rasti ju caktohet juve.">Merre rastin</button>') +
+                      '<button class="btn ' +
+                      (owner && c.n !== 142 && !submittedFlight ? "btn-pri " : "") +
+                      'btn-s" data-demo="Prototip: ndjekja shënohet e kryer; duhet të vendosni ndjekjen tjetër me datë.">Shëno ndjekjen si të kryer</button>' +
+                      '<button data-staff-communication-locale class="btn btn-s" type="button" id="act-req-doc">' + comm.text('requestDocument') + '</button>' +
+                      '<button data-staff-communication-locale class="btn btn-s" type="button" id="act-write">' + comm.text('write') + '</button>' +
+                      '<!--staff-contact-action-->' +
+                      (c.n === 142
+                        ? ""
+                        : '<button class="btn btn-s" data-demo="Prototip: nuk kryhet telefonatë.">Telefono</button>') +
+                      '<button class="btn btn-s" type="button" id="act-handover">' +
+                      (owner ? "Dorëzo rastin te një koleg" : "Caktoja rastin një kolegu") +
+                      "</button></div>" +
+                      '<div id="staff-action-panel" class="flow" aria-live="polite"></div></section>' +
+                      '<div id="staff-contact-log"><!--staff-contact-log--></div>' +
+                      '<!--staff-linked-intake-->' +
+                      '<section id="pagesa-e-demit" class="card flow" aria-labelledby="payout-title" hidden></section>' +
+                      '<section class="role-office-evidence" aria-label="Provat dhe regjistri i rastit">' +
+                      '<h2>' + esc(trCol("Pse është këtu", "Зошто е тука", "Why it is here", "Zašto je ovde")) + '</h2><p>' +
+                      sqSpan(esc(c.why)) +
+                      "</p>" +
+                      '<h2>' + esc(trCol("Premtimet ndaj anëtarit dhe detyrat që i mbajnë", "Ветувања кон членот и задачите што ги држат", "Promises to the member and supporting tasks", "Obećanja članu i zadaci koji ih prate")) + '</h2><div class="tbl-wrap"><table class="q"><thead><tr><th scope="col">' + esc(trCol("Anëtari lexon (fjalë për fjalë)", "Членот чита (дословно)", "Member reads (verbatim)", "Član čita (doslovno)")) + '</th><th scope="col">' + esc(trCol("Detyra jonë", "Наша задача", "Our task", "Naš zadatak")) + '</th><th scope="col">' + esc(trCol("Përgjegjës", "Одговорен", "Owner", "Odgovoran")) + '</th><th scope="col">' + esc(trCol("Afati", "Рок", "Deadline", "Rok")) + '</th></tr></thead><tbody>' +
+                      (promises.length
+                        ? promises
+                            .map(function (p) {
+                              return (
+                                "<tr><td><span" +
+                                (p[5] ? ' class="ph"' : "") +
+                                ">" +
+                                esc(p[0]) +
+                                '</span><span class="meta num rv">' +
+                                esc(p[6]) +
+                                '</span></td><td data-l="' + esc(trCol('Detyra jonë', 'Наша задача', 'Our task', 'Naš zadatak')) + '"><b>' +
+                                trStep(p[1]) +
+                                '</b></td><td data-col="owner" data-l="' + esc(trCol('Përgjegjës', 'Одговорен', 'Owner', 'Odgovoran')) + '">' +
+                                (p[2]
+                                  ? esc(p[2])
+                                  : '<span class="chip chip-late">' + esc(trCol('Pa përgjegjës', 'Без одговорен', 'Unassigned', 'Bez odgovornog')) + '</span>') +
+                                '</td><td data-l="' + esc(trCol('Afati', 'Рок', 'Deadline', 'Rok')) + '">' +
+                                (p[3] == null ? esc(p[4]) : when(p[3])) +
+                                "</td></tr>"
+                              );
+                            })
+                            .join("")
+                        : '<tr><td colspan="4" class="muted">Asnjë premtim me datë nuk i është shfaqur anëtarit për këtë rast. Ndjekja jonë (sipër) është e brendshme: anëtari nuk e lexon.</td></tr>') +
+                      "</tbody></table></div>" +
+                      '<p class="hint">Fjalitë vijnë nga regjistri i premtimeve. Kjo faqe nuk formulon premtime.<span class="rv"> Çelësi i katalogut poshtë secilës fjali shfaqet vetëm në pamjen e rishikuesit.</span></p>' +
+                      (owner || !promises.length
+                        ? ""
+                        : '<div class="note note-error">' +
+                          Radha.mark("error") +
+                          "<div><b>Ky premtim nuk ka përgjegjës</b><p>Anëtari lexon një datë, por askush nuk e ka detyrën. Merreni ose caktojeni para se të bëni diçka tjetër.</p></div></div>") +
+                      '<h2>' + esc(trCol("Mbi çfarë mbështetet gjendja që sheh anëtari", "На што се заснова статусот што го гледа членот", "What the member-facing status is based on", "Na čemu se zasniva status koji član vidi")) + '</h2><dl class="kv"><dt>' + esc(trCol("Ngjarja burim", "Изворен настан", "Source event", "Izvorni događaj")) + '</dt><dd>' +
+                      sqSpan(esc(EV[0])) +
+                      "</dd><dt>" + esc(trCol("Kush vepron", "Кој е на ред", "Whose turn", "Ko je na redu")) + "</dt><dd>" +
+                      sqSpan(esc(EV[1])) +
+                      "</dd><dt>" + esc(trCol("Veprimi i anëtarit", "Чекор на членот", "Member action", "Korak člana")) + "</dt><dd>" +
+                      sqSpan(EV[2]) +
+                      "</dd><dt>" + esc(trCol("Verifikuar së fundi", "Последно проверено", "Last verified", "Poslednja provera")) + "</dt><dd>" +
+                      F.shortTime("2026-11-30T09:41:00+01:00", commLoc()) +
+                      "</dd><dt>" + esc(trCol("Hapi ynë i radhës", "Наш следен чекор", "Our next step", "Naš sledeći korak")) + "</dt><dd>" +
+                      trStep(c.fu.t) +
+                      " · " +
+                      (c.fu.d < 0
+                        ? -c.fu.d + " " + trCol("ditë vonë", "дена доцнење", "days late", "dana kašnjenja")
+                        : c.fu.d === 0
+                          ? trCol("sot", "денес", "today", "danas")
+                          : fmtDays(c.fu.d)) +
+                      '</dd><dt>' + esc(trCol("Kanali i miratuar", "Одобрен канал", "Approved channel", "Odobreni kanal")) + '</dt><dd class="ph">' + esc(trCol("Email dhe mesazh te rasti", "Е-пошта и порака во предметот", "Email and case message", "Imejl i poruka u predmetu")) + '</dd></dl>' +
+                      '<h2>' + esc(trCol("Regjistri", "Регистар", "Log", "Registar")) + '</h2><div id="staff-messages-unavailable" data-staff-communication-locale hidden></div><ol class="log" id="staff-case-log">' +
+                      '<!--staff-log-->' +
+                      (c.n === 142
+                        ? "<li>" +
+                          ST("2026-11-28T16:20:00+01:00") +
+                          "<span>Anëtari dërgoi mesazh te zyra: «E kam kërkuar në stacion, më thanë të hënën.»</span></li><li>" +
+                          ST("2026-11-28T14:12:00+01:00") +
+                          "<span>SMS për kërkesën: <b>nuk u dorëzua</b> (numri …417). Email: u dorëzua.</span></li><li>" +
+                          ST("2026-11-28T14:05:00+01:00") +
+                          "<span>Drita Gashi kërkoi procesverbalin e policisë, afati " +
+                          D.date(4) +
+                          ".</span></li><li>" +
+                          ST("2026-11-28T13:40:00+01:00") +
+                          "<span>Drita Gashi e shqyrtoi rastin.</span></li><li>" +
+                          ST("2026-11-24T19:31:00+01:00") +
+                          "<span>Anëtarja <b>paraqiti</b> kërkesën me 3 dokumente.</span></li>"
+                        : "<li>" +
+                          ST("2026-11-27T11:20:00+01:00") +
+                          "<span>" +
+                          esc(c.why) +
+                          "</span></li><li>" +
+                          ST("2026-11-20T09:02:00+01:00") +
+                          "<span>Anëtari <b>paraqiti</b> kërkesën.</span></li>") +
+                      "</ol>" +
+                      '</section></div><aside class="role-office-aside" aria-labelledby="mv"><h2 id="mv">Çfarë sheh anëtari tani</h2><div class="mview" data-party="' +
+                      c.party +
+                      '"><p class="task-who">' +
+                      Radha.mark(c.party, "mark-s") +
+                      (c.party === "member" ? "Radha juaj" : D.PARTY[c.party]) +
+                      "</p><p><b>" +
+                      esc(D.memberSees(c)) +
+                      "</b></p>" +
+                      c.promises
+                        .map(function (p) {
+                          return (
+                            "<p><span" +
+                            (p.ph ? ' class="ph"' : "") +
+                            ">" +
+                            esc(p.says) +
+                            "</span></p>"
+                          );
+                        })
+                        .join("") +
+                      '<p class="hint">Nënshkruar «Ekipi i rastit». Emri juaj nuk i shfaqet anëtarit.</p></div>' +
+                      (c.n === 142
+                        ? '<p><a href="member-case.html#notif">Hap pamjen e anëtares</a></p>'
+                        : "") +
+                      '<h2>Dokumentet</h2><!--staff-documents--><div id="staff-document-followups"></div>' +
+                      agentDocumentPanel() + '</aside></div></div>';
+              /* Faza 5, Kalimi B: gjendjet ku dosja nuk hapet, nuk lejohet ose ruajtja mbetet pa përgjigje. */
+              function shell(title, body, showReference, locale) {
+                var lang = locale ? ' lang="' + locale + '"' : '';
+                var backText = navCopy('legacyBack');
+                return (
+                  '<header class="d-head"' + lang + '><div>' + (showReference === false ? '' : '<p class="muted num">' + esc(caseRefLabel) + '</p>') +
+                  '<h1 id="title" tabindex="-1">' +
+                  title +
+                  "</h1></div>" +
+                  '<a class="btn btn-s" data-case-back href="' +
+                  esc(backUrl) +
+                  '">' + esc(backText) + '</a></header><div class="pad"' + lang + '>' +
+                  body +
+                  "</div>"
+                );
+              }
+              var ALT = {
+                "po-hapet": function () {
+                  return shell(
+                    "Dosja po hapet",
+                    '<div aria-busy="true"><p role="status">Dosja po lexohet. Ende nuk shfaqet asgjë nga rasti.</p><div class="stack"><div class="sk sk-title"></div><div class="sk sk-block"></div><div class="sk sk-line"></div><div class="sk sk-line"></div></div></div>',
+                    false,
+                  );
+                },
+                "nuk-u-hap": function () {
+                  return shell(
+                    "Dosja nuk u hap",
+                    '<div class="note note-error" role="alert">' +
+                      Radha.mark("error") +
+                      "<div><b>Dosja nuk u lexua</b><p>Nuk arritëm ta lexojmë rastin tani. Kjo nuk do të thotë se rasti nuk ekziston ose se diçka ndryshoi. Mos i thoni anëtarit se rasti nuk gjendet.</p></div>" +
+                      '<div class="btn-row btn-row-end"><a class="btn btn-pri btn-s" href="#dosja">Provo përsëri</a><a class="btn btn-s" href="' +
+                      esc(backUrl) +
+                      '">Kthehu te lista</a></div></div>',
+                  );
+                },
+                "pa-qasje": function () {
+                  return shell(
+                    "Nuk keni qasje në këtë rast",
+                    '<div class="note note-error" role="alert">' +
+                      Radha.mark("error") +
+                      "<div><b>Qasja u refuzua</b><p>Ky rast i përket një dege, entiteti ose përdoruesi tjetër. Nuk shfaqet asnjë e dhënë e brendshme.</p></div>" +
+                      '<div class="btn-row btn-row-end"><a class="btn btn-s" href="' +
+                      esc(backUrl) +
+                      '">Kthehu te lista</a></div></div>',
+                    false,
+                  );
+                }
+              };
+                    function limitedCase(dossier) {
+                      var titles = {
+                        'CLM-MK-2026-000148': 'Dëmtim i çatisë nga stuhia',
+                        'CLM-MK-2026-000149': 'Bagazh i humbur në kthim nga Vjena',
+                        'CLM-MK-2025-000091': 'Lëndim në punë, 2025',
+                        'CLM-MK-2026-000201': 'Kërkesë për shqyrtim',
+                        'CLM-KS-2026-000301': 'Kërkesë për ndihmë'
+                      };
+                      var branches = { 'shkup-qender': 'Shkup Qendër', tetove: 'Tetovë', prishtine: 'Prishtinë' };
+                      var summaryNote = staffAgentFilesScope() ? 'Për këtë dosje prove disponohet përmbledhja.' :
+                        'Për këtë dosje prove disponohet vetëm përmbledhja.';
+                      return shell(esc(titles[dossier.ref] || 'Përmbledhja e dosjes'),
+                        '<dl class="four"><div><dt>Dega</dt><dd>' + esc(branches[dossier.branchId] || dossier.branchId) +
+                        '</dd></div><div><dt>Faza</dt><dd data-staff-case-phase></dd></div>' +
+                        '<div data-staff-publication-slot hidden></div></dl>' +
+                        '<p class="note" role="status">' + summaryNote + '</p>' + agentDocumentPanel());
+                    }
+                    function bindAirlineAction(panel) {
+                      var button = document.getElementById('staff-airline-send');
+                      if (!button) return;
+                      button.onclick = function () {
+                        if (button.disabled || !mayWrite()) return;
+                        try {
+                          if (airlineReceipt() || readSubmittedCase()?.authorized !== true) {
+                            refreshAirlineAction(panel);
+                            return;
+                          }
+                          var key = 'radha-airline-sent-' + caseRefLabel;
+                          var payload = JSON.stringify({ at: new Date().toISOString() });
+                          sessionStorage.setItem(key, payload);
+                          if (sessionStorage.getItem(key) !== payload) throw new Error('Ruajtja u refuzua');
+                        } catch (e) {
+                          panel.innerHTML = '<div class="note note-error" role="alert" tabindex="-1"><span data-mark="error"></span><div><b>Ruajtja e dërgimit dështoi</b><p>Nuk arritëm ta verifikojmë dërgimin te linja ajrore për dosjen ' +
+                            esc(caseRefLabel) + '. Kontrolloni gjendjen dhe provoni përsëri.</p></div></div>';
+                          Radha.hydrate(panel);
+                          panel.firstElementChild.focus();
+                          return;
+                        }
+                        refreshAirlineAction(panel);
+                        panel.innerHTML = '<div class="note note-ok" role="status" tabindex="-1"><span data-mark="done"></span><div><b>Kërkesa u dërgua te linja ajrore (simulim)</b><p>Dosja ' +
+                          esc(caseRefLabel) + ' u përcoll te linja ajrore me autorizimin e anëtarit.</p></div></div>';
+                        Radha.hydrate(panel);
+                        refreshSavedLog();
+                        panel.firstElementChild.focus();
+                      };
+                    }
+                    function refreshAirlineAction(panel) {
+                      var button = document.getElementById('staff-airline-send');
+                      if (!button || !panel) return;
+                      button.outerHTML = airlineButton();
+                      bindAirlineAction(panel);
+                    }
+                    function bindStaffActions() {
+                      var panel = document.getElementById("staff-action-panel");
+                      if (!panel) return;
+                      RadhaStaffContactLog.bind(document.getElementById('act-staff-contact'), panel, contactScope);
+                      bindAirlineAction(panel);
+                      var reqDoc = document.getElementById("act-req-doc");
+                      if (reqDoc)
+                        reqDoc.onclick = function () {
+                          if (!mayWrite()) return;
+                          var requestAttempt;
+                          panel.innerHTML =
+                            '<form data-communication-form data-staff-communication-locale class="card flow" id="f-req-doc" novalidate><h3>' + comm.text('requestDocument') + '</h3><div data-errsum></div>' +
+                            '<div class="field"><label for="rd-doc">' + comm.text('document') + '</label><input id="rd-doc" type="text" maxlength="160" data-staff-communication-default="policeReport" ' + comm.required('documentRequired') + '></div>' +
+                            '<div class="field"><label for="rd-why">' + comm.text('reason') + '</label><input id="rd-why" type="text" maxlength="300" data-staff-communication-default="prepareRequest" ' + comm.required('reasonRequired') + '></div>' +
+                            '<div class="field"><label for="rd-due">' + comm.text('deadline') + '</label><input id="rd-due" type="date" value="2026-12-04" ' + comm.required('deadlineRequired') + '></div>' +
+                            '<div id="staff-save-err" aria-live="assertive"></div>' +
+                            '<label class="choice choice-demo"><input type="checkbox" id="staff-sim-fail">' + comm.text('demoFailure') + '</label>' +
+                            '<div class="btn-row"><button class="btn btn-pri btn-s" type="submit">' + comm.text('sendRequest') +
+                            '</button><button class="btn btn-s" type="button" id="act-close">' + comm.text('cancel') + '</button></div></form>';
+                          comm.localize(panel);
+                          document.getElementById('rd-doc').focus();
+                          document.getElementById("act-close").onclick = function () {
+                            panel.innerHTML = "";
+                            reqDoc.focus();
+                          };
+                          document.getElementById("f-req-doc").onsubmit = function (e) {
+                            e.preventDefault();
+                            var form = e.currentTarget;
+                            var errEl = form.querySelector('#staff-save-err');
+                            var simulateFailure = form.querySelector('#staff-sim-fail')?.checked;
+                            function failed() {
+                              errEl.innerHTML =
+                                '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>' + comm.text(simulateFailure ? 'requestSaveError' : 'requestUnconfirmed') +
+                                '</b><p>' + comm.text('retrySavedInput') + '</p></div></div>';
+                              Radha.hydrate(errEl);
+                            }
+                            runStaffCaseMutation(form, function () {
+                              if (!mayWrite() || !Radha.validate(form)) return;
+                              var docName = document.getElementById("rd-doc").value.trim();
+                              var whyVal = document.getElementById("rd-why").value.trim();
+                              var due = document.getElementById("rd-due").value;
+                              errEl.innerHTML = "";
+                              if (simulateFailure) throw new Error("Simulim");
+                              var fields = { doc: docName, why: whyVal, due: due };
+                              requestAttempt = RadhaDocumentFollowup.prepareRequest(requestAttempt, fields);
+                              RadhaDocumentFollowup.create(caseRefLabel, fields, requestAttempt);
+                              panel.innerHTML =
+                                '<div data-staff-communication-locale class="note note-ok" role="status" tabindex="-1"><span data-mark="done"></span><div><b>' +
+                                comm.text('requestSent') + '</b><p>' + esc(docName) + ' · ' + comm.text('deadline') + ' ' +
+                                comm.time(due, 'date') + ' · ' + comm.text('caseLabel') + ' ' + esc(caseRefLabel) + '.</p></div></div>';
+                              comm.localize(panel);
+                              Radha.hydrate(panel);
+                              refreshDocumentRequests();
+                              refreshSavedLog();
+                              panel.firstElementChild.focus();
+                            }, failed);
+                          };
+                        };
+                      var writeBtn = document.getElementById("act-write");
+                      if (writeBtn)
+                        writeBtn.onclick = function () {
+                          if (!mayWrite()) return;
+                          var messageAttempt;
+                          panel.innerHTML =
+                            '<form data-communication-form data-staff-communication-locale class="card flow" id="f-staff-msg" novalidate><h3>' + comm.text('write') + '</h3><div data-errsum></div>' +
+                            '<div class="field"><label for="sm-txt">' + comm.text('messageLabel') + '</label><textarea id="sm-txt" ' + comm.required('messageRequired') + '></textarea></div>' +
+                            '<div id="staff-save-err" aria-live="assertive"></div>' +
+                            '<label class="choice choice-demo"><input type="checkbox" id="staff-sim-fail">' + comm.text('demoFailure') + '</label>' +
+                            '<div class="btn-row"><button class="btn btn-pri btn-s" type="submit">' + comm.text('sendMessage') +
+                            '</button><button class="btn btn-s" type="button" id="act-close">' + comm.text('cancel') + '</button></div></form>';
+                          comm.localize(panel);
+                          document.getElementById('sm-txt').focus();
+                          document.getElementById("act-close").onclick = function () {
+                            panel.innerHTML = "";
+                            writeBtn.focus();
+                          };
+                          document.getElementById("f-staff-msg").onsubmit = function (e) {
+                            e.preventDefault();
+                            var form = e.currentTarget;
+                            var errEl = form.querySelector('#staff-save-err');
+                            var simulateFailure = form.querySelector('#staff-sim-fail')?.checked;
+                            function failed() {
+                              errEl.innerHTML =
+                                '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>' + comm.text(simulateFailure ? 'messageSaveError' : 'messageUnconfirmed') +
+                                '</b><p>' + comm.text('retrySavedInput') + '</p></div></div>';
+                              Radha.hydrate(errEl);
+                            }
+                            runStaffCaseMutation(form, function () {
+                              if (!mayWrite() || !Radha.validate(form)) return;
+                              var txt = document.getElementById("sm-txt").value.trim();
+                              errEl.innerHTML = "";
+                              if (simulateFailure) throw new Error("Simulim");
+                              messageAttempt = Radha.caseMessages.prepare(messageAttempt, 'Ekipi i rastit', txt);
+                              saveStaffMessage(messageAttempt);
+                              panel.innerHTML =
+                                '<div data-staff-communication-locale class="note note-ok" role="status" tabindex="-1"><span data-mark="done"></span><div><b>' +
+                                comm.text('messageSent') + '</b><p>«' + esc(txt) + '» — ' + comm.text('caseTeamSignature') + ' ' +
+                                esc(caseRefLabel) + '.</p></div></div>';
+                              comm.localize(panel);
+                              Radha.hydrate(panel);
+                              refreshSavedLog();
+                              panel.firstElementChild.focus();
+                            }, failed);
+                          };
+                        };
+                      var handBtn = document.getElementById("act-handover");
+                      if (handBtn)
+                        handBtn.onclick = function () {
+                          if (!mayWrite()) return;
+                          var openedHandover = M.readHandover(caseRefLabel);
+                          var assignment = currentWork(openedHandover);
+                          var actor = activeStaffContext();
+                          var available = M.handoverRecipients(assignment.dossier, assignment.ownerId, actor && actor.userId);
+                          if (M.handoverPending(openedHandover) || !available.length) {
+                            panel.innerHTML = '<div class="note note-warn" id="handover-unavailable" role="status" tabindex="-1">' +
+                              (available.length ? 'Dorëzimi pret pranimin e kolegut.' : 'Nuk ka koleg të disponueshëm në këtë degë.') +
+                              '</div>';
+                            document.getElementById('handover-unavailable').focus();
+                            return;
+                          }
+                          panel.innerHTML =
+                            '<form class="card flow" id="f-handover" novalidate><h3>Dorëzo rastin te një koleg (WP-18)</h3><div data-errsum></div>' +
+                            '<div class="field"><label for="ho-to">Marrësi</label><select class="input" id="ho-to">' +
+                            available.map(function (p) {
+                              return '<option value="' + esc(p.userId) + '">' + esc(p.name) + '</option>';
+                            }).join('') + '</select></div>' +
+                            '<div class="field"><label for="ho-why">Arsyeja e dorëzimit</label><input id="ho-why" type="text" value="Mbarimi i turnit · vazhdimi i shqyrtimit" data-req="Shkruani arsyen"></div>' +
+                            '<div class="field"><label for="ho-next">Hapi i radhës</label><input id="ho-next" type="text" value="' +
+                            esc(assignment.next) +
+                            '" data-req="Shkruani hapin e radhës"></div>' +
+                            '<div id="staff-save-err" aria-live="assertive"></div>' +
+                            '<label class="choice choice-demo"><input type="checkbox" id="staff-sim-fail"><span>Demo: simulo dështimin e ruajtjes</span></label>' +
+                            '<div class="btn-row"><button class="btn btn-pri btn-s" type="submit">Dërgo dorëzimin (simulim)</button><button class="btn btn-s" type="button" id="act-close">Anulo</button></div></form>';
+                          document.getElementById("act-close").onclick = function () {
+                            panel.innerHTML = "";
+                            handBtn.focus();
+                          };
+                          document.getElementById("ho-to").focus();
+                          document.getElementById("f-handover").onsubmit = function (e) {
+                            e.preventDefault();
+                            var form = e.currentTarget;
+                            var errEl = form.querySelector('#staff-save-err');
+                            function failed() {
+                              errEl.innerHTML =
+                                '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Nuk arritëm ta ruajmë dorëzimin.</b><p>Të dhënat janë ende këtu. Provoni përsëri.</p></div></div>';
+                              Radha.hydrate(errEl);
+                            }
+                            runStaffCaseMutation(form, function () {
+                              if (!mayWrite() || !Radha.validate(form)) return;
+                              var current = M.readHandover(caseRefLabel);
+                              var fresh = currentWork(current);
+                              var currentActor = activeStaffContext();
+                              var selected = document.getElementById("ho-to").value;
+                              var recipient = M.handoverRecipients(fresh.dossier, fresh.ownerId, currentActor && currentActor.userId).find(function (p) {
+                                return p.userId === selected;
+                              });
+                              if (!recipient || JSON.stringify(current) !== JSON.stringify(openedHandover)) {
+                                errEl.textContent = 'Dorëzimi nuk mund të dërgohet. Kontrolloni sërish dosjen dhe marrësin.';
+                                return;
+                              }
+                              var why = document.getElementById("ho-why").value.trim();
+                              var nextStep = document.getElementById("ho-next").value.trim();
+                              var history = current && Array.isArray(current.history) ? current.history.slice() : [];
+                              if (current && !M.handoverPending(current)) history.push(handoverLogEntry(current));
+                              var saved = {
+                                from: fresh.name, fromId: fresh.ownerId, ownerNext: fresh.next,
+                                to: recipient.name, toId: recipient.userId, why: why,
+                                next: nextStep, sentAt: new Date().toISOString(), accepted: false, history: history
+                              };
+                              errEl.innerHTML = "";
+                              if (form.querySelector('#staff-sim-fail')?.checked) throw new Error("Simulim");
+                              M.writeHandover(caseRefLabel, current, saved);
+                              var recUrl =
+                                "staff-case.html?" +
+                                (qRef ? "ref=" + encodeURIComponent(qRef) : "id=" + c.n) +
+                                "&recipient=1";
+                              panel.innerHTML =
+                                '<div class="note note-warn" id="handover-sent" role="status" tabindex="-1"><span data-mark="warn"></span><div><b>Dorëzimi pret pranimin e kolegut (' +
+                                esc(recipient.name) +
+                                ")</b><p>Dosja " +
+                                esc(caseRefLabel) +
+                                " · Arsyeja: " +
+                                esc(why) +
+                                " · Hapi i radhës: " +
+                                esc(nextStep) +
+                                ". Rasti mbetet te ju derisa ta pranojë.</p></div>" +
+                                '<div class="btn-row"><a class="btn btn-pri btn-s" href="' +
+                                recUrl +
+                                '">Hap pamjen e marrësit (WP-18)</a></div></div>';
+                              Radha.hydrate(panel);
+                              document.getElementById('handover-sent').focus();
+                            }, failed);
+                          };
+                        };
+          var hoSaved = M.readHandover(caseRefLabel);
+          var activeCtx = activeStaffContext();
+          if (hoSaved && (P.get('recipient') === '1' || (M.handoverPending(hoSaved) && activeCtx && activeCtx.userId === hoSaved.toId))) {
+            if ((activeCtx && activeCtx.userId !== hoSaved.toId) || (!hoSaved.accepted && !mayAccept(hoSaved))) {
+              panel.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Ky dorëzim i drejtohet kolegut ' + esc(hoSaved.to) + '</b><p>Kjo pamje nuk mund ta pranojë dorëzimin.</p></div></div>';
+              Radha.hydrate(panel);
+            } else if (hoSaved.accepted) {
+              panel.innerHTML = '<div class="note note-ok" role="status"><span data-mark="done"></span><div><b>Rasti u ricaktua te ' + esc(hoSaved.to) + ' (WP-18)</b><p>Dorëzimi u pranua për dosjen ' + esc(caseRefLabel) + '. Hapi i radhës: ' + esc(hoSaved.next) + '.</p></div></div>';
+              Radha.hydrate(panel);
+            } else {
+              panel.innerHTML = '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>Dorëzim në pritje të pranimit tuaj (' + esc(hoSaved.to) + ')</b><p>Dosja ' + esc(caseRefLabel) + ' · Arsyeja: ' + esc(hoSaved.why) + ' · Hapi i radhës: ' + esc(hoSaved.next) + '.</p></div>' +
+                '<div class="btn-row"><button class="btn btn-pri btn-s" type="button" id="ho-accept">Prano dorëzimin (WP-18)</button></div></div>' +
+                '<div id="ho-accept-error" role="alert" tabindex="-1" hidden></div>';
+              Radha.hydrate(panel);
+              var acceptButton = document.getElementById('ho-accept');
+              acceptButton.onclick = function () {
+                runStaffCaseMutation(acceptButton, function () {
+                  var current = M.readHandover(caseRefLabel);
+                  if (!mayAccept(current) || JSON.stringify(current) !== JSON.stringify(hoSaved)) {
+                    draw();
+                    return;
+                  }
+                  M.writeHandover(caseRefLabel, current, {
+                    accepted: true,
+                    acceptedAt: new Date().toISOString()
+                  });
+                  draw();
+                }, function () {
+                  var error = document.getElementById('ho-accept-error');
+                  error.className = 'note note-error';
+                  error.textContent = 'Nuk arritëm ta konfirmojmë pranimin. Dorëzimi mbetet në pritje. Provoni përsëri.';
+                  error.hidden = false;
+                  error.focus();
+                });
+              };
+            }
+          }
+        }
+        function savedCaseEntries(key) {
+          try {
+            return JSON.parse(sessionStorage.getItem(key + caseRefLabel) || 'null');
+          } catch (error) {
+            return null;
+          }
+        }
+        function staffMessagePrefix() {
+          var access = caseAccess();
+          var dossier = access.dossier || M.findDossier(caseRefLabel);
+          if (!dossier && matchesContactCase() && (caseRefLabel === D.id(164) || caseRefLabel === D.id(165))) {
+            dossier = { tenantId: 'tenant_mk', memberId: 'arta' };
+          }
+          return access.allowed ? Radha.caseMessages.prefix(dossier, caseRefLabel) : '';
+        }
+        function shownStaffMessages() {
+          if (!caseAccess().allowed) return { messages: [], unavailable: false };
+          var legacy = [], legacyUnavailable = false;
+          try {
+            legacy = JSON.parse(sessionStorage.getItem('radha-msgs-' + caseRefLabel) || '[]');
+            if (!Array.isArray(legacy)) throw new Error('Biseda nuk u lexua.');
+          } catch (error) {
+            legacy = [];
+            legacyUnavailable = true;
+          }
+          var prefix = staffMessagePrefix();
+          if (!prefix) return { messages: legacy, unavailable: legacyUnavailable };
+          try {
+            var result = Radha.caseMessages.readResult(prefix, legacy);
+            return { messages: result.messages, unavailable: legacyUnavailable || result.unavailable };
+          } catch (error) {
+            return { messages: legacy, unavailable: true };
+          }
+        }
+        function saveStaffMessage(message) {
+          var prefix = staffMessagePrefix();
+          var legacyKey = 'radha-msgs-' + caseRefLabel;
+          var legacy = JSON.parse(sessionStorage.getItem(legacyKey) || '[]');
+          if (!Array.isArray(legacy)) throw new Error('Biseda nuk u lexua.');
+          if (prefix) {
+            Radha.caseMessages.save(prefix, legacy, message);
+            return;
+          }
+          if (message.id && legacy.some(function (entry) { return entry && entry.id === message.id; })) return;
+          legacy.push(message);
+          var payload = JSON.stringify(legacy);
+          sessionStorage.setItem(legacyKey, payload);
+          if (sessionStorage.getItem(legacyKey) !== payload) throw new Error('Ruajtja u refuzua.');
+        }
+        function savedLogHtml(conversation) {
+          var rows = [];
+          function add(at, detail, communication) {
+            var iso = typeof at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(at) && Number.isFinite(Date.parse(at));
+            var stamp = iso ? (communication ? comm.time(at, 'dateTime') : ST(at)) : '<span class="muted num">' + esc(at || 'Pa datë') + '</span>';
+            rows.push({ date: iso ? Date.parse(at) : 0,
+              html: '<li data-saved-log' + (communication ? ' data-staff-communication-locale' : '') + '>' + stamp + '<span>' + detail + '</span></li>' });
+          }
+          if (submittedFlight && submittedFlight.type === 'flight') {
+            try {
+              var air = airlineReceipt();
+              if (air) add(air.at, 'Zyra dërgoi kërkesën VONESA te linja ajrore (me autorizimin e anëtarit).');
+            } catch (error) {
+              // The unavailable state is shown beside the airline action.
+            }
+          }
+
+          var ho = M.readHandover(caseRefLabel);
+          if (ho && ho.to) {
+            var past = Array.isArray(ho.history) ? ho.history : [];
+            [ho].concat(past.slice().reverse()).forEach(function (entry) {
+              if (!entry || !entry.to) return;
+              add(entry.acceptedAt || entry.declinedAt || entry.sentAt || '2026-11-30T11:05:00+01:00',
+                'Dorëzim ' + (entry.from ? 'nga ' + esc(entry.from) + ' ' : '') +
+                'te <b>' + esc(entry.to) + '</b>: ' + (entry.accepted ? 'u pranua (rasti u ricaktua).' : entry.declinedAt ? 'nuk u pranua.' : 'pret pranimin.'));
+            });
+          }
+
+          conversation.messages.slice().reverse().forEach(function (message) {
+            if (!message || typeof message.text !== 'string') return;
+            var action = message.from === 'Ekipi i rastit' ? 'messageToMember' : 'messageToOffice';
+            add(message.at, comm.text(action) + '«' + esc(message.text) + '».', true);
+          });
+
+          RadhaDocumentFollowup.records('staff', caseRefLabel).forEach(function (request) {
+            add(request.at, comm.text('logRequested') + ' «' + esc(request.doc) + '» (' +
+              comm.text('deadline') + ' ' + comm.time(request.due, 'date') + ').', true);
+            if (request.receipt) add(request.receipt.at, comm.text('logReceived') + ' «' + esc(request.receipt.name) +
+              '» ' + comm.text('forRequest') + ' «' + esc(request.doc) + '».', true);
+          });
+
+          return rows.sort(function (a, b) { return b.date - a.date; }).map(function (row) { return row.html; }).join('');
+        }
+        function refreshDocumentRequests() {
+          var block = document.getElementById('staff-document-followups');
+          if (!block) return;
+          block.innerHTML = RadhaDocumentFollowup.staffHtml(caseRefLabel);
+          Radha.hydrate(block);
+        }
+        function staffAgentFilesScope() {
+          var actor = activeStaffContext();
+          var access = actor?.role === 'staff' && caseAccess();
+          var dossier = access?.dossier;
+          return access?.allowed && !access.readOnlyClaims && dossier?.ref === caseRefLabel && dossier.agentId &&
+            dossier.tenantId === actor.tenantId && dossier.branchId === actor.branchId
+            ? [actor.tenantId, actor.branchId, actor.userId, dossier.ref].join(':') : '';
+        }
+        function updateAgentDocumentList(list, markup) {
+          if (list.renderedMarkup === markup) return;
+          var active = document.activeElement;
+          var activeFile = list.contains(active) && active.dataset.staffAgentDownload;
+          list.innerHTML = markup;
+          list.renderedMarkup = markup;
+          if (activeFile) Array.from(list.querySelectorAll('[data-staff-agent-download]')).find(function (button) {
+            return button.dataset.staffAgentDownload === activeFile;
+          })?.focus({ preventScroll: true });
+        }
+        var agentDocumentRead = 0;
+        async function refreshStaffAgentFiles(fromRetry) {
+          var panel = document.getElementById('staff-agent-documents');
+          if (!panel) return;
+          var list = panel.querySelector('#staff-agent-document-list');
+          var status = panel.querySelector('#staff-agent-document-status');
+          var viewer = staffAgentFilesScope();
+          var read = ++agentDocumentRead;
+          var firstRead = panel.hidden || fromRetry;
+          var focusedRetry = fromRetry && document.activeElement?.matches('[data-staff-agent-retry]') ?
+            document.activeElement : null;
+          panel.hidden = !viewer;
+          if (!viewer) {
+            updateAgentDocumentList(list, '');
+            status.textContent = '';
+            delete status.dataset.loading;
+            list.removeAttribute('aria-busy');
+            return;
+          }
+          if (firstRead) {
+            status.dataset.loading = 'true';
+            status.textContent = 'Po lexohen dokumentet nga agjenti…';
+          }
+          list.setAttribute('aria-busy', 'true');
+          try {
+            var files = await window.RadhaAgentCaseFiles.listForStaff(caseRefLabel);
+            if (!panel.isConnected || read !== agentDocumentRead) return;
+            if (viewer !== staffAgentFilesScope()) return refreshStaffAgentFiles();
+            var rows = files.map(function (file) {
+              var date = typeof file.createdAt === 'string' && Number.isFinite(Date.parse(file.createdAt))
+                ? '<p class="muted">U ruajt më ' + esc(F.dateTime(file.createdAt, 'sq')) + '</p>' : '';
+              return '<li><p><b>' + esc(file.name) + '</b></p>' + date +
+                '<button type="button" class="btn btn-s" aria-label="Shkarko ' + esc(file.name) +
+                '" data-staff-agent-download="' + esc(file.id) + '">Shkarko</button></li>';
+            });
+            var moveFocus = focusedRetry && document.activeElement === focusedRetry;
+            updateAgentDocumentList(list, rows.length ? '<ul class="stack-s bullets">' + rows.join('') + '</ul>' :
+              '<p class="muted">Asnjë dokument nga agjenti për këtë dosje.</p>');
+            if (status.dataset.loading) status.textContent = fromRetry ? 'Lista e dokumenteve u lexua.' : '';
+            if (moveFocus) status.focus({ preventScroll: true });
+          } catch (_) {
+            if (!panel.isConnected || read !== agentDocumentRead) return;
+            if (viewer !== staffAgentFilesScope()) return refreshStaffAgentFiles();
+            updateAgentDocumentList(list, '<p role="alert">Dokumentet nga agjenti nuk u lexuan.</p>' +
+              '<button type="button" class="btn btn-s" data-staff-agent-retry>Provo përsëri</button>');
+            if (status.dataset.loading) status.textContent = '';
+          } finally {
+            if (panel.isConnected && read === agentDocumentRead) {
+              delete status.dataset.loading;
+              list.removeAttribute('aria-busy');
+            }
+          }
+        }
+        async function downloadStaffAgentFile(button) {
+          var panel = button.closest('#staff-agent-documents');
+          var viewer = staffAgentFilesScope();
+          if (!panel || !viewer) return refreshStaffAgentFiles();
+          if (button.getAttribute('aria-busy') === 'true') return;
+          var status = panel.querySelector('#staff-agent-document-status');
+          button.setAttribute('aria-busy', 'true');
+          button.setAttribute('aria-disabled', 'true');
+          status.textContent = '';
+          try {
+            await window.RadhaAgentCaseFiles.downloadForStaff(caseRefLabel, button.dataset.staffAgentDownload, function () {
+              return button.isConnected && viewer === staffAgentFilesScope();
+            });
+            if (button.isConnected && viewer === staffAgentFilesScope()) status.textContent = 'Shkarkimi nisi.';
+          } catch (_) {
+            if (button.isConnected && viewer === staffAgentFilesScope()) {
+              status.textContent = 'Dokumenti nuk mund të shkarkohet. Provoni përsëri.';
+            }
+          } finally {
+            if (button.isConnected) {
+              button.removeAttribute('aria-busy');
+              button.removeAttribute('aria-disabled');
+              if (viewer !== staffAgentFilesScope()) refreshStaffAgentFiles();
+            }
+          }
+        }
+        document.getElementById('main').addEventListener('click', function (event) {
+          if (event.target.closest('#staff-messages-retry')) {
+            refreshSavedLog();
+            if (!document.getElementById('staff-messages-retry')) {
+              var timeline = document.getElementById('staff-case-log');
+              timeline.setAttribute('tabindex', '-1');
+              timeline.focus();
+            }
+            return;
+          }
+          var agentDownload = event.target.closest('[data-staff-agent-download]');
+          if (agentDownload) return downloadStaffAgentFile(agentDownload);
+          if (event.target.closest('[data-staff-agent-retry]')) return refreshStaffAgentFiles(true);
+          var submitted = event.target.closest('[data-staff-submitted-download]');
+          if (submitted) {
+            var submittedError = submitted.closest('[data-staff-submitted-item]').querySelector('[data-staff-submitted-error]');
+            submittedError.textContent = '';
+            RadhaDocumentFollowup.downloadSubmittedOriginal('staff', caseRefLabel, submitted.dataset.staffSubmittedDownload)
+              .then(function () { submittedError.textContent = 'Shkarkimi nisi.'; })
+              .catch(function () { submittedError.textContent = 'Dokumenti nuk mund të shkarkohet. Provoni përsëri.'; });
+            return;
+          }
+          var download = event.target.closest('[data-staff-followup-download]');
+          if (!download) return;
+          var error = download.closest('[data-staff-document]').querySelector('[data-staff-followup-error]');
+          error.textContent = '';
+          RadhaDocumentFollowup.downloadFile(caseRefLabel, download.dataset.staffFollowupDownload).catch(function () {
+            error.textContent = comm.copy('downloadError');
+          });
+        });
+        function showMessageReadStatus(conversation) {
+          var status = document.getElementById('staff-messages-unavailable');
+          if (!status) return;
+          status.hidden = !conversation.unavailable;
+          if (!conversation.unavailable) {
+            status.replaceChildren();
+          } else if (!status.firstElementChild) {
+            status.innerHTML = '<p class="note note-error" role="alert">' + comm.text('messageReadError') + '</p>' +
+              '<button class="btn btn-s" id="staff-messages-retry" type="button">' + comm.text('retryRead') + '</button>';
+          }
+        }
+        function refreshSavedLog() {
+          var log = document.getElementById('staff-case-log');
+          if (!log || !caseAccess().allowed) return;
+          var conversation = shownStaffMessages();
+          log.querySelectorAll('[data-saved-log]').forEach(function (row) { row.remove(); });
+          log.insertAdjacentHTML('afterbegin', savedLogHtml(conversation));
+          showMessageReadStatus(conversation);
+          comm.localize(document.getElementById('main'));
+          Radha.hydrate(log);
+        }
+        var UNSAVED = '<div class="note note-warn" role="alert">' + Radha.mark('warn') + '<div><b>Nuk e dimë nëse ndjekja u shënua e kryer</b><p>Përgjigjja e ruajtjes nuk erdhi. Mos e shënoni përsëri pa kontrolluar: ndjekja tjetër mund të krijohet dy herë. Gjendja e anëtarit nuk ka ndryshuar.</p></div><div class="btn-row btn-row-end"><button class="btn btn-pri btn-s" type="button" data-demo="Kontrolluar tani: ndjekja nuk ishte shënuar.">Kontrollo statusin</button><a class="btn btn-s" href="#dosja">Kthehu te dosja</a></div></div>';
+        function formerHandoverReceipt() {
+          var actor = activeStaffContext();
+          var handover = M.readHandover(caseRefLabel);
+          var accepted = [handover].concat((handover?.history || []).slice().reverse()).find(function (entry) {
+            return entry?.accepted && entry.fromId === actor?.userId;
+          });
+          if (!accepted || !Number.isFinite(Date.parse(accepted.acceptedAt))) return ALT['pa-qasje']();
+          var locale = Radha.communicationLocale();
+          function copy(key) { return esc(Stage6OfficeCopy(key, locale).text); }
+          return shell(copy('accepted'),
+            '<section class="note" data-former-handover-receipt><div><p>' + copy('formerHandover') +
+            '</p><dl><dt>' + copy('recipient') + '</dt><dd>' + esc(accepted.to) +
+            '</dd><dt>' + copy('handoverAcceptedAt') + '</dt><dd>' +
+            F.el(new Date(accepted.acceptedAt).toISOString(), locale, 'dateTime') +
+            ' <span class="muted">(' + copy('legacySkopjeTime') + ')</span></dd></dl></div></section>', true, locale);
+        }
+        var renderedProfile, renderedAccess, renderedHandover;
+        function profileIdentity() {
+          var actor = activeStaffContext();
+          return actor ? [actor.role, actor.tenantId, actor.userId].join(':') : '';
+        }
+        function accessState(access) {
+          return [!!access.allowed, !!access.readOnlyClaims, !!access.pendingHandover, !!access.formerAssignee].join(':');
+        }
+        function hasPendingInput() {
+          if (document.querySelector('#staff-action-panel form')) return true;
+          return Array.from(document.querySelectorAll('#pagesa-e-demit form input')).some(function (input) {
+            return input.value !== input.defaultValue;
+          });
+        }
+        function refreshHandover() {
+          var signature = JSON.stringify(M.readHandover(caseRefLabel));
+          var access = accessState(caseAccess());
+          if (renderedProfile !== profileIdentity() || renderedAccess !== access ||
+              (renderedHandover !== signature && !hasPendingInput())) {
+            draw();
+            return true;
+          }
+          if (renderedHandover !== signature) {
+            renderedHandover = signature;
+            refreshSavedLog();
+          }
+          return false;
+        }
+        function sharedSubmissionChanged(event) {
+          if (event.storageArea !== localStorage || event.key !== 'radha-submitted-v2' || !validSelection || !qRef) return false;
+          function matching(raw) {
+            try {
+              var rows = JSON.parse(raw || '[]');
+              return Array.isArray(rows) ? rows.find(function (row) { return row && row.ref === qRef; }) : null;
+            } catch (_) { return null; }
+          }
+          return JSON.stringify(matching(event.oldValue)) !== JSON.stringify(matching(event.newValue));
+        }
+        function refreshCasePublication() {
+          var phase = document.querySelector('[data-staff-case-phase]');
+          var slot = document.querySelector('[data-staff-publication-slot]');
+          if (!phase || !slot) return;
+          var access = caseAccess();
+          var update = access.allowed && D.staffCaseUpdate(detailedCase ? c : { phase: 'submitted' }, caseRefLabel, activeStaffContext());
+          var date = update && update.nextUpdateDate;
+          var unavailable = update && update.publicationUnavailable;
+          phase.textContent = update ? (!detailedCase && access.dossier.state === 'closed' ? trCol('Mbyllur', 'Затворено', 'Closed', 'Zatvoreno') : trPhase(update.status)) : '';
+          slot.hidden = !date && !unavailable;
+          slot.innerHTML = date ? '<dt>Përditësimi i miratuar për agjentin</dt><dd data-agent-published-update>' + F.el(date, 'sq') + '</dd>' :
+            unavailable ? '<dt>Përditësimi për agjentin</dt><dd>Data e miratuar nuk u lexua.</dd>' : '';
+        }
+        function showLimitedView(view) {
+          document.getElementById('main').innerHTML = view;
+          refreshCasePublication();
+          var heading = document.getElementById('title');
+          var locale = heading.closest('[lang]')?.lang || 'sq';
+          document.querySelector('title').lang = F.LANG[locale] || 'sq';
+          document.title = heading.textContent + ' · ' + navCopy('legacyReceiptSuffix', locale);
+          updateBackLink();
+          Radha.hydrate();
+          heading.focus();
+        }
+        function draw() {
+          var s = Radha.state();
+          var access = caseAccess();
+          renderedProfile = profileIdentity();
+          renderedAccess = accessState(access);
+          renderedHandover = JSON.stringify(M.readHandover(caseRefLabel));
+          updateBackLink();
+          if (!access.allowed && access.pendingHandover && detailedCase) {
+            showLimitedView(shell('Dorëzim për pranim (WP-18)', '<div id="staff-action-panel" class="flow"></div>'));
+            bindStaffActions();
+            return;
+          }
+          if (!access.allowed || s === 'pa-qasje') {
+            showLimitedView(ALT['pa-qasje']());
+            return;
+          }
+          if (Object.hasOwn(ALT, s)) {
+            showLimitedView(ALT[s]());
+            return;
+          }
+          if (access.formerAssignee) {
+            showLimitedView(formerHandoverReceipt());
+            return;
+          }
+          if (!detailedCase) {
+            showLimitedView(limitedCase(access.dossier));
+            refreshStaffAgentFiles();
+            return;
+          }
+          var conversation = shownStaffMessages();
+          var bodyHtml = h.replace('<!--njoftim-->', s === 'ruajtja' ? UNSAVED : '').replace('<!--staff-log-->', function () { return savedLogHtml(conversation); });
+          var work = currentWork(M.readHandover(caseRefLabel));
+          if (work.name && work.name !== owner) {
+            var initials = work.name.split(' ').map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase();
+            var formerDisplay = owner ? '<span class="asg">' + c.asg + '</span>' + owner : '<span class="asg none">–</span>Pa përgjegjës';
+            bodyHtml = bodyHtml.replace(formerDisplay, '<span class="asg">' + esc(initials) + '</span>' + esc(work.name));
+            if (owner) bodyHtml = bodyHtml.split('data-col="owner" data-l="' + esc(trCol('Përgjegjës', 'Одговорен', 'Owner', 'Odgovoran')) + '">' + esc(owner) + '</td>').join('data-col="owner" data-l="' + esc(trCol('Përgjegjës', 'Одговорен', 'Owner', 'Odgovoran')) + '">' + esc(work.name) + '</td>');
+          }
+          if (work.next !== c.fu.t) bodyHtml = bodyHtml.split(esc(c.fu.t)).join(esc(work.next));
+          if (access.allowed) {
+            var contact = contactScope();
+            bodyHtml = bodyHtml.replace('<!--staff-documents-->', function () { return caseDocuments(access.dossier); })
+              .replace('<!--staff-airline-action-->', airlineButton)
+              .replace('<!--staff-contact-action-->', contact && contact.mayWrite
+                ? '<button data-staff-communication-locale class="btn btn-s" type="button" id="act-staff-contact">' + comm.text('contact') + '</button>' : '')
+              .replace('<!--staff-contact-log-->', function () { return RadhaStaffContactLog.render(contact); })
+              .replace('<!--staff-linked-intake-->', function () { return RadhaOfficeIntake.renderLinked(contact); });
+          }
+          document.getElementById('main').innerHTML = bodyHtml;
+          showMessageReadStatus(conversation);
+          comm.localize(document.getElementById('main'));
+          refreshCasePublication();
+          updateBackLink();
+          document.querySelector('title').lang = 'sq';
+          document.title = c.title + ' · Radha (prototip)';
+          Radha.hydrate();
+          if (access.allowed) {
+            refreshDocumentRequests();
+            refreshStaffAgentFiles();
+            if (window.RadhaMemberDecisions) RadhaMemberDecisions.mountStaff(document.getElementById('main'), caseRefLabel);
+          }
+          if (access.allowed && access.readOnlyClaims) {
+            var actSec = document.querySelector('.staff-actions');
+            if (actSec) {
+              if (!activeStaffContext()) {
+                actSec.innerHTML = '<h2 id="staff-actions-title">Përmbledhja e dosjes</h2><div class="note" role="status"><span data-mark="info"></span><div><b>Pamje prove vetëm për lexim</b><p>Veprimet kërkojnë profilin e stafit të caktuar në dosje.</p>' +
+                  '<a class="btn btn-s" href="kalimi-b.html#matrix-switcher">Zgjidhni profilin e stafit</a></div></div>';
+              } else if (adminContext()) {
+                actSec.innerHTML = '<h2 id="staff-actions-title">Përmbledhja e dosjes</h2><div class="note" role="status">' +
+                  '<span data-mark="info"></span><div><b>Vetëm lexim në pamjen e stafit</b><p>Veprimet mbi dosjen i kryen përgjegjësi i caktuar.</p>' +
+                  '<a class="btn btn-s" href="admin-workspace.html#claim-detail?id=' + encodeURIComponent(caseRefLabel) + '">Hap dosjen e administratorit</a></div></div>';
+              } else {
+                actSec.innerHTML = '<h2 id="staff-actions-title">Përmbledhja e menaxherit të degës (WP-12)</h2><div class="note" role="status"><span data-mark="info"></span><div><b>Vetëm lexim mbi dosjet e degës</b><p>Menaxheri i degës sheh përmbledhjen, afatet dhe premtimet e degës së vet, pa veprime modifikuese mbi dosjen.</p></div></div>';
+              }
+              Radha.hydrate(actSec);
+            }
+          } else if (access.allowed) {
+            bindStaffActions();
+          }
+          RadhaOfficePayout.mount(document.getElementById('pagesa-e-demit'), contactScope);
+          var payoutHeading = s === 'pagesa-e-demit' && document.getElementById('payout-title');
+          (payoutHeading || document.getElementById('title')).focus();
+        }
+        document.addEventListener('radha:communication-locale', function () {
+          updateBackLink();
+          comm.localize(document.getElementById('main'));
+          var access = caseAccess();
+          if (access.formerAssignee) {
+            draw();
+            return;
+          }
+          if (access.allowed) refreshDocumentRequests();
+        });
+        window.addEventListener('hashchange', draw);
+        window.addEventListener('focus', function () {
+          M.syncProfile();
+          if (refreshHandover()) return;
+          refreshCasePublication();
+          refreshStaffAgentFiles();
+        });
+        window.addEventListener('storage', function (event) {
+          if (M.handoverChanged(event, caseRefLabel) && refreshHandover()) return;
+          if (sharedSubmissionChanged(event) && caseAccess().allowed) {
+            if (!detailedCase && readSubmittedCase()) {
+              location.reload();
+              return;
+            }
+            refreshAirlineAction(document.getElementById('staff-action-panel'));
+            refreshDocumentRequests();
+            refreshSavedLog();
+          }
+          if (event.storageArea === localStorage && (event.key === null || event.key.startsWith(RadhaCasePublication.keyPrefix))) {
+            refreshCasePublication();
+          }
+          var prefix = staffMessagePrefix();
+          if (Radha.caseMessages.changed(prefix, event)) refreshSavedLog();
+          if (RadhaDocumentFollowup.changesStaffCase(event, caseRefLabel)) {
+            refreshDocumentRequests();
+            refreshSavedLog();
+          }
+          if (window.RadhaMemberDecisions && RadhaMemberDecisions.changed(caseRefLabel, event)) {
+            RadhaMemberDecisions.mountStaff(document.getElementById('main'), caseRefLabel);
+          }
+        });
+        window.addEventListener('pageshow', function (event) {
+          if (!event.persisted) return;
+          M.syncProfile();
+          if (refreshHandover()) return;
+          if (!hasPendingInput() && (caseRefLabel === D.id(142) || adminContext() || submittedFlight)) draw();
+          else {
+            refreshCasePublication();
+            refreshAirlineAction(document.getElementById('staff-action-panel'));
+            refreshDocumentRequests();
+            refreshStaffAgentFiles();
+            refreshSavedLog();
+          }
+        });
+        draw();
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !e.target.matches('input, textarea, select')) location.href = backUrl;
+        });
+      })();
+    </script>
+    <script src="assets/audit.js"></script>
+  </body>
+</html>

@@ -1,0 +1,515 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radha ime · Agjenti · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="agjenti">
+<div class="app" id="surface"></div>
+<script>
+/* Radha B · pamja e agjentit. Të dhëna sintetike: asnjë person, anëtar ose pagesë reale.
+   Burimet e miratuara: kartela «Agjente» te briefing.html (ndjekjet: të përfunduara, të vonuara, me afat sot),
+   rreshtat e agjentëve te admin-users.html dhe ekranet e arkës te wp18-ekranet.html (pas hapjes së shitjeve). */
+window.STATES = [
+  { id: 'sherbim', label: 'Shërbimi · radha ime: 2 të vonuara, 5 me afat sot' },
+  { id: 'ndjekja', label: 'Shërbimi · një ndjekje e hapur' },
+  { id: 'ruajtja', label: 'Shërbimi · ruajtja e rezultatit nuk u konfirmua' },
+  { id: 'kryer', label: 'Shërbimi · rezultati u regjistrua' },
+  { id: 'pas', label: 'Shërbimi · radha pas ndjekjes së parë' },
+  { id: 'bosh', label: 'Shërbimi · radha u lexua dhe është bosh' },
+  { id: 'pakonfirmuar', label: 'Shërbimi · radha nuk u lexua (nuk është bosh)' },
+  { id: 'po-lexohet', label: 'Shërbimi · radha po lexohet (pas 1 sekonde): pa numra' },
+  { id: 'paarritur', label: 'Shërbimi · anëtarja nuk u arrit: ndjekja mbetet e hapur' },
+  { id: 'shitje', label: 'Shitja · vetëm pas hapjes së shitjeve: arka' }
+];
+window.CARE = {
+  1: 'Ekrani hapet me ndjekjet e vonuara dhe me një veprim të vetëm: hap më të vjetrën.',
+  2: '«Rezultati u regjistrua» shfaqet vetëm pas konfirmimit. Ruajtja pa përgjigje quhet e panjohur dhe ofron kontrollin e statusit para ruajtjes së dytë. Radha e palexuar nuk shfaqet si bosh.',
+  7: 'Çdo ndjekje ka afat dhe emrin e atij që e kërkoi.',
+  8: 'Lloji i ndjekjes, teksti i kërkesës dhe të dhënat e anëtarit mbajnë ◇: presin miratimin e pronarit të shërbimit.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/agent-service-copy.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/agent-outcomes.js"></script>
+<script src="assets/wp18.js"></script>
+<script>
+(function () {
+  var R = window.Radha, W = window.WP18, F = R.F;
+  var outcomes = window.RadhaAgentOutcomes;
+  var tCopy = window.RadhaAgentServiceCopy;
+  var surface = document.getElementById('surface');
+  var WHO = '<span class="asg">NH</span> Nita Hasani · agjente · dega Shkup Qendër';
+  var TASKS = [
+    { id: 'NDJ-PROVË-031', title: 'Kujtesë për aktivizimin e llogarisë', due: -2, date: '2026-11-28', askedBy: 'Drita Gashi · zyra', member: 'Besa Rama · ANT-MK-2026-000377', what: 'Telefonojeni anëtaren dhe kujtojini se ftesa për aktivizimin e llogarisë është dërguar. Mos kërkoni kod ose fjalëkalim.' },
+    { id: 'NDJ-PROVË-034', title: 'Kontakt i kërkuar nga anëtari', due: -1, date: '2026-11-29', askedBy: 'Arsim Bexheti · zyra', member: 'Kujtim Veliu · ANT-MK-2026-000412', what: 'Telefononi anëtarin për t’i shpjeguar hapat e anëtarësisë në fazën e shërbimit. Mos hapni dhe mos ndryshoni asnjë rast.' },
+    { id: 'NDJ-PROVË-038', title: 'Kujtesë për aktivizimin e llogarisë', due: 0, date: '2026-11-30', askedBy: 'Drita Gashi · zyra', member: 'Valbona Memeti · ANT-MK-2026-000455', what: 'Konfirmoni nëse e ka marrë email-in e aktivizimit dhe tregoni ku gjendet kartela digjitale.' },
+    { id: 'NDJ-PROVË-039', title: 'Kujtesë para mbarimit të anëtarësisë', due: 0, date: '2026-11-30', askedBy: 'Ljubica Naumova · dega', member: 'Ilir Krasniqi · ANT-MK-2026-000461', what: 'Kujtoni afatin e periudhës së paguar dhe udhëzojeni te «Llogaria» nëse dëshiron ta vazhdojë.' },
+    { id: 'NDJ-PROVË-040', title: 'Kontakt i kërkuar nga anëtari', due: 0, date: '2026-11-30', askedBy: 'Drita Gashi · zyra', member: 'Teuta Aliu · ANT-MK-2026-000478', what: 'Përgjigjuni pyetjes së anëtares për kanalet e njoftimit në telefon.' },
+    { id: 'NDJ-PROVË-041', title: 'Kujtesë për aktivizimin e llogarisë', due: 0, date: '2026-11-30', askedBy: 'Arsim Bexheti · zyra', member: 'Goran Nikolov · ANT-MK-2026-000483', what: 'Kujtoni se ftesa është dërguar dhe se aktivizimi bëhet me një klikim.' },
+    { id: 'NDJ-PROVË-042', title: 'Kujtesë para mbarimit të anëtarësisë', due: 0, date: '2026-11-30', askedBy: 'Ljubica Naumova · dega', member: 'Shpresa Sulejmani · ANT-MK-2026-000490', what: 'Kujtoni datën e mbarimit të anëtarësisë pa bërë premtime për raste.' }
+  ];
+  var taskStates = ['ndjekja', 'ruajtja', 'kryer', 'paarritur'];
+  var submissions = new WeakMap();
+  var conflictCopy = {
+    sq: ['Ndjekja ka ndryshuar në një skedë tjetër. Kontrolloni gjendjen para se ta ruani.', 'Rezultati po kontrollohet në skedën ku u regjistrua.'],
+    sr: ['Praćenje je izmenjeno u drugoj kartici. Pre čuvanja proverite status.', 'Ishod se proverava u kartici u kojoj je zabeležen.'],
+    mk: ['Следењето е променето во друга картичка. Проверете го статусот пред да зачувате.', 'Резултатот се проверува во картичката во која е евидентиран.'],
+    en: ['The follow-up was changed in another tab. Check its status before saving.', 'The result is being checked in the tab where it was recorded.']
+  };
+
+  function serviceLocale() { return R.locale === 'sr' ? 'sr' : R.communicationLocale(); }
+  function fixedLabel(source) { return R.locale === 'sr' ? tCopy(source) : source; }
+  function concurrentMessage(index) { return (conflictCopy[serviceLocale()] || conflictCopy.en)[index]; }
+
+  function profileState() {
+    if (!sessionStorage.getItem('radha-matrix-ctx')) return 'preview';
+    var ctx = window.RadhaMatrix.getCtx();
+    if (ctx.role !== 'agent') return 'denied';
+    if (!ctx.agentLinkActive) return 'inactive';
+    return ctx.userId === 'nita' && ctx.tenantId === 'tenant_mk' && ctx.branchId === 'shkup-qender' ? 'active' : 'denied';
+  }
+  function storageKey() {
+    var ctx = window.RadhaMatrix.getCtx();
+    return ['radha-agent-service:v1', ctx.tenantId, ctx.branchId, ctx.userId].join(':');
+  }
+  function findTask(id) { return TASKS.find(function (t) { return t.id === id; }); }
+  function currentTask() {
+    var ids = new URLSearchParams(location.search).getAll('ndjekja');
+    return ids.length === 1 ? findTask(ids[0]) : null;
+  }
+  function isDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    var day = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
+  }
+  function validAttempt(attempt) {
+    return attempt && typeof attempt.note === 'string' && attempt.note.length <= 500 &&
+      typeof attempt.nextStep === 'string' && attempt.nextStep.length <= 240 && typeof attempt.nextDate === 'string' &&
+      typeof attempt.createdAt === 'string' && Number.isFinite(Date.parse(attempt.createdAt)) &&
+      ((attempt.outcome === 'reached' && !attempt.nextStep && !attempt.nextDate) ||
+       (attempt.outcome === 'no-answer' && attempt.nextStep.trim() && isDate(attempt.nextDate) && attempt.nextDate >= W.DAY));
+  }
+  function validRecord(record) {
+    return record && Array.isArray(record.attempts) && record.attempts.every(validAttempt) &&
+      (record.pending === undefined || (record.pending && validAttempt(record.pending.attempt) &&
+        typeof record.pending.stored === 'boolean' &&
+        (record.pending.checkedAbsent === undefined || typeof record.pending.checkedAbsent === 'boolean')));
+  }
+  function readRecords() {
+    var model = JSON.parse(sessionStorage.getItem(storageKey()) || '{"tasks":{}}');
+    if (!model || !model.tasks || typeof model.tasks !== 'object' || Array.isArray(model.tasks) ||
+        !Object.entries(model.tasks).every(function ([id, task]) {
+          return findTask(id) && validRecord(task) && (task.staged === undefined ||
+            (validRecord(task.staged) && typeof task.staged.sharedRevision === 'string'));
+        })) throw Error('Radha nuk u lexua');
+    return model;
+  }
+  function writeRecords(model) {
+    var snapshot = JSON.stringify(model), key = storageKey();
+    sessionStorage.setItem(key, snapshot);
+    if (sessionStorage.getItem(key) !== snapshot) throw Error('Ruajtja nuk u konfirmua');
+  }
+  function lastAttempt(record) { return record?.attempts.at(-1); }
+  function taskHref(id, state) {
+    var address = new URL(location.href);
+    if (id) address.searchParams.set('ndjekja', id);
+    else address.searchParams.delete('ndjekja');
+    address.hash = state;
+    return address.pathname + address.search + address.hash;
+  }
+  function due(d, day) {
+    if (d === 0) return '<span class="chip">' + tCopy('Me afat sot') + '</span>';
+    if (d > 0) return '<span class="chip">' + F.el(day, serviceLocale()) + '</span>';
+    return '<span class="chip chip-late">' + (d === -1 ? tCopy('1 ditë vonë') : tCopy('{count} ditë vonë', { count: -d })) + '</span>';
+  }
+  function taskWithDue(t, record, shared) {
+    if (record?.staged) {
+      if (record.staged.sharedRevision === shared?.revision) record = record.staged;
+      else {
+        var { staged, ...previous } = record;
+        record = previous;
+      }
+    }
+    var last = lastAttempt(record);
+    var date = (shared ? shared.confirmedDue : last?.nextDate) || t.date;
+    return { ...t, date: date, due: (Date.parse(date) - Date.parse(W.DAY)) / 86400000, record: record,
+      sharedRevision: shared?.revision || '', status: shared ? shared.status : last?.outcome,
+      pending: shared ? shared.pending : !!record?.pending,
+      ownsPending: !!record?.pending && (!shared || shared.revision === record.sharedRevision) };
+  }
+  function facts(pairs) {
+    return '<dl class="four">' + pairs.map(function (p) { return '<div><dt>' + p[0] + '</dt><dd>' + p[1] + '</dd></div>'; }).join('') + '</dl>';
+  }
+  function side(cur) {
+    function item(id, icon, label) {
+      return '<a href="' + R.esc(taskHref(null, id)) + '" data-agent-state="' + id + '"' +
+        (cur === id ? ' aria-current="page"' : '') + '><span>' + R.icon(icon, 'i-s') + fixedLabel(label) + '</span></a>';
+    }
+    function trAg(sq, mk, en, sr) {
+      var l = R.communicationLocale ? R.communicationLocale() : 'sq';
+      return R.esc(l === 'mk' ? mk : l === 'sr' ? sr : l === 'en' ? en : sq);
+    }
+    return '<nav class="d-side" aria-label="' + trAg('Puna e agjentit', 'Работа на агентот', 'Agent work', 'Rad agenta') + '"><a class="wordmark" href="' + R.esc(R.communicationHref('kalimi-b.html')) + '">Interdomestik</a>' +
+      '<h2>' + trAg('Puna ime', 'Моја работа', 'My work', 'Moj rad') + '</h2>' + item('sherbim', 'list', trAg('Radha ime', 'Моја редица', 'My queue', 'Moj red')) +
+      '<a href="' + R.esc(R.communicationHref('agent-workspace.html#crm')) + '"><span>' + R.icon('people', 'i-s') + trAg('Hapësira e agjentit', 'Простор на агентот', 'Agent workspace', 'Prostor agenta') + '</span></a>' +
+      '<h2>' + trAg('Pas hapjes së shitjeve', 'По отворање на продажбата', 'After sales open', 'Nakon otvaranja prodaje') + '</h2>' + item('shitje', 'card', trAg('Arka', 'Каса', 'Cashier', 'Blagajna')) +
+      '<h2>' + trAg('Prova', 'Проба', 'Rehearsal', 'Proba') + '</h2><a href="' + R.esc(R.communicationHref('kalimi-b.html')) + '"><span>' + R.icon('flag', 'i-s') + trAg('Kalimi B', 'Премин Б', 'Gate B', 'Prelaz B') + '</span></a>' +
+      '<a href="' + R.esc(R.communicationHref('index.html')) + '"><span>' + R.icon('house', 'i-s') + trAg('Të gjitha ekranet', 'Сите екрани', 'All screens', 'Svi ekrani') + '</span></a></nav>';
+  }
+  function desk(cur, title, content, subtitle, summary) {
+    var locale = cur === 'sherbim' || R.locale === 'sr' ? serviceLocale() : 'sq';
+    var identity = R.locale === 'sr' ? '<span lang="sr-Latn"><span class="asg">NH</span> Nita Hasani · agentkinja · filijala Skoplje, Centar</span>' : '<span lang="sq">' + WHO + '</span>';
+    var context = subtitle || identity + ' · ' + F.weekday(W.DAY, locale) + ' · ' + W.time('08:02');
+    var language = cur === 'sherbim' || R.locale === 'sr' ? ' lang="' + F.LANG[locale] + '"' : '';
+    return '<div class="desk">' + side(cur) + '<main class="d-main"' + language + '><header class="d-head"><div><h1 id="titulli" tabindex="-1"' +
+      (summary ? ' aria-describedby="' + summary + '"' : '') + '>' + title + '</h1>' +
+      '<p class="sub">' + context + '</p></div></header>' +
+      '<div class="pad flow">' + content + '</div></main></div>';
+  }
+  function table(rows) {
+    return '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">' + tCopy('Ndjekjet e mia të hapura') +
+      '</caption><thead><tr>' + ['Ndjekja', 'Afati', 'Kërkuar nga', 'Veprimi'].map(function (label) {
+        return '<th scope="col">' + tCopy(label) + '</th>';
+      }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (t) {
+        var href = R.esc(taskHref(t.id, 'ndjekja'));
+        var status = t.pending ? 'Rezultat i pakonfirmuar' : t.status === 'no-answer' ? 'Kontakti nuk u arrit' : '';
+        return '<tr data-task-row="' + t.id + '"><td><a class="ttl num" href="' + href + '" data-open-task="' + t.id + '">' + t.id + '</a><span class="meta ph" lang="' + (R.locale === 'sr' ? 'sr-Latn' : 'sq') + '">' + fixedLabel(t.title) + '</span>' +
+          (status ? '<span class="meta">' + tCopy(status) + '</span>' : '') + '</td><td data-l="' + tCopy('Afati') + '">' +
+          due(t.due, t.date) + '</td><td data-l="' + tCopy('Kërkuar nga') + '"><span lang="sq">' + t.askedBy + '</span></td><td data-l="' + tCopy('Veprimi') +
+          '"><a href="' + href + '" data-open-task="' + t.id + '">' + tCopy('Hap') + '<span class="vh"> ' + t.id + '</span></a></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function queue(model, preview) {
+    var tasks = TASKS.map(function (t) { return taskWithDue(t, model.tasks[t.id], preview ? null : outcomes.readForAgent(t.id)); });
+    var rows = tasks.filter(function (t) { return t.status !== 'reached'; })
+      .sort(function (a, b) { return a.due - b.due || a.id.localeCompare(b.id); });
+    if (!rows.length) return empty();
+    var late = rows.filter(function (t) { return t.due < 0; }).length;
+    var today = rows.filter(function (t) { return t.due === 0; }).length;
+    var completed = tasks.length - rows.length;
+    var oldest = rows[0];
+    return desk('sherbim', tCopy('Radha ime'),
+      (preview ? '<p>' + tCopy('Pamje e provës vetëm për lexim. Zgjidhni profilin e agjentit për të regjistruar ndjekjen.') + '</p>' : '') +
+      (late ? W.note('', 'office', tCopy('{count} ndjekje janë të vonuara', { count: late }),
+        '<p>' + tCopy('Nisni nga më e vjetra ({ref}). {count} të tjera kanë afat sot.', { ref: oldest.id, count: today }) + '</p>',
+        '<a class="btn btn-pri btn-s" href="' + R.esc(taskHref(oldest.id, 'ndjekja')) + '" data-open-task="' + oldest.id + '">' +
+        tCopy('Hap ndjekjen më të vjetër') + '</a>') : '') +
+      facts([[tCopy('Të vonuara'), '<b class="num">' + late + '</b>'], [tCopy('Me afat sot'), '<b class="num">' + today + '</b>'],
+        [tCopy('Të përfunduara në provë'), '<b class="num">' + completed + '</b>']]) + table(rows) +
+      '<p class="muted">' + tCopy('Kjo radhë tregon ndjekjet e fazës së shërbimit për datën e skenarit.') + '</p>');
+  }
+  function historyOf(record) {
+    var attempts = record?.attempts || [];
+    if (!attempts.length) return '';
+    return '<section class="staff-actions"><h2>' + tCopy('Përpjekjet e regjistruara') + '</h2><ol class="stack-s">' +
+      attempts.slice().reverse().map(function (attempt) {
+        return '<li><b>' + tCopy(attempt.outcome === 'reached' ? 'Kontakti u krye' : 'Kontakti nuk u arrit') +
+          '</b> · <time datetime="' + R.esc(attempt.createdAt) + '">' + R.esc(F.shortTime(attempt.createdAt, serviceLocale())) + '</time>' +
+          (attempt.note ? '<p dir="auto" lang="und">' + R.esc(attempt.note) + '</p>' : '') +
+          (attempt.nextDate ? '<p>' + tCopy('Hapi i radhës') + ': ' + '<span dir="auto" lang="und">' + R.esc(attempt.nextStep) + '</span> · ' + F.el(attempt.nextDate, serviceLocale()) + '</p>' : '') + '</li>';
+      }).join('') + '</ol></section>';
+  }
+  function returnActions(t, another) {
+    return '<div class="btn-row"><a class="btn btn-pri" href="' + R.esc(taskHref(null, 'sherbim')) +
+      '" data-agent-state="sherbim">' + tCopy('Kthehu te radha') + '</a>' + (another ? '<a class="btn" href="' + R.esc(taskHref(t.id, 'ndjekja')) +
+      '" data-open-task="' + t.id + '">' + tCopy('Hap përsëri ndjekjen') + '</a>' : '') + '</div>';
+  }
+  function opened(t, preview) {
+    return desk('sherbim', tCopy('Ndjekja') + ' ' + t.id,
+      facts([[tCopy('Referenca'), '<span class="num">' + t.id + '</span>'], [tCopy('Afati'), F.el(t.date, serviceLocale())], [tCopy('Kërkuar nga'), '<span lang="sq">' + t.askedBy + '</span>']].concat(
+        preview ? [] : [[tCopy('Anëtari'), '<span class="ph">' + t.member + '</span>']])) +
+      '<section class="staff-actions"><h2>' + tCopy('Çfarë duhet bërë') + '</h2><p lang="sq">' + t.what + '</p>' +
+      (preview ? '' : '<div class="btn-row"><a class="btn btn-s" href="tel:+38920000000" data-icon="phone">' + tCopy('Telefono përmes zyrës') + '</a></div>') + '</section>' +
+      (preview ? '<p>' + tCopy('Kjo pamje është vetëm për lexim. Zgjidhni profilin e agjentit për ta provuar komunikimin.') + '</p>' + returnActions(t) :
+        '<form class="staff-actions flow" id="f-rezultati" data-communication-form data-task="' + t.id +
+        '" data-revision="' + R.esc(t.sharedRevision) + '" novalidate><div data-errsum></div>' +
+        '<fieldset class="flow"><legend>' + tCopy('Si përfundoi kontakti?') + '</legend><div class="stack-s">' +
+        '<label class="choice"><input type="radio" name="rez" id="rez-kryer" value="reached" data-req="' + R.esc(tCopy('Zgjidhni si përfundoi kontakti')) + '"><span>' + tCopy('Kontakti u krye: anëtari e mori informacionin') + '</span></label>' +
+        '<label class="choice"><input type="radio" name="rez" id="rez-hapur" value="no-answer"><span>' + tCopy('Nuk arrita të kontaktoj anëtarin') + '</span></label></div></fieldset>' +
+        '<div class="field"><label for="rez-note">' + tCopy('Shënim për kontaktin (opsional)') + '</label><textarea class="input" id="rez-note" rows="3" maxlength="500"></textarea>' +
+        '<p class="muted">' + tCopy('Shënimi ruhet në sesionin e këtij prototipi. Mbajeni pa kode, fjalëkalime ose të dhëna të dosjes.') + '</p></div>' +
+        '<fieldset id="rez-next" class="flow" hidden><legend>' + tCopy('Ndjekja e radhës') + '</legend><div class="field"><label for="rez-next-step">' + tCopy('Hapi i radhës') +
+        '</label><input class="input" id="rez-next-step" maxlength="240" data-followup-required="' + R.esc(tCopy('Shënoni hapin e radhës.')) + '"></div>' +
+        '<div class="field"><label for="rez-next-date">' + tCopy('Data e ndjekjes') + '</label><input class="input" type="date" id="rez-next-date" min="' + W.DAY +
+        '" data-followup-required="' + R.esc(tCopy('Caktoni datën e ndjekjes.')) + '"></div></fieldset>' +
+        '<details><summary>' + tCopy('Provo ruajtjen pa përgjigje') + '</summary><label for="rez-demo">' + tCopy('Rezultati i ruajtjes në provë') + '</label><select id="rez-demo">' +
+        '<option value="ok">' + tCopy('Ruajtje e konfirmuar') + '</option><option value="absent">' + tCopy('Përgjigjja mungon, nuk u ruajt') +
+        '</option><option value="stored">' + tCopy('Përgjigjja mungon, u ruajt') + '</option></select></details>' +
+        '<p id="rez-error" role="alert" tabindex="-1" hidden></p><div class="btn-row"><button class="btn btn-pri" type="submit">' + tCopy('Regjistro rezultatin') + '</button>' +
+        '<a class="btn" href="' + R.esc(taskHref(null, 'sherbim')) + '" data-agent-state="sherbim">' + tCopy('Kthehu te radha') + '</a></div></form>' +
+        '<p class="muted">' + tCopy('Për punët e zyrës telefononi numrin e mësipërm. Ndjekja e agjentit nuk ndryshon dosjet.') + '</p>') + historyOf(t.record));
+  }
+  function unknownSave(t) {
+    if (!t.ownsPending) return desk('sherbim', tCopy('Ndjekja') + ' ' + t.id,
+      '<div id="rez-deklarata" role="status">' + W.note('warn', 'warn', tCopy('Rezultat i pakonfirmuar'),
+        '<p>' + concurrentMessage(1) + '</p>') + '</div>' +
+      facts([[tCopy('Afati i fundit i konfirmuar'), F.el(t.date, serviceLocale())]]) + returnActions());
+    var canRetry = t.record.pending.checkedAbsent;
+    return desk('sherbim', tCopy('Ndjekja') + ' ' + t.id,
+      '<div id="rez-deklarata" role="status">' + W.note('warn', 'warn', tCopy('Nuk e dimë nëse rezultati u ruajt'), '<p>' + tCopy('Përgjigjja e ruajtjes nuk erdhi. Kontrolloni statusin para riprovës.') + '</p>') + '</div>' +
+      facts([[tCopy('Gjendja e ndjekjes'), tCopy('E hapur deri në konfirmim')], [tCopy('Afati i fundit i konfirmuar'), F.el(t.date, serviceLocale())]]) +
+      '<p id="rez-error" role="alert" tabindex="-1" hidden></p><div class="btn-row"><button class="btn btn-pri" type="button" id="kontrollo" data-task="' + t.id +
+      '" data-revision="' + R.esc(t.sharedRevision) +
+      '" data-icon="refresh">' + tCopy('Kontrollo statusin') + '</button><button class="btn" type="button" id="ruaj-perseri" data-task="' + t.id + '"' + (canRetry ? '' : ' disabled') +
+      ' data-revision="' + R.esc(t.sharedRevision) + '">' + tCopy('Ruaj përsëri') + '</button><a class="btn" href="' + R.esc(taskHref(null, 'sherbim')) + '" data-agent-state="sherbim">' + tCopy('Kthehu te radha') + '</a></div>' +
+      '<p id="rez-check-status" role="status">' + (canRetry ? tCopy('Kontrolli tregoi se përpjekja nuk u ruajt. Mund ta riprovoni.') : '') + '</p>', null, 'rez-deklarata');
+  }
+  function saved(t, reached) {
+    var title = reached ? 'Rezultati u regjistrua' : 'U regjistrua: anëtari nuk u arrit';
+    var detail = reached ? 'Ndjekja u përfundua dhe doli nga radha e hapur.' : 'Ndjekja mbetet e hapur me hapin dhe afatin e regjistruar më poshtë.';
+    return desk('sherbim', tCopy('Ndjekja') + ' ' + t.id,
+      '<div id="rez-deklarata" role="status">' + W.note('ok', 'done', tCopy(title), '<p>' + tCopy(detail) + '</p>') + '</div>' +
+      historyOf(t.record) + returnActions(t, !reached), null, 'rez-deklarata');
+  }
+  function missingTask() {
+    return desk('sherbim', tCopy('Ndjekja nuk u gjet'), '<div class="note note-error" role="alert"><p>' + tCopy('Zgjidhni një referencë të vetme nga radha e agjentit.') + '</p></div>' + returnActions());
+  }
+  function empty() {
+    return desk('sherbim', tCopy('Radha ime'), '<div class="empty"><h2>' + tCopy('Nuk keni ndjekje të hapura') +
+      '</h2><p class="muted">' + tCopy('Lista u lexua në') + ' ' + W.time('08:02') + '.</p></div>');
+  }
+  function unread() {
+    return desk('sherbim', tCopy('Radha ime'), '<div class="empty" role="alert">' + R.mark('alert', 'mark-l') + '<h2>' + tCopy('Radha nuk u lexua') +
+      '</h2><p>' + tCopy('Nuk dimë sa ndjekje keni. Kjo nuk do të thotë se radha është bosh.') + '</p>' +
+      '<div class="btn-row"><button class="btn btn-pri btn-s" id="reload-agent-queue" type="button">' + tCopy('Kontrollo përsëri') + '</button></div></div>');
+  }
+  /* Faza 5, Kalimi B: radha që po lexohet dhe ndjekja ku anëtarja nuk u arrit. */
+  function reading() {
+    return desk('sherbim', tCopy('Radha ime'), W.loading(tCopy('Radha po lexohet. Ende nuk shfaqet asnjë ndjekje dhe asnjë numër; kjo nuk do të thotë se radha është bosh.')));
+  }
+  function sales() {
+    var query = new URLSearchParams(location.search);
+    var params = new URLSearchParams({ view: 'cash', loc: query.get('loc') || R.locale || 'sq' });
+    if (query.get('skenar') === 'shitje') {
+      params.set('simulim', '1');
+      params.set('profile', 'nita');
+    }
+    return desk('shitje', tCopy('Arka'), '<a class="btn btn-pri" href="shitjet-shkup.html?' +
+      R.esc(params.toString()) + '">' + tCopy('Hap regjistrin e shitjeve') + '</a>');
+  }
+
+  function denied(access) {
+    var inactive = access === 'inactive';
+    return desk('sherbim', tCopy('Nuk keni qasje në ndjekjet e anëtarëve'),
+      '<div class="note note-error" role="alert">' + R.mark('error') + '<div><b>' +
+      tCopy(inactive ? 'Lidhja e agjentit është joaktive' : 'Kërkohet profili i agjentit përgjegjës') +
+      '</b><p>' + tCopy('Zgjidhni profilin e autorizuar për këtë radhë.') + '</p></div>' +
+      '<div class="btn-row"><a class="btn btn-pri btn-s" href="' + R.esc(R.communicationHref('kalimi-b.html')) +
+      '">' + tCopy('Kthehu te zgjedhësi i profileve') + '</a></div></div>', 'Radha B');
+  }
+  function render(focus) {
+    var state = R.state(), access, content;
+    try {
+      access = profileState();
+      if (access === 'denied' || access === 'inactive') content = denied(access);
+      else if (state === 'shitje') content = sales();
+      else if (state === 'pakonfirmuar') content = unread();
+      else if (state === 'po-lexohet') content = reading();
+      else {
+        var preview = access === 'preview';
+        var model = preview ? { tasks: {} } : readRecords();
+        if (taskStates.includes(state)) {
+          var selected = currentTask() || (preview && !new URLSearchParams(location.search).has('ndjekja') ? TASKS[0] : null);
+          if (!selected) content = missingTask();
+          else {
+            var record = model.tasks[selected.id];
+            var task = taskWithDue(selected, record, preview ? null : outcomes.readForAgent(selected.id));
+            if (task.pending) content = unknownSave(task);
+            else if (task.status === 'reached') content = saved(task, true);
+            else if (task.status && (state === 'paarritur' || state === 'kryer')) content = saved(task, false);
+            else content = opened(task, preview);
+          }
+        } else content = state === 'bosh' && preview ? empty() : queue(model, preview);
+      }
+    } catch (error) { content = unread(); }
+    if (R.locale === 'sr') surface.lang = 'sr-Latn';
+    else surface.removeAttribute('lang');
+    surface.innerHTML = content;
+    surface.dataset.state = state;
+    R.hydrate(surface);
+    var title = document.getElementById('titulli');
+    R.title(title.textContent + (R.locale === 'sr' ? ' · Agent · Radha (prototip)' : ' · Agjenti · Radha (prototip)'), false);
+    window.scrollTo(0, 0);
+    if (focus) title.focus({ preventScroll: true });
+  }
+  function go(id, state) {
+    var href = taskHref(id, state);
+    if (href !== location.pathname + location.search + location.hash) history.pushState(null, '', href);
+    render(true);
+  }
+  function showFormError(message) {
+    var error = document.getElementById('rez-error');
+    if (!error) return;
+    error.textContent = tCopy(message);
+    error.hidden = false;
+    error.focus();
+  }
+  function saveOutcome(entry, task, record, status, due) {
+    var before = sessionStorage.getItem(storageKey());
+    var revision = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+    var value = { revision: revision, pending: !!record.pending, status: status || null, confirmedDue: due || null };
+    var candidate = { ...record, sharedRevision: revision };
+    // Keep both private versions until read-back confirms which one belongs to the shared revision.
+    entry.model.tasks[task.id] = { ...entry.record, staged: candidate };
+    writeRecords(entry.model);
+    try {
+      outcomes.write(task.id, value, entry.details.sharedRevision);
+    } catch (error) {
+      var confirmed = false;
+      try {
+        confirmed = outcomes.readForAgent(task.id)?.revision === revision;
+        if (!confirmed) {
+          if (before === null) sessionStorage.removeItem(storageKey());
+          else sessionStorage.setItem(storageKey(), before);
+        }
+      } catch (_) { /* The private draft remains available if read-back itself fails. */ }
+      if (!confirmed) throw error;
+    }
+    entry.model.tasks[task.id] = candidate;
+    try { writeRecords(entry.model); } catch (_) { /* The confirmed staged version is still readable. */ }
+  }
+  function commit(entry, task, attempt) {
+    saveOutcome(entry, task, { attempts: [...entry.record.attempts, attempt] }, attempt.outcome, attempt.nextDate);
+    go(task.id, attempt.outcome === 'reached' ? 'kryer' : 'paarritur');
+  }
+  function readCurrent(task, expectedRevision) {
+    window.RadhaMatrix.syncProfile();
+    if (profileState() !== 'active' || currentTask()?.id !== task.id) return null;
+    var model = readRecords();
+    var record = model.tasks[task.id] || { attempts: [] };
+    var shared = outcomes.readForAgent(task.id);
+    var details = taskWithDue(task, record, shared);
+    if (details.sharedRevision !== expectedRevision) throw new Error('Changed follow-up');
+    return { model: model, record: details.record, details: details,
+      confirmedDue: shared ? shared.confirmedDue : lastAttempt(details.record)?.nextDate };
+  }
+  function handleOutcomeError(error, fallback) {
+    showFormError(error.message === 'Changed follow-up' ? concurrentMessage(0) : fallback);
+  }
+
+  surface.addEventListener('click', function (e) {
+    if (e.target.closest('#reload-agent-queue')) return go(null, 'sherbim');
+    var a = e.target.closest('a[data-open-task], a[data-agent-state]');
+    if (a && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      go(a.dataset.openTask, a.dataset.agentState || 'ndjekja');
+      return;
+    }
+    var control = e.target.closest('#kontrollo, #ruaj-perseri');
+    if (!control) return;
+    var task = findTask(control.dataset.task);
+    if (!task) return;
+    outcomes.serialize(task.id, function () {
+      if (!control.isConnected) return;
+      var entry = readCurrent(task, control.dataset.revision);
+      var pending = entry?.record.pending;
+      if (!pending || !entry.details.ownsPending) return render(true);
+      if (control.id === 'kontrollo' && !pending.stored) {
+        saveOutcome(entry, task, { ...entry.record, pending: { ...pending, checkedAbsent: true } },
+          entry.details.status, entry.confirmedDue);
+        render(false);
+        document.getElementById('ruaj-perseri').focus();
+      } else if (control.id === 'kontrollo' || pending.checkedAbsent) {
+        commit(entry, task, pending.attempt);
+      }
+    }, function (error) { handleOutcomeError(error, 'Ruajtja nuk u konfirmua. Kontrolloni edhe një herë.'); });
+  });
+  surface.addEventListener('submit', function (e) {
+    if (e.target.id !== 'f-rezultati') return;
+    e.preventDefault();
+    var form = e.target, task = findTask(form.dataset.task);
+    if (!R.validate(form)) return;
+    var outcome = form.querySelector('[name="rez"]:checked')?.value;
+    var next = outcome === 'no-answer';
+    var draft = {
+      outcome: outcome, note: form.querySelector('#rez-note').value.trim(),
+      nextStep: next ? form.querySelector('#rez-next-step').value.trim() : '',
+      nextDate: next ? form.querySelector('#rez-next-date').value : ''
+    };
+    var signature = JSON.stringify(draft), previous = submissions.get(form);
+    var retry = previous?.signature === signature;
+    var attempt = retry ? previous.attempt : { ...draft, createdAt: new Date().toISOString() };
+    if (!validAttempt(attempt)) return showFormError('Shënoni hapin e radhës dhe një datë të vlefshme për ndjekjen.');
+    if (!task) return;
+    var mode = form.querySelector('#rez-demo').value;
+    outcomes.serialize(task.id, function () {
+      if (!form.isConnected) return;
+      var entry = readCurrent(task, form.dataset.revision);
+      if (!entry || entry.details.pending || entry.details.status === 'reached') return render(true);
+      if (retry && entry.record.attempts.some(function (savedAttempt) {
+        return Object.keys(attempt).every(function (field) { return attempt[field] === savedAttempt[field]; });
+      })) return go(task.id, 'paarritur');
+      submissions.set(form, { signature: signature, attempt: attempt });
+      if (mode === 'absent' || mode === 'stored') {
+        saveOutcome(entry, task, { ...entry.record, pending: { attempt: attempt, stored: mode === 'stored' } },
+          entry.details.status, entry.confirmedDue);
+        go(task.id, 'ruajtja');
+      } else commit(entry, task, attempt);
+    }, function (error) { handleOutcomeError(error, 'Ruajtja nuk u konfirmua. Fushat mbeten këtu për riprovë.'); });
+  });
+  surface.addEventListener('change', function (e) {
+    if (!e.target.matches('[name="rez"]')) return;
+    var followup = document.getElementById('rez-hapur');
+    var next = followup.checked;
+    var panel = document.getElementById('rez-next');
+    panel.hidden = !next;
+    panel.querySelectorAll('input').forEach(function (field) {
+      field.required = next;
+      if (next) { field.dataset.req = field.dataset.followupRequired; return; }
+      field.removeAttribute('data-req');
+      if (!field.hasAttribute('aria-invalid')) return;
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+      field.closest('.field').classList.remove('bad');
+      document.getElementById('e-' + field.id)?.remove();
+      document.querySelector('#errsum [data-for="' + field.id + '"]')?.remove();
+    });
+    if (next && e.target === followup) document.getElementById('rez-kryer').dispatchEvent(new Event('change', { bubbles: true }));
+    var summary = document.getElementById('errsum');
+    if (summary && !summary.querySelector('li')) { summary.remove(); R.title(null, false); }
+  });
+
+  var note = document.querySelector('.proto-note');
+  if (note) note.insertAdjacentHTML('beforeend', '<h2>Vendime të hapura në këtë ekran</h2><ul><li>Cilat të dhëna të anëtarit sheh agjenti në një ndjekje (emri, numri, kontakti)? Pronari i shërbimit; privatësia.</li><li>Cilat lloje ndjekjesh i kërkohen agjentit në fazën e shërbimit, dhe kush i kërkon? Pronari i shërbimit; WP-14.</li><li>A hap agjenti dosjen e një rasti? Asnjë rrjedhë e miratuar nuk e parashikon; ky ekran nuk e ofron.</li><li>Pajisja kryesore e agjentit (telefon apo kompjuter) nuk është konfirmuar.</li></ul>');
+
+  window.RadhaRerender = function () {
+    var previous = document.getElementById('f-rezultati');
+    var profile = profileState();
+    render(false);
+    var refreshed = document.getElementById('f-rezultati');
+    if (!previous || !refreshed || previous.dataset.task !== refreshed.dataset.task || profile !== profileState()) return;
+    refreshed.dataset.revision = previous.dataset.revision;
+    ['rez-note', 'rez-next-step', 'rez-next-date', 'rez-demo'].forEach(function (id) {
+      refreshed.querySelector('#' + id).value = previous.querySelector('#' + id).value;
+    });
+    var choice = previous.querySelector('[name="rez"]:checked');
+    if (choice) {
+      var nextChoice = refreshed.querySelector('#' + choice.id);
+      nextChoice.checked = true;
+      nextChoice.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    var attempt = submissions.get(previous);
+    if (attempt) submissions.set(refreshed, attempt);
+  };
+  window.addEventListener('hashchange', function () { render(true); });
+  window.addEventListener('popstate', function () { render(true); });
+  window.addEventListener('pageshow', function (event) { if (event.persisted) render(false); });
+  window.addEventListener('storage', function (event) {
+    if (outcomes.changed(event) && !document.getElementById('f-rezultati')) render(false);
+  });
+  render(false);
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

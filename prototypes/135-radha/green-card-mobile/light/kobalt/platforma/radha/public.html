@@ -1,0 +1,219 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çfarë ju ka ndodhur? · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+<link rel="stylesheet" href="assets/v135.css">
+<script src="assets/pilot-access.js"></script>
+<script src="../../../../../sherbimet-gjendja.js"></script>
+<script src="assets/pilot-value.js"></script>
+<script src="assets/v135.js"></script>
+<script src="assets/pilot-public.js"></script>
+<script>
+(function () {
+  var requested = location.hash.slice(1);
+  var isPilot = RadhaPilotAccess.isPilot(new URLSearchParams(location.search));
+  var isEntry = isPilot ? (['entry', 'referral', 'demo'].includes(RadhaPilotPublic.resolveState(requested)) || /^s-/.test(RadhaPilotPublic.resolveState(requested))) :
+    ['', 'entry', 'pick-h'].includes(requested);
+  document.documentElement.toggleAttribute('data-initial-public-entry', isEntry);
+})();
+</script>
+</head>
+<body data-screen="public">
+<div class="app"><div class="member pub">
+  <header class="m-top">
+    <a href="public.html" class="wordmark">Interdomestik</a>
+    <div class="row"><a href="member-join.html#signin" data-icon="person">Hyr</a><a href="../../../../../sherbimi-06/?from=public" data-icon="help" data-public-help-now><span>Ndihmë tani</span></a></div>
+  </header>
+  <main id="main"></main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'entry', label: 'Hyrja publike: tre qëllime' },
+  { id: 'car', label: 'Udhëzim: aksident me veturë' },
+  { id: 'injury', label: 'Udhëzim: lëndim (pa të dhëna shëndetësore)' },
+  { id: 'home', label: 'Udhëzim: dëm në pronë' },
+  { id: 'flight', label: 'Udhëzim: problem me fluturim' },
+  { id: 'other', label: 'Udhëzim: diçka tjetër' },
+  { id: 'help', label: 'Ndihmë tani' }
+];
+window.CARE = {
+  1: 'Çdo faqe udhëzuese thotë kush vepron tani: vizitori, me tri gjëra për t’i mbledhur. Tregohet qartë se askush te Interdomestik nuk është njoftuar.',
+  2: 'Çdo faqe udhëzuese mban deklaratën e Fillimit të Lirë (IDA-FST-014): organizon informacionin; nuk krijon përfaqësim ligjor, nuk pranon kërkesë, nuk i dërgon asgjë siguruesit dhe nuk është këshillë profesionale.',
+  3: 'Asnjë premtim për kompensim në faqet publike. Dërgimi te siguruesi përmendet vetëm si hap i mëvonshëm pas tri kushteve.',
+  4: 'Linja e urgjencës 112 është elementi i parë i faqes, mbi pyetjen kryesore dhe mbi çdo lidhje anëtarësimi.',
+  6: '«Ndihmë tani» jep numrin e zyrës dhe çfarë ndodh jashtë orarit. Është qëllimi i parë nga tre.',
+  8: 'Pa statistika, pa dëshmi promocionale dhe pa ilustrime. Tre qëllimet (ndihmë tani, organizimi i informacionit, çmimi ose hyrja) janë tri kartela të ndara.',
+  9: 'Siguria vjen e para, pa ngjyra alarmi: tekst i qartë mbi letër.',
+  10: 'Faqja tregon saktë çfarë bën dhe pesë gjërat që nuk i bën.',
+  11: 'Tri qëllime me peshë të barabartë; «Jo tani» pranë çdo hapi drejt pagesës.',
+  12: 'Një listë e ruajtur në këtë telefon mund të sillet më vonë në një rast të ri, pa u shkruar dy herë.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  var main = document.getElementById('main'), R = window.Radha;
+  if (!R || !R.F) {
+    if (main) main.innerHTML = '<p class="note note-error" role="alert">Burimet e faqes nuk u ngarkuan. Rifreskoni faqen.</p>';
+    return;
+  }
+  var M = window.RadhaMember, F = R.F, A = window.RadhaPilotAccess, P = window.RadhaPilotPublic;
+  if (A && typeof A.isPilot === 'function' && A.isPilot(new URLSearchParams(location.search)) && P && typeof P.mount === 'function') {
+    P.mount(main);
+    return;
+  }
+  var FOOT = '<nav class="pfoot" aria-label="Fundi i faqes"><a href="member-join.html#price">Çmimi dhe kushtet</a><a href="#privacy">Privatësia</a><a href="#about">Kush jemi</a><a href="#help">Kontakt dhe ankesa</a><a href="public-services.html#partners">Partnerët</a><a href="public-services.html#stats">Statistikat</a><a href="public-services.html#business">Për kompanitë</a><a href="public-services.html#terms">Kushtet</a><a href="public-services.html#cookies">Cookies</a><a href="public-services.html#refunds">Rimbursimet</a></nav>';
+  var TYPES = [['car', 'Aksident me veturë'], ['injury', 'Lëndim'], ['home', 'Dëm në pronë'], ['flight', 'Problem me fluturim'], ['other', 'Diçka tjetër']];
+
+  var LIMITS = '<aside class="guide-limits" aria-labelledby="guide-limits-title"><h2 id="guide-limits-title">Çfarë bën kjo faqe dhe çfarë nuk bën</h2>' +
+    '<p>Ju ndihmon të rregulloni informacionin tuaj. Asgjë më shumë.</p>' +
+    '<ul class="bullets"><li>Nuk krijon përfaqësim ligjor: nuk jemi përfaqësuesit tuaj.</li><li>Nuk do të thotë se një kërkesë u pranua.</li><li>Nuk i dërgon asgjë siguruesit ose ndonjë pale tjetër.</li><li>Nuk është këshillë profesionale.</li><li>Nuk hap rast. Askush te Interdomestik nuk është njoftuar.</li></ul>' +
+    '<p>Një rast hapet vetëm kur bëheni anëtar dhe e paraqitni vetë kërkesën. Te siguruesi dërgohet diçka vetëm më pas, kur ka një marrëveshje me ne, autorizimin tuaj dhe një bazë për ta ndarë dokumentin.</p></aside>';
+
+  var GUIDE = {
+    car: ['Aksident me veturë', 'Tri gjëra për t’i mbledhur', [
+      ['Fotot e vendit dhe të veturave', 'Targat, dëmet, pozicioni në rrugë.'],
+      ['Procesverbali i policisë ose raporti evropian i aksidentit', 'Shënoni cilin prej tyre keni dhe ku e keni.'],
+      ['Të dhënat e sigurimit të palës tjetër', 'Shoqëria e sigurimit dhe numri i policës, siç janë shkruar në dokument.']], '', true],
+    injury: ['Lëndim', 'Për lëndime, flisni me një njeri', [
+      ['Shëndeti juaj vjen i pari', 'Nëse ju duhet ndihmë mjekësore, kërkojeni tani. Kjo faqe mund të presë.'],
+      ['Këtu nuk shkruani dhe nuk ruani asgjë për shëndetin', 'Pa anëtarësi nuk mbledhim përshkrime lëndimesh, të dhëna ose dokumente mjekësore.'],
+      ['Dokumentet mbajini te vetja', 'Çfarëdo që merrni nga mjeku ose spitali, ruajeni ju. Nga kjo faqe nuk na dërgohet asgjë.']], 'Për hapin tjetër: <a href="#help"><b>Ndihmë tani</b></a>.', false],
+    home: ['Dëm në pronë', 'Tri gjëra për t’i mbledhur', [
+      ['Fotot e dëmit', 'Para se të pastroni ose të riparoni, nëse është e sigurt.'],
+      ['Polica e sigurimit të pronës, nëse keni', 'Shënoni ku e keni.'],
+      ['Faturat ose ofertat e riparimit', 'Edhe nëse riparimi nuk ka nisur.']], '', true],
+    flight: ['Problem me fluturim', 'Tri gjëra për t’i mbledhur', [
+      ['Rezervimi dhe karta e imbarkimit', 'Numri i fluturimit dhe data.'],
+      ['Njoftimi i linjës ajrore', 'Mesazhi ose email-i për vonesën, anulimin ose bagazhin.'],
+      ['Faturat e shpenzimeve që patët', 'Ushqim, akomodim, transport.']], '', false],
+    other: ['Diçka tjetër', 'Tri gjëra për t’i mbledhur', [
+      ['Një fjali: çfarë ndodhi dhe kur', 'Shkruajeni për vete; nga kjo faqe nuk dërgohet.'],
+      ['Çdo dokument ose mesazh që lidhet me të', 'Kontrata, fatura, letra, email.'],
+      ['Nëse nuk e dini ku bën pjesë', 'Na pyesni te «Ndihmë tani».']], '', false]
+  };
+  function guide(id) {
+    var g = GUIDE[id];
+    return M.sos() + '<article class="public-guide">' +
+      '<header class="guide-intro"><p class="eyebrow">' + g[0] + ' · listë për ju, jo rast</p><h1 class="page">' + g[1] + '</h1>' +
+      '<p class="muted"><span class="ph">Listë e përgjithshme për të rregulluar informacionin tuaj.</span> Nuk është këshillë për rastin tuaj.</p></header>' +
+      '<div class="guide-steps"><ol class="do" role="list">' + g[2].map(function (i, index) {
+        return '<li><span class="guide-index" aria-hidden="true">' + (index + 1) + '</span><div><b>' + i[0] + '</b><p class="muted">' + i[1] + '</p></div></li>';
+      }).join('') + '</ol>' +
+      (g[3] ? '<p>' + g[3] + '</p>' : '') + '</div>' + LIMITS +
+      '<div class="guide-actions"><div class="btn-row">' + (g[4] ? '<button class="btn btn-pri" type="button" id="save-pub-list" data-guide="' + id + '" data-icon="save">Ruaje këtë listë në këtë telefon</button>' : '') +
+      '<a class="btn" href="member-join.html#price">Shiko çmimin dhe kushtet</a></div><div id="pub-save-res" aria-live="polite"></div>' +
+      '<p><a class="guide-return" href="#entry">Më ka ndodhur diçka tjetër</a></p></div></article>' + FOOT;
+  }
+  function pickTypes() {
+    return '<nav class="pick" aria-labelledby="g2">' + TYPES.map(function (t) {
+      return '<a href="#' + t[0] + '"><span class="tile" data-icon="' + t[0] + '"></span><span>' + t[1] + '</span><span data-icon="next"></span></a>';
+    }).join('') + '</nav>';
+  }
+
+  var VIEW = {
+    entry: function () {
+      return M.sos() + '<div class="role-entry"><header class="public-intro"><h1 class="display">Çfarë ju ka ndodhur?</h1><p class="lead">Tri gjëra mund të bëni këtu. Zgjidhni atë që ju duhet tani.</p></header>' +
+        '<div class="goals">' +
+        '<section class="card goal-office" aria-labelledby="g1"><h2 id="g1">Më duhet ndihmë tani</h2><p>Flisni me një njeri në zyrë. Pa llogari, pa pagesë.</p><p class="hint">Orari: ' + M.HOURS + '</p><a class="btn btn-pri" href="#help" data-icon="phone">Kontakto zyrën</a></section>' +
+        '<section class="card goal-triage" aria-labelledby="g2"><h2 id="g2" tabindex="-1">Dua udhëzime</h2><p>Një listë e shkurtër për atë që ju ndodhi. <b>Nuk hap rast</b> dhe nuk i dërgohet askujt.</p>' + pickTypes() + '</section>' +
+        '<section class="card goal-member" aria-labelledby="g3"><h2 id="g3">Dua të anëtarësohem ose të hyj</h2><p>Filloni anëtarësimin ose hyni në llogarinë tuaj.</p><div class="pair"><a class="btn btn-pri" href="member-join.html#price">Bëhu anëtar</a><a class="btn" href="member-join.html#signin">Hyr në llogari</a></div></section></div>' +
+        '<img class="role-entry-photo" src="assets/rruga-prane-liqenit.webp" width="1160" height="773" alt=""></div>' +
+        '<p class="muted">Këto lista vetëm rregullojnë informacionin tuaj. Nuk krijojnë përfaqësim ligjor, nuk do të thotë se një kërkesë u pranua, nuk i dërgojnë asgjë siguruesit dhe nuk janë këshillë profesionale.</p>' +
+        '<p class="hint"><span class="ph">Shteti: Maqedonia e Veriut</span> · Gjuha: shqip. Shteti dhe gjuha janë dy zgjedhje të ndara: shteti vendos cili subjekt ju shërben, gjuha vetëm si lexoni.</p>' + FOOT;
+    },
+    help: function () {
+      return '<h1 class="page">Ndihmë tani</h1><ol class="do help-steps">' +
+        '<li><div><b>Siguria së pari</b><p>Nëse ka të lënduar ose rrezik: <a href="tel:112" class="ph"><b>112</b></a>. Largohuni nga rruga nëse mundeni.</p></div></li>' +
+        '<li><div><b>Flisni me ne</b><p class="ph">Zyra në Shkup: 02 000 0000, ' + M.HOURS + '.</p><p class="ph">Jashtë orarit, anëtarët mund të lënë kërkesë në portal. Zyra kontakton ditën e ardhshme të punës para orës ' + F.time('2026-12-01T10:00:00+01:00', 'sq') + '.</p><div class="btn-row"><a class="btn btn-pri" href="tel:+38920000000" data-icon="phone">Telefono zyrën</a><a class="btn" href="member-assistance.html" data-icon="msg">Lër kërkesë si anëtar</a></div><p class="muted">Biseda nuk hap rast dhe nuk krijon përfaqësim ligjor. Mund të flisni në shqip ose maqedonisht.</p></div></li>' +
+        '<li><div><b>Kur të jeni gati</b><p><a href="#entry">Na tregoni çfarë ndodhi</a>. Nuk ka afat sot.</p></div></li></ol>' +
+        '<h2 class="sec">Ankesa dhe të drejtat</h2><div class="card"><p>Ankesë për shërbimin: <a href="member-account.html#complaint">shkruani këtu</a>. Të dhënat tuaja: <a href="member-account.html#data">shiko, korrigjo, kërko fshirje</a>.</p></div>' + FOOT;
+    },
+    privacy: function () {
+      return '<p class="eyebrow"><a href="#entry">Kthehu te hyrja publike</a></p><h1 class="page">Privatësia dhe të dhënat</h1>' +
+        '<div class="note" role="status"><span data-mark="draft"></span><div><b>Draft sintetik · pret tekstin e miratuar ligjor</b><p>Kjo faqe është përmbajtje sintetike e prototipit dhe nuk zëvendëson njoftimin përfundimtar të privatësisë.</p></div></div>' +
+        '<div class="card flow"><h2>Si i përdorim të dhënat tuaja</h2><ul class="bullets">' +
+        '<li>Të dhënat e llogarisë dhe të rastit përdoren vetëm për shërbimin e anëtarësisë dhe përgatitjen e kërkesës suaj.</li>' +
+        '<li>Asnjë dokument shëndetësor ose policor nuk i dërgohet palës së tretë pa autorizimin dhe pëlqimin tuaj të veçantë.</li>' +
+        '<li>Mund të kërkoni shikim, korrigjim ose fshirje te <a href="member-account.html#data">Të dhënat e mia</a>.</li></ul>' +
+        '<div class="btn-row"><a class="btn btn-pri btn-s" href="#entry">Kthehu te hyrja publike</a><a class="btn btn-s" href="member-account.html#rights">Pëlqimet e mia</a></div></div>' + FOOT;
+    },
+    about: function () {
+      return '<p class="eyebrow"><a href="#entry">Kthehu te hyrja publike</a></p><h1 class="page">Kush jemi</h1>' +
+        '<div class="note" role="status"><span data-mark="draft"></span><div><b>Draft sintetik · pret të dhënat e miratuara juridike</b><p>Të dhënat e subjektit juridik, numri i regjistrimit dhe adresa zyrtare përkatëse për Maqedoninë e Veriut dhe Kosovën plotësohen pas miratimit ligjor.</p></div></div>' +
+        '<div class="card flow"><h2>Interdomestik (prototip)</h2><p>Shërbim asistence për anëtarët në rastet e aksidenteve, lëndimeve, dëmeve në pronë dhe vonesave të fluturimeve. Anëtarësia nuk është sigurim.</p>' +
+        '<dl class="kv"><dt>Zyra e kontaktit</dt><dd class="ph">Shkup Qendër · 02 000 0000 (' + M.HOURS + ')</dd><dt>Subjekti juridik</dt><dd class="ph">Draft sintetik · në pritje të miratimit</dd></dl>' +
+        '<div class="btn-row"><a class="btn btn-pri btn-s" href="#entry">Kthehu te hyrja publike</a><a class="btn btn-s" href="#help">Kontakt dhe ankesa</a></div></div>' + FOOT;
+    }
+  };
+  TYPES.forEach(function (t) { VIEW[t[0]] = function () { return guide(t[0]); }; });
+  VIEW.start = VIEW.car;
+  /* Skenari i provës (?skenar=…) shoqëron vizitorin te hyrja dhe te çmimi. */
+  var SKENAR = new URLSearchParams(location.search).get('skenar');
+  function carryScenario() {
+    if (!SKENAR) return;
+    document.querySelectorAll('.app a[href^="member-join.html"]').forEach(function (a) {
+      var target = new URL(a.href);
+      if (target.searchParams.has('skenar')) return;
+      target.searchParams.set('skenar', SKENAR);
+      a.setAttribute('href', 'member-join.html' + target.search + target.hash);
+    });
+  }
+  function render() {
+    var h = location.hash.slice(1);
+    var s = h === 'pick-h' ? 'entry' : Radha.state();
+    var root = main.closest('.pub');
+    if (root) {
+      root.classList.toggle('pub-entry', s === 'entry');
+      root.classList.toggle('pub-guide', s === 'start' || Object.hasOwn(GUIDE, s));
+    }
+    main.innerHTML = (VIEW[s] || VIEW.entry)(); Radha.hydrate(main);
+    carryScenario();
+    var saveBtn = document.getElementById('save-pub-list');
+    if (saveBtn) {
+      var gid = saveBtn.getAttribute('data-guide');
+      var res = document.getElementById('pub-save-res');
+      function savedNotice() {
+        res.innerHTML = '<div class="note note-ok" role="status"><span data-mark="done"></span><div><b>Lista «' + Radha.esc(GUIDE[gid][0]) + '» u ruajt në këtë telefon</b><p>Kur të hyni te Ballina, mund ta sillni te një rast i ri pa e shkruar përsëri.</p></div></div>';
+        Radha.hydrate(res);
+      }
+      try {
+        var previous = JSON.parse(localStorage.getItem('radha-saved-list') || 'null');
+        if (previous && previous.type === gid) savedNotice();
+      } catch (err) {}
+      saveBtn.onclick = function () {
+        try {
+          var entry = JSON.stringify({ type: gid, title: GUIDE[gid][0], savedAt: new Date().toISOString() });
+          localStorage.setItem('radha-saved-list', entry);
+          if (localStorage.getItem('radha-saved-list') !== entry) throw new Error('Ruajtja nuk u konfirmua.');
+          savedNotice();
+        } catch (err) {
+          res.innerHTML = '<p class="note note-error" role="alert">Lista nuk u ruajt në këtë shfletues. Mund të vazhdoni ta lexoni dhe të provoni përsëri.</p>';
+        }
+      };
+    }
+    if (h === 'pick-h') document.getElementById('g2').focus();
+    else {
+      window.scrollTo(0, 0);
+      if (h) {
+        var h1 = main.querySelector('h1');
+        if (h1) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus(); }
+      }
+    }
+  }
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

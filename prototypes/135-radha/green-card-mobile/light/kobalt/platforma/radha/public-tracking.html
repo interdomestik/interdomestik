@@ -1,0 +1,127 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ndjekja e dosjes · Radha</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="public-tracking">
+<div class="app"><div class="member pub">
+  <header class="m-top">
+    <a class="wordmark" href="public.html">Interdomestik</a>
+    <a href="public.html#help">Ndihmë</a>
+  </header>
+  <main id="main">
+    <p class="eyebrow" data-i18n="demo">Lidhje prove · Të dhëna sintetike</p>
+    <h1 class="page" data-i18n="invalid">Lidhja nuk është e vlefshme ose ka skaduar</h1>
+    <p data-i18n="get_new_link">Kërkoni një lidhje të re nga personi që jua dërgoi. Nëse dosja është juaja, mund ta hapni nga llogaria.</p>
+    <div class="btn-row">
+      <a class="btn btn-pri" href="member-join.html#signin" data-i18n="sign_in">Hyr në llogari</a>
+      <a class="btn" href="public.html#help" data-i18n="contact">Kontakto zyrën</a>
+    </div>
+    <noscript><p class="hint">Për të parë gjendjen e provës, aktivizoni JavaScript.</p></noscript>
+  </main>
+</div></div>
+
+<template id="valid-tracking">
+  <p class="eyebrow" data-i18n="demo">Lidhje prove · Të dhëna sintetike</p>
+  <h1 class="page" data-i18n="tracking">Ndjekja e dosjes</h1>
+  <section class="card flow" aria-labelledby="tracking-status">
+    <h2 id="tracking-status" data-i18n="case_status">Gjendja e dosjes</h2>
+    <dl class="facts">
+      <div><dt data-i18n="status">Gjendja</dt><dd><span class="tag" id="tracking-value"></span></dd></div>
+      <div><dt data-i18n="last_update">Përditësimi i fundit</dt><dd><time id="tracking-updated"></time></dd></div>
+    </dl>
+    <div>
+      <h3 data-i18n="next_action">Çfarë ndodh më pas?</h3>
+      <p id="tracking-next"></p>
+    </div>
+  </section>
+  <p class="muted" data-i18n="scope">Kjo lidhje tregon vetëm gjendjen dhe hapin e radhës. Për detajet e dosjes suaj, hyni në llogari.</p>
+  <div class="btn-row">
+    <a class="btn btn-pri" href="member-join.html#signin" data-i18n="sign_in">Hyr në llogari</a>
+    <a class="btn" href="public.html#help" data-i18n="contact">Kontakto zyrën</a>
+  </div>
+</template>
+<script>
+window.RADHA_ENGLISH_VIEWS = ['*'];
+window.I18N = {
+  sq: {
+    page_title: 'Ndjekja e dosjes · Radha',
+    demo: 'Lidhje prove · Të dhëna sintetike',
+    invalid: 'Lidhja nuk është e vlefshme ose ka skaduar',
+    get_new_link: 'Kërkoni një lidhje të re nga personi që jua dërgoi. Nëse dosja është juaja, mund ta hapni nga llogaria.',
+    sign_in: 'Hyr në llogari',
+    contact: 'Kontakto zyrën',
+    tracking: 'Ndjekja e dosjes',
+    case_status: 'Gjendja e dosjes',
+    status: 'Gjendja',
+    last_update: 'Përditësimi i fundit',
+    next_action: 'Çfarë ndodh më pas?',
+    scope: 'Kjo lidhje tregon vetëm gjendjen dhe hapin e radhës. Për detajet e dosjes suaj, hyni në llogari.',
+    checking: 'Në verifikim',
+    checking_next: 'Ekipi i rastit po verifikon dokumentet dhe provat e paraqitura.',
+    submitted: 'Paraqitur',
+    submitted_next: 'Ekipi i rastit ka marrë kërkesën dhe do ta shqyrtojë.'
+  },
+  en: {
+    page_title: 'Track a case · Radha',
+    demo: 'Demo link · Sample data',
+    invalid: 'The link is invalid or has expired',
+    get_new_link: 'Ask the person who sent this link for a new one. If this is your case, you can open it from your account.',
+    sign_in: 'Sign in to your account',
+    contact: 'Contact the office',
+    tracking: 'Track a case',
+    case_status: 'Case status',
+    status: 'Status',
+    last_update: 'Last updated',
+    next_action: 'What happens next?',
+    scope: 'This link only shows the status and the next step. Sign in to see the details of your case.',
+    checking: 'Being verified',
+    checking_next: 'The case team is checking the documents and evidence submitted.',
+    submitted: 'Submitted',
+    submitted_next: 'The case team has received the claim and will review it.'
+  }
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  const trackingSamples = new Map([
+    ['prove-ndjekje', { status: 'checking', updatedAt: '2026-12-02' }],
+    ['prove-ndjekje-pranuar', { status: 'submitted', updatedAt: '2026-12-01' }]
+  ]);
+  const suppliedLinks = new URLSearchParams(location.search).getAll('lidhje');
+  const tracking = suppliedLinks.length === 1 ? trackingSamples.get(suppliedLinks[0]) : undefined;
+  const main = document.getElementById('main');
+
+  if (tracking) {
+    const view = document.getElementById('valid-tracking').content.cloneNode(true);
+    view.querySelector('#tracking-value').dataset.i18n = tracking.status;
+    view.querySelector('#tracking-next').dataset.i18n = tracking.status + '_next';
+    view.querySelector('#tracking-updated').dateTime = tracking.updatedAt;
+    main.replaceChildren(view);
+  }
+
+  function renderLocale() {
+    const locale = Radha.contentLocale();
+    const updated = document.getElementById('tracking-updated');
+    if (updated) updated.textContent = Radha.F.date(updated.dateTime, locale);
+    Radha.title(window.I18N[locale].page_title);
+  }
+
+  window.RadhaRerender = renderLocale;
+  renderLocale();
+  Radha.applyLocale();
+})();
+</script>
+</body>
+</html>

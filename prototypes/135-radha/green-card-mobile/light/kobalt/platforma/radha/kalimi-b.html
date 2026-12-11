@@ -1,0 +1,356 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalimi B · pamja e rishikuesit · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="kalimi-b">
+<div class="app"><div class="doc">
+  <p><a class="wordmark" href="index.html">Interdomestik</a></p>
+  <h1>Kalimi B · pamja e rishikuesit</h1>
+  <p>Faza 5, Kalimi B. Drejtimi i zgjedhur nga pronari më 1 dhjetor 2026, «Radha sipas rolit», është zbatuar në gjithë inventarin e ekraneve të miratuara, bashkë me variantet e gjendjeve dhe degët ku puna ngec. Rastet dhe llogaritë e provës janë sintetike. Asgjë nuk dërgohet, asgjë nuk paguhet dhe asnjë kod nuk është i vërtetë.</p>
+  <div class="note note-ok"><span data-mark="done"></span><div><b>Faqet kryesore të Kalimit B janë provuar në 4198 (emulim Chromium dhe WebKit në pajisje)</b><p>Janë provuar me të dhëna sintetike pamjet e anëtarit (Elirë Çela, Blerim Hoxha, Arta Krasniqi), hyrja publike, agjenti, dosja e stafit (142, 164, VONESA), administratori dhe mbyllja e turnit WP-18. Pamjet e shtuara në këtë kopje gjenden te <a href="#ekranet-e-shtuara">Ekranet e shtuara</a>.</p></div></div>
+
+  <section class="card flow" id="matrix-switcher" aria-labelledby="ms-h">
+    <h2 id="ms-h">Zgjedhësi i profileve sintetike (Matrica e roleve)</h2>
+    <p class="muted" id="ms-active" role="status">Profili aktiv: parazgjedhja e ekranit</p>
+    <div class="btn-row" id="ms-buttons"></div>
+    <p><button type="button" class="btn btn-s" id="ms-reset" hidden>Kthehu te pamjet e përgjithshme</button></p>
+    <div class="btn-row" id="ms-links"></div>
+  </section>
+
+  <h2>1 · Provat</h2>
+  <div class="j">
+    <a href="prova-hyrja.html"><span><b>Prova e hyrjes me kod</b><span class="d">Rastet sintetike për hyrjen dhe ndarjen e saj nga anëtarësimi.</span></span><span data-icon="next"></span></a>
+    <a href="kontroll.html"><span><b>Kontrollet automatike në shfletues</b><span class="d">Tokenat, rrjedhja në 320 px, kontrasti dhe fokusi. Tani matin paletën e drejtimit në çdo faqe dhe gjendjet e reja.</span></span><span data-icon="next"></span></a>
+  </div>
+  <p class="muted">Pa shfletues: <span class="code">node prototipi/platforma/radha/prova/hyrja.prove.cjs</span> nga rrënja e kopjes.</p>
+  <h3>Gjashtë lidhjet e provuara</h3>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Lidhja e provuar</th><th scope="col">Rezultati</th></tr></thead>
+    <tbody>
+      <tr><td><a href="public.html">Hyrja publike</a></td><td>Kaloi: ndihma urgjente, zyra dhe rrugët kryesore të dukshme në 390 px dhe 1440 px; «Privatësia» dhe «Kush jemi» presin përmbajtje të miratuar.</td></tr>
+      <tr><td><a href="member-intake.html#review">Paraqitja e kërkesës → Rasti im</a></td><td>Kaloi: `CLM-MK-2026-000151` hap dosjen me të njëjtën referencë, titull dhe gjendje.</td></tr>
+      <tr><td><a href="member-case.html#yours">Ngarkimi dhe «Nuk e kam këtë dokument»</a></td><td>Kaloi: «Anulo» kthen fokusin te «Ngarko dokumentin»; «Nuk e kam» kërkon zgjedhjen e njërës arsye; «Telefono» hap `tel:+38920000000`.</td></tr>
+      <tr><td><a href="member-case.html#messages">Mesazhet e rastit → Kanalet e njoftimit</a></td><td>Kaloi: dallimi mes SMS-së së padërguar dhe mesazhit në dosje, pritja e simuluar te «Dërgoje përsëri», lidhja te `member-account.html#notify`.</td></tr>
+      <tr><td><a href="staff-queue.html">Radha e stafit dhe kthimi nga dosja</a></td><td>Kaloi: «Hap rastin» në krye të panelit (1440 px) dhe në rreshtin e zgjedhur (390 px); ruan filtrin, rreshtin dhe fokusin.</td></tr>
+      <tr><td><a href="administratori.html#pune">Administratori · «shiko rolet»</a></td><td>Kaloi: hap `wp18-setup.html#roles` me Tab/Enter; përmasa ≥ 44 × 44 px (1184/1440 px) dhe 48 × 48 px në telefon.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>2 · Si lexohet pamja e rishikuesit</h2>
+  <p>Shiriti i prototipit në krye të çdo faqeje ka dy çelësa. Pamjet e roleve mbeten pa to kur fiken.</p>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Çelësi</th><th scope="col">Kur është i ndezur</th><th scope="col">Kur fiket</th></tr></thead>
+    <tbody>
+      <tr><td><b>Shëno ◇ · pamja e rishikuesit</b></td><td>Shfaqen shenja ◇ te tekstet që presin miratim, çelësat e katalogut (p.sh. te premtimet e dosjes së stafit dhe te rolet), dhe shënimet «Pamja e rishikuesit» për vendimet e pronarit.</td><td>Për pamje që i tregohen stafit ose anëtarëve, dhe për testin pesësekondësh.</td></tr>
+      <tr><td><b>Mjetet e moderatorit</b></td><td>Shfaqen kutitë me vijë të ndërprerë: ndërrimi i seancës dhe ngjarjet e simuluara.</td><td>Kur ekrani shihet si pamje roli, pa moderator. Në provën me stafin mbeten të ndezura, sipas protokollit të Fazës 4.</td></tr>
+      <tr><td><b>Radha e anëtarit</b></td><td colspan="2">Sfondi i veprimit të anëtarit: e verdhë e zbehtë, e verdhë më e zbehtë, ose neutral. Testi pesësekondësh vendos mes tyre; nuk është kryer.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>3 · Rregullat pamore të zbatuara në çdo faqe</h2>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Rregulla</th><th scope="col">Si është zbatuar</th><th scope="col">Shembull</th></tr></thead>
+    <tbody>
+      <tr><td>Onest, i shërbyer me prototipin</td><td>Baza e kishte kthyer shkrimin te shkronjat e sistemit. Drejtimi e vendos përsëri Onest në çdo faqe.</td><td><a href="kontroll.html">Kontrolli, pjesa 4</a></td></tr>
+      <tr><td>Gjashtë madhësi, deri në katër në një ekran, dy trashësi</td><td>Asnjë madhësi ose trashësi e re. Kontrolli automatik i mat për çdo gjendje.</td><td><a href="kontroll.html">Kontrolli, pjesa 1</a></td></tr>
+      <tr><td>Sipërfaqe neutrale të ngrohta, e gjelbër e thellë për markën</td><td>Paleta vendoset një herë, për të gjitha faqet.</td><td><a href="staff-queue.html">Lista e zyrës</a></td></tr>
+      <tr><td>E verdha e zbehtë shënon vetëm veprimin e anëtarit</td><td>«Nuk dihet», «ende jo», «sot» dhe numrat e punës së zyrës kaluan në sfond neutral, me shenjën dhe fjalën e vet.</td><td><a href="member-case.html#yours">Radha juaj</a> · <a href="wp18-queue.html#p2-unknown">Radha e pakonfirmuar</a></td></tr>
+      <tr><td>E gjelbra e zbehtë shënon vetëm konfirmimin e regjistruar</td><td>Shfaqet me emër dhe orë.</td><td><a href="wp18-case.html#outcome">Rezultati u ruajt</a></td></tr>
+      <tr><td>E kuqja shënon gabimin ose përjashtimin konkret</td><td>Lista e palexuar, ruajtja që dështoi, afati i kaluar.</td><td><a href="admin-branches.html#error">Degët nuk u lexuan</a></td></tr>
+      <tr><td>48 × 48 px për kontrollet kryesore me prekje</td><td>Në pajisje me gisht, butonat e vegjël dhe lidhjet e kreut arrijnë 48 px. Me mi mbetet dendësia e tavolinës.</td><td><a href="member-home.html#turn">Ballina</a></td></tr>
+      <tr><td>Çelësat dhe mjetet e moderatorit vetëm në rishikim</td><td>Dy çelësat e pjesës 2.</td><td><a href="staff-case.html?id=142">Dosja 000142</a></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">E verdha e zbehtë kundrejt sfondit neutral: raporti i ndriçimit është rreth 1,03 : 1 (llogaritur me dorë). Sfondi i verdhë nuk mund ta kufizojë bllokun; e kufizojnë korniza, shenja dhe fjalët «Radha juaj». Krahasimi me sy bëhet te <a href="member-case.html#yours">Rasti im</a>, me çelësin «Radha e anëtarit».</p>
+
+  <h2>4 · Inventari sipas rolit</h2>
+  <h3>Publiku dhe hyrja</h3>
+  <div class="j">
+    <a href="public.html#entry"><span><b>Hyrja publike</b><span class="d">Ndihma urgjente dhe tri qëllime; pesë udhëzime; «Ndihmë tani»</span></span><span data-icon="next"></span></a>
+    <a href="member-join.html?skenar=sherbim#signin"><span><b>Hyrja në llogari</b><span class="d">Fjalëkalim, ftesë dhe kod në skenarin që e mbështet</span></span><span data-icon="next"></span></a>
+    <a href="member-join.html#price"><span><b>Anëtarësimi dhe pagesa</b><span class="d">Pamja e rishikimit, 18 gjendje; në skenarët e shërbimit dhe të shitjes blerja mbetet e mbyllur</span></span><span data-icon="next"></span></a>
+  </div>
+  <h3>Anëtari dhe anëtarësia</h3>
+  <div class="j">
+    <a href="member-home.html#turn"><span><b>Ballina</b><span class="d">Radha juaj, hyrja e parë, drafti, bosh, po ngarkohet, nuk u ngarkua</span></span><span data-icon="next"></span></a>
+    <a href="member-intake.html#list"><span><b>Rast i ri</b><span class="d">«Paraqit kërkesën»; ruajtja, paraqitja pa përgjigje, drafti që nuk u hap</span></span><span data-icon="next"></span></a>
+    <a href="member-case.html#yours"><span><b>Rasti im</b><span class="d">Radha juaj, radha jonë, presim palën tjetër me përditësimin e radhës së zyrës</span></span><span data-icon="next"></span></a>
+    <a href="member-documents.html#all"><span><b>Dokumentet e mia</b><span class="d">Bosh, po ngarkohet, lista nuk u ngarkua, një dokument nuk u hap</span></span><span data-icon="next"></span></a>
+    <a href="member-account.html#active"><span><b>Llogaria dhe anëtarësia</b><span class="d">Periudha, anulimi në fund të periudhës së paguar, llogaria që nuk u lexua</span></span><span data-icon="next"></span></a>
+    <a href="wp18-ekranet.html#aktivizimi"><span><b>Aktivizimi me ftesë dhe kartela</b><span class="d">Ftesa e skaduar, e përdorur, aktivizimi i pakonfirmuar</span></span><span data-icon="next"></span></a>
+  </div>
+  <h3>Agjenti</h3>
+  <div class="j">
+    <a href="agjenti.html#sherbim"><span><b>Rrugëtimi i agjentit · Radha ime (faza e shërbimit)</b><span class="d">Çdo ndjekje e klikueshme me referencën, afatin, kërkuesin dhe veprimin; kontakti i kryer, anëtarja e paarritur, ruajtja e pakonfirmuar</span></span><span data-icon="next"></span></a>
+    <a href="agjenti.html#shitje"><span><b>Arka, vetëm pas hapjes së shitjeve</b><span class="d">Shitja mbetet skenar më vete</span></span><span data-icon="next"></span></a>
+  </div>
+  <h3>Stafi</h3>
+  <div class="j">
+    <a href="staff-intake.html"><span><b>Pranimet e zyrës</b><span class="d">Dosje paraprake, materiale për verifikim dhe lidhja me dosjen</span></span><span data-icon="next"></span></a>
+    <a href="staff-queue.html"><span><b>Lista e zyrës</b><span class="d">Ruan pamjen, kërkimin, faqen, rreshtin dhe fokusin; gjendjet «po lexohet» dhe «nuk u lexua» nga pamja e rishikuesit</span></span><span data-icon="next"></span></a>
+    <a href="staff-case.html?id=142"><span><b>Dosja e rastit 000142</b><span class="d">Dosja; po hapet; nuk u hap; pa qasje; ruajtja e pakonfirmuar</span></span><span data-icon="next"></span></a>
+    <a href="wp18-queue.html#p1-start"><span><b>WP-18 · Radha ime</b><span class="d">Rasti Green Card 164, P1 dhe P2</span></span><span data-icon="next"></span></a>
+    <a href="wp18-find.html#search"><span><b>WP-18 · Gjej anëtarin</b><span class="d">Gjetja me pyetje, verifikimi, pastaj hollësitë</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#review"><span><b>WP-18 · Dosja e rastit 164</b><span class="d">23 gjendje, nga shqyrtimi te rezultati dhe degët e bllokuara</span></span><span data-icon="next"></span></a>
+    <a href="wp18-ekranet.html#korrespondenca"><span><b>Regjistri i korrespondencës</b><span class="d">Me regjistrime, bosh, i palexuar</span></span><span data-icon="next"></span></a>
+  </div>
+  <h3>Menaxheri</h3>
+  <div class="j">
+    <a href="wp18-shift.html#close"><span><b>Mbyllja e turnit dhe eskalimi</b><span class="d">Me e pa dorëzim në pritje; mbyllja e pakonfirmuar</span></span><span data-icon="next"></span></a>
+    <a href="wp18-setup.html#shift"><span><b>Turni dhe zëvendësimi</b><span class="d">Ruajtja e pakonfirmuar e turnit</span></span><span data-icon="next"></span></a>
+    <a href="wp18-ekranet.html#korrespondenca-menaxheri"><span><b>Korrespondenca: vetëm numra dhe data</b><span class="d">Roli ka qasje vetëm në përmbledhje</span></span><span data-icon="next"></span></a>
+    <a href="briefing.html"><span><b>Përmbledhja e mëngjesit</b><span class="d">Detyrat nga komunikimet, me përgjegjës, afat dhe lidhje te dosja</span></span><span data-icon="next"></span></a>
+  </div>
+  <h3>Administratori dhe operatori</h3>
+  <div class="j">
+    <a href="administratori.html#pune"><span><b>Rrugëtimi i administratorit · Puna e radhës dhe klasifikimi</b><span class="d">Përzgjedhja e llogarisë në pritje, formulari, përmbledhja, ruajtja në simulim, anulimi dhe ruajtja e pakonfirmuar</span></span><span data-icon="next"></span></a>
+    <a href="admin-users.html#list"><span><b>Përdoruesit</b><span class="d">Klasifikimi, ftesa e dështuar, lista e palexuar, po lexohet</span></span><span data-icon="next"></span></a>
+    <a href="admin-branches.html#list"><span><b>Degët</b><span class="d">Vetëm numra; «Emëro menaxherin e degës»; pa degë, nuk u lexuan, po lexohen</span></span><span data-icon="next"></span></a>
+    <a href="wp18-setup.html#env"><span><b>Përgatitja e zyrës</b><span class="d">Mjedisi, rolet, turni; tri gjendje të bllokuara</span></span><span data-icon="next"></span></a>
+    <a href="wp18-ekranet.html#importi"><span><b>Importi i anëtarëve</b><span class="d">Korrigjimi, miratimi, miratimi i pakonfirmuar</span></span><span data-icon="next"></span></a>
+  </div>
+
+  <h2 id="ekranet-e-shtuara">Ekranet e shtuara</h2>
+  <p>Zgjidhni profilin përkatës për provat e qasjes. Nga pamja e përgjithshme mund ta hapni edhe konfigurimin si superadministrator shembull.</p>
+  <h3>Hyrja dhe lidhjet nga emaili</h3>
+  <div class="j">
+    <a href="member-join.html?skenar=sherbim#forgot">Rikupero fjalëkalimin</a>
+    <a href="member-reset.html#inbox">Hap emailin shembull të rikuperimit</a>
+    <a href="member-reset.html?token=prove-reset-skaduar">Lidhja e skaduar e rikuperimit</a>
+    <a href="public-tracking.html?lidhje=prove-ndjekje">Ndiq dosjen pa hyrë në llogari</a>
+    <a href="public-tracking.html?lidhje=prove-ndjekje-skaduar">Lidhja e skaduar e dosjes</a>
+    <a href="sponsor-optout.html?lidhje=programi-prove">Tërhiqu nga lista e sponsorizuar</a>
+    <a href="public-services.html?lidhje=prove-anketa#survey">Anketa e kënaqësisë</a>
+  </div>
+  <h3>Faqet publike dhe anëtari</h3>
+  <div class="j">
+    <a href="public-services.html#partners">Partnerët</a>
+    <a href="public-services.html#stats">Statistikat</a>
+    <a href="public-services.html#business">Interesi i kompanive gjatë pilotit</a>
+    <a href="public-services.html?faza=me-vone#business">Formulari i interesit, faza e mëvonshme</a>
+    <a href="public-services.html#terms">Kushtet e anëtarësisë</a>
+    <a href="public-services.html#cookies">Cookies dhe zgjedhjet</a>
+    <a href="public-services.html#refunds">Rimbursimet</a>
+    <a href="member-extras.html#policat">Policat e mia</a>
+    <a href="member-extras.html#ngarko">Ngarko një policë</a>
+    <a href="member-extras.html#diaspora">Udhëzuesi për diasporën</a>
+  </div>
+  <h3>Agjenti</h3>
+  <div class="j">
+    <a href="agent-workspace.html#crm">Hapësira CRM dhe ndjekjet</a>
+    <a href="agent-workspace.html#anetaret">Anëtarët</a>
+    <a href="agent-workspace.html#anetar/ANT-PROVE-031">Profili i anëtarit</a>
+    <a href="agent-workspace.html#klientet">Klientët</a>
+    <a href="agent-workspace.html#klient/KLI-PROVE-031">Profili i klientit</a>
+    <a href="agent-workspace.html#kontaktet">Klientët potencialë</a>
+    <a href="agent-workspace.html#kontakt/KON-PROVE-031">Detaji i klientit potencial</a>
+    <a href="agent-workspace.html#dosjet">Dosjet e agjentit</a>
+    <a href="agent-workspace.html#dosje/CLM-MK-2026-000142">Detaji i dosjes për agjentin</a>
+    <a href="agent-workspace.html#komisionet">Komisionet e agjentit</a>
+    <a href="agent-workspace.html#cilesimet">Cilësimet e agjentit</a>
+  </div>
+  <h3>Stafi dhe administratori</h3>
+  <div class="j">
+    <a href="staff-workspace.html#crm">CRM-ja e stafit</a>
+    <a href="staff-workspace.html#support">Radha e kërkesave për asistencë</a>
+    <a href="staff-workspace.html#support-detail">Detaji i kërkesës për asistencë</a>
+    <a href="staff-workspace.html#settings">Cilësimet e stafit</a>
+    <a href="admin-workspace.html#crm">CRM-ja e administratorit</a>
+    <a href="admin-workspace.html#analytics">Analitika</a>
+    <a href="admin-workspace.html#verification">Verifikimet</a>
+    <a href="admin-workspace.html#duplicates">Dublikatat</a>
+    <a href="admin-workspace.html#commissions">Komisionet e zyrës</a>
+    <a href="admin-workspace.html#claims">Dosjet për administratorin</a>
+    <a href="admin-workspace.html#claim-detail">Detaji i dosjes për administratorin</a>
+    <a href="admin-workspace.html#account">Llogaria e administratorit</a>
+    <a href="admin-workspace.html#configuration">Konfigurimi i platformës</a>
+  </div>
+  <h3>Sponsorët</h3>
+  <div class="j">
+    <a href="sponsor-management.html?rol=admin#lista">Lista e sponsorëve</a>
+    <a href="sponsor-management.html?rol=admin#kompania">Profili i kompanisë</a>
+    <a href="sponsor-management.html?rol=admin#kontrata">Kontrata</a>
+    <a href="sponsor-management.html?rol=admin#punonjesit">Lista e punonjësve</a>
+    <a href="sponsor-management.html?rol=staf#detyrat">Radha e detyrave</a>
+    <a href="sponsor-management.html?rol=agjent#lista">Sponsorët nga pamja e agjentit</a>
+  </div>
+
+  <h2>5 · Vendimet e pronarit të 1 dhjetorit 2026</h2>
+  <p>Zëvendësojnë gjashtë pyetje të hapura të Fazës 4. Ekranet i zbatojnë. Aty ku vendimi pret konfirmimin e juristit dhe të DPO-së, kjo shënohet vetëm këtu dhe në shënimet «Pamja e rishikuesit»; stafit dhe anëtarit nuk i shfaqet.</p>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Nr.</th><th scope="col">Vendimi</th><th scope="col">Ku shfaqet</th><th scope="col">Gjendja</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Të qenit në të njëjtën degë nuk e hap vetvetiu dosjen e plotë të një rasti.</td><td><a href="wp18-queue.html#p1-scope">Q1b</a>, <a href="wp18-queue.html#p1-colleague">Q1c</a>, <a href="wp18-find.html#none">C2b</a>, <a href="staff-case.html?id=142#pa-qasje">dosja pa qasje</a></td><td>E zbatuar. Mbetet e hapur çfarë sheh kolegu pa caktim ose dorëzim.</td></tr>
+      <tr><td>2</td><td>Para pranimit, marrësi sheh gjendjen, arsyen e dorëzimit, veprimin e radhës dhe afatet.</td><td><a href="wp18-queue.html#p2-inbox">Q5</a>, <a href="wp18-case.html#accept">K8</a>, <a href="wp18-case.html#decline">B5</a>, <a href="wp18-case.html#declinedp2">B5a</a></td><td>E zbatuar. Hapi 11 i protokollit të provës duhet zhvendosur pas pranimit.</td></tr>
+      <tr><td>3</td><td>Pyetjet e gjejnë rastin; hollësitë thuhen vetëm pas verifikimit me telefonatë në numrin e regjistruar ose përmes hapësirës së anëtarit.</td><td><a href="wp18-find.html#found">C2</a>, <a href="wp18-find.html#verified">C2v</a>, <a href="wp18-find.html#unverified">C2x</a></td><td>E zbatuar. <b>Pret konfirmimin e juristit dhe të DPO-së.</b></td></tr>
+      <tr><td>4</td><td>Mandati dhe baza ligjore regjistrohen veçmas, bashkë me kushtin për të dhënat shëndetësore dhe kërkesat e transferimit jashtë shtetit.</td><td><a href="wp18-case.html#follow">K9</a>, <a href="wp18-case.html#nobasis">B6</a>, <a href="wp18-case.html#waiting">regjistri te K10</a>, <a href="wp18-ekranet.html#korrespondenca">korrespondenca</a></td><td>E zbatuar me vlera shembull. <b>Pret konfirmimin e juristit dhe të DPO-së.</b></td></tr>
+      <tr><td>5</td><td>Anëtarit i shfaqet përditësimi i radhës që zyra mund ta mbajë, jo një datë e parashikuar e vendimit të siguruesit.</td><td><a href="member-case.html#theirs">Rasti im, presim</a>, <a href="member-case.html#silence">pas heshtjes</a>, <a href="member-home.html#turn">Ballina</a>, <a href="wp18-case.html#waiting">K10</a>, <a href="wp18-case.html#outcome">K12</a></td><td>E zbatuar. Datat e përditësimit nuk mbajnë më ◇.</td></tr>
+      <tr><td>6</td><td>«Kërkesa u paraqit» për anëtarin; «rasti u ricaktua» për dorëzimin e brendshëm.</td><td><a href="member-intake.html#review">Rast i ri</a>, <a href="member-intake.html#sent">konfirmimi</a>, <a href="wp18-case.html#follow">historia e dosjes</a>, <a href="wp18-queue.html#p1-done">Q6b</a></td><td>E zbatuar te gjendjet dhe historia. Veprimi mes kolegëve mban emrin «Dorëzo rastin»: shih vendimin B-2.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>6 · Degët ku puna ngec</h2>
+  <p>Rregulla është e njëjtë kudo: ekrani thotë çfarë dihet, çfarë mund të bëhet dhe kujt i raportohet. Një ruajtje pa përgjigje quhet e panjohur, dhe kontrolli i statusit vjen para riprovimit. «Nuk u lexua» nuk shfaqet kurrë si «bosh» ose «zero».</p>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Dega</th><th scope="col">Ekranet</th></tr></thead>
+    <tbody>
+      <tr><td>Ruajtje ose veprim i pakonfirmuar: kontrollo statusin para riprovimit</td><td><a href="wp18-case.html#saveunknown">rezultati</a> · <a href="wp18-shift.html#closeunknown">mbyllja e turnit</a> · <a href="wp18-setup.html#shiftunknown">turni</a> · <a href="wp18-ekranet.html#importi-pakonfirmuar">miratimi i importit</a> · <a href="wp18-ekranet.html#aktivizimi-pakonfirmuar">aktivizimi</a> · <a href="wp18-ekranet.html#arka-pakonfirmuar">arkëtimi</a> · <a href="staff-case.html?id=142#ruajtja">ndjekja e stafit</a> · <a href="agjenti.html?ndjekja=NDJ-PROV%C3%8B-031#ndjekja">provo ruajtjen e ndjekjes së agjentit</a> · <a href="member-intake.html#subunknown">paraqitja e kërkesës</a> · <a href="member-case.html#upresult">ngarkimi</a> · <a href="member-account.html#cancelunknown">anulimi</a> · <a href="member-join.html?skenar=publik#unknown">pagesa</a></td></tr>
+      <tr><td>E palexuar ose e paarritshme, e dalluar nga bosh</td><td><a href="wp18-queue.html#p2-unknown">radha</a> kundrejt <a href="wp18-queue.html#p2-start">bosh</a> · <a href="wp18-find.html#unknown">kërkimi</a> kundrejt <a href="wp18-find.html#none">asgjë</a> · <a href="wp18-ekranet.html#korrespondenca-palexuar">regjistri</a> kundrejt <a href="wp18-ekranet.html#korrespondenca-bosh">bosh</a> · <a href="agjenti.html#pakonfirmuar">agjenti</a> kundrejt <a href="agjenti.html#bosh">bosh</a> · <a href="administratori.html#gabim">administratori</a> kundrejt <a href="administratori.html#qete">asgjë nuk pret</a> · <a href="admin-branches.html#error">degët</a> kundrejt <a href="admin-branches.html#empty">pa degë</a> · <a href="admin-users.html#error">përdoruesit</a> · <a href="staff-case.html?id=142#nuk-u-hap">dosja</a> · <a href="member-home.html#loadfail">Ballina</a> kundrejt <a href="member-home.html#empty">pa raste</a> · <a href="member-documents.html#unavailable">një dokument</a> kundrejt <a href="member-documents.html#empty">pa dokumente</a> · <a href="member-account.html#loadfail">llogaria</a> · <a href="member-intake.html#loadfail">drafti</a></td></tr>
+      <tr><td>Po lexohet: pa numra dhe pa «bosh»</td><td><a href="wp18-queue.html#p1-loading">radha</a> · <a href="agjenti.html#po-lexohet">agjenti</a> · <a href="administratori.html#po-lexohet">administratori</a> · <a href="admin-users.html#loading">përdoruesit</a> · <a href="admin-branches.html#loading">degët</a> · <a href="staff-case.html?id=142#po-hapet">dosja</a> · <a href="member-home.html#loading">Ballina</a> · <a href="member-case.html#loading">rasti</a> · <a href="member-documents.html#loading">dokumentet</a> · <a href="member-account.html#loading">llogaria</a> · <a href="member-intake.html#loading">drafti</a></td></tr>
+      <tr><td>Qasja, verifikimi dhe baza</td><td><a href="wp18-case.html#noaccess">qasje e pamjaftueshme</a> · <a href="staff-case.html?id=142#pa-qasje">dosja pa qasje</a> · <a href="wp18-find.html#unverified">verifikimi nuk u krye</a> · <a href="wp18-case.html#nobasis">baza ligjore mungon</a> · <a href="wp18-setup.html#rolesblock">hyrja e pavërtetuar</a> · <a href="wp18-setup.html#envblock">dërgesat e pakonfirmuara</a></td></tr>
+      <tr><td>Dorëzimi mes kolegëve</td><td><a href="wp18-case.html#unavailable">marrësi i padisponueshëm</a> · <a href="wp18-case.html#declined">nuk u pranua</a> · <a href="wp18-case.html#escalated">i përcjellë</a> · <a href="wp18-shift.html#closepending">turni nuk mbyllet</a></td></tr>
+      <tr><td>Anëtari ose kontakti mungon</td><td><a href="wp18-case.html#missing">dokument i munguar</a> · <a href="member-case.html#noalt">«nuk e kam këtë dokument»</a> · <a href="member-case.html#notif">njoftimi dështoi</a> · <a href="agjenti.html?ndjekja=NDJ-PROV%C3%8B-031#ndjekja">provo «Nuk arrita të kontaktoj anëtarin»</a> · <a href="wp18-ekranet.html#aktivizimi-skaduar">ftesa skadoi</a> · <a href="wp18-ekranet.html#aktivizimi-perdorur">ftesa u përdor</a></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>7 · Pamjet që presin vendim</h2>
+  <p>Lista e shkurtër. Pronarët, arsyet dhe vendi ku shfaqet secila janë te <span class="code">dorezimi/vendimet-e-hapura.md</span>.</p>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Nr.</th><th scope="col">Pyetja</th><th scope="col">Ku shfaqet</th><th scope="col">Kush vendos</th></tr></thead>
+    <tbody>
+      <tr><td>A-1</td><td>A hapet hyrja me kod për anëtarët e importuar në fazën e shërbimit? Mbetet e hapur; ky kalim nuk e vendos.</td><td><a href="member-join.html?skenar=sherbim-kod#signin">Skenari me kod</a></td><td>Pronari; lideri (WP-19)</td></tr>
+      <tr><td>A-7</td><td>A duhet që mungesa e skenarit ta mbyllë blerjen edhe në pamjen e rishikimit? Mbetet e hapur; ky kalim nuk e vendos.</td><td><a href="member-join.html#price">Rishikimi</a></td><td>Pronari; lideri</td></tr>
+      <tr><td>B-1</td><td>Vendimet 3 dhe 4 presin konfirmimin e juristit dhe të DPO-së.</td><td><a href="wp18-find.html#found">C2</a>, <a href="wp18-case.html#follow">K9</a></td><td>Juristi; DPO</td></tr>
+      <tr><td>B-2</td><td>Veprimi mes kolegëve: mbetet «Dorëzo rastin», me «rasti u ricaktua» pas pranimit, apo riemërtohet edhe veprimi «Ricakto rastin»?</td><td><a href="wp18-case.html#handover">K6</a></td><td>Pronari i shërbimit; folës amtarë</td></tr>
+      <tr><td>B-3</td><td>Çfarë, nëse diçka, sheh kolegu i së njëjtës degë pa caktim ose dorëzim? A e ruan dërguesi qasjen e leximit pas pranimit?</td><td><a href="wp18-queue.html#p1-colleague">Q1c</a>, <a href="wp18-queue.html#p1-done">Q6b</a></td><td>Pronari i shërbimit; R-37</td></tr>
+      <tr><td>B-4</td><td>Sfondi i «Radha juaj»: e verdhë e zbehtë, më e zbehtë apo neutral. Testi pesësekondësh nuk është kryer.</td><td><a href="member-case.html#yours">Rasti im</a></td><td>Pronari, pas testit</td></tr>
+      <tr><td>B-5</td><td>Shiriti anësor i tavolinës: i gjelbër i thellë vetëm te dosja e stafit, apo në çdo ekran zyre?</td><td><a href="staff-case.html?id=142">Dosja</a>, <a href="staff-queue.html">Lista</a></td><td>Pronari, pas pamjeve në 1440 px</td></tr>
+      <tr><td>B-6</td><td>Agjenti: çfarë sheh për anëtarin, cilat ndjekje i kërkohen, dhe çfarë ndodh kur anëtari nuk arrihet.</td><td><a href="agjenti.html?ndjekja=NDJ-PROV%C3%8B-031#ndjekja">Hap ndjekjen e Besës</a></td><td>Pronari i shërbimit; WP-14</td></tr>
+      <tr><td>B-7</td><td>Rivendosja e fjalëkalimit mbetet pa ekran të projektuar.</td><td><a href="member-join.html?skenar=sherbim#signin">Hyrja</a></td><td>Lideri</td></tr>
+      <tr><td>B-8</td><td>Prova e detyrave nga komunikimet te Përmbledhja e mëngjesit.</td><td><a href="briefing.html">Përmbledhja</a></td><td>Lideri</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>8 · Provat që mbeten për t’u bërë</h2>
+  <ul class="bullets">
+    <li>Hapja e çdo faqeje të ndryshuar dhe kontrolli automatik në shfletues, në 390 px dhe 1440 px.</li>
+    <li>Prova në një iPhone dhe një Samsung Galaxy, për zonat e sigurta, kthimi, tastiera, zmadhimi deri në 200 %.</li>
+    <li>VoiceOver, TalkBack dhe përdorimi vetëm me tastierë.</li>
+    <li>Testi pesësekondësh për sfondin e «Radha juaj» dhe leximi nga folës amtarë, sidomos për «paraqit kërkesën» dhe «rasti u ricaktua».</li>
+    <li>Prova e Shkupit me dy punonjës dhe moderator, pasi protokolli të përshtatet me vendimet 2 dhe 3.</li>
+    <li>Kornizat në Figma: asnjë nuk është ndërtuar.</li>
+  </ul>
+
+  <h2>9 · Prova e plotë e zyrës</h2>
+  <div class="j">
+    <a href="wp18.html"><span><b>WP-18 · Rrjedha e provës për zyrën e Shkupit</b><span class="d">Rasti Green Card CLM-MK-2026-000164, nga përgatitja te mbyllja e turnit</span></span><span data-icon="next"></span></a>
+  </div>
+</div></div>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  Radha.hydrate();
+  var M = window.RadhaMatrix;
+  if (!M) return;
+  var btns = document.getElementById('ms-buttons');
+  var links = document.getElementById('ms-links');
+  var active = document.getElementById('ms-active');
+  var reset = document.getElementById('ms-reset');
+  function buildLinks(ctx) {
+    if (ctx.role === 'member') {
+      var a142 = M.checkAccess('member', 'CLM-MK-2026-000142').allowed;
+      var a201 = M.checkAccess('member', 'CLM-MK-2026-000201').allowed;
+      return [
+        ['Ballina / Dosjet', 'member-home.html#cases'],
+        ['Dokumentet', 'member-documents.html'],
+        ['Policat e mia', 'member-extras.html#policat'],
+        ['Dosja 142 (' + (a142 ? 'e lejuar' : 'e refuzuar') + ')', 'member-case.html?ref=CLM-MK-2026-000142#yours'],
+        ['Dosja 201 (' + (a201 ? 'e lejuar' : 'e refuzuar') + ')', 'member-case.html?ref=CLM-MK-2026-000201#submitted']
+      ];
+    }
+    if (ctx.role === 'agent') {
+      return [
+        ['Radha e agjentit (' + (ctx.agentLinkActive ? 'lidhje aktive' : 'e refuzuar · joaktive') + ')', 'agjenti.html#sherbim'],
+        ['Hapësira e agjentit' + (ctx.agentLinkActive ? '' : ' (e refuzuar · joaktive)'), 'agent-workspace.html#crm'],
+        ['Portali i stafit (i refuzuar)', 'staff-case.html?id=142']
+      ];
+    }
+    if (ctx.role === 'staff') {
+      var s142 = M.checkAccess('staff', 'CLM-MK-2026-000142');
+      var s201 = M.checkAccess('staff', 'CLM-MK-2026-000201');
+      var l142 = 'Dosja 142 (e refuzuar)';
+      if (s142.pendingHandover) l142 = 'Dosja 142 (pret pranimin)';
+      if (s142.allowed) l142 = s142.readOnlyClaims ? 'Dosja 142 (vetëm lexim)' : 'Dosja 142 (e lejuar)';
+      var u142 = s142.pendingHandover ? 'staff-case.html?id=142&recipient=1' : 'staff-case.html?id=142';
+      return [
+        ['Radha e stafit', 'staff-queue.html'],
+        ['Hapësira e stafit', 'staff-workspace.html#crm'],
+        ['Kërkesat për asistencë', 'staff-workspace.html#support'],
+        [l142, u142],
+        ['Dosja 201 (' + (s201.allowed ? 'e lejuar' : 'e refuzuar') + ')', 'staff-case.html?ref=CLM-MK-2026-000201']
+      ];
+    }
+    if (ctx.role === 'branch_manager') {
+      return [
+        ['Përmbledhja e degës (142 · WP-12)', 'staff-case.html?id=142'],
+        ['Dega tjetër (e refuzuar · 201)', 'staff-case.html?ref=CLM-MK-2026-000201'],
+        ['Përdoruesit (pa roles.manage)', 'admin-users.html#list'],
+        ['Mbyllja e turnit WP-18', 'wp18-shift.html#close']
+      ];
+    }
+    if (ctx.role === 'tenant_admin') {
+      return [
+        ['Puna e radhës (KS)', 'administratori.html#pune'],
+        ['Hapësira e administratorit (KS)', 'admin-workspace.html#crm'],
+        ['Përdoruesit & rolet (KS)', 'admin-users.html#list'],
+        ['Entiteti MK (i refuzuar · 142)', 'staff-case.html?id=142']
+      ];
+    }
+    return [
+      ['Puna e radhës (MK)', 'administratori.html#pune'],
+      ['Hapësira e administratorit (MK)', 'admin-workspace.html#crm'],
+      ['Përdoruesit & rolet (MK)', 'admin-users.html#list'],
+      ['Degët (MK)', 'admin-branches.html#list'],
+      ['Entiteti i huaj KS (i refuzuar)', 'staff-case.html?ref=CLM-KS-2026-000301']
+    ];
+  }
+  btns.innerHTML = Object.keys(M.PROFILES).map(function (key) {
+    return '<button type="button" class="btn btn-s" data-switch-profile="' + key +
+      '" aria-pressed="false">' + M.PROFILES[key].label + '</button>';
+  }).join('');
+
+  function drawSwitcher() {
+    var ctx = M.getCtx();
+    var hasCtx = !!sessionStorage.getItem('radha-matrix-ctx');
+    reset.hidden = !hasCtx;
+    active.textContent = hasCtx
+      ? ('Profili aktiv: ' + (M.PROFILES[ctx.key] ? M.PROFILES[ctx.key].label : ctx.userId) + ' · entiteti ' + ctx.tenantId)
+      : 'Profili aktiv: parazgjedhja e ekranit (zgjidhni një profil sintetik më poshtë)';
+    btns.querySelectorAll('[data-switch-profile]').forEach(function (button) {
+      var selected = hasCtx && ctx.key === button.dataset.switchProfile;
+      button.classList.toggle('btn-pri', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    var rl = buildLinks(ctx);
+    links.innerHTML = rl.map(function (it) {
+      return '<a class="btn btn-s" href="' + Radha.esc(Radha.communicationHref(it[1])) + '">' + it[0] + '</a>';
+    }).join('');
+  }
+  btns.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-switch-profile]');
+    if (!b) return;
+    M.setProfile(b.getAttribute('data-switch-profile'));
+    drawSwitcher();
+  });
+  reset.addEventListener('click', function () {
+    M.clearProfile();
+    drawSwitcher();
+    btns.querySelector('button')?.focus();
+  });
+  document.addEventListener('radha:communication-locale', drawSwitcher);
+  drawSwitcher();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

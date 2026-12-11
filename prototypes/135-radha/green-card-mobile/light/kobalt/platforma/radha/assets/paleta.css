@@ -1,0 +1,98 @@
+@media all {
+  html:root[data-palette="kobalt"] {
+    --role-bg-staff: #eaf0f5;
+    --bg: #f0f3f7;
+    --desk-bg: #eff2f5;
+    --surface: #fdfdff;
+    --sunken: #e5ebf4;
+    --select: #dce7f8;
+    --ink: #1b1e26;
+    --ink-2: #545660;
+    --edge: #707379;
+    --line: #d5d8de;
+    --layout-panel: #eaf0f8;
+    --layout-quiet-line: #d7e0eb;
+    --ours: #234e99;
+    --ours-soft: #e2ecfb;
+    --action-fill: #234e99;
+    --action-hover: #183d7d;
+    --focus: #245bbb;
+    --neutral-fill: #e5ebf4;
+    --role-forest: #162d51;
+    --brand-surface-raised: #2b4c80;
+    --brand-surface-border: #8fa8cc;
+    --brand-surface-muted: #dce9fc;
+    --info: #43556e;
+    --third: #46546a;
+    --third-soft: #e9edf4;
+  }
+}
+
+@media not all {
+  html:root[data-palette="kobalt"] {
+    --role-bg-staff: #151e2b;
+    --bg: #101722;
+    --desk-bg: #131c29;
+    --surface: #1a2535;
+    --sunken: #223246;
+    --select: #293f5e;
+    --ink: #f0f4fb;
+    --ink-2: #bdcbe0;
+    --edge: #859ab8;
+    --line: #435a77;
+    --layout-panel: #182131;
+    --layout-quiet-line: #354862;
+    --ours: #a9c9ff;
+    --ours-soft: #243955;
+    --action-fill: #285497;
+    --action-hover: #2b5a9e;
+    --focus: #b1caff;
+    --neutral-fill: #25364c;
+    --mark-interior: #152238;
+    --role-forest: #101f38;
+    --brand-surface-raised: #2a4573;
+    --brand-surface-border: #90a9ce;
+    --brand-surface-muted: #deeafe;
+    --info: #b6c9e4;
+    --third: #c7d2e3;
+    --third-soft: #263449;
+  }
+}
+
+/* Every role still uses the existing navigation and semantic status components. */
+[data-palette] :is(.sales-facts dd, .sales-list, .gc-facts dd, .stage6-case-ref) {
+  font-variant-numeric: tabular-nums;
+}
+[data-palette] .invite-next {
+  margin: var(--sp-0);
+  background: var(--ours-soft);
+  border-inline-start: var(--bw-4) solid var(--ours);
+  border-radius: var(--r-s);
+  padding: var(--sp-3);
+}
+[data-palette] .invite-next strong { display: block; }
+
+/* The cash rehearsal predates the shared office tokens. Use those same colors here. */
+[data-palette] #sales-shell > #sales-header {
+  justify-self: stretch;
+  background: var(--role-forest);
+  color: var(--brand-surface-foreground);
+}
+[data-palette] #sales-header .sales-nav-mobile { background: var(--role-forest); }
+[data-palette] #sales-header .sales-nav-mobile a { color: var(--brand-surface-foreground); }
+[data-palette] #sales-header :is(.sales-nav-desktop, .sales-nav-mobile) a[aria-current] {
+  background: var(--brand-surface-raised);
+}
+[data-palette] .sales-list :is(.sales-check--match, .sales-check--difference) {
+  list-style: none;
+  border-inline-start: var(--bw-4) solid var(--success);
+  border-radius: var(--r-s);
+  background: var(--status-green-bg);
+  color: var(--ink);
+  padding: var(--sp-2) var(--sp-3);
+}
+[data-palette] .sales-list .sales-check--difference {
+  border-color: var(--warning);
+  background: var(--warn-soft);
+}
+[data-palette] .sales-list:has(.sales-check--difference) { padding-inline-start: 0; }

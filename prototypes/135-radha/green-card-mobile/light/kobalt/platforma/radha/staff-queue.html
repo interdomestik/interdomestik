@@ -1,0 +1,650 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rastet e zyrës · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="staff-queue">
+<div class="app"><div class="desk desk-staff">
+  <nav class="d-side" data-queue-navigation aria-label="Pamjet e ruajtura">
+    <a class="wordmark" href="index.html">Interdomestik</a>
+    <button class="btn btn-s mobile-views" type="button" id="views-toggle" aria-expanded="false" aria-controls="views-panel">
+      <span class="stage6-more-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span id="views-toggle-label" data-queue-nav-copy="legacyMore">Më shumë</span>
+    </button>
+    <a class="stage6-entry" href="zyra-shkup.html?view=queue"><span data-icon="list" data-size="i-s"><span data-queue-nav-copy="pilot">Prova e zyrës së Shkupit</span></span></a>
+    <div id="views-panel"><div id="views"></div>
+    <h2 data-queue-nav-copy="legacyOther">Tjetër</h2>
+    <a href="staff-intake.html"><span data-icon="person" data-size="i-s"><span data-queue-nav-copy="legacyIntake">Pranimet e zyrës</span></span></a>
+    <a href="staff-workspace.html#crm"><span data-icon="list" data-size="i-s"><span data-queue-nav-copy="legacyCrm">CRM-ja e stafit</span></span></a>
+    <a href="staff-workspace.html#support"><span data-icon="folder" data-size="i-s"><span data-queue-nav-copy="legacyAssistance">Kërkesat për asistencë</span></span></a>
+    <a href="sponsor-management.html?rol=staf#lista"><span data-icon="building" data-size="i-s"><span data-queue-nav-copy="legacySponsors">Sponsorët</span></span></a>
+    <a href="briefing.html"><span data-icon="sun" data-size="i-s"><span data-queue-nav-copy="legacyBriefing">Përmbledhja e mëngjesit</span></span></a>
+    <a href="wp18.html"><span data-icon="folder" data-size="i-s"><span data-queue-nav-copy="legacyOfficeTrial">Prova e zyrës (WP-18)</span></span></a></div>
+  </nav>
+  <main class="d-main" id="main">
+    <header class="d-head">
+      <div><h1 id="title" tabindex="-1"></h1><p class="sub">Drita Gashi · dega Shkup Qendër · <time datetime="2026-11-30" data-f="weekday"></time> · përditësuar <time datetime="2026-11-30T09:41:00+01:00" data-f="time"></time></p></div>
+      <form class="row" id="search" role="search">
+        <label for="q" data-queue-nav-copy="search">Kërko</label>
+        <input class="input" id="q" type="search" autocomplete="off" placeholder="Rast ose anëtar…">
+        <button class="btn btn-s" type="submit" data-icon="search" data-size="i-s"><span data-queue-nav-copy="search">Kërko</span></button>
+      </form>
+    </header>
+    <div class="d-tools queue-filters">
+      <span class="muted" id="filters" role="status"></span>
+      <button type="button" class="btn btn-s btn-quiet" id="keys-disclosure" aria-expanded="false" aria-controls="keys-panel">Shkurtoret e tastierës</button>
+    </div>
+    <div class="d-tools" id="keys-panel" role="toolbar" aria-label="Lëvizja në listë" hidden>
+      <button class="btn btn-s" id="k-up">Sipër <span class="kbd jk">K</span></button>
+      <button class="btn btn-s" id="k-down">Poshtë <span class="kbd jk">J</span></button>
+      <button class="btn btn-s" id="k-open">Hap rastin <span class="kbd">Enter</span></button>
+      <button class="btn btn-s" id="k-toggle" aria-pressed="true" aria-describedby="k-note">Shkurtoret J / K: ndezur</button>
+      <span class="hint" id="k-note">J dhe K punojnë vetëm kur fokusi është në listë.</span>
+    </div>
+    <div class="split">
+      <div>
+        <div class="tbl-wrap" id="list" data-reflow-table></div>
+        <div class="pager" id="pager"></div>
+      </div>
+      <aside class="peek" id="peek" aria-label="Parapamja e rastit të zgjedhur" aria-live="polite"></aside>
+    </div>
+  </main>
+</div></div>
+<script>
+window.CARE = {
+  10: 'Parapamja ndan çfarë di zyra («dërguar, pa përgjigje prej N ditësh») nga çfarë nuk dihet, dhe shfaq fjalë për fjalë tekstin e ekranit të anëtarit.',
+  12: 'Parapamja mban shënimet e kontaktit të regjistruara për anëtarin, që askush të mos e pyesë përsëri si preferon të kontaktohet.',
+  1: 'Çdo rresht ka katër kolona të ndara: kush vepron, ndjekja jonë me datë, afati i palës dhe përgjegjësi. Faza është kolona e pestë.',
+  2: 'Rasti i ri shfaqet këtu vetëm pasi kërkesa e anëtarit të jetë paraqitur dhe konfirmuar; draftet nuk listohen kurrë. Lista e palexuar nuk jep numra dhe nuk quhet bosh.',
+  3: 'Parapamja tregon gjendjen e anëtarit dhe premtimet e regjistruara fjalë për fjalë (data.js), pa sajuar fjali të reja.',
+  6: 'Kolona e ndjekjes ruan premtimin e kontaktit nga ana e zyrës.',
+  7: 'Çdo rast, përfshirë ato që presin palën tjetër, ka ndjekje të vetën me datë. Pamja «Premtime jashtë rasteve» lidh pagesat e pakonfirmuara dhe ankesat me detyrën përkatëse.',
+  8: 'Pa grafike dhe pa totale të rreme. Numrat mbi 20 shënohen «20+» pasi lista ngarkon 20 rreshta për faqe, të gjitha për degën Shkup Qendër (60 raste).'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/case-publication.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/staff-contact-log.js"></script>
+<script src="assets/stage6-office-copy.js?v=fable1"></script>
+<script src="assets/office-followups.js"></script>
+<script>
+(function () {
+  var D = window.RadhaData, esc = Radha.esc, PAGE = 20;
+  var scope = D.staffQueueScope();
+
+  var PHASE_TR = {
+    'Kërkesë e paraqitur': ['Kërkesë e paraqitur', 'Поднесено барање', 'Submitted', 'Podnet zahtev'],
+    'Verifikim': ['Verifikim', 'Проверка', 'Verification', 'Provera'],
+    'Vlerësim': ['Vlerësim', 'Проценка', 'Evaluation', 'Procena'],
+    'Negociim': ['Negociim', 'Преговори', 'Negotiation', 'Pregovori'],
+    'Gjykatë': ['Gjykatë', 'Суд', 'Court', 'Sud']
+  };
+  var STEP_TR = {
+    'Telefono anëtaren: njoftimi dështoi': ['Telefono anëtaren: njoftimi dështoi', 'Јави се на членката: известувањето не успеа', 'Call member: notification failed', 'Pozovi članicu: obaveštenje nije uspelo'],
+    'Telefono anëtaren: afati kaloi': ['Telefono anëtaren: afati kaloi', 'Јави се на членката: рокот помина', 'Call member: deadline passed', 'Pozovi članicu: rok je istekao'],
+    'Shqyrto dokumentin që ngarkoi anëtari': ['Shqyrto dokumentin që ngarkoi anëtari', 'Прегледај го документот што го прикачи членот', 'Review document uploaded by member', 'Pregledaj dokument koji je član priložio'],
+    'Shqyrto raportin mjekësor': ['Shqyrto raportin mjekësor', 'Прегледај медицински извештај', 'Review medical report', 'Pregledaj medicinski izveštaj'],
+    'Kontrollo mbulimin dhe konfirmo marrjen': ['Kontrollo mbulimin dhe konfirmo marrjen', 'Провери покритие и потврди прием', 'Check coverage and confirm receipt', 'Proveri pokriće i potvrdi prijem'],
+    'Lexo rastin e ri dhe konfirmo marrjen': ['Lexo rastin e ri dhe konfirmo marrjen', 'Прочитај нов предмет и потврди прием', 'Read new case and confirm receipt', 'Pročitaj novi predmet i potvrdi prijem'],
+    'Lexo rastin e ri dhe shkruaji anëtares': ['Lexo rastin e ri dhe shkruaji anëtares', 'Прочитај нов предмет и пиши на членката', 'Read new case and write to member', 'Pročitaj novi predmet i piši članici'],
+    'Vlerëso ofertën e siguruesit dhe njofto anëtarin': ['Vlerëso ofertën e siguruesit dhe njofto anëtarin', 'Процени ја понудата и извести го членот', 'Evaluate insurer offer and notify member', 'Proceni ponudu osiguravača i obavesti člana'],
+    'Vlerëso ofertën dhe njofto anëtaren': ['Vlerëso ofertën dhe njofto anëtaren', 'Процени понуда и извести членка', 'Evaluate offer and notify member', 'Proceni ponudu i obavesti članicu'],
+    'Përgatit kërkesën për siguruesin': ['Përgatit kërkesën për siguruesin', 'Подготви барање за осигурителот', 'Prepare request for insurer', 'Pripremi zahtev za osiguravača'],
+    'Shkruaji anëtarit: pala tjetër u përgjigj': ['Shkruaji anëtarit: pala tjetër u përgjigj', 'Пиши му на членот: другата страна одговори', 'Write to member: other party replied', 'Piši članu: druga strana je odgovorila'],
+    'Merre rastin ose caktoje': ['Merre rastin ose caktoje', 'Преземи предмет или додели го', 'Claim case or assign it', 'Preuzmi predmet ili ga dodeli'],
+    'Kontrollo nëse erdhi nënshkrimi': ['Kontrollo nëse erdhi nënshkrimi', 'Провери дали стигна потписот', 'Check if signature arrived', 'Proveri da li je stigao potpis'],
+    'Përshkallëzo te linja ajrore': ['Përshkallëzo te linja ajrore', 'Ескалирај до авиокомпанијата', 'Escalate to airline', 'Eskaliraj avio-kompaniji'],
+    'Pyet Siguruesin Alfa': ['Pyet Siguruesin Alfa', 'Прашај го Осигурител Алфа', 'Ask Insurer Alfa', 'Pitaj Osiguravača Alfa'],
+    'Pyet avokatin partner': ['Pyet avokatin partner', 'Прашај партнер адвокат', 'Ask partner lawyer', 'Pitaj partnerskog advokata'],
+    'Pyet Siguruesin Beta': ['Pyet Siguruesin Beta', 'Прашај го Осигурител Бета', 'Ask Insurer Beta', 'Pitaj Osiguravača Beta']
+  };
+  function trMap(map, key, loc) {
+    var row = Object.hasOwn(map, key) ? map[key] : null;
+    if (!row) return null;
+    return loc === 'mk' ? row[1] : loc === 'sr' ? row[3] : loc === 'en' ? row[2] : row[0];
+  }
+  function trPhase(p) { return trMap(PHASE_TR, p, commLoc()) || p; }
+  function trStep(s) { return trMap(STEP_TR, s, commLoc()) || sqSpan(esc(s)); }
+  function trBranch(b) { return b === 'Shkup Qendër' ? tr('Shkup Qendër', 'Скопје Центар', 'Skopje Center', 'Skoplje Centar') : b; }
+  function commLoc() {
+    return Radha.communicationLocale ? Radha.communicationLocale() : 'sq';
+  }
+  function tr(sq, mk, en, sr) {
+    var l = commLoc();
+    return l === 'mk' ? mk : l === 'sr' ? sr : l === 'en' ? en : sq;
+  }
+  function trParty(party) {
+    if (party === 'member') return tr('Radha e anëtarit', 'Ред на членот', 'Member’s turn', 'Red člana');
+    if (party === 'office') return tr('Radha jonë', 'Наш ред', 'Our turn', 'Naš red');
+    if (party === 'third') return tr('Pala tjetër', 'Друга страна', 'Other party', 'Druga strana');
+    return D.PARTY[party] || '';
+  }
+  function trType(type) {
+    if (type === 'car') return tr('Aksident me veturë', 'Сообраќајна незгода', 'Car accident', 'Saobraćajna nezgoda');
+    if (type === 'injury') return tr('Lëndim', 'Повреда', 'Injury', 'Povreda');
+    if (type === 'home') return tr('Dëm në pronë', 'Штета на имот', 'Property damage', 'Šteta na imovini');
+    if (type === 'flight') return tr('Fluturim', 'Лет', 'Flight', 'Let');
+    return tr('Kërkesë', 'Барање', 'Request', 'Zahtev');
+  }
+  function sqSpan(text) {
+    var l = commLoc();
+    return l === 'sq' ? text : '<span lang="sq">' + text + '</span>';
+  }
+  function fmtDays(d) {
+    var dt = new Date(2026, 10, 30 + d);
+    return Radha.F.date(dt.toISOString().slice(0, 10), commLoc());
+  }
+  function denyOfficeView() {
+    document.querySelector('.desk').innerHTML = '<main class="d-main pad" id="main"><h1>' + tr('Nuk keni qasje te radha e stafit', 'Немате пристап до редицата на канцеларијата', 'You do not have access to the staff queue', 'Nemate pristup redu kancelarije') + '</h1><a href="kalimi-b.html#matrix-switcher">' + tr('Zgjidhni profilin e zyrës', 'Изберете профил на канцеларијата', 'Choose office profile', 'Izaberite profil kancelarije') + '</a></main>';
+  }
+  if (!scope) { denyOfficeView(); return; }
+  function queueCopy(key) {
+    return Stage6OfficeCopy(key, Radha.communicationLocale()).text;
+  }
+  function localizeQueueNav() {
+    var nav = document.querySelector('[data-queue-navigation]');
+    var search = document.getElementById('search');
+    nav.lang = search.lang = Radha.F.LANG[Radha.communicationLocale()];
+    nav.setAttribute('aria-label', queueCopy('queueViews'));
+    document.querySelectorAll('[data-queue-nav-copy]').forEach(function (item) {
+      item.textContent = queueCopy(item.dataset.queueNavCopy);
+    });
+    nav.querySelectorAll('a[href]').forEach(function (link) {
+      link.href = Radha.communicationHref(link.getAttribute('href'));
+    });
+    document.getElementById('q').placeholder = queueCopy('legacySearchPlaceholder');
+  }
+  localizeQueueNav();
+  var ctx, meCode, allCases = [], myTasks = [], queueUnavailable = false;
+  var contactTasks = [], contactTasksUnavailable = false, nextByCase = new Map();
+  var headSub = document.querySelector('.d-head .sub');
+  function readQueue() {
+    document.documentElement.lang = Radha.F.LANG[commLoc()] || 'sq';
+    ctx = scope.preview ? null : scope.actor;
+    meCode = scope.code;
+    var branchLabel = tr('dega', 'филијала', 'branch', 'filijala');
+    var updatedLabel = tr('përditësuar', 'ажурирано', 'updated', 'ažurirano');
+    var dayStr = Radha.F.day('2026-11-30', commLoc());
+    headSub.innerHTML = esc(scope.actor.name || scope.actor.label) + ' · ' + branchLabel + ' ' + esc(trBranch(scope.branch)) + ' · <time datetime="2026-11-30">' + esc(dayStr) + '</time> · ' + updatedLabel;
+    queueUnavailable = false;
+    try {
+      allCases = D.staffQueueCases(scope).filter(function (item) {
+        return !isFormerAssignee(D.staffQueueCaseRef(item));
+      });
+    }
+    catch (_) { allCases = []; queueUnavailable = true; }
+    myTasks = scope.actor.tenantId === 'tenant_mk' && scope.branch === D.BRANCH ? D.tasks.filter(function (task) { return task.seenBy.includes(meCode); }) : [];
+  }
+  function readContactTasks() {
+    contactTasksUnavailable = false;
+    try {
+      var projection = D.staffQueueTaskProjection();
+      contactTasks = projection.entries.filter(function (task) { return !isFormerAssignee(task.ref); });
+      nextByCase = projection.byCase;
+    } catch (_) {
+      contactTasks = [];
+      nextByCase = new Map();
+      contactTasksUnavailable = true;
+    }
+  }
+  readQueue();
+  readContactTasks();
+  function contactTask(c) { return nextByCase.get(D.staffQueueCaseRef(c)); }
+  function followUpDays(c) { var task = contactTask(c); return task ? task.days : (c.fu.d ?? Infinity); }
+  function effectiveOwner(c) { return D.staffQueueOwner(c); }
+  function caseAccess(c) {
+    return scope.preview ? { allowed: true } : RadhaMatrix.checkAccess('staff', D.staffQueueCaseRef(c), ctx);
+  }
+  function isFormerAssignee(ref) {
+    return !!ctx && !!RadhaMatrix.checkAccess('staff', ref, ctx).formerAssignee;
+  }
+  function canOpenCase(c) {
+    var access = caseAccess(c);
+    return access.allowed || access.pendingHandover;
+  }
+  function effectiveNextStep(c) {
+    var task = contactTask(c);
+    if (task) return task.next;
+    var handover = RadhaMatrix.readHandover(c.refOverride || D.id(c.n));
+    return (handover && (handover.accepted ? handover.next : handover.ownerNext)) || c.fu.t;
+  }
+  var mine = function (c) { return effectiveOwner(c) === meCode; };
+  var VIEWS = [
+    { id: 'today', g: 'Puna ime', label: tr('Për sot', 'За денес', 'For today', 'Za danas'), icon: 'flag', f: function (c) { return mine(c) && followUpDays(c) <= 0; }, lead: tr('Ndjekjet e mia me afat sot ose të vonuara, pavarësisht kush e ka radhën.', 'Моите следења со рок денес или доцнење, без оглед кој е на ред.', 'My follow-ups due today or overdue, regardless of whose turn it is.', 'Moja praćenja sa rokom danas ili u kašnjenju, bez obzira ko je na redu.') },
+    { id: 'office', label: tr('Radha jonë', 'Наш ред', 'Our turn', 'Naš red'), mark: 'office', f: function (c) { return mine(c) && c.party === 'office'; }, lead: tr('Rastet e mia ku hapi i radhës është i zyrës.', 'Мои предмети каде следниот чекор е на канцеларијата.', 'My cases where the next step is with the office.', 'Moji predmeti gde je sledeći korak na kancelariji.') },
+    { id: 'member', label: tr('Radha e anëtarit', 'Ред на членот', 'Member’s turn', 'Red člana'), mark: 'member', f: function (c) { return mine(c) && c.party === 'member'; }, lead: tr('Rastet e mia ku presim diçka nga anëtari.', 'Мои предмети каде чекаме нешто од членот.', 'My cases where we are waiting on the member.', 'Moji predmeti gde čekamo nešto od člana.') },
+    { id: 'third', label: tr('Presim palën tjetër', 'Чекаме другата страна', 'Waiting for other party', 'Čekamo drugu stranu'), mark: 'third', f: function (c) { return mine(c) && c.party === 'third'; }, lead: tr('Rastet e mia te siguruesi, linja ajrore, avokati ose gjykata.', 'Мои предмети кај осигурителот, авиокомпанијата, адвокат или суд.', 'My cases with the insurer, airline, lawyer or court.', 'Moji predmeti kod osiguravača, avio-kompanije, advokata ili suda.') },
+    { id: 'mine', label: tr('Të gjitha të miat', 'Сите мои', 'All mine', 'Svi moji'), icon: 'list', f: mine, lead: tr('Të gjitha rastet e hapura që më janë caktuar.', 'Сите отворени предмети што ми се доделени.', 'All open cases assigned to me.', 'Svi otvoreni predmeti koji su mi dodeljeni.') },
+    { id: 'communication', label: tr('Detyrat e zyrës', 'Задачи на канцеларијата', 'Office tasks', 'Zadaci kancelarije'), icon: 'flag', communications: true, f: function () { return false; }, lead: tr('Ndjekjet nga komunikimet, pranimet, korrespondenca, asistenca dhe pagesat e dëmit.', 'Следења од комуникации, прием, кореспонденција, асистенција и исплати.', 'Follow-ups from communications, intake, correspondence, assistance and payouts.', 'Praćenja iz komunikacija, prijema, prepiske, asistencije i isplata.') },
+    { id: 'unassigned', g: 'Dega', label: tr('Pa përgjegjës', 'Без одговорен', 'Unassigned', 'Bez odgovornog'), icon: 'person', f: function (c) { return !effectiveOwner(c); }, lead: tr('Kërkesa të paraqitura që askush nuk i ka marrë.', 'Поднесени барања што сè уште никој не ги презел.', 'Submitted requests that nobody has picked up yet.', 'Podneti zahtevi koje još niko nije preuzeo.') },
+    { id: 'all', label: tr('E gjithë dega', 'Цела филијала', 'Whole branch', 'Cela filijala'), icon: 'building', f: function () { return true; }, lead: tr('Të gjitha rastet e hapura të degës së profilit.', 'Сите отворени предмети на филијалата.', 'All open cases in this branch.', 'Svi otvoreni predmeti u filijali.') },
+    { id: 'closed', label: tr('Mbyllur këtë javë', 'Затворени оваа недела', 'Closed this week', 'Zatvoreni ove nedelje'), icon: 'check', f: function () { return false; }, lead: tr('Raste të mbyllura nga e hëna.', 'Предмети затворени од понеделник.', 'Cases closed since Monday.', 'Predmeti zatvoreni od ponedeljka.') },
+    { id: 'tasks', g: 'Jashtë rasteve', label: tr('Premtime jashtë rasteve', 'Ветувања надвор од предмети', 'Out-of-case promises', 'Obećanja van predmeta'), icon: 'flag', tasks: true, f: function () { return false; }, lead: tr('Pagesa të pakonfirmuara dhe ankesa: çfarë lexon anëtari dhe detyra që e mban.', 'Непотврдени плаќања и поплаки: што чита членот и задачата што го следи.', 'Unconfirmed payments and complaints: what the member reads and the tracking task.', 'Nepotvrđena plaćanja i pritužbe: šta član čita i zadatak koji to prati.') }
+  ];
+  var keysOn = true;
+  try { keysOn = localStorage.getItem('radha-keys') !== '0'; } catch (e) { /* storage may be blocked */ }
+  function drawKeys() {
+    var b = document.getElementById('k-toggle');
+    b.setAttribute('aria-pressed', keysOn);
+    b.textContent = 'Shkurtoret J / K: ' + (keysOn ? 'ndezur' : 'fikur');
+    document.getElementById('keys-panel').classList.toggle('keys-off', !keysOn);
+    document.getElementById('k-note').textContent = keysOn ? 'J dhe K punojnë vetëm kur fokusi është në listë.' : 'J dhe K nuk bëjnë asgjë. Butonat dhe shigjetat punojnë si më parë.';
+  }
+  /* Faza 5, Kalimi B: «x» mban gjendjen e leximit të listës. Bosh = e lexuar; «loading» = po lexohet; «unread» = nuk u lexua. */
+  function readRoute() {
+    var query = new URLSearchParams(location.hash.slice(1));
+    var mode = query.get('v');
+    var result = query.get('x');
+    var p = Number(query.get('p'));
+    return {
+      v: VIEWS.some(function (item) { return item.id === mode; }) ? mode : 'today',
+      p: Number.isSafeInteger(p) && p > 0 ? p : 1,
+      s: query.get('s') || '', q: query.get('q') || '',
+      f: query.get('f') === '1', x: ['loading', 'unread'].includes(result) ? result : ''
+    };
+  }
+  var st = readRoute();
+  var restoreFocus = st.f;
+
+  function hash() { return '#v=' + st.v + '&p=' + st.p + '&s=' + encodeURIComponent(st.s) + '&q=' + encodeURIComponent(st.q) + (st.x ? '&x=' + st.x : ''); }
+  function remember() { try { history.replaceState(history.state, '', hash()); } catch (e) { location.hash = hash(); } }
+  function view() { return VIEWS.filter(function (v) { return v.id === st.v; })[0] || VIEWS[0]; }
+  function rows() {
+    var q = st.q.toLowerCase();
+    return allCases.filter(view().f).filter(function (c) {
+      return !q || (c.title + ' ' + c.member + ' ' + (c.refOverride || D.id(c.n))).toLowerCase().indexOf(q) > -1;
+    }).sort(function (a, b) { return followUpDays(a) - followUpDays(b) || (a.due == null ? 99 : a.due) - (b.due == null ? 99 : b.due) || a.n - b.n; });
+  }
+  function count(n) { return n > PAGE ? PAGE + '+' : '' + n; }
+  function workCount(n) { return n + ' ' + (n === 1 ? tr('detyrë', 'задача', 'task', 'zadatak') : tr('detyra', 'задачи', 'tasks', 'zadatka')); }
+  function chip(d) {
+    if (d == null) return '<span class="chip chip-none">' + tr('Pa datë të regjistruar', 'Без запишан датум', 'No date recorded', 'Nema upisanog datuma') + '</span>';
+    if (d < 0) return '<span class="chip chip-late">' + Radha.icon('clock', 'i-xs') + fmtDays(d) + ' · ' + (-d) + ' ' + tr('ditë vonë', 'дена доцнење', 'days late', 'dana kašnjenja') + '</span>';
+    if (d === 0) return '<span class="chip chip-today">' + tr('Sot', 'Денес', 'Today', 'Danas') + ' · ' + fmtDays(d) + '</span>';
+    return '<span class="chip">' + fmtDays(d) + '</span>';
+  }
+  function fuChip(d) {
+    var k = tr('Kontrolli', 'Проверка', 'Check', 'Provera');
+    if (d == null) return '<span class="fu-tag">' + k + ': ' + tr('pa datë të regjistruar', 'без запишан датум', 'no date recorded', 'bez upisanog datuma') + '</span>';
+    if (d < 0) return '<span class="fu-tag">' + Radha.icon('flag', 'i-xs') + k + ': ' + fmtDays(d) + ' · ' + (-d) + tr('d vonë', 'д доцнење', 'd late', 'd kašnjenja') + '</span>';
+    if (d === 0) return '<span class="fu-tag">' + Radha.icon('flag', 'i-xs') + k + ': ' + tr('sot', 'денес', 'today', 'danas') + ' · ' + fmtDays(d) + '</span>';
+    return '<span class="fu-tag">' + Radha.icon('flag', 'i-xs') + k + ': ' + fmtDays(d) + '</span>';
+  }
+  function taskDate(task) {
+    return '<time datetime="' + esc(task.due) + '">' + esc(Radha.F.date(task.due, commLoc())) + '</time>' +
+      (task.days < 0 ? ' · ' + (-task.days) + ' ' + tr('ditë vonë', 'дена доцнење', 'days late', 'dana kašnjenja') : task.days === 0 ? ' · ' + tr('sot', 'денес', 'today', 'danas') : '');
+  }
+  function contactTaskRows() {
+    var q = st.q.toLowerCase();
+    return contactTasks.filter(function (task) {
+      return (task.ref + ' ' + task.next + ' ' + task.assignee).toLowerCase().includes(q);
+    });
+  }
+  function showQueueTables(list, markup) {
+    list.innerHTML = markup;
+    Radha.hydrate(list);
+  }
+  function updateCasePublication(c, container) {
+    var phase = container.querySelector('[data-staff-case-phase]');
+    var dateSlot = container.querySelector('[data-staff-publication-slot]');
+    if (!phase || !dateSlot) return;
+    var label = container.querySelector('[data-staff-publication-label]');
+    var update = D.staffCaseUpdate(c, D.staffQueueCaseRef(c), ctx);
+    var date = update.nextUpdateDate;
+    phase.textContent = trPhase(update.status);
+    dateSlot.hidden = !date && !update.publicationUnavailable;
+    if (label) label.hidden = dateSlot.hidden;
+    dateSlot.toggleAttribute('data-agent-published-update', Boolean(date));
+    dateSlot.innerHTML = date ? (label ? '' : 'Për agjentin: ') + Radha.F.el(date, 'sq', label ? 'date' : 'short') :
+      update.publicationUnavailable ? 'Data e miratuar nuk u lexua.' : '';
+  }
+  function refreshQueueRowPublications() {
+    document.querySelectorAll('#tb tr').forEach(function (row, index) {
+      updateCasePublication(pageRows[index], row);
+    });
+  }
+  function drawContactTasks(list, tasks) {
+    document.getElementById('pager').innerHTML = '';
+    document.getElementById('peek').innerHTML = '';
+    if (contactTasksUnavailable) {
+      list.innerHTML = '<div class="empty" role="alert"><h2>Detyrat nuk u lexuan</h2><button class="btn btn-s" type="button" id="retry-contact-tasks">Provo përsëri</button></div>';
+      return;
+    }
+    if (!tasks.length) {
+      list.innerHTML = '<div class="empty"><h2>' + (st.q ? 'Asnjë detyrë për këtë kërkim' : 'Asnjë detyrë e zyrës') + '</h2></div>';
+      return;
+    }
+    showQueueTables(list, '<table class="q"><caption class="vh">Detyrat e zyrës</caption>' +
+      '<thead><tr><th scope="col">Detyra dhe dosja</th><th scope="col">Përgjegjës</th><th scope="col">Afati i kontrollit</th></tr></thead><tbody>' +
+      tasks.map(function (task) {
+        var href = task.href;
+        if (href.startsWith('staff-case.html')) {
+          var linkUrl = new URL(href, location.href);
+          linkUrl.searchParams.set('back', hash());
+          href = 'staff-case.html' + linkUrl.search + linkUrl.hash;
+        }
+        return '<tr data-task-id="' + esc(task.id) + '"><td><a class="ttl" href="' + esc(Radha.communicationHref(href)) + '">' + esc(task.next) +
+          '</a><span class="meta num">' + esc(task.ref) + '</span></td><td data-l="Përgjegjës">' + esc(task.assignee) +
+          '</td><td data-l="Afati i kontrollit">' + taskDate(task) + '</td></tr>';
+      }).join('') + '</tbody></table>');
+  }
+  function caseUrl(c) {
+    return Radha.communicationHref('staff-case.html?' + (c.refOverride ? 'ref=' + encodeURIComponent(c.refOverride) : 'id=' + c.n) +
+      (caseAccess(c).pendingHandover ? '&recipient=1' : '') + '&back=' + encodeURIComponent(hash()));
+  }
+  function relayStrip(active) {
+    var steps = [['member', 'Anëtari'], ['office', 'Zyra'], ['third', 'Pala tjetër']];
+    return '<div class="relay" aria-label="Stafeta e radhës">' + steps.map(function (s) {
+      return '<div class="relay-item" data-party="' + s[0] + '" data-active="' + (s[0] === active ? '1' : '0') + '">' + Radha.mark(s[0], 'mark-s') + '<span>' + s[1] + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  var viewCopy = {
+    today: 'today', office: 'legacyOfficeTurn', member: 'legacyMemberTurn', third: 'legacyThirdParty',
+    mine: 'legacyMine', communication: 'legacyOfficeTasks', unassigned: 'legacyUnassigned',
+    all: 'legacyAllBranch', closed: 'legacyClosed', tasks: 'legacyPromises'
+  };
+  var viewGroupCopy = { today: 'legacyMyWork', unassigned: 'legacyBranchGroup', tasks: 'legacyOutsideCases' };
+
+  function localizeQueueTitle(viewId) {
+    var locale = Radha.F.LANG[Radha.communicationLocale()];
+    var title = document.getElementById('title');
+    title.lang = locale;
+    title.textContent = queueCopy(viewCopy[viewId]);
+    document.querySelector('title').lang = locale;
+    document.title = title.textContent + ' · ' + queueCopy('legacyReceiptSuffix');
+  }
+
+  function drawViews() {
+    var h = '';
+    VIEWS.forEach(function (v) {
+      if (v.g) h += '<h2>' + queueCopy(viewGroupCopy[v.id]) + '</h2>';
+      var number = v.communications ? count(contactTasks.length) : v.tasks ? myTasks.length : count(allCases.filter(v.f).length);
+      h += '<button class="view" data-v="' + v.id + '" aria-pressed="' + (v.id === st.v) + '"><span>' + (v.mark ? Radha.mark(v.mark, 'mark-s') : Radha.icon(v.icon, 'i-s')) + esc(queueCopy(viewCopy[v.id])) + '</span><span class="n num">' + (st.x || (queueUnavailable && !v.communications && !v.tasks) || (v.communications && contactTasksUnavailable) ? '<span class="vh">' + queueCopy('legacyUnknown') + '</span><span aria-hidden="true">–</span>' : number) + '</span></button>';
+    });
+    document.getElementById('views').innerHTML = h;
+  }
+
+  var pageRows = [];
+  function draw(focus) {
+    var all = rows(), v = view();
+    var communications = v.communications ? contactTaskRows() : null;
+    var promises = v.tasks ? myTasks.filter(function (t) {
+      var q = st.q.toLowerCase();
+      return (t.member + ' ' + t.id + ' ' + t.kind + ' ' + t.task).toLowerCase().includes(q);
+    }) : null;
+    var lead = v.id === 'all' ? tr('Të gjitha rastet e hapura të degës ', 'Сите отворени предмети на филијалата ', 'All open cases in branch ', 'Svi otvoreni predmeti filijale ') + scope.branch + '.' : v.lead;
+    var casesUnavailable = queueUnavailable && !v.communications && !v.tasks;
+    var from = 0;
+    pageRows = [];
+    if (!st.x && !casesUnavailable && !v.communications && !v.tasks) {
+      var pages = Math.max(1, Math.ceil(all.length / PAGE));
+      if (st.p > pages) st.p = pages;
+      var previous = all.find(function (c) { return selection(c) === st.s || String(c.n) === st.s; });
+      if (previous) st.p = Math.floor(all.indexOf(previous) / PAGE) + 1;
+      from = (st.p - 1) * PAGE;
+      pageRows = all.slice(from, from + PAGE);
+      st.s = previous ? selection(previous) : (pageRows.length ? selection(pageRows[0]) : '');
+    }
+    remember();
+    drawViews();
+    localizeQueueTitle(v.id);
+    document.getElementById('q').value = st.q;
+    document.getElementById('filters').innerHTML = st.x || casesUnavailable || (v.communications && contactTasksUnavailable)
+      ? '<span role="status" aria-live="polite"><b>' + esc(v.label) + '</b> · ' + (st.x === 'loading' ? tr('Po lexohet; numri ende nuk dihet.', 'Се вчитува; бројот сè уште не е познат.', 'Loading; count not known yet.', 'Učitava se; broj još nije poznat.') : tr('Lista nuk u lexua; numri ende nuk dihet.', 'Листата не се вчита; бројот не е познат.', 'List failed to load; count unknown.', 'Lista nije učitana; broj nije poznat.')) + '</span>'
+      : '<span role="status" aria-live="polite"><b>' + esc(v.label) + '</b> (' + (communications ? workCount(communications.length) : promises ? workCount(promises.length) : all.length + ' ' + tr('raste', 'предмети', 'cases', 'predmeta')) + (st.q ? ' ' + tr('për', 'за', 'for', 'za') + ' «' + esc(st.q) + '»' : '') + ')</span> · ' + esc(lead) + (st.q ? ' <button class="btn btn-s btn-quiet" id="clear">' + tr('Pastro kërkimin', 'Исчисти пребарување', 'Clear search', 'Očisti pretragu') + '</button>' : '');
+
+    document.getElementById('filters').insertAdjacentHTML('beforeend', ' <span class="rv">' + tr('Rishikim, gjendja e leximit:', 'Преглед, статус на читање:', 'Review, read state:', 'Pregled, status čitanja:') + ' <button class="btn btn-s btn-quiet" data-x="">' + tr('e lexuar', 'вчитано', 'loaded', 'učitano') + '</button><button class="btn btn-s btn-quiet" data-x="loading">' + tr('po lexohet', 'се вчитува', 'loading', 'učitava se') + '</button><button class="btn btn-s btn-quiet" data-x="unread">' + tr('nuk u lexua', 'не се вчита', 'unread', 'nije učitano') + '</button></span>');
+
+    var list = document.getElementById('list');
+    if (st.x || casesUnavailable) {
+      pageRows = [];
+      list.innerHTML = st.x === 'loading'
+        ? '<div class="pad" aria-busy="true"><p role="status">Lista po lexohet. Ende nuk shfaqet asnjë rast; kjo nuk do të thotë se lista është bosh.</p><div class="stack"><div class="sk sk-line"></div><div class="sk sk-line"></div><div class="sk sk-line"></div><div class="sk sk-block"></div></div></div>'
+        : '<div class="empty" role="alert">' + Radha.mark('error', 'mark-l') + '<h2>Lista nuk u lexua</h2><p>Nuk dimë sa raste ka në këtë pamje. Kjo nuk do të thotë se lista është bosh: ndjekjet e sotme mund të jenë aty.</p><div class="btn-row"><button class="btn btn-pri btn-s" data-x="">Provo përsëri</button><a class="btn btn-s" href="briefing.html">Hap përmbledhjen e mëngjesit</a></div></div>';
+      document.getElementById('pager').innerHTML = '';
+      document.getElementById('peek').innerHTML = '<p class="muted">' + (st.x === 'loading' ? 'Parapamja shfaqet pasi të lexohet lista.' : 'Asnjë rast nuk mund të shfaqet derisa lista të lexohet. Kërkimi, pamja dhe rreshti i zgjedhur ruhen.') + '</p>';
+      Radha.hydrate(list);
+      if (focus) document.getElementById('title').focus();
+      return;
+    }
+    if (v.communications) {
+      drawContactTasks(list, communications);
+      if (focus) document.getElementById('title').focus();
+      return;
+    }
+    if (v.tasks) {
+      var trow = function (t) {
+        return '<tr><td data-l="Lloji"><span class="ttl">' + esc(t.kind) + '</span><span class="meta">' + esc(t.member) + ' · <span class="num">' + esc(t.id) + '</span></span></td>' +
+          '<td data-l="Anëtari lexon"><span' + (t.ph ? ' class="ph"' : '') + '>' + esc(t.says) + '</span><span class="meta"><a href="' + t.href + '">Hap pamjen e anëtares</a></span></td>' +
+          '<td data-l="Detyra jonë"><b>' + esc(t.task) + '</b></td><td data-l="Përgjegjës" class="nw"><span class="asg" title="' + D.PEOPLE[t.asg] + '">' + t.asg + '</span> ' + D.PEOPLE[t.asg] + '</td>' +
+          '<td data-l="Afati" class="nw">' + chip(t.due) + (t.at ? ' ' + t.at : '') + '</td></tr>';
+      };
+      var thead = '<thead><tr><th scope="col">Lloji</th><th scope="col">Anëtari lexon (fjalë për fjalë)</th><th scope="col">Detyra jonë</th><th scope="col">Përgjegjës</th><th scope="col">Afati</th></tr></thead>';
+      var others = scope.preview ? D.tasks.filter(function (t) { return myTasks.indexOf(t) < 0; }) : [];
+      var own = promises.length
+        ? '<table class="q"><caption class="vh">Premtime jashtë rasteve, detyrat e mia</caption>' + thead + '<tbody>' + promises.map(trow).join('') + '</tbody></table>'
+        : '<div class="empty"><h2>' + (st.q ? 'Asnjë premtim për këtë kërkim' : 'Asnjë premtim jashtë rasteve për këtë profil') + '</h2></div>';
+      showQueueTables(list, own +
+        (others.length ? '<div class="pad"><p class="cap">Vetëm në prototip: pamja e kolegut</p></div><table class="q"><caption class="vh">Premtime jashtë rasteve, pamja e kolegut</caption>' + thead + '<tbody>' + others.map(trow).join('') + '</tbody></table>' : ''));
+      pageRows = [];
+      document.getElementById('pager').innerHTML = '';
+      document.getElementById('peek').innerHTML = '<p class="muted">Këto detyra nuk janë raste. Fjalia që lexon anëtari vjen nga regjistri i premtimit; këtu nuk shkruhet.</p>';
+      return;
+    }
+    if (!pageRows.length) {
+      list.innerHTML = '<div class="empty"><h2>' + (st.q ? 'Asnjë rast për «' + esc(st.q) + '» te «' + esc(v.label) + '»' : v.id === 'today' ? 'Asnjë ndjekje për sot' : 'Asnjë rast në këtë pamje') + '</h2><p class="muted">' +
+        (st.q ? 'Kërkimi shikon vetëm këtë pamje.' : 'Kjo është gjendje e saktë, jo gabim: lista u ngarkua dhe është bosh.') + '</p><div class="btn-row">' +
+        (st.q ? '<button class="btn btn-s" id="clear2">Pastro kërkimin</button><button class="btn btn-s" id="wide">Kërko në gjithë degën</button>' : '<button class="btn btn-s" data-v="mine">Shiko të gjitha të miat</button>') + '</div></div>';
+      document.getElementById('pager').innerHTML = '';
+      document.getElementById('peek').innerHTML = '<p class="muted">Asnjë rast i zgjedhur.</p>';
+    } else {
+      var colWho = tr('Kush vepron', 'Кој е на ред', 'Whose turn', 'Ko je na redu');
+      var colCase = tr('Rasti dhe pse është këtu', 'Предмет и причина', 'Case and reason', 'Predmet i razlog');
+      var colFu = tr('Ndjekja jonë', 'Наше следење', 'Our follow-up', 'Naše praćenje');
+      var colDue = tr('Afati i palës', 'Рок на страната', 'Party deadline', 'Rok strane');
+      var colAsg = tr('Përgjegjës', 'Одговорен', 'Owner', 'Odgovoran');
+      var colPhase = tr('Faza', 'Фаза', 'Phase', 'Faza');
+      var h = '<table class="q"><caption class="vh">' + esc(v.label) + ', ' + tr('faqja', 'страница', 'page', 'strana') + ' ' + st.p + '</caption><thead><tr><th scope="col">' + colWho + '</th><th scope="col">' + colCase + '</th><th scope="col">' + colFu + '</th><th scope="col">' + colDue + '</th><th scope="col">' + colAsg + '</th><th scope="col">' + colPhase + '</th></tr></thead><tbody id="tb">';
+      pageRows.forEach(function (c) {
+        var sel = selection(c) === st.s;
+        var asg = effectiveOwner(c);
+        var task = contactTask(c);
+        var access = caseAccess(c);
+        var mayOpen = access.allowed || access.pendingHandover;
+        var refTxt = c.refOverride ? esc(c.refOverride) : ('000000' + c.n).slice(-6);
+        var due = c.party === 'third' ? '<span class="chip chip-none">' + tr('Pa datë · pret ', 'Без датум · чека ', 'No date · waiting ', 'Bez datuma · čeka ') + c.wait + tr('d', 'д', 'd', 'd') + '</span>' : chip(c.due);
+        h += '<tr tabindex="' + (sel ? 0 : -1) + '" data-n="' + c.n + '" data-selection="' + esc(selection(c)) + '"' + (sel ? ' class="sel" aria-current="true"' : '') + '>' +
+          '<td class="col-who" data-l="' + esc(colWho) + '"><span class="who">' + Radha.mark(c.party, 'mark-s') + esc(trParty(c.party)) + '</span></td>' +
+          '<td class="col-case">' + (mayOpen ? '<a class="ttl" href="' + caseUrl(c) + '">' + sqSpan(esc(c.title)) + '</a>' : '<span class="ttl">' + sqSpan(esc(c.title)) + '</span>') + '<span class="meta">' + Radha.icon(c.type, 'i-xs') + ' ' + esc(trType(c.type)) + ' · ' + esc(c.member) + ' · <span class="num">' + refTxt + '</span></span></td>' +
+          '<td class="col-fu" data-l="' + esc(colFu) + '">' + (access.allowed ? '<span class="fu"><span><b>' + trStep(effectiveNextStep(c)) + '</b><br>' + (task ? '<span class="fu-tag">' + taskDate(task) + '</span>' : fuChip(c.fu.d)) + '</span></span>' : access.pendingHandover ? tr('Dorëzim për pranim', 'Предавање за прифаќање', 'Handover pending', 'Predaja na čekanju') : tr('Pamje përmbledhëse', 'Прегледен приказ', 'Summary view', 'Sažeti prikaz')) + '</td>' +
+          '<td class="col-due" data-l="' + esc(colDue) + '">' + due + '</td>' +
+          '<td class="col-asg" data-l="' + esc(colAsg) + '">' + (asg ? '<span class="asg" title="' + esc(D.staffQueueOwnerName(asg)) + '">' + esc(asg) + '</span><span class="vh"> ' + esc(D.staffQueueOwnerName(asg)) + '</span>' : '<span class="asg none">–</span> <span class="meta">' + tr('Pa përgjegjës', 'Без одговорен', 'Unassigned', 'Bez odgovornog') + '</span>') + '</td>' +
+          '<td class="col-phase nw" data-l="' + esc(colPhase) + '"><span data-staff-case-phase></span><span class="meta" data-staff-publication-slot hidden></span>' +
+          (mayOpen ? '<a class="btn btn-pri btn-s row-open" href="' + caseUrl(c) + '">' + (access.pendingHandover ? tr('Hap dorëzimin', 'Отвори предавање', 'Open handover', 'Otvori predaju') : tr('Hap rastin', 'Отвори предмет', 'Open case', 'Otvori predmet')) + '</a>' : '') + '</td></tr>';
+      });
+      showQueueTables(list, h + '</tbody></table>');
+      var more = from + PAGE < all.length;
+      document.getElementById('pager').innerHTML = '<span class="num" role="status">' + tr('Rreshtat', 'Редови', 'Rows', 'Redovi') + ' ' + (from + 1) + '–' + (from + pageRows.length) + ' · ' + (more ? tr('ka më shumë', 'има уште', 'more available', 'ima još') : tr('fundi i listës', 'крај на листата', 'end of list', 'kraj liste')) + '</span><span class="btn-row"><button class="btn btn-s" id="prev"' + (st.p === 1 ? ' disabled' : '') + ' data-icon="back" data-size="i-s">' + tr('Më parë', 'Претходно', 'Previous', 'Prethodno') + '</button><button class="btn btn-s" id="nextp"' + (more ? '' : ' disabled') + '>' + tr('Më pas', 'Следно', 'Next', 'Sledeće') + ' ' + Radha.icon('next', 'i-s') + '</button></span>';
+      Radha.hydrate(document.getElementById('pager'));
+      peek();
+      refreshQueueRowPublications();
+    }
+    if (focus) focusQueueSelection();
+  }
+
+  function focusQueueSelection() {
+    var row = document.querySelector('#tb tr.sel');
+    (row || document.getElementById('title')).focus();
+    if (row) row.scrollIntoView({ block: 'nearest' });
+  }
+
+  function selection(c) { return c.refOverride || String(c.n); }
+  function current() { return pageRows.find(function (c) { return selection(c) === st.s; }); }
+  function peek() {
+    var c = current();
+    if (!c) return;
+    var idx = pageRows.indexOf(c) + 1;
+    var asg = effectiveOwner(c);
+    var task = contactTask(c);
+    var refTxt = esc(c.refOverride || D.id(c.n));
+    var access = caseAccess(c);
+    if (!access.allowed) {
+      document.getElementById('peek').innerHTML = '<p class="muted num">' + refTxt + '</p><h2>' + esc(c.title) + '</h2>' +
+        (access.pendingHandover ? '<p class="muted">Rasti është dorëzuar për pranim.</p><p class="peek-act"><a class="btn btn-pri peek-cta" href="' + caseUrl(c) + '">Hap dorëzimin</a></p>' : '<p class="muted">Për këtë rast disponohet vetëm përmbledhja në radhë.</p>');
+      return;
+    }
+    var promises = c.promises || [];
+    var showPromises = !c.refOverride || !promises.length ||
+      RadhaMatrix.checkAccess('staff', c.refOverride, ctx || RadhaMatrix.PROFILES.drita).allowed;
+    var flags = c.flags || [];
+    document.getElementById('peek').innerHTML = '<p class="muted num">' + refTxt + ' · ' + tr('rreshti', 'ред', 'row', 'red') + ' ' + idx + ' ' + tr('nga', 'од', 'of', 'od') + ' ' + pageRows.length + '</p><h2>' + sqSpan(esc(c.title)) + '</h2><p>' + esc(c.member) + ' · ' + esc(trType(c.type)) + '</p>' +
+      '<p class="peek-act"><a class="btn btn-pri peek-cta" href="' + caseUrl(c) + '">' + tr('Hap rastin', 'Отвори предмет', 'Open case', 'Otvori predmet') + '</a></p>' +
+      relayStrip(c.party) +
+      '<h3>' + tr('Pse është këtu', 'Зошто е тука', 'Why it is here', 'Zašto je ovde') + '</h3><p>' + sqSpan(esc(c.why)) + '</p>' +
+      '<h3>' + tr('Katër gjëra të ndara', 'Четири одделни ставки', 'Four separate things', 'Četiri odvojene stvari') + '</h3><dl class="kv"><dt>' + tr('Kush vepron', 'Кој е на ред', 'Whose turn', 'Ko je na redu') + '</dt><dd>' + esc(trParty(c.party)) + (c.third ? ' (' + esc(c.third) + ')' : '') + '</dd><dt>' + tr('Përgjegjës', 'Одговорен', 'Owner', 'Odgovoran') + '</dt><dd>' + (asg ? esc(D.staffQueueOwnerName(asg)) : tr('Pa përgjegjës', 'Без одговорен', 'Unassigned', 'Bez odgovornog')) + '</dd><dt>' + tr('Ndjekja jonë', 'Наше следење', 'Our follow-up', 'Naše praćenje') + '</dt><dd>' + trStep(effectiveNextStep(c)) + ' · ' + (task ? taskDate(task) : c.fu.d == null ? tr('pa datë të regjistruar', 'без запишан датум', 'no date recorded', 'bez upisanog datuma') : c.fu.d < 0 ? (-c.fu.d) + ' ' + tr('ditë vonë', 'дена доцнење', 'days late', 'dana kašnjenja') : c.fu.d === 0 ? tr('sot', 'денес', 'today', 'danas') : fmtDays(c.fu.d)) +
+      '</dd><dt>' + tr('Faza', 'Фаза', 'Phase', 'Faza') + '</dt><dd data-staff-case-phase></dd><dt data-staff-publication-label hidden>' + tr('Përditësimi i miratuar për agjentin', 'Одобрено ажурирање за агентот', 'Approved update for agent', 'Odobreno ažuriranje za agenta') + '</dt>' +
+      '<dd data-staff-publication-slot hidden></dd></dl>' +
+      '<h3>' + tr('Anëtari sheh', 'Членот гледа', 'Member sees', 'Član vidi') + '</h3><blockquote>' + sqSpan(esc(D.memberSees(c))) + '</blockquote>' +
+      (showPromises ? '<h3>' + tr('Premtime të regjistruara', 'Запишани ветувања', 'Recorded promises', 'Evidentirana obećanja') + '</h3>' + (promises.length ? '<ul class="stack">' + promises.map(function (p) { return '<li><blockquote><span' + (p.ph ? ' class="ph"' : '') + '>' + sqSpan(esc(p.says)) + '</span></blockquote></li>'; }).join('') + '</ul>' : '<p class="muted">' + tr('Asnjë premtim me datë nuk i është shfaqur anëtarit. Ndjekja jonë është e brendshme.', 'Ниту едно ветување со датум не му е прикажано на членот. Нашето следење е интерно.', 'No dated promise was shown to the member. Our follow-up is internal.', 'Nijedno obećanje sa datumom nije prikazano članu. Naše praćenje je interno.') + '</p>') : '') +
+      (flags.length ? '<h3>' + tr('Kujdes në kontakt', 'Внимание при контакт', 'Contact notes', 'Pažnja pri kontaktu') + '</h3><ul class="bullets ph">' + flags.map(function (x) { return '<li>' + sqSpan(esc(x)) + '</li>'; }).join('') + '</ul>' : '');
+    updateCasePublication(c, document.getElementById('peek'));
+  }
+  function select(n, focus) {
+    st.s = '' + n;
+    remember();
+    document.querySelectorAll('#tb tr').forEach(function (r) {
+      var on = r.dataset.selection === st.s;
+      r.classList.toggle('sel', on); r.tabIndex = on ? 0 : -1;
+      if (on) { r.setAttribute('aria-current', 'true'); if (focus) { r.focus(); r.scrollIntoView({ block: 'nearest' }); } } else r.removeAttribute('aria-current');
+      var c = pageRows.find(function (item) { return selection(item) === r.dataset.selection; });
+      if (!c) return;
+      var href = caseUrl(c);
+      r.querySelectorAll('a.ttl, a.row-open').forEach(function (link) { link.href = href; });
+    });
+    peek();
+  }
+  function move(step) {
+    var i = pageRows.indexOf(current()) + step;
+    if (i >= 0 && i < pageRows.length) select(selection(pageRows[i]), true);
+  }
+  function open() { var c = current(); if (c && canOpenCase(c)) location.href = caseUrl(c); }
+
+  var narrow = matchMedia('(max-width: 52rem)');
+  var viewsToggle = document.getElementById('views-toggle');
+  var viewsPanel = document.getElementById('views-panel');
+  var keysToggle = document.getElementById('keys-disclosure');
+  var keysPanel = document.getElementById('keys-panel');
+  function openViews(open) {
+    viewsPanel.hidden = narrow.matches && !open;
+    viewsToggle.setAttribute('aria-expanded', String(!viewsPanel.hidden));
+  }
+  openViews(false);
+  narrow.addEventListener('change', function () { openViews(false); });
+  viewsToggle.addEventListener('click', function () { openViews(viewsPanel.hidden); });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || !narrow.matches || viewsPanel.hidden) return;
+    if (event.target !== viewsToggle && !viewsPanel.contains(event.target)) return;
+    openViews(false);
+    viewsToggle.focus();
+  });
+  keysToggle.addEventListener('click', function () {
+    keysPanel.hidden = !keysPanel.hidden;
+    keysToggle.setAttribute('aria-expanded', String(!keysPanel.hidden));
+  });
+  document.addEventListener('click', function (e) {
+    var bx = e.target.closest('[data-x]');
+    if (bx) { st.x = bx.dataset.x; if (!st.x) readQueue(); draw(true); return; }
+    var b = e.target.closest('[data-v]');
+    if (b) { st.v = b.dataset.v; st.p = 1; st.s = ''; st.q = ''; draw(false); openViews(false); document.getElementById('title').focus(); return; }
+    var id = (e.target.closest('button') || {}).id;
+    if (id === 'retry-contact-tasks') { readContactTasks(); return draw(true); }
+    if (id === 'k-up') return move(-1);
+    if (id === 'k-down') return move(1);
+    if (id === 'k-open') return open();
+    if (id === 'k-toggle') { keysOn = !keysOn; try { localStorage.setItem('radha-keys', keysOn ? '1' : '0'); } catch (err) { /* ignore */ } return drawKeys(); }
+    if (id === 'prev') { st.p--; st.s = ''; return draw(true); }
+    if (id === 'nextp') { st.p++; st.s = ''; return draw(true); }
+    if (id === 'clear' || id === 'clear2') { st.q = ''; st.p = 1; return draw(true); }
+    if (id === 'wide') { st.v = 'all'; st.p = 1; return draw(true); }
+    var r = e.target.closest('#tb tr');
+    if (r && !e.target.closest('a')) select(r.dataset.selection, true);
+  });
+  document.getElementById('list').addEventListener('focusin', function (e) {
+    var r = e.target.closest('tr');
+    if (r && r.dataset.selection && r.dataset.selection !== st.s) select(r.dataset.selection, false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!e.target.closest('#tb')) return;
+    var k = e.key.toLowerCase();
+    if (e.key === 'ArrowDown' || (keysOn && k === 'j')) { e.preventDefault(); move(1); }
+    else if (e.key === 'ArrowUp' || (keysOn && k === 'k')) { e.preventDefault(); move(-1); }
+    else if (e.key === 'Enter' && e.target.matches('#tb tr')) { e.preventDefault(); open(); }
+  });
+  drawKeys();
+  document.getElementById('search').addEventListener('submit', function (e) {
+    e.preventDefault();
+    st.q = document.getElementById('q').value.trim(); st.p = 1; st.s = '';
+    draw(false);
+    document.getElementById('title').focus();
+  });
+  window.addEventListener('hashchange', function () {
+    st = readRoute();
+    draw(st.f);
+  });
+  document.addEventListener('radha:communication-locale', function () {
+    localizeQueueNav();
+    drawViews();
+    localizeQueueTitle(view().id);
+    document.querySelectorAll('#list a[href^="staff-case"], #peek a[href^="staff-case"]').forEach(function (link) {
+      link.href = Radha.communicationHref(link.getAttribute('href'));
+    });
+  });
+  window.addEventListener('storage', function (event) {
+    if (event.storageArea !== localStorage) return;
+    if (event.key === null || event.key === 'radha-submitted-v2' || RadhaMatrix.handoverChanged(event)) {
+      var search = document.getElementById('q');
+      var draft = search.value;
+      var previousFocus = document.activeElement;
+      var focusInResults = previousFocus?.closest('#list, #peek, #pager');
+      readQueue();
+      readContactTasks();
+      draw(false);
+      if (draft !== st.q) search.value = draft;
+      if (focusInResults && !previousFocus.isConnected) {
+        focusQueueSelection();
+      }
+    } else if (event.key.startsWith(RadhaCasePublication.keyPrefix)) {
+      refreshQueueRowPublications();
+      var selected = current();
+      if (selected) updateCasePublication(selected, document.getElementById('peek'));
+    }
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    RadhaMatrix.syncProfile();
+    scope = D.staffQueueScope();
+    if (!scope) { denyOfficeView(); return; }
+    readQueue();
+    readContactTasks();
+    draw(false);
+  });
+  Radha.hydrate();
+  draw(false);
+  if (restoreFocus) focusQueueSelection();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

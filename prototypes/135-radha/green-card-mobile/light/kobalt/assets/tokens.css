@@ -1,0 +1,162 @@
+/* Radha — TOKEN LAYER (Stage 3). Mirrors ../../tokens.json by hand.
+   This is the only stylesheet that may contain raw values. radha.css reads variables only.
+   kontroll.html resolves every token below in the browser and fails any computed font size,
+   spacing value, radius or border width on any page that is not one of them. */
+
+/* Onest, self-hosted, variable (weights 100–900 in one file per subset). No third-party request.
+   The three files are NOT in this folder yet: the authoring session had no network and no script
+   runner. assets/fonts/README.md has the three commands. Until then the browser uses a locally
+   installed Onest if there is one, else the system fallback, and kontroll.html says so in red. */
+@font-face {
+  font-family: 'Onest'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('fonts/onest-latin.woff2') format('woff2'), local('Onest');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Onest'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('fonts/onest-latin-ext.woff2') format('woff2'), local('Onest');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Onest'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('fonts/onest-cyrillic.woff2') format('woff2'), local('Onest');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+:root {
+  /* ---- colour: ground and ink ---- */
+  --bg: oklch(0.97 0.008 285);
+  --surface: oklch(1 0 0);
+  --sunken: oklch(0.945 0.012 285);
+  --select: oklch(0.93 0.012 285);
+  --ink: oklch(0.22 0.06 285);
+  --ink-2: oklch(0.46 0.04 285);
+  --edge: oklch(0.6 0.03 285);
+  --line: oklch(0.9 0.012 285);
+  --on-dark: oklch(1 0 0);
+  /* ---- colour: whose turn (three, and nothing else uses them) ---- */
+  --yours: oklch(0.88 0.165 95);       /* yellow: a GROUND only, never text, never an outline */
+  --yours-soft: oklch(0.96 0.06 95);
+  --ours: oklch(0.42 0.19 280);        /* indigo: Interdomestik acts; also brand and focus ring */
+  --ours-soft: oklch(0.94 0.03 280);
+  --third: oklch(0.45 0.1 300);        /* deep lilac: a third party acts */
+  /* ---- colour: status (four meanings, kept apart from the turn colours) ---- */
+  --info: oklch(0.46 0.04 285);        /* neutral: information */
+  --success: oklch(0.44 0.11 155);     /* green: confirmed, finished */
+  --warning: oklch(0.5 0.12 65);       /* ochre-brown: late, at risk, outcome unknown. Never yellow */
+  --error: oklch(0.48 0.19 25);        /* red-brown: confirmed failure only */
+  --refused: oklch(0.92 0.02 70);      /* sand ground of a refusal: a decision, not an error */
+  /* ---- prototype chrome (not part of the design) ---- */
+  --proto: oklch(0.28 0.02 285);
+  --proto-edge: oklch(0.58 0.03 285);
+  --proto-soft: oklch(0.95 0.008 285);
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23181535' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --select-arrow-on-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --turn-bg: var(--yours);             /* the B6 switch changes only this */
+  --i-ko: var(--on-dark);              /* knock-out colour inside solid icons */
+
+  /* ---- type: one family, two weights, six steps (limit: seven) ---- */
+  --sans: 'Onest', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace; /* prototype source boxes only (icons.html) */
+  --fw-regular: 400;
+  --fw-strong: 600;
+  --fs-label: 0.875rem;   --lh-label: 1.25rem;    /* 14/20  labels, chips, navigation, table heads. The floor. */
+  --fs-desk: 0.9375rem;   --lh-desk: 1.5rem;      /* 15/24  office body */
+  --fs-body: 1.125rem;    --lh-body: 1.75rem;     /* 18/28  member body */
+  --fs-title-s: 1.375rem; --lh-title-s: 1.75rem;  /* 22/28  section title; office page title */
+  --fs-title: 1.75rem;    --lh-title: 2rem;       /* 28/32  member page and task title */
+  --fs-display: clamp(1.75rem, 1.3rem + 2vw, 2.25rem); --lh-display: 1.15; /* 28–36 fluid: public entry only */
+  --measure: 66ch;
+
+  /* ---- spacing: 4 px base, 8 px rhythm ---- */
+  --sp-0: 0rem;
+  --sp-1: 0.25rem;  /*  4 */
+  --sp-2: 0.5rem;   /*  8 */
+  --sp-3: 0.75rem;  /* 12 */
+  --sp-4: 1rem;     /* 16 */
+  --sp-6: 1.5rem;   /* 24 */
+  --sp-8: 2rem;     /* 32 */
+  --sp-12: 3rem;    /* 48 */
+  --sp-16: 4rem;    /* 64 */
+  /* density: comfortable (member) is the default; .desk switches to compact in radha.css */
+  --gap: var(--sp-3);
+  --pad: var(--sp-4);
+  --flow: var(--sp-4);
+  --section: var(--sp-8);
+  --cell-y: var(--sp-3);
+  --cell-x: var(--sp-3);
+
+  /* ---- radius ---- */
+  --r-0: 0rem;
+  --r-xs: 0.25rem;  /* focus ring, keys */
+  --r-s: 0.5rem;    /* inputs, table controls */
+  --r-m: 1rem;      /* notes, rows */
+  --r-l: 1.5rem;    /* cards, the task block */
+  --r-pill: 999px;  /* buttons, chips */
+
+  /* ---- stroke ---- */
+  --bw-0: 0px;
+  --bw-1: 1px;      /* dividers: decorative */
+  --bw-2: 2px;      /* every meaningful outline and control */
+  --bw-3: 3px;      /* focus ring */
+  --bw-4: 4px;      /* selection bar, status edge */
+
+  /* ---- elevation: Radha is flat. Two levels only. ---- */
+  --elev-0: none;
+  --elev-ring: 0 0 0 var(--bw-2) var(--surface);              /* knock-out ring under a focus outline on ink */
+  --elev-overlay: 0 0.25rem 1rem oklch(0.22 0.06 285 / 0.25); /* toast, the one thing that floats */
+
+  /* ---- motion ---- */
+  --dur-fast: 110ms;   /* a control changes */
+  --dur-base: 150ms;   /* the one state-change transition */
+  --dur-slow: 240ms;   /* cross-page continuity (View Transition) */
+  --dur-pulse: 1200ms; /* skeleton pulse */
+  --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+
+  /* ---- sizes ---- */
+  --size-ctl: 3rem;       /* 48: primary controls (project floor is 44) */
+  --size-ctl-s: 2.75rem;  /* 44: the smallest control in the system */
+  --size-ctl-l: 3.5rem;   /* 56: the one primary action of a member screen */
+  --size-proto: 2rem;     /* prototype chrome controls */
+  --size-check: 1.5rem;
+  --size-icon-xs: 1rem;
+  --size-icon-s: 1.25rem;
+  --size-icon: 1.5rem;
+  --size-mark-s: 1.5rem;
+  --size-mark: 2.25rem;
+  --size-mark-l: 2.75rem;
+  --size-mark-xl: 4.5rem;
+  --size-tile: 2.5rem;
+  --size-nav: 4.5rem;     /* height of the member bottom bar; scroll padding uses it */
+  --size-progress: 0.75rem;
+  --size-area: 6rem;
+  --w-member: 30rem;
+  --w-public: 44rem;
+  --w-doc: 72rem;
+  --w-side: 14rem;
+  --w-peek: 20rem;
+  --w-aside: 22rem;
+  --w-input: 18rem;
+  --w-col: 9rem;
+  --w-col-l: 14rem;
+  --w-card: 20rem;
+  --w-key: 7rem;
+  --w-frame-m: 24.375rem;  /* 390 px: kontroll.html member frame */
+  --w-frame-d: 90rem;      /* 1440 px: kontroll.html office frame */
+  --w-frame-320: 20rem;    /* 320 px: reflow, WCAG 1.4.10 */
+  --w-frame-640: 40rem;    /* 640 px: what a 1280 px window shows at 200 % zoom, WCAG 1.4.4 */
+  --h-frame: 45rem;
+}
+
+/* Test hook, WCAG 1.4.12 Text spacing. kontroll.html sets data-textspacing on a page to check that nothing
+   is lost or clipped. The four values are the success criterion's own, not design values. */
+html[data-textspacing='1'] * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+html[data-textspacing='1'] p { margin-bottom: 2em !important; }
+
+/* Reduced motion is explicit: every duration token becomes zero, so no rule needs its own guard. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-pulse: 0ms; }
+}

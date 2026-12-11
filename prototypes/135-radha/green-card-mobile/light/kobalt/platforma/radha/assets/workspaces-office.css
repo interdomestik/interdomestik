@@ -1,0 +1,40 @@
+.office-workspace .d-side a > span { overflow-wrap: anywhere; }
+.office-workspace .d-main { min-width: 0; }
+.office-workspace .office-copy { max-width: 64ch; }
+.office-workspace .office-form { max-width: 38rem; }
+.office-workspace .pad > :is(.card.office-copy, .note, .office-form) { max-width: 44rem; }
+.office-workspace .pad > form.office-form {
+  background: var(--surface);
+  border: var(--bw-1) solid var(--line);
+  border-radius: var(--r-l);
+  padding: var(--pad);
+  box-shadow: var(--elev-card);
+}
+.office-workspace .office-nav-toggle { display: none; }
+.office-workspace .office-table td { overflow-wrap: anywhere; }
+.office-workspace .office-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: var(--sp-3); }
+.office-workspace .office-summary .card { min-width: 0; }
+.office-workspace .office-summary .office-total { display: block; margin-block-start: var(--sp-1); font-size: var(--fs-title-s); }
+.office-workspace .office-toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: end; }
+.office-workspace .office-toolbar label { display: grid; gap: var(--sp-1); }
+.office-workspace .office-toolbar .input { width: 100%; }
+.office-workspace .office-record { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-4); }
+.office-workspace .office-record dd { margin: 0; overflow-wrap: anywhere; }
+.office-workspace .office-check { display: flex; gap: var(--sp-2); align-items: center; }
+.office-workspace .office-check input { flex: none; }
+.office-workspace .office-table .btn { white-space: normal; }
+.office-workspace [role=status]:empty,
+.office-workspace [role=alert]:empty { display: none; }
+@media (max-width: 700px) {
+  [data-screen] .office-workspace .d-side { display: block; }
+  .office-workspace .office-nav-toggle { display: inline-flex; margin-block: var(--sp-2); }
+  .office-workspace .office-nav-toggle + .office-links { display: none; }
+  .office-workspace .office-nav-toggle[aria-expanded=true] + .office-links { display: block; }
+  .office-workspace .office-table thead { display: none; }
+  .office-workspace .office-table tr { display: block; }
+  .office-workspace .office-table td {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2);
+    padding: var(--sp-2); white-space: normal;
+  }
+  .office-workspace .office-table td::before { content: attr(data-l); font-weight: 600; }
+}

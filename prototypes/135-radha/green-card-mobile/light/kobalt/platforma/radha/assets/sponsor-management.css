@@ -1,0 +1,13 @@
+.sponsor-workspace main { inline-size: 100%; max-inline-size: 72rem; margin-inline: auto; }
+.sponsor-workspace .m-top { flex-wrap: wrap; }
+.sponsor-workspace .sponsor-nav { padding-block-end: var(--sp-3); border-block-end: var(--bw-1) solid var(--line); }
+.sponsor-workspace .sponsor-nav [aria-current=page] { color: var(--ours); border-color: var(--ours); background: var(--ours-soft); }
+.sponsor-workspace .sponsor-search { max-inline-size: 32rem; }
+.sponsor-workspace .sponsor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: var(--sp-3); }
+.sponsor-workspace .sponsor-grid > * { min-inline-size: 0; margin: 0; }
+.sponsor-workspace .sponsor-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-3); }
+.sponsor-workspace .sponsor-facts dt { font-weight: var(--fw-strong); }
+.sponsor-workspace .sponsor-facts dd { margin: 0; overflow-wrap: anywhere; }
+.sponsor-workspace .field :is(input, select) { width: 100%; min-inline-size: 0; }
+.sponsor-workspace .sponsor-signal:empty { display: none; }
+.sponsor-workspace .sponsor-action-link { min-block-size: var(--size-ctl); display: inline-flex; align-items: center; }
