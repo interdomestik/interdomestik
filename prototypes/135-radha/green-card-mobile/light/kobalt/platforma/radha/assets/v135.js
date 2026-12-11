@@ -221,6 +221,7 @@
     return sv.m;
   }
   function shelf(member) {
+    syncLoc();
     var out = shelfRaw(member);
     /* R15 pilot: pa çmim edhe te «Çfarë përfshihet» (Astra F14, 2026-12-10). */
     if (!member && typeof r15 === 'function' && (r15() === 'P' || r16() === 'P' || r17() === 'P')) out = out.replace(/\s*·\s*20\s*€\s*(në vit|годишно)/g, '').replace(/20\s*€\s*(në vit|годишно)/g, LOC === 'mk' ? 'важечко членство' : 'anëtarësim i vlefshëm');
@@ -228,6 +229,24 @@
   }
   function shelfRaw(member) {
     var G = GROUPS[LOC];
+    if (!member && r17()) {
+      var K = R17[LOC], v = r17(), R10G = R10[LOC].g;
+      var groupsHtml = ['free', 'in', 'pay', 'soon'].map(function (g) {
+        var inG = function (x) { return g === 'free' ? x.id === '06' : x.g === g && x.id !== '06'; };
+        return '<div class="v135-g17-group"><div class="v135-pick-tag-wrap"><h3 class="v135-shelf-g v135-pick-tag" id="v135-g-' + g + '">' + esc(R10G[g]) + '</h3></div><ul class="v135-tiles v135-tiles-' + g + '">' + SVC.filter(inG).map(function (x) {
+          var c = x[LOC];
+          var sub = x.id === '06' ? '<small class="v135-g17-sub">' + esc(G.free06) + '</small>' : x.g === 'soon' ? '<small class="v135-soon-pill">' + esc(LOC === 'mk' ? 'Во подготовка' : 'Në përgatitje') + '</small>' : '';
+          return '<li><a class="v135-pill-row v135-row17' + (x.g === 'soon' ? ' v135-tile-soon' : '') + '" href="' + svcHref(x, false) + '" data-v135-svc="' + x.id + '"><span class="tile" data-icon="' + x.icon + '" aria-hidden="true"></span><span class="v135-g17-txt"><b>' + esc(c[0]) + '</b>' + sub + '</span><span class="v135-chev17" aria-hidden="true">›</span></a></li>';
+        }).join('') + '</ul></div>';
+      }).join('');
+      return '<section class="v135-shelf v135-g17" aria-labelledby="h">' +
+        '<header class="v135-hero-stage v135-g17-stage"><h2 id="v135-shelf-t">' + esc(G.title) + '</h2><p class="v135-sub">' + esc(K.sub) + '</p></header>' +
+        '<div class="v135-picker-box v135-g17-picker">' + groupsHtml + '</div>' +
+        cmpBlock() +
+        r17CtaBlock(v) +
+        r17Contact() +
+        '</section>';
+    }
     return '<section class="v135-shelf" aria-labelledby="v135-shelf-t"><h2 id="v135-shelf-t">' + esc(G.title) + '</h2>' + (!member && (r6v() || r7v() || r8v() || r9v() || r10v()) ? cmpBlock() : '') +
       (!member && (r5v() || r6v() || r7v() || r8v() || r9v() || r10v()) ? ['free', 'in', 'pay', 'soon'] : ['in', 'pay', 'soon']).map(function (g) {
         var R5G = !member && r10v() ? R10[LOC].g : !member && (r6v() || r7v() || r8v() || r9v()) ? R6[LOC].g : !member && r5v() ? R5[LOC].g : null, inG = function (x) { return R5G ? (g === 'free' ? x.id === '06' : x.g === g && x.id !== '06') : x.g === g; };
@@ -926,23 +945,30 @@
       tiles: [['#s-01', 'car', 'Незгода со возило', 'Документи за барањето', 'cobalt'], ['#home', 'home', 'Штета во домот', 'Фотографии и сметки', 'teal'], ['#s-03', 'injury', 'Повреда', 'Медицински извештаи', 'amber'], ['#s-dia', 'diaspora', 'Дијаспора', 'Живеете во странство', 'teal']],
       soon: ['#s-von', 'flight', 'Доцнење на лет', 'Во подготовка', 'indigo'], sos: '112 · Итно', help: 'Помош IDA', invite: 'Добивте покана за пилотот IDA? Активирајте ја тука.', cq: 'Имате прашање за вашиот случај?', ct: 'Контактирајте го тимот на Interdomestik.', cgo: 'Контактирајте ја канцеларијата', ch: 'Пон–пет 08:00–16:00' }
   };
-  function r17Hero(v) {
+  function r17CtaBlock(v) {
     var K = R17[LOC], pilot = v === 'P';
+    var href = pilot ? 'member-135.html?' + PILOT + '#aktiv' : 'member-join.html?loc=' + LOC + '&offer=synthetic';
+    var card = '<section class="v135-id-card-btn v135-id-card17" aria-labelledby="v135-id17"><span class="v135-id-top" id="v135-id17"><span>' + esc(K.top) + '</span><span class="v135-id-mark">IDA</span></span>' +
+      '<span class="v135-id-list">' + K.ben.map(function (b, i) { return '<span class="v135-id-li"><span class="v135-id-bico" aria-hidden="true">' + Q17[['docs', 'offer', 'sos'][i]] + '</span><span>' + esc(b) + '</span></span>'; }).join('') + '</span>' +
+      (pilot ? '<span class="v135-id-invite">' + esc(K.invite) + '</span>' : '') + '<span class="v135-id-foot">' + (pilot ? '<span class="v135-id-cost"></span>' : '<span class="v135-id-cost"><b>' + esc(K.price) + '</b>' + esc(K.per) + '</span>') + '<a class="v135-id-go" href="' + href + '" data-v135-cta>' + esc(pilot ? K.pgo : K.go) + ' <span aria-hidden="true">→</span></a></span></section>';
+    return '<div class="v135-hero-cta">' + card + '<p class="v135-calm">' + esc(K.calm) + '</p><a class="v135-demo-link v135-demo17" href="#demo" data-v135-demo><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10" opacity="0.16"/><path d="M10 8.5v7l6-3.5Z"/></svg><span>' + esc(K.demo) + '</span></a></div>';
+  }
+  function r17Contact() {
+    var K = R17[LOC];
+    return '<section class="v135-contact17" aria-labelledby="v135-c17"><div class="v135-c17-head"><span class="v135-c17-ico" aria-hidden="true">' + Q17.phone + '</span><div><h2 id="v135-c17">' + esc(K.cq) + '</h2><p>' + esc(K.ct) + '</p></div></div><div class="v135-c17-foot"><a href="#help" data-v135-contact>' + esc(K.cgo) + ' <span aria-hidden="true">→</span></a><p class="v135-c17-h"><span class="v135-c17-dot" aria-hidden="true"></span>' + esc(K.ch) + '</p></div></section>';
+  }
+  function r17Hero(v) {
+    var K = R17[LOC];
     document.documentElement.setAttribute('data-v135-r7', v);
     var swoosh = '<svg class="v135-swoosh" viewBox="0 0 180 14" fill="none" aria-hidden="true"><path d="M3 10.5C45 3.5 125 2.5 177 8.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>';
     var row = function (it) { return '<a data-v135-tile17 class="v135-pill-row v135-row17 v135-tone-' + it[4] + '" href="' + it[0] + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17[it[1]] + '</span><span class="v135-pill-title">' + esc(it[2]) + '</span><span class="v135-chev17" aria-hidden="true">›</span></a>'; };
     var soon = '<a class="v135-pill-row v135-soon-strip v135-tone-' + K.soon[4] + ' v135-tile-soon" href="' + K.soon[0] + '"><span class="v135-tile v135-circle-icon" aria-hidden="true">' + Q17[K.soon[1]] + '</span><span class="v135-pill-title">' + esc(K.soon[2]) + '</span><span class="v135-soon-pill">' + esc(K.soon[3]) + '</span></a>';
-    var href = pilot ? 'member-135.html?' + PILOT + '#aktiv' : 'member-join.html?loc=' + LOC + '&offer=synthetic';
-    var card = '<section class="v135-id-card-btn v135-id-card17" aria-labelledby="v135-id17"><span class="v135-id-top" id="v135-id17"><span>' + esc(K.top) + '</span><span class="v135-id-mark">IDA</span></span>' +
-      
-      '<span class="v135-id-list">' + K.ben.map(function (b, i) { return '<span class="v135-id-li"><span class="v135-id-bico" aria-hidden="true">' + Q17[['docs', 'offer', 'sos'][i]] + '</span><span>' + esc(b) + '</span></span>'; }).join('') + '</span>' +
-      (pilot ? '<span class="v135-id-invite">' + esc(K.invite) + '</span>' : '') + '<span class="v135-id-foot">' + (pilot ? '<span class="v135-id-cost"></span>' : '<span class="v135-id-cost"><b>' + esc(K.price) + '</b>' + esc(K.per) + '</span>') + '<a class="v135-id-go" href="' + href + '" data-v135-cta>' + esc(pilot ? K.pgo : K.go) + ' <span aria-hidden="true">→</span></a></span></section>';
     return '<header class="public-intro pilot-value-hero v135 v135-clean-hero" data-v135="entry" data-v135-r17="' + v + '">' +
       '<h1 id="h" tabindex="-1" class="display v135-h17">' + esc(K.h1a) + '<span class="v135-accent-word">' + esc(K.h1b) + swoosh + '</span>.</h1>' +
       '<section class="v135-picker-box" aria-labelledby="v135-quick-t"><div class="v135-pick-tag-wrap"><h2 id="v135-quick-t" class="v135-pick-tag">' + esc(K.pick) + '</h2></div>' +
       '<nav class="v135-pill-list" aria-label="' + esc(K.pick) + '">' + K.tiles.map(row).join('') + '</nav></section>' + /* pronari 2026-12-11: vonesa hiqet derisa produkti të jetë gati */
-      '<div class="v135-hero-cta">' + card + '<p class="v135-calm">' + esc(K.calm) + '</p><a class="v135-demo-link v135-demo17" href="#demo" data-v135-demo><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10" opacity="0.16"/><path d="M10 8.5v7l6-3.5Z"/></svg><span>' + esc(K.demo) + '</span></a></div>' +
-      '<section class="v135-contact17" aria-labelledby="v135-c17"><div class="v135-c17-head"><span class="v135-c17-ico" aria-hidden="true">' + Q17.phone + '</span><div><h2 id="v135-c17">' + esc(K.cq) + '</h2><p>' + esc(K.ct) + '</p></div></div><div class="v135-c17-foot"><a href="#help" data-v135-contact>' + esc(K.cgo) + ' <span aria-hidden="true">→</span></a><p class="v135-c17-h"><span class="v135-c17-dot" aria-hidden="true"></span>' + esc(K.ch) + '</p></div></section></header>';
+      r17CtaBlock(v) +
+      r17Contact() + '</header>';
   }
   function r16Dock() {
     var rp = r16() ? 'r16' : r17() ? 'r17' : null, rv = r16() || r17(); if (!rp) return;
