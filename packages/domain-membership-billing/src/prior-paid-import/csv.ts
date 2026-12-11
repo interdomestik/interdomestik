@@ -62,7 +62,7 @@ function cellEnd(record: string, start: number): number {
 
 type CsvFormat = Readonly<{ headers: readonly string[]; phoneColumn?: number }>;
 const priorPaidFormat: CsvFormat = { headers };
-const INTERNATIONAL_PHONE_TEXT = /^\+[0-9][0-9 ().-]*$/u;
+const INTERNATIONAL_PHONE_TEXT = /^\+\d[\d ().-]*$/u;
 
 function readCell(raw: string, phone: boolean): CsvCell {
   const trimmed = (raw.startsWith('"') ? raw.slice(1, -1) : raw).trim();

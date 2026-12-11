@@ -34,9 +34,9 @@ const email = z
   .pipe(z.email());
 const phone = z
   .string()
-  .refine(value => value === '' || /[0-9]/u.test(value))
+  .refine(value => value === '' || /\d/u.test(value))
   .transform(value => value.replace(/[ ().-]/gu, ''))
-  .pipe(z.union([z.literal(''), z.string().regex(/^\+?[0-9]{7,15}$/u)]));
+  .pipe(z.union([z.literal(''), z.string().regex(/^\+?\d{7,15}$/u)]));
 const reference = z
   .string()
   .max(64)
