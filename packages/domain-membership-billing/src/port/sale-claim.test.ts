@@ -1,5 +1,5 @@
 import type { TenantTransaction } from '@interdomestik/database';
-import { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
+import { assertNewSalesOpen, SalesClosedError } from '@interdomestik/database/pilot-switch';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
@@ -121,6 +121,31 @@ describe('sale command database refusal', () => {
       ]);
     }
   );
+
+  it('refuses a fresh sale as CLOSED through the public recordSale command without a claim or a sale', async () => {
+    vi.mocked(assertNewSalesOpen).mockRejectedValueOnce(new SalesClosedError());
+    const { tx, transaction, execute, insert } = claimTransaction(new Error('unused'));
+    const replayInsert = vi.fn();
+    const replaySelect = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
+    });
+    transaction.mockImplementation(run =>
+      run({ insert: replayInsert, select: replaySelect } as never)
+    );
+    const authority = mintTestTenantAuthority(actor.tenantId);
+    vi.mocked(withTenantAuthority).mockImplementationOnce(async (_authority, run) => run(tx));
+
+    await expect(recordSale(authority, input, actor)).resolves.toStrictEqual({
+      ok: false,
+      code: 'CLOSED',
+    });
+    expect(assertNewSalesOpen).toHaveBeenCalledExactlyOnceWith(tx, actor.tenantId);
+    expect(insert).not.toHaveBeenCalled();
+    expect(replayInsert).not.toHaveBeenCalled();
+    const dialect = new PgDialect();
+    const statements = execute.mock.calls.map(([query]) => dialect.sqlToQuery(query).sql);
+    expect(statements.join('\n')).not.toContain('membership_try_insert_individual_sale');
+  });
 
   it('propagates a switch database error without claiming or replaying a sale', async () => {
     const dbError = new Error('Synthetic settings read failure');
