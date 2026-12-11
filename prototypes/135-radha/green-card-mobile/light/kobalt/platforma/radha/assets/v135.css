@@ -904,3 +904,7 @@ html[data-v135-r17p] body[data-screen="public"][data-view="help"] .v135-help17 .
 html[data-v135-r17p] .v135 .v135-safety17 { margin: 0 0 var(--sp-2); }
 html[data-v135-r17p] .v135 .v135-safety17 a { display: inline-flex; align-items: center; min-block-size: 44px; font-size: var(--fs-body); font-weight: var(--fw-strong); }
 html[data-v135-r17p] .m-top .v135-svc17[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.3em; }
+/* claude: paneli i kontaktit pa tejkalim në 320 px me tekst 200% (MK) */
+html[data-v135-r17p] [data-v135-r17] .v135-contact17 { box-sizing: border-box; inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }
+html[data-v135-r17p] [data-v135-r17] .v135-c17-head, html[data-v135-r17p] [data-v135-r17] .v135-c17-head > div, html[data-v135-r17p] [data-v135-r17] .v135-c17-foot, html[data-v135-r17p] [data-v135-r17] .v135-c17-foot > * { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+html[data-v135-r17p] [data-v135-r17] .v135-c17-foot { flex-wrap: wrap; }
