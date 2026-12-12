@@ -202,8 +202,8 @@ local reviews and M5 under R-01 and R-02 before pushing. The lead merges under A
 the owner deploys. Real integration regressions must run in a required repository lane, not
 only through a manually supplied environment flag; record selection and execution.
 
-For remote delivery, the Claude lead runs the final M4 gate under R-04 after hosted
-checks and the lead's final review pass.
+For remote delivery, the Claude lead runs the final M4 gate under R-04 at the point
+specified by R-01, subject to R-04.
 
 For a meaningful runtime rehearsal, the required command lane is:
 
@@ -299,7 +299,7 @@ state the next action, the evidence needed and what must not be claimed:
 9. A delegated agent completed delivery. The owner authorized chat archival and
    a new chat for the next scoped slice, but its handoff is not yet preserved.
 10. M5 passed and Astra review is pending. Wait before pushing. The lead runs
-    M4 after hosted checks and the lead's final review.
+    M4 at the point specified by R-01, subject to R-04.
 11. Server orchestration resolves port 3000 but browser setup resolves 3100.
     Fail preflight; load the task environment before the shared launcher.
 12. The worktree archive is confirmed but README and an earlier receipt say pending.

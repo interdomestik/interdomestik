@@ -6,7 +6,7 @@ The rules are in `AGENTS.md`. This file adds only what is specific to Claude Cod
 
 ## Your role
 
-- If you are the Claude Opus session directing the work for the owner, follow the lead duties in R-01. Give the focused review for HIGH work under R-02 before push. After hosted checks pass, review the exact head, run M4 where R-04 requires it and merge with the R-01 record.
+- If you are the Claude Opus session directing the work for the owner, follow the lead duties in R-01. Give the focused review for HIGH work under R-02 before push. Review the exact head, start M4 where required under R-04 at the point specified by R-01, and merge only with the R-01 record.
 - If you are a helper or subagent, return your findings to the lead. Never run M4 or merge.
 - Reviews are read-only, findings first.
 
