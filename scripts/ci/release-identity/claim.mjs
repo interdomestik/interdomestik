@@ -2,8 +2,10 @@ import { canonical } from './strict-json.mjs';
 import { allowed } from './fold.mjs';
 import { MAX_JOURNAL_ENTRIES, MAX_UNRESOLVED, check } from './schema.mjs';
 
+const RECOVERY_RESERVE = 3;
+
 // The checks every action passes under the lock, against the fold, before it may claim a generation.
-export function validateClaim(envelope, store, folded, entryCount) {
+export function validateClaim(envelope, store, folded, entries) {
   const { identity } = store;
   check(
     envelope.storeId === identity.storeId &&
@@ -19,12 +21,15 @@ export function validateClaim(envelope, store, folded, entryCount) {
     'STORE_DIVERGED'
   );
   // Capacity is checked before anything is claimed, so a claim can never push the journal past the
-  // reader's limits. An ordinary claim leaves room for a later recovery fence (begin, end and one
-  // abandoned slot per unresolved generation); a recovery fence needs only its own entries.
+  // reader's limits. A recovery fence adds its own begin and end plus one abandoned `.end` for each
+  // named generation that has none yet: exactly the entries it will write. An ordinary claim also
+  // leaves room for the recovery of the one generation it may leave unresolved.
   const recovery = envelope.action === 'fence' && envelope.resolves.length > 0;
-  const slots = 2 + (recovery ? envelope.resolves.length : MAX_UNRESOLVED + 2);
+  const missing = recovery
+    ? envelope.resolves.filter(item => !entries.has(`${item.generation}.end`)).length
+    : RECOVERY_RESERVE;
   check(folded.unresolved.length <= MAX_UNRESOLVED, 'TOO_MANY_UNRESOLVED');
-  check(entryCount + slots <= MAX_JOURNAL_ENTRIES, 'JOURNAL_TOO_LARGE');
+  check(entries.size + 2 + missing <= MAX_JOURNAL_ENTRIES, 'JOURNAL_TOO_LARGE');
   check(envelope.generation === folded.generation + 1, 'STALE_GENERATION');
   check(envelope.priorHeadSha256 === folded.headSha256, 'STALE_HEAD');
   check(envelope.priorState === folded.state, 'PRIOR_STATE_MISMATCH');

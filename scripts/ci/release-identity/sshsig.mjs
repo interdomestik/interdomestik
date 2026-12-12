@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fail } from './errors.mjs';
-import { MAX_SIGNED_BYTES } from './schema.mjs';
+import { MAX_SIGNATURE_BYTES, MAX_SIGNED_BYTES } from './schema.mjs';
 
 // Two fixed purposes, two fixed namespaces. A signature made for one is never accepted for the
 // other, and neither is the v1 drain receipt namespace of migration-phase.
@@ -13,7 +13,6 @@ const PURPOSES = Object.freeze({ envelope: ENVELOPE_NAMESPACE, door: DOOR_NAMESP
 const SIGNER = 'release-owner';
 const KEY = /^sk-ssh-ed25519@openssh\.com [A-Za-z0-9+/=]+$/u;
 const ARMOR = /^-----BEGIN SSH SIGNATURE-----\n[A-Za-z0-9+/=\n]+-----END SSH SIGNATURE-----\n?$/u;
-const MAX_SIGNATURE = 4096;
 
 function verify(purpose, raw, signature, key) {
   const namespace = PURPOSES[purpose];
@@ -21,7 +20,11 @@ function verify(purpose, raw, signature, key) {
   if (typeof key !== 'string' || !KEY.test(key)) return fail('KEY_PIN_MISMATCH');
   if (!Buffer.isBuffer(raw) || raw.length === 0 || raw.length > MAX_SIGNED_BYTES)
     return fail('SIGNED_BYTES_MISSING_OR_SIZE');
-  if (!Buffer.isBuffer(signature) || signature.length === 0 || signature.length > MAX_SIGNATURE)
+  if (
+    !Buffer.isBuffer(signature) ||
+    signature.length === 0 ||
+    signature.length > MAX_SIGNATURE_BYTES
+  )
     return fail('SIGNATURE_MISSING_OR_SIZE');
   if (!ARMOR.test(signature.toString('latin1'))) return fail('SIGNATURE_SHAPE_INVALID');
   const dir = mkdtempSync(join(tmpdir(), 'release-identity-sshsig-'));

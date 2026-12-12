@@ -21,6 +21,7 @@ export const GENESIS = '0'.repeat(64);
 export const MAX_UNRESOLVED = 32;
 export const MAX_ENTRY_BYTES = 16_384;
 export const MAX_SIGNED_BYTES = 16_384;
+export const MAX_SIGNATURE_BYTES = 4096;
 export const MAX_JOURNAL_ENTRIES = 4096;
 const DEPLOYMENT_ID = /^dpl_[a-zA-Z0-9]{1,64}$/u;
 

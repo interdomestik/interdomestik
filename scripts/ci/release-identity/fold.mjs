@@ -1,5 +1,5 @@
 import { canonical } from './strict-json.mjs';
-import { check, GENESIS } from './schema.mjs';
+import { check, GENESIS, MAX_UNRESOLVED } from './schema.mjs';
 import { readEntry, sha256 } from './entry.mjs';
 
 const diverged = condition => check(condition, 'STORE_DIVERGED');
@@ -9,7 +9,10 @@ const chain = (head, entryHash) => sha256(`${head}:${entryHash}`);
 export function allowed(action, state, phase) {
   if (action === 'fence') return true;
   if (action === 'contract') return state === 'fenced' && phase !== 'contracted';
-  if (action === 'verify' || action === 'restore') return state === 'fenced';
+  if (action === 'verify') return state === 'fenced';
+  // A contracted target awaits its verification; restore (rollback) is not available until the
+  // qualified rollback path exists, so it cannot clear that target.
+  if (action === 'restore') return state === 'fenced' && phase !== 'contracted';
   return action === 'open' && state === 'verified';
 }
 
@@ -73,7 +76,11 @@ export function fold(entries) {
     out.head = chain(out.head, begin.hash);
     out.state = 'closed';
     if (b.action === 'fence') out.fenceId = b.fenceId;
-    open.set(generation, item(begin));
+    // A resolver naming the maximum is never tracked: if it fails or is interrupted, the same
+    // generations remain unresolved and still fit one envelope, so a recovery path always exists.
+    // Its fence effect only closes the door again and is repeated by the next fence.
+    if (b.action !== 'fence' || b.resolves.length < MAX_UNRESOLVED)
+      open.set(generation, item(begin));
     applyEnd({ out, open, begins, ends, begin, end: ends.get(generation) });
   }
   const unresolved = [...open.values()].sort((a, c) => a.generation - c.generation);

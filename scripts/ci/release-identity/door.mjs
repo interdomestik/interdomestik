@@ -8,7 +8,7 @@ import { defaultIo, publish, readEntries } from './journal.mjs';
 import { acquireDoorLock } from './lock.mjs';
 import { refuseReconcile, resolveGenerations } from './reconcile.mjs';
 import { verifyEnvelopeSignature } from './sshsig.mjs';
-import { MAX_SIGNED_BYTES } from './schema.mjs';
+import { MAX_SIGNATURE_BYTES, MAX_SIGNED_BYTES } from './schema.mjs';
 import { openStore } from './store.mjs';
 import { parseBytes } from './strict-json.mjs';
 
@@ -76,20 +76,35 @@ function refuseUnsupported(envelope, store) {
     fail('STORE_IDENTITY_MISMATCH');
 }
 
+function snapshot(value, limit) {
+  const fits = Buffer.isBuffer(value) && value.length > 0 && value.length <= limit;
+  return fits ? Buffer.from(value) : value;
+}
+
+// A hosted store is refused before any signature verification. A store that cannot be read here is
+// left to the authoritative open below.
+function refuseHostedStore(root, storeDir) {
+  let store;
+  try {
+    store = openStore(root, storeDir);
+  } catch {
+    return;
+  }
+  if (store.identity.environment !== 'scratch') fail('HOSTED_ACTION_REFUSED');
+}
+
 export async function runDoor(input) {
   const { root, storeDir, key, executor } = input;
   const { reconcile = refuseReconcile, acquire = acquireDoorLock, hooks = {} } = input;
   const { io = defaultIo, clock = Date.now } = input;
   if (typeof executor !== 'function') fail('HOSTED_ACTION_REFUSED');
-  // One private snapshot: what is verified, parsed and hashed is this copy, never the caller's
-  // buffer, which the caller may reuse while the lock is awaited.
-  const envelopeBytes = Buffer.isBuffer(input.envelopeBytes)
-    ? Buffer.from(input.envelopeBytes)
-    : input.envelopeBytes;
-  const signature = Buffer.isBuffer(input.signature)
-    ? Buffer.from(input.signature)
-    : input.signature;
+  // One private snapshot, taken only after type and size are checked (an oversized buffer is never
+  // copied): what is verified, parsed and hashed is this copy, never the caller's buffer, which the
+  // caller may reuse while the lock is awaited.
+  const envelopeBytes = snapshot(input.envelopeBytes, MAX_SIGNED_BYTES);
+  const signature = snapshot(input.signature, MAX_SIGNATURE_BYTES);
   if (Buffer.isBuffer(envelopeBytes)) refuseBeforeVerification(envelopeBytes);
+  refuseHostedStore(root, storeDir);
   verifyEnvelopeSignature(envelopeBytes, signature, key);
   const envelope = parseEnvelope(envelopeBytes);
   const authSha256 = sha256(envelopeBytes);
@@ -101,7 +116,7 @@ export async function runDoor(input) {
   await hooks.point?.('after-acquire');
   checkEnvelopeWindow(envelope, clock());
   const entries = readEntries(store.journal, io);
-  validateClaim(envelope, store, fold(entries), entries.size);
+  validateClaim(envelope, store, fold(entries), entries);
 
   const begin = beginEntry(envelope, authSha256);
   const beginBytes = encode(begin);
@@ -134,8 +149,13 @@ export async function runDoor(input) {
   await hooks.point?.('before-end');
   lock.assertAlive();
   const end = endEntry(begin, sha256(beginBytes), conclusion(begin, outcome, resolution.resolved));
-  if (!publish(store.journal, `${name}.end`, encode(end), io)) fail('SUPERSEDED');
-  // A commit is reported only if the journal as now stored still folds and reads within its limits.
-  fold(readEntries(store.journal, io));
+  const endBytes = encode(end);
+  if (!publish(store.journal, `${name}.end`, endBytes, io)) fail('SUPERSEDED');
+  // A commit is reported only if the journal as now stored holds exactly this generation's begin
+  // and end and still folds within its limits.
+  const stored = readEntries(store.journal, io);
+  const same = (key, bytes) => stored.get(key)?.equals(bytes) === true;
+  if (!same(`${name}.begin`, beginBytes) || !same(`${name}.end`, endBytes)) fail('STORE_DIVERGED');
+  fold(stored);
   return { generation: envelope.generation, outcome: end.outcome, code: end.code };
 }

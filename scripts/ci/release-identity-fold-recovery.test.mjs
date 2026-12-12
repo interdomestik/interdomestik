@@ -106,12 +106,29 @@ test('at the unresolved cap the largest recovery still fits and succeeds', async
   assert.equal(foldOf(w).state, 'fenced');
 });
 
-test('beyond the cap a claim is refused explicitly before anything is written', async t => {
+test('a failed or interrupted recovery at the cap leaves the same set, so recovery stays possible', async t => {
   const w = world(t);
-  await growUnresolved(w, 32);
-  assert.equal(foldOf(w).unresolved.length, 33);
-  const names = journalNames(w);
-  // The envelope cannot even name 33 generations, so the claim is refused before a nonce is spent.
-  await refuses(step(w, 'fence'), 'ENVELOPE_RESOLVES_INVALID');
-  assert.deepEqual(journalNames(w), names);
+  await growUnresolved(w, 31);
+  assert.equal(foldOf(w).unresolved.length, 32);
+  const failing = { reconcile: () => Promise.reject(new Error('PROVIDER_DOWN')) };
+  assert.equal((await step(w, 'fence', failing)).code, 'RECONCILIATION_UNCONCLUDED');
+  assert.equal(foldOf(w).unresolved.length, 32);
+  await refuses(step(w, 'fence', crashAt('after-begin')), 'SIMULATED_CRASH');
+  assert.equal(foldOf(w).unresolved.length, 32);
+  await step(w, 'fence', { reconcile: () => Promise.resolve('at-expand') });
+  assert.deepEqual(foldOf(w).unresolved, []);
+  assert.equal(foldOf(w).state, 'fenced');
+});
+
+test('restore cannot clear a contracted target before it is verified', async t => {
+  const w = world(t);
+  await step(w, 'fence');
+  await crashed(w, 'contract', 'before-end');
+  await step(w, 'fence', { reconcile: () => Promise.resolve('verified-committed') });
+  await refuses(step(w, 'restore', { fields: { target: OTHER_TARGET } }), 'ACTION_NOT_ALLOWED');
+  await refuses(step(w, 'restore'), 'ACTION_NOT_ALLOWED');
+  assert.equal(foldOf(w).phase, 'contracted');
+  await refuses(step(w, 'verify', { fields: { target: OTHER_TARGET } }), 'TARGET_MISMATCH');
+  await step(w, 'verify');
+  assert.equal(foldOf(w).state, 'verified');
 });
