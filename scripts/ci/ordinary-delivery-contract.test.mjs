@@ -115,7 +115,7 @@ test('Debate retains its triggers, approval, owner escalation and owner-only ope
         'two consecutive NOs on the same point',
         greenApproval,
         ownerEscalation,
-        'Repins, staging and production writes, secrets, imports and invitations remain owner operations under R-24 and R-25 and are excluded from Debate approval',
+        'GitHub ruleset and S2 guard-source repins, staging and production writes, secrets, imports and invitations remain owner operations under R-24 and R-25 and are excluded from Debate approval',
       ],
     },
   ];

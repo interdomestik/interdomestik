@@ -118,6 +118,14 @@ The two lock-only trigger functions, `sponsor_reject_update_fn()` and
 `exchange_rate_reject_mutation_fn()`, also record the SHA-256 of their full
 definitions alongside their owners and ACLs. Regenerate both pins with the
 reviewed runner when preparing the 0116 expand.
+
+Owner decision 2026-12-12: "1". The repository's migration and code pins, ACL
+baselines and finals included, are re-measured on the exact candidate head by the
+reviewed measurement tooling on M5 or Z620, never by hand. An independent GPT R-02
+review verifies that they match the measurement and the code, the Claude lead
+approves them, and the merge record notifies the owner. This does not cover the
+owner-held release config, signing or any widening of a guard or admission, which
+stay with the owner (`RULES.md`, R-01).
 Use the runner's `registrySha256` from `inspect`, which binds the contract policy
 and the ordered runtime-grants registry. The runner refuses an unknown pin tag
 or a pending unregistered migration that references the provisioner with
