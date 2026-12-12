@@ -118,6 +118,8 @@ The two lock-only trigger functions, `sponsor_reject_update_fn()` and
 `exchange_rate_reject_mutation_fn()`, also record the SHA-256 of their full
 definitions alongside their owners and ACLs. Regenerate both pins with the
 reviewed runner when preparing the 0116 expand.
+
+For repository pins, including ACL baselines and finals, follow the exception in `docs/engineering/RULES.md`, R-01, **Merging by the lead** (owner decision 2026-12-12, "1"). The owner retains release configuration and signing.
 Use the runner's `registrySha256` from `inspect`, which binds the contract policy
 and the ordered runtime-grants registry. The runner refuses an unknown pin tag
 or a pending unregistered migration that references the provisioner with
