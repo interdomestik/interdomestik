@@ -3,12 +3,14 @@ import { readFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { beginEntry, encode, sha256 } from './release-identity/entry.mjs';
-import { publish } from './release-identity/journal.mjs';
+import { validateClaim } from './release-identity/claim.mjs';
+import { publish, readEntries } from './release-identity/journal.mjs';
 import {
   crashAt,
   envelope,
   foldOf,
   hex,
+  IDENTITY,
   journalNames,
   step,
   world,
@@ -131,4 +133,75 @@ test('restore cannot clear a contracted target before it is verified', async t =
   await refuses(step(w, 'verify', { fields: { target: OTHER_TARGET } }), 'TARGET_MISMATCH');
   await step(w, 'verify');
   assert.equal(foldOf(w).state, 'verified');
+});
+
+// The journal as stored, padded with inert names up to `size` entries (only the count matters).
+const padded = (w, size) => {
+  const entries = readEntries(w.store.journal);
+  for (let i = 0; entries.size < size; i += 1) entries.set(`pad${i}`, Buffer.alloc(0));
+  return entries;
+};
+const admits = (w, size) => {
+  const folded = foldOf(w);
+  const request = envelope(w);
+  return validateClaim(request, { identity: IDENTITY }, folded, padded(w, size));
+};
+const tooLarge = (w, size) =>
+  assert.throws(
+    () => admits(w, size),
+    error => error.message === 'JOURNAL_TOO_LARGE'
+  );
+
+test('a fresh recovery is admitted only if a retry still fits, and the retry of an at-limit one only needs itself', async t => {
+  const w = world(t);
+  await growUnresolved(w, 31);
+  // 32 unresolved, one without a conclusion: a fresh recovery adds 3 entries and must leave 2 more
+  // for a retry. The last generation is a resolver naming 31, so this is not a retry.
+  admits(w, 4096 - 3 - 2);
+  tooLarge(w, 4096 - 3 - 2 + 1);
+  await step(w, 'fence', { reconcile: () => Promise.reject(new Error('PROVIDER_DOWN')) });
+  // The at-limit recovery was recorded as refused: the same 32 stay unresolved and its retry needs
+  // only its own 3 entries.
+  assert.equal(foldOf(w).unresolved.length, 32);
+  admits(w, 4096 - 3);
+  tooLarge(w, 4096 - 3 + 1);
+});
+
+test('an interrupted at-limit recovery can be retried at the journal boundary', async t => {
+  const w = world(t);
+  await growUnresolved(w, 31);
+  await refuses(step(w, 'fence', crashAt('after-begin')), 'SIMULATED_CRASH');
+  assert.equal(foldOf(w).unresolved.length, 32);
+  admits(w, 4096 - 3);
+  tooLarge(w, 4096 - 3 + 1);
+  await step(w, 'fence', { reconcile: () => Promise.resolve('at-expand') });
+  assert.deepEqual(foldOf(w).unresolved, []);
+});
+
+test('an at-limit recovery interrupted after its executor returned is repeated by the next fence', async t => {
+  const w = world(t);
+  await growUnresolved(w, 31);
+  let effects = 0;
+  const executor = () => {
+    effects += 1;
+    return Promise.resolve({ outcome: 'committed' });
+  };
+  const reconcile = () => Promise.resolve('at-expand');
+  await refuses(
+    step(w, 'fence', { reconcile, executor, ...crashAt('before-end') }),
+    'SIMULATED_CRASH'
+  );
+  assert.equal(effects, 1);
+  assert.equal(foldOf(w).state, 'closed');
+  assert.equal(foldOf(w).unresolved.length, 32);
+  await step(w, 'fence', { reconcile, executor });
+  assert.equal(effects, 2);
+  assert.equal(foldOf(w).state, 'fenced');
+  assert.deepEqual(foldOf(w).unresolved, []);
+});
+
+test('the contract documents the 32-generation resolver exception', () => {
+  const doc = readFileSync(join(import.meta.dirname, 'release-identity', 'MODULE.md'), 'utf8');
+  assert.match(doc, /Exception to "a failed resolver stays unresolved"/u);
+  assert.match(doc, /repeats\s+the\s+fence\s+effect/u);
 });

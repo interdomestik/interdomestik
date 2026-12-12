@@ -46,8 +46,10 @@ observation, rollback qualification, opening authorization and A10 completion ar
   directory before the lock is taken. It is independent of the database nonce reservation, which is
   untouched.
 - **Hosted actions and `open`.** Every hosted action (any environment other than `scratch`, a store
-  that is not a scratch store, or no executor) returns `HOSTED_ACTION_REFUSED` before any
-  signature verification, journal entry or nonce write, even when an executor is supplied. `open`
+  whose bounded identity is not scratch for any action, or no executor) returns
+  `HOSTED_ACTION_REFUSED` before any signature verification (an unreadable or incomplete identity
+  is refused with its own store code at the same point; the rest of the layout is validated after
+  verification), journal entry or nonce write, even when an executor is supplied. `open`
   stays a parseable v2 action and the fold understands it, but it is not executable in this PR:
   `runDoor` refuses it (`OPEN_ACTION_REFUSED`) before dispatch. A store identity mismatch is
   refused before a nonce is spent.
@@ -62,9 +64,16 @@ observation, rollback qualification, opening authorization and A10 completion ar
 - **Limits.** A resolving fence names at most 32 unresolved generations (`MAX_UNRESOLVED`); the
   envelope (16 KiB), the entry (16 KiB, worst case about 10 KiB) and the journal (4096 names) are
   sized so that the largest valid recovery always fits. A claim that would leave the journal without
-  room for a recovery is refused before it is made (`JOURNAL_TOO_LARGE`), and so is any claim on a
-  store holding more than 32 unresolved generations (`TOO_MANY_UNRESOLVED`; that store needs owner
-  action). A commit is reported only after the stored journal still reads and folds.
+  room for a recovery is refused before it is made (`JOURNAL_TOO_LARGE`): a recovery is admitted
+  only if, after it fails or is interrupted, a retry of two entries still fits, and a retry of the
+  unconcluded 32-generation recovery needs only its own entries. Any claim on a store holding more
+  than 32 unresolved generations is refused (`TOO_MANY_UNRESOLVED`; that store needs owner action).
+  **Exception to "a failed resolver stays unresolved":** a resolver that names the maximum of 32
+  generations is not tracked as unresolved if it fails or is interrupted, including after its
+  executor returned and before its `.end`. Its begin stays in the hash chain, the door stays closed,
+  the same 32 generations stay unresolved and still fit one envelope, and the next fence repeats the
+  fence effect (closing the door again) while resolving them. This is acceptable only for the
+  scratch door, while journal space remains. A commit is reported only after the stored journal still reads and folds.
 
 ## Tests
 

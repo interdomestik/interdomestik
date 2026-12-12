@@ -29,13 +29,32 @@ export function initStore(root, directory, identity) {
   return store;
 }
 
-export function openStore(root, directory) {
-  let store;
+function resolveStore(root, directory) {
   try {
-    store = resolveReleasePath(root, directory, { noSymlink: true });
+    return resolveReleasePath(root, directory, { noSymlink: true });
   } catch {
     return fail('STORE_REJECTED');
   }
+}
+
+function readIdentity(root, store) {
+  const raw = readBytes(root, join(store, 'identity.json'), 'STORE_IDENTITY', 1024);
+  const identity = parseBytes(raw, 'STORE_IDENTITY');
+  const code = 'STORE_IDENTITY_INVALID';
+  exact(identity, ['version', 'storeId', 'door', 'environment'], code);
+  check(identity.version === 1 && matches(ID, identity.storeId), code);
+  check(matches(DOOR, identity.door) && ENVIRONMENTS.includes(identity.environment), code);
+  return identity;
+}
+
+// The bounded identity of a store, read without validating its layout. It lets the door classify a
+// store (scratch or hosted) before any signature verification, for every action.
+export function peekStoreIdentity(root, directory) {
+  return readIdentity(root, resolveStore(root, directory));
+}
+
+export function openStore(root, directory) {
+  const store = resolveStore(root, directory);
   const paths = {
     directory: store,
     journal: join(store, 'journal'),
@@ -43,11 +62,6 @@ export function openStore(root, directory) {
     lock: join(store, 'lock'),
   };
   for (const dir of [store, paths.journal, paths.spent]) checkDirectory(dir);
-  const raw = readBytes(root, join(store, 'identity.json'), 'STORE_IDENTITY', 1024);
-  const identity = parseBytes(raw, 'STORE_IDENTITY');
-  const code = 'STORE_IDENTITY_INVALID';
-  exact(identity, ['version', 'storeId', 'door', 'environment'], code);
-  check(identity.version === 1 && matches(ID, identity.storeId), code);
-  check(matches(DOOR, identity.door) && ENVIRONMENTS.includes(identity.environment), code);
+  const identity = readIdentity(root, store);
   return { ...paths, identity };
 }

@@ -9,7 +9,7 @@ import { acquireDoorLock } from './lock.mjs';
 import { refuseReconcile, resolveGenerations } from './reconcile.mjs';
 import { verifyEnvelopeSignature } from './sshsig.mjs';
 import { MAX_SIGNATURE_BYTES, MAX_SIGNED_BYTES } from './schema.mjs';
-import { openStore } from './store.mjs';
+import { openStore, peekStoreIdentity } from './store.mjs';
 import { parseBytes } from './strict-json.mjs';
 
 const POSITIONS = ['at-expand', 'unestablished'];
@@ -59,7 +59,7 @@ function refuseBeforeVerification(bytes) {
     return;
   }
   if (HOSTED.includes(peek.environment)) fail('HOSTED_ACTION_REFUSED');
-  if (peek.action === 'open') fail('OPEN_ACTION_REFUSED');
+  return peek;
 }
 
 // `open` stays a parseable v2 action (the fold knows it) but it is not executable in this PR.
@@ -81,18 +81,6 @@ function snapshot(value, limit) {
   return fits ? Buffer.from(value) : value;
 }
 
-// A hosted store is refused before any signature verification. A store that cannot be read here is
-// left to the authoritative open below.
-function refuseHostedStore(root, storeDir) {
-  let store;
-  try {
-    store = openStore(root, storeDir);
-  } catch {
-    return;
-  }
-  if (store.identity.environment !== 'scratch') fail('HOSTED_ACTION_REFUSED');
-}
-
 export async function runDoor(input) {
   const { root, storeDir, key, executor } = input;
   const { reconcile = refuseReconcile, acquire = acquireDoorLock, hooks = {} } = input;
@@ -103,8 +91,11 @@ export async function runDoor(input) {
   // caller may reuse while the lock is awaited.
   const envelopeBytes = snapshot(input.envelopeBytes, MAX_SIGNED_BYTES);
   const signature = snapshot(input.signature, MAX_SIGNATURE_BYTES);
-  if (Buffer.isBuffer(envelopeBytes)) refuseBeforeVerification(envelopeBytes);
-  refuseHostedStore(root, storeDir);
+  const peek = Buffer.isBuffer(envelopeBytes) ? refuseBeforeVerification(envelopeBytes) : undefined;
+  // The store is classified before any verification and before the `open` refusal, for every
+  // action; only its bounded identity is read here (its layout is validated after verification).
+  if (peekStoreIdentity(root, storeDir).environment !== 'scratch') fail('HOSTED_ACTION_REFUSED');
+  if (peek?.action === 'open') fail('OPEN_ACTION_REFUSED');
   verifyEnvelopeSignature(envelopeBytes, signature, key);
   const envelope = parseEnvelope(envelopeBytes);
   const authSha256 = sha256(envelopeBytes);
