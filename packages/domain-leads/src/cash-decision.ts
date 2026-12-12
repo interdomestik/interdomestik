@@ -94,7 +94,7 @@ async function lockCashRows(tx: TenantTransaction, tenantId: string, attemptId: 
 
 async function salesAdmission(tx: TenantTransaction, tenantId: string, attemptId: string) {
   const [snapshot] = await tx
-    .select({ attempt: attempts, versionToken: cashVersion() })
+    .select({ attempt: { status: attempts.status } })
     .from(attempts)
     .where(
       and(eq(attempts.id, attemptId), eq(attempts.tenantId, tenantId), eq(attempts.method, 'cash'))
@@ -175,7 +175,7 @@ async function matchingReceipt(
 }
 
 export async function decideCash(authority: TenantAuthority, input: Decision) {
-  const { tenantId, actor } = operator(authority);
+  const { tenantId, actor, branch } = operator(authority);
   const { attemptId, decision, observedVersion, note, key } = input;
   if (
     (decision !== 'approve' && !note?.trim()) ||
@@ -186,7 +186,6 @@ export async function decideCash(authority: TenantAuthority, input: Decision) {
     const sales =
       decision === 'approve' ? await salesAdmission(tx, tenantId, attemptId) : 'skipped';
     const { attempt, lead, versionToken } = await lockCashRows(tx, tenantId, attemptId);
-    const { branch } = operator(authority);
     if (branch && lead.branchId !== branch) throw new CashDecisionError('NOT_FOUND');
     if (lead.agentId === actor.userId) throw new CashDecisionError('FORBIDDEN');
     const id = key ? intentId('receipt', tenantId, attemptId, key) : nanoid();
@@ -267,11 +266,7 @@ export async function decideCash(authority: TenantAuthority, input: Decision) {
 
     if (key) {
       const noticeId = intentId('inbox', tenantId, attemptId, key);
-      if (
-        (await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId })) !==
-        noticeId
-      )
-        conflict();
+      await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId });
     }
     if (decision === 'approve') {
       const paid = await tx

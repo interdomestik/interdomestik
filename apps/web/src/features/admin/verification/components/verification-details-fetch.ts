@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { observedVersionSchema } from '../server/schemas';
+import type { CashVerificationDetailsDTO } from '../server/types';
+
 const text = z.string();
 const timestamp = z.iso.datetime().transform(value => new Date(value));
 const details = z.object({
@@ -38,7 +40,6 @@ const details = z.object({
     })
   ),
 });
-import type { CashVerificationDetailsDTO } from '../server/types';
 
 export type VerificationDetailsResult =
   { kind: 'ok'; data: CashVerificationDetailsDTO } | { kind: 'not_found' } | { kind: 'error' };

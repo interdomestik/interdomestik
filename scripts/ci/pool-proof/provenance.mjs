@@ -5,10 +5,17 @@ import { root } from './observer.mjs';
 import { overlaps } from './overlaps.mjs';
 import { checkCapabilities } from './transactions.mjs';
 
+// These existing colocated contract helpers have no test directory. A general
+// "-support" suffix would also exempt production driver construction.
+const contractFixtures = new Set([
+  'apps/web/src/actions/leads/pilot-lead-sales.cash-concurrency.contract-test-support.ts',
+  'apps/web/src/lib/auth/better-auth-email-otp.contract-test-support.ts',
+  'apps/web/src/lib/auth/different-email-recovery-store.contract-test-support.ts',
+  'apps/web/src/lib/auth/pilot-identity.contract-test-support.ts',
+]);
 const fixture = path =>
-  /(?:\/(?:test|__tests__|e2e)\/|[.-](?:test|fixture|test-support|support|contract-test-support|pg-fixture)\.[cm]?[jt]sx?$)/u.test(
-    path
-  );
+  contractFixtures.has(path) ||
+  /(?:(?:^|\/)(?:test|__tests__|e2e)\/|\.(?:test|fixture|test-support)\.[cm]?[jt]sx?$)/u.test(path);
 const kernel = 'packages/database/src/db.ts';
 const source = filename => readFileSync(filename, 'utf8');
 function resolver(base) {
@@ -79,31 +86,87 @@ function launch(node, file, errors) {
     errors.push(file + ' unguarded application child ' + node.expression.getText());
 }
 
-export function inspectSelection(files, base = root) {
-  const errors = [],
-    application = new Set(),
-    modules = new Map(),
-    resolveLocal = resolver(base);
+function isLoad(node) {
+  if (!ts.isCallExpression(node)) return false;
+  const callee = node.expression;
+  return (
+    callee.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(callee) && callee.text === 'require') ||
+    (ts.isPropertyAccessExpression(callee) &&
+      callee.expression.getText() === 'module' &&
+      callee.name.text === 'require') ||
+    (ts.isCallExpression(callee) &&
+      (callee.expression.name ?? callee.expression).text === 'createRequire')
+  );
+}
+
+function loadSpecifier(node, checker) {
+  const arg = node.arguments[0];
+  if (!arg) return;
+  if (ts.isIdentifier(arg)) {
+    const binding = checker.getSymbolAtLocation(arg)?.valueDeclaration;
+    if (binding && ts.isVariableDeclaration(binding) && binding.parent.flags & ts.NodeFlags.Const)
+      return binding.initializer ?? arg;
+  }
+  if (ts.isCallExpression(arg) && arg.expression.getText() === 'entry')
+    return arg.arguments[0] ?? arg;
+  return arg;
+}
+
+function selectionProgram(files, base, resolveLocal) {
   const options = {
     target: ts.ScriptTarget.Latest,
     module: ts.ModuleKind.ESNext,
-    noLib: true,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ['lib.es2022.d.ts'],
     types: [],
     allowJs: true,
   };
   const host = ts.createCompilerHost(options, true);
+  const cache = ts.createModuleResolutionCache(base, host.getCanonicalFileName, options);
   host.resolveModuleNames = (names, parent) =>
     names.map(name => {
+      // Keep Parameters<...>, driver base classes and SQL interfaces intact
+      // without pulling the web framework into the proof.
+      if (
+        /^(?:drizzle-orm(?:\/|$)|postgres$)/u.test(name) ||
+        (name.startsWith('.') && parent.includes('/node_modules/'))
+      )
+        return ts.resolveModuleName(name, parent, options, host, cache).resolvedModule;
       const resolvedFileName = resolveLocal(name, parent);
       return resolvedFileName
         ? { resolvedFileName, extension: resolvedFileName.endsWith('tsx') ? '.tsx' : '.ts' }
         : undefined;
     });
-  const program = ts.createProgram(
-    files.map(file => join(base, file)),
-    options,
-    host
-  );
+  const roots = new Set(files.map(file => join(base, file)));
+  const scanned = new Set();
+  // TypeScript does not add bare require() edges in .ts files to its program.
+  let program;
+  for (;;) {
+    program = ts.createProgram([...roots], options, host, program);
+    const count = roots.size;
+    for (const file of program.getSourceFiles()) {
+      if (file.isDeclarationFile || scanned.has(file.fileName)) continue;
+      scanned.add(file.fileName);
+      if (!/require|createRequire|import\s*\(/u.test(file.text)) continue;
+      walk(file, node => {
+        if (!isLoad(node)) return;
+        const spec = loadSpecifier(node, program.getTypeChecker());
+        if (!spec || !ts.isStringLiteralLike(spec)) return;
+        const path = resolveLocal(spec.text, file.fileName);
+        if (path && !program.getSourceFile(path)) roots.add(path);
+      });
+    }
+    if (roots.size === count) return program;
+  }
+}
+
+export function inspectSelection(files, base = root) {
+  const errors = [],
+    application = new Set(),
+    modules = new Map(),
+    resolveLocal = resolver(base);
+  const program = selectionProgram(files, base, resolveLocal);
   const checker = program.getTypeChecker();
   const fixtures = [];
   const location = node =>
@@ -114,7 +177,8 @@ export function inspectSelection(files, base = root) {
     const file = relative(base, syntax.fileName);
     if (
       file.startsWith('..') ||
-      file.endsWith('.d.ts') ||
+      syntax.isDeclarationFile ||
+      file.includes('node_modules/') ||
       file.startsWith('scripts/ci/pool-proof/')
     )
       continue;
@@ -148,25 +212,12 @@ export function inspectSelection(files, base = root) {
     }
     walk(syntax, node => {
       const call = ts.isCallExpression(node);
-      const load =
-        call &&
-        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          node.expression.getText() === 'require');
+      const load = isLoad(node);
       const name = call ? (node.expression.name?.text ?? node.expression.text) : null;
-      const spec = load ? node.arguments[0] : node.moduleSpecifier;
+      const spec = load ? loadSpecifier(node, checker) : node.moduleSpecifier;
+      if (load && !spec) errors.push(location(node) + ' unresolved load');
       if (spec && !node.importClause?.isTypeOnly && !node.isTypeOnly) {
         if (!ts.isStringLiteralLike(spec)) {
-          const literal = ts.isIdentifier(spec)
-            ? checker.getSymbolAtLocation(spec)?.valueDeclaration?.initializer
-            : ts.isCallExpression(spec) && spec.expression.getText() === 'entry'
-              ? spec.arguments[0]
-              : null;
-          if (
-            literal &&
-            ts.isStringLiteralLike(literal) &&
-            resolveLocal(literal.text, syntax.fileName)
-          )
-            return;
           if (test && !/^(?:pathToFileURL\(|new URL\()/u.test(spec.getText()))
             errors.push(location(node) + ' unresolved load');
         } else {
@@ -281,8 +332,23 @@ export function inspectSelection(files, base = root) {
     }
     if (reaches(entry) || overlaps[entry]) application.add(entry);
   }
-  checkCapabilities({ checker, fixtures, location, errors, walk });
-  return { errors: [...new Set(errors)], application };
+  function loadedModule(call) {
+    if (!isLoad(call)) return;
+    const spec = loadSpecifier(call, checker);
+    if (!spec || !ts.isStringLiteralLike(spec)) return;
+    const path = resolveLocal(spec.text, call.getSourceFile().fileName);
+    if (path) return program.getSourceFile(path);
+  }
+  const { denials, controls } = checkCapabilities({
+    checker,
+    fixtures,
+    location,
+    errors,
+    walk,
+    loadedModule,
+    base,
+  });
+  return { errors: [...new Set(errors)], application, denials, controls };
 }
 
 function launched(node, names) {

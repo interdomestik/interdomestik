@@ -45,7 +45,7 @@ export function checkSources(base = root) {
     ...pilot,
     'packages/database/test/vehicle-transition-evidence-command.test-support.ts'
   );
-  const { errors, application } = inspectSelection(files, base);
+  const { errors, application, denials, controls } = inspectSelection(files, base);
   const ids = new Set();
   for (const [file, [id]] of Object.entries(overlaps)) {
     if (!files.includes(file) || ids.has(id)) errors.push('stale or duplicate overlap ' + file);
@@ -75,10 +75,12 @@ export function checkSources(base = root) {
   ];
   for (const [path, pattern] of expected)
     if (!pattern.test(read(base, path))) errors.push('missing proof launch ' + path);
-  return { files, application, errors };
+  return { files, application, errors, denials, controls };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { files, application, errors } = checkSources();
+  const { files, application, errors, denials, controls } = checkSources();
+  console.log('pool-proof:', controls.length, 'fixture controls without transaction credit');
+  for (const denial of denials) console.log('pool-proof: no-context denial only', denial);
   console.log(
     'pool-proof',
     files.length,

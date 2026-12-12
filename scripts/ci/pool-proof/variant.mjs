@@ -16,6 +16,7 @@ assert.ok(
       'baseline',
       'capacity-off',
       'peer',
+      'renamed-peer',
       'cash',
       'sponsor',
       'vehicle-env',
@@ -73,9 +74,15 @@ if (baseline) {
   write(runner, current.replace(/^.*cash-needs-info\.rls\.integration\.test\.ts.*\n/mu, ''));
   replace(scripts + 'supervisor.mjs', /,\s*DB_MAX_CONNECTIONS: '1'(?=\s*[,}])/u, '');
   write(scripts + 'overlaps.mjs', 'export const overlaps = {};\n');
-  if (mode === 'capacity-off') replace(scripts + 'observer.mjs', 'max !== expected', 'false');
+  if (mode === 'capacity-off') {
+    // Remove both publication-time capacity checks. Keep the independent
+    // supervisor's receipt check and both identity probes intact.
+    replace(scripts + 'observer.mjs', 'max !== expected', 'false');
+    replace(scripts + 'observer.mjs', 'contention(admin, declared?.admin ?? cap())', 'null');
+    replace(scripts + 'observer.mjs', 'contention(rls, cap())', 'null');
+  }
 }
-if (mode === 'peer') {
+if (mode === 'peer' || mode === 'renamed-peer') {
   const path = database + 'exchange-rates.fixture.ts';
   const old = git('show', base + ':' + path);
   const restore = old.slice(
@@ -101,6 +108,14 @@ if (mode === 'peer') {
     /return withPaymentPortTestTransaction\(\s*who.authority,/u,
     'return restoredTransaction(f.peer,f.tenantId,who.role,'
   );
+  if (mode === 'renamed-peer') {
+    replace(
+      target,
+      'const { recordSaleInTx } = await import(',
+      'const { recordSaleInTx: record } = await import('
+    );
+    replace(target, 'tx => recordSaleInTx(tx, who.authority,', 'tx => record(tx, who.authority,');
+  }
 }
 if (mode === 'cash') {
   const file = web + 'features/admin/verification/server/mutations/verify-attempt.ts';

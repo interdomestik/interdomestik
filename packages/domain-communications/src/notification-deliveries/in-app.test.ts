@@ -90,7 +90,7 @@ describe('strict inbox notices', () => {
     const h = harness(['legacy']);
 
     await expect(enqueueStrictInboxNotification(h.tx, inbox('legacy', false))).rejects.toThrow(
-      'Could not create contact request inbox notice'
+      'Could not create inbox notice'
     );
 
     expect(h.statements.map(statement => statement.table)).toEqual([notifications]);
@@ -100,7 +100,7 @@ describe('strict inbox notices', () => {
     const h = harness([], true);
 
     await expect(enqueueStrictInboxNotification(h.tx, inbox('fresh', false))).rejects.toThrow(
-      'Could not create contact request inbox restriction'
+      'Could not create inbox restriction'
     );
   });
 });

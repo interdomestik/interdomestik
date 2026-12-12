@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { checkSources } from './pool-proof/contracts.mjs';
 import {
@@ -18,6 +18,7 @@ import {
 import { overlaps } from './pool-proof/overlaps.mjs';
 import { childProof, supervise } from './pool-proof/supervisor.mjs';
 import { inspectSelection } from './pool-proof/provenance.mjs';
+import { contention } from './pool-proof/contention.mjs';
 
 const enabled = { REQUIRE_RLS_INTEGRATION: '1', REQUIRE_RLS_POOL_OF_ONE: '1' };
 const dir = t => {
@@ -45,11 +46,93 @@ function setup(t) {
   return { realm, binding, proof: install(binding, realm) };
 }
 test('all registered selectors and their transitive edges are accounted for', () => {
-  const { errors, application } = checkSources();
+  const { errors, application, denials, controls } = checkSources();
   assert.deepEqual(errors, []);
+  assert.ok(application.has('packages/database/test/wp11-notification-deliveries-rls.test.ts'));
+  assert.ok(controls.some(s => s.includes('selectDomainEventsForRelay (owner timezone SQL)')));
+  assert.deepEqual(denials, [
+    'packages/database/test/office-agent-contact-readbacks.test-support.ts:96 contactRequestInboxCondition',
+    'packages/database/test/wp11-verified-recipient-rls.test.ts:83 captureVerifiedRecipientInTx',
+    'packages/database/test/wp11-verified-recipient-rls.test.ts:84 authorizeVerifiedRecipientInTx',
+  ]);
   assert.ok(
     application.has('packages/domain-membership-billing/src/port/individual-sales.rls.test.ts')
   );
+});
+// A driver double has a fixed number of real leases independent of options.max.
+function pool(size) {
+  const available = Array.from({ length: size }, (_, i) => i + 1);
+  const queue = [];
+  const driver = client(1);
+  Object.assign(driver.options, { user: 'login', database: 'db' });
+  driver.reserve = async () => {
+    const pid = available.pop() ?? (await new Promise(resolve => queue.push(resolve)));
+    return {
+      unsafe: async () => [{ pid }],
+      release() {
+        if (queue.length) queue.shift()(pid);
+        else available.push(pid);
+      },
+    };
+  };
+  driver.begin = async work => {
+    let active = 'login';
+    const tx = async () => [
+      {
+        login: 'login',
+        active,
+        database: 'db',
+        version: '170012',
+        restricted: true,
+        secure: true,
+        pid: 1,
+      },
+    ];
+    tx.unsafe = async () => {
+      active = 'restricted';
+    };
+    return work(tx);
+  };
+  return driver;
+}
+
+function publish(proof, realm, admin, rls) {
+  proof.inject(admin, rls, 'login', 'db');
+  realm.queryClientAdmin = admin;
+  realm.queryClientRls = rls;
+}
+test('reset is terminal for both registration and publication', async t => {
+  const { proof, realm } = setup(t);
+  publish(proof, realm, pool(1), pool(1));
+  const closing = proof.reset();
+  assert.throws(
+    () => proof.inject(client(1), client(1), 'login', 'db'),
+    /publication after reset/u
+  );
+  await closing;
+  assert.throws(() => {
+    realm.queryClientAdmin = client(1);
+  }, /publication after reset/u);
+  await proof.finish();
+});
+for (const slot of ['admin', 'rls']) {
+  test('a disguised oversized ' + slot + ' pool cannot produce a receipt', async t => {
+    const previous = process.exitCode;
+    t.after(() => {
+      process.exitCode = previous;
+    });
+    const { proof, realm, binding } = setup(t);
+    publish(proof, realm, pool(slot === 'admin' ? 4 : 1), pool(slot === 'rls' ? 4 : 1));
+    await assert.rejects(proof.ready(), /capacity violation: extra acquisition did not wait/u);
+    assert.throws(
+      () => validate(process.env.POOL_PROOF_DIR, { child: binding.file }),
+      /missing attestation/u
+    );
+  });
+}
+test('overlap capacity holds all declared backends and resumes a waiter', async () => {
+  await contention(pool(2), 2);
+  await assert.rejects(contention(pool(4), 2), /capacity violation/u);
 });
 test('effective caps, replacement and alias checks apply before any SQL', t => {
   const { proof, realm, binding } = setup(t);
@@ -173,29 +256,201 @@ test('a different raw login, bypass, missing RLS or wrong patch level is refused
       /identity/u
     );
 });
-test('a peer survives destructuring, callback forwarding, an ORM transaction and savepoint', t => {
+function project(t) {
   const base = dir(t);
-  mkdirSync(join(base, 'test'));
-  writeFileSync(
-    join(base, 'test/helper.ts'),
+  function write(path, source) {
+    mkdirSync(dirname(join(base, path)), { recursive: true });
+    writeFileSync(join(base, path), source);
+  }
+  write('packages/database/src/db.ts', 'export const dbRls = {};');
+  write(
+    'packages/database/src/tenant-authority-context.ts',
+    'export function withTenantAuthority(authority, work) {}'
+  );
+  write(
+    'packages/database/src/types.ts',
+    `
+    export type TenantTransaction = { select(): void };
+    export type DomainEventTx = { insert(): void };
+  `
+  );
+  write(
+    'src/sale.ts',
+    `
+    import type {TenantTransaction, DomainEventTx as EventWriter} from '../packages/database/src/types';
+    export function recordSaleInTx(tx: TenantTransaction, authority) {}
+    export function authorize(tx: TenantTransaction) {}
+    type PrivateHandle = EventWriter;
+    export const append = (id: string, tx: PrivateHandle) => {};
+    export function unrelated(tx: string) {}
+  `
+  );
+  write('src/compose.ts', "export * from './sale';");
+  return {
+    base,
+    write,
+    inspect(source) {
+      write('test/case.test.ts', source);
+      return inspectSelection(['test/case.test.ts'], base).errors.join('\n');
+    },
+  };
+}
+
+test('renamed dynamic recordSaleInTx over f.peer loses proof credit', t => {
+  const { inspect } = project(t);
+  assert.match(
+    inspect(`const {recordSaleInTx: record} = await import('../src/compose');
+    drizzle(f.peer).transaction(tx => record(tx, authority));`),
+    /recordSaleInTx requires observed transaction, got test\/case.test.ts:2 peer/u
+  );
+});
+
+test('dynamic and CommonJS consumers follow their export through destructuring', t => {
+  const { inspect } = project(t);
+  for (const source of [
+    "const {authorize: check} = await import('../src/compose');",
+    "const {authorize: check} = import('../src/compose');",
+    "const {authorize: check} = require('../src/compose');",
+    "const spec = '../src/compose'; const {authorize: check} = await import(spec);",
+    "const [{authorize: check}] = await Promise.all([import('../src/compose')]);",
+  ]) {
+    assert.match(
+      inspect(source + 'const {peer}=f; drizzle(peer).transaction(tx => check(tx))'),
+      /authorize requires observed transaction, got .* peer/u
+    );
+  }
+});
+
+test('a resolved database transaction alias counts at a non-leading parameter', t => {
+  const { inspect } = project(t);
+  assert.match(
+    inspect(
+      "import {append} from '../src/sale'; drizzle(f.peer).transaction(tx => append('id', tx))"
+    ),
+    /append requires observed transaction, got .* peer/u
+  );
+  assert.equal(
+    inspect("import {unrelated as recordSaleInTx} from '../src/sale'; recordSaleInTx('text')"),
+    ''
+  );
+});
+
+test('resolved Drizzle and postgres types survive derived aliases and type operators', t => {
+  const { base, write, inspect } = project(t);
+  symlinkSync(join(root, 'packages/database/node_modules'), join(base, 'node_modules'), 'dir');
+  write(
+    'src/driver.ts',
+    `
+    import type postgres from 'postgres';
+    import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+    type Connection = PostgresJsDatabase;
+    type Writer = Parameters<Parameters<Connection['transaction']>[0]>[0];
+    export function store(tx: Writer) {}
+    export function read(db: Connection | undefined) {}
+    export function raw(client: postgres.Sql) {}
+    export function save(tx: postgres.TransactionSql) {}
+    export function wrapped(tx: Readonly<Writer>) {}
+  `
+  );
+  const errors = inspect(`const {store, read, raw, save, wrapped} = await import('../src/driver');
+    drizzle(f.peer).transaction(tx => {store(tx); read(tx); raw(tx); save(tx); wrapped(tx);});`);
+  for (const name of ['store', 'read', 'raw', 'save', 'wrapped'])
+    assert.ok(
+      errors.includes(name + ' requires observed transaction, got test/case.test.ts:2 peer'),
+      errors
+    );
+});
+
+test('WP11 no-context classification rejects a changed producer or assertion', t => {
+  const { base, write } = project(t);
+  const file = 'packages/database/test/wp11-verified-recipient-rls.test.ts';
+  const source = readFileSync(join(root, file), 'utf8');
+  write(
+    'packages/domain-communications/src/recipient-locale.ts',
+    `
+    import type {TenantTransaction} from '../../database/src/types';
+    export function captureVerifiedRecipientInTx(tx: TenantTransaction) {}
+    export function authorizeVerifiedRecipientInTx(tx: TenantTransaction) {}
+  `
+  );
+  for (const changed of [
+    source.replace('drizzle(runtime,', 'drizzle(f.peer,'),
+    source.replace("ok: false, code: 'recipient_missing'", "ok: true, code: 'recipient_missing'"),
+    source.replace(
+      'await authorize(tx, scheduled, member, lease, handle), missing',
+      'await authorize(tx, scheduled, member, lease, handle), success'
+    ),
+  ]) {
+    assert.notEqual(changed, source);
+    write(file, changed);
+    const { errors } = inspectSelection([file], base);
+    assert.match(
+      errors.join('\n'),
+      /:84 authorizeVerifiedRecipientInTx requires observed transaction/u
+    );
+    assert.match(errors.join('\n'), /:84 missing no-context denial/u);
+  }
+});
+
+test('only the real dbRls and authority exports confer kernel provenance', t => {
+  const { inspect } = project(t);
+  const call = "import {authorize} from '../src/sale';";
+  for (const source of [
+    'const {dbRls} = database; dbRls.transaction(tx => authorize(tx));',
+    "const {withTenantAuthority} = fake('tenant-authority-context'); withTenantAuthority(a, tx => authorize(tx));",
+  ])
+    assert.match(inspect(call + source), /authorize requires observed transaction/u);
+  assert.equal(
+    inspect(
+      call +
+        `
+    const {dbRls: db} = await import('../packages/database/src/db');
+    const {withTenantAuthority: run} = await import('../packages/database/src/tenant-authority-context');
+    db.transaction(tx => authorize(tx));
+    run(a, tx => authorize(tx));`
+    ),
+    ''
+  );
+});
+
+test('a peer survives destructuring, callback forwarding, an ORM transaction and savepoint', t => {
+  const { inspect, write } = project(t);
+  write(
+    'test/helper.ts',
     'export function pass(handle,work){return drizzle(handle).transaction(tx=>tx.savepoint(nested=>work(nested)))}'
   );
-  writeFileSync(
-    join(base, 'test/case.test.ts'),
-    "import {pass} from './helper';const {peer:p}=f;const derived=p;pass(derived, tx=>recordSaleInTx(tx,authority));"
+  assert.match(
+    inspect(
+      "import {recordSaleInTx} from '../src/sale';import {pass} from './helper';const {peer:p}=f;const derived=p;pass(derived, tx=>recordSaleInTx(tx,authority));"
+    ),
+    /recordSaleInTx.*case\.test\.ts:1 peer/u
   );
-  const inspect = () => inspectSelection(['test/case.test.ts'], base).errors.join('\n');
-  assert.match(inspect(), /recordSaleInTx.*case\.test\.ts:1 peer/u);
-  writeFileSync(
-    join(base, 'test/case.test.ts'),
-    "import {pass} from './helper';pass(f.peer,tx=>tx.execute('select 1'));"
+  assert.equal(
+    inspect("import {pass} from './helper';pass(f.peer,tx=>tx.execute('select 1'));"),
+    ''
   );
-  assert.equal(inspect(), '');
-  writeFileSync(
-    join(base, 'test/case.test.ts'),
-    "import {spawn as launch} from 'node:child_process';launch(process.execPath,['worker'],{env:{}})"
+  assert.match(
+    inspect(
+      "import {spawn as launch} from 'node:child_process';launch(process.execPath,['worker'],{env:{}})"
+    ),
+    /unguarded application child/u
   );
-  assert.match(inspect(), /unguarded application child/u);
+});
+
+test('production support suffixes do not exempt alternate drivers', t => {
+  const { base, write } = project(t);
+  for (const file of ['src/foo-support.ts', 'src/foo-fixture.ts', 'src/foo.support.ts']) {
+    write(file, "import postgres from 'postgres';");
+    assert.match(inspectSelection([file], base).errors.join('\n'), /alternate application driver/u);
+  }
+});
+
+test('createRequire and module.require cannot launch unclassified subprocesses', t => {
+  const { inspect } = project(t);
+  for (const load of ['createRequire(import.meta.url)', 'module.require']) {
+    assert.match(inspect(load + "('child_process')"), /unclassified subprocess API/u);
+    assert.match(inspect(load + '(unknown)'), /unresolved load/u);
+  }
 });
 
 test('rejects alternate application ORM and driver construction and unclassified process edges', t => {

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { CapacityError, contention } from './contention.mjs';
 import { overlaps } from './overlaps.mjs';
 
 export const root = resolve(import.meta.dirname, '../../..');
@@ -101,6 +102,7 @@ export function install(
     throw new Error('pool-proof: late installation');
   writeFileSync(target + '.start', JSON.stringify(identity), { flag: 'wx', mode: 0o600 });
   let registered, pending, declared, expectedLogin, expectedDatabase;
+  let closed = false;
   const clients = {};
   const published = new Set();
   const cap = () => declared?.cap ?? 1;
@@ -122,7 +124,9 @@ export function install(
       if (++arrivals === 2) release();
       return barrier;
     };
-    const [runtime, owner, serverAdmin] = await Promise.all([
+    const [, , runtime, owner, serverAdmin] = await Promise.all([
+      contention(admin, declared?.admin ?? cap()),
+      contention(rls, cap()),
       probe(rls, login, database, role, vehicle ? together : null),
       vehicle ? probe(admin, login, database, role, together) : null,
       phase === 'server' ? admin.unsafe('select pg_backend_pid() as pid') : null,
@@ -150,6 +154,7 @@ export function install(
     });
   };
   function publish(slot, value) {
+    if (closed) throw new Error('pool-proof: publication after reset');
     requireProof(process.env, run);
     checkClient(value, slot, slot === slots[0] ? (declared?.admin ?? cap()) : cap());
     if ((registered && registered[slot] !== value) || (clients[slot] && clients[slot] !== value))
@@ -159,7 +164,9 @@ export function install(
     if (published.size === 2 && !pending) {
       if (clients.queryClientAdmin === clients.queryClientRls)
         throw new Error('pool-proof: aliased pools');
-      pending = record().catch(() => {
+      pending = record().catch(error => {
+        if (error instanceof CapacityError)
+          throw new Error('pool-proof: ' + error.message + ' ' + file);
         throw new Error('pool-proof: restricted attestation failed ' + file);
       });
       pending.catch(() => {
@@ -182,6 +189,7 @@ export function install(
       return size;
     },
     inject(admin, rls, login, database) {
+      if (closed) throw new Error('pool-proof: publication after reset');
       if (registered || published.size || !login || !database)
         throw new Error('pool-proof: bad registration');
       checkClient(admin, slots[0], declared?.admin ?? cap());
@@ -197,6 +205,7 @@ export function install(
       await pending;
     },
     async reset() {
+      closed = true;
       if (pending) await pending;
       for (const key of slots) delete clients[key];
       registered = undefined;

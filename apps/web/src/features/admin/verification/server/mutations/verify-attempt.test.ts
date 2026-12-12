@@ -1,6 +1,5 @@
-import { CashDecisionError } from '@interdomestik/domain-leads/cash-decision';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { isActionFailure } from '@/lib/safe-action.failure';
-import { SalesClosedError } from '@interdomestik/database/pilot-switch';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +12,9 @@ import {
   row,
   verifiedCash,
 } from './__tests__/verify-attempt.test-support';
+// Install the transaction and sales mocks before loading the decision module.
+import { SalesClosedError } from '@interdomestik/database/pilot-switch';
+import { CashDecisionError, decideCash } from '@interdomestik/domain-leads/cash-decision';
 import { verifyCashAttemptCore } from './verify-attempt';
 
 describe('verifyCashAttemptCore approval', () => {
@@ -167,6 +169,27 @@ describe('verifyCashAttemptCore approval', () => {
     expect(hoisted.convertLeadToMember).toHaveBeenCalledTimes(1);
   });
 
+  it('requires a same-tenant session even for a super admin before querying', async () => {
+    const actor = { userId: 'staff-1', role: 'super_admin' };
+    for (const authority of [
+      mintTestTenantAuthority('tenant-1', { ...actor, purpose: 'test' }),
+      mintTestTenantAuthority('tenant-1', {
+        ...actor,
+        purpose: 'session',
+        accessTenantId: 'tenant-2',
+      }),
+    ]) {
+      await expect(decideCash(authority, approve)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    }
+    expect(hoisted.selectFields).not.toHaveBeenCalled();
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.insertValues).not.toHaveBeenCalled();
+    hoisted.selectRows.mockResolvedValue(row('pending'));
+    await expect(
+      decideCash(mintTestTenantAuthority('tenant-1', { ...actor, purpose: 'session' }), approve)
+    ).resolves.toMatchObject({ status: 'succeeded' });
+  });
+
   it('lets only one concurrent decision move the attempt; the loser converts nothing', async () => {
     const observed = row('pending');
     hoisted.selectRows.mockResolvedValue(observed);
@@ -179,7 +202,8 @@ describe('verifyCashAttemptCore approval', () => {
     expect(hoisted.rollback.mock.calls[0][0]).toBeInstanceOf(CashDecisionError);
     await expect(verifyCashAttemptCore(ctx, approve).catch(isActionFailure)).resolves.toBe(true);
     const dialect = new PgDialect();
-    expect(dialect.sqlToQuery(hoisted.selectFields.mock.calls[0][0].versionToken).sql).toBe(
+    expect(hoisted.selectFields.mock.calls[0][0]).not.toHaveProperty('versionToken');
+    expect(dialect.sqlToQuery(hoisted.selectFields.mock.calls[1][0].versionToken).sql).toBe(
       'to_char("lead_payment_attempts"."updated_at", \'YYYY-MM-DD HH24:MI:SS.US\')'
     );
     expect(dialect.sqlToQuery(hoisted.updateWhere.mock.calls[0][1])).toMatchObject({

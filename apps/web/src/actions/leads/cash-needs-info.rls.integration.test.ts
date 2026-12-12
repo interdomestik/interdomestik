@@ -226,6 +226,31 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
         expect(hooks.schedule).toHaveBeenCalledTimes(2);
       }));
 
+    it('accepts only same-tenant session authority for a super admin cash decision', () =>
+      setup(async (f, target, other) => {
+        const { decideCash } = await import('@interdomestik/domain-leads/cash-decision');
+        const { mintTestTenantAuthority } =
+          await import('@interdomestik/database/testing/tenant-authority');
+        const actor = { userId: f.operatorId, role: 'super_admin', purpose: 'session' } as const;
+        const input = {
+          ...intent(target.attemptId, await display(f, target.attemptId)),
+          decision: 'needs_info' as const,
+        };
+        const before = await paymentAttemptState(owner, f.tenantId, target);
+        for (const grant of [
+          f.operatorAuthority,
+          mintTestTenantAuthority(f.tenantId, { ...actor, accessTenantId: other.tenantId }),
+        ]) {
+          await expect(decideCash(grant, input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+        }
+        expect(await paymentAttemptState(owner, f.tenantId, target)).toEqual(before);
+        await effects(f, 0);
+        await expect(
+          decideCash(mintTestTenantAuthority(f.tenantId, actor), input)
+        ).resolves.toMatchObject({ status: 'needs_info', replay: false });
+        expect((await effects(f, 1))[0].actorId).toBe(f.operatorId);
+      }));
+
     it('refuses inadmissible actors and input before effects and retains wrapper refusal records', () =>
       setup(async (f, target, other) => {
         const a = intent(target.attemptId);

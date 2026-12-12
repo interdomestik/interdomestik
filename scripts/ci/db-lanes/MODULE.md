@@ -22,3 +22,8 @@ Serial application realms publish distinct one-connection clients. A supervisor
 binds the selected file or explicit child to its own receipt. Only isolated
 race selections may declare their named capacity before importing the database.
 Administrative fixture clients remain independent of application transactions.
+The transaction check resolves driver types and follows imports and callback
+bindings. Exact source locations identify fixture-only controls and intentional
+denials. Neither earns restricted transaction credit. Each published pool must
+hold its declared number of backends while one more reservation waits, then
+resume on a held backend. Reset ends the publication lifecycle.
