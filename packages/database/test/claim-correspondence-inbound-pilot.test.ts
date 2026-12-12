@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import test from 'node:test';
 
 import { withDomainPools } from './claim-correspondence-domain.fixture';
@@ -125,7 +126,7 @@ test('WP-12.1 restricted runtime publication and receipt proofs', async t => {
         );
       });
     },
-    2,
+    overlap('claim-correspondence-inbound-pilot', 2),
     true
   );
 });

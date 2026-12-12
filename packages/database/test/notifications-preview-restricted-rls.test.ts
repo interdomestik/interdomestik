@@ -11,7 +11,9 @@ import { KS_TENANT_ID, openS8RestrictedSession } from './s8-claim-restricted-rls
 // it returns only the session user's rows of its tenant, with the flag as stored: null for a row
 // WP-11 did not flag, else the stored boolean. Staff-only notices follow the reader's current role.
 test('the notification inbox under the restricted role', async t => {
-  const session = await openS8RestrictedSession(t, { DB_MAX_CONNECTIONS: '4' });
+  const session = await openS8RestrictedSession(t, {
+    DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
+  });
   if (!session) return;
   try {
     await t.test(

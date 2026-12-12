@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -192,6 +193,6 @@ test('WP-12 draft edits and submissions race through both production commands', 
         }
       });
     },
-    2
+    overlap('claim-correspondence-draft-race', 2)
   );
 });

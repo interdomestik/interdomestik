@@ -1,3 +1,5 @@
+import { injectClients, observedPair, resetClients } from './pool-proof.fixture';
+import { openDisposableClient } from '../src/disposable-client';
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
 import { assertDisposableUrl } from '../src/disposable-client';
@@ -24,7 +26,8 @@ import { runSequentially } from './in-order';
 async function proveCommands(): Promise<CommandReceipt> {
   assert.equal(process.env.NODE_ENV, 'test');
   assert.ok(process.env.OFFICE_VEHICLE_COMMAND_PROOF);
-  assert.equal(process.env.DATABASE_URL, process.env.DATABASE_URL_RLS);
+  if (process.env.DATABASE_URL !== process.env.DATABASE_URL_RLS)
+    throw new Error('Vehicle target mismatch');
   assertDisposableUrl(process.env.DATABASE_URL!);
   const cases: CommandCases = JSON.parse(process.env.OFFICE_VEHICLE_COMMAND_PROOF);
   const [
@@ -275,26 +278,46 @@ function runPhase(phase: ChildPhase | undefined) {
 }
 
 async function main() {
+  const clients: postgres.Sql[] = [];
   try {
+    const url = process.env.DATABASE_URL;
+    if (!url || url !== process.env.DATABASE_URL_RLS) throw new Error('Vehicle target mismatch');
+    try {
+      assertDisposableUrl(url);
+    } catch {
+      throw new Error('pool-proof: disposable target refused');
+    }
+    const target = new URL(url);
+    const admin = openDisposableClient(url, { max: 1, applicationName: 'vehicle_admin' });
+    clients.push(admin);
+    const rls = openDisposableClient(url, { max: 1, applicationName: 'vehicle_rls' });
+    clients.push(rls);
+    injectClients(
+      admin,
+      rls,
+      decodeURIComponent(target.username),
+      decodeURIComponent(target.pathname.slice(1))
+    );
+    const { assertRlsConnectionRoleReady } = await import('../src/db');
+    await assertRlsConnectionRoleReady();
+    await observedPair();
     const phase = process.env.OFFICE_VEHICLE_PHASE as ChildPhase | undefined;
     const receipt = await runPhase(phase);
     console.log(`VEHICLE_COMMAND_RESULT ${JSON.stringify(receipt)}`);
   } finally {
-    const clients = globalThis as typeof globalThis & {
-      queryClientAdmin?: postgres.Sql;
-      queryClientRls?: postgres.Sql;
-    };
-    await Promise.all(
-      [...new Set([clients.queryClientAdmin, clients.queryClientRls])].map(client =>
-        client?.end({ timeout: 5 })
-      )
-    );
+    await Promise.all(clients.map(client => client.end({ timeout: 5 })));
+    await resetClients();
   }
 }
 
 void main().catch(error => {
-  console.error(
-    error instanceof Error ? `${error.name}: ${error.message}` : 'Vehicle command proof failed'
-  );
+  if (
+    error instanceof Error &&
+    /^pool-proof: (disposable target refused|aliased pools|queryClient(?:Admin|Rls) observed max [0-9]+, expected [0-9]+)$/u.test(
+      error.message
+    )
+  )
+    console.error(error.message);
+  console.error('Vehicle proof refused during guarded setup or command');
   process.exitCode = 1;
 });

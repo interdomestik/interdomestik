@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
 import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
+import assert from 'node:assert/strict';
 import type postgres from 'postgres';
 
 import type { TenantTransaction } from '../src/index';
 import { mintIngressCapability, type IngressCapability } from '../src/ingress-capability';
-import * as schema from '../src/schema';
+import { readTenantAuthority } from '../src/tenant-authority';
 import { mintTenantAuthority, type TenantAuthority } from '../src/tenant-authority';
 import {
   requirePaymentPortTestRunner,
@@ -140,25 +140,42 @@ export function paymentPortTestSession(
   });
 }
 
-export function withPaymentPortTestTransaction<T>(
-  client: postgres.Sql,
-  tenantId: string,
-  role: string,
+export async function withPaymentPortTestTransaction<T>(
+  authority: TenantAuthority,
   work: (tx: TenantTransaction) => Promise<T>,
   isolationLevel: 'read committed' | 'repeatable read'
 ) {
   requirePaymentPortTestRunner();
-  return drizzle(client, { schema }).transaction(
-    async tx => {
-      await tx.execute(sql.raw(`set local role ${quoteIdentifier(runtimeRole)}`));
-      await tx.execute(sql`set local row_security = on`);
-      await tx.execute(sql`select set_config('app.current_access_tenant_id', ${tenantId}, true),
-      set_config('app.current_tenant_id', ${tenantId}, true),
-      set_config('app.user_role', ${role}, true)`);
-      return work(tx);
-    },
-    { isolationLevel }
-  );
+  const { tenantId, accessTenantId, principal } = readTenantAuthority(authority);
+  const { dbRls, assertRlsConnectionRoleReady } = await import('../src/db');
+  const { withTenantAuthority } = await import('../src/tenant-authority-context');
+  await assertRlsConnectionRoleReady();
+  const client = (globalThis as typeof globalThis & { queryClientRls?: postgres.Sql })
+    .queryClientRls;
+  assert.ok(client);
+  const [{ pid }] = await client<{ pid: number }[]>`select pg_backend_pid() as pid`;
+  const checked = async (tx: TenantTransaction) => {
+    const [row] = await tx.execute<{
+      pid: number;
+      login: string;
+      role: string;
+      db: string;
+    }>(sql`select
+      pg_backend_pid() as pid, session_user as login, current_user as role, current_database() as db`);
+    assert.equal(row.login, runtimeRole);
+    assert.equal(row.role, runtimeRole);
+    assert.equal(row.db, new URL(process.env.DATABASE_URL_RLS!).pathname.slice(1));
+    if (client.options.max === 1) assert.equal(row.pid, pid);
+    return work(tx);
+  };
+  if (isolationLevel === 'read committed') return withTenantAuthority(authority, checked);
+  return dbRls.transaction(async tx => {
+    await tx.execute(sql`set transaction isolation level repeatable read`);
+    await tx.execute(sql`set local row_security = on`);
+    await tx.execute(sql`select set_config('app.current_access_tenant_id', ${accessTenantId}, true),
+      set_config('app.current_tenant_id', ${tenantId}, true), set_config('app.user_role', ${principal!.role}, true)`);
+    return checked(tx);
+  });
 }
 
 export function withExchangeRateFixture(

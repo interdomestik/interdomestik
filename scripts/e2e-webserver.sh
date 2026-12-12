@@ -407,6 +407,10 @@ fi
 link_standalone_static_assets
 
 if STANDALONE_SERVER="$(resolve_standalone_server)"; then
+	if [[ -n "${F1_BROWSER_DIR:-}" ]]; then
+		[[ "${PLAYWRIGHT:-}" == "1" && -n "${DATABASE_URL_RLS:-}" && "${DATABASE_URL_RLS}" != "${DATABASE_URL}" ]] || exit 1
+		exec node "${ROOT_DIR}/scripts/ci/pool-proof/server.mjs" "${STANDALONE_SERVER}"
+	fi
 	if [[ -n "${INHERITED_CODE_LOGIN_PROOF_MODE}" ]]; then
 		exec node "${ROOT_DIR}/scripts/ci/code-login-proof-server.mjs" "${INHERITED_CODE_LOGIN_PROOF_MODE}" "${STANDALONE_SERVER}"
 	fi

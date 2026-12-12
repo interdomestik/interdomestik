@@ -1,3 +1,4 @@
+import { injectClients, resetClients } from './pool-proof.fixture';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -47,25 +48,17 @@ export async function withDomainPools<T>(
   runtime: postgres.Sql,
   run: () => Promise<T>
 ) {
-  const pools = globalThis as typeof globalThis & {
-    queryClientAdmin?: typeof admin;
-    queryClientRls?: typeof runtime;
-  };
-  const previous = {
-    admin: pools.queryClientAdmin,
-    runtime: pools.queryClientRls,
-    role: process.env.DB_RLS_ROLE,
-  };
-  pools.queryClientAdmin = admin;
-  pools.queryClientRls = runtime;
+  const previousRole = process.env.DB_RLS_ROLE;
+  const [{ name }] = await admin<{ name: string }[]>`select current_database() as name`;
+  const [{ login }] = await runtime<{ login: string }[]>`select session_user as login`;
+  injectClients(admin, runtime, login, name);
   delete process.env.DB_RLS_ROLE;
   try {
     return await run();
   } finally {
-    pools.queryClientAdmin = previous.admin;
-    pools.queryClientRls = previous.runtime;
-    if (previous.role === undefined) delete process.env.DB_RLS_ROLE;
-    else process.env.DB_RLS_ROLE = previous.role;
+    await resetClients();
+    if (previousRole === undefined) delete process.env.DB_RLS_ROLE;
+    else process.env.DB_RLS_ROLE = previousRole;
   }
 }
 

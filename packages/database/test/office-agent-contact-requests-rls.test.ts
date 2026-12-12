@@ -22,7 +22,9 @@ import {
 } from './s8-claim-restricted-rls.fixture';
 
 test('office contact request RLS requires current office or sole attributed agent authority', async t => {
-  const session = await openS8RestrictedSession(t, { DB_MAX_CONNECTIONS: '4' });
+  const session = await openS8RestrictedSession(t, {
+    DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
+  });
   if (!session) return;
   const { adminDb, fixture } = session;
   const role = quoteIdentifier(TEST_DB_ROLE);

@@ -20,7 +20,8 @@ export const advanced = {
 // the document is read first (what the form shows) and sent back with the attestation.
 export async function openHarness(fixture: CommandCase, as?: TenantAuthority) {
   assert.equal(process.env.NODE_ENV, 'test');
-  assert.equal(process.env.DATABASE_URL, process.env.DATABASE_URL_RLS);
+  if (process.env.DATABASE_URL !== process.env.DATABASE_URL_RLS)
+    throw new Error('Vehicle target mismatch');
   assertDisposableUrl(process.env.DATABASE_URL!);
   const [
     { claims, eq, sql },

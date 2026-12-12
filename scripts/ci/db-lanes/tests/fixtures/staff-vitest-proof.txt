@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+assert.equal(process.env.REQUIRE_RLS_POOL_OF_ONE, '1');
+assert.ok(globalThis.__poolProof);
 import { test } from 'vitest';
 test('uses the provisioned login and disposable admin', () => {
   assert.equal(process.env.E2E_DATABASE_URL, process.env.DATABASE_URL);

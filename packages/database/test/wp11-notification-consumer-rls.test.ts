@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -21,6 +22,8 @@ import {
   type Rows,
 } from './wp11-notification-deliveries-rls.fixture';
 import { proveFailedDeliveryList } from './wp11-notification-failure-list.proof';
+
+overlap('wp11-notification-consumer-rls', 2);
 
 async function provePushRetirement(
   client: postgres.Sql,
@@ -103,7 +106,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
     DATABASE_URL: url.toString(),
     DATABASE_URL_RLS: rlsUrl.toString(),
     DB_RLS_ROLE: runtimeRole,
-    DB_MAX_CONNECTIONS: '4',
+    DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
   };
   const previous = Object.fromEntries(Object.keys(vars).map(name => [name, process.env[name]]));
   try {

@@ -8,10 +8,17 @@ Coverage credit also requires a Vitest configuration and suite whose registratio
 
 The advisory job runs database-package TypeScript tests with Node. Top-level tests run without a database unless they use a live fixture or a database test suffix. Tests under `packages/database/test/pg/` and `packages/database/test/rls/` without protected credit run on the job's loopback-only, journal-built PG service. Use `.rls.test.ts`, `.postgres.test.ts`, `.pg.test.ts`, or `.integration.test.ts` for new database suites in `apps/web/src/` or `packages/domain-*/src/`. Discovery scans tracked test sources for database and environment markers. A manifest entry can also identify a tracked test that accesses the database only through a fixture. Use the existing fixture appropriate to the suite and assert the effective role where required. Each exclusion specifies the file, reason, owner, and removal condition.
 
-When protected RLS credit is unavailable, the legacy Node proofs that need PostgreSQL use `advisory/node-pg`. The advisory runner reuses the staff RLS provisioner for the restricted login on the disposable PG service. Staff detail proofs receive staff fixture settings in `advisory/vitest-staff-rls`. The eight opt-in pilot sales, public intake, and identity contracts receive their fixture settings in a separate serial web invocation within `advisory/vitest-pg`. The owner, restricted, and independent auth clients all use the same disposable database.
+When protected RLS credit is unavailable, the legacy Node proofs that need PostgreSQL use `advisory/node-pg`. The advisory runner reuses the staff RLS provisioner for the restricted login on the disposable PG service. Staff detail proofs receive staff fixture settings in `advisory/vitest-staff-rls`. The eleven opt-in pilot sales, public intake, and identity contracts receive their fixture settings in a separate serial web invocation within `advisory/vitest-pg`. The owner, restricted, and independent auth clients all use the same disposable database.
 
 `conditional/pg17-staging-fresh` records the two PG17.12 staging qualification suites. They run on relevant pull requests to main and on the nightly main schedule in the standalone disposable workflow. The existing required audit and the PG advisory runner keep their own selectors.
 
 ## Follow-up (WP-16.2)
 
 Add an E2E lane-membership check that compares tracked browser specs with per-file results from actual workflow lanes and flags any missing spec without a reasoned exclusion.
+
+## Restricted pool evidence
+
+Serial application realms publish distinct one-connection clients. A supervisor
+binds the selected file or explicit child to its own receipt. Only isolated
+race selections may declare their named capacity before importing the database.
+Administrative fixture clients remain independent of application transactions.

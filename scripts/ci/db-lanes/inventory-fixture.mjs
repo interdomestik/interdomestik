@@ -59,6 +59,9 @@ export function copyProtectedSelectors(root) {
 }
 
 export function copyLaneRunner(root) {
+  cpSync(join(repoRoot, 'scripts/ci/pool-proof'), join(root, 'scripts/ci/pool-proof'), {
+    recursive: true,
+  });
   for (const name of ['suite-run', 'suite-surface', 'test-shards', 'test-scratch']) {
     const file = `scripts/ci/contract-${name}.mjs`;
     cpSync(join(repoRoot, file), join(root, file));

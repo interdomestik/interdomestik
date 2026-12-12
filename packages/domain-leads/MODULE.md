@@ -47,3 +47,12 @@ Written by this package (counted from its `insert` and `update` calls, not revie
 - Unit, through the action: `apps/web/src/actions/leads/dashboard.test.ts`.
 - Restricted role on a real database: `pnpm db:rls:test`.
 - Package unit tests: `pnpm --filter @interdomestik/domain-leads test:unit`.
+
+## Cash decisions
+
+`./cash-decision` projects the opaque six-digit PostgreSQL version and owns
+the session-authorized cash decision. Lock new sales for candidate approval,
+then the cash attempt and its lead, then the assigned agent for needs-info.
+The audit receipt binds the key to the actor, exact note and displayed version.
+Replays check current access before returning the current state. Only a fresh
+commit can request email. Verified conversion remains independently retryable.

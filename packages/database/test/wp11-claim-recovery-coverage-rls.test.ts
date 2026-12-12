@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -31,6 +32,8 @@ import {
   type StatusFixture,
   type StatusTestTransaction,
 } from './wp11-claim-status-rls.fixture';
+
+overlap('wp11-claim-recovery-coverage-rls', 4);
 
 type Mutation = (tx: StatusTestTransaction) => Promise<void>;
 type EntitlementCase = {

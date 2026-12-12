@@ -89,7 +89,8 @@ export function registerSaleClosureCases(fixture: () => Promise<SaleFixture>) {
       expect(await f.counts(fresh.operationKey)).toStrictEqual(absent);
     }
   );
-
+}
+export function registerClosureRaces(fixture: () => Promise<SaleFixture>) {
   it.each(salePaths)(
     '$entry waits for an operator who acquired the switch first and refuses after commit',
     async ({ write }) => {

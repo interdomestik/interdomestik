@@ -14,6 +14,7 @@ export function createRequest(
     status: 'pending',
     isResubmission: false,
     createdAt: new Date('2026-10-01T09:00:00.000Z'),
+    observedVersion: '2026-01-02 00:00:00.123456',
     updatedAt: new Date('2026-10-02T09:00:00.000Z'),
     branchId: 'branch-1',
     branchCode: 'B-01',

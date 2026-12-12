@@ -103,7 +103,9 @@ export async function withNotesProof(
   body: (proof: NotesProof) => Promise<void>
 ): Promise<void> {
   // Four app connections: a race holds one command, probes it from another, and runs a second.
-  const session = await openActivitySession(t, { DB_MAX_CONNECTIONS: '4' });
+  const session = await openActivitySession(t, {
+    DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
+  });
   if (!session) return;
   const seed = noteSeedIds(session.fixture.newId);
   let revoke: (() => Promise<void>) | null = null;

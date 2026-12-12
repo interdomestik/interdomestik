@@ -24,7 +24,9 @@ import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 // and an assignment revoked while a write waits refuses it (R-17).
 test('the restricted role reads and logs member activities only within the actor scope', async t => {
   // Four app connections: the race below holds one command and probes it from another.
-  const session = await openActivitySession(t, { DB_MAX_CONNECTIONS: '4' });
+  const session = await openActivitySession(t, {
+    DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
+  });
   if (!session) return;
   const { adminDb, fixture } = session;
   const ids = {

@@ -39,7 +39,9 @@ export async function withStatusFixture(
 ) {
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl) assertDisposableUrl(databaseUrl);
-  const session = await openS8RestrictedSession(t, { DB_MAX_CONNECTIONS: '4' });
+  const session = await openS8RestrictedSession(t, {
+    DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
+  });
   if (!session) return;
   const fixture = createStatusFixture(session);
   const { adminDb } = session;

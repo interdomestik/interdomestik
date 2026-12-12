@@ -26,7 +26,6 @@ import {
   success,
   type SaleFixture,
 } from './individual-sales.test-support';
-import { registerVerificationConcurrencyCases } from './rate-verification-concurrency.test-support';
 
 const currentViolation = {
   code: '23514',
@@ -43,8 +42,6 @@ async function verificationCount(f: SaleFixture) {
 }
 
 export function registerVerificationCases(fixture: AgeFixture) {
-  registerVerificationConcurrencyCases(fixture);
-
   it('admits the two tenant admin roles only and checks session binding and entity scope', async () => {
     const f = await fixture(null);
     const { evidence } = await ageCandidate(f);

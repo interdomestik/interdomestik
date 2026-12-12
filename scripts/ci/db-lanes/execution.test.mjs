@@ -182,18 +182,27 @@ test('advisory staff and pilot proofs receive scoped restricted fixtures and rep
     jobs['e2e-gate'].steps.find(step => step.name === 'RLS Integration Test').if = false;
   });
   const directory = 'scripts/ci/db-lanes';
+  // No application pools in the synthetic direct SQL fixtures.
+  writeFileSync(join(root, 'scripts/ci/pool-proof/overlaps.mjs'), 'export const overlaps = {};');
   const staff = [
     'apps/web/src/actions/membership-billing/record-rate-verification.rls.test.ts',
     'apps/web/src/app/[locale]/(staff)/staff/claims/[id]/staff-detail-rls.integration.test.ts',
     'apps/web/src/features/admin/branches/branch-dashboard-rls.integration.test.ts',
+    'apps/web/src/actions/leads/cash-needs-info.rls.integration.test.ts',
+    'apps/web/src/app/api/cron/sponsors/sponsor-routes.rls.test.ts',
+    'apps/web/src/actions/free-start-drafts/claim-entitlement.rls.test.ts',
+    'apps/web/src/actions/staff-claims/case-write-replay.rls.test.ts',
     'apps/web/src/lib/refusal-audit-rls.integration.test.ts',
   ];
   const pilot = [
     'apps/web/src/actions/leads/pilot-lead-sales.cash.contract.test.ts',
+    'apps/web/src/actions/leads/pilot-lead-sales.cash-overlap.contract.test.ts',
     'apps/web/src/actions/leads/pilot-lead-sales.contract.test.ts',
+    'apps/web/src/actions/leads/pilot-lead-sales-overlap.contract.test.ts',
     'apps/web/src/actions/pilot-billing-test.contract.test.ts',
     'apps/web/src/actions/public-intake.contract.test.ts',
     'apps/web/src/features/sponsors/pilot-sponsor-sales.contract.test.ts',
+    'apps/web/src/features/sponsors/pilot-sponsor-sales-overlap.contract.test.ts',
     'apps/web/src/lib/actions/agent-import-sales.contract.test.ts',
     'apps/web/src/lib/auth/pilot-identity.contract.test.ts',
     'apps/web/src/lib/auth/pilot-identity.races.contract.test.ts',

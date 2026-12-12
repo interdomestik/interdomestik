@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -13,6 +14,8 @@ import {
   withSponsorStatusFixture,
 } from './wp11-claim-recovery-coverage.fixture';
 import { whileClaimWriterHoldsLock, withStatusFixture } from './wp11-claim-status-rls.fixture';
+
+overlap('wp11-claim-recovery-usage-rls', 4);
 
 test(
   'WP-11 recovery usage and decisions under the restricted role',

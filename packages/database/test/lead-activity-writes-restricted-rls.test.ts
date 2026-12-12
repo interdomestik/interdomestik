@@ -168,6 +168,6 @@ test('the restricted role logs lead activities only for an allowed role on an ac
         }
       });
     },
-    { DB_MAX_CONNECTIONS: '4' }
+    { DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1' }
   );
 });

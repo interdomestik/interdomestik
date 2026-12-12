@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ctx, hoisted, row } from './__tests__/verify-attempt.test-support';
+import { approve, ctx, hoisted, row } from './__tests__/verify-attempt.test-support';
 import { verifyCashAttemptCore } from './verify-attempt';
 
 describe('verifyCashAttemptCore notice', () => {
@@ -10,7 +10,7 @@ describe('verifyCashAttemptCore notice', () => {
     hoisted.selectRows.mockResolvedValue(row('pending'));
   });
 
-  it.each(['needs_info', 'reject'] as const)(
+  it.each(['reject'] as const)(
     'sends the %s notice once, after the decision transaction has ended',
     async decision => {
       const seenInTransaction: boolean[] = [];
@@ -19,7 +19,7 @@ describe('verifyCashAttemptCore notice', () => {
         return { success: true };
       });
 
-      const result = await verifyCashAttemptCore(ctx, { attemptId: 'att-1', decision, note: 'n' });
+      const result = await verifyCashAttemptCore(ctx, { ...approve, decision, note: 'n' });
 
       expect(result).toMatchObject({ success: true });
       expect(hoisted.notify).toHaveBeenCalledTimes(1);
@@ -34,7 +34,7 @@ describe('verifyCashAttemptCore notice', () => {
     using consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const result = await verifyCashAttemptCore(ctx, {
-      attemptId: 'att-1',
+      ...approve,
       decision: 'reject',
       note: 'n',
     });
@@ -57,12 +57,12 @@ describe('verifyCashAttemptCore notice', () => {
     using consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const result = await verifyCashAttemptCore(ctx, {
-      attemptId: 'att-1',
-      decision: 'needs_info',
+      ...approve,
+      decision: 'reject',
       note: 'n',
     });
 
-    expect(result).toMatchObject({ success: true, status: 'needs_info', notice: 'pending' });
+    expect(result).toMatchObject({ success: true, status: 'rejected', notice: 'pending' });
     expect(consoleError).toHaveBeenCalledWith('Payment verification notice not sent', {
       attemptId: 'att-1',
       err,
@@ -73,8 +73,64 @@ describe('verifyCashAttemptCore notice', () => {
     hoisted.decidedRows.mockRejectedValue(new Error('write failed'));
 
     await expect(
-      verifyCashAttemptCore(ctx, { attemptId: 'att-1', decision: 'needs_info', note: 'n' })
+      verifyCashAttemptCore(ctx, {
+        ...approve,
+        decision: 'needs_info',
+        key: crypto.randomUUID(),
+        note: 'n',
+      })
     ).rejects.toThrow('write failed');
     expect(hoisted.notify).not.toHaveBeenCalled();
   });
+
+  it('writes needs-info in the transaction and schedules email only after commit', async () => {
+    const effects: boolean[] = [];
+    hoisted.inbox.mockImplementation(async (_tx, { id }) => {
+      effects.push(hoisted.inTransaction);
+      return id;
+    });
+    hoisted.schedule.mockImplementation(() => {
+      effects.push(hoisted.inTransaction);
+    });
+    await verifyCashAttemptCore(ctx, {
+      ...approve,
+      decision: 'needs_info',
+      key: crypto.randomUUID(),
+      note: 'n',
+    });
+    expect(effects).toEqual([true, false]);
+    expect(hoisted.notify).not.toHaveBeenCalled();
+  });
+
+  it.each(['schedule_error', 'delivery_error', 'delivery_refused'])(
+    'logs %s without rolling back or leaking the note',
+    async reason => {
+      using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      hoisted.inbox.mockImplementation(async (_tx, { id }) => id);
+      hoisted.schedule.mockImplementation(() => {
+        if (reason === 'schedule_error') throw new Error('sensitive');
+      });
+      hoisted.send.mockImplementation(async () => {
+        if (reason === 'delivery_error') throw new Error('sensitive');
+        return { success: false };
+      });
+      const outcome = await verifyCashAttemptCore(ctx, {
+        ...approve,
+        decision: 'needs_info',
+        key: crypto.randomUUID(),
+        note: 'sensitive',
+      });
+      expect(outcome).toMatchObject({ success: true, status: 'needs_info' });
+      if (reason !== 'schedule_error') {
+        await hoisted.schedule.mock.calls[0][0]();
+        expect(hoisted.send).toHaveBeenCalledWith(
+          'agent@example.test',
+          expect.objectContaining({ subject: 'localized' }),
+          { telemetryPolicy: 'content-free' }
+        );
+      }
+      expect(log).toHaveBeenCalledExactlyOnceWith('Payment email failed', { reason });
+      expect(hoisted.rollback).not.toHaveBeenCalled();
+    }
+  );
 });

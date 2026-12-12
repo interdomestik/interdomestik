@@ -1,0 +1,74 @@
+import { useRef } from 'react';
+import { toast } from 'sonner';
+import { verifyCashAttemptAction } from '../actions/verification';
+import { verificationToastKey } from './approval-toast';
+
+type Decision = 'approve' | 'reject' | 'needs_info';
+type Intent = {
+  attemptId: string;
+  observedVersion: string;
+  decision: Decision;
+  note?: string;
+  key?: string;
+};
+
+// Keep the submitted preimage until a definitive answer. Editing an uncertain
+// submission forces a refresh, never a second key against the same stale view.
+export function useCashDecision(t: (key: string) => string, refresh: () => void) {
+  const outstanding = useRef(new Map<string, Intent>());
+  const busy = useRef(false);
+  return async (
+    attemptId: string,
+    observedVersion: string | undefined,
+    decision: Decision,
+    note?: string
+  ) => {
+    if (busy.current) return false;
+    const prior = outstanding.current.get(attemptId);
+    if (!observedVersion || (prior && (prior.note !== note || prior.decision !== decision))) {
+      outstanding.current.delete(attemptId);
+      refresh();
+      toast.error(t('toasts.error'));
+      return false;
+    }
+    const intent = prior ?? {
+      attemptId,
+      observedVersion,
+      decision,
+      note,
+      ...(decision === 'needs_info' ? { key: crypto.randomUUID() } : {}),
+    };
+    outstanding.current.set(attemptId, intent);
+    busy.current = true;
+    try {
+      const result = await verifyCashAttemptAction(intent);
+      if (!result.success) {
+        if (
+          result.code &&
+          result.code !== 'INTERNAL_SERVER_ERROR' &&
+          result.code !== 'SERVICE_UNAVAILABLE'
+        ) {
+          outstanding.current.delete(attemptId);
+          if (result.code === 'CONFLICT') refresh();
+        }
+        toast.error(result.code === 'CLOSED' ? result.error : t('toasts.error'));
+        return false;
+      }
+      if (!result.data) {
+        toast.error(t('toasts.error'));
+        return false;
+      }
+      outstanding.current.delete(attemptId);
+      const key = verificationToastKey(decision, result.data);
+      if (decision === 'approve' && key !== 'toasts.approve_success') toast.warning(t(key));
+      else toast.success(t(key));
+      refresh();
+      return true;
+    } catch {
+      toast.error(t('toasts.error'));
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  };
+}

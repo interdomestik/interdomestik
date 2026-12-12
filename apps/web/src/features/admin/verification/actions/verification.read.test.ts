@@ -42,13 +42,13 @@ vi.mock('../server/verification.core', async () => {
   const requests = await vi.importActual<typeof import('../server/queries/get-requests')>(
     '../server/queries/get-requests'
   );
-  const { resubmitCashSchema } =
+  const { resubmitCashSchema, verifyCashSchema } =
     await vi.importActual<typeof import('../server/schemas')>('../server/schemas');
   return {
     getVerificationRequests: requests.getVerificationRequests,
     verifyCashAttemptCore: hoisted.verifyCashAttemptCore,
     resubmitCashAttemptCore: hoisted.resubmitCashAttemptCore,
-    verifyCashSchema: { parse: vi.fn() },
+    verifyCashSchema,
     resubmitCashSchema,
   };
 });
@@ -126,7 +126,7 @@ describe('cash verification action failures', () => {
       ROLE_STAFF,
       verifyCashAttemptAction,
       hoisted.verifyCashAttemptCore,
-      { decision: 'approve' },
+      { decision: 'approve', observedVersion: '2026-01-02 00:00:00.123456' },
     ],
     ['resubmission', 'agent', resubmitCashAttemptAction, hoisted.resubmitCashAttemptCore, {}],
   ] as const)(
@@ -144,12 +144,40 @@ describe('cash verification action failures', () => {
     }
   );
 
+  it.each([
+    { key: undefined },
+    { note: ' ' },
+    { observedVersion: '2026-01-02 00:00:00.123' },
+    { actor: 'injected' },
+    { decision: 'reject' },
+    { decision: 'approve' },
+    { key: '123e4567-e89b-12d3-a456-426614174000' },
+  ])('refuses an invalid intent before the command %j', async patch => {
+    hoisted.getSession.mockResolvedValue(sessionFor(ROLE_STAFF, 'branch-1'));
+    const input = {
+      attemptId: 'attempt-1',
+      observedVersion: '2026-01-02 00:00:00.123456',
+      decision: 'needs_info',
+      note: ' exact ',
+      key: crypto.randomUUID(),
+    };
+    expect(await verifyCashAttemptAction({ ...input, ...patch })).toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
+    });
+    expect(hoisted.verifyCashAttemptCore).not.toHaveBeenCalled();
+  });
+
   it('returns CONFLICT when the approval transaction rolls back', async () => {
     hoisted.getSession.mockResolvedValue(sessionFor(ROLE_STAFF, 'branch-1'));
     hoisted.verifyCashAttemptCore.mockRejectedValueOnce(actionFailure('CONFLICT'));
 
     await expect(
-      verifyCashAttemptAction({ attemptId: 'attempt-1', decision: 'approve' })
+      verifyCashAttemptAction({
+        attemptId: 'attempt-1',
+        decision: 'approve',
+        observedVersion: '2026-01-02 00:00:00.123456',
+      })
     ).resolves.toMatchObject({ success: false, code: 'CONFLICT' });
     expect(hoisted.withTenantContext).not.toHaveBeenCalled();
   });

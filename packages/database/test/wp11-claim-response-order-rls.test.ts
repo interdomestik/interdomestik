@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -17,6 +18,8 @@ import {
   whileClaimWriterHoldsLock,
   withStatusFixture,
 } from './wp11-claim-status-rls.fixture';
+
+overlap('wp11-claim-response-order-rls', 4);
 
 test(
   'public staff answers and member requests follow the claim lock order under RLS',

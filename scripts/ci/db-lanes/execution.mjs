@@ -54,6 +54,16 @@ export async function nodeExecution(root, selected, execArgv) {
     concurrency: 1,
     execArgv,
   })) {
+    if (type === 'test:stdout') {
+      for (const line of data.message.split('\n')) {
+        if (/^pool-proof: child [a-z-]+ [a-f0-9-]{36} \d+ 1 1 \d+ \d+$/u.test(line))
+          console.log(line);
+      }
+    }
+    if (type === 'test:stderr' || type === 'test:fail') {
+      const reason = String(data.message ?? data.details?.error?.message ?? '');
+      for (const hit of reason.matchAll(/pool-proof: [a-zA-Z0-9 .,_/-]+/gu)) console.error(hit[0]);
+    }
     if (type !== 'test:summary') continue;
     if (data.file) {
       const { passed, failed, skipped, todo, cancelled } = data.counts;
