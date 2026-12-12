@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="prova-192.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Interdomestik · Krahasimi i dizajnit</title>
+  <link rel="stylesheet" href="krahasimi.css?v=fable1">
+  <script defer src="baza/platforma/radha/assets/icons.js"></script>
+  <script defer src="baza/platforma/radha/assets/format.js"></script>
+  <script defer src="baza/platforma/radha/assets/radha.js"></script>
+  <script defer src="baza/platforma/radha/assets/matrix-guard.js"></script>
+  <script defer src="baza/platforma/radha/assets/import-ftesat-sheet.js"></script>
+  <script defer src="baza/platforma/radha/assets/import-ftesat-store.js"></script>
+  <script defer src="kobalt/platforma/radha/assets/pilot-access.js"></script>
+  <script defer src="baza/platforma/radha/assets/member-document-followup.js"></script>
+  <script defer src="baza/platforma/radha/assets/green-card-store.js"></script>
+  <script defer src="kobalt/platforma/radha/assets/green-card-store.js"></script>
+  <script defer src="baza/platforma/radha/assets/stage6-sales-store.js"></script>
+  <script defer src="skenaret.js?v=fable1"></script>
+  <script defer src="krahasimi.js?v=fable1"></script>
+</head>
+<body>
+  <header class="topline">
+    <a href="./" class="lab-brand">Interdomestik</a>
+  </header>
+  <main class="gallery">
+    <div class="intro">
+      <h1>Krahasimi i dizajnit</h1>
+      <p>Zgjidhni një ekran dhe krahasoni bazën 4216 me dy paletat e reja. Të gjitha pamjet përdorin të dhëna sintetike.</p>
+    </div>
+    <nav class="role-entry" aria-labelledby="role-entry-title">
+      <h2 id="role-entry-title">Hyrjet e roleve</h2>
+      <ul id="role-entry-list"></ul>
+    </nav>
+    <form id="controls" class="controls">
+      <label>Ekrani<select id="screen" name="screen"></select></label>
+      <label>Tema<select id="theme" name="theme"><option value="light">E çelët</option><option value="dark">E errët</option></select></label>
+      <label>Gjuha<select id="locale" name="locale"><option value="sq">Shqip</option><option value="mk" lang="mk">Македонски</option><option value="en" lang="en">English</option><option value="sr" lang="sr-Latn">Srpski</option></select></label>
+      <label>Pamja<select id="viewport" name="viewport"><option value="phone">Telefon · 390 px</option><option value="desktop">Kompjuter · 1440 px</option></select></label>
+      <label id="palette-control" hidden>Paleta<select id="palette" name="palette"></select></label>
+    </form>
+    <p id="feedback" role="status"></p>
+    <div id="panels" class="panels" aria-label="Pamjet e krahasimit"></div>
+  </main>
+  <main id="exercise" hidden>
+    <header class="exercise-bar">
+      <a id="back" href="./">Kthehu te krahasimi</a>
+      <a id="exercise-open" hidden>Hape në faqe të plotë</a>
+      <span id="exercise-title"></span>
+      <button id="restart" type="button">Rinis skenarin</button>
+    </header>
+    <p id="exercise-feedback" role="status"></p>
+    <div id="exercise-view"></div>
+  </main>
+  <main id="direct-launch" class="gallery" hidden>
+    <h1>Prototipi Interdomestik</h1>
+    <p id="direct-status" role="status">Po hapet skenari…</p>
+    <a id="direct-back" href="./" hidden>Kthehu te krahasimi</a>
+  </main>
+</body>
+</html>

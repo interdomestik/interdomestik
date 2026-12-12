@@ -1,0 +1,79 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Piloti në Shkup · Interdomestik</title>
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/radha.css">
+  <link rel="stylesheet" href="assets/layout.css">
+  <link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body>
+  <main class="app">
+    <div class="doc">
+      <p class="wordmark">Interdomestik</p>
+      <h1 data-copy="title">Piloti në Shkup</h1>
+      <p data-copy="synthetic">Përdorni vetëm të dhëna sintetike.</p>
+      <div class="field">
+        <label for="language" data-copy="language">Gjuha</label>
+        <select class="input" id="language">
+          <option value="sq" lang="sq">Shqip</option>
+          <option value="mk" lang="mk">Македонски</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </div>
+      <nav class="j" aria-labelledby="journeys">
+        <h2 id="journeys" data-copy="journeys">Rrjedhat e provës</h2>
+        <a href="public.html?pilot=shkup#entry" data-route><span data-copy="public">Hyrja publike dhe kontakti</span></a>
+        <a href="zyra-shkup.html?view=queue&amp;profile=drita" data-route><span data-copy="office">Radha, kërkimi, dorëzimi dhe turni</span></a>
+        <a href="ftesat-shkup.html?role=staff" data-route><span data-copy="import">Parapamja, miratimi i listës dhe ftesa</span></a>
+        <a href="green-card-shkup.html?role=agent" data-route><span data-copy="green">Green Card dhe korrespondenca</span></a>
+        <a href="member-join.html?pilot=shkup#signin" data-route><span><b data-copy="member">Hapësira e anëtarit</b><span class="d" data-copy="activated">Hyni pasi të keni aktivizuar ftesën e provës.</span></span></a>
+        <a href="zyra-role-shkup.html?role=staff" data-route><span data-copy="profiles">Stafi, menaxheri dhe administratori</span></a>
+        <a href="shitjet-shkup.html?view=cash" data-route><span><b data-copy="sales">Arka dhe shitjet për kompani</b><span class="d" data-copy="rehearsal">Ushtrim para hapjes së fazës 1b.</span></span></a>
+      </nav>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const copy = {
+        title: ['Piloti në Shkup', 'Пилотот во Скопје', 'Skopje pilot'],
+        synthetic: ['Përdorni vetëm të dhëna sintetike.', 'Користете само синтетички податоци.', 'Use synthetic data only.'],
+        language: ['Gjuha', 'Јазик', 'Language'],
+        journeys: ['Rrjedhat e provës', 'Пробни постапки', 'Rehearsal journeys'],
+        public: ['Hyrja publike dhe kontakti', 'Јавен влез и контакт', 'Public entry and contact'],
+        office: ['Radha, kërkimi, dorëzimi dhe turni', 'Работна листа, пребарување, предавање и смена', 'Queue, search, handover, and shift'],
+        import: ['Parapamja, miratimi i listës dhe ftesa', 'Преглед, одобрување на списокот и покана', 'Preview, list approval, and invitation'],
+        green: ['Green Card dhe korrespondenca', 'Зелена карта и кореспонденција', 'Green Card and correspondence'],
+        member: ['Hapësira e anëtarit', 'Простор за членови', 'Member area'],
+        activated: ['Hyni pasi të keni aktivizuar ftesën e provës.', 'Најавете се откако ќе ја активирате пробната покана.', 'Sign in after activating the rehearsal invitation.'],
+        profiles: ['Stafi, menaxheri dhe administratori', 'Вработен, раководител и администратор', 'Staff, manager, and administrator'],
+        sales: ['Arka dhe shitjet për kompani', 'Каса и продажба за компании', 'Cash and company sales'],
+        rehearsal: ['Ushtrim para hapjes së fazës 1b.', 'Проба пред отворањето на фазата 1b.', 'Rehearsal before phase 1b opens.']
+      };
+      const locales = ['sq', 'mk', 'en'];
+      const picker = document.getElementById('language');
+      const url = new URL(location.href);
+      const preference = url.searchParams.get('loc');
+      function draw(locale) {
+        document.documentElement.lang = picker.value = locale;
+        const index = locales.indexOf(locale);
+        document.title = copy.title[index] + ' · Interdomestik';
+        document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy[node.dataset.copy][index]; });
+        document.querySelectorAll('[data-route]').forEach(link => {
+          const target = new URL(link.href);
+          target.searchParams.set('loc', locale);
+          link.href = target.href;
+        });
+      }
+      draw(!preference ? 'sq' : locales.includes(preference) ? preference : 'en');
+      picker.addEventListener('change', () => {
+        url.searchParams.set('loc', picker.value);
+        history.replaceState(null, '', url);
+        draw(picker.value);
+      });
+    })();
+  </script>
+</body>
+</html>

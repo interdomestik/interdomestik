@@ -1,0 +1,328 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dokumentet e mia · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+<link rel="stylesheet" href="assets/member-shkup.css?v=fable1">
+</head>
+<body data-screen="member-documents">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <span class="wordmark">Interdomestik</span>
+    <nav class="m-top-nav" aria-label="Navigimi kryesor">
+      <a href="member-home.html" data-icon="house">Ballina</a>
+      <a href="member-home.html#cases" data-icon="cases">Dosjet</a>
+      <a href="member-documents.html" aria-current="page" data-icon="folder">Dokumente</a>
+      <a href="public.html#help" data-icon="help">Ndihmë</a>
+    </nav>
+    <a href="member-account.html" data-icon="person">Llogaria</a>
+  </header>
+  <main id="main"></main>
+  <p class="pair"><a class="btn btn-s" href="member-extras.html#policat">Policat e mia</a></p>
+  <nav class="m-nav" data-member-nav="documents"></nav>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'all', label: 'Dokumentet sipas rastit dhe dëshmia e anëtarësisë' },
+  { id: 'empty', label: 'Pa dokumente ende' },
+  { id: 'loading', label: 'Po ngarkohet (pas 1 sekonde)' },
+  { id: 'loadfail', label: 'Dokumentet nuk u ngarkuan' },
+  { id: 'unavailable', label: 'Një dokument nuk u hap tani (është te ne; nuk ngarkohet përsëri)' }
+];
+window.CARE = {
+  1: 'Çdo skedar tregon nga kush erdhi (nga ju, nga ne, nga siguruesi) dhe grupi i rastit tregon kush e ka radhën.',
+  2: 'Kjo faqe është vendi i sigurt pas një përgjigjeje të humbur: skedari liston orën kur u mor në server. «Iu dërgua siguruesit» është fakt i veçantë nga «u mor te ne».',
+  3: 'Asnjë premtim rezultati këtu.',
+  6: '«Ndihmë» është e fundit në shirit; «Ekipi i rastit» mbyll faqen.',
+  8: 'Pa ikona dekorative; «Dokumente» mbetet në shiritin e poshtëm.',
+  10: 'Për çdo skedar: kur u mor, a u kontrollua, kujt iu dërgua dhe kur.',
+  12: 'Dokumentet që i kemi tashmë shfaqen qartë, që askush të mos pyetet dy herë.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/pdf.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/member-document-followup.js"></script>
+<script src="assets/member-decisions.js"></script>
+<script src="assets/import-ftesat-store.js"></script>
+<script src="assets/green-card-store.js"></script>
+<script src="assets/member-shkup-copy.js?v=fable1"></script>
+<script src="assets/pilot-access.js?v=fable1"></script>
+<script src="assets/member-shkup.js?v=fable1"></script>
+<script>
+(function () {
+  if (window.RadhaShkupMember.mount()) return;
+  window.RADHA_TRANSLATED_VIEWS = ['all', 'empty', 'loading', 'loadfail', 'unavailable', 'case', 'proof'];
+  window.I18N = { sq: { _docs: '1' }, mk: { _docs: '1' }, en: { _docs: '1' }, sr: { _docs: '1' } };
+  var main = document.getElementById('main'), M = window.RadhaMember, F = Radha.F;
+  var reportCaseRef = 'CLM-MK-2026-000142';
+  function uiLoc() {
+    var l = (window.Radha && typeof window.Radha.contentLocale === 'function' ? window.Radha.contentLocale() : null) ||
+      document.documentElement.dataset.uiLocale ||
+      new URLSearchParams(location.search).get('loc') || 'sq';
+    return ['sq', 'mk', 'en', 'sr'].includes(l) ? l : 'sq';
+  }
+  function tr(sq, mk, en, sr) {
+    var l = uiLoc();
+    if (l === 'mk') return mk;
+    if (l === 'sr') return sr;
+    if (l === 'en') return en;
+    return sq;
+  }
+  function getDemoDocs() {
+    return {
+      'CLM-MK-2026-000148': { title: tr('Dëmtim i çatisë nga stuhia', 'Оштетување на покрив од бура', 'Storm damage to the roof', 'Oštećenje krova od oluje'), hash: '#ours', file: 'preventivi-riparimit-catise.pdf', from: tr('Nga ju', 'Од вас', 'From you', 'Od vas'), date: '2026-11-29', status: tr('E kontrolluar', 'Проверено', 'Checked', 'Provereno'), note: tr('u mor për vlerësim', 'примено за проценка', 'received for assessment', 'primljeno na procenu') },
+      'CLM-MK-2026-000149': { title: tr('Bagazh i humbur në kthim nga Vjena', 'Изгубен багаж при враќање од Виена', 'Lost luggage on the way back from Vienna', 'Izgubljeni prtljag iz Beča'), hash: '#theirs', file: 'raporti-bagazhit-austrian.pdf', from: tr('Nga ju', 'Од вас', 'From you', 'Od vas'), date: '2026-11-29', status: tr('E kontrolluar', 'Проверено', 'Checked', 'Provereno'), note: tr('iu dërgua linjës ajrore Austrian Airlines', 'испратено до Austrian Airlines', 'sent to Austrian Airlines', 'poslato Austrian Airlines-u') },
+      'CLM-MK-2025-000091': { title: tr('Lëndim në punë, 2025 · i mbyllur', 'Повреда на работа, 2025 · затворено', 'Injury at work, 2025 · closed', 'Povreda na radu, 2025 · zatvoreno'), hash: '#closed', file: 'letra-perfundimtare-2025.pdf', from: tr('Nga ne', 'Од нас', 'From us', 'Od nas'), date: '2027-02-02', status: tr('Për ju', 'За вас', 'For you', 'Za vas'), note: tr('rasti i mbyllur', 'предметот е затворен', 'case closed', 'predmet zatvoren') }
+    };
+  }
+  var DEMO_DOCS = getDemoDocs();
+  function DT(s) { return F.dateTime(s, uiLoc()); }
+  function D(s) { return F.date(s, uiLoc()); }
+  function canSeeArtaArchive() {
+    return M.activeOwnerKey() === 'arta' && M.activeTenantId() === 'tenant_mk';
+  }
+  function noAccess() {
+    return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><h1 class="page">' + tr('Nuk keni qasje në dokumentet e kësaj dosjeje', 'Немате пристап до документите на овој предмет', 'You do not have access to this case’s documents', 'Nemate pristup dokumentima ovog predmeta') + '</h1><p>' + tr('Këto dokumente nuk i përkasin llogarisë ose entitetit tuaj aktiv.', 'Овие документи не припаѓаат на вашата активна сметка или субјект.', 'These documents do not belong to your active account or entity.', 'Ovi dokumenti ne pripadaju vašem aktivnom nalogu ili entitetu.') + '</p></div>' +
+      '<div class="btn-row"><a class="btn btn-pri" href="member-home.html#cases">' + tr('Kthehu te Dosjet e mia', 'Назад кон Мои предмети', 'Back to My cases', 'Nazad na Moje predmete') + '</a><a class="btn" href="#all">' + tr('Të gjitha dokumentet', 'Сите документи', 'All documents', 'Svi dokumenti') + '</a></div></div>';
+  }
+  function file(name, from, got, state, shared) {
+    var filename = Radha.esc(name);
+    var isDone = state === 'E kontrolluar' || state === 'Проверено' || state === 'Checked' || state === 'Provereno';
+    return '<li><button class="btn btn-s btn-quiet" type="button" data-archive-file="' + filename + '">' + filename + '</button><span class="tag ' + (isDone ? 'tag-done' : '') + '">' + state + '</span><span class="d">' + from + ' · ' + tr('u mor më ', 'примено на ', 'received on ', 'primljeno ') + got + ' · ' + shared + '</span></li>';
+  }
+  function readSubmittedList() {
+    return M.submittedCases ? M.submittedCases() : [];
+  }
+  function caseConfirmation(dossier) {
+    var ref = Radha.esc(dossier.ref);
+    return '<li><button class="btn btn-s" type="button" data-case-pdf="' + ref + '">konfirmimi-' + ref + '.pdf</button>' +
+      '<span class="tag tag-done">' + tr('Konfirmim (simulim)', 'Потврда (симулација)', 'Confirmation (simulation)', 'Potvrda (simulacija)') + '</span><span class="d">' + tr('Kërkesa u mor më ', 'Барањето е примено на ', 'Request received on ', 'Zahtev primljen ') + DT(dossier.submittedAt) + '</span></li>';
+  }
+  function receivedFiles(ref, initial) {
+    var originalFiles = window.RadhaDocumentFollowup?.memberReceived?.(ref) || [];
+    var initialReceipts = (Array.isArray(initial) ? initial : []).map(function (receipt) {
+      return receipt && typeof receipt.fileId === 'string' && /^draft-file-[a-f0-9]{32}$/.test(receipt.fileId)
+        ? { ...receipt, submittedFileId: receipt.fileId }
+        : receipt;
+    });
+    var seen = new Set();
+    return originalFiles.concat(initialReceipts, M.uploadReceipts(ref)).filter(function (receipt) {
+      if (!receipt || typeof receipt.name !== 'string' || !receipt.name || !receipt.receivedAt) return false;
+      if (!receipt.kind && !receipt.submittedFileId && originalFiles.some(function (file) {
+        return receipt.fileId === file.id || (file.name === receipt.name && file.size === receipt.size && file.receivedAt === receipt.receivedAt);
+      })) return false;
+      var identity = receipt.submittedFileId ? 'submitted:' + receipt.submittedFileId
+        : receipt.id || JSON.stringify([receipt.name, receipt.size, receipt.modifiedAt]);
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    }).map(function (receipt) {
+      var displayName = Radha.esc(receipt.name);
+      var uploadId = (receipt.kind === 'direct' || receipt.kind === 'followup') && receipt.id;
+      var fileId = receipt.submittedFileId || uploadId;
+      var action = receipt.submittedFileId ? 'data-archive-submitted' : 'data-archive-upload';
+      var title = fileId
+        ? '<button class="btn btn-s btn-quiet" type="button" ' + action + '="' + Radha.esc(fileId) + '" data-archive-ref="' + Radha.esc(ref) + '">' + displayName + '</button>'
+        : '<b>' + displayName + '</b>';
+      return '<li>' + title + '<span class="tag tag-done">' + tr('E marrë (simulim)', 'Примено (симулација)', 'Received (simulation)', 'Primljeno (simulacija)') + '</span><span class="d">' + tr('Nga ju · u mor më ', 'Од вас · примено на ', 'From you · received on ', 'Od vas · primljeno ') +
+        DT(receipt.receivedAt) + (fileId ? tr(' · kopje e ruajtur në këtë shfletues', ' · копија зачувана во овој прелистувач', ' · copy saved in this browser', ' · kopija sačuvana u ovom pregledaču') : tr(' · në arkiv ruhet vetëm dëftesa', ' · во архивата се чува само потврдата', ' · only receipt stored in archive', ' · u arhivi se čuva samo potvrda')) + '</span></li>';
+    }).join('');
+  }
+  function submittedFiles(dossier) {
+    return caseConfirmation(dossier) + receivedFiles(dossier.ref, dossier.uploads);
+  }
+  function reportState() {
+    var stored = window.RadhaDocumentFollowup?.memberReceived?.(reportCaseRef) || [];
+    if (M.uploadReceipts(reportCaseRef).length || stored.some(function (receipt) { return receipt.kind === 'direct'; })) return 'ours';
+    try {
+      var key = ['radha-member-case-no-document', M.activeTenantId(), M.activeOwnerKey(), reportCaseRef].map(encodeURIComponent).join(':');
+      var reply = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (reply && typeof reply.reason === 'string' && Number.isFinite(Date.parse(reply.at))) return 'noalt';
+    } catch (_) {}
+    return 'yours';
+  }
+  function reportFiles() {
+    var paid = window.RadhaMemberDecisions?.payment?.(reportCaseRef)?.stage === 'paid';
+    return '<ul class="tasks" aria-label="' + tr('Dokumentet e rastit 000142', 'Документи за предметот 000142', 'Case 000142 documents', 'Dokumenti predmeta 000142') + '">' + receivedFiles(reportCaseRef) +
+      file('fotot-e-vendit.zip', tr('Nga ju', 'Од вас', 'From you', 'Od vas'), DT('2026-11-24T19:29:00+01:00'), tr('E kontrolluar', 'Проверено', 'Checked', 'Provereno'), tr('iu dërgua Siguruesit Alfa më ', 'испратено до Осигурител Алфа на ', 'sent to Insurer Alfa on ', 'poslato Osiguravaču Alfa ') + D('2026-12-01')) +
+      file('polica-e-sigurimit.pdf', tr('Nga ju', 'Од вас', 'From you', 'Od vas'), DT('2026-11-24T19:30:00+01:00'), tr('E kontrolluar', 'Проверено', 'Checked', 'Provereno'), tr('nuk i është dërguar askujt', 'не е испратено никому', 'not sent to anyone', 'nije poslato nikome')) +
+      file('kerkesa-per-procesverbal.pdf', tr('Nga ne', 'Од нас', 'From us', 'Od nas'), DT('2026-11-28T14:05:00+01:00'), tr('Për ju', 'За вас', 'For you', 'Za vas'), tr('vetëm për ju', 'само за вас', 'only for you', 'samo za vas')) +
+      (paid ? '<li><button type="button" class="btn btn-s btn-quiet" data-final-case-letter>' + tr('Letra përfundimtare e pagesës', 'Завршно писмо за исплата', 'Final payment letter', 'Završno pismo o isplati') + '</button><span class="tag tag-done">' + tr('Për ju', 'За вас', 'For you', 'Za vas') + '</span></li>' : '') + '</ul>';
+  }
+  function fixtureFiles(ref, demo, general) {
+    var name = general && ref === 'CLM-MK-2025-000091' ? 'letra-perfundimtare.pdf' : demo.file;
+    return '<ul class="tasks" aria-label="' + tr('Dokumentet e dosjes ', 'Документи за предметот ', 'Case documents ', 'Dokumenti predmeta ') + Radha.esc(ref) + '">' +
+      file(name, demo.from, D(demo.date), demo.status, demo.note) + receivedFiles(ref) + '</ul>';
+  }
+  function newCaseAction() {
+    return M.membershipEnded()
+      ? '<a class="btn btn-s" href="member-account.html#membership">' + tr('Shiko anëtarësinë', 'Види членство', 'View membership', 'Pogledaj članstvo') + '</a>'
+      : '<a class="btn btn-s" href="member-intake.html#type" data-icon="plus">' + tr('Nis një rast të ri', 'Започнете нов предмет', 'Start a new case', 'Pokreni novi predmet') + '</a>';
+  }
+  function membershipDocs() {
+    var dp = M.demoProfile();
+    var state = RadhaPdf.membershipDocumentState(dp);
+    if (!state.paid) {
+      return '<h2 class="sec" id="proof">' + tr('Anëtarësia', 'Членство', 'Membership', 'Članstvo') + '</h2>' +
+        '<div class="card"><p>' + tr('Fatura dhe dëshmia e anëtarësisë shfaqen pasi të konfirmohet pagesa.', 'Фактурата и потврдата за членство се прикажуваат по потврда на плаќањето.', 'Invoice and membership proof appear after payment is confirmed.', 'Faktura i potvrda o članstvu prikazuju se nakon potvrde plaćanja.') + '</p>' +
+        '<a href="member-email.html#inbox">' + tr('Kontrollo kutinë postare', 'Провери пошта', 'Check inbox', 'Proveri poštu') + '</a> · <span>' + tr('Nuk është dërguar email konfirmimi', 'Не е испратена е-пошта за потврда', 'No confirmation email sent', 'Nije poslata e-pošta za potvrdu') + '</span></div>';
+    }
+    var proofTitle = state.key === 'ended' ? tr('Dëshmia historike e anëtarësisë (PDF)', 'Историска потврда за членство (PDF)', 'Historical membership proof (PDF)', 'Istorijska potvrda o članstvu (PDF)') : tr('Dëshmia e anëtarësisë (PDF)', 'Потврда за членство (PDF)', 'Membership proof (PDF)', 'Potvrda o članstvu (PDF)');
+    var stLabel = state.key === 'active' ? tr('Aktive', 'Активно', 'Active', 'Aktivno') : state.key === 'ended' ? tr('Mbaruar', 'Завршено', 'Ended', 'Završeno') : state.label;
+    return '<h2 class="sec" id="proof">' + tr('Anëtarësia', 'Членство', 'Membership', 'Članstvo') + '</h2>' + M.membershipCard() +
+      '<ul class="tasks" aria-label="' + tr('Dokumentet e anëtarësisë', 'Документи за членство', 'Membership documents', 'Dokumenti članstva') + '">' +
+      '<li><button type="button" class="btn btn-s btn-quiet" data-pdf="proof">' + proofTitle + '</button><span class="tag' +
+        (state.key === 'active' ? ' tag-done' : '') + '" data-membership-document-state="' + state.key + '">' + stLabel + '</span><span class="d">' +
+        Radha.esc(dp.memberNo) + ' · ' + tr('periudha e paguar deri më ', 'платен период до ', 'paid period until ', 'plaćeni period do ') + D(dp.validTo) + '</span></li>' +
+      '<li><button type="button" class="btn btn-s btn-quiet" data-pdf="invoice">' + tr('Fatura e pagesës (PDF)', 'Фактура за плаќање (PDF)', 'Payment invoice (PDF)', 'Faktura za plaćanje (PDF)') + '</button><span class="tag tag-done">' + tr('E paguar', 'Платено', 'Paid', 'Plaćeno') + '</span><span class="d">' + F.money(dp.amount, dp.currency, uiLoc()) + ' · ' + D(dp.paidAt) + ' · ' + Radha.esc(dp.invoiceRef) + '</span></li>' +
+      '<li><a href="member-email.html#inbox">' + tr('Emaili i konfirmimit', 'Е-пошта за потврда', 'Confirmation email', 'E-pošta potvrde') + '</a>' +
+        (dp.emailSent === true ? '<span class="tag tag-done">' + tr('Dërguar (simulim)', 'Испратено (симулација)', 'Sent (simulation)', 'Poslato (simulacija)') + '</span>' : '<span class="tag">' + tr('Nuk është dërguar', 'Не е испратено', 'Not sent', 'Nije poslato') + '</span>') +
+        '<span class="d">' + Radha.esc(dp.email) + '</span></li>' +
+        '<li><a href="public-services.html#terms">' + tr('Kushtet e anëtarësisë, v3.2', 'Услови за членство, v3.2', 'Membership terms, v3.2', 'Uslovi članstva, v3.2') + '</a><span class="tag tag-done">' + tr('Pranuar', 'Прифатено', 'Accepted', 'Prihvaćeno') + '</span><span class="d">' + D(dp.validFrom) + '</span></li></ul>';
+  }
+  function caseArchiveLink(ref, hash) {
+    return 'member-case.html?ref=' + encodeURIComponent(ref) + hash;
+  }
+  function backToArchive(ref, hash) {
+    return '<p class="eyebrow"><a href="' + caseArchiveLink(ref, hash) + '">' + tr('Kthehu te dosja ', 'Назад кон предметот ', 'Back to case ', 'Nazad na predmet ') + Radha.esc(ref) + '</a> · <a href="#all">' + tr('Të gjitha dokumentet', 'Сите документи', 'All documents', 'Svi dokumenti') + '</a></p>';
+  }
+  var VIEW = {
+    all: function () {
+      var caseBlocks = readSubmittedList().map(function (item) {
+        return '<h2 class="sec">' + Radha.esc(item.title) + ' (' + Radha.esc(item.ref) + ')</h2>' +
+          '<p class="row documents-task"><span data-mark="office" data-size="mark-s"></span><b>' + tr('Radha jonë', 'Наш ред', 'Our turn', 'Naš red') + '</b> · <a href="' + caseArchiveLink(item.ref, '#submitted') + '">' + tr('Hap dosjen', 'Отвори предмет', 'Open case', 'Otvori predmet') + '</a></p>' +
+          '<ul class="tasks" aria-label="' + tr('Dokumentet e dosjes ', 'Документи за предметот ', 'Case documents ', 'Dokumenti predmeta ') + Radha.esc(item.ref) + '">' + submittedFiles(item) + '</ul>';
+      }).join('');
+      if (canSeeArtaArchive()) {
+        var report = reportState();
+        caseBlocks += '<h2 class="sec" id="case">' + tr('Aksident me veturë, Rr. Ilindenska', 'Сообраќајна незгода, ул. Илинденска', 'Car accident, Ilindenska St.', 'Saobraćajna nezgoda, ul. Ilindenska') + '</h2>' +
+          (report === 'ours'
+            ? '<p class="row documents-task"><span data-mark="office" data-size="mark-s"></span><b>' + tr('Radha jonë', 'Наш ред', 'Our turn', 'Naš red') + '</b> · ' + tr('dokumenti u mor', 'документот е примен', 'document received', 'dokument primljen') + ' · <a href="' + caseArchiveLink(reportCaseRef, '#ours') + '">' + tr('Shiko konfirmimin', 'Види потврда', 'View confirmation', 'Pogledaj potvrdu') + '</a></p>'
+            : report === 'noalt'
+              ? '<p class="row documents-task"><span data-mark="office" data-size="mark-s"></span><b>' + tr('Radha jonë', 'Наш ред', 'Our turn', 'Naš red') + '</b> · ' + tr('përgjigjja juaj u mor', 'вашиот одговор е примен', 'your reply was received', 'vaš odgovor je primljen') + ' · <a href="' + caseArchiveLink(reportCaseRef, '#noalt') + '">' + tr('Shiko përgjigjen', 'Види одговор', 'View reply', 'Pogledaj odgovor') + '</a></p>'
+              : '<p class="row documents-task"><span data-mark="member" data-size="mark-s"></span><b>' + tr('Radha juaj', 'Ваш ред', 'Your turn', 'Vaš red') + '</b> · ' + tr('mungon procesverbali i policisë', 'недостига полицискиот записник', 'police report missing', 'nedostaje policijski zapisnik') + ' · <a href="' +
+              caseArchiveLink(reportCaseRef, '#upload') + '">' + tr('Ngarko', 'Прикачи', 'Upload', 'Priloži') + '</a> · <a href="' + caseArchiveLink(reportCaseRef, '#upresult') + '">' + tr('Kontrollo një ngarkim të pakonfirmuar', 'Провери непотврдено прикачување', 'Check an unconfirmed upload', 'Proveri nepotvrđeno slanje') + '</a></p>') +
+          reportFiles() + Object.keys(DEMO_DOCS).map(function (ref) {
+            var demo = DEMO_DOCS[ref];
+            if (!RadhaMatrix.checkAccess('member', ref).allowed) return '';
+            return '<h2 class="sec">' + Radha.esc(demo.title) + '</h2><p><a href="member-documents.html?ref=' + encodeURIComponent(ref) +
+              '#case">' + tr('Hap dokumentet e dosjes ', 'Отвори ги документите за предметот ', 'Open case documents ', 'Otvori dokumente predmeta ') + Radha.esc(ref) + '</a></p>' + fixtureFiles(ref, demo, true);
+          }).join('');
+      }
+      if (!caseBlocks) caseBlocks = '<div class="card"><h2>' + tr('Dokumentet e dosjeve', 'Документи на предметите', 'Case documents', 'Dokumenti predmeta') + '</h2><p>' + tr('Ende nuk keni dokumente të lidhura me ndonjë dosje.', 'Сè уште немате документи поврзани со некој предмет.', 'You do not have documents linked to any case yet.', 'Još uvek nemate dokumente povezane sa nekim predmetom.') + '</p>' + newCaseAction() + '</div>';
+      return '<h1 class="page">' + tr('Dokumentet e mia', 'Мои документи', 'My documents', 'Moji dokumenti') + '</h1><p class="muted">' + tr('Këtu shfaqen skedarët që kemi konfirmuar se i morëm. Kur ngarkimi mbetet pa konfirmim, kontrolloni gjendjen para se ta provoni sërish.', 'Тука се прикажуваат датотеките што потврдивме дека ги примивме. Кога прикачувањето останува непотврдено, проверете го статусот пред да се обидете повторно.', 'Files we confirmed receiving appear here. When an upload remains unconfirmed, check the status before retrying.', 'Ovde se prikazuju datoteke za koje smo potvrdili prijem. Kada slanje ostane nepotvrđeno, proverite status pre ponovnog pokušaja.') + '</p>' +
+        caseBlocks + membershipDocs() + M.reachCard(null, 'member-account.html?teme=anetaresia#support');
+    },
+    'case': function () {
+      var refs = new URLSearchParams(location.search).getAll('ref');
+      if (refs.length > 1 || (refs.length === 1 && !/^CLM-[A-Z]{2}-\d{4}-\d{6}$/.test(refs[0]))) {
+        return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><h1 class="page">' + tr('Lidhja e dosjes nuk është e vlefshme', 'Врската до предметот не е валидна', 'Case link is invalid', 'Veza do predmeta nije važeća') + '</h1><p>' + tr('Hapni dokumentet nga dosja përkatëse ose nga arkivi.', 'Отворете ги документите од соодветниот предмет или од архивата.', 'Open documents from the relevant case or archive.', 'Otvorite dokumente iz odgovarajućeg predmeta ili arhive.') + '</p></div>' +
+          '<div class="btn-row"><a class="btn btn-pri" href="member-home.html#cases">' + tr('Kthehu te Dosjet e mia', 'Назад кон Мои предмети', 'Back to My cases', 'Nazad na Moje predmete') + '</a><a class="btn" href="#all">' + tr('Të gjitha dokumentet', 'Сите документи', 'All documents', 'Svi dokumenti') + '</a></div></div>';
+      }
+      var ref = refs[0] || reportCaseRef;
+      var access = RadhaMatrix.checkAccess('member', ref);
+      if (!access.allowed) {
+        if (access.reason !== 'not_found') return noAccess();
+        return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><h1 class="page">' + tr('Dosja nuk u gjet', 'Предметот не е пронајден', 'Case not found', 'Predmet nije pronađen') + '</h1><p>' + tr('Nuk gjetëm dosje me këtë referencë në llogarinë aktive.', 'Не пронајдовме предмет со оваа референца на активната сметка.', 'We found no case with this reference on the active account.', 'Nismo pronašli predmet sa ovom referencom na aktivnom nalogu.') + '</p></div>' +
+          '<div class="btn-row"><a class="btn btn-pri" href="member-home.html#cases">' + tr('Kthehu te Dosjet e mia', 'Назад кон Мои предмети', 'Back to My cases', 'Nazad na Moje predmete') + '</a><a class="btn" href="#all">' + tr('Të gjitha dokumentet', 'Сите документи', 'All documents', 'Svi dokumenti') + '</a></div></div>';
+      }
+      if (ref === reportCaseRef) return backToArchive(ref, '#' + reportState()) +
+        '<h1 class="page">' + tr('Dokumentet e dosjes', 'Документи на предметот', 'Case documents', 'Dokumenti predmeta') + '</h1><p class="muted">' + tr('Aksident me veturë, Rr. Ilindenska', 'Сообраќајна незгода, ул. Илинденска', 'Car accident, Ilindenska St.', 'Saobraćajna nezgoda, ul. Ilindenska') + ' · ' + ref + '</p>' + reportFiles() + M.reachCard();
+      var demo = DEMO_DOCS[ref];
+      if (demo) return backToArchive(ref, demo.hash) +
+        '<h1 class="page">' + tr('Dokumentet e dosjes ', 'Документи за предметот ', 'Case documents ', 'Dokumenti predmeta ') + Radha.esc(ref) + '</h1><p class="muted">' + Radha.esc(demo.title) + '</p>' +
+        fixtureFiles(ref, demo, false) + M.reachCard();
+      var item = readSubmittedList().find(function (caseItem) { return caseItem.ref === ref; });
+      if (item) return backToArchive(ref, '#submitted') +
+        '<h1 class="page">' + tr('Dokumentet e dosjes ', 'Документи за предметот ', 'Case documents ', 'Dokumenti predmeta ') + Radha.esc(ref) + '</h1><p class="muted">' + Radha.esc(item.title) +
+        (item.fl ? ' · ' + tr('Fluturimi ', 'Лет ', 'Flight ', 'Let ') + Radha.esc(item.fl) : '') + (item.dt ? ' · ' + D(item.dt) : '') + '</p>' +
+        '<ul class="tasks" aria-label="' + tr('Dokumentet e dosjes', 'Документи на предметот', 'Case documents', 'Dokumenti predmeta') + '">' + submittedFiles(item) + '</ul>' + M.reachCard();
+      var otherFiles = receivedFiles(ref);
+      return backToArchive(ref, '#submitted') + '<h1 class="page">' + tr('Dokumentet e dosjes ', 'Документи за предметот ', 'Case documents ', 'Dokumenti predmeta ') + Radha.esc(ref) + '</h1>' +
+        (otherFiles ? '<ul class="tasks" aria-label="' + tr('Dokumentet e dosjes', 'Документи на предметот', 'Case documents', 'Dokumenti predmeta') + '">' + otherFiles + '</ul>' :
+          '<p class="card">' + tr('Nuk ka ende dokumente të konfirmuara për këtë dosje në arkiv.', 'Сè уште нема потврдени документи за овој предмет во архивата.', 'There are no confirmed documents for this case in the archive yet.', 'Još nema potvrđenih dokumenata za ovaj predmet u arhivi.') + '</p>') + M.reachCard();
+    },
+    proof: function () {
+      var dp = M.demoProfile();
+      return '<p class="eyebrow"><a href="member-home.html#first">' + tr('Ballina', 'Почетна', 'Home', 'Početna') + '</a> · <a href="#all">' + tr('Të gjitha dokumentet', 'Сите документи', 'All documents', 'Svi dokumenti') + '</a></p>' +
+        '<h1 class="page">' + tr('Dëshmia e anëtarësisë', 'Потврда за членство', 'Membership proof', 'Potvrda o članstvu') + '</h1>' +
+        (RadhaPdf.membershipDocumentState(dp).paid ? '<p class="muted">' + Radha.esc(dp.name) + ' · <span class="num">' + Radha.esc(dp.memberNo) + '</span> · ' + tr('periudha e paguar deri më ', 'платен период до ', 'paid period until ', 'plaćeni period do ') + D(dp.validTo) + '</p>' : '') +
+        membershipDocs() + M.reachCard();
+    },
+    empty: function () {
+      return '<h1 class="page">' + tr('Dokumentet e mia', 'Мои документи', 'My documents', 'Moji dokumenti') + '</h1><p class="lead">' + tr('Ende nuk ka asnjë dokument.', 'Сè уште нема ниту еден документ.', 'There are no documents yet.', 'Još uvek nema dokumenata.') + '</p>' +
+        '<div class="card"><h2>' + tr('Çfarë do të shihni këtu', 'Што ќе видите тука', 'What you will see here', 'Šta ćete videti ovde') + '</h2><ul class="bullets"><li>' + tr('Çdo skedar që ngarkoni për një rast, me orën kur e morëm.', 'Секоја датотека што ја прикачувате за предмет, со часот на прием.', 'Every file you upload for a case, with the time we received it.', 'Svaku datoteku koju priložite za predmet, sa vremenom prijema.') + '</li><li>' + tr('Letrat që ju dërgojmë ne dhe ato të siguruesit.', 'Писмата што ви ги испраќаме ние и осигурителот.', 'Letters we and the insurer send you.', 'Pisma koja vam šaljemo mi i osiguravač.') + '</li><li>' + tr('Dëshminë e anëtarësisë dhe faturën, pasi të konfirmohet pagesa.', 'Потврдата за членство и фактурата, откако ќе се потврди плаќањето.', 'Membership proof and invoice once payment is confirmed.', 'Potvrdu o članstvu i fakturu nakon potvrde plaćanja.') + '</li></ul>' + newCaseAction() + '</div>' + M.reachCard();
+    },
+    loading: function () {
+      return '<div aria-busy="true"><p role="status">' + tr('Po ngarkohen dokumentet.', 'Документите се вчитуваат.', 'Loading documents.', 'Učitavanje dokumenata.') + '</p><div class="stack"><div class="sk sk-title"></div><div class="sk sk-block"></div><div class="sk sk-block"></div></div></div>';
+    },
+    loadfail: function () {
+      return '<h1 class="page">' + tr('Dokumentet e mia', 'Мои документи', 'My documents', 'Moji dokumenti') + '</h1><div class="note note-error" role="alert"><span data-mark="error"></span><div><b>' + tr('Lista nuk u ngarkua', 'Листата не се вчита', 'List failed to load', 'Lista nije učitana') + '</b><p>' + tr('Nuk dimë ta tregojmë tani çfarë është te ne. <b>Kjo nuk do të thotë se dokumentet mungojnë.</b> Mos ngarkoni asgjë përsëri vetëm për këtë.', 'Не можеме да прикажеме што има кај нас сега. <b>Тоа не значи дека документите недостигаат.</b> Не прикачувајте ништо повторно само поради ова.', 'We cannot show what we have right now. <b>This does not mean your documents are missing.</b> Do not re-upload anything just for this.', 'Ne možemo sada prikazati šta je kod nas. <b>To ne znači da dokumenti nedostaju.</b> Ne šaljite ništa ponovo samo zbog toga.') + '</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="#all" data-icon="refresh">' + tr('Provo përsëri', 'Обиди се повторно', 'Try again', 'Pokušaj ponovo') + '</a></div></div>' + M.reachCard();
+    },
+    /* Faza 5, Kalimi B: dokumenti ekziston, por nuk hapet tani. Nuk është njësoj me «nuk e kemi». */
+    unavailable: function () {
+      if (!canSeeArtaArchive()) return VIEW.all();
+      return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Dokumenti nuk u hap tani</b><p>«polica-e-sigurimit.pdf» është te ne: u mor më ' + DT('2026-11-24T19:30:00+01:00') + '. Nuk arritëm ta hapim tani. <b>Mos e ngarkoni përsëri</b>; skedari nuk ka humbur.</p></div>' +
+        '<div class="btn-row"><button class="btn btn-pri btn-s" type="button" data-archive-file="polica-e-sigurimit.pdf" data-archive-retry>Provo përsëri</button><a class="btn btn-s" href="#all">Kthehu te lista</a></div></div>' + VIEW.all();
+    }
+  };
+  function render() {
+    DEMO_DOCS = getDemoDocs();
+    var s = Radha.state(), h = location.hash.slice(1);
+    document.body.dataset.localeView = s;
+    var topNavLinks = document.querySelectorAll('.m-top-nav a');
+    if (topNavLinks[0]) topNavLinks[0].lastChild.textContent = tr('Ballina', 'Почетна', 'Home', 'Početna');
+    if (topNavLinks[1]) topNavLinks[1].lastChild.textContent = tr('Dosjet', 'Предмети', 'Cases', 'Predmeti');
+    if (topNavLinks[2]) topNavLinks[2].lastChild.textContent = tr('Dokumente', 'Документи', 'Documents', 'Dokumenti');
+    if (topNavLinks[3]) topNavLinks[3].lastChild.textContent = tr('Ndihmë', 'Помош', 'Help', 'Pomoć');
+    var acctLink = document.querySelector('.m-top > a[data-icon="person"]');
+    if (acctLink) acctLink.lastChild.textContent = tr('Llogaria', 'Сметка', 'Account', 'Nalog');
+    var policiesBtn = document.querySelector('a[href="member-extras.html#policat"]');
+    if (policiesBtn) policiesBtn.textContent = tr('Policat e mia', 'Мои полиси', 'My policies', 'Moje polise');
+    var inMemberPortal = window.RadhaMatrix.getCtx().role === 'member';
+    main.innerHTML = inMemberPortal ? (VIEW[s] || VIEW.all)() : noAccess();
+    Radha.hydrate(main);
+    if (Radha.applyLocale) Radha.applyLocale();
+    Radha.title(tr('Dokumentet e mia · Radha (prototip)', 'Мои документи · Рада (прототип)', 'My documents · Radha (prototype)', 'Moji dokumenti · Radha (prototip)'), s === 'loadfail' || s === 'unavailable');
+    var t = (h === 'case' || h === 'proof' || h === 'karta') && document.getElementById(h);
+    if (t) {
+      t.scrollIntoView();
+      if (h === 'karta') t.focus({ preventScroll: true });
+    } else window.scrollTo(0, 0);
+  }
+  main.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-pdf],[data-case-pdf],[data-archive-file],[data-archive-upload],[data-archive-submitted],[data-final-case-letter]');
+    if (!a || a.disabled || RadhaMatrix.getCtx().role !== 'member') return;
+    e.preventDefault();
+    a.disabled = true;
+    var download;
+    if (a.dataset.archiveFile) download = RadhaPdf.downloadArchive(a.dataset.archiveFile);
+    else if (a.dataset.casePdf) download = M.downloadCaseConfirmation(a.dataset.casePdf);
+    else if (a.dataset.archiveUpload) download = RadhaDocumentFollowup.downloadForMember(a.dataset.archiveRef, a.dataset.archiveUpload);
+    else if (a.dataset.archiveSubmitted) download = RadhaDocumentFollowup.downloadSubmittedOriginal('member', a.dataset.archiveRef, a.dataset.archiveSubmitted);
+    else if (a.hasAttribute('data-final-case-letter')) download = RadhaPdf.downloadFinalCaseLetter(reportCaseRef, RadhaMemberDecisions.payment(reportCaseRef));
+    else download = M.downloadPdf(a.dataset.pdf, false);
+    download.then(function (fn) {
+      if (a.hasAttribute('data-archive-retry')) location.hash = 'all';
+      Radha.toast('Shkarkimi nisi: ' + fn);
+    }).catch(function () {
+      Radha.toast('Nuk arritëm ta shkarkojmë dokumentin. Provoni përsëri.');
+    }).finally(function () { a.disabled = false; });
+  });
+  window.RadhaRerender = render;
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

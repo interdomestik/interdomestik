@@ -1,0 +1,131 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WP-18 · Zyra e Shkupit · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="wp18">
+<div class="app"><div class="doc">
+  <p class="wordmark">Interdomestik</p>
+  <h1>WP-18 · Rrjedha e punës për zyrën e Shkupit</h1>
+  <p>Prototip i klikueshëm për provën me stafin. Një rast sintetik Green Card, dy punonjës, një ditë pune. Rasti, llogaritë dhe veprimet e ushtrimit janë sintetike. Asgjë nuk dërgohet jashtë. Ndërrimi i personit është simulim i seancave të ndara dhe bëhet nga kutia me vijë të ndërprerë në fund të çdo ekrani.</p>
+  <div class="btn-row btn-row-end">
+    <a class="btn btn-pri" href="wp18-setup.html#env">Nis ushtrimin nga S1</a>
+    <a class="btn" href="index.html">Të gjitha ekranet e prototipit</a>
+    <a class="btn" href="../../index.html">Qendra kryesore</a>
+  </div>
+
+  <h2>Ekrane për shqyrtim</h2>
+  <div class="j">
+    <a href="wp18-ekranet.html#importi"><span><b>Importi, aktivizimi dhe korrespondenca</b><span class="d">Prova e fazës së shërbimit me të dhëna sintetike</span></span><span data-icon="next"></span></a>
+    <a href="wp18-ekranet.html#arka"><span><b>Arka, mbyllja ditore dhe faturimi i kompanive</b><span class="d">Prova për fazën pas hapjes së shitjeve</span></span><span data-icon="next"></span></a>
+  </div>
+
+  <h2 id="rolet">Rasti dhe rolet në ushtrim</h2>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Kush</th><th scope="col">Në provë</th><th scope="col">Çfarë bën</th></tr></thead>
+    <tbody>
+      <tr><td>Rasti</td><td><span class="num">CLM-MK-2026-000164</span></td><td>Green Card: aksident me veturë me targa të huaja, Çair. Dëm material, pa lëndime. I njëjti referim në çdo ekran.</td></tr>
+      <tr><td>Anëtarja sintetike</td><td>Liridona Saliu</td><td>Telefonon zyrën; sjell dokumentin që mungon.</td></tr>
+      <tr><td>Operatori i platformës</td><td>(Duhet të caktohet operatori i provës)</td><td>Konfirmon mjedisin e provës dhe mbylljen e dërgesave reale.</td></tr>
+      <tr><td>Administratorja e entitetit</td><td>(Duhet të caktohet administratori i subjektit)</td><td>Lidh llogaritë me rolet dhe shtrirjen.</td></tr>
+      <tr><td>Kryeasistenti i zyrës</td><td>Gazmend Abazi</td><td>Cakton turnin dhe zëvendësimin; vendos kur një dorëzim nuk pranohet; mbyll turnin.</td></tr>
+      <tr><td>Punonjësja 1</td><td>(Duhet të caktohet personi për shqyrtimin fillestar)</td><td>Merr kërkesën, e shqyrton, kërkon dokumentin, vendos dhe dorëzon.</td></tr>
+      <tr><td>Punonjësi 2</td><td>(Duhet të caktohet personi për ndjekjen e rastit)</td><td>Pranon dorëzimin, regjistron dërgimin, ndjek përgjigjen, regjistron rezultatin.</td></tr>
+      <tr><td>Zëvendësuesja</td><td>(Duhet të caktohet zëvendësuesi)</td><td>Merr rastin kur njëri mungon ose kur dorëzimi nuk pranohet.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Përgjegjësitë e konfirmuara për Interdomestik DOOEL Shkup</h2>
+  <div class="tbl-wrap"><table class="c">
+    <thead><tr><th scope="col">Përgjegjësia</th><th scope="col">Personi</th><th scope="col">Detyra</th></tr></thead>
+    <tbody>
+      <tr><td>Koordinimi teknik</td><td>Arben Lila</td><td>Koordinon incidentet teknike. (Duhet të caktohet operatori për ushtrimin.)</td></tr>
+      <tr><td>Rishikimi juridik në MK</td><td>Sanja Jovanovska</td><td>Shqyrton çështjet juridike. Vendimet 3 dhe 4 presin konfirmim. (Duhet të konfirmohet DPO-ja për WP-18.)</td></tr>
+      <tr><td>Verifikimi financiar</td><td>Jelica Bosevska</td><td>Verifikon pagesat dhe bën rakordimin. (Duhet të caktohet zëvendësuesi financiar.)</td></tr>
+      <tr><td>Mbikëqyrja ekzekutive</td><td>Fiona Abazi</td><td>Merr dhe shqyrton raportin përmbledhës. (Duhet të caktohet personi që përgatit raportin.)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>1 · Përgatitja e zyrës</h2>
+  <div class="j">
+    <a href="wp18-setup.html#env"><span><b>S1 · Mjedisi i provës</b><span class="d">Operatori konfirmon versionin, entitetin, të dhënat sintetike dhe mbylljen e dërgesave reale (përfshirë gjendjen e bllokuar S1b)</span></span><span data-icon="next"></span></a>
+    <a href="wp18-setup.html#roles"><span><b>S2 · Rolet dhe qasja</b><span class="d">Administratorja lidh secilin punonjës me llogarinë, rolin dhe shtrirjen</span></span><span data-icon="next"></span></a>
+    <a href="wp18-setup.html#shift"><span><b>S3 · Turni dhe zëvendësimi</b><span class="d">Kryeasistenti emëron kush merr kërkesën e parë, kush e vazhdon dhe kush mbulon</span></span><span data-icon="next"></span></a>
+    <a href="wp18-setup.html#ready"><span><b>S4 · Zyra gati</b><span class="d">Gjashtë konfirmimet dhe regjistri i stafit</span></span><span data-icon="next"></span></a>
+    <a href="wp18-queue.html#p1-start"><span><b>Q1 · Radha e Punonjëses 1</b><span class="d">Një kërkesë për sot (dhe kontrolli i qasjes Q1b)</span></span><span data-icon="next"></span></a>
+    <a href="wp18-queue.html#p2-start"><span><b>Q2 · Radha e Punonjësit 2</b><span class="d">E lexuar dhe bosh; më vete, radha që nuk u konfirmua (Q2b)</span></span><span data-icon="next"></span></a>
+  </div>
+
+  <h2>2 · Rasti, nga kontakti te rezultati</h2>
+  <div class="j">
+    <a href="wp18-find.html#search"><span><b>C1 · Gjej anëtarin</b><span class="d">Klientja telefonon; gjetja me pyetje, verifikimi, pastaj anëtarësia me burim e orë, rastet e dukshme, përgjegjësi, detyra e radhës</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#review"><span><b>K1 · Shqyrtimi</b><span class="d">Faktet, dokumentet, vendimi ose kërkesa për atë që mungon</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#missing"><span><b>K3 · Mungon një dokument</b><span class="d">Çfarë mungon, kush e sjell, kush e ndjek, kur kontrollohet</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#docin"><span><b>K4 · Dokumenti erdhi: vendimi</b><span class="d">Rasti kthehet te personi që mund ta vazhdojë</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#handover"><span><b>K6 · Dorëzimi</b><span class="d">Çfarë u bë, çfarë mbetet, kujt, hapi i radhës, data e kontrollit</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#sent"><span><b>K7 · Pret pranimin</b><span class="d">Pamja e dërgueses; rasti mbetet te ajo</span></span><span data-icon="next"></span></a>
+    <a href="wp18-queue.html#p2-inbox"><span><b>Q5 · I njëjti rast te marrësi</b><span class="d">Radha e Punonjësit 2: «Më janë dorëzuar»</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#accept"><span><b>K8 · Pranimi</b><span class="d">Para pranimit: gjendja, arsyeja, veprimi i radhës, afatet. Dy butona të barabartë: pranoj, ose nuk mundem</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#follow"><span><b>K9 · Regjistrimi i dërgimit</b><span class="d">Kujt, mandati dhe baza ligjore veçmas, cilat dokumente, kur ndiqet</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#waiting"><span><b>K10 · Presim palën e jashtme</b><span class="d">Çfarë dihet, nga kush pritet përgjigje, kush e ndjek dhe kur</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#answer"><span><b>K11 · Përgjigjja erdhi: rezultati</b><span class="d">Rezultati, burimi, çfarë i shkruhet anëtares</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#outcome"><span><b>K12 · Rezultati i ruajtur</b><span class="d">Gjendja, arsyeja, koha, çfarë iu komunikua; veprimi pasues me datë</span></span><span data-icon="next"></span></a>
+  </div>
+
+  <h2>3 · Kur puna ngec</h2>
+  <div class="j">
+    <a href="wp18-case.html#missing"><span><b>B1 · Dokument i munguar</b><span class="d">Pjesë e rrjedhës kryesore: i njëjti ekran si K3</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#unavailable"><span><b>B2 · Marrësi i padisponueshëm</b><span class="d">Dorëzimi nuk u dërgua; zëvendësuesja ose kryeasistenti; afati ruhet</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#noaccess"><span><b>B3 · Qasje e pamjaftueshme</b><span class="d">Asgjë nga rasti nuk shfaqet; kujt i raportohet dhe çfarë nuk bëhet</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#saveunknown"><span><b>B4 · Ruajtje e pakonfirmuar</b><span class="d">Kontrollo statusin para se të ruash përsëri</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#decline"><span><b>B5 · Eskalimi</b><span class="d">Dorëzimi nuk pranohet; dërguesja e përcjell; kryeasistenti vendos; zëvendësuesja pranon</span></span><span data-icon="next"></span></a>
+    <a href="wp18-queue.html#p2-unknown"><span><b>Q2b · Radha e pakonfirmuar</b><span class="d">Nuk është njësoj me radhën bosh</span></span><span data-icon="next"></span></a>
+  </div>
+
+  <h2>4 · Mbyllja e turnit</h2>
+  <div class="j">
+    <a href="wp18-shift.html#close"><span><b>T1 · Mbyllja e turnit</b><span class="d">Për çdo rast të hapur: kush e merr, çfarë mbetet, kur kontrollohet</span></span><span data-icon="next"></span></a>
+    <a href="wp18-shift.html#closepending"><span><b>T1b · Një dorëzim ende pret</b><span class="d">Turni nuk mbyllet derisa të ketë marrës</span></span><span data-icon="next"></span></a>
+    <a href="wp18-shift.html#closed"><span><b>T2 · Turni u mbyll</b><span class="d">Çfarë gjen turni tjetër</span></span><span data-icon="next"></span></a>
+  </div>
+
+  <h2>5 · Degët e shtuara në Kalimin B</h2>
+  <div class="j">
+    <a href="wp18-find.html#found"><span><b>C2 · U gjet me pyetje, hollësitë pas verifikimit</b><span class="d">Telefonatë në numrin e regjistruar ose hapësira e anëtarit; pastaj C2v. Kur verifikimi nuk kryhet: C2x</span></span><span data-icon="next"></span></a>
+    <a href="wp18-find.html#unknown"><span><b>C2c · Kërkimi nuk u krye</b><span class="d">Nuk është njësoj me «asgjë në qasjen tuaj»</span></span><span data-icon="next"></span></a>
+    <a href="wp18-queue.html#p1-colleague"><span><b>Q1c · Rasti i një kolegu në të njëjtën degë</b><span class="d">Dega nuk e hap dosjen e plotë; përgjigjja është e njëjtë si te Q1b</span></span><span data-icon="next"></span></a>
+    <a href="wp18-queue.html#p1-loading"><span><b>Q0 · Radha po lexohet</b><span class="d">Pa numra dhe pa «bosh» gjatë leximit</span></span><span data-icon="next"></span></a>
+    <a href="wp18-case.html#nobasis"><span><b>B6 · Baza ligjore e dërgimit mungon</b><span class="d">Dërgimi nuk lejohet; afati ruhet; kujt i raportohet</span></span><span data-icon="next"></span></a>
+    <a href="wp18-setup.html#rolesblock"><span><b>S2b · Një punonjëse nuk ka hyrë vetë</b><span class="d">Rolet nuk konfirmohen; askush nuk hyn me llogarinë e një kolegu</span></span><span data-icon="next"></span></a>
+    <a href="wp18-setup.html#shiftunknown"><span><b>S3b · Ruajtja e turnit nuk u konfirmua</b><span class="d">Kontrollo statusin para se të ruash përsëri</span></span><span data-icon="next"></span></a>
+    <a href="wp18-shift.html#closeunknown"><span><b>T1c · Mbyllja e turnit nuk u konfirmua</b><span class="d">Kontrollo statusin para se të mbyllësh përsëri</span></span><span data-icon="next"></span></a>
+  </div>
+
+  <h2>Vendimet e pronarit të 1 dhjetorit 2026, dhe çfarë mbetet e hapur</h2>
+  <p>Gjashtë nga pyetjet e Fazës 4 (stage4.md §B.4) u vendosën. Ekranet i zbatojnë; shënimet shfaqen vetëm në pamjen e rishikuesit. Lista e plotë është te <a href="kalimi-b.html">Kalimi B</a>.</p>
+  <ul class="bullets">
+    <li><b>U vendos · qasja brenda degës:</b> të qenit në të njëjtën degë nuk e hap vetvetiu dosjen e plotë (Q1b, Q1c, C2b).</li>
+    <li><b>U vendos · para pranimit:</b> marrësi sheh gjendjen, arsyen e dorëzimit, veprimin e radhës dhe afatet (Q5, K8). Dosja hapet pas pranimit.</li>
+    <li><b>U vendos, pret juristin dhe DPO-në · verifikimi në telefon:</b> pyetjet e gjejnë rastin; hollësitë thuhen pas telefonatës në numrin e regjistruar ose përmes hapësirës së anëtarit (C2, C2v, C2x).</li>
+    <li><b>U vendos, pret juristin dhe DPO-në · dërgimi i dokumenteve:</b> mandati dhe baza ligjore regjistrohen veçmas, bashkë me kushtin për të dhënat shëndetësore dhe kërkesat e transferimit jashtë shtetit (K9, B6, regjistri).</li>
+    <li><b>U vendos · data që lexon anëtari:</b> përditësimi i radhës që zyra mund ta mbajë, jo një datë e parashikuar e siguruesit (K10, K12).</li>
+    <li><b>U vendos · fjalët:</b> anëtari «paraqet kërkesën»; mes kolegëve rasti «ricaktohet» kur marrësi e pranon dorëzimin.</li>
+    <li><b>Mbetet e hapur · qasja:</b> çfarë, nëse diçka, sheh kolegu i së njëjtës degë pa caktim ose dorëzim? A e ruan dërguesi qasjen e leximit pas pranimit?</li>
+    <li><b>Mbetet e hapur · turni dhe disponueshmëria:</b> ku ruhen turni dhe zëvendësimi (WP-10)? Kush e shënon dikë të padisponueshëm dhe nga kur?</li>
+    <li><b>Mbetet e hapur · data e skadimit:</b> a e sheh stafi datën e mbarimit të anëtarësisë (◇ te C2v)?</li>
+    <li><b>Mbetet e hapur · kontrolli i ruajtjes (WP-02 / WP-11):</b> si pyet aplikacioni nëse një ruajtje pa përgjigje u krye, pa e përsëritur veprimin?</li>
+    <li><b>Mbetet e hapur · përmbledhja e mëngjesit:</b> specifikimi pret miratimin; WP-18 i mban katër numrat e vet në radhë.</li>
+  </ul>
+</div></div>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

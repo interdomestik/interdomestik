@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+  <symbol id="house-regular" viewBox="0 0 256 256">
+    <path fill-opacity="0.14" d="M48 118 128 50l80 68v82a16 16 0 0 1-16 16h-38v-48a14 14 0 0 0-14-14h-24a14 14 0 0 0-14 14v48H64a16 16 0 0 1-16-16Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M36 116 128 40l92 76M54 102v96a16 16 0 0 0 16 16h34v-46a14 14 0 0 1 14-14h20a14 14 0 0 1 14 14v46h34a16 16 0 0 0 16-16v-96"/>
+  </symbol>
+  <symbol id="house-fill" viewBox="0 0 256 256">
+    <path d="M216.6 105.4 136.4 39.2a13.2 13.2 0 0 0-16.8 0L39.4 105.4A18 18 0 0 0 33 119.3V198a18 18 0 0 0 18 18h46a10 10 0 0 0 10-10v-44a14 14 0 0 1 14-14h14a14 14 0 0 1 14 14v44a10 10 0 0 0 10 10h46a18 18 0 0 0 18-18v-78.7a18 18 0 0 0-6.4-13.9Z"/>
+  </symbol>
+
+  <symbol id="briefcase-regular" viewBox="0 0 256 256">
+    <rect fill-opacity="0.14" x="36" y="72" width="184" height="136" rx="26"/>
+    <path fill="none" stroke="currentColor" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M58 72h140a22 22 0 0 1 22 22v92a22 22 0 0 1-22 22H58a22 22 0 0 1-22-22V94a22 22 0 0 1 22-22ZM96 72V54a16 16 0 0 1 16-16h32a16 16 0 0 1 16 16v18M36 124c28 16 60 24 92 24s64-8 92-24"/>
+    <circle cx="128" cy="124" r="9"/>
+  </symbol>
+  <symbol id="briefcase-fill" viewBox="0 0 256 256">
+    <path fill-opacity="0.28" d="M36 126c28 16 60 24 92 24s64-8 92-24v60a22 22 0 0 1-22 22H58a22 22 0 0 1-22-22Z"/>
+    <path d="M198 66H166V52a22 22 0 0 0-22-22h-32a22 22 0 0 0-22 22v14H58a24 24 0 0 0-24 24v32a10 10 0 0 0 5.3 8.8A214 214 0 0 0 128 152a214 214 0 0 0 88.7-21.2A10 10 0 0 0 222 122V90a24 24 0 0 0-24-24Zm-90-14a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v14h-40Z"/>
+  </symbol>
+
+  <symbol id="file-text-regular" viewBox="0 0 256 256">
+    <path fill-opacity="0.14" d="M64 42a18 18 0 0 0-18 18v136a18 18 0 0 0 18 18h128a18 18 0 0 0 18-18V92l-50-50Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M64 42h92l54 54v102a18 18 0 0 1-18 18H64a18 18 0 0 1-18-18V60a18 18 0 0 1 18-18ZM154 42v54h56M88 136h80M88 172h52"/>
+  </symbol>
+  <symbol id="file-text-fill" viewBox="0 0 256 256">
+    <path d="M208.5 87.5 160.5 39.5A12 12 0 0 0 152 36H64a20 20 0 0 0-20 20v144a20 20 0 0 0 20 20h128a20 20 0 0 0 20-20V96a12 12 0 0 0-3.5-8.5ZM164 178H92a9 9 0 0 1 0-18h72a9 9 0 0 1 0 18Zm0-36H92a9 9 0 0 1 0-18h72a9 9 0 0 1 0 18Zm-12-50V46l46 46Z"/>
+  </symbol>
+
+  <symbol id="question-regular" viewBox="0 0 256 256">
+    <circle fill-opacity="0.14" cx="128" cy="128" r="88"/>
+    <circle fill="none" stroke="currentColor" stroke-width="19" cx="128" cy="128" r="88"/>
+    <path fill="none" stroke="currentColor" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M101 102a27 27 0 1 1 38 25c-8 4-11 9-11 17v3"/>
+    <circle cx="128" cy="178" r="11"/>
+  </symbol>
+  <symbol id="question-fill" viewBox="0 0 256 256">
+    <path d="M128 36a92 92 0 1 0 92 92 92.1 92.1 0 0 0-92-92Zm0 154a11.5 11.5 0 1 1 11.5-11.5A11.5 11.5 0 0 1 128 190Zm9.5-45.8v2.8a9.5 9.5 0 0 1-19 0v-6a9.5 9.5 0 0 1 9.5-9.5c10.5 0 19-7.4 19-16.5s-8.5-16.5-19-16.5-19 7.4-19 16.5a9.5 9.5 0 0 1-19 0c0-19.6 17-35.5 38-35.5s38 15.9 38 35.5c0 15-10.7 27.9-28.5 31.7Z"/>
+  </symbol>
+</svg>

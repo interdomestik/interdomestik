@@ -1,0 +1,185 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gjej anëtarin · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="wp18-find">
+<div class="app"><div class="desk">
+  <nav class="d-side" id="side" aria-label="Navigimi"></nav>
+  <main class="d-main" id="main"></main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'search', label: 'C1 · Klientja telefonon: kërkim brenda qasjes suaj' },
+  { id: 'found', label: 'C2 · U gjet me pyetje; hollësitë vetëm pas verifikimit (vendimi 3, pret juristin/DPO)' },
+  { id: 'verified', label: 'C2v · E verifikuar: anëtarësia, rastet e dukshme, përgjegjësi dhe detyra' },
+  { id: 'unverified', label: 'C2x · E BLLOKUAR: verifikimi nuk u krye, asnjë hollësi nuk thuhet' },
+  { id: 'none', label: 'C2b · Asgjë në qasjen tuaj (jo «nuk është anëtar»)' },
+  { id: 'unknown', label: 'C2c · Kërkimi nuk u krye: nuk dihet (jo njësoj me «asgjë»)' }
+];
+window.CARE = {
+  1: 'Anëtari i gjetur tregon gjendjen e anëtarësisë me burim e orë, pastaj çdo rast të dukshëm me kush vepron, përgjegjësin dhe detyrën.',
+  2: '«Aktive» shfaqet me regjistrin nga ku u lexua dhe orën. Data e skadimit është vlerë e ruajtur, jo llogaritje.',
+  3: 'Te «Çfarë mund t’i thoni», vetëm fakte të regjistruara dhe hapi i zyrës. Para verifikimit nuk thuhet asnjë hollësi. ◇ shënon datën e skadimit, që mbetet vendim i hapur.',
+  5: 'Kur verifikimi nuk kryhet (C2x), ekrani thotë çfarë dihet, çfarë nuk dihet dhe kujt i raportohet, para çdo udhëzimi.',
+  10: 'C2b ndan «asgjë në qasjen tuaj» nga «ky person nuk është anëtar».',
+  12: 'Çfarë kërkon klientja shkruhet një herë te rasti, që kolegu tjetër të mos pyesë përsëri.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/wp18.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script>
+(function () {
+  var W = window.WP18, R = window.Radha, esc = R.esc, P = W.P, C = W.CASE, M = window.RadhaMatrix;
+  var main = document.getElementById('main'), side = document.getElementById('side');
+  var K = new URLSearchParams(location.search).get('as') === 'p2' ? 'p2' : 'p1';
+  var asked = '';
+
+  function form(v) {
+    return '<form class="stack" id="f" novalidate><div data-errsum></div><ul class="stack"><li class="field"><label for="m">Numri i anëtarësisë, ose emri dhe mbiemri</label>' +
+      '<span class="hint">Kërkimi shikon vetëm anëtarët që llogaria juaj mund t’i shohë.</span>' +
+      '<input type="search" id="m" autocomplete="off" value="' + esc(v) + '" data-req="Shkruani numrin e anëtarësisë ose emrin dhe mbiemrin"></li></ul>' +
+      '<div class="btn-row btn-row-end"><button class="btn btn-pri btn-s" type="submit">' + R.icon('search', 'i-s') + 'Kërko</button></div></form>';
+  }
+  function head(hm) {
+    return '<header class="d-head"><div><h1 id="title" tabindex="-1">Gjej anëtarin</h1><p class="sub">' + W.sub(K, hm) + '</p></div></header><div class="pad">';
+  }
+
+  function search() {
+    return head('09:12') + '<p>Kur klienti kontakton zyrën, gjeni së pari anëtarësinë. Pastaj hapni rastin e tij, ose regjistroni çfarë kërkon.</p>' + form('') +
+      W.mod([['Kthehu te radha', 'wp18-queue.html#' + K + '-start']]) + '</div>';
+  }
+  /* Faza 5, Kalimi B · vendimi i pronarit 3 (1 dhjetor 2026): pyetjet shërbejnë për ta gjetur rastin;
+     hollësitë thuhen vetëm pas verifikimit me telefonatë në numrin e regjistruar ose përmes hapësirës së anëtarit.
+     Pret konfirmimin e juristit dhe të DPO-së: shënohet vetëm në pamjen e rishikuesit. */
+  var RV_VERIFY = 'Vendimi i pronarit 3 (1 dhjetor 2026): pyetjet e gjejnë rastin; hollësitë thuhen vetëm pas verifikimit me telefonatë në numrin e regjistruar ose përmes hapësirës së anëtarit. <b>Pret konfirmimin e juristit dhe të DPO-së</b> (ligji i Kosovës 06/L-082 dhe ligji i Maqedonisë së Veriut i vitit 2020). Në Fazën 4 ky ekran tregonte anëtarësinë dhe rastet menjëherë pas kërkimit.';
+  function found() {
+    return head('09:13') + form(asked || C.memberNo) +
+      '<h2>' + esc(C.member) + '</h2>' +
+      W.kv([['Numri i anëtarësisë', '<span class="num">' + C.memberNo + '</span>'], ['Si u gjet', 'Me emrin dhe numrin që tha personi në telefon'], ['Verifikimi', 'Ende jo · asnjë hollësi nuk i është thënë']]) +
+      '<section class="task" data-party="office" aria-labelledby="vq"><p class="task-who">' + R.mark('office') + 'Radha jonë</p><h2 id="vq">Verifikoni para se të thoni ndonjë hollësi</h2>' +
+      '<p>Pyetjet ju ndihmuan ta gjeni anëtaren. Ato nuk vërtetojnë me kë po flisni. Zgjidhni njërën nga dy rrugët; të dyja vlejnë njësoj.</p>' +
+      '<div class="pair"><a class="btn" href="#verified">Telefonoje në numrin e regjistruar</a><button type="button" class="btn" data-demo="Prototip: klientja udhëzohet të hyjë në hapësirën e anëtarit, ku e sheh vetë gjendjen e rastit dhe shkruan. Kontakti regjistrohet si «udhëzuar te hapësira e anëtarit»; në telefon nuk thuhet asnjë hollësi.">Udhëzoje te hapësira e anëtarit</button></div>' +
+      '<p class="hint">Numri i regjistruar mbaron me 208. Mos e lexoni numrin të plotë dhe mos pranoni një numër tjetër që jua thotë personi në telefon.</p></section>' +
+      '<h2>Çfarë mund t’i thoni tani</h2><ul class="bullets"><li>Se e telefononi menjëherë në numrin që zyra ka të regjistruar për të.</li><li>Se gjendjen e rastit mund ta shohë vetë, pasi të hyjë në hapësirën e anëtarit.</li><li>Asgjë për anëtarësinë, rastin ose dokumentet, derisa verifikimi të regjistrohet.</li></ul>' +
+      W.rv(RV_VERIFY) +
+      W.mod([['Simulo: numri i regjistruar nuk përgjigjet', '#unverified'], ['Simulo: asgjë në qasjen tuaj', '#none'], ['Simulo: kërkimi nuk kryhet', '#unknown']]) + '</div>';
+  }
+  function unverified() {
+    return head('09:18') + form(asked || C.memberNo) +
+      W.note('warn', 'warn', 'Verifikimi nuk u krye. Asnjë hollësi nuk thuhet.',
+        '<p>Numri i regjistruar nuk u përgjigj në ' + W.time('09:16') + ' dhe në ' + W.time('09:18') + '. Personit në telefon nuk i është thënë asgjë për anëtarësinë ose për rastin.</p>' +
+        W.kv([['Çfarë dihet', 'Dikush telefonoi dhe tha emrin dhe numrin e anëtarësisë'], ['Çfarë nuk dihet', 'Nëse ishte vetë anëtarja'], ['Kujt i raportohet', P.mg.n + ' · kryeasistent i zyrës, nëse përsëritet']]) +
+        '<p>Provoni telefonatën përsëri më vonë, ose udhëzojeni te hapësira e anëtarit. Mos e verifikoni me një numër tjetër dhe mos i dërgoni hollësi me email.</p>',
+        '<a class="btn btn-pri btn-s" href="#found">Kthehu te verifikimi</a><button type="button" class="btn btn-s" data-demo="Prototip: regjistrohet vetëm që dikush telefonoi dhe që verifikimi nuk u krye. Asnjë hollësi e rastit nuk shkruhet në këtë shënim.">Regjistro kontaktin pa hollësi</button>') +
+      '<h2>Çfarë mund t’i thoni tani</h2><ul class="bullets"><li>Se nuk mund të flisni për asnjë rast pa verifikim.</li><li>Se mund të hyjë në hapësirën e anëtarit, ose të presë telefonatën në numrin e regjistruar.</li><li>Nëse është në rrezik, të thërrasë 112.</li></ul>' +
+      W.rv(RV_VERIFY) + W.mod([['Kthehu te kërkimi', '#search']]) + '</div>';
+  }
+  function unknown() {
+    var v = asked || C.memberNo;
+    return head('09:13') + form(v) +
+      W.note('error', 'error', 'Kërkimi nuk u krye',
+        '<p>Regjistri i anëtarësive nuk u përgjigj. Nuk dimë nëse «' + esc(v) + '» është në qasjen tuaj. Kjo nuk është njësoj me «nuk u gjet asgjë».</p>' +
+        '<p>Kërkoni përsëri. Nëse përsëritet, njoftoni kryeasistentin e zyrës, ' + P.mg.n + '. Mos i thoni klientit se nuk është anëtar.</p>',
+        '<a class="btn btn-pri btn-s" href="#search">Kërko përsëri</a><a class="btn btn-s" href="wp18-queue.html#' + K + '-start">Kthehu te radha</a>') +
+      W.mod([['Kthehu te kërkimi', '#search']]) + '</div>';
+  }
+  function verified() {
+    return head('09:16') + form(asked || C.memberNo) +
+      '<h2>' + esc(C.member) + '</h2>' +
+      W.note('ok', 'done', 'E verifikuar në ' + W.time('09:16'),
+        W.kv([['Rruga', 'Telefonatë në numrin e regjistruar, që mbaron me 208'], ['Kush e verifikoi', P[K].n]]), '') +
+      '<dl class="four"><div><dt>Anëtarësia</dt><dd>' + R.mark('done', 'mark-s') + 'Aktive</dd></div>' +
+      '<div><dt>Numri</dt><dd class="num">' + C.memberNo + '</dd></div>' +
+      '<div><dt>Vlen deri më</dt><dd><span class="ph">' + W.day('2027-03-14') + '</span></dd></div>' +
+      '<div><dt>Burimi</dt><dd>Regjistri i anëtarësive · lexuar ' + W.time('09:13') + '</dd></div></dl>' +
+      '<h2>Rastet e saj që ju mund t’i shihni</h2>' +
+      '<div class="tbl-wrap"><table class="q"><caption class="vh">Rastet e dukshme të anëtares</caption><thead><tr><th scope="col">Rasti</th><th scope="col">Kush vepron</th><th scope="col">Detyra e radhës</th><th scope="col">Kontrolli</th><th scope="col">Përgjegjës</th></tr></thead><tbody>' +
+      '<tr><td><a class="ttl" href="wp18-case.html#review">' + C.title + '</a><span class="meta">' + R.icon('car', 'i-xs') + ' Green Card · <span class="num">' + C.ref + '</span> · kërkesa u paraqit ' + W.day('2026-11-27') + '</span></td>' +
+      '<td data-l="Kush vepron"><span class="who">' + R.mark('office', 'mark-s') + W.PARTY.office + '</span></td><td data-l="Detyra e radhës"><b>Shqyrto kërkesën e re</b></td><td data-l="Kontrolli">' + W.chip(0) + '</td><td data-l="Përgjegjës">' + W.asg('p1') + '</td></tr>' +
+      '</tbody></table></div>' +
+      '<h2>Çfarë mund t’i thoni tani</h2><ul class="bullets"><li>Kërkesa e saj u mor më ' + W.day('2026-11-27') + ' dhe është te zyra.</li><li>Sot e shqyrtoni. Nëse mungon diçka, ia thoni saktësisht çfarë.</li><li>Për rezultatin nuk ka ende asgjë të regjistruar: mos premtoni datë ose përfundim.</li></ul>' +
+      '<form class="stack" id="c" novalidate><div data-errsum></div><ul class="stack"><li class="field"><label for="ask">Çfarë kërkon klientja</label><span class="hint">Shkruhet një herë dhe mbetet në dosje, që kolegu të mos e pyesë sërish.</span><textarea id="ask" data-req="Shkruani çfarë kërkon klientja">' + esc(W.mem('ask', W.contactExample)) + '</textarea></li></ul>' +
+      '<div id="contact-write-error" role="alert"></div>' +
+      '<div class="btn-row btn-row-end"><button class="btn btn-pri btn-s" type="submit">Regjistro kontaktin dhe hap rastin</button></div></form>' +
+      W.mod([['Kthehu te verifikimi', '#found']]) + '</div>';
+  }
+  function none() {
+    var v = asked || 'Saliu Liridon';
+    return head('09:13') + form(v) +
+      '<div class="empty"><h2>Asnjë anëtar për «' + esc(v) + '» në qasjen tuaj</h2><p class="muted">Kërkimi u krye dhe nuk gjeti asgjë që llogaria juaj mund ta shohë. Kjo nuk thotë se personi nuk është anëtar: mund të jetë i regjistruar ndryshe, ose te një entitet tjetër.</p></div>' +
+      W.rv('Vendimi i pronarit 1 (1 dhjetor 2026): të qenit në të njëjtën degë nuk e hap vetvetiu dosjen e plotë të një rasti. Mbetet e hapur çfarë, nëse diçka, sheh kolegu i së njëjtës degë pa caktim ose dorëzim.') +
+      '<h2>Çfarë mund të bëni</h2><ul class="bullets"><li>Kontrolloni drejtshkrimin dhe kërkoni me numrin e anëtarësisë.</li><li>Kërkojini klientit dëshminë e anëtarësisë që ka marrë.</li><li>Nëse prapë nuk gjendet, njoftoni kryeasistentin e zyrës, ' + P.mg.n + '. Mos i thoni klientit se nuk është anëtar.</li></ul>' +
+      W.mod([['Kthehu te kërkimi', '#search']]) + '</div>';
+  }
+
+  var VIEW = { search: search, found: found, verified: verified, unverified: unverified, none: none, unknown: unknown };
+  function selectedSearch(actor, focus) {
+    var href = actor.role === 'staff' ? 'staff-intake.html' : actor.role === 'branch_manager' ? 'briefing.html'
+      : ['admin', 'tenant_admin'].includes(actor.role) ? 'admin-workspace.html#claims' : '';
+    var cta = actor.role === 'staff' ? 'Hap pranimet dhe kërkimin' : 'Hap listën e punës';
+    side.innerHTML = '<a href="kalimi-b.html#matrix-switcher">Profilet e provës</a>';
+    main.innerHTML = '<header class="d-head"><h1 id="title" tabindex="-1">Kërkimi në WP-18</h1></header><div class="pad">' +
+      (href ? W.note('', 'info', 'Vazhdoni në hapësirën e profilit tuaj',
+        '<p>Kërkimi dhe të dhënat që mund të shihni varen nga profili aktiv.</p>',
+        '<a class="btn btn-pri" href="' + href + '">' + cta + '</a>') :
+        W.note('warn', 'warn', 'Nuk keni qasje te kërkimi i zyrës', '<p>Zgjidhni profilin e autorizuar të zyrës.</p>',
+          '<a class="btn btn-s" href="kalimi-b.html#matrix-switcher">Kthehu te profilet</a>')) + '</div>';
+    R.hydrate(main);
+    R.title('Kërkimi në WP-18 · Radha (prototip)', false);
+    if (focus) document.getElementById('title').focus();
+  }
+  function draw(focus) {
+    if (sessionStorage.getItem('radha-matrix-ctx')) {
+      selectedSearch(M.getCtx(), focus);
+      return;
+    }
+    var s = R.state();
+    if (!Object.hasOwn(VIEW, s)) s = 'search';
+    side.innerHTML = W.side(K, 'find');
+    main.innerHTML = VIEW[s]();
+    main.insertAdjacentHTML('afterbegin', '<p class="pad hint">Skenar prove WP-18 · të dhëna sintetike për ushtrimin e verifikimit.</p>');
+    R.hydrate(side);
+    R.hydrate(main);
+    R.title('Gjej anëtarin · Radha (prototip)', false);
+    var f = document.getElementById('f');
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!R.validate(f)) return;
+      asked = document.getElementById('m').value.trim();
+      var hit = /418|saliu|liridona/i.test(asked) ? 'found' : 'none';
+      if (R.state() === hit) draw(true); else location.hash = hit;
+    });
+    var c = document.getElementById('c');
+    if (c) c.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var error = document.getElementById('contact-write-error');
+      error.textContent = '';
+      if (!R.validate(c)) return;
+      if (!W.put('ask', document.getElementById('ask').value.trim())) {
+        error.innerHTML = '<p class="err">Kontakti nuk u ruajt. Shënimi mbeti në formular. Provoni përsëri.</p>';
+        return;
+      }
+      location.href = 'wp18-case.html#review';
+    });
+    if (focus) document.getElementById('title').focus();
+  }
+  window.addEventListener('hashchange', function () { draw(true); });
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) { M.syncProfile(); draw(false); }
+  });
+  draw(false);
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

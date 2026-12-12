@@ -1,0 +1,180 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degët · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="admin-branches">
+<div class="app"><div class="desk">
+  <nav class="d-side" aria-label="Administrimi">
+    <a class="wordmark" href="index.html">Interdomestik</a>
+    <h2>Administrimi · MK</h2>
+    <a href="admin-users.html"><span data-icon="people" data-size="i-s">Përdoruesit</span></a>
+    <a href="admin-branches.html" aria-current="page"><span data-icon="building" data-size="i-s">Degët</span></a>
+    <h2>Tjetër</h2>
+    <a href="briefing.html"><span data-icon="sun" data-size="i-s">Përmbledhja e mëngjesit</span></a>
+    <a href="wp18-setup.html#roles"><span data-icon="lock" data-size="i-s">Rolet dhe qasja (WP-18)</span></a>
+  </nav>
+  <main class="d-main" id="main">
+    <header class="d-head">
+      <div><h1>Degët</h1><p class="sub">Vesa Morina · administratore e tenantit · Maqedonia e Veriut · përditësuar <time datetime="2026-11-30T09:41:00+01:00" data-f="time"></time></p></div>
+      <button class="btn btn-s" data-demo="Prototip: degë e re me emër, adresë dhe menaxher." data-icon="plus" data-size="i-s">Shto degë</button>
+    </header>
+    <div id="body"></div>
+  </main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'list', label: 'Tri degët e hapura' },
+  { id: 'empty', label: 'Ende pa degë' },
+  { id: 'error', label: 'Degët nuk u lexuan (nuk do të thotë se nuk ka degë)' },
+  { id: 'loading', label: 'Degët po lexohen (pas 1 sekonde): pa numra' }
+];
+window.CARE = {
+  1: 'Rastet e hapura numërohen sipas kush vepron, me të njëjtat tri shenja dhe etiketa që sheh anëtari dhe stafi.',
+  7: 'Rastet pa përgjegjës dhe dega pa menaxher dallohen menjëherë, sepse premtimi ndaj anëtarit mbetet pa zot.',
+  8: 'Vetëm numra; asnjë emër anëtari apo stafi dhe asnjë grafik. Rreshti për Shkup Qendër llogaritet nga të njëjtat 60 raste si lista e stafit dhe kartela e degës te briefing.html.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  var S = window.RadhaData.branchCounts();
+  var renderedProfile;
+  function activeCtx() {
+    var hasCtx = !!(window.RadhaMatrix && sessionStorage.getItem('radha-matrix-ctx'));
+    return hasCtx && window.RadhaMatrix.getCtx ? window.RadhaMatrix.getCtx() : null;
+  }
+  function activeTenantId() {
+    var ctx = activeCtx();
+    return ctx && ctx.tenantId ? ctx.tenantId : 'tenant_mk';
+  }
+  function profileScope() {
+    var ctx = activeCtx();
+    return ctx ? [ctx.tenantId, ctx.userId, ctx.role].join(':') : '';
+  }
+  function syncTenantChrome() {
+    var ctx = activeCtx();
+    var isKs = activeTenantId() === 'tenant_ks';
+    var navH2 = document.querySelector('.d-side h2');
+    if (navH2) navH2.textContent = isKs ? 'Administrimi · KS' : 'Administrimi · MK';
+    var sub = document.querySelector('.d-head .sub');
+    if (sub) {
+      var displayName = ctx?.name || (ctx?.label ? ctx.label.replace(/^[^·]+·\s*/, '').replace(/\s*\([^)]+\)\s*$/, '') : 'Pa profil të zgjedhur');
+      var updatedAt = '2026-11-30T09:41:00+01:00';
+      var role = { admin: 'administratore e tenantit', tenant_admin: 'administrator i tenantit', branch_manager: 'menaxhere dege' }[ctx?.role];
+      sub.innerHTML = Radha.esc(displayName) + ' · ' + (role || 'pamje vetëm për lexim') + ' · ' + (isKs ? 'Kosovë' : 'Maqedonia e Veriut') + ' · përditësuar <time datetime="' + updatedAt + '">' + Radha.F.time(updatedAt, 'sq') + '</time>';
+    }
+    var addBtn = document.querySelector('.d-head [data-demo]');
+    if (addBtn) addBtn.hidden = !ctx || (ctx.role !== 'admin' && ctx.role !== 'tenant_admin');
+  }
+  function draw() {
+    renderedProfile = profileScope();
+    syncTenantChrome();
+    var tenantId = activeTenantId();
+    var B = window.RadhaData.adminBranches(tenantId);
+    var ctx = activeCtx();
+    var canManage = !!(ctx && (ctx.role === 'admin' || ctx.role === 'tenant_admin'));
+    var el = document.getElementById('body');
+    /* Faza 5, Kalimi B: «nuk u lexua» dhe «po lexohet» nuk janë «pa degë» dhe nuk japin numra. */
+    if (Radha.state() === 'error') {
+      el.innerHTML = '<div class="empty" role="alert">' + Radha.mark('alert', 'mark-l') + '<h2>Degët nuk u lexuan</h2><p>Nuk dimë sa degë ka dhe sa raste janë pa përgjegjës. Kjo nuk do të thotë se nuk ka degë.</p><div class="btn-row"><a class="btn btn-pri btn-s" href="#list">Provo përsëri</a></div></div>';
+      Radha.hydrate(el);
+      return;
+    }
+    if (Radha.state() === 'loading') {
+      el.innerHTML = '<div class="pad" aria-busy="true"><p role="status">Degët po lexohen. Ende nuk shfaqet asnjë numër.</p><div class="stack"><div class="sk sk-line"></div><div class="sk sk-line"></div><div class="sk sk-line"></div></div></div>';
+      return;
+    }
+    if (Radha.state() === 'empty') {
+      el.innerHTML = '<div class="empty"><h2>Ende nuk ka degë</h2><p class="muted">Pa degë, rastet e reja nuk kanë ku të caktohen.</p>' +
+        (canManage ? '<div class="btn-row"><button class="btn btn-pri btn-s" type="button" data-demo="Prototip: degë e re.">Shto degën e parë</button></div>' : '') + '</div>';
+      return;
+    }
+    var noProfileBanner = !ctx
+      ? '<div class="note" role="status"><span data-mark="info"></span><div><b>Pamje e inventarit sintetik · pa profil të zgjedhur</b><p>Për veprimet e administrimit (si emërimi i menaxherit të degës ose shtimi i degës), zgjidhni profilin përkatës administrator (Vesa Morina · MK ose Besnik Krasniqi · KS).</p><div class="btn-row"><a class="btn btn-pri btn-s" href="kalimi-b.html">Kthehu te zgjedhësi i profileve</a></div></div></div>'
+      : '';
+    el.innerHTML = '<div id="branch-action-panel" class="pad flow" aria-live="polite">' + noProfileBanner + '</div><div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">Degët</caption><thead><tr><th scope="col">Dega</th><th scope="col">Menaxheri</th><th scope="col">Staf</th><th scope="col">Raste të hapura, sipas kush vepron</th><th scope="col">Pa përgjegjës</th><th scope="col"><span class="vh">Veprimi</span></th></tr></thead><tbody>' + B.slice().sort(function (a, b) { return Number(!b[2]) - Number(!a[2]) || b[5] - a[5]; }).map(function (b, idx) {
+      var mgrName = b[2];
+      return '<tr><td><span class="ttl">' + b[0] + '</span><span class="meta">' + b[1] + '</span></td>' +
+        '<td data-l="Menaxheri">' + (mgrName ? Radha.esc(mgrName) : Radha.mark('alert', 'mark-s') + ' <b>Pa menaxher</b>' + (canManage ? ' <button class="btn btn-s" type="button" data-assign-branch="' + Radha.esc(b[0]) + '">Emëro menaxherin e degës</button>' : (ctx ? ' <span class="muted">(qasje e kufizuar: branches.manage)</span>' : ' <span class="muted">(kërkon profil administrator)</span>'))) + '</td>' +
+        '<td data-l="Staf" class="num">' + b[3] + '</td>' +
+        '<td data-l="Raste të hapura"><span class="cnt"><span>' + Radha.mark('office', 'mark-s') + '<b class="num">' + b[4][0] + '</b> radha jonë</span><span>' + Radha.mark('member', 'mark-s') + '<b class="num">' + b[4][1] + '</b> radha e anëtarit</span><span>' + Radha.mark('third', 'mark-s') + '<b class="num">' + b[4][2] + '</b> presim palën tjetër</span></span></td>' +
+        '<td data-l="Pa përgjegjës" class="num">' + (b[5] ? '<b>' + b[5] + ' raste</b>' : '0') + '</td>' +
+        '<td><button class="btn btn-s" type="button" data-open-branch="' + Radha.esc(b[0]) + '">Hap degën<span class="vh"> ' + b[0] + '</span></button></td></tr>';
+    }).join('') + '</tbody></table></div><p class="pad muted">Numrat janë të secilës degë dhe të këtij çasti; tri numrat e «kush vepron» mbledhin të gjitha rastet e hapura të degës (' + (activeTenantId() === 'tenant_ks' ? 'Prishtinë: 5' : window.RadhaData.BRANCH + ': ' + S.open) + '). Përparësi në këtë listë: degët pa menaxher, pastaj numri i rasteve pa përgjegjës. Emrat e anëtarëve dhe të stafit nuk shfaqen në këtë pamje.</p>';
+    Radha.hydrate(el);
+    el.querySelectorAll('[data-assign-branch]').forEach(function (btn) {
+      btn.onclick = function () {
+        var bName = btn.getAttribute('data-assign-branch');
+        var panel = document.getElementById('branch-action-panel');
+        var mgrOptions = activeTenantId() === 'tenant_ks'
+          ? '<option value="Besnik Krasniqi">Besnik Krasniqi</option><option value="Dren Gashi">Dren Gashi</option>'
+          : '<option value="Ljubica Naumova">Ljubica Naumova</option><option value="Fatos Dauti">Fatos Dauti</option>';
+        panel.innerHTML = '<form class="card flow" id="f-assign-mgr" aria-labelledby="mgr-h" novalidate><h2 id="mgr-h" tabindex="-1">Emëro menaxherin e degës: ' + Radha.esc(bName) + '</h2>' +
+          '<div class="field"><label for="mgr-sel">Menaxheri i zgjedhur</label><select class="input" id="mgr-sel">' + mgrOptions + '</select></div>' +
+          '<div class="btn-row"><button class="btn btn-pri btn-s" type="submit">Konfirmo emërimin (simulim)</button><button class="btn btn-s" type="button" id="mgr-cancel">Anulo</button></div></form>';
+        document.getElementById('mgr-cancel').onclick = function () { panel.innerHTML = ''; btn.focus(); };
+        document.getElementById('f-assign-mgr').onsubmit = function (e) {
+          e.preventDefault();
+          var mgr = document.getElementById('mgr-sel').value;
+          try {
+            var key = window.RadhaData.branchManagerKey(tenantId, bName);
+            sessionStorage.setItem(key, mgr);
+            if (sessionStorage.getItem(key) !== mgr) throw new Error('Emërimi nuk u verifikua');
+          } catch (err) {
+            var error = document.createElement('p');
+            error.className = 'muted';
+            error.setAttribute('role', 'alert');
+            error.tabIndex = -1;
+            error.textContent = 'Emërimi nuk u ruajt. Zgjedhja mbeti në formular. Provoni përsëri.';
+            var previous = panel.querySelector('[role="alert"]');
+            if (previous) previous.remove();
+            panel.querySelector('form').appendChild(error);
+            error.focus();
+            return;
+          }
+          draw();
+          document.getElementById('branch-action-panel').innerHTML = '<div class="note note-ok" role="status"><span data-mark="done"></span><div><b id="mgr-result" tabindex="-1">Menaxheri u emërua (simulim)</b><p>' + Radha.esc(mgr) + ' u caktua menaxher i degës ' + Radha.esc(bName) + '.</p></div></div>';
+          Radha.hydrate(document.getElementById('branch-action-panel'));
+          document.getElementById('mgr-result').focus();
+        };
+        document.getElementById('mgr-h').focus();
+      };
+    });
+    el.querySelectorAll('[data-open-branch]').forEach(function (btn) {
+      btn.onclick = function () {
+        var bName = btn.getAttribute('data-open-branch');
+        var row = B.find(function (x) { return x[0] === bName; });
+        if (!row) return;
+        var panel = document.getElementById('branch-action-panel');
+        panel.innerHTML = '<section class="card flow" aria-labelledby="br-h"><h2 id="br-h" tabindex="-1">Dega: ' + Radha.esc(row[0]) + '</h2>' +
+          '<dl class="kv"><dt>Adresa / kodi</dt><dd>' + Radha.esc(row[1]) + '</dd><dt>Menaxheri</dt><dd>' + Radha.esc(row[2] || 'Pa menaxher') + '</dd><dt>Staf</dt><dd class="num">' + row[3] + '</dd><dt>Raste pa përgjegjës</dt><dd class="num">' + row[5] + '</dd></dl>' +
+          '<div class="btn-row"><button class="btn btn-s" type="button" id="br-close">Mbyll përmbledhjen</button></div></section>';
+        document.getElementById('br-close').onclick = function () { panel.innerHTML = ''; btn.focus(); };
+        document.getElementById('br-h').focus();
+      };
+    });
+  }
+  window.addEventListener('hashchange', draw);
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    window.RadhaMatrix.syncProfile();
+    if (profileScope() !== renderedProfile) draw();
+  });
+  Radha.hydrate();
+  draw();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

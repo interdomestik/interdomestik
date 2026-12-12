@@ -1,0 +1,174 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kutia postare e simuluar · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="member-email">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a class="m-back" href="member-join.html#active" data-icon="back">Anëtarësia</a>
+    <nav class="m-top-nav" aria-label="Kryesore">
+      <a href="member-home.html" data-icon="home">Ballina</a>
+      <a href="member-home.html#cases" data-icon="cases">Dosjet</a>
+      <a href="member-documents.html" data-icon="folder">Dokumente</a>
+      <a href="public.html#help" data-icon="help">Ndihmë</a>
+    </nav>
+    <a class="m-acc" href="member-account.html" data-icon="user">Llogaria</a>
+  </header>
+  <main id="main"></main>
+  <nav class="m-nav" data-member-nav="membership"></nav>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'inbox', label: 'Emaili i konfirmimit (pagesë e konfirmuar)' },
+  { id: 'empty', label: 'Kuti postare pa email konfirmimi' }
+];
+window.CARE = {
+  1: 'Kutia postare e simuluar shfaq vetëm një email konfirmimi për pagesën vjetore dhe dy bashkëngjitje PDF.',
+  2: 'Kur pagesa pret konfirmim ose refuzohet, emaili i aktivizimit nuk dërgohet dhe shfaqet gjendja e pagesës.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/pdf.js"></script>
+<script src="assets/member.js"></script>
+<script>
+(function () {
+  var F = Radha.F, M = RadhaMember, esc = Radha.esc, main = document.getElementById('main');
+  function D(iso) { return F.date(iso, 'sq'); }
+  function inboxProfile() {
+    var ctx = RadhaMatrix.getCtx();
+    if (location.hash === '#empty' || ctx.role !== 'member') return null;
+    var p = M.profile();
+    if (!p && (location.hash === '#inbox' || sessionStorage.getItem('radha-member-signup') === '__DEMO__')) {
+      return M.demoProfile();
+    }
+    return p;
+  }
+  function caseDestination() {
+    var dossier = M.submittedCases()[0];
+    if (dossier) {
+      return { path: 'member-case.html?ref=' + encodeURIComponent(dossier.ref), state: 'submitted' };
+    }
+    if (M.activeOwnerKey() === 'arta' && M.activeTenantId() === 'tenant_mk' &&
+        RadhaMatrix.checkAccess('member', 'CLM-MK-2026-000142').allowed) {
+      var state = M.uploadReceipts('CLM-MK-2026-000142').length ? 'ours' : 'yours';
+      return { path: 'member-case.html?ref=CLM-MK-2026-000142', state: state };
+    }
+    return null;
+  }
+  function render() {
+    var p = inboxProfile();
+    var state = RadhaPdf.membershipDocumentState(p);
+    if (!p || p.paymentStatus === 'closed' || (state.paid && p.emailSent !== true)) {
+      main.innerHTML = '<p class="eyebrow">Kutia postare e simuluar · Prototip</p>' +
+        '<h1 class="page" id="h" tabindex="-1">Kutia postare është bosh</h1>' +
+        '<div class="note" role="status"><span data-mark="info"></span><div><b>Ende nuk ka email aktivizimi në këtë sesion</b><p>Emaili i mirëseardhjes shfaqet pasi të regjistrohet konfirmimi për pagesën vjetore.</p></div></div>' +
+        '<div class="pair"><a class="btn btn-pri" href="member-join.html#price">Fillo regjistrimin e ri</a><a class="btn" href="member-join.html#active">Hap skenarin demo (Arta)</a></div>';
+      Radha.hydrate(main);
+      Radha.title('Kutia postare e simuluar · Radha (prototip)', false);
+      return;
+    }
+    if (!state.paid) {
+      var isFail = p.paymentStatus === 'failed';
+      main.innerHTML = '<p class="eyebrow">Kutia postare e simuluar · Prototip</p>' +
+        '<h1 class="page" id="h" tabindex="-1">Asnjë email aktivizimi ende</h1>' +
+        '<div class="note ' + (isFail ? 'note-error' : 'note-warn') + '" role="status"><span data-mark="' + (isFail ? 'error' : 'warn') + '"></span><div>' +
+        '<b>' + (isFail ? 'Pagesa u refuzua' : 'Pagesa po konfirmohet') + '</b>' +
+        '<p>' + (isFail ? 'Ofruesi i kartave e refuzoi pagesën për ' + esc(p.email) + '. Emaili i mirëseardhjes nuk është dërguar dhe anëtarësia nuk është aktive.' : 'Ende nuk ka ardhur konfirmimi i pagesës për ' + esc(p.email) + '. Emaili i mirëseardhjes dërgohet vetëm pasi të konfirmohet pagesa.') + '</p></div></div>' +
+        '<div class="btn-row"><a class="btn btn-pri" href="member-join.html#' + (isFail ? 'failed' : 'unknown') + '">Kthehu te gjendja e pagesës</a></div>';
+      Radha.hydrate(main);
+      Radha.title('Kutia postare e simuluar · Radha (prototip)', false);
+      return;
+    }
+    var ended = state.key === 'ended';
+    var proofTitle = ended ? 'Dëshmia historike e anëtarësisë' : 'Dëshmia e anëtarësisë';
+    var memberAction = ended ? 'Shiko anëtarësinë' : 'Menaxho rinovimin';
+    var moneyStr = F.money(p.amount, p.currency, 'sq');
+    var invFile = 'fatura-' + p.invoiceRef + '.pdf';
+    var proofFile = 'deshmia-' + p.memberNo + '.pdf';
+    var dossier = caseDestination();
+    var caseLink = dossier ? '<a href="' + dossier.path + '#' + dossier.state + '">Rasti im</a>' :
+      '<a href="member-home.html#cases">Dosjet e mia</a>';
+    var contactLink = dossier ? 'Shkruani te <a href="' + dossier.path + '#messages">«Mesazhet e rastit»</a>' :
+      'Për mesazhet e një dosjeje, hapni <a href="member-home.html#cases">Dosjet</a>';
+    main.innerHTML =
+      '<p class="eyebrow">Kutia postare e simuluar · 1 mesazh për ' + esc(p.email) + '</p>' +
+      '<div class="note" role="status"><span data-mark="info"></span><div><b>Simulim brenda prototipit</b><p>Shfaqet një email i vetëm konfirmimi për këtë pagesë (<span class="num">' + esc(p.invoiceRef) + '</span>). Rifreskimi ruan të njëjtat të dhëna.</p></div></div>' +
+      '<article class="card flow" aria-labelledby="mail-subj">' +
+        '<header class="flow">' +
+          '<p class="muted">Nga: <b>Interdomestik &lt;anetaresia@interdomestik.test&gt;</b> · Për: <b id="mail-to">' + esc(p.email) + '</b></p>' +
+          '<h1 class="page" id="mail-subj" tabindex="-1">Anëtarësia juaj në Interdomestik u aktivizua</h1>' +
+        '</header>' +
+        '<p id="mail-greet">Përshëndetje <b>' + esc(p.name) + '</b>,</p>' +
+        '<p>Ky email konfirmon pagesën për periudhën e shënuar më poshtë. Dokumentet e asaj pagese janë të disponueshme në PDF.</p>' +
+        '<p class="hint" data-email-membership-state="' + state.key + '">Gjendja e tanishme e anëtarësisë: <b>' + state.label + '</b>.</p>' +
+        '<dl class="kv" id="mail-kv">' +
+          '<dt>Numri i anëtarit</dt><dd class="num" id="mail-member-no">' + esc(p.memberNo) + '</dd>' +
+          '<dt>Plani</dt><dd id="mail-plan">' + esc(p.plan) + '</dd>' +
+          '<dt>Shuma dhe monedha</dt><dd class="num" id="mail-amount">' + esc(moneyStr) + '</dd>' +
+          '<dt>Data e pagesës</dt><dd id="mail-paid">' + esc(D(p.paidAt)) + '</dd>' +
+          '<dt>Periudha e paguar</dt><dd class="num" id="mail-valid">' + esc(D(p.validFrom)) + ' – ' + esc(D(p.validTo)) + '</dd>' +
+          (ended ? '' : '<dt>Rinovimi i njoftuar me këtë email</dt><dd id="mail-renew">' + esc(D(p.renewAt)) + ' · gjendja aktuale gjendet te llogaria</dd>') +
+        '</dl>' +
+        '<div class="mail-actions">' +
+          '<a class="btn btn-svc-pri" href="member-home.html#first" data-icon="house">Shko te Ballina</a>' +
+          '<div class="mail-actions-sub">' +
+            '<a class="btn btn-svc-sec" href="member-documents.html#proof" data-icon="folder">Dokumentet e mia</a>' +
+            '<a class="btn btn-svc-inc" href="member-account.html#membership" data-icon="card">' + memberAction + '</a>' +
+          '</div>' +
+        '</div>' +
+        '<section class="flow" aria-labelledby="benefits-h">' +
+          '<h2 id="benefits-h">' + (ended ? 'Shërbimet e periudhës së paguar' : 'Çfarë përfitoni si anëtar') + '</h2>' +
+          '<ol class="mail-benefits">' +
+            '<li><b>1. Mbledhja e dokumenteve</b><span>Për aksident, lëndim ose dëm në pronë ju tregojmë cilat dokumente duhen dhe si t’i ngarkoni me foto. ' +
+              (ended ? '<a href="member-home.html#cases">Shiko rastet ekzistuese</a>' : '<a href="member-intake.html#type">Nis një rast të ri</a>') + '</span></li>' +
+            '<li><b>2. Përgatitja dhe përcjellja e kërkesës</b><span>Pas kontrollit dhe autorizimit tuaj, e përgatisim dhe e përcjellim kërkesën te siguruesi ose pala tjetër. ' + caseLink + '</span></li>' +
+            '<li><b>3. Ndjekja e rastit me afate të qarta</b><span>Në çdo çast shihni kush e ka radhën dhe datën e përditësimit të radhës. <a href="member-home.html#first">Ballina</a></span></li>' +
+            '<li><b>4. Kontakti me zyrën</b><span>' + contactLink + ' ose telefononi hën–pre 08:00–16:00 (<a href="tel:+38920000000" class="num">+389 2 000 0000</a>).</span></li>' +
+          '</ol>' +
+          '<p class="svc-note"><b>Kufijtë e anëtarësisë:</b> Anëtarësia nuk është sigurim dhe nuk premtojmë rezultatin e një rasti. Nuk dërgojmë asgjë pa autorizimin tuaj dhe shërbimi vlen pasi konfirmohet pagesa.</p>' +
+        '</section>' +
+        '<section class="flow" aria-labelledby="att-h">' +
+          '<h2 id="att-h">Bashkëngjitjet (PDF sintetike)</h2>' +
+          '<ul class="tasks">' +
+            '<li><b>Fatura e pagesës</b><span class="tag tag-done">PDF</span><span class="d num">' + esc(invFile) + ' · ' + esc(p.invoiceRef) + ' · ' + esc(moneyStr) + '</span>' +
+              '<div class="btn-row"><button class="btn btn-pri btn-s" type="button" data-pdf="invoice" data-mode="download" data-icon="up">Shkarko faturën (PDF)</button><button class="btn btn-s" type="button" data-pdf="invoice" data-mode="open" data-icon="eye">Hap faturën</button></div></li>' +
+            '<li><b>' + proofTitle + '</b><span class="tag tag-done">PDF</span><span class="d num">' + esc(proofFile) + ' · ' + esc(p.memberNo) + ' · ' + esc(D(p.validTo)) + '</span>' +
+              '<div class="btn-row"><button class="btn btn-pri btn-s" type="button" data-pdf="proof" data-mode="download" data-icon="up">Shkarko dëshminë (PDF)</button><button class="btn btn-s" type="button" data-pdf="proof" data-mode="open" data-icon="eye">Hap dëshminë</button></div></li>' +
+          '</ul>' +
+        '</section>' +
+      '</article>' +
+      '<div class="alt"><a class="btn btn-quiet" href="' + (ended ? 'member-account.html#membership' : 'member-join.html#active') + '">' +
+        (ended ? 'Kthehu te anëtarësia' : 'Kthehu te ekrani i aktivizimit') + '</a></div>';
+    Radha.hydrate(main);
+    Radha.title('Anëtarësia juaj në Interdomestik u aktivizua · Radha (prototip)', false);
+  }
+  main.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-pdf]');
+    if (!btn || btn.disabled || !RadhaPdf.membershipDocumentState(inboxProfile()).paid) return;
+    var kind = btn.getAttribute('data-pdf');
+    var openTab = btn.getAttribute('data-mode') === 'open';
+    btn.disabled = true;
+    M.downloadPdf(kind, openTab).then(function (fn) {
+      Radha.toast((openTab ? 'U hap PDF: ' : 'Shkarkimi nisi: ') + fn);
+    }).catch(function () {
+      Radha.toast(openTab ? 'PDF-ja nuk u hap. Provoni sërish ose zgjidhni «Shkarko».' : 'Shkarkimi nuk nisi. Provoni përsëri.');
+    }).finally(function () { btn.disabled = false; });
+  });
+  window.RadhaRerender = render;
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

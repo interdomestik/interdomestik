@@ -1,0 +1,171 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Asistenca e anëtarit · Radha</title>
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/radha.css">
+  <link rel="stylesheet" href="assets/layout.css">
+  <link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="member-assistance">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a class="wordmark" href="member-home.html">Interdomestik</a>
+    <a href="member-home.html#help" data-icon="help">Ndihmë tani</a>
+  </header>
+  <main id="main" class="flow"></main>
+  <nav class="m-nav" data-member-nav="help"></nav>
+</div></div>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/member-assistance.js"></script>
+<script>
+(function () {
+  var main = document.getElementById('main');
+  var assistance = RadhaMemberAssistance;
+  var selected = new URLSearchParams(location.search).get('ref');
+  var renderedMember;
+  var esc = Radha.esc;
+  var day = function (value) { return RadhaFormat.date(value, 'sq'); };
+  var stamp = function (value) { return RadhaFormat.dateTime(value, 'sq'); };
+
+  function requestsUrl(ref) {
+    var query = new URLSearchParams(location.search);
+    query.delete('ref');
+    if (ref) query.set('ref', ref);
+    return 'member-assistance.html' + (query.size ? '?' + query.toString() : '');
+  }
+
+  function selectOptions(items) {
+    return items.map(function (item) {
+      return '<option value="' + esc(item[0]) + '">' + esc(item[1]) + '</option>';
+    }).join('');
+  }
+
+  function listMarkup(rows) {
+    if (!rows.length) return '<p>Nuk keni kërkesa për asistencë.</p>';
+    return '<ul class="bullets">' + rows.map(function (row) {
+      return '<li><a href="' + esc(requestsUrl(row.id)) + '"><b>' + esc(row.id) + '</b> · ' + esc(row.title) +
+        '</a><p>' + esc(assistance.statusLabels[row.status]) + '</p></li>';
+    }).join('') + '</ul>';
+  }
+
+  function details(record) {
+    var method = record.method === 'phone' ? 'Ndihmë me telefon' : record.method === 'field' ? 'Ekip në terren' : '';
+    var update = record.publicUpdate || (record.status === 'open' ? 'Zyra do ta lexojë kërkesën dhe këtu do të shihni hapin e radhës.' :
+      record.status === 'closed' ? 'Zyra e përfundoi kërkesën për asistencë.' :
+      method ? 'Zyra e ka përcaktuar mënyrën e asistencës. Ndiqni udhëzimin më poshtë.' : 'Zyra po përcakton mënyrën e asistencës.');
+    return '<p><a href="' + esc(requestsUrl()) + '">Kthehu te kërkesat e mia</a></p>' +
+      '<h1 id="assistance-heading" class="page" tabindex="-1">Asistenca juaj</h1>' +
+      '<section class="card flow" aria-label="Gjendja e kërkesës"><h2>' + esc(record.title) + '</h2>' +
+      '<p id="member-assistance-status" role="status"><b>' + esc(assistance.statusLabels[record.status]) + '</b></p>' +
+      '<dl class="kv"><dt>Referenca</dt><dd class="num" id="member-assistance-ref">' + esc(record.id) + '</dd>' +
+      '<dt>Përditësuar më</dt><dd>' + esc(stamp(record.updatedAt)) + '</dd>' +
+      (method ? '<dt>Mënyra e asistencës</dt><dd>' + esc(method) + '</dd>' : '') +
+      (record.status !== 'closed' && record.due ? '<dt>Afati i ndjekjes</dt><dd>' + esc(day(record.due)) + '</dd>' : '') +
+      (record.status !== 'closed' && record.meeting ? '<dt>Vendtakimi</dt><dd>' + esc(record.meeting) + '</dd>' : '') +
+      '</dl><p id="member-assistance-update">' + esc(update) + '</p>' +
+      (record.caseRef ? '<p><a href="member-case.html?ref=' + encodeURIComponent(record.caseRef) + '">Hap dosjen ' + esc(record.caseRef) + '</a></p>' : '') +
+      '<p class="hint">Kërkesë sintetike. Numri i referencës shërben për të ndjekur asistencën në këtë prototip.</p></section>';
+  }
+
+  function formMarkup(rows) {
+    return '<h1 id="assistance-heading" class="page" tabindex="-1">Kërko asistencë nga zyra</h1>' +
+      '<div class="note"><span data-mark="info"></span><div><p>Për rrezik të menjëhershëm ose lëndime, <a href="tel:112">telefononi 112</a>.</p>' +
+      '<p>Përdorni vetëm të dhëna sintetike. Kërkesa shfaqet te radha e zyrës së prototipit.</p></div></div>' +
+      '<form id="member-assistance-form" class="card flow"><p id="member-assistance-error" class="note note-error" role="alert" tabindex="-1" hidden></p>' +
+      '<div class="field"><label for="assist-topic">Për çfarë ju duhet ndihmë?</label><select class="input" id="assist-topic" name="topic" required>' +
+      '<option value="">Zgjidhni një temë</option>' + selectOptions(Object.entries(assistance.topics)) + '</select></div>' +
+      '<div class="field"><label for="assist-description">Çfarë duhet të dijë zyra?</label><textarea class="input" id="assist-description" name="description" maxlength="350" rows="3" required></textarea></div>' +
+      '<div class="field"><label for="assist-phone">Telefon prove për kthimin e përgjigjes</label><input class="input" id="assist-phone" name="phone" type="tel" maxlength="24" required></div>' +
+      '<div class="field"><label for="assist-case">Dosja ekzistuese, nëse ka</label><select class="input" id="assist-case" name="caseRef">' +
+      '<option value="">Pa dosje të lidhur</option>' + selectOptions(assistance.availableDossiers().map(function (ref) { return [ref, ref]; })) +
+      '</select></div><div><button class="btn btn-pri" type="submit">Dërgo kërkesën për asistencë</button></div></form>' +
+      '<section class="card flow" id="member-assistance-list"><h2>Kërkesat e mia për asistencë</h2><div id="member-assistance-rows">' + listMarkup(rows) + '</div></section>';
+  }
+
+  function memberKey(profile) {
+    return profile && [profile.tenantId, profile.branchId, profile.userId].join('|');
+  }
+
+  function render(focus) {
+    try {
+      var profile = assistance.memberContext();
+      renderedMember = memberKey(profile);
+      if (!profile) {
+        main.innerHTML = '<h1 id="assistance-heading" class="page" tabindex="-1">Asistenca e anëtarit</h1>' +
+          '<div class="note note-warn" role="status"><div><p>Për të dërguar ose parë një kërkesë, zgjidhni profilin tuaj të anëtarit në prototip.</p>' +
+          '<a href="kalimi-b.html#matrix-switcher">Zgjidh profilin</a> · <a href="public.html#help">Shiko kontaktin e zyrës</a></div></div>';
+      } else {
+        var rows = assistance.memberRequests();
+        var record = rows.find(function (item) { return item.id === selected; });
+        main.innerHTML = selected ? (record ? details(record) : '<h1 id="assistance-heading" class="page" tabindex="-1">Kërkesa nuk është e disponueshme</h1>' +
+          '<p><a href="' + esc(requestsUrl()) + '">Kthehu te kërkesat e mia</a></p>') : formMarkup(rows);
+      }
+    } catch (_) {
+      main.innerHTML = '<h1 id="assistance-heading" class="page" tabindex="-1">Asistenca e anëtarit</h1><p class="note note-error" role="alert">Kërkesat nuk u lexuan.</p><button id="member-assistance-retry" class="btn btn-pri" type="button">Provo përsëri</button>';
+    }
+    Radha.hydrate(main);
+    if (focus) document.getElementById('assistance-heading').focus();
+    document.documentElement.removeAttribute('data-radha-page-frozen');
+  }
+
+  function refreshList() {
+    var rows = document.getElementById('member-assistance-rows');
+    if (!rows) return false;
+    try {
+      rows.innerHTML = listMarkup(assistance.memberRequests());
+      Radha.hydrate(rows);
+    } catch (error) {
+      rows.innerHTML = '<p role="status">Lista nuk mund të përditësohej tani.</p>';
+    }
+    return true;
+  }
+
+  main.addEventListener('submit', function (event) {
+    if (event.target.id !== 'member-assistance-form') return;
+    event.preventDefault();
+    var id;
+    try {
+      id = assistance.create(new FormData(event.target));
+    } catch (error) {
+      var feedback = document.getElementById('member-assistance-error');
+      feedback.textContent = error.message || 'Kërkesa nuk u ruajt. Provoni përsëri.';
+      feedback.hidden = false;
+      feedback.focus();
+      return;
+    }
+    selected = id;
+    history.replaceState(history.state, '', requestsUrl(id));
+    render(true);
+  });
+  main.addEventListener('click', function (event) {
+    if (event.target.closest('#member-assistance-retry')) render(true);
+  });
+  window.addEventListener('storage', function (event) {
+    if (!assistance.changed(event)) return;
+    if (!selected) refreshList();
+    else if (event.key.endsWith(':' + selected)) render(false);
+  });
+  window.addEventListener('pagehide', function (event) {
+    if (event.persisted) document.documentElement.setAttribute('data-radha-page-frozen', '');
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    RadhaMatrix.syncProfile();
+    var sameMember = false;
+    try { sameMember = renderedMember && renderedMember === memberKey(assistance.memberContext()); }
+    catch (_) { /* Render the existing recovery screen if the profile cannot be read. */ }
+    if (selected || !sameMember || !refreshList()) render(false);
+    else document.documentElement.removeAttribute('data-radha-page-frozen');
+  });
+  render(false);
+})();
+</script>
+</body>
+</html>

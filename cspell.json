@@ -38,6 +38,7 @@
     ".next",
     "dist",
     ".turbo",
-    "apps/web/src/messages/**"
+    "apps/web/src/messages/**",
+    "prototypes/**"
   ]
 }

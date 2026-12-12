@@ -1,0 +1,82 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleta e ikonave · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="icons">
+<div class="app"><div class="doc">
+  <h1>Fleta e ikonave dhe shenjave · Radha</h1>
+  <p>Çdo ikonë dhe shenjë që përdor prototipi në drejtimin «Drita Civile». Një familje e vetme: forma të plota në rrjetë 24 px me zonë aktive 20 px; aty ku nevojitet vijë, trashësia është 2.5 px me skaje të rrumbullakosura për të qëndruar natyrshëm pranë shkrimit Onest me peshë 600. Burimi: <span class="code">assets/icons.js</span>.</p>
+  <div class="tbl-wrap"><table class="c icon-rules">
+    <tr><th>Rregulli</th><th>Vlera</th></tr>
+    <tr><th scope="row">Madhësitë (tokenat)</th><td>16 px brenda etiketës · 20 px në butona dhe qeliza tabele · 24 px në lundrim dhe rreshta · 40 px pllakë për llojet e rasteve. Shenjat: 24 px në tabela, 36 px në bllokun e detyrës, 44 px në shtegun e rastit, 72 px në gjendje boshe.</td></tr>
+    <tr><th scope="row">Kurrë vetëm</th><td>Pranë çdo ikone dhe shenje qëndron një etiketë e lexueshme. Asnjë kontroll në prototip nuk varet vetëm nga ikona. Vetë SVG ka <span class="code">aria-hidden</span>.</td></tr>
+    <tr><th scope="row">Radha dhe statusi ndahen</th><td>Tre shenja radhe: romb (anëtari), hark (zyra), katror i rrumbullakosur (pala tjetër). Katër shenja statusi: rreth me i (informacion), rreth me tik (konfirmuar / e kryer), trekëndësh (kujdes / vonë / nuk dihet), tetëkëndësh (dështim i konfirmuar). E verdha përdoret vetëm si mbushje e bllokut të detyrës së anëtarit.</td></tr>
+    <tr><th scope="row">Kontrasti</th><td>Çdo ngjyrë kontejneri arrin të paktën 3:1 mbi të bardhë dhe mbi sfondin e faqes. Matet në <a href="kontroll.html">kontroll.html</a>.</td></tr>
+    <tr><th scope="row">Pa ngjyrë</th><td>Çdo kuptim dallohet nga silueta e vet. Provoni «Pa ngjyrë» në shiritin e sipërm të prototipit.</td></tr>
+    <tr><th scope="row">Ilustrimet</th><td>Asnjë. Nëse shtohet ndonjë ilustrim më vonë, i takon vetëm gjendjeve boshe ose hyrjes së parë — kurrë ekraneve të incidentit, refuzimit apo pagesës.</td></tr>
+  </table></div>
+
+  <h2>Kush duhet të veprojë, dhe statusi</h2>
+  <p>E njëjta shenjë dhe etiketë në telefonin e anëtarit dhe në tavolinën e stafit.</p>
+  <div class="sheet" id="marks"></div>
+  <h2>Llojet e rasteve</h2>
+  <div class="sheet" id="types"></div>
+  <h2>Ndërfaqja dhe marka</h2>
+  <div class="sheet" id="ui"></div>
+  <h2>Kontejnerët dhe simbolet përbërëse</h2>
+  <div class="sheet" id="parts"></div>
+</div></div>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  var I = window.RadhaIcons;
+  var MARK_INFO = {
+    member: ['Radha juaj / Radha e anëtarit', 'RADHA. Duhet të veprojë anëtari. Romb.'],
+    office: ['Radha jonë', 'RADHA. Duhet të veprojë Interdomestik. Hark.'],
+    third: ['Presim palën tjetër', 'RADHA. Siguruesi, kompania ajrore, avokati, gjykata, ofruesi i kartave. Katror i rrumbullakosur.'],
+    done: ['E konfirmuar / E kryer / U mbyll', 'STATUS suksesi. Hap i konfirmuar ose rast i mbyllur. Rreth me tik.'],
+    info: ['Informacion', 'STATUS informues. Njoftim asnjanës. Rreth me i.'],
+    warn: ['Kujdes / Nuk dihet / Vonë', 'STATUS paralajmërimi. Vonë, në rrezik, ose rezultat i panjohur. Trekëndësh.'],
+    error: ['Dështoi', 'STATUS gabimi. Vetëm dështim i konfirmuar nga serveri. Tetëkëndësh.'],
+    refused: ['Nuk u pranua', 'Vendim i regjistruar, jo gabim teknik. Ngjyrë dytësore; kurrë e kuqe.'],
+    submitted: ['U mor te ne', 'Pranuar te ne me datë e orë. Etiketë me vijë dhe shigjetë në sirtar.'],
+    draft: ['E paparaqitur','Draft mbi të cilin nuk po punon askush. Katror me vijë të ndërprerë dhe laps.'],
+    future: ['Më vonë / Ende jo', 'Hap që nuk ka filluar ende. Rreth me vijë të ndërprerë.']
+  };
+  var TYPES = { injury: 'Lëndim', car: 'Aksident me veturë', home: 'Dëm në pronë', flight: 'Problem me fluturim', other: 'Diçka tjetër' };
+  function svg(name) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="#1b1638">' + I.ICONS[name].replace(/var\(--i-ko,#fff\)/g, '#fff') + '</svg>'; }
+  function src(text) { return '<details><summary>SVG</summary><textarea readonly aria-label="Burimi SVG">' + Radha.esc(text) + '</textarea></details>'; }
+
+  var h = '';
+  Object.keys(I.MARKS).forEach(function (k) {
+    var m = I.MARKS[k];
+    h += '<div class="cell"><b>' + MARK_INFO[k][0] + '</b><small>' + k + ' · ' + MARK_INFO[k][1] + '</small><div class="sizes">' +
+      I.mark(k, 'mark-s') + I.mark(k) + I.mark(k, 'mark-l') + I.mark(k, 'mark-xl') + '<span class="sw sw-yours">' + I.mark(k) + '</span><span class="sw sw-bg">' + I.mark(k) + '</span></div>' +
+      src('<!-- kontejneri: ' + m[0] + (m[1] ? '; simboli: ' + m[1] : '') + '; ngjyrat në radha.css, .mark[data-kind=' + k + '] -->\n' + svg(m[0]) + (m[1] ? '\n' + svg(m[1]) : '')) + '</div>';
+  });
+  document.getElementById('marks').innerHTML = h;
+
+  function cells(names, label) {
+    return names.map(function (k) {
+      return '<div class="cell"><b>' + (label ? label[k] : k) + '</b><small>i-' + k + '</small><div class="sizes">' + I.icon(k, 'i-xs') + I.icon(k, 'i-s') + I.icon(k) + '<span class="tile">' + I.icon(k) + '</span>' +
+        '<span class="sw sw-yours">' + I.icon(k) + '</span><span class="sw sw-ink">' + I.icon(k) + '</span><span class="sw sw-off">' + I.icon(k) + '</span></div>' + src(svg(k)) + '</div>';
+    }).join('');
+  }
+  var names = Object.keys(I.ICONS);
+  document.getElementById('types').innerHTML = cells(Object.keys(TYPES), TYPES);
+  document.getElementById('ui').innerHTML = cells(names.filter(function (k) { return !TYPES[k] && k.indexOf('c-') !== 0 && k.indexOf('g-') !== 0; }));
+  document.getElementById('parts').innerHTML = cells(names.filter(function (k) { return k.indexOf('c-') === 0 || k.indexOf('g-') === 0; }));
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

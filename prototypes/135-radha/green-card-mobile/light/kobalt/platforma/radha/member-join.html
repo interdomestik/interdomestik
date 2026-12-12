@@ -1,0 +1,729 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Radha B: kjo faqe nuk lidhet me asnjë shërbim dhe nuk dërgon asnjë formular. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Bëhuni anëtar · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="member-join">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a href="public.html" class="wordmark">Interdomestik</a>
+    <a href="public.html#help" data-icon="help"><span data-i18n="help_nav">Ndihmë</span></a>
+  </header>
+  <main id="main"></main>
+  <nav class="m-nav" data-member-nav="membership" hidden></nav>
+</div></div>
+<script>
+window.RADHA_TRANSLATED_VIEWS = ['price', 'review'];
+window.STATES = [
+  { id: 'price', label: '1 · Çmimi dhe kushtet' },
+  { id: 'contact', label: '2 · Llogaria: emri dhe email-i' },
+  { id: 'code', label: '2b · Kodi u dërgua: shkruajeni (ngjitja punon)' },
+  { id: 'codehelp', label: '2c · Kodi vonoi ose skadoi' },
+  { id: 'review', label: '3 · Kontrolli para pagesës (5 gjuhë)' },
+  { id: 'provider', label: '3b · Faqja e ofruesit të kartave (simulim)' },
+  { id: 'provider-unavailable', label: '3c · Pa rrugë pagese për shtetin e regjistrimit (demo)' },
+  { id: 'closed', label: '4a · Anëtari mbylli faqen e pagesës' },
+  { id: 'failed', label: '4b · Dështim përfundimtar i pagesës' },
+  { id: 'unknown', label: '4c · Konfirmimi vonon: rezultati nuk dihet' },
+  { id: 'active', label: '4d · Anëtarësia aktive e verifikuar' },
+  { id: 'return', label: '5 · Kthimi pas ndërprerjes' },
+  { id: 'signin', label: 'Hyrja në llogari (WCAG 3.3.8)' },
+  { id: 'signin-code', label: 'Hyrja me kod: shkruani kodin e hyrjes' },
+  { id: 'signin-code-expired', label: 'Hyrja me kod: kodi vonoi ose skadoi' },
+  { id: 'signin-code-off', label: 'Hyrja me kod nuk ofrohet në këtë skenar' },
+  { id: 'mbyllur', label: 'Anëtarësimi i ri i mbyllur (shërbim me ftesë, shitje të mëvonshme)' },
+  { id: 'wp18', label: 'Rrugë tjetër: aktivizimi nga zyra (WP-18)' },
+  { id: 'forgot', label: 'Rikuperimi i fjalëkalimit' }
+];
+window.CARE = {
+  1: 'Çdo rezultat tregon kush vepron: anëtari (mbyllur, dështuar), ofruesi i kartave (rezultati nuk dihet), askush (aktive). «Hapi n nga 4» tregon ku ndodhet anëtari.',
+  2: '«Aktive» shfaqet vetëm në gjendjen 4d, pas konfirmimit nga ofruesi. Mbyllja e dritares thotë «nuk na ka ardhur konfirmim», kurrë «nuk u paguat». Gjendja e panjohur thotë «mos paguani përsëri» dhe jep kontrollin e statusit.',
+  3: 'Premtojmë vetëm ndjekjen tonë për një pagesë të pakonfirmuar, kurrë kur konfirmon ofruesi.',
+  4: '«Ju ka ndodhur diçka tani?» është elementi i parë mbi çmimin dhe mbi gjendjen e pagesës së panjohur.',
+  5: 'Një pagesë e refuzuar hapet me fjali të qartë, dy rrugë veprimi dhe një njeri për kontakt.',
+  6: '«Ndihmë» qëndron në krye të çdo hapi; «Ekipi i rastit» mbyll çdo rezultat.',
+  7: 'Ndjekja e një pagese të pakonfirmuar bëhet detyrë e stafit me përgjegjës dhe afat.',
+  8: 'Çmimi, data e rinovimit, ndalimi i pagesës dhe kujt i paguhet shfaqen në të njëjtin ekran me butonin e pagesës.',
+  9: 'Pa kohëmatës në ekranin e kodit; ngjitja punon; kodi i ri ose adresa tjetër janë një klik larg.',
+  10: 'Çdo rezultat tregon çfarë dimë dhe nga kush («ofruesi i kartave na njoftoi…», «nuk na ka ardhur konfirmim»).',
+  11: '«Jo tani» pranë çdo «Vazhdo»; anëtari mund të dalë dhe të kthehet te i njëjti hap.',
+  12: 'Emri dhe email-i kërkohen vetëm një herë; pas ndërprerjes llogaria ekziston dhe asgjë nuk shkruhet përsëri.'
+};
+window.I18N = {
+  sq: { step3: 'Anëtarësimi · hapi 3 nga 4', rv_title: 'Kontrolloni para se të paguani', rv_pay_l: 'Sot paguani', rv_period_l: 'Vlen', rv_period_v: '12 muaj, nga dita kur konfirmohet pagesa', rv_next_l: 'Pagesa e radhës', rv_next_v: '{next}: {price}, automatikisht, nëse nuk e ndalni', rv_stop_l: 'Si e ndalni', rv_stop_v: 'Kurdo, te Llogaria, Anëtarësia. Mbeteni anëtar deri në fund të periudhës së paguar.', rv_who_l: 'Kujt i paguani', rv_who_v: 'Interdomestik (subjekti i vendit tuaj), përmes faqes së ofruesit tonë të kartave', rv_lang: 'Pagesa bëhet në faqen e ofruesit tonë të kartave, e cila duhet të hapet në gjuhën tuaj. Nëse nuk hapet në gjuhën tuaj, mbylleni dhe kthehuni këtu: pa e konfirmuar atje, nuk paguani asgjë.', rv_terms: 'I kam lexuar Kushtet e anëtarësisë (v3.2) dhe i pranoj.', rv_terms_err: 'Pranoni Kushtet e anëtarësisë për të vazhduar', rv_cta: 'Paguaj {price}', rv_not: 'Jo tani', cl_title: 'E mbyllët faqen e pagesës', cl_body: 'Nuk na ka ardhur asnjë konfirmim pagese. Anëtarësia nuk është aktive. Llogaria juaj mbetet: nuk duhet të regjistroheni përsëri.', fl_title: 'Pagesa nuk u krye', fl_body: 'Ofruesi i kartave na njoftoi se pagesa u refuzua. Anëtarësia nuk është aktive.', un_title: 'Pagesa po konfirmohet. Anëtarësia nuk është ende aktive.', un_body: 'Ende nuk na ka ardhur konfirmimi nga ofruesi i kartave. Mos paguani përsëri pa e kontrolluar statusin.', ac_title: 'Anëtarësia juaj është aktive', ac_body: 'Ofruesi i kartave e konfirmoi pagesën më {paid}.', check: 'Kontrollo statusin', retry: 'Kthehu te pagesa', home: 'Shko te Ballina' },
+  en: { step3: 'Joining · step 3 of 4', rv_title: 'Check before you pay', rv_pay_l: 'You pay today', rv_period_l: 'Valid for', rv_period_v: '12 months, from the day the payment is confirmed', rv_next_l: 'Next payment', rv_next_v: '{next}: {price}, automatically, unless you stop it', rv_stop_l: 'How to stop it', rv_stop_v: 'At any time, under Account, Membership. You stay a member until the end of the paid period.', rv_who_l: 'Who you pay', rv_who_v: 'Interdomestik (the entity of your country), through our card provider’s page', rv_lang: 'You pay on our card provider’s page, which should open in your language. If it does not, close it and come back here: you pay nothing unless you confirm there.', rv_terms: 'I have read the Membership terms (v3.2) and I accept them.', rv_terms_err: 'Accept the Membership terms to continue', rv_cta: 'Pay {price}', rv_not: 'Not now', cl_title: 'You closed the payment page', cl_body: 'We have received no payment confirmation. Your membership is not active. Your account stays: you do not need to register again.', fl_title: 'The payment was not made', fl_body: 'The card provider told us the payment was declined. Your membership is not active.', un_title: 'The payment is being confirmed. Your membership is not active yet.', un_body: 'The confirmation from the card provider has not reached us yet. Do not pay again before you check the status.', ac_title: 'Your membership is active', ac_body: 'The card provider confirmed the payment on {paid}.', check: 'Check the status', retry: 'Back to payment', home: 'Go to Home' },
+  sr: { step3: 'Učlanjenje · korak 3 od 4', rv_title: 'Proverite pre plaćanja', rv_pay_l: 'Danas plaćate', rv_period_l: 'Važi', rv_period_v: '12 meseci, od dana potvrde uplate', rv_next_l: 'Sledeća uplata', rv_next_v: '{next}: {price}, automatski, ako je ne zaustavite', rv_stop_l: 'Kako da je zaustavite', rv_stop_v: 'U bilo kom trenutku, u delu Nalog, Članstvo. Ostajete član do kraja plaćenog perioda.', rv_who_l: 'Kome plaćate', rv_who_v: 'Interdomestik (pravno lice vaše zemlje), preko stranice našeg kartičnog provajdera', rv_lang: 'Plaćate na stranici našeg kartičnog provajdera, koja treba da se otvori na vašem jeziku. Ako se ne otvori, zatvorite je i vratite se ovde: ništa ne plaćate dok tamo ne potvrdite.', rv_terms: 'Pročitao/la sam Uslove članstva (v3.2) i prihvatam ih.', rv_terms_err: 'Prihvatite Uslove članstva da biste nastavili', rv_cta: 'Platite {price}', rv_not: 'Ne sada', cl_title: 'Zatvorili ste stranicu za plaćanje', cl_body: 'Nije nam stigla nikakva potvrda uplate. Članstvo nije aktivno. Vaš nalog ostaje: ne morate ponovo da se registrujete.', fl_title: 'Uplata nije izvršena', fl_body: 'Kartični provajder nas je obavestio da je uplata odbijena. Članstvo nije aktivno.', un_title: 'Uplata se potvrđuje. Članstvo još nije aktivno.', un_body: 'Potvrda kartičnog provajdera još nije stigla do nas. Ne plaćajte ponovo pre nego što proverite status.', ac_title: 'Vaše članstvo je aktivno', ac_body: 'Kartični provajder je potvrdio uplatu {paid}.', check: 'Proveri status', retry: 'Nazad na plaćanje', home: 'Idi na Početnu' },
+  mk: { step3: 'Зачленување · чекор 3 од 4', rv_title: 'Проверете пред да платите', rv_pay_l: 'Денес плаќате', rv_period_l: 'Важи', rv_period_v: '12 месеци, од денот кога уплатата е потврдена', rv_next_l: 'Следна уплата', rv_next_v: '{next}: {price}, автоматски, ако не ја запрете', rv_stop_l: 'Како да ја запрете', rv_stop_v: 'Во секое време, во Сметка, Членство. Останувате член до крајот на платениот период.', rv_who_l: 'Кому му плаќате', rv_who_v: 'Интердоместик (правното лице во вашата земја), преку страницата на нашиот давател на картични услуги', rv_lang: 'Плаќате на страницата на нашиот давател на картични услуги, која треба да се отвори на вашиот јазик. Ако не се отвори, затворете ја и вратете се тука: не плаќате ништо додека таму не потврдите.', rv_terms: 'Ги прочитав Условите за членство (v3.2) и ги прифаќам.', rv_terms_err: 'Прифатете ги Условите за членство за да продолжите', rv_cta: 'Платете {price}', rv_not: 'Не сега', cl_title: 'Ја затворивте страницата за плаќање', cl_body: 'Не ни стигна никаква потврда за уплата. Членството не е активно. Вашата сметка останува: не треба повторно да се регистрирате.', fl_title: 'Уплатата не е извршена', fl_body: 'Давателот на картични услуги нè извести дека уплатата е одбиена. Членството не е активно.', un_title: 'Уплатата се потврдува. Членството сè уште не е активно.', un_body: 'Потврдата од давателот на картични услуги сè уште не стигнала до нас. Не плаќајте повторно пред да го проверите статусот.', ac_title: 'Вашето членство е активно', ac_body: 'Давателот на картични услуги ја потврди уплатата на {paid}.', check: 'Провери го статусот', retry: 'Назад кон плаќање', home: 'Оди на Почетна' },
+  de: { step3: 'Mitglied werden · Schritt 3 von 4', rv_title: 'Prüfen Sie vor dem Bezahlen', rv_pay_l: 'Heute zahlen Sie', rv_period_l: 'Gültig', rv_period_v: '12 Monate ab dem Tag der Zahlungsbestätigung', rv_next_l: 'Nächste Zahlung', rv_next_v: '{next}: {price}, automatisch, sofern Sie sie nicht stoppen', rv_stop_l: 'So stoppen Sie sie', rv_stop_v: 'Jederzeit unter Konto, Mitgliedschaft. Sie bleiben bis zum Ende des bezahlten Zeitraums Mitglied.', rv_who_l: 'An wen Sie zahlen', rv_who_v: 'Interdomestik (die Gesellschaft Ihres Landes), über die Seite unseres Kartenanbieters', rv_lang: 'Sie zahlen auf der Seite unseres Kartenanbieters, die in Ihrer Sprache erscheinen soll. Wenn nicht, schließen Sie sie und kommen Sie hierher zurück: Ohne Ihre Bestätigung dort zahlen Sie nichts.', rv_terms: 'Ich habe die Mitgliedschaftsbedingungen (v3.2) gelesen und akzeptiere sie.', rv_terms_err: 'Akzeptieren Sie die Mitgliedschaftsbedingungen, um fortzufahren', rv_cta: '{price} bezahlen', rv_not: 'Nicht jetzt', cl_title: 'Sie haben die Zahlungsseite geschlossen', cl_body: 'Wir haben keine Zahlungsbestätigung erhalten. Ihre Mitgliedschaft ist nicht aktiv. Ihr Konto bleibt bestehen: Sie müssen sich nicht erneut registrieren.', fl_title: 'Die Zahlung wurde nicht ausgeführt', fl_body: 'Der Kartenanbieter hat uns mitgeteilt, dass die Zahlung abgelehnt wurde. Ihre Mitgliedschaft ist nicht aktiv.', un_title: 'Die Zahlung wird bestätigt. Ihre Mitgliedschaft ist noch nicht aktiv.', un_body: 'Die Bestätigung des Kartenanbieters ist noch nicht bei uns eingegangen. Zahlen Sie nicht erneut, bevor Sie den Status geprüft haben.', ac_title: 'Ihre Mitgliedschaft ist aktiv', ac_body: 'Der Kartenanbieter hat die Zahlung am {paid} bestätigt.', check: 'Status prüfen', retry: 'Zurück zur Zahlung', home: 'Zur Startseite' }
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/member.js"></script>
+<script>
+var REVIEW_COPY = {
+  sq: { help_nav: 'Ndihmë', rv_terms_link: 'Kushtet e anëtarësisë (v3.2)', rv_privacy_link: 'Njoftimi i privatësisë (v2.1)', rv_marketing: 'Këshilla dhe oferta me email (opsionale)', rv_yes: 'Po, dua', rv_no: 'Jo, nuk dua', rv_opt_note: 'Zgjedhja nuk ndikon te anëtarësimi ose te pagesa.', rv_support_title: 'Flisni me Ekipin e rastit', rv_support: 'Keni pyetje për pagesën? Na kontaktoni. Nuk ju kërkojmë kodin, fjalëkalimin ose numrin e kartës.', rv_phone: 'Telefono', rv_write: 'Shkruaj', rv_sim: 'Prototip · Nuk kryhet asnjë pagesë.', un_dontpay: 'Mos paguani përsëri derisa të kontrolloni gjendjen.', rv_country: 'Shteti i regjistrimit', rv_from_country: 'Interdomestik, përmes ofruesit të kartave për shtetin ku jeni regjistruar', rv_country_missing: 'Në regjistrim mungon shteti. Kontaktoni ekipin për ta verifikuar.', rv_gateway_missing: 'Pagesa online nuk është e disponueshme për shtetin tuaj të regjistrimit.', rv_gateway_title: 'Pagesa online nuk është e disponueshme', rv_gateway_help: 'Asnjë pagesë nuk u nis. Na kontaktoni për të parë si mund të vazhdoni.', rv_gateway_back: 'Kthehu te përmbledhja', rv_online_help: 'Ndihmë për pagesën' },
+  mk: { help_nav: 'Помош', rv_terms_link: 'Услови за членство (v3.2)', rv_privacy_link: 'Известување за приватност (v2.1)', rv_marketing: 'Совети и понуди преку е-пошта (изборно)', rv_yes: 'Да, сакам', rv_no: 'Не, не сакам', rv_opt_note: 'Изборот не влијае врз членството или плаќањето.', rv_support_title: 'Разговарајте со тимот за случајот', rv_support: 'Имате прашање за плаќањето? Контактирајте нè. Не бараме код, лозинка или број на картичка.', rv_phone: 'Јавете се', rv_write: 'Пишете ни', rv_sim: 'Прототип · Не се врши плаќање.', un_dontpay: 'Не плаќајте повторно додека не го проверите статусот.', rv_country: 'Држава на регистрација', rv_from_country: 'Интердоместик, преку давателот на картични услуги за државата во која сте регистрирани', rv_country_missing: 'Во регистрацијата недостига државата. Контактирајте го тимот за проверка.', rv_gateway_missing: 'Онлајн плаќање не е достапно за вашата држава на регистрација.', rv_gateway_title: 'Онлајн плаќањето не е достапно', rv_gateway_help: 'Не е започнато плаќање. Контактирајте нè за да видиме како можете да продолжите.', rv_gateway_back: 'Назад кон прегледот', rv_online_help: 'Помош со плаќањето' },
+  sr: { help_nav: 'Pomoć', rv_terms_link: 'Uslovi članstva (v3.2)', rv_privacy_link: 'Obaveštenje o privatnosti (v2.1)', rv_marketing: 'Saveti i ponude imejlom (opciono)', rv_yes: 'Da, želim', rv_no: 'Ne, ne želim', rv_opt_note: 'Izbor ne utiče na članstvo ni na plaćanje.', rv_support_title: 'Razgovarajte sa timom za vaš slučaj', rv_support: 'Imate pitanje o plaćanju? Kontaktirajte nas. Ne tražimo kôd, lozinku niti broj kartice.', rv_phone: 'Pozovite', rv_write: 'Pišite nam', rv_sim: 'Prototip · Plaćanje se ne izvršava.', un_dontpay: 'Nemojte platiti ponovo dok ne proverite status.', rv_country: 'Država registracije', rv_from_country: 'Interdomestik, putem kartičnog provajdera za državu u kojoj ste registrovani', rv_country_missing: 'Država nije navedena u registraciji. Kontaktirajte tim radi provere.', rv_gateway_missing: 'Onlajn plaćanje nije dostupno za vašu državu registracije.', rv_gateway_title: 'Onlajn plaćanje nije dostupno', rv_gateway_help: 'Nijedno plaćanje nije pokrenuto. Kontaktirajte nas da vidimo kako možete da nastavite.', rv_gateway_back: 'Nazad na pregled', rv_online_help: 'Pomoć pri plaćanju' },
+  en: { help_nav: 'Help', rv_terms_link: 'Membership terms (v3.2)', rv_privacy_link: 'Privacy notice (v2.1)', rv_marketing: 'Tips and offers by email (optional)', rv_yes: 'Yes, please', rv_no: 'No, thanks', rv_opt_note: 'Your choice does not affect joining or payment.', rv_support_title: 'Contact the case team', rv_support: 'Need help with payment? Contact us. We never ask for your code, password or card number.', rv_phone: 'Call', rv_write: 'Message', rv_sim: 'Prototype · No payment is taken.', un_dontpay: 'Do not pay again until you check the status.', rv_country: 'Country of registration', rv_from_country: 'Interdomestik, through the card provider for the country where you registered', rv_country_missing: 'Your registration does not include a country. Contact the team to verify it.', rv_gateway_missing: 'Online payment is unavailable for your country of registration.', rv_gateway_title: 'Online payment is unavailable', rv_gateway_help: 'No payment was started. Contact us for help continuing.', rv_gateway_back: 'Back to review', rv_online_help: 'Payment help' },
+  de: { help_nav: 'Hilfe', rv_terms_link: 'Mitgliedschaftsbedingungen (v3.2)', rv_privacy_link: 'Datenschutzhinweis (v2.1)', rv_marketing: 'Tipps und Angebote per E-Mail (optional)', rv_yes: 'Ja, gerne', rv_no: 'Nein, danke', rv_opt_note: 'Ihre Wahl hat keinen Einfluss auf die Mitgliedschaft oder die Zahlung.', rv_support_title: 'Kontakt zum Fallteam', rv_support: 'Brauchen Sie Hilfe bei der Zahlung? Kontaktieren Sie uns. Wir fragen nie nach Ihrem Code, Passwort oder Ihrer Kartennummer.', rv_phone: 'Anrufen', rv_write: 'Nachricht schreiben', rv_sim: 'Prototyp · Es wird keine Zahlung ausgeführt.', un_dontpay: 'Zahlen Sie erst erneut, wenn Sie den Status geprüft haben.', rv_country: 'Land der Registrierung', rv_from_country: 'Interdomestik, über den Kartenanbieter für das Land Ihrer Registrierung', rv_country_missing: 'In Ihrer Registrierung fehlt das Land. Kontaktieren Sie das Team zur Überprüfung.', rv_gateway_missing: 'Für das Land Ihrer Registrierung ist keine Onlinezahlung verfügbar.', rv_gateway_title: 'Onlinezahlung ist nicht verfügbar', rv_gateway_help: 'Es wurde keine Zahlung gestartet. Kontaktieren Sie uns, wenn Sie Hilfe benötigen.', rv_gateway_back: 'Zurück zur Übersicht', rv_online_help: 'Hilfe zur Zahlung' }
+};
+Object.keys(REVIEW_COPY).forEach(function (l) { Object.assign(window.I18N[l], REVIEW_COPY[l]); });
+var PRICE_COPY = {
+  sq: {
+    price_step: 'Anëtarësimi · hapi 1 nga 4', price_title: 'Anëtarësia, çmimi dhe kushtet',
+    price_annual: 'në vit, një pagesë', price_cost: 'Nuk ka kosto të tjera për t’u bërë anëtar.',
+    price_valid: 'Vlen', price_renewal: 'Rinovimi', price_renewal_value: 'Rinovohet automatikisht pas 12 muajsh për {price}. Mund ta ndalni kurdo.',
+    price_refund: 'Rimbursimet', price_refund_value: 'Sipas kushteve të anëtarësisë.',
+    price_scope: 'Çfarë përfshin anëtarësia', price_scope_value: 'Ju ndihmojmë të kërkoni kompensim kur ju ndodh diçka. Shërbimi nuk është sigurim dhe nuk garanton rezultatin e rastit.',
+    price_continue: 'Vazhdo', price_review_hint: 'Në hapin 3, i shihni sërish këto të dhëna pranë butonit të pagesës.',
+    price_already: 'Jeni anëtar?', price_signin: 'Hyni', price_office: 'U regjistruat në zyrë?', price_activation: 'Aktivizimi nga zyra',
+    price_emergency: 'Ju ka ndodhur diçka tani?', price_wait: 'Merrni ndihmë edhe pa anëtarësi aktive.', price_get_help: 'Hapni «Ndihmë tani»',
+    join_save_failed: 'Gjendja nuk u ruajt. Provoni përsëri.', join_prototype: 'prototip'
+  },
+  en: {
+    price_step: 'Joining · step 1 of 4', price_title: 'Membership pricing and terms',
+    price_annual: 'per year, in one payment', price_cost: 'There are no other costs to join.',
+    price_valid: 'Valid for', price_renewal: 'Renewal', price_renewal_value: 'Renews automatically after 12 months for {price}. You can stop renewal at any time.',
+    price_refund: 'Refunds', price_refund_value: 'Subject to the membership terms.',
+    price_scope: 'What membership includes', price_scope_value: 'We help you seek compensation when something happens. The service is not insurance and does not guarantee a case outcome.',
+    price_continue: 'Continue', price_review_hint: 'You will see this information again in step 3 next to the payment button.',
+    price_already: 'Already a member?', price_signin: 'Sign in', price_office: 'Registered at the office?', price_activation: 'Activate through the office',
+    price_emergency: 'Has something just happened?', price_wait: 'You can get help even without active membership.', price_get_help: 'Get help now',
+    join_save_failed: 'We could not save the status. Try again.', join_prototype: 'prototype'
+  },
+  sr: {
+    price_step: 'Učlanjenje · korak 1 od 4', price_title: 'Cena i uslovi članstva',
+    price_annual: 'godišnje, u jednoj uplati', price_cost: 'Nema dodatnih troškova učlanjenja.',
+    price_valid: 'Važi', price_renewal: 'Obnova', price_renewal_value: 'Članstvo se automatski obnavlja posle 12 meseci za {price}. Obnovu možete zaustaviti u bilo kom trenutku.',
+    price_refund: 'Povraćaj novca', price_refund_value: 'U skladu sa uslovima članstva.',
+    price_scope: 'Šta članstvo obuhvata', price_scope_value: 'Pomažemo vam da zatražite naknadu kada vam se nešto dogodi. Usluga nije osiguranje i ne garantuje ishod slučaja.',
+    price_continue: 'Nastavi', price_review_hint: 'Ove podatke ćete ponovo videti u koraku 3, pored dugmeta za plaćanje.',
+    price_already: 'Već ste član?', price_signin: 'Prijavite se', price_office: 'Registrovali ste se u kancelariji?', price_activation: 'Aktivacija preko kancelarije',
+    price_emergency: 'Dogodilo vam se nešto upravo sada?', price_wait: 'Pomoć možete dobiti i bez aktivnog članstva.', price_get_help: 'Potražite pomoć odmah',
+    join_save_failed: 'Status nije sačuvan. Pokušajte ponovo.', join_prototype: 'prototip'
+  },
+  mk: {
+    price_step: 'Зачленување · чекор 1 од 4', price_title: 'Цена и услови за членство',
+    price_annual: 'годишно, со едно плаќање', price_cost: 'Нема дополнителни трошоци за зачленување.',
+    price_valid: 'Важи', price_renewal: 'Обновување', price_renewal_value: 'Членството автоматски се обновува по 12 месеци за {price}. Можете да го запрете обновувањето во секое време.',
+    price_refund: 'Враќање на парите', price_refund_value: 'Според условите за членство.',
+    price_scope: 'Што опфаќа членството', price_scope_value: 'Ви помагаме да побарате надомест кога ќе ви се случи нешто. Услугата не е осигурување и не го гарантира исходот на случајот.',
+    price_continue: 'Продолжи', price_review_hint: 'Овие податоци повторно ќе ги видите во чекор 3, покрај копчето за плаќање.',
+    price_already: 'Веќе сте член?', price_signin: 'Најавете се', price_office: 'Се регистриравте во канцеларијата?', price_activation: 'Активирање преку канцеларијата',
+    price_emergency: 'Дали нешто ви се случи токму сега?', price_wait: 'Можете да добиете помош и без активно членство.', price_get_help: 'Побарајте помош веднаш',
+    join_save_failed: 'Состојбата не е зачувана. Обидете се повторно.', join_prototype: 'прототип'
+  },
+  de: {
+    price_step: 'Mitglied werden · Schritt 1 von 4', price_title: 'Preis und Bedingungen der Mitgliedschaft',
+    price_annual: 'pro Jahr, in einer Zahlung', price_cost: 'Für den Beitritt fallen keine weiteren Kosten an.',
+    price_valid: 'Gültig für', price_renewal: 'Verlängerung', price_renewal_value: 'Die Mitgliedschaft verlängert sich nach 12 Monaten automatisch für {price}. Sie können die Verlängerung jederzeit stoppen.',
+    price_refund: 'Rückerstattungen', price_refund_value: 'Gemäß den Mitgliedschaftsbedingungen.',
+    price_scope: 'Was die Mitgliedschaft umfasst', price_scope_value: 'Wenn Ihnen etwas passiert, helfen wir Ihnen, eine Entschädigung zu beantragen. Die Leistung ist keine Versicherung und garantiert keinen bestimmten Ausgang des Falls.',
+    price_continue: 'Weiter', price_review_hint: 'In Schritt 3 sehen Sie diese Angaben noch einmal neben der Schaltfläche zum Bezahlen.',
+    price_already: 'Bereits Mitglied?', price_signin: 'Anmelden', price_office: 'Im Büro registriert?', price_activation: 'Über das Büro aktivieren',
+    price_emergency: 'Ist Ihnen gerade etwas passiert?', price_wait: 'Hilfe erhalten Sie auch ohne aktive Mitgliedschaft.', price_get_help: 'Jetzt Hilfe erhalten',
+    join_save_failed: 'Der Status konnte nicht gespeichert werden. Versuchen Sie es erneut.', join_prototype: 'Prototyp'
+  }
+};
+Object.keys(PRICE_COPY).forEach(function (l) { Object.assign(window.I18N[l], PRICE_COPY[l]); });
+var SUPPORT_COPY = {
+  sq: { title: 'Shkruani ekipit', payment: 'Pagesa dhe anëtarësimi', signin: 'Hyrja në llogari', hint: 'Përdorni të dhëna sintetike dhe mos shkruani numrin e kartës, fjalëkalimin ose kodin.', question: 'Pyetja juaj', save: 'Ruaj mesazhin e provës', close: 'Mbyll', saved: 'Mesazhi u ruajt në prototip. Nuk u dërgua mesazh real.', error: 'Mesazhi nuk u ruajt. Teksti juaj është ende këtu.' },
+  mk: { title: 'Пишете му на тимот', payment: 'Плаќање и членство', signin: 'Најава', hint: 'Користете примерни податоци. Не внесувајте број на картичка, лозинка или код.', question: 'Вашето прашање', save: 'Зачувај пробна порака', close: 'Затвори', saved: 'Пораката е зачувана во прототипот. Не е испратена вистинска порака.', error: 'Пораката не е зачувана. Вашиот текст е сè уште тука.' },
+  sr: { title: 'Pišite timu', payment: 'Plaćanje i učlanjenje', signin: 'Prijava', hint: 'Koristite probne podatke. Ne unosite broj kartice, lozinku ili kod.', question: 'Vaše pitanje', save: 'Sačuvaj probnu poruku', close: 'Zatvori', saved: 'Poruka je sačuvana u prototipu. Prava poruka nije poslata.', error: 'Poruka nije sačuvana. Vaš tekst je i dalje tu.' },
+  en: { title: 'Write to the team', payment: 'Payment and membership', signin: 'Sign-in', hint: 'Use test data. Do not enter a card number, password or code.', question: 'Your question', save: 'Save test message', close: 'Close', saved: 'The message was saved in the prototype. No actual message was sent.', error: 'The message could not be saved. Your text is still here.' },
+  de: { title: 'Dem Team schreiben', payment: 'Zahlung und Mitgliedschaft', signin: 'Anmeldung', hint: 'Verwenden Sie Testdaten. Geben Sie keine Kartennummer, kein Passwort und keinen Code ein.', question: 'Ihre Frage', save: 'Testnachricht speichern', close: 'Schließen', saved: 'Die Nachricht wurde im Prototyp gespeichert. Es wurde keine echte Nachricht gesendet.', error: 'Die Nachricht konnte nicht gespeichert werden. Ihr Text ist noch da.' }
+};
+window.I18N_VARS = {
+  price: function (l) { return RadhaFormat.money(20, 'EUR', l); },
+  next: function (l) { return RadhaFormat.date('2027-11-30', l); },
+  paid: function (l) { return RadhaFormat.dateTime('2026-11-30T11:06:00+01:00', l); }
+};
+</script>
+<script src="assets/radha.js"></script>
+<script src="assets/hyrja.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/import-ftesat-store.js"></script>
+<script src="assets/pilot-access.js?v=fable1"></script>
+<script src="../../../../../sherbimet-gjendja.js"></script>
+<script src="assets/pilot-value.js"></script>
+<script src="assets/pilot-entry.js"></script>
+<script>
+(function () {
+  var main = document.getElementById('main'), M = window.RadhaMember, F = Radha.F;
+  /* Radha B: skenari i provës (?skenar=sherbim | sherbim-kod | shitje | publik) dhe vendimmarrësi i kodeve. */
+  var H = window.RadhaHyrja;
+  var params = new URLSearchParams(location.search);
+  var SKENAR = params.getAll('skenar').length === 1 ? params.get('skenar') : null;
+  if (window.RadhaPilotAccess.isPilot(params)) {
+    var pilotNames = params.getAll('pilot');
+    var pilotScenario = pilotNames.length ? (pilotNames.length === 1 && pilotNames[0] === 'shkup' ? 'sherbim' : null) : SKENAR;
+    window.RadhaPilotEntry.mountJoin(main, pilotScenario);
+    return;
+  }
+  var CFG = H.scenario(SKENAR);
+  var REGISTRATIONS = new Map([['mk', 'MK'], ['xk', 'XK'], ['unconfigured', 'AL'], ['missing', null]]);
+  var mockRegistration = new URLSearchParams(location.search).get('demo-registration') || 'mk';
+  var country = REGISTRATIONS.get(mockRegistration);
+  var GATEWAYS = new Map([['MK', 'fixture-MK'], ['XK', 'fixture-XK']]);
+  var gateway = GATEWAYS.get(country);
+  var COUNTRY = {
+    MK: { sq: 'Maqedonia e Veriut', mk: 'Северна Македонија', sr: 'Severna Makedonija', en: 'North Macedonia', de: 'Nordmazedonien' },
+    XK: { sq: 'Kosova', mk: 'Косово', sr: 'Kosovo', en: 'Kosovo', de: 'Kosovo' },
+    AL: { sq: 'Shqipëria', mk: 'Албанија', sr: 'Albanija', en: 'Albania', de: 'Albanien' }
+  };
+  function countryText() { return country ? COUNTRY[country][L()] : '—'; }
+  function unavailableReason() { return country ? 'rv_gateway_missing' : 'rv_country_missing'; }
+  function L() {
+    if (Radha.contentLocale) return Radha.contentLocale();
+    return window.RADHA_TRANSLATED_VIEWS.includes(document.body.dataset.localeView) ? Radha.locale : 'sq';
+  }
+  function tr(key) { return window.I18N[L()][key]; }
+  function PRICE() { return F.money(20, 'EUR', L()); }
+  function DT(s) { return F.dateTime(s, L()); }
+  function D(s) { return F.date(s, L()); }
+  function TM(s) { return F.time(s, L()); }
+  var SOS = '<div class="note"><span data-icon="sos"></span><div><b>Ju ka ndodhur diçka tani?</b><p>Mos prisni pagesën. <a href="public.html#help">Hapni «Ndihmë tani»</a>; ju udhëzojmë edhe pa anëtarësi aktive.</p></div></div>';
+  function step(n, t) { return '<p class="eyebrow">Anëtarësimi · hapi ' + n + ' nga 4</p><h1 class="page" id="h" tabindex="-1">' + t + '</h1>'; }
+  function supportButton(topic) {
+    return '<button class="btn btn-s" type="button" data-join-support="' + topic + '" aria-haspopup="dialog" data-icon="msg"><span data-i18n="rv_write">Shkruaj</span></button>';
+  }
+  function joinReach(lead, topic, compact) {
+    var actions = '<div class="btn-row"><a class="btn btn-s" href="public.html#help" data-icon="phone"><span data-i18n="rv_phone">Telefono</span></a>' + supportButton(topic) + '</div>';
+    if (compact) return '<div class="reach"><p>' + lead + '</p>' + actions + '</div>';
+    return '<section class="card support-card" aria-labelledby="reach-h"><h2 class="sec" id="reach-h">Flisni me ekipin</h2><p>' + lead + '</p>' + actions + '</section>';
+  }
+  var HELP = function () { return joinReach('Ngecët te pagesa ose te kodi? Përgjigjemi ' + M.HOURS + '. Nuk ju kërkojmë kurrë kodin, fjalëkalimin ose numrin e kartës.', 'pagesa'); };
+  var HELP_SIGNIN = function () { return joinReach('Ngecët te hyrja? Përgjigjemi ' + M.HOURS + '. Nuk ju kërkojmë kurrë kodin ose fjalëkalimin.', 'hyrja'); };
+  var PREVIEW_SENT = { signin: '2026-11-30T10:45:00+01:00', signup: '2026-11-30T11:00:00+01:00' };
+  var codeRequests = {};
+  function codeRequestKey(purpose) {
+    return purpose === 'signin' ? 'radha-signin-request-' + CFG.id + '-' + M.demoProfile().memberNo :
+      'radha-signup-request-' + CFG.id;
+  }
+  function codeRequest(purpose) {
+    if (codeRequests[purpose]) return codeRequests[purpose];
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(codeRequestKey(purpose)) || 'null');
+      if (saved && typeof saved.email === 'string' && Number.isFinite(Date.parse(saved.at))) {
+        var request = Object.assign({ generation: 0 }, saved);
+        if (H.issuedCode(purpose, request.generation)) return request;
+      }
+    } catch (error) {}
+    var email = purpose === 'signup' ? M.demoProfile().email : H.IDENTITY;
+    return { email: email, at: PREVIEW_SENT[purpose], generation: 0 };
+  }
+  function saveCodeRequest(purpose, email, resend) {
+    var previous = codeRequest(purpose);
+    var refreshCode = resend || previous.at !== PREVIEW_SENT[purpose];
+    var next = { email: email, at: new Date().toISOString(), generation: refreshCode ? previous.generation + 1 : 0 };
+    try {
+      if (!H.issuedCode(purpose, next.generation)) throw new Error('Prova e kodeve përfundoi.');
+      sessionStorage.setItem(codeRequestKey(purpose), JSON.stringify(next));
+      codeRequests[purpose] = next;
+      return true;
+    } catch (error) {
+      Radha.toast('Kodi i provës nuk u përgatit. Provoni përsëri.');
+      return false;
+    }
+  }
+  function codesHint(purpose, request) {
+    var valid = H.issuedCode(purpose, request.generation);
+    var expired = purpose === 'signin' ? H.CODE.signinExpired : H.CODE.signupExpired;
+    return '<p class="hint">Prototip · kode sintetike: i vlefshëm <span class="num" id="demo-code-valid">' + valid + '</span>, i skaduar <span class="num">' + expired + '</span>. Çdo vlerë tjetër refuzohet.</p>';
+  }
+  function reviewHelp() {
+    return '<h2 class="sec" data-i18n="rv_support_title"></h2><section class="card"><p data-i18n="rv_support"></p><div class="btn-row"><a class="btn btn-s" href="public.html#help" data-icon="phone"><span data-i18n="rv_phone"></span></a>' + supportButton('pagesa') + '</div></section>';
+  }
+  function openWrittenSupport(trigger) {
+    var copy = SUPPORT_COPY[L()], topic = trigger.dataset.joinSupport;
+    var key = 'radha-member-support-' + M.demoProfile().memberNo + '-' + topic;
+    var dialog = document.createElement('dialog');
+    dialog.id = 'join-support';
+    dialog.className = 'card';
+    dialog.lang = F.LANG[L()];
+    dialog.setAttribute('aria-labelledby', 'join-support-title');
+    dialog.innerHTML = '<h2 id="join-support-title" tabindex="-1">' + copy.title + '</h2><p><b>' + (topic === 'hyrja' ? copy.signin : copy.payment) + '</b></p>' +
+      '<p class="hint" id="join-support-hint">' + copy.hint + '</p><div id="join-support-status" aria-live="polite"></div>' +
+      '<form class="flow"><div class="field"><label for="join-support-body">' + copy.question + '</label><textarea id="join-support-body" aria-describedby="join-support-hint" required maxlength="1000"></textarea></div>' +
+      '<div class="pair"><button type="submit" class="btn btn-pri">' + copy.save + '</button><button type="button" class="btn" id="join-support-close">' + copy.close + '</button></div></form>';
+    main.appendChild(dialog);
+    var form = dialog.querySelector('form'), body = dialog.querySelector('textarea'), status = dialog.querySelector('#join-support-status');
+    function receipt(message) { status.textContent = copy.saved + ' ' + message; }
+    try {
+      var previous = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (previous && previous.body) receipt(previous.body);
+    } catch (e) {}
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var message = body.value.trim();
+      if (!message) { body.value = ''; body.reportValidity(); return; }
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ at: new Date().toISOString(), checkout: M.demoProfile().checkoutAttempt || '', state: Radha.state(), body: message }));
+      } catch (e) { status.textContent = copy.error; return; }
+      body.value = '';
+      receipt(message);
+    };
+    dialog.querySelector('#join-support-close').onclick = function () { dialog.close(); };
+    dialog.addEventListener('close', function () { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, { once: true });
+    dialog.showModal();
+    dialog.querySelector('h2').focus();
+  }
+  function miles(a, c, p, m) {
+    function li(t, st, d) { return '<li><b>' + t + '</b><span class="tag ' + (st === 'ok' ? 'tag-done' : st === 'no' ? 'tag-todo' : st === 'fail' ? 'tag-fail' : '') + '">' + ({ ok: 'E kryer', no: 'Ende jo', wait: 'Nuk dihet ende', fail: 'Nuk u krye' })[st] + '</span><span class="d">' + d + '</span></li>'; }
+    return '<h2 class="sec">Ku jeni</h2><ul class="tasks">' + li('Llogaria', a[0], a[1]) + li('Kodi i konfirmimit', c[0], c[1]) + li('Pagesa', p[0], p[1]) + li('Anëtarësia', m[0], m[1]) + '</ul>';
+  }
+  function paymentAccount() { return ['ok', Radha.esc(M.demoProfile().email) + ' · krijuar më ' + DT('2026-11-30T11:00:00+01:00')]; }
+  var COD = ['ok', 'Konfirmuar më ' + DT('2026-11-30T11:02:00+01:00')];
+
+  var VIEW = {
+    price: function () {
+      return '<div class="note"><span data-icon="sos"></span><div><p><b data-i18n="price_emergency"></b></p><p>' +
+        '<span data-i18n="price_wait"></span> <a href="public.html#help" data-i18n="price_get_help"></a></p></div></div>' +
+        '<p class="eyebrow" data-i18n="price_step"></p><h1 class="page" id="h" tabindex="-1" data-i18n="price_title"></h1>' +
+        '<div class="card checkout-summary"><p class="price num ph">' + PRICE() + '</p><p><b data-i18n="price_annual"></b> ' +
+        '<span class="ph" data-i18n="price_cost"></span></p>' +
+        '<dl class="kv"><dt data-i18n="price_valid"></dt><dd data-i18n="rv_period_v"></dd>' +
+        '<dt data-i18n="price_renewal"></dt><dd class="ph" data-i18n="price_renewal_value"></dd>' +
+        '<dt data-i18n="price_refund"></dt><dd class="ph" data-i18n="price_refund_value"></dd></dl></div>' +
+        '<div class="card"><h2 data-i18n="price_scope"></h2><p class="ph" data-i18n="price_scope_value"></p></div>' +
+        '<div class="pair"><a class="btn btn-pri" href="#contact" data-i18n="price_continue"></a>' +
+        '<a class="btn" href="public.html" data-i18n="rv_not"></a></div>' +
+        '<p class="hint" data-i18n="price_review_hint"></p>' +
+        '<p><span data-i18n="price_already"></span> <a href="#signin"><b data-i18n="price_signin"></b></a>. ' +
+        '<span data-i18n="price_office"></span> <a href="#wp18" data-i18n="price_activation"></a>.</p>' + reviewHelp();
+    },
+    contact: function () {
+      var d = null;
+      try { d = JSON.parse(sessionStorage.getItem('radha-join-draft') || 'null'); } catch (e) {}
+      var p = M.profile();
+      var initName = (d && d.name) || (p && p.email !== 'arta.k@shembull.test' ? p.name : '') || '';
+      var initEmail = (d && d.email) || (p && p.email !== 'arta.k@shembull.test' ? p.email : '') || '';
+      return step(2, 'Krijoni llogarinë') + '<p class="muted">Dy fusha. I kërkojmë një herë; nuk i shkruani më në hapat e tjerë.</p>' +
+        '<form class="flow" id="f-contact" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="name">Emri dhe mbiemri</label><input id="name" type="text" value="' + Radha.esc(initName) + '" autocomplete="name" data-req="Shkruani emrin dhe mbiemrin"></div>' +
+        '<div class="field"><label for="email">Email</label><span class="hint" id="email-h">Te kjo adresë ju dërgojmë një kod me 6 shifra.</span><input id="email" type="email" value="' + Radha.esc(initEmail) + '" autocomplete="email" inputmode="email" spellcheck="false" aria-describedby="email-h" data-req="Shkruani një adresë email, si emri@shembull.com" data-pattern="^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"></div>' +
+        '<div class="pair"><button class="btn btn-pri" type="submit">Vazhdo</button><a class="btn" href="#price">Kthehu</a></div></form>' +
+        '<p class="hint">Prototip: shtypni «Vazhdo» me fusha bosh për të parë modelin e gabimit (përmbledhja me fokus, «Gabim:» në titull, pastrimi gjatë shkrimit).</p>' + HELP();
+    },
+    code: function () {
+      var request = codeRequest('signup');
+      return '<section class="otp-stage" aria-labelledby="h">' + step(2, 'Shkruani kodin e anëtarësimit') +
+        '<p class="otp-context">Kodi i provës për <b id="otp-email">' + Radha.esc(request.email) + '</b> u përgatit në ' + TM(request.at) + '. Në produkt, kodi vlen 10 minuta. Prototipi nuk dërgon email.</p>' +
+        '<form class="flow otp-form" id="f-code" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="otp">Kodi me 6 shifra</label><span class="hint" id="otp-h">Mund ta ngjitni nga email-i ose ta plotësojë telefoni vetë.</span><input class="input-code num" id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="otp-h" data-req="Shkruani kodin me 6 shifra nga email-i" data-pattern="^\\d{6}$"></div>' +
+        '<div class="otp-actions"><button class="btn btn-pri" type="submit">Vazhdo</button><a class="btn" href="#codehelp">Nuk më erdhi kodi</a></div></form>' +
+        '<p class="hint otp-address">Adresa është gabim? <a href="#contact">Ndryshojeni</a>; emri mbetet i shkruar.</p>' + codesHint('signup', request) + '</section><div class="otp-support">' + HELP() + '</div>';
+    },
+    codehelp: function () {
+      var request = codeRequest('signup');
+      return step(2, 'Kodi nuk erdhi, ose skadoi') +
+        '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>Kodi i kërkuar në ' + TM(request.at) + '</b><p>Mund të kërkoni një kod të ri. Të dhënat që keni shkruar mbeten të ruajtura në provë.</p></div></div>' +
+        '<ol class="do"><li><div><b>Shikoni te «Spam» ose «Promovime»</b><p>Në produkt, email-i vjen nga Interdomestik me temën «Kodi juaj».</p></div></li>' +
+        '<li><div><b>Kërkoni një kod të ri</b><p>Kodi i vjetër pushon së vlejturi.</p><button class="btn btn-pri btn-s" id="resend">Më dërgo një kod të ri</button></div></li>' +
+        '<li><div><b>Adresa është gabim?</b><p>' + Radha.esc(request.email) + '</p><a class="btn btn-s" href="#contact">Ndrysho adresën</a></div></li>' +
+        '<li><div><b>Ende asgjë?</b><p>Na telefononi. E gjejmë bashkë, pa na e thënë kodin.</p></div></li></ol>' + HELP();
+    },
+    review: function () {
+      var marketing = M.demoProfile().checkoutMarketing;
+      return '<p class="eyebrow" data-i18n="step3">Anëtarësimi · hapi 3 nga 4</p><h1 class="page" id="h" tabindex="-1" data-i18n="rv_title">Kontrolloni para se të paguani</h1>' +
+        '<form class="flow" id="f-review" novalidate><div data-errsum></div>' +
+        '<div class="checkout-details">' +
+        '<div class="card checkout-summary"><dl class="kv"><dt data-i18n="rv_pay_l">Sot paguani</dt><dd class="price num"><span class="ph">' + F.money(20, 'EUR', L()) + '</span></dd>' +
+        '<dt data-i18n="rv_period_l">Vlen</dt><dd data-i18n="rv_period_v">12 muaj</dd>' +
+        '<dt data-i18n="rv_next_l">Pagesa e radhës</dt><dd><span class="ph" data-i18n="rv_next_v">—</span></dd>' +
+        '<dt data-i18n="rv_stop_l">Si e ndalni</dt><dd><span class="ph" data-i18n="rv_stop_v">—</span></dd>' +
+        '<dt data-i18n="rv_country">Shteti i regjistrimit</dt><dd id="checkout-country" data-country="' + (country || '') + '">' + countryText() + '</dd>' +
+        '<dt data-i18n="rv_who_l">Kujt i paguani</dt><dd><span data-i18n="rv_from_country">—</span></dd></dl></div>' +
+        (gateway ? '<div class="note"><span data-mark="info"></span><div><p><span class="ph" data-i18n="rv_lang">—</span></p></div></div>' : '') +
+        '</div><div class="checkout-options">' +
+        '<fieldset class="card flow"><legend class="vh" data-i18n="rv_marketing"></legend><p><b aria-hidden="true" data-i18n="rv_marketing"></b></p><p class="hint" data-i18n="rv_opt_note"></p><div class="pair"><label class="choice"><input type="radio" name="mk" value="yes"' + (marketing === 'yes' ? ' checked' : '') + '><span data-i18n="rv_yes"></span></label><label class="choice"><input type="radio" name="mk" value="no"' + (marketing === 'no' ? ' checked' : '') + '><span data-i18n="rv_no"></span></label></div></fieldset>' +
+        (gateway ?
+        '<label class="choice"><input type="checkbox" id="terms" data-i18n-req="rv_terms_err" data-req=""><span data-i18n="rv_terms">I kam lexuar Kushtet e anëtarësisë (v3.2) dhe i pranoj.</span></label>' +
+        '<div class="btn-row"><a class="btn btn-s btn-quiet" href="public-services.html#terms" data-i18n="rv_terms_link">Kushtet e anëtarësisë (v3.2)</a><a class="btn btn-s btn-quiet" href="public.html#privacy" data-i18n="rv_privacy_link">Njoftimi i privatësisë (v2.1)</a></div>' +
+        '<div class="pair payment-actions"><button class="btn btn-pri" type="submit"><span data-i18n="rv_cta">Paguaj</span></button><a class="btn" href="public.html"><span data-i18n="rv_not">Jo tani</span></a></div>' :
+        '<div class="note note-warn" role="status"><span data-mark="warn"></span><p data-i18n="' + unavailableReason() + '"></p></div><a class="btn btn-l" href="#provider-unavailable" data-i18n="rv_online_help">Ndihmë për pagesën</a>') + '</div></form>' + reviewHelp();
+    },
+    'provider-unavailable': function () {
+      return '<h1 class="page" id="h" tabindex="-1" data-i18n="rv_gateway_title"></h1><div class="note note-warn" role="status"><span data-mark="warn"></span><div><p data-i18n="' + unavailableReason() + '"></p><p data-i18n="rv_gateway_help"></p></div></div><a class="btn" href="#review" data-i18n="rv_gateway_back"></a>' + reviewHelp();
+    },
+    provider: function () {
+      if (!gateway) return VIEW['provider-unavailable']();
+      return '<p class="eyebrow">Anëtarësimi · hapi 3 nga 4</p><h1 class="page" id="h" tabindex="-1">Faqja e ofruesit të kartave</h1>' +
+        '<div class="note" role="status"><span data-mark="info"></span><p data-i18n="rv_sim">Prototip · Nuk kryhet asnjë pagesë.</p></div>' +
+        '<div class="provider" id="simulated-provider" data-country="' + country + '" data-fixture-gateway="' + gateway + '"><p lang="' + F.LANG[L()] + '"><b data-i18n="rv_country">Shteti i regjistrimit</b> · ' + countryText() + '</p><p><b>Simulim. Kjo faqe nuk i takon Interdomestik dhe nuk projektohet këtu.</b></p><p>Në prodhim, anëtari hap faqen e ofruesit të kartave sipas shtetit të regjistrimit (portë neutrale ndaj ofruesit). Kërkesat e detyrueshme: gjuha e anëtarit (sq, mk, sr, en, de), e njëjta shumë dhe monedhë, përputhshmëri WCAG 2.2 AA dhe kthim te faqja jonë e lokalizuar.</p>' +
+        '<dl class="kv"><dt>Tregtari</dt><dd>Interdomestik</dd><dt>Për</dt><dd>Anëtarësi, 12 muaj</dd><dt>Shuma</dt><dd class="num">' + PRICE() + '</dd></dl>' +
+        '<p><b>Zgjidhni çfarë ndodh më pas (demo):</b></p><div class="stack-s">' +
+        '<a class="btn btn-s" href="#active">Paguaj: konfirmimi vjen menjëherë</a>' +
+        '<a class="btn btn-s" href="#unknown">Paguaj: konfirmimi vonon</a>' +
+        '<a class="btn btn-s" href="#failed">Karta refuzohet</a>' +
+        '<a class="btn btn-s" href="#closed">Mbyll faqen pa paguar</a>' +
+        '<a class="btn btn-s" href="#return">Ndërpritet interneti; kthehem më vonë</a></div></div>';
+    },
+    closed: function () {
+      return '<p class="eyebrow">Anëtarësimi · hapi 3 nga 4</p><h1 class="page" id="h" tabindex="-1" data-i18n="cl_title">E mbyllët faqen e pagesës</h1>' +
+        '<div class="note" role="status"><span data-mark="info"></span><div><p data-i18n="cl_body">Nuk na ka ardhur asnjë konfirmim pagese.</p></div></div>' +
+        M.tpl({ what: 'Faqja e pagesës u mbyll në ' + TM('2026-11-30T11:05:00+01:00') + ', para konfirmimit.', who: 'Ju.', you: 'Kthehuni te pagesa kur të doni. Nëse te ofruesi patë «u pagua», kontrolloni statusin para se të paguani përsëri.', next: 'Asnjë nga ne: nuk ka pagesë për të ndjekur.' }) +
+        '<div class="pair"><a class="btn btn-pri" href="#review"><span data-i18n="retry">Kthehu te pagesa</span></a><a class="btn" href="#unknown"><span data-i18n="check">Kontrollo statusin</span></a></div>' +
+        miles(paymentAccount(), COD, ['no', 'Nuk na ka ardhur konfirmim'], ['no', 'Jo aktive']) + HELP();
+    },
+    failed: function () {
+      return '<p class="eyebrow">Anëtarësimi · hapi 3 nga 4</p><h1 class="page" id="h" tabindex="-1" data-i18n="fl_title">Pagesa nuk u krye</h1>' +
+        '<div class="note note-error" role="alert"><span data-mark="error"></span><div><p data-i18n="fl_body">Ofruesi i kartave na njoftoi se pagesa u refuzua.</p><p class="ph">Një pagesë e refuzuar nuk tërhiqet. Nëse shihni një rezervim në llogari, e liron banka juaj.</p></div></div>' +
+        M.tpl({ what: 'Ofruesi i kartave na njoftoi në ' + TM('2026-11-30T11:07:00+01:00') + ' se pagesa u refuzua. Arsyen e di banka juaj, jo ne.', who: 'Ju.', you: 'Provoni përsëri, me të njëjtën kartë ose me një tjetër. Llogaria juaj mbetet.', next: 'Asnjë nga ne, derisa të provoni përsëri.' }) +
+        '<div class="pair"><a class="btn btn-pri" href="#review"><span data-i18n="retry">Kthehu te pagesa</span></a><a class="btn" href="public.html#help">Ndihmë tani</a></div>' +
+        miles(paymentAccount(), COD, ['fail', 'Refuzuar · ' + DT('2026-11-30T11:07:00+01:00')], ['no', 'Jo aktive']) + HELP();
+    },
+    unknown: function () {
+      return SOS + M.relay('third') + '<section class="task" data-party="third" aria-labelledby="h">' + M.who('third', 'Presim palën tjetër: ofruesin e kartave') +
+        '<h1 id="h" tabindex="-1" data-i18n="un_title">Pagesa po konfirmohet. Anëtarësia nuk është ende aktive.</h1>' +
+        '<p class="say" data-i18n="un_body">Ende nuk na ka ardhur konfirmimi nga ofruesi i kartave.</p>' +
+        '<p><b data-i18n="un_dontpay">Mos paguani përsëri derisa të kontrolloni gjendjen.</b></p>' +
+        M.tpl({ what: 'U kthyet nga faqja e pagesës në ' + TM('2026-11-30T11:05:00+01:00') + '. Konfirmimi i ofruesit nuk ka ardhur ende te ne.', who: 'Ofruesi i kartave (pala tjetër).', you: 'Asgjë tani. Mund ta kontrolloni statusin.', next: 'Gjendja ndryshon vetëm kur marrim konfirmim nga ofruesi.' }) +
+        '<div id="chk" aria-live="polite"></div><div class="pair"><button class="btn btn-pri" id="check" data-icon="refresh"><span data-i18n="check">Kontrollo statusin</span></button><a class="btn" href="public.html#help">Ndihmë tani</a></div>' +
+        '<div class="demo"><label for="chkdemo">Demo: çfarë gjen kontrolli</label><select id="chkdemo"><option value="wait">Ende pa konfirmim</option><option value="active">Pagesa u konfirmua</option><option value="failed">Pagesa u refuzua</option><option value="down">Kontrolli nuk merr përgjigje</option></select></div>' +
+        joinReach('Ngecët te pagesa? Ekipi përgjigjet ' + M.HOURS + '.', 'pagesa', true) + '</section>' +
+        miles(paymentAccount(), COD, ['wait', 'Kontrolluar së fundi: ' + DT('2026-11-30T11:06:00+01:00')], ['no', 'Jo aktive derisa pagesa të konfirmohet']);
+    },
+    active: function () {
+      var p = M.demoProfile();
+      return M.relay('done') + '<section class="task" data-party="done" aria-labelledby="h">' + M.who('done', 'Anëtarësia aktive') +
+        '<h1 id="h" tabindex="-1" data-i18n="ac_title">Anëtarësia juaj është aktive</h1><p class="say" data-i18n="ac_body">Ofruesi i kartave e konfirmoi pagesën.</p>' +
+        M.membershipCard() +
+        '<dl class="kv"><dt>Pagesa e radhës</dt><dd class="ph">' + D(p.renewAt) + ' · ' + F.money(p.amount, p.currency, L()) + '</dd><dt>Paguar</dt><dd>' + F.money(p.amount, p.currency, L()) + ' · e konfirmuar</dd></dl>' +
+        '<div class="pair"><a class="btn btn-pri btn-l" href="member-home.html#first"><span data-i18n="home">Shko te Ballina</span></a><a class="btn btn-l" href="member-email.html" data-icon="msg">Shiko emailin e konfirmimit</a></div>' +
+        '<div class="alt"><a class="btn btn-quiet" href="member-intake.html">Më ka ndodhur diçka: nis një rast</a></div>' +
+        joinReach('Keni pyetje për pagesën? Ekipi përgjigjet ' + M.HOURS + '.', 'pagesa', true) + '</section>' +
+        '<h2 class="sec">Ku i gjeni më vonë</h2><nav class="rights card" aria-label="Ku i gjeni më vonë"><a href="member-email.html" data-icon="msg">Emaili i mirëseardhjes dhe konfirmimit</a><a href="member-documents.html#proof" data-icon="folder">Dëshmia e anëtarësisë dhe fatura</a><a href="member-account.html#membership" data-icon="card">Pagesa e radhës dhe ndalja e rinovimit</a><a href="public.html#help" data-icon="help">Ndihmë tani</a></nav>' +
+        miles(paymentAccount(), COD, ['ok', 'Konfirmuar nga ofruesi · ' + DT('2026-11-30T11:06:00+01:00')], ['ok', 'Aktive deri më ' + D(p.validTo)]);
+    },
+    'return': function () {
+      return '<h1 class="page" id="h" tabindex="-1">Mirë se u kthyet, ' + Radha.esc(M.demoProfile().name.split(' ')[0]) + '</h1><p class="lead">U ndërpretë te pagesa. Llogaria juaj është ruajtur; nuk shkruani asgjë përsëri.</p>' +
+        '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>Nuk e dimë nëse pagesa u krye</b><p>Lidhja u ndërpre gjatë pagesës. Para se të paguani përsëri, kontrolloni statusin: mund të jetë kryer.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="#unknown">Kontrollo statusin</a><a class="btn btn-s" href="public.html#help">Ndihmë tani</a></div></div>' +
+        miles(paymentAccount(), COD, ['wait', 'Nisur më ' + DT('2026-11-30T11:04:00+01:00') + ' · pa konfirmim'], ['no', 'Jo aktive']) +
+        '<h2 class="sec">Çfarë mund të bëni pa anëtarësi aktive</h2><div class="card"><ul class="bullets"><li><a href="public.html#help">Ndihmë tani</a>, nëse ju ka ndodhur diçka.</li><li><a href="public.html">Listat e përgjithshme</a> për të rregulluar informacionin.</li><li>Rast nuk mund të hapni derisa anëtarësia të jetë aktive.</li></ul></div>' + HELP();
+    },
+    signin: function () {
+      /* «Hyr me kod» hap ekranin e kodit të HYRJES (#signin-code), jo atë të anëtarësimit (#code).
+         Lidhja shfaqet vetëm kur skenari e mbështet hyrjen me kod. */
+      var otp = CFG.otpSignin, request = codeRequest('signin');
+      var initEmail = otp && (request.at !== PREVIEW_SENT.signin ? request.email : M.demoProfile().email) || '';
+      return '<div class="role-signin"><section class="role-signin-main" aria-labelledby="h">' +
+        '<header class="role-signin-heading"><span class="role-signin-mark" data-icon="lock" aria-hidden="true"></span>' +
+        '<h1 id="h" tabindex="-1">Hyni në llogari</h1><p>' + (otp ? 'Përdorni fjalëkalimin ose një kod nga email-i.' : 'Përdorni email-in dhe fjalëkalimin tuaj.') + '</p></header>' +
+        '<form class="role-signin-form" id="f-signin" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="user">Email</label><input id="user" type="email" autocomplete="username" inputmode="email" spellcheck="false" value="' + Radha.esc(initEmail) + '" data-req="Shkruani adresën tuaj email" data-pattern="^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"><p id="signin-request-error" class="err" role="alert"></p></div>' +
+        '<div class="field role-signin-password"><label for="pass">Fjalëkalimi</label>' +
+        '<input id="pass" type="password" class="input" autocomplete="current-password" data-req="' + (otp ? 'Shkruani fjalëkalimin, ose kërkoni një kod' : 'Shkruani fjalëkalimin') + '">' +
+        '<button class="btn btn-quiet" type="button" id="show" aria-controls="pass" aria-label="Shfaq fjalëkalimin">Shfaq</button></div>' +
+        '<div class="role-signin-actions"><button class="btn btn-pri" type="submit">Hyr</button>' +
+        (otp ? '<a class="btn" href="#signin-code" id="request-signin-code" data-icon="msg"><span>Hyr me kod nga email-i</span></a>' : '') + '</div>' +
+        (CFG.invite ? '<p class="hint">Morët ftesë nga zyra? <a href="wp18-ekranet.html#aktivizimi">Aktivizoni llogarinë</a>. <a href="#forgot">Harruat fjalëkalimin?</a></p>' : '<p class="hint"><a href="#forgot">Harruat fjalëkalimin?</a></p>') +
+        '</form></section>' +
+        '<aside class="role-signin-support">' + HELP_SIGNIN() + '</aside>' +
+        '<details class="signin-review"><summary>Shënim i prototipit</summary><p class="hint">Skenari i provës: ' + CFG.label + '. Propozim (WCAG 3.3.8): pa test me enigma apo figura; ngjitja dhe menaxherët e fjalëkalimeve punojnë' + (otp ? '; kodi me email është alternativa e lirë.' : '. Hyrja me kod nuk ofrohet në këtë skenar.') + '</p></details></div>';
+    },
+    'signin-code': function () {
+      var request = codeRequest('signin');
+      return '<section class="otp-stage" aria-labelledby="h"><p class="eyebrow">Hyrja në llogari</p><h1 class="page" id="h" tabindex="-1">Shkruani kodin e hyrjes</h1>' +
+        '<p class="otp-context">Adresa për kodin e hyrjes: <b>' + Radha.esc(request.email) + '</b>. Kërkesa e provës në ' + TM(request.at) + '. Në produkt, kodi dërgohet vetëm nëse ka llogari dhe vlen 10 minuta. Prototipi nuk dërgon email.</p>' +
+        '<form class="flow otp-form" id="f-signin-code" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="otp">Kodi me 6 shifra</label><span class="hint" id="otp-h">Mund ta ngjitni nga email-i ose ta plotësojë telefoni vetë.</span><input class="input-code num" id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="otp-h" data-req="Shkruani kodin me 6 shifra nga email-i" data-pattern="^\\d{6}$"></div>' +
+        '<div class="otp-actions"><button class="btn btn-pri" type="submit">Hyr</button><a class="btn" href="#signin-code-expired">Nuk më erdhi kodi</a></div></form>' +
+        '<p class="hint otp-address">Adresa është gabim, ose doni të hyni me fjalëkalim? <a href="#signin">Kthehuni te hyrja</a>.</p>' + codesHint('signin', request) + '</section><div class="otp-support">' + HELP_SIGNIN() + '</div>';
+    },
+    'signin-code-expired': function () {
+      var request = codeRequest('signin');
+      return '<p class="eyebrow">Hyrja në llogari</p><h1 class="page" id="h" tabindex="-1">Kodi i hyrjes nuk erdhi, ose skadoi</h1>' +
+        '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>Kodi i kërkuar në ' + TM(request.at) + '</b><p>Adresa për kodin: <b>' + Radha.esc(request.email) + '</b>. Kërkoni një kod të ri për ta provuar sërish. Nuk dërgohet email real.</p></div></div>' +
+        '<ol class="do"><li><div><b>Shikoni te «Spam» ose «Promovime»</b><p>Në produkt, email-i vjen nga Interdomestik me temën «Kodi juaj».</p></div></li>' +
+        '<li><div><b>Kërkoni një kod të ri hyrjeje</b><p>Kodi i vjetër pushon së vlejturi.</p><button class="btn btn-pri btn-s" type="button" id="resend-signin">Më dërgo një kod të ri</button></div></li>' +
+        '<li><div><b>Hyni me fjalëkalim</b><p>Fjalëkalimi juaj vlen si më parë.</p><a class="btn btn-s" href="#signin">Kthehu te hyrja</a></div></li>' +
+        '<li><div><b>Ende asgjë?</b><p>Na telefononi. E gjejmë bashkë, pa na e thënë kodin.</p></div></li></ol>' + HELP_SIGNIN();
+    },
+    'signin-code-off': function () {
+      return '<p class="eyebrow">Hyrja në llogari</p><h1 class="page" id="h" tabindex="-1">Hyrja me kod nuk është e hapur</h1>' +
+        '<div class="note" role="status"><span data-mark="info"></span><div><b>Hyni me email dhe fjalëkalim</b><p>Asnjë kod nuk u dërgua. Llogaria juaj nuk ka ndryshuar.</p></div></div>' +
+        '<div class="pair"><a class="btn btn-pri" href="#signin">Kthehu te hyrja</a><a class="btn" href="wp18-ekranet.html#aktivizimi">Kam ftesë nga zyra</a></div>' + HELP_SIGNIN();
+    },
+    mbyllur: function () {
+      return '<div class="note"><span data-icon="sos"></span><div><b>Ju ka ndodhur diçka tani?</b><p><a href="public.html#help">Hapni «Ndihmë tani»</a>; ju udhëzojmë edhe pa anëtarësi aktive.</p></div></div>' +
+        '<h1 class="page" id="h" tabindex="-1">Anëtarësimi i ri nuk është i hapur ende</h1>' +
+        '<div class="note" role="status"><span data-mark="info"></span><div><b>Asnjë pagesë nuk u nis dhe asnjë kod nuk u dërgua</b><p>' +
+        (CFG.officeSales ? '<span class="ph">Anëtarësimi i ri bëhet në zyrë.</span> Nga kjo faqe nuk paguhet.' : 'Tani u shërbejmë anëtarëve ekzistues që kanë marrë ftesë nga zyra.') + '</p></div></div>' +
+        '<h2 class="sec">Çfarë mund të bëni</h2><div class="card"><ul class="bullets"><li>Jeni anëtar? <a href="#signin"><b>Hyni në llogari</b></a>.</li><li>Morët ftesë nga zyra? <a href="wp18-ekranet.html#aktivizimi">Aktivizoni llogarinë</a>.</li><li>Ju duhet ndihmë ose udhëzim? <a href="public.html#help">Ndihmë tani</a>, ose <a href="public.html">listat e përgjithshme</a>.</li></ul></div>' +
+        M.reachCard('Keni pyetje për anëtarësinë ose për ftesën? Përgjigjemi ' + M.HOURS + '. Nuk ju kërkojmë kurrë kodin ose fjalëkalimin.');
+    },
+    wp18: function () {
+      return '<h1 class="page" id="h" tabindex="-1">Aktivizimi nga zyra</h1>' +
+        '<p class="lead">Nëse zyra ju ka regjistruar si anëtar, hapni ftesën dhe shqyrtoni kushtet e privatësinë përpara aktivizimit.</p>' +
+        '<div class="pair"><a class="btn btn-pri" href="wp18-ekranet.html#aktivizimi">Hap ftesën e provës</a><a class="btn" href="#signin">Kthehu te hyrja</a></div>' +
+        '<p>Keni pyetje për ftesën? <a href="public.html#help">Ndihmë tani</a>.</p>' + HELP_SIGNIN();
+    },
+    forgot: function () {
+      return '<p class="eyebrow"><a href="#signin">Kthehu te hyrja</a></p><h1 class="page" id="h" tabindex="-1">Rikuperimi i fjalëkalimit</h1>' +
+        '<p class="muted">Shkruani adresën email të llogarisë suaj. Në prototip nuk dërgohet email real.</p>' +
+        '<form class="flow" id="f-forgot" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="fg-email">Email</label><input id="fg-email" type="email" autocomplete="email" inputmode="email" spellcheck="false" data-req="Shkruani adresën tuaj email" data-pattern="^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"></div>' +
+        '<div id="fg-res" aria-live="polite"></div>' +
+        '<div class="pair"><button class="btn btn-pri" type="submit">Dërgo udhëzimet (simulim)</button><a class="btn" href="#signin">Kthehu te hyrja</a></div>' +
+        '</form>' + HELP_SIGNIN();
+    }
+  };
+
+  function go(hash) { location.hash = hash; }
+  var PAYMENT_OUTCOMES = { active: 'active', unknown: 'pending', failed: 'failed', closed: 'closed', 'return': 'pending' };
+  function sameCheckout(a, b) {
+    return a && b && a.checkoutAttempt && a.checkoutAttempt === b.checkoutAttempt && a.email === b.email;
+  }
+  function confirmed(profile) {
+    return profile && !profile.checkoutDemo && profile.paymentStatus === 'active';
+  }
+  function saveCheckout(patch) {
+    var expected = M.saveProfile(patch), saved = M.profile();
+    if (sameCheckout(expected, saved) && saved.paymentStatus === expected.paymentStatus &&
+      saved.emailSent === expected.emailSent && saved.checkoutCheckRequired === expected.checkoutCheckRequired &&
+      saved.checkoutMarketing === expected.checkoutMarketing) return saved;
+    Radha.toast(tr('join_save_failed'));
+    return null;
+  }
+  function startCheckout(patch) {
+    return saveCheckout(Object.assign({
+      checkoutAttempt: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
+      checkoutDemo: false, checkoutCheckRequired: false, paymentStatus: 'pending', emailSent: false
+    }, patch));
+  }
+  function recordPayment(view, attempt) {
+    var profile = M.profile();
+    if (!sameCheckout(attempt, profile)) return;
+    if (confirmed(profile)) { go('active'); return; }
+    var status = PAYMENT_OUTCOMES[view];
+    if (saveCheckout({ paymentStatus: status, checkoutCheckRequired: status === 'pending', emailSent: status === 'active' })) go(view);
+  }
+  function paymentView(view, profile) {
+    if (profile && profile.checkoutCheckRequired &&
+      ['price', 'contact', 'code', 'codehelp', 'review', 'provider', 'provider-unavailable'].includes(view)) return 'unknown';
+    if (!H.PAYMENT.includes(view) || view === 'provider-unavailable') return view;
+    if (confirmed(profile)) return 'active';
+    if (!Object.hasOwn(PAYMENT_OUTCOMES, view) || !profile || profile.checkoutDemo || view === 'unknown' || view === 'return') return view;
+    if (profile.paymentStatus === 'failed' || profile.paymentStatus === 'closed') return profile.paymentStatus;
+    return 'unknown';
+  }
+  /* çdo kod kalon nga RadhaHyrja.resolve, që e lidh kodin me qëllimin e vet.
+     Dega e hyrjes nuk ka asnjë thirrje drejt gjendjeve të pagesës; dega e anëtarësimit nuk del te hapësira e anëtarit. */
+  function leave(to) {
+    if (to.page === H.JOIN) go(to.state); else location.href = H.href(to, '');
+  }
+  function follow(purpose, form) {
+    var input = document.getElementById('otp'), out = form.querySelector('[data-errsum]');
+    var request = codeRequest(purpose), identity = request.email.toLowerCase();
+    var r = H.resolve({ scenario: SKENAR, purpose: purpose, code: input.value.trim(), identity: identity,
+      generation: request.generation, signupIdentity: purpose === 'signup' ? M.demoProfile().email.toLowerCase() : undefined });
+    if (r.to && (!r.ok || purpose !== 'signin' || M.demoProfile().email.toLowerCase() === identity)) { leave(r.to); return; }
+    out.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Kodi nuk përputhet</b><p>Kontrolloni gjashtë shifrat ose kërkoni një kod të ri. Asgjë nuk ka ndryshuar.</p></div></div>';
+    Radha.hydrate(out);
+    Radha.title(null, true);
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+    input.select();
+  }
+  function carryScenario() {
+    if (!SKENAR) return;
+    document.querySelectorAll('.app a[href^="public.html"]').forEach(function (a) {
+      var target = new URL(a.href);
+      if (target.searchParams.has('skenar')) return;
+      target.searchParams.set('skenar', SKENAR);
+      a.setAttribute('href', 'public.html' + target.search + target.hash);
+    });
+  }
+  var reviewReadingLinks = 'a[data-i18n="rv_terms_link"],a[data-i18n="rv_privacy_link"]';
+  function rememberReviewReading(event) {
+    var link = event.target.closest(reviewReadingLinks);
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var form = event.currentTarget;
+    var marketing = form.querySelector('input[name="mk"]:checked');
+    history.replaceState(Object.assign({}, history.state, { radhaReviewReading: {
+      link: link.dataset.i18n,
+      marketing: marketing ? marketing.value : '',
+      terms: form.querySelector('#terms').checked
+    }}), '');
+  }
+  window.addEventListener('pageshow', function (event) {
+    var navigation = performance.getEntriesByType('navigation')[0];
+    var draft = history.state && history.state.radhaReviewReading;
+    var form = document.getElementById('f-review');
+    if (!draft || !form || (!event.persisted && (!navigation || navigation.type !== 'back_forward'))) return;
+    var terms = form.querySelector('#terms');
+    if (!terms) return;
+    terms.checked = draft.terms;
+    form.querySelectorAll('input[name="mk"]').forEach(function (input) {
+      input.checked = input.value === draft.marketing;
+    });
+    var link = Array.from(form.querySelectorAll(reviewReadingLinks)).find(function (item) {
+      return item.dataset.i18n === draft.link;
+    });
+    var previous = Object.assign({}, history.state);
+    delete previous.radhaReviewReading;
+    history.replaceState(previous, '');
+    if (link) requestAnimationFrame(function () { link.focus(); });
+  });
+  function render() {
+    var asked = Radha.state();
+    if (!Object.hasOwn(VIEW, asked)) asked = 'price';
+    /* Skenari vendos cila pamje vizatohet: pa blerje të hapur, gjendjet e blerjes tregojnë «mbyllur». */
+    var profile = M.profile();
+    var s = paymentView(H.effectiveState(SKENAR, asked), profile);
+    /* Lidhja e rishikimit #active hap një faturë shembull vetëm kur nuk ka profil. */
+    if (s === 'active' && !profile) M.saveProfile({ paymentStatus: 'active', emailSent: true, checkoutDemo: true });
+    document.body.dataset.view = s;
+    document.body.dataset.localeView = s;
+    document.body.dataset.state = s;
+    document.body.dataset.scenario = CFG.id;
+    document.querySelector('[data-member-nav]').hidden = s !== 'active' && new URLSearchParams(location.search).get('nga') !== 'llogaria';
+    main.innerHTML = VIEW[s]();
+    main.lang = F.LANG[L()];
+    Radha.hydrate(main);
+    Radha.applyLocale();
+    carryScenario();
+    var title = window.RADHA_TRANSLATED_VIEWS.includes(s)
+      ? tr(s === 'price' ? 'price_title' : 'rv_title')
+      : (s.indexOf('signin') === 0 ? 'Hyni në llogari' : 'Bëhuni anëtar');
+    Radha.title(title + ' · Radha (' + tr('join_prototype') + ')', false);
+    main.querySelectorAll('[data-join-support]').forEach(function (trigger) {
+      trigger.onclick = function () { openWrittenSupport(trigger); };
+    });
+    var f;
+    if ((f = document.getElementById('f-contact'))) f.onsubmit = function (e) {
+      e.preventDefault();
+      if (Radha.validate(e.currentTarget)) {
+        var jName = document.getElementById('name').value.trim();
+        var jEmail = document.getElementById('email').value.trim();
+        var current = M.profile();
+        var sameConfirmedEmail = confirmed(current) && String(current.email || '').toLowerCase() === jEmail.toLowerCase();
+        try { sessionStorage.setItem('radha-join-draft', JSON.stringify({ name: jName, email: jEmail })); } catch (err) {}
+        if ((sameConfirmedEmail || startCheckout({ name: jName, email: jEmail, checkoutMarketing: null })) && saveCodeRequest('signup', jEmail)) go('code');
+      }
+    };
+    if ((f = document.getElementById('f-code'))) f.onsubmit = function (e) { e.preventDefault(); if (Radha.validate(e.currentTarget)) follow('signup', e.currentTarget); };
+    if ((f = document.getElementById('f-signin-code'))) f.onsubmit = function (e) { e.preventDefault(); if (Radha.validate(e.currentTarget)) follow('signin', e.currentTarget); };
+    if ((f = document.getElementById('f-review'))) {
+      f.addEventListener('click', rememberReviewReading);
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        if (!gateway || !Radha.validate(e.currentTarget)) return;
+        var choice = e.currentTarget.querySelector('input[name="mk"]:checked');
+        if (startCheckout({ checkoutMarketing: choice ? choice.value : null })) go('provider');
+      };
+    }
+    var provider = document.getElementById('simulated-provider');
+    if (provider) provider.onclick = function (e) {
+      var link = e.target.closest('a[href^="#"]');
+      var view = link && link.getAttribute('href').slice(1);
+      if (!Object.hasOwn(PAYMENT_OUTCOMES, view)) return;
+      e.preventDefault();
+      var attempt = M.profile();
+      if (!attempt || !attempt.checkoutAttempt) attempt = startCheckout();
+      if (attempt) recordPayment(view, attempt);
+    };
+    if ((f = document.getElementById('f-forgot'))) f.onsubmit = function (e) {
+      e.preventDefault();
+      if (!Radha.validate(e.currentTarget)) return;
+      var out = document.getElementById('fg-res');
+      if (out) {
+        out.innerHTML = '<div class="note note-ok" role="status"><span data-mark="done"></span><div><b>Kërkesa u regjistrua (simulim · pa email real)</b><p>Nëse ekziston një llogari me këtë adresë email, udhëzimet për rivendosjen e fjalëkalimit janë përgatitur. Nuk tregojmë nëse adresa ekziston dhe nuk dërgohet email real.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="#signin">Kthehu te hyrja</a><a class="btn btn-s" href="member-reset.html?skenar=' + encodeURIComponent(SKENAR || 'rishikim') + '#inbox">Hap emailin shembull</a></div></div>';
+        Radha.hydrate(out);
+      }
+    };
+    if ((f = document.getElementById('f-signin'))) {
+      f.onsubmit = function (e) { e.preventDefault(); if (Radha.validate(e.currentTarget)) leave(H.resolvePassword().to); };
+      var requestCode = document.getElementById('request-signin-code');
+      if (requestCode) {
+        var user = document.getElementById('user'), requestError = document.getElementById('signin-request-error');
+        requestCode.onclick = function (event) {
+          event.preventDefault();
+          var email = user.value.trim();
+          if (!new RegExp(user.dataset.pattern).test(email)) {
+            requestError.textContent = 'Shkruani një adresë email të vlefshme për kodin.';
+            user.setAttribute('aria-invalid', 'true');
+            user.setAttribute('aria-describedby', requestError.id);
+            user.focus();
+            return;
+          }
+          if (saveCodeRequest('signin', email)) go('signin-code');
+        };
+        user.addEventListener('input', function () {
+          if (!requestError.textContent) return;
+          requestError.textContent = '';
+          if (user.getAttribute('aria-describedby') === requestError.id) {
+            user.removeAttribute('aria-describedby');
+            user.removeAttribute('aria-invalid');
+          }
+        });
+      }
+      document.getElementById('show').onclick = function (e) {
+        var pass = document.getElementById('pass');
+        var reveal = pass.type === 'password';
+        var label = reveal ? 'Fshih' : 'Shfaq';
+        pass.type = reveal ? 'text' : 'password';
+        e.currentTarget.textContent = label;
+        e.currentTarget.setAttribute('aria-label', label + ' fjalëkalimin');
+      };
+    }
+    function wireResend(buttonId, purpose, expected, target) {
+      var button = document.getElementById(buttonId);
+      if (!button) return;
+      button.onclick = function () {
+        var label = button.textContent;
+        var email = codeRequest(purpose).email;
+        button.disabled = true;
+        button.textContent = 'Po përgatitet kërkesa…';
+        setTimeout(function () {
+          if (!button.isConnected || Radha.state() !== expected) return;
+          if (saveCodeRequest(purpose, email, true)) {
+            Radha.toast('Kodi i ri i provës u përgatit. Kodi i mëparshëm nuk vlen më.');
+            go(target);
+          } else {
+            button.disabled = false;
+            button.textContent = label;
+          }
+        }, 1200);
+      };
+    }
+    wireResend('resend', 'signup', 'codehelp', 'code');
+    wireResend('resend-signin', 'signin', 'signin-code-expired', 'signin-code');
+    var ck = document.getElementById('check');
+    if (ck) ck.onclick = function () {
+      var found = document.getElementById('chkdemo').value, out = document.getElementById('chk');
+      var attempt = M.profile();
+      if (!attempt || !attempt.checkoutAttempt) attempt = startCheckout();
+      if (!attempt) return;
+      ck.disabled = true;
+      Radha.wait(out, 1800, 'Po kontrollojmë te ofruesi i kartave… ende pa përgjigje.', function () {
+        if (!ck.isConnected || Radha.state() !== asked || !sameCheckout(attempt, M.profile())) return;
+        ck.disabled = false;
+        if (found === 'active' || found === 'failed') return recordPayment(found, attempt);
+        out.innerHTML = found === 'down'
+          ? '<div class="note note-warn" role="alert"><span data-mark="warn"></span><div><b>As kontrolli nuk mori përgjigje</b><p>Ende nuk e dimë. Mos paguani përsëri. Provoni më vonë, ose na telefononi: e shohim ne.</p></div></div>'
+          : '<div class="note" role="status"><span data-mark="info"></span><div><b>Kontrolluam në ' + TM('2026-11-30T11:09:00+01:00') + ': ende pa konfirmim</b><p>Kjo ndodh. Nuk duhet të bëni asgjë; mos paguani përsëri.</p></div></div>';
+        Radha.hydrate(out); ck.focus();
+      });
+    };
+    window.scrollTo(0, 0);
+  }
+  window.RadhaRerender = render;
+  window.addEventListener('hashchange', function () { render(); var h = document.getElementById('h'); if (h) h.focus(); });
+  render();
+})();
+</script>
+<script src="assets/prova-ure.js"></script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Prova e hyrjes me kod · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+</head>
+<body data-screen="prova-hyrja">
+<div class="app"><div class="doc">
+  <p><a class="wordmark" href="kalimi-b.html">Interdomestik</a></p>
+  <h1>Prova e hyrjes me kod</h1>
+  <p>Kjo faqe i llogarit rezultatet në shfletuesin <b>tuaj</b>, me të dhëna sintetike. Nuk lidhet me asnjë shërbim hyrjeje dhe nuk dërgon asnjë kod. Provon që një kod hyrjeje e mbaron hyrjen te hapësira e anëtarit, që asnjë degë hyrjeje nuk mbërrin te pagesa, dhe që kodi i anëtarësimit ruan rrugën e vet.</p>
+  <p id="run" role="status"><b>Nuk ka nisur.</b></p>
+  <p><button class="btn btn-s" id="again" type="button">Rinise provën</button> <span class="hint">Pjesa 1 mbaron në pak sekonda. Pjesa 2 hap faqen e vërtetë rreth 20 herë dhe zgjat rreth një minutë.</span></p>
+
+  <h2>1 · Vendimmarrësi i kodeve (<span class="code">assets/hyrja.js</span>)</h2>
+  <p>Të njëjtat raste ekzekutohen edhe jashtë shfletuesit me <span class="code">node prova/hyrja.prove.cjs</span>. Rreshtat «Baza» tregojnë që kontrolli e kap gabimin e bazës kur zbatohet mbi modelin e saj.</p>
+  <p id="unit-sum"><b>Në pritje.</b></p>
+  <div class="tbl-wrap" role="region" aria-label="Rezultatet e vendimmarrësit të kodeve" tabindex="0"><table class="c" id="unit"><thead><tr><th>Nr.</th><th>Grupi</th><th>Çfarë provohet</th><th>Pritet</th><th>Doli</th><th>Rezultati</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>2 · Faqja e vërtetë (<span class="code">member-join.html</span>) në kornizë</h2>
+  <p>Prova plotëson fushat, dërgon formularët dhe klikon lidhjet e faqes së vërtetë, pastaj lexon ku mbërriti: emrin e faqes, gjendjen e vizatuar dhe lidhjet e ekranit.</p>
+  <div class="frame-wrap"><iframe class="frame" id="frame" title="Faqja nën provë"></iframe></div>
+  <p class="frame-cap" id="framecap"></p>
+  <p id="int-sum"><b>Në pritje.</b></p>
+  <div class="tbl-wrap" role="region" aria-label="Rezultatet e provës në faqe" tabindex="0"><table class="c" id="int"><thead><tr><th>Nr.</th><th>Skenari</th><th>Çfarë provohet</th><th>Pritet</th><th>Doli</th><th>Rezultati</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>3 · Burimet e kësaj faqeje</h2>
+  <p id="net"><b>Në pritje.</b></p>
+
+  <h2>4 · Përmbledhja për evidencën</h2>
+  <p>Kopjojeni këtë bllok te <span class="code">dorezimi/prova-hyrja-me-kod.md</span>, pjesa «Evidenca e ekzekutuar».</p>
+  <pre class="code" id="out">Prova nuk ka mbaruar ende.</pre>
+</div></div>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/hyrja.js"></script>
+<script src="assets/hyrja-raste.js"></script>
+<script>
+(function () {
+  var H = window.RadhaHyrja, T = window.RadhaHyrjaRaste, esc = Radha.esc, F = Radha.F;
+  function $(id) { return document.getElementById(id); }
+  function cell(ok) { return '<td' + (ok ? '' : ' class="fail"') + '><b>' + (ok ? 'kaloi' : 'DËSHTOI') + '</b></td>'; }
+  function row(table, r, second) {
+    table.tBodies[0].insertAdjacentHTML('beforeend', '<tr><td>' + esc(r.id) + '</td><td>' + esc(second) + '</td><td>' + esc(r.pse) + '</td><td>' + esc(r.pret) + '</td><td>' + esc(r.mori) + '</td>' + cell(r.ok) + '</tr>');
+  }
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+  /* ---------- 1 · rastet e vendimmarrësit ---------- */
+  var unit = T.run(H);
+  unit.rows.forEach(function (r) { row($('unit'), r, r.grup); });
+  $('unit-sum').innerHTML = '<b>' + (unit.fail ? 'DËSHTOI' : 'KALOI') + '</b> · ' + unit.pass + ' nga ' + unit.total + ' kontrolle';
+  if (unit.fail) $('unit-sum').className = 'fail';
+
+  /* ---------- 2 · faqja e vërtetë ---------- */
+  var frame = $('frame'), waiting = null, last = null, runNo = 0, results = [];
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (e.source !== frame.contentWindow || !d || !d.radhaProva) return;
+    last = d;
+    if (waiting && waiting.test(d)) { var w = waiting; waiting = null; clearTimeout(w.timer); w.resolve(d); }
+  });
+  function until(test, ms) {
+    return new Promise(function (resolve) {
+      waiting = { test: test, resolve: resolve, timer: setTimeout(function () { waiting = null; resolve(null); }, ms || 5000) };
+    });
+  }
+  function open(scenario, state) {
+    runNo++;
+    last = null;
+    var id = String(runNo);
+    var p = until(function (d) { return d.kind === 'ready' && d.page === 'member-join.html' && d.run === id; }, 8000);
+    $('framecap').textContent = 'member-join.html · ' + (scenario || 'pa parametër') + ' · #' + state;
+    frame.src = 'member-join.html?prova=' + id + (scenario ? '&skenar=' + encodeURIComponent(scenario) : '') + '#' + state;
+    return p;
+  }
+  function cmd(c, test, ms) { var p = until(test, ms); frame.contentWindow.postMessage(c, '*'); return p; }
+  function after(d) { return d.kind === 'after'; }
+  function set(id, value) { return cmd({ radhaProvaCmd: 'set', id: id, value: value }, after); }
+  function submit(id, test, ms) { return cmd({ radhaProvaCmd: 'submit', id: id }, test, ms); }
+  function click(selector, test, ms) { return cmd({ radhaProvaCmd: 'click', selector: selector }, test, ms); }
+  function hash(value) { return cmd({ radhaProvaCmd: 'hash', value: value }, function (d) { return d.page === 'member-join.html' && d.hash === value; }); }
+  function atState(st) { return function (d) { return d.page === 'member-join.html' && d.state === st; }; }
+  function atHome(d) { return d.page === 'member-home.html'; }
+  function where(d) { return d ? d.page + (d.state ? ' · gjendja «' + d.state + '»' : '') + (d.alert ? ' · njoftim gabimi' : '') : 'pa përgjigje nga faqja'; }
+  function badLinks(links) {
+    return (links || []).filter(function (h) {
+      var i = h.indexOf('#');
+      if (i < 0) return false;
+      var page = h.slice(0, i).split('?')[0], st = h.slice(i + 1);
+      return (page === '' || page === 'member-join.html') && H.FORBIDDEN_FOR_SIGNIN.indexOf(st) > -1;
+    });
+  }
+  function note(id, scenario, pse, pret, mori, ok) {
+    var r = { id: id, pse: pse, pret: pret, mori: mori, ok: !!ok };
+    results.push(r);
+    row($('int'), r, scenario || 'pa parametër');
+  }
+
+  /* Kod i gabuar: faqja duhet të mbetet aty ku është, me njoftim, pa asnjë kalim më pas. */
+  async function stays(id, scenario, state, form, code, pse) {
+    var d = await open(scenario, state);
+    if (!d) { note(id, scenario, pse, 'mbetet te «' + state + '» me njoftim gabimi', 'pa përgjigje nga faqja', false); return; }
+    await set('otp', code);
+    var a = await submit(form, after);
+    await sleep(700);
+    var end = last;
+    var ok = !!a && !!end && end.page === 'member-join.html' && end.state === state && !!a.alert && end.forms.indexOf('f-review') < 0;
+    note(id, scenario, pse, 'mbetet te «' + state + '» me njoftim gabimi', where(end), ok);
+  }
+
+  async function integration() {
+    var d, e, sc;
+
+    d = await open('', 'signin');
+    note('I01', '', 'Pa konfigurim ekrani i hyrjes ofron email, fjalëkalim dhe ftesë', 'pa lidhje për hyrje me kod ose pagesë',
+      where(d), !!d && d.state === 'signin' && !d.links.includes('#signin-code') && !badLinks(d.links).length);
+    sc = 'sherbim-kod';
+    d = await open(sc, 'signin');
+    var canTryOtp = !!d && d.links.includes('#signin-code') && !badLinks(d.links).length;
+    if (canTryOtp) {
+      await click('a[href="#signin-code"]', atState('signin-code'));
+      await set('otp', H.CODE.signinValid);
+      e = await submit('f-signin-code', atHome, 6000);
+    }
+    note('I02', sc, 'Rishikimi i veçuar me kod për anëtaren sintetike të përshtatshme', 'mbërrin te member-home.html',
+      where(canTryOtp ? e || last : d), canTryOtp && !!e);
+
+    d = await open('sherbim-kod', 'signin-code');
+    if (d) { await set('otp', H.CODE.signinExpired); e = await submit('f-signin-code', atState('signin-code-expired')); }
+    note('I03', 'sherbim-kod', 'Kodi i hyrjes ka skaduar (135790)', 'gjendja «signin-code-expired»', where(d ? e || last : null), !!d && !!e);
+    if (d && e) {
+      var back = await click('#resend-signin', atState('signin-code'), 6000);
+      note('I04', 'sherbim-kod', 'Rikthimi: «Më dërgo një kod të ri» kthen te ekrani i kodit të hyrjes', 'gjendja «signin-code»', where(back || last), !!back && back.fields.indexOf('otp') > -1);
+    } else note('I04', 'sherbim-kod', 'Rikthimi: «Më dërgo një kod të ri»', 'gjendja «signin-code»', 'nuk u arrit hapi paraprak', false);
+
+    await stays('I05', 'sherbim-kod', 'signin-code', 'f-signin-code', H.CODE.signupValid, 'Kodi i anëtarësimit (112233) i shkruar te hyrja');
+    await stays('I06', 'sherbim-kod', 'signin-code', 'f-signin-code', '000000', 'Kod jashtë tabelës sintetike (000000) te hyrja');
+
+    d = await open('sherbim', 'signin');
+    note('I07', 'sherbim', 'Faza e shërbimit: hyrja ofron fjalëkalimin dhe ftesën, jo kodin', 'pa lidhjen #signin-code; me fushat user dhe pass; me lidhjen e ftesës',
+      d ? 'lidhjet: ' + d.links.join(', ') : 'pa përgjigje nga faqja',
+      !!d && d.links.indexOf('#signin-code') < 0 && d.fields.indexOf('user') > -1 && d.fields.indexOf('pass') > -1 && d.links.some(function (link) { return link.startsWith('member-invite.html?'); }) && !badLinks(d.links).length);
+
+    if (d) { await set('user', 'tjeter@shembull.test'); await set('pass', 'fjalekalim-prove'); e = await submit('f-signin', after); }
+    note('I08', 'sherbim', 'Hyrja me email dhe fjalëkalim refuzon të dhënat e pasakta', 'mbetet te hyrja me një gabim të përbashkët',
+      where(d ? e : null), !!d && !!e && e.state === 'signin' && !!e.alert);
+
+    d = await open('sherbim', 'signin-code');
+    note('I09', 'sherbim', 'Ekrani i kodit të hyrjes i hapur drejtpërdrejt, pa skenar të përshtatshëm', 'gjendja «signin-code-off», pa fushë kodi', where(d), !!d && d.state === 'signin-code-off' && d.fields.indexOf('otp') < 0 && !badLinks(d.links).length);
+
+    d = await open('publik', 'code');
+    if (d) { await set('otp', H.CODE.signupValid); e = await submit('f-code', atState('review')); }
+    note('I10', 'publik', 'Kodi i anëtarësimit (112233) ruan rrugën e vet', 'gjendja «review» me formularin e pagesës', where(d ? e || last : null), !!d && !!e && e.forms.indexOf('f-review') > -1);
+
+    await stays('I11', 'publik', 'code', 'f-code', H.CODE.signinValid, 'Kodi i hyrjes (246810) i shkruar tek anëtarësimi: pagesa nuk hapet');
+
+    d = await open('publik', 'code');
+    if (d) { await set('otp', H.CODE.signupExpired); e = await submit('f-code', atState('codehelp')); }
+    note('I12', 'publik', 'Kodi i anëtarësimit ka skaduar (445566)', 'gjendja «codehelp»', where(d ? e || last : null), !!d && !!e);
+
+    for (sc of ['', 'sherbim', 'sherbim-kod', 'shitje', 'nuk-ekziston']) {
+      var wrong = [], seen = 0;
+      d = await open(sc, 'price');
+      if (d) { seen++; if (d.state !== 'mbyllur' || d.forms.length) wrong.push('price→' + d.state); }
+      for (var st of H.SIGNUP_STEPS.concat(H.PAYMENT)) {
+        d = d ? await hash(st) : null;
+        if (!d) { wrong.push(st + '→pa përgjigje'); break; }
+        seen++;
+        if (d.state !== 'mbyllur' || d.forms.length) wrong.push(st + '→' + d.state);
+      }
+      note('I13·' + sc, sc, 'Gjendjet e blerjes të hapura drejtpërdrejt (' + seen + ' gjendje): asnjë formular pagese', 'të gjitha vizatojnë «mbyllur»', wrong.length ? wrong.join(', ') : 'të gjitha «mbyllur»', seen === 12 && !wrong.length);
+    }
+
+    var swept = 0, bad = [];
+    for (sc of ['', 'sherbim', 'sherbim-kod', 'shitje', 'publik', 'nuk-ekziston']) {
+      d = await open(sc, H.SIGNIN_FAMILY[0]);
+      for (var i = 0; i < H.SIGNIN_FAMILY.length; i++) {
+        if (i) d = d ? await hash(H.SIGNIN_FAMILY[i]) : null;
+        if (!d) { bad.push((sc || 'pa parametër') + ' · ' + H.SIGNIN_FAMILY[i] + ': pa përgjigje'); break; }
+        swept++;
+        badLinks(d.links).forEach(function (h) { bad.push((sc || 'pa parametër') + ' · ' + d.state + ' lidhet me ' + h); });
+        if (d.forms.indexOf('f-review') > -1 || d.forms.indexOf('f-code') > -1 || d.forms.indexOf('f-contact') > -1) bad.push((sc || 'pa parametër') + ' · ' + d.state + ' ka formular anëtarësimi');
+      }
+    }
+    note('I14', 'të gjitha', 'Çdo ekran i familjes së hyrjes në çdo skenar (' + swept + ' ekrane): asnjë lidhje dhe asnjë formular drejt anëtarësimit ose pagesës', '0 shkelje në 24 ekrane', bad.length ? bad.slice(0, 4).join(' | ') : '0 shkelje në ' + swept + ' ekrane', swept === 24 && !bad.length);
+
+    d = await open('rishikim', 'code');
+    e = d ? await hash('review') : null;
+    note('I15', 'rishikim', 'Pamja e rishikimit ruan gjendjet e Fazës 4: «code» dhe «review» vizatohen si më parë', 'gjendjet «code» dhe «review»', (d ? d.state : 'pa përgjigje') + ', ' + (e ? e.state : 'pa përgjigje'), !!d && d.state === 'code' && !!e && e.state === 'review' && e.forms.indexOf('f-review') > -1);
+  }
+
+  function resources() {
+    var out = performance.getEntriesByType('resource').map(function (r) { return r.name; }).filter(function (n) { return /^https?:/.test(n) && n.indexOf(location.host || '§') < 0; });
+    $('net').innerHTML = '<span' + (out.length ? ' class="fail"' : '') + '><b>' + (out.length ? 'DËSHTOI: kjo faqe kërkoi ' + out.length + ' burime të jashtme.' : 'Kjo faqe nuk kërkoi asnjë burim nga hoste të jashtme.') + '</b></span> Matja mbulon vetëm burimet e kësaj faqeje, jo trafikun e pajisjes.';
+    return out.length;
+  }
+
+  function finish(crashed) {
+    var pass = results.filter(function (r) { return r.ok; }).length, fail = results.length - pass, external = resources();
+    var all = !unit.fail && !fail && !crashed && results.length > 0 && !external;
+    $('int-sum').innerHTML = '<b>' + (fail || crashed || !results.length ? 'DËSHTOI' : 'KALOI') + '</b> · ' + pass + ' nga ' + results.length + ' kontrolle' + (crashed ? ' · prova u ndërpre: ' + esc(crashed) : '');
+    if (fail || crashed || !results.length) $('int-sum').className = 'fail';
+    $('run').innerHTML = '<b id="done">' + (all ? 'KALOI.' : 'DËSHTOI.') + '</b> Pjesa 1: ' + unit.pass + ' nga ' + unit.total + ' · pjesa 2: ' + pass + ' nga ' + results.length + ' · ' + F.dateTime(new Date(), 'sq');
+    if (!all) $('run').className = 'fail';
+    $('out').textContent = JSON.stringify({
+      prova: 'hyrja-me-kod', rezultati: all ? 'KALOI' : 'DËSHTOI', koha: new Date().toISOString(), shfletuesi: navigator.userAgent, adresa: location.protocol,
+      vendimmarresi: { kaluan: unit.pass, gjithsej: unit.total, deshtuan: unit.rows.filter(function (r) { return !r.ok; }).map(function (r) { return r.id; }) },
+      faqja: { kaluan: pass, gjithsej: results.length, deshtuan: results.filter(function (r) { return !r.ok; }).map(function (r) { return r.id; }), nderprerje: crashed || null },
+      burimeTeJashtme: external
+    }, null, 2);
+  }
+
+  $('again').onclick = function () { location.reload(); };
+  $('run').innerHTML = '<b>Po kryhet pjesa 2…</b>';
+  integration().then(function () { finish(null); }, function (err) { finish(String(err && err.message || err)); });
+})();
+</script>
+</body>
+</html>

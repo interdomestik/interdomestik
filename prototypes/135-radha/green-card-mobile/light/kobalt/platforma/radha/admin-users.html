@@ -1,0 +1,412 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Përdoruesit · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="admin-users">
+<div class="app"><div class="desk">
+  <nav class="d-side" aria-label="Administrimi">
+    <a class="wordmark" href="index.html">Interdomestik</a>
+    <h2>Administrimi · MK</h2>
+    <a href="admin-users.html" aria-current="page"><span data-icon="people" data-size="i-s">Përdoruesit</span></a>
+    <a href="admin-branches.html"><span data-icon="building" data-size="i-s">Degët</span></a>
+    <h2>Tjetër</h2>
+    <a href="briefing.html"><span data-icon="sun" data-size="i-s">Përmbledhja e mëngjesit</span></a>
+    <a href="wp18-setup.html#roles"><span data-icon="lock" data-size="i-s">Rolet dhe qasja (WP-18)</span></a>
+  </nav>
+  <main class="d-main" id="main">
+    <header class="d-head">
+      <div><h1>Përdoruesit</h1><p class="sub">Vesa Morina · administratore e tenantit · Maqedonia e Veriut</p></div>
+      <button class="btn btn-s" data-demo="Prototip: ftesë për përdorues të ri, me rol dhe degë." data-icon="plus" data-size="i-s">Fto përdorues</button>
+    </header>
+    <div class="pad" id="todo"></div>
+    <form class="d-tools reg-filters" id="f" role="search">
+      <div class="filter-field"><label for="q">Emri ose email-i</label>
+      <input class="input" id="q" type="search" autocomplete="off" placeholder="Kërko përdorues…"></div>
+      <div class="filter-field"><label for="role">Roli</label>
+      <select class="input" id="role"><option value="">Të gjitha rolet</option><option>Anëtar</option><option>Agjent</option><option>Staf</option><option>Menaxher dege</option><option>Administrator</option><option>Auditor</option></select></div>
+      <button class="btn btn-s" type="submit">Zbato</button>
+      <span class="muted num" id="count" role="status"></span>
+    </form>
+    <div class="tbl-wrap" id="list" data-reflow-table></div>
+  </main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'list', label: 'Listë me llogari në pritje' },
+  { id: 'clear', label: 'Asnjë llogari në pritje' },
+  { id: 'error', label: 'Lista nuk u ngarkua' },
+  { id: 'loading', label: 'Lista po lexohet (pas 1 sekonde): pa numra' }
+];
+window.CARE = {
+  1: 'Blloku mbi tabelë tregon sa llogari presin veprimin e administratorit dhe prej sa ditësh.',
+  2: 'Ftesa lexon «ftesa u dërgua» vetëm me orën e dërgimit; ajo e padërguar lexon «nuk u dorëzua».',
+  7: 'Një llogari e re nuk shërbehet derisa të klasifikohet, ndaj llogaritë në pritje shfaqen si radhë e zyrës.',
+  8: 'Tabela nuk ka avatarë apo ngjyra dekorative. Gjendja shprehet me fjalë; shenja shfaqet vetëm aty ku dikush duhet të veprojë.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/radha.js"></script>
+<script>
+(function () {
+  var esc = Radha.esc, F = Radha.F;
+  function T(hm) { return F.time('2026-11-30T' + hm + ':00+01:00', 'sq'); }
+  var U_BASE = [
+    ['Ardit Morina', 'ardit.m@shembull.test', 'Anëtar', '—', 'wait', 'pret 3 ditë', 'ardit'],
+    ['Sara Ilieva', 'sara.i@shembull.test', 'Anëtar', '—', 'wait', 'pret 1 ditë', 'sara'],
+    ['Drita Gashi', 'drita.g@zyra.test', 'Staf', 'Shkup Qendër', 'ok', 'sot ' + T('09:41'), 'drita'],
+    ['Arsim Bexheti', 'arsim.b@zyra.test', 'Staf', 'Shkup Qendër', 'ok', 'sot ' + T('08:55'), 'arsim'],
+    ['Vesna Stojanova', 'vesna.s@zyra.test', 'Staf', 'Shkup Çair', 'ok', F.short('2026-11-27', 'sq'), 'vesna'],
+    ['Ljubica Naumova', 'ljubica.n@zyra.test', 'Menaxher dege', 'Shkup Qendër', 'ok', 'sot ' + T('08:12'), 'ljubica'],
+    ['Fatos Dauti', 'fatos.d@zyra.test', 'Menaxher dege', 'Tetovë', 'invite-fail', 'ftesa nuk u dorëzua më ' + F.short('2026-11-27', 'sq'), 'fatos'],
+    ['Nita Hasani', 'nita.h@agjent.test', 'Agjent', 'Shkup Çair', 'ok', 'dje', 'nita'],
+    ['Bojan Ristov', 'bojan.r@agjent.test', 'Agjent', 'Tetovë', 'invited', 'ftesa u dërgua më ' + F.shortTime('2026-11-29T16:20:00+01:00', 'sq'), 'bojan'],
+    ['Vesa Morina', 'vesa.m@zyra.test', 'Administrator', '—', 'ok', 'sot ' + T('09:30'), 'vesa'],
+    ['Kiril Andonov', 'kiril.a@audit.test', 'Auditor', '—', 'ok', F.short('2026-11-12', 'sq'), 'kiril'],
+    ['Arta Krasniqi', 'arta.k@shembull.test', 'Anëtar', 'Shkup Qendër', 'ok', 'sot ' + T('10:47'), 'arta'],
+    ['Blerim Hoxha', 'blerim.h@shembull.test', 'Anëtar', 'Shkup Qendër', 'ok', 'dje', 'blerim'],
+    ['Mimoza Kelmendi', 'mimoza.k@shembull.test', 'Anëtar', 'Shkup Çair', 'off', 'çaktivizuar më ' + F.short('2026-10-02', 'sq'), 'mimoza']
+  ];
+  var U_BASE_KS = [
+    ['Dren Gashi', 'dren.g@shembull.test', 'Anëtar', 'Prishtinë', 'ok', 'sot ' + T('10:15'), 'dren'],
+    ['Liridon Berisha', 'liridon.b@agjent.test', 'Agjent', 'Prishtinë', 'ok', 'dje', 'liridon'],
+    ['Besnik Krasniqi', 'besnik.k@zyra.test', 'Tenant Admin', 'Prishtinë', 'ok', 'sot ' + T('09:10'), 'besnik-ta'],
+    ['Shqipe Kelmendi', 'shqipe.k@zyra.test', 'Staf', 'Pejë', 'wait', 'pret 2 ditë', 'shqipe']
+  ];
+  var LABEL = { ok: 'Aktiv', wait: 'Pret klasifikimin', invited: 'I ftuar', 'invite-fail': 'Ftesa dështoi', off: 'Joaktiv' };
+  var ALLOWED_ROLES = ['Anëtar', 'Agjent', 'Staf', 'Menaxher dege', 'Auditor'];
+  var ALLOWED_BRANCHES_MK = ['Shkup Qendër', 'Shkup Çair', 'Tetovë'];
+  var ALLOWED_BRANCHES_KS = ['Prishtinë', 'Pejë'];
+  function activeTenantId() {
+    var hasCtx = !!(window.RadhaMatrix && sessionStorage.getItem('radha-matrix-ctx'));
+    return hasCtx ? window.RadhaMatrix.getCtx().tenantId : 'tenant_mk';
+  }
+  function profileScope() {
+    if (!sessionStorage.getItem('radha-matrix-ctx')) return '';
+    var ctx = window.RadhaMatrix.getCtx();
+    return [ctx.tenantId, ctx.userId, ctx.role].join(':');
+  }
+  function syncTenantChrome() {
+    var hasCtx = !!(window.RadhaMatrix && sessionStorage.getItem('radha-matrix-ctx'));
+    var ctx = hasCtx ? window.RadhaMatrix.getCtx() : null;
+    var isKs = activeTenantId() === 'tenant_ks';
+    var navH2 = document.querySelector('.d-side h2');
+    if (navH2) navH2.textContent = isKs ? 'Administrimi · KS' : 'Administrimi · MK';
+    var sub = document.querySelector('.d-head .sub');
+    if (sub) {
+      if (ctx) {
+        var displayName = ctx.name || (ctx.label ? ctx.label.replace(/^[^·]+·\s*/, '').replace(/\s*\([^)]+\)\s*$/, '') : (isKs ? 'Besnik Krasniqi' : 'Vesa Morina'));
+        var roleLbl = ctx.role === 'branch_manager' ? 'menaxhere dege' : (ctx.role === 'tenant_admin' ? 'administrator i tenantit' : 'administratore e tenantit');
+        sub.textContent = displayName + ' · ' + roleLbl + ' · ' + (isKs ? 'Kosovë' : 'Maqedonia e Veriut');
+      } else {
+        sub.textContent = 'Vesa Morina · administratore e tenantit · Maqedonia e Veriut';
+      }
+    }
+  }
+  syncTenantChrome();
+  var ALLOWED_BRANCHES = activeTenantId() === 'tenant_ks' ? ALLOWED_BRANCHES_KS : ALLOWED_BRANCHES_MK;
+  var clsId = selectedClassification();
+  var clsStep = 'form';
+  var clsDraft = classificationDraft(findUser(clsId));
+  var clsOpener = null;
+  var renderedProfile;
+  function getClassified() {
+    try {
+      var stored = JSON.parse(sessionStorage.getItem('radha-classified') || '{}');
+      return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    } catch (e) { return {}; }
+  }
+  function saveClassified(id, role, branch) {
+    try {
+      var m = getClassified();
+      m[id] = { role: role, branch: branch, at: 'sot ' + T('09:35') };
+      var serialized = JSON.stringify(m);
+      sessionStorage.setItem('radha-classified', serialized);
+      return sessionStorage.getItem('radha-classified') === serialized;
+    } catch (e) { return false; }
+  }
+  function classificationMatches(id) {
+    var saved = getClassified()[id];
+    return saved && saved.role === clsDraft.role && saved.branch === clsDraft.branch;
+  }
+  function commitClassification(id) {
+    var verified = saveClassified(id, clsDraft.role, clsDraft.branch);
+    showClassificationStep(verified ? 'saved' : 'unconfirmed');
+  }
+  function canClassify(user) {
+    return !!user && ALLOWED_ROLES.includes(user[2]);
+  }
+  function currentUsers() {
+    var m = getClassified();
+    var base = activeTenantId() === 'tenant_ks' ? U_BASE_KS : U_BASE;
+    return base.map(function (u) {
+      var c = u[6] && m[u[6]];
+      if (!c) return u;
+      var pending = u[4] === 'wait';
+      return [u[0], u[1], c.role, c.branch, pending ? 'ok' : u[4], pending ? 'Ende pa hyrje' : u[5], u[6]];
+    });
+  }
+  function findUser(id) {
+    var U = currentUsers();
+    return U.find(function (u) { return u[6] === id; });
+  }
+  function selectedClassification() {
+    var requested = new URLSearchParams(location.search).getAll('classify');
+    if (requested.length) return requested.length === 1 ? requested[0] : '';
+    var remembered;
+    try { remembered = sessionStorage.getItem('radha-admin-classify-id'); } catch (e) {}
+    if (remembered && findUser(remembered)) return remembered;
+    return activeTenantId() === 'tenant_ks' ? 'shqipe' : 'ardit';
+  }
+  function classificationDraft(user) {
+    var editing = user && user[4] !== 'wait';
+    return {
+      role: editing && ALLOWED_ROLES.indexOf(user[2]) > -1 ? user[2] : 'Staf',
+      branch: editing && ALLOWED_BRANCHES.indexOf(user[3]) > -1 ? user[3] : ALLOWED_BRANCHES[0]
+    };
+  }
+  function focusClassification() {
+    var heading = document.getElementById('cls-h');
+    if (heading) heading.focus();
+  }
+  function showClassificationStep(step) {
+    clsStep = step;
+    draw();
+    focusClassification();
+  }
+  function restoreClassificationFocus() {
+    var todo = document.getElementById('todo');
+    var list = document.getElementById('list');
+    var regions = clsOpener === todo ? [todo, list] : [list, todo];
+    var control = regions.flatMap(function (region) { return Array.from(region.querySelectorAll('[data-classify]')); }).find(function (target) {
+      return target.getAttribute('data-classify') === clsId;
+    });
+    (control || document.getElementById('q')).focus();
+    clsOpener = null;
+  }
+  function leaveClassification() {
+    clsStep = 'form';
+    location.hash = 'list';
+  }
+  function drawClassify(todo, list) {
+    var u = findUser(clsId);
+    document.getElementById('count').textContent = '';
+    list.innerHTML = '';
+    if (!u) {
+      todo.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><h2 id="cls-h" tabindex="-1">Llogaria nuk u gjet</h2><p>Zgjidhni një llogari nga lista e këtij entiteti.</p><a href="#list">Kthehu te lista</a></div></div>';
+      Radha.hydrate(todo);
+      return;
+    }
+    if (!canClassify(u)) {
+      todo.innerHTML = '<div class="note" role="status"><span data-mark="info"></span><div><h2 id="cls-h" tabindex="-1">Roli i kësaj llogarie nuk ndryshohet këtu</h2><p>Ky ekran ndryshon vetëm rolet e lejuara për klasifikim.</p><a href="#list">Kthehu te lista</a></div></div>';
+      Radha.hydrate(todo);
+      return;
+    }
+    if (clsStep === 'form') {
+      todo.innerHTML = '<section class="card flow" id="cls-box" aria-labelledby="cls-h">' +
+        '<p class="eyebrow"><a href="#list" id="cls-cancel-top">Kthehu te lista</a></p>' +
+        '<h2 id="cls-h" tabindex="-1">Klasifiko llogarinë: ' + esc(u[0]) + '</h2>' +
+        '<p class="muted">' + esc(u[1]) + ' · gjendja aktuale: ' + LABEL[u[4]] + ' (' + esc(u[5]) + ')</p>' +
+        '<form class="flow" id="cls-form" novalidate><div data-errsum></div>' +
+        '<div class="field"><label for="cls-role">Roli i lejuar</label><select class="input" id="cls-role">' +
+        ALLOWED_ROLES.map(function (r) { return '<option value="' + esc(r) + '"' + (clsDraft.role === r ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div class="field"><label for="cls-branch">Dega</label><select class="input" id="cls-branch">' +
+        ALLOWED_BRANCHES.map(function (b) { return '<option value="' + esc(b) + '"' + (clsDraft.branch === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div class="btn-row"><button class="btn btn-pri" type="submit">Vazhdo te përmbledhja</button><button class="btn" type="button" id="cls-cancel">Anulo</button></div>' +
+        '</form></section>';
+      document.getElementById('cls-form').onsubmit = function (e) {
+        e.preventDefault();
+        clsDraft.role = document.getElementById('cls-role').value;
+        clsDraft.branch = document.getElementById('cls-branch').value;
+        showClassificationStep('review');
+      };
+      document.getElementById('cls-cancel').onclick = leaveClassification;
+      return;
+    }
+    if (clsStep === 'review') {
+      todo.innerHTML = '<section class="card flow" id="cls-box" aria-labelledby="cls-h">' +
+        '<h2 id="cls-h" tabindex="-1">Kontrollo klasifikimin para ruajtjes</h2>' +
+        '<dl class="kv"><dt>Llogaria</dt><dd>' + esc(u[0]) + ' (' + esc(u[1]) + ')</dd><dt>Roli i zgjedhur</dt><dd>' + esc(clsDraft.role) + '</dd><dt>Dega e zgjedhur</dt><dd>' + esc(clsDraft.branch) + '</dd></dl>' +
+        '<p class="hint">Simulim: ruajtja përditëson vetëm këtë provë; asnjë e dhënë reale nuk dërgohet.</p>' +
+        '<div id="cls-wait" aria-live="polite"></div>' +
+        '<div class="btn-row"><button class="btn btn-pri" type="button" id="cls-save">Ruaj klasifikimin (simulim)</button><button class="btn" type="button" id="cls-back">Ndrysho zgjedhjet</button><button class="btn" type="button" id="cls-cancel">Anulo</button></div>' +
+        '<p class="muted"><button class="btn btn-s" type="button" id="cls-sim-fail">Simulo: ruajtja nuk konfirmohet</button></p>' +
+        '</section>';
+      document.getElementById('cls-save').onclick = function () { commitClassification(u[6]); };
+      document.getElementById('cls-sim-fail').onclick = function () { showClassificationStep('unconfirmed'); };
+      document.getElementById('cls-back').onclick = function () { showClassificationStep('form'); };
+      document.getElementById('cls-cancel').onclick = leaveClassification;
+      return;
+    }
+    if (clsStep === 'unconfirmed') {
+      todo.innerHTML = '<section class="card flow" id="cls-box" aria-labelledby="cls-h">' +
+        '<div class="note note-warn" role="alert"><span data-mark="warn"></span><div><h2 id="cls-h" tabindex="-1">Nuk e dimë nëse klasifikimi u ruajt</h2><p>Gjendja e fundit e lexuar për <b>' + esc(u[0]) + '</b> është «' + LABEL[u[4]] + '». Kontrolloni statusin para se ta ruani përsëri.</p></div></div>' +
+        '<dl class="kv"><dt>Llogaria</dt><dd>' + esc(u[0]) + '</dd><dt>Zgjedhja</dt><dd>' + esc(clsDraft.role) + ' · ' + esc(clsDraft.branch) + '</dd></dl>' +
+        '<div id="cls-wait" aria-live="polite"></div>' +
+        '<div class="btn-row"><button class="btn btn-pri" type="button" id="cls-check" data-icon="refresh">Kontrollo statusin</button><button class="btn" type="button" id="cls-retry" disabled>Ruaj përsëri</button><button class="btn" type="button" id="cls-cancel">Anulo</button></div>' +
+        '</section>';
+      Radha.hydrate(todo);
+      document.getElementById('cls-check').onclick = function () {
+        var review = this.closest('#cls-box');
+        var heading = review.querySelector('#cls-h');
+        this.disabled = true;
+        heading.focus();
+        Radha.wait(review.querySelector('#cls-wait'), 900, 'Po kontrollohet statusi i llogarisë (simulim)…', function () {
+          if (!review.isConnected) return;
+          if (classificationMatches(u[6])) { showClassificationStep('saved'); return; }
+          var retry = review.querySelector('#cls-retry');
+          retry.disabled = false;
+          retry.className = 'btn btn-pri';
+          if (document.activeElement === heading) retry.focus();
+          retry.onclick = function () { commitClassification(u[6]); };
+        });
+      };
+      document.getElementById('cls-cancel').onclick = leaveClassification;
+      return;
+    }
+    todo.innerHTML = '<section class="card flow" id="cls-box" aria-labelledby="cls-h">' +
+      '<div class="note note-ok" role="status"><span data-mark="done"></span><div><h2 id="cls-h" tabindex="-1">Klasifikimi u ruajt (simulim)</h2><p><b>' + esc(u[0]) + '</b> tani ka rolin <b>' + esc(clsDraft.role) + '</b> në degën <b>' + esc(clsDraft.branch) + '</b>.</p></div></div>' +
+        '<div class="btn-row"><a class="btn btn-pri" href="administratori.html#pune">Kthehu te puna e radhës</a><button class="btn" type="button" id="cls-list">Kthehu te lista e përdoruesve</button></div>' +
+      '</section>';
+    Radha.hydrate(todo);
+    document.getElementById('cls-list').onclick = leaveClassification;
+  }
+
+  function draw() {
+    renderedProfile = profileScope();
+    var s = Radha.state(), list = document.getElementById('list'), todo = document.getElementById('todo');
+    var hasCtx = !!(window.RadhaMatrix && sessionStorage.getItem('radha-matrix-ctx'));
+    var ctx = hasCtx ? window.RadhaMatrix.getCtx() : null;
+    var canManageRoles = !!(ctx && (ctx.role === 'admin' || ctx.role === 'tenant_admin'));
+    var inviteBtn = document.querySelector('.d-head [data-demo]');
+    if (inviteBtn) inviteBtn.hidden = !canManageRoles;
+    document.getElementById('f').hidden = !!(ctx && !canManageRoles) || ['classify', 'error', 'loading'].includes(s);
+    if (ctx && ctx.role !== 'admin' && ctx.role !== 'tenant_admin') {
+      todo.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Nuk keni autoritet për menaxhimin e roleve (roles.manage)</b><p>Roli aktiv (<b>' + esc(ctx.role) + '</b>) nuk lejohet të klasifikojë llogari ose të ndryshojë role. Kërkon <code>admin</code> ose <code>tenant_admin</code>.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="kalimi-b.html">Kthehu te zgjedhësi i profileve</a></div></div>';
+      Radha.hydrate(todo);
+      list.innerHTML = '';
+      document.getElementById('count').textContent = '';
+      return;
+    }
+    if (s === 'classify') {
+      if (!canManageRoles) {
+        todo.innerHTML = '<div class="note" role="status"><span data-mark="info"></span><div><b>Klasifikimi kërkon profil administrator</b><p>Në sesionin pa profil të zgjedhur, veprimet e klasifikimit dhe ndryshimit të rolit janë të çaktivizuara. Zgjidhni profilin administrator (Vesa Morina · MK ose Besnik Krasniqi · KS).</p><div class="btn-row"><a class="btn btn-pri btn-s" href="kalimi-b.html">Kthehu te zgjedhësi i profileve</a><a class="btn btn-s" href="#list">Shiko inventarin</a></div></div></div>';
+        Radha.hydrate(todo);
+        list.innerHTML = '';
+        document.getElementById('count').textContent = '';
+        return;
+      }
+      drawClassify(todo, list);
+      return;
+    }
+    var U = currentUsers();
+    var q = document.getElementById('q').value.trim().toLowerCase(), role = document.getElementById('role').value;
+    if (s === 'error') {
+      todo.innerHTML = '';
+      list.innerHTML = '<div class="empty" role="alert">' + Radha.mark('alert', 'mark-l') + '<h2>Lista nuk u ngarkua</h2><p>Nuk dimë sa përdorues ka. Kjo nuk do të thotë se lista është bosh.</p><div class="btn-row"><a class="btn btn-pri btn-s" href="#list">Provo përsëri</a></div></div>';
+      document.getElementById('count').textContent = '';
+      return;
+    }
+    /* Faza 5, Kalimi B: gjatë leximit nuk shfaqet as «asnjë llogari në pritje», as një numër. */
+    if (s === 'loading') {
+      todo.innerHTML = '';
+      list.innerHTML = '<div class="pad" aria-busy="true"><p role="status">Lista e përdoruesve po lexohet. Ende nuk dihet sa llogari presin veprim.</p><div class="stack"><div class="sk sk-line"></div><div class="sk sk-line"></div><div class="sk sk-line"></div><div class="sk sk-block"></div></div></div>';
+      document.getElementById('count').textContent = '';
+      return;
+    }
+    var visibleUsers = s === 'clear' ? U.filter(function (u) { return u[4] !== 'wait' && u[4] !== 'invite-fail'; }) : U;
+    var rows = visibleUsers.filter(function (u) {
+      var matchesRole = !role || u[2] === role || (role === 'Administrator' && u[2] === 'Tenant Admin');
+      return matchesRole && (!q || (u[0] + ' ' + u[1]).toLowerCase().includes(q));
+    });
+    var waiting = s === 'clear' ? [] : U.filter(function (u) { return u[4] === 'wait' || u[4] === 'invite-fail'; });
+    todo.innerHTML = !canManageRoles
+      ? '<div class="note" role="status"><span data-mark="info"></span><div><b>Pamje e inventarit sintetik · pa profil administrator</b><p>Për veprimet e administrimit (klasifikimi i llogarive dhe ndryshimi i roleve), zgjidhni profilin administrator (Vesa Morina · MK ose Besnik Krasniqi · KS).</p><div class="btn-row"><a class="btn btn-pri btn-s" href="kalimi-b.html">Kthehu te zgjedhësi i profileve</a></div></div></div>'
+      : (waiting.length ? '<section class="reg-banner" aria-labelledby="th"><div class="reg-banner-head"><p class="task-who">' + Radha.mark('office', 'mark-s') + '<b id="th">' + waiting.length + ' llogari presin veprimin e administratorit</b></p><span class="meta">Regjistër i qetë · radha jonë</span></div><ul class="reg-list">' + waiting.map(function (u) {
+      return '<li class="reg-row" data-status="' + u[4] + '"><span><b>' + esc(u[0]) + '</b> · ' + LABEL[u[4]] + ' · <span class="muted">' + esc(u[5]) + '</span></span>' +
+        (u[4] === 'wait' ? '<button class="btn btn-s" type="button" data-classify="' + esc(u[6]) + '">Klasifiko llogarinë</button>' : '<button class="btn btn-s" data-demo="Prototip: ridërgim i ftesës ose ndryshim i adresës.">Ridërgo ftesën</button>') +
+        '</li>';
+    }).join('') + '</ul></section>' : '<p class="muted">Asnjë llogari nuk pret veprim nga ju.</p>');
+    if (!canManageRoles) Radha.hydrate(todo);
+    document.getElementById('count').textContent = rows.length + ' nga ' + visibleUsers.length + ' në këtë faqe';
+    if (!rows.length) {
+      list.innerHTML = '<div class="empty"><h2>Asnjë përdorues për këtë kërkim</h2><p class="muted">Lista u ngarkua; filtri nuk përputhet me askënd.</p><div class="btn-row"><button class="btn btn-s" id="reset">Hiq filtrat</button></div></div>';
+      document.getElementById('reset').onclick = function () {
+        var search = document.getElementById('q');
+        search.value = '';
+        document.getElementById('role').value = '';
+        draw();
+        search.focus();
+      };
+      return;
+    }
+    list.innerHTML = '<table class="q"><caption class="vh">Përdoruesit</caption><thead><tr><th scope="col">Emri</th><th scope="col">Roli</th><th scope="col">Dega</th><th scope="col">Gjendja</th><th scope="col">Aktiv së fundi</th><th scope="col"><span class="vh">Veprimi</span></th></tr></thead><tbody>' + rows.map(function (u) {
+      var need = u[4] === 'wait' || u[4] === 'invite-fail';
+      return '<tr data-user-row="' + esc(u[6]) + '"><td><span class="ttl">' + esc(u[0]) + '</span><span class="meta">' + esc(u[1]) + '</span></td><td data-l="Roli">' + esc(u[2]) + '</td><td data-l="Dega">' + esc(u[3]) + '</td><td data-l="Gjendja">' + '<span class="status-label" data-status="' + u[4] + '">' + (need ? Radha.mark(u[4] === 'wait' ? 'office' : 'alert', 'mark-s') + ' ' : '') + '<b>' + LABEL[u[4]] + '</b></span></td><td data-l="Aktiv së fundi" class="num">' + esc(u[5]) + '</td><td>' +
+        (!canManageRoles ? '<span class="muted">Kërkon profil administrator</span>' : (!canClassify(u) ? '<span class="muted">Roli nuk ndryshohet këtu</span>' : '<a href="?classify=' + encodeURIComponent(u[6]) + '#classify" data-classify="' + esc(u[6]) + '">' + (u[4] === 'wait' ? 'Klasifiko' : 'Ndrysho rolin') + '<span class="vh"> ' + esc(u[0]) + '</span></a>')) +
+        '</td></tr>';
+    }).join('') + '</tbody></table><div class="pager"><span class="num">Rreshtat 1–' + rows.length + ' · fundi i listës</span></div>';
+    Radha.hydrate(list);
+  }
+  function openClassification(e) {
+    var b = e.target.closest('[data-classify]');
+    if (!b) return;
+    if (b.matches('a') && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+    e.preventDefault();
+    clsOpener = e.currentTarget;
+    clsId = b.getAttribute('data-classify');
+    try { sessionStorage.setItem('radha-admin-classify-id', clsId); } catch (err) {}
+    var target = '?classify=' + encodeURIComponent(clsId) + '#classify';
+    if (location.search + location.hash !== target) {
+      try { history.pushState(null, '', target); } catch (err) { location.assign(target); return; }
+    }
+    clsDraft = classificationDraft(findUser(clsId));
+    showClassificationStep('form');
+  }
+  document.getElementById('todo').addEventListener('click', openClassification);
+  document.getElementById('list').addEventListener('click', openClassification);
+  document.getElementById('f').addEventListener('submit', function (e) { e.preventDefault(); draw(); });
+  window.addEventListener('hashchange', function () {
+    var state = Radha.state();
+    var classificationWasOpen = document.getElementById('cls-box');
+    if (state === 'classify') {
+      clsId = selectedClassification();
+      clsDraft = classificationDraft(findUser(clsId));
+      showClassificationStep('form');
+      return;
+    }
+    clsStep = 'form';
+    draw();
+    if (state === 'list' && classificationWasOpen) restoreClassificationFocus();
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    window.RadhaMatrix.syncProfile();
+    if (profileScope() === renderedProfile) return;
+    syncTenantChrome();
+    ALLOWED_BRANCHES = activeTenantId() === 'tenant_ks' ? ALLOWED_BRANCHES_KS : ALLOWED_BRANCHES_MK;
+    clsOpener = null;
+    clsId = selectedClassification();
+    clsDraft = classificationDraft(findUser(clsId));
+    document.getElementById('q').value = '';
+    document.getElementById('role').value = '';
+    showClassificationStep('form');
+  });
+  Radha.hydrate();
+  draw();
+  if (Radha.state() === 'classify') focusClassification();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

@@ -1,0 +1,1297 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rasti im · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+<link rel="stylesheet" href="assets/member-shkup.css?v=fable1">
+</head>
+<body data-screen="member-case">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a href="member-home.html#cases" data-icon="back"><span data-i18n="nav_back_cases">Rastet e mia</span></a>
+    <nav class="m-top-nav" aria-label="Navigimi kryesor" data-i18n-aria="nav_label">
+      <a href="member-home.html" data-icon="house"><span data-i18n="nav_home">Ballina</span></a>
+      <a href="member-home.html#cases" aria-current="page" data-icon="cases"><span data-i18n="nav_cases">Dosjet</span></a>
+      <a href="member-documents.html" data-icon="folder"><span data-i18n="nav_docs">Dokumente</span></a>
+      <a href="public.html#help" data-icon="help"><span data-i18n="nav_help">Ndihmë</span></a>
+    </nav>
+    <a href="member-account.html" data-icon="person"><span data-i18n="nav_account">Llogaria</span></a>
+  </header>
+  <main id="main"></main>
+  <nav class="m-nav" data-member-nav="cases"></nav>
+</div></div>
+
+<div class="t5" id="t5-cover" hidden role="dialog" aria-modal="true" aria-labelledby="t5-h">
+  <h2 id="t5-h">Pesë sekondat mbaruan. Pyetni, pa sugjeruar:</h2>
+  <ol>
+    <li>Kush duhet të veprojë tani?</li>
+    <li>Çfarë duhet të bëjë?</li>
+    <li>A ju duk si alarm apo rrezik?</li>
+  </ol>
+  <button class="btn" id="t5-close">Mbyll</button>
+</div>
+
+<script>
+window.RADHA_TRANSLATED_VIEWS = ['yours', 'messages', 'notif'];
+window.STATES = [
+  { id: 'yours', label: '1 · Radha e anëtarit' },
+  { id: 'nodue', label: 'Anëtari vepron pa afat' },
+  { id: 'upload', label: '1a · Ngarkimi: formatet së pari, kamera ose skedari' },
+  { id: 'uploading', label: '1b · Ngarkimi: ecuria për çdo skedar' },
+  { id: 'upresult', label: '1c · Ngarkimi: një u mor, një dështoi, një nuk dihet' },
+  { id: 'notif', label: '1d · Një njoftim dështoi' },
+  { id: 'noalt', label: '1e · «Nuk e kam këtë dokument» u dërgua' },
+  { id: 'ours', label: '2 · Radha jonë, dokumenti u mor (CES)' },
+  { id: 'theirs', label: '3 · Presim siguruesin: shtrirja, sqarimi, kontrolli i fundit' },
+  { id: 'silence', label: '3b · Ende presim: përditësimi ynë pas heshtjes' },
+  { id: 'refused', label: '4 · Refuzuar nga siguruesi (tri rrugë)' },
+  { id: 'settle', label: '5 · Ofertë kompensimi: pranoni apo jo' },
+  { id: 'paypending', label: '5b · Pranuar, pagesa ende e pakonfirmuar' },
+  { id: 'paid', label: '5c · Pagesa u konfirmua' },
+  { id: 'closed', label: '6 · Mbyllur, letra përfundimtare (CSAT)' },
+  { id: 'messages', label: 'Mesazhet: dërguar, dështuar, njoftimi mungon' },
+  { id: 'loading', label: 'Po ngarkohet (pas 1 sekonde)' },
+  { id: 'loadfail', label: 'Rasti nuk u ngarkua' }
+];
+window.CARE = {
+  1: 'Çdo gjendje mban të njëjtat katër rreshta (çfarë ndodhi · kush vepron · nga ju · lajmi i radhës). Pala emërtohet me fjalë pranë shenjës së vet dhe në shiritin «Stafeta e radhës».',
+  2: 'Skedari quhet «u mor» vetëm kur vjen ora nga serveri. Ndërprerja jep «nuk e dimë nëse u mor» me kontroll, kurrë «asgjë nuk erdhi». Pagesa quhet «e konfirmuar» vetëm te 5c.',
+  3: 'Vetëm kontrolli dhe kontakti ynë i radhës kanë datë. Hapi i siguruesit thotë «pa datë» me ditën e kontrollit të fundit. Vendimi i pronarit 5 (1 dhjetor 2026): anëtari lexon përditësimin e radhës që zyra mund ta mbajë, jo një datë të parashikuar të vendimit të siguruesit; ndaj këto data nuk mbajnë më ◇.',
+  5: 'Gjendja 4 njeh fillimisht rezultatin, pastaj kush vendosi, arsyen e thjeshtë, provat, tri rrugët me afatet dhe kontaktin.',
+  6: 'Thirr dhe shkruaj te «Ekipi i rastit» mbyllin çdo bllok detyre. «Ndihmë» është e fundit në shirit.',
+  7: 'Premtimet e gjendjes 1 vijnë fjalë për fjalë nga data.js dhe përputhen me staff-case.html.',
+  8: 'E verdha shfaqet vetëm te sfondi i «Radha juaj». Gjendjet e tjera kanë sfond të bardhë, kontur me ngjyrë, shenjë dhe etiketë.',
+  9: 'Pa ngjyrë të kuqe për radhë apo refuzim; pa kohëmatës. Skedari i dështuar nuk fshin skedarët e marrë.',
+  10: 'Gjendja 3 tregon çfarë dimë (dërguar më datë), çfarë nuk dimë (hapin e siguruesit) dhe kur kontrolluam së fundi.',
+  11: '«Nuk e kam këtë dokument», «Jo tani» për ndarjen, tri rrugë pas refuzimit, pranim ose refuzim me peshë të barabartë.',
+  12: 'Refuzimi dhe oferta citojnë dokumentet ekzistuese; asgjë nuk kërkohet dy herë. Mesazhet ruajnë fillin.'
+};
+window.I18N = {
+  sq: { nav_label: 'Navigimi kryesor', nav_back_cases: 'Rastet e mia', nav_home: 'Ballina', nav_cases: 'Dosjet', nav_docs: 'Dokumente', nav_help: 'Ndihmë', nav_account: 'Llogaria', case_name_142: 'Aksident me veturë', who: 'Radha juaj', title: 'Ngarkoni procesverbalin e policisë', say: 'Arta, na duhet procesverbali i policisë për ta përgatitur kërkesën.', enough: 'Mjafton një foto e qartë e të gjitha faqeve.', sender: 'Ekipi i rastit', due_l: 'Afati i zyrës', due_v: '{due}', cta: 'Ngarko dokumentin', alt: 'Nuk e kam këtë dokument', reach: 'Keni pyetje? Ekipi i rastit përgjigjet hën–pre {h1}–{h2}.', call: 'Telefono', write: 'Mesazhet e rastit', t_what: 'Çfarë ndodhi', t_who: 'Kush vepron', t_you: 'Nga ju', t_next: 'Lajmi i radhës', v_what: 'Më {asked} ju kërkuam procesverbalin e policisë.', v_who: 'Ju.', v_you: 'Ngarkoni dokumentin, ose na thoni që nuk e kam.', v_next: 'Pasi ta ngarkoni, e kontrollojmë brenda një dite pune dhe ju shkruajmë.' },
+  en: { nav_label: 'Main navigation', nav_back_cases: 'My cases', nav_home: 'Home', nav_cases: 'Cases', nav_docs: 'Documents', nav_help: 'Help', nav_account: 'Account', case_name_142: 'Car accident', who: 'Your turn', title: 'Upload the police report', say: 'Arta, we need the police report to prepare the claim.', enough: 'A clear photo of every page is enough.', sender: 'Your case team', due_l: 'By', due_v: '{due}', cta: 'Upload document', alt: 'I don’t have this document', reach: 'Questions? Your case team answers Mon–Fri {h1}–{h2}.', call: 'Call', write: 'Write', t_what: 'What happened', t_who: 'Who acts', t_you: 'From you', t_next: 'Next news', v_what: 'On {asked} we asked you for the police report.', v_who: 'You.', v_you: 'Upload the document, or tell us you do not have it.', v_next: 'After you upload it, we check it within one working day and write to you.' },
+  sr: { nav_label: 'Glavna navigacija', nav_back_cases: 'Moji slučajevi', nav_home: 'Početna', nav_cases: 'Slučajevi', nav_docs: 'Dokumenti', nav_help: 'Pomoć', nav_account: 'Nalog', case_name_142: 'Saobraćajna nezgoda', who: 'Vaš red', title: 'Otpremite policijski zapisnik', say: 'Arta, potreban nam je policijski zapisnik da bismo pripremili zahtev.', enough: 'Dovoljna je jasna fotografija svih stranica.', sender: 'Tim za slučaj', due_l: 'Do', due_v: '{due}', cta: 'Otpremi dokument', alt: 'Nemam ovaj dokument', reach: 'Imate pitanje? Tim za slučaj odgovara pon–pet {h1}–{h2}.', call: 'Pozovi', write: 'Piši', t_what: 'Šta se desilo', t_who: 'Ko postupa', t_you: 'Od vas', t_next: 'Sledeća vest', v_what: 'Dana {asked} zatražili smo od vas policijski zapisnik.', v_who: 'Vi.', v_you: 'Otpremite dokument ili nam javite da ga nemate.', v_next: 'Kada ga otpremite, proveravamo ga u roku od jednog radnog dana i pišemo vam.' },
+  mk: { nav_label: 'Главна навигација', nav_back_cases: 'Мои предмети', nav_home: 'Почетна', nav_cases: 'Предмети', nav_docs: 'Документи', nav_help: 'Помош', nav_account: 'Профил', case_name_142: 'Сообраќајна незгода', who: 'Ваш ред', title: 'Прикачете го полицискиот записник', say: 'Арта, ни треба полицискиот записник за да го подготвиме барањето.', enough: 'Доволна е јасна фотографија од сите страници.', sender: 'Тимот на случајот', due_l: 'До', due_v: '{due}', cta: 'Прикачи документ', alt: 'Го немам овој документ', reach: 'Имате прашање? Тимот на случајот одговара пон–пет {h1}–{h2}.', call: 'Јави се', write: 'Пиши', t_what: 'Што се случи', t_who: 'Кој постапува', t_you: 'Од вас', t_next: 'Следна вест', v_what: 'На {asked} ви го побаравме полицискиот записник.', v_who: 'Вие.', v_you: 'Прикачете го документот или кажете ни дека го немате.', v_next: 'Откако ќе го прикачите, го проверуваме во рок од еден работен ден и ви пишуваме.' },
+  de: { nav_label: 'Hauptnavigation', nav_back_cases: 'Meine Fälle', nav_home: 'Startseite', nav_cases: 'Fälle', nav_docs: 'Dokumente', nav_help: 'Hilfe', nav_account: 'Konto', case_name_142: 'Autounfall', who: 'Sie sind dran', title: 'Laden Sie das Polizeiprotokoll hoch', say: 'Arta, wir brauchen das Polizeiprotokoll, um die Forderung vorzubereiten.', enough: 'Ein deutliches Foto aller Seiten genügt.', sender: 'Ihr Fallteam', due_l: 'Bis', due_v: '{due}', cta: 'Dokument hochladen', alt: 'Ich habe dieses Dokument nicht', reach: 'Fragen? Ihr Fallteam antwortet Mo–Fr {h1}–{h2}.', call: 'Anrufen', write: 'Schreiben', t_what: 'Was passiert ist', t_who: 'Wer handelt', t_you: 'Von Ihnen', t_next: 'Nächste Nachricht', v_what: 'Am {asked} haben wir Sie um das Polizeiprotokoll gebeten.', v_who: 'Sie.', v_you: 'Laden Sie das Dokument hoch oder sagen Sie uns, dass Sie es nicht haben.', v_next: 'Nach dem Hochladen prüfen wir es innerhalb eines Werktags und schreiben Ihnen.' }
+};
+const caseCopy = {
+  msg_intro_report: ["Mesazhet lexohen vetëm këtu, pasi të hyni. Njoftimi në telefon nuk e tregon përmbajtjen.", "Read your messages here after signing in. Phone notifications do not include message content.", "Poruke čitate ovde nakon prijave. Obaveštenja na telefonu ne prikazuju sadržaj poruke.", "Пораките се читаат овде откако ќе се најавите. Известувањата на телефонот не ја прикажуваат содржината.", "Lesen Sie Nachrichten hier nach der Anmeldung. Telefonbenachrichtigungen enthalten keinen Nachrichtentext."],
+  msg_intro_case: ["Biseda ruhet brenda dosjes. SMS-ja vetëm ju njofton të hyni.", "The conversation stays in your case. An SMS only tells you to sign in.", "Razgovor se čuva u predmetu. SMS vas samo obaveštava da se prijavite.", "Разговорот се чува во предметот. СМС-пораката само ве известува да се најавите.", "Der Verlauf bleibt in Ihrem Fall. Eine SMS weist Sie nur auf die Anmeldung hin."],
+  msg_claim_turn: ["Kërkesa u paraqit · radha jonë", "Claim submitted · our turn", "Zahtev je podnet · naš red", "Барањето е поднесено · наш ред", "Antrag eingereicht · wir sind dran"],
+  msg_sms_heading: ["Gjendja e SMS-së dhe e mesazhit në dosje", "SMS and case message status", "Status SMS-a i poruke u predmetu", "Статус на СМС-пораката и пораката во предметот", "Status von SMS und Fallnachricht"],
+  msg_sms_body: ["SMS-ja tregon vetëm se keni një lajm nga Interdomestik. Mesazhin e plotë e lexoni dhe e dërgoni këtu në dosje.", "The SMS only tells you that Interdomestik has an update. Read and send full messages here in your case.", "SMS vas samo obaveštava da imate novost od Interdomestika. Celu poruku čitate i šaljete ovde u predmetu.", "СМС-пораката само ве известува дека има новост од Interdomestik. Целосните пораки ги читате и испраќате овде во предметот.", "Die SMS weist nur auf eine Nachricht von Interdomestik hin. Vollständige Nachrichten lesen und senden Sie hier in Ihrem Fall."],
+  msg_order: ["Mesazhet, nga më i vjetri", "Messages, oldest first", "Poruke, od najstarije", "Пораки, прво најстарата", "Nachrichten, älteste zuerst"],
+  msg_compose: ["Shkruani një mesazh", "Write a message", "Napišite poruku", "Напишете порака", "Schreiben Sie eine Nachricht"],
+  msg_required: ["Shkruani mesazhin para se ta dërgoni", "Write a message before sending", "Napišite poruku pre slanja", "Напишете порака пред да ја испратите", "Schreiben Sie vor dem Senden eine Nachricht"],
+  msg_send: ["Dërgo mesazhin", "Send message", "Pošalji poruku", "Испрати порака", "Nachricht senden"],
+  msg_hint: ["Mos shkruani fjalëkalime ose kode. Ne nuk jua kërkojmë kurrë.", "Do not include passwords or codes. We will never ask for them.", "Ne navodite lozinke ili kodove. Nikada ih nećemo tražiti.", "Не внесувајте лозинки или кодови. Никогаш нема да ви ги побараме.", "Geben Sie keine Passwörter oder Codes an. Wir werden Sie nie danach fragen."],
+  msg_you: ["Ju", "You", "Vi", "Вие", "Sie"],
+  msg_from_team: ["Nga Ekipi i rastit", "From your case team", "Od tima za slučaj", "Од тимот на предметот", "Von Ihrem Fallteam"],
+  msg_sent: ["U dërgua në dosje", "Sent in the case", "Poslato u predmetu", "Испратено во предметот", "Im Fall gesendet"],
+  msg_read: ["E lexuar në dosje", "Read in the case", "Pročitano u predmetu", "Прочитано во предметот", "Im Fall gelesen"],
+  msg_failed: ["NUK u dërgua.", "Not sent.", "Nije poslato.", "Не е испратена.", "Nicht gesendet."],
+  msg_failed_detail: ["Serveri nuk e pranoi. Teksti juaj është ruajtur këtu.", "The server did not accept it. Your text is saved here.", "Server nije prihvatio poruku. Vaš tekst je sačuvan ovde.", "Серверот не ја прифати пораката. Вашиот текст е зачуван овде.", "Der Server hat die Nachricht nicht angenommen. Ihr Text ist hier gespeichert."],
+  msg_retry: ["Dërgoje përsëri", "Try sending again", "Pokušajte ponovo da pošaljete", "Обидете се повторно да испратите", "Erneut senden"],
+  msg_call_instead: ["Telefono në vend të kësaj", "Call instead", "Pozovite umesto toga", "Наместо тоа, јавете се", "Stattdessen anrufen"],
+  msg_retry_save_failed: ["Mesazhi ende nuk u ruajt. Provoni përsëri.", "The message still was not saved. Try again.", "Poruka još nije sačuvana. Pokušajte ponovo.", "Пораката сè уште не е зачувана. Обидете се повторно.", "Die Nachricht wurde noch nicht gespeichert. Versuchen Sie es erneut."],
+  msg_save_uncertain: ["Ruajtja e mesazhit nuk u konfirmua. Teksti juaj është ende këtu. Provoni përsëri.", "Message could not be confirmed. Your text is still here. Try again.", "Čuvanje poruke nije potvrđeno. Vaš tekst je još ovde. Pokušajte ponovo.", "Зачувувањето на пораката не е потврдено. Вашиот текст е сè уште овде. Обидете се повторно.", "Das Speichern der Nachricht konnte nicht bestätigt werden. Ihr Text ist noch hier. Versuchen Sie es erneut."],
+  msg_refreshing: ["Po përditësohet biseda…", "Updating the conversation…", "Razgovor se ažurira…", "Разговорот се ажурира…", "Der Gesprächsverlauf wird aktualisiert…"],
+  msg_success: ["Mesazhi u dërgua në dosje.", "Message sent in the case.", "Poruka je poslata u predmetu.", "Пораката е испратена во предметот.", "Die Nachricht wurde im Fall gesendet."],
+  msg_sms_missed: ["Njoftimi me SMS nuk u dorëzua", "The SMS notification was not delivered", "SMS obaveštenje nije isporučeno", "СМС-известувањето не беше доставено", "Die SMS-Benachrichtigung wurde nicht zugestellt"],
+  msg_sms_missed_body: ["Njoftimi me SMS i {msg_sms_date} për këtë kërkesë nuk u dorëzua te numri që mbaron me 417. Mund ta lexoni në dosje.", "The SMS of {msg_sms_date} about this request was not delivered to the number ending in 417. You can read the update in your case.", "SMS od {msg_sms_date} o ovom zahtevu nije isporučen na broj koji se završava na 417. Obaveštenje možete pročitati u predmetu.", "СМС-известувањето од {msg_sms_date} за ова барање не беше доставено до бројот што завршува на 417. Новоста можете да ја прочитате во предметот.", "Die SMS vom {msg_sms_date} zu diesem Antrag wurde nicht an die Nummer mit der Endung 417 zugestellt. Sie können die Nachricht in Ihrem Fall lesen."],
+  msg_email_selected: ["Njoftimet për këtë dosje: email", "Notifications for this case: email", "Obaveštenja za ovaj predmet: e-pošta", "Известувања за овој предмет: е-пошта", "Benachrichtigungen für diesen Fall: E-Mail"],
+  msg_preference_saved: ["Zgjedhja u ruajt për këtë dosje.", "Your preference was saved for this case.", "Podešavanje je sačuvano za ovaj predmet.", "Изборот е зачуван за овој предмет.", "Ihre Einstellung wurde für diesen Fall gespeichert."],
+  msg_check_channels: ["Kontrollo numrin dhe kanalet", "Check your number and channels", "Proverite broj i kanale", "Проверете го бројот и каналите", "Nummer und Kanäle prüfen"],
+  msg_use_account: ["Përdor kanalet e llogarisë", "Use account channels", "Koristite kanale naloga", "Користете ги каналите на сметката", "Kontokanäle verwenden"],
+  msg_use_email: ["Më njoftoni me email", "Notify me by email", "Obavestite me e-poštom", "Известувајте ме по е-пошта", "Mich per E-Mail benachrichtigen"],
+  msg_preference_failed: ["Zgjedhja nuk u ruajt. Provoni përsëri.", "The preference was not saved. Try again.", "Podešavanje nije sačuvano. Pokušajte ponovo.", "Изборот не е зачуван. Обидете се повторно.", "Die Einstellung wurde nicht gespeichert. Versuchen Sie es erneut."],
+  msg_welcome: ["E morëm kërkesën me referencën", "We received your claim with reference", "Primili smo vaš zahtev pod oznakom", "Го примивме вашето барање со референца", "Wir haben Ihren Antrag erhalten. Aktenzeichen"],
+  msg_welcome_hint: ["Mund të na shkruani këtu për pyetje ose dokumente shtesë.", "You can write to us here with questions or additional documents.", "Ovde nam možete pisati za pitanja ili dodatne dokumente.", "Овде можете да ни пишете за прашања или дополнителни документи.", "Schreiben Sie uns hier, wenn Sie Fragen oder weitere Dokumente haben."],
+  msg_office_update: ["Përditësimi nga zyra", "Update from the office", "Novost iz kancelarije", "Новост од канцеларијата", "Update aus dem Büro"],
+  msg_office_update_unavailable: ["Përditësimi nga zyra nuk u lexua.", "The update from the office could not be read.", "Novost iz kancelarije nije mogla da se učita.", "Новоста од канцеларијата не можеше да се вчита.", "Das Update aus dem Büro konnte nicht geladen werden."],
+  msg_read_unavailable: ["Biseda nuk u lexua plotësisht. Disa mesazhe mund të mungojnë.", "The conversation could not be fully loaded. Some messages may be missing.", "Razgovor nije učitan u celosti. Neke poruke možda nedostaju.", "Разговорот не се вчита целосно. Можно е да недостигаат пораки.", "Der Gesprächsverlauf konnte nicht vollständig geladen werden. Nachrichten könnten fehlen."],
+  msg_read_retry: ["Provo përsëri leximin", "Try loading again", "Pokušajte ponovo da učitate", "Обидете се повторно да вчитате", "Erneut laden"],
+  page_title: ['Rasti im · Radha (prototip)', 'My case · Radha (prototype)', 'Moj slučaj · Radha (prototip)', 'Мојот предмет · Radha (прототип)', 'Mein Fall · Radha (Prototyp)'],
+  reach_team: ['Flisni me Ekipin e rastit', 'Contact your case team', 'Razgovarajte sa timom za slučaj', 'Контактирајте со тимот на предметот', 'Kontaktieren Sie Ihr Fallteam'],
+  reach_hours: ['Përgjigjemi hën–pre {h1}–{h2}.', 'We answer Mon–Fri {h1}–{h2}.', 'Odgovaramo pon–pet {h1}–{h2}.', 'Одговараме пон–пет {h1}–{h2}.', 'Wir antworten Mo–Fr {h1}–{h2}.'],
+  write: ['Mesazhet e rastit', 'Case messages', 'Poruke o slučaju', 'Пораки за предметот', 'Nachrichten zum Fall'],
+  sender_initials: ['ER', 'CT', 'TS', 'ТП', 'FT'],
+  sender_date: ['{asked}', '{asked}', '{asked}', '{asked}', '{asked}'],
+  saved_title: ['Çfarë është ruajtur', 'What we’ve saved', 'Šta je sačuvano', 'Што е зачувано', 'Was gespeichert wurde'],
+  saved_filed: ['Kërkesa u paraqit', 'Claim submitted', 'Zahtev je podnet', 'Барањето е поднесено', 'Antrag eingereicht'],
+  saved_date: ['{filed}', '{filed}', '{filed}', '{filed}', '{filed}'],
+  saved_count: ['të marra', 'received', 'primljeno', 'примени', 'erhalten'],
+  saved_documents: ['Dokumentet e dosjes', 'Case documents', 'Dokumenta slučaja', 'Документи на предметот', 'Falldokumente'],
+  saved_messages: ['Mesazhe', 'Messages', 'Poruke', 'Пораки', 'Nachrichten'],
+  staff_message_count: ['nga Ekipi i rastit', 'from your case team', 'od tima za slučaj', 'од тимот на предметот', 'von Ihrem Fallteam'],
+  gate_title: ['Para se t’i dërgojmë diçka siguruesit', 'Before we send anything to the insurer', 'Pre nego što nešto pošaljemo osiguravaču', 'Пред да му испратиме нешто на осигурителот', 'Bevor wir etwas an den Versicherer senden'],
+  gate_intro: ['Duhen të tria. Pa to nuk i dërgojmë asgjë siguruesit.', 'All three are required. Until then we send nothing to the insurer.', 'Potrebna su sva tri uslova. Do tada ništa ne šaljemo osiguravaču.', 'Потребни се сите три услови. Дотогаш ништо не му испраќаме на осигурителот.', 'Alle drei Voraussetzungen müssen erfüllt sein. Bis dahin senden wir nichts an den Versicherer.'],
+  gate_agreement: ['Marrëveshja me ne', 'Your agreement with us', 'Vaš ugovor sa nama', 'Вашиот договор со нас', 'Ihre Vereinbarung mit uns'],
+  gate_signed: ['Nënshkruar më {signed}.', 'Signed on {signed}.', 'Potpisan {signed}', 'Потпишан на {signed}', 'Unterzeichnet am {signed}.'],
+  gate_auth: ['Autorizimi juaj', 'Your authorization', 'Vaše ovlašćenje', 'Вашето овластување', 'Ihre Vollmacht'],
+  gate_granted: ['Dhënë më {signed}.', 'Granted on {signed}.', 'Dato {signed}', 'Дадено на {signed}', 'Erteilt am {signed}.'],
+  gate_basis: ['Baza për ta ndarë këtë dokument', 'Permission to share this document', 'Dozvola za deljenje ovog dokumenta', 'Дозвола за споделување на овој документ', 'Einwilligung zur Weitergabe dieses Dokuments'],
+  gate_wait: ['Ende jo. Ju pyesim pasi ta ngarkoni; pa të, dokumenti mbetet vetëm te ne.', 'We’ll ask you after you upload it. Until you agree, the document stays with us.', 'Pitaćemo vas kada otpremite dokument. Do vaše saglasnosti dokument ostaje kod nas.', 'Ќе ве прашаме откако ќе го прикачите документот. Додека не се согласите, документот останува кај нас.', 'Wir fragen Sie nach dem Hochladen. Bis zu Ihrer Einwilligung bleibt das Dokument bei uns.'],
+  gate_ready: ['e plotësuar', 'complete', 'ispunjeno', 'исполнето', 'erfüllt'],
+  gate_pending: ['ende jo', 'pending', 'na čekanju', 'се чека', 'ausstehend'],
+  gate_note: ['Pëlqimi për këtë dokument mund të ndryshohet para dërgimit.', 'You can change your consent for this document before we send it.', 'Saglasnost za ovaj dokument možete promeniti pre slanja.', 'Согласноста за овој документ може да ја смените пред испраќањето.', 'Sie können Ihre Einwilligung für dieses Dokument vor dem Versand ändern.'],
+  path_title: ['Rruga e rastit', 'Your case journey', 'Tok vašeg slučaja', 'Тек на предметот', 'Verlauf Ihres Falls'],
+  leg_past: ['e kryer', 'completed', 'završeno', 'завршено', 'erledigt'],
+  leg_now: ['Tani', 'Now', 'Sada', 'Сега', 'Jetzt'],
+  leg_next: ['më vonë', 'later', 'kasnije', 'подоцна', 'später'],
+  leg_title_0: ['Ju: e paraqitët kërkesën', 'You submitted the claim', 'Podneli ste zahtev', 'Го поднесовте барањето', 'Sie haben den Antrag eingereicht'],
+  leg_title_1: ['Ne: e shqyrtuam rastin', 'We reviewed your case', 'Pregledali smo vaš slučaj', 'Го разгледавме вашиот предмет', 'Wir haben Ihren Fall geprüft'],
+  leg_title_2: ['Ju: procesverbali i policisë', 'You: upload the police report', 'Vi: otpremite policijski zapisnik', 'Вие: прикачете го полицискиот записник', 'Sie: Polizeiprotokoll hochladen'],
+  leg_title_3: ['Ne: e kontrollojmë; me tri kushtet, ia dërgojmë siguruesit', 'We review it and send it to the insurer if all three requirements are met', 'Proverićemo dokument i poslati ga osiguravaču ako su ispunjena sva tri uslova', 'Го проверуваме и му го испраќаме на осигурителот ако се исполнети сите три услови', 'Wir prüfen es und senden es an den Versicherer, sobald alle drei Voraussetzungen erfüllt sind'],
+  leg_title_4: ['Siguruesi Alfa (pala tjetër): përgjigjet', 'Alfa Insurance (the other party) responds', 'Odgovara osiguravač Alfa (druga strana)', 'Одговара осигурителот Алфа (другата страна)', 'Alfa Versicherung (die andere Partei) antwortet'],
+  leg_title_5: ['Ne: ju njoftojmë me shkrim për rezultatin', 'We tell you the result in writing', 'Pismeno vas obaveštavamo o ishodu', 'Писмено ве известуваме за резултатот', 'Wir informieren Sie schriftlich über das Ergebnis'],
+  leg_desc_0: ['{filed} · e morëm', '{filed} · received', '{filed} · primljeno', '{filed} · примено', '{filed} · eingegangen'],
+  leg_desc_1: ['{asked} · kërkuam procesverbalin', '{asked} · we requested the police report', '{asked} · zatražili smo policijski zapisnik', '{asked} · го побаравме полицискиот записник', '{asked} · wir haben das Polizeiprotokoll angefordert'],
+  leg_desc_2: ['deri më: {due}', 'by {due}', 'do {due}', 'до {due}', 'bis {due}'],
+  leg_desc_3_check: ['kontrolli brenda një dite pune pasi ta ngarkoni', 'review within one working day after upload', 'provera u roku od jednog radnog dana od otpremanja', 'проверка во рок од еден работен ден од прикачувањето', 'Prüfung innerhalb eines Werktags nach dem Hochladen'],
+  leg_desc_3_send: ['dërgimi vetëm me tri kushtet', 'sent once all three requirements are met', 'slanje kada se ispune sva tri uslova', 'испраќање кога ќе се исполнат сите три услови', 'Versand, sobald alle drei Voraussetzungen erfüllt sind'],
+  leg_desc_4: ['pa datë · nuk varet nga ne', 'no date yet · timing is up to the insurer', 'nema datuma · rok zavisi od osiguravača', 'нема датум · рокот зависи од осигурителот', 'noch kein Termin · der Versicherer entscheidet über den Zeitpunkt'],
+  leg_desc_5: ['Nëse duhet miratimi juaj, ju pyesim para se të veprojmë.', 'If we need your approval, we’ll ask before taking action.', 'Ako je potrebna vaša saglasnost, pitaćemo vas pre nego što postupimo.', 'Ако ни треба вашето одобрение, ќе ве прашаме пред да постапиме.', 'Wenn wir Ihre Zustimmung brauchen, fragen wir Sie, bevor wir handeln.'],
+  later_title: ['Hapat e mëtejshëm të dosjes (SRS)', 'Possible next steps in your case (SRS)', 'Mogući naredni koraci (SRS)', 'Можни следни чекори за предметот (SRS)', 'Mögliche weitere Schritte in Ihrem Fall (SRS)'],
+  later_intro: ['Shfaqen kur vlejnë për rastin dhe janë marrë miratimet përkatëse:', 'These steps apply when relevant to your case and the necessary approvals are in place:', 'Ovi koraci se primenjuju kada su relevantni za vaš slučaj i postoje potrebna odobrenja:', 'Овие чекори се применуваат кога се соодветни за предметот и се добиени потребните одобренија:', 'Diese Schritte kommen infrage, wenn sie für Ihren Fall relevant sind und die erforderlichen Genehmigungen vorliegen:'],
+  expertise_title: ['Ekspertiza:', 'Expert assessment:', 'Veštačenje:', 'Вештачење:', 'Gutachten:'],
+  expertise_body: ['vlerësimi teknik ose mjekësor kur kërkohet për dëmin.', 'a technical or medical assessment when needed for your claim.', 'tehnička ili medicinska procena kada je potrebna za odštetni zahtev.', 'техничка или медицинска проценка кога е потребна за барањето.', 'technische oder medizinische Begutachtung, sofern sie für Ihren Anspruch erforderlich ist.'],
+  disability_title: ['Shqyrtimi i invaliditetit:', 'Disability assessment:', 'Procena invaliditeta:', 'Проценка на инвалидитет:', 'Prüfung der Invalidität:'],
+  disability_body: ['aktivizohet te rastet e lëndimit me miratim të veçantë.', 'for injury cases with separate approval.', 'u slučajevima povrede, uz posebno odobrenje.', 'за случаи на повреда со посебно одобрение.', 'bei Verletzungen mit gesonderter Zustimmung.'],
+  legal_title: ['Gjykata dhe dorëzimi te avokati:', 'Court and referral to a lawyer:', 'Sud i upućivanje advokatu:', 'Суд и упатување до адвокат:', 'Gericht und Weiterleitung an einen Anwalt:'],
+  legal_body: ['vetëm kur rasti kalon në rrugë gjyqësore me autorizim të posaçëm.', 'if the case goes to court and we have specific authorization.', 'kada slučaj ide na sud uz posebno ovlašćenje.', 'ако предметот оди пред суд со посебно овластување.', 'wenn der Fall vor Gericht geht und eine besondere Vollmacht vorliegt.'],
+  rights_title: ['Të drejtat tuaja', 'Your rights', 'Vaša prava', 'Вашите права', 'Ihre Rechte'],
+  rights_consent: ['Pëlqimet e mia', 'My consent choices', 'Moje saglasnosti', 'Моите согласности', 'Meine Einwilligungen'],
+  rights_complaint: ['Bëj ankesë për shërbimin tonë', 'Complain about our service', 'Podnesite pritužbu na našu uslugu', 'Поднесете жалба за нашата услуга', 'Beschwerde über unseren Service einreichen'],
+  rights_data: ['Të dhënat e mia: shiko, korrigjo, kërko fshirje', 'View, correct or request deletion of my data', 'Pogledajte ili ispravite podatke ili zatražite brisanje', 'Видете ги или исправете ги вашите податоци или побарајте бришење', 'Meine Daten einsehen, berichtigen oder ihre Löschung beantragen'],
+  rights_membership: ['Anëtarësia dhe anulimi', 'Membership and cancellation', 'Članstvo i otkazivanje', 'Членство и откажување', 'Mitgliedschaft und Kündigung']
+};
+Object.entries(caseCopy).forEach(function ([key, translations]) {
+  ['sq', 'en', 'sr', 'mk', 'de'].forEach(function (locale, index) {
+    window.I18N[locale][key] = translations[index];
+  });
+});
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/member.js"></script>
+<script>
+window.I18N_VARS = {
+  msg_sms_date: function (l) { return RadhaFormat.day('2026-11-28', l); },
+  due: function (l) { return RadhaFormat.weekday('2026-12-04', l); },
+  asked: function (l) { return RadhaFormat.day('2026-11-28', l); },
+  filed: function (l) { return RadhaFormat.dateTime('2026-11-24T19:31:00+01:00', l); },
+  signed: function (l) { return RadhaFormat.date('2026-11-24', l); },
+  h1: function (l) { return RadhaFormat.time('2026-11-30T08:00:00+01:00', l); },
+  h2: function (l) { return RadhaFormat.time('2026-11-30T16:00:00+01:00', l); }
+};
+</script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/intake-store.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/member-account-actions.js"></script>
+<script src="assets/pdf.js"></script>
+<script src="assets/member-decisions.js"></script>
+<script src="assets/member-document-followup.js"></script>
+<script src="assets/office-followups.js"></script>
+<script src="assets/office-correspondence.js"></script>
+<script src="assets/import-ftesat-store.js"></script>
+<script src="assets/green-card-store.js"></script>
+<script src="assets/member-shkup-copy.js?v=fable1"></script>
+<script src="assets/pilot-access.js?v=fable1"></script>
+<script src="assets/member-shkup.js?v=fable1"></script>
+<script>
+(function () {
+  if (window.RadhaShkupMember.mount()) return;
+  var main = document.getElementById('main'), M = window.RadhaMember, F = Radha.F;
+  var reportCaseRef = 'CLM-MK-2026-000142';
+  var wp18CaseRef = 'CLM-MK-2026-000164';
+  var caseRefs = new URLSearchParams(location.search).getAll('ref');
+  var explicitRef = caseRefs[0];
+  var invalidRef = caseRefs.length > 1 || (caseRefs.length === 1 && !/^CLM-[A-Z]{2}-\d{4}-\d{6}$/.test(explicitRef));
+  var messageDrafts = new Map();
+  var initialReportStaffMessages = [
+    { from: 'Ekipi i rastit', text: 'Arta, na duhet procesverbali i policisë. E gjeni kërkesën te rasti.', at: '2026-11-28T14:05:00+01:00' }
+  ];
+  var demoRetryText = 'A mjafton raporti evropian në vend të procesverbalit?';
+  function D(s) { return F.date(s, 'sq'); }
+  function DY(s) { return F.day(s, 'sq'); }
+  function WD(s) { return F.weekday(s, 'sq'); }
+  function DT(s) { return F.dateTime(s, 'sq'); }
+  function TM(s) { return F.time(s, 'sq'); }
+  var EUR = F.money(1240, 'EUR', 'sq');
+  function updateSubmittedAuth(ref, complete) {
+    function ownsFlight(item) {
+      return item && item.ref === ref && item.type === 'flight' &&
+        (item.memberId || 'arta') === M.activeOwnerKey() && (item.tenantId || 'tenant_mk') === M.activeTenantId();
+    }
+    function allowed() {
+      RadhaMatrix.syncProfile();
+      return !invalidRef && ref === explicitRef && RadhaMatrix.checkAccess('member', ref).allowed;
+    }
+    function authorize(record) {
+      if (record.authorized) return record;
+      return { ...record, authorized: true, authorizedAt: new Date().toISOString() };
+    }
+    try {
+      if (!allowed()) return complete(false);
+      var store = window.RadhaIntakeStore;
+      if (store && store.readShared(true).some(function (item) { return item.ref === ref; })) {
+        return store.runLocked(function () {
+          var record = allowed() && store.readShared(true).find(ownsFlight);
+          if (!record) return false;
+          if (!record.authorized) store.upsert(authorize(record));
+          return true;
+        }, complete, function () { complete(false); });
+      }
+      var raw = JSON.parse(sessionStorage.getItem('radha-submitted') || 'null');
+      var list = Array.isArray(raw) ? raw : (raw && raw.ref ? [raw] : []);
+      var index = list.findIndex(ownsFlight);
+      if (index === -1) return complete(false);
+      if (!list[index].authorized) {
+        list[index] = authorize(list[index]);
+        storeCaseValue('radha-submitted', JSON.stringify(list));
+      }
+      complete(true);
+    } catch (error) { complete(false); }
+  }
+  function flightPath(info) {
+    var subAt = info.submittedAt ? DT(info.submittedAt) : DT('2026-11-30T10:47:00+01:00');
+    var authDone = !!info.authorized;
+    var steps = [
+      { kind: 'done', tense: 'past', t: 'Ju: dërguat kërkesën VONESA për shqyrtim', d: subAt + ' · Fluturimi ' + Radha.esc(info.fl || '') + (info.dt ? ' (' + D(info.dt) + ')' : '') + ' · e morëm' },
+      { kind: 'office', tense: 'now', t: 'Ne: në shqyrtim nga zyra', d: 'Po kontrollojmë të dhënat e fluturimit ' + Radha.esc(info.fl || '') + ' dhe dokumentet tuaja.' },
+      { kind: authDone ? 'done' : 'member', tense: authDone ? 'past' : 'next', t: 'Ju: autorizimi për linjën ajrore', d: authDone ? ('Autorizimi u dha më ' + DT(info.authorizedAt || info.submittedAt || '2026-11-30T10:47:00+01:00')) : 'I pazgjedhur ende — pa autorizimin tuaj nuk i drejtohemi linjës ajrore.' },
+      { kind: authDone ? 'office' : 'future', tense: 'next', t: 'Ne: përcjellja te linja ajrore', d: authDone ? 'Autorizimi u mor; gati për hapin ndaj linjës ajrore.' : 'I bllokuar derisa të jepni autorizimin.' }
+    ];
+    return '<h2 class="sec" id="path-h">Historiku i fluturimit</h2><ol class="legs" aria-labelledby="path-h">' +
+      steps.map(function (s) {
+        return '<li class="leg' + (s.tense === 'next' ? ' next' : '') + '"' + (s.tense === 'now' ? ' aria-current="step"' : '') + '>' +
+          '<span data-mark="' + s.kind + '" data-size="mark-l"></span><div><b>' + s.t +
+          (s.tense === 'now' ? ' <span class="chip chip-today">Tani</span>' : '') + '</b><span class="d">' + s.d + '</span></div></li>';
+      }).join('') + '</ol>';
+  }
+  function flightAuthCard(info) {
+    var authDone = !!info.authorized;
+    return '<h2 class="sec" id="auth-h">Autorizimi për linjën ajrore</h2><div class="card flow" id="flight-auth" aria-labelledby="auth-h">' +
+      (authDone
+        ? '<p class="row" id="case-auth-status" role="status" tabindex="-1"><span data-mark="done" data-size="mark-s"></span><b>Autorizimi u dha.</b> Zyra tani mund ta dërgojë kërkesën te linja ajrore.</p>'
+        : '<p class="row" id="case-auth-status"><span data-mark="warn" data-size="mark-s"></span><b>Veprimi i zyrës ndaj linjës ajrore është i bllokuar derisa të jepni autorizimin.</b> Zyra po e shqyrton kërkesën tuaj, por nuk i drejtohet linjës ajrore pa autorizimin tuaj të veçantë.</p>' +
+          '<div class="pair"><button class="btn btn-pri" type="button" id="v-auth-give" data-ref="' + Radha.esc(info.ref) + '">Jep autorizimin për linjën ajrore</button></div>') +
+      '<div id="flight-auth-feedback" aria-live="polite"></div>' +
+      '</div>';
+  }
+  function messageDate(at) { return F.dateTime(at, Radha.contentLocale()); }
+
+  function messageHtml(message, stored, authoredLanguage) {
+    var isStaff = message.from === 'Ekipi i rastit';
+    var iso = typeof message.at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(message.at) && Number.isFinite(Date.parse(message.at));
+    var stamp = iso ? '<time datetime="' + Radha.esc(message.at) + '">' + messageDate(message.at) + '</time>' : Radha.esc(message.at || '');
+    var retryStatus = message.demoRetry ? ' id="retry-sent" tabindex="-1"' : '';
+    var lang = authoredLanguage || (message.demoRetry ? 'sq' : '');
+    var author = isStaff ? localPart('sender') : message.from && message.from !== 'Ju' ? Radha.esc(message.from) : localPart('msg_you');
+    return '<li class="msg' + (isStaff ? '' : ' mine') + '"' + (stored ? ' data-case-message' : '') + '><b>' + author +
+      '</b><p' + (lang ? ' lang="' + lang + '"' : '') + '>' + Radha.esc(message.text) + '</p><p class="st"' + retryStatus + '>' +
+      (isStaff ? '' : '<span data-mark="done" data-size="mark-s"></span>') + localPart(isStaff ? 'msg_from_team' : 'msg_sent') + ' · ' + stamp + '</p></li>';
+  }
+  function caseMessagePrefix(ref) {
+    var dossier = RadhaMatrix.findDossier(ref);
+    var owner = M.activeOwnerKey(), tenant = M.activeTenantId();
+    if (!dossier && owner === 'arta' && tenant === 'tenant_mk' &&
+        (ref === wp18CaseRef || ref === 'CLM-MK-2026-000165')) dossier = { memberId: owner, tenantId: tenant };
+    if (!dossier || dossier.memberId !== owner || dossier.tenantId !== tenant) return '';
+    return Radha.caseMessages.prefix(dossier, ref);
+  }
+  function legacyCaseMessages(ref) {
+    var messages = JSON.parse(sessionStorage.getItem('radha-msgs-' + ref) || '[]');
+    if (!Array.isArray(messages)) throw new Error('Biseda nuk u lexua.');
+    return messages;
+  }
+  function caseHistory(ref) {
+    var legacy = [], legacyUnavailable = false;
+    try { legacy = legacyCaseMessages(ref); } catch (error) { legacyUnavailable = true; }
+    var prefix = caseMessagePrefix(ref);
+    if (!prefix) return { messages: legacy, unavailable: legacyUnavailable };
+    try {
+      var result = Radha.caseMessages.readResult(prefix, legacy);
+      return { messages: result.messages, unavailable: result.unavailable || legacyUnavailable };
+    } catch (error) {
+      return { messages: legacy, unavailable: true };
+    }
+  }
+  function caseHistoryNotice(unavailable) {
+    return '<div id="case-messages-unavailable"' + (unavailable ? '' : ' hidden') +
+      '><p class="note note-error" role="alert">' + localPart('msg_read_unavailable') + '</p>' +
+      '<button type="button" class="btn btn-s" id="case-messages-retry">' + localPart('msg_read_retry') + '</button></div>';
+  }
+  function staffMessageCount(messages, initialCount) {
+    var staffMessages = messages.filter(function (message) {
+      return message && message.from === 'Ekipi i rastit';
+    });
+    return initialCount + staffMessages.length;
+  }
+  function messageCountLabel(ref, initialCount) {
+    var history = caseHistory(ref);
+    return '<span data-case-message-count="' + Radha.esc(ref) + '" data-initial-count="' + initialCount + '">' +
+      '<span data-case-message-number>' + (history.unavailable ? '—' : staffMessageCount(history.messages, initialCount)) + '</span> ' +
+      localPart('staff_message_count') + '</span>';
+  }
+  function storedMessagesHtml(messages) {
+    return messages.map(function (message) { return messageHtml(message, true); }).join('');
+  }
+  function refreshCaseMessages(ref) {
+    var history = caseHistory(ref);
+    var messages = history.messages;
+    var notice = main.querySelector('#case-messages-unavailable');
+    if (notice) notice.hidden = !history.unavailable;
+    var list = main.querySelector('.msgs');
+    if (list) {
+      list.querySelectorAll('[data-case-message]').forEach(function (row) { row.remove(); });
+      var failed = list.querySelector('#failed-msg');
+      var restoreFocus = failed && (failed.contains(document.activeElement) ||
+        (document.activeElement === document.body && failed.querySelector('#retry-msg:disabled')));
+      var sent = messages.some(function (message) { return message.demoRetry; });
+      if (failed && sent) failed.remove();
+      list.insertAdjacentHTML('beforeend', storedMessagesHtml(messages));
+      Radha.hydrate(list);
+      Radha.applyLocale();
+      if (restoreFocus && sent) document.getElementById('retry-sent').focus();
+    }
+    main.querySelectorAll('[data-case-message-count]').forEach(function (count) {
+      if (count.dataset.caseMessageCount === ref) {
+        count.querySelector('[data-case-message-number]').textContent = history.unavailable ? '—' : staffMessageCount(messages, Number(count.dataset.initialCount));
+      }
+    });
+  }
+  function saveMessage(ref, message) {
+    var prefix = caseMessagePrefix(ref);
+    var legacy = legacyCaseMessages(ref);
+    if (!prefix) {
+      if (legacy.some(function (entry) { return entry && (message.demoRetry ? entry.demoRetry : message.id && entry.id === message.id); })) return;
+      legacy.push(message);
+      storeCaseValue('radha-msgs-' + ref, JSON.stringify(legacy));
+      return;
+    }
+    Radha.caseMessages.save(prefix, legacy, message);
+  }
+  function storeCaseValue(key, value) {
+    sessionStorage.setItem(key, value);
+    if (sessionStorage.getItem(key) !== value) throw new Error('Ruajtja nuk u konfirmua.');
+  }
+  function reportStateKey(key) {
+    return [key, M.activeTenantId(), M.activeOwnerKey(), reportCaseRef].map(encodeURIComponent).join(':');
+  }
+  function readReportState(key) {
+    try {
+      var record = JSON.parse(sessionStorage.getItem(reportStateKey(key)) || 'null');
+      return record && Number.isFinite(Date.parse(record.at)) ? record : null;
+    } catch (error) {
+      return null;
+    }
+  }
+  function noDocumentResponse() {
+    var response = readReportState('radha-member-case-no-document');
+    return response && typeof response.reason === 'string' ? response : null;
+  }
+  function reportConsent() {
+    var consent = readReportState('radha-member-case-insurer-consent');
+    return consent && typeof consent.share === 'boolean' ? consent : null;
+  }
+  function submittedInfo() {
+    var qRef = explicitRef;
+    var list = M.submittedCases();
+    if (qRef && DEMO_CASES[qRef]) return DEMO_CASES[qRef];
+    var submitted = qRef ? list.find(function (item) { return item.ref === qRef; }) : list[0];
+    if (submitted) return submitted;
+    if (qRef === reportCaseRef) return { ref: reportCaseRef, type: 'car', title: 'Aksident me veturë' };
+    if (qRef === wp18CaseRef) return { ref: wp18CaseRef, type: 'car', title: 'Green Card: aksident me veturë me targa të huaja, Çair' };
+    if (qRef === 'CLM-MK-2026-000165') return { ref: qRef, type: 'other', title: 'Dosja e seancës (sintetike)' };
+    return qRef ? null : { ref: 'CLM-MK-2026-000151', title: 'Aksident me veturë' };
+  }
+  function missingDossierView(qRef) {
+    return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><h1 id="task-h" class="page">Dosja nuk u gjet</h1><p>Nuk gjetëm asnjë dosje me referencën <span class="num">' + Radha.esc(qRef || '') + '</span> në llogarinë aktive.</p></div>' +
+      '<div class="btn-row"><a class="btn btn-pri" href="member-home.html#cases">Kthehu te Dosjet e mia</a></div></div>' + M.reachCard();
+  }
+  var DEMO_CASES = {
+    'CLM-MK-2026-000148': { ref: 'CLM-MK-2026-000148', title: 'Dëmtim i çatisë nga stuhia', location: 'Shkup · pronë', party: 'office', partyLabel: 'Radha jonë', due: '2026-12-02' },
+    'CLM-MK-2026-000149': { ref: 'CLM-MK-2026-000149', title: 'Bagazh i humbur në kthim nga Vjena', location: 'Linja ajrore: Austrian Airlines', party: 'third', partyLabel: 'Presim palën tjetër', due: '2026-12-07' },
+    'CLM-MK-2025-000091': { ref: 'CLM-MK-2025-000091', title: 'Lëndim në punë, 2025', location: 'Mbyllur më 2 shkurt 2027', party: 'done', partyLabel: 'Rasti u mbyll', due: '2027-02-02' }
+  };
+  function demoCaseFromUrl() {
+    return explicitRef && DEMO_CASES[explicitRef] ? DEMO_CASES[explicitRef] : null;
+  }
+  function caseView(state) {
+    if (!explicitRef || explicitRef === reportCaseRef || state === 'messages' || state === 'submitted') return state;
+    if (explicitRef === 'CLM-MK-2026-000148') return 'ours';
+    if (explicitRef === 'CLM-MK-2026-000149') return 'theirs';
+    if (explicitRef === 'CLM-MK-2025-000091') return 'closed';
+    return 'submitted';
+  }
+  function caseHeading(party, label, taskOnly, custom) {
+    var turn = party ? '<p class="case-turn" data-party="' + party + '"><span data-mark="' + party + '" data-size="mark-s"></span><span' +
+      (taskOnly ? ' data-i18n="who"' : '') + '>' + label + '</span></p>' : '';
+    var ref = custom ? custom.ref : 'CLM-MK-2026-000142';
+    var name = custom ? custom.title : 'Aksident me veturë';
+    var loc = custom && custom.location ? custom.location : (taskOnly || custom ? '' : 'Rr. Ilindenska');
+    return '<div class="case-heading"><div><p class="case-reference num">' + Radha.esc(ref) + '</p><p class="case-name"' + (!custom ? ' data-i18n="case_name_142"' : '') + '>' + Radha.esc(name) + '</p>' +
+      (loc ? '<p class="case-location">' + Radha.esc(loc) + '</p>' : '') + '</div>' + turn + '</div>';
+  }
+
+  function localPart(key) {
+    var copy = window.I18N.sq[key].replace(/\{(\w+)\}/g, function (_, variable) {
+      return window.I18N_VARS[variable]('sq');
+    });
+    return '<span data-i18n="' + key + '">' + Radha.esc(copy) + '</span>';
+  }
+
+  function caseSender(date, localized) {
+    var day = localized ? localPart('sender_date') : date ? F.day(date, 'sq') : '';
+    return '<header class="case-sender"><span class="case-monogram" aria-hidden="true" data-i18n="sender_initials">ER</span><div><strong data-i18n="sender">Ekipi i rastit</strong>' +
+      (date ? '<time datetime="' + Radha.esc(date) + '">' + day + '</time>' : '') + '</div></header>';
+  }
+
+  function caseLetter(party, label, notice, custom) {
+    return caseHeading(party, label, false, custom) + (notice || '') +
+      '<section class="task case-letter" data-party="' + party + '" aria-labelledby="task-h">' + caseSender();
+  }
+
+  var LEGS = [
+    { p: 'submitted', t: 'Ju: e paraqitët kërkesën', past: DT('2026-11-24T19:31:00+01:00') + ' · e morëm' },
+    { p: 'office', t: 'Ne: e shqyrtuam rastin', past: DY('2026-11-28') + ' · kërkuam procesverbalin' },
+    { p: 'member', t: 'Ju: procesverbali i policisë', past: 'u mor më ' + DT('2026-11-30T10:52:00+01:00'), now: 'deri më: ' + WD('2026-12-04'), next: '' },
+    { p: 'office', t: 'Ne: e kontrollojmë; me tri kushtet, ia dërgojmë siguruesit', past: 'u dërgua më ' + DY('2026-12-01'), now: 'përditësimi ynë i radhës: deri më ' + DY('2026-12-01') + ' · dërgimi vetëm me tri kushtet', next: '<span class="ph">kontrolli brenda një dite pune pasi ta ngarkoni</span> · dërgimi vetëm me tri kushtet' },
+    { p: 'third', t: 'Siguruesi Alfa (pala tjetër): përgjigjet', past: 'u përgjigj më ' + D('2027-01-08'), now: 'pa datë · nuk varet nga ne · ende pa përgjigje', next: 'pa datë · nuk varet nga ne' },
+    { p: 'office', t: 'Ne: ju njoftojmë me shkrim për rezultatin', past: 'letra përfundimtare u dërgua më ' + D('2027-02-02'), now: '', next: 'Nëse duhet miratimi juaj, ju pyesim para se të veprojmë.' }
+  ];
+  function path(cur, endKind, overrides, localized) {
+    var h = '<h2 class="sec" id="path-h">' + localPart('path_title') + '</h2><ol class="legs" aria-labelledby="path-h">';
+    (endKind === 'refused' ? LEGS.slice(0, 5) : LEGS).forEach(function (l, n) {
+      if (overrides && overrides[n]) l = Object.assign({}, l, overrides[n]);
+      var tense = n < cur ? 'past' : n === cur ? 'now' : 'next';
+      var kind = tense === 'past' ? (n === 0 ? 'submitted' : 'done') : tense === 'now' ? l.p : 'future';
+      var state = localPart('leg_' + tense);
+      var title = localized ? localPart('leg_title_' + n) : l.t;
+      var description = l[tense] || '';
+      if (localized) description = n === 3
+        ? '<span class="ph">' + localPart('leg_desc_3_check') + '</span> · ' + localPart('leg_desc_3_send')
+        : localPart('leg_desc_' + n);
+      h += '<li class="leg' + (tense === 'next' ? ' next' : '') + '"' + (tense === 'now' ? ' aria-current="step"' : '') + '><span data-mark="' + kind + '" data-size="mark-l"></span><div><b>' + title +
+        (tense === 'now' ? ' <span class="chip chip-today">' + state + '</span>' : '<span class="vh"> (' + state + ')</span>') + '</b><span class="d">' + description + '</span></div></li>';
+    });
+    if (endKind === 'refused') h += '<li class="leg" aria-current="step"><span data-mark="refused" data-size="mark-l"></span><div><b>Siguruesi Alfa: e refuzoi kërkesën <span class="chip chip-today">Tani</span></b><span class="d">' + D('2027-01-08') + ' · zgjedhja e hapit tjetër është e juaja</span></div></li>';
+    return h + '</ol>';
+  }
+  function savedFor(dc) {
+    var q = '?ref=' + encodeURIComponent(dc.ref);
+    return '<h2 class="sec">Çfarë është ruajtur</h2><div class="card"><dl class="kv">' +
+      '<dt>Dosja</dt><dd class="num">' + Radha.esc(dc.ref) + '</dd>' +
+      '<dt>Dokumente</dt><dd>Dokumentet e dosjes <a href="member-documents.html' + q + '#case">Shiko dokumentet</a></dd>' +
+      '<dt>' + localPart('saved_messages') + '</dt><dd>' + messageCountLabel(dc.ref, 1) + ' <a href="member-case.html' + q + '#messages">' + localPart('write') + '</a></dd>' +
+      '</dl></div>';
+  }
+  function paymentView() {
+    var record = RadhaMemberDecisions.payment(reportCaseRef);
+    var stages = {
+      unavailable: ['office', 'Ne kontrollojmë gjendjen', 'Gjendja e pagesës nuk u lexua', 'Rifreskoni dosjen ose flisni me zyrën.'],
+      unaccepted: ['member', 'Radha juaj', 'Oferta ende nuk është pranuar', 'Kontrolloni ofertën dhe jepni përgjigjen tuaj te dosja.'],
+      waiting: ['office', 'Radha jonë', 'Oferta është pranuar. Pagesa ende nuk është konfirmuar.', 'Zyra do ta përditësojë dosjen sapo të ketë të dhëna për transferimin.'],
+      ordered: ['third', 'Presim palën tjetër', 'Transferimi u urdhërua. Presim kreditimin.', 'Zyra do të kontrollojë nëse mjetet kanë hyrë te klienti.'],
+      credited: ['office', 'Radha jonë', 'Kreditimi u konfirmua. Po përgatisim mbylljen.', 'Zyra po përgatit letrën përfundimtare të kësaj dosjeje.'],
+      paid: ['done', 'Pagesa e mbyllur', 'Pagesa e dëmit u mbyll si e paguar', 'Letra përfundimtare e pagesës është gati për shkarkim.']
+    };
+    var state = stages[record.stage];
+    var dates = (record.orderAt ? '<dt>Transferimi u urdhërua më</dt><dd>' + D(record.orderAt) + '</dd>' : '') +
+      (record.checkAt ? '<dt>Kontrolli i radhës i zyrës</dt><dd>' + D(record.checkAt) + '</dd>' : '') +
+      (record.creditAt ? '<dt>Kreditimi u konfirmua më</dt><dd>' + D(record.creditAt) + '</dd>' : '') +
+      (record.closedAt ? '<dt>Pagesa u mbyll më</dt><dd>' + D(record.closedAt) + '</dd>' : '');
+    return '<div data-member-payout-stage="' + record.stage + '">' + caseLetter(state[0], state[1]) +
+      '<h1 id="task-h">' + state[2] + '</h1><p class="say">' + state[3] + '</p>' +
+      (dates ? '<dl class="facts">' + dates + '</dl>' : '') +
+      (record.stage === 'paid' ? '<div class="btn-row"><button class="btn btn-pri" type="button" id="download-final-case-letter">Shkarko letrën përfundimtare</button></div><p id="final-letter-status" role="status" aria-live="polite"></p>' : '') +
+      (record.stage === 'unaccepted' ? '<a class="btn btn-pri" href="#settle">Hap ofertën</a>' : '') +
+      M.reach() + '</section></div>' + M.relay(state[0]) + reportSaved() +
+      (record.stage === 'paid' ? M.ask('csat', 'CSAT', 'Sa të kënaqur jeni me mënyrën si e trajtuam rastin?', 5, 'aspak', 'shumë', reportCaseRef) : '') + RIGHTS;
+  }
+  function reportUploads() {
+    var originals = RadhaDocumentFollowup.memberReceived(reportCaseRef).filter(function (r) { return r.kind === 'direct'; });
+    return originals.concat(M.uploadReceipts(reportCaseRef).filter(function (legacy) {
+      return !originals.some(function (r) {
+        return legacy.fileId === r.id || (legacy.name === r.name && legacy.size === r.size && legacy.modifiedAt === r.modifiedAt);
+      });
+    }));
+  }
+  function reportSaved() {
+    return '<h2 class="sec">' + localPart('saved_title') + '</h2><div class="card"><dl class="kv">' +
+      '<dt>' + localPart('saved_filed') + '</dt><dd>' + localPart('saved_date') + '</dd>' +
+      '<dt>' + localPart('nav_docs') + '</dt><dd>' + (3 + reportUploads().length) + ' ' + localPart('saved_count') +
+      ' <a href="member-documents.html?ref=' + reportCaseRef + '#case">' + localPart('saved_documents') + '</a></dd>' +
+      '<dt>' + localPart('saved_messages') + '</dt><dd>' + messageCountLabel(reportCaseRef, initialReportStaffMessages.length) +
+      ' <a href="?ref=' + reportCaseRef + '#messages">' + localPart('write') + '</a></dd></dl></div>';
+  }
+  function gate(sent, mayShare) {
+    function li(ok, t, d) { return '<li><span data-mark="' + (ok ? 'done' : 'future') + '" data-size="mark-s"></span><div><b>' + localPart(t) + '<span class="vh"> (' + localPart(ok ? 'gate_ready' : 'gate_pending') + ')</span></b>' + d + '</div></li>'; }
+    var consent = reportConsent();
+    var ok3 = sent || (consent && consent.share);
+    return '<h2 class="sec" id="gate-h" tabindex="-1">' + (sent ? 'Me çfarë ia dërguam siguruesit' : localPart('gate_title')) + '</h2><div class="card" id="gate">' +
+      '<p>' + (sent ? 'Kërkesa u dërgua më ' + DY('2026-12-01') + ', me të tria:' : localPart('gate_intro')) + '</p><ul class="gate">' +
+      li(true, 'gate_agreement', localPart('gate_signed')) +
+      li(true, 'gate_auth', localPart('gate_granted')) +
+      li(ok3, 'gate_basis', ok3 ? 'Pëlqimi juaj për t’ia dërguar procesverbalin Siguruesit Alfa për këtë kërkesë, dhënë më ' + D(sent ? '2026-11-30' : consent.at) + '.' : consent && !consent.share ? 'Zgjodhët «Jo tani». Dokumenti mbetet vetëm te ne. Mund ta ndryshoni kurdo këtu.' : localPart('gate_wait')) + '</ul>' +
+      (!ok3 && mayShare ? '<p id="share-q"><b>A ia dërgojmë procesverbalin Siguruesit Alfa për këtë kërkesë?</b></p><div class="pair" role="group" aria-labelledby="share-q"><button class="btn" id="share-yes">Po, pëlqej</button><button class="btn" id="share-no">Jo tani</button></div>' : '') +
+      (!sent && mayShare && ok3 ? '<div class="btn-row"><button class="btn" id="share-withdraw" type="button">Tërhiqe pëlqimin për këtë dokument</button></div>' : '') +
+      '<div id="share-status" aria-live="polite"></div><p class="hint">' + (sent ? 'Kjo pamje tregon çfarë ishte miratuar në çastin e dërgimit.' : localPart('gate_note')) + ' <a href="member-account.html#rights">' + localPart('rights_consent') + '</a>.</p></div>';
+  }
+  var RIGHTS = '<h2 class="sec">' + localPart('later_title') + '</h2><div class="card flow"><p class="muted">' +
+    localPart('later_intro') + '</p><ul class="bullets">' +
+    ['expertise', 'disability', 'legal'].map(function (topic) {
+      return '<li><b>' + localPart(topic + '_title') + '</b> ' + localPart(topic + '_body') + '</li>';
+    }).join('') + '</ul></div>' +
+    '<h2 class="sec">' + localPart('rights_title') + '</h2><nav class="rights card" aria-label="Të drejtat tuaja" data-i18n-aria="rights_title">' +
+    '<a href="member-account.html#rights" data-icon="shield">' + localPart('rights_consent') + '</a>' +
+    '<a href="member-account.html#complaint" data-icon="msg">' + localPart('rights_complaint') + '</a>' +
+    '<a href="member-account.html#data" data-icon="folder">' + localPart('rights_data') + '</a>' +
+    '<a href="member-account.html#membership" data-icon="card">' + localPart('rights_membership') + '</a></nav>';
+
+  var files = [], timer = null, focusUpload = false, focusUploadResult = false, focusNoDocument = false, uploadScenario = '', lastCaseState;
+  var uploadAccept = '.pdf,.jpg,.jpeg,.png,.heic,.heif,application/pdf,image/jpeg,image/png,image/heic,image/heif';
+  var uploadPicker = '<label class="btn" data-icon="folder"><input class="vh" type="file" id="pick" accept="' + uploadAccept + '" multiple>Zgjidh skedarë</label>';
+  var LIMITS = '<p><b>Çfarë pranojmë</b></p><ul class="bullets"><li>PDF, JPG, PNG ose HEIC/HEIF.</li><li>Deri në 10 MB për skedar.</li><li>Disa skedarë njëherësh. Secili ngarkohet më vete: nëse njëri dështon, të tjerët mbeten.</li></ul>';
+  function replaceFileActions(index) {
+    return '<div class="btn-row"><label class="btn btn-pri btn-s"><input class="vh" type="file" accept="' + uploadAccept + '" data-replace-i="' + index + '">Zgjidh një skedar tjetër</label><button class="btn btn-s" data-act="drop" data-i="' + index + '">Hiqe nga lista</button></div>';
+  }
+  function fileRow(f, i) {
+    var mark = 'future', d = 'Në radhë. Ende e pa ngarkuar.', extra = '', cls = '', role = '';
+    var name = Radha.esc(f.n);
+    if (f.st === 'saving') { d = 'Po ruhet dokumenti. Prisni konfirmimin.'; }
+    if (f.st === 'checking') { d = 'Po kontrollohet nëse është ruajtur.'; }
+    if (f.st === 'busy') { d = 'Po ngarkohet: ' + f.p + ' %. Ende e pa marrë.'; extra = '<progress max="100" value="' + f.p + '" aria-label="Ngarkimi i ' + name + '"></progress>'; }
+    if (f.st === 'ok') { mark = 'done'; d = f.sample ? '<b>U mor në simulim</b> · ' + f.at + '.' : '<b>U mor te ne</b> · ' + f.at + '. Ende nuk e kemi kontrolluar.'; }
+    if (f.st === 'fail') { mark = 'error'; cls = ' bad'; role = ' role="alert"'; d = '<b>NUK u ngarkua.</b> Skedari është ' + Radha.esc(f.kb) + '; kufiri i simulimit është 10 MB. Skedarët e tjerë nuk preken.'; extra = replaceFileActions(i); }
+    if (f.st === 'invalid') { mark = 'error'; cls = ' bad'; role = ' role="alert"'; d = '<b>NUK u ngarkua.</b> ' + Radha.esc(f.issue || ''); extra = replaceFileActions(i); }
+    if (f.st === 'savefail') { mark = 'error'; cls = ' bad'; role = ' role="alert"'; d = '<b>Nuk arritëm ta ruajmë dokumentin.</b> Skedari mbetet në listë. Provoni përsëri.'; extra = '<button class="btn btn-pri btn-s" data-act="again" data-i="' + i + '">Provo përsëri</button>'; }
+    if (f.st === 'unknown') { mark = 'warn'; cls = ' unsure'; role = ' role="alert"'; d = '<b>Nuk e dimë nëse u mor.</b> Lidhja u ndërpre para se të vinte përgjigjja. Mund të jetë te ne, mund të mos jetë. Mos e ngarkoni përsëri pa kontrolluar.'; extra = '<div class="btn-row"><button class="btn btn-pri btn-s" data-act="check" data-i="' + i + '">Kontrollo nëse u mor</button><a class="btn btn-s" href="member-documents.html?ref=' + reportCaseRef + '#case">Shiko te Dokumentet</a></div>'; }
+    if (f.st === 'absent') { mark = 'draft'; d = '<b>Kontrolluam: ky skedar nuk është te ne.</b> E pamë në ' + f.checkedAt + '. Mund ta ngarkoni përsëri; nuk krijohet kopje.'; extra = '<div class="btn-row"><button class="btn btn-pri btn-s" data-act="again" data-i="' + i + '">Ngarkoje përsëri</button></div>'; }
+    if (f.checkedFailed) d += ' Kontrolli nuk u krye. Provoni përsëri.';
+    return '<li class="card doc-row' + cls + '" data-file-state="' + f.st + '"' + role + '><span data-mark="' + mark + '"></span><div><b>' + name + '</b><span class="hint">' + f.kb + '</span><p>' + d + '</p></div>' + extra + '</li>';
+  }
+  function panel() {
+    var ok = files.filter(function (f) { return f.st === 'ok'; }).length, open = files.filter(isPending).length;
+    var rest = files.length - ok - open;
+    var originals = files.filter(function (f) { return !f.sample; });
+    var confirmed = originals.filter(function (f) { return f.st === 'ok'; }).length;
+    var hasSamples = originals.length !== files.length;
+    var h = '<div class="up" id="up">' + (hasSamples ? '<p class="hint">Skedarët shembull provojnë vetëm pamjen dhe nuk ruhen në dosje.</p>' : '');
+    if (!files.length) {
+      h += '<div class="mode-cue"><div><h2 id="upload-heading" tabindex="-1">Zgjidhni foton ose skedarin më poshtë</h2><p>Asgjë nuk dërgohet derisa ta zgjidhni.</p></div><button class="btn btn-s btn-quiet" id="cancel">Anulo</button></div>' +
+        LIMITS + '<div class="btn-row"><label class="btn btn-pri" data-icon="camera"><input class="vh" type="file" id="cam" accept="image/*" capture="environment">Bëj foto</label>' + uploadPicker + '</div>' +
+        '<div class="demo"><p>Skedarët ruhen vetëm në këtë shfletues. Për provat e ngarkimit mund të ndryshoni përgjigjen e radhës.</p>' +
+        '<label for="upload-scenario">Përgjigjja e simuluar për skedarin e radhës</label><select id="upload-scenario">' +
+        [['', 'Ruajtja normale'], ['missing', 'Përgjigjja humbet përpara ruajtjes'], ['stored', 'Përgjigjja humbet pas ruajtjes'], ['savefail', 'Ruajtja dështon']].map(function (entry) {
+          return '<option value="' + entry[0] + '"' + (entry[0] === uploadScenario ? ' selected' : '') + '>' + entry[1] + '</option>';
+        }).join('') + '</select><div class="btn-row btn-row-end"><button class="btn btn-s" id="demo3">Zgjidh tre skedarë shembull</button></div></div>';
+    } else {
+      var names = files.map(function (f) { return Radha.esc(f.n) + ' (' + ({ ok: 'u mor', fail: 'nuk u ngarkua', invalid: 'nuk u ngarkua', savefail: 'nuk u ruajt', unknown: 'nuk dihet', absent: 'nuk është te ne', busy: 'po ngarkohet', saving: 'po ruhet', checking: 'po kontrollohet', wait: 'në pritje' }[f.st] || f.st) + ')'; }).join(', ');
+      var summary = hasSamples ? '<b>' + (ok - confirmed) + ' nga ' + (files.length - originals.length) + ' skedarë shembull u morën në simulim.</b> ' : '';
+      if (originals.length) summary += '<b>' + confirmed + ' nga ' + originals.length + ' u morën.</b> ';
+      var action = confirmed
+        ? '<a class="btn ' + (confirmed < originals.length ? '' : 'btn-pri') + '" href="#ours">' +
+          (confirmed < originals.length ? 'Vazhdo me ato që u morën' : 'U krye') + '</a>'
+        : hasSamples && !originals.length ? '<a class="btn btn-s" href="#yours">Mbyll provën</a>'
+          : '<button class="btn btn-s btn-quiet" id="cancel">Mbyll zgjedhjen</button>';
+      h += '<p class="case-upload-status" id="upload-result" tabindex="-1" role="status" aria-live="polite">' + summary + (open ? open + ' ende po ngarkohen. Mos e mbyllni faqen.' : rest ? rest + ' nuk janë të konfirmuara: shihni secilën më poshtë.' : '') + ' <span class="vh">Skedarët: ' + names + '.</span></p>' +
+        '<ul class="stack case-upload-files">' + files.map(fileRow).join('') + '</ul>' +
+        (open ? '' : '<div class="btn-row">' + action + uploadPicker + '</div>') +
+        '<div class="case-upload-limits">' + LIMITS + '</div>';
+    }
+    return h + '</div>';
+  }
+  function drawPanel(focusSel) {
+    var p = document.getElementById('panel');
+    if (!p) return;
+    var status = p.querySelector('#upload-result');
+    if (status && files.length) {
+      var next = document.createElement('template');
+      next.innerHTML = panel();
+      var nextStatus = next.content.querySelector('#upload-result');
+      if (status.innerHTML !== nextStatus.innerHTML) status.innerHTML = nextStatus.innerHTML;
+      while (status.nextElementSibling) status.nextElementSibling.remove();
+      status.after(...Array.from(nextStatus.parentElement.children).slice(1));
+    } else {
+      p.innerHTML = panel();
+    }
+    Radha.hydrate(p);
+    var f = focusSel && p.querySelector(focusSel);
+    if (f) f.focus();
+  }
+  function now() { return TM('2026-11-30T10:52:00+01:00'); }
+  function selectedFile(file) {
+    var issue = RadhaDocumentFollowup.uploadError(file);
+    var scenario = issue ? '' : uploadScenario;
+    if (!issue) uploadScenario = '';
+    return {
+      n: file.name, kb: (file.size / 1048576).toFixed(1).replace('.', ',') + ' MB',
+      original: file, st: issue ? 'invalid' : 'wait', issue: issue, p: 0, end: 'ok', scenario: scenario
+    };
+  }
+  function saveReceiptSummary(receipt) {
+    try {
+      M.saveUploadReceipt(reportCaseRef, { name: receipt.name, size: receipt.size,
+        modifiedAt: receipt.modifiedAt, receivedAt: receipt.receivedAt, fileId: receipt.id });
+    } catch (_) {}
+  }
+  function isPending(file) { return ['busy', 'wait', 'saving', 'checking'].includes(file.st); }
+  function markReceived(item, receipt) {
+    item.st = 'ok';
+    item.at = TM(receipt.receivedAt);
+  }
+  function startUpload() {
+    var active = document.activeElement;
+    focusUploadResult = active === document.body || !!document.getElementById('panel')?.contains(active);
+    if (!files.some(isPending)) {
+      drawPanel(focusUploadResult ? '#upload-result' : null);
+      return;
+    }
+    drawPanel();
+    run();
+  }
+  function drawUploadProgress() {
+    var complete = !files.some(isPending);
+    var restore = complete && focusUploadResult
+      && document.activeElement === document.body && document.visibilityState === 'visible';
+    if (complete) {
+      clearInterval(timer);
+      focusUploadResult = false;
+    }
+    drawPanel(restore ? '#upload-result' : null);
+  }
+  function run() {
+    clearInterval(timer);
+    timer = setInterval(async function () {
+      if (!document.getElementById('up')) { clearInterval(timer); return; }
+      if (files.some(function (item) { return item.st === 'saving'; })) return;
+      var f = files.find(function (item) { return item.st === 'busy' || item.st === 'wait'; });
+      if (!f) { clearInterval(timer); return; }
+      f.st = 'busy'; f.p = Math.min(100, f.p + 35);
+      if (f.p >= 100 && f.original) {
+        f.st = 'saving';
+        drawUploadProgress();
+        try {
+          var scenario = f.scenario;
+          f.scenario = '';
+          if (scenario === 'savefail') {
+            f.st = 'savefail';
+          } else if (scenario === 'missing') {
+            f.st = 'unknown';
+          } else {
+            var receipt = await RadhaDocumentFollowup.saveMemberUpload(reportCaseRef, f.original);
+            saveReceiptSummary(receipt);
+            if (scenario === 'stored') f.st = 'unknown';
+            else markReceived(f, receipt);
+          }
+        } catch (error) {
+          var unreadable = error && ['NotReadableError', 'NotFoundError', 'SecurityError'].includes(error.name);
+          f.st = unreadable ? 'invalid' : 'savefail';
+          if (unreadable) f.issue = 'Skedari nuk u lexua. Zgjidhni një tjetër.';
+        }
+      } else if (f.p >= 100) {
+        f.at = now();
+        f.st = f.end;
+      }
+      if (files.includes(f) && document.getElementById('up')) drawUploadProgress();
+    }, 700);
+  }
+  function sample(st) {
+    return [
+      { sample: true, n: 'procesverbali-faqe-1.jpg', kb: '2,4 MB', st: st ? 'ok' : 'wait', p: 0, end: 'ok', at: now() },
+      { sample: true, n: 'procesverbali-faqe-2.jpg', kb: '14 MB', st: st ? st[0] : 'wait', p: st ? 40 : 0, end: 'fail' },
+      { sample: true, n: 'procesverbali-faqe-3.jpg', kb: '2,1 MB', st: st ? st[1] : 'wait', p: 0, end: 'unknown' }
+    ];
+  }
+
+  function yoursBlock(extra, withPanel, noDue) {
+    return (extra || '') + caseHeading('member', 'Radha juaj', true) + '<div class="role-case-grid">' +
+      '<section class="task turn-action task-brief case-letter" data-party="member" aria-labelledby="task-h">' + caseSender('2026-11-28', true) +
+      '<h1 id="task-h" data-i18n="title">Ngarkoni procesverbalin e policisë</h1>' +
+      '<p class="say"><span data-i18n="say">Arta, na duhet procesverbali i policisë për ta përgatitur kërkesën.</span> <span class="ph" data-i18n="enough">Mjafton një foto e qartë e të gjitha faqeve.</span></p>' +
+      '<div class="case-request"><div class="case-request-controls"><dl class="facts"><div><dt' + (noDue ? '' : ' data-i18n="due_l"') + '>' + (noDue ? 'Afati' : 'Afati i zyrës') + '</dt><dd' + (noDue ? '' : ' data-i18n="due_v"') + '>' + (noDue ? 'Pa afat' : WD('2026-12-04')) + '</dd></div></dl>' +
+      '<div id="act" class="flow"' + (withPanel ? ' hidden' : '') + '><a class="btn btn-pri btn-l" href="#upload" data-icon="up"><span data-i18n="cta">Ngarko dokumentin</span></a>' +
+      '<div class="alt"><button class="btn" id="go-no"><span data-i18n="alt">Nuk e kam këtë dokument</span></button></div></div>' +
+      '</div></div>' +
+      '<div id="panel" aria-live="polite">' + (withPanel ? panel() : '') + '</div></section><aside class="role-case-aside"><div class="card">' +
+      M.tpl({ i18n: true, what: 'Më ' + DY('2026-11-28') + ' ju kërkuam procesverbalin e policisë.', who: 'Ju.', you: 'Ngarkoni dokumentin, ose na thoni që nuk e keni.', next: 'Pasi ta ngarkoni, e kontrollojmë brenda një dite pune dhe ju shkruajmë.', ph: ['next'] }, true) +
+      '</div>' + M.reachCard(localPart('reach_hours')).replace('id="reach-h"', 'id="reach-h" data-i18n="reach_team"') +
+      '</aside></div>' + gate() + path(2, null, null, true) + reportSaved() + RIGHTS;
+  }
+
+  function caseNotificationNote() {
+    var pref = window.RadhaAccountActions?.caseNotificationOverride(reportCaseRef);
+    var mark = pref ? 'info' : 'error';
+    var body = '<b>' + localPart(pref ? 'msg_email_selected' : 'msg_sms_missed') + '</b><p>' +
+      localPart(pref ? 'msg_preference_saved' : 'msg_sms_missed_body') + '</p>';
+    return '<div class="note note-' + mark + ' conversation-notice" role="status" id="case-notify-route" tabindex="-1">' +
+      '<span data-mark="' + mark + '"></span><div>' + body +
+      '</div><div class="btn-row"><a class="btn btn-s" href="member-account.html#notify">' + localPart('msg_check_channels') + '</a>' +
+      '<button class="btn btn-s" type="button" id="case-notify-email" data-case-channel="' + (pref ? 'default' : 'email') + '">' +
+      localPart(pref ? 'msg_use_account' : 'msg_use_email') + '</button></div><div id="case-notify-feedback" aria-live="polite"></div></div>';
+  }
+
+  var VIEW = {
+    yours: function () { return yoursBlock(); },
+    nodue: function () { return yoursBlock('', false, true); },
+    upload: function () { return yoursBlock('', true); },
+    uploading: function () { files = sample(['busy', 'wait']); return yoursBlock('', true); },
+    upresult: function () { files = sample(['fail', 'unknown']); return yoursBlock('', true); },
+    notif: function () {
+      return yoursBlock(caseNotificationNote());
+    },
+    noalt: function () {
+      var response = noDocumentResponse();
+      var reason = Radha.esc(response ? response.reason : 'Policia nuk erdhi në vendngjarje');
+      var waiting = response && response.reason === 'E kam kërkuar dhe po pres';
+      var responseAt = response ? response.at : '2026-11-30T10:40:00+01:00';
+      var next = response
+        ? (waiting ? 'Ekipi e shqyrton përgjigjen. Kur ta merrni dokumentin, mund ta ngarkoni këtu.' : 'Ekipi e shqyrton përgjigjen dhe ju njofton në dosje për hapin tjetër.')
+        : 'Ju telefonojmë deri më: ' + WD('2026-12-01') + '.';
+      return caseLetter('office', 'Radha jonë') +
+        '<h1 id="task-h" tabindex="-1">' + (waiting ? 'E morëm përgjigjen tuaj. Procesverbali është ende në pritje.' : 'E morëm përgjigjen tuaj. Kërkojmë një rrugë tjetër.') + '</h1>' +
+        '<p class="say">Na shkruat: «' + reason + '».</p>' +
+        M.tpl({ nextFirst: true, what: 'Na thatë më ' + DT(responseAt) + ' se nuk e keni procesverbalin.', who: 'Ne (Ekipi i rastit).', next: next }) +
+        '<a class="btn" href="#upload" data-icon="up">Ngarko dokumentin kur ta merrni</a>' +
+        M.reach() + '</section>' + M.relay('office') + path(3, null, {
+          2: { t: 'Ju: na treguat se nuk e keni procesverbalin', past: 'Përgjigjen e morëm më ' + DT(responseAt) + '.' },
+          3: { t: 'Ne: e shqyrtojmë përgjigjen', now: next }
+        }) + reportSaved() + RIGHTS;
+    },
+    submitted: function () {
+      var qRefParam = explicitRef;
+      var info = submittedInfo();
+      if (!info) return missingDossierView(qRefParam);
+      var firstName = (M.demoProfile().name || 'Anëtar').split(' ')[0];
+      var isFlight = info.type === 'flight' || !!info.fl;
+      var subAt = info.submittedAt ? DT(info.submittedAt) : DT('2026-11-30T10:47:00+01:00');
+      var flightMeta = isFlight
+        ? '<dl class="facts"><div><dt>Gjendja</dt><dd id="case-status">Në shqyrtim nga zyra</dd></div>' +
+          (info.fl ? '<div><dt>Numri i fluturimit</dt><dd class="num" id="case-fl">' + Radha.esc(info.fl) + '</dd></div>' : '') +
+          (info.dt ? '<div><dt>Data e fluturimit</dt><dd class="num" id="case-dt">' + D(info.dt) + '</dd></div>' : '') +
+          '<div><dt>U paraqit më</dt><dd class="num" id="case-sub-at">' + subAt + '</dd></div></dl>'
+        : '<dl class="facts"><div><dt>U paraqit më</dt><dd class="num" id="case-sub-at">' + subAt + '</dd></div>' + M.incidentFacts(info) + '</dl>';
+      var qRef = '?ref=' + encodeURIComponent(info.ref);
+      var dossierSaved = '<h2 class="sec">Çfarë është ruajtur</h2><div class="card"><dl class="kv">' +
+        '<dt>U paraqit më</dt><dd class="num">' + subAt + '</dd>' +
+        '<dt>Dokumente</dt><dd>Kërkesa e paraqitur <a href="member-documents.html' + qRef + '#case">Dokumentet e dosjes</a></dd>' +
+        '<dt>' + localPart('saved_messages') + '</dt><dd>' + messageCountLabel(info.ref, info.ref === reportCaseRef ? initialReportStaffMessages.length : 1) + ' <a href="member-case.html' + qRef + '#messages">' + localPart('write') + '</a></dd>' +
+        '</dl></div>';
+      var historyBlock = isFlight ? (flightAuthCard(info) + flightPath(info)) : info.submittedAt
+        ? '<h2 class="sec">Rruga e rastit</h2><ol class="legs"><li class="leg"><span data-mark="submitted"></span><div><b>Ju: e paraqitët kërkesën</b><span class="d">' + subAt + ' · e morëm</span></div></li><li class="leg" aria-current="step"><span data-mark="office"></span><div><b>Ne: po shqyrtojmë kërkesën</b></div></li></ol>'
+        : path(1);
+      var statusHeading = isFlight ? 'Kërkesa u dërgua për shqyrtim' : 'E morëm kërkesën tuaj';
+      return caseHeading('submitted', isFlight ? 'Në shqyrtim nga zyra · radha jonë' : 'Kërkesa u paraqit · radha jonë', false, info) +
+        '<section class="task case-letter" data-party="office" aria-labelledby="task-h">' + caseSender(info.submittedAt || '2026-11-30') +
+        '<h1 id="task-h">' + statusHeading + '</h1>' +
+        flightMeta +
+        M.tpl({ nextFirst: true, what: (isFlight ? 'Kërkesa VONESA (' + Radha.esc(info.fl || '') + ') u paraqit më ' : 'Kërkesa u paraqit më ') + subAt + ' · ' + Radha.esc(info.ref) + '.', who: 'Ne (Ekipi i rastit): në shqyrtim nga zyra.', next: 'Ju shkruajmë deri më: ' + WD(info.dueAt || '2026-12-01') + (info.dueAt ? ' (afat simulimi, jo SLA pilot).' : '.') }) +
+        '<p class="say">' + Radha.esc(firstName) + ', na vjen keq për atë që ju ndodhi. Tani radha është e jona: e shqyrtojmë kërkesën dhe ju shkruajmë.</p>' +
+        M.reach() + '</section>' + M.relay('office') + historyBlock + dossierSaved + RIGHTS;
+    },
+    ours: function () {
+      var dc = demoCaseFromUrl();
+      if (dc && dc.ref === 'CLM-MK-2026-000148') {
+        var roofPath = '<h2 class="sec">Rruga e rastit</h2><ol class="legs">' +
+          '<li class="leg"><span data-mark="submitted" data-size="mark-l"></span><div><b>Ju: paraqitët kërkesën për dëmtimin e çatisë</b><span class="d">' + DY('2026-11-27') + ' · e morëm</span></div></li>' +
+          '<li class="leg"><span data-mark="done" data-size="mark-l"></span><div><b>Ju: dërguat ofertën e riparimit</b><span class="d">' + DY('2026-11-29') + '</span></div></li>' +
+          '<li class="leg" aria-current="step"><span data-mark="office" data-size="mark-l"></span><div><b>Ne (Ekipi i rastit): po e vlerësojmë ofertën <span class="chip chip-today">Tani</span></b><span class="d">ju shkruajmë deri më ' + WD(dc.due) + '</span></div></li>' +
+          '</ol>';
+        return caseLetter(dc.party, dc.partyLabel, '', dc) +
+          '<h1 id="task-h">Po e vlerësojmë ofertën për riparimin e çatisë.</h1>' +
+          M.tpl({ nextFirst: true, what: 'Oferta e riparimit për dëmtimin e çatisë nga stuhia u mor më ' + DY('2026-11-29') + '.', who: 'Ne (Ekipi i rastit): po e vlerësojmë ofertën.', you: 'Asgjë tani.', next: 'Ju shkruajmë deri më: ' + WD(dc.due) + '.' }) +
+          '<p class="say">Arta, faleminderit. Ekipi po kontrollon preventivin e riparimit dhe ju shkruajmë me hapin e radhës.</p>' +
+          M.reach() + '</section>' + M.relay('office') + roofPath + savedFor(dc) + RIGHTS;
+      }
+      var receipts = reportUploads();
+      var consent = reportConsent();
+      var receivedAt = receipts.length ? receipts[receipts.length - 1].receivedAt : '2026-11-30T10:52:00+01:00';
+      var notice = '<div class="note note-ok case-receipt" role="status"><span data-mark="done"></span><div><b>' + (receipts.length > 1 ? 'Dokumentet u morën' : 'Dokumenti u mor') + '</b>' +
+        (receipts.length ? receipts.map(function (receipt) {
+          return '<p>' + Radha.esc(receipt.name) + ' · ' + DT(receipt.receivedAt) + '.</p>';
+        }).join('') : '<p>Skedar shembull në këtë pamje prove · procesverbali-faqe-1.jpg · ' + DT(receivedAt) + '.</p>') + '<p>Ende nuk e kemi kontrolluar.</p></div></div>';
+      return caseLetter('office', 'Radha jonë', notice) +
+        '<h1 id="task-h">E morëm procesverbalin. Tani e kontrollojmë.</h1>' +
+        M.tpl({ nextFirst: true, what: 'Procesverbali u mor më ' + DT(receivedAt) + '.', who: 'Ne (Ekipi i rastit): e kontrollojmë dokumentin.', you: !consent ? 'Kur të doni: na thoni nëse ia dërgojmë siguruesit (më poshtë).' : 'Asgjë tani.', next: receipts.length ? 'Ju shkruajmë pasi të kontrollojmë dokumentin.' : 'Ju shkruajmë deri më: ' + WD('2026-12-01') + '.' }) +
+        '<p class="say">Arta, faleminderit. Nëse fotoja nuk lexohet ose mungon një faqe, ju shkruajmë dhe radha kthehet te ju.</p>' +
+        '<a class="btn" href="member-documents.html?ref=' + reportCaseRef + '#case" data-icon="eye">Shiko çfarë ngarkuat</a>' + M.reach() + '</section>' + M.relay('office') +
+        gate(false, true) + M.ask('ces-up', 'CES', 'Sa e lehtë ishte ta ngarkonit dokumentin?', 7, 'shumë e vështirë', 'shumë e lehtë', reportCaseRef) + path(3, null, receipts.length ? {
+          2: { past: 'u mor më ' + DT(receivedAt) },
+          3: { now: 'Ju shkruajmë pasi të kontrollojmë dokumentin. Dërgimi te siguruesi kërkon tri miratimet.' }
+        } : null) + reportSaved() + RIGHTS;
+    },
+    theirs: function (update) {
+      var dc = demoCaseFromUrl();
+      if (dc && dc.ref === 'CLM-MK-2026-000149') {
+        var bagPath = '<h2 class="sec">Rruga e rastit</h2><ol class="legs">' +
+          '<li class="leg"><span data-mark="submitted" data-size="mark-l"></span><div><b>Ju: paraqitët kërkesën për bagazhin e humbur</b><span class="d">' + DY('2026-11-29') + ' · e morëm</span></div></li>' +
+          '<li class="leg"><span data-mark="done" data-size="mark-l"></span><div><b>Ne: ia dërguam linjës ajrore Austrian Airlines</b><span class="d">' + DY('2026-11-30') + '</span></div></li>' +
+          '<li class="leg" aria-current="step"><span data-mark="third" data-size="mark-l"></span><div><b>Linja ajrore Austrian Airlines (pala tjetër): përgjigjet <span class="chip chip-today">Tani</span></b><span class="d">pa datë · përditësimi ynë i radhës: ' + WD(dc.due) + '</span></div></li>' +
+          '</ol>';
+        return caseLetter(dc.party, dc.partyLabel, update, dc) +
+          '<h1 id="task-h">Kërkesa iu dërgua linjës ajrore Austrian Airlines. Ende pa përgjigje.</h1>' +
+          M.tpl({ nextFirst: true, what: 'Ia dërguam kërkesën për bagazhin e humbur linjës ajrore Austrian Airlines më ' + DY('2026-11-30') + '.', who: 'Linja ajrore Austrian Airlines (pala tjetër).', next: 'Përditësimi ynë i radhës: ' + WD(dc.due) + ', edhe nëse linja ajrore nuk përgjigjet. Për përgjigjen e saj nuk kemi datë.' }) +
+          '<p class="say">Arta, kërkesa është te linja ajrore. Nuk kemi datë prej saj dhe ju njoftojmë sapo të marrim përgjigje ose në datën e përditësimit.</p>' +
+          M.reach() + '</section>' + M.relay('third') + bagPath + savedFor(dc) + RIGHTS;
+      }
+      return caseLetter('third', 'Presim palën tjetër', update) +
+        '<h1 id="task-h">Kërkesa iu dërgua Siguruesit Alfa. Ende pa përgjigje.</h1>' +
+        M.tpl({ nextFirst: true, what: 'Ia dërguam kërkesën Siguruesit Alfa më ' + DY('2026-12-01') + '.', who: 'Siguruesi Alfa (pala tjetër).', next: 'Përditësimi ynë i radhës: ' + WD('2026-12-15') + ', edhe nëse siguruesi nuk përgjigjet. Për përgjigjen e tij nuk kemi datë.' }) +
+        '<p class="say">Arta, kaq dimë: kërkesa u dërgua dhe nuk kemi marrë përgjigje. Nuk e dimë në ç’hap është te siguruesi dhe nuk mund t’ju premtojmë se kur përgjigjet, sepse nuk varet nga ne.</p>' +
+        '<div class="case-last-check"><p><b>Kontrolluar së fundi</b> · ' + DT('2026-12-08T09:10:00+01:00') + ' · nuk kishte përgjigje.</p><p>Koha e përgjigjes varet nga siguruesi.</p></div>' +
+        M.reach() + '</section>' + M.relay('third') +
+        gate(true) + path(4) + reportSaved() + RIGHTS;
+    },
+    silence: function () {
+      return VIEW.theirs('<div class="note" role="status"><span data-mark="info"></span><div><b>Lajm nga ne · ' + DY('2026-12-08') + '</b><p>Ende presim Siguruesin Alfa. <b>Nga ju nuk duhet asgjë.</b> Kontrolluam sot në ' + TM('2026-12-08T09:10:00+01:00') + ': nuk ka përgjigje.</p><p>Përditësimi ynë i radhës: ' + WD('2026-12-15') + '. Nëse siguruesi përgjigjet më herët, e shihni te rasti atë ditë.</p><p class="hint">Ky lajm ju erdhi me email dhe është këtu. Në ekranin e kyçur shkruhej vetëm: «Keni një lajm nga Interdomestik.»</p></div></div>');
+    },
+    refused: function () {
+      return caseLetter('refused', 'Nuk u pranua nga siguruesi') +
+        '<h1 id="task-h">Na vjen keq: Siguruesi Alfa e refuzoi kërkesën</h1>' +
+        '<p class="say">Arta, e dimë se pas gjithë kësaj pune nuk është përgjigjja që prisnit. Ky vendim nuk e mbyll vetvetiu rastin. Për afatin e kundërshtimit, kontrolloni letrën e siguruesit.</p>' +
+        M.tpl({ what: 'Siguruesi Alfa e refuzoi kërkesën me letrën e ' + D('2027-01-08') + '. Vendimin e mori siguruesi, jo ne.', who: 'Ju: zgjidhni si vazhdojmë.', you: 'Zgjidhni një nga tri rrugët më poshtë, kur të jeni gati.', next: 'Kontaktoni Ekipin e rastit nëse doni ta shqyrtoni letrën bashkë.' }) +
+        M.reach() + '</section>' + M.relay('member') +
+        '<h2 class="sec">Arsyeja, me fjalë të thjeshta</h2><div class="card"><p>Siguruesi shkruan se procesverbali nuk e përcakton fajin e palës tjetër.</p><p><a href="member-documents.html?ref=' + reportCaseRef + '#case">Dokumentet e dosjes</a></p></div>' +
+        '<h2 class="sec">Në çfarë u mbështet vendimi</h2><div class="card"><ul class="gate">' +
+        '<li><span data-mark="done" data-size="mark-s"></span><div><b>Procesverbali i policisë</b>Dërguar më ' + DY('2026-12-01') + '. Siguruesi e citon në letër.</div></li>' +
+        '<li><span data-mark="done" data-size="mark-s"></span><div><b>Fotot e vendit</b>Dërguar më ' + DY('2026-12-01') + '.</div></li>' +
+        '<li><span data-mark="future" data-size="mark-s"></span><div><b>Deklarata e dëshmitarit</b>Nuk iu dërgua: nuk e kishim. Mund të jetë dëshmi e re.</div></li></ul>' +
+        '<p class="hint">Lista vjen nga regjistri i dërgimeve dhe nga letra e siguruesit. Nuk ju kërkojmë ta tregoni ngjarjen përsëri.</p></div>' +
+        '<section class="card flow" data-case-decisions="refusal" aria-labelledby="decision-heading"></section>' +
+        '<h2 class="sec">Nëse nuk jeni dakord me ne</h2><div class="card"><p>Kjo është diçka tjetër nga kundërshtimi i vendimit të siguruesit. Nëse mendoni se <b>ne</b> e trajtuam keq rastin: <a href="member-account.html#complaint">bëni ankesë për shërbimin tonë</a>. Ankesa nuk e ndalon rastin.</p><p class="ph">Organi i jashtëm ku mund të drejtoheni për vendimin e siguruesit shfaqet këtu vetëm pasi ta miratojë juristi, sipas vendit.</p></div>' +
+        path(6, 'refused') + reportSaved() + RIGHTS;
+    },
+    settle: function () {
+      return caseLetter('member', 'Radha juaj') +
+        '<h1 id="task-h">Siguruesi Alfa ofron ' + EUR + '. Pranoni apo jo?</h1>' +
+        '<p class="say">Arta, siguruesi u përgjigj më ' + D('2027-01-08') + ' me një ofertë. Vendimi është i juaji dhe asnjëra përgjigje nuk është e zgjedhur për ju.</p>' +
+        '<dl class="facts"><div><dt>Oferta</dt><dd>' + EUR + '</dd></div><div><dt>Përgjigjuni deri më</dt><dd class="ph">' + WD('2027-01-22') + '</dd></div></dl>' +
+        '</section>' + M.relay('member') +
+        '<section class="card flow" data-case-decisions="offer" aria-labelledby="decision-heading"></section>' +
+        '<div class="card">' + M.tpl({ what: 'Siguruesi Alfa bëri ofertën me letrën e ' + D('2027-01-08') + '.', who: 'Ju.', you: 'Pranoni, refuzoni, ose flisni më parë me ne.', next: 'Zyra ju kontakton nëse pret ende përgjigjen tuaj.' }) +
+        '</div>' + M.reachCard() +
+        '<h2 class="sec">Para se të vendosni</h2><div class="card"><ul class="bullets"><li>Pagesën e bën siguruesi. Data e saj bëhet e ditur kur konfirmohet kreditimi.</li><li>Zyra ju sqaron çfarë mbulon oferta dhe si llogaritet shuma para dërgimit të përgjigjes.</li></ul></div>' +
+        '<h2 class="sec">Çfarë mbulon oferta</h2><div class="card"><dl class="kv"><dt>Riparimi i veturës</dt><dd>' + F.money(1100, 'EUR', 'sq') + '</dd><dt>Tërheqja e veturës</dt><dd>' + F.money(140, 'EUR', 'sq') + '</dd><dt>Jashtë ofertës</dt><dd>Ditët pa veturë</dd></dl><p><a href="member-documents.html?ref=' + reportCaseRef + '#case">Dokumentet e dosjes</a></p></div>' +
+        path(5) + reportSaved() + RIGHTS;
+    },
+    paypending: function () { return paymentView(); },
+    paid: function () { return paymentView(); },
+    closed: function () {
+      var dc = demoCaseFromUrl();
+      if (dc && dc.ref === 'CLM-MK-2025-000091') {
+        var injPath = '<h2 class="sec">Rruga e rastit</h2><ol class="legs">' +
+          '<li class="leg"><span data-mark="submitted" data-size="mark-l"></span><div><b>Ju: paraqitët rastin e lëndimit në punë</b><span class="d">2025 · e morëm</span></div></li>' +
+          '<li class="leg"><span data-mark="done" data-size="mark-l"></span><div><b>Pagesa u konfirmua dhe u dërgua letra përfundimtare</b><span class="d">' + D(dc.due) + '</span></div></li>' +
+          '<li class="leg" aria-current="step"><span data-mark="done" data-size="mark-l"></span><div><b>Rasti u mbyll</b><span class="d">nuk ka hapa të tjerë</span></div></li>' +
+          '</ol>';
+        return caseLetter(dc.party, dc.partyLabel, '', dc) +
+          '<h1 id="task-h">Lëndim në punë, 2025 — u mbyll më ' + D(dc.due) + '</h1>' +
+          '<p class="say">Arta, rasti i lëndimit në punë (2025) u mbyll me letrën përfundimtare. Dokumentet mbeten në arkiv.</p>' +
+          M.tpl({ nextFirst: true, what: 'E mbyllëm rastin e lëndimit në punë më ' + D(dc.due) + ', pas pagesës së konfirmuar.', who: 'Askush. Rasti është i mbyllur.', next: 'Nuk ka lajm tjetër. Rasti, dokumentet dhe mesazhet mbeten te «Dosjet e mia».' }) +
+          M.reach() + '</section>' + M.relay('done') + injPath + savedFor(dc) + RIGHTS;
+      }
+      return paymentView();
+    },
+    messages: function () {
+      var qRef = explicitRef;
+      var history = caseHistory(qRef || reportCaseRef);
+      var list = '<ol class="msgs" aria-label="Mesazhet, nga më i vjetri" data-i18n-aria="msg_order">';
+      var tail = storedMessagesHtml(history.messages) + '</ol>' + caseHistoryNotice(history.unavailable) +
+        '<form class="card flow" id="msgform" novalidate><div data-errsum></div><div class="field">' +
+        '<label for="msg">' + localPart('msg_compose') + '</label><textarea id="msg" data-req="Shkruani mesazhin para se ta dërgoni" data-i18n-req="msg_required"></textarea></div>' +
+        '<div id="msgwait" aria-live="polite"></div><button class="btn btn-pri" type="submit" id="msgsend">' +
+        localPart('msg_send') + '</button><p class="hint">' + localPart('msg_hint') + '</p></form>' +
+        M.reachCard(localPart('reach_hours')).replace('id="reach-h"', 'id="reach-h" data-i18n="reach_team"');
+      var heading = '<h1 class="page" tabindex="-1">' + localPart('write') + '</h1>';
+      if (qRef && qRef !== reportCaseRef) {
+        var info = submittedInfo();
+        if (!info) return missingDossierView(qRef);
+        return caseHeading('submitted', localPart('msg_claim_turn'), false, info) + heading +
+          '<p class="muted">' + localPart('msg_intro_case') + '</p>' +
+          '<div class="note" role="status"><span data-mark="info"></span><div><b>' + localPart('msg_sms_heading') +
+          '</b><p>' + localPart('msg_sms_body') + '</p></div></div>' + list +
+          '<li class="msg"><b>' + localPart('sender') + '</b><p>' + localPart('msg_welcome') + ' <span class="num">' +
+          Radha.esc(info.ref) + '</span>. ' + localPart('msg_welcome_hint') + '</p><p class="st">' +
+          messageDate('2026-11-30T10:47:00+01:00') + ' · ' + localPart('msg_read') + '</p></li>' + tail;
+      }
+      return caseHeading() + heading + '<p class="muted">' + localPart('msg_intro_report') + '</p>' +
+        caseNotificationNote() + list +
+        initialReportStaffMessages.map(function (message) { return messageHtml(message, false, 'sq'); }).join('') +
+        messageHtml({ from: 'Ju', text: 'E kam kërkuar në stacion, më thanë të hënën.', at: '2026-11-28T16:20:00+01:00' }, false, 'sq') +
+        (history.messages.some(function (message) { return message.demoRetry; }) ? '' :
+          '<li class="msg mine failed" id="failed-msg" role="alert"><b>' + localPart('msg_you') + '</b><p lang="sq">' + Radha.esc(demoRetryText) +
+          '</p><p class="st" id="failed-st"><span data-mark="error" data-size="mark-s"></span><b>' + localPart('msg_failed') + '</b> ' +
+          localPart('msg_failed_detail') + '</p><div id="retry-wait" aria-live="polite"></div><div class="btn-row" id="retry-actions">' +
+          '<button class="btn btn-pri btn-s" type="button" id="retry-msg">' + localPart('msg_retry') + '</button>' +
+          '<a class="btn btn-s" href="tel:+38920000000" data-icon="phone">' + localPart('msg_call_instead') + '</a></div></li>') + tail;
+    },
+    loading: function () {
+      return '<div aria-busy="true"><p role="status">Po ngarkohet rasti. Ende nuk shfaqet asgjë e re.</p><div class="stack"><div class="sk sk-title"></div><div class="sk sk-block"></div><div class="sk sk-line"></div><div class="sk sk-line"></div><div class="sk sk-block"></div></div></div>' +
+        '<p class="hint">Prototip: ky skelet shfaqet vetëm kur ngarkimi kalon 1 sekondë; pas 10 sekondash zëvendësohet me vijë ecurie dhe shpjegim.</p>';
+    },
+    loadfail: function () {
+      return '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Rasti nuk u ngarkua</b><p>Nuk arritëm ta lexojmë rastin tani. <b>Kjo nuk do të thotë se rasti nuk ekziston</b> ose se diçka humbi: ajo që keni paraqitur është te ne.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="#yours" data-icon="refresh">Provo përsëri</a><a class="btn btn-s" href="member-home.html#cases">Kthehu te rastet</a></div></div>' + M.reachCard('Nëse vazhdon, na telefononi: ne e shohim rastin. Përgjigjemi ' + M.HOURS + '.');
+    }
+  };
+
+  function saveError(text) {
+    return '<p class="note note-error" role="alert">' + Radha.esc(text) + '</p>';
+  }
+
+  function messageCopy(key) {
+    return window.I18N[Radha.contentLocale()]?.[key] || window.I18N.en[key];
+  }
+
+  function bindMessageForm(ref) {
+    var form = document.getElementById('msgform');
+    if (!form) return;
+    var input = form.querySelector('#msg');
+    var button = form.querySelector('#msgsend');
+    var status = form.querySelector('#msgwait');
+    var draftKey = [M.activeTenantId(), M.activeOwnerKey(), ref].join(':');
+    var draft = messageDrafts.get(draftKey);
+    if (draft) {
+      input.value = draft.text;
+      if (draft.failed) status.innerHTML = saveError(messageCopy('msg_save_uncertain'));
+    }
+    input.addEventListener('input', function () {
+      if (input.value) messageDrafts.set(draftKey, { text: input.value, failed: false, attempt: messageDrafts.get(draftKey)?.attempt });
+      else messageDrafts.delete(draftKey);
+    });
+
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      if (button.disabled || !Radha.validate(form)) return;
+      var message = Radha.caseMessages.prepare(messageDrafts.get(draftKey)?.attempt, 'Ju', input.value.trim());
+      try {
+        saveMessage(ref, message);
+      } catch (error) {
+        messageDrafts.set(draftKey, { text: input.value, failed: true, attempt: message });
+        status.innerHTML = saveError(messageCopy('msg_save_uncertain'));
+        return;
+      }
+      messageDrafts.delete(draftKey);
+      input.value = '';
+      button.disabled = true;
+      status.textContent = messageCopy('msg_refreshing');
+      Radha.wait(status, 2400, Radha.esc(messageCopy('msg_refreshing')), function () {
+        if (!form.isConnected) return;
+        refreshCaseMessages(ref);
+        button.disabled = false;
+        status.textContent = messageCopy('msg_success');
+      });
+    };
+  }
+
+  function noDocPanel() {
+    var previousView = document.body.dataset.localeView;
+    document.body.dataset.localeView = 'no-document';
+    document.getElementById('act').hidden = true;
+    var p = document.getElementById('panel');
+    p.innerHTML = '<form class="up" id="nodoc" novalidate><div data-errsum></div><fieldset class="flow"><legend>Në rregull. Çfarë ndodhi me procesverbalin?</legend><p class="hint">Na ndihmon të gjejmë një rrugë tjetër. Nuk e mbyll rastin.</p>' +
+      '<div class="stack-s"><label class="choice"><input type="radio" name="r"><span>Policia nuk erdhi në vendngjarje</span></label><label class="choice"><input type="radio" name="r"><span>E kam kërkuar dhe po pres</span></label><label class="choice"><input type="radio" name="r"><span>Nuk e di ku merret</span></label></div></fieldset>' +
+      '<div id="nodocwait" aria-live="polite"></div><div class="btn-row"><button class="btn btn-pri" type="submit">Dërgoja Ekipit të rastit</button><button class="btn" type="button" id="cancel2">Kthehu</button></div></form>';
+    applyCaseLocale(false);
+    p.querySelector('input').focus();
+    document.getElementById('cancel2').onclick = function () {
+      p.innerHTML = '';
+      document.body.dataset.localeView = previousView;
+      document.getElementById('act').hidden = false;
+      applyCaseLocale(false);
+      document.getElementById('go-no').focus();
+    };
+    document.getElementById('nodoc').onsubmit = function (e) {
+      e.preventDefault();
+      var chosen = p.querySelector('input[name="r"]:checked');
+      var err = p.querySelector('[data-errsum]');
+      if (!chosen) {
+        err.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Zgjidhni njërën nga arsyet</b><p>Përpara se ta dërgoni, tregoni çfarë ndodhi me procesverbalin.</p></div></div>';
+        Radha.hydrate(err);
+        p.querySelector('input[name="r"]').focus();
+        return;
+      }
+      err.innerHTML = '';
+      var reasonLbl = chosen.parentElement && chosen.parentElement.querySelector('span');
+      if (!reasonLbl) return;
+      var response = { reason: reasonLbl.textContent.trim(), at: new Date().toISOString() };
+      try {
+        storeCaseValue(reportStateKey('radha-member-case-no-document'), JSON.stringify(response));
+      } catch (error) {
+        document.getElementById('nodocwait').innerHTML = saveError('Përgjigjja nuk u ruajt. Zgjedhja juaj është ende këtu. Provoni përsëri.');
+        return;
+      }
+      var sub = p.querySelector('button[type="submit"]');
+      sub.disabled = true;
+      Radha.wait(document.getElementById('nodocwait'), 900, 'Po dërgohet përgjigjja (simulim)…', function () {
+        if (!sub.isConnected) return;
+        focusNoDocument = document.activeElement === document.body || p.contains(document.activeElement);
+        location.hash = 'noalt';
+      });
+    };
+  }
+
+  function applyCaseLocale(isError) {
+    Radha.applyLocale();
+    var locale = document.documentElement.dataset.uiLocale || 'sq';
+    Radha.title(window.I18N[locale].page_title, isError);
+  }
+
+  function render() {
+    document.body.dataset.localeView = 'fallback';
+    var s = caseView(Radha.state());
+    if (s === 'upload' && lastCaseState !== s) { files = []; uploadScenario = ''; }
+    lastCaseState = s;
+    var openingUpload = s === 'upload' && !document.getElementById('upload-heading');
+    clearInterval(timer);
+    focusUploadResult = false;
+    var qRef = explicitRef || reportCaseRef;
+    var profile = window.RadhaMatrix && sessionStorage.getItem('radha-matrix-ctx') ? window.RadhaMatrix.getCtx() : null;
+    var access = profile ? window.RadhaMatrix.checkAccess('member', qRef) : { allowed: true };
+    var wp18Example = qRef === wp18CaseRef && profile && profile.role === 'member' &&
+      profile.tenantId === 'tenant_mk' && profile.userId === 'arta' && access.reason === 'not_found';
+    if (invalidRef || (explicitRef && access.reason === 'not_found' && !wp18Example)
+      || (explicitRef && access.allowed && !submittedInfo())) {
+      main.innerHTML = invalidRef
+        ? '<h1 id="task-h" class="page">Lidhja e dosjes nuk është e vlefshme</h1><p><a href="member-home.html#cases">Kthehu te Dosjet e mia</a>.</p>'
+        : missingDossierView(qRef);
+      Radha.hydrate(main);
+      Radha.applyLocale();
+      Radha.title('Dosja nuk u hap · Radha (prototip)', true);
+      return;
+    }
+    if (!access.allowed && !wp18Example) {
+      main.innerHTML = '<div class="note note-error" role="alert"><span data-mark="error"></span><div><h1 id="task-h" class="page">Nuk keni qasje në këtë dosje</h1><p>Kjo dosje nuk i përket llogarisë ose entitetit tuaj aktiv.</p></div><div class="btn-row"><a class="btn btn-pri" href="member-home.html#cases">Kthehu te Dosjet e mia</a></div></div>';
+      Radha.hydrate(main);
+      Radha.applyLocale();
+      Radha.title('Nuk keni qasje · Radha (prototip)', true);
+      return;
+    }
+    if (s === 'yours') {
+      if (reportUploads().length) s = 'ours';
+      else if (noDocumentResponse()) s = 'noalt';
+    }
+    document.body.dataset.localeView = s === 'yours' && reportConsent() ? 'saved-consent' : s;
+    main.innerHTML = (VIEW[s] || VIEW.yours)();
+    if (profile && profile.role === 'member') {
+      try {
+        var approved = RadhaOfficeCorrespondence.approvedSummary(qRef);
+        if (approved) {
+          if (s !== 'messages') document.body.dataset.localeView = 'office-summary';
+          main.insertAdjacentHTML('afterbegin', '<section id="approved-office-summary" class="card flow" aria-labelledby="office-summary-title">' +
+            '<h2 id="office-summary-title">' + localPart('msg_office_update') + '</h2><p>' + Radha.esc(approved.text) + '</p></section>');
+        }
+      } catch (_) {
+        if (s !== 'messages') document.body.dataset.localeView = 'office-summary';
+        main.insertAdjacentHTML('afterbegin', '<p class="note note-warn" role="status">' + localPart('msg_office_update_unavailable') + '</p>');
+      }
+    }
+    RadhaMemberDecisions.mountMember(main, qRef);
+    RadhaDocumentFollowup.mountMember(main, qRef);
+    var decisionSummary = main.querySelector('#member-decision-summary');
+    if (decisionSummary) {
+      if (s === 'messages') decisionSummary.lang = 'sq';
+      else document.body.dataset.localeView = 'followup';
+    }
+    Radha.hydrate(main);
+    applyCaseLocale(s === 'loadfail');
+    var no = document.getElementById('go-no');
+    if (no) no.onclick = noDocPanel;
+    var retryBtn = document.getElementById('retry-msg');
+    if (retryBtn) retryBtn.onclick = function () {
+      if (retryBtn.disabled) return;
+      var status = document.getElementById('retry-wait');
+      var message = { from: 'Ju', text: demoRetryText, at: new Date().toISOString(), demoRetry: true };
+      try {
+        saveMessage(reportCaseRef, message);
+      } catch (error) {
+        status.innerHTML = saveError(messageCopy('msg_retry_save_failed'));
+        return;
+      }
+      retryBtn.disabled = true;
+      Radha.wait(status, 900, Radha.esc(messageCopy('msg_refreshing')), function () {
+        if (!retryBtn.isConnected) return;
+        var failed = document.getElementById('failed-msg');
+        var restoreFocus = document.activeElement === document.body || failed.contains(document.activeElement);
+        refreshCaseMessages(reportCaseRef);
+        if (restoreFocus) document.getElementById('retry-sent')?.focus();
+      });
+    };
+    bindMessageForm(qRef);
+    if (s !== 'upload' && s !== 'uploading' && s !== 'upresult') window.scrollTo(0, 0);
+    else {
+      var up = document.getElementById('up');
+      if (up) up.scrollIntoView();
+      var heading = openingUpload && document.getElementById('upload-heading');
+      if (heading) heading.focus({ preventScroll: true });
+      if (s === 'upload' && files.some(function (item) { return ['wait', 'busy'].includes(item.st); })) run();
+    }
+    if (focusNoDocument && s === 'noalt') document.getElementById('task-h').focus();
+    focusNoDocument = false;
+    if (focusUpload) {
+      focusUpload = false;
+      requestAnimationFrame(function () {
+        var u = document.querySelector('#act a[href="#upload"]');
+        if (u) u.focus();
+      });
+    }
+  }
+  window.RadhaRerender = render;
+  main.addEventListener('click', function (e) {
+    var authBtn = e.target.closest('#v-auth-give');
+    if (authBtn) {
+      if (authBtn.disabled) return;
+      authBtn.disabled = true;
+      updateSubmittedAuth(authBtn.getAttribute('data-ref'), function (okAuth) {
+        if (!authBtn.isConnected) return;
+        if (okAuth) {
+          render();
+          document.getElementById('case-auth-status')?.focus();
+          Radha.toast('Autorizimi për linjën ajrore u ruajt.');
+        } else {
+          authBtn.disabled = false;
+          document.getElementById('flight-auth-feedback').innerHTML = saveError('Autorizimi nuk u ruajt. Gjendja mbetet e paautorizuar. Provoni përsëri.');
+        }
+      });
+      return;
+    }
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'case-messages-retry') {
+      refreshCaseMessages(explicitRef || reportCaseRef);
+      if (b.closest('[hidden]')) main.querySelector('h1.page')?.focus();
+      return;
+    }
+    if (b.id === 'case-notify-email') {
+      var channel = b.dataset.caseChannel === 'email' ? 'email' : null;
+      try {
+        window.RadhaAccountActions.setCaseNotificationOverride(reportCaseRef, channel);
+      } catch (error) {
+        document.getElementById('case-notify-feedback').innerHTML = saveError(messageCopy('msg_preference_failed'));
+        return;
+      }
+      render();
+      document.getElementById('case-notify-route')?.focus();
+      return;
+    }
+    if (b.id === 'download-final-case-letter') {
+      var payment = RadhaMemberDecisions.payment(explicitRef || reportCaseRef);
+      var status = document.getElementById('final-letter-status');
+      if (payment.stage !== 'paid') {
+        status.textContent = 'Letra nuk është gati për shkarkim. Rifreskoni gjendjen e dosjes.';
+        return;
+      }
+      b.disabled = true;
+      RadhaPdf.downloadFinalCaseLetter(reportCaseRef, payment).then(function () {
+        status.textContent = 'Letra përfundimtare u shkarkua.';
+      }).catch(function () {
+        status.textContent = 'Letra nuk u shkarkua. Provoni përsëri.';
+      }).finally(function () { b.disabled = false; });
+      return;
+    }
+    if (b.id === 'share-yes' || b.id === 'share-no' || b.id === 'share-withdraw') {
+      var consent = { share: b.id === 'share-yes', at: new Date().toISOString() };
+      try {
+        storeCaseValue(reportStateKey('radha-member-case-insurer-consent'), JSON.stringify(consent));
+      } catch (error) {
+        document.getElementById('share-status').innerHTML = saveError('Zgjedhja nuk u ruajt. Provoni përsëri.');
+        return;
+      }
+      render();
+      Radha.toast(consent.share ? 'Pëlqimi për këtë dokument u regjistrua.' :
+        b.id === 'share-withdraw' ? 'Pëlqimi për këtë dokument u tërhoq.' : 'U regjistrua «Jo tani». Dokumenti mbetet vetëm te ne.');
+      document.getElementById('gate-h').focus();
+      return;
+    }
+    if (b.id === 'cancel') {
+      focusUpload = true;
+      location.hash = 'yours';
+      return;
+    }
+    if (b.id === 'demo3') { files = sample(); startUpload(); return; }
+    var act = b.dataset.act, f = files[b.dataset.i];
+    if (!act || !f) return;
+    if (act === 'drop') {
+      if (!['fail', 'invalid'].includes(f.st)) return;
+      files.splice(b.dataset.i, 1);
+      drawPanel(files.length ? '#upload-result' : '#upload-heading');
+      return;
+    }
+    if (act === 'again' && ['absent', 'savefail'].includes(f.st)) {
+      f.st = 'wait'; f.p = 0; f.end = 'ok'; startUpload(); return;
+    }
+    if (act === 'check' && f.st === 'unknown') {
+      f.st = 'checking'; f.checkedFailed = false;
+      drawPanel('#upload-result');
+      setTimeout(async function () {
+        if (!files.includes(f) || !document.getElementById('up')) return;
+        try {
+          var receipt = f.original && await RadhaDocumentFollowup.findMemberUpload(reportCaseRef, f.original);
+          if (receipt) markReceived(f, receipt);
+          else { f.st = 'absent'; f.checkedAt = TM(new Date().toISOString()); }
+        } catch (_) {
+          f.st = 'unknown'; f.checkedFailed = true;
+        }
+        if (!files.includes(f) || !document.getElementById('up')) return;
+        var index = files.indexOf(f);
+        drawPanel(f.st === 'absent' ? '[data-act="again"][data-i="' + index + '"]' :
+          f.st === 'unknown' ? '[data-act="check"][data-i="' + index + '"]' : '#upload-result');
+      }, 1200);
+    }
+  });
+  main.addEventListener('change', function (e) {
+    if (e.target.id === 'upload-scenario') {
+      uploadScenario = e.target.value;
+      return;
+    }
+    var repI = e.target.getAttribute('data-replace-i');
+    if (repI !== null) {
+      var repFile = (e.target.files || [])[0];
+      var idx = parseInt(repI, 10);
+      if (repFile && files[idx] && ['fail', 'invalid'].includes(files[idx].st)) {
+        files[idx] = selectedFile(repFile);
+        startUpload();
+      }
+      return;
+    }
+    if (e.target.id !== 'cam' && e.target.id !== 'pick') return;
+    var picked = Array.prototype.slice.call(e.target.files || []);
+    if (!picked.length) return;
+    files = files.concat(picked.map(selectedFile));
+    startUpload();
+  });
+  document.addEventListener('focusin', function () { focusUploadResult = false; });
+  window.addEventListener('hashchange', render);
+  window.addEventListener('storage', function (event) {
+    var ref = explicitRef || reportCaseRef;
+    var access = sessionStorage.getItem('radha-matrix-ctx') ? RadhaMatrix.checkAccess('member', ref) : { allowed: true };
+    if (invalidRef || !access.allowed) return;
+    var prefix = caseMessagePrefix(ref);
+    if (Radha.caseMessages.changed(prefix, event)) refreshCaseMessages(ref);
+  });
+  render();
+
+  var note = document.querySelector('.proto-note');
+  if (note) {
+    note.insertAdjacentHTML('afterbegin', '<h2>Prova e pesë sekondave</h2><p>Zgjidhni sfondin në shiritin e sipërm (dhe përsëriteni me «Pa ngjyrë»), jepjani telefonin provuesit dhe shtypni: <button type="button" id="t5-go">Nis: shfaqe për 5 sekonda</button></p>');
+    var cover = document.getElementById('t5-cover');
+    document.getElementById('t5-go').onclick = function () {
+      location.hash = 'yours';
+      document.body.classList.add('t5on');
+      window.scrollTo(0, 0);
+      setTimeout(function () { cover.hidden = false; document.getElementById('t5-close').focus(); }, 5000);
+    };
+    document.getElementById('t5-close').onclick = function () { cover.hidden = true; document.body.classList.remove('t5on'); };
+  }
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

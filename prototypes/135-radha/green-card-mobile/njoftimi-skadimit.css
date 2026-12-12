@@ -1,0 +1,384 @@
+body {
+  min-height: 100dvh;
+}
+
+.notice-header,
+#notice-main {
+  width: min(100%, 39rem);
+  margin-inline: auto;
+  padding-inline: max(var(--sp-4), env(safe-area-inset-left));
+}
+
+.notice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  border-bottom: var(--bw-1) solid var(--line);
+  padding-block: var(--sp-2);
+}
+
+.notice-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: var(--fw-strong);
+}
+
+.notice-header label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.notice-header select {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--bw-1) solid var(--edge);
+  border-radius: var(--r-s);
+  padding-inline: var(--sp-2);
+  font: inherit;
+}
+
+#notice-main {
+  padding-block: var(--sp-6);
+  overflow-wrap: anywhere;
+}
+
+#notice-title,
+.notice-content,
+.notice-meta {
+  margin: 0 0 var(--sp-3);
+}
+
+.notice-meta {
+  color: var(--ink-2);
+}
+
+.notice-content {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: var(--bw-1) solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.notice-content p {
+  margin: 0;
+}
+
+.notice-content .btn {
+  min-width: 44px;
+  min-height: 44px;
+  justify-self: start;
+  white-space: normal;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* === FULL LIQUID GLASS LAYER (Unified Light/Dark & All Bars) === */
+:root {
+  --lg-specular: oklch(1 0 0 / 0.85);
+  --lg-border: color-mix(in oklch, var(--line, #d5d8e2) 45%, oklch(1 0 0 / 0.72));
+  --lg-shadow: 0 1px 0 0 var(--lg-specular) inset, 0 -1px 0 0 oklch(0.2 0.04 265 / 0.04) inset, 0 12px 32px -8px oklch(0.22 0.05 265 / 0.14), 0 2px 8px -2px oklch(0.22 0.05 265 / 0.06);
+  --lg-dock-shadow: 0 1px 0 0 oklch(1 0 0 / 0.90) inset, 0 16px 36px -8px oklch(0.20 0.06 265 / 0.20);
+}
+body {
+  background-image: radial-gradient(48rem 34rem at 8% 4%, color-mix(in oklch, var(--ours, #2d4fd6) 17%, transparent), transparent 64%),
+    radial-gradient(42rem 30rem at 92% 14%, color-mix(in oklch, var(--success, #1f7a58) 13%, transparent), transparent 60%),
+    radial-gradient(46rem 34rem at 50% 94%, color-mix(in oklch, var(--yours, #f5e6b3) 38%, transparent), transparent 66%) !important;
+  background-attachment: fixed !important;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .proto, .m-top {
+    background: color-mix(in oklch, var(--surface, #ffffff) 78%, transparent) !important;
+    backdrop-filter: blur(18px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
+    border-bottom-color: var(--lg-border) !important;
+  }
+  .card, .note, .status, .crow, .task, .d-head, .tbl-wrap, .peek, .tile, .panel, .sheet, .turn,
+  .vonesa-card, .svc-card, .svc-header, .svc-examples, .svc-languages, .svc-check, .svc-fixtures button, .svc-panel,
+  .pilot-member .svc-member-entry, .krahasimi-card, .cmp-card, .topbar, .bar, .phead, .exercise-bar,
+  .ws-card, .gc-card, .imp-card, .s6-card, .sm-card, .summary-card {
+    background: color-mix(in oklch, var(--surface, #ffffff) 68%, transparent) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+    border-color: var(--lg-border) !important;
+    box-shadow: var(--lg-shadow) !important;
+  }
+  .d-side {
+    background: oklch(0.205 0.036 265 / 0.88) !important;
+    color: #f8fafc !important;
+    backdrop-filter: blur(22px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+    border-right: 1px solid oklch(1 0 0 / 0.14) !important;
+    box-shadow: 1px 0 0 oklch(1 0 0 / 0.08) inset !important;
+  }
+  .d-side .wordmark, .d-side a, .d-side button.view, .d-side summary {
+    color: #f8fafc !important;
+  }
+  .d-side h2, .d-side .hint, .d-side .muted, .d-side .n {
+    color: rgba(248, 250, 252, 0.72) !important;
+  }
+  .d-side a:hover, .d-side button.view:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+  }
+  .d-side a[aria-current], .d-side button.view[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.20) !important;
+    color: #ffffff !important;
+    border-inline-start-color: #ffffff !important;
+    box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.28) inset !important;
+  }
+  .d-side .wordmark svg, .d-side a svg {
+    color: currentColor !important;
+  }
+  .turn[data-party="member"], .hero-turn {
+    background: linear-gradient(135deg, color-mix(in oklch, var(--yours, #f6e7b8) 76%, transparent), color-mix(in oklch, var(--surface, #ffffff) 60%, transparent)) !important;
+  }
+  .note-error { background: color-mix(in oklch, var(--error-soft, #fdecec) 72%, var(--surface, #ffffff) 28%) !important; }
+  .note-warn  { background: color-mix(in oklch, var(--warn-soft, #fdf5e6) 72%, var(--surface, #ffffff) 28%) !important; }
+  .note-ok    { background: color-mix(in oklch, var(--success-soft, #eaf7f0) 72%, var(--surface, #ffffff) 28%) !important; }
+  .btn, .svc-back, .svc-lang button {
+    background: color-mix(in oklch, var(--surface, #ffffff) 72%, transparent) !important;
+    backdrop-filter: blur(14px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+  }
+  .btn-pri {
+    background-color: var(--ours, #2d4fd6) !important;
+    background-image: linear-gradient(180deg, color-mix(in oklch, var(--ours, #2d4fd6) 86%, white 14%), var(--ours, #2d4fd6)) !important;
+    
+    border-color: oklch(1 0 0 / 0.25) !important;
+    box-shadow: 0 1px 0 0 oklch(1 0 0 / 0.35) inset, 0 8px 20px -6px color-mix(in oklch, var(--ours, #2d4fd6) 55%, transparent) !important;
+  }
+  /* Unified bottom dock for BOTH Member and Office (Agent/Staff/Admin) */
+  .m-nav, [data-screen] .member .m-nav, nav.m-nav[data-office-nav] {
+    background: color-mix(in oklch, var(--surface, #ffffff) 78%, transparent) !important;
+    color: var(--ink-2) !important;
+    backdrop-filter: blur(24px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+    border-top: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-dock-shadow) !important;
+    min-height: 76px !important;
+    padding: var(--sp-1, 0.25rem) var(--sp-2, 0.5rem) !important;
+    padding-bottom: max(var(--sp-1, 0.25rem), env(safe-area-inset-bottom, 0px)) !important;
+  }
+  @media (min-width: 22.5rem) {
+    .m-nav, [data-screen] .member .m-nav, nav.m-nav[data-office-nav] {
+      width: calc(100% - var(--sp-4, 1rem)) !important;
+      left: 0 !important;
+      right: 0 !important;
+      margin-inline: auto !important;
+      margin-bottom: var(--sp-2, 0.5rem) !important;
+      bottom: var(--sp-2, 0.5rem) !important;
+      border: 1px solid var(--lg-border) !important;
+      border-radius: var(--r-xl, 1.375rem) !important;
+    }
+  }
+  .m-nav a, [data-screen] .member .m-nav a, nav.m-nav[data-office-nav] a {
+    color: var(--ink-2) !important;
+    background: transparent !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    padding-top: var(--sp-2, 0.5rem) !important;
+    padding-bottom: var(--sp-1, 0.25rem) !important;
+    border-radius: var(--r-pill, 999px) !important;
+    text-decoration: none !important;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 180ms ease !important;
+  }
+  .m-nav a:hover, nav.m-nav[data-office-nav] a:hover {
+    color: var(--ink) !important;
+    background: color-mix(in oklch, var(--ink) 6%, transparent) !important;
+  }
+  .m-nav a .tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .m-nav a[aria-current], [data-screen] .member .m-nav a[aria-current], nav.m-nav[data-office-nav] a[aria-current] {
+    color: var(--ours) !important;
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 14%, transparent) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+    text-decoration: none !important;
+  }
+  .m-nav a[aria-current] .tab-icon {
+    transform: translateY(-1px) scale(1.06);
+  }
+  /* 10-Service navigation bar (.svc-service-menu & .service-nav) */
+  #trail, .svc-service-menu {
+    margin-block-end: var(--sp-4, 1rem) !important;
+  }
+  .svc-service-menu summary {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: var(--sp-2, 0.5rem) !important;
+    padding: var(--sp-2, 0.5rem) var(--sp-3, 0.75rem) !important;
+    min-height: 44px !important;
+    border-radius: var(--r-pill, 999px) !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 72%, transparent) !important;
+    backdrop-filter: blur(18px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-shadow) !important;
+    cursor: pointer;
+    list-style: none;
+  }
+  .service-nav {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: var(--sp-2, 0.5rem) !important;
+    padding: var(--sp-3, 0.75rem) 0 0 !important;
+    margin: 0 !important;
+    list-style: none !important;
+  }
+  .service-nav a {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: var(--sp-2, 0.5rem) !important;
+    min-height: 44px !important;
+    padding: var(--sp-1, 0.25rem) var(--sp-3, 0.75rem) !important;
+    border-radius: var(--r-pill, 999px) !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 68%, transparent) !important;
+    backdrop-filter: blur(16px) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(165%) !important;
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+    color: var(--ink, #171f31) !important;
+    text-decoration: none !important;
+    font-weight: 500;
+  }
+  .service-nav a[aria-current="page"] {
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 15%, var(--surface, #ffffff) 55%) !important;
+    border-color: color-mix(in oklch, var(--ours, #2d4fd6) 45%, transparent) !important;
+    color: var(--ours, #2d4fd6) !important;
+    font-weight: 600 !important;
+  }
+  .svc-nav-ico { width: 22px; height: 22px; flex: 0 0 auto; }
+  .svc-nav-badge {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--ink, #171f31) 8%, transparent);
+    color: var(--ink-2, #46546a);
+  }
+  /* Fix stacking contexts so open dropdowns/popovers (Shqip, Gjuha e ekranit) NEVER get covered by trail pills or cards below */
+  .d-head, .stage6-top, .stage6-queue-head, .m-top, .topbar, .bar, .phead, .svc-header, .svc-header-inner, .svc-bar, .svc-settings, .svc-locale, #stage6-more {
+    position: relative !important;
+    z-index: 100 !important;
+  }
+  #trail, .svc-service-menu {
+    position: relative !important;
+    z-index: 30 !important;
+  }
+  .svc-languages, .stage6-more-panel {
+    z-index: 120 !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 94%, transparent) !important;
+    backdrop-filter: blur(26px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+    border-color: var(--lg-border) !important;
+    box-shadow: 0 20px 44px -12px oklch(0.18 0.04 260 / 0.30), 0 1px 0 0 var(--lg-specular) inset !important;
+  }
+  .svc-card, .card, .note, .panel, .s6-card {
+    position: relative;
+    z-index: 1;
+  }
+  /* Uniform Liquid Glass cards & HD icon tiles in Dua udhëzime (.pick) */
+  .pick a, .pub-entry .goals > section:nth-child(2) .pick a, [data-screen="public"] .pub-entry .role-entry .pick a {
+    border: 1px solid var(--lg-border) !important;
+    border-radius: var(--r-m, 0.75rem) !important;
+    background: color-mix(in oklch, var(--surface, #ffffff) 74%, transparent) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset, 0 4px 12px -6px oklch(0.2 0.04 260 / 0.12) !important;
+    box-sizing: border-box !important;
+  }
+  .pick a:hover, .pub-entry .goals > section:nth-child(2) .pick a:hover {
+    border-color: color-mix(in oklch, var(--ours, #2d4fd6) 45%, transparent) !important;
+    background: color-mix(in oklch, var(--ours-soft, #e8f0fe) 76%, var(--surface, #ffffff) 24%) !important;
+  }
+  .pick .tile {
+    inline-size: 2.75rem !important;
+    block-size: 2.75rem !important;
+    border-radius: var(--r-m, 0.75rem) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 11%, var(--surface, #ffffff) 89%) !important;
+    border: 1px solid color-mix(in oklch, var(--ours, #2d4fd6) 20%, transparent) !important;
+    box-shadow: 0 1px 0 0 var(--lg-specular) inset !important;
+  }
+  .pick .tile svg.i {
+    inline-size: 1.75rem !important;
+    block-size: 1.75rem !important;
+  }
+  .svc-member-entry > span[data-icon]:first-child {
+    inline-size: 2.5rem !important;
+    block-size: 2.5rem !important;
+    border-radius: var(--r-m, 0.75rem) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    background: color-mix(in oklch, var(--ours, #2d4fd6) 11%, var(--surface, #ffffff) 89%) !important;
+    border: 1px solid color-mix(in oklch, var(--ours, #2d4fd6) 18%, transparent) !important;
+    color: var(--ours, #2d4fd6) !important;
+  }
+  .svc-member-entry > span[data-icon]:first-child svg.i {
+    inline-size: 1.5rem !important;
+    block-size: 1.5rem !important;
+  }
+  /* Consistent container width between first screen (public) and second screen (member-join wp18 / signin) */
+  [data-screen="member-join"] .member {
+    max-inline-size: 61rem !important;
+  }
+  @media (max-width: 52rem) {
+    .desk { padding-bottom: var(--sp-16, 4rem) !important; }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .proto, .m-top, .card, .note, .status, .crow, .task, .d-head, .tbl-wrap, .peek, .tile, .panel, .sheet, .turn,
+  .vonesa-card, .svc-card, .svc-header, .btn, .m-nav, [data-screen] .member .m-nav, nav.m-nav[data-office-nav] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--surface, #ffffff) !important;
+  }
+  .d-side {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--ink, #171f31) !important;
+  }
+}

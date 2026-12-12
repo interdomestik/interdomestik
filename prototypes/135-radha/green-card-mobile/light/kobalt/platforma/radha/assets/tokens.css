@@ -1,0 +1,328 @@
+/* Interdomestik Radha — Shtresa e Tokenëve ("Drita Civile").
+   Ky është i vetmi skedar CSS me vlera të drejtpërdrejta. radha.css lexon vetëm variabla.
+   kontroll.html mat çdo token më poshtë në shfletues. */
+
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src:
+    url("fonts/onest-latin.woff2") format("woff2"),
+    local("Onest");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src:
+    url("fonts/onest-latin-ext.woff2") format("woff2"),
+    local("Onest");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src:
+    url("fonts/onest-cyrillic.woff2") format("woff2"),
+    local("Onest");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+:root {
+  color-scheme: light;
+  /* ---- ngjyrat: letra arkitekturore dhe boja e thellë ("Drita Civile v2") ---- */
+  --bg: oklch(0.976 0.005 82);
+  --desk-bg: oklch(0.955 0.006 82);
+  --surface: oklch(1 0 0);
+  --sunken: oklch(0.942 0.008 82);
+  --select: oklch(0.946 0.022 264);
+  --ink: oklch(0.195 0.042 266);
+  --ink-2: oklch(0.42 0.03 266);
+  --edge: oklch(0.55 0.02 82);
+  --line: oklch(0.885 0.01 82);
+  --on-dark: oklch(1 0 0);
+
+  /* Sfondet e faqeve sipas rolit. */
+  --role-bg-member: #faf5e9;
+  --role-bg-agent: #ecf3fa;
+  --role-bg-staff: #edf3e9;
+  --role-bg-branch-manager: #f3edf8;
+  --role-bg-admin: #f8eef3;
+  --role-bg-tenant-admin: #f8eee4;
+  --role-bg-super-admin: #eaf4f3;
+
+  /* ---- ngjyrat: kush e ka radhën (tri gjendje të dallueshme me qetësi vizuale) ---- */
+  --yours: oklch(0.952 0.068 85);       /* fildish diellor i ngrohtë: kontrast i lartë dhe pa agresivitet */
+  --yours-soft: oklch(0.975 0.032 85);
+  --ours: oklch(0.39 0.17 264);         /* kobalt-indigo civil: marka, veprimi kryesor, radha jonë */
+  --ours-soft: oklch(0.948 0.022 264);
+  --third: oklch(0.42 0.12 308);        /* kumbull e thellë: presim palën tjetër */
+  --third-soft: oklch(0.952 0.02 308);
+
+  /* ---- ngjyrat: gjendjet (të ndara nga ngjyrat e radhës) ---- */
+  --info: oklch(0.415 0.028 265);
+  --success: oklch(0.42 0.115 158);
+  --success-soft: oklch(0.95 0.025 158);
+  --warning: oklch(
+    0.47 0.135 60
+  ); /* okër e ngrohtë: vonë, kujdes, nuk dihet. Kurrë e verdhë */
+  --warn-soft: oklch(0.955 0.03 72);
+  --error: oklch(0.45 0.185 24);
+  --error-soft: oklch(0.955 0.025 24);
+  --refused: oklch(
+    0.935 0.022 75
+  ); /* rërë e qetë për refuzimin: vendim, jo gabim */
+
+  /* ---- shiriti i provës (jashtë dizajnit të produktit) ---- */
+  --proto: oklch(0.24 0.03 265);
+  --proto-edge: oklch(0.55 0.03 265);
+  --proto-soft: oklch(0.952 0.007 82);
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23161D2F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --select-arrow-on-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --turn-bg: var(--yours);
+  --i-ko: var(--on-dark);
+
+  /* ---- tipografia: Onest, dy pesha (400 / 600), gjashtë shkallë ---- */
+  --sans-system: system-ui, sans-serif;
+  --sans:
+    "Onest", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial,
+    sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --fw-regular: 400;
+  --fw-strong: 600;
+  --fs-label: 0.875rem;
+  --lh-label: 1.25rem; /* 14/20 */
+  --fs-desk: 0.9375rem;
+  --lh-desk: 1.5rem; /* 15/24 */
+  --fs-body: 1.125rem;
+  --lh-body: 1.75rem; /* 18/28 */
+  --fs-title-s: 1.375rem;
+  --lh-title-s: 1.75rem; /* 22/28 */
+  --fs-title: 1.75rem;
+  --lh-title: 2.125rem; /* 28/34 */
+  --fs-display: clamp(1.75rem, 1.3rem + 2vw, 2.25rem);
+  --lh-display: 1.15; /* 28–36 fluid */
+  --measure: 66ch;
+
+  /* ---- hapësirat: ritëm 4 px / 8 px ---- */
+  --sp-0: 0rem;
+  --sp-1: 0.25rem; /*  4 */
+  --sp-2: 0.5rem; /*  8 */
+  --sp-3: 0.75rem; /* 12 */
+  --sp-4: 1rem; /* 16 */
+  --sp-6: 1.5rem; /* 24 */
+  --sp-8: 2rem; /* 32 */
+  --sp-12: 3rem; /* 48 */
+  --sp-16: 4rem; /* 64 */
+  --gap: var(--sp-3);
+  --pad: var(--sp-4);
+  --flow: var(--sp-4);
+  --section: var(--sp-8);
+  --cell-y: var(--sp-3);
+  --cell-x: var(--sp-3);
+
+  /* ---- rrezet ---- */
+  --r-0: 0rem;
+  --r-xs: 0.25rem; /* 4 */
+  --r-s: 0.5rem; /* 8 */
+  --r-m: 0.75rem; /* 12 */
+  --r-l: 1rem; /* 16 */
+  --r-xl: 1.375rem; /* 22 · Varianti B: kartat e zgjedhjeve */
+  --r-pill: 999px;
+
+  /* ---- trashësia e vijave ---- */
+  --bw-0: 0px;
+  --bw-1: 1px;
+  --bw-2: 2px;
+  --bw-3: 3px;
+  --bw-4: 4px;
+
+  /* ---- hijet: të buta dhe të përmbajtura ---- */
+  --elev-0: none;
+  --elev-card:
+    0 1px 2px oklch(0.205 0.038 265 / 0.04),
+    0 6px 18px oklch(0.205 0.038 265 / 0.04);
+  --elev-dock: 0 -2px 12px oklch(0.205 0.038 265 / 0.07);
+  --elev-ring: 0 0 0 var(--bw-2) var(--surface);
+  --elev-overlay: 0 0.35rem 1.25rem oklch(0.205 0.038 265 / 0.22);
+
+  /* ---- lëvizja ---- */
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+  --dur-slow: 240ms;
+  --dur-pulse: 1200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+
+  /* ---- madhësitë ---- */
+  --size-ctl: 3rem; /* 48 */
+  --size-ctl-s: 2.75rem; /* 44 */
+  --size-ctl-l: 3.5rem; /* 56 */
+  --size-proto: 2rem; /* 32: shiriti i provës */
+  --size-check: 1.5rem; /* 24 */
+  --size-icon-xs: 1rem; /* 16 */
+  --size-icon-s: 1.25rem; /* 20 */
+  --size-icon: 1.5rem; /* 24 */
+  --size-mark-s: 1.5rem; /* 24 */
+  --size-mark: 2.25rem; /* 36 */
+  --size-mark-l: 2.75rem; /* 44 */
+  --size-mark-xl: 4.5rem; /* 72 */
+  --size-tile: 2.5rem; /* 40 */
+  --size-nav: 4.75rem; /* 76 */
+  --size-progress: 0.75rem;
+  --size-area: 6rem;
+  --w-member: 30rem;
+  --w-public: 44rem;
+  --w-public-wide: 74rem;
+  --w-doc: 76rem;
+  --w-side: 14rem;
+  --w-peek: 20rem;
+  --w-aside: 22rem;
+  --w-input: 15rem;
+  --w-col: 7.5rem;
+  --w-col-l: 13rem;
+  --w-card: 20rem;
+  --w-key: 7.5rem;
+  --w-frame-m: 24.375rem; /* 390 px */
+  --w-frame-d: 90rem; /* 1440 px */
+  --w-frame-320: 20rem; /* 320 px */
+  --w-frame-640: 40rem; /* 640 px */
+  --h-frame: 45rem;
+}
+
+/* Drejtimi B (për krahasim në drejtimet.html): Struktura Indigos */
+[data-dir="b"] {
+  --bg: oklch(0.968 0.008 275);
+  --desk-bg: oklch(0.945 0.01 275);
+  --select: oklch(0.92 0.025 275);
+  --ink: oklch(0.19 0.065 280);
+  --ink-2: oklch(0.43 0.04 280);
+  --edge: oklch(0.54 0.035 280);
+  --line: oklch(0.87 0.015 280);
+  --yours: oklch(0.89 0.16 95);
+  --ours: oklch(0.41 0.2 278);
+  --ours-soft: oklch(0.935 0.035 278);
+  --r-m: 0.5rem;
+  --r-l: 0.75rem;
+  --elev-card: none;
+}
+
+/* Ekranet ndjekin pamjen e sistemit. Bojërat e tekstit dhe mbushjet
+   e butonave janë të ndara që të ruhet kontrasti në të dyja temat. */
+@media not all {
+  html:root {
+    color-scheme: dark;
+    --bg: #101713;
+    --desk-bg: #131c17;
+    --surface: #1a2520;
+    --sunken: #22302a;
+    --select: #2a4136;
+    --ink: #edf3ef;
+    --ink-2: #becbc2;
+    --edge: #8a9c92;
+    --line: #415449;
+    --layout-panel: #18221d;
+    --layout-quiet-line: #394a41;
+    --editorial-hero: var(--surface);
+    --staff-case-bg: var(--bg);
+    --staff-case-surface: var(--surface);
+
+    --role-bg-member: #1c1b14;
+    --role-bg-agent: #151d23;
+    --role-bg-staff: #151e18;
+    --role-bg-branch-manager: #1d1923;
+    --role-bg-admin: #22191f;
+    --role-bg-tenant-admin: #231a13;
+    --role-bg-super-admin: #151f1f;
+
+    --ours: #86d7b5;
+    --ours-soft: #233b31;
+    --action-fill: #22604b;
+    --action-hover: #286e54;
+    --neutral-fill: #293c32;
+    --focus: #a6e9cc;
+    --mark-interior: #15231d;
+    --yours: #362e1d;
+    --yours-soft: #2b251b;
+    --attention-bg: var(--yours);
+    --attention-ink: #f0d693;
+    --third: #c5d2cb;
+    --third-soft: #26322d;
+    --info: #b3c8be;
+    --success: #8ce0ad;
+    --success-soft: #213a2d;
+    --success-fill: #195c3b;
+    --status-green-bg: var(--success-soft);
+    --status-green-line: #6da888;
+    --warning: #f1cb79;
+    --warning-fill: #765019;
+    --warn-soft: #302b20;
+    --error: #ffadb4;
+    --error-soft: #3b2629;
+    --error-fill: #992937;
+    --status-red-bg: var(--error-soft);
+    --status-red-line: #bb7b81;
+    --refused: #342c22;
+
+    --proto: #1a2922;
+    --proto-edge: var(--edge);
+    --proto-ink: var(--ink);
+    --proto-soft: var(--desk-bg);
+    --text-muted: var(--ink-2);
+    --surface-subtle: var(--layout-panel);
+    --select-arrow: var(--select-arrow-on-dark);
+    --elev-card: none;
+    --elev-overlay: 0 0.35rem 1.25rem rgb(0 0 0 / 55%);
+  }
+
+  html:root[data-yellow="soft"] { --attention-bg: var(--yours-soft); }
+  html:root[data-yellow="neutral"] { --attention-bg: var(--surface); }
+
+  [data-dir="b"] {
+    --bg: #191a24;
+    --desk-bg: #1c1e2b;
+    --select: #303551;
+    --ink: #f0eff9;
+    --ink-2: #c4c5d8;
+    --edge: #9498b2;
+    --line: #484c64;
+    --yours: #3b301d;
+    --ours: #bbc5fe;
+    --ours-soft: #2a3150;
+    --action-fill: #414b80;
+    --action-hover: #4c5893;
+    --focus: #c5ccff;
+  }
+}
+
+/* Hook i provës, WCAG 1.4.12 Hapësira e tekstit */
+html[data-textspacing="1"] * {
+  line-height: 1.5 !important;
+  letter-spacing: 0.12em !important;
+  word-spacing: 0.16em !important;
+}
+html[data-textspacing="1"] p {
+  margin-bottom: 2em !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    --dur-pulse: 0ms;
+  }
+}

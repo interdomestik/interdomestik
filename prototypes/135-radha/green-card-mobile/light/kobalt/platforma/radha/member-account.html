@@ -1,0 +1,847 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Llogaria, anëtarësia dhe të drejtat · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+<link rel="stylesheet" href="assets/member-shkup.css?v=fable1">
+</head>
+<body data-screen="member-account">
+<div class="app"><div class="member">
+  <header class="m-top">
+    <a href="member-home.html" data-icon="back">Ballina</a>
+    <nav class="m-top-nav" aria-label="Navigimi kryesor">
+      <a href="member-home.html" data-icon="house">Ballina</a>
+      <a href="member-home.html#cases" data-icon="cases">Dosjet</a>
+      <a href="member-documents.html" data-icon="folder">Dokumente</a>
+      <a href="public.html#help" data-icon="help">Ndihmë</a>
+    </nav>
+    <a href="member-account.html" aria-current="page" data-icon="person">Llogaria</a>
+  </header>
+  <main id="main"></main>
+  <nav class="m-nav" data-member-nav="membership"></nav>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'active', label: '1 · Aktive: periudha, pagesa e radhës, pëlqimet, të drejtat' },
+  { id: 'renewal', label: '2 · Rinovimi pas 30 ditësh: mbaje ose anulo' },
+  { id: 'card', label: '3 · Ndrysho kartën (hap provën e ofruesit)' },
+  { id: 'cardprovider', label: '3b · Ofruesi i simuluar i kartës' },
+  { id: 'pastdue', label: '4 · Rinovimi dështoi: periudha e pritjes' },
+  { id: 'cancel', label: '5 · Anulimi: para konfirmimit' },
+  { id: 'scheduled', label: '5b · Anulimi i planifikuar: fundi i qasjes' },
+  { id: 'keep', label: '5b1 · Mbaje anëtarësinë pas anulimit të planifikuar' },
+  { id: 'cancelfail', label: '5c · Anulimi NUK u regjistrua' },
+  { id: 'cancelunknown', label: '5d · Konfirmimi i anulimit nuk dihet' },
+  { id: 'ended', label: '6 · Anëtarësia mbaroi' },
+  { id: 'notify', label: 'Njoftimet: kanalet dhe dorëzimi i dështuar' },
+  { id: 'support', label: 'Pyetje për anëtarësinë ose pagesën' },
+  { id: 'complaintsent', label: 'Ankesa u regjistrua' },
+  { id: 'loading', label: 'Po ngarkohet (pas 1 sekonde): pa gjendje anëtarësie gjatë leximit' },
+  { id: 'loadfail', label: 'Llogaria nuk u lexua (nuk do të thotë se anëtarësia mbaroi)' }
+];
+window.CARE = {
+  1: 'Çdo gjendje faturimi tregon kush vepron dhe çfarë ndodh më pas: pagesa e radhës me datë, ose dita kur mbaron qasja.',
+  2: 'Anulimi quhet i «planifikuar» vetëm pasi serveri e konfirmon me orë dhe numër; gjendja 5c thotë me shkronja të mëdha NUK u regjistrua.',
+  3: 'Japim data vetëm për hapat tanë (pagesa e radhës, fundi i qasjes); çfarë bën ofruesi i kartave ose banka nuk mban datë.',
+  4: 'Ndihmë tani është një klik larg në shirit; rinovimi i dështuar sqaron së pari se rasti i hapur nuk ndalet.',
+  5: 'Rinovimi i dështuar dhe anulimi i dështuar hapen me fjali të qartë dhe dy rrugë.',
+  6: '«Ekipi i rastit» mbyll çdo gjendje; «Ndihmë» është e fundit në shirit.',
+  7: 'Ankesa ruhet në këtë prototip me referencë dhe afat. Radha e stafit demonstron trajtimin me një ankesë të përgatitur.',
+  8: 'Një dalje e vetme e qartë: anulimi hyn në fuqi në fund të periudhës së paguar. «Mbaje» dhe «Anulo» kanë peshë të barabartë.',
+  9: 'Pa ngjyrë të kuqe për gjendje që nuk janë dështim; pa kohëmatës; pa kërcënim.',
+  10: 'Çdo gjendje ndan çfarë është e regjistruar te ne nga çfarë bën ofruesi ose banka.',
+  11: 'Mbaje ose anulo, butona të barabartë; anëtari zgjedh SMS-in, njoftimet në telefon dhe përjashtimet për dosje.',
+  12: 'Ndryshimi i kartës dhe ankesa nuk kërkojnë rishkrimin e të dhënave.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/member.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/member-account-actions.js"></script>
+<script src="assets/member-document-followup.js"></script>
+<script src="assets/import-ftesat-store.js"></script>
+<script src="assets/green-card-store.js"></script>
+<script src="assets/member-shkup-copy.js?v=fable1"></script>
+<script src="assets/pilot-access.js?v=fable1"></script>
+<script src="assets/member-shkup.js?v=fable1"></script>
+<script>
+(function () {
+  if (window.RadhaShkupMember.mount()) return;
+  var main = document.getElementById('main'), M = window.RadhaMember, A = window.RadhaAccountActions, F = Radha.F;
+  var renderedProfile;
+  function D(s) { return F.date(s, 'sq'); }
+  function DT(s) { return F.dateTime(s, 'sq'); }
+  var ANCH = { membership: 1, rights: 1, data: 1, complaint: 1 };
+  var MOVED = { offer: 'member-join.html?nga=llogaria#price', pending: 'member-join.html?nga=llogaria#unknown', payfail: 'member-join.html?nga=llogaria#failed', stopped: '#scheduled', cancelled: '#scheduled' };
+  var CHECKOUT = {
+    pending: { heading: 'Pagesa ende pa konfirmim', help: 'Kontrolloni te ofruesi nëse pagesa u krye para se të nisni një pagesë tjetër.', action: 'Kontrollo pagesën', view: 'unknown' },
+    failed: { heading: 'Pagesa u refuzua', help: 'Ofruesi nuk e konfirmoi pagesën. Mund të ktheheni te anëtarësimi për të provuar përsëri.', action: 'Shiko hapin e radhës', view: 'failed' },
+    closed: { heading: 'Pagesa u ndërpre', help: 'Pagesa u mbyll para konfirmimit. Mund ta vazhdoni nga anëtarësimi.', action: 'Kthehu te anëtarësimi', view: 'closed' }
+  };
+  var BILLING_VIEWS = ['active', 'renewal', 'card', 'cardprovider', 'pastdue', 'ended', 'cancel', 'scheduled', 'keep', 'kept', 'cancelfail', 'cancelunknown'];
+  var SUPPORT_TOPICS = {
+    anetaresia: 'Anëtarësia',
+    anulimi: 'Anulimi i anëtarësisë'
+  };
+  var REACH = function (topic, from) { return M.reachCard(undefined, supportHref(topic || 'anetaresia', from)); };
+  var complaintDateFormat = new Intl.DateTimeFormat('en-GB', {
+    timeZone: F.TZ, year: 'numeric', month: 'numeric', day: 'numeric'
+  });
+  var failedSmsCase = 'CLM-MK-2026-000142';
+
+  function activeProfile() { return M.profile(); }
+  function displayProfile() { return M.demoProfile(); }
+  function priceOf(dp) { return F.money(dp.amount || 20, dp.currency || 'EUR', 'sq'); }
+  function dateOffset(isoDate, days) {
+    var date = new Date(isoDate + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+  function isCustomMember() {
+    var p = activeProfile();
+    return !!(p && p.email !== 'arta.k@shembull.test');
+  }
+  function submittedList() {
+    return M.submittedCases ? M.submittedCases() : [];
+  }
+  function billing(o) {
+    var dp = displayProfile();
+    var price = priceOf(dp);
+    var savedCard = A.paymentCard();
+    var cardTxt = o.card || (savedCard ? 'mbaron me ' + savedCard.lastFour + ' (simulim)' : isCustomMember() ? 'e verifikuar te ofruesi' : 'mbaron me 4471');
+    var lastTxt = o.last || (price + ' · ' + D(dp.validFrom) + ' · e konfirmuar');
+    return '<section id="membership" class="card membership-record" aria-labelledby="bill-h"><p class="task-who"><span data-mark="' + o.mark + '"></span>' + o.label + '</p><h2 id="bill-h">Anëtarësia dhe pagesa</h2>' +
+      '<dl class="kv"><dt>Gjendja</dt><dd>' + o.state + '</dd><dt>Periudha e paguar</dt><dd>' + o.period + '</dd><dt>Pagesa e radhës</dt><dd' + (o.nextPh === false ? '' : ' class="ph"') + '>' + o.next + '</dd><dt>Qasja mbaron</dt><dd' + (o.endPh === false ? '' : ' class="ph"') + '>' + o.end + '</dd><dt>Karta</dt><dd>' + cardTxt + '</dd><dt>Pagesa e fundit</dt><dd>' + lastTxt + '</dd></dl>' +
+      (o.actions || '') + '</section>';
+  }
+  function cases(text, closedMembership) {
+    if (isCustomMember()) {
+      var list = submittedList();
+      if (!list.length) {
+        return '<section class="card" aria-labelledby="cases-h"><h2 id="cases-h">Rastet tuaja</h2><p>Ende nuk keni asnjë rast.</p><p class="ph">' + text + '</p>' + (closedMembership ? '' : '<a class="btn btn-s" href="member-intake.html#type" data-icon="plus">Nis një rast të ri</a>') + '</section>';
+      }
+      var rows = list.map(function (s) {
+        var meta = s.fl ? (Radha.esc(s.fl) + (s.dt ? ' · ' + D(s.dt) : '')) : 'Kërkesa u paraqit';
+        return '<a class="crow" href="member-case.html?ref=' + encodeURIComponent(s.ref) + '#submitted"><span data-mark="office"></span><span><span class="lbl">Radha jonë</span><b>' + Radha.esc(s.title) + ' (' + Radha.esc(s.ref) + ')</b><span class="d">' + meta + '</span></span><span data-icon="next"><span class="vh">Hap</span></span></a>';
+      }).join('');
+      return '<section class="card" aria-labelledby="cases-h"><h2 id="cases-h">Rastet tuaja</h2>' + rows + '<p class="ph">' + text + '</p></section>';
+    }
+    var extraRows = submittedList().map(function (s) {
+      var meta = s.fl ? (Radha.esc(s.fl) + (s.dt ? ' · ' + D(s.dt) : '')) : 'Kërkesa u paraqit';
+      return '<a class="crow" href="member-case.html?ref=' + encodeURIComponent(s.ref) + '#submitted"><span data-mark="office"></span><span><span class="lbl">Radha jonë</span><b>' + Radha.esc(s.title) + ' (' + Radha.esc(s.ref) + ')</b><span class="d">' + meta + '</span></span><span data-icon="next"><span class="vh">Hap</span></span></a>';
+    }).join('');
+    return '<section class="card" aria-labelledby="cases-h"><h2 id="cases-h">Rastet tuaja</h2>' + extraRows + '<a class="crow" href="member-case.html?ref=CLM-MK-2026-000142#yours"><span data-mark="member"></span><span><span class="lbl">Radha juaj</span><b>Aksident me veturë, Rr. Ilindenska</b><span class="d">Rasti ka gjendjen e vet; nuk varet nga ky ekran.</span></span><span data-icon="next"><span class="vh">Hap</span></span></a><p class="ph">' + text + '</p></section>';
+  }
+  function periodStr() {
+    var dp = displayProfile();
+    return D(dp.validFrom) + ' – ' + D(dp.validTo);
+  }
+  var ACTIONS = '<div class="btn-row"><a class="btn btn-s" href="#card">Ndrysho kartën</a><a class="btn btn-s" href="#cancel">Anulo anëtarësinë</a></div><p class="hint">Anulimi ndalon pagesën e radhës. Mbeteni anëtare deri në fund të periudhës së paguar.</p>';
+
+  var DATA_REQUESTS = {
+    copy: {
+      title: 'Kërko një kopje të të dhënave',
+      explanation: 'Zyra shqyrton kërkesën dhe verifikon identitetin para se të përgatisë kopjen.',
+      action: 'Paraqit kërkesën për kopje'
+    },
+    erase: {
+      title: 'Kërko fshirjen e të dhënave',
+      explanation: 'Zyra shqyrton çfarë mund të fshihet dhe ju shpjegon cilat të dhëna duhet të ruhen. Paraqitja e kërkesës nuk fshin të dhëna.',
+      action: 'Paraqit kërkesën për fshirje'
+    }
+  };
+  function rights() {
+    var dp = displayProfile(), contact = A.contact(), ai = A.consent('ai'), offers = A.consent('offers');
+    var aiText = ai && !ai.allowed
+      ? 'Pëlqimi u tërhoq më ' + DT(ai.at) + '. Dokumentet mbeten në dosje për ekipin.'
+      : 'Qëllimi: nxjerrja e të dhënave nga dokumentet e rastit 000142. Dhënë më ' + DT('2026-11-24T19:28:00+01:00') + ' · privatësia v2.1.';
+    var aiBlock = M.activeOwnerKey() !== 'arta' ? '' : '<div class="cons"><b>Leximi i dokumenteve të mia me AI</b><span class="d" id="ai-consent-status">' + aiText + '</span>' +
+      (ai && !ai.allowed ? '' : '<div class="btn-row btn-row-end"><a class="btn btn-s" href="#confirm-ai">Tërhiqe pëlqimin</a></div>') + '</div>';
+    var hasOffers = !!(offers && offers.allowed);
+    var channels = '<p><b>Emaili i njoftimeve</b> · ' + Radha.esc(contact.email) + '</p>' +
+      (contact.phone ? '<p><b>Telefoni</b> · ' + Radha.esc(contact.phone) + '</p>' : '') +
+      (contact.address ? '<p><b>Adresa</b> · ' + Radha.esc(contact.address) + '</p>' : '');
+    return '<section id="rights"><h2 class="sec">Pëlqimet e mia</h2><div class="card">' +
+      '<div class="cons"><b>Kushtet e anëtarësisë · versioni 3.2</b><span class="d">Pranuar më ' + D(dp.validFrom) + '. Nuk tërhiqen veçmas; mbarojnë me anëtarësinë.</span><a href="public-services.html#terms">Lexo kushtet</a></div>' +
+      '<div class="cons"><b>Të dhëna shëndetësore për një rast</b><span class="d">Vendosni veçmas për çdo rast lëndimi.</span><a href="member-intake.html?type=injury#health">Shiko pyetjen</a></div>' + aiBlock +
+      '<div class="cons"><b>Këshilla dhe oferta me email</b><span class="d" id="offers-status">Zgjedhja juaj: «' + (hasOffers ? 'Po, dua' : 'Jo, nuk dua') + '»' + (offers ? ' · ' + DT(offers.at) : '') + '.</span>' +
+      '<div class="btn-row btn-row-end"><button type="button" class="btn btn-s" id="offers-toggle" aria-describedby="offers-status">' +
+      (hasOffers ? 'Ndalo këshillat dhe ofertat' : 'Dua këshilla dhe oferta') + '</button></div><div id="offers-result" aria-live="polite"></div></div></div></section>' +
+      '<section id="data"><h2 class="sec" id="data-h">Të dhënat e mia</h2><div class="card flow">' + channels +
+      '<div class="rights" role="group" aria-labelledby="data-h"><a class="btn btn-s btn-quiet" href="#contact-details" data-icon="pencil">Shiko dhe korrigjo të dhënat</a>' +
+      '<a href="#notify" data-icon="bell">Njoftimet: kanalet dhe çastet</a>' +
+      '<a class="btn btn-s btn-quiet" href="#request-copy" data-icon="down">Kërko një kopje të të dhënave</a>' +
+      '<a class="btn btn-s btn-quiet" href="#request-erase" data-icon="close">Kërko fshirjen e të dhënave</a>' +
+      (A.request('copy') || A.request('erase') ? '<a href="#data-requests">Shiko gjendjen e kërkesave</a>' : '') + '</div></div></section>' +
+      '<section id="complaint"><h2 class="sec">Ankesë për shërbimin tonë</h2><div class="card"><p>Nëse mendoni se ju trajtuam keq, shkruani. <span class="ph">Ankesën e lexon një person që nuk e ka trajtuar rastin tuaj dhe përgjigjet brenda 15 ditësh.</span> Ankesa nuk e ndalon rastin.</p><p class="hint">Kjo është ankesë për Interdomestik. Kundërshtimi i një vendimi të siguruesit bëhet te rasti.</p><a class="btn" href="#complaintform">Shkruaj ankesën</a>' + complaintHistory() + '</div></section>';
+  }
+  function contactForm() {
+    var info = A.contact();
+    return '<h1 class="page" id="h" tabindex="-1">Korrigjoni të dhënat e kontaktit</h1>' +
+      '<p id="contact-hint" class="hint">Përdorni të dhëna sintetike. Emaili i njoftimeve ndryshon vetëm në prototip. Emaili i hyrjes mbetet <strong>' + Radha.esc(displayProfile().email) + '</strong>.</p>' +
+      '<form class="card flow" id="contact-correction" aria-describedby="contact-hint">' +
+      '<div class="field"><label for="contact-address">Adresa</label><input type="text" id="contact-address" autocomplete="street-address" maxlength="160" value="' + Radha.esc(info.address) + '"></div>' +
+      '<div class="field"><label for="contact-phone">Telefoni</label><input type="tel" id="contact-phone" autocomplete="tel" maxlength="28" value="' + Radha.esc(info.phone) + '"></div>' +
+      '<div class="field"><label for="contact-email">Emaili i njoftimeve</label><input type="email" id="contact-email" autocomplete="email" required maxlength="180" value="' + Radha.esc(info.email) + '"></div>' +
+      '<div class="pair"><button type="submit" class="btn btn-pri">Ruaj të dhënat e kontaktit</button><a class="btn" href="#data">Kthehu</a></div>' +
+      '<div id="contact-save-error" role="alert"></div><div id="contact-save-result" tabindex="-1" role="status">' + contactReceipt(info) + '</div></form>';
+  }
+  function contactReceipt(contact) {
+    return contact.at ? '<div class="note note-ok"><span data-mark="done"></span><div><b>Të dhënat e kontaktit u ruajtën</b><p>' + DT(contact.at) + ' · Ruajtur në këtë shfletues.</p></div></div>' : '';
+  }
+  function dataRequestReceipt(kind, request) {
+    return '<section class="note" tabindex="-1" data-request-kind="' + kind + '" aria-label="' + Radha.esc(DATA_REQUESTS[kind].title) + '"><span data-mark="info"></span><div>' +
+      '<h2>' + Radha.esc(DATA_REQUESTS[kind].title) + '</h2><p>Referenca <span class="num" data-request-reference>' + Radha.esc(request.ref) + '</span> · ' + DT(request.at) + '</p><p><b>' +
+      Radha.esc(request.status) + '</b> · Ruajtur në prototip. ' + DATA_REQUESTS[kind].explanation + '</p></div></section>';
+  }
+  function dataRequestForm(kind) {
+    var details = DATA_REQUESTS[kind], request = A.request(kind);
+    return '<h1 class="page" id="h" tabindex="-1">' + details.title + '</h1><p>' + details.explanation + '</p>' +
+      '<div id="privacy-request-result" aria-live="polite">' + (request ? dataRequestReceipt(kind, request) : '') + '</div>' +
+      (!request ? '<form class="flow" id="privacy-request" data-kind="' + kind + '"><p class="hint">Kërkesa qëndron në këtë shfletues si pjesë e simulimit.</p><div class="pair"><button type="submit" class="btn btn-pri">' +
+      details.action + '</button><a class="btn" href="#data">Kthehu</a></div></form>' : '<div class="pair"><a class="btn btn-pri" href="#data-requests">Shiko gjendjen e kërkesave</a><a class="btn" href="#data">Kthehu</a></div>');
+  }
+  function consentReview() {
+    var ai = A.consent('ai');
+    if (M.activeOwnerKey() !== 'arta' || (ai && !ai.allowed)) return '<h1 class="page" id="h" tabindex="-1">Pëlqimi për leximin me AI</h1><p role="status">' +
+      (ai ? 'Pëlqimi është tërhequr.' : 'Nuk ka pëlqim të regjistruar për këtë profil.') + '</p><a class="btn" href="#rights">Kthehu te pëlqimet</a>';
+    return '<h1 class="page" id="h" tabindex="-1">Tërhiqni pëlqimin për leximin me AI</h1><p>Dokumentet që keni dorëzuar mbeten në dosje dhe ekipi mund të vazhdojë ta trajtojë.</p>' +
+      '<form id="confirm-ai-withdrawal"><div class="pair"><button class="btn btn-pri" type="submit">Konfirmo tërheqjen e pëlqimit</button><a class="btn" href="#rights">Kthehu</a></div></form>' +
+      '<div id="ai-withdrawal-result" aria-live="polite"></div>';
+  }
+
+  function supportHref(topic, from) {
+    var params = new URLSearchParams({ teme: topic });
+    if (from) params.set('kthehu', from);
+    return 'member-account.html?' + params + '#support';
+  }
+  function supportContext() {
+    var params = new URLSearchParams(location.search), topic = params.get('teme'), from = params.get('kthehu');
+    if (!Object.hasOwn(SUPPORT_TOPICS, topic)) topic = 'anetaresia';
+    var back = '#membership';
+    if (topic === 'anulimi') {
+      back = from === 'refuzimi' ? '#cancelfail' : '#cancelunknown';
+    } else if (from === 'ballina' || from === 'dosjet') {
+      back = 'member-home.html' + (from === 'dosjet' ? '#cases' : '');
+    }
+    return { topic: topic, back: back, key: 'radha-member-support-' + M.activeOwnerKey() + '-' + topic };
+  }
+
+  function cancelKey() { return 'radha-cancel-' + M.activeOwnerKey(); }
+  function keptKey() { return 'radha-keep-confirmed-' + M.activeOwnerKey(); }
+  function cancelPendingKey() { return 'radha-cancel-pending-' + M.activeOwnerKey(); }
+  function notifyKey() { return 'radha-notify-' + (M.activeOwnerKey ? M.activeOwnerKey() : 'arta'); }
+  function complaintKey() { return 'radha-complaint-' + (M.activeOwnerKey ? M.activeOwnerKey() : 'arta'); }
+  function getCancellation() {
+    var saved = readRecord(cancelKey());
+    return saved && saved.ref ? saved : null;
+  }
+  function getPendingCancellation() { return getCancellation() ? null : readRecord(cancelPendingKey()); }
+  function readRecord(key) {
+    try { return JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { return null; }
+  }
+  function supportMessages(key) {
+    var saved = readRecord(key);
+    return (Array.isArray(saved) ? saved : [saved]).filter(function (message) {
+      return message && typeof message.body === 'string' && Number.isFinite(Date.parse(message.at));
+    });
+  }
+  function cancellationRef(at) {
+    var region = M.activeTenantId() === 'tenant_ks' ? 'KS' : 'MK';
+    var code = Array.from(crypto.getRandomValues(new Uint8Array(4)), function (byte) {
+      return byte.toString(16).padStart(2, '0');
+    }).join('').toUpperCase();
+    return 'ANL-' + region + '-' + complaintCalendarDate(at, 0).slice(0, 4) + '-' + code;
+  }
+  function saveCancellation(pendingKey, confirmedKey, pending, result) {
+    try {
+      var saved = readRecord(pendingKey);
+      if (!saved || saved.at !== pending.at) return 'cancelunknown';
+      if (result === 'ok') {
+        sessionStorage.setItem(confirmedKey, JSON.stringify({ at: new Date().toISOString(), ref: pending.ref || cancellationRef(pending.at), endDate: pending.endDate }));
+      }
+      if (result === 'ok' || result === 'no') sessionStorage.removeItem(pendingKey);
+    } catch (e) {
+      return 'cancelunknown';
+    }
+    return { ok: 'scheduled', no: 'cancelfail', unknown: 'cancelunknown' }[result];
+  }
+  function getNotifyPrefs() {
+    var saved = readRecord(notifyKey());
+    return { sms: saved?.sms !== false, push: saved?.push === true };
+  }
+  function readComplaints(key) {
+    var raw = JSON.parse(sessionStorage.getItem(key) || 'null');
+    var list = Array.isArray(raw) ? raw : (raw && raw.ref ? [raw] : []);
+    return list.filter(function (item) {
+      return item && typeof item.ref === 'string' && typeof item.at === 'string' && Number.isFinite(Date.parse(item.at));
+    });
+  }
+  function getComplaints() {
+    try { return readComplaints(complaintKey()); } catch (e) { return []; }
+  }
+  function complaintHref(ref) { return '#complaintsent/' + encodeURIComponent(ref); }
+  function complaintHistory() {
+    var list = getComplaints();
+    if (!list.length) return '';
+    return '<h3>Ankesat e paraqitura</h3><ul class="stack">' + list.map(function (item) {
+      return '<li><a href="' + complaintHref(item.ref) + '">' + Radha.esc(item.sub || 'Ankesë për shërbimin') +
+        ' · <span class="num">' + Radha.esc(item.ref) + '</span></a></li>';
+    }).join('') + '</ul>';
+  }
+  function complaintCalendarDate(at, days) {
+    var parts = {};
+    complaintDateFormat.formatToParts(new Date(at)).forEach(function (part) { parts[part.type] = part.value; });
+    return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + days))
+      .toISOString().slice(0, 10);
+  }
+  function nextComplaintRef(list, at) {
+    var country = M.activeTenantId() === 'tenant_ks' ? 'KS' : 'MK';
+    var prefix = 'ANK-' + country + '-' + complaintCalendarDate(at, 0).slice(0, 4) + '-';
+    var used = new Set(list.map(function (item) { return item.ref; }));
+    var n = Math.floor(Math.random() * 999999) + 1;
+    while (used.has(prefix + String(n).padStart(6, '0'))) n = n % 999999 + 1;
+    return prefix + String(n).padStart(6, '0');
+  }
+  function currentMembershipBill(showActions) {
+    var dp = displayProfile(), cn = getCancellation();
+    if (isPastDue()) return overdueBill(overdueDates(dp), showActions, cn, getPendingCancellation());
+    if (cn) return billing({ mark: 'info', label: 'Anulim i planifikuar', state: 'Aktive deri në fund të periudhës', period: periodStr(), next: 'Asnjë', nextPh: false, end: D(cn.endDate || dp.validTo), endPh: false, actions: showActions ? keepActions() : '' });
+    if (getPendingCancellation()) return billing({ mark: 'warn', label: 'Anulimi pa konfirmim', state: 'Aktive · po verifikojmë anulimin', period: periodStr(), next: 'Nuk është konfirmuar si e ndalur', nextPh: false, end: 'Nuk është konfirmuar', endPh: false, actions: '<a class="btn btn-s" href="#cancelunknown">Kontrollo statusin e anulimit</a>' });
+    return billing({ mark: 'done', label: 'Anëtarësia aktive', state: 'Aktive', period: periodStr(), next: D(dp.renewAt) + ' · ' + priceOf(dp) + ', automatikisht', end: 'Nuk mbaron: rinovohet më ' + D(dp.renewAt), actions: showActions ? ACTIONS : '' });
+  }
+  function isPastDue() { return M.membershipAccessState?.() === 'pastdue'; }
+  function cancellationEndDate() {
+    var profile = displayProfile();
+    return isPastDue() ? overdueDates(profile).graceDay : profile.validTo;
+  }
+  function overdueDates(dp) {
+    var today = complaintCalendarDate(new Date().toISOString(), 0);
+    var simulated = A.membershipScenario() === 'pastdue';
+    var date = simulated && dp.renewAt >= today ? dateOffset(today, -1) : dp.renewAt;
+    var graceDay = dateOffset(date, 14);
+    return { simulated: simulated, renewal: D(date), reminder: D(dateOffset(date, 7)), graceDay: graceDay, grace: D(graceDay) };
+  }
+  function overdueBill(dates, showActions, cancellation, pending) {
+    var state = 'Aktive, në periudhë pritjeje';
+    var next = 'Ofruesi provon përsëri; nuk dimë kur';
+    var end = dates.grace + ', nëse pagesa nuk kryhet';
+    var controls = '<div class="btn-row"><a class="btn btn-s" href="#card">Ndrysho kartën</a><a class="btn btn-s" href="#cancel">Anulo anëtarësinë</a></div>';
+    if (cancellation) {
+      state += ' · Anulimi u regjistrua';
+      next = 'Asnjë';
+      end = D(cancellation.endDate || dates.graceDay);
+      controls = keepActions();
+    } else if (pending) {
+      state += ' · Anulimi pa konfirmim';
+      next = 'Nuk është konfirmuar si e ndalur';
+      controls = '<a class="btn btn-s" href="#cancelunknown">Kontrollo statusin e anulimit</a>';
+    }
+    return billing({
+      mark: 'warn', label: 'Pagesa mungon', state: state,
+      period: dates.simulated ? 'Përfundoi në skenarin e provës' : periodStr() + ' (mbaroi)',
+      next: next, end: end, nextPh: !cancellation && !pending, endPh: !cancellation,
+      last: priceOf(displayProfile()) + ' · ' + dates.renewal + ' · e refuzuar',
+      actions: showActions ? controls : ''
+    });
+  }
+  function keepActions() {
+    return '<div class="btn-row"><a class="btn btn-s" href="#keep">Dua ta mbaj anëtarësinë</a><a class="btn btn-s" href="#data">Të dhënat e mia</a></div>';
+  }
+  function lifecycleControls(allowEnd) {
+    return A.membershipScenario() ? '<div class="note"><span data-mark="info"></span><div><b>Skenar i anëtarësisë</b><p>Gjendja vlen vetëm për këtë profil në skedën e provës.</p><div class="btn-row">' +
+      (allowEnd ? '<a class="btn btn-s" id="member-end-grace" href="#ended">Simulo fundin e periudhës</a>' : '') +
+      '<button class="btn btn-s" type="button" id="reset-membership-scenario">Dil nga skenari</button></div><p id="membership-scenario-result" role="alert"></p></div></div>' : '';
+  }
+  function eligibilityNote() {
+    return '<div class="note note-warn" id="ended-new-case" role="status"><span data-mark="info"></span><div><b>Kërkesat e reja kërkojnë anëtarësi aktive</b><p>Dosjet që hapët gjatë anëtarësisë mbeten të hapshme. Për një ngjarje të re, shikoni mundësitë e anëtarësimit ose kontaktoni zyrën.</p></div></div>';
+  }
+  function checkoutStatus(checkout) {
+    return '<h1 class="page" id="h" tabindex="-1">' + checkout.heading + '</h1>' +
+      '<p class="note note-warn" role="status">' + checkout.help + '</p>' +
+      '<div class="btn-row"><a class="btn btn-pri" href="member-join.html?nga=llogaria#' + checkout.view + '">' + checkout.action + '</a>' +
+      '<a class="btn btn-s" href="#contact-details">Të dhënat e mia</a></div>' + REACH();
+  }
+  var VIEW = {
+    active: function () {
+      var dp = displayProfile();
+      return '<h1 class="page">Llogaria dhe të drejtat</h1><p class="muted">' + Radha.esc(dp.name) + ' · anëtare që nga ' + D(dp.validFrom) + ' · <span class="num">' + Radha.esc(dp.memberNo) + '</span></p>' +
+        currentMembershipBill(true) +
+        cases('Rastet e hapura nuk varen nga data e pagesës së radhës.') + rights() + REACH();
+    },
+    renewal: function () {
+      var dp = displayProfile(), price = priceOf(dp);
+      var savedCard = A.paymentCard();
+      var card = savedCard ? 'kartën e provës që mbaron me ' + savedCard.lastFour : isCustomMember() ? 'kartën e regjistruar te ofruesi' : 'kartën që mbaron me 4471';
+      return '<h1 class="page">Rinovimi i anëtarësisë</h1><section class="task" data-party="none" aria-labelledby="h"><p class="task-who"><span data-icon="calendar"></span>Për 30 ditë</p><h2 class="t" id="h">Më ' + D(dp.renewAt) + ' anëtarësia rinovohet</h2>' +
+        '<p class="say"><span class="ph">Do të paguani ' + price + ' me ' + card + '.</span> Nëse nuk bëni asgjë, rinovohet për 12 muaj të tjerë.</p>' +
+        '<dl class="facts"><div><dt>Shuma</dt><dd class="ph">' + price + '</dd></div><div><dt>Dita e pagesës</dt><dd class="ph">' + D(dp.renewAt) + '</dd></div></dl>' +
+        '<p id="rn-q"><b>Çfarë doni të bëni?</b></p><div class="pair" role="group" aria-labelledby="rn-q"><a class="btn" href="#active">Mbaje anëtarësinë</a><a class="btn" href="#cancel">Anulo anëtarësinë</a></div>' +
+        '<p class="hint"><span class="ph">Këtë kujtesë e morët me email më ' + D(dateOffset(dp.renewAt, -30)) + '.</span> Karta ka ndryshuar? <a href="#card">Ndrysho kartën</a>.</p></section>' +
+        cases('Rastet e hapura vazhdojnë deri në mbyllje, edhe nëse anuloni.') + REACH();
+    },
+    card: function () {
+      var saved = A.paymentCard();
+      return '<h1 class="page" id="h" tabindex="-1">Ndrysho kartën</h1><p>Karta ndryshon vetëm pas konfirmimit të ofruesit. Në këtë prototip përdoren vetëm shifra prove.</p>' +
+        (saved ? '<p class="note note-ok" id="card-save-result" role="status">Ofruesi i simuluar konfirmoi kartën që mbaron me <b>' + saved.lastFour + '</b> më ' + DT(saved.at) + '.</p>' : '') +
+        '<div class="pair"><a class="btn btn-pri" id="opencard" href="#cardprovider">Hap provën e ofruesit të kartave</a><a class="btn" href="#active">Kthehu</a></div>' +
+        currentMembershipBill(false) + REACH();
+    },
+    cardprovider: function () {
+      return '<h1 class="page" id="h" tabindex="-1">Ofruesi i simuluar i kartave</h1><p>Përdorni vetëm katër shifra prove. Mos vendosni numër karte, datë skadimi ose kod sigurie.</p>' +
+        '<form id="f-card-provider" class="card flow"><div class="field"><label for="card-last-four">Katër shifra prove</label><input id="card-last-four" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></div>' +
+        '<p id="card-provider-error" role="alert"></p><div class="pair"><button class="btn btn-pri" type="submit">Konfirmo në provë</button><a class="btn" href="#card">Kthehu pa ndryshime</a></div></form>' + REACH();
+    },
+    pastdue: function () {
+      var dp = displayProfile(), price = priceOf(dp);
+      var dates = overdueDates(dp), renewal = dates.renewal, reminder = dates.reminder, grace = dates.grace;
+      var cancellation = getCancellation(), pending = getPendingCancellation();
+      if (cancellation) grace = D(cancellation.endDate || dates.graceDay);
+      var primaryAction = cancellation ? '<a class="btn btn-pri btn-s" href="#scheduled">Shiko anulimin</a>' :
+        pending ? '<a class="btn btn-pri btn-s" href="#cancelunknown">Kontrollo anulimin</a>' :
+          '<a class="btn btn-pri btn-s" href="#card">Ndrysho kartën</a>';
+      var paymentTask = cancellation || pending ? '' : M.tpl({ what: 'Pagesa e rinovimit u refuzua më ' + renewal + '. Arsyen e di banka juaj, jo ne.', who: 'Ju: karta. Pastaj ofruesi i kartave provon përsëri.', you: 'Ndryshoni kartën, ose kontrolloni me bankën.', next: 'Ju shkruajmë më ' + reminder + ' nëse pagesa ende mungon.', ph: ['next'] });
+      return '<h1 class="page">Llogaria dhe të drejtat</h1>' +
+        '<div class="note note-warn" role="status"><span data-mark="warn"></span><div><b>Pagesa e rinovimit nuk u krye</b><p>Ofruesi i kartave na njoftoi më ' + renewal + ' se pagesa prej ' + price + ' u refuzua. <b>Jeni ende anëtare</b> <span class="ph">deri më ' + grace + '</span>. Rastet e hapura vazhdojnë.</p></div><div class="btn-row">' + primaryAction + '<a class="btn btn-s" href="public.html#help">Ndihmë tani</a></div></div>' +
+        paymentTask + overdueBill(dates, true, cancellation, pending) +
+        lifecycleControls(true) + cases('Rastet e hapura vazhdojnë gjatë periudhës së pritjes.') + rights() + REACH();
+    },
+    cancel: function () {
+      var endDate = D(cancellationEndDate());
+      var period = isPastDue() ? 'Pagesa e rinovimit mungon. Qasja vazhdon deri në fund të periudhës së pritjes.' :
+        'Mbeteni anëtare deri në fund të periudhës që keni paguar. Pastaj anëtarësia mbaron vetë.';
+      return '<h1 class="page">Anulimi i anëtarësisë</h1><section class="task" data-party="none" aria-labelledby="h"><p class="task-who"><span data-icon="card"></span>Para se të konfirmoni</p><h2 class="t" id="h">Anulimi ndalon pagesën e radhës</h2>' +
+        '<p class="say">' + period + '</p>' +
+        '<dl class="kv"><dt>Anëtare deri më</dt><dd>' + endDate + '</dd><dt>Pagesa të tjera</dt><dd>Asnjë</dd><dt>Kthimi i parave</dt><dd class="ph">Vetëm brenda 30 ditëve nga blerja dhe pa rast të pranuar; e drejta ligjore e tërheqjes vlen më vete</dd><dt>Rastet e hapura</dt><dd class="ph">Vazhdojnë deri në mbyllje</dd><dt>Të dhënat</dt><dd>Mbeten sipas njoftimit të privatësisë; mund të kërkoni fshirje</dd></dl>' +
+        '<p id="cn-q"><b>A doni të anuloni? Qasja vazhdon deri më ' + endDate + '.</b></p><div id="cnwait" aria-live="polite"></div><div class="pair" role="group" aria-labelledby="cn-q"><a class="btn" href="#active">Mbaje anëtarësinë</a><button class="btn" id="docancel">Anulo anëtarësinë</button></div>' +
+        '<div class="demo"><label for="cndemo">Demo: çfarë përgjigjet serveri</label><select id="cndemo"><option value="ok">E regjistron anulimin</option><option value="no">Nuk e pranon</option><option value="unknown">Përgjigjja nuk erdhi</option></select></div></section>' + REACH();
+    },
+    scheduled: function () {
+      var cn = getCancellation();
+      if (!cn) return '<h1 class="page">Anulimi i anëtarësisë</h1><div class="note" role="status"><span data-mark="info"></span><div><p>Nuk ka anulim të regjistruar për këtë anëtarësi.</p></div><div class="btn-row"><a class="btn btn-s" href="#active">Shiko gjendjen e anëtarësisë</a></div></div>' + REACH();
+      return '<h1 class="page" id="h" tabindex="-1">Anulimi u regjistrua</h1><div class="note note-ok" role="status"><span data-mark="done"></span><div><p>' + DT(cn.at) + ' · numri <span class="num">' + Radha.esc(cn.ref) + '</span>. Konfirmimi u ruajt në prototip. Nuk u dërgua email real.</p></div></div>' +
+        M.tpl({ nextFirst: true, what: 'Kërkuat anulimin dhe serveri e regjistroi.', who: 'Askush. Anëtarësia mbaron vetë në fund të periudhës.', next: 'Ju shkruajmë një javë para datës së mbarimit.', ph: ['next'] }) +
+        currentMembershipBill(true) +
+        cases('Rastet e hapura vazhdojnë deri në mbyllje.') + REACH();
+    },
+    keep: function () {
+      if (!getCancellation()) return VIEW.scheduled();
+      var explanation = isPastDue() ? 'Ky veprim heq anulimin e planifikuar në këtë shfletues. Pagesa e rinovimit ende mungon.' :
+        'Ky veprim heq anulimin e planifikuar në këtë shfletues dhe rikthen datën e rinovimit në provë.';
+      return '<h1 class="page" id="h" tabindex="-1">Mbaje anëtarësinë</h1><p>' + explanation + '</p>' +
+        '<form id="f-keep-membership" class="card flow"><p id="keep-save-error" role="alert"></p><div class="pair"><button class="btn btn-pri" type="submit">Konfirmo mbajtjen e anëtarësisë</button><a class="btn" href="#scheduled">Kthehu pa ndryshime</a></div></form>' + REACH();
+    },
+    kept: function () {
+      if (getCancellation()) return VIEW.scheduled();
+      var kept = readRecord(keptKey());
+      if (!kept || !Number.isFinite(Date.parse(kept.at))) return VIEW.active();
+      var explanation = isPastDue() ? 'Rinovimi ende nuk është paguar.' : 'Rinovimi shfaqet sërish në llogari.';
+      return '<h1 class="page" id="h" tabindex="-1">Anulimi i planifikuar u hoq në provë</h1><p role="status">Ndryshimi u ruajt më ' + DT(kept.at) + '. ' + explanation + '</p><p><a class="btn btn-pri" href="#membership">Shiko anëtarësinë</a></p>' + currentMembershipBill(true) + REACH();
+    },
+    cancelfail: function () {
+      var result = isPastDue() ? 'Anëtarësia vazhdon në periudhën e pritjes. Pagesa e rinovimit ende mungon.' :
+        'Anëtarësia është aktive dhe pagesa e radhës mbetet më ' + D(displayProfile().renewAt) + '.';
+      return '<h1 class="page" id="h" tabindex="-1">Anulimi NUK u regjistrua</h1><div class="note note-error" role="alert"><span data-mark="error"></span><div><p>Serveri i simuluar e refuzoi kërkesën. ' + result + '</p><p>Mund të provoni përsëri ose t’i shkruani ekipit për anulimin.</p></div><div class="btn-row"><a class="btn btn-pri btn-s" href="#cancel">Provo përsëri</a><a class="btn btn-s" href="' + supportHref('anulimi', 'refuzimi') + '">Pyet ekipin për anulimin</a></div></div>' +
+        currentMembershipBill(true) + REACH('anulimi', 'refuzimi');
+    },
+    cancelunknown: function () {
+      var pending = getPendingCancellation();
+      return '<h1 class="page" id="h" tabindex="-1">Anulimi ende pa konfirmim</h1><div class="note note-warn" role="status"><span data-mark="warn"></span><div>' +
+        (pending ? '<b>Nuk e dimë nëse u regjistrua anulimi</b><p>Kërkesa e ' + DT(pending.at) + ' pret verifikim. Pagesa e radhës nuk është konfirmuar si e ndalur. Kontrolloni statusin para se të provoni përsëri.</p>' : '<p>Demo · Ky profil nuk ka një anulim të pakonfirmuar për ta kontrolluar.</p>') +
+        '</div></div><div id="cncheck-result" aria-live="polite"></div><div class="btn-row">' + (pending ? '<button class="btn btn-pri btn-s" type="button" id="cncheck" data-icon="refresh">Kontrollo statusin e anulimit</button>' : '') +
+        '<a class="btn btn-s" href="' + supportHref('anulimi', 'pa-konfirmim') + '">Pyet ekipin për anulimin</a><a class="btn btn-s" href="#membership">Kthehu te anëtarësia</a></div>' +
+        (pending ? '<div class="demo"><label for="cncheck-demo">Demo: çfarë gjen kontrolli</label><select id="cncheck-demo"><option value="unknown">Ende pa konfirmim</option><option value="ok">Anulimi u regjistrua</option><option value="no">Anulimi nuk u regjistrua</option></select></div>' : '');
+    },
+    ended: function () {
+      var dp = displayProfile(), cn = getCancellation();
+      var end = D(cn && cn.endDate ? cn.endDate : dp.validTo);
+      var simulated = A.membershipScenario() === 'ended';
+      return '<h1 class="page">Llogaria dhe të drejtat</h1>' + eligibilityNote() +
+        billing({ mark: 'info', label: 'Anëtarësia mbaroi', state: simulated ? 'E mbaruar (skenar prove)' : 'E mbaruar më ' + end, period: simulated ? 'Përfundoi në skenarin e provës' : periodStr() + ' (mbaroi)', next: 'Asnjë', nextPh: false, end: simulated ? 'Përfundoi në skenarin e provës' : 'Mbaroi më ' + end, endPh: false, card: 'nuk përdoret më', actions: '<div class="btn-row"><a class="btn btn-pri btn-s" href="member-join.html#price">Bëhu anëtare përsëri</a><a class="btn btn-s" href="#data">Të dhënat e mia</a></div>' }) +
+        lifecycleControls(false) + cases('Rasti i hapur para mbarimit vazhdon deri në mbyllje.', true) + rights() + REACH();
+    },
+    notify: function () {
+      function row(m, ch, when) { return '<tr><td data-l="Çasti">' + m + '</td><td data-l="Kanali">' + ch + '</td><td data-l="Kur">' + when + '</td></tr>'; }
+      var ctx = window.RadhaMatrix.getCtx();
+      var showFailedSms = ctx.role === 'member' && M.activeOwnerKey() === 'arta' && M.activeTenantId() === 'tenant_mk' && !isCustomMember();
+      var phone = A.contact().phone.replace(/\D/g, '');
+      var smsNumber = phone ? 'numri që mbaron me ' + Radha.esc(phone.slice(-3)) : (showFailedSms ? 'numri që mbaron me 417' : 'numri i regjistruar');
+      return '<h1 class="page">Njoftimet</h1><p class="muted">Çdo lajm është gjithmonë te rasti, pasi të hyni. Njoftimi vetëm ju thotë të shikoni.</p>' +
+        (showFailedSms ? '<div class="note note-error"><span data-mark="error"></span><div><b>Një SMS nuk ju arriti</b><p>' + D('2026-11-28') + ' · numri që mbaron me 417. Lajmi është ruajtur te <a href="member-case.html?ref=' + failedSmsCase + '#messages">Mesazhet e rastit 000142</a>.</p></div><div class="btn-row"><a class="btn btn-s" href="#contact-details">Korrigjo numrin</a><button class="btn btn-s" type="button" id="use-notify-email"></button></div><p id="case-notify-status" role="status"></p></div>' : '') +
+        (window.RadhaDocumentFollowup?.memberNotices() || '') + '<h2 class="sec">Çfarë shihet në ekranin e kyçur</h2><div class="card"><p class="code">Interdomestik: Keni një lajm. Hyni për ta lexuar.</p><p class="hint">Asnjëherë emri i rastit, shuma, dokumenti ose vendimi. Telefonin mund ta shohë dikush tjetër.</p></div>' +
+        '<h2 class="sec">Kur ju njoftojmë dhe si</h2><div class="tbl-wrap"><table class="q"><caption class="vh">Njoftimet sipas çastit</caption><thead><tr><th scope="col">Çasti</th><th scope="col">Kanali</th><th scope="col">Kur</th></tr></thead><tbody>' +
+        row('Radha kalon te ju', 'Email dhe SMS', 'Menjëherë; një kujtesë 2 ditë para afatit') +
+        row('E morëm rastin ose dokumentin', 'Email', 'Menjëherë pas konfirmimit') +
+        row('Ende presim palën tjetër', 'Email', 'Pas 7 ditësh pa lajm') +
+        row('Vendim ose ofertë', 'Email; ju telefonojmë', 'Ditën që e marrim') +
+        row('Pagesa ose anëtarësia', 'Email', 'Menjëherë; kujtesë 30 ditë para rinovimit') +
+        '</tbody></table></div><p class="hint"><span class="ph">Të gjitha rreshtat janë propozim: kanalet, ritmi dhe 7 ditët nuk janë miratuar.</span></p>' +
+        '<h2 class="sec">Kanalet e mia</h2><form class="stack-s" id="f-notify"><label class="choice"><input type="checkbox" checked disabled><span><b>Email</b> · ' + Radha.esc(A.contact().email) + ' · gjithmonë ndezur për lajmet e rastit</span></label><label class="choice"><input type="checkbox" id="n-sms"' + (getNotifyPrefs().sms ? ' checked' : '') + '><span><b>SMS</b> · ' + smsNumber + '</span></label><label class="choice"><input type="checkbox" id="n-push"' + (getNotifyPrefs().push ? ' checked' : '') + '><span><b>Njoftime në telefon</b> · i ndizni ose i fikni vetë</span></label><div id="notify-save-result" aria-live="polite"></div></form>' + REACH();
+    },
+    'contact-details': contactForm,
+    'request-copy': function () { return dataRequestForm('copy'); },
+    'request-erase': function () { return dataRequestForm('erase'); },
+    'data-requests': function () {
+      var receipts = Object.keys(DATA_REQUESTS).map(function (kind) {
+        var request = A.request(kind);
+        return request ? dataRequestReceipt(kind, request) : '';
+      }).join('');
+      return '<h1 class="page" id="h" tabindex="-1">Kërkesat për të dhënat</h1>' +
+        (receipts || '<p>Nuk ka kërkesa të ruajtura në këtë profil.</p>') +
+        '<p><a class="btn" href="#data">Kthehu te të dhënat</a></p>';
+    },
+    'confirm-ai': consentReview,
+    'ai-saved': function () {
+      var ai = A.consent('ai');
+      return '<h1 class="page" id="h" tabindex="-1">Pëlqimi për leximin me AI</h1>' +
+        (ai && !ai.allowed ? '<p role="status">Tërheqja e pëlqimit u ruajt më ' + DT(ai.at) + '. Dokumentet mbeten në dosje për ekipin.</p>' : '<p>Nuk u gjet një tërheqje e regjistruar.</p>') +
+        '<a class="btn" href="#rights">Kthehu te pëlqimet</a>';
+    },
+    support: function () {
+      var context = supportContext(), previous = supportMessages(context.key);
+      return '<h1 class="page" id="h" tabindex="-1">Shkruani ekipit</h1><p class="lead">Tema: <b>' + SUPPORT_TOPICS[context.topic] + '</b></p>' +
+        (context.topic === 'anulimi' && getPendingCancellation() ? '<p>Kërkesa e anulimit është ende pa konfirmim. Mesazhi nuk e ndryshon statusin e anulimit.</p>' : '') +
+        '<p id="support-hint" class="hint">Përdorni vetëm të dhëna sintetike. Mos shkruani numrin e kartës, fjalëkalimin ose kodin. Mesazhi ruhet në këtë skedë të prototipit.</p>' +
+        '<div id="support-status" aria-live="polite">' + supportHistory(previous) + '</div>' +
+        '<form id="f-support" class="flow" novalidate><div data-errsum></div><div class="field"><label for="support-body">Pyetja juaj</label>' +
+        '<textarea id="support-body" aria-describedby="support-hint" maxlength="1000" data-req="Shkruani pyetjen tuaj."></textarea></div>' +
+        '<div class="pair"><button class="btn btn-pri" type="submit">Ruaj mesazhin e provës</button><a class="btn" href="' + Radha.esc(context.back) + '">Kthehu</a></div></form>';
+    },
+    complaintform: function () {
+      return '<h1 class="page" id="h" tabindex="-1">Shkruani ankesën</h1><p class="muted">Ankesën e lexon një person që nuk e ka trajtuar rastin tuaj dhe përgjigjemi brenda 15 ditësh. Rasti vazhdon si zakonisht.</p>' +
+        '<form class="flow" id="f-complaint" novalidate><div data-errsum></div><div id="complaint-save-error" role="alert"></div>' +
+        '<div class="field"><label for="c-sub">Për çfarë bëhet fjalë?</label><input id="c-sub" type="text" maxlength="160" data-req="Shkruani shkurtimisht temën e ankesës"></div>' +
+        '<div class="field"><label for="c-msg">Çfarë ndodhi?</label><textarea id="c-msg" maxlength="2000" data-req="Shkruani çfarë ndodhi dhe çfarë prisni"></textarea></div>' +
+        '<div class="pair"><button class="btn btn-pri" type="submit">Dërgo ankesën</button><a class="btn" href="#complaint">Kthehu te llogaria</a></div></form>' + REACH();
+    },
+    complaintsent: function (wanted) {
+      var dp = displayProfile();
+      var firstName = (dp.name || 'Anëtar').split(' ')[0];
+      var list = getComplaints();
+      var cmp = wanted ? list.find(function (item) { return encodeURIComponent(item.ref) === wanted; }) : list[list.length - 1];
+      if (!cmp) return '<h1 class="page" id="h" tabindex="-1">Konfirmimi i ankesës</h1><div class="note" role="status"><span data-mark="info"></span><div><p>Nuk gjetëm një ankesë të regjistruar për këtë profil.</p></div><div class="btn-row"><a class="btn btn-s" href="#complaint">Kthehu te ankesat</a></div></div>' + REACH();
+      var dueOn = cmp.dueOn || complaintCalendarDate(cmp.at, 15);
+      var message = cmp.msg ? '<p><b>Mesazhi juaj</b><br>' + Radha.esc(cmp.msg).replace(/\r?\n/g, '<br>') + '</p>' : '';
+      return M.relay('office') + '<section class="task" data-party="office" aria-labelledby="h">' + M.who('submitted', 'U mor · radha jonë') + '<h1 id="h" tabindex="-1" aria-describedby="complaint-receipt-ref">E morëm ankesën tuaj</h1>' +
+        '<p class="vh" id="complaint-receipt-ref">Referenca ' + Radha.esc(cmp.ref) + '.</p>' +
+        '<p class="say">' + Radha.esc(firstName) + ', faleminderit që na e thatë.</p><p class="sign">— Ekipi i rastit</p>' +
+        M.tpl({ what: 'Ankesa «' + Radha.esc(cmp.sub || 'Ankesë për shërbimin') + '» u regjistrua më ' + DT(cmp.at) + ' · <span class="num">' + Radha.esc(cmp.ref) + '</span>.', who: 'Ne: një person që nuk e ka trajtuar rastin tuaj.', next: 'Përgjigjemi me shkrim brenda 15 ditësh, deri më ' + D(dueOn) + '.', ph: ['next'] }) +
+        message + '<p>Ankesa u ruajt në këtë skedë të prototipit. Rastet e hapura vazhdojnë.</p><div class="pair"><a class="btn btn-pri" href="member-home.html">Shko te Ballina</a><a class="btn" href="#complaint">Kthehu te ankesat</a></div>' + M.reach(undefined, supportHref('anetaresia')) + '</section>';
+    },
+    /* Faza 5, Kalimi B: gjendja e anëtarësisë nuk shfaqet si «joaktive» ose «pa pagesë» kur thjesht nuk është lexuar. */
+    loading: function () {
+      return '<div aria-busy="true"><p role="status">Po ngarkohet llogaria. Gjendja e anëtarësisë ende nuk shfaqet.</p><div class="stack"><div class="sk sk-title"></div><div class="sk sk-block"></div><div class="sk sk-line"></div><div class="sk sk-line"></div></div></div>' +
+        '<p class="hint">Prototip: ky skelet shfaqet vetëm kur ngarkimi kalon 1 sekondë.</p>';
+    },
+    loadfail: function () {
+      return '<h1 class="page">Llogaria</h1><div class="note note-error" role="alert"><span data-mark="error"></span><div><b>Llogaria nuk u lexua</b><p>Nuk arritëm ta lexojmë gjendjen e anëtarësisë tani. <b>Kjo nuk do të thotë se anëtarësia mbaroi</b> ose se një pagesë dështoi. Asgjë nuk ndryshoi nga ky gabim.</p></div>' +
+        '<div class="btn-row"><a class="btn btn-pri btn-s" href="#active" data-icon="refresh">Provo përsëri</a><a class="btn btn-s" href="member-documents.html#proof">Shiko dëshminë e anëtarësisë</a></div></div>' + REACH();
+    }
+  };
+
+  function supportReceipt(message) {
+    return '<div class="note note-ok"><span data-mark="done"></span><div><h2 tabindex="-1" id="support-receipt">Mesazhi u ruajt në prototip</h2><p>' + DT(message.at) + ' · Nuk u dërgua mesazh real.</p><p>' + Radha.esc(message.body).replace(/\r?\n/g, '<br>') + '</p></div></div>';
+  }
+  function supportHistory(messages) {
+    if (!messages.length) return '';
+    var newest = messages[messages.length - 1];
+    var earlier = messages.slice(0, -1).reverse();
+    return supportReceipt(newest) + (earlier.length ? '<details class="card"><summary>Mesazhet e mëparshme</summary><ul class="stack">' +
+      earlier.map(function (message) { return '<li><p class="muted">' + DT(message.at) + '</p><p>' +
+        Radha.esc(message.body).replace(/\r?\n/g, '<br>') + '</p></li>'; }).join('') + '</ul></details>' : '');
+  }
+  function bindCancellation(send, check) {
+    var pendingKey = cancelPendingKey(), confirmedKey = cancelKey();
+    if (send) send.onclick = function () {
+      if (getCancellation() || getPendingCancellation()) { location.hash = getCancellation() ? 'scheduled' : 'cancelunknown'; return; }
+      var pending = { at: new Date().toISOString(), endDate: cancellationEndDate() };
+      var expected = document.getElementById('cndemo').value, output = document.getElementById('cnwait');
+      try {
+        pending.ref = cancellationRef(pending.at);
+        sessionStorage.setItem(pendingKey, JSON.stringify(pending));
+      }
+      catch (e) { output.innerHTML = '<p class="err" role="alert">Kërkesa nuk u nis. Nuk arritëm të ruanim gjendjen e saj. Provoni përsëri.</p>'; return; }
+      send.disabled = true;
+      Radha.wait(output, 1600, 'Demo · Po presim konfirmimin e anulimit.', function () {
+        var next = saveCancellation(pendingKey, confirmedKey, pending, expected);
+        if (send.isConnected && location.hash === '#cancel' && cancelPendingKey() === pendingKey) location.hash = next;
+      });
+    };
+    if (check) check.onclick = function () {
+      var pending = getPendingCancellation();
+      if (!pending) { if (getCancellation()) location.hash = 'scheduled'; return; }
+      var expected = document.getElementById('cncheck-demo').value, output = document.getElementById('cncheck-result');
+      check.disabled = true;
+      Radha.wait(output, 1600, 'Demo · Po kontrollojmë statusin e anulimit.', function () {
+        var next = saveCancellation(pendingKey, confirmedKey, pending, expected);
+        if (!check.isConnected || location.hash !== '#cancelunknown' || cancelPendingKey() !== pendingKey) return;
+        if (next !== 'cancelunknown') { location.hash = next; return; }
+        output.textContent = expected === 'unknown' ? 'Ende pa konfirmim. Mos e paraqitni përsëri kërkesën.' : 'Gjendja nuk u ruajt. Kontrolloni përsëri.';
+        check.disabled = false;
+        check.focus();
+      });
+    };
+  }
+
+  function bindMemberActions() {
+    var reset = document.getElementById('reset-membership-scenario');
+    if (reset) reset.onclick = function () {
+      try {
+        A.setMembershipScenario('');
+        if (location.hash === '#active') render();
+        else location.hash = 'active';
+      } catch (error) {
+        document.getElementById('membership-scenario-result').textContent = 'Skenari nuk u mbyll. Provoni përsëri.';
+      }
+    };
+
+    var contact = document.getElementById('contact-correction');
+    if (contact) {
+      var phone = document.getElementById('contact-phone');
+      phone.oninput = function () { phone.setCustomValidity(''); };
+      contact.onsubmit = function (event) {
+        event.preventDefault();
+        var error = document.getElementById('contact-save-error');
+        error.textContent = '';
+        var phoneValue = phone.value.trim(), phoneDigits = phoneValue.replace(/\D/g, '');
+        if (phoneValue && (!/^\+?[0-9 ().-]+$/.test(phoneValue) || phoneDigits.length < 6 || phoneDigits.length > 16)) {
+          phone.setCustomValidity('Jepni një numër telefoni të vlefshëm.');
+          phone.reportValidity();
+          return;
+        }
+        try {
+          var saved = A.saveContact({
+            address: document.getElementById('contact-address').value.trim(),
+            phone: phoneValue,
+            email: document.getElementById('contact-email').value.trim()
+          });
+          var result = document.getElementById('contact-save-result');
+          result.innerHTML = contactReceipt(saved);
+          Radha.hydrate(result);
+          result.focus();
+        } catch (err) {
+          error.textContent = 'Të dhënat nuk u ruajtën. Plotësimi juaj mbeti këtu. Provoni përsëri.';
+        }
+      };
+    }
+
+    var request = document.getElementById('privacy-request');
+    if (request) request.onsubmit = function (event) {
+      event.preventDefault();
+      var kind = request.dataset.kind;
+      if (!Object.hasOwn(DATA_REQUESTS, kind)) return;
+      try {
+        A.saveRequest(kind);
+        render();
+        document.querySelector('#privacy-request-result [data-request-kind]')?.focus();
+      } catch (error) {
+        document.getElementById('privacy-request-result').textContent = 'Kërkesa nuk u ruajt. Provoni përsëri.';
+      }
+    };
+
+    var confirm = document.getElementById('confirm-ai-withdrawal');
+    if (confirm) confirm.onsubmit = function (event) {
+      event.preventDefault();
+      if (M.activeOwnerKey() !== 'arta') return;
+      try {
+        A.saveConsent('ai', false);
+        location.hash = 'ai-saved';
+      } catch (error) {
+        document.getElementById('ai-withdrawal-result').textContent = 'Tërheqja e pëlqimit nuk u ruajt. Provoni përsëri.';
+      }
+    };
+
+    var offers = document.getElementById('offers-toggle');
+    if (offers) offers.onclick = function () {
+      var result = document.getElementById('offers-result');
+      try {
+        var current = A.consent('offers');
+        var saved = A.saveConsent('offers', !(current && current.allowed));
+        document.getElementById('offers-status').textContent = 'Zgjedhja juaj: «' + (saved.allowed ? 'Po, dua' : 'Jo, nuk dua') + '» · ' + DT(saved.at) + '.';
+        offers.textContent = saved.allowed ? 'Ndalo këshillat dhe ofertat' : 'Dua këshilla dhe oferta';
+        result.textContent = 'Zgjedhja u ruajt.';
+      } catch (error) {
+        result.textContent = 'Zgjedhja nuk u ruajt. Provoni përsëri.';
+      }
+    };
+  }
+  function render(event) {
+    renderedProfile = M.activeTenantId() + '|' + M.activeOwnerKey();
+    if (!A.hasMember()) {
+      main.innerHTML = '<h1 class="page">Llogaria e anëtarit</h1><p role="alert">Për të hapur llogarinë, zgjidhni profilin e anëtarit.</p><a class="btn" href="kalimi-b.html#matrix-switcher">Zgjidh profilin</a>';
+      return;
+    }
+    var h = location.hash.slice(1);
+    var complaintRef = '';
+    if (h.indexOf('complaintsent/') === 0) {
+      complaintRef = h.slice('complaintsent/'.length);
+      h = 'complaintsent';
+    }
+    if (Object.hasOwn(MOVED, h)) { location.replace(MOVED[h]); return; }
+    if (!h) { location.replace('#active'); return; }
+    var paymentStatus = M.unconfirmedCheckoutStatus();
+    var checkout = Object.hasOwn(CHECKOUT, paymentStatus) ? CHECKOUT[paymentStatus] : null;
+    if (!checkout && (h === 'pastdue' || h === 'ended')) {
+      try { A.setMembershipScenario(h); }
+      catch (error) {
+        main.innerHTML = '<h1 class="page">Gjendja nuk u ruajt</h1><p role="alert">Skenari nuk mund të përdoret pa ruajtjen e gjendjes në këtë skedë.</p><a class="btn" href="#active">Kthehu te llogaria</a>';
+        return;
+      }
+    }
+    var access = typeof M.membershipAccessState === 'function' ? M.membershipAccessState() : A.membershipScenario() || 'active';
+    var cn = getCancellation(), pending = getPendingCancellation();
+    if (!checkout && access !== 'ended') {
+      if (h === 'cancel' && (cn || pending)) { location.replace(cn ? '#scheduled' : '#cancelunknown'); return; }
+      if (h === 'cancelunknown' && cn) { location.replace('#scheduled'); return; }
+      if ((h === 'scheduled' || h === 'cancelfail') && pending) { location.replace('#cancelunknown'); return; }
+      if (h === 'cancelfail' && cn) { location.replace('#scheduled'); return; }
+    }
+    var view = Object.hasOwn(VIEW, h) ? h : 'active';
+    if (view === 'renewal' && (access === 'pastdue' || cn || pending)) view = 'active';
+    if (view === 'active' || (access === 'ended' && ['renewal', 'card', 'cardprovider', 'cancel', 'scheduled', 'keep', 'kept', 'cancelfail', 'cancelunknown'].includes(view))) view = access;
+    main.innerHTML = checkout && BILLING_VIEWS.includes(view) ? checkoutStatus(checkout) : VIEW[view](complaintRef);
+    Radha.hydrate(main);
+    Radha.title('Llogaria, anëtarësia dhe të drejtat · Radha (prototip)', h === 'cancelfail' || h === 'loadfail');
+    document.getElementById('f-card-provider')?.addEventListener('submit', function (event) {
+      event.preventDefault();
+      try {
+        A.savePaymentCard(document.getElementById('card-last-four').value);
+        location.hash = 'card';
+      } catch (error) {
+        document.getElementById('card-provider-error').textContent = 'Karta e provës nuk u ruajt. Provoni përsëri.';
+      }
+    });
+    document.getElementById('f-keep-membership')?.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var cancellation = getCancellation();
+      if (!cancellation || M.membershipAccessState?.() === 'ended') { render(); return; }
+      try {
+        sessionStorage.setItem(keptKey(), JSON.stringify({ at: new Date().toISOString(), previousRef: cancellation.ref }));
+        sessionStorage.removeItem(cancelKey());
+        location.hash = 'kept';
+      } catch (error) {
+        document.getElementById('keep-save-error').textContent = 'Anulimi mbeti i planifikuar. Provoni përsëri.';
+      }
+    });
+    bindCancellation(document.getElementById('docancel'), document.getElementById('cncheck'));
+    bindMemberActions();
+    var fs = document.getElementById('f-support');
+    if (fs) fs.onsubmit = function (e) {
+      e.preventDefault();
+      if (!Radha.validate(fs)) return;
+      var context = supportContext(), body = document.getElementById('support-body'), status = document.getElementById('support-status');
+      var draft = { at: new Date().toISOString(), body: body.value.trim() };
+      var messages = supportMessages(context.key).concat(draft);
+      try { sessionStorage.setItem(context.key, JSON.stringify(messages)); }
+      catch (e) { status.innerHTML = '<p class="err" role="alert">Mesazhi nuk u ruajt. Teksti juaj është ende këtu. Provoni përsëri.</p>'; return; }
+      body.value = '';
+      status.innerHTML = supportHistory(messages);
+      Radha.hydrate(status);
+      document.getElementById('support-receipt').focus();
+    };
+    var fn = document.getElementById('f-notify');
+    if (fn) {
+      var sms = document.getElementById('n-sms'), push = document.getElementById('n-push');
+      function saveNotifyPrefs() {
+        var result = document.getElementById('notify-save-result');
+        try {
+          sessionStorage.setItem(notifyKey(), JSON.stringify({ sms: sms.checked, push: push.checked }));
+          result.textContent = 'Kanalet u ruajtën për këtë profil.';
+        } catch (error) {
+          var previous = getNotifyPrefs();
+          sms.checked = previous.sms;
+          push.checked = previous.push;
+          result.textContent = 'Ndryshimi nuk u ruajt. Provoni përsëri.';
+        }
+      }
+      fn.addEventListener('change', saveNotifyPrefs);
+      var caseEmail = document.getElementById('use-notify-email');
+      if (caseEmail) {
+        var caseStatus = document.getElementById('case-notify-status');
+        var syncCaseEmail = function () {
+          var preference = A.caseNotificationOverride(failedSmsCase);
+          caseEmail.textContent = preference ? 'Rikthe kanalet e mia për këtë rast' : 'Përdor email-in për këtë rast';
+          caseStatus.textContent = preference
+            ? 'Për rastin 000142 është zgjedhur vetëm emaili në prototip.'
+            : 'Për rastin 000142 vlejnë kanalet tuaja të përgjithshme.';
+        };
+        syncCaseEmail();
+        caseEmail.addEventListener('click', function () {
+          try {
+            A.setCaseNotificationOverride(failedSmsCase, A.caseNotificationOverride(failedSmsCase) ? null : 'email');
+            syncCaseEmail();
+          } catch (error) {
+            caseStatus.textContent = 'Preferenca për këtë rast nuk u ruajt. Provoni përsëri.';
+          }
+        });
+      }
+    }
+    var fc = document.getElementById('f-complaint');
+    if (fc) fc.onsubmit = function (e) {
+      e.preventDefault();
+      var error = document.getElementById('complaint-save-error');
+      error.textContent = '';
+      if (!Radha.validate(fc)) return;
+      var sub = (document.getElementById('c-sub').value || '').trim();
+      var msg = (document.getElementById('c-msg').value || '').trim();
+      var at = new Date().toISOString();
+      var ref;
+      try {
+        var key = complaintKey();
+        var list = readComplaints(key);
+        ref = nextComplaintRef(list, at);
+        list.push({ sub: sub, msg: msg, ref: ref, at: at, dueOn: complaintCalendarDate(at, 15) });
+        sessionStorage.setItem(key, JSON.stringify(list));
+      } catch (err) {
+        error.innerHTML = '<div class="note note-error"><span data-mark="error"></span><div><b>Ankesa nuk u regjistrua</b><p>Teksti juaj është ende këtu. Provoni përsëri.</p></div></div>';
+        Radha.hydrate(error);
+        return;
+      }
+      location.hash = complaintHref(ref);
+    };
+    if (ANCH[h]) { var t = document.getElementById(h); if (t) t.scrollIntoView(); } else window.scrollTo(0, 0);
+    if (event && ['card', 'cardprovider', 'scheduled', 'keep', 'kept', 'cancelfail', 'cancelunknown', 'support', 'complaintform', 'complaintsent', 'contact-details', 'request-copy', 'request-erase', 'data-requests', 'confirm-ai', 'ai-saved'].includes(h)) {
+      var heading = document.getElementById('h');
+      if (heading) heading.focus();
+    }
+  }
+  window.addEventListener('hashchange', render);
+  window.addEventListener('pagehide', function (event) {
+    if (event.persisted) document.documentElement.setAttribute('data-radha-page-frozen', '');
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    window.RadhaMatrix.syncProfile();
+    var changedProfile = renderedProfile !== M.activeTenantId() + '|' + M.activeOwnerKey();
+    var form = changedProfile ? null : main.querySelector('#contact-correction, #f-support, #f-complaint, #f-card-provider');
+    var focus = document.activeElement;
+    var edits = form ? Array.from(form.querySelectorAll('input, textarea')).filter(function (field) {
+      return field === focus || field.value !== field.defaultValue;
+    }).map(function (field) {
+      return { id: field.id, value: field.value, edited: field.value !== field.defaultValue, focused: field === focus };
+    }) : [];
+    if (changedProfile) {
+      history.replaceState(null, '', location.pathname + location.search + '#active');
+    }
+    render();
+    document.documentElement.removeAttribute('data-radha-page-frozen');
+    edits.forEach(function (edit) {
+      var field = document.getElementById(edit.id);
+      if (!field) return;
+      if (edit.edited) field.value = edit.value;
+      if (edit.focused) field.focus({ preventScroll: true });
+    });
+  });
+  render();
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

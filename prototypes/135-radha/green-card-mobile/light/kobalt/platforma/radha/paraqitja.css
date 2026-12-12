@@ -1,0 +1,2 @@
+.proto label:has(#proto-locale) { display: none; }
+.app .cap[lang="en"], .app .hint[lang="en"] { display: none; }

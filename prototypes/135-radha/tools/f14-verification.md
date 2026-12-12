@@ -1,0 +1,42 @@
+# #135.4 · Standardi F14 dhe prova e prototipit
+
+> **Përditësim 2026-12-11** (Lead 25, orkestrues, me miratimin e pronarit për shiritin e R17): shiriti ka **4 skeda** në vend të 5. Vendimi i pronarit për dizajnin ka përparësi ndaj tekstit të rubrikës. Astra e pranoi `1b1faab` me 38/40 me 4 skeda. Pragjet nuk ndryshojnë: ≥36/40 dhe ≥4/5 për Q1–Q8.
+
+## Burimi dhe pragu
+
+> Kriteri i projektit për shërbimet e përcaktuara është deri në dy veprime nga ballina dhe një për kthimin te lista.  
+> Shëno nga 1 deri në 5 pikë për kategori. Pragu është 36/40 dhe së paku 4/5 në secilën kategori.
+
+Microsoft Windows Navigation dhe Fluent 2 japin udhëzimin për hierarki, etiketa, gjendje aktive dhe kthim të parashikueshëm. Kufijtë numerikë janë të Interdomestik/F14. Përdor shiritin ekzistues me katër skeda (Ballina · Shërbimet · Ndihmë IDA · Llogaria) dhe një aktivizim për seksionin aktiv nga menuja e hapur. Destinacionet janë deri në tri nivele përmbajtjeje nën ballinë. Veprimet dytësore janë maksimumi një hap pas një kontrolli shpjegues. [Matrica F14](/Users/arbenlila/.codex/visualizations/2026/12/04/01a2406d-0f06-7462-814e-b02eaf8feb49/Integrimi-Fable-2026-12-05/Matrica-e-dizajnit-dhe-standardeve.md:21) · [Rubrika e F14](/Volumes/Dev2TB/codex-evidence/interdomestik/fable52-2026-12-05/candidate-f14-green-card-hapesire/pranimi/astra-f14/Raporti-i-pavarur.md:9) · [Standardi i lundrimit](/Volumes/Dev2TB/audits/lead16-orders/debate-nav-standard/verdict.md:7) · [Microsoft Windows Navigation](https://learn.microsoft.com/en-us/windows/apps/design/basics/navigation-basics) · [Fluent 2](https://fluent2.microsoft.design/accessibility)
+
+Pranimi i mëparshëm F14 ishte 36/40 në manifestin `db7d5e0eb30992ea5ebc90ffddd305f8f99a214853cc3e2791ff332e948376dd`. Krahasimi laboratorik i G1 të fiksuar regjistroi 28/40 për kampionin e vet. Të dyja janë prova historike dhe i përkasin vetëm kandidatëve të tyre. [F14 i pranuar](/Volumes/Dev2TB/codex-evidence/interdomestik/fable52-2026-12-05/candidate-f14-green-card-hapesire/pranimi/astra-f14/Raporti-i-pavarur.md:19) · [Krahasimi F14/G1](/Volumes/Dev2TB/audits/lead18-orders/g1-prototype-20261207/Rezultatet-F14-G1-fiksuar.json)
+
+## Çfarë regjistron verifikimi i pavarur në M5
+
+Përdor kandidat të ngrirë me manifest dhe një sesion sintetik të pastër për çdo lloj hyrjeje. Skenarët e [27 ekraneve dhe gjendjeve](screen-table.md) maten në SQ dhe MK, fillimisht në 390 × 844 dhe 1280 CSS px. Kontrollo edhe 320 CSS px me tekst 200%, dhe kushtet e WP-18 në 360 CSS px kur shiriti ose veprimi ndryshon. Të gjitha ekzekutimet me shfletues bëhen në M5.
+
+1. **Klikimet.** Nis nga ballina e anëtarit ose nga nisja publike e deklaruar në rresht. Regjistro çdo kontroll të aktivizuar, në rend. Çdo menu, zgjedhje e panevojshme, ekran ndërmjetës ose kthim numërohet. Zero vlen kur përmbajtja e kërkuar është tashmë në pamje. URL-ja e hapur drejtpërdrejt vlen vetëm për nisjet e dokumentuara me ftesë, rikuperim ose kthim të verifikuar. Ndal numërimin e hyrjes kur shfaqet kontrolli ose informacioni i duhur për rastin e saktë. Pëlqimi, zgjedhja e fushave, ngarkimi, miratimi dhe konfirmimi maten si hapa të detyrës më vete. Për një shërbim të papublikuar provo mungesën e veprimit dhe refuzimin e lidhjes direkte. Mbaje rreshtin si «i papublikuar» edhe kur prova e refuzimit kalon.
+2. **Kthimi.** Një aktivizim te lista apo seksioni prind nga etiketa e dukshme në prototip. Verifiko referencën e rastit, gjuhën, filtrin dhe pozicionin kur ka listë. Kontrollo `aria-current`, rendin e fokusit dhe ruajtjen e gjendjes kur kalohet SQ ↔ MK. Butoni i shfletuesit nuk zëvendëson kontrollin e dukshëm të kthimit në provën kryesore.
+3. **Pamja e parë dhe objektivi.** Përdor pamje ekrani nga pozicioni zero në 390 × 844 me tekst standard. Regjistro madhësinë dhe koordinatat aktuale të sipërfaqes që merr prekjen, ngjitjen e shiritit dhe prekjen reale ose të simuluar të kontrollit. Pragu është së paku 44 × 44 CSS px. Butoni i detyrës WP-18 ruan edhe lartësinë 56 px. Kontrolli i plotë duhet të jetë i dukshëm dhe i pambuluar. Kur vlera është informuese, mat edhe titullin/gjendjen që duhet lexuar. Në 320 px dhe tekst 200% lejohet lëvizje vertikale, me përmbajtje, kontrolle e fokus të arritshëm dhe pa mbulim. Testo tastierën, etiketat/gjendjet pa u mbështetur te ngjyra, dhe lexuesin e ekranit për rrjedhat kryesore. [Matrica F14](/Users/arbenlila/.codex/visualizations/2026/12/04/01a2406d-0f06-7462-814e-b02eaf8feb49/Integrimi-Fable-2026-12-05/Matrica-e-dizajnit-dhe-standardeve.md:22) · [WP-18](/Volumes/Dev2TB/audits/lead16-orders/debate-nav-standard/verdict.md:12)
+4. **WP-17.** Regjistro medianën, p75, numrin e mostrave dhe mjedisin për provat e zgjedhura. Pragjet e p75 janë TTFB ≤0,8 s, LCP ≤2,5 s, ndërveprimet e skriptuara ≤200 ms dhe veprimet kyçe të përcaktuara ≤1,5 s. Shëno rrjetin, shfletuesin, variantin, rrugën dhe nëse nisi me apo pa cache. Matjet e prototipit mbulojnë mjedisin e provës. [Matrica F14/WP-17](/Users/arbenlila/.codex/visualizations/2026/12/04/01a2406d-0f06-7462-814e-b02eaf8feb49/Integrimi-Fable-2026-12-05/Matrica-e-dizajnit-dhe-standardeve.md:25)
+5. **Pesë sekonda.** Për «Radha juaj» përdor pamjen 390 × 844 në madhësi të plotë dhe në shkallë gri. Me pesë pjesëmarrës realë dhe pa udhëzim, së paku katër duhet të thonë kush vepron, çfarë bën dhe deri kur. Pyetjet, përgjigjet e para dhe çdo sqarim ruhen veç. Prova planifikohet më vete. [Protokolli dhe pyetjet F14](/Volumes/Dev2TB/codex-evidence/interdomestik/fable52-2026-12-05/candidate-f12-ftesa-serbisht/pranimi/Protokolli.md:7)
+
+Për çdo rresht dhe variant regjistro manifestin, profilin/gjendjen sintetike, gjuhën, përmasat, pikën e nisjes, veprimin e përdorur, numrin e aktivizimeve të hyrjes dhe kthimit, objektivin e matur, dukshmërinë, URL-në/kontekstin, pamjet dhe statusin `KALOI`, `DËSHTOI`, `I PAPUBLIKUAR` ose `PA PROVË`. Nëse rruga te detyra ka mbi dy aktivizime, hiq një ekran ndërmjetës ose bashkoje në të njëjtën sipërfaqe dhe rimat. Mbaji të ndarë hapat e domosdoshëm dhe provat negative.
+
+## Rubrika e pavarur për kandidatin
+
+Përdor Q1–Q8 për të lidhur provën e çdo ekrani me kategorinë përkatëse. Për një ekran me mangësi, shëno kategorinë dhe pamjen ku doli, rregullo ekranin dhe përsërit provën. Astra jep nga 1 deri në 5 për secilën kategori mbi **të njëjtin kandidat të plotë** pas provës së Codex/Sol. Tabela nuk jep pikë paraprake për asnjë ekran. Rubrika e F14 prodhon një notë të nënshkruar për kandidatin, me minimum **36/40 dhe 4/5 në çdo kategori**. [Raporti origjinal i Astrës](/Volumes/Dev2TB/codex-evidence/interdomestik/fable52-2026-12-05/candidate-f14-green-card-hapesire/pranimi/astra-f14/Raporti-i-pavarur.md:9)
+
+| Kategoria F14 | Çfarë i bashkëngjitet nga secili ekran i rëndësishëm | Pikët e Astrës |
+| --- | --- | --- |
+| Q1 · Qartësia në pamjen e parë | Pamje 390 × 844 dhe prova që kuptohet vlera/gjendja pa ndihmë | Në pritje |
+| Q2 · Gjetja e veprimeve | Hyrja, rendi i klikimeve dhe kthimi te detyra ose lista e duhur | Në pritje |
+| Q3 · Lexueshmëria e të dhënave | Etiketat e shumës, afatit, statusit dhe referencës në SQ/MK | Në pritje |
+| Q4 · Hierarkia dhe dendësia | Raporti mes veprimit kryesor, «Radha juaj» dhe hollësive dytësore | Në pritje |
+| Q5 · Shenjat e ndërveprimit | Objektivi i klikueshëm, fokusi, zgjedhja dhe rezultati i shfaqur | Në pritje |
+| Q6 · Cilësia në celular | Përmasat, pamja fillestare, tastiera/prekja dhe reflow me tekst 200% | Në pritje |
+| Q7 · Përputhshmëria mes moduleve | I njëjti shirit, gjuha, gjendja aktive dhe kthimi nga dosja ose shërbimi | Në pritje |
+| Q8 · Përpunimi vizual | Pamjet krahasuese, përputhja e stilit, hapësirave dhe lexueshmërisë | Në pritje |
+| Gjithsej | Minimum 36/40 dhe minimum 4/5 në çdo kategori | Pa rezultat |
+
+Pas matjeve të Codex/Sol dhe pasi Astra konfirmon të dy pragjet, së paku 36/40 dhe 4/5 në secilën kategori, Leka ia kalon Fable-s kandidatin dhe provat e tij, pastaj ia paraqet pronarit bashkë me vërejtjet e Fable. Nën cilindo nga dy pragjet, korrigjohen ekranet ku u gjet mangësia dhe matet kandidati i përditësuar. Fable merr të njëjtën tabelë dhe të njëjtin protokoll. Shqyrton pozicionin, rendin dhe kthimin, gjurmimin e SRS-it, pamjet që nuk kaluan dhe provat për përmirësimet. Leka i çon pronarit rezultatin dhe vendimet e [amendamenteve të SRS-it](srs-gaps.md). Pa prototip të verifikuar, rezultati i #135 mbetet **pa matje në shfletues dhe pa pikë F14**.

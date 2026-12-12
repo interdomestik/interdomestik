@@ -1,0 +1,465 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turni i sotëm · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="wp18-shift">
+<div class="app"><div class="desk">
+  <nav class="d-side" id="side" aria-label="Navigimi"></nav>
+  <main class="d-main" id="main"></main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'close', label: 'T1 · Mbyllja e turnit: çdo rast ka përgjegjës, hap dhe datë' },
+  { id: 'closepending', label: 'T1b · Mbyllja me dorëzim në pritje: turni nuk mbyllet' },
+  { id: 'closeunknown', label: 'T1c · E BLLOKUAR: mbyllja nuk u konfirmua, kontrollo statusin para se të mbyllësh përsëri' },
+  { id: 'closed', label: 'T2 · Turni u mbyll: çfarë gjen turni tjetër' },
+  { id: 'escalation', label: 'B5m · ESKALIM: kryeasistenti merr dorëzimin e papranuar' },
+  { id: 'routed', label: 'B5n · Kryeasistenti e drejtoi te zëvendësuesja' }
+];
+window.CARE = {
+  1: 'Për çdo rast të hapur mbyllja tregon kush e merr, çfarë mbetet dhe kur kontrollohet. Dorëzimi në pritje shënohet me përgjegjësin aktual.',
+  2: 'Dorëzimi shënohet i pranuar vetëm me emrin e marrësit dhe orën; një dorëzim në pritje e bllokon mbylljen e turnit.',
+  7: 'Eskalimi ruan afatin e pandryshuar dhe tregon kush e mban rastin deri në pranim.',
+  8: 'Kryeasistenti sheh vetëm numrin e regjistrimeve të korrespondencës dhe orën e fundit, kurrë përmbajtjen.',
+  10: 'Mbyllja ndan dorëzimet e pranuara nga ato në pritje dhe tregon kur u lexua lista.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script src="assets/wp18.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/staff-contact-log.js"></script>
+<script>
+(function () {
+  var W = window.WP18, R = window.Radha, P = W.P, C = W.CASE, M = window.RadhaMatrix, D = window.RadhaData;
+  var main = document.getElementById('main'), side = document.getElementById('side');
+  var D1 = '2026-12-01', D14 = '2026-12-14';
+
+  function activeCtx() {
+    return window.RadhaMatrix && sessionStorage.getItem('radha-matrix-ctx') ? window.RadhaMatrix.getCtx() : null;
+  }
+  function canCloseShift() {
+    var ctx = activeCtx();
+    if (!ctx) return true;
+    return ctx.role === 'branch_manager' || ctx.role === 'admin' || ctx.role === 'tenant_admin';
+  }
+  function shiftActorName() {
+    var ctx = activeCtx();
+    return ctx ? (ctx.name || (ctx.label || '').split('·')[1]?.split('(')[0].trim() || ctx.userId) : P.mg.n;
+  }
+  function shiftKey() {
+    var ctx = activeCtx();
+    if (!ctx) return 'radha-wp18-closed:review';
+    var area = ctx.role === 'branch_manager' ? ctx.branchId : 'tenant';
+    return 'radha-wp18-closed:' + ctx.tenantId + ':' + area;
+  }
+  function savedShift() {
+    var saved = JSON.parse(sessionStorage.getItem(shiftKey()) || 'null');
+    if (saved && (!Number.isFinite(Date.parse(saved.at)) || !Array.isArray(saved.items) ||
+      saved.items.some(function (item) { return !item || typeof item.ref !== 'string'; }))) {
+      throw new Error('Mbyllje e palexueshme');
+    }
+    return saved;
+  }
+  function shiftWorkSignature(items) {
+    return JSON.stringify(items.map(function (item) {
+      var handover = item.ho;
+      return [item.ref, item.title, item.type, item.ownerId, item.next, item.dueAt, item.correspondence, handover ? {
+        from: handover.from,
+        fromId: handover.fromId,
+        to: handover.to,
+        toId: handover.toId,
+        why: handover.why,
+        next: handover.next,
+        ownerNext: handover.ownerNext,
+        accepted: handover.accepted,
+        acceptedAt: handover.acceptedAt,
+        declinedAt: handover.declinedAt,
+        sentAt: handover.sentAt
+      } : null];
+    }).sort(function (a, b) { return a[0].localeCompare(b[0]); }));
+  }
+  function sameShiftWork(saved, items) {
+    return !!saved && shiftWorkSignature(saved.items) === shiftWorkSignature(items);
+  }
+  function validDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    var date = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+  function staffName(id, tenant) {
+    var profile = Object.values(M.PROFILES).find(function (p) { return p.userId === id && p.tenantId === tenant && p.role === 'staff'; });
+    return profile ? profile.name || profile.label : '';
+  }
+  function knownWork(ref) {
+    if (ref === C.ref) return { title: C.title, type: 'car', fu: { t: 'Pyet Siguruesin Delta për vendimin', d: 0 } };
+    if (ref === D.id(165)) return { title: 'Seanca e Sanjës (sintetike)', type: 'other', fu: { t: 'Ndiq procesverbalin dhe afatin e seancës', d: 0 } };
+    if (ref === D.id(201)) return null;
+    return D.cases.find(function (item) { return D.id(item.n) === ref; });
+  }
+  function trackedOfficeWork(ctx) {
+    var byRef = new Map();
+    var tenantPrefix = 'radha-office-flow:' + encodeURIComponent(ctx.tenantId) + ':';
+    for (var i = 0; i < sessionStorage.length; i++) {
+      var key = sessionStorage.key(i);
+      if (!key || !key.startsWith(tenantPrefix)) continue;
+      var parts = key.slice(tenantPrefix.length).split(':');
+      if (ctx.role === 'branch_manager' && parts[0] !== encodeURIComponent(ctx.branchId)) continue;
+      if (!['payout', 'correspondence', 'intake'].includes(parts[1])) continue;
+      var entry = JSON.parse(sessionStorage.getItem(key));
+      if (!entry || !entry.record) throw new Error('Detyrat e zyrës nuk u lexuan');
+      var ref = parts[1] === 'intake' ? entry.record.caseRef : entry.record.ref || entry.task?.ref;
+      var dossier = ref && M.findDossier(ref);
+      if (!dossier || dossier.tenantId !== ctx.tenantId || encodeURIComponent(dossier.branchId) !== parts[0]) continue;
+      var work = byRef.get(ref) || { task: null, correspondence: 0 };
+      if (entry.task && entry.task.ref === ref && validDate(entry.task.due) && entry.task.next &&
+          (!work.task || entry.task.due < work.task.due)) work.task = entry.task;
+      if (parts[1] === 'correspondence') {
+        work.correspondence += (entry.record.inbound || []).length + ['hearing', 'request', 'outcome'].filter(function (field) {
+          return !!entry.record[field];
+        }).length;
+      }
+      byRef.set(ref, work);
+    }
+    window.RadhaStaffContactLog.tasks().forEach(function (task) {
+      var work = byRef.get(task.ref) || { task: null, correspondence: 0 };
+      if (!work.task || task.due < work.task.due) work.task = task;
+      byRef.set(task.ref, work);
+    });
+    return byRef;
+  }
+  function realShiftCases() {
+    var ctx = activeCtx();
+    var out = [];
+    try {
+      if (!ctx) return { items: [], pendingRouted: sessionStorage.getItem('radha-wp18-routed') === '1', failed: false };
+      var list = M.readSubmissions(true);
+      var submitted = new Map(list.filter(function (item) { return item && typeof item.ref === 'string' && item.ref; })
+        .map(function (item) { return [item.ref, item]; }));
+      var office = trackedOfficeWork(ctx);
+      var refs = new Set([...submitted.keys(), ...office.keys(), ...M.handoverRefs()]);
+      refs.forEach(function (ref) {
+        var dossier = M.findDossier(ref);
+        if (!dossier || dossier.tenantId !== ctx.tenantId || (ctx.role === 'branch_manager' && dossier.branchId !== ctx.branchId)) return;
+        var s = submitted.get(ref);
+        if (dossier.state === 'closed' || dossier.state === 'draft' || s?.state === 'closed' || s?.status === 'closed') return;
+        var ho = M.readHandover(ref, true);
+        if (ho && ho.accepted && !Number.isFinite(Date.parse(ho.acceptedAt))) throw new Error('Pranimi i dorëzimit nuk u lexua');
+        var known = s ? null : knownWork(ref);
+        var task = office.get(ref)?.task;
+        var draftNext = s && (s.next || (s.type === 'flight' ? 'Shqyrto kërkesën VONESA dhe kontrollo autorizimin' : 'Shqyrto kërkesën e re'));
+        var dueAt = [ho?.check, task?.due, s?.dueAt].find(validDate);
+        if (!dueAt && Number.isInteger(known?.fu?.d)) {
+          var due = new Date(W.DAY + 'T12:00:00Z');
+          due.setUTCDate(due.getUTCDate() + known.fu.d);
+          dueAt = due.toISOString().slice(0, 10);
+        }
+        var ownerId = M.assignedStaffId(dossier, ho);
+        out.push({
+          ref: ref,
+          title: (s?.title || known?.title || 'Dosje') + (s?.fl ? ' · ' + s.fl : ''),
+          type: s?.type || known?.type || 'other',
+          dueAt: dueAt || '',
+          next: (ho && (ho.accepted ? ho.next : ho.ownerNext)) || task?.next || draftNext || known?.fu?.t || '',
+          ownerId: ownerId || '',
+          ownerName: staffName(ownerId, dossier.tenantId),
+          correspondence: office.get(ref)?.correspondence || 0,
+          ho: ho
+        });
+      });
+      return { items: out, pendingRouted: false, failed: false };
+    } catch (e) {
+      return { items: [], failed: true };
+    }
+  }
+  function shiftReadFailure() {
+    return head('Mbyllja e turnit', '16:00') +
+      W.note('bad', 'error', 'Gjendja e turnit nuk u lexua',
+        '<p>Kontrolloni gjendjen para se ta mbyllni turnin.</p>',
+        '<button class="btn btn-pri btn-s" type="button" id="shift-read-retry">Kontrollo përsëri</button>') + '</div>';
+  }
+  function realRowsHtml(items) {
+    return items.map(function (it) {
+      var ho = it.ho;
+      var senderName = ho?.from || 'Dërguesi';
+      var ownerName = it.ownerName || (ho && (ho.accepted ? ho.to : ho.from)) || 'Pa përgjegjës';
+      var nextTxt = it.next || (ho && (ho.accepted ? ho.next : ho.ownerNext)) || 'Pa veprim të regjistruar';
+      var hoCell = ho
+        ? (ho.accepted
+            ? '<span class="tag tag-done">Pranuar</span><span class="meta">' + R.esc(senderName) + ' → ' + R.esc(ho.to) +
+              (Number.isFinite(Date.parse(ho.acceptedAt)) ? ' · ' + R.esc(R.F.time(ho.acceptedAt, 'sq')) : '') + ' · rasti u ricaktua</span>'
+            : ho.declinedAt
+              ? '<span class="tag tag-fail">Nuk u pranua</span><span class="meta">Rasti mbetet te ' + R.esc(senderName) + '</span>'
+              : '<span class="tag">Pret pranimin</span><span class="meta">' + R.esc(senderName) + ' → ' + R.esc(ho.to) + ' · pa pranim</span>')
+        : '<span class="tag">Pa dorëzim</span><span class="meta">Te përgjegjësi aktual</span>';
+      return '<tr><td><span class="ttl">' + R.esc(it.title) + '</span><span class="meta">' + R.icon(it.type, 'i-xs') + ' <span class="num">' + R.esc(it.ref) + '</span></span></td>' +
+        '<td data-l="Kush e merr">' + R.esc(ownerName) + '</td>' +
+        '<td data-l="Çfarë mbetet"><b>' + R.esc(nextTxt) + '</b></td>' +
+        '<td data-l="Kontrolli">' + W.chip(it.dueAt) + '</td>' +
+        '<td data-l="Dorëzimi">' + hoCell + '</td>' +
+        '<td data-l="Korrespondenca">' + (typeof it.correspondence === 'number' ? it.correspondence + ' regjistrime' : 'Pa të dhëna') + '</td></tr>';
+    }).join('');
+  }
+
+  function head(title, hm, savedTime) {
+    return '<header class="d-head"><div><h1 id="title" tabindex="-1">' + title + '</h1><p class="sub">' + R.esc(shiftActorName()) + ' · ' + (savedTime || W.time(hm)) + '</p></div></header><div class="pad">';
+  }
+  function table(pending, realItems) {
+    if (realItems && !realItems.length) return '<p class="muted">Nuk ka punë të regjistruara për këtë turn.</p>';
+    var rows = realItems ? realRowsHtml(realItems) : ('<tr><td><span class="ttl">' + C.title + '</span><span class="meta">' + R.icon('car', 'i-xs') + ' Green Card · <span class="num">' + C.ref + '</span></span></td>' +
+        (pending
+          ? '<td data-l="Kush e merr">' + W.asg('p1') + '<span class="meta">turni i saj mbaroi në ' + W.time('12:30') + '</span></td><td data-l="Çfarë mbetet"><b>Dërgo kërkesën te pala e jashtme</b></td><td data-l="Kontrolli">' + W.chip(D1) + '</td>' +
+            '<td data-l="Dorëzimi"><span class="tag">Pret pranimin</span><span class="meta">' + P.p1.n + ' → ' + P.p2.n + ' · ' + W.time('12:06') + '</span></td><td data-l="Korrespondenca">0 regjistrime</td>'
+          : '<td data-l="Kush e merr">' + W.asg('p2') + '</td><td data-l="Çfarë mbetet"><b>Pyet Siguruesin Delta për vendimin</b></td><td data-l="Kontrolli">' + W.chip(D14) + '</td>' +
+            '<td data-l="Dorëzimi"><span class="tag tag-done">Pranuar ' + W.time('12:41') + '</span><span class="meta">' + P.p1.n + ' → ' + P.p2.n + ' · rasti u ricaktua</span></td><td data-l="Korrespondenca">2 regjistrime<span class="meta">i fundit ' + W.time('15:12') + ' · pa përmbajtje</span></td>') +
+        '</tr>');
+    return '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">Punë të hapura për turnin tjetër</caption><thead><tr><th scope="col">Rasti</th><th scope="col">Kush e merr</th><th scope="col">Çfarë mbetet</th><th scope="col">Kontrolli</th><th scope="col">Dorëzimi</th><th scope="col">Korrespondenca</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function gate(rows) {
+    return '<ul class="gate">' + rows.map(function (r) { return '<li>' + R.mark(r[0], 'mark-s') + '<span><b>' + r[1] + '</b>' + r[2] + '</span></li>'; }).join('') + '</ul>';
+  }
+  function workBlockers(items) {
+    return items.flatMap(function (item) {
+      var reasons = [];
+      if (!item.ownerName) reasons.push('mungon përgjegjësi');
+      if (!item.next) reasons.push('mungon hapi i radhës');
+      if (!validDate(item.dueAt)) reasons.push('mungon data e kontrollit');
+      return reasons.length ? [{ ref: item.ref, reasons: reasons }] : [];
+    });
+  }
+  function overdueRow(items) {
+    var today = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Skopje', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+    var count = items.filter(function (item) { return validDate(item.dueAt) && item.dueAt < today; }).length;
+    return [count ? 'warn' : 'done', 'Afate të kaluara: ' + count, count ? 'Shfaqen në listën më poshtë.' : 'Lista u lexua.'];
+  }
+  function showClosedShift(saved, workChanged) {
+    var stamp = saved ? '<time class="num" datetime="' + R.esc(saved.at) + '">' + R.esc(R.F.time(saved.at, 'sq')) + '</time>' : W.time('16:04');
+    var actor = saved && saved.by ? ' · ' + R.esc(saved.by) : '';
+    var shownStatus = workChanged ? 'Mbyllja e fundit' : (saved ? 'Turni u mbyll' : 'Shembull i mbylljes së turnit');
+    var message = workChanged ? '<p>Punët kanë ndryshuar pas kësaj mbylljeje. Kontrolloni listën e tanishme përpara mbylljes.</p>' :
+      '<p>Turni tjetër e gjen rastin në radhën e personit që e ka, me të njëjtin referim dhe me historinë e plotë.</p>';
+    var action = workChanged ? '<a class="btn btn-pri btn-s" href="#close">Kontrollo turnin aktual</a>' : '';
+    return head(shownStatus, '16:04', stamp) +
+      W.note(workChanged ? 'warn' : 'ok', workChanged ? 'warn' : 'done',
+        (saved ? shownStatus + ' në ' : 'Shembull i mbylljes në ') + stamp + actor, message, action) +
+      '<h2>Çfarë gjen turni tjetër</h2>' + table(false, activeCtx() ? saved.items : undefined) +
+      W.mod([['Kthehu te rrjedha e provës', 'wp18.html'], ['Radha e Punonjësit 2 në këtë çast', 'wp18-queue.html#p2-end']]) + '</div>';
+  }
+
+  var VIEW = {
+    close: function () {
+      if (!canCloseShift()) {
+        return head('Mbyllja e turnit', '16:00') +
+          W.note('bad', 'error', 'Nuk keni leje ta mbyllni turnin',
+            '<p>Llogaria aktive nuk ka rol menaxheri dege ose administratori. Vetëm roli i autorizuar (p.sh. menaxherja e degës Ljubica Naumova) mund ta mbyllë turnin.</p>',
+            '<a class="btn btn-pri btn-s" href="kalimi-b.html">Ndërro profilin te Kalimi B</a>') + '</div>';
+      }
+      var snapshot = realShiftCases();
+      if (snapshot.failed) return shiftReadFailure();
+      var realItems = snapshot.items;
+      var pendingHo = realItems.filter(function (it) { return M.handoverPending(it.ho); });
+      if (pendingHo.length) {
+        var firstP = pendingHo[0];
+        return head('Mbyllja e turnit', '16:00') +
+          W.note('warn', 'warn', 'Turni është i bllokuar: dorëzimi pret pranimin',
+            '<p>Mungon pranimi i dorëzimit për dosjen <span class="num">' + R.esc(firstP.ref) + '</span> (' + R.esc(firstP.title) + ') · Marrësi i caktuar: <b>' + R.esc(firstP.ho.to) + '</b> · Hapi i radhës: ' + R.esc(firstP.ho.next) + '. Turni nuk mbyllet derisa marrësi ta pranojë.</p>',
+            '<a class="btn btn-s" href="staff-case.html?ref=' + encodeURIComponent(firstP.ref) + '&recipient=1">Shiko pamjen e pranimit</a>') +
+          gate([
+            ['warn', 'Raste të hapura: ' + realItems.length, 'Dorëzimi i dosjes ' + firstP.ref + ' pret pranimin nga ' + firstP.ho.to + '.'],
+            ['warn', 'Dorëzime në pritje: ' + pendingHo.length, 'Të pranuara: ' + realItems.filter(function (it) { return it.ho && it.ho.accepted; }).length + ' · në pritje: ' + pendingHo.length + '.'],
+            overdueRow(realItems)
+          ]) +
+          '<h2>Punë të hapura për turnin tjetër</h2>' + table(true, realItems) +
+          '<div class="btn-row btn-row-end"><button type="button" class="btn btn-pri btn-s" id="close-shift-btn" disabled aria-disabled="true">Mbyll turnin</button></div></div>';
+      }
+      if (snapshot.pendingRouted) {
+        return head('Mbyllja e turnit', '16:00') +
+          W.note('warn', 'warn', 'Turni mbetet i bllokuar: dorëzimi pret pranimin e zëvendësueses',
+            '<p>Rasti <span class="num">' + C.ref + '</span> iu drejtua zëvendësueses (' + P.cv.n + '), por nuk është pranuar ende. Turni nuk mbyllet derisa ta pranojë.</p>',
+            '<a class="btn btn-s" href="#routed">Shiko statusin e drejtimit</a><a class="btn btn-s" href="wp18-setup.html#shift">Hap planin e turnit</a>') +
+          gate([['warn', 'Raste të hapura: 1', 'Drejtuar te ' + P.cv.n + ' · pret pranimin.'], ['warn', 'Dorëzime sot: 1', 'Të pranuara: 0 · në pritje: 1.'], ['done', 'Afate të kaluara: asnjë', 'Lista u lexua në ' + W.time('16:00') + '.']]) +
+          '<h2>Punë të hapura për turnin tjetër</h2>' + table(true) +
+          '<div class="btn-row btn-row-end"><button type="button" class="btn btn-pri btn-s" aria-disabled="true" data-demo="Turni nuk mbyllet derisa dorëzimi në pritje të pranohet.">Mbyll turnin</button></div>' +
+          W.mod([['Kthehu te mbyllja pa dorëzim në pritje', '#close', 'clear-routed']]) + '</div>';
+      }
+      var savedClosed;
+      try { savedClosed = savedShift(); } catch (e) { return shiftReadFailure(); }
+      if (sameShiftWork(savedClosed, realItems)) return showClosedShift(savedClosed, false);
+      var blockers = workBlockers(realItems);
+      if (blockers.length) {
+        var reasons = '<ul class="bullets">' + blockers.map(function (item) {
+          return '<li><a href="staff-case.html?ref=' + encodeURIComponent(item.ref) + '">' + R.esc(item.ref) + '</a>: ' + item.reasons.join(', ') + '.</li>';
+        }).join('') + '</ul>';
+        return head('Mbyllja e turnit', '16:00') +
+          W.note('warn', 'warn', 'Turni është i bllokuar: mungojnë të dhënat e punës', reasons,
+            '<button type="button" class="btn btn-pri btn-s" id="close-shift-btn" disabled>Mbyll turnin</button>') +
+          '<h2>Punë të hapura për turnin tjetër</h2>' + table(false, realItems) + '</div>';
+      }
+      var acceptedCount = realItems.filter(function (it) { return it.ho && it.ho.accepted; }).length;
+      var example = !activeCtx();
+      return head('Mbyllja e turnit', '16:00') +
+        W.note('ok', 'done', 'Turni është gati për mbyllje',
+          realItems.length || example
+            ? '<p>Të gjitha dorëzimet janë pranuar dhe çdo rast i hapur ka përgjegjës, hap të radhës dhe afat kontrolli.</p>'
+            : '<p>Nuk ka punë të regjistruara për këtë turn.</p>',
+          '<button type="button" class="btn btn-pri" id="close-shift-btn">Mbyll turnin</button>') +
+        gate([
+          ['done', 'Raste të hapura: ' + (example ? 1 : realItems.length),
+            realItems.length || example ? 'Ka përgjegjës, hap të radhës dhe datë kontrolli.' : 'Lista e regjistruar është bosh.'],
+          ['done', 'Dorëzime të regjistruara: ' + (example ? 1 : acceptedCount), 'Të pranuara: ' + (example ? 1 : acceptedCount) + ' · në pritje: 0.'],
+          overdueRow(realItems)
+        ]) +
+        '<div id="shift-save-error" role="alert" tabindex="-1" hidden></div>' +
+        '<h2>Punë të hapura për turnin tjetër</h2>' + table(false, example ? undefined : realItems) +
+        '<div class="btn-row btn-row-end"><button type="button" class="btn btn-pri" id="close-shift-btn-2">Mbyll turnin</button></div>' +
+        (example ? W.mod([['Simulo: një dorëzim ende pret', '#closepending'], ['Simulo: mbyllja nuk konfirmohet', '#closeunknown'], ['Varianti i eskalimit: vendimi i kryeasistentit', '#escalation']]) : '') + '</div>';
+    },
+    /* Kalimi B: e njëjta rregull si te ruajtja e rezultatit (B4). Një mbyllje pa përgjigje quhet e panjohur. */
+    closeunknown: function () {
+      if (!canCloseShift()) return VIEW.close();
+      if (activeCtx()) return head('Mbyllja e turnit', '16:02') +
+        W.note('warn', 'warn', 'Kontrolloni gjendjen e mbylljes',
+          '<p>Lexoni regjistrimin e turnit para një mbylljeje tjetër.</p>',
+          '<button class="btn btn-pri btn-s" id="shift-status-check" type="button">Kontrollo statusin</button>') + '</div>';
+      return head('Mbyllja e turnit', '16:02') +
+        W.note('warn', 'warn', 'Nuk e dimë nëse turni u mbyll',
+          '<p>Përgjigjja e mbylljes nuk erdhi. Mos e mbyllni përsëri pa kontrolluar: mbyllja mund të regjistrohet dy herë. Gjendja e fundit e konfirmuar është turni i hapur, me listën e lexuar në ' + W.time('16:00') + '.</p>' +
+          W.kv([['Çfarë provuat', 'Mbylljen e turnit · ' + W.time('16:02')], ['Rastet', 'Të pandryshuara: secili mbetet te përgjegjësi i vet, me afatin e vet'], ['Kujt i raportohet', '<span class="ph">' + P.op.n + ' · operator i platformës, nëse kontrolli nuk përgjigjet</span>']]),
+          '<a class="btn btn-pri btn-s" href="#closed">Kontrollo statusin e provës</a><button type="button" class="btn btn-s" disabled>Mbyll përsëri</button>') +
+        '<h2>Punë të hapura për turnin tjetër</h2>' + table(false) +
+        W.mod([['Kthehu te mbyllja', '#close']]) + '</div>';
+    },
+    closepending: function () {
+      return head('Mbyllja e turnit', '16:00') +
+        W.note('warn', 'warn', 'Turni është i bllokuar: dorëzimi pret pranimin',
+          '<p>Rasti <span class="num">' + C.ref + '</span> (' + C.title + ') është ende te ' + P.p1.n + ' · Marrësi: <b>' + P.p2.n + '</b> · Afati: <b>' + W.day(D1) + '</b>. Zgjidhni veprimin zhbllokues para se të mbyllni turnin.</p>',
+          '<button class="btn btn-pri btn-s" type="button" data-review-route>Drejtoje te zëvendësuesja (provë)</button><button type="button" class="btn btn-s" data-demo="Prototip: marrësi njoftohet sërish. Dorëzimi mbetet në pritje derisa ta pranojë.">Kujto marrësin</button><a class="btn btn-s" href="wp18-setup.html#shift">Hap planin e turnit</a>') +
+        gate([['warn', 'Raste të hapura: 1', 'Hapi i radhës dhe data e kontrollit dihen. Kush e merr: e pavendosur.'], ['warn', 'Dorëzime sot: 1', 'Të pranuara: 0 · në pritje: 1.'], ['done', 'Afate të kaluara: asnjë', 'Lista u lexua në ' + W.time('16:00') + '.']]) +
+        '<h2>Punë të hapura për turnin tjetër</h2>' + table(true) +
+        '<div class="btn-row btn-row-end"><button type="button" class="btn btn-pri btn-s" aria-disabled="true" data-demo="Turni nuk mbyllet derisa dorëzimi në pritje të ketë një marrës që e ka pranuar.">Mbyll turnin</button></div>' +
+        W.mod([['Kthehu te mbyllja pa dorëzim në pritje', '#close']]) + '</div>';
+    },
+    closed: function () {
+      if (!canCloseShift()) {
+        return head('Mbyllja e turnit', '16:00') +
+          W.note('bad', 'error', 'Nuk keni leje ta shihni mbylljen e turnit',
+            '<p>Vetëm roli i autorizuar (menaxheri i degës ose administratori) mund ta mbyllë turnin.</p>',
+            '<a class="btn btn-pri btn-s" href="kalimi-b.html">Ndërro profilin te Kalimi B</a>') + '</div>';
+      }
+      var savedClosed;
+      try { savedClosed = savedShift(); } catch (e) { return shiftReadFailure(); }
+      if (!savedClosed && activeCtx()) {
+        return head('Mbyllja e turnit', '16:04') +
+          W.note('warn', 'warn', 'Mbyllja e turnit nuk është konfirmuar',
+            '<p>Turni është ende i hapur në këtë pamje. Kontrolloni listën e punëve të hapura.</p>',
+            '<a class="btn btn-pri btn-s" href="#close">Kontrollo turnin</a>') + '</div>';
+      }
+      if (!savedClosed) return showClosedShift(null, false);
+      var snapshot = realShiftCases();
+      if (snapshot.failed) return shiftReadFailure();
+      return showClosedShift(savedClosed, snapshot.pendingRouted || !sameShiftWork(savedClosed, snapshot.items));
+    },
+    escalation: function () {
+      return head('Dorëzim që nuk u pranua', '12:52') +
+        '<section class="task" data-party="office" aria-labelledby="act"><p class="task-who">' + R.mark('office') + 'Radha jonë</p><h2 id="act">' + P.p1.n + ' ju përcolli një dorëzim që nuk u pranua</h2>' +
+        W.kv([['Rasti', C.title + ' · <span class="num">' + C.ref + '</span>'], ['Dorëzimi', P.p1.n + ' → ' + P.p2.n + ' · ' + W.time('12:06')], ['Mospranimi', P.p2.n + ' · ' + W.time('12:44') + ' · arsyeja lexohet te dorëzimi'],
+          ['Afati', W.day(D1) + ' · i pandryshuar'], ['Kush e ka rastin', P.p1.n + ' · turni i saj mbaroi në ' + W.time('12:30')], ['Zëvendësuesja', P.cv.n + ' · sipas planit të turnit'], ['Korrespondenca', '0 regjistrime']]) +
+        '<p>Vendosni kush e merr. Marrësi i ri duhet ta pranojë si çdo dorëzim; deri atëherë rasti mbetet te ' + P.p1.n + '. Vendimi juaj shtohet në histori dhe nuk e fshin mospranimin.</p>' +
+        '<div class="btn-row btn-row-end"><button type="button" class="btn btn-pri btn-s" data-review-route>Drejtoje te zëvendësuesja (provë)</button><button type="button" class="btn btn-s" data-demo="Prototip: rasti mbetet te dërguesja; ajo njoftohet dhe afati nuk ndryshon.">Lëre te dërguesja</button><a class="btn btn-s" href="wp18-setup.html#shift">Hap planin e turnit</a></div></section>' +
+        W.mod([['Seanca e Punonjëses 1: çfarë sheh ajo ndërkohë', 'wp18-case.html#escalated']]) + '</div>';
+    },
+    routed: function () {
+      var recorded = realShiftCases().pendingRouted;
+      return head('Drejtimi i dorëzimit · skenar prove', '13:05') +
+        W.note(recorded ? 'ok' : '', recorded ? 'done' : 'info',
+          (recorded ? 'E drejtuat në simulim te ' : 'Shembull drejtimi te ') + P.cv.n + ' në ' + W.time('13:05'),
+          '<p>Ajo e sheh rastin te «Më janë dorëzuar» dhe duhet ta pranojë. Deri atëherë rasti mbetet te ' + P.p1.n + ' dhe turni mbetet i bllokuar. Afati ' + W.day(D1) + ' nuk ndryshoi.</p>', '') +
+        '<h2>Çfarë u regjistrua</h2>' + W.kv([['Vendimi', 'Dorëzimi drejtohet te zëvendësuesja (në pritje të pranimit)'], ['Kush vendosi', P.mg.n + ' · kryeasistent i zyrës'], ['Pse', 'Dorëzimi i mëparshëm mbeti në pritje pa pranim; zëvendësuesja është në planin e turnit'], ['Qasja', 'E pandryshuar: asnjë leje e re për askënd']]) +
+        W.mod([['Seanca e Punonjëses 1: pasi zëvendësuesja e pranoi', 'wp18-case.html#reassigned'], ['Mbyllja e turnit', '#close']]) + '</div>';
+    }
+  };
+  function bindCloseBtns() {
+    var readRetry = document.getElementById('shift-read-retry');
+    if (readRetry) readRetry.addEventListener('click', function () { draw(true); });
+    document.getElementById('shift-status-check')?.addEventListener('click', function () {
+      history.replaceState(null, '', '#closed');
+      draw(true);
+    });
+    main.querySelector('[data-review-route]')?.addEventListener('click', function () {
+      if (activeCtx()) return;
+      try {
+        sessionStorage.setItem('radha-wp18-routed', '1');
+        if (sessionStorage.getItem('radha-wp18-routed') !== '1') throw new Error('Ruajtje e pakonfirmuar');
+      } catch (e) { R.toast('Drejtimi i provës nuk u ruajt.'); return; }
+      location.hash = 'routed';
+    });
+    ['close-shift-btn', 'close-shift-btn-2'].forEach(function (bid) {
+      var btn = document.getElementById(bid);
+      if (btn && !btn.disabled) {
+        btn.addEventListener('click', function () {
+          var snapshot = realShiftCases();
+          var items = snapshot.items;
+          var pending = items.some(function (it) { return M.handoverPending(it.ho); });
+          if (snapshot.failed || snapshot.pendingRouted || pending || workBlockers(items).length || !canCloseShift()) { draw(true); return; }
+          try {
+            if (!sameShiftWork(savedShift(), items)) {
+              var key = shiftKey();
+              var value = JSON.stringify({
+                at: new Date().toISOString(),
+                by: shiftActorName(),
+                items: items
+              });
+              sessionStorage.setItem(key, value);
+              if (sessionStorage.getItem(key) !== value) throw new Error('Ruajtja e papërfunduar');
+            }
+          } catch (e) {
+            var error = document.getElementById('shift-save-error');
+            error.className = 'note note-error';
+            error.textContent = 'Nuk arritëm ta ruajmë mbylljen. Turni mbetet i hapur. Provoni përsëri.';
+            error.hidden = false;
+            error.focus();
+            return;
+          }
+          location.hash = 'closed';
+        });
+      }
+    });
+  }
+  function draw(focus) {
+    var s = R.state();
+    if (!Object.hasOwn(VIEW, s)) s = 'close';
+    if (activeCtx() && ['routed', 'escalation', 'closepending'].includes(s)) s = 'close';
+    side.innerHTML = W.side('mg', 'shift');
+    main.innerHTML = VIEW[s]();
+    if (!activeCtx()) main.insertAdjacentHTML('afterbegin', '<p class="pad hint">Skenar prove WP-18 · mbyllja dhe dorëzimet sintetike.</p>');
+    R.hydrate(side);
+    R.hydrate(main);
+    bindCloseBtns();
+    R.title(document.getElementById('title').textContent + ' · Turni · Radha (prototip)', false);
+    if (focus) document.getElementById('title').focus();
+  }
+  window.addEventListener('hashchange', function () { draw(true); });
+  window.addEventListener('storage', function (event) {
+    if (event.storageArea !== localStorage || (event.key !== 'radha-submitted-v2' && !M.handoverChanged(event))) return;
+    if (!document.activeElement?.closest('form')) draw(false);
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) { M.syncProfile(); draw(false); }
+  });
+  draw(false);
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>

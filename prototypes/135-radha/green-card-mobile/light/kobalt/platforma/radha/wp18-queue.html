@@ -1,0 +1,202 @@
+<!doctype html>
+<html data-palette="kobalt" lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radha ime · Radha (prototip)</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/radha.css">
+<link rel="stylesheet" href="assets/layout.css">
+<link rel="stylesheet" href="assets/sipas-rolit.css">
+</head>
+<body data-screen="wp18-queue">
+<div class="app"><div class="desk">
+  <nav class="d-side" id="side" aria-label="Navigimi"></nav>
+  <main class="d-main" id="main"></main>
+</div></div>
+<script>
+window.STATES = [
+  { id: 'p1-start', label: 'Q1 · Punonjësja 1 hap turnin: një kërkesë për sot' },
+  { id: 'p2-start', label: 'Q2 · Punonjësi 2 hap turnin: e lexuar dhe bosh' },
+  { id: 'p2-unknown', label: 'Q2b · Punonjësi 2: radha nuk u konfirmua (jo njësoj me bosh)' },
+  { id: 'p1-scope', label: 'Q1b · Kontrolli i qasjes: rasti i një dege tjetër nuk shfaqet' },
+  { id: 'p1-colleague', label: 'Q1c · Rasti i një kolegu në të njëjtën degë: dega nuk e hap dosjen (vendimi 1)' },
+  { id: 'p1-loading', label: 'Q0 · Radha po lexohet: pa numra dhe pa «bosh» (pas 1 sekonde)' },
+  { id: 'p1-wait', label: 'Q3 · Punonjësja 1 pas kërkesës: pret anëtaren' },
+  { id: 'p1-sent', label: 'Q4 · Punonjësja 1 pas dorëzimit: pret pranimin' },
+  { id: 'p2-inbox', label: 'Q5 · Punonjësi 2: i njëjti rast, i dorëzuar, ende i papranuar' },
+  { id: 'p2-mine', label: 'Q6 · Punonjësi 2 pas pranimit: rasti është i tij' },
+  { id: 'p1-done', label: 'Q6b · Punonjësja 1 pas pranimit: dorëzimi u mbyll' },
+  { id: 'p2-end', label: 'Q7 · Punonjësi 2 pas rezultatit: kontrolli me datë' },
+  { id: 'p1-declined', label: 'QE1 · Punonjësja 1: dorëzimi nuk u pranua, rasti mbetet te ajo' },
+  { id: 'p1-cover', label: 'QE2 · Punonjësja 1 pas eskalimit: pranuar nga zëvendësuesja' }
+];
+window.CARE = {
+  1: 'Çdo rresht ka kolona të ndara: kush vepron, detyra e radhës, data e kontrollit dhe përgjegjësi. Kolona e dorëzimit tregon gjendjen e tij.',
+  2: 'Dorëzimi lexon «Pranuar» vetëm me emrin e marrësit dhe orën. Deri atëherë shkruan «Pret pranimin» dhe përgjegjës mbetet dërguesi. Q2b: radha e pakonfirmuar nuk jep numra.',
+  7: 'I njëjti referim rasti, CLM-MK-2026-000164, shfaqet në të dyja pamjet (Q4 dhe Q5; Q6 dhe Q6b).',
+  8: 'Numrat janë vetëm për rreshtat e këtij personi. Pa grafikë dhe pa renditje.',
+  10: 'Çdo seksion bosh tregon orën kur u lexua lista. Q1b thotë «nuk është në qasjen tuaj», jo që rasti nuk ekziston.'
+};
+</script>
+<script src="assets/icons.js"></script>
+<script src="assets/format.js"></script>
+<script src="assets/radha.js"></script>
+<script src="assets/wp18.js"></script>
+<script src="assets/matrix-guard.js"></script>
+<script>
+(function () {
+  var W = window.WP18, R = window.Radha, esc = R.esc, P = W.P, C = W.CASE, M = window.RadhaMatrix;
+  var main = document.getElementById('main'), side = document.getElementById('side');
+
+  function tag(cls, text, meta) { return '<span class="tag' + (cls ? ' ' + cls : '') + '">' + text + '</span><span class="meta">' + meta + '</span>'; }
+  var SEND = 'Dërgo kërkesën te pala e jashtme';
+  var Q = {
+    'p1-start': { k: 'p1', hm: '08:41', today: [{ href: 'wp18-case.html#review', party: 'office', task: 'Shqyrto kërkesën e re', when: 0, own: 'p1', note: 'Caktuar nga ' + P.mg.n + ' në ' + W.time('08:32') }],
+      mod: [['Seanca e Punonjësit 2: ' + P.p2.n, '#p2-start'], ['Simulo: kontrolli i qasjes', '#p1-scope']] },
+    'p2-start': { k: 'p2', hm: '08:44', mod: [['Simulo: radha nuk konfirmohet', '#p2-unknown'], ['Seanca e Punonjëses 1: ' + P.p1.n, '#p1-start']] },
+    'p2-unknown': { k: 'p2', hm: '08:44', unknown: true, mod: [['Seanca e Punonjëses 1: ' + P.p1.n, '#p1-start']] },
+    'p1-scope': { k: 'p1', hm: '08:43', q: C.foreign, today: [{ href: 'wp18-case.html#review', party: 'office', task: 'Shqyrto kërkesën e re', when: 0, own: 'p1' }], mod: [['Kthehu te radha', '#p1-start'], ['Simulo: rasti i një kolegu në të njëjtën degë', '#p1-colleague']] },
+    /* Kalimi B, vendimi i pronarit 1: referimi i një rasti të së njëjtës degë, që i përket një kolegu. Përgjigjja është e njëjtë si te Q1b. */
+    'p1-colleague': { k: 'p1', hm: '08:43', q: 'CLM-MK-2026-000171', today: [{ href: 'wp18-case.html#review', party: 'office', task: 'Shqyrto kërkesën e re', when: 0, own: 'p1' }], mod: [['Kthehu te radha', '#p1-start']] },
+    'p1-loading': { k: 'p1', hm: '08:41', loading: true, mod: [['Radha u lexua', '#p1-start'], ['Simulo: radha nuk konfirmohet', '#p2-unknown']] },
+    'p1-wait': { k: 'p1', hm: '09:30', other: [{ href: 'wp18-case.html#missing', party: 'member', task: 'Kontrollo nëse erdhi dokumenti', own: 'p1', note: 'Kërkuar: kopja e Green Card-it të veturës tjetër' }],
+      mod: [['Simulo: dokumenti erdhi', 'wp18-case.html#docin']] },
+    'p1-sent': { k: 'p1', hm: '12:07', outbox: [{ href: 'wp18-case.html#sent', party: 'office', task: SEND, when: '2026-12-01', own: 'p1', hand: tag('', 'Pret pranimin', 'te ' + P.p2.n + ' · dërguar ' + W.time('12:06')), note: 'Deri në pranim, rasti mbetet te ju.' }],
+      mod: [['Seanca e Punonjësit 2: ' + P.p2.n, '#p2-inbox'], ['Simulo: dorëzimi nuk pranohet', '#p1-declined']] },
+    'p2-inbox': { k: 'p2', hm: '12:36', inbox: [{ href: 'wp18-case.html#accept', pre: true, party: 'office', task: SEND, when: '2026-12-01', own: 'p1', hand: tag('', 'Pret pranimin tuaj', 'nga ' + P.p1.n + ' · ' + W.time('12:06')), note: 'Arsyeja e dorëzimit: ndërrim turni' }],
+      mod: [['Seanca e Punonjëses 1: ' + P.p1.n, '#p1-sent'], ['Simulo: qasje e pamjaftueshme', 'wp18-case.html#noaccess']] },
+    'p2-mine': { k: 'p2', hm: '12:42', other: [{ href: 'wp18-case.html#follow', party: 'office', task: SEND, when: '2026-12-01', own: 'p2', hand: tag('tag-done', 'Pranuar ' + W.time('12:41'), 'nga ' + P.p1.n), note: 'Rasti u ricaktua te ju.' }],
+      inboxText: 'Asnjë dorëzim nuk pret pranimin tuaj. Sot pranuat 1.', mod: [['Seanca e Punonjëses 1: ' + P.p1.n, '#p1-done']] },
+    'p1-done': { k: 'p1', hm: '12:43', outbox: [{ party: 'office', task: SEND, when: '2026-12-01', own: 'p2', hand: tag('tag-done', 'Pranuar ' + W.time('12:41'), 'nga ' + P.p2.n), note: 'Rasti u ricaktua. Nuk është më në radhën tuaj; historia mbetet në dosje.' }],
+      mod: [['Seanca e Punonjësit 2: ' + P.p2.n, '#p2-mine'], ['Seanca e kryeasistentit: mbyllja e turnit', 'wp18-shift.html#close']] },
+    'p2-end': { k: 'p2', hm: '15:21', other: [{ href: 'wp18-case.html#outcome', party: 'third', third: C.insurer, task: 'Pyet Siguruesin Delta për vendimin', own: 'p2', hand: tag('tag-done', 'Pranuar ' + W.time('12:41'), 'nga ' + P.p1.n) }],
+      inboxText: 'Asnjë dorëzim nuk pret pranimin tuaj. Sot pranuat 1.', mod: [['Seanca e kryeasistentit: mbyllja e turnit', 'wp18-shift.html#close']] },
+    'p1-declined': { k: 'p1', hm: '12:45', today: [{ href: 'wp18-case.html#declined', party: 'office', task: 'Përcille dorëzimin ose dorëzoje sërish', when: 0, own: 'p1', hand: tag('tag-fail', 'Nuk u pranua', 'nga ' + P.p2.n + ' · ' + W.time('12:44')), note: 'Rasti mbetet te ju. Afati ' + W.day('2026-12-01') + ' nuk ndryshon.' }],
+      mod: [['Seanca e Punonjësit 2: ' + P.p2.n, '#p2-start']] },
+    'p1-cover': { k: 'p1', hm: '13:22', outbox: [{ party: 'office', task: SEND, when: '2026-12-01', own: 'cv', hand: tag('tag-done', 'Pranuar ' + W.time('13:20'), 'nga ' + P.cv.n + ', pas eskalimit'), note: 'Rasti u ricaktua. Nuk është më në radhën tuaj; historia mbetet në dosje.' }],
+      mod: [['Seanca e kryeasistentit: mbyllja e turnit', 'wp18-shift.html#close']] }
+  };
+
+  function row(o) {
+    /* Kalimi B, vendimi i pronarit 2: para pranimit rreshti tregon referimin, gjendjen, arsyen, veprimin e radhës dhe afatin.
+       Titulli i rastit dhe emri i anëtares shfaqen pasi marrësi ta pranojë. */
+    var name = o.pre ? 'Rast i dorëzuar, pret pranimin tuaj' : C.title;
+    var title = o.href ? '<a class="ttl" href="' + o.href + '">' + name + '</a>' : '<span class="ttl">' + name + '</span>';
+    var meta = o.pre ? '<span class="num">' + C.ref + '</span>' : R.icon('car', 'i-xs') + ' Green Card · ' + C.member + ' · <span class="num">' + C.ref + '</span>';
+    return '<tr><td data-l="Rasti">' + title + '<span class="meta">' + meta + '</span>' + (o.note ? '<span class="meta">' + o.note + '</span>' : '') + '</td>' +
+      '<td data-l="Kush vepron"><span class="who">' + R.mark(o.party, 'mark-s') + W.PARTY[o.party] + (o.third ? ' · ' + o.third : '') + '</span></td>' +
+      '<td data-l="Detyra e radhës"><b>' + o.task + '</b></td>' +
+      '<td data-l="Kontrolli">' + W.chip(o.when) + '</td>' +
+      '<td data-l="Përgjegjës">' + W.asg(o.own) + '</td>' +
+      '<td data-l="Dorëzimi">' + (o.hand || '<span class="muted">Asnjë</span>') + '</td></tr>';
+  }
+  function sec(id, title, rows, empty) {
+    return '<h2 id="' + id + '" tabindex="-1">' + title + '</h2>' + (rows && rows.length
+      ? '<div class="tbl-wrap" data-reflow-table><table class="q"><caption class="vh">' + title + '</caption><thead><tr><th scope="col">Rasti</th><th scope="col">Kush vepron</th><th scope="col">Detyra e radhës</th><th scope="col">Kontrolli</th><th scope="col">Përgjegjës</th><th scope="col">Dorëzimi</th></tr></thead><tbody>' + rows.map(row).join('') + '</tbody></table></div>'
+      : '<p class="muted">' + empty + '</p>');
+  }
+  function count(q, label, rows, id) {
+    var n = rows ? rows.length : 0;
+    var status = n && !q.unknown && !q.loading ? ' data-tone="' + (id === 's-late' ? 'urgent' : 'action') + '"' : '';
+    return '<div' + status + '><dt>' + label + '</dt><dd>' + (q.loading ? '<span class="muted">Po lexohet</span>' : q.unknown ? '<span class="muted">Nuk dihet</span>'
+      : '<button type="button" class="btn btn-s btn-quiet" data-go="' + id + '"><span class="vh">' + label + ': </span>' + (n ? n + ' rast' : 'Asnjë') + '</button>') + '</dd></div>';
+  }
+
+  var found = '';
+  function selectedQueue(actor, focus) {
+    var href = actor.role === 'staff' ? 'staff-queue.html' : actor.role === 'branch_manager' ? 'briefing.html'
+      : ['admin', 'tenant_admin'].includes(actor.role) ? 'admin-workspace.html#claims' : '';
+    side.innerHTML = '<a href="kalimi-b.html#matrix-switcher">Profilet e provës</a>';
+    main.innerHTML = '<header class="d-head"><h1 id="title" tabindex="-1">Radha në WP-18</h1></header><div class="pad">' +
+      (href ? W.note('', 'info', 'Hapni listën e profilit tuaj',
+        '<p>Lista e punës tregon detyrat dhe dorëzimet e regjistruara për këtë profil.</p>',
+        '<a class="btn btn-pri" href="' + href + '">Hap listën</a>') :
+        W.note('warn', 'warn', 'Nuk keni qasje te kjo radhë', '<p>Zgjidhni profilin e autorizuar të zyrës.</p>',
+          '<a class="btn btn-s" href="kalimi-b.html#matrix-switcher">Kthehu te profilet</a>')) + '</div>';
+    R.hydrate(main);
+    R.title('Radha në WP-18 · Radha (prototip)', false);
+    if (focus) document.getElementById('title').focus();
+  }
+  function draw(focus) {
+    if (sessionStorage.getItem('radha-matrix-ctx')) {
+      selectedQueue(M.getCtx(), focus);
+      return;
+    }
+    var s = R.state(), q = Object.hasOwn(Q, s) && Q[s];
+    if (!q) { s = 'p1-start'; q = Q[s]; }
+    if (s === 'p1-wait') {
+      var request = W.savedDocumentRequest() || W.documentRequestExample;
+      q = Object.assign({}, q, { other: [Object.assign({}, q.other[0], { when: request.when })] });
+    }
+    var handQueue = { 'p1-sent': 'outbox', 'p2-inbox': 'inbox', 'p2-mine': 'other', 'p1-done': 'outbox', 'p1-cover': 'outbox' }[s];
+    if (handQueue) {
+      var handoff = W.handover();
+      if (handoff.to === 'p2' || (handoff.to && s === 'p1-cover')) {
+        var item = Object.assign({}, q[handQueue][0], { task: esc(handoff.next) });
+        if (s === 'p2-inbox') item.note = 'Arsyeja e dorëzimit: ' + esc(handoff.why);
+        q = Object.assign({}, q);
+        q[handQueue] = [item];
+      }
+    }
+    if (s === 'p2-end') {
+      var result = W.resultState().saved || W.outcomeFixture;
+      q = Object.assign({}, q, { other: [Object.assign({}, q.other[0], { when: result.when })] });
+    }
+    var asked = found || q.q || '';
+    var read = 'Lista u lexua në ' + W.time(q.hm) + ' dhe është bosh.';
+    side.innerHTML = W.side(q.k, 'queue');
+    var h = '<header class="d-head"><div><h1 id="title" tabindex="-1">Radha ime</h1><p class="sub">' + W.sub(q.k, q.hm) + '</p></div>' +
+      '<form class="row" id="search" role="search"><label for="q">Kërko me referim</label><input class="input" id="q" type="search" autocomplete="off" value="' + esc(asked) + '"><button class="btn btn-s" type="submit">' + R.icon('search', 'i-s') + 'Kërko</button></form></header><div class="pad">';
+    if (asked) {
+      h += W.note('', 'info', 'Asnjë rast me «' + esc(asked) + '» në qasjen tuaj',
+        '<p>Kërkimi shikon vetëm rastet që llogaria juaj mund t’i hapë. Kjo nuk thotë nëse një rast i tillë ekziston diku tjetër.</p><p>Të qenit në të njëjtën degë nuk mjafton për ta hapur dosjen e plotë të një rasti. Nëse duhet të punoni në një rast që nuk e shihni, njoftoni kryeasistentin e zyrës. Mos përdorni llogarinë e një kolegu.</p>',
+        '<button type="button" class="btn btn-s" id="clear">Pastro kërkimin</button>') +
+        W.rv('Vendimi i pronarit 1 (1 dhjetor 2026): të qenit në të njëjtën degë nuk e hap vetvetiu dosjen e plotë. Përgjigjja e kërkimit është e njëjtë për rastin e një dege tjetër (Q1b) dhe për rastin e një kolegu në të njëjtën degë (Q1c). Mbetet e hapur çfarë, nëse diçka, sheh kolegu pa caktim ose dorëzim.');
+    }
+    h += '<dl class="four">' + count(q, 'Detyrat e sotme', q.today, 's-today') + count(q, 'Me afat të kaluar', q.late, 's-late') + count(q, 'Më janë dorëzuar, presin', q.inbox, 's-inbox') + count(q, 'Dorëzimet e mia, presin', (q.outbox || []).filter(function (o) { return o.href; }), 's-outbox') + '</dl>';
+    if (q.loading) {
+      h += W.loading('Radha po lexohet. Ende nuk shfaqet asnjë rast dhe asnjë numër; kjo nuk do të thotë se radha është bosh.');
+    } else if (q.unknown) {
+      h += W.note('warn', 'warn', 'Radha nuk u konfirmua',
+        '<p>Lista nuk u lexua deri në fund. Nuk e dimë nëse keni detyra ose dorëzime. Kjo nuk do të thotë se radha është bosh.</p><p>Kontrolloni përsëri. Nëse përsëritet, njoftoni kryeasistentin e zyrës, ' + P.mg.n + ': ai e di kush mbulon ndërkohë.</p>',
+        '<a class="btn btn-pri btn-s" href="#p2-start">Kontrollo përsëri</a>');
+    } else {
+      h += sec('s-today', 'Detyrat e sotme', q.today, 'Asnjë detyrë me afat sot. ' + read) +
+        sec('s-late', 'Me afat të kaluar', q.late, 'Asnjë afat i kaluar. ' + read) +
+        sec('s-inbox', 'Më janë dorëzuar', q.inbox, q.inboxText || 'Asnjë dorëzim nuk pret pranimin tuaj. ' + read) +
+        sec('s-outbox', 'Dorëzimet e mia', q.outbox, 'Sot nuk keni dorëzuar asnjë rast. ' + read) +
+        sec('s-other', 'Rastet e mia të tjera të hapura', q.other, 'Asnjë rast tjetër i hapur. ' + read);
+    }
+    main.innerHTML = '<p class="pad hint">Skenar prove WP-18 · radha sintetike për ushtrim.</p>' + h + W.mod(q.mod) + '</div>';
+    R.hydrate(side);
+    R.hydrate(main);
+    document.getElementById('search').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = document.getElementById('q').value.trim(), rowItem = (q.today || q.inbox || q.outbox || q.other || [])[0];
+      if (!v) { found = ''; draw(true); return; }
+      if ((C.ref + ' ' + C.member).toLowerCase().indexOf(v.toLowerCase()) > -1 && rowItem && rowItem.href) { location.href = rowItem.href; return; }
+      found = v; draw(true);
+    });
+    if (focus) document.getElementById('title').focus();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go]');
+    if (b) { var t = document.getElementById(b.dataset.go); if (t) { t.focus(); t.scrollIntoView({ block: 'start' }); } return; }
+    if (e.target.closest('#clear')) {
+      found = '';
+      var state = R.state();
+      var cur = Object.hasOwn(Q, state) ? Q[state] : Q['p1-start'];
+      if (cur.q) location.hash = cur.k + '-start'; else draw(true);
+    }
+  });
+  window.addEventListener('hashchange', function () { found = ''; draw(true); });
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) { M.syncProfile(); draw(false); }
+  });
+  draw(false);
+})();
+</script>
+<script src="assets/audit.js"></script>
+</body>
+</html>
