@@ -40,6 +40,10 @@ const INVENTORY = {
     `${BILLING}subscription/lifecycle-reporting.ts`,
     `${WEB}features/admin/dashboard-v2/server/fetchers/fetchKpis.ts`,
     `${WEB}app/api/cron/_scheduled-members.ts`,
+    // WP-14 renewal notice: reads the member's own period end and cancellation to word a service
+    // notice; it never decides access or coverage.
+    `${BILLING}expiry-deliveries/delivery-queries.ts`,
+    `${BILLING}renewal-notices/queue.ts`,
     `${WEB}actions/analytics/get-admin.core.ts`,
     'packages/domain-communications/src/cron-service.ts',
     'packages/domain-users/src/admin/update-user-agent.ts',

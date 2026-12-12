@@ -30,6 +30,7 @@
     "./email/thank-you-letter": "./src/email/thank-you-letter.ts",
     "./email/templates": "./src/email/templates/index.ts",
     "./sponsor-mail": "./src/sponsor-mail/index.ts",
+    "./membership-renewal-mail": "./src/membership-renewal-mail/index.ts",
     "./cron-service": "./src/cron-service.ts"
   },
   "scripts": {

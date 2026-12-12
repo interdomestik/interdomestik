@@ -38,6 +38,10 @@ The single-provider email outcome path logs only the classified failure code at 
 
 `src/closed-office-mail-contract.ts` specifies dormant office-only recipient admission and content-free skipped receipts. It reads an opaque authority and accepts a supplied recipient snapshot. It has no runtime callers or package export. The synthetic tests simulate dispatch and receipt recording without reaching a provider or database.
 
+## Membership renewal notice
+
+`./membership-renewal-mail` exposes `renderMembershipRenewalMail` for the 30-day renewal notice (WP-14), a service message. It renders pure content with no side effects: no database, provider, network or clock access, and it sends nothing. The caller supplies `locale` (`sq`, `en`, `mk`, `sr` or `de`; Serbian is in Latin script, like the sponsor copy), `endDate` (already formatted for the recipient's locale), `renewUrl` and `supportEmail`. It returns `{ subject, html, text }` and uses the shared sponsor-mail layout, without a first name. Recipient resolution, tenant gating and delivery stay with the expiry notice worker.
+
 ## Office-to-agent contact notices
 
 `./notification-deliveries` exposes `enqueueOfficeAgentContactNotification` for the caller-owned tenant transaction. The two notice kinds use fixed localized copy and static workspace links. They carry no member or case details, with independent notice IDs linked to the originating request. The strict inbox write throws unless it creates exactly the expected notice and preview flag. Claim writers retain their idempotent conflict handling.

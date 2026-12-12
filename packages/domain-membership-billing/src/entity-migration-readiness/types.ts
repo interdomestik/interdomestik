@@ -5,9 +5,7 @@ export const NON_BLOCKING_RECOVERY_LIFECYCLE_STATES = [
 ] as const;
 
 export type KnownRecoveryLifecycleState =
-  | 'negotiation'
-  | 'court'
-  | (typeof NON_BLOCKING_RECOVERY_LIFECYCLE_STATES)[number];
+  'negotiation' | 'court' | (typeof NON_BLOCKING_RECOVERY_LIFECYCLE_STATES)[number];
 
 export type RecoveryLifecycleState = KnownRecoveryLifecycleState | (string & {}) | null;
 
@@ -36,9 +34,7 @@ export const ENTITY_MIGRATION_REPAIR_CATEGORIES = [
 export type EntityMigrationRepairCategory = (typeof ENTITY_MIGRATION_REPAIR_CATEGORIES)[number];
 
 export type EntityMigrationReadinessStatus =
-  | 'eligible'
-  | 'blocked_active_recovery_runoff'
-  | 'blocked_repair_required';
+  'eligible' | 'blocked_active_recovery_runoff' | 'blocked_repair_required';
 
 export type EntityMigrationEvidenceSource =
   | 'subscription'
