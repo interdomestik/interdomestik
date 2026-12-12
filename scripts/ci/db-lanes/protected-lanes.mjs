@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
-import { productContractSelector } from '../contract-suite-run.mjs';
-import { contractTestPlan } from '../contract-test-shards.mjs';
+import { selectedAuditContracts } from './audit-selection.mjs';
 import { coverageTargets } from './coverage-lane.mjs';
 import { provenWorkflowStep } from './workflow-selectors.mjs';
 
@@ -138,7 +137,8 @@ export function protectedLanes(
   root,
   coverageCandidates = [],
   databaseFiles = [],
-  onUnproven = null
+  onUnproven = null,
+  env = process.env
 ) {
   const read = file => readFileSync(join(root, file), 'utf8');
   const manifest = (directory = '.') => JSON.parse(read(`${directory}/package.json`));
@@ -222,14 +222,8 @@ export function protectedLanes(
   if (coverage.length) lanes.push({ name: 'unit/coverage', files: coverage });
 
   const contractCandidates = databaseFiles.filter(isContractTest);
-  const audit = provenWorkflowStep(workflow, 'audit', 'Run Audits');
-  const firstCommand = audit?.run
-    ?.split('\n')
-    .map(line => line.trim())
-    .find(line => line && !line.startsWith('#'));
-  if (contractCandidates.length && firstCommand === 'node scripts/ci/contract-suite-run.mjs') {
-    const { shards } = contractTestPlan(root);
-    const selected = new Set(productContractSelector(root)(Object.values(shards).flat()));
+  if (contractCandidates.length) {
+    const selected = new Set(selectedAuditContracts(root, env));
     const files = contractCandidates.filter(file => selected.has(file));
     if (files.length) lanes.push({ name: 'audit/contracts', files });
   }

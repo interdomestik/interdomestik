@@ -48,7 +48,7 @@ test('the path-scoped workflow keeps database lane execution independent of prot
   });
   const [databaseUrlKey] = pgEnvironmentKeys;
   assert.equal(job.env[databaseUrlKey], ci.jobs['e2e-gate'].env[databaseUrlKey]);
-  const [contract, combined, migration, pg, summary] = job.steps.filter(step => step.run);
+  const [contract, migration, pg, combined, summary] = job.steps.filter(step => step.run);
   assert.deepEqual(
     [contract.run, migration.run],
     ['node --test scripts/ci/db-lanes/*.test.mjs', 'pnpm db:migrate']
@@ -58,7 +58,13 @@ test('the path-scoped workflow keeps database lane execution independent of prot
     /if node scripts\/ci\/db-lanes\/inventory\.mjs; then[\s\S]+if node scripts\/ci\/db-lanes\/run\.mjs unit;/u
   );
   assert.match(pg.run, /\nnode scripts\/ci\/db-lanes\/run\.mjs pg\n$/u);
-  for (const step of [migration, pg, summary]) assert.equal(step.if, '${{ !cancelled() }}');
+  assert.deepEqual(combined.env, {
+    BASE_SHA: '${{ github.event.pull_request.base.sha }}',
+    HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+    PR_DRAFT: '${{ github.event.pull_request.draft }}',
+  });
+  for (const step of [migration, pg, combined, summary])
+    assert.equal(step.if, '${{ !cancelled() }}');
   assert.ok(job.steps.every(step => !Object.hasOwn(step, 'continue-on-error')));
   const protectedJobs = [ci.jobs, workflow('ci-audit-contracts').jobs].flatMap(Object.entries);
   const callsAdvisory = step => step.run?.includes('scripts/ci/db-lanes/');

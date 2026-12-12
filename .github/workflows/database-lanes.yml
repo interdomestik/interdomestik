@@ -144,19 +144,6 @@ jobs:
       - name: Check database inventory contract
         id: contract
         run: node --test scripts/ci/db-lanes/*.test.mjs
-      - name: Report database selection and run unit tests
-        id: database_unit
-        run: |
-          inventory=failure
-          unit=skipped
-          if node scripts/ci/db-lanes/inventory.mjs; then
-            inventory=success
-            unit=failure
-            if node scripts/ci/db-lanes/run.mjs unit; then unit=success; fi
-          fi
-          echo "inventory=$inventory" >> "$GITHUB_OUTPUT"
-          echo "unit=$unit" >> "$GITHUB_OUTPUT"
-          [[ "$inventory" == success && "$unit" == success ]]
       - name: Build advisory database from the journal
         id: migration
         if: ${{ !cancelled() }}
@@ -172,6 +159,24 @@ jobs:
             exit 1
           fi
           node scripts/ci/db-lanes/run.mjs pg
+      - name: Report database selection and run unit tests
+        id: database_unit
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          inventory=failure
+          unit=skipped
+          if node scripts/ci/db-lanes/inventory.mjs; then
+            inventory=success
+            unit=failure
+            if node scripts/ci/db-lanes/run.mjs unit; then unit=success; fi
+          fi
+          echo "inventory=$inventory" >> "$GITHUB_OUTPUT"
+          echo "unit=$unit" >> "$GITHUB_OUTPUT"
+          [[ "$inventory" == success && "$unit" == success ]]
       - name: Report advisory database lane outcomes
         if: ${{ !cancelled() }}
         env:

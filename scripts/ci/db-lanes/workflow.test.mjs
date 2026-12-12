@@ -227,50 +227,26 @@ test('a disabled prerequisite removes protected PG credit', t => {
   }
 });
 
-test('the current conditional hosted contract matrix does not confer unconditional DB lane credit', t => {
+test('local inventory uses the full contract fallback without PR metadata', t => {
   const root = contractFixture(t);
   assert.deepEqual(lanesFor(root, everyMode), ['advisory/contracts']);
   assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
 });
 
-test('historical serial contract credit requires selection in both product and full modes', t => {
+test('release-gate tests use advisory when their workflow step or prerequisite is disabled', t => {
   const root = contractFixture(t);
+  const step = jobs => jobs.unit.steps.find(step => step.name === 'Release Gate Unit Tests');
   updateWorkflow(root, ({ jobs }) => {
-    jobs.audit = {
-      needs: ['validation-surface'],
-      steps: [{ name: 'Run Audits', run: 'node scripts/ci/contract-suite-run.mjs' }],
-    };
+    delete step(jobs).if;
   });
-  assert.deepEqual(lanesFor(root, everyMode), ['audit/contracts']);
-  assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
+  assert.deepEqual(lanesFor(root, release), ['unit/release-gate']);
+  updateWorkflow(root, ({ jobs }) => {
+    step(jobs).if = false;
+  });
+  assert.deepEqual(lanesFor(root, release), ['advisory/release-gate']);
+  updateWorkflow(root, ({ jobs }) => {
+    delete step(jobs).if;
+    jobs['validation-surface'].if = false;
+  });
+  assert.deepEqual(lanesFor(root, release), ['advisory/release-gate']);
 });
-
-for (const [job, name, file, advisory] of [
-  ['audit', 'Run Audits', everyMode, 'advisory/contracts'],
-  ['unit', 'Release Gate Unit Tests', release, 'advisory/release-gate'],
-]) {
-  test(`routes ${name} to advisory when its workflow step or prerequisite is disabled`, t => {
-    const root = contractFixture(t);
-    updateWorkflow(root, ({ jobs }) => {
-      if (job === 'audit') {
-        jobs.audit = {
-          needs: ['validation-surface'],
-          steps: [{ name, run: 'node scripts/ci/contract-suite-run.mjs' }],
-        };
-      }
-      delete jobs[job].steps.find(step => step.name === name).if;
-    });
-    assert.deepEqual(lanesFor(root, file), [
-      job === 'audit' ? 'audit/contracts' : 'unit/release-gate',
-    ]);
-    updateWorkflow(root, ({ jobs }) => {
-      jobs[job].steps.find(step => step.name === name).if = false;
-    });
-    assert.deepEqual(lanesFor(root, file), [advisory]);
-    updateWorkflow(root, ({ jobs }) => {
-      delete jobs[job].steps.find(step => step.name === name).if;
-      jobs['validation-surface'].if = false;
-    });
-    assert.deepEqual(lanesFor(root, file), [advisory]);
-  });
-}
