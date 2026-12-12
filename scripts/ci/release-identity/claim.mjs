@@ -3,23 +3,26 @@ import { readEntry } from './entry.mjs';
 import { allowed } from './fold.mjs';
 import { MAX_JOURNAL_ENTRIES, MAX_UNRESOLVED, check } from './schema.mjs';
 
-// An ordinary claim may leave one unresolved generation: its recovery adds three entries (begin,
-// end, one abandoned `.end`) and must itself leave room for one retry of two entries.
-const RECOVERY_RESERVE = 5;
-const RETRY = 2;
+const PAIR = 2; // one .begin and one .end
+const ORDINARY_RESERVE = 1 + PAIR + PAIR; // abandoned .end, recovery, retry
 
-// True when the latest generation is a resolver that named the maximum and was left unresolved
-// (interrupted, or concluded without committing; the one resolver the fold does not track): the claim is then a retry of that same recovery.
-function retriesLastResolver(entries, folded, envelope) {
-  if (envelope.resolves.length < MAX_UNRESOLVED || folded.generation === 0) return false;
-  const last = entries.get(`${folded.generation}.begin`);
-  if (last === undefined) return false;
-  try {
-    const { entry } = readEntry(`${folded.generation}.begin`, last);
-    return entry.action === 'fence' && entry.resolves.length >= MAX_UNRESOLVED;
-  } catch {
-    return false;
+// Count stored entries plus the conclusions still owed. Publishing any older .end moves one
+// entry between those counts. A failed resolver adds at most a pair: its begin and either its
+// stored end or the end now owed for it. A refusal attains that bound even at MAX_UNRESOLVED.
+function checkCapacity({ generation, unresolved }, entries) {
+  check(unresolved.length <= MAX_UNRESOLVED, 'TOO_MANY_UNRESOLVED');
+  const missing = unresolved.filter(item => !entries.has(`${item.generation}.end`)).length;
+  let reserve = ORDINARY_RESERVE;
+  if (unresolved.length > 0) {
+    // A committed resolver clears the set. If the latest begin named any generations and
+    // work is still pending, this attempt spends its reservation, whether or not it joined
+    // the set. Only a fence can have a nonempty resolves list in a folded journal.
+    const name = `${generation}.begin`;
+    const last = entries.get(name);
+    const retry = last !== undefined && readEntry(name, last).entry.resolves.length > 0;
+    reserve = retry ? 0 : PAIR;
   }
+  check(entries.size + missing + PAIR + reserve <= MAX_JOURNAL_ENTRIES, 'JOURNAL_TOO_LARGE');
 }
 
 // The checks every action passes under the lock, against the fold, before it may claim a generation.
@@ -38,21 +41,7 @@ export function validateClaim(envelope, store, folded, entries) {
         folded.environment === identity.environment),
     'STORE_DIVERGED'
   );
-  // Capacity is checked before anything is claimed, so a claim can never push the journal past the
-  // reader's limits. A recovery fence adds its own begin and end plus one abandoned `.end` for each
-  // named generation that has none yet: exactly the entries it will write. An ordinary claim also
-  // leaves room for the recovery of the one generation it may leave unresolved.
-  const recovery = envelope.action === 'fence' && envelope.resolves.length > 0;
-  const missing = recovery
-    ? envelope.resolves.filter(item => !entries.has(`${item.generation}.end`)).length
-    : RECOVERY_RESERVE;
-  // A recovery is admitted only if, should it fail or be interrupted, a retry still fits; a retry
-  // of the unconcluded maximal resolver needs only its own entries (each attempt is admitted only
-  // while it fits), so a recovery at the limit can always be resumed.
-  const retry = recovery && retriesLastResolver(entries, folded, envelope);
-  const reserve = recovery && !retry ? RETRY : 0;
-  check(folded.unresolved.length <= MAX_UNRESOLVED, 'TOO_MANY_UNRESOLVED');
-  check(entries.size + 2 + missing + reserve <= MAX_JOURNAL_ENTRIES, 'JOURNAL_TOO_LARGE');
+  checkCapacity(folded, entries);
   check(envelope.generation === folded.generation + 1, 'STALE_GENERATION');
   check(envelope.priorHeadSha256 === folded.headSha256, 'STALE_HEAD');
   check(envelope.priorState === folded.state, 'PRIOR_STATE_MISMATCH');

@@ -152,16 +152,23 @@ const tooLarge = (w, size) =>
     error => error.message === 'JOURNAL_TOO_LARGE'
   );
 
-test('a fresh recovery is admitted only if a retry still fits, and the retry of an at-limit one only needs itself', async t => {
+test('a fresh recovery funds a retry even when its predecessor has no conclusion', async t => {
   const w = world(t);
-  await growUnresolved(w, 31);
-  // 32 unresolved, one without a conclusion: a fresh recovery adds 3 entries and must leave 2 more
-  // for a retry. The last generation is a resolver naming 31, so this is not a retry.
+  await growUnresolved(w, 0);
+  assert.equal(foldOf(w).unresolved.length, 1);
   admits(w, 4096 - 3 - 2);
   tooLarge(w, 4096 - 3 - 2 + 1);
+});
+
+test('the retry spends the reservation whether the failed resolver named 31 or 32', async t => {
+  const w = world(t);
+  await growUnresolved(w, 31);
+  // The failed resolver joined the original 31. Only the interrupted contract lacks an end.
+  assert.equal(foldOf(w).unresolved.length, 32);
+  admits(w, 4096 - 3);
+  tooLarge(w, 4096 - 3 + 1);
   await step(w, 'fence', { reconcile: () => Promise.reject(new Error('PROVIDER_DOWN')) });
-  // The at-limit recovery was recorded as refused: the same 32 stay unresolved and its retry needs
-  // only its own 3 entries.
+  // A resolver of 32 does not join the set. Its refusal leaves the same three entries to fund.
   assert.equal(foldOf(w).unresolved.length, 32);
   admits(w, 4096 - 3);
   tooLarge(w, 4096 - 3 + 1);

@@ -25,6 +25,9 @@ observation, rollback qualification, opening authorization and A10 completion ar
   filesystems (NFS, SMB, FUSE mounts) are unsupported: their `flock` and `link()` semantics are
   not proven. The lock file is created once by `initStore`; its inode is never unlinked, renamed
   or replaced, and a runner never creates it. A replaced inode is detected (`DOOR_LOCK_LOST`).
+  Both identity checks open `identity.json` in nonblocking mode and require a regular file on
+  that descriptor. They read at most 1025 bytes and reject empty, changed-length or over-1-KiB
+  inputs before parsing (`STORE_IDENTITY_MISSING_OR_SIZE`).
 - **Lock.** The runner opens the lock file and keeps that descriptor for its whole life. A
   short-lived helper (`lockf` on macOS, `flock` on Linux) locks the same open file description as
   its inherited fd 3 and exits; the runner proceeds only after the helper exited with success.
@@ -61,13 +64,21 @@ observation, rollback qualification, opening authorization and A10 completion ar
 - **Resolvers.** A resolving fence binds, in its own end entry, the hash of the exact conclusion
   (`endSha256`) of every generation it closed. Removing or replacing that `.end` later diverges the
   store instead of leaving the head unchanged.
-- **Limits.** A resolving fence names at most 32 unresolved generations (`MAX_UNRESOLVED`); the
-  envelope (16 KiB), the entry (16 KiB, worst case about 10 KiB) and the journal (4096 names) are
-  sized so that the largest valid recovery always fits. A claim that would leave the journal without
-  room for a recovery is refused before it is made (`JOURNAL_TOO_LARGE`): a recovery is admitted
-  only if, after it fails or is interrupted, a retry of two entries still fits, and a retry of the
-  unconcluded 32-generation recovery needs only its own entries. Any claim on a store holding more
-  than 32 unresolved generations is refused (`TOO_MANY_UNRESOLVED`; that store needs owner action).
+- **Capacity.** Under the lock, count stored entries plus one for each unresolved generation
+  missing its `.end`. Each older conclusion published moves one from missing to stored. A claim
+  needs its own `.begin` and `.end` within the 4096-entry cap. Ordinary claims also reserve five
+  entries for one abandoned conclusion, a recovery and its retry. Admission fails before any
+  journal write with `JOURNAL_TOO_LARGE` if the required entries do not fit.
+- **Recovery.** A commit clears the set. Refusal or uncertainty adds two entries to the count.
+  Interruption after `.begin` or any later step adds at most two, including the resolver's own
+  missing conclusion if it joins the set. A fresh recovery therefore reserves one more pair for
+  a retry naming the entire resulting set. If the last generation attempted recovery and work
+  remains pending, the next fence spends that reservation, including when the failed resolver
+  joined the set. It pays for all missing conclusions and its own pair. This funds one retry.
+  If that retry also fails, further attempts require remaining space or owner intervention.
+- **Limits.** The envelope and each entry are limited to 16 KiB. A resolving fence names at most
+  32 unresolved generations (`MAX_UNRESOLVED`). A larger set requires owner action and rejects
+  every claim with `TOO_MANY_UNRESOLVED`.
   **Exception to "a failed resolver stays unresolved":** a resolver that names the maximum of 32
   generations is not tracked as unresolved if it fails or is interrupted, including after its
   executor returned and before its `.end`. Its begin stays in the hash chain, the door stays closed,

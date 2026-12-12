@@ -7,6 +7,8 @@ import { checkDirectory } from './journal.mjs';
 import { DOOR, ENVIRONMENTS, check, exact } from './schema.mjs';
 import { canonical, parseBytes } from './strict-json.mjs';
 
+const MAX_IDENTITY_BYTES = 1024;
+
 // One store per (environment, door), on a single-host local filesystem:
 //   identity.json  owner-created identity of the store (storeId, door, environment)
 //   lock           stable lock inode, created once, never unlinked or replaced
@@ -38,8 +40,8 @@ function resolveStore(root, directory) {
 }
 
 function readIdentity(root, store) {
-  const raw = readBytes(root, join(store, 'identity.json'), 'STORE_IDENTITY', 1024);
-  const identity = parseBytes(raw, 'STORE_IDENTITY');
+  const raw = readBytes(root, join(store, 'identity.json'), 'STORE_IDENTITY', MAX_IDENTITY_BYTES);
+  const identity = parseBytes(raw, 'STORE_IDENTITY', MAX_IDENTITY_BYTES);
   const code = 'STORE_IDENTITY_INVALID';
   exact(identity, ['version', 'storeId', 'door', 'environment'], code);
   check(identity.version === 1 && matches(ID, identity.storeId), code);

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { constants, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveReleasePath } from '../../../packages/database/src/release-migration-path.mts';
@@ -19,16 +19,34 @@ export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export const matches = (expression, value) => typeof value === 'string' && expression.test(value);
 export const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-export function readBytes(root, file, label, limit = 16_384) {
-  let raw;
+// A FIFO must not block open. Check and read the same descriptor, with one byte of headroom
+// to detect growth after fstat even when the OS returns several short reads.
+function readRegularFile(path, limit) {
+  const fd = fs.openSync(path, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
   try {
-    raw = readFileSync(resolveReleasePath(root, file));
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size === 0 || stat.size > limit) throw new Error('Invalid file');
+    const bytes = Buffer.alloc(limit + 1);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = fs.readSync(fd, bytes, offset, bytes.length - offset);
+      if (count === 0) break;
+      offset += count;
+    }
+    if (offset !== stat.size || offset > limit) throw new Error('Invalid length');
+    return bytes.subarray(0, offset);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+export function readBytes(root, file, label, limit = 16_384) {
+  try {
+    return readRegularFile(resolveReleasePath(root, file), limit);
   } catch (error) {
     if (error?.message === 'RELEASE_PATH_REJECTED') throw error;
     throw new Error(`${label}_MISSING_OR_SIZE`);
   }
-  if (raw.length === 0 || raw.length > limit) throw new Error(`${label}_MISSING_OR_SIZE`);
-  return raw;
 }
 
 export function readObject(raw, label) {

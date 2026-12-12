@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { readdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import fs, { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runDoor } from './release-identity/door.mjs';
+import { peekStoreIdentity } from './release-identity/store.mjs';
 import {
   doorSigner,
   envelope,
@@ -10,6 +13,7 @@ import {
   runInput,
   sign,
   signed,
+  startRunner,
   world,
 } from './release-identity-test-support.mjs';
 
@@ -36,6 +40,57 @@ test('a scratch request aimed at a hosted store is refused before signature veri
     await refuses(run(w, { ...request, signature }), 'HOSTED_ACTION_REFUSED');
   }
   assert.deepEqual(spent(w), []);
+});
+
+test('identity reads accept 1 KiB and stop at the first excess byte even on short reads', t => {
+  const w = world(t);
+  const file = join(w.storeDir, 'identity.json');
+  const valid = readFileSync(file, 'utf8').padEnd(1024);
+  const peek = () => peekStoreIdentity(w.root, w.storeDir);
+  writeFileSync(file, valid);
+  assert.equal(peek().environment, 'scratch');
+
+  writeFileSync(file, valid + ' '.repeat(8192));
+  assert.throws(peek, /STORE_IDENTITY_MISSING_OR_SIZE/u);
+
+  // Simulate growth after the descriptor check. The observed size alone cannot bound the read.
+  const { fstatSync, readSync } = fs;
+  const wholeFile = t.mock.method(fs, 'readFileSync');
+  const stats = t.mock.method(fs, 'fstatSync', fd => {
+    const stat = fstatSync(fd);
+    stat.size = 1024;
+    return stat;
+  });
+  let total = 0;
+  t.mock.method(fs, 'readSync', (fd, buffer, offset, length) => {
+    const count = readSync(fd, buffer, offset, Math.min(length, 73));
+    total += count;
+    return count;
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(peek, /STORE_IDENTITY_MISSING_OR_SIZE/u);
+    assert.equal(wholeFile.mock.callCount(), 0);
+    assert.equal(stats.mock.callCount(), 1);
+    assert.equal(total, 1025);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
+
+test('a FIFO identity without a writer is refused before verification without blocking', async t => {
+  const w = world(t);
+  const file = join(w.storeDir, 'identity.json');
+  const request = { ...signed(w), signature: Buffer.from('unsigned') };
+  rmSync(file);
+  execFileSync('mkfifo', [file]);
+  // A blocking open would hang the test process itself. Bound it in a disposable runner.
+  const runner = startRunner(w, request);
+  assert.deepEqual(await runner.finish(5000), { code: 2, signal: null });
+  assert.deepEqual(runner.lines, ['ERROR STORE_IDENTITY_MISSING_OR_SIZE']);
+  assert.deepEqual(spent(w), []);
+  assert.deepEqual(journalNames(w), []);
 });
 
 test('buffer type and length are checked before anything is copied', async t => {
