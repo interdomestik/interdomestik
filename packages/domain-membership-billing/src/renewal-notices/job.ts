@@ -149,7 +149,8 @@ export async function runMembershipRenewalNotices(
   summary.queued = queued.queued;
 
   const due = await selectDueNotices(authority, tenantId, options.limit ?? RENEWAL_BATCH_LIMIT);
-  const endDates = new Map(due.map(row => [row.id, row.periodEnd]));
+  // `date` columns default to mode 'string': periodEnd is already a YYYY-MM-DD string.
+  const endDates = new Map<string, string>(due.map(row => [row.id, row.periodEnd]));
   const worker = createExpiryDeliveryWorker({
     transport: deps.transport,
     timeoutMs: deps.timeoutMs,
@@ -159,7 +160,7 @@ export async function runMembershipRenewalNotices(
       if (!end) throw new Error('renewal_notice_end_missing');
       return renderMembershipRenewalMail({
         locale: recipient.locale,
-        endDate: deps.formatDate(new Date(`${String(end)}T12:00:00.000Z`), recipient.locale),
+        endDate: deps.formatDate(new Date(`${end}T12:00:00.000Z`), recipient.locale),
         renewUrl: deps.renewUrl(recipient.locale),
         supportEmail: deps.supportEmail,
       });
