@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
-import { clearClaimGate, gateFirstClaim, gatedWorkerModule } from './__tests__/claim-gate';
+import { clearClaimGate, gateFirstClaim } from './__tests__/claim-gate';
 import {
   DAY,
   jobDeps,
