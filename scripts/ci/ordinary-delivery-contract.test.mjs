@@ -74,7 +74,7 @@ test('ordinary delivery does not require ritual companion PRs or collapse delive
   );
   assert.ok(
     agentsDone.includes(
-      "Only repository pin values meeting every condition in `RULES.md`, R-01, **Merging by the lead**, are exempt from per-pin owner approval. For this verification only, Astra 6.3 is required regardless of R-02 skips."
+      'Only repository pin values meeting every condition in `RULES.md`, R-01, **Merging by the lead**, are exempt from per-pin owner approval. For this verification only, Astra 6.3 is required regardless of R-02 skips.'
     )
   );
   assert.match(tracker, /No deployment, product readiness or user-acceptance claim/u);
