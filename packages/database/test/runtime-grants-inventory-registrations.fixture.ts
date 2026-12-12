@@ -78,7 +78,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0125_wp08_dormant_payment_facts.sql',
     {
       kind: 'acl-replacement',
-      sha256: 'a07520d1b1b42146a11fc9484fe4ab3bb18cedd4270ae20f8a4bd7eec938b205',
+      sha256: '6a72d71d6f2a48d883f4f3bfa3d5290e823eb1a5047c9a5de3450dc3ed3387ad',
       reason:
         'Admits SELECT and INSERT on the six scoped payment relations through the runtime provisioner.',
     },
