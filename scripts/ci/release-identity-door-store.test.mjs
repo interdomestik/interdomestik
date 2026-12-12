@@ -84,7 +84,7 @@ test('a FIFO identity without a writer is refused before verification without bl
   const file = join(w.storeDir, 'identity.json');
   const request = { ...signed(w), signature: Buffer.from('unsigned') };
   rmSync(file);
-  execFileSync('mkfifo', [file]);
+  execFileSync('/usr/bin/mkfifo', [file]);
   // A blocking open would hang the test process itself. Bound it in a disposable runner.
   const runner = startRunner(w, request);
   assert.deepEqual(await runner.finish(5000), { code: 2, signal: null });
