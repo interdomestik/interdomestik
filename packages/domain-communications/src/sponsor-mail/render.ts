@@ -64,9 +64,18 @@ function renderLink({ label, url }: { label: string; url: string }): string {
   return `<p>${safeLabel}: ${safeUrl}</p>`;
 }
 
-export function renderSponsorMail(input: SponsorMailInput): EmailTemplate {
-  const copy = COPY[input.locale];
-  const content = contentFor(input, copy);
+type CommonMailInput = {
+  locale: SponsorMailLocale;
+  firstName: string | null;
+  supportEmail: string;
+};
+
+/** The shared layout: one greeting, the content, optional links and the support line. */
+export function renderMailContent(
+  input: CommonMailInput,
+  copy: Pick<SponsorMailCopy, 'greeting' | 'supportLabel'>,
+  content: SponsorMailContent
+): EmailTemplate {
   const recipient = input.firstName === null ? '' : ` ${input.firstName}`;
   const greeting = `${copy.greeting}${recipient},`;
   const support = `${copy.supportLabel}: ${input.supportEmail}`;
@@ -97,4 +106,9 @@ export function renderSponsorMail(input: SponsorMailInput): EmailTemplate {
       support,
     ].join('\n\n'),
   };
+}
+
+export function renderSponsorMail(input: SponsorMailInput): EmailTemplate {
+  const copy = COPY[input.locale];
+  return renderMailContent(input, copy, contentFor(input, copy));
 }
