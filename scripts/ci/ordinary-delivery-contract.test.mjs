@@ -69,7 +69,12 @@ test('ordinary delivery does not require ritual companion PRs or collapse delive
   const r01 = r01Lines.slice(0, r01EndLine).join('\n');
   assert.ok(
     r01.includes(
-      '- **Merging by the lead** (owner, 2026-11-21: "Bej ti merging" ["You do the merging"]; procedure updated 2026-11-28). The lead may merge only when the PR is up to date with `main` and its exact head has every required check green, including `delivery-gate`, the required YES verdicts with no open finding, and the tier\'s recorded local verification under R-04. The PR records who merged, the head, each reviewer and model actually served, the tier and the evidence. The owner may merge. No other agent merges. No agent bypasses a ruleset or force-pushes. Releases, deploys, repins and writes to staging or production stay with the owner (R-24). Boundary authorization follows R-37.\n'
+      '- **Merging by the lead** (owner, 2026-11-21: "Bej ti merging" ["You do the merging"]; procedure updated 2026-11-28). The lead may merge only when the PR is up to date with `main` and its exact head has every required check green, including `delivery-gate`, the required YES verdicts with no open finding, and the tier\'s recorded local verification under R-04. The PR records who merged, the head, each reviewer and model actually served, the tier and the evidence. The owner may merge. No other agent merges. No agent bypasses a ruleset or force-pushes. Releases, deploys and writes to staging or production stay with the owner (R-24). All repins stay with the owner except the pin values delegated below. GitHub ruleset and protected S2 tenant-guard source or workflow repins always require a one-click decision by the owner. Under owner decision 2026-12-12 ("1"), the Claude lead may approve only these repository pin values: SQL hashes, P0001 PG16/PG17 fingerprints, ACL baselines and finals, ledger and journal hashes, guard and provisioner MD5s, staging-fresh pins and measured anchors of existing owner-approved release admissions with unchanged identity, scope and acceptance rules. The owner retains approval of guard admissions, any guard or admission widening, new or substituted foreign-owner admissions, any guard ceiling change (including CHK-12), required checks, rulesets, release configuration and signing. Reviewed tooling on M5 or Z620 must automatically re-measure and update the pins, never by hand, and reproduce the values on the exact final candidate head. On that head, independent GPT reviewer Astra 6.3 must verify the pins against the output and code before the Claude lead approves them. Record the head, machine, tool revision, output and both verdicts before merge. After merge, notify the owner and record the notification in the merge record. Boundary authorization follows R-37.\n'
+    )
+  );
+  assert.ok(
+    agentsDone.includes(
+      'Only repository pin values meeting every condition in `RULES.md`, R-01, **Merging by the lead**, are exempt from per-pin owner approval. For this verification only, Astra 6.3 is required regardless of R-02 skips.'
     )
   );
   assert.match(tracker, /No deployment, product readiness or user-acceptance claim/u);
@@ -115,7 +120,7 @@ test('Debate retains its triggers, approval, owner escalation and owner-only ope
         'two consecutive NOs on the same point',
         greenApproval,
         ownerEscalation,
-        'Repins, staging and production writes, secrets, imports and invitations remain owner operations under R-24 and R-25 and are excluded from Debate approval',
+        'Debate cannot approve repins or replace any verification, approval or owner decision under R-01. Staging and production writes, secrets, imports and invitations remain owner operations under R-24 and R-25 and are excluded from Debate approval.',
       ],
     },
   ];
