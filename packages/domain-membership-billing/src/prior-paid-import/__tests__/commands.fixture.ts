@@ -99,7 +99,7 @@ async function runCommandCase(
   const [{ version }] = await db`select current_setting('server_version_num')::int as version`;
   assert.ok(version === 170012, 'B2a requires PostgreSQL 17.12');
   const [{ count }] = await db`select count(*)::int as count from drizzle.__drizzle_migrations`;
-  assert.equal(count, 124, 'all 124 real journal entries were applied');
+  assert.equal(count, 125, 'all 125 real journal entries were applied');
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
   const owner = `b2a_owner_${suffix}`;
   const operator = `b2a_finance_${suffix}`;

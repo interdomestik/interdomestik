@@ -73,3 +73,4 @@ export * from './membership-import-notices';
 export * from './membership-periods';
 export * from './membership-prior-paid-list-revisions';
 export * from './office-agent-contact-requests';
+export * from './membership-renewal-notices';

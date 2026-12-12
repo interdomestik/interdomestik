@@ -65,4 +65,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Extends the runtime grant provisioner with the guarded vehicle evidence INSERT and revoke columns.',
     },
   ],
+  [
+    'packages/database/drizzle/0124_wp14_membership_renewal_notices.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: '5e2ef4f71daf96276a756fdc133ea81d136cb1c12b79ba02b8f00ef796778a0c',
+      reason:
+        'Extends the runtime grant provisioner with the tenant-scoped membership renewal notice table.',
+    },
+  ],
 ]);

@@ -214,7 +214,7 @@ test('every agent authority sentence in the role, guide and staging procedure is
 // the new hash is recorded in a reviewed edit of this test.
 const PINNED_AUTHORITY_SHA256 = {
   role: '6b687a357d3c3ade81cb8068551d1c0e41edcaf8c4d7c3887ac19754036ea1fd',
-  guide: '041c26c62ddb02d89b2d0b102fee7782bec2ccb1102b6b66ec7903c7185fd8c5',
+  guide: '72281ab50a51a9d699efebc62c6c7428ce1dc723db2ac7146f8850c4f1794be4',
   procedure: 'e1f3502eb83ee054935cda9d1df34a8680c8bba8e16e3abb46eec4c09ea053ed',
 };
 

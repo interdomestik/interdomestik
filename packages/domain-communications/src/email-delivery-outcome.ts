@@ -116,7 +116,8 @@ export async function sendResendOutcome(
         retryable: status >= 500 || [408, 409, 429].includes(status),
         ambiguous: !preAcceptance,
         preAcceptance,
-        code: 'resend_failed',
+        // A retryable provider refusal and an unknown acceptance must never share a code.
+        code: preAcceptance ? 'resend_rejected' : 'resend_ambiguous',
         detail: `resend ${status}`,
       };
     }
