@@ -3,9 +3,11 @@ import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fold } from './release-identity/fold.mjs';
-import { readEntries } from './release-identity/journal.mjs';
+import { beginEntry, encode, endEntry, sha256 } from './release-identity/entry.mjs';
+import { publish, readEntries } from './release-identity/journal.mjs';
 import {
   crashAt,
+  envelope,
   foldOf,
   hex,
   journalNames,
@@ -22,6 +24,15 @@ const diverges = (w, change) => {
   );
 };
 const path = (w, name) => join(w.store.journal, name);
+// `open` is not executable in this PR, but the v2 journal format still folds it: write the two
+// entries of a committed open generation directly.
+function publishOpen(w) {
+  const begin = beginEntry(envelope(w, { action: 'open' }), hex('7'));
+  const bytes = encode(begin);
+  publish(w.store.journal, `${begin.generation}.begin`, bytes);
+  const end = endEntry(begin, sha256(bytes), { outcome: 'committed' });
+  publish(w.store.journal, `${begin.generation}.end`, encode(end));
+}
 const crashed = (w, action, point = 'after-begin') =>
   refuses(step(w, action, crashAt(point)), 'SIMULATED_CRASH');
 
@@ -45,7 +56,8 @@ test('the forward path moves closed, fenced, fenced (contracted), verified, open
   await step(w, 'verify');
   assert.equal(foldOf(w).state, 'verified');
   assert.equal(foldOf(w).phase, null);
-  await step(w, 'open');
+  await refuses(step(w, 'open'), 'OPEN_ACTION_REFUSED');
+  publishOpen(w);
   const done = foldOf(w);
   assert.equal(done.state, 'open');
   assert.equal(done.generation, 4);
@@ -92,9 +104,9 @@ test('a refused or uncertain action closes the door; only a fence follows', asyn
 test('actions outside the transition table are refused before a claim', async t => {
   const w = world(t);
   await refuses(step(w, 'contract'), 'ACTION_NOT_ALLOWED');
-  await refuses(step(w, 'open'), 'ACTION_NOT_ALLOWED');
+  await refuses(step(w, 'open'), 'OPEN_ACTION_REFUSED');
   await step(w, 'fence');
-  await refuses(step(w, 'open'), 'ACTION_NOT_ALLOWED');
+  await refuses(step(w, 'open'), 'OPEN_ACTION_REFUSED');
   await step(w, 'contract');
   await refuses(step(w, 'contract'), 'ACTION_NOT_ALLOWED');
   assert.equal(foldOf(w).generation, 2);

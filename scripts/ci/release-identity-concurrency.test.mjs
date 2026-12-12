@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runDoor } from './release-identity/door.mjs';
+import { sha256 } from './release-identity/entry.mjs';
 import {
   IDENTITY,
   effectsOf,
@@ -99,7 +100,13 @@ test('C2 recovery after a kill: an exact resolving fence closes the slot once an
   assert.deepEqual(journalNames(w), ['1.begin', '1.end', '2.begin', '2.end']);
   const end = entry(w, '1.end');
   assert.deepEqual([end.outcome, end.resolvedBy], ['abandoned', 2]);
-  assert.deepEqual(entry(w, '2.end').resolved, [{ generation: 1, contractResult: null }]);
+  assert.deepEqual(entry(w, '2.end').resolved, [
+    {
+      generation: 1,
+      contractResult: null,
+      endSha256: sha256(readFileSync(join(w.store.journal, '1.end'))),
+    },
+  ]);
   assert.deepEqual(foldOf(w).unresolved, []);
   assert.equal(effectsOf(w).length, 2);
 });
@@ -136,15 +143,19 @@ test('mutation: a worker that inherits the lock descriptor keeps the lock, and t
   );
 });
 
-test('mutation: a runner without a lock is not refused as busy, so C1 fails against it', async t => {
+test('mutation: a runner without a lock is not refused as busy: the contender commits and the origin is superseded', async t => {
   const w = world(t);
   const a = startRunner(w, signed(w), { pauses: ['before-end'], mutation: 'nolock', role: 'A' });
   await a.waitFor(/^PAUSED before-end/u);
+  // With a real lock B would be DOOR_BUSY. Without one it resolves A's open slot and commits.
   const b = startRunner(w, signed(w), { mutation: 'nolock', role: 'B' });
-  assert.notEqual((await b.finish()).code, 3);
+  await completes(b, 'B');
+  assert.ok(b.lines.includes('END 2 committed'), b.lines.join(' | '));
   assert.equal(b.lines.includes('BUSY DOOR_BUSY'), false);
   a.go();
-  await a.finish();
+  assert.deepEqual(await a.finish(), { code: 2, signal: null }, a.lines.join(' | '));
+  assert.ok(a.lines.includes('ERROR SUPERSEDED'), a.lines.join(' | '));
+  assert.deepEqual(entry(w, '1.end').outcome, 'abandoned');
 });
 
 test('C4 simultaneous contenders: exactly one holder, every other runner is DOOR_BUSY', async t => {

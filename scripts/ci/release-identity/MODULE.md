@@ -31,10 +31,10 @@ observation, rollback qualification, opening authorization and A10 completion ar
   Exit 75 is `DOOR_BUSY`; every other helper outcome is `DOOR_LOCK_ERROR` and fails closed. There
   is no unlock, no early close and no timeout: the kernel drops the lock when the process dies.
   The descriptor is passed to the helper only, never to another child (a test proves a surviving
-  child does not keep the lock). Liveness is re-checked before every journal write and before the
-  effect.
-- **Journal.** `N.begin` and `N.end` are written as temp file, `fsync`, `link()`, directory
-  `fsync`. `link()` never overwrites: a second writer of a name gets `EEXIST`. A directory-sync
+  child does not keep the lock). Liveness is re-checked after every awaited step, immediately before every journal write and
+  before the effect.
+- **Journal.** `N.begin` and `N.end` are written as temp file (every byte, looping on short
+  writes and read back before linking), `fsync`, `link()`, directory `fsync`. `link()` never overwrites: a second writer of a name gets `EEXIST`. A directory-sync
   failure is `JOURNAL_SYNC_FAILED` and the state is treated as unknown. Entries are canonical JSON;
   anything else in the journal directory (except `.tmp.*`) refuses the store (`STORE_DIVERGED`).
   Physical power-loss durability is not tested.
@@ -45,8 +45,26 @@ observation, rollback qualification, opening authorization and A10 completion ar
 - **Spent nonces.** `reserveAttempt` records each envelope nonce in the store's own `spent/`
   directory before the lock is taken. It is independent of the database nonce reservation, which is
   untouched.
-- **Hosted actions.** Every hosted action (any environment other than `scratch`, or no executor)
-  returns `HOSTED_ACTION_REFUSED` before any signature check, journal entry or nonce write.
+- **Hosted actions and `open`.** Every hosted action (any environment other than `scratch`, a store
+  that is not a scratch store, or no executor) returns `HOSTED_ACTION_REFUSED` before any
+  signature verification, journal entry or nonce write, even when an executor is supplied. `open`
+  stays a parseable v2 action and the fold understands it, but it is not executable in this PR:
+  `runDoor` refuses it (`OPEN_ACTION_REFUSED`) before dispatch. A store identity mismatch is
+  refused before a nonce is spent.
+- **Authenticated bytes.** The runner takes one private copy of the envelope and signature on
+  entry; that copy is verified, parsed and hashed, never the caller's buffer.
+- **Target.** Each begin entry carries the signed target (`doorRecordSha256`, `deploymentId`,
+  `configSha256`). A committed contract, or a recovery that concludes `verified-committed`, makes
+  the fold hold that target; the next `verify` must match it (`TARGET_MISMATCH`).
+- **Resolvers.** A resolving fence binds, in its own end entry, the hash of the exact conclusion
+  (`endSha256`) of every generation it closed. Removing or replacing that `.end` later diverges the
+  store instead of leaving the head unchanged.
+- **Limits.** A resolving fence names at most 32 unresolved generations (`MAX_UNRESOLVED`); the
+  envelope (16 KiB), the entry (16 KiB, worst case about 10 KiB) and the journal (4096 names) are
+  sized so that the largest valid recovery always fits. A claim that would leave the journal without
+  room for a recovery is refused before it is made (`JOURNAL_TOO_LARGE`), and so is any claim on a
+  store holding more than 32 unresolved generations (`TOO_MANY_UNRESOLVED`; that store needs owner
+  action). A commit is reported only after the stored journal still reads and folds.
 
 ## Tests
 

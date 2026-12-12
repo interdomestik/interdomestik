@@ -154,3 +154,46 @@ test('fixed-purpose SSHSIG: valid, tampered, wrong key, wrong or foreign namespa
   );
   refuses(() => verifyEnvelopeSignature(request.bytes, request.signature, ''), 'KEY_PIN_MISMATCH');
 });
+
+test('timestamps and counters must be positive safe integers before any comparison', t => {
+  const w = world(t);
+  const base = envelope(w);
+  const bad = (change, code) => {
+    const value = structuredClone(base);
+    change(value);
+    refuses(() => parseEnvelope(bytes(value)), code);
+  };
+  const window = 'ENVELOPE_WINDOW_INVALID';
+  const continuity = 'ENVELOPE_CONTINUITY_INVALID';
+  bad(v => (v.expiresAt = [v.observedAt + 1000]), window);
+  bad(v => (v.expiresAt = String(v.observedAt + 1000)), window);
+  bad(v => (v.expiresAt = null), window);
+  bad(v => (v.expiresAt = -1), window);
+  bad(v => (v.observedAt = String(v.observedAt)), window);
+  bad(v => (v.continuity.exclusiveUntil = String(v.continuity.exclusiveFrom + 1000)), continuity);
+  bad(v => (v.continuity.exclusiveUntil = [v.continuity.exclusiveFrom + 1000]), continuity);
+  bad(v => (v.continuity.exclusiveUntil = null), continuity);
+  bad(v => (v.continuity.exclusiveFrom = String(v.continuity.exclusiveFrom)), continuity);
+  bad(v => (v.alias.updatedAt = String(v.alias.updatedAt)), 'ENVELOPE_SHAPE_INVALID');
+  bad(v => (v.generation = [1]), 'ENVELOPE_SHAPE_INVALID');
+  const unsafe = JSON.stringify(base).replace(
+    `"expiresAt":${base.expiresAt}`,
+    '"expiresAt":9007199254740992'
+  );
+  assert.throws(() => parseEnvelope(Buffer.from(unsafe)), /^Error: ENVELOPE_/u);
+  parseEnvelope(bytes(base));
+});
+
+test('the resolves list is capped so that a recovery envelope always fits its limits', t => {
+  const w = world(t);
+  const item = n => ({ generation: n, beginSha256: 'a'.repeat(64), authSha256: 'b'.repeat(64) });
+  const value = envelope(w);
+  value.resolves = Array.from({ length: 33 }, (_, i) => item(i + 1));
+  refuses(() => parseEnvelope(bytes(value)), 'ENVELOPE_RESOLVES_INVALID');
+  value.resolves = Array.from({ length: 32 }, (_, i) => ({
+    ...item(999_999_900 + i),
+    manifestSha256: 'c'.repeat(64),
+  }));
+  assert.ok(bytes(value).length <= 16_384);
+  assert.equal(parseEnvelope(bytes(value)).resolves.length, 32);
+});

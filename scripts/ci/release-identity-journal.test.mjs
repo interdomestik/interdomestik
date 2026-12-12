@@ -3,8 +3,11 @@ import nodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { beginEntry, encode, readEntry } from './release-identity/entry.mjs';
 import { checkDirectory, publish, readEntries } from './release-identity/journal.mjs';
-import { world } from './release-identity-test-support.mjs';
+import { envelope, world } from './release-identity-test-support.mjs';
 
 const refuses = (fn, code) => assert.throws(fn, error => error.message === code, code);
 const names = dir => nodeFs.readdirSync(dir).sort();
@@ -138,7 +141,7 @@ test('entry names and sizes are bounded; foreign files refuse the whole journal'
   refuses(() => publish(dir, '0.begin', Buffer.from('{}')), 'JOURNAL_ENTRY_REJECTED');
   refuses(() => publish(dir, '1.middle', Buffer.from('{}')), 'JOURNAL_ENTRY_REJECTED');
   refuses(() => publish(dir, '../1.begin', Buffer.from('{}')), 'JOURNAL_ENTRY_REJECTED');
-  refuses(() => publish(dir, '1.begin', Buffer.alloc(8193)), 'JOURNAL_ENTRY_REJECTED');
+  refuses(() => publish(dir, '1.begin', Buffer.alloc(16_385)), 'JOURNAL_ENTRY_REJECTED');
   refuses(() => publish(dir, '1.begin', 'text'), 'JOURNAL_ENTRY_REJECTED');
   nodeFs.writeFileSync(join(dir, 'notes.txt'), 'x');
   refuses(() => readEntries(dir), 'JOURNAL_UNEXPECTED_ENTRY');
@@ -148,7 +151,7 @@ test('an empty or oversized stored entry is refused when read', t => {
   const w = world(t);
   nodeFs.writeFileSync(join(w.store.journal, '1.begin'), '');
   refuses(() => readEntries(w.store.journal), 'JOURNAL_ENTRY_REJECTED');
-  nodeFs.writeFileSync(join(w.store.journal, '1.begin'), Buffer.alloc(9000, 97));
+  nodeFs.writeFileSync(join(w.store.journal, '1.begin'), Buffer.alloc(16_385, 97));
   refuses(() => readEntries(w.store.journal), 'JOURNAL_ENTRY_REJECTED');
 });
 
@@ -170,3 +173,103 @@ test('the journal directory must be an owner-only real directory', t => {
   nodeFs.mkdirSync(good, { mode: 0o700 });
   checkDirectory(good);
 });
+
+test('a short write is completed before the entry is linked', t => {
+  const w = world(t);
+  const bytes = Buffer.from('{"complete":"entry-bytes"}');
+  const chunks = [];
+  const { io } = recorder({
+    writeSync: (fd, buffer, offset, length) => {
+      chunks.push(length);
+      return nodeFs.writeSync(fd, buffer, offset, Math.min(length, 5));
+    },
+  });
+  assert.equal(publish(w.store.journal, '1.begin', bytes, io), true);
+  assert.ok(chunks.length > 1);
+  assert.deepEqual(nodeFs.readFileSync(join(w.store.journal, '1.begin')), bytes);
+});
+
+test('a write that makes no progress, or reports bytes it did not write, is never linked', t => {
+  const bytes = Buffer.from('{"complete":"entry-bytes"}');
+  const variants = {
+    'zero-byte write': () => 0,
+    'negative count': () => -1,
+    'count above the request': (fd, buffer, offset, length) => length + 1,
+    'non-integer count': () => 1.5,
+    'lying write': (fd, buffer, offset, length) => length,
+  };
+  for (const [label, writeSync] of Object.entries(variants)) {
+    const w = world(t);
+    const { io, calls } = recorder({ writeSync });
+    refuses(() => publish(w.store.journal, '1.begin', bytes, io), 'JOURNAL_WRITE_FAILED');
+    assert.equal(calls.includes('linkSync'), false, label);
+    assert.deepEqual(names(w.store.journal), [], label);
+  }
+  const w = world(t);
+  const { io, calls } = recorder({
+    writeSync: (fd, buffer, offset, length) => nodeFs.writeSync(fd, buffer, offset, length - 1),
+  });
+  refuses(() => publish(w.store.journal, '1.begin', bytes, io), 'JOURNAL_WRITE_FAILED');
+  assert.equal(calls.includes('linkSync'), false);
+});
+
+test('a begin entry for the largest valid recovery fits the entry limit and reads back', t => {
+  const w = world(t);
+  const base = envelope(w);
+  const value = {
+    ...base,
+    door: `${'a'.repeat(251)}.b`,
+    storeId: 's'.repeat(128),
+    fenceId: 'f'.repeat(128),
+    generation: 999_999_999,
+    resolves: Array.from({ length: 32 }, (_, i) => ({
+      generation: 999_999_900 + i,
+      beginSha256: 'a'.repeat(64),
+      authSha256: 'b'.repeat(64),
+      manifestSha256: 'c'.repeat(64),
+    })),
+  };
+  const bytes = encode(beginEntry(value, 'd'.repeat(64)));
+  assert.equal(publish(w.store.journal, '999999999.begin', bytes), true);
+  const { entry } = readEntry(
+    '999999999.begin',
+    readEntries(w.store.journal).get('999999999.begin')
+  );
+  assert.equal(entry.resolves.length, 32);
+});
+
+// The real publication points, interrupted by killing the process (not by seeding leftovers).
+for (const point of ['pre-link', 'post-link']) {
+  test(`a process killed ${point.replace('-', ' ')} leaves ${point === 'pre-link' ? 'no entry' : 'one complete entry'}`, t => {
+    const w = world(t);
+    const module = pathToFileURL(join(import.meta.dirname, 'release-identity', 'journal.mjs')).href;
+    const script = `
+      import nodeFs from 'node:fs';
+      import { publish } from ${JSON.stringify(module)};
+      const [directory, point] = process.argv.slice(1);
+      const io = { ...nodeFs, linkSync: (from, to) => {
+        if (point === 'pre-link') process.kill(process.pid, 'SIGKILL');
+        nodeFs.linkSync(from, to);
+        if (point === 'post-link') process.kill(process.pid, 'SIGKILL');
+      } };
+      publish(directory, '1.begin', Buffer.from('{"entry":1}'), io);
+    `;
+    const result = spawnSync(
+      process.execPath,
+      ['--input-type=module', '-e', script, w.store.journal, point],
+      { stdio: 'ignore' }
+    );
+    assert.equal(result.signal, 'SIGKILL');
+    const entries = readEntries(w.store.journal);
+    if (point === 'pre-link') {
+      assert.equal(entries.size, 0);
+      assert.equal(names(w.store.journal).filter(n => n.startsWith('.tmp.')).length, 1);
+    } else {
+      assert.deepEqual([...entries.keys()], ['1.begin']);
+      assert.equal(entries.get('1.begin').toString(), '{"entry":1}');
+      assert.equal(publish(w.store.journal, '1.begin', Buffer.from('other')), false);
+      assert.equal(readEntries(w.store.journal).get('1.begin').toString(), '{"entry":1}');
+    }
+    assert.equal(publish(w.store.journal, '2.begin', Buffer.from('{}')), true);
+  });
+}

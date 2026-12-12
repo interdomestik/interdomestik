@@ -12,6 +12,8 @@ import {
   exact,
   positive,
   resolveItem,
+  target,
+  MAX_UNRESOLVED,
 } from './schema.mjs';
 
 const MAX_WINDOW_MS = 10 * 60_000;
@@ -46,10 +48,7 @@ const DEPLOYMENT_ID = /^dpl_[a-zA-Z0-9]{1,64}$/u;
 
 function validateTarget(value) {
   const code = 'ENVELOPE_SHAPE_INVALID';
-  exact(value.target, ['doorRecordSha256', 'deploymentId', 'configSha256'], code);
-  check(matches(HEX, value.target.doorRecordSha256), code);
-  check(matches(HEX, value.target.configSha256), code);
-  check(matches(DEPLOYMENT_ID, value.target.deploymentId), code);
+  target(value.target, code);
   exact(value.alias, ['uid', 'updatedAt', 'deploymentId'], code);
   check(matches(ID, value.alias.uid) && positive(value.alias.updatedAt), code);
   check(matches(DEPLOYMENT_ID, value.alias.deploymentId), code);
@@ -61,12 +60,14 @@ function validateContinuity(value) {
   const c = exact(value.continuity, [...keys, 'exclusiveFrom', 'exclusiveUntil'], code);
   check(c.fenceId === value.fenceId, code);
   check(matches(HEX, c.writersInventorySha256) && matches(HEX, c.exclusionEvidenceSha256), code);
-  check(positive(c.exclusiveFrom) && c.exclusiveUntil > c.exclusiveFrom, code);
+  check(positive(c.exclusiveFrom) && positive(c.exclusiveUntil), code);
+  check(c.exclusiveUntil > c.exclusiveFrom, code);
 }
 
 function validateWindow(value) {
   const code = 'ENVELOPE_WINDOW_INVALID';
-  check(positive(value.observedAt) && value.expiresAt > value.observedAt, code);
+  check(positive(value.observedAt) && positive(value.expiresAt), code);
+  check(value.expiresAt > value.observedAt, code);
   check(value.expiresAt - value.observedAt <= MAX_WINDOW_MS, code);
   check(value.observedAt >= value.alias.updatedAt, code);
 }
@@ -78,7 +79,7 @@ function validateExtras(value) {
   if ('manifestSha256' in value) check(matches(HEX, value.manifestSha256), code);
   if ('resolves' in value) {
     check(
-      Array.isArray(value.resolves) && value.resolves.length <= 64,
+      Array.isArray(value.resolves) && value.resolves.length <= MAX_UNRESOLVED,
       'ENVELOPE_RESOLVES_INVALID'
     );
     value.resolves.forEach(resolveItem);

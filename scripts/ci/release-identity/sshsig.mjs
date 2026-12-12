@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fail } from './errors.mjs';
+import { MAX_SIGNED_BYTES } from './schema.mjs';
 
 // Two fixed purposes, two fixed namespaces. A signature made for one is never accepted for the
 // other, and neither is the v1 drain receipt namespace of migration-phase.
@@ -18,7 +19,8 @@ function verify(purpose, raw, signature, key) {
   const namespace = PURPOSES[purpose];
   if (!namespace) return fail('SIGNATURE_PURPOSE_UNKNOWN');
   if (typeof key !== 'string' || !KEY.test(key)) return fail('KEY_PIN_MISMATCH');
-  if (!Buffer.isBuffer(raw) || raw.length === 0) return fail('SIGNED_BYTES_MISSING_OR_SIZE');
+  if (!Buffer.isBuffer(raw) || raw.length === 0 || raw.length > MAX_SIGNED_BYTES)
+    return fail('SIGNED_BYTES_MISSING_OR_SIZE');
   if (!Buffer.isBuffer(signature) || signature.length === 0 || signature.length > MAX_SIGNATURE)
     return fail('SIGNATURE_MISSING_OR_SIZE');
   if (!ARMOR.test(signature.toString('latin1'))) return fail('SIGNATURE_SHAPE_INVALID');

@@ -14,6 +14,15 @@ export const ACTIONS = Object.freeze(['fence', 'contract', 'verify', 'restore', 
 export const ENVIRONMENTS = Object.freeze(['staging', 'production', 'scratch']);
 export const DOOR = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/u;
 export const GENESIS = '0'.repeat(64);
+// Limits shared by the envelope, the journal entries and the claim, so that the largest recovery
+// the writer can ever need is also the largest one the reader and publisher accept. A resolving
+// fence names at most MAX_UNRESOLVED generations; its begin entry (worst case about 10 KiB with
+// every field at its maximum) fits MAX_ENTRY_BYTES, and so does its signed envelope.
+export const MAX_UNRESOLVED = 32;
+export const MAX_ENTRY_BYTES = 16_384;
+export const MAX_SIGNED_BYTES = 16_384;
+export const MAX_JOURNAL_ENTRIES = 4096;
+const DEPLOYMENT_ID = /^dpl_[a-zA-Z0-9]{1,64}$/u;
 
 export const check = (condition, code) => {
   if (!condition) fail(code);
@@ -26,6 +35,12 @@ export function exact(value, keys, code) {
   const wanted = [...keys].sort(byCodeUnit);
   check(actual.length === wanted.length && actual.every((key, i) => key === wanted[i]), code);
   return value;
+}
+
+export function target(value, code) {
+  exact(value, ['doorRecordSha256', 'deploymentId', 'configSha256'], code);
+  check(matches(HEX, value.doorRecordSha256) && matches(HEX, value.configSha256), code);
+  check(matches(DEPLOYMENT_ID, value.deploymentId), code);
 }
 
 export function idList(value, code) {

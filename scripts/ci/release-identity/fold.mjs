@@ -3,6 +3,7 @@ import { check, GENESIS } from './schema.mjs';
 import { readEntry, sha256 } from './entry.mjs';
 
 const diverged = condition => check(condition, 'STORE_DIVERGED');
+const same = (a, b) => canonical(a) === canonical(b);
 const chain = (head, entryHash) => sha256(`${head}:${entryHash}`);
 
 export function allowed(action, state, phase) {
@@ -42,7 +43,14 @@ export function fold(entries) {
   const { begins, ends, last } = load(entries);
   const open = new Map();
   const fenceIds = new Set();
-  const out = { state: 'closed', phase: null, fenceId: null, head: GENESIS, identity: null };
+  const out = {
+    state: 'closed',
+    phase: null,
+    fenceId: null,
+    head: GENESIS,
+    identity: null,
+    target: null,
+  };
   const sameSet = (resolves, current) =>
     canonical([...resolves].sort((a, b) => a.generation - b.generation)) ===
     canonical([...current.values()].sort((a, b) => a.generation - b.generation));
@@ -55,6 +63,8 @@ export function fold(entries) {
     diverged(out.identity === identity);
     diverged(b.priorState === out.state && b.priorHeadSha256 === out.head);
     diverged(allowed(b.action, out.state, out.phase));
+    // After a contract the next verification must name the contracted release identity.
+    diverged(b.action !== 'verify' || out.phase !== 'contracted' || same(b.target, out.target));
     diverged(sameSet(b.resolves, open));
     if (b.action === 'fence') {
       diverged(!fenceIds.has(b.fenceId));
@@ -64,7 +74,7 @@ export function fold(entries) {
     out.state = 'closed';
     if (b.action === 'fence') out.fenceId = b.fenceId;
     open.set(generation, item(begin));
-    applyEnd({ out, open, begins, begin, end: ends.get(generation) });
+    applyEnd({ out, open, begins, ends, begin, end: ends.get(generation) });
   }
   const unresolved = [...open.values()].sort((a, c) => a.generation - c.generation);
   const first = begins.get(1)?.entry;
@@ -78,12 +88,13 @@ export function fold(entries) {
     headSha256: out.head,
     fenceId: out.fenceId,
     phase: out.phase,
+    contractedTarget: out.target,
     unresolved,
     fenceIds,
   };
 }
 
-function applyEnd({ out, open, begins, begin, end }) {
+function applyEnd({ out, open, begins, ends, begin, end }) {
   if (!end) return;
   const b = begin.entry;
   const e = end.entry;
@@ -94,7 +105,7 @@ function applyEnd({ out, open, begins, begin, end }) {
   } else {
     out.head = chain(out.head, end.hash);
   }
-  if (e.outcome === 'committed') return commit({ out, open, begins, begin, end: e });
+  if (e.outcome === 'committed') return commit({ out, open, begins, ends, begin, end: e });
   const unestablished = b.action === 'contract' && e.ledgerPosition === 'unestablished';
   diverged(b.action === 'contract' || e.ledgerPosition === null);
   diverged(b.action !== 'contract' || e.outcome !== 'refused' || e.ledgerPosition !== null);
@@ -102,19 +113,25 @@ function applyEnd({ out, open, begins, begin, end }) {
   if (e.outcome === 'refused' && !unestablished && !failedResolver) open.delete(b.generation);
 }
 
-function commit({ out, open, begins, begin, end }) {
+function commit({ out, open, begins, ends, begin, end }) {
   const b = begin.entry;
   open.delete(b.generation);
   diverged(b.action === 'fence' || end.resolved.length === 0);
   if (b.action === 'fence') {
     const gens = list => list.map(r => r.generation).sort((x, y) => x - y);
     diverged(canonical(gens(end.resolved)) === canonical(gens(b.resolves)));
-    for (const { generation, contractResult } of end.resolved) {
+    for (const { generation, contractResult, endSha256 } of end.resolved) {
       const original = begins.get(generation).entry;
       diverged(
         open.has(generation) && (original.action === 'contract') === (contractResult !== null)
       );
-      if (contractResult === 'verified-committed') out.phase = 'contracted';
+      // The resolver is bound to the exact conclusion it closed: removing or replacing that
+      // `.end` after the fact diverges the store instead of leaving the head unchanged.
+      diverged(ends.get(generation)?.hash === endSha256);
+      if (contractResult === 'verified-committed') {
+        out.phase = 'contracted';
+        out.target = original.target;
+      }
       open.delete(generation);
     }
     diverged(open.size === 0);
@@ -122,9 +139,11 @@ function commit({ out, open, begins, begin, end }) {
   } else if (b.action === 'contract') {
     out.state = 'fenced';
     out.phase = 'contracted';
+    out.target = b.target;
   } else if (b.action === 'open') out.state = 'open';
   else {
     out.state = 'verified';
     out.phase = null;
+    out.target = null;
   }
 }

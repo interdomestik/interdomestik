@@ -11,6 +11,9 @@ import {
   exact,
   positive,
   resolveItem,
+  target,
+  MAX_ENTRY_BYTES,
+  MAX_UNRESOLVED,
 } from './schema.mjs';
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -32,6 +35,7 @@ const BEGIN_KEYS = [
   'priorState',
   'resolves',
   'manifestSha256',
+  'target',
 ];
 const END_KEYS = [
   'version',
@@ -62,6 +66,13 @@ export function beginEntry(envelope, authSha256) {
     priorState: envelope.priorState,
     resolves: envelope.resolves ?? [],
     manifestSha256: envelope.manifestSha256 ?? null,
+    // The signed release identity this generation was contracted for. Recovery restores it from
+    // here, and the next verification must match it.
+    target: {
+      doorRecordSha256: envelope.target.doorRecordSha256,
+      deploymentId: envelope.target.deploymentId,
+      configSha256: envelope.target.configSha256,
+    },
   };
 }
 
@@ -86,8 +97,9 @@ function validateBegin(entry) {
   check(ENVIRONMENTS.includes(entry.environment) && matches(DOOR, entry.door), code);
   check(matches(ID, entry.storeId) && matches(ID, entry.fenceId), code);
   check(matches(HEX, entry.authSha256) && matches(HEX, entry.priorHeadSha256), code);
-  check(Array.isArray(entry.resolves) && entry.resolves.length <= 64, code);
+  check(Array.isArray(entry.resolves) && entry.resolves.length <= MAX_UNRESOLVED, code);
   entry.resolves.forEach(resolveItem);
+  target(entry.target, code);
   check(entry.manifestSha256 === null || matches(HEX, entry.manifestSha256), code);
   check((entry.action === 'contract') === (entry.manifestSha256 !== null), code);
   check(entry.action === 'fence' || entry.resolves.length === 0, code);
@@ -100,9 +112,10 @@ function validateEnd(entry) {
   check(entry.code === null || (typeof entry.code === 'string' && CODE.test(entry.code)), code);
   check(entry.resolvedBy === null || positive(entry.resolvedBy), code);
   check(entry.ledgerPosition === null || POSITIONS.includes(entry.ledgerPosition), code);
-  check(Array.isArray(entry.resolved) && entry.resolved.length <= 64, code);
+  check(Array.isArray(entry.resolved) && entry.resolved.length <= MAX_UNRESOLVED, code);
   for (const item of entry.resolved) {
-    exact(item, ['generation', 'contractResult'], code);
+    exact(item, ['generation', 'contractResult', 'endSha256'], code);
+    check(matches(HEX, item.endSha256), code);
     check(positive(item.generation), code);
     check(item.contractResult === null || RESULTS.includes(item.contractResult), code);
   }
@@ -121,7 +134,7 @@ function validateEnd(entry) {
 
 // Strict, canonical-only parse of one stored entry; returns the entry and its content hash.
 export function readEntry(name, bytes) {
-  const entry = parseBytes(bytes, 'JOURNAL_ENTRY', 8192);
+  const entry = parseBytes(bytes, 'JOURNAL_ENTRY', MAX_ENTRY_BYTES);
   check(object(entry) && Buffer.compare(encode(entry), bytes) === 0, 'JOURNAL_ENTRY_INVALID');
   const [generation, kind] = name.split('.');
   check(entry.kind === kind && entry.generation === Number(generation), 'JOURNAL_ENTRY_INVALID');
