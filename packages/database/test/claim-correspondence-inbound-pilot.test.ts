@@ -1,4 +1,3 @@
-import { overlap } from './pool-proof.fixture';
 import test from 'node:test';
 
 import { withDomainPools } from './claim-correspondence-domain.fixture';
@@ -25,7 +24,6 @@ import {
   provePublishedScope,
 } from './claim-correspondence-inbound-publication.fixture';
 import {
-  proveReceivedSet,
   proveRollbackPause,
   proveUnenrolledSeals,
 } from './claim-correspondence-inbound-receipt.fixture';
@@ -38,7 +36,6 @@ import {
   proveDecisionClassificationBasis,
   proveStaffDecisionActorLock,
 } from './claim-correspondence-inbound-staff-decision-lock.fixture';
-import { proveVaultRace } from './claim-correspondence-inbound-vault.fixture';
 import { withRegisterDb } from './claim-correspondence.fixture';
 
 test('WP-12.1 restricted runtime publication and receipt proofs', async t => {
@@ -114,19 +111,12 @@ test('WP-12.1 restricted runtime publication and receipt proofs', async t => {
         await t.test('ordinary case IDs with the pilot prefix keep their ordinary file paths', () =>
           proveOrdinaryPathSegment(connections)
         );
-        await t.test(
-          'transfer before publication does not enter the former owner’s MK vault snapshot',
-          () => proveVaultRace(connections)
-        );
-        await t.test('seals exactly the received set and preserves empty historical receipts', () =>
-          proveReceivedSet(connections)
-        );
         await t.test('rollback closes receipt inserts while preserving self-supply', () =>
           proveRollbackPause(connections)
         );
       });
     },
-    overlap('claim-correspondence-inbound-pilot', 2),
+    1,
     true
   );
 });

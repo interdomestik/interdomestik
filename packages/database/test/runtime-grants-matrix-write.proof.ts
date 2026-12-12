@@ -83,6 +83,29 @@ export function rowsExcept(rows: Data[], excluded: Data) {
   return rows.filter(row => JSON.stringify(row) !== encoded);
 }
 
+// The SECURITY INVOKER sale trigger inserts the only legal charge. Probe the
+// exact same direct INSERT under all three scopes after that positive control.
+// Only the home tenant may reach the unique index. RLS must reject the other
+// two before the index can disclose that a charge exists.
+async function proveChargeScope(
+  login: postgres.Sql,
+  principal: Pick<Known, 'scope' | 'actor'>,
+  fixture: Fixture,
+  foreign: Scope
+) {
+  const { name, values } = fixture.target;
+  assert.equal(name, 'membership_ledger_entries');
+  const insert = (tenant: string | null) =>
+    scoped(login, principal, tx => insertRow(tx, name, values), tenant);
+  await assert.rejects(insert(principal.scope.tenant), {
+    code: '23505',
+    constraint_name: 'membership_ledger_entries_charge_uq',
+  });
+  const rls = { ...denied, message: /row-level security/u };
+  await assert.rejects(insert(null), rls, 'charge INSERT with absent tenant');
+  await assert.rejects(insert(foreign.tenant), rls, 'charge INSERT with wrong tenant');
+}
+
 export async function proveInsert(
   owner: postgres.Sql,
   login: postgres.Sql,
@@ -148,7 +171,8 @@ export async function proveInsert(
     );
   }
   const count = await scoped(login, principal, tx => writeFixture(tx, fixture));
-  if (!fixture.triggered) assert.equal(count, 1, `${name} INSERT affected rows`);
+  if (fixture.triggered) await proveChargeScope(login, principal, fixture, other);
+  else assert.equal(count, 1, `${name} INSERT affected rows`);
   const actual = await fixtureRow(owner, fixture);
   const input = Object.keys(fixture.target.values);
   const stable = input.filter(column => !fixture.serverColumns?.includes(column));

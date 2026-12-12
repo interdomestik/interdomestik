@@ -1,6 +1,31 @@
 // Exact runner file -> proof id, runtime cap, optional distinct admin cap.
 export const overlaps = Object.freeze({
-  'packages/database/test/claim-correspondence-inbound-pilot.test.ts': [
+  'packages/database/test/claim-information-requests-overlap.rls.test.ts': [
+    'claim-information-requests',
+    2,
+  ],
+  'packages/database/test/draft-claim-attachment-overlap.rls.test.ts': [
+    'draft-claim-attachment-rls',
+    2,
+  ],
+  'packages/database/test/free-start-drafts-repository-overlap.rls.test.ts': [
+    'free-start-drafts-repository',
+    2,
+  ],
+  'packages/database/test/member-email-identity-overlap.rls.test.ts': [
+    'member-email-identity-rls',
+    2,
+  ],
+  'packages/database/test/office-agent-contact-requests-overlap.rls.test.ts': [
+    'office-agent-contact-requests-rls',
+    2,
+  ],
+  'packages/database/test/claim-authority-regrant-writer-overlap.rls.test.ts': [
+    'claim-authority-regrant-writer',
+    2,
+    1,
+  ],
+  'packages/database/test/claim-correspondence-inbound-pilot-overlap.rls.test.ts': [
     'claim-correspondence-inbound-pilot',
     2,
     1,
@@ -54,6 +79,8 @@ export const overlaps = Object.freeze({
     2,
     1,
   ],
+  'packages/domain-membership-billing/src/expiry-deliveries/expiry-authorization-race.rls.test.ts':
+    ['expiry-authorization-race', 2],
   'packages/domain-membership-billing/src/port/individual-sales-overlap.rls.test.ts': [
     'individual-sales',
     2,

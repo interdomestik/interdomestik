@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
+import { withDomainPools } from './claim-correspondence-domain.fixture';
 import { scratchServerMissing } from './pg/scratch-database';
 import {
   credential,
@@ -263,12 +264,17 @@ test('fresh runtime and E2E logins exercise the guarded locks and tenant scopes'
         await proveCaseGrantScope(admin, login);
         await proveRegisterAuditRow(admin, login);
         await proveLegalActorScope(owner, admin, login);
-        await t.test('WP-11 reports response times by kind only for the session tenant', subtest =>
-          proveServiceLevelReport(subtest, admin, login)
-        );
-        await proveRuntimeIndividualSale(admin, login);
-        await seedGoldenRuntimeRows(admin);
-        await proveAuthenticatedRuntimeEntries(owner, admin, login);
+        // The application modules cache their clients. All three proofs use
+        // this same login until the one terminal reset.
+        await withDomainPools(admin, login, async () => {
+          await t.test(
+            'WP-11 reports response times by kind only for the session tenant',
+            subtest => proveServiceLevelReport(subtest, admin, login)
+          );
+          await proveRuntimeIndividualSale(admin);
+          await seedGoldenRuntimeRows(admin);
+          await proveAuthenticatedRuntimeEntries(owner, admin);
+        });
       }
     );
 

@@ -142,7 +142,7 @@ export async function whilePeerHolds<T>(
     await lock(tx);
     pending = command();
     pending.catch(() => undefined);
-    await waitUntilBlocked(admin, () => runtimePid(admin), pid);
+    await waitUntilBlocked(admin, () => runtimePid(admin, pid), pid);
     await compete(tx);
   });
   return pending!;

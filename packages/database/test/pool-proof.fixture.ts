@@ -50,3 +50,13 @@ export function clearUnusedClients() {
   } else if (realm.queryClientAdmin || realm.queryClientRls)
     throw new Error('pool-proof: previous pair still live');
 }
+
+/** For fixtures that load the kernel's own pools instead of injecting scratch clients. */
+export async function closeApplicationPools() {
+  const pools = new Set([realm.queryClientAdmin, realm.queryClientRls]);
+  try {
+    await resetClients();
+  } finally {
+    await Promise.all([...pools].map(pool => pool?.end({ timeout: 5 })));
+  }
+}

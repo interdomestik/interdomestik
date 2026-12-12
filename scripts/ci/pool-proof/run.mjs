@@ -8,6 +8,22 @@ import { supervise } from './supervisor.mjs';
 import { canonical, root } from './observer.mjs';
 import { inspectSelection } from './provenance.mjs';
 
+async function runNodeFiles(cwd, files, proof, application) {
+  const loader = createRequire(join(cwd, 'package.json')).resolve('tsx');
+  // Drain one isolated child before admitting the next. Node only writes a
+  // direct-SQL receipt at exit, so validation during test:summary is too early.
+  const execArgv = ['--import', proof.preload, '--import', loader];
+  const result = { complete: true, files: [] };
+  await files.reduce(async (previous, file) => {
+    await previous;
+    const report = await nodeExecution(root, [file], execArgv, { abortOnProofFailure: true });
+    proof.checkFile(file, application);
+    result.complete &&= report.complete;
+    result.files.push(...report.files);
+  }, Promise.resolve());
+  return result;
+}
+
 export async function execute(args, cwd, env = process.env) {
   const files = args
     .filter(value => value.endsWith('.test.ts') || value.endsWith('.test.tsx'))
@@ -73,8 +89,7 @@ export async function execute(args, cwd, env = process.env) {
     } else if (args[0] === 'tsx' && args[1] === '--test') {
       process.chdir(cwd);
       process.env = proof.env;
-      const loader = createRequire(join(cwd, 'package.json')).resolve('tsx');
-      result = await nodeExecution(root, files, ['--import', proof.preload, '--import', loader]);
+      result = await runNodeFiles(cwd, files, proof, analysis.application);
     } else throw new Error('pool-proof: unsupported runner');
     const errors = checkExecution(files, result);
     console.log('pool-proof: runner results', JSON.stringify(result));

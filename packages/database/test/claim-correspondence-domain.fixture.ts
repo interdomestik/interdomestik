@@ -1,4 +1,4 @@
-import { injectClients, resetClients } from './pool-proof.fixture';
+import { injectClients, observedPair, resetClients } from './pool-proof.fixture';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -54,11 +54,18 @@ export async function withDomainPools<T>(
   injectClients(admin, runtime, login, name);
   delete process.env.DB_RLS_ROLE;
   try {
+    // Publish the guarded pair and finish the capacity probe before the first
+    // lock race or transaction counter starts.
+    await import('../src/db');
+    await observedPair();
     return await run();
   } finally {
-    await resetClients();
-    if (previousRole === undefined) delete process.env.DB_RLS_ROLE;
-    else process.env.DB_RLS_ROLE = previousRole;
+    try {
+      await resetClients();
+    } finally {
+      if (previousRole === undefined) delete process.env.DB_RLS_ROLE;
+      else process.env.DB_RLS_ROLE = previousRole;
+    }
   }
 }
 
@@ -86,10 +93,11 @@ export async function waitUntilBlocked(
   return poll();
 }
 
-/** The backend pid of the domain's runtime connection (its application name is fixed). */
-export async function runtimePid(admin: postgres.Sql) {
+/** Select the actual waiter, never an idle backend left over from a pool probe. */
+export async function runtimePid(admin: postgres.Sql, holder: number) {
   const [row] = await admin<{ pid: number }[]>`
     select pid from pg_stat_activity
-    where application_name = 'wp12_register_runtime' and datname = current_database()`;
+    where application_name = 'wp12_register_runtime' and datname = current_database()
+      and ${holder}::int = any(pg_blocking_pids(pid))`;
   return row?.pid ?? 0;
 }

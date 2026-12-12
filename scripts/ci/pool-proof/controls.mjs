@@ -42,7 +42,7 @@ control(
   'seed double'
 );
 control(
-  database + 'draft-claim-attachment-rls.test.ts',
+  database + 'draft-claim-attachment-rls.proof.ts',
   [179, 198],
   'claim-evidence-object-lock',
   'lockClaimEvidenceObjects',

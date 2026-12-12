@@ -189,7 +189,7 @@ async function proveStaleStaffBranch(
         refusal
       );
       void denial.catch(() => {});
-      await waitUntilBlocked(peer, () => runtimePid(peer), pid);
+      await waitUntilBlocked(peer, () => runtimePid(peer, pid), pid);
     });
   } finally {
     await denial;

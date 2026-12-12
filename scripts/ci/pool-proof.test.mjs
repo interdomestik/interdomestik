@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+  mkdirSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { checkSources } from './pool-proof/contracts.mjs';
+import { checkSources, requiredSelectors } from './pool-proof/contracts.mjs';
+import { overlaps } from './pool-proof/overlaps.mjs';
 import { root } from './pool-proof/observer.mjs';
 import { childProof } from './pool-proof/supervisor.mjs';
 import { registerRuntimeCases } from './pool-proof/runtime.test-support.mjs';
@@ -286,5 +295,147 @@ test('rejects alternate application ORM and driver construction and unclassified
       inspectSelection(['src/app.ts'], base).errors.join('\n'),
       /unclassified subprocess/u
     );
+  }
+});
+
+test('the database unit command drops ambient URLs and bounds every test without filtering the glob', () => {
+  const scripts = JSON.parse(
+    readFileSync(join(root, 'packages/database/package.json'), 'utf8')
+  ).scripts;
+  const unit = scripts['test:unit'];
+  assert.match(
+    unit,
+    /^env -u DATABASE_URL -u DATABASE_URL_RLS tsx --test --test-timeout=[1-9]\d* --test-concurrency=[1-9]\d* 'test\/\*\.test\.ts'$/u
+  );
+  assert.doesNotMatch(scripts['test:rls'], /env -u/u);
+});
+
+test('the supervisor rejects an invalid pair before launching another tsx selector', t => {
+  const base = mkdtempSync(join(root, '.pool-test-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const first = join(base, 'first.test.ts');
+  const next = join(base, 'next.test.ts');
+  const marker = join(base, 'ran');
+  // The application edge requires a pair. A direct-SQL exit receipt is insufficient.
+  writeFileSync(
+    first,
+    "import test from 'node:test'; function unused() { injectClients() } test('direct', () => {});"
+  );
+  writeFileSync(
+    next,
+    "import {writeFileSync} from 'node:fs'; writeFileSync(" + JSON.stringify(marker) + ", 'ran')"
+  );
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/ci/pool-proof/run.mjs', 'tsx', '--test', first, next],
+    {
+      cwd: root,
+      env: { ...enabled },
+      encoding: 'utf8',
+      timeout: 10000,
+    }
+  );
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /pool-proof: invalid pair .*first\.test\.ts/u);
+  assert.equal(existsSync(marker), false);
+});
+
+test('a failed proof terminates the tsx child even if it holds a live handle', t => {
+  const base = dir(t);
+  const file = join(base, 'failed.test.ts');
+  const marker = join(base, 'pid');
+  writeFileSync(
+    file,
+    `
+    import test from 'node:test';
+    import {writeFileSync} from 'node:fs';
+    test('invalid client', () => {
+      writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+      setTimeout(() => {}, 15000);
+      throw new Error('pool-proof: invalid pair fixture');
+    });`
+  );
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/ci/pool-proof/run.mjs', 'tsx', '--test', file],
+    {
+      cwd: root,
+      env: { ...enabled },
+      encoding: 'utf8',
+      timeout: 8000,
+    }
+  );
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /pool-proof: invalid pair fixture/u);
+  const pid = Number(readFileSync(marker, 'utf8'));
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+});
+
+test('serial WP12 and WP13 proofs stay at one and the actual writer races have separate selectors', () => {
+  const files = requiredSelectors();
+  for (const stem of ['claim-authority-regrant-writer', 'claim-correspondence-inbound-pilot']) {
+    const file = 'packages/database/test/' + stem;
+    assert.ok(files.includes(file + '.test.ts'));
+    assert.equal(overlaps[file + '.test.ts'], undefined);
+    assert.match(readFileSync(join(root, file + '.test.ts'), 'utf8'), /,\s*1,\s*true\s*\)/u);
+    const race = file + '-overlap.rls.test.ts';
+    assert.ok(files.includes(race));
+    assert.deepEqual(overlaps[race].slice(1), [2, 1]);
+  }
+  const acceptance = readFileSync(
+    join(root, 'packages/database/test/legal-acceptance-command.test-support.ts'),
+    'utf8'
+  );
+  assert.match(acceptance, /applicationName: 'wp13_acceptance', max: 1/u);
+  const expiry =
+    'packages/domain-membership-billing/src/expiry-deliveries/expiry-authorization-race.rls.test.ts';
+  assert.deepEqual(overlaps[expiry], ['expiry-authorization-race', 2]);
+});
+
+test('a successful tsx batch retains every distinct file receipt and case count', t => {
+  const base = dir(t);
+  const files = ['one', 'two'].map(name => join(base, name + '.test.ts'));
+  for (const file of files)
+    writeFileSync(file, "import test from 'node:test';test('direct', () => {});");
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/ci/pool-proof/run.mjs', 'tsx', '--test', ...files],
+    {
+      cwd: root,
+      env: { ...enabled },
+      encoding: 'utf8',
+      timeout: 10000,
+    }
+  );
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout.match(/runner results (.+)/u)[1]);
+  assert.equal(report.complete, true);
+  assert.deepEqual(
+    report.files.map(row => row.passed),
+    [1, 1]
+  );
+  assert.equal(result.stdout.match(/direct SQL/gu)?.length, 2);
+});
+
+test('same-pool writer races have independent overlap proofs alongside the serial selectors', () => {
+  const files = requiredSelectors();
+  for (const name of [
+    'claim-information-requests',
+    'draft-claim-attachment-rls',
+    'free-start-drafts-repository',
+    'member-email-identity-rls',
+    'office-agent-contact-requests-rls',
+  ]) {
+    const stem = 'packages/database/test/' + name;
+    const serial = stem + '.test.ts';
+    const race = stem.replace(/-rls$/u, '') + '-overlap.rls.test.ts';
+    assert.ok(files.includes(serial), serial);
+    assert.equal(overlaps[serial], undefined);
+    assert.ok(files.includes(race), race);
+    assert.deepEqual(overlaps[race], [name, 2]);
+    assert.ok(readFileSync(join(root, race), 'utf8').includes("overlap('" + name + "', 2)"));
   }
 });

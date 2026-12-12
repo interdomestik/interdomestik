@@ -5,7 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { agentClients, memberNotes } from '../src/schema';
 import type { TenantAuthority } from '../src/tenant-authority';
 import {
-  grantTablePrivileges,
+  grantMemberPrivileges,
   openActivitySession,
   withCleanup,
   type Cleanups,
@@ -102,7 +102,6 @@ export async function withNotesProof(
   t: TestContext,
   body: (proof: NotesProof) => Promise<void>
 ): Promise<void> {
-  // Four app connections: a race holds one command, probes it from another, and runs a second.
   const session = await openActivitySession(t, {
     DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
   });
@@ -118,7 +117,7 @@ export async function withNotesProof(
   await withCleanup(
     t,
     async () => {
-      revoke = await grantTablePrivileges(session.adminDb, NOTE_GRANTS);
+      revoke = await grantMemberPrivileges(session.adminDb, NOTE_GRANTS);
       await seedNotes(session.adminDb, seed);
       await body(await buildProof(session, seed));
     },

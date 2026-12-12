@@ -21,6 +21,11 @@ export function supervise(files, env = process.env) {
       NODE_OPTIONS: [env.NODE_OPTIONS, '--import=' + preload.href].filter(Boolean).join(' '),
     },
     preload: preload.href,
+    checkFile(file, applicationFiles) {
+      const item = expected.find(entry => entry.file === file);
+      if (!item) throw new Error('pool-proof: unexpected selector ' + file);
+      validate(dir, item, applicationFiles.has(file));
+    },
     accept(applicationFiles) {
       for (const item of expected) {
         const receipt = validate(dir, item, applicationFiles.has(item.file));

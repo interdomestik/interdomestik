@@ -2,61 +2,23 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
-import { actor, importDomain, withDomainPools } from './claim-correspondence-domain.fixture';
+import { regrantWriter } from './claim-authority-regrant-writer.fixture';
+import { withDomainPools } from './claim-correspondence-domain.fixture';
 import {
-  documentInput,
   earlier,
   grantInput,
-  homeActor,
-  homeTenant,
-  insertClaim,
-  insertDocument,
   insertGrant,
   past,
   revoke,
   withRegisterDb,
 } from './claim-correspondence.fixture';
 
-type Outcome = { ok: true; authorityId: string } | { ok: false; code: string };
-type Writer = {
-  recordCaseAuthority: (session: unknown, authority: unknown, input: unknown) => Promise<Outcome>;
-  revokeCaseAuthority: (session: unknown, authority: unknown, input: unknown) => Promise<Outcome>;
-};
-
 test('explicit re-grant of a case authority through the real writer on the restricted runtime role', async t => {
-  // Two runtime connections and the journal's own runtime grants (audit_log included).
   await withRegisterDb(
     t,
     async ({ admin, runtime }) => {
       await withDomainPools(admin, runtime, async () => {
-        const writer = await importDomain<Writer>('/claims/case-authorities');
-        const staff = actor(homeActor, 'staff', homeTenant, null);
-        const grant = (claimId: string, documentId: string, extra: object = {}) =>
-          writer.recordCaseAuthority(staff.session, staff.authority, {
-            claimId,
-            correlationId: randomUUID(),
-            kind: 'recovery_agreement',
-            evidenceDocumentId: documentId,
-            version: 'v1',
-            grantedAt: past,
-            ...extra,
-          });
-        const revokeById = (claimId: string, authorityId: string) =>
-          writer.revokeCaseAuthority(staff.session, staff.authority, { claimId, authorityId });
-        const seed = async () => {
-          const claim = await insertClaim(admin);
-          const doc = await insertDocument(admin, documentInput(claim));
-          return { claim, doc };
-        };
-        const rows = (claimId: string) =>
-          admin<{ id: string; kind: string; revoked_at: Date | null }[]>`
-            select id, kind, revoked_at from claim_authorities
-            where claim_id = ${claimId} order by created_at, id`;
-        const audits = (claimId: string) =>
-          admin<{ entity_id: string; metadata: { claimId: string; kind: string } }[]>`
-            select entity_id, metadata from audit_log
-            where metadata->>'claimId' = ${claimId} and action = 'claim_authority.granted'
-            order by created_at, id`;
+        const { grant, revokeById, seed, rows, audits } = await regrantWriter(admin);
 
         await t.test('an active authority keeps answering conflict', async () => {
           const { claim, doc } = await seed();
@@ -133,23 +95,6 @@ test('explicit re-grant of a case authority through the real writer on the restr
           assert.equal((await audits(claim.id)).length, 1, 'only the first grant stays audited');
         });
 
-        await t.test('two concurrent re-grants leave exactly one active row', async () => {
-          const { claim, doc } = await seed();
-          const first = await grant(claim.id, doc.id);
-          assert.ok(first.ok);
-          await revokeById(claim.id, first.authorityId);
-          const outcomes = await Promise.all([grant(claim.id, doc.id), grant(claim.id, doc.id)]);
-          assert.deepEqual(outcomes.map(outcome => outcome.ok).sort(), [false, true]);
-          assert.deepEqual(
-            outcomes.find(outcome => !outcome.ok),
-            { ok: false, code: 'conflict' }
-          );
-          const stored = await rows(claim.id);
-          assert.equal(stored.filter(row => row.revoked_at === null).length, 1);
-          assert.equal(stored.length, 2);
-          assert.equal((await audits(claim.id)).length, 2);
-        });
-
         await t.test('a revoked row of another kind does not free the requested kind', async () => {
           const { claim, doc } = await seed();
           const recovery = await grant(claim.id, doc.id);
@@ -160,7 +105,7 @@ test('explicit re-grant of a case authority through the real writer on the restr
         });
       });
     },
-    2,
+    1,
     true
   );
 });

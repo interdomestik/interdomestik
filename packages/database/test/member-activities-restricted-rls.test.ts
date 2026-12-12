@@ -8,7 +8,7 @@ import {
   actorIn,
   assertRestrictedPosture,
   type Cleanups,
-  grantTablePrivileges,
+  grantMemberPrivileges,
   ksActor,
   openActivitySession,
   raceAgainstHeldWrite,
@@ -23,7 +23,6 @@ import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 // member-activities-reassignment-restricted-rls.test.ts. Writes: the same minus the member's own,
 // and an assignment revoked while a write waits refuses it (R-17).
 test('the restricted role reads and logs member activities only within the actor scope', async t => {
-  // Four app connections: the race below holds one command and probes it from another.
   const session = await openActivitySession(t, {
     DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
   });
@@ -56,11 +55,7 @@ test('the restricted role reads and logs member activities only within the actor
   await withCleanup(
     t,
     async () => {
-      revoke = await grantTablePrivileges(adminDb, [
-        ['select, update', 'user'],
-        ['select, update', 'agent_clients'],
-        ['select, insert', 'member_activities'],
-      ]);
+      revoke = await grantMemberPrivileges(adminDb, [['select, insert', 'member_activities']]);
       const now = new Date();
       const person = (
         id: string,

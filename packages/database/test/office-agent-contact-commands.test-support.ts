@@ -46,12 +46,7 @@ export async function verifyContactCommands(
   await adminDb.execute(
     sql.raw(`grant insert on public.notification_preview_restrictions to ${restricted}`)
   );
-  await adminDb.execute(
-    sql.raw(`grant insert, update (is_read) on public.notifications to ${restricted}`)
-  );
-  await adminDb.execute(sql.raw(`grant update (role) on public."user" to ${restricted}`));
-  await adminDb.execute(sql.raw(`grant update (is_active) on public.branches to ${restricted}`));
-  await adminDb.execute(sql.raw(`grant update (status) on public.agent_clients to ${restricted}`));
+  await adminDb.execute(sql.raw(`grant insert on public.notifications to ${restricted}`));
 
   const [
     { requestAgentContact, listOpenAgentContactRequests, recordAgentContactOutcome },

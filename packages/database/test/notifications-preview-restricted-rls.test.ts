@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { eq, inArray } from 'drizzle-orm';
 import { notificationPreviewRestrictions, notifications, user } from '../src/schema';
+import { grantColumnPrivileges } from './column-grants.support';
 import { grantTablePrivileges } from './activity-access-rls.support';
 import { KS_TENANT_ID, openS8RestrictedSession } from './s8-claim-restricted-rls.fixture';
 
@@ -179,6 +180,7 @@ test('the notification inbox under the restricted role', async t => {
         };
         const claimIds = [rowIds.typed, rowIds.messageMember, rowIds.messageDashboard];
         const controlIds = [rowIds.system, rowIds.seasonal];
+        let revokeRead: (() => Promise<void>) | undefined;
         let revoke: (() => Promise<void>) | undefined;
         try {
           revoke = await grantTablePrivileges(adminDb, [
@@ -188,8 +190,10 @@ test('the notification inbox under the restricted role', async t => {
             ['select', 'user'],
             ['select', 'branches'],
             ['select', 'claim'],
-            ['update', 'notifications'],
             ['select', 'notification_preview_restrictions'],
+          ]);
+          revokeRead = await grantColumnPrivileges(adminDb, [
+            ['update', 'notifications', ['is_read']],
           ]);
           await adminDb.insert(user).values({
             id: account,
@@ -289,7 +293,11 @@ test('the notification inbox under the restricted role', async t => {
               .where(inArray(notifications.id, Object.values(rowIds)));
             await adminDb.delete(user).where(eq(user.id, account));
           } finally {
-            await revoke?.();
+            try {
+              await revokeRead?.();
+            } finally {
+              await revoke?.();
+            }
           }
         }
       }

@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 
 import { assertDisposableUrl } from '../src/disposable-client';
 import { mintTenantAuthority } from '../src/tenant-authority';
+import { grantColumnPrivileges } from './column-grants.support';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import {
   KS_TENANT_ID,
@@ -110,6 +111,29 @@ export async function grantTablePrivileges(
         )
       )
     );
+}
+
+// FOR SHARE needs UPDATE on just one column. A table grant would collide
+// with pre-existing column grants on the shared restricted test login.
+export async function grantMemberPrivileges(
+  adminDb: AdminDb,
+  grants: Parameters<typeof grantTablePrivileges>[1]
+) {
+  const revokeTables = await grantTablePrivileges(adminDb, [
+    ['select', 'user'],
+    ['select', 'agent_clients'],
+    ...grants,
+  ]);
+  try {
+    const revokeLocks = await grantColumnPrivileges(adminDb, [
+      ['update', 'user', ['id']],
+      ['update', 'agent_clients', ['id']],
+    ]);
+    return () => revokeLocks().finally(revokeTables);
+  } catch (error) {
+    await revokeTables();
+    throw error;
+  }
 }
 
 /** Runs the steps one after another (grants on one connection must not race). */

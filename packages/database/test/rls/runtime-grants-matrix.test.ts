@@ -72,20 +72,9 @@ async function proveMatrix(t: TestContext, owner: postgres.Sql, login: postgres.
   const unproven: string[] = [];
   try {
     for (const { relation, grants } of candidates) {
-      await t.test(relation.name, async subtest => {
+      await t.test(relation.name, async () => {
         try {
-          const unprovenInsert = await exerciseRelation(
-            owner,
-            login,
-            relation,
-            grants,
-            scopes,
-            factory
-          );
-          if (unprovenInsert) {
-            unproven.push(`${relation.name} (${unprovenInsert})`);
-            subtest.skip(unprovenInsert);
-          }
+          await exerciseRelation(owner, login, relation, grants, scopes, factory);
         } catch (error) {
           const reason = error instanceof FixtureUnavailable ? ` (${error.message})` : '';
           unproven.push(`${relation.name}${reason}`);

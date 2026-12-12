@@ -81,7 +81,7 @@ async function proveAdminRevocationCommitsFirst({ admin, runtime, peer }: Connec
         message: 'Pilot visibility decision refused',
       });
       void refused.catch(() => {});
-      await waitUntilBlocked(peer, () => runtimePid(peer), pid);
+      await waitUntilBlocked(peer, () => runtimePid(peer, pid), pid);
     });
     await refused;
     assert.deepEqual(
