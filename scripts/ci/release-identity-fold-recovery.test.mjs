@@ -11,7 +11,6 @@ import {
   foldOf,
   hex,
   IDENTITY,
-  journalNames,
   step,
   world,
 } from './release-identity-test-support.mjs';

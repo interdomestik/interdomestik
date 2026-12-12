@@ -131,11 +131,19 @@ export async function runDoor(input) {
   await hooks.point?.('before-effect');
   // Checked after every awaited step and immediately before the protected effect.
   lock.assertAlive();
-  // An unconcluded reconciliation stops the fence before any effect: it stays unresolved.
+  // A claim can outlive its signed window while reconciliation is in progress.
+  let refusalCode = resolution.code;
+  if (refusalCode === undefined) {
+    try {
+      checkEnvelopeWindow(envelope, clock());
+    } catch (error) {
+      refusalCode = codeOf(error);
+    }
+  }
   const outcome =
-    resolution.code === undefined
+    refusalCode === undefined
       ? await execute(executor, { envelope, generation: envelope.generation })
-      : { outcome: 'refused', code: resolution.code };
+      : { outcome: 'refused', code: refusalCode };
   lock.assertAlive();
   await hooks.point?.('before-end');
   lock.assertAlive();

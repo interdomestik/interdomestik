@@ -110,7 +110,7 @@ test('the store must exist, be owner-only and carry a valid identity', async t =
     ['{', 'STORE_IDENTITY_JSON_INVALID'],
     ['[]', 'STORE_IDENTITY_SHAPE_INVALID'],
     [text.replace('"version":1', '"version":2'), 'STORE_IDENTITY_INVALID'],
-    [text.replace('}', ',"extra":1}'), 'STORE_IDENTITY_INVALID'],
+    [text.replaceAll('}', ',"extra":1}'), 'STORE_IDENTITY_INVALID'],
   ];
   for (const [body, code] of identities) {
     writeFileSync(identity, body);
@@ -198,6 +198,27 @@ test('a failed claim stops every later effect', async t => {
     'JOURNAL_SYNC_FAILED'
   );
   assert.equal(effects, 0);
+});
+
+test('expiry after the claim records a refusal without dispatching the executor', async t => {
+  const w = world(t);
+  const request = signed(w);
+  let now = request.value.observedAt;
+  const executor = t.mock.fn(() => ({ outcome: 'committed' }));
+  const result = await run(w, request, {
+    clock: () => now,
+    hooks: {
+      point: name => {
+        if (name === 'before-effect') now = request.value.expiresAt + 1;
+      },
+    },
+    executor,
+  });
+  assert.equal(executor.mock.callCount(), 0);
+  assert.deepEqual(result, { generation: 1, outcome: 'refused', code: 'ENVELOPE_EXPIRED' });
+  assert.deepEqual(journalNames(w), ['1.begin', '1.end']);
+  const end = JSON.parse(readFileSync(join(w.store.journal, '1.end'), 'utf8'));
+  assert.deepEqual([end.outcome, end.code], ['refused', 'ENVELOPE_EXPIRED']);
 });
 
 test('a lost lock stops the runner before the effect and before the conclusion', async t => {
