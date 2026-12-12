@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
@@ -15,29 +15,23 @@ const workflow = name => readYaml(`.github/workflows/${name}.yml`);
 const ci = workflow('ci');
 const lanes = workflow('database-lanes');
 const job = lanes.jobs['database-lanes-advisory'];
+const triggersAdvisory = file =>
+  lanes.on.pull_request.paths.reduce((selected, pattern) => {
+    const excluded = pattern.startsWith('!');
+    const glob = (excluded ? pattern.slice(1) : pattern)
+      .replaceAll(String.raw`\[`, '[[]')
+      .replaceAll(String.raw`\]`, '[]]');
+    return matchesGlob(file, glob) ? !excluded : selected;
+  }, false);
 
 test('the path-scoped workflow keeps database lane execution independent of protected CI', () => {
   assert.deepEqual(Object.keys(lanes.on), ['pull_request', 'schedule', 'workflow_dispatch']);
   assert.ok(ci.on.pull_request.types.includes('converted_to_draft'));
-  assert.deepEqual(lanes.on.pull_request, {
-    ...ci.on.pull_request,
-    paths: [
-      'packages/database/**',
-      'apps/web/src/**',
-      'apps/web/vitest.config.ts',
-      'packages/domain-*/**',
-      'package.json',
-      'pnpm-lock.yaml',
-      'drizzle/**',
-      '**/drizzle/**',
-      '**/*.rls.test.*',
-      'scripts/ci/db-lanes/**',
-      '.github/workflows/database-lanes.yml',
-      '.github/workflows/ci.yml',
-      'scripts/run-staff-detail-rls.mjs',
-    ],
-    types: ci.on.pull_request.types.filter(event => event !== 'converted_to_draft'),
-  });
+  assert.deepEqual(lanes.on.pull_request.branches, ci.on.pull_request.branches);
+  assert.deepEqual(
+    lanes.on.pull_request.types,
+    ci.on.pull_request.types.filter(event => event !== 'converted_to_draft')
+  );
   assert.ok(lanes.on.pull_request.types.includes('ready_for_review'));
   assert.deepEqual(lanes.permissions, { contents: 'read' });
   const preflight = lanes.jobs['advisory-validation-surface'];
@@ -89,32 +83,66 @@ test('DB advisory preserves nightly main and manual diagnosis with per-PR cancel
 });
 
 test('DB advisory path filters admit DB surfaces and refuse unrelated heavy runs', () => {
-  const selected = files =>
-    files.some(file => lanes.on.pull_request.paths.some(pattern => matchesGlob(file, pattern)));
+  const selected = files => files.some(triggersAdvisory);
   for (const file of [
     'packages/database/src/schema.ts',
-    'apps/web/src/actions/example.wrapper.test.ts',
-    'apps/web/vitest.config.ts',
+    'packages/shared-auth/src/auth.ts',
     'packages/domain-claims/src/example.ts',
+    'apps/web/src/proxy.ts',
+    'apps/web/src/lib/tenant/tenant-request.ts',
+    'apps/web/src/actions/example.wrapper.test.ts',
+    'apps/web/src/app/[locale]/(agent)/agent/crm/page.tsx',
+    'apps/web/src/app/api/documents/[id]/route.ts',
+    'apps/web/src/features/claims/components/SharedEvidenceUploadDialog.tsx',
+    'apps/web/src/features/admin/dashboard-v2/components/AdminDashboardV2Page.tsx',
+    'apps/web/src/features/claims/components/server/authorize.ts',
+    'apps/web/src/components/example/permission.fixture.ts',
+    'apps/web/src/components/example/Widget.test-support.tsx',
+    'apps/web/src/test/database.ts',
+    'apps/web/e2e/fixtures/database.ts',
+    'apps/web/next.config.ts',
+    'apps/web/vitest.config.ts',
     'package.json',
+    'packages/shared-utils/package.json',
     'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    '.nvmrc',
     'drizzle/0121_example.sql',
     'packages/example/drizzle/0121_example.sql',
+    'supabase/migrations/20260101000000_example.sql',
     'apps/web/src/actions/leads/example.rls.test.ts',
     'scripts/ci/db-lanes/inventory.mjs',
+    'scripts/ci/contract-suite-run.mjs',
+    'scripts/e2e-runtime-role.mjs',
     '.github/workflows/database-lanes.yml',
     '.github/workflows/ci.yml',
+    '.github/workflows/ci-audit-contracts.yml',
     'scripts/run-staff-detail-rls.mjs',
   ])
     assert.equal(selected([file]), true, file);
   for (const file of [
+    'README.md',
     'docs/guides/database.md',
-    'apps/web/messages/en.json',
+    'packages/database/MODULE.md',
+    'packages/domain-claims/MODULE.md',
+    'apps/web/src/lib/tenant/README.md',
+    'scripts/ci/db-lanes/MODULE.md',
+    'apps/web/src/messages/en.json',
+    'apps/web/src/messages/en/dashboard.json',
+    'apps/web/src/components/ui/button.tsx',
+    'apps/web/src/features/claims/tracking/components/ClaimStatusBadge.tsx',
+    'apps/web/src/app/[locale]/components/home/header.tsx',
+    'apps/web/src/app/globals.css',
+    'apps/web/src/features/claims/hooks/use-preview.ts',
     'apps/web/public/logo.svg',
-    'scripts/ci/contract-suite-run.mjs',
   ])
     assert.equal(selected([file]), false, file);
   assert.equal(selected(['docs/guide.md', 'packages/database/test/example.test.ts']), true);
+  assert.equal(
+    selected(['packages/database/MODULE.md', 'apps/web/src/components/ui/button.tsx']),
+    false
+  );
+  assert.equal(selected(['apps/web/src/messages/en/dashboard.json', 'pnpm-lock.yaml']), true);
 });
 
 function evaluateJob({
@@ -138,6 +166,23 @@ function evaluateJob({
     cancelled: () => cancelled,
   });
 }
+
+test('tracked claim timelines, role CLI and pooler fixture trigger advisory, while sponsor UI does not', () => {
+  const tracked = new Set(
+    execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0')
+  );
+  for (const [file, selected] of [
+    ['apps/web/src/features/admin/claims/components/detail/ClaimOpsTimelineSection.tsx', true],
+    ['apps/web/src/features/claims/timeline/components/ClaimTimelineSection.tsx', true],
+    ['scripts/e2e-runtime-role-cli.mjs', true],
+    ['scripts/ci/tests/fixtures/pooler-transition/db.ts.txt', true],
+    ['apps/web/src/app/[locale]/(agent)/agent/sponsors/loading.tsx', false],
+    ['apps/web/src/features/sponsors/route-state.tsx', false],
+  ]) {
+    assert.ok(tracked.has(file), file);
+    assert.equal(triggersAdvisory(file), selected, file);
+  }
+});
 
 test('nightly and manual run with skipped PR preflight only on canonical main', () => {
   for (const event of ['schedule', 'workflow_dispatch']) {
@@ -198,10 +243,7 @@ test('every potential advisory candidate retains a per-PR proof or advisory path
   );
   assert.ok(release.size > 0);
   const covered = file =>
-    exclusions.has(file) ||
-    contracts.has(file) ||
-    release.has(file) ||
-    lanes.on.pull_request.paths.some(pattern => matchesGlob(file, pattern));
+    exclusions.has(file) || contracts.has(file) || release.has(file) || triggersAdvisory(file);
   assert.equal(covered('scripts/release-gate/future-unlisted.test.ts'), false);
   assert.equal(release.has('scripts/release-gate/env-log-redaction.test.ts'), true);
   const candidates = trackedTests(repoRoot, exclusions);
