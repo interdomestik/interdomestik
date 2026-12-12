@@ -18,30 +18,22 @@ import {
 import { isStaffOrHigher } from '@interdomestik/shared-auth';
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
+import {
+  CashDecisionError,
+  conflict,
+  decisionState,
+  states,
+  validateDecision,
+  type Decision,
+} from './cash-decision-state';
 import { assertLeadSalesOpen } from './sales-admission';
+
+export { CashDecisionError };
 
 export function cashVersion() {
   return sql<string>`to_char(${attempts.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US')`;
 }
-const states = { approve: 'succeeded', reject: 'rejected', needs_info: 'needs_info' } as const;
-type Decision = {
-  attemptId: string;
-  decision: keyof typeof states;
-  observedVersion: string;
-  note?: string;
-  key?: string;
-};
 type Agent = { branchId: string; agentId: string; leadId: string };
-
-export class CashDecisionError extends Error {
-  constructor(readonly code: 'CONFLICT' | 'NOT_FOUND' | 'FORBIDDEN' | 'VALIDATION_ERROR') {
-    super(code === 'NOT_FOUND' ? 'Payment attempt not found.' : code);
-  }
-}
-
-function conflict(): never {
-  throw new CashDecisionError('CONFLICT');
-}
 
 function intentId(namespace: 'receipt' | 'inbox', tenant: string, id: string, key: string) {
   return createHash('sha256')
@@ -127,6 +119,10 @@ async function readAgent(tx: TenantTransaction, tenantId: string, target: Agent)
   return agent;
 }
 
+async function requireAgent(tx: TenantTransaction, tenantId: string, target: Agent) {
+  if (!target.branchId || !(await readAgent(tx, tenantId, target))) conflict();
+}
+
 export async function readPaymentMailbox(authority: TenantAuthority, target: Agent) {
   const { tenantId } = operator(authority);
   return withTenantAuthority(authority, async tx => {
@@ -174,20 +170,24 @@ async function matchingReceipt(
   return true;
 }
 
+function requireOperatorAccess(
+  branch: string | null | undefined,
+  actorId: string,
+  lead: { branchId: string; agentId: string }
+) {
+  if (branch && lead.branchId !== branch) throw new CashDecisionError('NOT_FOUND');
+  if (lead.agentId === actorId) throw new CashDecisionError('FORBIDDEN');
+}
+
 export async function decideCash(authority: TenantAuthority, input: Decision) {
   const { tenantId, actor, branch } = operator(authority);
   const { attemptId, decision, observedVersion, note, key } = input;
-  if (
-    (decision !== 'approve' && !note?.trim()) ||
-    (decision === 'needs_info' ? !key : key !== undefined)
-  )
-    throw new CashDecisionError('VALIDATION_ERROR');
+  validateDecision(input);
   return withTenantAuthority(authority, async tx => {
     const sales =
       decision === 'approve' ? await salesAdmission(tx, tenantId, attemptId) : 'skipped';
     const { attempt, lead, versionToken } = await lockCashRows(tx, tenantId, attemptId);
-    if (branch && lead.branchId !== branch) throw new CashDecisionError('NOT_FOUND');
-    if (lead.agentId === actor.userId) throw new CashDecisionError('FORBIDDEN');
+    requireOperatorAccess(branch, actor.userId, lead);
     const id = key ? intentId('receipt', tenantId, attemptId, key) : nanoid();
     const current = {
       status: attempt.status,
@@ -203,20 +203,10 @@ export async function decideCash(authority: TenantAuthority, input: Decision) {
     };
     if (key && (await matchingReceipt(tx, id, tenantId, actor.userId, input)))
       return { ...outcome, ...current, replay: true, recordedStatus: 'needs_info' as const };
-    if (attempt.status !== 'pending' && attempt.status !== 'needs_info') {
-      if (decision === 'approve' && attempt.status === 'succeeded')
-        return { ...outcome, ...current, message: 'Already approved' };
-      if (decision === 'reject' && attempt.status === 'rejected')
-        return { ...outcome, ...current, message: 'Already rejected', leadId: null };
-      conflict();
-    }
-    if (observedVersion !== versionToken) conflict();
-    if (decision === 'approve') {
-      if (sales === 'skipped') conflict();
-      if (sales === 'closed') throw new SalesClosedError();
-    }
+    const settled = decisionState(input, attempt.status, versionToken, sales);
+    if (settled) return { ...outcome, ...current, ...settled };
     const target = { leadId: lead.id, agentId: lead.agentId, branchId: lead.branchId };
-    if (key && (!target.branchId || !(await readAgent(tx, tenantId, target)))) conflict();
+    if (key) await requireAgent(tx, tenantId, target);
     const status = states[decision];
     const [changed] = await tx
       .update(attempts)

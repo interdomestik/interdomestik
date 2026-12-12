@@ -1,24 +1,21 @@
 import { injectClients, observedPair, resetClients } from './pool-proof.fixture';
-import { openDisposableClient } from '../src/disposable-client';
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
-import { assertDisposableUrl } from '../src/disposable-client';
+import { assertDisposableUrl, openDisposableClient } from '../src/disposable-client';
 import { foreignActor, foreignTenant, homeActor, homeTenant } from './claim-correspondence.fixture';
 import {
   scopedAssignee,
   scopedBranch,
   scopedNonAssignee,
+  type ChildPhase,
+  type CommandCase,
+  type CommandCases,
+  type CommandReceipt,
 } from './vehicle-transition-evidence-command.fixture';
 import {
   proveChangedDocument,
   proveScopeRefusals,
 } from './vehicle-transition-evidence-command-changed.test-support';
-import type {
-  ChildPhase,
-  CommandCase,
-  CommandCases,
-  CommandReceipt,
-} from './vehicle-transition-evidence-command.fixture';
 import { proveLegacyRows } from './vehicle-transition-evidence-command-legacy.test-support';
 import { proveRace } from './vehicle-transition-evidence-command-race.test-support';
 import { runSequentially } from './in-order';
@@ -59,6 +56,16 @@ async function proveCommands(): Promise<CommandReceipt> {
     { role: 'interdomestik_runtime_rls', superuser: false, bypass: false }
   );
 
+  const refused = {
+    success: false,
+    error: 'transition_rejected',
+  };
+  const advanced = {
+    success: true,
+    fromStatus: 'evaluation',
+    lifecycleVersion: 1,
+    status: 'negotiation',
+  };
   const advance = (claimId: string) =>
     withTenantAuthority(authority, tx =>
       transition.transitionClaimStatusInTransaction(tx, {
@@ -119,26 +126,15 @@ async function proveCommands(): Promise<CommandReceipt> {
     });
   };
 
-  assert.deepEqual(await advance(cases.accepted.claimId), {
-    success: false,
-    error: 'transition_rejected',
-  });
+  assert.deepEqual(await advance(cases.accepted.claimId), refused);
   await assertNoTransition(cases.accepted);
   const valuation = await record(cases.accepted, 'vehicle_valuation_delta');
-  assert.deepEqual(await advance(cases.accepted.claimId), {
-    success: false,
-    error: 'transition_rejected',
-  });
+  assert.deepEqual(await advance(cases.accepted.claimId), refused);
   await assertNoTransition(cases.accepted);
   const consent = await record(cases.accepted, 'service_consent');
   // Idempotent command replay must reuse the witness and does not add another audit row.
   assert.equal(await record(cases.accepted, 'service_consent'), consent);
-  assert.deepEqual(await advance(cases.accepted.claimId), {
-    success: true,
-    fromStatus: 'evaluation',
-    lifecycleVersion: 1,
-    status: 'negotiation',
-  });
+  assert.deepEqual(await advance(cases.accepted.claimId), advanced);
 
   const revoked = await pair(cases.revoked);
   const invalidated = await command.writeVehicleTransitionEvidence(authority, {
@@ -147,10 +143,7 @@ async function proveCommands(): Promise<CommandReceipt> {
     evidenceId: revoked[1],
   });
   assert.ok(invalidated.success, JSON.stringify(invalidated));
-  assert.deepEqual(await advance(cases.revoked.claimId), {
-    success: false,
-    error: 'transition_rejected',
-  });
+  assert.deepEqual(await advance(cases.revoked.claimId), refused);
   await assertNoTransition(cases.revoked);
   const readable = await command.readAssignedVehicleTransitionEvidence({
     authority,
@@ -205,10 +198,7 @@ async function proveCommands(): Promise<CommandReceipt> {
     }),
     []
   );
-  assert.deepEqual(await advance(cases.noncanonical.claimId), {
-    success: false,
-    error: 'transition_rejected',
-  });
+  assert.deepEqual(await advance(cases.noncanonical.claimId), refused);
   await assertNoTransition(cases.noncanonical);
   await runSequentially(['vehicle_valuation_delta', 'service_consent'] as const, async kind => {
     assert.deepEqual(
@@ -231,24 +221,11 @@ async function proveCommands(): Promise<CommandReceipt> {
     }),
     []
   );
-  assert.deepEqual(await advance(cases.padded.claimId), {
-    success: false,
-    error: 'transition_rejected',
-  });
+  assert.deepEqual(await advance(cases.padded.claimId), refused);
   const padded = await pair(cases.padded);
-  assert.deepEqual(await advance(cases.padded.claimId), {
-    success: true,
-    fromStatus: 'evaluation',
-    lifecycleVersion: 1,
-    status: 'negotiation',
-  });
+  assert.deepEqual(await advance(cases.padded.claimId), advanced);
   await pair(cases.unicodePadded);
-  assert.deepEqual(await advance(cases.unicodePadded.claimId), {
-    success: true,
-    fromStatus: 'evaluation',
-    lifecycleVersion: 1,
-    status: 'negotiation',
-  });
+  assert.deepEqual(await advance(cases.unicodePadded.claimId), advanced);
   return {
     role: posture.role,
     passed: [

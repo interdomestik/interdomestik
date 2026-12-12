@@ -1,3 +1,4 @@
+import { playwrightGateFiles } from './playwright-gate.mjs';
 import { staffFiles } from '../pool-proof/contracts.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -261,6 +262,8 @@ export function repositoryInventory(root = repoRoot) {
   const existing = protectedLanes(root, candidates, files, (name, error) => {
     console.warn(`Database lane ${name}: ${error.message}; using advisory selectors.`);
   });
+  const browser = playwrightGateFiles(root, files);
+  if (browser.length) existing.push({ name: 'pr-e2e/gate-ks-sq', files: browser });
   const protectedFiles = new Set(existing.flatMap(lane => lane.files));
   const advisoryVitest = new Set();
   for (const [project, pending] of vitestProjects(

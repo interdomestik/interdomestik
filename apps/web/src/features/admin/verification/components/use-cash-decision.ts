@@ -12,6 +12,15 @@ type Intent = {
   key?: string;
 };
 
+function definitiveFailure(code?: string) {
+  return Boolean(code && code !== 'INTERNAL_SERVER_ERROR' && code !== 'SERVICE_UNAVAILABLE');
+}
+
+function showDecisionToast(decision: Decision, key: string, t: (key: string) => string) {
+  if (decision === 'approve' && key !== 'toasts.approve_success') toast.warning(t(key));
+  else toast.success(t(key));
+}
+
 // Keep the submitted preimage until a definitive answer. Editing an uncertain
 // submission forces a refresh, never a second key against the same stale view.
 export function useCashDecision(t: (key: string) => string, refresh: () => void) {
@@ -43,11 +52,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
     try {
       const result = await verifyCashAttemptAction(intent);
       if (!result.success) {
-        if (
-          result.code &&
-          result.code !== 'INTERNAL_SERVER_ERROR' &&
-          result.code !== 'SERVICE_UNAVAILABLE'
-        ) {
+        if (definitiveFailure(result.code)) {
           outstanding.current.delete(attemptId);
           if (result.code === 'CONFLICT') refresh();
         }
@@ -59,9 +64,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
         return false;
       }
       outstanding.current.delete(attemptId);
-      const key = verificationToastKey(decision, result.data);
-      if (decision === 'approve' && key !== 'toasts.approve_success') toast.warning(t(key));
-      else toast.success(t(key));
+      showDecisionToast(decision, verificationToastKey(decision, result.data), t);
       refresh();
       return true;
     } catch {

@@ -118,6 +118,7 @@ function sessionFor(role: string | undefined, branchId: string | null = null) {
 }
 
 describe('cash verification action failures', () => {
+  const observedVersion = '2026-01-02 00:00:00.123456';
   beforeEach(() => vi.clearAllMocks());
 
   it.each([
@@ -126,7 +127,7 @@ describe('cash verification action failures', () => {
       ROLE_STAFF,
       verifyCashAttemptAction,
       hoisted.verifyCashAttemptCore,
-      { decision: 'approve', observedVersion: '2026-01-02 00:00:00.123456' },
+      { decision: 'approve', observedVersion },
     ],
     ['resubmission', 'agent', resubmitCashAttemptAction, hoisted.resubmitCashAttemptCore, {}],
   ] as const)(
@@ -156,7 +157,7 @@ describe('cash verification action failures', () => {
     hoisted.getSession.mockResolvedValue(sessionFor(ROLE_STAFF, 'branch-1'));
     const input = {
       attemptId: 'attempt-1',
-      observedVersion: '2026-01-02 00:00:00.123456',
+      observedVersion,
       decision: 'needs_info',
       note: ' exact ',
       key: crypto.randomUUID(),
@@ -173,11 +174,7 @@ describe('cash verification action failures', () => {
     hoisted.verifyCashAttemptCore.mockRejectedValueOnce(actionFailure('CONFLICT'));
 
     await expect(
-      verifyCashAttemptAction({
-        attemptId: 'attempt-1',
-        decision: 'approve',
-        observedVersion: '2026-01-02 00:00:00.123456',
-      })
+      verifyCashAttemptAction({ attemptId: 'attempt-1', decision: 'approve', observedVersion })
     ).resolves.toMatchObject({ success: false, code: 'CONFLICT' });
     expect(hoisted.withTenantContext).not.toHaveBeenCalled();
   });

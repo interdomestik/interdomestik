@@ -235,26 +235,38 @@ export function gate() {
   return { open, promise };
 }
 
+// Both application leases may be occupied. Observe from the holder itself, including
+// second-order waits, and refresh the activity snapshot as new backends arrive.
 export async function waitForClaimLock(
-  fixture: StatusFixture,
+  tx: StatusTestTransaction,
   holderPid: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  pending: Promise<unknown>,
+  earlyFinish: string
 ) {
-  const deadline = Date.now() + 4000;
-  async function waitForBlocker(): Promise<number> {
-    if (Date.now() >= deadline)
-      assert.fail('Expected a second connection to wait on the status lock');
-    signal.throwIfAborted();
-    const [waiter] = await fixture.dbRls.execute<{ pid: number }>(sql`
+  const stop = new AbortController();
+  const active = AbortSignal.any([signal, stop.signal]);
+  const deadline = sleep(4000, undefined, { signal: active }).then(() =>
+    assert.fail('Expected a second connection to wait on the status lock')
+  );
+  async function poll(): Promise<number> {
+    active.throwIfAborted();
+    await tx.execute(sql`select pg_stat_clear_snapshot()`);
+    active.throwIfAborted();
+    const [waiter] = await tx.execute<{ pid: number }>(sql`
       select pid from pg_stat_activity
       where datname = current_database() and ${holderPid} = any(pg_blocking_pids(pid))
       limit 1
     `);
     if (waiter) return waiter.pid;
-    await sleep(20, undefined, { signal });
-    return waitForBlocker();
+    await sleep(20, undefined, { signal: active });
+    return poll();
   }
-  return waitForBlocker();
+  try {
+    return await Promise.race([poll(), deadline, pending.then(() => assert.fail(earlyFinish))]);
+  } finally {
+    stop.abort();
+  }
 }
 
 export async function whileClaimWriterHoldsLock<T>(
@@ -262,34 +274,27 @@ export async function whileClaimWriterHoldsLock<T>(
   signal: AbortSignal,
   prepare: Parameters<StatusFixture['adminDb']['transaction']>[0],
   compete: () => Promise<T>,
-  whileWaiting?: (waiterPid: number) => Promise<void>
+  whileWaiting?: (waiterPid: number, tx: StatusTestTransaction) => Promise<void>
 ): Promise<T> {
-  const ready = gate();
-  const release = gate();
-  let holderPid = 0;
-  const holder = fixture.adminDb.transaction(async tx => {
-    const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-    holderPid = backend.pid;
-    await prepare(tx);
-    ready.open();
-    await release.promise;
-  });
-  const holderSettled = Promise.allSettled([holder]);
   let competitor: Promise<T> | undefined;
   try {
-    await Promise.race([ready.promise, holder]);
-    competitor = compete();
-    const waiterPid = await Promise.race([
-      waitForClaimLock(fixture, holderPid, signal),
-      competitor.then(() => assert.fail('The command finished instead of waiting on the lock')),
-    ]);
-    await whileWaiting?.(waiterPid);
-    release.open();
-    await holder;
+    await fixture.adminDb.transaction(async tx => {
+      const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      await prepare(tx);
+      await tx.execute(sql`set local statement_timeout = '4s'`);
+      competitor = compete();
+      const waiterPid = await waitForClaimLock(
+        tx,
+        backend.pid,
+        signal,
+        competitor,
+        'The command finished instead of waiting on the lock'
+      );
+      await whileWaiting?.(waiterPid, tx);
+    });
+    assert.ok(competitor);
     return await competitor;
   } finally {
-    release.open();
-    await holderSettled;
     if (competitor) await Promise.allSettled([competitor]);
   }
 }

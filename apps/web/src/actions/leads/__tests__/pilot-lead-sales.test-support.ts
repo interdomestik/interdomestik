@@ -1,18 +1,10 @@
+import { cashState, paymentAttemptState } from './pilot-cash-state.test-support';
 import { LEAD_NOTICE_VERSION } from '@/features/agent/leads/lead-notice';
 import type { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
-import {
-  auditLog,
-  branches,
-  leadPaymentAttempts,
-  memberLeads,
-  membershipCards,
-  membershipPeriods,
-  subscriptions,
-  user,
-} from '@interdomestik/database/schema';
+import { branches, leadPaymentAttempts, memberLeads, user } from '@interdomestik/database/schema';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { TenantTransaction } from '@interdomestik/database/tenant';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import {
@@ -126,60 +118,7 @@ async function seedPaymentAttempt(
   return { leadId, attemptId };
 }
 
-async function paymentAttemptState(
-  dbAdmin: AdminDb,
-  tenantId: string,
-  { leadId, attemptId }: { leadId: string; attemptId: string }
-) {
-  const [lead] = await dbAdmin.select().from(memberLeads).where(eq(memberLeads.id, leadId));
-  const [attempt] = await dbAdmin
-    .select()
-    .from(leadPaymentAttempts)
-    .where(eq(leadPaymentAttempts.id, attemptId));
-  const audit = await dbAdmin
-    .select()
-    .from(auditLog)
-    .where(and(eq(auditLog.tenantId, tenantId), eq(auditLog.entityId, attemptId)));
-  return { lead, attempt, audit };
-}
-
 export { paymentAttemptState, request, seedLead, seedPaymentAttempt, useSession };
-
-async function cashState(db: AdminDb, tenantIds: string[]) {
-  return Promise.all([
-    db
-      .select()
-      .from(memberLeads)
-      .where(inArray(memberLeads.tenantId, tenantIds))
-      .orderBy(memberLeads.id),
-    db
-      .select()
-      .from(leadPaymentAttempts)
-      .where(inArray(leadPaymentAttempts.tenantId, tenantIds))
-      .orderBy(leadPaymentAttempts.id),
-    db
-      .select()
-      .from(auditLog)
-      .where(and(inArray(auditLog.tenantId, tenantIds), ne(auditLog.action, 'action.refused')))
-      .orderBy(auditLog.id),
-    db.select().from(user).where(inArray(user.tenantId, tenantIds)).orderBy(user.id),
-    db
-      .select()
-      .from(subscriptions)
-      .where(inArray(subscriptions.tenantId, tenantIds))
-      .orderBy(subscriptions.id),
-    db
-      .select()
-      .from(membershipCards)
-      .where(inArray(membershipCards.tenantId, tenantIds))
-      .orderBy(membershipCards.id),
-    db
-      .select()
-      .from(membershipPeriods)
-      .where(inArray(membershipPeriods.tenantId, tenantIds))
-      .orderBy(membershipPeriods.id),
-  ]);
-}
 
 async function withCashActors(db: AdminDb, run: (home: Fixture, other: Fixture) => Promise<void>) {
   const ids = [`cash-denial-home-${randomUUID()}`, `cash-denial-other-${randomUUID()}`];

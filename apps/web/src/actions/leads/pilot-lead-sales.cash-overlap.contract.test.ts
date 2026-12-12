@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   cleanupPilotSalesTenants,
   finishSaleDuringPilotFlip,
-  flipPilotSales,
   openPilotSalesContract,
   pilotSalesContractEnabled,
   seedPilotSalesTenant,
@@ -21,7 +20,7 @@ import { registerCashConcurrencyCases } from './pilot-lead-sales.cash-concurrenc
 overlap('pilot-cash', 2);
 
 vi.mock('@/lib/notifications', () => ({
-  notifyPaymentVerificationUpdate: async () => ({ success: true }),
+  notifyPaymentVerificationUpdate: () => Promise.resolve({ success: true }),
 }));
 
 describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted PostgreSQL role', () => {

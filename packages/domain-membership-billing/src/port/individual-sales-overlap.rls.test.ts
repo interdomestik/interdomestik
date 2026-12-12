@@ -8,9 +8,12 @@ import {
 } from '../../../database/test/exchange-rates.fixture';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { registerClosureRaces } from '../test/__tests__/individual-sales/individual-sale-closure.test-support';
+import {
+  registerClosureRaces,
+  verifyClosureAfterSale,
+} from '../test/__tests__/individual-sales/individual-sale-closure.test-support';
 import { registerCoverageRaces } from '../test/__tests__/individual-sales/individual-sale-coverage.test-support';
 import { registerRaceCases } from '../test/__tests__/individual-sales/individual-sale-races.test-support';
 import { registerRateAgeRaceCases } from '../test/__tests__/individual-sales/rate-age-races.test-support';
@@ -62,6 +65,11 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
 
     registerCoverageRaces(fixture);
     registerClosureRaces(fixture);
+    it(
+      'waits to close until an admitted composed sale commits and denies the next sale',
+      () => verifyClosureAfterSale(fixture),
+      15_000
+    );
     registerRaceCases(fixture);
     registerVerificationConcurrencyCases(fixture);
     registerRateAgeRaceCases(fixture);

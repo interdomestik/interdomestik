@@ -141,14 +141,15 @@ async function writerWaitsForStatus<T>(
       signal,
       hold,
       status,
-      async statusPid => {
+      async (statusPid, holder) => {
         pendingWrite = write();
-        await Promise.race([
-          waitForClaimLock(fixture, statusPid, signal),
-          pendingWrite.then(() =>
-            assert.fail('The competing write finished while status still held the lock')
-          ),
-        ]);
+        await waitForClaimLock(
+          holder,
+          statusPid,
+          signal,
+          pendingWrite,
+          'The competing write finished while status still held the lock'
+        );
       }
     );
     await pendingWrite;

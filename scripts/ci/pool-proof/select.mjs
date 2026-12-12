@@ -39,7 +39,7 @@ if (!selected?.length || !process.env.DATABASE_URL)
 const adminUrl = process.env.DATABASE_URL;
 const runtime = await provisionE2eRuntimeRole({ adminUrl });
 const failed = [];
-for (const file of selected) {
+async function runSelector(file) {
   const project = file.split('/').slice(0, 2).join('/');
   const env = {
     ...process.env,
@@ -87,5 +87,6 @@ for (const file of selected) {
         console.error(line);
   }
 }
+await selected.reduce((done, file) => done.then(() => runSelector(file)), Promise.resolve());
 console.log('pool-proof: total', selected.length, 'refused', failed.length);
 if (failed.length) process.exitCode = 1;

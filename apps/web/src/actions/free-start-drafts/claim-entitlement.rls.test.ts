@@ -26,8 +26,9 @@ const draftOwner = {
 const end = new Date('2040-07-01T12:00:00.000Z');
 const graceEnd = new Date('2040-07-05T12:00:00.000Z');
 
-it.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
+it(
   'ends direct access on the stored date without a provider event under the restricted role',
+  { skip: process.env.S8_STAFF_DETAIL_DB_PROOF !== '1', timeout: 60_000 },
   async () => {
     await withPaymentPortDatabase(
       async ({ admin }) => {
@@ -120,6 +121,5 @@ it.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
       undefined,
       1
     );
-  },
-  60_000
+  }
 );

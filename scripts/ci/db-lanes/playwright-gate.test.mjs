@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fixtureSource, inventoryFixture } from './inventory-fixture.mjs';
-import { repositoryInventory } from './inventory.mjs';
+import yaml from 'js-yaml';
+import { selectsKsGate } from './playwright-gate.mjs';
+import { repoRoot, repositoryInventory } from './inventory.mjs';
 
 test('a browser spec with database fixtures requires an individual exclusion', t => {
   const file = 'apps/web/e2e/gate/fixture/database-helpers.spec.ts';
@@ -29,4 +31,21 @@ test('a browser spec with database fixtures requires an individual exclusion', t
       exclusion,
     }
   );
+});
+
+test('browser coverage requires the PR gate step, KS matrix entry and gate path', () => {
+  const read = file => readFileSync(join(repoRoot, file), 'utf8');
+  const workflow = yaml.load(read('.github/workflows/e2e-pr.yml'));
+  const runner = read('scripts/run-e2e-lane.mjs');
+  assert.ok(selectsKsGate(workflow, runner));
+  assert.ok(!selectsKsGate(workflow, runner.replace('e2e/gate', 'e2e/other')));
+  const job = workflow.jobs['e2e-runner'];
+  const gate = job.steps.find(step => step.name === 'Run PR E2E Gate');
+  gate['continue-on-error'] = true;
+  assert.ok(!selectsKsGate(workflow, runner));
+  delete gate['continue-on-error'];
+  job.strategy.matrix.include = job.strategy.matrix.include.filter(
+    row => row.lane !== 'gate-ks-sq'
+  );
+  assert.ok(!selectsKsGate(workflow, runner));
 });

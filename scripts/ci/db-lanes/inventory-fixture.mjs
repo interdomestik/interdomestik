@@ -66,6 +66,15 @@ export function copyLaneRunner(root) {
     const file = `scripts/ci/contract-${name}.mjs`;
     cpSync(join(repoRoot, file), join(root, file));
   }
+  for (const helper of [
+    'screen-contract/registry-lanes',
+    'screen-contract/paths',
+    'server-mutation/ast',
+  ]) {
+    const file = 'scripts/ci/' + helper + '.mjs';
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(join(repoRoot, file), join(root, file));
+  }
   const ordering = 'scripts/ci/db-access-order.mjs';
   cpSync(join(repoRoot, ordering), join(root, ordering));
   const directory = 'scripts/ci/db-lanes';

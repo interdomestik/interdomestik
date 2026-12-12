@@ -75,14 +75,15 @@ test(
                   await tx.execute(sql`select pg_advisory_xact_lock(${lockKey}::bigint)`);
                 },
                 () => send(firstRole),
-                async firstPid => {
+                async (firstPid, holder) => {
                   sends.second = send(firstRole === 'member' ? 'staff' : 'member');
-                  await Promise.race([
-                    waitForClaimLock(fixture, firstPid, subtest.signal),
-                    sends.second.then(() =>
-                      assert.fail('Second send finished while the first held the claim lock')
-                    ),
-                  ]);
+                  await waitForClaimLock(
+                    holder,
+                    firstPid,
+                    subtest.signal,
+                    sends.second,
+                    'Second send finished while the first held the claim lock'
+                  );
                 }
               );
             } finally {

@@ -23,8 +23,9 @@ vi.mock('@interdomestik/domain-communications/email', async importOriginal => ({
   sendEmail,
 }));
 
-it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
+it(
   'runs the hourly sponsor cron and public opt-out handlers under the runtime RLS role',
+  { skip: process.env.REQUIRE_RLS_INTEGRATION !== '1', timeout: 60_000 },
   async () => {
     const adminUrl = process.env.E2E_DATABASE_URL;
     if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the sponsor route RLS proof');
@@ -54,6 +55,5 @@ it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
     } finally {
       vi.unstubAllEnvs();
     }
-  },
-  60_000
+  }
 );

@@ -75,11 +75,17 @@ async function sessions() {
     where datname=current_database() and pid in (${receipt.runtime.pid},${receipt.adminPid})`;
   return result.n;
 }
+async function waitForDisconnect(remaining) {
+  if (!remaining || (await sessions()) === 0) return;
+  await delay(100);
+  return waitForDisconnect(remaining - 1);
+}
 try {
   const timeout = Date.now() + 300000;
   let hung = false,
     ready = false;
-  while (Date.now() < timeout) {
+  async function observe() {
+    if (Date.now() >= timeout) return;
     if (!ready && has('server'))
       ready = await fetch('http://' + host + ':' + port + '/robots.txt', {
         signal: AbortSignal.timeout(1200),
@@ -108,12 +114,14 @@ try {
         );
         hung = true;
         stop(receipt.pid);
-        break;
+        return;
       }
     }
-    if (worker.exitCode !== null || worker.signalCode) break;
+    if (worker.exitCode !== null || worker.signalCode) return;
     await delay(100);
+    return observe();
   }
+  await observe();
   assert.ok(ready && receipt, 'unattested server or boot failure');
   assert.equal(hung, mode === 'negative', 'wrong hang outcome');
   if (hung) {
@@ -144,7 +152,7 @@ try {
   if (worker.exitCode === null && !worker.signalCode) stop(worker.pid);
   try {
     if (receipt) {
-      for (let n = 0; n < 50 && (await sessions()); n++) await delay(100);
+      await waitForDisconnect(50);
       assert.equal(await sessions(), 0, 'standalone PostgreSQL sessions survived');
     }
   } finally {

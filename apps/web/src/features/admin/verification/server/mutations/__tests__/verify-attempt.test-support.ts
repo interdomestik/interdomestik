@@ -24,7 +24,7 @@ vi.mock('@interdomestik/domain-communications/email', () => ({ sendEmail: hoiste
 vi.mock('next/server', () => ({ after: hoisted.schedule }));
 vi.mock('@interdomestik/domain-communications/payment-notice', () => ({
   enqueuePaymentNotice: hoisted.inbox,
-  paymentMail: async () => ({ subject: 'localized', html: 'safe', text: 'safe' }),
+  paymentMail: () => Promise.resolve({ subject: 'localized', html: 'safe', text: 'safe' }),
 }));
 vi.mock('@/lib/notifications', () => ({ notifyPaymentVerificationUpdate: hoisted.notify }));
 vi.mock('@/lib/member-activation-invite', () => ({
@@ -55,14 +55,13 @@ import { memberLeads } from '@interdomestik/database/schema/leads';
 import type { ProtectedActionContext } from '@/lib/safe-action';
 
 function createTx() {
-  const selectChain = {
+  const selectChain = Object.assign(Promise.resolve([]), {
     from: () => selectChain,
     innerJoin: () => selectChain,
     where: hoisted.selectWhere.mockImplementation(() => selectChain),
     limit: () => hoisted.selectRows(),
     for: () => hoisted.selectRows(),
-    then: (resolve: (rows: unknown[]) => void) => resolve([]),
-  };
+  });
   return {
     select: hoisted.selectFields.mockImplementation(() => selectChain),
     update: (table: unknown) => ({
@@ -76,7 +75,7 @@ function createTx() {
     }),
     insert: () => ({
       values: hoisted.insertValues.mockImplementation(({ id }) => ({
-        returning: async () => [{ id }],
+        returning: () => Promise.resolve([{ id }]),
       })),
     }),
   };

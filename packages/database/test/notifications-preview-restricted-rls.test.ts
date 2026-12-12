@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { eq, inArray } from 'drizzle-orm';
-
 import { notificationPreviewRestrictions, notifications, user } from '../src/schema';
 import { grantTablePrivileges } from './activity-access-rls.support';
 import { KS_TENANT_ID, openS8RestrictedSession } from './s8-claim-restricted-rls.fixture';

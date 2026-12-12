@@ -31,11 +31,12 @@ export async function contention(pool, expected = 1) {
       deadline,
     ]);
     const pids = new Set(sessions);
-    if (pids.size !== expected || sessions.some(id => !(id > 0)))
+    if (pids.size !== expected || sessions.some(id => !Number.isSafeInteger(id) || id <= 0))
       throw new CapacityError('capacity violation: expected distinct backends');
     if (await Promise.race([pending.then(() => true), wait(400, false), deadline]))
       throw new CapacityError('capacity violation: extra acquisition did not wait');
-    for (const reservation of held) release(await reservation);
+    const reserved = await Promise.all(held);
+    for (const lease of reserved) release(lease);
     const resumed = await Promise.race([pending, deadline]);
     if (!pids.has(await pid(resumed)))
       throw new CapacityError('capacity violation: backend changed');

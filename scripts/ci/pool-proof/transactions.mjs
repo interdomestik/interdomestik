@@ -1,3 +1,5 @@
+import { compareCodeUnits } from '../db-access-order.mjs';
+import { add, followCalls } from './transaction-flow.mjs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { selectedControls } from './controls.mjs';
@@ -45,24 +47,24 @@ function isDenial(node, name, location, target, checker) {
   );
 }
 
+function capabilitySymbol(symbol, database) {
+  return symbol?.declarations?.some(declaration => {
+    const file = declaration.getSourceFile().fileName;
+    return (
+      (file.startsWith(database + '/') &&
+        ts.isTypeAliasDeclaration(declaration) &&
+        /(?:Tx|Transaction|TransactionSql|PoolSql)$/u.test(symbol.name)) ||
+      (file.includes('/drizzle-orm/') && ['PgTransaction', 'PgDatabase'].includes(symbol.name)) ||
+      (file.includes('/postgres/') && ['Sql', 'TransactionSql'].includes(symbol.name))
+    );
+  });
+}
+
 function isCapability(type, database, seen = new Set()) {
   if (!type || seen.has(type)) return false;
   seen.add(type);
-  for (const symbol of [type.aliasSymbol, type.getSymbol()]) {
-    for (const declaration of symbol?.declarations ?? []) {
-      const file = declaration.getSourceFile().fileName;
-      if (
-        file.startsWith(database + '/') &&
-        ts.isTypeAliasDeclaration(declaration) &&
-        /(?:Tx|Transaction|TransactionSql|PoolSql)$/u.test(symbol.name)
-      )
-        return true;
-      if (file.includes('/drizzle-orm/') && ['PgTransaction', 'PgDatabase'].includes(symbol.name))
-        return true;
-      if (file.includes('/postgres/') && ['Sql', 'TransactionSql'].includes(symbol.name))
-        return true;
-    }
-  }
+  if ([type.aliasSymbol, type.getSymbol()].some(symbol => capabilitySymbol(symbol, database)))
+    return true;
   const check = child => isCapability(child, database, seen);
   if (type.isUnionOrIntersection()) return type.types.some(check);
   if (type.objectFlags & ts.ObjectFlags.Mapped) return type.aliasTypeArguments?.some(check);
@@ -138,17 +140,8 @@ export function checkCapabilities({
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) return symbol(node) ?? node;
     return node;
   }
-  function add(map, from, to) {
-    if (!from || !to) return false;
-    if (!map.has(from)) map.set(from, new Set());
-    const set = map.get(from);
-    if (set.has(to)) return false;
-    set.add(to);
-    return true;
-  }
   const origin = (node, value) => add(origins, key(node), value);
   const link = (from, to) => add(links, key(from), key(to));
-  const seenCallbacks = new Map();
   function bind(name, expr) {
     if (!name || !expr) return;
     if (ts.isObjectBindingPattern(name)) {
@@ -167,128 +160,92 @@ export function checkCapabilities({
   const trustedContext = ref =>
     declared(ref, 'withTenantAuthority', 'tenant-authority-context.ts') ||
     declared(ref, 'withTenantContext', 'tenant.ts');
-  for (const syntax of flow)
-    walk(syntax, node => {
-      if (ts.isFunctionLike(node) && node.body) {
-        origin(node.name ?? node, node);
-        returns.set(node, {});
-        if (!ts.isBlock(node.body)) add(links, key(node.body), returns.get(node));
-      }
-      if (ts.isReturnStatement(node) && node.expression) {
-        const fn = ts.findAncestor(node, ts.isFunctionLike);
-        if (fn) add(links, key(node.expression), returns.get(fn));
-      }
-      if (ts.isVariableDeclaration(node)) bind(node.name, node.initializer);
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken)
-        bind(node.left, node.right);
-      if (ts.isPropertyAssignment(node)) link(node.initializer, node.name);
-      if (ts.isShorthandPropertyAssignment(node))
-        add(links, checker.getShorthandAssignmentValueSymbol(node), key(node.name));
-      if (ts.isConditionalExpression(node)) {
-        link(node.whenTrue, node);
-        link(node.whenFalse, node);
-      }
-      if (ts.isPropertyAccessExpression(node) && fixtureHandles.has(node.name.text))
-        origin(node, location(node) + ' ' + node.name.text);
-      if (ts.isIdentifier(node) && declared(symbol(node), 'dbRls', 'db.ts')) origin(node, 'kernel');
-      if (!ts.isCallExpression(node)) return;
-      const ref = symbol(node.expression);
-      const name =
-        ref?.name && ref.name !== 'unknown'
-          ? ref.name
-          : (node.expression.name?.text ?? node.expression.text);
-      const args = node.arguments;
-      if (['postgres', 'openDisposableClient', 'createPool', 'connect'].includes(name))
-        origin(node, location(node) + ' ' + name);
-      if (name === 'drizzle') {
-        link(args[0], node);
-        if (!args[0]) origin(node, location(node) + ' unbound ORM');
-      }
-      const declaration = ref?.valueDeclaration;
-      // Follow database callback adapters to the actual authority call. The
-      // adapter's name or parameter type alone cannot establish an origin.
-      if (
-        declaration &&
-        ts.isFunctionDeclaration(declaration) &&
-        declaration.body &&
-        declaration.getSourceFile().fileName.startsWith(database + '/') &&
-        !trustedContext(ref) &&
-        declaration.parameters.some(p => p.type && ts.isFunctionTypeNode(p.type))
-      )
-        flow.add(declaration);
-      if (
-        ts.isSourceFile(syntax) &&
-        declaration &&
-        !declaration.getSourceFile().isDeclarationFile &&
-        !fixtures.includes(declaration.getSourceFile())
-      ) {
-        const callable = checker.getTypeOfSymbolAtLocation(ref, declaration);
-        for (const signature of callable.getCallSignatures()) {
-          signature.parameters.forEach((p, index) => {
-            if (
-              isCapability(
-                checker.getTypeOfSymbolAtLocation(p, p.valueDeclaration ?? declaration),
-                database
-              )
-            )
-              sinks.push({
-                node,
-                name,
-                argument: args[index],
-                target: relative(base, declaration.getSourceFile().fileName),
-              });
-          });
-        }
-      }
-      calls.push({ node, name, args, ref });
-    });
-  const observed = {};
-  add(origins, observed, 'kernel');
-  const listeners = new Map();
-  function listen(binding, fn) {
-    if (!listeners.has(binding)) listeners.set(binding, []);
-    listeners.get(binding).push(fn);
-  }
-  function invoke(value, actuals, output) {
-    if (!value) return;
-    listen(key(value), fn => {
-      if (typeof fn === 'string' || !fn.parameters) return;
-      fn.parameters.forEach((p, i) => add(links, actuals[i], key(p.name)));
-      add(links, returns.get(fn), output);
-    });
-  }
-  for (const { node, name, args, ref } of calls) {
-    if (trustedContext(ref)) {
-      invoke(args[1], [observed], key(node));
-    } else if (
-      ['transaction', 'begin', 'savepoint'].includes(name) &&
-      ts.isPropertyAccessExpression(node.expression)
-    ) {
-      invoke(
-        args[name === 'transaction' ? 0 : args.length - 1],
-        [key(node.expression.expression)],
-        key(node)
-      );
-    } else invoke(node.expression, args.map(key), key(node));
-  }
-  // Recompute until neither a function target nor a data origin can add a new edge.
-  let changed = true;
-
-  while (changed) {
-    changed = false;
-    for (const [from, values] of origins) {
-      for (const value of values) {
-        if (typeof value !== 'string')
-          for (const listener of listeners.get(from) ?? []) {
-            if (add(seenCallbacks, listener, value)) {
-              listener(value);
-              changed = true;
-            }
-          }
-        for (const next of links.get(from) ?? []) if (add(origins, next, value)) changed = true;
-      }
+  function recordReturns(node) {
+    if (ts.isFunctionLike(node) && node.body) {
+      origin(node.name ?? node, node);
+      returns.set(node, {});
+      if (!ts.isBlock(node.body)) add(links, key(node.body), returns.get(node));
+    }
+    if (ts.isReturnStatement(node) && node.expression) {
+      const fn = ts.findAncestor(node, ts.isFunctionLike);
+      if (fn) add(links, key(node.expression), returns.get(fn));
     }
   }
+  function recordBindings(node) {
+    if (ts.isVariableDeclaration(node)) bind(node.name, node.initializer);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken)
+      bind(node.left, node.right);
+    if (ts.isPropertyAssignment(node)) link(node.initializer, node.name);
+    if (ts.isShorthandPropertyAssignment(node))
+      add(links, checker.getShorthandAssignmentValueSymbol(node), key(node.name));
+    if (ts.isConditionalExpression(node)) {
+      link(node.whenTrue, node);
+      link(node.whenFalse, node);
+    }
+    if (ts.isPropertyAccessExpression(node) && fixtureHandles.has(node.name.text))
+      origin(node, location(node) + ' ' + node.name.text);
+    if (ts.isIdentifier(node) && declared(symbol(node), 'dbRls', 'db.ts')) origin(node, 'kernel');
+  }
+  function recordCall(syntax, node) {
+    const ref = symbol(node.expression);
+    const name =
+      ref?.name && ref.name !== 'unknown'
+        ? ref.name
+        : (node.expression.name?.text ?? node.expression.text);
+    const args = node.arguments;
+    if (['postgres', 'openDisposableClient', 'createPool', 'connect'].includes(name))
+      origin(node, location(node) + ' ' + name);
+    if (name === 'drizzle') {
+      link(args[0], node);
+      if (!args[0]) origin(node, location(node) + ' unbound ORM');
+    }
+    const declaration = ref?.valueDeclaration;
+    // Follow database callback adapters to the actual authority call. The
+    // adapter's name or parameter type alone cannot establish an origin.
+    if (
+      declaration &&
+      ts.isFunctionDeclaration(declaration) &&
+      declaration.body &&
+      declaration.getSourceFile().fileName.startsWith(database + '/') &&
+      !trustedContext(ref) &&
+      declaration.parameters.some(p => p.type && ts.isFunctionTypeNode(p.type))
+    )
+      flow.add(declaration);
+    if (
+      ts.isSourceFile(syntax) &&
+      declaration &&
+      !declaration.getSourceFile().isDeclarationFile &&
+      !fixtures.includes(declaration.getSourceFile())
+    )
+      recordSinks(ref, declaration, name, node);
+    calls.push({ node, name, args, ref });
+  }
+  function recordSinks(ref, declaration, name, node) {
+    const callable = checker.getTypeOfSymbolAtLocation(ref, declaration);
+    for (const signature of callable.getCallSignatures()) {
+      signature.parameters.forEach((p, index) => {
+        const type = checker.getTypeOfSymbolAtLocation(p, p.valueDeclaration ?? declaration);
+        if (isCapability(type, database))
+          sinks.push({
+            node,
+            name,
+            argument: node.arguments[index],
+            target: relative(base, declaration.getSourceFile().fileName),
+          });
+      });
+    }
+  }
+  for (const syntax of flow)
+    walk(syntax, node => {
+      recordReturns(node);
+      recordBindings(node);
+      if (ts.isCallExpression(node)) recordCall(syntax, node);
+    });
+  followCalls({ calls, key, trustedContext, returns, origins, links });
+  return classifySinks({ fixtures, base, sinks, location, checker, origins, key, errors });
+}
+
+function classifySinks({ fixtures, base, sinks, location, checker, origins, key, errors }) {
   const denials = [],
     controls = [];
   const files = new Set(fixtures.map(source => relative(base, source.fileName)));
@@ -320,5 +277,5 @@ export function checkCapabilities({
   for (const [site, name] of noContext)
     if (files.has(site.split(':')[0]) && !denials.includes(site + ' ' + name))
       errors.push(site + ' missing no-context denial ' + name);
-  return { denials: denials.sort(), controls };
+  return { denials: denials.toSorted(compareCodeUnits), controls };
 }

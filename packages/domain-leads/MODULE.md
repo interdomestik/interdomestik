@@ -54,6 +54,9 @@ Written by this package (counted from its `insert` and `update` calls, not revie
 the session-authorized cash decision. Every operator, including a super admin,
 must have session authority with matching home and access tenants. Other
 purposes and cross-tenant grants fail with `FORBIDDEN` before any query.
+The internal `cash-decision-state.ts` validates the request and decides whether a
+locked attempt can change, is already settled, or must return a conflict. The
+command checks the actor and any prior receipt before making that decision.
 Lock new sales for candidate approval,
 then the cash attempt and its lead, then the assigned agent for needs-info.
 The audit receipt binds the key to the actor, exact note and displayed version.

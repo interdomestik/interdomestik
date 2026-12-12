@@ -157,6 +157,36 @@
       "reason": "Owner CLI for journaled release migrations. It passes the enrolled target to withPreflightedAdminConnection, hands the verified client to the phase runner, and retains WP-16.1 evidence in the owner attempt store."
     },
     {
+      "path": "scripts/ci/pool-proof/capacity.mjs",
+      "kind": "guarded",
+      "reason": "Tests actual reservation limits of disposable admin and runtime clients through withDisposableClient."
+    },
+    {
+      "path": "scripts/ci/pool-proof/run.mjs",
+      "kind": "launcher",
+      "reason": "Supervises selected tests and delegates restricted login provisioning to the guarded E2E role helper when required."
+    },
+    {
+      "path": "scripts/ci/pool-proof/select.mjs",
+      "kind": "launcher",
+      "reason": "Selects individual tests for the disposable database and delegates runtime provisioning to the guarded E2E role helper."
+    },
+    {
+      "path": "scripts/ci/pool-proof/server.mjs",
+      "kind": "launcher",
+      "reason": "Checks that the standalone server receives a distinct restricted runtime URL before launching the supervised child."
+    },
+    {
+      "path": "scripts/ci/pool-proof/transactions.mjs",
+      "kind": "contract",
+      "reason": "Recognizes postgres driver symbols and transaction types in the TypeScript analysis of fixture arguments."
+    },
+    {
+      "path": "scripts/ci/pool-proof/variant.mjs",
+      "kind": "contract",
+      "reason": "Builds disposable mutation worktrees with altered test URL wiring for the pool proof negative controls."
+    },
+    {
       "path": "scripts/ci/pr-e2e-evidence-workflow-contracts.mjs",
       "kind": "contract",
       "reason": "Contract check over workflow text for PR E2E evidence: compares DATABASE_URL wiring; reads no database."

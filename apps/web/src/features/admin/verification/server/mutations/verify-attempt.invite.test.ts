@@ -34,18 +34,20 @@ const pendingAttempt = {
 
 function createTx() {
   const chain: Record<string, unknown> = {
-    limit: async () => [pendingAttempt],
-    for: async () => [pendingAttempt],
+    limit: () => Promise.resolve([pendingAttempt]),
+    for: () => Promise.resolve([pendingAttempt]),
   };
   for (const step of ['from', 'innerJoin', 'where']) chain[step] = () => chain;
   return {
     select: () => chain,
     update: () => ({
       set: () => ({
-        where: () => ({ returning: async () => [{ id: 'att-1' }] }),
+        where: () => ({ returning: () => Promise.resolve([{ id: 'att-1' }]) }),
       }),
     }),
-    insert: () => ({ values: ({ id }: { id: string }) => ({ returning: async () => [{ id }] }) }),
+    insert: () => ({
+      values: ({ id }: { id: string }) => ({ returning: () => Promise.resolve([{ id }]) }),
+    }),
   };
 }
 

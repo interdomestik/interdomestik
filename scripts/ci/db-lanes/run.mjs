@@ -77,73 +77,76 @@ async function runVitest(lane, batches) {
   const started = Date.now();
   const report = { complete: batches.length > 0, files: [] };
   const temp = mkdtempSync(join(tmpdir(), 'db-lanes-vitest-'));
-  try {
-    for (const [index, { project, selected, options = [], fixtureEnv = {} }] of batches.entries()) {
-      if (!fixtureEnv) {
-        report.complete = false;
-        continue;
-      }
-      const filename = join(temp, `${index}.json`);
-      const cwd = join(repoRoot, project);
-      if (
-        fixtureEnv.S8_STAFF_DETAIL_DB_PROOF ||
-        fixtureEnv.REQUIRE_PILOT_SALES_CONTRACT ||
-        selected.some(file => affected.has(file))
-      ) {
-        const result = await execute(
-          [
-            'vitest',
-            'run',
-            '--no-file-parallelism',
-            ...options,
-            ...selected.map(file => relative(cwd, join(repoRoot, file))),
-          ],
-          cwd,
-          {
-            ...process.env,
-            ...integrationFlags[project],
-            ...fixtureEnv,
-            REQUIRE_RLS_POOL_OF_ONE: '1',
-          }
-        );
-        report.files.push(...result.files);
-        report.complete &&= result.complete;
-        continue;
-      }
-      const result = spawnSync(
-        'pnpm',
+  async function runBatch({ project, selected, options = [], fixtureEnv = {} }, index) {
+    if (!fixtureEnv) {
+      report.complete = false;
+      return;
+    }
+    const filename = join(temp, `${index}.json`);
+    const cwd = join(repoRoot, project);
+    if (
+      fixtureEnv.S8_STAFF_DETAIL_DB_PROOF ||
+      fixtureEnv.REQUIRE_PILOT_SALES_CONTRACT ||
+      selected.some(file => affected.has(file))
+    ) {
+      const result = await execute(
         [
-          'exec',
           'vitest',
           'run',
           '--no-file-parallelism',
-          '--retry=0',
           ...options,
-          '--reporter',
-          join(import.meta.dirname, 'vitest-reporter.mjs'),
           ...selected.map(file => relative(cwd, join(repoRoot, file))),
         ],
+        cwd,
         {
-          cwd,
-          stdio: 'ignore',
-          env: {
-            ...process.env,
-            ...integrationFlags[project],
-            ...fixtureEnv,
-            DB_LANES_ROOT: repoRoot,
-            DB_LANES_REPORT: filename,
-          },
+          ...process.env,
+          ...integrationFlags[project],
+          ...fixtureEnv,
+          REQUIRE_RLS_POOL_OF_ONE: '1',
         }
       );
-      try {
-        const group = readExecution(filename);
-        report.complete &&= result.status === 0 && group.complete;
-        report.files.push(...group.files);
-      } catch (error) {
-        console.error(`${project}: ${error.message}`);
-        report.complete = false;
-      }
+      report.files.push(...result.files);
+      report.complete &&= result.complete;
+      return;
     }
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(cwd, 'node_modules/vitest/vitest.mjs'),
+        'run',
+        '--no-file-parallelism',
+        '--retry=0',
+        ...options,
+        '--reporter',
+        join(import.meta.dirname, 'vitest-reporter.mjs'),
+        ...selected.map(file => relative(cwd, join(repoRoot, file))),
+      ],
+      {
+        cwd,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          ...integrationFlags[project],
+          ...fixtureEnv,
+          DB_LANES_ROOT: repoRoot,
+          DB_LANES_REPORT: filename,
+        },
+      }
+    );
+    try {
+      const group = readExecution(filename);
+      report.complete &&= result.status === 0 && group.complete;
+      report.files.push(...group.files);
+    } catch (error) {
+      console.error(`${project}: ${error.message}`);
+      report.complete = false;
+    }
+  }
+  try {
+    await batches.reduce(
+      (done, batch, index) => done.then(() => runBatch(batch, index)),
+      Promise.resolve()
+    );
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }

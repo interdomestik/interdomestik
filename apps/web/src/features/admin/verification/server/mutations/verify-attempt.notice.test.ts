@@ -85,9 +85,9 @@ describe('verifyCashAttemptCore notice', () => {
 
   it('writes needs-info in the transaction and schedules email only after commit', async () => {
     const effects: boolean[] = [];
-    hoisted.inbox.mockImplementation(async (_tx, { id }) => {
+    hoisted.inbox.mockImplementation((_tx, { id }) => {
       effects.push(hoisted.inTransaction);
-      return id;
+      return Promise.resolve(id);
     });
     hoisted.schedule.mockImplementation(() => {
       effects.push(hoisted.inTransaction);
@@ -106,13 +106,13 @@ describe('verifyCashAttemptCore notice', () => {
     'logs %s without rolling back or leaking the note',
     async reason => {
       using log = vi.spyOn(console, 'error').mockImplementation(() => {});
-      hoisted.inbox.mockImplementation(async (_tx, { id }) => id);
+      hoisted.inbox.mockImplementation((_tx, { id }) => Promise.resolve(id));
       hoisted.schedule.mockImplementation(() => {
         if (reason === 'schedule_error') throw new Error('sensitive');
       });
-      hoisted.send.mockImplementation(async () => {
-        if (reason === 'delivery_error') throw new Error('sensitive');
-        return { success: false };
+      hoisted.send.mockImplementation(() => {
+        if (reason === 'delivery_error') return Promise.reject(new Error('sensitive'));
+        return Promise.resolve({ success: false });
       });
       const outcome = await verifyCashAttemptCore(ctx, {
         ...approve,

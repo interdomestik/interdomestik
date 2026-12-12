@@ -45,7 +45,8 @@ export function checkIdentity(row, login, role, database) {
     row.version !== '170012' ||
     row.restricted !== true ||
     row.secure !== true ||
-    !(row.pid > 0)
+    !Number.isSafeInteger(row.pid) ||
+    row.pid <= 0
   )
     throw new Error('pool-proof: restricted identity or PG17.12 posture mismatch');
 }
@@ -63,9 +64,9 @@ async function session(tx, login, role, database) {
   return row;
 }
 
-async function probe(client, login, database, role, rendezvous) {
+function probe(client, login, database, role, rendezvous) {
   if (client.options.user !== login || client.options.database !== database)
-    throw new Error('pool-proof: driver identity mismatch');
+    return Promise.reject(new Error('pool-proof: driver identity mismatch'));
   return client.begin(async tx => {
     const raw = await session(tx, login, login, database);
     if (role) {

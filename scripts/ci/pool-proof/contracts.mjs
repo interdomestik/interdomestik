@@ -29,7 +29,7 @@ export function requiredSelectors(base = root) {
 export function staffFiles(base = root) {
   return [
     ...read(base, 'scripts/run-staff-detail-rls.mjs').matchAll(
-      /^\s*'(src\/[^']+\.test\.tsx?)',\s*$/gmu
+      /^[ \t]*'(src\/[^'\r\n]+\.test\.tsx?)',[ \t]*$/gmu
     ),
   ].map(m => 'apps/web/' + m[1]);
 }

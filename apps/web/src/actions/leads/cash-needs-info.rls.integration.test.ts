@@ -1,13 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '@interdomestik/database/schema';
 import type { TenantTransaction } from '@interdomestik/database/tenant';
 import {
-  openDisposableClient,
-  assertDisposableUrl,
-} from '../../../../../packages/database/src/disposable-client';
+  useCashDatabase,
+  display,
+  effects,
+  intent,
+  submit,
+  version,
+} from './cash-needs-info.fixture';
 import {
   cleanupPilotSalesTenants,
   seedPilotSalesTenant,
@@ -49,7 +52,6 @@ const {
   user,
   userLocalePreferences,
 } = schema;
-const version = '2026-01-02 00:00:00.123456';
 type Fixture = Awaited<ReturnType<typeof seedPilotSalesTenant>>;
 type Owner = Parameters<typeof seedPilotSalesTenant>[0];
 
@@ -57,28 +59,8 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
   'cash information requests on restricted PostgreSQL',
   () => {
     let owner: Owner;
-    let close: () => Promise<void>;
-    beforeAll(async () => {
-      expect(process.env.S8_STAFF_DETAIL_RUN_TOKEN).toMatch(/^[a-f0-9]{16}$/);
-      const url = process.env.E2E_DATABASE_URL!;
-      const runtime = new URL(process.env.DATABASE_URL_RLS!);
-      assertDisposableUrl(runtime.href);
-      expect(runtime.host).toBe(new URL(url).host);
-      expect(runtime.pathname).toBe(new URL(url).pathname);
-      expect(runtime.username).not.toBe(new URL(url).username);
-      vi.stubEnv('DATABASE_URL', url);
-      const client = openDisposableClient(url, { applicationName: 'cash_owner' });
-      owner = drizzle(client, { schema });
-      const { dbAdmin, dbRls, assertRlsConnectionRoleReady } =
-        await import('@interdomestik/database/db');
-      close = async () => {
-        await Promise.all([client.end(), dbAdmin.$client.end(), dbRls.$client.end()]);
-      };
-      await assertRlsConnectionRoleReady();
-    });
-    afterAll(async () => {
-      await close?.();
-      vi.unstubAllEnvs();
+    useCashDatabase(database => {
+      owner = database;
     });
 
     async function setup(
@@ -105,64 +87,6 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
         await cleanupPilotSalesTenants(owner, ids);
       }
     }
-    async function display(f: Fixture, attemptId: string) {
-      const { getVerificationRequestDetails } =
-        await import('@/features/admin/verification/server/queries/get-details');
-      const detail = await getVerificationRequestDetails(
-        {
-          tenantId: f.tenantId,
-          userRole: 'staff',
-          scope: { branchId: f.branchId },
-          authority: f.staffAuthority,
-        },
-        attemptId
-      );
-      expect(detail?.id).toBe(attemptId);
-      return detail!.observedVersion;
-    }
-    const intent = (attemptId: string, observedVersion = version) => ({
-      attemptId,
-      observedVersion,
-      key: randomUUID(),
-      decision: 'needs_info',
-      note: '  Clarify <amount>  ',
-    });
-    const submit = async (input: unknown) =>
-      (await import('@/features/admin/verification/actions/verification')).verifyCashAttemptAction(
-        input
-      );
-    async function effects(f: Fixture, count: number) {
-      const rows = await owner
-        .select()
-        .from(notifications)
-        .where(eq(notifications.tenantId, f.tenantId));
-      const restrictions = await owner.select().from(flags).where(eq(flags.tenantId, f.tenantId));
-      const audits = await owner
-        .select()
-        .from(auditLog)
-        .where(
-          and(eq(auditLog.tenantId, f.tenantId), eq(auditLog.action, 'VERIFY_PAYMENT_NEEDS_INFO'))
-        );
-      expect(rows).toHaveLength(count);
-      expect(audits).toHaveLength(count);
-      expect(restrictions).toHaveLength(count);
-      for (const row of rows) {
-        expect(row).toMatchObject({
-          userId: f.agentId,
-          type: 'payment_verification_update',
-          actionUrl: '/agent/leads',
-          title: 'Weitere Zahlungsinformationen benötigt',
-        });
-        expect(row.content).not.toContain('Clarify');
-        expect(restrictions).toContainEqual({
-          tenantId: f.tenantId,
-          notificationId: row.id,
-          restricted: true,
-        });
-      }
-      return audits;
-    }
-
     it('compares the actual displayed microseconds, serializes edits and replays the exact intent', () =>
       setup(async (f, target) => {
         const first = await display(f, target.attemptId);
@@ -177,7 +101,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
         expect(await submit(a)).toMatchObject({ success: true, data: { replay: true } });
         const second = await display(f, target.attemptId);
         expect(second > first).toBe(true);
-        expect((await effects(f, 1))[0]).toMatchObject({
+        expect((await effects(owner, f, 1))[0]).toMatchObject({
           actorId: f.staffId,
           metadata: { observedVersion: first, note: a.note, committedVersion: second },
         });
@@ -192,7 +116,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
         expect(await submit(edit)).toMatchObject({ success: true, data: { replay: false } });
         expect(await submit(intent(target.attemptId, second))).toMatchObject(conflict);
         expect((await display(f, target.attemptId)) > second).toBe(true);
-        await effects(f, 2);
+        await effects(owner, f, 2);
         useSession(f, 'agent');
         const { resubmitCashAttemptAction } =
           await import('@/features/admin/verification/actions/verification');
@@ -222,7 +146,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
             await submit(intent(target.attemptId, await display(f, target.attemptId)))
           ).toMatchObject(conflict);
         }
-        await effects(f, 2);
+        await effects(owner, f, 2);
         expect(hooks.schedule).toHaveBeenCalledTimes(2);
       }));
 
@@ -244,11 +168,11 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
           await expect(decideCash(grant, input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
         }
         expect(await paymentAttemptState(owner, f.tenantId, target)).toEqual(before);
-        await effects(f, 0);
+        await effects(owner, f, 0);
         await expect(
           decideCash(mintTestTenantAuthority(f.tenantId, actor), input)
         ).resolves.toMatchObject({ status: 'needs_info', replay: false });
-        expect((await effects(f, 1))[0].actorId).toBe(f.operatorId);
+        expect((await effects(owner, f, 1))[0].actorId).toBe(f.operatorId);
       }));
 
     it('refuses inadmissible actors and input before effects and retains wrapper refusal records', () =>
@@ -303,7 +227,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
             actorId: f.agentId,
           })
         );
-        await effects(f, 0);
+        await effects(owner, f, 0);
         expect(hooks.schedule).not.toHaveBeenCalled();
       }));
 
@@ -353,11 +277,11 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
           expect(await submit(a)).toMatchObject({ success: false });
           expect(disconnected).toBe(fault === 'commit');
           expect(await paymentAttemptState(owner, f.tenantId, target)).toEqual(before);
-          await effects(f, 0);
+          await effects(owner, f, 0);
           expect(hooks.schedule).not.toHaveBeenCalled();
           await cleanupPilotSalesTenants(owner, [other.tenantId]);
           expect(await submit(a)).toMatchObject({ success: true, data: { replay: false } });
-          await effects(f, 1);
+          await effects(owner, f, 1);
           expect(hooks.schedule).toHaveBeenCalledTimes(1);
           await owner
             .update(memberLeads)

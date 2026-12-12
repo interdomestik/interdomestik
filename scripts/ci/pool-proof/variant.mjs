@@ -1,3 +1,4 @@
+import { packageCommandRuntime } from '../../package-command-runtime.mjs';
 // Prepare one disposable local mutation. Never patch the candidate checkout.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,7 +8,8 @@ import { root } from './observer.mjs';
 
 const [mode, destination] = process.argv.slice(2);
 const base = 'a96862494de6c2a7f68cfa595052104ae28f02f5';
-const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trimEnd();
+const git = (...args) =>
+  execFileSync('/usr/bin/git', args, { cwd: root, encoding: 'utf8' }).trimEnd();
 const candidate = git('rev-parse', 'HEAD');
 const baseline = ['baseline', 'capacity-off'].includes(mode);
 assert.ok(
@@ -89,9 +91,16 @@ if (mode === 'peer' || mode === 'renamed-peer') {
     old.indexOf('export function withPaymentPortTestTransaction'),
     old.indexOf('export function withExchangeRateFixture')
   );
+  const imports = old
+    .split('\n')
+    .filter(
+      line => line.startsWith('import { drizzle }') || line.startsWith('import * as schema ')
+    );
+  assert.equal(imports.length, 2);
   write(
     path,
-    "import {drizzle} from 'drizzle-orm/postgres-js';\nimport * as schema from '../src/schema';\n" +
+    imports.join('\n') +
+      '\n' +
       read(path) +
       '\n' +
       restore.replace('withPaymentPortTestTransaction', 'restoredTransaction')
@@ -225,7 +234,9 @@ if (mode === 'serialized')
     'await start(second, 2);',
     'release();await actions[0];await start(second, 2);'
   );
-execFileSync('pnpm', ['install', '--offline', '--frozen-lockfile', '--ignore-scripts'], {
+const pnpm = packageCommandRuntime('pnpm');
+execFileSync(pnpm.executable, ['install', '--offline', '--frozen-lockfile', '--ignore-scripts'], {
   cwd: out,
+  env: pnpm.env,
   stdio: 'inherit',
 });
