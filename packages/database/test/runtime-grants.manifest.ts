@@ -74,6 +74,10 @@ export const currentRuntimeGrantRelations = new Map([
   ...relationGrants(contactRequests),
   ...relationGrants(renewalNotices),
   ...relationGrants(paymentFacts),
+  ['pilot_role_binding', {}],
+  ['pilot_role_delegations', {}],
+  ['pilot_role_receipts', {}],
+  ['pilot_role_roster_approvals', {}],
 ]);
 
 export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>
