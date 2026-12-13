@@ -12,12 +12,14 @@ import {
   isTestFile,
   isTypeDeclaration,
   isUseServerModule,
+  lexicalBindings,
   sha256,
   resolveModule,
   shortHash,
   syntaxDigest,
   topLevelDeclarations,
   uniqueImport,
+  unwrap,
   byCodeUnit,
 } from './ast.mjs';
 import { ROUTE_METHODS } from './registry.mjs';
@@ -72,6 +74,13 @@ function exportTable(sf) {
 
 export function createExportResolver(root, parse, resolveSource = resolveModule) {
   const tables = new Map();
+  const modules = new Map();
+  const exports = new Map();
+  function source(file, specifier) {
+    const key = JSON.stringify([file, specifier]);
+    if (!modules.has(key)) modules.set(key, resolveSource(root, file, specifier));
+    return modules.get(key);
+  }
   const table = file => {
     if (!tables.has(file)) {
       const sf = parse(file);
@@ -98,7 +107,7 @@ export function createExportResolver(root, parse, resolveSource = resolveModule)
     return hit ?? (hits.length || t.types.has(name) ? { typeOnly: true } : null);
   }
   function follow(file, specifier, name, seen) {
-    const target = resolveSource(root, file, specifier);
+    const target = source(file, specifier);
     return target ? resolve(target, name, seen) : { external: `${specifier}#${name}` };
   }
   function resolveLocal(file, t, local, seen) {
@@ -116,7 +125,7 @@ export function createExportResolver(root, parse, resolveSource = resolveModule)
     const out = new Set();
     for (const name of t.named.keys()) out.add(name);
     for (const star of t.stars) {
-      const target = resolveSource(root, file, star);
+      const target = source(file, star);
       if (target)
         for (const name of names(target, seen)) {
           if (name !== 'default') out.add(name);
@@ -125,12 +134,25 @@ export function createExportResolver(root, parse, resolveSource = resolveModule)
     }
     return [...out].sort(byCodeUnit);
   }
-  return { resolve, names, table };
+  return {
+    resolve(file, name) {
+      const key = JSON.stringify([file, name]);
+      if (!exports.has(key)) exports.set(key, resolve(file, name));
+      return exports.get(key);
+    },
+    source,
+    names,
+    table,
+  };
 }
 
 // A declaration's own syntax plus the repository bindings it uses. Resolve barrel exports to
 // the defining file, so the same public name cannot hide a different implementation.
-export function implementationBinding(root, resolver, target, localBinding = () => null) {
+export function implementationBinding(
+  resolver,
+  target,
+  { localBindings, followFunctions = false } = {}
+) {
   if (!target?.decl) return null;
   const bindings = new Set();
   const seen = new Set([target.decl]);
@@ -143,9 +165,9 @@ export function implementationBinding(root, resolver, target, localBinding = () 
   function reference(node, file) {
     const { parent } = node;
     if (parent.name === node && !ts.isShorthandPropertyAssignment(parent)) return;
-    const local = localBinding(node);
-    if (local) {
-      record(file, local, true);
+    const locals = localBindings?.(node) ?? (followFunctions ? lexicalBindings(node) : []);
+    if (locals.length) {
+      for (const local of locals) record(file, local, true);
       return;
     }
     const table = resolver.table(file);
@@ -154,7 +176,7 @@ export function implementationBinding(root, resolver, target, localBinding = () 
     else {
       const imported = table?.imports.get(node.text);
       if (!imported) return;
-      const source = resolveModule(root, file, imported.specifier);
+      const source = resolver.source(file, imported.specifier);
       const namespaceMember =
         imported.imported === '*' && ts.isPropertyAccessExpression(parent)
           ? parent.name.text
@@ -164,11 +186,20 @@ export function implementationBinding(root, resolver, target, localBinding = () 
       bindings.add(JSON.stringify([node.text, source ?? imported.specifier, name]));
       if (hit?.decl) {
         // A declaration forwarding an imported value is still part of the resolved binding.
-        const init = ts.isVariableDeclaration(hit.decl) && hit.decl.initializer;
+        const init = unwrap(
+          ts.isVariableDeclaration(hit.decl)
+            ? hit.decl.initializer
+            : ts.isExportAssignment(hit.decl)
+              ? hit.decl.expression
+              : null
+        );
         record(
           hit.file,
           hit.decl,
-          Boolean(init && (ts.isIdentifier(init) || ts.isPropertyAccessExpression(init)))
+          Boolean(init && (ts.isIdentifier(init) || ts.isPropertyAccessExpression(init))) ||
+            (followFunctions &&
+              (ts.isFunctionDeclaration(hit.decl) ||
+                Boolean(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))))
         );
       }
     }

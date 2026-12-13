@@ -3,7 +3,14 @@
 // loose member and no shape-changing object-level API.
 import ts from 'typescript';
 
-import { importCount, localDeclarations, resolveModule, uniqueImport, unwrap } from './ast.mjs';
+import {
+  bindingMutations,
+  importCount,
+  lexicalBindings,
+  resolveModule,
+  unshadowedImport,
+  unwrap,
+} from './ast.mjs';
 
 const OPEN_FACTORIES = new Set([
   'unknown',
@@ -46,6 +53,32 @@ const SCALAR_FACTORIES = new Set(
     .join(' ')
     .split(' ')
 );
+// The runtime rebuilds custom refinements on these primitive domains. Enum/literal
+// schemas only admit built-in checks, even when their values have one of these types.
+const STRING_FACTORIES = new Set(
+  (
+    'string email guid uuid uuidv4 uuidv6 uuidv7 url httpUrl emoji nanoid cuid cuid2 ulid xid ' +
+    'ksuid ipv4 ipv6 mac cidrv4 cidrv6 base64 base64url e164 jwt hostname hex hash creditCard ' +
+    'iban currencyCode stringFormat iso.datetime iso.date iso.time iso.duration coerce.string'
+  ).split(' ')
+);
+const REFINABLE_FACTORIES = new Set([
+  ...STRING_FACTORIES,
+  'number',
+  'int',
+  'int32',
+  'uint32',
+  'float32',
+  'float64',
+  'coerce.number',
+  'bigint',
+  'int64',
+  'uint64',
+  'coerce.bigint',
+  'boolean',
+  'coerce.boolean',
+]);
+const WRAPPER_KINDS = new Set(['optional', 'nullable', 'nullish', 'readonly']);
 const WRAPPERS = new Set(['optional', 'nullable', 'nullish', 'readonly', 'describe', 'meta']);
 // The only methods an object on a spread path may carry: none of them adds, replaces or drops a
 // member or runs caller code. Anything else (extend, merge, pick, partial, refine...) is open.
@@ -83,21 +116,24 @@ const VALUE_METHODS = new Set([
   'time',
 ]);
 
-function zodNamespace(node, authentic) {
+function zodNamespace(node) {
   if (!node || !ts.isIdentifier(node)) return false;
-  if (!authentic) return node.text === 'z';
-  const binding = uniqueImport(node.getSourceFile(), node.text);
-  return binding?.specifier === 'zod' && ['z', 'default', '*'].includes(binding.imported);
+  const binding = unshadowedImport(node);
+  return (
+    binding?.specifier === 'zod' &&
+    ['z', 'default', '*'].includes(binding.imported) &&
+    !bindingMutations(node).length
+  );
 }
 
 // Method chain of a Zod expression, from the root factory call outwards.
-function chainOf(expression, authentic = false) {
+function chainOf(expression) {
   const methods = [];
   let node = unwrap(expression);
   while (node && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
     if (node.questionDotToken || node.expression.questionDotToken) break;
     const receiver = unwrap(node.expression.expression);
-    if (zodNamespace(receiver, authentic))
+    if (zodNamespace(receiver))
       return {
         factory: node.expression.name.text,
         args: node.arguments,
@@ -108,7 +144,7 @@ function chainOf(expression, authentic = false) {
       receiver &&
       ts.isPropertyAccessExpression(receiver) &&
       !receiver.questionDotToken &&
-      zodNamespace(receiver.expression, authentic)
+      zodNamespace(receiver.expression)
     )
       return {
         factory: `${receiver.name.text}.${node.expression.name.text}`,
@@ -126,56 +162,30 @@ const isStrictObjectChain = chain =>
     (chain.factory === 'object' && chain.methods.some(m => m.name === 'strict'))) &&
   !chain.methods.some(m => LOOSE_METHODS.has(m.name));
 
-function localBinding(identifier) {
-  for (let scope = identifier.parent; scope; scope = scope.parent) {
-    const statements = ts.isBlock(scope) || ts.isSourceFile(scope) ? scope.statements : [];
-    const match = statements
-      .flatMap(statement =>
-        ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : []
-      )
-      .filter(decl => ts.isIdentifier(decl.name) && decl.name.text === identifier.text);
-    if (match.length) return match.length === 1 && ts.isVarConst(match[0]) ? match[0] : null;
-    if (
-      ts.isFunctionLike(scope) &&
-      scope.parameters.some(p => p.name.getText() === identifier.text)
-    )
-      return null;
-  }
-  return undefined;
+function schemaDeclaration(file, decl, allowFunction) {
+  if (allowFunction && ts.isFunctionDeclaration(decl))
+    return decl.name && !bindingMutations(decl.name, decl).length ? { file, decl } : null;
+  if (!ts.isVariableDeclaration(decl) || !ts.isVarConst(decl) || !ts.isIdentifier(decl.name))
+    return null;
+  if (bindingMutations(decl.name, decl).length) return null;
+  return { file, init: decl.initializer };
 }
 
 // Resolves a schema identifier to its `const` initializer (same file or a repository import).
-export function createSchemaResolver(root, parse, exportResolver) {
+export function createSchemaResolver(root, exportResolver) {
   return function resolveSchema(identifier, file, allowFunction = false) {
-    const sf = identifier.getSourceFile();
-    const local = localBinding(identifier);
-    if (local !== undefined)
-      return local &&
-        !(ts.isSourceFile(local.parent.parent.parent) && importCount(sf, identifier.text))
-        ? { file, init: local.initializer }
-        : null;
-    const [direct] = localDeclarations(sf, identifier.text);
-    if (
-      allowFunction &&
-      direct &&
-      ts.isFunctionDeclaration(direct) &&
-      localDeclarations(sf, identifier.text).length === 1 &&
-      !importCount(sf, identifier.text)
-    )
-      return { file, decl: direct };
-    const imported = uniqueImport(sf, identifier.text);
-    const target = imported && resolveModule(root, file, imported.specifier);
+    const matches = lexicalBindings(identifier);
+    if (matches.length) {
+      const [decl] = matches;
+      if (matches.length !== 1 || importCount(identifier.getSourceFile(), identifier.text))
+        return null;
+      return schemaDeclaration(file, decl, allowFunction);
+    }
+    const imported = unshadowedImport(identifier);
+    if (!imported || bindingMutations(identifier).length) return null;
+    const target = resolveModule(root, file, imported.specifier);
     const hit = target && exportResolver.resolve(target, imported.imported);
-    const decl = hit?.decl;
-    if (allowFunction && decl && ts.isFunctionDeclaration(decl)) return { file: hit.file, decl };
-    if (
-      !decl ||
-      !ts.isVariableDeclaration(decl) ||
-      !ts.isVarConst(decl) ||
-      !ts.isIdentifier(decl.name)
-    )
-      return null;
-    return { file: hit.file, init: decl.initializer };
+    return hit?.decl ? schemaDeclaration(hit.file, hit.decl, allowFunction) : null;
   };
 }
 
@@ -236,12 +246,15 @@ export function openReasons(expression, file, resolveSchema) {
     const chain = chainOf(value);
     const object = OBJECT_FACTORIES.has(chain.factory);
     const operands = [];
+    let refinable = REFINABLE_FACTORIES.has(chain.factory);
     for (const method of chain.methods) {
-      if (method.name === 'or' && method.args.length === 1) operands.push(method.args[0]);
-      else if (method.name === 'array' && !method.args.length) continue;
+      if (method.name === 'or' && method.args.length === 1) {
+        operands.push(method.args[0]);
+        refinable = false;
+      } else if (method.name === 'array' && !method.args.length) refinable = false;
       else if (
         !(object ? OBJECT_METHODS : VALUE_METHODS).has(method.name) &&
-        !(!object && method.name === 'refine')
+        !(refinable && scalarRefinement(method))
       )
         return [`${object ? 'object-level' : 'unsupported schema method'} ${method.name}`];
     }
@@ -376,20 +389,19 @@ export function actionSchemaProblem(expression, file, ctx) {
     return null;
   }
 
-  function normalizer(method, at) {
-    const arg = method.args[0];
+  function canonicalNormalizer(arg, at) {
     if (
-      method.args.length !== 1 ||
       !ts.isPropertyAccessExpression(arg) ||
       arg.questionDotToken ||
       !ts.isIdentifier(arg.expression) ||
       !normalizers.has(arg.name.text)
     )
       return false;
-    const binding = uniqueImport(arg.getSourceFile(), arg.expression.text);
+    const binding = unshadowedImport(arg.expression);
     const source = binding && resolveModule(ctx.root, at, binding.specifier);
     return Boolean(
       source &&
+      !bindingMutations(arg.expression).length &&
       ctx.resolver.resolve(source, binding.imported)?.file ===
         'apps/web/src/lib/safe-action.normalizers.ts' &&
       binding.imported === 'actionNormalizers'
@@ -406,9 +418,13 @@ export function actionSchemaProblem(expression, file, ctx) {
     }
     if (SCHEMA_ARG_FACTORIES.has(chain.factory)) {
       const args = schemaOperands(chain);
-      return args
-        ? (closedOperands(args, at) ?? leaf(chain.factory))
-        : fail('invalid schema operands');
+      if (!args) return fail('invalid schema operands');
+      if (WRAPPER_KINDS.has(chain.factory)) {
+        const inner = schema(args[0], at);
+        if (inner.problem) return inner;
+        return apply(inner, { name: chain.factory, args: [] }, at);
+      }
+      return closedOperands(args, at) ?? leaf(chain.factory);
     }
     return SCALAR_FACTORIES.has(chain.factory)
       ? leaf(chain.factory)
@@ -462,17 +478,20 @@ export function actionSchemaProblem(expression, file, ctx) {
       if (!current.strict) return fail('non-strict object');
     }
     if (name === 'or' && args.length === 1) return closedOperands(args, at) ?? leaf('union');
-    if (['optional', 'nullable', 'nullish', 'array'].includes(name) && !args.length)
-      return leaf(name);
-    if (name === 'readonly' && !args.length) return leaf(name);
+    if (name === 'array' && !args.length) return leaf(name);
+    if (WRAPPER_KINDS.has(name) && !args.length)
+      return { kind: name, scalar: current.scalar ?? current.kind };
     if (['describe', 'meta'].includes(name)) return current;
     if (
       !isObject(current) &&
       !['trim', 'toLowerCase', 'toUpperCase'].includes(name) &&
       (VALUE_METHODS.has(name) ||
         name === 'mime' ||
-        scalarRefinement(method) ||
-        (name === 'check' && normalizer(method, at)))
+        (REFINABLE_FACTORIES.has(current.scalar ?? current.kind) && scalarRefinement(method)) ||
+        (name === 'check' &&
+          STRING_FACTORIES.has(current.scalar ?? current.kind) &&
+          args.length > 0 &&
+          args.every(arg => canonicalNormalizer(arg, at))))
     )
       return current;
     return fail(`unsupported schema method ${name}`);
@@ -480,7 +499,7 @@ export function actionSchemaProblem(expression, file, ctx) {
 
   function schema(node, at) {
     return visit(node, at, (value, current) => {
-      const chain = chainOf(value, true);
+      const chain = chainOf(value);
       let result = chain.reference === value ? reference(value, current) : base(chain, current);
       for (const method of chain.methods) {
         if (result.problem) break;

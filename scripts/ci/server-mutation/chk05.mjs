@@ -6,15 +6,19 @@ import path from 'node:path';
 import ts from 'typescript';
 
 import {
+  bindingMutations,
   functionName,
   isAppRoute,
   isTestFile,
   isUseClientModule,
+  lexicalBindings,
   lineOf,
   listSourceFiles,
   resolveModule,
   reviewedDeclaration,
+  sha256,
   shortHash,
+  syntaxDigest,
   textOf,
   uniqueImport,
   unwrap,
@@ -118,6 +122,36 @@ function resolveObjects(expression, depth = 0) {
     }
   }
   return { unresolved: [value] };
+}
+
+function writeBinding(resolver, file, node) {
+  const mutations = new Map();
+  const binding = implementationBinding(
+    resolver,
+    { file, decl: node },
+    {
+      localBindings(identifier) {
+        const declarations = lexicalBindings(identifier);
+        if (declarations.length !== 1) return declarations;
+        const [declaration] = declarations;
+        const effects = bindingMutations(identifier, declaration);
+        for (const effect of effects) {
+          if (!mutations.has(effect)) {
+            mutations.set(effect, [
+              identifier.getSourceFile().fileName,
+              effect.getSourceFile() === node.getSourceFile() &&
+                effect.getStart() < node.getStart(),
+              syntaxDigest(effect),
+            ]);
+          }
+        }
+        return [...declarations, ...effects];
+      },
+    }
+  );
+  if (!mutations.size) return binding;
+  const effects = [...mutations.keys()].sort((a, b) => a.pos - b.pos);
+  return sha256(JSON.stringify([binding, effects.map(effect => mutations.get(effect))]));
 }
 
 const BILLING = 'packages/domain-membership-billing/src/';
@@ -369,7 +403,7 @@ export const CHK05 = {
   run({ root, files, parse }) {
     const keys = identityKeys(root);
     const resolver = createExportResolver(root, parse);
-    const resolveSchema = createSchemaResolver(root, parse, resolver);
+    const resolveSchema = createSchemaResolver(root, resolver);
     const findings = [];
     const bindings = [];
     let units = 0;
@@ -386,12 +420,7 @@ export const CHK05 = {
         const finding = writeFinding(node, write, ctx, keys);
         if (finding) {
           findings.push(finding);
-          bindings.push(
-            implementationBinding(root, resolver, { file, decl: node }, identifier => {
-              const binding = lookup(identifier);
-              return binding?.decl ?? binding?.fn.parameters[binding.index];
-            })
-          );
+          bindings.push(writeBinding(resolver, file, node));
         }
       });
     }

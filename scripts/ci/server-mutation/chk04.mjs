@@ -225,7 +225,7 @@ function routeDefinitionCall(root, unit) {
 }
 
 function contractContext(root, parse, resolver = createExportResolver(root, parse)) {
-  return { root, resolver, resolveSchema: createSchemaResolver(root, parse, resolver) };
+  return { root, resolver, resolveSchema: createSchemaResolver(root, resolver) };
 }
 
 // Splits the server-action units into literal definitions and non-compliant units.
@@ -252,7 +252,7 @@ export const publicDefinitions = (root, actions) =>
     def => def.kind === 'public'
   );
 
-function routeRegistered({ registry, parse, trusted, root, resolver }, unit) {
+function routeRegistered({ registry, parse, trusted, resolver }, unit) {
   if (!trusted?.registry || !unit.target?.decl) return false;
   const matches = entry =>
     entry.kind === 'route' && entry.module === unit.file && entry.method === unit.method;
@@ -260,8 +260,8 @@ function routeRegistered({ registry, parse, trusted, root, resolver }, unit) {
   const candidate = registry.entries.filter(matches);
   if (approved.length !== 1 || !isDeepStrictEqual(candidate, approved)) return false;
   const before = trusted.resolver.resolve(unit.file, unit.method);
-  const binding = implementationBinding(trusted.root, trusted.resolver, before);
-  if (!binding || implementationBinding(root, resolver, unit.target) !== binding) return false;
+  const binding = implementationBinding(trusted.resolver, before);
+  if (!binding || implementationBinding(resolver, unit.target) !== binding) return false;
   const { path, title } = approved[0].deniedTest;
   const baseTest = trusted.parse(path);
   const headTest = parse(path);
@@ -310,7 +310,7 @@ function publicIntakeImporters(root, files, parse, resolver) {
           file,
           line: lineOf(node),
           message: 'imports runPublicIntake',
-          binding: implementationBinding(root, resolver, { file, decl: node }),
+          binding: implementationBinding(resolver, { file, decl: node }),
         });
       node.forEachChild(visit);
     });
@@ -356,6 +356,7 @@ export const CHK04 = {
         });
     }
     const byId = new Map([...actions, ...routes].map(unit => [unit.id, unit.target]));
+    const actionIds = new Set(actions.map(unit => unit.id));
     for (const unit of inline) {
       findings.push({ id: unit.id, file: unit.file, message: "inline 'use server' function" });
       byId.set(unit.id, { file: unit.file, decl: unit.node });
@@ -365,7 +366,9 @@ export const CHK04 = {
       if (message) findings.push({ id: unit.id, file: unit.file, message });
     }
     const bindings = findings.map(finding =>
-      implementationBinding(root, resolver, byId.get(finding.id))
+      implementationBinding(resolver, byId.get(finding.id), {
+        followFunctions: actionIds.has(finding.id),
+      })
     );
     for (const finding of publicIntakeImporters(root, files, parse, resolver)) {
       const { binding, ...details } = finding;

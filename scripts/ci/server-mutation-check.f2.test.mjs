@@ -235,10 +235,193 @@ test('CHK-05 checks both .or() operands at the spread site', t => {
     ['z.object({ a: z.string() }).or(z.string())', false],
   ]) {
     const root = tree(t, {
-      [CORE]: `const input = z.strictObject({ field: ${field} });
+      [CORE]: `import { z } from 'zod'; const input = z.strictObject({ field: ${field} });
       export async function write(raw) { await db.insert(thing).values({ ...input.parse(raw) }); }`,
     });
     assert.equal(runCheck('CHK-05', root).findings.length, allowed ? 0 : 1, field);
+  }
+});
+
+test('CHK-04 binds the imported action dependency and its recursive dependencies', t => {
+  const entry = 'apps/web/src/actions/activities/get-lead.ts';
+  const core = 'apps/web/src/actions/activities/get-lead.core.ts';
+  const domain = 'packages/domain-activities/src/get-lead.ts';
+  const helper = 'packages/domain-activities/src/access.ts';
+  const imported =
+    "import { getLeadActivitiesCore as getLeadActivitiesDomain } from '@interdomestik/domain-activities/get-lead';";
+  const files = {
+    [entry]: "'use server'; export { getLeadActivitiesCore } from './get-lead.core';",
+    [core]: `${imported}
+      export async function getLeadActivitiesCore(leadId: string) {
+        return getLeadActivitiesDomain({ leadId });
+      }`,
+    'packages/domain-activities/package.json': '{"exports":{"./get-lead":"./src/get-lead.ts"}}',
+    [domain]: `import { activityActorOf } from './access';
+      export async function getLeadActivitiesCore(input: unknown) {
+        return activityActorOf(input);
+      }`,
+    [helper]: `import { getLeadActivitiesCore } from './get-lead';
+      export function activityActorOf(input: unknown) {
+        return input ? [input] : getLeadActivitiesCore({});
+      }`,
+  };
+  const id = `${entry}#getLeadActivitiesCore`;
+  const baseline = withLegacy('report', 'report', [id]);
+  const { repo, baseSha } = scenario(t, cliTree(baseline, files), cliTree(baseline, files));
+  assert.equal(runCli(repo, ['--base', baseSha]).code, 0);
+  for (const patch of [
+    {
+      [core]: files[core].replace(
+        imported,
+        'const getLeadActivitiesDomain = async (_input: unknown) => [];'
+      ),
+    },
+    { [helper]: files[helper].replace('[input]', '[]') },
+  ]) {
+    writeTree(repo, { ...files, ...patch });
+    const { code, report } = runCli(repo, ['--base', baseSha]);
+    assert.equal(code, 1);
+    assert.deepEqual(report.checks['CHK-04'].tamper, [`CHK-04#inventory-rebound:${id}`]);
+  }
+});
+
+test('CHK-05 binds assignments to the grandfathered engagement write value', t => {
+  const file = 'apps/web/src/app/api/cron/_engagement-email-sends.ts';
+  const source = `export async function updateEngagementSend(authority, dedupeKey, values) {
+    await withTenantAuthority(authority, async tx => {
+      await tx.update(engagementEmailSends).set(values).where(eq(engagementEmailSends.dedupeKey, dedupeKey));
+    });
+  }`;
+  const files = { [file]: source };
+  const [id] = ids(runCheck('CHK-05', tree(t, files)));
+  assert.ok(id);
+  const baseline = cleanBaseline({ 'CHK-05': { exhausted: false, items: [id] } });
+  const { repo, baseSha } = scenario(t, cliTree(baseline, files), cliTree(baseline, files));
+  assert.equal(runCli(repo, ['--base', baseSha]).code, 0);
+  writeTree(repo, {
+    [file]: source.replace('await tx', "values = { ...values, status: 'skipped' }; await tx"),
+  });
+  const { code, report } = runCli(repo, ['--base', baseSha]);
+  assert.equal(code, 1);
+  assert.deepEqual(report.checks['CHK-05'].tamper, [`CHK-05#inventory-rebound:${id}`]);
+});
+
+test('CHK-05 authenticates Zod roots, shorthand member factories and nested spread paths', t => {
+  const write = (scope, value = 'S.parse(raw)') =>
+    `export async function write(raw) { ${scope} await db.insert(thing).values({ ...${value} }); }`;
+  const imported = "import { z as actual } from 'zod';";
+  const fake = 'const z = { ...actual, strictObject: actual.looseObject };';
+  const shorthand = 'const field = z.string(); const S = z.strictObject({ field });';
+  for (const [source, count] of [
+    [
+      imported + write('const field = actual.string(); const S = actual.strictObject({ field });'),
+      0,
+    ],
+    [imported + fake + write(shorthand), 1],
+    [imported + write(fake + shorthand), 1],
+    [
+      imported +
+        fake +
+        write('const field = z.string(); const S = actual.strictObject({ field });'),
+      1,
+    ],
+    [
+      imported +
+        fake +
+        write(
+          'const S = actual.strictObject({ field: z.strictObject({ x: actual.string() }) });',
+          'S.parse(raw).field'
+        ),
+      1,
+    ],
+    ["import { z } from 'zod';" + write('const { z } = raw; ' + shorthand), 1],
+  ]) {
+    assert.equal(runCheck('CHK-05', tree(t, { [CORE]: source })).findings.length, count, source);
+  }
+});
+
+test('CHK-04 refuses intervening mutations of NOTE_ROLES and resolved schema shapes', t => {
+  const source = DEFINITION.replace('const roles', 'const NOTE_ROLES').replace(
+    "kind: 'role', roles",
+    "kind: 'role', roles: NOTE_ROLES"
+  );
+  const notes = definition('schema.strictObject({})');
+  const entries = ['save', 'create', 'update', 'remove', 'pin']
+    .map(name =>
+      notes.replace('const save', `const ${name}`).replace('fixture.save', `fixture.${name}`)
+    )
+    .join('\n');
+  const file = 'apps/web/src/actions/member-notes.ts';
+  const roles = effects => runCheck('CHK-04', tree(t, { [file]: source + effects + entries }));
+  assert.equal(roles('').findings.length, 0);
+  assert.equal(roles('NOTE_ROLES.pop(); NOTE_ROLES.pop();').findings.length, 5);
+  assert.equal(roles("const alias = NOTE_ROLES; alias.push('agent');").findings.length, 5);
+  const shape = effects =>
+    runCheck(
+      'CHK-04',
+      tree(t, {
+        [ACTION]:
+          DEFINITION +
+          'const fields = { a: schema.string() };' +
+          effects +
+          definition('schema.strictObject(fields)'),
+      })
+    );
+  assert.equal(shape('').findings.length, 0);
+  for (const effect of [
+    'fields.extra = schema.looseObject({});',
+    'Object.assign(fields, { extra: schema.looseObject({}) });',
+    'const alias = fields; alias.extra = schema.looseObject({});',
+  ]) {
+    assert.match(shape(effect).findings[0]?.message, /unresolved object shape/u);
+  }
+});
+
+test('CHK-04 retains container kinds when checking refinements', t => {
+  for (const [field, allowed] of [
+    ['schema.array(schema.string()).refine(() => true)', false],
+    ['schema.string().array().nullable().refine(() => true)', false],
+    ['schema.tuple([schema.string()]).refine(() => true)', false],
+    ['schema.string().or(schema.number()).refine(() => true)', false],
+    ["schema.enum(['x', 'y']).optional().refine(() => true)", false],
+    ['schema.string().optional().refine(value => value !== "")', true],
+    ['schema.array(schema.string()).max(5)', true],
+  ]) {
+    const source = DEFINITION + definition(`schema.strictObject({ a: ${field} })`);
+    assert.equal(
+      runCheck('CHK-04', tree(t, { [ACTION]: source })).findings.length,
+      allowed ? 0 : 1,
+      field
+    );
+  }
+});
+
+test('CHK-04 validates every canonical normalizer in the runtime catalogue form', t => {
+  const module = 'apps/web/src/lib/safe-action.normalizers.ts';
+  const setup = DEFINITION + "import { actionNormalizers } from '@/lib/safe-action.normalizers';";
+  const catalogue = args => `schema.object({
+    claimId: schema.string().check(actionNormalizers.trim).min(1),
+    message: schema.string().check(${args}).max(2000).refine(value => value.length > 0),
+    kind: schema.enum(['a', 'b']),
+    count: schema.int().positive().optional(),
+    tags: schema.array(schema.string()).max(5),
+    pair: schema.tuple([schema.string(), schema.number()]),
+    choice: schema.union([schema.literal('x'), schema.strictObject({ y: schema.boolean() })]),
+    when: schema.date().nullable().readonly(),
+  }).strict()`;
+  for (const [args, allowed] of [
+    ['actionNormalizers.trim, actionNormalizers.toLowerCase', true],
+    ['actionNormalizers.trim, actionNormalizers.toLowerCase, actionNormalizers.normalizeNFC', true],
+    ['actionNormalizers.trim, actionNormalizers.unlisted', false],
+    ['() => {}, actionNormalizers.toLowerCase', false],
+    ['actionNormalizers.trim, ...others', false],
+    ['', false],
+  ]) {
+    const root = tree(t, {
+      [module]: 'export const actionNormalizers = Object.freeze({});',
+      [ACTION]: setup + definition(catalogue(args)),
+    });
+    assert.equal(runCheck('CHK-04', root).findings.length, allowed ? 0 : 1, args);
   }
 });
 

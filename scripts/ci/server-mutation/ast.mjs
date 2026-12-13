@@ -292,6 +292,164 @@ function bindsName(pattern, name) {
   );
 }
 
+// The closest syntactic value binding. Check lexical declarations before trusting a file import.
+export function lexicalBindings(identifier) {
+  const name = identifier.text;
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    if (ts.isSourceFile(scope)) return localDeclarations(scope, name);
+    const declarations = [];
+    if (ts.isFunctionLike(scope)) {
+      declarations.push(...scope.parameters.filter(param => bindsName(param.name, name)));
+      if (ts.isFunctionExpression(scope) && scope.name?.text === name) declarations.push(scope);
+    } else if (ts.isCatchClause(scope)) {
+      const decl = scope.variableDeclaration;
+      if (decl && bindsName(decl.name, name)) declarations.push(decl);
+    } else if (scope.initializer && ts.isVariableDeclarationList(scope.initializer)) {
+      declarations.push(
+        ...scope.initializer.declarations.filter(decl => bindsName(decl.name, name))
+      );
+    } else {
+      const statements = ts.isCaseBlock(scope)
+        ? scope.clauses.flatMap(clause => [...clause.statements])
+        : ts.isBlock(scope) || ts.isModuleBlock(scope)
+          ? scope.statements
+          : [];
+      for (const statement of statements) {
+        if (ts.isVariableStatement(statement))
+          declarations.push(
+            ...statement.declarationList.declarations.filter(decl => bindsName(decl.name, name))
+          );
+        else if (!isTypeDeclaration(statement) && statement.name?.text === name)
+          declarations.push(statement);
+      }
+    }
+    if (declarations.length) return declarations;
+  }
+  return [];
+}
+
+export function unshadowedImport(identifier) {
+  return lexicalBindings(identifier).length
+    ? undefined
+    : uniqueImport(identifier.getSourceFile(), identifier.text);
+}
+
+const MUTATING_METHODS = new Set([
+  'copyWithin',
+  'fill',
+  'pop',
+  'push',
+  'reverse',
+  'shift',
+  'sort',
+  'splice',
+  'unshift',
+]);
+const OBJECT_MUTATORS = new Set([
+  'assign',
+  'defineProperty',
+  'defineProperties',
+  'deleteProperty',
+  'set',
+  'setPrototypeOf',
+]);
+const sourceEffects = new WeakMap();
+
+function effectTargets(expression) {
+  const value = unwrap(expression);
+  if (!value) return [];
+  if (ts.isIdentifier(value)) return [value];
+  if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value))
+    return effectTargets(value.expression);
+  if (ts.isObjectLiteralExpression(value))
+    return value.properties.flatMap(property =>
+      effectTargets(property.initializer ?? property.expression ?? property.name)
+    );
+  if (ts.isArrayLiteralExpression(value)) return value.elements.flatMap(effectTargets);
+  if (ts.isSpreadElement(value)) return effectTargets(value.expression);
+  return [];
+}
+
+function mutationTarget(node) {
+  if (ts.isBinaryExpression(node)) {
+    const { kind } = node.operatorToken;
+    if (kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment)
+      return node.left;
+  }
+  if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
+    if (
+      node.operator === ts.SyntaxKind.PlusPlusToken ||
+      node.operator === ts.SyntaxKind.MinusMinusToken
+    )
+      return node.operand;
+  }
+  if (ts.isDeleteExpression(node)) return node.expression;
+  if (ts.isForInStatement(node) || ts.isForOfStatement(node)) return node.initializer;
+  if (!ts.isCallExpression(node)) return null;
+  const callee = unwrap(node.expression);
+  if (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) {
+    const member = ts.isPropertyAccessExpression(callee)
+      ? callee.name
+      : unwrap(callee.argumentExpression);
+    if (member && MUTATING_METHODS.has(member.text)) return callee.expression;
+    const owner = unwrap(callee.expression);
+    if (
+      member &&
+      ts.isIdentifier(owner) &&
+      ['Object', 'Reflect'].includes(owner.text) &&
+      OBJECT_MUTATORS.has(member.text)
+    )
+      return node.arguments[0];
+  }
+  return null;
+}
+
+function effectsOf(sf) {
+  if (sourceEffects.has(sf)) return sourceEffects.get(sf);
+  const entries = new Map();
+  const add = (reference, entry) => {
+    const values = entries.get(reference.text) ?? [];
+    values.push({ reference, ...entry });
+    entries.set(reference.text, values);
+  };
+  sf.forEachChild(function visit(node) {
+    for (const reference of effectTargets(mutationTarget(node))) add(reference, { effect: node });
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      const init = unwrap(node.initializer);
+      if (
+        init &&
+        (ts.isIdentifier(init) ||
+          ts.isPropertyAccessExpression(init) ||
+          ts.isElementAccessExpression(init))
+      )
+        for (const reference of effectTargets(init)) add(reference, { alias: node });
+    }
+    node.forEachChild(visit);
+  });
+  sourceEffects.set(sf, entries);
+  return entries;
+}
+
+// Include possible effects in closures and through simple aliases. Source order alone cannot
+// prove whether a closure or loop ran before a use.
+export function bindingMutations(identifier, declaration = lexicalBindings(identifier)[0]) {
+  const entries = effectsOf(identifier.getSourceFile());
+  const seen = new Set();
+  const effects = new Set();
+  function collect(name, decl) {
+    const key = decl ?? name;
+    if (seen.has(key)) return;
+    seen.add(key);
+    for (const { reference, alias, effect } of entries.get(name) ?? []) {
+      if (lexicalBindings(reference)[0] !== decl) continue;
+      if (alias) collect(alias.name.text, alias);
+      else effects.add(effect);
+    }
+  }
+  collect(identifier.text, declaration);
+  return [...effects];
+}
+
 // Count bindings before resolving them: the generic AST maps keep only one name in recovery ASTs.
 export function localDeclarations(sf, name) {
   const matches = [];
