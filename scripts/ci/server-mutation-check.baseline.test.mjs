@@ -68,7 +68,7 @@ test('ratchet: new and fixed are multiset differences', () => {
   assert.deepEqual(ratchet([], []), { new: [], fixed: [] });
 });
 
-test('tamper: added, replaced, downgrade, count and removed check need a fresh owner exception', () => {
+test('tamper: candidate exception rows cannot authorize CHK-04 inventory or metadata changes', () => {
   const base = parse(withItems('CHK-04', ['a'], { mode: 'fail', coverageMin: 5 }));
   const changed = withItems('CHK-04', ['a', 'b'], {
     mode: 'report',
@@ -90,7 +90,10 @@ test('tamper: added, replaced, downgrade, count and removed check need a fresh o
       exception('CHK-04', '#coverageMin', 'count'),
     ],
   };
-  assert.deepEqual(tamperFindings('CHK-04', base, parse(approved)), []);
+  assert.deepEqual(
+    tamperFindings('CHK-04', base, parse(approved)),
+    tamperFindings('CHK-04', base, parse(changed))
+  );
   const removed = parse(baselineOf());
   delete removed.checks['CHK-04'];
   assert.deepEqual(tamperFindings('CHK-04', base, removed), ['CHK-04#removed-check']);
