@@ -45,7 +45,7 @@ const databaseContracts = trackedTests(repoRoot).filter(
 function auditFixture(t, prepareBase = () => {}) {
   const root = scratch(t);
   const git = (...args) =>
-    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+    execFileSync('/usr/bin/git', ['-c', 'core.hooksPath=/dev/null', ...args], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],

@@ -32,7 +32,7 @@ test('PG refuses to run without a successful journal build', () => {
   const step = job.steps.find(candidate => candidate.id === 'pg');
   assert.equal(step.env.MIGRATION_OUTCOME, '${{ steps.migration.outcome }}');
   for (const outcome of ['failure', 'skipped', '']) {
-    const run = spawnSync('bash', ['-ec', step.run], {
+    const run = spawnSync('/bin/bash', ['-ec', step.run], {
       env: { MIGRATION_OUTCOME: outcome },
       encoding: 'utf8',
     });
@@ -66,7 +66,7 @@ test('the advisory summary reports each execution and fails on failed or missing
     [{ PG_OUTCOME: 'skipped' }, 1, /PG: skipped/u],
     [{ PG_OUTCOME: '' }, 1, /PG: missing/u],
   ]) {
-    const run = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+    const run = spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
       env: { ...success, ...changes },
       encoding: 'utf8',
     });
@@ -87,7 +87,7 @@ test('the advisory summary reports each execution and fails on failed or missing
       UNIT_OUTCOME: resolve('UNIT_OUTCOME'),
     };
     assert.deepEqual(selected, { INVENTORY_OUTCOME: inventory, UNIT_OUTCOME: unit });
-    const run = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+    const run = spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
       env: { ...success, ...selected },
       encoding: 'utf8',
     });

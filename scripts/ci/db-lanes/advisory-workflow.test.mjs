@@ -16,7 +16,7 @@ const ci = workflow('ci');
 const lanes = workflow('database-lanes');
 const job = lanes.jobs['database-lanes-advisory'];
 const tracked = new Set(
-  execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0')
+  execFileSync('/usr/bin/git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0')
 );
 const triggersAdvisory = file =>
   lanes.on.pull_request.paths.reduce((selected, pattern) => {
@@ -300,7 +300,7 @@ test('consolidated inventory and unit preserve order and independent refusal out
     writeFileSync(output, '');
     writeFileSync(calls, '');
     const run = spawnSync(
-      'bash',
+      '/bin/bash',
       [
         '-e',
         '-o',
