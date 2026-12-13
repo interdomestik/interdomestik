@@ -95,22 +95,24 @@ function baselineIds(group) {
 export function assertMkGateSkips(report) {
   const { tests, skipped } = collect(report);
   const baseline = JSON.parse(readFileSync(fixture, 'utf8'));
+  const baselineTests = baselineIds(baseline.tests);
+  const baselineSkips = baselineIds(baseline.skipped);
+  const addedTests = tests.difference(baselineTests);
+  const missingTests = baselineTests.difference(tests);
+  const unexpectedSkips = skipped.difference(baselineSkips);
   const differences = [];
-  /** @type {[string, Set<string>, Set<string>][]} */
-  const groups = [
-    ['tests', tests, baselineIds(baseline.tests)],
-    ['skips', skipped, baselineIds(baseline.skipped)],
-  ];
-  for (const [label, actual, expected] of groups) {
-    const added = actual.difference(expected);
-    const removed = expected.difference(actual);
-    if (added.size || removed.size) {
-      differences.push(
-        `MK gate ${label} differ from the M4 baseline`,
-        ...[...added].sort(compareCodeUnits).map(id => `+ ${displayId(id)}`),
-        ...[...removed].sort(compareCodeUnits).map(id => `- ${displayId(id)}`)
-      );
-    }
+  if (addedTests.size || missingTests.size) {
+    differences.push(
+      'MK gate tests differ from the M4 baseline',
+      ...[...addedTests].sort(compareCodeUnits).map(id => `+ ${displayId(id)}`),
+      ...[...missingTests].sort(compareCodeUnits).map(id => `- ${displayId(id)}`)
+    );
+  }
+  if (unexpectedSkips.size) {
+    differences.push(
+      'MK gate has unexpected hosted skips outside the M4 baseline',
+      ...[...unexpectedSkips].sort(compareCodeUnits).map(id => `+ ${displayId(id)}`)
+    );
   }
   if (differences.length) {
     throw new Error(
@@ -119,6 +121,9 @@ export function assertMkGateSkips(report) {
         `For intentional MK test changes, regenerate the baseline from a complete M4 gate report: ${writeBaseline}`,
       ].join('\n')
     );
+  }
+  for (const id of [...baselineSkips.difference(skipped)].sort(compareCodeUnits)) {
+    console.info(`Info: Hosted MK gate ran an M4 baseline skip: ${displayId(id)}`);
   }
 }
 

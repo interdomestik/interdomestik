@@ -7,6 +7,22 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+const script = fileURLToPath(new URL('./mk-gate-skip-report.mjs', import.meta.url));
+
+test('MK baseline writer refuses CI before opening the report', t => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'mk-baseline-ci-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const report = path.join(directory, 'missing-report.json');
+  for (const env of [{ GITHUB_ACTIONS: 'true' }, { CI: '1' }]) {
+    const result = spawnSync(process.execPath, [script, '--write-baseline', report], {
+      encoding: 'utf8',
+      env,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /--write-baseline is disabled in CI/u);
+  }
+});
 
 test('MK baseline writer only reads regular JSON reports inside the repository', t => {
   const inside = mkdtempSync(path.join(repoRoot, '.mk-baseline-test-'));
@@ -25,7 +41,6 @@ test('MK baseline writer only reads regular JSON reports inside the repository',
   mkdirSync(directory);
   symlinkSync(outsideReport, symlink);
 
-  const script = fileURLToPath(new URL('./mk-gate-skip-report.mjs', import.meta.url));
   for (const [report, expected] of [
     [path.relative(repoRoot, insideReport), /Empty MK gate report/u],
     [

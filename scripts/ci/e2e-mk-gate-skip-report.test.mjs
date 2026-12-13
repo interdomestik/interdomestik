@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -158,7 +156,7 @@ test('MK parity rejects a hosted project selector conditional on workflow E2E_LA
   assert.throws(() => parityLanes(fixture), /\+[^+\r\n\u2028\u2029]*--project=gate-mk-contract/u);
 });
 
-test('hosted MK gate rejects a different skipped test set in the Playwright report', () => {
+test('hosted MK gate rejects a new skip even when it runs an M4 baseline skip', () => {
   const report = structuredClone(mkReportFixture);
   const [formerlySkipped] = fileSuite(report, skippedFile).suites[0].specs;
   const [newlySkipped] = fileSuite(report, legalFile).specs;
@@ -171,10 +169,10 @@ test('hosted MK gate rejects a different skipped test set in the Playwright repo
   });
   assert.equal(result.invocations.length, 2);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /MK gate skips differ from the M4 baseline/u);
+  assert.match(result.stderr, /MK gate has unexpected hosted skips outside the M4 baseline/u);
   assert.doesNotMatch(result.stderr, /MK gate tests differ/u);
   assert.match(result.stderr, /\+ .*a new member records both attestations/u);
-  assert.match(result.stderr, /- .*an approved cash member sets a password/u);
+  assert.doesNotMatch(result.stderr, /an approved cash member sets a password/u);
 });
 
 test('hosted MK gate rejects a passing test hidden from registration', () => {
@@ -187,7 +185,7 @@ test('hosted MK gate rejects a passing test hidden from registration', () => {
   assert.ifError(result.error);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /MK gate tests differ from the M4 baseline/u);
-  assert.doesNotMatch(result.stderr, /MK gate skips differ/u);
+  assert.doesNotMatch(result.stderr, /unexpected hosted skips/u);
   assert.match(
     result.stderr,
     /- .*member-legal-acceptance\.spec\.ts › a new member records both attestations/u
@@ -195,19 +193,28 @@ test('hosted MK gate rejects a passing test hidden from registration', () => {
   assert.match(result.stderr, /--write-baseline <report\.json>/u);
 });
 
-test('MK baseline writer refuses CI before opening the report', t => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'mk-baseline-ci-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const script = fileURLToPath(new URL('./mk-gate-skip-report.mjs', import.meta.url));
-  const report = path.join(directory, 'missing-report.json');
-  for (const env of [{ GITHUB_ACTIONS: 'true' }, { CI: '1' }]) {
-    const result = spawnSync(process.execPath, [script, '--write-baseline', report], {
-      encoding: 'utf8',
-      env,
-    });
+test('hosted MK gate reports M4 baseline skips that passed or passed on retry', () => {
+  for (const [status, attempts] of [
+    ['expected', ['passed']],
+    ['flaky', ['failed', 'passed']],
+  ]) {
+    const report = structuredClone(mkReportFixture);
+    const [recovery] = fileSuite(report, 'gate/different-email-recovery.spec.ts').suites[0].specs;
+    assert.equal(recovery.tests[0].status, 'skipped');
+    recovery.tests[0] = {
+      projectName: 'gate-mk-mk',
+      status,
+      expectedStatus: 'passed',
+      results: attempts.map(attempt => ({ status: attempt })),
+    };
+    const result = probeLane('pr-mk-contract', { hosted: true, mkReport: JSON.stringify(report) });
+    assert.equal(result.invocations.length, 2);
     assert.ifError(result.error);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /--write-baseline is disabled in CI/u);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(
+      result.stdout,
+      /Info: Hosted MK gate ran an M4 baseline skip: .*different-email-recovery\.spec\.ts › .* › completes both proofs while intake is open/u
+    );
   }
 });
 
