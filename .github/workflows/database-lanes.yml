@@ -103,10 +103,8 @@ jobs:
     outputs:
       run_broad: ${{ steps.validation.outputs.run_broad }}
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { fetch-depth: 0, persist-credentials: false } } # v6.0.1
       - uses: ./.github/actions/validation-surface
         id: validation
 
@@ -162,12 +160,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
-        run: |
-          if [[ "$MIGRATION_OUTCOME" != success ]]; then
-            echo '::error::PG tests require a successful journal build'
-            exit 1
-          fi
-          node scripts/ci/db-lanes/run.mjs pg
+        run: source scripts/ci/db-lanes/advisory-steps.sh pg
       - name: Report database selection and run unit tests
         id: database_unit
         if: ${{ !cancelled() }}
@@ -175,17 +168,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
-        run: |
-          inventory=failure
-          unit=skipped
-          if node scripts/ci/db-lanes/inventory.mjs; then
-            inventory=success
-            unit=failure
-            if node scripts/ci/db-lanes/run.mjs unit; then unit=success; fi
-          fi
-          echo "inventory=$inventory" >> "$GITHUB_OUTPUT"
-          echo "unit=$unit" >> "$GITHUB_OUTPUT"
-          [[ "$inventory" == success && "$unit" == success ]]
+        run: source scripts/ci/db-lanes/advisory-steps.sh unit
       - name: Report advisory database lane outcomes
         if: ${{ !cancelled() }}
         env:
@@ -194,12 +177,4 @@ jobs:
           UNIT_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.unit }}
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
           PG_OUTCOME: ${{ steps.pg.outcome }}
-        run: |
-          failed=0
-          for lane in CONTRACT INVENTORY UNIT MIGRATION PG; do
-            key="${lane}_OUTCOME"
-            outcome="${!key}"
-            printf '%s: %s\n' "$lane" "${outcome:-missing}" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [[ "$outcome" != success ]]; then failed=1; fi
-          done
-          exit "$failed"
+        run: source scripts/ci/db-lanes/advisory-steps.sh summary

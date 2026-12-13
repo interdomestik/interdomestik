@@ -2,6 +2,8 @@
 
 Run `node scripts/ci/db-lanes/inventory.mjs` from the repository to print the tracked file inventory. CI reads the same inventory before launching the advisory tests. Stage new tests before checking their selection locally.
 
+The Database Lanes workflow sources `advisory-steps.sh` for PG execution, inventory and unit execution, and the job summary. The workflow owns step conditions and environment inputs. `audit-workflow-model.mjs` parses the workflow job model and checks the audit workflow files against the PR base.
+
 The inventory records the explicit RLS and journal parity selectors in `ci.yml` for broad validation. It follows literal package-script forwarding and reports unsupported selectors before falling back to advisory selection. Release-gate and coverage credit requires an unconditional job, test step, and prerequisite job chain.
 
 For a ready pull request to main, the inventory reads the required audit wiring and contract selectors from its base commit and reproduces the full or product selection for the tested merge. The branch-protection `audit` context enforces the planned matrix. Changes to the audit or advisory configuration, selector sources, or dependency inputs leave all contracts in the advisory fallback. Drafts, nightly and manual runs, and unrecognized or unavailable base inputs also retain the full fallback. Contract and release-gate files without credit use the advisory unit step, which uses the existing contract shards and runs release-gate tests from the repository root.

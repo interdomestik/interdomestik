@@ -33,6 +33,7 @@ test('PG refuses to run without a successful journal build', () => {
   assert.equal(step.env.MIGRATION_OUTCOME, '${{ steps.migration.outcome }}');
   for (const outcome of ['failure', 'skipped', '']) {
     const run = spawnSync('/bin/bash', ['-ec', step.run], {
+      cwd: repoRoot,
       env: { MIGRATION_OUTCOME: outcome },
       encoding: 'utf8',
     });
@@ -67,6 +68,7 @@ test('the advisory summary reports each execution and fails on failed or missing
     [{ PG_OUTCOME: '' }, 1, /PG: missing/u],
   ]) {
     const run = spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+      cwd: repoRoot,
       env: { ...success, ...changes },
       encoding: 'utf8',
     });
@@ -88,6 +90,7 @@ test('the advisory summary reports each execution and fails on failed or missing
     };
     assert.deepEqual(selected, { INVENTORY_OUTCOME: inventory, UNIT_OUTCOME: unit });
     const run = spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+      cwd: repoRoot,
       env: { ...success, ...selected },
       encoding: 'utf8',
     });
