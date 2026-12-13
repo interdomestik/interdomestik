@@ -147,9 +147,8 @@ async function runWithAdminConnection(env, config, journal, request, scratch) {
 
 function addManifestPlanAndApproval(
   request,
-  { env, runnerRoot, config, context, scratch, receipt }
+  { env, runnerRoot, config, context, scratch, receipt, manifestBytes }
 ) {
-  const manifestBytes = readBytes(runnerRoot, env.RELEASE_PHASE_MANIFEST, 'MANIFEST');
   const manifest = readObject(manifestBytes, 'MANIFEST');
   if (!Object.keys(context).every(key => manifest[key] === context[key]) || !object(manifest.plan))
     throw new Error('MANIFEST_PLAN_MISMATCH');
@@ -186,12 +185,14 @@ async function main() {
   const candidateRoot = env.RELEASE_PHASE_CANDIDATE_ROOT;
   let config;
   let receipt;
+  let manifestBytes;
   if (mode === 'contract') {
     config = readObject(readBytes(runnerRoot, env.RELEASE_PHASE_CONFIG, 'CONFIG'), 'CONFIG');
     const raw = readBytes(runnerRoot, env.RELEASE_PHASE_RECEIPT, 'RECEIPT');
     const key = verificationKey(runnerRoot, env.RELEASE_PHASE_PUBLIC_KEY, config.publicKeySha256);
     const signature = readBytes(runnerRoot, env.RELEASE_PHASE_SIGNATURE, 'RECEIPT', 4096, '.sig');
     receipt = authenticateDrainReceipt(raw, signature, key);
+    manifestBytes = readBytes(runnerRoot, env.RELEASE_PHASE_MANIFEST, 'MANIFEST');
     // Use the signed nonce even if the invocation names a different attempt or cannot connect.
     reserveAttempt(runnerRoot, config.attemptDirectory, receipt.attempt);
   }
@@ -242,7 +243,16 @@ async function main() {
     };
   }
   if (mode !== 'expand') {
-    addManifestPlanAndApproval(request, { env, runnerRoot, config, context, scratch, receipt });
+    manifestBytes ??= readBytes(runnerRoot, env.RELEASE_PHASE_MANIFEST, 'MANIFEST');
+    addManifestPlanAndApproval(request, {
+      env,
+      runnerRoot,
+      config,
+      context,
+      scratch,
+      receipt,
+      manifestBytes,
+    });
   }
 
   const result = await runWithAdminConnection(env, config, journal, request, scratch);

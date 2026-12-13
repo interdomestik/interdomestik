@@ -113,22 +113,29 @@ test('refuses top-level transaction and session control in a split', () => {
     );
 });
 
-test('CLI spends an authenticated approval even if the manifest is missing', async t => {
+test('CLI checks manifest paths before spending a signed nonce and parses only afterward', async t => {
   const { dir, registry } = makeJournal(t);
   const unusedUrl = new URL(
     'postgres://unused:unused@127.0.0.1:5432/interdomestik_admin_config_unused'
   );
   const fixture = releaseFixture(unusedUrl, { t, dir, registry });
-  const manifest = JSON.stringify({
-    version: 1,
-    environment: fixture.config.environment,
-    commitSha: fixture.config.commitSha,
-    plan: {},
-  });
-  const approval = fixture.approval({ ...fixture.receipt(), manifestSha256: sha256(manifest) });
-  assertRefusal(await fixture.run('contract', approval), 'MANIFEST_MISSING_OR_SIZE');
-  writeFileSync(fixture.files('manifest.json'), manifest);
-  assertRefusal(await fixture.run('contract', approval), 'RECEIPT_REPLAYED');
+  const approval = fixture.approval({ ...fixture.receipt(), manifestSha256: sha256('{}') });
+  const outside = join(workspace(t), 'manifest');
+  writeFileSync(outside, '{}');
+  const link = fixture.files('linked-manifest');
+  symlinkSync(outside, link);
+  for (const file of [outside, link]) {
+    const input = { ...approval, RELEASE_PHASE_MANIFEST: file };
+    assertRefusal(await fixture.run('contract', input), 'RELEASE_PATH_REJECTED');
+    assertRefusal(await fixture.run('recover', input), 'RELEASE_PATH_REJECTED');
+  }
+  const manifest = fixture.files('manifest');
+  const input = { ...approval, RELEASE_PHASE_MANIFEST: manifest };
+  assertRefusal(await fixture.run('contract', input), 'MANIFEST_MISSING_OR_SIZE');
+  writeFileSync(manifest, '{}');
+  assertRefusal(await fixture.run('recover', input), 'MANIFEST_PLAN_MISMATCH');
+  assertRefusal(await fixture.run('contract', input), 'MANIFEST_PLAN_MISMATCH');
+  assertRefusal(await fixture.run('contract', input), 'RECEIPT_REPLAYED');
 });
 
 test('CLI refuses candidate and config inputs outside their declared roots', async t => {
@@ -182,13 +189,13 @@ async function assertOldWriter(client: ScratchClient) {
   assert.equal(written.replacement, 0);
 }
 
-test('PostgreSQL synthetic CLI stops at expand, refuses bad approvals and verifies recovery', async t => {
+test('PostgreSQL CLI uses a suffixless manifest for expand, contract and recovery', async t => {
   const missing = scratchServerMissing(requireDatabase, releasePhaseDatabaseUrl());
   if (missing) return t.skip(missing);
   const { dir, registry } = makeJournal(t);
   await withReleaseDatabase(
     'interdomestik_admin_config_phase',
-    { t, dir, registry },
+    { t, dir, registry, manifestName: 'manifest' },
     async (client, fixture) => {
       const plan = await fixture.expand();
       assert.equal(plan.expand.tag, '0001_writer_expand');

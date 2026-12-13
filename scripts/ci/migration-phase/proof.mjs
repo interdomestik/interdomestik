@@ -43,7 +43,9 @@ function readRegularFile(path, limit) {
 export function readBytes(root, file, label, limit = 16_384, extension = '.json') {
   try {
     const path = resolveReleasePath(root, file);
-    if (extname(path) !== extension) throw new Error('RELEASE_PATH_REJECTED');
+    const suffix = extname(path);
+    if (suffix !== extension && !(label === 'MANIFEST' && suffix === ''))
+      throw new Error('RELEASE_PATH_REJECTED');
     return readRegularFile(path, limit);
   } catch (error) {
     if (error?.message === 'RELEASE_PATH_REJECTED') throw error;
