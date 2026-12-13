@@ -52,6 +52,7 @@ const STRUCTURED_OWNERS = [
   [/^\.github\/actions\/ci-audit-verdict\/action\.yml$/u, 'contract-suite-workflow-contract'],
   [/^scripts\/ci\/reviewer-no-tools\.toml$/u, 'reviewer-tool-denial-contract'],
   [/^scripts\/ci\/db-lanes\/exclusions\.json$/u, 'database-lane-inventory-contract'],
+  [/^scripts\/ci\/fixtures\/mk-gate-expected-skips\.json$/u, 'scripts/ci/mk-gate-skip-report.mjs'],
   [/^\.github\/actions\/validation-surface\/action\.yml$/u, 'main-e2e-reuse-workflow-contract'],
   [/^\.github\/reviewer-routing\.json$/u, 'reviewer-routing-contract'],
   [/^docs\/delivery-contract\.yml$/u, 'track-audit-contract'],
@@ -87,7 +88,6 @@ const STRUCTURED_OWNERS = [
 ].concat(WP13_STRUCTURED_OWNERS);
 // A constant keeps owner/path pairs such as auth.json clear of secret-scanner key heuristics.
 const PARITY_OWNER = 'i18n-keys-parity-contract';
-
 const LOCALE_CATALOG_OWNERS = new Map([
   ...WP13_LOCALE_OWNERS,
   ['admin-settings.json', 'wp10-pilot-switch-i18n-contract'],

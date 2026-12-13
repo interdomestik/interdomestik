@@ -86,7 +86,7 @@ test('split PR gates retain strict fast setup and smoke retains its package argu
   assert.match(runner, /const ksSq = '--project=gate-ks-sq';/u);
   assert.match(runner, /const mkContract = '--project=gate-mk-contract';/u);
   assert.match(runner, /'pr-ks': gateLane\(\[ksSq\], true\)/u);
-  assert.match(runner, /'pr-mk-contract': gateLane\(\[mkContract\], true\)/u);
+  assert.match(runner, /'pr-mk-contract': gateLane\(\[mkMk\], true\)/u);
   assert.match(runner, /const fastEnv = \{ PW_FAST_GATES: '1' \};/u);
   assert.match(runner, /const strictWorkers = \['--workers=1', \.\.\.strictArgs\];/u);
   assert.match(
