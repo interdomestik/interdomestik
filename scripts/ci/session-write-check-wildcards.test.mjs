@@ -131,16 +131,22 @@ test('accepts a complete named-export cycle and ignores type-only and external n
   assert.deepEqual(result(root), { exit: 0, errors: [] });
 });
 
-test('accepts complete cyclic local, external and type-only wildcard exports', t => {
-  const root = tree(t, {
-    [fixture]: `
-      export * from './_core';
-      export * from 'node:path';
-      export type * from './types';
-    `,
+test('accepts cyclic local and type-only wildcards and rejects unresolved external wildcards', t => {
+  const route = `
+    export * from './_core';
+    export type * from './types';
+  `;
+  const files = {
     [core]: `${defineRoute}\nexport * from './route'; export * from './leaf';`,
     [`${api}/fixture/leaf.ts`]: 'export const other = true;',
     [`${api}/fixture/types.ts`]: 'export type HandlerContext = { id: string };',
+  };
+  assert.deepEqual(result(tree(t, { ...files, [fixture]: route })), { exit: 0, errors: [] });
+
+  // An unresolved runtime wildcard can also supply POST, so F2 refuses the ambiguous export.
+  const external = tree(t, { ...files, [fixture]: `${route}\nexport * from 'node:path';` });
+  assert.deepEqual(result(external), {
+    exit: 2,
+    errors: [`Session write origin check: Unresolved route export: ${fixture}#POST`],
   });
-  assert.deepEqual(result(root), { exit: 0, errors: [] });
 });

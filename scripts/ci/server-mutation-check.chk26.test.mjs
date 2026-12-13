@@ -22,13 +22,15 @@ import {
 
 test('CHK-26: the forecast route and its denied test pass, with only the open-closure item', t => {
   const root = withForecast(t);
-  const found = ids(runCheck('CHK-26', root, registryOf([forecastEntry()])));
+  const found = ids(runCheck('CHK-26', root, { registry: registryOf([forecastEntry()]) }));
   assert.deepEqual(found, [`cron-forecast@${F}/route.ts#GET#no-closure`]);
 });
 
 test('CHK-26: a reassigned entry id is a new closure item (r4 B8)', t => {
   const root = withForecast(t);
-  const found = ids(runCheck('CHK-26', root, registryOf([forecastEntry({ id: 'cron-renamed' })])));
+  const found = ids(
+    runCheck('CHK-26', root, { registry: registryOf([forecastEntry({ id: 'cron-renamed' })]) })
+  );
   assert.deepEqual(found, [`cron-renamed@${F}/route.ts#GET#no-closure`]);
 });
 
@@ -157,11 +159,13 @@ test('CHK-26: server-action entries need their export; a second claimant is a vi
     source: 'fixture',
   });
   const found = ids(
-    runCheck(
-      'CHK-26',
-      root,
-      registryOf([action('one', 'submit'), action('two', 'submit'), action('three', 'gone')])
-    )
+    runCheck('CHK-26', root, {
+      registry: registryOf([
+        action('one', 'submit'),
+        action('two', 'submit'),
+        action('three', 'gone'),
+      ]),
+    })
   );
   assert.ok(found.includes(`two@${A}#submit#second-claimant`));
   assert.ok(found.includes(`three@${A}#gone#missing-binding`));
@@ -176,14 +180,12 @@ test('CHK-26: every page outside the four portals is listed and every listed pag
     'apps/web/src/app/[locale]/pricing/page.tsx': 'export default function P() { return null; }\n',
   });
   const found = ids(
-    runCheck(
-      'CHK-26',
-      root,
-      registryOf([
+    runCheck('CHK-26', root, {
+      registry: registryOf([
         pageEntry('about', 'apps/web/src/app/[locale]/(site)/about/page.tsx'),
         pageEntry('gone', 'apps/web/src/app/gone/page.tsx'),
-      ])
-    )
+      ]),
+    })
   );
   assert.ok(found.includes('page-unlisted@apps/web/src/app/[locale]/pricing/page.tsx'));
   assert.ok(found.includes('page-missing@apps/web/src/app/gone/page.tsx'));
@@ -213,7 +215,7 @@ test('CHK-26: identity mechanisms are detected through conditional spreads and r
     mech('local', { plugin: 'apps/web/src/lib/auth/local-plugin#local' }),
     mech('stale', { plugin: 'better-auth/plugins#twoFactor' }),
   ];
-  const found = ids(runCheck('CHK-26', root, registryOf(entries))).filter(
+  const found = ids(runCheck('CHK-26', root, { registry: registryOf(entries) })).filter(
     id => !id.endsWith('#no-closure')
   );
   assert.deepEqual(found.sort(byCodeUnit), [
