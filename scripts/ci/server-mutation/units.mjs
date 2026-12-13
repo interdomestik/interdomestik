@@ -50,6 +50,13 @@ function addExportedDeclaration(statement, named, decls) {
   } else if (statement.name) named.set(statement.name.text, { decl: statement });
 }
 
+function addExportedType(statement, types, localTypes) {
+  if (hasDefaultModifier(statement)) types.add('default');
+  else if (statement.name) types.add(statement.name.text);
+  else
+    for (const [name, decl] of localTypes) if (decl.parent?.parent === statement) types.add(name);
+}
+
 // Export table of one module: name -> { local } | { from, name } | { decl }, plus `export *` sources.
 function exportTable(sf) {
   const named = new Map();
@@ -61,13 +68,9 @@ function exportTable(sf) {
     if (ts.isExportDeclaration(statement)) addExportDeclaration(statement, named, types, stars);
     else if (ts.isExportAssignment(statement) && !statement.isExportEquals)
       named.set('default', { decl: statement });
-    else if (hasExportModifier(statement) && isTypeDeclaration(statement)) {
-      if (hasDefaultModifier(statement)) types.add('default');
-      else if (statement.name) types.add(statement.name.text);
-      else
-        for (const [name, decl] of localTypes)
-          if (decl.parent?.parent === statement) types.add(name);
-    } else if (hasExportModifier(statement)) addExportedDeclaration(statement, named, decls);
+    else if (hasExportModifier(statement) && isTypeDeclaration(statement))
+      addExportedType(statement, types, localTypes);
+    else if (hasExportModifier(statement)) addExportedDeclaration(statement, named, decls);
   }
   return { named, stars, decls, types, localTypes, imports: importsOf(sf) };
 }

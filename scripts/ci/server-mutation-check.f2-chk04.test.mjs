@@ -129,13 +129,13 @@ test('CHK-04 machine entries bind the trusted implementation and denial contract
     },
   ]);
   const approved = { root: tree(t, sources), registry };
-  assert.deepEqual(ids(runCheck('CHK-04', tree(t, sources), registry, approved)), []);
+  assert.deepEqual(ids(runCheck('CHK-04', tree(t, sources), { registry, approved })), []);
   for (const [path, code] of [
     [file, sources[file].replace('403', '401')],
     [testFile, sources[testFile].replace('403', '401')],
   ]) {
     assert.deepEqual(
-      ids(runCheck('CHK-04', tree(t, { ...sources, [path]: code }), registry, approved)),
+      ids(runCheck('CHK-04', tree(t, { ...sources, [path]: code }), { registry, approved })),
       [`${file}#POST`]
     );
   }

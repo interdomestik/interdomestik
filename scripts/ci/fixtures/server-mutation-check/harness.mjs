@@ -73,7 +73,7 @@ export function registryOf(entries) {
   return { version: 1, entries };
 }
 
-export function runCheck(id, root, registry = registryOf([]), approved) {
+export function runCheck(id, root, { registry = registryOf([]), approved } = {}) {
   const trusted = approved && {
     root: approved.root,
     registry: approved.registry,

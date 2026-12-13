@@ -93,7 +93,7 @@ test('CHK-04: public action admission stays closed even with a registry row and 
       aliases: [`${file}#intakeAlias`],
     },
   ]);
-  assert.deepEqual(ids(runCheck('CHK-04', root, registry, { root, registry })), [
+  assert.deepEqual(ids(runCheck('CHK-04', root, { registry, approved: { root, registry } })), [
     `${file}#intake`,
     `${file}#intakeAlias`,
   ]);
@@ -216,7 +216,7 @@ export async function submit(input: unknown) { return local(input); }
   const registry = registryOf([
     { id: 'pub', kind: 'server-action', operation: 'submit', module: file, export: 'submit' },
   ]);
-  const { findings } = runCheck('CHK-04', root, registry);
+  const { findings } = runCheck('CHK-04', root, { registry });
   assert.equal(findings.length, 1);
   assert.equal(findings[0].id, `${file}#submit`);
   assert.match(findings[0].message, /role or self/u);

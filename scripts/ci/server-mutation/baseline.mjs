@@ -25,6 +25,10 @@ function validateCheck(id, check, multiset) {
     if (typeof check[key] !== 'string' || !check[key])
       throw new ScanError(`${where} has no ${key}`);
   if (!validCoverage(check.coverageMin)) throw new ScanError(`${where} has an invalid coverageMin`);
+  validateCheckItems(check, where, multiset);
+}
+
+function validateCheckItems(check, where, multiset) {
   if (!Array.isArray(check.items)) throw new ScanError(`${where} has no items list`);
   if (!check.items.every(item => typeof item === 'string' && item))
     throw new ScanError(`${where} has a non-string item`);

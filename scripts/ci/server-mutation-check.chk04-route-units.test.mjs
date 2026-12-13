@@ -25,8 +25,8 @@ test('CHK-04: every exported route method is a unit; a registered one with its d
   });
   const registry = registryOf([route('refuses')]);
   const approved = { root, registry };
-  assert.ok(ids(runCheck('CHK-04', root, registry)).includes(`${R}#POST`));
-  const registered = runCheck('CHK-04', root, registry, approved);
+  assert.ok(ids(runCheck('CHK-04', root, { registry })).includes(`${R}#POST`));
+  const registered = runCheck('CHK-04', root, { registry, approved });
   assert.deepEqual(registered.units, { export: 0, route: 5 });
   assert.deepEqual(
     ids(registered)
@@ -35,7 +35,7 @@ test('CHK-04: every exported route method is a unit; a registered one with its d
     ['DELETE', 'GET', 'PATCH', 'PUT']
   );
   const missingTitle = ids(
-    runCheck('CHK-04', root, registryOf([route('no such title')]), approved)
+    runCheck('CHK-04', root, { registry: registryOf([route('no such title')]), approved })
   );
   assert.ok(missingTitle.includes(`${R}#POST`));
 });
