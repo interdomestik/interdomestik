@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { proofConfigArg } from './ci/code-login-proof-config.mjs';
 import { codeLoginProofPaths } from './ci/code-login-proof-paths.mjs';
 import { ensureLocalTestHosts } from './ci/ensure-local-test-hosts.mjs';
+import { assertMkGateSkips } from './ci/mk-gate-skip-report.mjs';
 import { playwrightReportArgs } from './ci/playwright-lane-evidence.mjs';
 import { runDetachedCommand } from './ci/run-detached-command.mjs';
 
@@ -87,7 +88,8 @@ const laneDefinitions = {
   gate: gateLane([ksSq, mkMk], true, fullGateWorkers),
   pr: gateLane([ksSq, mkContract], true),
   'pr-ks': gateLane([ksSq], true),
-  'pr-mk-contract': gateLane([mkContract], true),
+  // Keep the hosted lane/artifact name, but use M4's project so in-test skips agree.
+  'pr-mk-contract': gateLane([mkMk], true),
   'pr-smoke': {
     gatekeeper: true,
     playwrightArgs: ['--grep', '@smoke', '--project=ks-sq', '--project=mk-mk', '--workers=1'],
@@ -158,6 +160,14 @@ async function run(command, args, env) {
 }
 
 async function runPlaywright(name, args, env) {
+  if (name === 'pr-mk-contract' && env.GITHUB_ACTIONS === 'true') {
+    const report = path.join(rootDir, 'apps/web/test-results/pr-gate/report.json');
+    // Setup uses this report path too. Require the gate invocation to write its own report.
+    fs.rmSync(report, { force: true });
+    await run('pnpm', args, env);
+    assertMkGateSkips(JSON.parse(fs.readFileSync(report, 'utf8')));
+    return;
+  }
   if (!localMac || !['state', 'gate', 'smoke'].includes(name)) {
     return run('pnpm', args, env);
   }
