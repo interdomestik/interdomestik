@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
+import { runSequentially } from './in-order';
 import { ids, inLockOrder, roleCommand } from './k1-role-writer.fixture';
 
 export async function proveK1Approvals(
@@ -225,12 +226,12 @@ export async function proveK1Roster(
   ];
   assert.deepEqual([...(await binding(row))], firstBinding);
   await assert.rejects(issue(list, row, second), duplicate);
-  for (const member of [first, second]) {
+  await runSequentially([first, second], async member => {
     await assert.rejects(provision(row, member), {
       code: 'PK103',
       message: 'K1 roster row refused',
     });
-  }
+  });
   assert.deepEqual([...(await approvalState(second))], []);
   assert.equal((await admin`SELECT id FROM "user" WHERE id = ${second.user}`).length, 0);
   assert.deepEqual([...(await binding(row))], firstBinding);

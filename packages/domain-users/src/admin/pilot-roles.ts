@@ -20,6 +20,22 @@ function expectedFailure(error: unknown): PilotRoleCommandOutcome | undefined {
   }
 }
 
+// A disconnect can arrive before or after COMMIT. Only the matching durable
+// receipt settles it. Reconciliation never invokes the mutation.
+async function reconcilePilotRole(
+  authority: TenantAuthority,
+  actor: PilotRoleActor,
+  request: PilotRoleRequest,
+  writeError: unknown
+): Promise<PilotRoleCommandOutcome> {
+  try {
+    const receipt = await executePilotRole(authority, actor, request, 'receipt');
+    return receipt === 'applied' ? receipt : 'inconclusive';
+  } catch (receiptError) {
+    throw new AggregateError([writeError, receiptError], 'Pilot role outcome is inconclusive');
+  }
+}
+
 export async function writePilotRole(
   authority: TenantAuthority,
   actor: PilotRoleActor,
@@ -35,15 +51,7 @@ export async function writePilotRole(
       if (code && ['40001', '40P01'].includes(code) && attempt === 0) continue;
       if (code && !code.startsWith('08') && !['40003', '57P01'].includes(code)) throw error;
 
-      // A disconnect can arrive before or after COMMIT. Only the matching durable
-      // receipt settles it. Reconciliation never invokes the mutation.
-      try {
-        const receipt = await executePilotRole(authority, actor, request, 'receipt');
-        if (receipt === 'applied') return receipt;
-      } catch (receiptError) {
-        throw new AggregateError([error, receiptError], 'Pilot role outcome is inconclusive');
-      }
-      return 'inconclusive';
+      return reconcilePilotRole(authority, actor, request, error);
     }
   }
 }

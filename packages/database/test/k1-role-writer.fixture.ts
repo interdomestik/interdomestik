@@ -4,6 +4,7 @@ import type postgres from 'postgres';
 
 import { withDisposableClient } from '../src/disposable-client';
 import { signal, waitForLockWaiters } from './exchange-rates-lock.fixture';
+import { runSequentially } from './in-order';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 
 export const ids = {
@@ -82,20 +83,21 @@ export async function seedK1(admin: postgres.Sql) {
     [ids.protected, ids.pilot, 'branch_manager', ids.branch],
     [ids.foreign, ids.other, 'user', null],
   ];
-  for (const [id, tenant, role, branch] of users) {
+  await runSequentially(users, async ([id, tenant, role, branch]) => {
     await admin`INSERT INTO "user" (id, tenant_id, branch_id, role, name, email, "emailVerified", "createdAt", "updatedAt")
       VALUES (${id}, ${tenant}, ${branch}, ${role}, 'Synthetic', ${id + '@example.invalid'}, true, now(), now())`;
-  }
-  for (const [session, actor] of [
+  });
+  const sessions = [
     [ids.adminSession, ids.admin],
     [ids.adminSession2, ids.admin2],
     [ids.operatorSession, ids.operator],
     [ids.memberSession, ids.member],
     [ids.clerkSession, ids.clerk],
-  ]) {
+  ];
+  await runSequentially(sessions, async ([session, actor]) => {
     await admin`INSERT INTO "session" (id, "userId", token, "expiresAt", "createdAt", "updatedAt")
       VALUES (${session}, ${actor}, ${randomUUID()}, now() + interval '1 hour', now(), now())`;
-  }
+  });
 }
 
 export type RoleRequest = {
@@ -127,6 +129,10 @@ export async function roleCommand(
   return row.applied;
 }
 
+function contenderSettledEarly(): never {
+  throw new Error('K1 contender settled before a PostgreSQL lock wait was observed');
+}
+
 /** Commit the first writer only after the second reaches its PostgreSQL lock. */
 export async function inLockOrder<T>(
   observer: postgres.Sql,
@@ -148,7 +154,10 @@ export async function inLockOrder<T>(
   try {
     await Promise.race([locked.promise, holder]);
     pending = contender();
-    await Promise.race([waitForLockWaiters(observer, pid, 1), pending.then(premature, premature)]);
+    await Promise.race([
+      waitForLockWaiters(observer, pid, 1),
+      pending.then(contenderSettledEarly, contenderSettledEarly),
+    ]);
     await beforeRelease?.(pid);
     release.resolve();
     await holder;
@@ -156,10 +165,6 @@ export async function inLockOrder<T>(
   } finally {
     release.resolve();
     await Promise.allSettled([holder, pending]);
-  }
-
-  function premature(): never {
-    throw new Error('K1 contender settled before a PostgreSQL lock wait was observed');
   }
 }
 
@@ -169,7 +174,7 @@ export async function proveK1SixthRoleOrders(
   url: URL,
   before: () => Promise<{ audit: number; receipts: number }>
 ) {
-  for (const rejectFirst of [false, true]) {
+  await runSequentially([false, true], async rejectFirst => {
     const allowed = { role: 'agent', key: randomUUID() };
     const sixth = {
       actor: ids.admin2,
@@ -232,5 +237,5 @@ export async function proveK1SixthRoleOrders(
       [{ actor_id: ids.admin, action: 'user.role_granted', role: 'agent' }]
     );
     await roleCommand(command, { ...allowed, operation: 'revoke', key: randomUUID() });
-  }
+  });
 }

@@ -24,7 +24,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
 vi.mock('@sentry/nextjs', () => ({ setTag: vi.fn(), setUser: vi.fn(), captureException: vi.fn() }));
 vi.mock('@interdomestik/domain-users/admin/pilot-roles', () => ({ writePilotRole: mocks.write }));
 vi.mock('./admin-rbac-authority', () => ({ revalidateAdminUserPage: mocks.revalidate }));

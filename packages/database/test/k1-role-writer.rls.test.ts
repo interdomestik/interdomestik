@@ -113,7 +113,7 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
             await assert.rejects(command`SELECT token FROM "session"`, { code: '42501' });
             await assert.rejects(command`SELECT * FROM pilot_role_receipts`, { code: '42501' });
 
-            await withK1Login(admin, url, 'anonymous', async anonymous =>
+            await withK1Login(admin, url, 'anonymous', anonymous =>
               assert.rejects(roleCommand(anonymous), { code: '42501' })
             );
             for (const request of [

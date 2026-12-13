@@ -11,6 +11,7 @@ import * as schema from '../../src/schema';
 import { classifyJournalBaseline } from '../../src/seed-first-build/classify';
 import { wp08OwnerRole } from '../../src/release-wp08-owner-pins';
 import { runPg17FreshReleaseOnSession } from '../../src/staging-pg17-fresh-release';
+import { runSequentially } from '../in-order';
 import { withScratchDatabase, type ScratchClient } from '../pg/scratch-database';
 import { checkSeedScratchRoles } from '../pg/seed-golden-first-build-role-preflight';
 
@@ -81,7 +82,9 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
       } finally {
         // withScratchDatabase has already dropped its owned database and closed its clients.
         // These roles were absent on admission and can only have been made by this test.
-        for (const role of roles) await admin`drop role if exists ${admin(role)}`;
+        await runSequentially(roles, async role => {
+          await admin`drop role if exists ${admin(role)}`;
+        });
       }
     }
   );
