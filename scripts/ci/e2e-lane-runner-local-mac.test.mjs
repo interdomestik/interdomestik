@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
+import { assertSkipParity } from './e2e-skip-parity.mjs';
 
 const runnerUrl = new URL('../run-e2e-lane.mjs', import.meta.url);
 const head = 'a1'.repeat(20);
@@ -14,6 +15,9 @@ const head = 'a1'.repeat(20);
 const laneProbe = `
   import { registerHooks } from 'node:module';
   Object.defineProperty(process, 'platform', { value: process.env.TEST_PLATFORM });
+  // Supply workflow values to the runner without applying executable settings to Node startup.
+  Object.assign(process.env, JSON.parse(process.env.TEST_WORKFLOW_ENV ?? '{}'));
+  delete process.env.TEST_WORKFLOW_ENV;
   const stubs = {
     'node:child_process': \`
       import assert from 'node:assert/strict';
@@ -35,7 +39,16 @@ const laneProbe = `
         const report = env.PLAYWRIGHT_JSON_OUTPUT_FILE ?? null;
         const evidenceLane = env.PW_EVIDENCE_LANE ?? null;
         const exitCode = args.includes(env.TEST_FAIL_ARG) ? 17 : 0;
-        console.log(JSON.stringify({ args, report, evidenceLane, ci: env.CI }));
+        const selectionEnv = env.TEST_CAPTURE_SELECTION_ENV ? {
+          CI: env.CI,
+          GITHUB_ACTIONS: env.GITHUB_ACTIONS,
+          E2E_LANE: env.E2E_LANE,
+          PW_FAST_GATES: env.PW_FAST_GATES,
+          PW_EVIDENCE_LANE: env.PW_EVIDENCE_LANE,
+          PLAYWRIGHT_JSON_OUTPUT_FILE: env.PLAYWRIGHT_JSON_OUTPUT_FILE,
+          NEXT_PUBLIC_BILLING_TEST_MODE: env.NEXT_PUBLIC_BILLING_TEST_MODE,
+        } : undefined;
+        console.log(JSON.stringify({ args, report, evidenceLane, ci: env.CI, selectionEnv }));
         if (report && env.TEST_REPORT_ROOT) {
           const fixturePath = file => {
             const relative = path.relative(cwd, file);
@@ -65,6 +78,12 @@ const laneProbe = `
     \`,
   };
   registerHooks({
+    load(url, context, nextLoad) {
+      if (url === ${JSON.stringify(runnerUrl.href)} && process.env.TEST_RUNNER_SOURCE) {
+        return { format: 'module', source: process.env.TEST_RUNNER_SOURCE, shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
     resolve(specifier, context, nextResolve) {
       return nextResolve(Object.hasOwn(stubs, specifier)
         ? 'data:text/javascript,' + encodeURIComponent(stubs[specifier])
@@ -75,7 +94,7 @@ const laneProbe = `
 
 const preload = `data:text/javascript,${encodeURIComponent(laneProbe)}`;
 
-function probeLane(lane, { platform = 'darwin', hosted = false, ci = '', env = {} } = {}) {
+function probeLane(lane, { platform = 'darwin', hosted = false, ci, env = {} } = {}) {
   const result = spawnSync(
     process.execPath,
     ['--import', preload, fileURLToPath(runnerUrl), lane],
@@ -84,7 +103,7 @@ function probeLane(lane, { platform = 'darwin', hosted = false, ci = '', env = {
       env: {
         PATH: process.env.PATH,
         TEST_PLATFORM: platform,
-        GITHUB_ACTIONS: hosted ? 'true' : 'false',
+        GITHUB_ACTIONS: hosted ? 'true' : undefined,
         CI: ci,
         SKIP_DOCKER_DOCTOR: '1',
         BETTER_AUTH_SECRET: 'fixture-value-for-lane-contract-tests-only',
@@ -161,19 +180,48 @@ function selectionArgs(args) {
   ];
 }
 
-test('hosted and M4 select the same MK gate, security and smoke cases', () => {
-  const read = file => readFileSync(path.join(repoRoot, file), 'utf8');
-  const workflow = yaml.load(read('.github/workflows/e2e-pr.yml')).jobs['e2e-runner'];
-  const gateStep = workflow.steps.find(step => step.name === 'Run PR E2E Gate');
+const read = file => readFileSync(path.join(repoRoot, file), 'utf8');
+
+function hostedEnv(workflow, job, step, matrix) {
+  const env = { GITHUB_ACTIONS: 'true' };
+  for (const scope of [workflow.env, job.env, step.env]) {
+    const resolved = Object.entries(scope ?? {}).map(([key, raw]) => {
+      const value = String(raw);
+      const expression = value.match(/^\$\{\{\s*(.*?)\s*\}\}$/u)?.[1];
+      if (!expression) {
+        assert.ok(!value.includes('${{'), `unsupported E2E workflow env for ${key}`);
+        return [key, value];
+      }
+      const reference = expression.match(/^(env|matrix)\.(\w+)$/u);
+      if (reference) {
+        const source = reference[1] === 'env' ? env : matrix;
+        assert.ok(Object.hasOwn(source, reference[2]), `missing E2E workflow env for ${key}`);
+        return [key, String(source[reference[2]])];
+      }
+      // The probe has no GitHub credentials. Supply the workflow's literal local defaults.
+      const fallback = expression.match(/^secrets\.\w+ \|\| '([^']+)'$/u);
+      if (fallback) return [key, fallback[1]];
+      assert.equal(expression, 'github.event.pull_request.head.sha || github.sha');
+      return [key, head];
+    });
+    Object.assign(env, Object.fromEntries(resolved));
+  }
+  return env;
+}
+
+function parityLanes(runnerSource) {
+  const workflow = yaml.load(read('.github/workflows/e2e-pr.yml'));
+  const job = workflow.jobs['e2e-runner'];
+  const gateStep = job.steps.find(step => step.name === 'Run PR E2E Gate');
   assert.equal(gateStep.run, 'node scripts/run-e2e-lane.mjs "$E2E_LANE"');
-  assert.equal(gateStep.env.E2E_LANE, '${{ matrix.script_lane }}');
-  const mk = workflow.strategy.matrix.include.find(leg => leg.lane === 'gate-mk-contract');
+  const mk = job.strategy.matrix.include.find(leg => leg.lane === 'gate-mk-contract');
   assert.equal(mk?.kind, 'gate');
   assert.equal(gateStep.if, "matrix.kind == 'gate'");
-  const smokeStep = workflow.steps.find(step => step.name === 'Run PR Smoke E2E');
+  const smokeStep = job.steps.find(step => step.name === 'Run PR Smoke E2E');
   assert.equal(smokeStep.if, "matrix.kind == 'smoke'");
   assert.equal(smokeStep.run, 'node scripts/run-e2e-lane.mjs pr-smoke');
-  assert.ok(workflow.strategy.matrix.include.some(leg => leg.kind === 'smoke'));
+  const smokeMatrix = job.strategy.matrix.include.find(leg => leg.kind === 'smoke');
+  assert.ok(smokeMatrix);
 
   const { scripts } = JSON.parse(read('package.json'));
   for (const lane of ['gate', 'smoke']) {
@@ -188,31 +236,144 @@ test('hosted and M4 select the same MK gate, security and smoke cases', () => {
     }
   }
 
-  function argsFor(lane, hosted = false) {
-    const result = probeLane(lane, hosted ? { platform: 'linux', hosted, ci: '1' } : {});
+  function runsFor(lane, workflowEnv) {
+    const result = probeLane(lane, {
+      ...(workflowEnv && { platform: 'linux', hosted: true }),
+      env: {
+        TEST_WORKFLOW_ENV: workflowEnv && JSON.stringify(workflowEnv),
+        TEST_CAPTURE_SELECTION_ENV: '1',
+        TEST_RUNNER_SOURCE: runnerSource,
+      },
+    });
     assert.equal(result.status, 0, `${lane}: ${result.stderr}`);
-    return result.invocations.map(({ args }) => selectionArgs(args));
+    return result.invocations.map(({ args, selectionEnv }) => ({
+      args: selectionArgs(args),
+      env: { ...workflowEnv, ...selectionEnv },
+    }));
   }
 
-  const localGateRuns = argsFor('gate');
-  assert.equal(localGateRuns.length, 2);
-  const [m4Setup, m4Gate] = localGateRuns;
-  // Project identity is also an input to skip/fixme predicates in specs and fixtures. Sharing
-  // the actual project (and config) gives every such predicate the same input, even if the
-  // two projects would otherwise select exactly the same files.
-  assert.ok(m4Gate.includes('--project=gate-mk-mk'));
-  assert.deepEqual(argsFor(mk.script_lane, true), [
-    m4Setup,
-    m4Gate.filter(arg => arg !== '--project=gate-ks-sq'),
-  ]);
+  const gateEnv = hostedEnv(workflow, job, gateStep, mk);
+  assert.ok(gateEnv.E2E_LANE, 'the hosted gate step must resolve E2E_LANE');
+  assert.equal(gateEnv.E2E_LANE, mk.script_lane);
+  assert.equal(gateEnv.PW_EVIDENCE_LANE, mk.report_lane);
+  const [m4Setup, m4Gate, ...extraLocal] = runsFor('gate');
+  assert.ok(m4Setup && m4Gate && extraLocal.length === 0);
+  assert.ok(m4Gate.args.includes('--project=gate-mk-mk'));
+  const gateRuns = runsFor(gateEnv.E2E_LANE, gateEnv);
+  assert.deepEqual(
+    gateRuns.map(run => run.args),
+    [m4Setup.args, m4Gate.args.filter(arg => arg !== '--project=gate-ks-sq')]
+  );
 
-  assert.deepEqual(argsFor('smoke'), [[...smokeCommand, '--workers=1']]);
+  const localSmoke = runsFor('smoke');
+  assert.deepEqual(
+    localSmoke.map(run => run.args),
+    [[...smokeCommand, '--workers=1']]
+  );
   const smoke = JSON.parse(read('apps/web/package.json')).scripts['e2e:smoke'];
   const [command, verb, ...smokeArgs] = smoke.match(/"[^"]*"|\S+/gu);
   assert.deepEqual([command, verb], ['playwright', 'test']);
-  assert.deepEqual(argsFor('pr-smoke', true), [
-    [...playwrightCommand, ...selectionArgs(smokeArgs.map(arg => arg.replace(/^"|"$/gu, '')))],
-  ]);
+  const smokeEnv = hostedEnv(workflow, job, smokeStep, smokeMatrix);
+  assert.equal(smokeEnv.PW_EVIDENCE_LANE, smokeMatrix.report_lane);
+  const smokeRuns = runsFor('pr-smoke', smokeEnv);
+  assert.deepEqual(
+    smokeRuns.map(run => run.args),
+    [[...playwrightCommand, ...selectionArgs(smokeArgs.map(arg => arg.replace(/^"|"$/gu, '')))]]
+  );
+
+  return [
+    ['setup', 'setup-mk', m4Setup, gateRuns[0]],
+    ['gate', 'gate-mk-mk', m4Gate, gateRuns[1]],
+    ['smoke', 'setup-mk', localSmoke[0], smokeRuns[0]],
+    ['smoke', 'mk-mk', localSmoke[0], smokeRuns[0]],
+  ].map(([phase, project, local, hosted]) => ({
+    phase,
+    local: { project, env: local.env },
+    hosted: { project, env: hosted.env },
+  }));
+}
+
+function paritySources() {
+  const sources = new Map();
+  for (const file of globSync('apps/web/e2e/**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}', {
+    cwd: repoRoot,
+  })) {
+    const text = read(file);
+    const relative = file.slice('apps/web/e2e/'.length);
+    const phases = [];
+    if (!relative.endsWith('.spec.ts')) phases.push('setup', 'gate', 'smoke');
+    if (relative === 'setup.state.spec.ts') phases.push('setup', 'smoke');
+    if (/^(gate|security)\//u.test(relative)) phases.push('gate');
+    if (text.includes('@smoke')) phases.push('smoke');
+    sources.set(file, { text, phases });
+  }
+  return sources;
+}
+
+test('hosted and M4 select the same MK gate, security and smoke cases', () => {
+  assertSkipParity(paritySources(), parityLanes());
+});
+
+test('MK parity rejects a hosted-only skip injected into a fixture copy', () => {
+  const sources = paritySources();
+  const file = 'apps/web/e2e/gate/member-legal-acceptance.spec.ts';
+  const original = sources.get(file);
+  const text = original.text.replace(
+    "testInfo.project.name !== 'gate-mk-mk',",
+    'testInfo.project.name !== \'gate-mk-mk\' || process.env.GITHUB_ACTIONS === "true",'
+  );
+  assert.notEqual(text, original.text);
+  sources.set(file, { ...original, text });
+  assert.throws(
+    () => assertSkipParity(sources, parityLanes()),
+    /member-legal-acceptance\.spec\.ts:\d+: hosted MK skip\/registration differs/
+  );
+});
+
+test('MK parity rejects a hosted project selector conditional on workflow E2E_LANE', () => {
+  const original = read('scripts/run-e2e-lane.mjs');
+  const fixture = original.replace(
+    "'pr-mk-contract': gateLane([mkMk], true)",
+    "'pr-mk-contract': gateLane([process.env.E2E_LANE === 'pr-mk-contract' ? mkContract : mkMk], true)"
+  );
+  assert.notEqual(fixture, original);
+  assert.throws(() => parityLanes(fixture), /\+.*--project=gate-mk-contract/u);
+});
+
+test('MK parity follows lane-dependent describe and fixme conditions in E2E support', () => {
+  const lanes = parityLanes();
+  const fixture = 'apps/web/e2e/fixtures/selection.fixture.ts';
+  const support = 'apps/web/e2e/gate/test/selection.ts';
+  const cases = [
+    `if (hosted) test.describe.skip('suite', () => {});`,
+    `(hosted ? test.describe.skip : test.describe)('suite', () => {});`,
+    `test.fixme(hosted, 'hosted-only skip');`,
+    `test.skip(() => hosted, 'hosted-only callback');`,
+  ];
+  for (const source of cases) {
+    const sources = new Map([
+      [
+        fixture,
+        {
+          phases: ['gate'],
+          text: `const { PW_EVIDENCE_LANE } = process.env;
+          export const hosted = PW_EVIDENCE_LANE === 'pr-gate';`,
+        },
+      ],
+      [
+        support,
+        {
+          phases: ['gate'],
+          text: `import { hosted } from '../../fixtures/selection.fixture';
+          ${source}`,
+        },
+      ],
+    ]);
+    assert.throws(
+      () => assertSkipParity(sources, lanes),
+      /gate\/test\/selection\.ts:\d+: hosted MK skip\/registration differs/
+    );
+  }
 });
 
 test('hosted and Linux setup, gate and smoke preserve their existing arguments', () => {
