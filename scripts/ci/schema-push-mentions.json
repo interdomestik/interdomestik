@@ -5,6 +5,11 @@
   },
   "mentions": [
     {
+      "path": ".github/workflows/database-lanes.yml",
+      "reason": "The supabase/** glob filters pull request paths and runs no CLI.",
+      "lines": ["18a9b8b5207759c504565577f560d2a159802502f398627c7da34242c15e0d79"]
+    },
+    {
       "path": "packages/database/drizzle.config.ts",
       "reason": "Imports its config type from drizzle-kit; runs nothing.",
       "lines": ["1e851a80b8370956ef6ab5667475ca5b0676aa776cf54e20705867e1c4ec595e"]
