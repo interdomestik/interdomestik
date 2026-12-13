@@ -23,6 +23,7 @@ import {
   TITLE,
   type Validator,
 } from './draft-claim-attachment-rls.support';
+import { runSequentially } from './in-order';
 import {
   applyRlsTestConnectionEnv,
   quoteIdentifier,
@@ -174,12 +175,12 @@ export async function proveDraftAttachments(t: TestContext) {
     // it takes any lock, also when the caller only re-reads (nothing to lock).
     await admin.begin('isolation level repeatable read', async rr => {
       const { lockedIds, tx } = recording(rr);
-      for (const objects of [[fileZ], []]) {
-        await assert.rejects(
+      await runSequentially([[fileZ], []], objects =>
+        assert.rejects(
           lockClaimEvidenceObjects(tx, KS, objects),
           /claim evidence writes require read committed, not repeatable read/
-        );
-      }
+        )
+      );
       assert.deepEqual(lockedIds, [], 'no object lock is taken');
     });
 
@@ -192,13 +193,13 @@ export async function proveDraftAttachments(t: TestContext) {
     )
       .map(row => BigInt(String(row.id)))
       .sort((x, y) => (x < y ? -1 : Number(x > y)));
-    for (const objects of [pair, [fileZ, fileY, fileZ]]) {
+    await runSequentially([pair, [fileZ, fileY, fileZ]], async objects => {
       await admin.begin(async rc => {
         const { lockedIds, tx } = recording(rc);
         await lockClaimEvidenceObjects(tx, KS, objects);
         assert.deepEqual(lockedIds, expectedIds);
       });
-    }
+    });
 
     // Two drafts racing for one object: exactly one row.
     const fileW = evidence(initialPath(KS, member, 'w'), 'w');

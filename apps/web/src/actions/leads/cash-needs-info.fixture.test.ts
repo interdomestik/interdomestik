@@ -44,11 +44,11 @@ it('changes only the intended restriction parameter and restores it after failur
   const other = restriction('other');
   const original = restriction(id);
   await expect(
-    withRestrictionFault(id, async () => {
+    withRestrictionFault(id, () => {
       expect(inbox()).toEqual(parent);
       expect(restriction('other')).toEqual(other);
       expect(restriction(id)).toEqual(['missing-notice', tenantId, true]);
-      throw new Error('insert failed');
+      return Promise.reject(new Error('insert failed'));
     })
   ).rejects.toThrow('insert failed');
   expect(restriction(id)).toEqual(original);

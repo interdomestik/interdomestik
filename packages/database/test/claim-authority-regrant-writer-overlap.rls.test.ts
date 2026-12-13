@@ -16,7 +16,10 @@ test('two concurrent re-grants leave exactly one active row', async t => {
         assert.ok(first.ok);
         await revokeById(claim.id, first.authorityId);
         const outcomes = await Promise.all([grant(claim.id, doc.id), grant(claim.id, doc.id)]);
-        assert.deepEqual(outcomes.map(outcome => outcome.ok).sort(), [false, true]);
+        assert.deepEqual(
+          outcomes.map(outcome => outcome.ok).sort((a, b) => Number(a) - Number(b)),
+          [false, true]
+        );
         assert.deepEqual(
           outcomes.find(outcome => !outcome.ok),
           { ok: false, code: 'conflict' }

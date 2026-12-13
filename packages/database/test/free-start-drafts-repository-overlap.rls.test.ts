@@ -22,7 +22,10 @@ test('C19/C20/C23/C32 free-start repository proof', async t => {
       );
       if (!results[0]?.ok || !results[1]?.ok) return;
       assert.equal(results[0].draft.id, results[1].draft.id);
-      assert.deepEqual([results[0].idempotent, results[1].idempotent].sort(), [false, true]);
+      assert.deepEqual(
+        [results[0].idempotent, results[1].idempotent].sort((a, b) => Number(a) - Number(b)),
+        [false, true]
+      );
     });
 
     await t.test('C20 locking enforces exactly 200 drafts', async () => {

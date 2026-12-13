@@ -12,6 +12,7 @@ import {
 } from '../src/schema';
 import { grantTablePrivileges, withCleanup } from './activity-access-rls.support';
 import { grantColumnPrivileges } from './column-grants.support';
+import { runSequentially } from './in-order';
 import { verifyContactCommands } from './office-agent-contact-commands.test-support';
 import { verifyContactCreateWitnesses } from './office-agent-contact-create.test-support';
 import { verifySubmittedCaseWitness } from './office-agent-contact-readbacks.test-support';
@@ -259,16 +260,19 @@ export async function proveOfficeContact(t: TestContext) {
       t,
       async () => {
         await adminDb.delete(requests).where(eq(requests.id, input.id));
-        for (const id of [attribution, newAttribution, duplicateAttribution]) {
+        await runSequentially([attribution, newAttribution, duplicateAttribution], async id => {
           await adminDb.delete(agentClients).where(eq(agentClients.id, id));
-        }
+        });
         await adminDb
           .update(claims)
           .set({ branchId: null, staffId: null })
           .where(eq(claims.id, fixture.ks.claimId));
-        for (const [id] of actors) await adminDb.delete(user).where(eq(user.id, id));
-        for (const id of [office, otherOffice])
+        await runSequentially(actors, async ([id]) => {
+          await adminDb.delete(user).where(eq(user.id, id));
+        });
+        await runSequentially([office, otherOffice], async id => {
           await adminDb.delete(branches).where(eq(branches.id, id));
+        });
       },
       () => [async () => revokeUpdates?.(), async () => revokeInserts?.(), () => session.close()]
     );

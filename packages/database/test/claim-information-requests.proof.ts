@@ -19,6 +19,7 @@ import {
 } from './claim-information-request-create.proof';
 import { assertAudit } from './claim-information-request-audit.proof';
 import { assertRequestTenantIsolation } from './claim-information-request-rls.proof';
+import { runSequentially } from './in-order';
 import { grantInformationRequestNotificationPrivileges } from './information-request-notification-grants';
 import {
   applyRlsTestConnectionEnv,
@@ -64,15 +65,18 @@ export async function proveInformationRequests(t: TestContext) {
       select value, 'tenant_ks', 'S4 fixture', value || '@example.test', true, 'staff', now(), now() from unnest(${ids}::text[]) as value`;
     // The claim owners are real member accounts, so the request notice proves member delivery.
     await admin`update "user" set role = 'member' where id in (${member}, ${otherMember})`;
-    for (const [id, tenantId, owner] of [
-      [claimId, 'tenant_ks', member],
-      [otherClaim, 'tenant_ks', otherMember],
-      [foreignClaim, 'tenant_mk', member],
-      [nextOwnClaim, 'tenant_ks', member],
-    ]) {
-      await admin`insert into "claim" (id, tenant_id, access_tenant_id, "userId", "staffId", title, category, "companyName", case_lifecycle_state, recovery_lifecycle_state)
+    await runSequentially(
+      [
+        [claimId, 'tenant_ks', member],
+        [otherClaim, 'tenant_ks', otherMember],
+        [foreignClaim, 'tenant_mk', member],
+        [nextOwnClaim, 'tenant_ks', member],
+      ],
+      async ([id, tenantId, owner]) => {
+        await admin`insert into "claim" (id, tenant_id, access_tenant_id, "userId", "staffId", title, category, "companyName", case_lifecycle_state, recovery_lifecycle_state)
         values (${id}, ${tenantId}, ${tenantId}, ${owner}, ${staff}, 'S4 fixture', 'vehicle', 'Fixture insurer', 'verification', 'not_started')`;
-    }
+      }
+    );
     restore = applyRlsTestConnectionEnv(process.env.DATABASE_URL);
     const url = new URL(process.env.DATABASE_URL);
     url.username = TEST_DB_ROLE;
