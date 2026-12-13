@@ -1,186 +1,1711 @@
 {
-  "m4Head": "a566e2381acb0c337c2318bf32ac78a91a5007a5",
-  "skipped": {
+  "tests": {
+    "gate/accepted-recovery-prerequisites.spec.ts": [
+      [
+        "Accepted recovery prerequisites",
+        "staff see accepted cases with a missing collection path as blocked on the canonical detail page"
+      ]
+    ],
+    "gate/account-draft-continuity.spec.ts": [
+      ["an account switch cannot adopt the previous editor facts or show its saved rows"],
+      ["verified unpaid member de facts save and restore without OTP or Submit"],
+      ["verified unpaid member en facts save and restore without OTP or Submit"],
+      ["verified unpaid member mk facts save and restore without OTP or Submit"],
+      ["verified unpaid member sq facts save and restore without OTP or Submit"],
+      ["verified unpaid member sr facts save and restore without OTP or Submit"],
+      ["verified unpaid public de facts save and restore without OTP or Submit"],
+      ["verified unpaid public en facts save and restore without OTP or Submit"],
+      ["verified unpaid public mk facts save and restore without OTP or Submit"],
+      ["verified unpaid public sq facts save and restore without OTP or Submit"],
+      ["verified unpaid public sr facts save and restore without OTP or Submit"]
+    ],
     "gate/acq2b2-activation-invite.spec.ts": [
-      "ACQ-2b2 member activation invite › an approved cash member sets a password from the invite and signs in"
+      [
+        "ACQ-2b2 member activation invite",
+        "an approved cash member sets a password from the invite and signs in"
+      ]
     ],
     "gate/acq3b-member-leave.spec.ts": [
-      "ACQ-3b member membership and leave › en: sponsored facts, paid period and keyboard leave",
-      "ACQ-3b member membership and leave › mk: sponsored facts, paid period and keyboard leave",
-      "ACQ-3b member membership and leave › sq: sponsored facts, paid period and keyboard leave",
-      "ACQ-3b member membership and leave › sr: sponsored facts, paid period and keyboard leave"
+      ["ACQ-3b member membership and leave", "en: sponsored facts, paid period and keyboard leave"],
+      ["ACQ-3b member membership and leave", "mk: sponsored facts, paid period and keyboard leave"],
+      ["ACQ-3b member membership and leave", "sq: sponsored facts, paid period and keyboard leave"],
+      ["ACQ-3b member membership and leave", "sr: sponsored facts, paid period and keyboard leave"]
     ],
     "gate/acq3b-opt-out.spec.ts": [
-      "ACQ-3b public opt-out › en: GET is inert; confirmation announces and focuses completion",
-      "ACQ-3b public opt-out › mk: GET is inert; confirmation announces and focuses completion",
-      "ACQ-3b public opt-out › sq: GET is inert; confirmation announces and focuses completion",
-      "ACQ-3b public opt-out › sr: GET is inert; confirmation announces and focuses completion"
+      ["ACQ-3b public opt-out", "en: GET is inert; confirmation announces and focuses completion"],
+      ["ACQ-3b public opt-out", "mk: GET is inert; confirmation announces and focuses completion"],
+      ["ACQ-3b public opt-out", "sq: GET is inert; confirmation announces and focuses completion"],
+      ["ACQ-3b public opt-out", "sr: GET is inert; confirmation announces and focuses completion"]
     ],
     "gate/acq3b-sponsor-roster.spec.ts": [
-      "ACQ-3b office agent creates a contract; independent staff approves; CSV preserves privacy"
+      ["ACQ-3b office agent creates a contract; independent staff approves; CSV preserves privacy"]
     ],
     "gate/acq3b-staff-tasks.spec.ts": [
-      "ACQ-3b staff tasks and accessible sponsor pages › en: task navigation, handover review and creator refusal",
-      "ACQ-3b staff tasks and accessible sponsor pages › mk: task navigation, handover review and creator refusal",
-      "ACQ-3b staff tasks and accessible sponsor pages › sq: task navigation, handover review and creator refusal",
-      "ACQ-3b staff tasks and accessible sponsor pages › sr: task navigation, handover review and creator refusal"
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "en: task navigation, handover review and creator refusal"
+      ],
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "mk: task navigation, handover review and creator refusal"
+      ],
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "sq: task navigation, handover review and creator refusal"
+      ],
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "sr: task navigation, handover review and creator refusal"
+      ]
     ],
     "gate/acq3b-term-end.spec.ts": [
-      "ACQ-3b contiguous renewal survives expiry; only an uncovered person gets one offer"
+      ["ACQ-3b contiguous renewal survives expiry; only an uncovered person gets one offer"]
     ],
     "gate/admin-claim-detail-paging.spec.ts": [
-      "WP-19 restricted reader enforces session scope and current document visibility",
-      "admin detail pages under RLS and rechecks the actor, branch and access tenant"
+      ["WP-19 restricted reader enforces session scope and current document visibility"],
+      ["admin detail pages under RLS and rechecks the actor, branch and access tenant"]
+    ],
+    "gate/admin-claim-detail-read-consistency.spec.ts": [
+      [
+        "Admin claim detail read consistency",
+        "known IDA front-door admin opens a listed claim, follows number links and preserves reloads"
+      ]
+    ],
+    "gate/admin-claims-read-recovery.spec.ts": [
+      [
+        "S7 admin claims read recovery",
+        "keyboard recovery announces actual populated results and focuses the claims region"
+      ],
+      [
+        "S7 admin claims read recovery",
+        "keyboard retry keeps the filters, pends once and announces the settled read"
+      ],
+      [
+        "S7 admin claims read recovery",
+        "pointer retry announces a true empty read and a newer control keeps focus"
+      ]
+    ],
+    "gate/admin-clarity.spec.ts": [
+      [
+        "C0.5: Admin Clarity Hardening",
+        "admin canonical route shows v3 readiness marker and no legacy banner"
+      ]
+    ],
+    "gate/admin-crm-reporting.spec.ts": [
+      [
+        "Admin CRM reporting role paths",
+        "admin session reaches tenant-wide CRM reporting markers @admin-crm-forecast-alert"
+      ],
+      [
+        "Admin CRM reporting role paths",
+        "branch-manager session reaches branch-scoped CRM reporting markers @admin-crm-forecast-alert"
+      ]
+    ],
+    "gate/admin-crm-routing-rules.spec.ts": [
+      [
+        "Admin CRM routing rules @admin-crm-routing-rules",
+        "admin can create, reorder, disable, and archive a routing rule"
+      ],
+      [
+        "Admin CRM routing rules @admin-crm-routing-rules",
+        "branch-manager sees reporting but no routing rule controls"
+      ]
+    ],
+    "gate/admin-mobile-account-menu.spec.ts": [
+      ["desktop admin account menu preserves normal logout and protected denial"],
+      [
+        "mobile admin account actionability",
+        "normal account clicks and logout remain reachable at 320 CSS px in five locales"
+      ],
+      [
+        "mobile admin account actionability",
+        "normal account clicks and logout remain reachable at 390 CSS px in five locales"
+      ]
+    ],
+    "gate/admin-mobile-workspace.spec.ts": [
+      ["admin drawer, claims list and same-case detail reflow without covering controls"],
+      ["branch-manager claim detail shows only communication summaries and read-only controls"]
+    ],
+    "gate/admin-ops-mutation-continuity.spec.ts": [
+      [
+        "admin Ops commits status and internal notes, preserves cooldown, and keeps branch manager read-only"
+      ]
+    ],
+    "gate/admin-unassigned-staff-target.spec.ts": [
+      [
+        "admin deliberately assigns an unassigned case to eligible staff and keeps the result after reload"
+      ]
+    ],
+    "gate/agent-crm-follow-up.spec.ts": [
+      [
+        "P34 CRM13 agent CRM follow-up gate @crm",
+        "agent schedules a lead follow-up, sees it due, and completes it"
+      ]
+    ],
+    "gate/agent-handoff-messages.spec.ts": [
+      [
+        "synthetic member message reaches assigned staff, whose public acknowledgement reaches the member and never the agent portal"
+      ]
+    ],
+    "gate/agent-inbox-member-claim-notices.spec.ts": [
+      [
+        "Agent inbox after a member to agent role change",
+        "hides member-claim notices and leaves them unread on mark-all"
+      ]
+    ],
+    "gate/agent-members-list.spec.ts": [
+      ["Agent Members List", "Agent can view assigned members and cannot open unassigned member"],
+      ["Agent Members List", "keeps agent member search and profile in the signed-in tenant"]
+    ],
+    "gate/agent-message-visibility.spec.ts": [
+      ["Agent portal claim absence", "attributed claims and messages reach no agent page"]
+    ],
+    "gate/agent-mobile-workspace.spec.ts": [
+      ["mobile agent workspace offers no claim destination and reflows"]
+    ],
+    "gate/agent-workspace-claims-selection.spec.ts": [
+      [
+        "Agent portal has no claim views",
+        "attributed client detail, member list and workspace carry no claim data"
+      ],
+      [
+        "Agent portal has no claim views",
+        "retired agent claim URLs land on the workspace without claim data"
+      ]
+    ],
+    "gate/auth-authority-fields.spec.ts": [
+      ["SEC-AUTH01 Better Auth authority gate", "signup is canonical and generic update is atomic"]
+    ],
+    "gate/auth-rendering-contract.spec.ts": [
+      [
+        "Auth Rendering Contract (Regression Protection)",
+        "should render Admin portal without DYNAMIC_SERVER_USAGE errors"
+      ],
+      [
+        "Auth Rendering Contract (Regression Protection)",
+        "should render Agent portal without DYNAMIC_SERVER_USAGE errors"
+      ],
+      [
+        "Auth Rendering Contract (Regression Protection)",
+        "should render Member portal without DYNAMIC_SERVER_USAGE errors"
+      ],
+      [
+        "Auth Rendering Contract (Regression Protection)",
+        "should render Staff portal without DYNAMIC_SERVER_USAGE errors"
+      ]
+    ],
+    "gate/billing-webhook-retry-cas.spec.ts": [
+      ["B5 retry compare-and-set admits one concurrent claimant"]
+    ],
+    "gate/branch-overview-scope.spec.ts": [
+      [
+        "S2 branch overview scope protection",
+        "branch manager reads the own-branch profile while tenant admin is scoped to its tenant"
+      ],
+      [
+        "S2 branch overview scope protection",
+        "mobile MK profiles honor only a super admin’s active tenant selection"
+      ],
+      [
+        "S2 branch overview scope protection",
+        "mounted overview and branch query preserve branch scope and tenant-admin baseline"
+      ]
+    ],
+    "gate/c1-pilot-admin.spec.ts": [
+      ["C1-01: Admin Initialization", "Tenant Admin can access /admin but not /member"]
     ],
     "gate/claim-correspondence-cutover.spec.ts": [
-      "WP-12.1 MK provider cutover › storage refuses the legacy upload credential after the verified provider expiry"
+      [
+        "WP-12.1 MK provider cutover",
+        "storage refuses the legacy upload credential after the verified provider expiry"
+      ]
     ],
     "gate/claim-correspondence-inbound.spec.ts": [
-      "WP-12.1 MK pre-check › preserves member signing and confirmation during enrolled rollback",
-      "WP-12.1 MK pre-check › publishes the approved PDF before receipt and binds it to the approved member",
-      "WP-12.1 MK pre-check › requires a fresh decision after storage succeeds and the approval expires"
+      [
+        "WP-12.1 MK pre-check",
+        "preserves member signing and confirmation during enrolled rollback"
+      ],
+      [
+        "WP-12.1 MK pre-check",
+        "publishes the approved PDF before receipt and binds it to the approved member"
+      ],
+      [
+        "WP-12.1 MK pre-check",
+        "requires a fresh decision after storage succeeds and the approval expires"
+      ]
     ],
     "gate/claim-correspondence.spec.ts": [
-      "assigned staff record legal bases, document disclosure, and an overdue unanswered contact"
+      ["assigned staff record legal bases, document disclosure, and an overdue unanswered contact"]
     ],
     "gate/claim-state-truth.spec.ts": [
-      "the owning member finds each named claim state placed and labelled"
+      ["the owning member finds each named claim state placed and labelled"]
+    ],
+    "gate/clarity-hardening.spec.ts": [
+      ["C1: Clarity Hardening - No Mixed Surfaces", "Agent: /agent renders dashboard"],
+      ["C1: Clarity Hardening - No Mixed Surfaces", "Agent: canonical route has no legacy banner"]
     ],
     "gate/different-email-recovery.spec.ts": [
-      "IDA-UI03b different-email recovery › completes both proofs while intake is open and keeps the flow accessible",
-      "IDA-UI03b different-email recovery › refuses a verified manager submission after public intake closes @ks-intake-switch"
+      [
+        "IDA-UI03b different-email recovery",
+        "completes both proofs while intake is open and keeps the flow accessible"
+      ],
+      [
+        "IDA-UI03b different-email recovery",
+        "refuses a verified manager submission after public intake closes @ks-intake-switch"
+      ]
     ],
     "gate/front-door-neutral-entry.cases.ts": [
-      "Neutral credential entry › explicit tenant query remains deliberate context through normal UI entry",
-      "Neutral credential entry › neutral entry retains real credential and origin rejection",
-      "Neutral credential entry › normal UI identifies KS member without tenant selection",
-      "Neutral credential entry › normal UI identifies MK member without tenant selection",
-      "Neutral credential entry › normal UI identifies admin without tenant selection",
-      "Neutral credential entry › normal UI identifies agent without tenant selection",
-      "Neutral credential entry › normal UI identifies pilot member without tenant selection",
-      "Neutral credential entry › normal UI identifies staff without tenant selection"
+      [
+        "Neutral credential entry",
+        "explicit tenant query remains deliberate context through normal UI entry"
+      ],
+      ["Neutral credential entry", "neutral entry retains real credential and origin rejection"],
+      ["Neutral credential entry", "normal UI identifies KS member without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies MK member without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies admin without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies agent without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies pilot member without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies staff without tenant selection"]
     ],
     "gate/front-door-session-context.spec.ts": [
-      "Front-door session context › keeps keyboard acknowledgement truthful and retains action navigation",
-      "Front-door session context › logs in on ida.* without country-host tenant identity",
-      "Front-door session context › renders ida.* public landing without a tenant cookie"
+      [
+        "Front-door session context",
+        "keeps keyboard acknowledgement truthful and retains action navigation"
+      ],
+      ["Front-door session context", "logs in on ida.* without country-host tenant identity"],
+      ["Front-door session context", "renders ida.* public landing without a tenant cookie"]
+    ],
+    "gate/golden-gate.spec.ts": [
+      [
+        "Golden Gate: Critical Path",
+        "1. Member Core Flow",
+        "Member can login, view dashboard, and see seeded claims"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "2. RBAC Isolation [smoke]",
+        "Agent Scoping: Agent sees only assigned members claims"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "2. RBAC Isolation [smoke]",
+        "Branch Isolation: Branch A manager cannot see Branch B Claims"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "2. RBAC Isolation [smoke]",
+        "Member cannot access admin [isolation]"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "2. RBAC Isolation [smoke]",
+        "Staff (MK) can process claims but has restricted access"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "2. RBAC Isolation [smoke]",
+        "Tenant Isolation: KS Admin cannot see MK Claims"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "3. Admin Dashboards [smoke]",
+        "Branch Dashboard V2 shows KPI panels and health indicators"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "3. Admin Dashboards [smoke]",
+        "Risk signaling appears for seeded risky branch (KS-A with 20+ open claims)"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "3. Admin Dashboards [smoke]",
+        "Super Admin sees global stats"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "3. Admin Dashboards [smoke]",
+        "Tenant Admin SEES all branches and can navigate to V2 Dashboard"
+      ],
+      [
+        "Golden Gate: Critical Path",
+        "7. Claims V2 ",
+        "Claims List: Loads V2 Dashboard style and filters tabs"
+      ]
+    ],
+    "gate/group-access-privacy-consent.spec.ts": [
+      [
+        "Group access privacy",
+        "the retired import lands on the sponsor list without member case facts"
+      ]
+    ],
+    "gate/help-now-public.spec.ts": [
+      ["MOB-01 public Help Now route", "MK Help Now exposes the accepted public pack only"],
+      ["MOB-01 public Help Now route", "SQ Help Now link opens the home organizer natively"],
+      ["MOB-01 public Help Now route", "anonymous visitor opens Help Now without auth redirect"],
+      ["MOB-01 public Help Now route", "signed-in member stays on Help Now public route"]
+    ],
+    "gate/ida-live-login-cutover.spec.ts": [
+      ["ida live-login cutover gate", "country host redirects to ida with default booking hint"]
     ],
     "gate/information-request-read-recovery.spec.ts": [
-      "S7 information request read recovery › member retries a failed read and keeps drafts",
-      "S7 information request read recovery › staff retries a failed read and keeps drafts"
+      ["S7 information request read recovery", "member retries a failed read and keeps drafts"],
+      ["S7 information request read recovery", "staff retries a failed read and keeps drafts"]
     ],
     "gate/information-request.spec.ts": [
-      "staff request, member evidence and assigned-staff acknowledgement round trip"
+      ["staff request, member evidence and assigned-staff acknowledgement round trip"]
+    ],
+    "gate/internal-notes-isolation.spec.ts": [
+      [
+        "Internal Notes Isolation",
+        "member claim detail never renders a staff-only internal history note"
+      ]
+    ],
+    "gate/lead-duplicate-review.spec.ts": [
+      [
+        "Lead duplicate review (IDA-CRM-003)",
+        "a refused agent duplicate reaches review, resolves once and stays resolved after reload"
+      ]
+    ],
+    "gate/login-handoff-feedback.spec.ts": [
+      [
+        "Login handoff feedback continuity",
+        "actual browser Stop releases only the canceled handoff for one same-form normal retry"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "interrupted handoff Reload re-verifies a absent session without credential replay"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "interrupted handoff Reload re-verifies a expired-server session without credential replay"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "interrupted handoff Reload re-verifies a valid session without credential replay"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "synthetic persisted restoration resets a completed handoff only; it is not BFCache evidence"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "verified administrator keeps the same handoff and canonical target"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "verified de member handoff stays busy until the real document commits"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "verified en member handoff stays busy until the real document commits"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "verified mk member handoff stays busy until the real document commits"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "verified sq member handoff stays busy until the real document commits"
+      ],
+      [
+        "Login handoff feedback continuity",
+        "verified sr member handoff stays busy until the real document commits"
+      ]
+    ],
+    "gate/matter-allowance-visibility.spec.ts": [
+      [
+        "Matter allowance visibility",
+        "member and staff see annual matter usage on canonical claim detail pages"
+      ]
+    ],
+    "gate/member-actor-role-on-session.spec.ts": [
+      ["T-304 actor_role_on_session", "an authenticated member sees member navigation only"]
     ],
     "gate/member-case-continuity.spec.ts": [
-      "returning member hero opens the member portal through native mobile document navigation"
+      [
+        "member case workspace keeps reading order and keyboard destinations at 320 CSS px and enlarged presentation"
+      ],
+      ["member owned cases remain accessible across dashboard, list and mobile account menu"],
+      ["returning member hero opens the member portal through native mobile document navigation"]
+    ],
+    "gate/member-case-messages.spec.ts": [
+      [
+        "Member case communication",
+        "eligible member exchanges public case messages and retains localized accessible controls"
+      ],
+      [
+        "Member case communication",
+        "real actions protect public thread and read receipts across member and tenant boundaries"
+      ]
     ],
     "gate/member-claim-draft-intake.spec.ts": [
-      "IDA-UI03a2-B5 existing-case copy truth › preserves the independent source through re-entry"
+      [
+        "IDA-UI03a2-B5 existing-case copy truth",
+        "preserves the independent source through re-entry"
+      ]
+    ],
+    "gate/member-diaspora.spec.ts": [
+      [
+        "Diaspora Feature",
+        "Member can use the retained diaspora workflow from its canonical route"
+      ],
+      [
+        "Diaspora Feature",
+        "captures an exact corridor and preserves it through guidance and locale changes"
+      ],
+      [
+        "Diaspora Feature",
+        "discloses fail-closed pack status only for an applied explicit corridor"
+      ],
+      ["Diaspora Feature", "retained member handoffs settle"]
+    ],
+    "gate/member-documents-upload-entry.spec.ts": [
+      ["Member Documents Upload Entry", "member documents page shows upload entry per claim card"]
+    ],
+    "gate/member-home-cta.spec.ts": [
+      [
+        "Member role shell at 360px",
+        "keeps navigation, More and account controls reachable without overflow"
+      ],
+      [
+        "Member role shell at 390px",
+        "keeps navigation, More and account controls reachable without overflow"
+      ],
+      [
+        "Member role shell at 430px",
+        "keeps navigation, More and account controls reachable without overflow"
+      ],
+      ["Unified Member Portal", "keeps reflow and targets: 1440"],
+      ["Unified Member Portal", "keeps reflow and targets: 320"],
+      ["Unified Member Portal", "keeps reflow and targets: 768"],
+      ["Unified Member Portal", "maps actions"],
+      ["Unified Member Portal", "renders canonical regions and navigation"]
+    ],
+    "gate/member-legal-acceptance.spec.ts": [
+      ["a new member records both attestations before accessing the portal"]
+    ],
+    "gate/member-membership-concept-a.spec.ts": [
+      [
+        "Member membership screen on concept A",
+        "shows the plan, its status, period and actions, and recovers a stale selection link"
+      ]
     ],
     "gate/member-mobile-reflow.spec.ts": [
-      "Member pages reflow inside the role shell › the neutral membership success recheck fits narrow mobile viewports"
+      [
+        "Member pages reflow inside the role shell",
+        "a member claim detail fits narrow mobile viewports"
+      ],
+      ["Member pages reflow inside the role shell", "benefits fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "claim-report fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "claims fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "claims/new fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "diaspora fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "documents fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "green-card fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "help fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "incident-guide fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "membership fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "membership/card fits narrow mobile viewports"],
+      [
+        "Member pages reflow inside the role shell",
+        "membership/success fits narrow mobile viewports"
+      ],
+      ["Member pages reflow inside the role shell", "policies fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "policies/upload fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "rights fits narrow mobile viewports"],
+      ["Member pages reflow inside the role shell", "settings fits narrow mobile viewports"],
+      [
+        "Member pages reflow inside the role shell",
+        "the neutral membership success recheck fits narrow mobile viewports"
+      ]
+    ],
+    "gate/member-parallel-routes.spec.ts": [
+      [
+        "Member home parallel-route lifecycle",
+        "a revoked test-owned session cannot recover protected slots on the next request"
+      ],
+      [
+        "Member home parallel-route lifecycle",
+        "hard load and refresh recover all three home regions exactly once"
+      ],
+      [
+        "Member home parallel-route lifecycle",
+        "soft documents navigation unmounts home slots and back/forward restores the right tree"
+      ],
+      [
+        "Member home parallel-route lifecycle",
+        "soft membership navigation unmounts home slots and back/forward restores the right tree"
+      ]
+    ],
+    "gate/member-portal-agent-consumer.spec.ts": [
+      [
+        "Member and agent portal separation",
+        "a member still sees the member portal and navigation"
+      ],
+      [
+        "Member and agent portal separation",
+        "agent visits to the member home and claims open the agent workspace"
+      ]
     ],
     "gate/member-staff-evidence-journey.spec.ts": [
-      "S3 member-to-staff evidence journey bounded prefix › persists submission, staff verification, and member-safe continuity"
+      [
+        "S3 member-to-staff evidence journey bounded prefix",
+        "persists submission, staff verification, and member-safe continuity"
+      ]
+    ],
+    "gate/member-vault-consent-display.spec.ts": [
+      ["Vault consent", "continuity"],
+      ["Vault consent", "documents upload continuity"],
+      ["Vault consent", "privacy"]
     ],
     "gate/membership-success-truth.spec.ts": [
-      "IDA-UI03a0a membership success truth › neutral account is honest, accessible, recheckable, and fails closed without JavaScript"
+      [
+        "IDA-UI03a0a membership success truth",
+        "access-active state retains entitled truth without neutral controls"
+      ],
+      [
+        "IDA-UI03a0a membership success truth",
+        "neutral account is honest, accessible, recheckable, and fails closed without JavaScript"
+      ]
+    ],
+    "gate/messaging-session-revocation.spec.ts": [
+      ["an agent is denied all messaging with either an active or inactive member link"],
+      ["live claim branch change denies scoped staff while its member keeps admission"],
+      ["real read-only global support session reads owned history but cannot send or acknowledge"],
+      ["revoked cookie cannot read, send or acknowledge messages and causes zero writes"]
     ],
     "gate/nine-role-claim-access.spec.ts": [
-      "nine-role claim access matrix › GLOBAL_SUPPORT claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_ADMIN claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_AGENT claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_AGENT_CASH_STATES claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_AGENT_INACTIVE_LINK claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_BRANCH_MANAGER claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_MEMBER claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_MEMBER_CONVERTED_LEAD claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_STAFF claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › KS_STAFF_UNASSIGNED claim detail access matches the current runtime rules",
-      "nine-role claim access matrix › internal messages reach staff but never the owning member"
+      [
+        "nine-role claim access matrix",
+        "AUDITOR claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "GLOBAL_SUPPORT claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_ADMIN claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_AGENT claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_AGENT_CASH_STATES claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_AGENT_INACTIVE_LINK claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_BRANCH_MANAGER claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_MEMBER claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_MEMBER_CONVERTED_LEAD claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_STAFF claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_STAFF_UNASSIGNED claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "MK_ADMIN claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "MK_AGENT claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "MK_BRANCH_MANAGER claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "MK_MEMBER claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "MK_STAFF claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "SUPER_ADMIN claim detail access matches the current runtime rules"
+      ],
+      ["nine-role claim access matrix", "internal messages reach staff but never the owning member"]
     ],
     "gate/nine-role-claim-lists.spec.ts": [
-      "nine-role claim list matrix › GLOBAL_SUPPORT claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › GLOBAL_SUPPORT member claims API lists only claims it owns",
-      "nine-role claim list matrix › KS_ADMIN claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › KS_ADMIN member claims API lists only claims it owns",
-      "nine-role claim list matrix › KS_AGENT claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › KS_AGENT is refused by the member claims API",
-      "nine-role claim list matrix › KS_AGENT_INACTIVE_LINK claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › KS_BRANCH_MANAGER claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › KS_BRANCH_MANAGER member claims API lists only claims it owns",
-      "nine-role claim list matrix › KS_MEMBER claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › KS_MEMBER member claims API lists only claims it owns",
-      "nine-role claim list matrix › KS_MEMBER_EMPTY member claims API lists only claims it owns",
-      "nine-role claim list matrix › KS_STAFF claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › KS_STAFF member claims API lists only claims it owns",
-      "nine-role claim list matrix › KS_STAFF_UNASSIGNED claim lists and search match the current runtime rules",
-      "nine-role claim list matrix › KS_STAFF_UNASSIGNED member claims API lists only claims it owns"
+      [
+        "nine-role claim list matrix",
+        "AUDITOR claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "AUDITOR member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "GLOBAL_SUPPORT claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "GLOBAL_SUPPORT member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_ADMIN claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_ADMIN member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_AGENT claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_AGENT is refused by the member claims API"],
+      [
+        "nine-role claim list matrix",
+        "KS_AGENT_INACTIVE_LINK claim lists and search match the current runtime rules"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_BRANCH_MANAGER claim lists and search match the current runtime rules"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_BRANCH_MANAGER member claims API lists only claims it owns"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_MEMBER claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_MEMBER member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_MEMBER_EMPTY member claims API lists only claims it owns"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_STAFF claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_STAFF member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_STAFF_UNASSIGNED claim lists and search match the current runtime rules"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_STAFF_UNASSIGNED member claims API lists only claims it owns"
+      ],
+      [
+        "nine-role claim list matrix",
+        "MK_ADMIN claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "MK_ADMIN member claims API lists only claims it owns"],
+      ["nine-role claim list matrix", "MK_AGENT is refused by the member claims API"],
+      [
+        "nine-role claim list matrix",
+        "MK_BRANCH_MANAGER member claims API lists only claims it owns"
+      ],
+      [
+        "nine-role claim list matrix",
+        "MK_MEMBER claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "MK_MEMBER member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "MK_STAFF claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "MK_STAFF member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "SUPER_ADMIN claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "SUPER_ADMIN member claims API lists only claims it owns"],
+      ["nine-role claim list matrix", "ops page walk fails when an offered page lists no claims"]
     ],
     "gate/nine-role-document-access.spec.ts": [
-      "nine-role document access matrix › GLOBAL_SUPPORT reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_ADMIN reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_AGENT reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_AGENT_INACTIVE_LINK reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_BRANCH_MANAGER reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_MEMBER reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_MEMBER_EMPTY reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_STAFF reads exactly its catalogue documents",
-      "nine-role document access matrix › KS_STAFF_UNASSIGNED reads exactly its catalogue documents",
-      "nine-role document access matrix › requires a session for document metadata, download and preview"
+      ["nine-role document access matrix", "AUDITOR reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "GLOBAL_SUPPORT reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_ADMIN reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_AGENT reads exactly its catalogue documents"],
+      [
+        "nine-role document access matrix",
+        "KS_AGENT_INACTIVE_LINK reads exactly its catalogue documents"
+      ],
+      [
+        "nine-role document access matrix",
+        "KS_BRANCH_MANAGER reads exactly its catalogue documents"
+      ],
+      ["nine-role document access matrix", "KS_MEMBER reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_MEMBER_EMPTY reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_STAFF reads exactly its catalogue documents"],
+      [
+        "nine-role document access matrix",
+        "KS_STAFF_UNASSIGNED reads exactly its catalogue documents"
+      ],
+      ["nine-role document access matrix", "MK_ADMIN reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "MK_AGENT reads exactly its catalogue documents"],
+      [
+        "nine-role document access matrix",
+        "MK_BRANCH_MANAGER reads exactly its catalogue documents"
+      ],
+      ["nine-role document access matrix", "MK_MEMBER reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "MK_STAFF reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "SUPER_ADMIN reads exactly its catalogue documents"],
+      [
+        "nine-role document access matrix",
+        "covers each of the nine runtime roles with a seeded actor"
+      ],
+      [
+        "nine-role document access matrix",
+        "isolated MK office evidence",
+        "MK assigned staff and an active agent can read evidence without opening foreign or unassigned access"
+      ],
+      [
+        "nine-role document access matrix",
+        "requires a session for document metadata, download and preview"
+      ]
     ],
     "gate/nine-role-message-access.spec.ts": [
-      "nine-role message access matrix › KS_ANCHOR nine-role messaging boundaries"
+      ["nine-role message access matrix", "KS_ANCHOR nine-role messaging boundaries"],
+      ["nine-role message access matrix", "MK_FOREIGN_TENANT nine-role messaging boundaries"],
+      [
+        "nine-role message access matrix",
+        "covers all nine roles and treats KS_ADMIN as tenant_admin with full content"
+      ],
+      [
+        "nine-role message access matrix",
+        "preview admission distinguishes branchless staff from assigned staff"
+      ]
+    ],
+    "gate/office-admin-role-assignment.spec.ts": [
+      ["tenant-scoped admin can assign a role from the office directory at 320px"]
     ],
     "gate/office-staff-assignment.spec.ts": [
-      "branchless staff returns to the queue when reassignment removes access",
-      "only staff can submit the mounted office assignment"
+      ["branchless staff returns to the queue when reassignment removes access"],
+      ["only staff can submit the mounted office assignment"],
+      ["same-branch staff stays on the refreshed case without assigned-only documents"]
     ],
     "gate/one-door-admin-evidence-upload.spec.ts": [
-      "one door permits the pilot profile to its admin and hides it from the KS admin"
+      ["one door permits the pilot profile to its admin and hides it from the KS admin"],
+      ["one-door admin evidence dependencies", "IDA role scope: assigned across branch"],
+      ["one-door admin evidence dependencies", "IDA role scope: manager denied"],
+      ["one-door admin evidence dependencies", "IDA role scope: member draft"],
+      ["one-door admin evidence dependencies", "IDA role scope: member owns claim"],
+      ["one-door admin evidence dependencies", "IDA role scope: other branch unassigned"],
+      ["one-door admin evidence dependencies", "IDA role scope: other member owner"],
+      ["one-door admin evidence dependencies", "IDA role scope: same branch"],
+      [
+        "one-door admin evidence dependencies",
+        "pilot-mk denies upload to tenant_ks without metadata effects (and without objects when storage is configured)"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "pilot-mk denies upload to tenant_mk without metadata effects (and without objects when storage is configured)"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "pilot-mk: native session, signed PDF metadata/ownership and direct EML API outcome"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "tenant_ks denies upload to pilot-mk without metadata effects (and without objects when storage is configured)"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "tenant_ks denies upload to tenant_mk without metadata effects (and without objects when storage is configured)"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "tenant_ks: native session, signed PDF metadata/ownership and direct EML API outcome"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "tenant_mk denies upload to pilot-mk without metadata effects (and without objects when storage is configured)"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "tenant_mk denies upload to tenant_ks without metadata effects (and without objects when storage is configured)"
+      ],
+      [
+        "one-door admin evidence dependencies",
+        "tenant_mk: native session, signed PDF metadata/ownership and direct EML API outcome"
+      ]
+    ],
+    "gate/one-door-anonymous-leads.spec.ts": [
+      [
+        "anonymous business ownership follows public admission",
+        "rejects choice for foreign tenant pilot-mk on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects choice for foreign tenant tenant_mk on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects conflicting deliberate choice on the MK country host before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects conflicting deliberate choice on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects conflicting hints before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects duplicate deliberate choice on the MK country host before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects duplicate deliberate choice on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects duplicate hint before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects empty hint before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects hint for foreign tenant pilot-mk on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects hint for foreign tenant tenant_mk on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects malformed hint before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects matching for foreign tenant pilot-mk on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects matching for foreign tenant tenant_mk on the door before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects missing despite stale selectors before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects unsupported deliberate choice before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "rejects unsupported hint before lead or reservation writes"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "the MK country host accepts admission tenant tenant_mk by choice without ambient ownership"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "the MK country host accepts admission tenant tenant_mk by hint without ambient ownership"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "the MK country host accepts admission tenant tenant_mk by matching without ambient ownership"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "the door accepts admission tenant tenant_ks by choice without ambient ownership"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "the door accepts admission tenant tenant_ks by hint without ambient ownership"
+      ],
+      [
+        "anonymous business ownership follows public admission",
+        "the door accepts admission tenant tenant_ks by matching without ambient ownership"
+      ]
     ],
     "gate/ordinary-member-staff-evidence.spec.ts": [
-      "ordinary member evidence remains downloadable only by the assigned staff after reload"
+      ["ordinary member evidence remains downloadable only by the assigned staff after reload"]
     ],
-    "gate/pilot-day1-notify.spec.ts": ["Simulate Multi-User Claim Messages (DB Direct)"],
+    "gate/pilot-day1-notify.spec.ts": [["Simulate Multi-User Claim Messages (DB Direct)"]],
     "gate/pilot-deployment-env.spec.ts": [
-      "the built CI server refuses a baked public test value in production",
-      "the built CI server starts on disposable targets and exits before readiness on refusal"
+      ["the built CI server refuses a baked public test value in production"],
+      ["the built CI server starts on disposable targets and exits before readiness on refusal"]
+    ],
+    "gate/premium-free-start-organizer.spec.ts": [
+      ["premium Free Start organizer", "keeps the category fallback visible without JavaScript"],
+      [
+        "premium Free Start organizer",
+        "keeps the direct fallback readable in every canonical locale"
+      ],
+      [
+        "premium Free Start organizer",
+        "opens the property facts from one public selection without asking for category"
+      ],
+      ["premium Free Start organizer", "reflows at 200 percent zoom with expanded text spacing"]
+    ],
+    "gate/premium-free-start-recovery-arrival.spec.ts": [
+      ["de property entry exposes both recovery decisions at 390×844"],
+      ["de vehicle entry exposes both recovery decisions at 390×844"],
+      ["en property entry exposes both recovery decisions at 390×844"],
+      ["en vehicle entry exposes both recovery decisions at 390×844"],
+      ["entry changes the fragment once without moving the viewport while recovery is pending"],
+      ["mk property entry exposes both recovery decisions at 390×844"],
+      ["mk vehicle entry exposes both recovery decisions at 390×844"],
+      ["sq property entry exposes both recovery decisions at 390×844"],
+      ["sq vehicle entry exposes both recovery decisions at 390×844"],
+      ["sr property entry exposes both recovery decisions at 390×844"],
+      ["sr vehicle entry exposes both recovery decisions at 390×844"]
+    ],
+    "gate/premium-free-start-recovery.spec.ts": [
+      [
+        "pre-membership Free Start recovery",
+        "conditionally cleans every invalid record without deleting a concurrent valid write"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "discloses device persistence in every locale and keeps no-save as the default"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "holds both real post-grant turns, times siblings out and rejects an expired holder"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "keeps discard, generic hosts, no-JavaScript and storage denial truthful"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "keeps later edits across secure promotion and deliberate reset in both orders"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "keeps later retained facts on the same active source through account autosave"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "keeps recovery controls usable at literal 320-430 CSS pixels, 200% presentation and forced accessibility media"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "restores every eligible fact after a cold same-browser return"
+      ],
+      [
+        "pre-membership Free Start recovery",
+        "serializes writes and discard in both page orders and starts a fresh epoch"
+      ]
+    ],
+    "gate/premium-free-start-result.spec.ts": [
+      [
+        "premium Free Start result",
+        "keeps the successful result trustworthy, operable, and reflowable"
+      ]
+    ],
+    "gate/public-accident-safety-journey.spec.ts": [
+      [
+        "public vehicle reporting entry",
+        "browser back keeps the entered facts instead of restoring a removed stage"
+      ],
+      [
+        "public vehicle reporting entry",
+        "explains the problem first, with qualified urgent advice and no transmission"
+      ],
+      [
+        "public vehicle reporting entry",
+        "keeps the first narrative readable at a 200 percent zoom proxy"
+      ],
+      [
+        "public vehicle reporting entry",
+        "keeps the injury and movement advice above the facts editor"
+      ],
+      [
+        "public vehicle reporting entry",
+        "keyboard and same-hash arrival keep safety reachable and retain the facts"
+      ],
+      [
+        "public vehicle reporting entry",
+        "opens the vehicle facts in every locale and reflows at the required mobile widths"
+      ]
+    ],
+    "gate/public-flight-disruption-journey.spec.ts": [
+      [
+        "public flight disruption journey",
+        "keeps active-travel guidance first and all answers transient"
+      ],
+      ["public flight disruption journey", "reflows at 200 percent zoom and expanded text spacing"],
+      ["public flight disruption journey", "restores the journey from its public fragment URL"],
+      [
+        "public flight disruption journey",
+        "sends the assistance branch straight to health-first guidance"
+      ],
+      [
+        "public flight disruption journey",
+        "shows airline-first free guidance without a commercial handoff"
+      ],
+      ["public flight disruption journey", "starts in every locale with readable mobile controls"]
+    ],
+    "gate/public-free-start-fragments.spec.ts": [
+      ["repeated property entry keeps the exact Free Start fragment"],
+      ["repeated vehicle entry keeps the exact Free Start fragment"]
+    ],
+    "gate/public-header-overflow.spec.ts": [
+      [
+        "public header overflow containment",
+        "has zero header-owned violations across the stress matrix"
+      ],
+      ["public header overflow containment", "preserves interaction and normal geometry"]
+    ],
+    "gate/public-injury-safety-journey.spec.ts": [
+      [
+        "public injury safety journey",
+        "completes a traffic route with no answer egress and a fresh injury handoff"
+      ],
+      [
+        "public injury safety journey",
+        "keeps urgent answers before sales and gives the EU 112 qualifier"
+      ],
+      [
+        "public injury safety journey",
+        "opens the injury journey from an already anchored landing with one fragment"
+      ],
+      ["public injury safety journey", "reflows the source list at a 200 percent zoom proxy"],
+      ["public injury safety journey", "starts in every locale with readable mobile controls"]
+    ],
+    "gate/public-legal.spec.ts": [
+      ["Strict Gate: Public Legal Surfaces", "cookie page renders localized public copy"],
+      ["Strict Gate: Public Legal Surfaces", "privacy page renders localized public copy"]
+    ],
+    "gate/public-locale-no-js-shell.spec.ts": [
+      ["business membership returns native validation without duplicating the form"],
+      [
+        "public locale shell without JavaScript",
+        "keeps every approved locale visible across the width matrix"
+      ],
+      ["public locale shell without JavaScript", "keeps the direct Free Start fallback visible"],
+      [
+        "public locale shell without JavaScript",
+        "keeps the injury hero link on the ordinary fallback without JavaScript"
+      ],
+      [
+        "public locale shell without JavaScript",
+        "keeps the property hero link on the ordinary fallback without JavaScript"
+      ],
+      [
+        "public locale shell without JavaScript",
+        "keeps the vehicle hero link on the ordinary fallback without JavaScript"
+      ],
+      [
+        "public locale shell without JavaScript",
+        "opens useful static flight guidance without JavaScript or a flight intake"
+      ]
+    ],
+    "gate/public-property-safety-journey.spec.ts": [
+      [
+        "public property reporting entry",
+        "keeps the danger advice visible with the EU-qualified 112 message"
+      ],
+      [
+        "public property reporting entry",
+        "keeps the entry transient and starts the property facts without extra questions"
+      ],
+      [
+        "public property reporting entry",
+        "keyboard and same-hash arrival keep safety reachable and retain the facts"
+      ],
+      [
+        "public property reporting entry",
+        "opens the property facts in every locale with readable mobile controls"
+      ],
+      [
+        "public property reporting entry",
+        "reflows at 200 percent zoom and with expanded text spacing"
+      ]
+    ],
+    "gate/public-save-options.spec.ts": [
+      ["finds the current disclosure control when the save entry changes"]
+    ],
+    "gate/recovery-decision-visibility.spec.ts": [
+      [
+        "Recovery decision visibility",
+        "member sees only the safe accepted recovery state while staff retain the internal explanation"
+      ]
     ],
     "gate/register-tenant-attribution.spec.ts": [
-      "Registration tenant attribution › concurrent tenant-host lead entry keeps tenant attribution; direct registration writes nothing"
+      [
+        "Registration tenant attribution",
+        "concurrent tenant-host lead entry keeps tenant attribution; direct registration writes nothing"
+      ]
+    ],
+    "gate/rendering-build-mode.spec.ts": [
+      [
+        "Hydrated business form validation",
+        "renders validation after submission without duplicating the form"
+      ],
+      [
+        "Rendering mode runtime contract",
+        "denies fixture operations without a valid secret before parsing the body"
+      ],
+      ["Rendering mode runtime contract", "preserves member document security in the bound mode"],
+      ["Rendering mode runtime contract", "preserves public document security in the bound mode"]
     ],
     "gate/s5-first-case-saved-draft-continuity.spec.ts": [
-      "S5 first-case saved-draft continuity › an active member who starts signed out reaches exactly one correct case"
+      [
+        "S5 first-case saved-draft continuity",
+        "an active member who starts signed out reaches exactly one correct case"
+      ]
     ],
     "gate/s5-new-account-otp-secure-save.spec.ts": [
-      "S5 door OTP secure save › refuses an absent account and lets a verified account save, resume and delete a draft"
+      [
+        "S5 door OTP secure save",
+        "refuses an absent account and lets a verified account save, resume and delete a draft"
+      ]
     ],
     "gate/s5-saved-draft-foreign-submit.spec.ts": [
-      "S5 saved-draft foreign submission › another active member cannot submit the owner draft by its real id"
+      [
+        "S5 saved-draft foreign submission",
+        "another active member cannot submit the owner draft by its real id"
+      ]
     ],
     "gate/s6-provider-entitlement-continuation.spec.ts": [
-      "Paddle closure preserves the saved-draft entitlement boundary › a signed active subscription update stays unstored and cannot grant entitlement"
+      [
+        "Paddle closure preserves the saved-draft entitlement boundary",
+        "a signed active subscription update stays unstored and cannot grant entitlement"
+      ]
+    ],
+    "gate/seed-contract.spec.ts": [
+      ["Seed Contract Verification", "Admin user lists stay tenant-scoped in every pilot locale"],
+      ["Seed Contract Verification", "Isolation: KS Admin cannot see MK Branches"],
+      ["Seed Contract Verification", "Isolation: MK Admin cannot see KS Branches"],
+      ["Seed Contract Verification", "Tenant KS has required branch codes"],
+      ["Seed Contract Verification", "Tenant MK has required branch codes"]
     ],
     "gate/session-revocation.spec.ts": [
-      "session revocation › a password change revokes every prior session and issues a new one",
-      "session revocation › a signed-out session cannot be replayed",
-      "session revocation › revoking other sessions ends them and keeps the current one"
+      ["session revocation", "a password change revokes every prior session and issues a new one"],
+      ["session revocation", "a signed-out session cannot be replayed"],
+      ["session revocation", "revoking other sessions ends them and keeps the current one"]
+    ],
+    "gate/staff-case-workspace.spec.ts": [
+      [
+        "Staff case workspace",
+        "assigned staff get handling work before secondary context on desktop and at 320 CSS width"
+      ],
+      [
+        "Staff case workspace",
+        "branch managers keep read-only context without handling or message destinations"
+      ]
+    ],
+    "gate/staff-clarity.spec.ts": [
+      [
+        "C0.5: Staff Clarity Hardening",
+        "staff canonical route shows v3 readiness marker and no legacy banner"
+      ],
+      [
+        "C0.5: Staff Clarity Hardening",
+        "staff explicit searches release completed controls for another search and clear"
+      ]
+    ],
+    "gate/staff-message-read-recovery.spec.ts": [
+      [
+        "Staff claim message read recovery",
+        "a failed message read stays recoverable without claiming an empty conversation"
+      ],
+      [
+        "Staff claim message read recovery",
+        "the read failure and its recovery fit at 320 CSS px with doubled root text"
+      ]
     ],
     "gate/staff-mobile-workspace.spec.ts": [
-      "assigned staff case stays inside the shared mobile shell"
+      ["assigned staff case stays inside the shared mobile shell"],
+      ["branch-manager mobile detail retains read-only controls and permitted navigation"],
+      ["staff queues stay inside the shared mobile shell"]
+    ],
+    "gate/staff-support-handoff-public-response.cases.ts": [
+      [
+        "CRM01 staff support handoff receiving queue",
+        "",
+        "staff can send a public response that notifies the member until close"
+      ]
+    ],
+    "gate/staff-support-handoffs.spec.ts": [
+      [
+        "CRM01 staff support handoff receiving queue",
+        "member claim detail support request reaches staff queue with linked claim context"
+      ],
+      [
+        "CRM01 staff support handoff receiving queue",
+        "member help advisory is visible and remains non-blocking for a second handoff"
+      ],
+      [
+        "CRM01 staff support handoff receiving queue",
+        "member support request appears in staff queue and can be accepted"
+      ]
+    ],
+    "gate/subscription-contract.spec.ts": [
+      [
+        "Subscription closure contract",
+        "A logged-out pricing deep link cannot start checkout or email verification"
+      ],
+      [
+        "Subscription closure contract",
+        "A signed-in member cannot start checkout even with billing test mode enabled"
+      ],
+      [
+        "Subscription closure contract",
+        "Pricing still displays plan information with checkout closed"
+      ]
+    ],
+    "gate/tenant-reader-context.spec.ts": [
+      [
+        "Tenant reader context (mounted caller continuity)",
+        "admin Ops center card opens the exact scoped claim and survives reload"
+      ],
+      [
+        "Tenant reader context (mounted caller continuity)",
+        "admin verification list opens the exact cash attempt drawer from the real read API"
+      ],
+      [
+        "Tenant reader context (mounted caller continuity)",
+        "agent members and clients search resolve the exact assigned member and survive reload"
+      ]
+    ],
+    "gate/tenant-resolution.spec.ts": [
+      [
+        "Tenant resolution contract",
+        "Neutral host keeps auth entry chooser-free even if locale is /sq"
+      ],
+      [
+        "Tenant resolution contract",
+        "Neutral host resolves a default public tenant without showing chooser"
+      ],
+      ["Tenant resolution contract", "Neutral host skips chooser when tenantId cookie exists"],
+      ["Tenant resolution contract", "Tenant host is locale-independent (host determines tenant)"],
+      ["Tenant resolution contract", "Tenant host login shows no chooser"]
     ],
     "gate/v1-live-surface-revalidation.spec.ts": [
-      "P21-QA01 v1.0.0 live surface revalidation › pilot host resolves to pilot-mk and sets the tenant cookie"
+      [
+        "P21-QA01 v1.0.0 live surface revalidation",
+        "agent redirects from member routes and returns to CRM without session loss"
+      ],
+      [
+        "P21-QA01 v1.0.0 live surface revalidation",
+        "anonymous protected dashboards redirect to login before layout guards render"
+      ],
+      [
+        "P21-QA01 v1.0.0 live surface revalidation",
+        "launch-critical authenticated dashboards serve readiness markers"
+      ],
+      [
+        "P21-QA01 v1.0.0 live surface revalidation",
+        "pilot host resolves to pilot-mk and sets the tenant cookie"
+      ],
+      [
+        "P21-QA01 v1.0.0 live surface revalidation",
+        "public launch entry surfaces serve without server errors"
+      ]
+    ],
+    "gate/verification.spec.ts": [
+      [
+        "Admin Verification Queue (Cash)",
+        "Tenant Admin sees an open cash request with its decision actions"
+      ]
     ],
     "security/csp-report-only-scripts.spec.ts": [
-      "CSP report-only first-party script coverage › agent member surface has nonce parity and zero reports",
-      "CSP report-only first-party script coverage › member dashboard and claim wizard have nonce parity and zero reports",
-      "CSP report-only first-party script coverage › public flows have nonce parity and zero first-party script-family reports"
+      [
+        "CSP report-only first-party script coverage",
+        "agent member surface has nonce parity and zero reports"
+      ],
+      [
+        "CSP report-only first-party script coverage",
+        "member dashboard and claim wizard have nonce parity and zero reports"
+      ],
+      [
+        "CSP report-only first-party script coverage",
+        "public flows have nonce parity and zero first-party script-family reports"
+      ]
     ],
     "security/headers.spec.ts": [
-      "Security Headers › should use fresh CSP report-only nonces when report mode is enabled"
+      ["Security Headers", "should have security headers on dynamic public pages"],
+      ["Security Headers", "should have security headers on static public pages"],
+      ["Security Headers", "should use fresh CSP report-only nonces when report mode is enabled"]
+    ],
+    "security/upload-cross-tenant.spec.ts": [
+      [
+        "upload cross-tenant authorization @security",
+        "POST /api/uploads ignores injected tenant headers and cookies for unassigned upload paths"
+      ],
+      [
+        "upload cross-tenant authorization @security",
+        "POST /api/uploads returns 404 for a foreign-tenant claimId"
+      ],
+      [
+        "upload cross-tenant authorization @security",
+        "assertEvidenceStoragePath rejects a forged initial-upload actor path"
+      ],
+      [
+        "upload cross-tenant authorization @security",
+        "createSignedUploadCore returns 403 for a member uploading to another same-tenant owner claim"
+      ],
+      [
+        "upload cross-tenant authorization @security",
+        "createSignedUploadCore returns 404 for a foreign-tenant claimId"
+      ],
+      [
+        "upload cross-tenant authorization @security",
+        "createSignedUploadCore returns 413 for files larger than 10MB"
+      ],
+      [
+        "upload cross-tenant authorization @security",
+        "createSignedUploadCore returns 415 for non-allowlisted file types"
+      ]
+    ],
+    "support/admin-tenant-classification.ts": [
+      [
+        "Strict Gate: admin tenant classification",
+        "super admin is offered no tenant reassignment during the pilot"
+      ],
+      ["Strict Gate: admin tenant classification", "tenant admin can confirm the current tenant"]
+    ]
+  },
+  "skipped": {
+    "gate/acq2b2-activation-invite.spec.ts": [
+      [
+        "ACQ-2b2 member activation invite",
+        "an approved cash member sets a password from the invite and signs in"
+      ]
+    ],
+    "gate/acq3b-member-leave.spec.ts": [
+      ["ACQ-3b member membership and leave", "en: sponsored facts, paid period and keyboard leave"],
+      ["ACQ-3b member membership and leave", "mk: sponsored facts, paid period and keyboard leave"],
+      ["ACQ-3b member membership and leave", "sq: sponsored facts, paid period and keyboard leave"],
+      ["ACQ-3b member membership and leave", "sr: sponsored facts, paid period and keyboard leave"]
+    ],
+    "gate/acq3b-opt-out.spec.ts": [
+      ["ACQ-3b public opt-out", "en: GET is inert; confirmation announces and focuses completion"],
+      ["ACQ-3b public opt-out", "mk: GET is inert; confirmation announces and focuses completion"],
+      ["ACQ-3b public opt-out", "sq: GET is inert; confirmation announces and focuses completion"],
+      ["ACQ-3b public opt-out", "sr: GET is inert; confirmation announces and focuses completion"]
+    ],
+    "gate/acq3b-sponsor-roster.spec.ts": [
+      ["ACQ-3b office agent creates a contract; independent staff approves; CSV preserves privacy"]
+    ],
+    "gate/acq3b-staff-tasks.spec.ts": [
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "en: task navigation, handover review and creator refusal"
+      ],
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "mk: task navigation, handover review and creator refusal"
+      ],
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "sq: task navigation, handover review and creator refusal"
+      ],
+      [
+        "ACQ-3b staff tasks and accessible sponsor pages",
+        "sr: task navigation, handover review and creator refusal"
+      ]
+    ],
+    "gate/acq3b-term-end.spec.ts": [
+      ["ACQ-3b contiguous renewal survives expiry; only an uncovered person gets one offer"]
+    ],
+    "gate/admin-claim-detail-paging.spec.ts": [
+      ["WP-19 restricted reader enforces session scope and current document visibility"],
+      ["admin detail pages under RLS and rechecks the actor, branch and access tenant"]
+    ],
+    "gate/claim-correspondence-cutover.spec.ts": [
+      [
+        "WP-12.1 MK provider cutover",
+        "storage refuses the legacy upload credential after the verified provider expiry"
+      ]
+    ],
+    "gate/claim-correspondence-inbound.spec.ts": [
+      [
+        "WP-12.1 MK pre-check",
+        "preserves member signing and confirmation during enrolled rollback"
+      ],
+      [
+        "WP-12.1 MK pre-check",
+        "publishes the approved PDF before receipt and binds it to the approved member"
+      ],
+      [
+        "WP-12.1 MK pre-check",
+        "requires a fresh decision after storage succeeds and the approval expires"
+      ]
+    ],
+    "gate/claim-correspondence.spec.ts": [
+      ["assigned staff record legal bases, document disclosure, and an overdue unanswered contact"]
+    ],
+    "gate/claim-state-truth.spec.ts": [
+      ["the owning member finds each named claim state placed and labelled"]
+    ],
+    "gate/different-email-recovery.spec.ts": [
+      [
+        "IDA-UI03b different-email recovery",
+        "completes both proofs while intake is open and keeps the flow accessible"
+      ],
+      [
+        "IDA-UI03b different-email recovery",
+        "refuses a verified manager submission after public intake closes @ks-intake-switch"
+      ]
+    ],
+    "gate/front-door-neutral-entry.cases.ts": [
+      [
+        "Neutral credential entry",
+        "explicit tenant query remains deliberate context through normal UI entry"
+      ],
+      ["Neutral credential entry", "neutral entry retains real credential and origin rejection"],
+      ["Neutral credential entry", "normal UI identifies KS member without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies MK member without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies admin without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies agent without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies pilot member without tenant selection"],
+      ["Neutral credential entry", "normal UI identifies staff without tenant selection"]
+    ],
+    "gate/front-door-session-context.spec.ts": [
+      [
+        "Front-door session context",
+        "keeps keyboard acknowledgement truthful and retains action navigation"
+      ],
+      ["Front-door session context", "logs in on ida.* without country-host tenant identity"],
+      ["Front-door session context", "renders ida.* public landing without a tenant cookie"]
+    ],
+    "gate/information-request-read-recovery.spec.ts": [
+      ["S7 information request read recovery", "member retries a failed read and keeps drafts"],
+      ["S7 information request read recovery", "staff retries a failed read and keeps drafts"]
+    ],
+    "gate/information-request.spec.ts": [
+      ["staff request, member evidence and assigned-staff acknowledgement round trip"]
+    ],
+    "gate/member-case-continuity.spec.ts": [
+      ["returning member hero opens the member portal through native mobile document navigation"]
+    ],
+    "gate/member-claim-draft-intake.spec.ts": [
+      [
+        "IDA-UI03a2-B5 existing-case copy truth",
+        "preserves the independent source through re-entry"
+      ]
+    ],
+    "gate/member-mobile-reflow.spec.ts": [
+      [
+        "Member pages reflow inside the role shell",
+        "the neutral membership success recheck fits narrow mobile viewports"
+      ]
+    ],
+    "gate/member-staff-evidence-journey.spec.ts": [
+      [
+        "S3 member-to-staff evidence journey bounded prefix",
+        "persists submission, staff verification, and member-safe continuity"
+      ]
+    ],
+    "gate/membership-success-truth.spec.ts": [
+      [
+        "IDA-UI03a0a membership success truth",
+        "neutral account is honest, accessible, recheckable, and fails closed without JavaScript"
+      ]
+    ],
+    "gate/nine-role-claim-access.spec.ts": [
+      [
+        "nine-role claim access matrix",
+        "GLOBAL_SUPPORT claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_ADMIN claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_AGENT claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_AGENT_CASH_STATES claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_AGENT_INACTIVE_LINK claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_BRANCH_MANAGER claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_MEMBER claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_MEMBER_CONVERTED_LEAD claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_STAFF claim detail access matches the current runtime rules"
+      ],
+      [
+        "nine-role claim access matrix",
+        "KS_STAFF_UNASSIGNED claim detail access matches the current runtime rules"
+      ],
+      ["nine-role claim access matrix", "internal messages reach staff but never the owning member"]
+    ],
+    "gate/nine-role-claim-lists.spec.ts": [
+      [
+        "nine-role claim list matrix",
+        "GLOBAL_SUPPORT claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "GLOBAL_SUPPORT member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_ADMIN claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_ADMIN member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_AGENT claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_AGENT is refused by the member claims API"],
+      [
+        "nine-role claim list matrix",
+        "KS_AGENT_INACTIVE_LINK claim lists and search match the current runtime rules"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_BRANCH_MANAGER claim lists and search match the current runtime rules"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_BRANCH_MANAGER member claims API lists only claims it owns"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_MEMBER claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_MEMBER member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_MEMBER_EMPTY member claims API lists only claims it owns"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_STAFF claim lists and search match the current runtime rules"
+      ],
+      ["nine-role claim list matrix", "KS_STAFF member claims API lists only claims it owns"],
+      [
+        "nine-role claim list matrix",
+        "KS_STAFF_UNASSIGNED claim lists and search match the current runtime rules"
+      ],
+      [
+        "nine-role claim list matrix",
+        "KS_STAFF_UNASSIGNED member claims API lists only claims it owns"
+      ]
+    ],
+    "gate/nine-role-document-access.spec.ts": [
+      ["nine-role document access matrix", "GLOBAL_SUPPORT reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_ADMIN reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_AGENT reads exactly its catalogue documents"],
+      [
+        "nine-role document access matrix",
+        "KS_AGENT_INACTIVE_LINK reads exactly its catalogue documents"
+      ],
+      [
+        "nine-role document access matrix",
+        "KS_BRANCH_MANAGER reads exactly its catalogue documents"
+      ],
+      ["nine-role document access matrix", "KS_MEMBER reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_MEMBER_EMPTY reads exactly its catalogue documents"],
+      ["nine-role document access matrix", "KS_STAFF reads exactly its catalogue documents"],
+      [
+        "nine-role document access matrix",
+        "KS_STAFF_UNASSIGNED reads exactly its catalogue documents"
+      ],
+      [
+        "nine-role document access matrix",
+        "requires a session for document metadata, download and preview"
+      ]
+    ],
+    "gate/nine-role-message-access.spec.ts": [
+      ["nine-role message access matrix", "KS_ANCHOR nine-role messaging boundaries"]
+    ],
+    "gate/office-staff-assignment.spec.ts": [
+      ["branchless staff returns to the queue when reassignment removes access"],
+      ["only staff can submit the mounted office assignment"]
+    ],
+    "gate/one-door-admin-evidence-upload.spec.ts": [
+      ["one door permits the pilot profile to its admin and hides it from the KS admin"]
+    ],
+    "gate/ordinary-member-staff-evidence.spec.ts": [
+      ["ordinary member evidence remains downloadable only by the assigned staff after reload"]
+    ],
+    "gate/pilot-day1-notify.spec.ts": [["Simulate Multi-User Claim Messages (DB Direct)"]],
+    "gate/pilot-deployment-env.spec.ts": [
+      ["the built CI server refuses a baked public test value in production"],
+      ["the built CI server starts on disposable targets and exits before readiness on refusal"]
+    ],
+    "gate/register-tenant-attribution.spec.ts": [
+      [
+        "Registration tenant attribution",
+        "concurrent tenant-host lead entry keeps tenant attribution; direct registration writes nothing"
+      ]
+    ],
+    "gate/s5-first-case-saved-draft-continuity.spec.ts": [
+      [
+        "S5 first-case saved-draft continuity",
+        "an active member who starts signed out reaches exactly one correct case"
+      ]
+    ],
+    "gate/s5-new-account-otp-secure-save.spec.ts": [
+      [
+        "S5 door OTP secure save",
+        "refuses an absent account and lets a verified account save, resume and delete a draft"
+      ]
+    ],
+    "gate/s5-saved-draft-foreign-submit.spec.ts": [
+      [
+        "S5 saved-draft foreign submission",
+        "another active member cannot submit the owner draft by its real id"
+      ]
+    ],
+    "gate/s6-provider-entitlement-continuation.spec.ts": [
+      [
+        "Paddle closure preserves the saved-draft entitlement boundary",
+        "a signed active subscription update stays unstored and cannot grant entitlement"
+      ]
+    ],
+    "gate/session-revocation.spec.ts": [
+      ["session revocation", "a password change revokes every prior session and issues a new one"],
+      ["session revocation", "a signed-out session cannot be replayed"],
+      ["session revocation", "revoking other sessions ends them and keeps the current one"]
+    ],
+    "gate/staff-mobile-workspace.spec.ts": [
+      ["assigned staff case stays inside the shared mobile shell"]
+    ],
+    "gate/v1-live-surface-revalidation.spec.ts": [
+      [
+        "P21-QA01 v1.0.0 live surface revalidation",
+        "pilot host resolves to pilot-mk and sets the tenant cookie"
+      ]
+    ],
+    "security/csp-report-only-scripts.spec.ts": [
+      [
+        "CSP report-only first-party script coverage",
+        "agent member surface has nonce parity and zero reports"
+      ],
+      [
+        "CSP report-only first-party script coverage",
+        "member dashboard and claim wizard have nonce parity and zero reports"
+      ],
+      [
+        "CSP report-only first-party script coverage",
+        "public flows have nonce parity and zero first-party script-family reports"
+      ]
+    ],
+    "security/headers.spec.ts": [
+      ["Security Headers", "should use fresh CSP report-only nonces when report mode is enabled"]
     ]
   }
 }

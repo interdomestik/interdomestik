@@ -1,24 +1,47 @@
 import assert from 'node:assert/strict';
-import baseline from './fixtures/mk-gate-expected-skips.json' with { type: 'json' };
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const separator = ' › ';
-const key = (file, title) => `${file}${separator}${title}`;
-const expected = new Set(
-  Object.entries(baseline.skipped).flatMap(([file, titles]) =>
-    titles.map(title => key(file, title))
-  )
-);
+const fixture = new URL('./fixtures/mk-gate-expected-skips.json', import.meta.url);
+const project = 'gate-mk-mk';
+const writeBaseline = 'node scripts/ci/mk-gate-skip-report.mjs --write-baseline <report.json>';
+const displayId = id => JSON.parse(id).join(' › ');
 
-export function assertMkGateSkips(report) {
+function consistentOutcome({ status, expectedStatus, results }) {
+  if (!Array.isArray(results) || results.length === 0) return false;
+  const attempts = results.map(attempt => attempt?.status);
+  const last = attempts.at(-1);
+  switch (status) {
+    case 'expected':
+      return (
+        ['passed', 'failed'].includes(expectedStatus) &&
+        last === expectedStatus &&
+        attempts.every(attempt => attempt === expectedStatus || attempt === 'skipped')
+      );
+    case 'skipped':
+      return expectedStatus === 'skipped' && attempts.every(attempt => attempt === 'skipped');
+    case 'flaky':
+      return (
+        expectedStatus === 'passed' &&
+        last === 'passed' &&
+        attempts.some(attempt => attempt === 'failed' || attempt === 'timedOut') &&
+        attempts.every(attempt => ['passed', 'failed', 'timedOut', 'skipped'].includes(attempt))
+      );
+    default:
+      return false;
+  }
+}
+
+function collect(report, allowOtherProjects = false) {
   assert.ok(Array.isArray(report?.suites), 'Missing MK gate report suites');
   assert.ok(
     Array.isArray(report.errors) && report.errors.length === 0,
     'Invalid MK gate report errors'
   );
+  const tests = new Set();
   const skipped = new Set();
-  let total = 0;
 
-  function collect(suite, parents) {
+  function visit(suite, parents) {
     assert.ok(Array.isArray(suite?.specs), 'Invalid MK gate report suite');
     for (const spec of suite.specs) {
       assert.ok(
@@ -27,27 +50,21 @@ export function assertMkGateSkips(report) {
           typeof spec.title === 'string' &&
           spec.title &&
           Array.isArray(spec.tests) &&
-          spec.tests.length === 1,
+          spec.tests.length > 0,
         'Invalid MK gate report spec'
       );
-      const [result] = spec.tests;
-      assert.equal(result?.projectName, 'gate-mk-mk', 'Wrong project in MK gate report');
-      assert.ok(
-        ['expected', 'flaky', 'skipped'].includes(result.status) &&
-          ['passed', 'failed', 'skipped'].includes(result.expectedStatus) &&
-          Array.isArray(result.results) &&
-          result.results.length > 0 &&
-          result.results.every(attempt =>
-            ['passed', 'failed', 'timedOut', 'skipped'].includes(attempt?.status)
-          ),
-        'Incomplete MK gate test result'
-      );
-      total += 1;
-      if (result.status === 'skipped' || result.expectedStatus === 'skipped') {
-        const id = key(spec.file, [...parents, spec.title].join(separator));
-        assert.ok(!skipped.has(id), `Duplicate MK gate skip: ${id}`);
-        skipped.add(id);
-      }
+      const records = allowOtherProjects
+        ? spec.tests.filter(test => test?.projectName === project)
+        : spec.tests;
+      if (records.length === 0) continue;
+      assert.equal(records.length, 1, 'Invalid MK gate report spec');
+      const [result] = records;
+      assert.equal(result?.projectName, project, 'Wrong project in MK gate report');
+      const id = JSON.stringify([spec.file, ...parents, spec.title]);
+      assert.ok(consistentOutcome(result), `Inconsistent MK gate test result: ${displayId(id)}`);
+      assert.ok(!tests.has(id), `Duplicate MK gate test: ${displayId(id)}`);
+      tests.add(id);
+      if (result.status === 'skipped') skipped.add(id);
     }
     assert.ok(
       suite.suites === undefined || Array.isArray(suite.suites),
@@ -55,22 +72,69 @@ export function assertMkGateSkips(report) {
     );
     for (const nested of suite.suites ?? []) {
       assert.ok(typeof nested?.title === 'string', 'Missing MK gate suite title');
-      collect(nested, [...parents, nested.title]);
+      visit(nested, [...parents, nested.title]);
     }
   }
 
   // The top-level suite is the file. Nested suite titles belong to the test identity.
-  for (const suite of report.suites) collect(suite, []);
-  assert.ok(total > 0, 'Empty MK gate report');
-  const unexpected = [...skipped].filter(id => !expected.has(id));
-  const missing = [...expected].filter(id => !skipped.has(id));
-  if (unexpected.length || missing.length) {
+  for (const suite of report.suites) visit(suite, []);
+  assert.ok(tests.size > 0, 'Empty MK gate report');
+  return { tests, skipped };
+}
+
+function baselineIds(group) {
+  return new Set(
+    Object.entries(group).flatMap(([file, paths]) =>
+      paths.map(titles => JSON.stringify([file, ...titles]))
+    )
+  );
+}
+
+export function assertMkGateSkips(report) {
+  const { tests, skipped } = collect(report);
+  const baseline = JSON.parse(readFileSync(fixture, 'utf8'));
+  const differences = [];
+  for (const [label, actual, expected] of [
+    ['tests', tests, baselineIds(baseline.tests)],
+    ['skips', skipped, baselineIds(baseline.skipped)],
+  ]) {
+    const added = actual.difference(expected);
+    const removed = expected.difference(actual);
+    if (added.size || removed.size) {
+      differences.push(
+        `MK gate ${label} differ from the M4 baseline`,
+        ...[...added].sort().map(id => `+ ${displayId(id)}`),
+        ...[...removed].sort().map(id => `- ${displayId(id)}`)
+      );
+    }
+  }
+  if (differences.length) {
     throw new Error(
       [
-        'MK gate skips differ from the M4 baseline',
-        ...unexpected.map(id => `+ ${id}`),
-        ...missing.map(id => `- ${id}`),
+        ...differences,
+        `For intentional MK test changes, regenerate the baseline from a complete M4 gate report: ${writeBaseline}`,
       ].join('\n')
     );
   }
+}
+
+function groupByFile(ids) {
+  const group = Object.create(null);
+  for (const id of [...ids].sort()) {
+    const [file, ...titles] = JSON.parse(id);
+    (group[file] ??= []).push(titles);
+  }
+  return group;
+}
+
+if (import.meta.main) {
+  const [flag, reportPath] = process.argv.slice(2);
+  assert.ok(flag === '--write-baseline' && reportPath && process.argv.length === 4, writeBaseline);
+  const { tests, skipped } = collect(JSON.parse(readFileSync(reportPath, 'utf8')), true);
+  const fixturePath = fileURLToPath(fixture);
+  const { format, resolveConfig } = await import('prettier');
+  const contents = JSON.stringify({ tests: groupByFile(tests), skipped: groupByFile(skipped) });
+  const options = await resolveConfig(fixturePath);
+  writeFileSync(fixturePath, await format(contents, { ...options, filepath: fixturePath }));
+  console.log(`Wrote MK gate baseline with ${tests.size} tests and ${skipped.size} skips.`);
 }

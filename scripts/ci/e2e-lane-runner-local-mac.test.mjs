@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import baseline from './fixtures/mk-gate-expected-skips.json' with { type: 'json' };
+import { assertMkGateSkips } from './mk-gate-skip-report.mjs';
 
 const runnerUrl = new URL('../run-e2e-lane.mjs', import.meta.url);
 const head = 'a1'.repeat(20);
@@ -32,7 +33,7 @@ const laneProbe = `
     \`,
     './ci/ensure-local-test-hosts.mjs': 'export async function ensureLocalTestHosts() {}',
     './ci/run-detached-command.mjs': \`
-      import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+      import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
       import path from 'node:path';
       export async function runDetachedCommand(command, args, { cwd, env }) {
         if (command !== 'pnpm' || !(args.includes('playwright') || args.includes('e2e:smoke'))) return;
@@ -50,7 +51,7 @@ const laneProbe = `
         if (env.TEST_MK_ROOT && args.includes('e2e/gate') && env.TEST_MK_REPORT !== undefined) {
           const file = path.join(cwd, 'apps/web/test-results/pr-gate/report.json');
           mkdirSync(path.dirname(file), { recursive: true });
-          writeFileSync(file, env.TEST_MK_REPORT);
+          copyFileSync(env.TEST_MK_REPORT, file);
         }
         if (report && env.TEST_REPORT_ROOT) {
           const fixturePath = file => {
@@ -99,26 +100,31 @@ const preload = `data:text/javascript,${encodeURIComponent(laneProbe)}`;
 
 const mkReportFixture = {
   errors: [],
-  suites: Object.entries(baseline.skipped).map(([file, titles]) => {
+  suites: Object.entries(baseline.tests).map(([file, paths]) => {
     const suite = { title: file, specs: [], suites: [] };
-    for (const fullTitle of titles) {
-      const parts = fullTitle.split(' › ');
-      const title = parts.pop();
+    const skipPaths = new Set((baseline.skipped[file] ?? []).map(titles => JSON.stringify(titles)));
+    for (const titles of paths) {
+      const title = titles.at(-1);
       let parent = suite;
-      for (const part of parts) {
-        const nested = { title: part, specs: [], suites: [] };
-        parent.suites.push(nested);
+      for (const part of titles.slice(0, -1)) {
+        let nested = parent.suites.find(child => child.title === part);
+        if (!nested) {
+          nested = { title: part, specs: [], suites: [] };
+          parent.suites.push(nested);
+        }
         parent = nested;
       }
+      const skipped = skipPaths.has(JSON.stringify(titles));
+      const expectedStatus = skipped ? 'skipped' : 'passed';
       parent.specs.push({
         file,
         title,
         tests: [
           {
             projectName: 'gate-mk-mk',
-            status: 'skipped',
-            expectedStatus: 'skipped',
-            results: [{ status: 'skipped' }],
+            status: skipped ? 'skipped' : 'expected',
+            expectedStatus,
+            results: [{ status: expectedStatus }],
           },
         ],
       });
@@ -126,6 +132,9 @@ const mkReportFixture = {
     return suite;
   }),
 };
+const legalFile = 'gate/member-legal-acceptance.spec.ts';
+const skippedFile = 'gate/acq2b2-activation-invite.spec.ts';
+const fileSuite = (report, file) => report.suites.find(suite => suite.title === file);
 
 function probeLane(
   lane,
@@ -149,11 +158,13 @@ function probeLane(
       'const rootDir = process.env.TEST_MK_ROOT;'
     );
     assert.notEqual(runnerSource, source);
+    const reportPath = path.join(mkRoot, 'playwright-fixture.json');
+    if (mkReport !== null) writeFileSync(reportPath, mkReport);
     env = {
       ...env,
       TEST_RUNNER_SOURCE: runnerSource,
       TEST_MK_ROOT: mkRoot,
-      TEST_MK_REPORT: mkReport ?? undefined,
+      TEST_MK_REPORT: mkReport === null ? undefined : reportPath,
     };
   }
   let result;
@@ -370,10 +381,9 @@ test('MK parity rejects a hosted project selector conditional on workflow E2E_LA
 
 test('hosted MK gate rejects a different skipped test set in the Playwright report', () => {
   const report = structuredClone(mkReportFixture);
-  const [suite] = report.suites;
-  const [spec] = suite.suites[0].specs;
-  spec.title = 'unexpected hosted-only fixme';
-  spec.tests[0].annotations = [{ type: 'fixme' }];
+  const [formerlySkipped] = fileSuite(report, skippedFile).suites[0].specs;
+  const [newlySkipped] = fileSuite(report, legalFile).specs;
+  [formerlySkipped.tests, newlySkipped.tests] = [newlySkipped.tests, formerlySkipped.tests];
   const result = probeLane('pr-mk-contract', {
     hosted: true,
     ci: '1',
@@ -383,8 +393,77 @@ test('hosted MK gate rejects a different skipped test set in the Playwright repo
   assert.equal(result.invocations.length, 2);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /MK gate skips differ from the M4 baseline/u);
-  assert.match(result.stderr, /\+ .*unexpected hosted-only fixme/u);
+  assert.doesNotMatch(result.stderr, /MK gate tests differ/u);
+  assert.match(result.stderr, /\+ .*a new member records both attestations/u);
   assert.match(result.stderr, /- .*an approved cash member sets a password/u);
+});
+
+test('hosted MK gate rejects a passing test hidden from registration', () => {
+  const report = structuredClone(mkReportFixture);
+  const suite = fileSuite(report, legalFile);
+  const [removed] = suite.specs.splice(0, 1);
+  assert.equal(removed.tests[0].status, 'expected');
+  const result = probeLane('pr-mk-contract', { hosted: true, mkReport: JSON.stringify(report) });
+  assert.equal(result.invocations.length, 2);
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /MK gate tests differ from the M4 baseline/u);
+  assert.doesNotMatch(result.stderr, /MK gate skips differ/u);
+  assert.match(
+    result.stderr,
+    /- .*member-legal-acceptance\.spec\.ts › a new member records both attestations/u
+  );
+  assert.match(result.stderr, /--write-baseline <report\.json>/u);
+});
+
+test('MK report rejects an extra test labelled expected whose only attempt skipped', () => {
+  const report = structuredClone(mkReportFixture);
+  const suite = fileSuite(report, legalFile);
+  const extra = structuredClone(suite.specs[0]);
+  extra.title = 'extra skipped attempt';
+  extra.tests[0].results[0].status = 'skipped';
+  suite.specs.push(extra);
+  assert.throws(
+    () => assertMkGateSkips(report),
+    /Inconsistent MK gate test result: .*extra skipped attempt/u
+  );
+  extra.tests[0].results[0].status = 'passed';
+  assert.throws(
+    () => assertMkGateSkips(report),
+    /MK gate tests differ from the M4 baseline\n\+ .*extra skipped attempt/u
+  );
+});
+
+test('MK report rejects a baseline skip whose only attempt passed', () => {
+  const report = structuredClone(mkReportFixture);
+  fileSuite(report, skippedFile).suites[0].specs[0].tests[0].results[0].status = 'passed';
+  assert.throws(
+    () => assertMkGateSkips(report),
+    /Inconsistent MK gate test result: .*activation-invite/u
+  );
+});
+
+test('MK report enforces the expected failure and flaky retry sequences', () => {
+  for (const [status, expectedStatus, attempts, consistent] of [
+    ['expected', 'failed', ['failed'], true],
+    ['expected', 'failed', ['passed'], false],
+    ['expected', 'passed', ['failed', 'passed'], false],
+    ['flaky', 'passed', ['failed', 'passed'], true],
+    ['flaky', 'passed', ['timedOut', 'passed'], true],
+    ['flaky', 'passed', ['passed'], false],
+    ['flaky', 'passed', ['passed', 'failed'], false],
+    ['flaky', 'failed', ['failed', 'passed'], false],
+  ]) {
+    const report = structuredClone(mkReportFixture);
+    fileSuite(report, legalFile).specs[0].tests[0] = {
+      projectName: 'gate-mk-mk',
+      status,
+      expectedStatus,
+      results: attempts.map(attempt => ({ status: attempt })),
+    };
+    if (consistent) assertMkGateSkips(report);
+    else assert.throws(() => assertMkGateSkips(report), /Inconsistent MK gate test result/u);
+  }
 });
 
 test('hosted MK gate refuses missing, invalid and empty Playwright reports', () => {
