@@ -69,7 +69,7 @@ export const runtimeGrantRelations = new Map(relationGrants(relations));
 export const runtimeGrantRelationsAt0116 = new Map(runtimeGrantRelations);
 runtimeGrantRelationsAt0116.set('claim_transition_evidence', { SELECT: '*', UPDATE: ['id'] });
 
-const currentRuntimeGrantRelations = new Map([
+export const currentRuntimeGrantRelations = new Map([
   ...runtimeGrantRelations,
   ...relationGrants(contactRequests),
   ...relationGrants(renewalNotices),

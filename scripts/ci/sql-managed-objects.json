@@ -482,6 +482,11 @@
       "migration": "0106_wp12_claim_correspondence"
     },
     {
+      "key": "function [\"public\",\"close_membership_office_cash(entity text, office text, office_day date, operation_key text)\"]",
+      "value": "67a4525c4fed0cdc774d4b09ea185745",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
       "key": "function [\"public\",\"exchange_rate_check_completed(p_tenant text, p_book text, p_check text)\"]",
       "value": "c8b1e45435c96329cd4d13831acbcd2e",
       "migration": "0112_wp07_rate_check_expand"
@@ -657,6 +662,11 @@
       "migration": "0114_wp12_1_inbound_documents"
     },
     {
+      "key": "function [\"public\",\"record_membership_cash_deposit(entity text, office text, office_day date, deposited_on date, bank_code text, slip_no text, minor bigint, original_id uuid, replacement_of uuid)\"]",
+      "value": "656940a1d57ab83fb79c057d3d2f3059",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
       "key": "function [\"public\",\"sponsor_handover_cancel_attempts_guard_fn()\"]",
       "value": "e71a8b6aacf09242220b7047a190ae42",
       "migration": "0099_acq3b_sponsor_seats"
@@ -695,6 +705,56 @@
       "key": "function [\"public\",\"vehicle_transition_evidence_runtime_guard_fn()\"]",
       "value": "060774cfeef6f4b83236280b09d1a59b",
       "migration": "0122_office_vehicle_transition_evidence"
+    },
+    {
+      "key": "function [\"public\",\"verify_membership_cash_deposit(target uuid)\"]",
+      "value": "0e3c132d2a367387fcb5e192f0f9ae84",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_audit(tenant text, actor text, office text, event text, fact_id uuid)\"]",
+      "value": "ee7d0fcd0d70ba2f04f2c21329c3a9bc",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_close_policy(tenant text)\"]",
+      "value": "f6587a912c6905553bf46b7b1a0b6711",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_close_snapshot(tenant text, entity text, office text, office_day date, cutoff timestamp with time zone)\"]",
+      "value": "3e9d77243fbc94c4d23c588125604a6a",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_deposit_totals(tenant text, office text, office_day date)\"]",
+      "value": "449b7be0514ab28fa879f0b509b12b98",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_dispatch()\"]",
+      "value": "88b49ba991c4658f7f2dd340f4c98f96",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_finance_actor(tenant text, entity text, office text)\"]",
+      "value": "6698fa5dfe0112ce4d8aafebd94714e7",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_lock_office(tenant text, office text)\"]",
+      "value": "b59e3f4b468276c9ee99b5307d6019a3",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_require_open_day(tenant text, office text, day date)\"]",
+      "value": "7a5e7ecec1227c0ca8f0267207c63816",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "function [\"public\",\"wp08_cash_writer_cutoff()\"]",
+      "value": "4d6ef1b9b56eb691a4056b1bbd67b93b",
+      "migration": "0125_wp08_dormant_payment_facts"
     },
     {
       "key": "function [\"public\",\"wp09_update_scope_guard()\"]",
@@ -1457,9 +1517,54 @@
       "migration": "0083_access_tenant_rls_policies"
     },
     {
+      "key": "policy [\"public\",\"membership_cash_close_variances\",\"wp08_cash_variance_capability\"]",
+      "value": "permissive for all to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text))) check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (recorded_by = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cash_deposit_verifications\",\"wp08_cash_deposit_verification_capability\"]",
+      "value": "permissive for all to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text))) check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (verifier_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cash_deposits\",\"wp08_cash_deposit_capability\"]",
+      "value": "permissive for all to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text))) check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (recorder_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cash_office_requests\",\"wp08_cash_request_cleanup\"]",
+      "value": "permissive for delete to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (actor_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text))) check -",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cash_office_requests\",\"wp08_cash_request_insert\"]",
+      "value": "permissive for insert to [\"public\"] using - check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (actor_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)) AND (NULLIF(current_setting('app.current_actor_role'::text, true), ''::text) = ANY (ARRAY['admin'::text, 'tenant_admin'::text])))",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cash_office_requests\",\"wp08_cash_request_select\"]",
+      "value": "permissive for select to [\"public\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (actor_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text))) check -",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
       "key": "policy [\"public\",\"membership_family_members\",\"tenant_isolation_membership_family_members\"]",
       "value": "permissive for all to [\"public\"] using (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting)) check (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting))",
       "migration": "0083_access_tenant_rls_policies"
+    },
+    {
+      "key": "policy [\"public\",\"membership_office_cash_close_items\",\"wp08_cash_close_item_write_capability\"]",
+      "value": "permissive for insert to [\"interdomestik_wp08_cash_close\"] using - check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)))",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "policy [\"public\",\"membership_office_cash_closes\",\"wp08_cash_close_write_capability\"]",
+      "value": "permissive for insert to [\"interdomestik_wp08_cash_close\"] using - check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (closed_by = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "policy [\"public\",\"membership_office_cash_closes\",\"wp08_cash_closed_day_capability\"]",
+      "value": "permissive for select to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (office_id = NULLIF(current_setting('app.current_actor_branch_id'::text, true), ''::text))) check -",
+      "migration": "0125_wp08_dormant_payment_facts"
     },
     {
       "key": "policy [\"public\",\"membership_plans\",\"tenant_isolation_membership_plans\"]",
@@ -2102,7 +2207,27 @@
       "migration": "0125_wp08_dormant_payment_facts"
     },
     {
+      "key": "rls-force [\"public\",\"membership_cash_close_variances\"]",
+      "value": "forced",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "rls-force [\"public\",\"membership_cash_deposit_verifications\"]",
+      "value": "forced",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "rls-force [\"public\",\"membership_cash_deposits\"]",
+      "value": "forced",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
       "key": "rls-force [\"public\",\"membership_cash_hand_ins\"]",
+      "value": "forced",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "rls-force [\"public\",\"membership_cash_office_requests\"]",
       "value": "forced",
       "migration": "0125_wp08_dormant_payment_facts"
     },
@@ -2592,6 +2717,21 @@
       "migration": "0125_wp08_dormant_payment_facts"
     },
     {
+      "key": "trigger [\"public\",\"membership_cash_hand_ins\",\"wp08_cash_hand_in_cutoff\"]",
+      "value": "CREATE TRIGGER wp08_cash_hand_in_cutoff BEFORE INSERT ON public.membership_cash_hand_ins FOR EACH ROW EXECUTE FUNCTION wp08_cash_writer_cutoff()",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "trigger [\"public\",\"membership_cash_office_requests\",\"wp08_cash_dispatch_request\"]",
+      "value": "CREATE TRIGGER wp08_cash_dispatch_request BEFORE INSERT ON public.membership_cash_office_requests FOR EACH ROW EXECUTE FUNCTION wp08_cash_dispatch()",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "trigger [\"public\",\"membership_cash_office_requests\",\"wp08_cash_remove_request\"]",
+      "value": "CREATE TRIGGER wp08_cash_remove_request AFTER INSERT ON public.membership_cash_office_requests FOR EACH ROW EXECUTE FUNCTION wp08_cash_dispatch()",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
       "key": "trigger [\"public\",\"membership_import_assignments\",\"membership_import_assignments_update_scope\"]",
       "value": "CREATE TRIGGER membership_import_assignments_update_scope BEFORE UPDATE ON public.membership_import_assignments FOR EACH ROW EXECUTE FUNCTION wp09_update_scope_guard('revoked_at', 'revoked_by')",
       "migration": "0118_wp09_import_assignment_capacity"
@@ -2612,13 +2752,28 @@
       "migration": "0102_wp07_membership_sales"
     },
     {
+      "key": "trigger [\"public\",\"membership_payment_reconciliations\",\"wp08_cash_reconciliation_cutoff\"]",
+      "value": "CREATE TRIGGER wp08_cash_reconciliation_cutoff BEFORE INSERT ON public.membership_payment_reconciliations FOR EACH ROW EXECUTE FUNCTION wp08_cash_writer_cutoff()",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
       "key": "trigger [\"public\",\"membership_payment_settlements\",\"membership_bank_settlement_before_insert\"]",
       "value": "CREATE TRIGGER membership_bank_settlement_before_insert BEFORE INSERT ON public.membership_payment_settlements FOR EACH ROW WHEN ((new.channel = 'bank_transfer'::text)) EXECUTE FUNCTION membership_bank_settlement_guard()",
       "migration": "0125_wp08_dormant_payment_facts"
     },
     {
+      "key": "trigger [\"public\",\"membership_payment_settlements\",\"wp08_cash_settlement_cutoff\"]",
+      "value": "CREATE TRIGGER wp08_cash_settlement_cutoff BEFORE INSERT ON public.membership_payment_settlements FOR EACH ROW WHEN ((new.channel = 'cash'::text)) EXECUTE FUNCTION wp08_cash_writer_cutoff()",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
       "key": "trigger [\"public\",\"membership_payments\",\"membership_bank_account_before_invoice\"]",
       "value": "CREATE TRIGGER membership_bank_account_before_invoice BEFORE INSERT ON public.membership_payments FOR EACH ROW WHEN ((new.channel = 'bank_transfer'::text)) EXECUTE FUNCTION membership_bank_account_admission_guard()",
+      "migration": "0125_wp08_dormant_payment_facts"
+    },
+    {
+      "key": "trigger [\"public\",\"membership_payments\",\"wp08_cash_payment_cutoff\"]",
+      "value": "CREATE TRIGGER wp08_cash_payment_cutoff BEFORE INSERT ON public.membership_payments FOR EACH ROW WHEN ((new.channel = 'cash'::text)) EXECUTE FUNCTION wp08_cash_writer_cutoff()",
       "migration": "0125_wp08_dormant_payment_facts"
     },
     {
@@ -2740,161 +2895,6 @@
       "key": "view-definition [\"public\",\"tenant_entity_boundaries\"]",
       "value": "9d5f6f64f9074406c909378d030baaf3",
       "migration": "0088_tenant_entity_decomposition"
-    },
-    {
-      "key": "policy [\"public\",\"membership_office_cash_closes\",\"wp08_cash_closed_day_capability\"]",
-      "value": "permissive for select to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (office_id = NULLIF(current_setting('app.current_actor_branch_id'::text, true), ''::text))) check -",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_office_cash_closes\",\"wp08_cash_close_write_capability\"]",
-      "value": "permissive for insert to [\"interdomestik_wp08_cash_close\"] using - check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (closed_by = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_office_cash_close_items\",\"wp08_cash_close_item_write_capability\"]",
-      "value": "permissive for insert to [\"interdomestik_wp08_cash_close\"] using - check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)))",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_cash_deposits\",\"wp08_cash_deposit_capability\"]",
-      "value": "permissive for all to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text))) check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (recorder_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_cash_deposit_verifications\",\"wp08_cash_deposit_verification_capability\"]",
-      "value": "permissive for all to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text))) check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (verifier_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_cash_close_variances\",\"wp08_cash_variance_capability\"]",
-      "value": "permissive for all to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text))) check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (recorded_by = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)))",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "rls-force [\"public\",\"membership_cash_deposits\"]",
-      "value": "forced",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "rls-force [\"public\",\"membership_cash_deposit_verifications\"]",
-      "value": "forced",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "rls-force [\"public\",\"membership_cash_close_variances\"]",
-      "value": "forced",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "trigger [\"public\",\"membership_payments\",\"wp08_cash_payment_cutoff\"]",
-      "value": "CREATE TRIGGER wp08_cash_payment_cutoff BEFORE INSERT ON public.membership_payments FOR EACH ROW WHEN ((new.channel = 'cash'::text)) EXECUTE FUNCTION wp08_cash_writer_cutoff()",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "trigger [\"public\",\"membership_cash_hand_ins\",\"wp08_cash_hand_in_cutoff\"]",
-      "value": "CREATE TRIGGER wp08_cash_hand_in_cutoff BEFORE INSERT ON public.membership_cash_hand_ins FOR EACH ROW EXECUTE FUNCTION wp08_cash_writer_cutoff()",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "trigger [\"public\",\"membership_payment_settlements\",\"wp08_cash_settlement_cutoff\"]",
-      "value": "CREATE TRIGGER wp08_cash_settlement_cutoff BEFORE INSERT ON public.membership_payment_settlements FOR EACH ROW WHEN ((new.channel = 'cash'::text)) EXECUTE FUNCTION wp08_cash_writer_cutoff()",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "trigger [\"public\",\"membership_payment_reconciliations\",\"wp08_cash_reconciliation_cutoff\"]",
-      "value": "CREATE TRIGGER wp08_cash_reconciliation_cutoff BEFORE INSERT ON public.membership_payment_reconciliations FOR EACH ROW EXECUTE FUNCTION wp08_cash_writer_cutoff()",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_lock_office(tenant text, office text)\"]",
-      "value": "b59e3f4b468276c9ee99b5307d6019a3",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_finance_actor(tenant text, entity text, office text)\"]",
-      "value": "6698fa5dfe0112ce4d8aafebd94714e7",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_require_open_day(tenant text, office text, day date)\"]",
-      "value": "7a5e7ecec1227c0ca8f0267207c63816",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_audit(tenant text, actor text, office text, event text, fact_id uuid)\"]",
-      "value": "ee7d0fcd0d70ba2f04f2c21329c3a9bc",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_close_policy(tenant text)\"]",
-      "value": "f6587a912c6905553bf46b7b1a0b6711",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_close_snapshot(tenant text, entity text, office text, office_day date, cutoff timestamp with time zone)\"]",
-      "value": "3e9d77243fbc94c4d23c588125604a6a",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_writer_cutoff()\"]",
-      "value": "4d6ef1b9b56eb691a4056b1bbd67b93b",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"verify_membership_cash_deposit(target uuid)\"]",
-      "value": "0e3c132d2a367387fcb5e192f0f9ae84",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"close_membership_office_cash(entity text, office text, office_day date, operation_key text)\"]",
-      "value": "67a4525c4fed0cdc774d4b09ea185745",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_deposit_totals(tenant text, office text, office_day date)\"]",
-      "value": "449b7be0514ab28fa879f0b509b12b98",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"record_membership_cash_deposit(entity text, office text, office_day date, deposited_on date, bank_code text, slip_no text, minor bigint, original_id uuid, replacement_of uuid)\"]",
-      "value": "656940a1d57ab83fb79c057d3d2f3059",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_cash_office_requests\",\"wp08_cash_request_select\"]",
-      "value": "permissive for select to [\"public\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (actor_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text))) check -",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_cash_office_requests\",\"wp08_cash_request_insert\"]",
-      "value": "permissive for insert to [\"public\"] using - check ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (actor_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text)) AND (NULLIF(current_setting('app.current_actor_role'::text, true), ''::text) = ANY (ARRAY['admin'::text, 'tenant_admin'::text])))",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "policy [\"public\",\"membership_cash_office_requests\",\"wp08_cash_request_cleanup\"]",
-      "value": "permissive for delete to [\"interdomestik_wp08_cash_close\"] using ((tenant_id = NULLIF(current_setting('app.current_tenant_id'::text, true), ''::text)) AND (tenant_id = NULLIF(current_setting('app.current_access_tenant_id'::text, true), ''::text)) AND (actor_id = NULLIF(current_setting('app.current_actor_id'::text, true), ''::text))) check -",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "rls-force [\"public\",\"membership_cash_office_requests\"]",
-      "value": "forced",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "trigger [\"public\",\"membership_cash_office_requests\",\"wp08_cash_dispatch_request\"]",
-      "value": "CREATE TRIGGER wp08_cash_dispatch_request BEFORE INSERT ON public.membership_cash_office_requests FOR EACH ROW EXECUTE FUNCTION wp08_cash_dispatch()",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "trigger [\"public\",\"membership_cash_office_requests\",\"wp08_cash_remove_request\"]",
-      "value": "CREATE TRIGGER wp08_cash_remove_request AFTER INSERT ON public.membership_cash_office_requests FOR EACH ROW EXECUTE FUNCTION wp08_cash_dispatch()",
-      "migration": "0125_wp08_dormant_payment_facts"
-    },
-    {
-      "key": "function [\"public\",\"wp08_cash_dispatch()\"]",
-      "value": "88b49ba991c4658f7f2dd340f4c98f96",
-      "migration": "0125_wp08_dormant_payment_facts"
     }
   ]
 }

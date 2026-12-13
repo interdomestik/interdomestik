@@ -184,17 +184,23 @@ export async function proveUpdate(
       [known.scope.tenant, 'false', []],
     ] as const;
     await runSequentially(probes, async ([tenant, predicate, params]) => {
-      await assert.rejects(
-        scoped(
-          login,
-          known,
-          tx =>
-            tx.unsafe(`update ${table(name)} target set id = null where ${predicate}`, [...params]),
-          tenant
-        ),
-        guarded,
-        `${name} guarded UPDATE(id)`
+      const update = scoped(
+        login,
+        known,
+        tx =>
+          tx.unsafe(`update ${table(name)} target set id = null where ${predicate}`, [...params]),
+        tenant
       );
+      // Unlike the statement-level guards, the membership sale guard fires only for visible rows.
+      if (name === 'membership_sales' && (tenant !== known.scope.tenant || predicate === 'false')) {
+        assert.equal((await update).count, 0, `${name} out-of-scope UPDATE(id)`);
+      } else {
+        const error =
+          name === 'membership_sales'
+            ? { ...guarded, constraint_name: 'membership_sales_void_state_guard' }
+            : guarded;
+        await assert.rejects(update, error, `${name} guarded UPDATE(id)`);
+      }
       assert.deepEqual(
         await snapshot(owner, name),
         baseline,
