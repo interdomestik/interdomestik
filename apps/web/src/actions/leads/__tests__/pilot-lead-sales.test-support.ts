@@ -118,7 +118,8 @@ async function seedPaymentAttempt(
   return { leadId, attemptId };
 }
 
-export { paymentAttemptState, request, seedLead, seedPaymentAttempt, useSession };
+export { paymentAttemptState } from './pilot-cash-state.test-support';
+export { request, seedLead, seedPaymentAttempt, useSession };
 
 async function withCashActors(db: AdminDb, run: (home: Fixture, other: Fixture) => Promise<void>) {
   const ids = [`cash-denial-home-${randomUUID()}`, `cash-denial-other-${randomUUID()}`];

@@ -133,6 +133,14 @@ test('inventory and prepush use PR identity and inventory falls back when checke
     copiedContracts.has(file)
   );
   const { root, write, merge } = auditFixture(t, write => {
+    const staff = 'scripts/run-staff-detail-rls.mjs';
+    write(staff, readFileSync(join(repoRoot, staff)));
+    // The pool inventory reads the RLS selectors even in this unit-only fixture.
+    for (const name of ['database', 'domain-claims', 'domain-membership-billing', 'domain-users']) {
+      const file = `packages/${name}/package.json`;
+      const { scripts } = JSON.parse(readFileSync(join(repoRoot, file), 'utf8'));
+      write(file, JSON.stringify({ scripts: { 'test:rls': scripts['test:rls'] } }));
+    }
     write(exclusionsPath, JSON.stringify(exclusions));
     write('packages/database/test/fixture.test.ts', fixtureSource('contract-passing-case'));
     // Preserve database discovery and retirement markers without running the real contract shards.

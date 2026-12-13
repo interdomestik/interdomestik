@@ -56,7 +56,7 @@ control(
   'competing entitlement writer'
 );
 for (const [file, line] of [
-  ['runtime-grants-fixture.ts', 49],
+  ['runtime-grants-fixture.ts', 50],
   ['e2e-runtime-role-grants.test.ts', 34],
 ])
   control(
@@ -67,7 +67,7 @@ for (const [file, line] of [
     'release ACL inspection'
   );
 for (const [file, writes, reads] of [
-  [database + 'exchange-rates-sale.fixture.ts', [64], []],
+  [database + 'exchange-rates-sale.fixture.ts', [70], []],
   [database + 'exchange-rate-verifications.fixture.ts', [38], []],
   [database + 'exchange-rates-release.fixture.ts', [35, 55], [39, 51]],
   [sales + 'individual-sales.test-support.ts', [110], []],
