@@ -4,7 +4,7 @@ import {
   type PilotRoleActor,
   type PilotRoleCommandOutcome,
   type PilotRoleRequest,
-} from '@interdomestik/database/pilot-role-command';
+} from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
 function expectedFailure(error: unknown): PilotRoleCommandOutcome | undefined {

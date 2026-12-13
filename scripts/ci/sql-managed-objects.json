@@ -277,6 +277,16 @@
       "migration": "0121_office_agent_contact_requests"
     },
     {
+      "key": "fk [\"public\",\"pilot_role_binding\",[\"tenant_id\",\"branch_id\"],\"public\",\"branches\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0126_k1_pilot_role_writer"
+    },
+    {
+      "key": "fk [\"public\",\"pilot_role_roster_approvals\",[\"tenant_id\",\"branch_id\"],\"public\",\"branches\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0126_k1_pilot_role_writer"
+    },
+    {
       "key": "fk [\"public\",\"sponsor_contract_year_seats\",[\"tenant_id\",\"legal_entity_id\",\"contract_year_id\",\"import_row_id\"],\"public\",\"membership_import_rows\",[\"tenant_id\",\"legal_entity_id\",\"contract_year_id\",\"id\"]]",
       "value": "delete=no action update=no action match=s",
       "migration": "0118_wp09_import_assignment_capacity"
@@ -557,8 +567,13 @@
       "migration": "0126_k1_pilot_role_writer"
     },
     {
+      "key": "function [\"public\",\"k1_prior_paid_roster_approved(list_tenant text, list_entity text, list_id text, list_origin text, list_digest text)\"]",
+      "value": "fbe620ad2d1d4e735ad4aa7676bce8ec",
+      "migration": "0126_k1_pilot_role_writer"
+    },
+    {
       "key": "function [\"public\",\"k1_provision_roster_member(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text)\"]",
-      "value": "89e8379cd4e55a9919cc9b8137f2b5e7",
+      "value": "30c86a1d53fdc28c8153db2b69c51c53",
       "migration": "0126_k1_pilot_role_writer"
     },
     {
@@ -1670,11 +1685,6 @@
       "key": "policy [\"public\",\"membership_plans\",\"tenant_isolation_membership_plans\"]",
       "value": "permissive for all to [\"public\"] using (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting)) check (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting))",
       "migration": "0083_access_tenant_rls_policies"
-    },
-    {
-      "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"k1_prior_paid_revision_read\"]",
-      "value": "permissive for select to [\"interdomestik_k1_role_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check -",
-      "migration": "0126_k1_pilot_role_writer"
     },
     {
       "key": "policy [\"public\",\"notifications\",\"tenant_isolation_notifications\"]",

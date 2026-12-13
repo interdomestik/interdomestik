@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
-  foreignKey,
   pgTable,
   primaryKey,
   text,
@@ -11,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { branches } from './rbac';
+// Migration 0126 and journal parity manage the branch foreign keys in SQL.
 
 export const pilotRoleBinding = pgTable(
   'pilot_role_binding',
@@ -20,14 +19,7 @@ export const pilotRoleBinding = pgTable(
     tenantId: text('tenant_id').notNull(),
     branchId: text('branch_id').notNull(),
   },
-  table => [
-    check('pilot_role_binding_closed_ck', sql`${table.legacyRoleWritersClosed} IS TRUE`),
-    foreignKey({
-      name: 'pilot_role_binding_branch_fk',
-      columns: [table.tenantId, table.branchId],
-      foreignColumns: [branches.tenantId, branches.id],
-    }),
-  ]
+  table => [check('pilot_role_binding_closed_ck', sql`${table.legacyRoleWritersClosed} IS TRUE`)]
 ).enableRLS();
 
 export const pilotRoleDelegations = pgTable(
@@ -85,11 +77,6 @@ export const pilotRoleRosterApprovals = pgTable(
   },
   table => [
     unique('pilot_role_roster_row_uq').on(table.tenantId, table.rosterId),
-    foreignKey({
-      name: 'pilot_role_roster_branch_fk',
-      columns: [table.tenantId, table.branchId],
-      foreignColumns: [branches.tenantId, branches.id],
-    }),
     check('pilot_role_roster_digest_ck', sql`${table.decisionDigest} ~ '^[a-f0-9]{64}$'`),
     check(
       'pilot_role_roster_approval_ck',

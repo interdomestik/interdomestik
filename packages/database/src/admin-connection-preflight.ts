@@ -148,3 +148,57 @@ export function withPreflightedAdminConnection(...args: PreflightArgs) {
 export function withPreflightedPg17AdminConnection(...args: PreflightArgs) {
   return withServerPolicy(...args, 'proof');
 }
+
+// K1 uses its own capability login. Keep the role check and work on the same transaction.
+let pilotRoleCommandPool: postgres.Sql | undefined;
+
+function commandPool(): postgres.Sql | undefined {
+  const connection = process.env.K1_ROLE_COMMAND_DATABASE_URL;
+  if (!connection) return undefined;
+  pilotRoleCommandPool ??= postgres(connection, {
+    max: 1,
+    prepare: false,
+    debug: false,
+    connect_timeout: 5,
+    idle_timeout: 15,
+    ssl: process.env.NODE_ENV === 'production' ? 'require' : undefined,
+  });
+  return pilotRoleCommandPool;
+}
+
+export async function withPilotRoleCommandConnection(
+  readOnly: boolean,
+  work: (tx: postgres.TransactionSql) => Promise<'applied' | 'inconclusive'>
+) {
+  const client = commandPool();
+  if (!client) return undefined;
+  return client.begin(async tx => {
+    if (readOnly) await tx`SET TRANSACTION READ ONLY`;
+    await tx`SET LOCAL search_path = pg_catalog, pg_temp`;
+    await tx`SET LOCAL statement_timeout = '8s'`;
+    await tx`SET LOCAL lock_timeout = '2s'`;
+    await tx`SET LOCAL idle_in_transaction_session_timeout = '10s'`;
+    await tx`SET LOCAL synchronous_commit = on`;
+    const [posture] = await tx<{ allowed: boolean }[]>`
+      SELECT current_user = session_user AND rolcanlogin AND NOT
+        (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
+        AND pg_has_role('interdomestik_k1_role_call', 'USAGE')
+        AND NOT pg_has_role('interdomestik_k1_role_owner', 'SET')
+        AND NOT pg_has_role('interdomestik_k1_approval', 'USAGE')
+        AND NOT pg_has_role('interdomestik_k1_approval', 'SET')
+        AND NOT pg_has_role('interdomestik_k1_roster_call', 'USAGE')
+        AND NOT pg_has_role('interdomestik_k1_roster_call', 'SET')
+        AND NOT has_any_column_privilege('public."session"', 'SELECT, UPDATE')
+        AND NOT has_any_column_privilege('public."user"', 'INSERT, UPDATE')
+        AND NOT has_table_privilege('public.user_roles', 'INSERT, UPDATE, DELETE')
+        AS allowed
+      FROM pg_catalog.pg_roles WHERE rolname = current_user
+    `;
+    if (posture?.allowed !== true) return undefined;
+    return work(tx);
+  });
+}
+
+export function pilotRoleSqlState(error: unknown): string | undefined {
+  return error instanceof postgres.PostgresError ? error.code : undefined;
+}

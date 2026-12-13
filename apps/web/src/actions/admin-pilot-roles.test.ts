@@ -97,7 +97,9 @@ describe('pilot role action', () => {
     expect(mocks.write).not.toHaveBeenCalled();
   });
 
-  it.runIf(process.env.REQUIRE_K1_ACTION_PROOF === '1')(
+  it.runIf(
+    process.env.REQUIRE_RLS_INTEGRATION === '1' || process.env.REQUIRE_K1_ACTION_PROOF === '1'
+  )(
     'applies a role through the action for an operator whose home tenant differs',
     async () => {
       const migrations = fileURLToPath(

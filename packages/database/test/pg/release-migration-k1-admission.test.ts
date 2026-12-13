@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { observeReleasePublicSchema } from '../../src/release-foreign-owner-admissions';
+import { inReleaseTransaction } from '../../src/release-journal-ledger';
 import {
   checkK1OwnerAnchor,
   checkK1OwnerPrefix,
@@ -36,8 +37,8 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
   const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
   if (missing) return t.skip(missing);
 
-  await withForeignOwnerCluster(() =>
-    withCapabilityDatabase(
+  await withForeignOwnerCluster(async () => {
+    await withCapabilityDatabase(
       { t, dir: folder },
       async client => {
         await client`ALTER SCHEMA public OWNER TO CURRENT_USER`;
@@ -46,48 +47,58 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
           return observeReleasePublicSchema(tx, pid);
         };
         await migrateJournalThrough(client, folder, '0125_wp08_dormant_payment_facts');
-        assert.equal((await observe(client)).k1, 0);
+        const before = await client.reserve();
+        try {
+          assert.equal((await observe(before)).k1, 0);
+        } finally {
+          before.release();
+        }
         await migrateJournal(client, folder);
-        assert.equal((await observe(client)).k1, 10);
-        await verifyK1ExpandShape(client);
+        const catalog = await client.reserve();
+        try {
+          assert.equal((await observe(catalog)).k1, 11);
+          await verifyK1ExpandShape(catalog);
 
-        const routine =
-          'public.k1_pilot_role_mutation(text,text,text,uuid,text,text,text,text,uuid)';
-        await assert.rejects(
-          client.begin(async tx => {
-            await tx.unsafe(`GRANT EXECUTE ON FUNCTION ${routine} TO PUBLIC`);
-            await observe(tx);
-          }),
-          /PUBLIC_FOREIGN_OWNER_UNADMITTED/u
-        );
-        await assert.rejects(
-          client.begin(async tx => {
-            await tx.unsafe(`ALTER FUNCTION ${routine} SET lock_timeout TO '0'`);
-            await observe(tx);
-          }),
-          /PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH/u
-        );
-        await assert.rejects(
-          client.begin(async tx => {
-            await tx`ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close`;
-            await verifyK1ExpandShape(tx);
-          }),
-          /K1_EXPAND_SCHEMA_DIVERGENT/u
-        );
-        await assert.rejects(
-          client.begin(async tx => {
-            await tx`DROP POLICY k1_receipt_append ON public.pilot_role_receipts`;
-            await verifyK1ExpandShape(tx);
-          }),
-          /K1_EXPAND_SCHEMA_DIVERGENT/u
-        );
-        await assert.rejects(
-          client.begin(async tx => {
-            await tx`REVOKE INSERT ON public.pilot_role_receipts FROM interdomestik_k1_role_owner`;
-            await verifyK1ExpandShape(tx);
-          }),
-          /K1_EXPAND_SCHEMA_DIVERGENT/u
-        );
+          const routine =
+            'public.k1_pilot_role_mutation(text,text,text,uuid,text,text,text,text,uuid)';
+          await assert.rejects(
+            inReleaseTransaction(catalog, async tx => {
+              await tx.unsafe(`GRANT EXECUTE ON FUNCTION ${routine} TO PUBLIC`);
+              await observe(tx);
+            }),
+            /PUBLIC_FOREIGN_OWNER_UNADMITTED/u
+          );
+          await assert.rejects(
+            inReleaseTransaction(catalog, async tx => {
+              await tx.unsafe(`ALTER FUNCTION ${routine} SET lock_timeout TO '0'`);
+              await observe(tx);
+            }),
+            /PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH/u
+          );
+          await assert.rejects(
+            inReleaseTransaction(catalog, async tx => {
+              await tx`ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close`;
+              await verifyK1ExpandShape(tx);
+            }),
+            /K1_EXPAND_SCHEMA_DIVERGENT/u
+          );
+          await assert.rejects(
+            inReleaseTransaction(catalog, async tx => {
+              await tx`DROP POLICY k1_receipt_append ON public.pilot_role_receipts`;
+              await verifyK1ExpandShape(tx);
+            }),
+            /K1_EXPAND_SCHEMA_DIVERGENT/u
+          );
+          await assert.rejects(
+            inReleaseTransaction(catalog, async tx => {
+              await tx`REVOKE INSERT ON public.pilot_role_receipts FROM interdomestik_k1_role_owner`;
+              await verifyK1ExpandShape(tx);
+            }),
+            /K1_EXPAND_SCHEMA_DIVERGENT/u
+          );
+        } finally {
+          catalog.release();
+        }
       },
       [
         'interdomestik_wp08_cash_close',
@@ -96,6 +107,6 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
         'interdomestik_k1_roster_call',
         'interdomestik_k1_approval',
       ]
-    )
-  );
+    );
+  });
 });

@@ -1,5 +1,5 @@
 {
-  "id": "14b31819-2f91-4981-9d92-fd3b542cf97c",
+  "id": "b3d51067-4c8d-4c96-aa69-345bdb2a2c14",
   "prevId": "04a89618-fe9e-4864-b635-c5d7c55e554b",
   "version": "7",
   "dialect": "postgresql",
@@ -27601,23 +27601,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "pilot_role_binding_branch_fk": {
-          "name": "pilot_role_binding_branch_fk",
-          "tableFrom": "pilot_role_binding",
-          "tableTo": "branches",
-          "columnsFrom": [
-            "tenant_id",
-            "branch_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -27821,23 +27805,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "pilot_role_roster_branch_fk": {
-          "name": "pilot_role_roster_branch_fk",
-          "tableFrom": "pilot_role_roster_approvals",
-          "tableTo": "branches",
-          "columnsFrom": [
-            "tenant_id",
-            "branch_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "pilot_role_roster_row_uq": {

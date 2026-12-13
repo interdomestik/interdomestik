@@ -27,6 +27,7 @@ const installationCapabilityRoles = [
   'interdomestik_wp12_receipt_writer',
   'interdomestik_wp12_verifier',
   'interdomestik_wp08_cash_close',
+  'interdomestik_k1_role_owner',
 ];
 export const provision = (sql: postgres.Sql | postgres.TransactionSql, role: string = runtime) =>
   sql`select public.interdomestik_apply_runtime_grants(${role})`;

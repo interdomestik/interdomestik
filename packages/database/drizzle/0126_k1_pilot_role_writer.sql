@@ -102,8 +102,6 @@ GRANT SELECT (tenant_id, category, key, value), UPDATE (value)
 GRANT SELECT (id, tenant_id, legal_entity_id, origin, contract_year_id, decision,
   digest, decided_digest, row_count), UPDATE (decision)
   ON public.membership_import_lists TO interdomestik_k1_role_owner;
-GRANT SELECT (tenant_id, legal_entity_id, list_id, origin, digest, revision, event_kind)
-  ON public.membership_prior_paid_list_revisions TO interdomestik_k1_role_owner;
 GRANT SELECT (id, tenant_id, legal_entity_id, list_id, origin, contract_year_id,
   source_row, fulfillment_state, member_user_id, identity_released_at),
   UPDATE (member_user_id, member_verified_at)
@@ -188,9 +186,6 @@ CREATE POLICY k1_import_list_read ON public.membership_import_lists FOR SELECT T
   USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
 CREATE POLICY k1_import_list_lock ON public.membership_import_lists FOR UPDATE TO interdomestik_k1_role_owner
   USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
-CREATE POLICY k1_prior_paid_revision_read ON public.membership_prior_paid_list_revisions
-  FOR SELECT TO interdomestik_k1_role_owner
-  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
 CREATE POLICY k1_import_row_read ON public.membership_import_rows FOR SELECT TO interdomestik_k1_role_owner
   USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
 CREATE POLICY k1_import_row_bind ON public.membership_import_rows FOR UPDATE TO interdomestik_k1_role_owner
@@ -616,6 +611,19 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
+-- Run as the existing migration principal. A non-bypassing principal sees no
+-- rows through WP-07's forced RLS and returns false, leaving the approval unspent.
+CREATE FUNCTION public.k1_prior_paid_roster_approved(
+  list_tenant text, list_entity text, list_id text, list_origin text, list_digest text
+) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog SET row_security = on
+AS $$
+  SELECT COALESCE((SELECT j.event_kind = 'approved'
+    FROM public.membership_prior_paid_list_revisions j
+    WHERE (j.tenant_id, j.legal_entity_id, j.list_id, j.origin, j.digest) = ($1, $2, $3, $4, $5)
+    ORDER BY j.revision DESC LIMIT 1), false);
+$$;
+--> statement-breakpoint
 CREATE FUNCTION public.k1_provision_roster_member(
   pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text
 ) RETURNS text LANGUAGE plpgsql SECURITY DEFINER
@@ -659,10 +667,8 @@ BEGIN
     IF current_setting('transaction_isolation') <> 'read committed' THEN
       RAISE EXCEPTION 'K1 prior-paid roster requires read committed' USING ERRCODE = 'PK103';
     END IF;
-    IF (SELECT j.event_kind FROM public.membership_prior_paid_list_revisions j
-        WHERE (j.tenant_id, j.legal_entity_id, j.list_id, j.origin, j.digest) =
-          (pilot_tenant, approved_list.legal_entity_id, approved_list.id, approved_list.origin, approved_list.decided_digest)
-        ORDER BY j.revision DESC LIMIT 1) IS DISTINCT FROM 'approved' THEN
+    IF NOT public.k1_prior_paid_roster_approved(pilot_tenant, approved_list.legal_entity_id,
+      approved_list.id, approved_list.origin, approved_list.decided_digest) THEN
       RAISE EXCEPTION 'K1 latest roster revision is not approved' USING ERRCODE = 'PK103';
     END IF;
   END IF;
@@ -718,6 +724,7 @@ BEGIN
     'public.k1_role_request_digest(text,text,text,text,uuid)'::regprocedure,
     'public.k1_pilot_role_receipt(text,text,text,uuid,text,text,text,text,uuid)'::regprocedure,
     'public.k1_pilot_role_mutation(text,text,text,uuid,text,text,text,text,uuid)'::regprocedure,
+    'public.k1_prior_paid_roster_approved(text,text,text,text,text)'::regprocedure,
     'public.k1_provision_roster_member(text,text,uuid,text,text,text)'::regprocedure
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', routine);
@@ -743,7 +750,8 @@ BEGIN
     END IF;
   END LOOP;
   GRANT EXECUTE ON FUNCTION public.k1_role_allowed(text), public.k1_role_needs_branch(text),
-    public.k1_live_role_actor(text,text,text), public.k1_role_request_digest(text,text,text,text,uuid)
+    public.k1_live_role_actor(text,text,text), public.k1_role_request_digest(text,text,text,text,uuid),
+    public.k1_prior_paid_roster_approved(text,text,text,text,text)
     TO interdomestik_k1_role_owner;
   IF temporary_set THEN REVOKE interdomestik_k1_role_owner FROM CURRENT_USER GRANTED BY CURRENT_USER; END IF;
 END;

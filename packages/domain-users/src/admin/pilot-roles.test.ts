@@ -2,7 +2,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
-vi.mock('@interdomestik/database/pilot-role-command', () => ({
+vi.mock('@interdomestik/database', () => ({
   executePilotRole: mocks.execute,
   pilotRoleSqlState: (error: { code?: string }) => error.code,
 }));

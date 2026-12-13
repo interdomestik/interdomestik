@@ -133,7 +133,12 @@ export async function proveK1Roster(
     encode(sha256(convert_to(jsonb_build_array(
       ${ids.pilot}::text, ${ids.branch}::text, ${entity}::text, ${listId}::text, ${digestFor(listId)}::text,
       ${row}::text, ${member.user}::text, ${name}::text, ${member.email}::text)::text, 'UTF8')), 'hex'))`;
-  const provision = (row: string, member: typeof first, presentedName = name) => roster`
+  const provision = (
+    row: string,
+    member: typeof first,
+    presentedName = name,
+    sql: postgres.Sql | postgres.TransactionSql = roster
+  ) => sql`
     SELECT public.k1_provision_roster_member(${ids.pilot}, ${row}, ${member.approval}::uuid,
       ${member.user}, ${presentedName}, ${member.email}) AS assigned`;
   const approvalState = (member: typeof first) => admin`
@@ -190,6 +195,34 @@ export async function proveK1Roster(
   await admin`UPDATE tenant_settings SET value = '{"enabled":true,"revision":"2"}' WHERE id = 'k1-sales'`;
   await denied(row, first, 'K1 new sales closed');
   await admin`UPDATE tenant_settings SET value = '{"enabled":true,"revision":3}' WHERE id = 'k1-sales'`;
+
+  await assert.rejects(
+    roster`SELECT public.k1_prior_paid_roster_approved(${ids.pilot}, ${entity}, ${list}, ${origin}, ${digestFor(list)})`,
+    { code: '42501' }
+  );
+  await assert.rejects(roster`SELECT revision FROM public.membership_prior_paid_list_revisions`, {
+    code: '42501',
+  });
+
+  const [{ role }] = await roster<{ role: string }[]>`SELECT current_user AS role`;
+  const rollback = new Error('Restore migration ownership after the no-bypass proof');
+  await assert.rejects(
+    admin.begin(async tx => {
+      await tx`CREATE ROLE k1_no_bypass_proof NOLOGIN NOSUPERUSER NOBYPASSRLS`;
+      await tx`ALTER TABLE public.membership_prior_paid_list_revisions OWNER TO k1_no_bypass_proof`;
+      await tx`ALTER FUNCTION public.k1_prior_paid_roster_approved(text, text, text, text, text)
+        OWNER TO k1_no_bypass_proof`;
+      await tx`SET LOCAL ROLE ${tx(role)}`;
+      await assert.rejects(provision(row, first, name, tx), {
+        code: 'PK103',
+        message: 'K1 latest roster revision is not approved',
+      });
+      throw rollback;
+    }),
+    error => error === rollback
+  );
+  assert.deepEqual([...(await approvalState(first))], [{ consumed: false }]);
+  assert.equal((await admin`SELECT id FROM "user" WHERE id = ${first.user}`).length, 0);
 
   await admin`UPDATE legal_entities SET is_active = false WHERE id = ${entity}`;
   await denied(row, first, 'K1 roster entity refused');
