@@ -1,0 +1,186 @@
+{
+  "m4Head": "a566e2381acb0c337c2318bf32ac78a91a5007a5",
+  "skipped": {
+    "gate/acq2b2-activation-invite.spec.ts": [
+      "ACQ-2b2 member activation invite › an approved cash member sets a password from the invite and signs in"
+    ],
+    "gate/acq3b-member-leave.spec.ts": [
+      "ACQ-3b member membership and leave › en: sponsored facts, paid period and keyboard leave",
+      "ACQ-3b member membership and leave › mk: sponsored facts, paid period and keyboard leave",
+      "ACQ-3b member membership and leave › sq: sponsored facts, paid period and keyboard leave",
+      "ACQ-3b member membership and leave › sr: sponsored facts, paid period and keyboard leave"
+    ],
+    "gate/acq3b-opt-out.spec.ts": [
+      "ACQ-3b public opt-out › en: GET is inert; confirmation announces and focuses completion",
+      "ACQ-3b public opt-out › mk: GET is inert; confirmation announces and focuses completion",
+      "ACQ-3b public opt-out › sq: GET is inert; confirmation announces and focuses completion",
+      "ACQ-3b public opt-out › sr: GET is inert; confirmation announces and focuses completion"
+    ],
+    "gate/acq3b-sponsor-roster.spec.ts": [
+      "ACQ-3b office agent creates a contract; independent staff approves; CSV preserves privacy"
+    ],
+    "gate/acq3b-staff-tasks.spec.ts": [
+      "ACQ-3b staff tasks and accessible sponsor pages › en: task navigation, handover review and creator refusal",
+      "ACQ-3b staff tasks and accessible sponsor pages › mk: task navigation, handover review and creator refusal",
+      "ACQ-3b staff tasks and accessible sponsor pages › sq: task navigation, handover review and creator refusal",
+      "ACQ-3b staff tasks and accessible sponsor pages › sr: task navigation, handover review and creator refusal"
+    ],
+    "gate/acq3b-term-end.spec.ts": [
+      "ACQ-3b contiguous renewal survives expiry; only an uncovered person gets one offer"
+    ],
+    "gate/admin-claim-detail-paging.spec.ts": [
+      "WP-19 restricted reader enforces session scope and current document visibility",
+      "admin detail pages under RLS and rechecks the actor, branch and access tenant"
+    ],
+    "gate/claim-correspondence-cutover.spec.ts": [
+      "WP-12.1 MK provider cutover › storage refuses the legacy upload credential after the verified provider expiry"
+    ],
+    "gate/claim-correspondence-inbound.spec.ts": [
+      "WP-12.1 MK pre-check › preserves member signing and confirmation during enrolled rollback",
+      "WP-12.1 MK pre-check › publishes the approved PDF before receipt and binds it to the approved member",
+      "WP-12.1 MK pre-check › requires a fresh decision after storage succeeds and the approval expires"
+    ],
+    "gate/claim-correspondence.spec.ts": [
+      "assigned staff record legal bases, document disclosure, and an overdue unanswered contact"
+    ],
+    "gate/claim-state-truth.spec.ts": [
+      "the owning member finds each named claim state placed and labelled"
+    ],
+    "gate/different-email-recovery.spec.ts": [
+      "IDA-UI03b different-email recovery › completes both proofs while intake is open and keeps the flow accessible",
+      "IDA-UI03b different-email recovery › refuses a verified manager submission after public intake closes @ks-intake-switch"
+    ],
+    "gate/front-door-neutral-entry.cases.ts": [
+      "Neutral credential entry › explicit tenant query remains deliberate context through normal UI entry",
+      "Neutral credential entry › neutral entry retains real credential and origin rejection",
+      "Neutral credential entry › normal UI identifies KS member without tenant selection",
+      "Neutral credential entry › normal UI identifies MK member without tenant selection",
+      "Neutral credential entry › normal UI identifies admin without tenant selection",
+      "Neutral credential entry › normal UI identifies agent without tenant selection",
+      "Neutral credential entry › normal UI identifies pilot member without tenant selection",
+      "Neutral credential entry › normal UI identifies staff without tenant selection"
+    ],
+    "gate/front-door-session-context.spec.ts": [
+      "Front-door session context › keeps keyboard acknowledgement truthful and retains action navigation",
+      "Front-door session context › logs in on ida.* without country-host tenant identity",
+      "Front-door session context › renders ida.* public landing without a tenant cookie"
+    ],
+    "gate/information-request-read-recovery.spec.ts": [
+      "S7 information request read recovery › member retries a failed read and keeps drafts",
+      "S7 information request read recovery › staff retries a failed read and keeps drafts"
+    ],
+    "gate/information-request.spec.ts": [
+      "staff request, member evidence and assigned-staff acknowledgement round trip"
+    ],
+    "gate/member-case-continuity.spec.ts": [
+      "returning member hero opens the member portal through native mobile document navigation"
+    ],
+    "gate/member-claim-draft-intake.spec.ts": [
+      "IDA-UI03a2-B5 existing-case copy truth › preserves the independent source through re-entry"
+    ],
+    "gate/member-mobile-reflow.spec.ts": [
+      "Member pages reflow inside the role shell › the neutral membership success recheck fits narrow mobile viewports"
+    ],
+    "gate/member-staff-evidence-journey.spec.ts": [
+      "S3 member-to-staff evidence journey bounded prefix › persists submission, staff verification, and member-safe continuity"
+    ],
+    "gate/membership-success-truth.spec.ts": [
+      "IDA-UI03a0a membership success truth › neutral account is honest, accessible, recheckable, and fails closed without JavaScript"
+    ],
+    "gate/nine-role-claim-access.spec.ts": [
+      "nine-role claim access matrix › GLOBAL_SUPPORT claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_ADMIN claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_AGENT claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_AGENT_CASH_STATES claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_AGENT_INACTIVE_LINK claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_BRANCH_MANAGER claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_MEMBER claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_MEMBER_CONVERTED_LEAD claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_STAFF claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › KS_STAFF_UNASSIGNED claim detail access matches the current runtime rules",
+      "nine-role claim access matrix › internal messages reach staff but never the owning member"
+    ],
+    "gate/nine-role-claim-lists.spec.ts": [
+      "nine-role claim list matrix › GLOBAL_SUPPORT claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › GLOBAL_SUPPORT member claims API lists only claims it owns",
+      "nine-role claim list matrix › KS_ADMIN claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › KS_ADMIN member claims API lists only claims it owns",
+      "nine-role claim list matrix › KS_AGENT claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › KS_AGENT is refused by the member claims API",
+      "nine-role claim list matrix › KS_AGENT_INACTIVE_LINK claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › KS_BRANCH_MANAGER claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › KS_BRANCH_MANAGER member claims API lists only claims it owns",
+      "nine-role claim list matrix › KS_MEMBER claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › KS_MEMBER member claims API lists only claims it owns",
+      "nine-role claim list matrix › KS_MEMBER_EMPTY member claims API lists only claims it owns",
+      "nine-role claim list matrix › KS_STAFF claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › KS_STAFF member claims API lists only claims it owns",
+      "nine-role claim list matrix › KS_STAFF_UNASSIGNED claim lists and search match the current runtime rules",
+      "nine-role claim list matrix › KS_STAFF_UNASSIGNED member claims API lists only claims it owns"
+    ],
+    "gate/nine-role-document-access.spec.ts": [
+      "nine-role document access matrix › GLOBAL_SUPPORT reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_ADMIN reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_AGENT reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_AGENT_INACTIVE_LINK reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_BRANCH_MANAGER reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_MEMBER reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_MEMBER_EMPTY reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_STAFF reads exactly its catalogue documents",
+      "nine-role document access matrix › KS_STAFF_UNASSIGNED reads exactly its catalogue documents",
+      "nine-role document access matrix › requires a session for document metadata, download and preview"
+    ],
+    "gate/nine-role-message-access.spec.ts": [
+      "nine-role message access matrix › KS_ANCHOR nine-role messaging boundaries"
+    ],
+    "gate/office-staff-assignment.spec.ts": [
+      "branchless staff returns to the queue when reassignment removes access",
+      "only staff can submit the mounted office assignment"
+    ],
+    "gate/one-door-admin-evidence-upload.spec.ts": [
+      "one door permits the pilot profile to its admin and hides it from the KS admin"
+    ],
+    "gate/ordinary-member-staff-evidence.spec.ts": [
+      "ordinary member evidence remains downloadable only by the assigned staff after reload"
+    ],
+    "gate/pilot-day1-notify.spec.ts": ["Simulate Multi-User Claim Messages (DB Direct)"],
+    "gate/pilot-deployment-env.spec.ts": [
+      "the built CI server refuses a baked public test value in production",
+      "the built CI server starts on disposable targets and exits before readiness on refusal"
+    ],
+    "gate/register-tenant-attribution.spec.ts": [
+      "Registration tenant attribution › concurrent tenant-host lead entry keeps tenant attribution; direct registration writes nothing"
+    ],
+    "gate/s5-first-case-saved-draft-continuity.spec.ts": [
+      "S5 first-case saved-draft continuity › an active member who starts signed out reaches exactly one correct case"
+    ],
+    "gate/s5-new-account-otp-secure-save.spec.ts": [
+      "S5 door OTP secure save › refuses an absent account and lets a verified account save, resume and delete a draft"
+    ],
+    "gate/s5-saved-draft-foreign-submit.spec.ts": [
+      "S5 saved-draft foreign submission › another active member cannot submit the owner draft by its real id"
+    ],
+    "gate/s6-provider-entitlement-continuation.spec.ts": [
+      "Paddle closure preserves the saved-draft entitlement boundary › a signed active subscription update stays unstored and cannot grant entitlement"
+    ],
+    "gate/session-revocation.spec.ts": [
+      "session revocation › a password change revokes every prior session and issues a new one",
+      "session revocation › a signed-out session cannot be replayed",
+      "session revocation › revoking other sessions ends them and keeps the current one"
+    ],
+    "gate/staff-mobile-workspace.spec.ts": [
+      "assigned staff case stays inside the shared mobile shell"
+    ],
+    "gate/v1-live-surface-revalidation.spec.ts": [
+      "P21-QA01 v1.0.0 live surface revalidation › pilot host resolves to pilot-mk and sets the tenant cookie"
+    ],
+    "security/csp-report-only-scripts.spec.ts": [
+      "CSP report-only first-party script coverage › agent member surface has nonce parity and zero reports",
+      "CSP report-only first-party script coverage › member dashboard and claim wizard have nonce parity and zero reports",
+      "CSP report-only first-party script coverage › public flows have nonce parity and zero first-party script-family reports"
+    ],
+    "security/headers.spec.ts": [
+      "Security Headers › should use fresh CSP report-only nonces when report mode is enabled"
+    ]
+  }
+}

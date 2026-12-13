@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { assertSkipParity } from './e2e-skip-parity.mjs';
+import baseline from './fixtures/mk-gate-expected-skips.json' with { type: 'json' };
 
 const runnerUrl = new URL('../run-e2e-lane.mjs', import.meta.url);
 const head = 'a1'.repeat(20);
@@ -45,10 +45,13 @@ const laneProbe = `
           E2E_LANE: env.E2E_LANE,
           PW_FAST_GATES: env.PW_FAST_GATES,
           PW_EVIDENCE_LANE: env.PW_EVIDENCE_LANE,
-          PLAYWRIGHT_JSON_OUTPUT_FILE: env.PLAYWRIGHT_JSON_OUTPUT_FILE,
-          NEXT_PUBLIC_BILLING_TEST_MODE: env.NEXT_PUBLIC_BILLING_TEST_MODE,
         } : undefined;
         console.log(JSON.stringify({ args, report, evidenceLane, ci: env.CI, selectionEnv }));
+        if (env.TEST_MK_ROOT && args.includes('e2e/gate') && env.TEST_MK_REPORT !== undefined) {
+          const file = path.join(cwd, 'apps/web/test-results/pr-gate/report.json');
+          mkdirSync(path.dirname(file), { recursive: true });
+          writeFileSync(file, env.TEST_MK_REPORT);
+        }
         if (report && env.TEST_REPORT_ROOT) {
           const fixturePath = file => {
             const relative = path.relative(cwd, file);
@@ -94,11 +97,68 @@ const laneProbe = `
 
 const preload = `data:text/javascript,${encodeURIComponent(laneProbe)}`;
 
-function probeLane(lane, { platform = 'darwin', hosted = false, ci, env = {} } = {}) {
-  const result = spawnSync(
-    process.execPath,
-    ['--import', preload, fileURLToPath(runnerUrl), lane],
-    {
+const mkReportFixture = {
+  errors: [],
+  suites: Object.entries(baseline.skipped).map(([file, titles]) => {
+    const suite = { title: file, specs: [], suites: [] };
+    for (const fullTitle of titles) {
+      const parts = fullTitle.split(' › ');
+      const title = parts.pop();
+      let parent = suite;
+      for (const part of parts) {
+        const nested = { title: part, specs: [], suites: [] };
+        parent.suites.push(nested);
+        parent = nested;
+      }
+      parent.specs.push({
+        file,
+        title,
+        tests: [
+          {
+            projectName: 'gate-mk-mk',
+            status: 'skipped',
+            expectedStatus: 'skipped',
+            results: [{ status: 'skipped' }],
+          },
+        ],
+      });
+    }
+    return suite;
+  }),
+};
+
+function probeLane(
+  lane,
+  {
+    platform = 'darwin',
+    hosted = false,
+    ci,
+    env = {},
+    mkReport = JSON.stringify(mkReportFixture),
+  } = {}
+) {
+  const mkRoot =
+    lane === 'pr-mk-contract' && hosted
+      ? mkdtempSync(path.join(tmpdir(), 'mk-lane-report-'))
+      : null;
+  const runnerPath = fileURLToPath(runnerUrl);
+  if (mkRoot) {
+    const source = env.TEST_RUNNER_SOURCE ?? readFileSync(runnerPath, 'utf8');
+    const runnerSource = source.replace(
+      "const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');",
+      'const rootDir = process.env.TEST_MK_ROOT;'
+    );
+    assert.notEqual(runnerSource, source);
+    env = {
+      ...env,
+      TEST_RUNNER_SOURCE: runnerSource,
+      TEST_MK_ROOT: mkRoot,
+      TEST_MK_REPORT: mkReport ?? undefined,
+    };
+  }
+  let result;
+  try {
+    result = spawnSync(process.execPath, ['--import', preload, runnerPath, lane], {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,
@@ -109,8 +169,10 @@ function probeLane(lane, { platform = 'darwin', hosted = false, ci, env = {} } =
         BETTER_AUTH_SECRET: 'fixture-value-for-lane-contract-tests-only',
         ...env,
       },
-    }
-  );
+    });
+  } finally {
+    if (mkRoot) rmSync(mkRoot, { recursive: true, force: true });
+  }
   const invocations = result.stdout
     .split('\n')
     .filter(line => line.startsWith('{'))
@@ -248,7 +310,7 @@ function parityLanes(runnerSource) {
     assert.equal(result.status, 0, `${lane}: ${result.stderr}`);
     return result.invocations.map(({ args, selectionEnv }) => ({
       args: selectionArgs(args),
-      env: { ...workflowEnv, ...selectionEnv },
+      env: selectionEnv,
     }));
   }
 
@@ -264,6 +326,13 @@ function parityLanes(runnerSource) {
     gateRuns.map(run => run.args),
     [m4Setup.args, m4Gate.args.filter(arg => arg !== '--project=gate-ks-sq')]
   );
+  for (const [index, run] of gateRuns.entries()) {
+    assert.equal(run.env.CI, gateEnv.CI);
+    assert.equal(run.env.E2E_LANE, gateEnv.E2E_LANE);
+    assert.equal(run.env.PW_EVIDENCE_LANE, gateEnv.PW_EVIDENCE_LANE);
+    assert.equal(run.env.GITHUB_ACTIONS, 'true');
+    assert.equal(run.env.PW_FAST_GATES, String(index));
+  }
 
   const localSmoke = runsFor('smoke');
   assert.deepEqual(
@@ -281,53 +350,12 @@ function parityLanes(runnerSource) {
     [[...playwrightCommand, ...selectionArgs(smokeArgs.map(arg => arg.replace(/^"|"$/gu, '')))]]
   );
 
-  return [
-    ['setup', 'setup-mk', m4Setup, gateRuns[0]],
-    ['gate', 'gate-mk-mk', m4Gate, gateRuns[1]],
-    ['smoke', 'setup-mk', localSmoke[0], smokeRuns[0]],
-    ['smoke', 'mk-mk', localSmoke[0], smokeRuns[0]],
-  ].map(([phase, project, local, hosted]) => ({
-    phase,
-    local: { project, env: local.env },
-    hosted: { project, env: hosted.env },
-  }));
-}
-
-function paritySources() {
-  const sources = new Map();
-  for (const file of globSync('apps/web/e2e/**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}', {
-    cwd: repoRoot,
-  })) {
-    const text = read(file);
-    const relative = file.slice('apps/web/e2e/'.length);
-    const phases = [];
-    if (!relative.endsWith('.spec.ts')) phases.push('setup', 'gate', 'smoke');
-    if (relative === 'setup.state.spec.ts') phases.push('setup', 'smoke');
-    if (/^(gate|security)\//u.test(relative)) phases.push('gate');
-    if (text.includes('@smoke')) phases.push('smoke');
-    sources.set(file, { text, phases });
-  }
-  return sources;
+  assert.equal(smokeRuns[0].env.CI, smokeEnv.CI);
+  assert.equal(smokeRuns[0].env.PW_EVIDENCE_LANE, smokeEnv.PW_EVIDENCE_LANE);
 }
 
 test('hosted and M4 select the same MK gate, security and smoke cases', () => {
-  assertSkipParity(paritySources(), parityLanes());
-});
-
-test('MK parity rejects a hosted-only skip injected into a fixture copy', () => {
-  const sources = paritySources();
-  const file = 'apps/web/e2e/gate/member-legal-acceptance.spec.ts';
-  const original = sources.get(file);
-  const text = original.text.replace(
-    "testInfo.project.name !== 'gate-mk-mk',",
-    'testInfo.project.name !== \'gate-mk-mk\' || process.env.GITHUB_ACTIONS === "true",'
-  );
-  assert.notEqual(text, original.text);
-  sources.set(file, { ...original, text });
-  assert.throws(
-    () => assertSkipParity(sources, parityLanes()),
-    /member-legal-acceptance\.spec\.ts:\d+: hosted MK skip\/registration differs/
-  );
+  parityLanes();
 });
 
 test('MK parity rejects a hosted project selector conditional on workflow E2E_LANE', () => {
@@ -340,39 +368,41 @@ test('MK parity rejects a hosted project selector conditional on workflow E2E_LA
   assert.throws(() => parityLanes(fixture), /\+.*--project=gate-mk-contract/u);
 });
 
-test('MK parity follows lane-dependent describe and fixme conditions in E2E support', () => {
-  const lanes = parityLanes();
-  const fixture = 'apps/web/e2e/fixtures/selection.fixture.ts';
-  const support = 'apps/web/e2e/gate/test/selection.ts';
-  const cases = [
-    `if (hosted) test.describe.skip('suite', () => {});`,
-    `(hosted ? test.describe.skip : test.describe)('suite', () => {});`,
-    `test.fixme(hosted, 'hosted-only skip');`,
-    `test.skip(() => hosted, 'hosted-only callback');`,
-  ];
-  for (const source of cases) {
-    const sources = new Map([
-      [
-        fixture,
-        {
-          phases: ['gate'],
-          text: `const { PW_EVIDENCE_LANE } = process.env;
-          export const hosted = PW_EVIDENCE_LANE === 'pr-gate';`,
-        },
-      ],
-      [
-        support,
-        {
-          phases: ['gate'],
-          text: `import { hosted } from '../../fixtures/selection.fixture';
-          ${source}`,
-        },
-      ],
-    ]);
-    assert.throws(
-      () => assertSkipParity(sources, lanes),
-      /gate\/test\/selection\.ts:\d+: hosted MK skip\/registration differs/
-    );
+test('hosted MK gate rejects a different skipped test set in the Playwright report', () => {
+  const report = structuredClone(mkReportFixture);
+  const [suite] = report.suites;
+  const [spec] = suite.suites[0].specs;
+  spec.title = 'unexpected hosted-only fixme';
+  spec.tests[0].annotations = [{ type: 'fixme' }];
+  const result = probeLane('pr-mk-contract', {
+    hosted: true,
+    ci: '1',
+    env: { PW_EVIDENCE_LANE: 'pr-gate' },
+    mkReport: JSON.stringify(report),
+  });
+  assert.equal(result.invocations.length, 2);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /MK gate skips differ from the M4 baseline/u);
+  assert.match(result.stderr, /\+ .*unexpected hosted-only fixme/u);
+  assert.match(result.stderr, /- .*an approved cash member sets a password/u);
+});
+
+test('hosted MK gate refuses missing, invalid and empty Playwright reports', () => {
+  for (const [mkReport, error] of [
+    [null, /ENOENT/u],
+    ['', /JSON/u],
+    ['no json', /JSON/u],
+    ['{"errors":[],"suites":[]}', /Empty MK gate report/u],
+  ]) {
+    const result = probeLane('pr-mk-contract', {
+      hosted: true,
+      ci: '1',
+      env: { PW_EVIDENCE_LANE: 'pr-gate' },
+      mkReport,
+    });
+    assert.equal(result.invocations.length, 2);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, error);
   }
 });
 
