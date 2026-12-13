@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import {
   agentClients,
@@ -15,8 +15,6 @@ import type { TenantAuthority } from '../src/tenant-authority';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import { verifyOfficeContactOutcomes } from './office-agent-contact-outcomes.test-support';
 import { verifyInboxWithoutContactRls } from './office-agent-contact-readbacks.test-support';
-import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
-import { grantRlsTestRole } from './rls-test-grants';
 import { KS_TENANT_ID, type S8RestrictedSession } from './s8-claim-restricted-rls.fixture';
 
 type Actors = {
@@ -35,24 +33,6 @@ export async function verifyContactCommands(
 ) {
   const { adminDb, fixture } = session;
   const table = officeAgentContactRequests;
-  const restricted = quoteIdentifier(TEST_DB_ROLE);
-  await grantRlsTestRole(adminDb, [
-    'audit_log',
-    'notifications',
-    'notification_preview_restrictions',
-    'user_locale_preferences',
-  ]);
-  await adminDb.execute(sql.raw(`grant insert on public.audit_log to ${restricted}`));
-  await adminDb.execute(
-    sql.raw(`grant insert on public.notification_preview_restrictions to ${restricted}`)
-  );
-  await adminDb.execute(
-    sql.raw(`grant insert, update (is_read) on public.notifications to ${restricted}`)
-  );
-  await adminDb.execute(sql.raw(`grant update (role) on public."user" to ${restricted}`));
-  await adminDb.execute(sql.raw(`grant update (is_active) on public.branches to ${restricted}`));
-  await adminDb.execute(sql.raw(`grant update (status) on public.agent_clients to ${restricted}`));
-
   const [
     { requestAgentContact, listOpenAgentContactRequests, recordAgentContactOutcome },
     inbox,

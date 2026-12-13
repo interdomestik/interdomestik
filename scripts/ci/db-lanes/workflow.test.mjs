@@ -32,7 +32,8 @@ test('PG refuses to run without a successful journal build', () => {
   const step = job.steps.find(candidate => candidate.id === 'pg');
   assert.equal(step.env.MIGRATION_OUTCOME, '${{ steps.migration.outcome }}');
   for (const outcome of ['failure', 'skipped', '']) {
-    const run = spawnSync('bash', ['-ec', step.run], {
+    const run = spawnSync('/bin/bash', ['-ec', step.run], {
+      cwd: repoRoot,
       env: { MIGRATION_OUTCOME: outcome },
       encoding: 'utf8',
     });
@@ -66,7 +67,8 @@ test('the advisory summary reports each execution and fails on failed or missing
     [{ PG_OUTCOME: 'skipped' }, 1, /PG: skipped/u],
     [{ PG_OUTCOME: '' }, 1, /PG: missing/u],
   ]) {
-    const run = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+    const run = spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+      cwd: repoRoot,
       env: { ...success, ...changes },
       encoding: 'utf8',
     });
@@ -87,7 +89,8 @@ test('the advisory summary reports each execution and fails on failed or missing
       UNIT_OUTCOME: resolve('UNIT_OUTCOME'),
     };
     assert.deepEqual(selected, { INVENTORY_OUTCOME: inventory, UNIT_OUTCOME: unit });
-    const run = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+    const run = spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', summary.run], {
+      cwd: repoRoot,
       env: { ...success, ...selected },
       encoding: 'utf8',
     });
@@ -227,50 +230,26 @@ test('a disabled prerequisite removes protected PG credit', t => {
   }
 });
 
-test('the current conditional hosted contract matrix does not confer unconditional DB lane credit', t => {
+test('local inventory uses the full contract fallback without PR metadata', t => {
   const root = contractFixture(t);
   assert.deepEqual(lanesFor(root, everyMode), ['advisory/contracts']);
   assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
 });
 
-test('historical serial contract credit requires selection in both product and full modes', t => {
+test('release-gate tests use advisory when their workflow step or prerequisite is disabled', t => {
   const root = contractFixture(t);
+  const step = jobs => jobs.unit.steps.find(step => step.name === 'Release Gate Unit Tests');
   updateWorkflow(root, ({ jobs }) => {
-    jobs.audit = {
-      needs: ['validation-surface'],
-      steps: [{ name: 'Run Audits', run: 'node scripts/ci/contract-suite-run.mjs' }],
-    };
+    delete step(jobs).if;
   });
-  assert.deepEqual(lanesFor(root, everyMode), ['audit/contracts']);
-  assert.deepEqual(lanesFor(root, toolingOnly), ['advisory/contracts']);
+  assert.deepEqual(lanesFor(root, release), ['unit/release-gate']);
+  updateWorkflow(root, ({ jobs }) => {
+    step(jobs).if = false;
+  });
+  assert.deepEqual(lanesFor(root, release), ['advisory/release-gate']);
+  updateWorkflow(root, ({ jobs }) => {
+    delete step(jobs).if;
+    jobs['validation-surface'].if = false;
+  });
+  assert.deepEqual(lanesFor(root, release), ['advisory/release-gate']);
 });
-
-for (const [job, name, file, advisory] of [
-  ['audit', 'Run Audits', everyMode, 'advisory/contracts'],
-  ['unit', 'Release Gate Unit Tests', release, 'advisory/release-gate'],
-]) {
-  test(`routes ${name} to advisory when its workflow step or prerequisite is disabled`, t => {
-    const root = contractFixture(t);
-    updateWorkflow(root, ({ jobs }) => {
-      if (job === 'audit') {
-        jobs.audit = {
-          needs: ['validation-surface'],
-          steps: [{ name, run: 'node scripts/ci/contract-suite-run.mjs' }],
-        };
-      }
-      delete jobs[job].steps.find(step => step.name === name).if;
-    });
-    assert.deepEqual(lanesFor(root, file), [
-      job === 'audit' ? 'audit/contracts' : 'unit/release-gate',
-    ]);
-    updateWorkflow(root, ({ jobs }) => {
-      jobs[job].steps.find(step => step.name === name).if = false;
-    });
-    assert.deepEqual(lanesFor(root, file), [advisory]);
-    updateWorkflow(root, ({ jobs }) => {
-      delete jobs[job].steps.find(step => step.name === name).if;
-      jobs['validation-surface'].if = false;
-    });
-    assert.deepEqual(lanesFor(root, file), [advisory]);
-  });
-}

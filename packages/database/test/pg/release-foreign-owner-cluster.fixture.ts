@@ -54,17 +54,15 @@ type Work = Parameters<typeof withReleaseDatabase>[2];
 
 export async function withCapabilityDatabase(
   inputs: Omit<Inputs, 'registry'> & { registry?: string },
-  work: Work
+  work: Work,
+  additionalRoles: readonly string[] = []
 ) {
   return withDisposableClient(
     process.env.DATABASE_URL ?? '',
     { applicationName: 'foreign_owner_role_fixture' },
     async admin => {
-      assert.deepEqual(
-        await presentRoles(admin),
-        [],
-        'fixture roles must be absent before creation'
-      );
+      const readRoles = () => presentRoles(admin, additionalRoles);
+      assert.deepEqual(await readRoles(), [], 'fixture roles must be absent before creation');
       let database: string | undefined;
       let roles: Awaited<ReturnType<typeof presentRoles>> = [];
       return withDisposableCleanup(
@@ -82,7 +80,7 @@ export async function withCapabilityDatabase(
                 async () => {
                   // The exclusive cluster started without these names. Record the roles this case
                   // left behind even if an assertion failed, before its scratch database is removed.
-                  roles = await presentRoles(admin);
+                  roles = await readRoles();
                 },
                 'Foreign owner proof and role inventory both failed'
               );
@@ -100,7 +98,7 @@ export async function withCapabilityDatabase(
             );
           }
           assert.deepEqual(
-            await presentRoles(admin),
+            await readRoles(),
             roles,
             'Refusing to drop fixture roles whose identities changed during database teardown'
           );
@@ -108,11 +106,7 @@ export async function withCapabilityDatabase(
             const names = roles.map(({ name }) => quoteIdentifier(name)).join(', ');
             await admin.unsafe(`DROP ROLE ${names}`);
           }
-          assert.deepEqual(
-            await presentRoles(admin),
-            [],
-            'Fixture roles must be gone after cleanup'
-          );
+          assert.deepEqual(await readRoles(), [], 'Fixture roles must be gone after cleanup');
         },
         'Foreign owner proof and role cleanup both failed'
       );
