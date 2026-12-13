@@ -146,6 +146,20 @@ export function createExportResolver(root, parse, resolveSource = resolveModule)
   };
 }
 
+function followsImportedDeclaration(decl, followFunctions) {
+  let expression;
+  if (ts.isVariableDeclaration(decl)) expression = decl.initializer;
+  else if (ts.isExportAssignment(decl)) expression = decl.expression;
+  const init = unwrap(expression);
+  // A declaration forwarding an imported value is still part of the resolved binding.
+  return (
+    Boolean(init && (ts.isIdentifier(init) || ts.isPropertyAccessExpression(init))) ||
+    (followFunctions &&
+      (ts.isFunctionDeclaration(decl) ||
+        Boolean(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))))
+  );
+}
+
 // A declaration's own syntax plus the repository bindings it uses. Resolve barrel exports to
 // the defining file, so the same public name cannot hide a different implementation.
 export function implementationBinding(
@@ -162,6 +176,18 @@ export function implementationBinding(
     bindings.add(JSON.stringify([file, decl.name?.getText(), syntaxDigest(decl)]));
     if (local) visit(decl, file);
   }
+  function recordImport(node, file, imported) {
+    const source = resolver.source(file, imported.specifier);
+    const namespaceMember =
+      imported.imported === '*' && ts.isPropertyAccessExpression(node.parent)
+        ? node.parent.name.text
+        : null;
+    const name = namespaceMember ?? imported.imported;
+    const hit = source && resolver.resolve(source, name);
+    bindings.add(JSON.stringify([node.text, source ?? imported.specifier, name]));
+    if (hit?.decl)
+      record(hit.file, hit.decl, followsImportedDeclaration(hit.decl, followFunctions));
+  }
   function reference(node, file) {
     const { parent } = node;
     if (parent.name === node && !ts.isShorthandPropertyAssignment(parent)) return;
@@ -175,33 +201,7 @@ export function implementationBinding(
     if (decl) record(file, decl, true);
     else {
       const imported = table?.imports.get(node.text);
-      if (!imported) return;
-      const source = resolver.source(file, imported.specifier);
-      const namespaceMember =
-        imported.imported === '*' && ts.isPropertyAccessExpression(parent)
-          ? parent.name.text
-          : null;
-      const name = namespaceMember ?? imported.imported;
-      const hit = source && resolver.resolve(source, name);
-      bindings.add(JSON.stringify([node.text, source ?? imported.specifier, name]));
-      if (hit?.decl) {
-        // A declaration forwarding an imported value is still part of the resolved binding.
-        const init = unwrap(
-          ts.isVariableDeclaration(hit.decl)
-            ? hit.decl.initializer
-            : ts.isExportAssignment(hit.decl)
-              ? hit.decl.expression
-              : null
-        );
-        record(
-          hit.file,
-          hit.decl,
-          Boolean(init && (ts.isIdentifier(init) || ts.isPropertyAccessExpression(init))) ||
-            (followFunctions &&
-              (ts.isFunctionDeclaration(hit.decl) ||
-                Boolean(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))))
-        );
-      }
+      if (imported) recordImport(node, file, imported);
     }
   }
   function visit(node, file) {

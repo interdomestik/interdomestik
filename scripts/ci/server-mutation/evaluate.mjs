@@ -25,6 +25,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 // Files every check's result passes through: evaluation, ratchet, git access, output and the CLI.
 export const SHARED_SOURCES = Object.freeze([
+  'ast-bindings.mjs',
   'evaluate.mjs',
   'baseline.mjs',
   'git.mjs',

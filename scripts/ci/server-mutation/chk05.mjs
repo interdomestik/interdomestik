@@ -24,7 +24,7 @@ import {
   unwrap,
 } from './ast.mjs';
 import { lookup, provenanceProblem } from './chk05-provenance.mjs';
-import { createSchemaResolver } from './chk05-schema.mjs';
+import { createSchemaResolver, ZOD_SOURCES } from './chk05-schema.mjs';
 import { createExportResolver, implementationBinding } from './units.mjs';
 
 const TENANT_KEYS = ['tenantId', 'accessTenantId'];
@@ -398,7 +398,7 @@ function writeFinding(node, write, ctx, keys) {
 export const CHK05 = {
   id: 'CHK-05',
   multiset: true,
-  sources: ['ast.mjs', 'units.mjs', 'chk05.mjs', 'chk05-schema.mjs', 'chk05-provenance.mjs'],
+  sources: ['ast.mjs', 'units.mjs', 'chk05.mjs', ...ZOD_SOURCES, 'chk05-provenance.mjs'],
   needsRegistry: false,
   run({ root, files, parse }) {
     const keys = identityKeys(root);

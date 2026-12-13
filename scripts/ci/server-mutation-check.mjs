@@ -167,7 +167,8 @@ function sourceContext(root, registry = null) {
     registry,
     resolver: createExportResolver(root, parse),
     get files() {
-      return (this.sourceFiles ??= listSourceFiles(root, scanRoots(root)));
+      this.sourceFiles ??= listSourceFiles(root, scanRoots(root));
+      return this.sourceFiles;
     },
   };
 }
