@@ -81,7 +81,8 @@ export async function proveOfficeDocumentRead(fixture: DocumentFixture) {
 
     const allowed = { ok: true, document: { id: documentId, claimId }, tenantId: accessTenant };
     await expect(read(accessTenant, staffId, 'staff')).resolves.toMatchObject(allowed);
-    await expect(read(accessTenant, agentId, 'agent')).resolves.toMatchObject(allowed);
+    const concealed = { ok: false, code: 'NOT_FOUND', message: 'Document not found' };
+    await expect(read(accessTenant, agentId, 'agent')).resolves.toEqual(concealed);
     await expect(read(accessTenant, ownerId, 'member')).resolves.toMatchObject(allowed);
     // RLS and the application gate may hide an existing document in different ways.
     const noDocument = (result: Awaited<ReturnType<typeof read>>) => {
@@ -95,7 +96,7 @@ export async function proveOfficeDocumentRead(fixture: DocumentFixture) {
       .update(agentClients)
       .set({ status: 'inactive' })
       .where(eq(agentClients.id, linkId));
-    noDocument(await read(accessTenant, agentId, 'agent'));
+    await expect(read(accessTenant, agentId, 'agent')).resolves.toEqual(concealed);
   } finally {
     await dbAdmin.delete(claimDocuments).where(eq(claimDocuments.id, documentId));
     await dbAdmin.delete(agentClients).where(eq(agentClients.id, linkId));

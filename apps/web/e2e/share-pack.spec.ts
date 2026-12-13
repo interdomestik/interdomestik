@@ -7,10 +7,14 @@
 import { expect, test } from '../e2e-mac/closed-services.fixture';
 import { getProjectUrlInfo } from './fixtures/auth.project';
 import { sessionWriteHeaders } from './fixtures/session-write-headers';
+import { signInAs } from './gate/nine-role-actor';
 
 // Use hardcoded document IDs from seed (ks-workflow-pack.ts lines 263, 277)
 const SEEDED_KS_DOC_IDS = ['doc-ks-1', 'doc-ks-2'];
 const SEEDED_MK_DOC_IDS = ['doc-mk-1'];
+
+// A valid pack response contains a bearer token.
+test.use({ trace: 'off' });
 
 test.describe('Share Pack API', () => {
   test('should create and access a share pack', async ({ request, adminPage }, testInfo) => {
@@ -22,12 +26,6 @@ test.describe('Share Pack API', () => {
       headers: sessionWriteHeaders(getProjectUrlInfo(testInfo).origin),
       data: { documentIds: docIds },
     });
-
-    // Debug logging on failure
-    if (createRes.status() !== 200) {
-      console.log('Create failed:', createRes.status());
-      console.log('Response:', await createRes.text());
-    }
 
     expect(createRes.status()).toBe(200);
     const { token, packId } = await createRes.json();
@@ -44,6 +42,29 @@ test.describe('Share Pack API', () => {
     // 3. Test with invalid token
     const invalidTokenRes = await request.get('/api/share-pack?token=invalid-token-xyz');
     expect(invalidTokenRes.status()).toBe(404);
+
+    // Exercise the same eligible documents with the authenticated agent role.
+    await signInAs(adminPage, testInfo, isMk ? 'MK_AGENT' : 'KS_AGENT', '10.0.76.51');
+    const { origin } = getProjectUrlInfo(testInfo, null);
+    for (const documentIds of [
+      [docIds[0]],
+      [docIds[0], docIds[0]],
+      [docIds[0], 'dr-missing-share-document'],
+    ]) {
+      const refused = await adminPage.request.post(`${origin}/api/share-pack`, {
+        headers: sessionWriteHeaders(origin),
+        data: { documentIds },
+      });
+      expect(refused.status()).toBe(403);
+      expect((await refused.text()) === '{"error":"Invalid IDs"}').toBe(true);
+    }
+
+    // A valid bearer token admits the recipient even with an agent session.
+    const redeemed = await adminPage.request.get(`${origin}/api/share-pack?token=${token}`);
+    expect(redeemed.status()).toBe(200);
+    const agentPack = await redeemed.json();
+    expect(agentPack.packId === packId).toBe(true);
+    expect(agentPack.documents.length).toBe(docIds.length);
   });
 
   test('should fail with invalid documentIds', async ({ adminPage }, testInfo) => {

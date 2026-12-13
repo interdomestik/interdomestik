@@ -9,6 +9,7 @@ type TestSession = {
   user: {
     id: string;
     role?: string | null;
+    branchId?: string | null;
     tenantId?: string | null;
     accessTenantId?: string | null;
   };
@@ -20,6 +21,8 @@ export function sessionAuthority(session: TestSession): TenantAuthority {
   const tenantId = ensureAccessTenantId(session as never);
   return mintTestTenantAuthority(tenantId, {
     accessTenantId: tenantId,
+    purpose: 'session',
+    branchId: session.user.branchId,
     role: session.user.role ?? null,
     userId: session.user.id,
   });

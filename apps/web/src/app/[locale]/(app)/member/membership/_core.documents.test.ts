@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 
 import { getMembershipCoreMocks } from './membership-core-test-support';
 const hoisted = getMembershipCoreMocks();
@@ -52,5 +53,22 @@ describe('getMemberDocumentsCore document lifecycle', () => {
       expect.objectContaining({ left: 'documents.tenant_id', right: 'tenant-ks' }),
       expect.objectContaining({ field: 'documents.deleted_at', op: 'isNull' })
     );
+  });
+
+  it('refuses personal document metadata for the agent before lookup', async () => {
+    const docs = [{ id: 'personal-document' }];
+    hoisted.findDocumentsMany.mockResolvedValue(docs);
+    hoisted.authorize.mockResolvedValueOnce(
+      mintTestTenantAuthority('tenant-ks', {
+        userId: 'member-1',
+        role: 'agent',
+        purpose: 'session',
+      })
+    );
+    const args = { tenantId: 'tenant-ks', userId: 'member-1' };
+    await expect(getMemberDocumentsCore(args)).resolves.toEqual([]);
+    expect(hoisted.findDocumentsMany).not.toHaveBeenCalled();
+    await expect(getMemberDocumentsCore(args)).resolves.toEqual(docs);
+    expect(hoisted.findDocumentsMany).toHaveBeenCalledOnce();
   });
 });

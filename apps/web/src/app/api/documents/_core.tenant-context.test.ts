@@ -83,14 +83,17 @@ beforeEach(() => {
   vi.mocked(lookupCrossGrantDoc).mockResolvedValue(null);
 });
 
-describe('D1 branch-manager content veto', () => {
+describe.each([
+  ['branch_manager', { ok: false, code: 'FORBIDDEN', message: 'Forbidden' }],
+  ['agent', { ok: false, code: 'NOT_FOUND', message: 'Document not found' }],
+])('%s document content veto', (role, denial) => {
   it.each([
     { mode: 'signed_url' as const, disposition: 'attachment' as const },
     { mode: 'download' as const, disposition: 'inline' as const },
     { mode: 'download' as const, disposition: 'attachment' as const },
   ])('denies $mode/$disposition before reads, grants or storage', async options => {
-    const session = user('member-1', 'branch_manager');
-    // Apparent owner, uploader, same-branch scope and durable grants cannot override D1.
+    const session = user('member-1', role);
+    // Ownership, upload history and grants confer no document access for either role.
     session.user.caseScopedAccessGrants = [
       {
         accessTenantId: 'tenant-a',
@@ -116,7 +119,7 @@ describe('D1 branch-manager content veto', () => {
           documentId,
           ...options,
         })
-      ).resolves.toEqual({ ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
+      ).resolves.toEqual(denial);
     }
     expect(runner).not.toHaveBeenCalled();
     expect(txDb.select).not.toHaveBeenCalled();

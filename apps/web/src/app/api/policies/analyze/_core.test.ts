@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { analyzePolicyCore, AnalyzePolicyDeps } from './_core';
 
@@ -19,10 +19,35 @@ const mockFile = (name: string, type: string, size = 1000) => {
 };
 
 const mockBuffer = Buffer.from('mock');
-const authority = mintTestTenantAuthority('t1', { userId: 'u1', role: 'member' });
+const authority = mintTestTenantAuthority('t1', {
+  purpose: 'session',
+  userId: 'u1',
+  role: 'member',
+});
 const mockSession = { userId: 'u1', authority };
 
 describe('analyzePolicyCore', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    ['agent', 'u1'],
+    ['member', 'another-user'],
+  ])('refuses a %s authority for %s before upload or queueing', async (role, userId) => {
+    const result = await analyzePolicyCore({
+      file: mockFile('policy.pdf', 'application/pdf'),
+      buffer: mockBuffer,
+      session: {
+        userId: 'u1',
+        authority: mintTestTenantAuthority('t1', { purpose: 'session', userId, role }),
+      },
+      deps: mockDeps,
+    });
+    expect(result).toEqual({ ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
+    expect(mockDeps.uploadFile).not.toHaveBeenCalled();
+    expect(mockDeps.queuePolicyAnalysis).not.toHaveBeenCalled();
+    expect(mockDeps.emitRequestedRun).not.toHaveBeenCalled();
+  });
+
   it('returns BAD_REQUEST for invalid input file', async () => {
     const result = await analyzePolicyCore({
       file: mockFile('test.exe', 'application/x-msdownload'),

@@ -1,4 +1,5 @@
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
+import { isAgent } from '@/lib/roles.core';
 import type { PolicyAnalysis } from '@/lib/ai/policy-analyzer';
 
 import { documentExtractions, documents, policies } from '@interdomestik/database/schema';
@@ -38,6 +39,7 @@ export async function getPoliciesWithDocumentLinksCore(): Promise<PolicyWithDocu
   const admission = await requireAdmittedMember();
   if (!admission.ok) return [];
   const { authority, session } = admission.authorized;
+  if (isAgent(session.user.role)) return [];
   const userId = session.user.id;
   const { tenantId } = readTenantAuthority(authority);
   const userPolicies = await withTenantAuthority(authority, tx =>

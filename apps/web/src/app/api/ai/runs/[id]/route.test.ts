@@ -1,3 +1,4 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { MissingTenantError } from '@interdomestik/shared-auth';
 import { acceptanceMocks, memberUser } from '@/lib/privacy/member-acceptance-denial.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,16 +6,27 @@ import { GET } from './route';
 
 const hoisted = vi.hoisted(() => ({
   enforceRateLimit: vi.fn(),
-  getAiRun: vi.fn(),
+  select: vi.fn(),
+  limit: vi.fn(),
 }));
 
 vi.mock('@/lib/rate-limit', () => ({
   enforceRateLimit: hoisted.enforceRateLimit,
 }));
 
-vi.mock('@interdomestik/domain-ai', () => ({
-  getAiRun: hoisted.getAiRun,
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: (
+    _authority: unknown,
+    run: (tx: { select: typeof hoisted.select }) => unknown
+  ) => run({ select: hoisted.select }),
 }));
+
+const query = {
+  from: () => query,
+  leftJoin: () => query,
+  where: () => query,
+  limit: hoisted.limit,
+};
 
 function runRequest(): Request {
   return new Request('http://localhost:3000/api/ai/runs/run-1');
@@ -24,6 +36,7 @@ describe('GET /api/ai/runs/[id]', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.enforceRateLimit.mockResolvedValue(null);
+    hoisted.select.mockReturnValue(query);
     acceptanceMocks.readAcceptance.mockResolvedValue({ accepted: true });
   });
 
@@ -43,32 +56,34 @@ describe('GET /api/ai/runs/[id]', () => {
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: 'UNAUTHORIZED' });
-    expect(hoisted.getAiRun).not.toHaveBeenCalled();
+    expect(hoisted.select).not.toHaveBeenCalled();
   });
 
   it('returns identical 404 responses for missing and other-requester runs', async () => {
-    hoisted.getAiRun.mockResolvedValue({
-      id: 'run-1',
-      workflow: 'policy_extract',
-      status: 'processing',
-      workflowState: 'processing',
-      documentId: 'document-1',
-      entityType: 'policy',
-      entityId: 'policy-1',
-      requestedBy: 'member-2',
-      reviewStatus: 'pending',
-      errorCode: null,
-      errorMessage: null,
-      warnings: [],
-      extraction: null,
-      createdAt: '2026-03-08T12:00:00.000Z',
-      startedAt: '2026-03-08T12:01:00.000Z',
-      completedAt: null,
-    });
+    hoisted.limit.mockResolvedValue([
+      {
+        id: 'run-1',
+        workflow: 'policy_extract',
+        status: 'processing',
+        workflowState: 'processing',
+        documentId: 'document-1',
+        entityType: 'policy',
+        entityId: 'policy-1',
+        requestedBy: 'member-2',
+        runReviewStatus: 'pending',
+        errorCode: null,
+        errorMessage: null,
+        warnings: [],
+        extraction: null,
+        createdAt: '2026-03-08T12:00:00.000Z',
+        startedAt: '2026-03-08T12:01:00.000Z',
+        completedAt: null,
+      },
+    ]);
 
     const response = await GET(runRequest(), { params: Promise.resolve({ id: 'run-1' }) });
 
-    hoisted.getAiRun.mockResolvedValueOnce(null);
+    hoisted.limit.mockResolvedValueOnce([]);
     const missing = await GET(runRequest(), { params: Promise.resolve({ id: 'run-1' }) });
     expect(response.status).toBe(404);
     expect(missing.status).toBe(404);
@@ -80,39 +95,54 @@ describe('GET /api/ai/runs/[id]', () => {
     const response = await GET(runRequest(), { params: Promise.resolve({ id: 'run-1' }) });
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: 'acceptance_required' });
-    expect(hoisted.getAiRun).not.toHaveBeenCalled();
+    expect(hoisted.select).not.toHaveBeenCalled();
   });
 
-  it('returns the tenant-scoped run for the requesting member', async () => {
-    hoisted.getAiRun.mockResolvedValue({
-      id: 'run-1',
-      workflow: 'policy_extract',
-      status: 'completed',
-      workflowState: 'needs_review',
-      documentId: 'document-1',
-      entityType: 'policy',
-      entityId: 'policy-1',
-      requestedBy: memberUser.id,
-      reviewStatus: 'pending',
-      errorCode: null,
-      errorMessage: null,
-      warnings: ['Confirm deductible'],
-      extraction: {
-        provider: 'Carrier Co',
-        policyNumber: 'POL-123',
+  it('conceals the same run from its agent requester before querying and returns extraction to its member requester', async () => {
+    hoisted.limit.mockResolvedValue([
+      {
+        id: 'run-1',
+        workflow: 'policy_extract',
+        status: 'completed',
+        workflowState: 'needs_review',
+        documentId: 'document-1',
+        entityType: 'policy',
+        entityId: 'policy-1',
+        requestedBy: memberUser.id,
+        runReviewStatus: 'pending',
+        errorCode: null,
+        errorMessage: null,
+        warnings: ['Confirm deductible'],
+        extraction: {
+          provider: 'Carrier Co',
+          policyNumber: 'POL-123',
+        },
+        createdAt: '2026-03-08T12:00:00.000Z',
+        startedAt: '2026-03-08T12:01:00.000Z',
+        completedAt: '2026-03-08T12:02:00.000Z',
       },
-      createdAt: '2026-03-08T12:00:00.000Z',
-      startedAt: '2026-03-08T12:01:00.000Z',
-      completedAt: '2026-03-08T12:02:00.000Z',
+    ]);
+
+    const agent = { ...memberUser, role: 'agent' };
+    const authority = mintTestTenantAuthority(agent.tenantId, {
+      purpose: 'session',
+      userId: agent.id,
+      role: agent.role,
     });
+    for (const id of ['run-1', 'missing']) {
+      acceptanceMocks.authorize.mockResolvedValueOnce({ authority, session: { user: agent } });
+      const denied = await GET(runRequest(), { params: Promise.resolve({ id }) });
+      expect(denied.status).toBe(404);
+      expect(await denied.text()).toBe('{"error":"Not found"}');
+    }
+    expect(hoisted.select).not.toHaveBeenCalled();
+    expect(hoisted.limit).not.toHaveBeenCalled();
 
     const response = await GET(runRequest(), { params: Promise.resolve({ id: 'run-1' }) });
 
     expect(response.status).toBe(200);
-    expect(hoisted.getAiRun).toHaveBeenCalledWith({
-      authority: expect.anything(),
-      runId: 'run-1',
-    });
+    expect(hoisted.select).toHaveBeenCalledOnce();
+    expect(hoisted.limit).toHaveBeenCalledExactlyOnceWith(1);
     await expect(response.json()).resolves.toEqual({
       id: 'run-1',
       workflow: 'policy_extract',

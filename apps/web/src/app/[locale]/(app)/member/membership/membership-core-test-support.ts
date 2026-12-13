@@ -1,3 +1,4 @@
+import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { vi } from 'vitest';
 const hoisted = vi.hoisted(() => {
@@ -59,7 +60,18 @@ vi.mock('@/lib/privacy/require-member-acceptance', () => ({
   requireAdmittedMember: async () => {
     const authority = await hoisted.authorize();
     return authority
-      ? { ok: true, authorized: { authority, session: { user: { id: 'member-1' } } } }
+      ? {
+          ok: true,
+          authorized: {
+            authority,
+            session: {
+              user: {
+                id: 'member-1',
+                role: readTenantAuthority(authority).principal?.role ?? 'member',
+              },
+            },
+          },
+        }
       : { ok: false, failure: { code: 'UNAUTHORIZED' } };
   },
 }));

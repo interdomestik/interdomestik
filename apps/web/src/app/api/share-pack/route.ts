@@ -9,6 +9,7 @@ import {
   logAuditEvent,
 } from '@/features/share-pack/share-pack.service';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { isAgent } from '@/lib/roles.core';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { guardSessionWrite } from '@/lib/safe-route.origins';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
@@ -46,6 +47,9 @@ async function handleCreateSharePack(authorized: AuthorizedSession, request: Req
     if (limited) return limited;
 
     const { session } = authorized;
+    if (isAgent(session.user.role)) {
+      return NextResponse.json({ error: 'Invalid IDs' }, { status: 403 });
+    }
     const tenant = resolveTenantBoundary(session);
     if (!tenant.success) {
       return tenant.response;

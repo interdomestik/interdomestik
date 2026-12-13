@@ -3,10 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./durable-case-grants', () => ({
   hasDurableCaseScopedDocumentGrant: vi.fn().mockResolvedValue(true),
 }));
-vi.mock('./agent-document-scope', () => ({
-  hasAgentClaimDocumentScope: vi.fn().mockResolvedValue(false),
-}));
-
 import {
   canReadLegacyClaimDocument,
   canReadPolymorphicClaimDocument,
@@ -16,7 +12,6 @@ import { canReadPolymorphicDocument } from './polymorphic-document-access';
 
 const staff = { id: 'staff-1', branchId: 'branch-a' };
 const draftClaim = {
-  agentId: null,
   branchId: 'branch-a',
   caseLifecycleState: 'draft',
   ownerId: 'member-1',
@@ -62,7 +57,6 @@ describe('staff document reads on a member draft', () => {
 
   it('denies assigned staff a draft polymorphic document even with a durable grant', async () => {
     const row = {
-      claimAgentId: null,
       claimBranchId: 'branch-a',
       claimCaseLifecycleState: 'draft',
       claimOwnerId: 'member-1',
@@ -88,7 +82,6 @@ describe('staff document reads on a member draft', () => {
     'treats a staff uploader of a %s claim upload through the polymorphic entry as %s',
     async (lifecycle, allowed) => {
       const row = {
-        claimAgentId: null,
         claimBranchId: 'branch-b',
         claimCaseLifecycleState: lifecycle,
         claimOwnerId: 'member-1',

@@ -2,12 +2,7 @@ import type * as DatabaseModule from '@interdomestik/database';
 import { claims, documents, policies } from '@interdomestik/database/schema';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 
-import {
-  hasScopedClaimReadAccess,
-  isFullTenantClaimsRole,
-  isScopedClaimReaderRole,
-} from './access-policy';
-import { hasAgentClaimDocumentScope } from './agent-document-scope';
+import { hasScopedClaimReadAccess, isFullTenantClaimsRole } from './access-policy';
 import { deniesClaimDocumentContent } from './branch-manager-document-boundary';
 
 type TenantTransaction = DatabaseModule.TenantTransaction;
@@ -23,9 +18,9 @@ type ShareDocumentRow = {
 
 /**
  * Creating a share pack mints an outward bearer capability, so it is a delegation, not a read.
- * Read-oriented roles (auditor, global_support) never delegate, whatever they may read.
+ * Agents and read-oriented roles cannot delegate.
  */
-const NON_SHARING_ROLES: ReadonlySet<string> = new Set(['auditor', 'global_support']);
+const NON_SHARING_ROLES: ReadonlySet<string> = new Set(['agent', 'auditor', 'global_support']);
 
 /**
  * True only when the actor may share every requested document: each must be an active document
@@ -79,11 +74,7 @@ async function canShareDocument(args: {
   if (role === 'staff' && row.entityType === 'claim') {
     if (!(await isSubmittedClaim({ claimId: row.entityId, tenantId, tx }))) return false;
   }
-  if (
-    row.uploadedBy === actor.id &&
-    !(role === 'agent' && row.entityType === 'claim') &&
-    row.entityType !== 'policy'
-  ) {
+  if (row.uploadedBy === actor.id && row.entityType !== 'policy') {
     return true;
   }
   if (row.entityType === 'member' || row.entityType === 'user') return row.entityId === actor.id;
@@ -122,7 +113,6 @@ async function canShareClaimDocument(args: {
   const role = actor.role ?? undefined;
   const [claim] = await tx
     .select({
-      agentId: claims.agentId,
       branchId: claims.branchId,
       caseLifecycleState: claims.caseLifecycleState,
       ownerId: claims.userId,
@@ -131,22 +121,16 @@ async function canShareClaimDocument(args: {
     .from(claims)
     .where(and(eq(claims.id, claimId), eq(claims.tenantId, tenantId)));
   if (!claim) return false;
-  if (role !== 'agent' && claim.ownerId === actor.id) return true;
-  if (role === 'agent') {
-    return hasAgentClaimDocumentScope({ agentId: actor.id, claim, db: tx, tenantId });
-  }
-  return (
-    isScopedClaimReaderRole(role) &&
-    hasScopedClaimReadAccess({
-      branchId: actor.branchId ?? null,
-      claim: {
-        branchId: claim.branchId,
-        caseLifecycleState: claim.caseLifecycleState,
-        staffId: claim.staffId,
-        userId: claim.ownerId,
-      },
-      role,
-      userId: actor.id,
-    })
-  );
+  if (claim.ownerId === actor.id) return true;
+  return hasScopedClaimReadAccess({
+    branchId: actor.branchId ?? null,
+    claim: {
+      branchId: claim.branchId,
+      caseLifecycleState: claim.caseLifecycleState,
+      staffId: claim.staffId,
+      userId: claim.ownerId,
+    },
+    role,
+    userId: actor.id,
+  });
 }
