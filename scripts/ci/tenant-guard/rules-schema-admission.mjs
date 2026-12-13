@@ -23,6 +23,7 @@ import {
 } from './schema-rate-book-transition.mjs';
 import { parseSettledImage, SETTLED_IMAGE } from './settled-schema-image.mjs';
 import { hasReceiptMigration } from './storage-receipt-prerequisite.mjs';
+import { proveWp08SchemaTransition } from './wp08-schema-transition.mjs';
 
 const BARREL = `${SCHEMA_DIR}index.ts`;
 const APPEND = /^export \* from '\.\/([A-Za-z0-9_-]+)';\n$/u;
@@ -136,7 +137,7 @@ function schemaUseProblem(
   after,
   anchor,
   added,
-  { accumulated, role, inventoryOf, transition }
+  { accumulated, role, inventoryOf, transition, reviewedModules }
 ) {
   const reject = reason => `${role}: ${reason}`;
   const oldInventory = inventoryOf(before, accumulated ? 'anchor' : 'base');
@@ -154,12 +155,15 @@ function schemaUseProblem(
     beforeInventory: oldInventory,
     afterInventory: newInventory,
     transition,
+    reviewedModules,
   });
   return additions ? reject(additions) : null;
 }
 
 function compare(before, after, anchor, { role, inventoryOf, record, rateBook, floor }) {
   const accumulated = role !== 'candidate';
+  const { reason: wp08Problem, reviewedModules } = proveWp08SchemaTransition(after);
+  if (wp08Problem) return `${role}: ${wp08Problem}`;
   const sequence = inboundSequenceProblem(before.transition, after.transition, accumulated);
   if (sequence) return `${role}: ${sequence}`;
   const transition = rateBookTransition(before.transition, after.transition, accumulated, rateBook);
@@ -176,6 +180,7 @@ function compare(before, after, anchor, { role, inventoryOf, record, rateBook, f
       role,
       inventoryOf,
       transition: { checks },
+      reviewedModules,
     });
     if (problem) return problem;
   }
@@ -184,6 +189,7 @@ function compare(before, after, anchor, { role, inventoryOf, record, rateBook, f
     role,
     inventoryOf,
     transition,
+    reviewedModules,
   });
 }
 

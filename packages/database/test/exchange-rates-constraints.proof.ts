@@ -14,6 +14,7 @@ import {
   type ExchangeRateFixture,
 } from './exchange-rates.fixture';
 import { TEST_DB_ROLE } from './rls-test-connection';
+import { paymentFactTables } from './wp08-payment-facts.tables';
 
 async function attemptTruncate(
   tx: postgres.TransactionSql,
@@ -143,6 +144,12 @@ export async function proveExchangeRateConstraints(
     'append-only triggers refuse TRUNCATE CASCADE with foreign keys in place',
     async () => {
       const sale = await seedRateLinkedSale(fixture, bookId);
+      // Let this scratch role reach the rate trigger even when CASCADE discovers the
+      // dormant payment children. The real runtime role still has no such privilege.
+      await runSequentially(paymentFactTables, async table => {
+        await admin`grant truncate on public.${admin(table)} to ${admin(TEST_DB_ROLE)}`;
+      });
+
       const countRows = () => admin<
         {
           books: number;

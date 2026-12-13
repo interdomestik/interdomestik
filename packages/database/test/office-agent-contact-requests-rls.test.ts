@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import {
   officeAgentContactRequests as requests,
@@ -10,10 +10,11 @@ import {
   claims,
   user,
 } from '../src/schema';
+import { grantTablePrivileges, withCleanup } from './activity-access-rls.support';
+import { grantColumnPrivileges } from './column-grants.support';
 import { verifyContactCommands } from './office-agent-contact-commands.test-support';
 import { verifyContactCreateWitnesses } from './office-agent-contact-create.test-support';
 import { verifySubmittedCaseWitness } from './office-agent-contact-readbacks.test-support';
-import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { grantRlsTestRole } from './rls-test-grants';
 import {
   KS_TENANT_ID,
@@ -25,7 +26,6 @@ test('office contact request RLS requires current office or sole attributed agen
   const session = await openS8RestrictedSession(t, { DB_MAX_CONNECTIONS: '4' });
   if (!session) return;
   const { adminDb, fixture } = session;
-  const role = quoteIdentifier(TEST_DB_ROLE);
   const office = fixture.newId('contact_office');
   const otherOffice = fixture.newId('contact_other_office');
   const staff = fixture.newId('contact_staff');
@@ -60,19 +60,32 @@ test('office contact request RLS requires current office or sole attributed agen
     [otherAgent, 'agent', null],
   ] as const;
 
+  let revokeInserts: (() => Promise<void>) | undefined;
+  let revokeUpdates: (() => Promise<void>) | undefined;
   try {
     await grantRlsTestRole(adminDb, [
       'user',
       'branches',
       'agent_clients',
       'office_agent_contact_requests',
+      'audit_log',
+      'notifications',
+      'notification_preview_restrictions',
+      'user_locale_preferences',
     ]);
-    await adminDb.execute(
-      sql.raw(`
-      grant insert, update (outcome, outcome_note, completed_at)
-      on public.office_agent_contact_requests to ${role}
-    `)
-    );
+    revokeInserts = await grantTablePrivileges(adminDb, [
+      ['insert', 'office_agent_contact_requests'],
+      ['insert', 'audit_log'],
+      ['insert', 'notification_preview_restrictions'],
+      ['insert', 'notifications'],
+    ]);
+    revokeUpdates = await grantColumnPrivileges(adminDb, [
+      ['update', 'office_agent_contact_requests', ['outcome', 'outcome_note', 'completed_at']],
+      ['update', 'notifications', ['is_read']],
+      ['update', 'user', ['role']],
+      ['update', 'branches', ['is_active']],
+      ['update', 'agent_clients', ['status']],
+    ]);
     await adminDb
       .insert(branches)
       .values(
@@ -240,20 +253,22 @@ test('office contact request RLS requires current office or sole attributed agen
       }
     );
   } finally {
-    try {
-      await adminDb.delete(requests).where(eq(requests.id, input.id));
-      for (const id of [attribution, newAttribution, duplicateAttribution]) {
-        await adminDb.delete(agentClients).where(eq(agentClients.id, id));
-      }
-      await adminDb
-        .update(claims)
-        .set({ branchId: null, staffId: null })
-        .where(eq(claims.id, fixture.ks.claimId));
-      for (const [id] of actors) await adminDb.delete(user).where(eq(user.id, id));
-      for (const id of [office, otherOffice])
-        await adminDb.delete(branches).where(eq(branches.id, id));
-    } finally {
-      await session.close();
-    }
+    await withCleanup(
+      t,
+      async () => {
+        await adminDb.delete(requests).where(eq(requests.id, input.id));
+        for (const id of [attribution, newAttribution, duplicateAttribution]) {
+          await adminDb.delete(agentClients).where(eq(agentClients.id, id));
+        }
+        await adminDb
+          .update(claims)
+          .set({ branchId: null, staffId: null })
+          .where(eq(claims.id, fixture.ks.claimId));
+        for (const [id] of actors) await adminDb.delete(user).where(eq(user.id, id));
+        for (const id of [office, otherOffice])
+          await adminDb.delete(branches).where(eq(branches.id, id));
+      },
+      () => [async () => revokeUpdates?.(), async () => revokeInserts?.(), () => session.close()]
+    );
   }
 });

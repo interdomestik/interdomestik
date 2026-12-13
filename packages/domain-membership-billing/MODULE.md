@@ -6,6 +6,10 @@ Module contract, adopted from the review of 2026-11-13 (run A). Paths that begin
 
 Holds memberships and subscriptions, the Paddle integration (**parked**), company sponsors and rosters, commissions and success fees, and the sponsor mail outbox. It is where entitlement is decided today, from a subscription row's status.
 
+## WP-08 dormant office payment facts
+
+`src/port/payment-facts-input.ts` defines strict payloads for cash receipt and invoice documents, hand-in, settlement, reconciliation and office close. It accepts document facts and selectors only. The private office cash and bank commands obtain authority, frozen sales amounts and timestamps from the transaction. `src/port/office-cash-close.ts` submits bounded requests through the scoped database trigger. A variance receipt describes the original attempt for that operation key. It remains stable after a later successful close. These commands have no application caller yet. Billing owns the shared verified-payment to membership-period path for WP-09.
+
 ## WP-09 fixed member import format
 
 `src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The new template has no web caller in this slice.

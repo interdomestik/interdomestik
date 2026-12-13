@@ -5,6 +5,7 @@ import {
   checkReleaseOwnerPrefix,
   observeReleasePublicSchema,
 } from './release-foreign-owner-admissions';
+import { checkWp08OwnerAnchor, checkWp08OwnerPrefix } from './release-wp08-owner-admission';
 import { consumeReleaseAttempt, verifyBackend } from './release-migration-catalog';
 import { sha256, type JournalEntry } from './release-migration-journal';
 import { verifyReleaseShape } from './release-migration-shape';
@@ -166,6 +167,7 @@ export async function runReleaseMigrations(
   scratch: boolean
 ) {
   checkReleaseOwnerAnchor(journal.entries);
+  checkWp08OwnerAnchor(journal.entries);
   if (request.mode === 'expand') assertKnownRuntimeGrantsPins(request.runtimeGrants?.pins);
   const plan =
     request.mode === 'expand'
@@ -196,7 +198,8 @@ export async function runReleaseMigrations(
   const inspect = async (readOnly = false) => {
     const identities = await verifyAuthority();
     const ledger = await readLedger(sql, journal.entries, readOnly);
-    checkReleaseOwnerPrefix(identities, ledger.count);
+    checkReleaseOwnerPrefix(identities.wp12, ledger.count);
+    checkWp08OwnerPrefix(identities.wp08, ledger.count);
     return ledger;
   };
   const checkShape = (count: number) =>
