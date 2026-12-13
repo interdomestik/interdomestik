@@ -4,7 +4,7 @@ const mkContract = 'gate-mk-contract';
 
 const openGateCommands = [
   { command: ['node', 'scripts/run-e2e-lane.mjs', 'pr-ks'], projects: [ks] },
-  { command: ['node', 'scripts/run-e2e-lane.mjs', 'pr-mk-contract'], projects: [mkContract] },
+  { command: ['node', 'scripts/run-e2e-lane.mjs', 'pr-mk-contract'], projects: [mk] },
   { command: ['pnpm', 'e2e:gate'], projects: [ks, mk] },
   { command: ['pnpm', 'e2e:gate:pr'], projects: [ks, mkContract] },
   {
