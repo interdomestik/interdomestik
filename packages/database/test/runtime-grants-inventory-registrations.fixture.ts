@@ -1,5 +1,3 @@
-import { k1Anchor } from '../src/release-k1-pins';
-
 export type RuntimeGrantRegistration = {
   kind: 'acl-replacement' | 'reviewed-false-positive';
   sha256: string;
@@ -86,10 +84,10 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     },
   ],
   [
-    `packages/database/drizzle/${k1Anchor.tag}.sql`,
+    'packages/database/drizzle/0126_k1_pilot_role_writer.sql',
     {
       kind: 'acl-replacement',
-      sha256: k1Anchor.hash,
+      sha256: '878bf6a44ecb957145a215b1e5b8297e5c22a54ad469621c6e9def4ac41afa41',
       reason:
         'Protects K1 binding and receipt relations during runtime reprovisioning while preserving both predecessor role-store ACLs.',
     },
