@@ -5,18 +5,88 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packages/database/**'
-      - 'apps/web/src/**'
-      - 'apps/web/vitest.config.ts'
       - 'packages/domain-*/**'
-      - 'package.json'
+      - 'packages/shared-auth/**'
+      - 'apps/web/src/actions/**'
+      - 'apps/web/src/adapters/**'
+      - 'apps/web/src/app/**'
+      - 'apps/web/src/config/**'
+      - 'apps/web/src/core-contracts/**'
+      - 'apps/web/src/features/**'
+      - 'apps/web/src/i18n/**'
+      - 'apps/web/src/lib/**'
+      - 'apps/web/src/server/**'
+      - 'apps/web/src/test/**'
+      - 'apps/web/src/proxy.ts'
+      - 'apps/web/src/instrumentation.ts'
+      - 'apps/web/src/sentry.*.config.ts'
+      - 'apps/web/*.config.*'
+      - 'apps/web/tsconfig*.json'
+      - '!apps/web/src/**/components/**'
+      - '!apps/web/src/**/hooks/**'
+      - '!apps/web/src/**/*.css'
+      - '!apps/web/src/**/*.stories.*'
+      # Server entry points and fixtures also live beside presentation components.
+      - 'apps/web/src/**/actions/**'
+      - 'apps/web/src/**/server/**'
+      - 'apps/web/src/**/route.*'
+      - 'apps/web/src/**/*.server.*'
+      - 'apps/web/src/**/*.entry.*'
+      - 'apps/web/src/**/*Page.tsx'
+      - 'apps/web/src/**/*-runtime.*'
+      - 'apps/web/src/**/data.*'
+      - 'apps/web/src/**/*-data.*'
+      - 'apps/web/src/**/reads.*'
+      - 'apps/web/src/**/*-reads.*'
+      - 'apps/web/src/components/settings/account-settings-page.tsx'
+      - 'apps/web/src/features/claims/components/SharedEvidenceUploadDialog.tsx'
+      - 'apps/web/src/features/admin/claims/components/detail/ClaimOpsTimelineSection.tsx'
+      - 'apps/web/src/features/claims/timeline/components/ClaimTimelineSection.tsx'
+      - 'apps/web/src/**/fixtures/**'
+      - 'apps/web/src/**/__fixtures__/**'
+      - 'apps/web/src/**/*fixture*'
+      - 'apps/web/src/**/*.test.*'
+      - 'apps/web/src/**/*test-support.*'
+      - 'apps/web/e2e/**/fixtures/**'
+      - 'apps/web/e2e/**/*fixture*'
+      - 'apps/web/e2e-mac/**/*fixture*'
+      - '**/package.json'
       - 'pnpm-lock.yaml'
-      - 'drizzle/**'
+      - 'pnpm-workspace.yaml'
+      - '.npmrc'
+      - '.nvmrc'
+      - 'patches/**'
+      - 'tsconfig*.json'
+      - 'supabase/**'
       - '**/drizzle/**'
-      - '**/*.rls.test.*'
+      - '**/migrations/**'
+      - '**/*.sql'
+      - '**/tenant/**'
+      - '**/rls/**'
+      - '**/*.rls.*'
       - 'scripts/ci/db-lanes/**'
+      - 'scripts/ci/db-access-*'
+      - 'scripts/ci/tenant-guard*'
+      - 'scripts/ci/tenant-guard/**'
+      - 'scripts/ci/contract-*.mjs'
+      - 'scripts/ci/contract-tooling-only.json'
+      - 'scripts/ci/hosted-audit-*'
+      - 'scripts/ci/tests/fixtures/pooler-transition/db.ts.txt'
+      - 'scripts/e2e-runtime-role.mjs'
+      - 'scripts/e2e-runtime-role-cli.mjs'
+      - 'scripts/e2e-runtime-role-grants.mjs'
+      - 'scripts/run-staff-detail-rls.mjs'
+      - '.github/actions/setup/**'
+      - '.github/actions/ci-audit-verdict/**'
+      - '.github/actions/validation-surface/**'
       - '.github/workflows/database-lanes.yml'
       - '.github/workflows/ci.yml'
-      - 'scripts/run-staff-detail-rls.mjs'
+      - '.github/workflows/ci-audit-contracts.yml'
+      - '!apps/web/src/app/\[locale\]/(agent)/agent/sponsors/loading.tsx'
+      - '!apps/web/src/app/\[locale\]/(staff)/staff/sponsors/loading.tsx'
+      - '!apps/web/src/app/\[locale\]/admin/sponsors/loading.tsx'
+      - '!apps/web/src/features/sponsors/route-state.tsx'
+      - '!**/*.md'
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:
@@ -33,10 +103,8 @@ jobs:
     outputs:
       run_broad: ${{ steps.validation.outputs.run_broad }}
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      # prettier-ignore
+      - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { fetch-depth: 0, persist-credentials: false } } # v6.0.1
       - uses: ./.github/actions/validation-surface
         id: validation
 
@@ -83,19 +151,6 @@ jobs:
       - name: Check database inventory contract
         id: contract
         run: node --test scripts/ci/db-lanes/*.test.mjs
-      - name: Report database selection and run unit tests
-        id: database_unit
-        run: |
-          inventory=failure
-          unit=skipped
-          if node scripts/ci/db-lanes/inventory.mjs; then
-            inventory=success
-            unit=failure
-            if node scripts/ci/db-lanes/run.mjs unit; then unit=success; fi
-          fi
-          echo "inventory=$inventory" >> "$GITHUB_OUTPUT"
-          echo "unit=$unit" >> "$GITHUB_OUTPUT"
-          [[ "$inventory" == success && "$unit" == success ]]
       - name: Build advisory database from the journal
         id: migration
         if: ${{ !cancelled() }}
@@ -105,12 +160,15 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
-        run: |
-          if [[ "$MIGRATION_OUTCOME" != success ]]; then
-            echo '::error::PG tests require a successful journal build'
-            exit 1
-          fi
-          node scripts/ci/db-lanes/run.mjs pg
+        run: source scripts/ci/db-lanes/advisory-steps.sh pg
+      - name: Report database selection and run unit tests
+        id: database_unit
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: source scripts/ci/db-lanes/advisory-steps.sh unit
       - name: Report advisory database lane outcomes
         if: ${{ !cancelled() }}
         env:
@@ -119,12 +177,4 @@ jobs:
           UNIT_OUTCOME: ${{ steps.database_unit.outcome == 'skipped' && 'skipped' || steps.database_unit.outputs.unit }}
           MIGRATION_OUTCOME: ${{ steps.migration.outcome }}
           PG_OUTCOME: ${{ steps.pg.outcome }}
-        run: |
-          failed=0
-          for lane in CONTRACT INVENTORY UNIT MIGRATION PG; do
-            key="${lane}_OUTCOME"
-            outcome="${!key}"
-            printf '%s: %s\n' "$lane" "${outcome:-missing}" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [[ "$outcome" != success ]]; then failed=1; fi
-          done
-          exit "$failed"
+        run: source scripts/ci/db-lanes/advisory-steps.sh summary
