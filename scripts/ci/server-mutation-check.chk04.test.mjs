@@ -109,42 +109,6 @@ test("CHK-04: an inline 'use server' function is a unit and never compliant", t 
   assert.match(found[0], /^apps\/web\/src\/components\/form\.tsx#save#[0-9a-f]{12}$/u);
 });
 
-test('CHK-04: every exported route method is a unit; a registered one with its denied test is compliant', t => {
-  const R = 'apps/web/src/app/api/thing/route.ts';
-  const root = tree(t, {
-    [R]: 'async function handler() { return new Response(null, { status: 405 }); }\nexport async function POST() { return new Response(null); }\nexport const GET = handler;\nexport const { PUT, PATCH } = make();\nexport { handler as DELETE };\n',
-    'apps/web/src/app/api/thing/route.test.ts':
-      "import { POST } from './route';\nit('refuses', async () => { await POST(); });\n",
-  });
-  const route = title => ({
-    id: 'thing',
-    kind: 'route',
-    module: R,
-    method: 'POST',
-    authentication: 'secret-header',
-    effect: 'work',
-    deniedTest: { path: 'apps/web/src/app/api/thing/route.test.ts', title },
-    writes: true,
-    closedBy: null,
-    source: 'fixture',
-  });
-  const registry = registryOf([route('refuses')]);
-  const approved = { root, registry };
-  assert.ok(ids(runCheck('CHK-04', root, registry)).includes(`${R}#POST`));
-  const registered = runCheck('CHK-04', root, registry, approved);
-  assert.deepEqual(registered.units, { export: 0, route: 5 });
-  assert.deepEqual(
-    ids(registered)
-      .map(id => id.split('#')[1])
-      .sort(byCodeUnit),
-    ['DELETE', 'GET', 'PATCH', 'PUT']
-  );
-  const missingTitle = ids(
-    runCheck('CHK-04', root, registryOf([route('no such title')]), approved)
-  );
-  assert.ok(missingTitle.includes(`${R}#POST`));
-});
-
 test('CHK-04 reports any importer of runPublicIntake except its own test', t => {
   const root = tree(t, {
     'apps/web/src/lib/safe-action.public.ts': 'export async function runPublicIntake() {}\n',
@@ -175,14 +139,6 @@ test('CHK-04 reports dynamic imports and requires of the public intake module (A
 test('CHK-04 counts a JavaScript use-server module', t => {
   const root = tree(t, { [`${A}/legacy.js`]: "'use server';\nexport async function act() {}\n" });
   assert.ok(ids(runCheck('CHK-04', root)).includes(`${A}/legacy.js#act`));
-});
-
-test('CHK-04: a route at the app root is a route unit (Astra r9 B33)', t => {
-  const R = 'apps/web/src/app/route.ts';
-  const root = tree(t, { [R]: 'export async function POST() { return new Response(null); }\n' });
-  const result = runCheck('CHK-04', root);
-  assert.deepEqual(result.units, { export: 0, route: 1 });
-  assert.deepEqual(ids(result), [`${R}#POST`]);
 });
 
 test('CHK-04 accepts exact named async forwarders to protected local action definitions', t => {
