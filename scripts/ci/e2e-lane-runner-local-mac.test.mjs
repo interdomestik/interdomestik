@@ -1,102 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-
-const runnerUrl = new URL('../run-e2e-lane.mjs', import.meta.url);
-const head = 'a1'.repeat(20);
-
-// Execute the runner with host preparation, Git and Playwright stubbed out.
-const laneProbe = `
-  import { registerHooks } from 'node:module';
-  Object.defineProperty(process, 'platform', { value: process.env.TEST_PLATFORM });
-  const stubs = {
-    'node:child_process': \`
-      import assert from 'node:assert/strict';
-      export function execFileSync(command, args, options) {
-        assert.equal(process.platform, 'darwin');
-        assert.notEqual(process.env.GITHUB_ACTIONS, 'true');
-        assert.equal(command, '/usr/bin/git');
-        assert.deepEqual(args, ['rev-parse', '--verify', 'HEAD']);
-        assert.equal(options.encoding, 'utf8');
-        return '${head}\\\\n';
-      }
-    \`,
-    './ci/ensure-local-test-hosts.mjs': 'export async function ensureLocalTestHosts() {}',
-    './ci/run-detached-command.mjs': \`
-      import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-      import path from 'node:path';
-      export async function runDetachedCommand(command, args, { cwd, env }) {
-        if (command !== 'pnpm' || !(args.includes('playwright') || args.includes('e2e:smoke'))) return;
-        const report = env.PLAYWRIGHT_JSON_OUTPUT_FILE ?? null;
-        const evidenceLane = env.PW_EVIDENCE_LANE ?? null;
-        const exitCode = args.includes(env.TEST_FAIL_ARG) ? 17 : 0;
-        console.log(JSON.stringify({ args, report, evidenceLane, ci: env.CI }));
-        if (report && env.TEST_REPORT_ROOT) {
-          const fixturePath = file => {
-            const relative = path.relative(cwd, file);
-            if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('output outside the worktree');
-            return path.join(env.TEST_REPORT_ROOT, relative);
-          };
-          const outputArg = args.findLast(arg => arg.startsWith('--output='));
-          const outputDir = fixturePath(
-            outputArg?.slice('--output='.length) ?? path.join(cwd, 'apps/web/test-results/artifacts')
-          );
-          // Playwright clears the selected output directory before running tests.
-          rmSync(outputDir, { recursive: true, force: true });
-          mkdirSync(outputDir, { recursive: true });
-          const attachments = [];
-          if (exitCode) {
-            const trace = path.join(outputDir, 'trace.zip');
-            writeFileSync(trace, 'failed gate trace');
-            attachments.push({ name: 'trace', contentType: 'application/zip', path: trace });
-          }
-          const suites = [{ specs: [{ tests: [{ results: [{ attachments }] }] }] }];
-          const file = fixturePath(report);
-          mkdirSync(path.dirname(file), { recursive: true });
-          writeFileSync(file, JSON.stringify({ exitCode, suites }));
-        }
-        if (exitCode) throw Object.assign(new Error('fixture Playwright failure'), { exitCode });
-      }
-    \`,
-  };
-  registerHooks({
-    resolve(specifier, context, nextResolve) {
-      return nextResolve(Object.hasOwn(stubs, specifier)
-        ? 'data:text/javascript,' + encodeURIComponent(stubs[specifier])
-        : specifier, context);
-    },
-  });
-`;
-
-const preload = `data:text/javascript,${encodeURIComponent(laneProbe)}`;
-
-function probeLane(lane, { platform = 'darwin', hosted = false, ci = '', env = {} } = {}) {
-  const result = spawnSync(
-    process.execPath,
-    ['--import', preload, fileURLToPath(runnerUrl), lane],
-    {
-      encoding: 'utf8',
-      env: {
-        PATH: process.env.PATH,
-        TEST_PLATFORM: platform,
-        GITHUB_ACTIONS: hosted ? 'true' : 'false',
-        CI: ci,
-        SKIP_DOCKER_DOCTOR: '1',
-        BETTER_AUTH_SECRET: 'fixture-value-for-lane-contract-tests-only',
-        ...env,
-      },
-    }
-  );
-  const invocations = result.stdout
-    .split('\n')
-    .filter(line => line.startsWith('{'))
-    .map(JSON.parse);
-  return { ...result, invocations };
-}
+import { head, probeLane } from './e2e-lane-runner-test-fixture.mjs';
 
 test('only the local Mac full gate uses a cap of 10', () => {
   const macLanes = {
