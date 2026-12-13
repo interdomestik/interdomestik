@@ -87,7 +87,8 @@ const laneDefinitions = {
   gate: gateLane([ksSq, mkMk], true, fullGateWorkers),
   pr: gateLane([ksSq, mkContract], true),
   'pr-ks': gateLane([ksSq], true),
-  'pr-mk-contract': gateLane([mkContract], true),
+  // Keep the hosted lane/artifact name, but use M4's project so in-test skips agree.
+  'pr-mk-contract': gateLane([mkMk], true),
   'pr-smoke': {
     gatekeeper: true,
     playwrightArgs: ['--grep', '@smoke', '--project=ks-sq', '--project=mk-mk', '--workers=1'],

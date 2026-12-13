@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import yaml from 'js-yaml';
 
 const runnerUrl = new URL('../run-e2e-lane.mjs', import.meta.url);
 const head = 'a1'.repeat(20);
@@ -146,6 +147,73 @@ const strictArgs = [
   '--trace=retain-on-failure',
   '--reporter=line',
 ];
+
+function selectionArgs(args) {
+  // Keep config, project, file, tag and worker selectors. These options only change reporting,
+  // retries or how soon an already-red run stops.
+  const options = args.filter(
+    arg => !/^--(?:max-failures|trace|reporter|output|retries)=/u.test(arg)
+  );
+  // The M4 wrapper appends --workers even when the hosted lane puts it before --project.
+  return [
+    ...options.filter(arg => !arg.startsWith('--workers=')),
+    ...options.filter(arg => arg.startsWith('--workers=')),
+  ];
+}
+
+test('hosted and M4 select the same MK gate, security and smoke cases', () => {
+  const read = file => readFileSync(path.join(repoRoot, file), 'utf8');
+  const workflow = yaml.load(read('.github/workflows/e2e-pr.yml')).jobs['e2e-runner'];
+  const gateStep = workflow.steps.find(step => step.name === 'Run PR E2E Gate');
+  assert.equal(gateStep.run, 'node scripts/run-e2e-lane.mjs "$E2E_LANE"');
+  assert.equal(gateStep.env.E2E_LANE, '${{ matrix.script_lane }}');
+  const mk = workflow.strategy.matrix.include.find(leg => leg.lane === 'gate-mk-contract');
+  assert.equal(mk?.kind, 'gate');
+  assert.equal(gateStep.if, "matrix.kind == 'gate'");
+  const smokeStep = workflow.steps.find(step => step.name === 'Run PR Smoke E2E');
+  assert.equal(smokeStep.if, "matrix.kind == 'smoke'");
+  assert.equal(smokeStep.run, 'node scripts/run-e2e-lane.mjs pr-smoke');
+  assert.ok(workflow.strategy.matrix.include.some(leg => leg.kind === 'smoke'));
+
+  const { scripts } = JSON.parse(read('package.json'));
+  for (const lane of ['gate', 'smoke']) {
+    assert.equal(scripts[`e2e:${lane}`], `node scripts/run-e2e-lane.mjs ${lane}`);
+    for (const verify of ['pr:verify', 'pr:verify:m4']) {
+      assert.ok(
+        scripts[verify]
+          .split(' && ')
+          .includes(`node scripts/run-with-default-db-url.mjs pnpm e2e:${lane}`),
+        `${verify} must run e2e:${lane}`
+      );
+    }
+  }
+
+  function argsFor(lane, hosted = false) {
+    const result = probeLane(lane, hosted ? { platform: 'linux', hosted, ci: '1' } : {});
+    assert.equal(result.status, 0, `${lane}: ${result.stderr}`);
+    return result.invocations.map(({ args }) => selectionArgs(args));
+  }
+
+  const localGateRuns = argsFor('gate');
+  assert.equal(localGateRuns.length, 2);
+  const [m4Setup, m4Gate] = localGateRuns;
+  // Project identity is also an input to skip/fixme predicates in specs and fixtures. Sharing
+  // the actual project (and config) gives every such predicate the same input, even if the
+  // two projects would otherwise select exactly the same files.
+  assert.ok(m4Gate.includes('--project=gate-mk-mk'));
+  assert.deepEqual(argsFor(mk.script_lane, true), [
+    m4Setup,
+    m4Gate.filter(arg => arg !== '--project=gate-ks-sq'),
+  ]);
+
+  assert.deepEqual(argsFor('smoke'), [[...smokeCommand, '--workers=1']]);
+  const smoke = JSON.parse(read('apps/web/package.json')).scripts['e2e:smoke'];
+  const [command, verb, ...smokeArgs] = smoke.match(/"[^"]*"|\S+/gu);
+  assert.deepEqual([command, verb], ['playwright', 'test']);
+  assert.deepEqual(argsFor('pr-smoke', true), [
+    [...playwrightCommand, ...selectionArgs(smokeArgs.map(arg => arg.replace(/^"|"$/gu, '')))],
+  ]);
+});
 
 test('hosted and Linux setup, gate and smoke preserve their existing arguments', () => {
   const cases = [
