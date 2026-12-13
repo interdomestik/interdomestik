@@ -45,10 +45,10 @@ export const codes = {
 
 const source114 = () => readFileSync(join(folder, `${tag0114}.sql`), 'utf8');
 
-export async function presentRoles(client: ScratchClient) {
+export async function presentRoles(client: ScratchClient, additionalRoles: readonly string[] = []) {
   const rows = await client<{ name: string; oid: string }[]>`
     SELECT rolname::text AS name, oid::text AS oid FROM pg_catalog.pg_roles
-    WHERE rolname IN ${client(fixtureRoles)} ORDER BY rolname
+    WHERE rolname IN ${client([...fixtureRoles, ...additionalRoles])} ORDER BY rolname
   `;
   return [...rows];
 }

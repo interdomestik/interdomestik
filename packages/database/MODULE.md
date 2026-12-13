@@ -61,6 +61,12 @@ The internal `src/release-foreign-owner-admissions.ts` pins the exact `0114` ent
 
 The internal `src/release-migration-path.mts` confines journal and runner inputs to their declared roots after resolving symlinks. Contract deployment attestation uses the exact immutable HTTPS hostnames pinned in the owner configuration and refuses redirects.
 
+## WP-08 dormant payment facts
+
+`membership_payments` binds a single numbered cash receipt or bank invoice to the existing port sale, its tenant, legal entity, channel and amount. The custody, settlement, reconciliation and office close tables record separate facts for Billing. The existing charge ledger and pilot gate are unchanged. The append-only runtime grants carry FORCE RLS for the approved staff collector and admin or tenant-admin verifier. Actor and office are checked against current database facts. Finance cannot verify its own issuance. Cash hand-in binds the collector and a distinct tenant administrator in the payment office. An individual bank invoice also binds the receiving account. The finance principal records an immutable manual statement credit or reversal. A different finance principal verifies the original credit against the invoice. Reversal and verification share a transaction lock on the original item. Company sale binding and period activation require their own reviewed commands. Migrations run through the release pipeline (R-12).
+
+The office close covers membership cash for one Europe/Skopje business day. Finance records a bank deposit slip or its linked correction. A different finance actor verifies the exact item. The office lock orders cash writes and the close. The database derives the totals and writes either a balanced close with the full receipt snapshot or an open variance. Each recorded decision includes its audit event. The runtime role submits bounded requests and reads their receipts through the transient ingress. The privileged routines are callable only inside that scope. Direct writes to the close and deposit evidence tables are reserved for the non-login database capability. The current close policy is version 1 and remains usable for cash already collected after new sales close.
+
 ## Public API
 
 Under test runners, `./testing/tenant-authority` can mint a synthetic session authority with a branch and access tenant for restricted-role integration tests. The default remains a test-purpose authority.
