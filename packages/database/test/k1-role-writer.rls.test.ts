@@ -9,6 +9,7 @@ import { migrateJournalThrough } from './journal-prefix.support';
 import {
   ids,
   inLockOrder,
+  proveK1SixthRoleOrders,
   roleCommand,
   seedK1,
   withK1Login,
@@ -69,7 +70,7 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
 
             const before = async () =>
               (
-                await admin`
+                await admin<{ audit: number; receipts: number }[]>`
               SELECT (SELECT count(*)::int FROM audit_log WHERE tenant_id = ${ids.pilot}) AS audit,
                 (SELECT count(*)::int FROM pilot_role_receipts) AS receipts,
                 (SELECT jsonb_agg(jsonb_build_array(id, role, branch_id) ORDER BY id)
@@ -198,12 +199,7 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
               await roleCommand(command, { ...agent, operation: 'revoke' });
               await roleCommand(command, { ...staff, operation: 'revoke' });
             }
-            for (const first of [agent, staff]) {
-              await assert.rejects(roleCommand(command, { ...first, role: 'promoter' }), refuse);
-              assert.equal(await roleCommand(command, first), true);
-              await assert.rejects(roleCommand(command, { ...first, role: 'promoter' }), refuse);
-              await roleCommand(command, { ...first, operation: 'revoke' });
-            }
+            await proveK1SixthRoleOrders(admin, command, url, before);
             assert.equal(
               await inLockOrder(
                 admin,

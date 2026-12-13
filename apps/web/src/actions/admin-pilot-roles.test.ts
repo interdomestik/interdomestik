@@ -1,5 +1,18 @@
+// @vitest-environment node
+
 import { authorizedSession, MEMBER_A } from '@/test/safe-action-harness';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ids,
+  seedK1,
+  withK1Login,
+} from '../../../../packages/database/test/k1-role-writer.fixture';
+import {
+  migrateJournal,
+  withScratchDatabase,
+} from '../../../../packages/database/test/pg/scratch-database';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -65,6 +78,86 @@ describe('pilot role action', () => {
     );
     expect(mocks.revalidate).toHaveBeenCalledOnce();
   });
+
+  it('requires a delegation for an operator and refuses one for an entity admin', async () => {
+    await expect(mutatePilotRole({ ...input, delegationId: randomUUID() })).resolves.toMatchObject({
+      success: false,
+      code: 'FORBIDDEN',
+    });
+    mocks.authorize.mockResolvedValue({
+      ...context,
+      session: { ...context.session, user: { ...context.session.user, role: 'super_admin' } },
+    });
+    await expect(mutatePilotRole(input)).resolves.toMatchObject({
+      success: false,
+      code: 'FORBIDDEN',
+    });
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it.runIf(process.env.REQUIRE_K1_ACTION_PROOF === '1')(
+    'applies a role through the action for an operator whose home tenant differs',
+    async () => {
+      const migrations = fileURLToPath(
+        new URL('../../../../packages/database/drizzle/', import.meta.url)
+      );
+      await withScratchDatabase(
+        'k1_action',
+        async (admin, _, url) => {
+          await migrateJournal(admin, migrations);
+          await seedK1(admin);
+          await admin`INSERT INTO pilot_role_binding VALUES (true, ${ids.pilot}, ${ids.branch})`;
+          const operator = authorizedSession({
+            id: ids.operator,
+            role: 'super_admin',
+            tenantId: ids.other,
+          });
+          mocks.authorize.mockResolvedValue({
+            ...operator,
+            session: { ...operator.session, session: { id: ids.operatorSession } },
+          });
+          const { writePilotRole } = await vi.importActual<
+            typeof import('@interdomestik/domain-users/admin/pilot-roles')
+          >('@interdomestik/domain-users/admin/pilot-roles');
+          mocks.write.mockImplementation(writePilotRole);
+
+          const delegationId = randomUUID();
+          await withK1Login(admin, url, 'approval', async issuer => {
+            await issuer`INSERT INTO pilot_role_delegations
+            (id, tenant_id, actor_id, session_id, purpose, approval_ref, expires_at)
+            VALUES (${delegationId}, ${ids.pilot}, ${ids.operator}, ${ids.operatorSession},
+              'pilot_role_management', 'test', now() + interval '5 minutes')`;
+          });
+          await withK1Login(admin, url, 'role_call', async (_login, _role, commandUrl) => {
+            vi.stubEnv('K1_ROLE_COMMAND_DATABASE_URL', commandUrl.href);
+            const request = { ...input, targetId: ids.member, branchId: ids.branch, delegationId };
+            try {
+              await expect(
+                mutatePilotRole({ ...request, delegationId: randomUUID() })
+              ).resolves.toMatchObject({
+                success: false,
+                code: 'FORBIDDEN',
+              });
+              await expect(mutatePilotRole(request)).resolves.toEqual({
+                success: true,
+                data: { outcome: 'applied' },
+              });
+              expect(
+                await admin`SELECT tenant_id, role FROM user_roles WHERE user_id = ${ids.member}`
+              ).toEqual([{ tenant_id: ids.pilot, role: 'staff' }]);
+              expect(await admin`SELECT tenant_id, actor_id FROM pilot_role_receipts`).toEqual([
+                { tenant_id: ids.pilot, actor_id: ids.operator },
+              ]);
+            } finally {
+              vi.unstubAllEnvs();
+            }
+          });
+        },
+        { loopbackOnly: true }
+      );
+    },
+    60_000
+  );
 
   it.each(['closed', 'conflict', 'inconclusive'])(
     'surfaces %s as an unsuccessful action',

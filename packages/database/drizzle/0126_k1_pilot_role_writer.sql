@@ -94,6 +94,20 @@ GRANT SELECT (id, "userId", "expiresAt"), UPDATE ("expiresAt"), DELETE
 GRANT SELECT (id, is_active), UPDATE (is_active) ON public.tenants TO interdomestik_k1_role_owner;
 GRANT SELECT (tenant_id, id, is_active), UPDATE (is_active)
   ON public.branches TO interdomestik_k1_role_owner;
+GRANT SELECT (tenant_id, id, is_active), UPDATE (is_active)
+  ON public.legal_entities TO interdomestik_k1_role_owner;
+GRANT SELECT (tenant_id, category, key, value), UPDATE (value)
+  ON public.tenant_settings TO interdomestik_k1_role_owner;
+GRANT SELECT (id, tenant_id, legal_entity_id, origin, contract_year_id, decision,
+  digest, decided_digest, row_count), UPDATE (decision)
+  ON public.membership_import_lists TO interdomestik_k1_role_owner;
+GRANT SELECT (id, tenant_id, legal_entity_id, list_id, origin, contract_year_id,
+  source_row, fulfillment_state, member_user_id, identity_released_at), UPDATE (fulfillment_state)
+  ON public.membership_import_rows TO interdomestik_k1_role_owner;
+-- PostgreSQL checks the existing PUBLIC import policy's subquery privileges even when
+-- K1's policy supplies admission. A restrictive policy below keeps assignment rows hidden.
+GRANT SELECT (tenant_id, legal_entity_id, staff_user_id, capacity, source_key, sponsor_id,
+  revoked_at, valid_from, valid_until) ON public.membership_import_assignments TO interdomestik_k1_role_owner;
 
 GRANT SELECT, INSERT (id, tenant_id, actor_id, session_id, purpose, approval_ref, expires_at),
   UPDATE (revoked_at) ON public.pilot_role_delegations TO interdomestik_k1_approval;
@@ -156,6 +170,26 @@ CREATE POLICY k1_tenant_lock ON public.tenants FOR UPDATE TO interdomestik_k1_ro
 CREATE POLICY k1_branch_read ON public.branches FOR SELECT TO interdomestik_k1_role_owner USING (true);
 CREATE POLICY k1_branch_lock ON public.branches FOR UPDATE TO interdomestik_k1_role_owner
   USING (true) WITH CHECK (false);
+CREATE POLICY k1_roster_entity_read ON public.legal_entities FOR SELECT TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
+CREATE POLICY k1_roster_entity_lock ON public.legal_entities FOR UPDATE TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
+CREATE POLICY k1_new_sales_read ON public.tenant_settings FOR SELECT TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)
+    AND category = 'pilot' AND key = 'new_sales');
+CREATE POLICY k1_new_sales_lock ON public.tenant_settings FOR UPDATE TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)
+    AND category = 'pilot' AND key = 'new_sales') WITH CHECK (false);
+CREATE POLICY k1_import_list_read ON public.membership_import_lists FOR SELECT TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
+CREATE POLICY k1_import_list_lock ON public.membership_import_lists FOR UPDATE TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
+CREATE POLICY k1_import_row_read ON public.membership_import_rows FOR SELECT TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
+CREATE POLICY k1_import_row_lock ON public.membership_import_rows FOR UPDATE TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
+CREATE POLICY k1_import_assignment_hidden ON public.membership_import_assignments AS RESTRICTIVE
+  FOR SELECT TO interdomestik_k1_role_owner USING (false);
 --> statement-breakpoint
 CREATE FUNCTION public.k1_role_needs_branch(role_code text) RETURNS boolean
 LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog
@@ -394,12 +428,20 @@ SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE saved_digest text;
 BEGIN
+  IF delegation_id IS NOT NULL THEN
+    SELECT d.tenant_id INTO pilot_tenant FROM public.pilot_role_delegations d
+      WHERE (d.id, d.actor_id, d.session_id, d.purpose) =
+        (delegation_id, k1_pilot_role_receipt.actor_id, k1_pilot_role_receipt.session_id, 'pilot_role_management')
+        AND d.revoked_at IS NULL AND clock_timestamp() >= d.issued_at AND clock_timestamp() < d.expires_at;
+    IF NOT FOUND THEN RAISE EXCEPTION 'K1 live delegation required' USING ERRCODE = 'PK103'; END IF;
+  END IF;
   IF NOT EXISTS (
     SELECT FROM public.pilot_role_binding b JOIN public.tenants t ON t.id = b.tenant_id
     JOIN public."user" u ON u.id = k1_pilot_role_receipt.actor_id
     JOIN public."session" s ON s."userId" = u.id AND s.id = session_id
     WHERE b.tenant_id = pilot_tenant AND t.is_active AND NOT u.tenant_classification_pending
-      AND (u.role = 'super_admin' OR (u.role = 'tenant_admin' AND u.tenant_id = b.tenant_id))
+      AND ((u.role = 'super_admin' AND delegation_id IS NOT NULL)
+        OR (u.role = 'tenant_admin' AND u.tenant_id = b.tenant_id AND delegation_id IS NULL))
       AND s."expiresAt" > clock_timestamp() AT TIME ZONE 'UTC'
   ) THEN RAISE EXCEPTION 'K1 receipt authority refused' USING ERRCODE = 'PK103'; END IF;
   SELECT r.request_digest INTO saved_digest FROM public.pilot_role_receipts r
@@ -432,9 +474,16 @@ DECLARE
   affected integer;
 BEGIN
   IF actor_id IS NULL OR target_id IS NULL OR actor_id = target_id OR op_key IS NULL
-    OR operation IS NULL OR operation NOT IN ('grant', 'revoke')
-    OR public.k1_role_allowed(role_code) IS NOT TRUE THEN
+    OR operation IS NULL OR operation NOT IN ('grant', 'revoke') THEN
     RAISE EXCEPTION 'K1 invalid role request' USING ERRCODE = 'PK103';
+  END IF;
+  -- Discover the operating tenant first. The authoritative delegation check takes
+  -- its lock below, after the binding, tenant, user and session locks.
+  IF delegation_id IS NOT NULL THEN
+    SELECT d.tenant_id INTO pilot_tenant FROM public.pilot_role_delegations d
+      WHERE (d.id, d.actor_id, d.session_id, d.purpose) =
+        (delegation_id, k1_pilot_role_mutation.actor_id, k1_pilot_role_mutation.session_id, 'pilot_role_management');
+    IF NOT FOUND THEN RAISE EXCEPTION 'K1 delegation refused' USING ERRCODE = 'PK103'; END IF;
   END IF;
   SELECT b.branch_id INTO pilot_branch FROM public.pilot_role_binding b
     WHERE b.tenant_id = pilot_tenant AND b.legacy_role_writers_closed FOR SHARE;
@@ -456,9 +505,9 @@ BEGIN
     FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'K1 target refused' USING ERRCODE = 'PK103'; END IF;
   live_role := public.k1_live_role_actor(actor_id, session_id, pilot_tenant);
-  IF public.k1_pilot_role_receipt(
-    pilot_tenant, actor_id, session_id, op_key, target_id, operation, role_code, requested_branch, delegation_id
-  ) IS TRUE THEN RETURN true; END IF;
+  IF public.k1_role_allowed(role_code) IS NOT TRUE THEN
+    RAISE EXCEPTION 'K1 invalid role request' USING ERRCODE = 'PK103';
+  END IF;
 
   IF live_role = 'super_admin' THEN
     PERFORM FROM public.pilot_role_delegations d
@@ -471,9 +520,14 @@ BEGIN
          AND clock_timestamp() >= d.issued_at AND clock_timestamp() < d.expires_at) THEN
       RAISE EXCEPTION 'K1 live delegation required' USING ERRCODE = 'PK103';
     END IF;
-  ELSIF role_code IN ('tenant_admin', 'branch_manager') OR target_role IN ('tenant_admin', 'branch_manager')
+  END IF;
+  IF public.k1_pilot_role_receipt(
+    pilot_tenant, actor_id, session_id, op_key, target_id, operation, role_code, requested_branch, delegation_id
+  ) IS TRUE THEN RETURN true; END IF;
+  IF live_role = 'tenant_admin' AND (role_code IN ('tenant_admin', 'branch_manager')
+    OR target_role IN ('tenant_admin', 'branch_manager')
     OR EXISTS (SELECT FROM public.user_roles g WHERE (g.tenant_id, g.user_id) = (pilot_tenant, target_id)
-               AND g.role IN ('tenant_admin', 'branch_manager')) THEN
+               AND g.role IN ('tenant_admin', 'branch_manager'))) THEN
     RAISE EXCEPTION 'K1 protected role or target' USING ERRCODE = 'PK103';
   END IF;
   PERFORM FROM public.branches WHERE (tenant_id, id) = (pilot_tenant, pilot_branch) AND is_active FOR SHARE;
@@ -558,6 +612,7 @@ CREATE FUNCTION public.k1_provision_roster_member(
 SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE pilot_branch text;
+DECLARE approved_list record;
 DECLARE decision_hash text;
 BEGIN
   SELECT b.branch_id INTO pilot_branch FROM public.pilot_role_binding b
@@ -570,8 +625,40 @@ BEGIN
   END IF;
   PERFORM FROM public.branches WHERE (tenant_id, id) = (pilot_tenant, pilot_branch) AND is_active FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'K1 branch inactive' USING ERRCODE = 'PK103'; END IF;
+  PERFORM FROM public.tenant_settings gate
+    WHERE gate.tenant_id = pilot_tenant AND gate.category = 'pilot' AND gate.key = 'new_sales'
+      AND CASE WHEN jsonb_typeof(gate.value) = 'object'
+        AND jsonb_typeof(gate.value->'revision') = 'number'
+        AND (gate.value->>'revision') ~ '^[1-9][0-9]{0,15}$'
+        THEN gate.value->'enabled' = 'true'::jsonb
+          AND gate.value - 'enabled' - 'revision' = '{}'::jsonb
+          AND (gate.value->>'revision')::numeric <= 9007199254740991 ELSE false END
+    FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'K1 new sales closed' USING ERRCODE = 'PK103'; END IF;
+
+  -- roster_id names the exact WP-09 row. Discover its parent, then lock the approved
+  -- list, the active entity and the row before consuming the identity approval.
+  SELECT l.id, l.legal_entity_id, l.origin, l.contract_year_id, l.decided_digest, l.row_count
+    INTO approved_list FROM public.membership_import_lists l
+    WHERE l.tenant_id = pilot_tenant AND l.decision = 'approved' AND l.decided_digest = l.digest
+      AND l.id = (SELECT r.list_id FROM public.membership_import_rows r
+                  WHERE (r.tenant_id, r.id) = (pilot_tenant, roster_id))
+    FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'K1 approved roster list required' USING ERRCODE = 'PK103'; END IF;
+  PERFORM FROM public.legal_entities e WHERE (e.tenant_id, e.id) = (pilot_tenant, approved_list.legal_entity_id)
+    AND e.is_active FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'K1 roster entity refused' USING ERRCODE = 'PK103'; END IF;
+  PERFORM FROM public.membership_import_rows r
+    WHERE (r.tenant_id, r.legal_entity_id, r.list_id, r.id, r.origin) =
+      (pilot_tenant, approved_list.legal_entity_id, approved_list.id, roster_id, approved_list.origin)
+      AND r.contract_year_id IS NOT DISTINCT FROM approved_list.contract_year_id
+      AND r.source_row <= approved_list.row_count AND r.fulfillment_state = 'pending'
+      AND r.member_user_id IS NULL AND r.identity_released_at IS NULL
+    FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'K1 roster row refused' USING ERRCODE = 'PK103'; END IF;
   decision_hash := encode(sha256(convert_to(
-    jsonb_build_array(pilot_tenant, pilot_branch, roster_id, target_id, member_name, member_email)::text, 'UTF8'
+    jsonb_build_array(pilot_tenant, pilot_branch, approved_list.legal_entity_id, approved_list.id,
+      approved_list.decided_digest, roster_id, target_id, member_name, member_email)::text, 'UTF8'
   )), 'hex');
   UPDATE public.pilot_role_roster_approvals r SET consumed_at = clock_timestamp()
     WHERE (r.id, r.tenant_id, r.branch_id, r.roster_id, r.user_id, r.decision_digest) =

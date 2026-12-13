@@ -38,7 +38,8 @@ export async function executePilotRole(
 ): Promise<PilotRoleCommandOutcome> {
   const client = commandPool();
   if (!client) return 'closed';
-  const { tenantId } = readTenantAuthority(authority);
+  // A delegated command resolves its operating tenant from the database delegation.
+  const tenantId = request.delegationId ? null : readTenantAuthority(authority).tenantId;
   return client.begin(async tx => {
     if (mode === 'receipt') await tx`SET TRANSACTION READ ONLY`;
     await tx`SET LOCAL search_path = pg_catalog, pg_temp`;

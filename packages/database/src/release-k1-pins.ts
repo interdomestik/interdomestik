@@ -5,8 +5,13 @@ export const k1Anchor = {
   idx: 126,
   tag: '0126_k1_pilot_role_writer',
   when: 1797158026762,
-  hash: 'dcc9c320a13ea80a0f047e5bcba591201264ec57f15480f29c597354c57a3173',
+  hash: '65cc7bb2e8cfc4410ae2cbcc8532ef82b975f16e56ece097e3da1b33cc648dd6',
 } satisfies JournalEntry;
+
+export const k1PolicyAndPrivilegeShape = {
+  policies: 'fb2e7db14e9ca19bb7fd1ca2f4374d0f',
+  privileges: '2e5da7ba4e696d794f8fa91dd6527d6c',
+} as const;
 
 export const k1Routines = [
   {
@@ -31,19 +36,19 @@ export const k1Routines = [
     signature:
       'public.k1_pilot_role_mutation(text, text, text, uuid, text, text, text, text, uuid)',
     owner: 'interdomestik_k1_role_owner',
-    definition: '4761a594f9d660caf65c7f61467f2d2a',
+    definition: 'cd015239281697f88c56a6b7f30c0444',
     executors: ['interdomestik_k1_role_call'],
   },
   {
     signature: 'public.k1_pilot_role_receipt(text, text, text, uuid, text, text, text, text, uuid)',
     owner: 'interdomestik_k1_role_owner',
-    definition: '3e33c0a371f9ab096e02f705b5daab25',
+    definition: '0b9df040c563047245432bfc163ce33e',
     executors: ['interdomestik_k1_role_call'],
   },
   {
     signature: 'public.k1_provision_roster_member(text, text, uuid, text, text, text)',
     owner: 'interdomestik_k1_role_owner',
-    definition: '2315d25206ab7e1af2ba10082f060dca',
+    definition: 'b706b0a071db56c070191ee96c6dad86',
     executors: ['interdomestik_k1_roster_call'],
   },
   {

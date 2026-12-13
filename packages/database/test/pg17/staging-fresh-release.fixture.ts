@@ -24,7 +24,7 @@ export const runtime = 'interdomestik_runtime_rls';
 export const secret = 'synthetic-private-canary-never-returned';
 export const lock = [673167055, -773281837] as const;
 export const expectedFingerprint =
-  '02a781c80dfbe4029309128473c4746d2049c191274bee2904dcf4a4c1e5f9b5';
+  'f6137ad98125c593e21e057dcb6394496682b9b260fb27dc230a67c1ed5214b5';
 
 export async function withFreshPg17(work: (client: ScratchClient, url: URL) => Promise<void>) {
   const maintenanceUrl = process.env.DATABASE_URL ?? '';
@@ -38,7 +38,14 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
         String(RELEASE_PROOF_POSTGRES_VERSION),
         'integration fixture requires exact PG17.12'
       );
-      const roles = [runtime, wp08OwnerRole];
+      const roles = [
+        runtime,
+        wp08OwnerRole,
+        'interdomestik_k1_role_owner',
+        'interdomestik_k1_role_call',
+        'interdomestik_k1_roster_call',
+        'interdomestik_k1_approval',
+      ];
       const before = await admin`select oid from pg_roles where rolname in ${admin(roles)}`;
       assert.equal(before.length, 0, 'refuse a cluster with pre-existing fixture roles');
       try {
@@ -74,7 +81,7 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
       } finally {
         // withScratchDatabase has already dropped its owned database and closed its clients.
         // These roles were absent on admission and can only have been made by this test.
-        await admin`drop role if exists ${admin(runtime)}, ${admin(wp08OwnerRole)}`;
+        for (const role of roles) await admin`drop role if exists ${admin(role)}`;
       }
     }
   );

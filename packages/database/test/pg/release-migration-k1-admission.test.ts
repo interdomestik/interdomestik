@@ -74,6 +74,20 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
           }),
           /K1_EXPAND_SCHEMA_DIVERGENT/u
         );
+        await assert.rejects(
+          client.begin(async tx => {
+            await tx`DROP POLICY k1_receipt_append ON public.pilot_role_receipts`;
+            await verifyK1ExpandShape(tx);
+          }),
+          /K1_EXPAND_SCHEMA_DIVERGENT/u
+        );
+        await assert.rejects(
+          client.begin(async tx => {
+            await tx`REVOKE INSERT ON public.pilot_role_receipts FROM interdomestik_k1_role_owner`;
+            await verifyK1ExpandShape(tx);
+          }),
+          /K1_EXPAND_SCHEMA_DIVERGENT/u
+        );
       },
       [
         'interdomestik_wp08_cash_close',

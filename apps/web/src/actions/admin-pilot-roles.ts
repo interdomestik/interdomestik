@@ -19,6 +19,9 @@ export const mutatePilotRole = defineAction({
   }),
   subject: { type: 'user', from: 'targetId' },
   async handler(input, { authority, session }) {
+    if ((session.user.role === ROLES.super_admin) !== Boolean(input.delegationId)) {
+      return actionFailure('FORBIDDEN');
+    }
     const outcome = await writePilotRole(
       authority,
       { id: session.user.id, sessionId: session.session.id },

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
@@ -28,7 +29,7 @@ export async function withK1Login<T>(
   admin: postgres.Sql,
   dbUrl: URL,
   capability: 'role_call' | 'roster_call' | 'approval' | 'runtime' | 'anonymous',
-  run: (login: postgres.Sql, role: string) => Promise<T>
+  run: (login: postgres.Sql, role: string, url: URL) => Promise<T>
 ): Promise<T> {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 15);
   const username =
@@ -57,7 +58,7 @@ export async function withK1Login<T>(
         NOT (rolsuper OR rolbypassrls) AS restricted FROM pg_roles WHERE rolname = current_user`;
         if (!identity?.genuine || !identity.restricted)
           throw new Error('Expected a restricted K1 login');
-        return run(login, username);
+        return run(login, username, url);
       }
     );
   } finally {
@@ -98,7 +99,7 @@ export async function seedK1(admin: postgres.Sql) {
 }
 
 export type RoleRequest = {
-  tenant?: string;
+  tenant?: string | null;
   actor?: string | null;
   session?: string | null;
   target?: string;
@@ -116,7 +117,7 @@ export async function roleCommand(
 ) {
   const command = receipt ? 'k1_pilot_role_receipt' : 'k1_pilot_role_mutation';
   const [row] = await db<{ applied: boolean | null }[]>`
-    SELECT public.${db(command)}(${change.tenant ?? ids.pilot},
+    SELECT public.${db(command)}(${change.tenant === undefined ? ids.pilot : change.tenant},
       ${change.actor === undefined ? ids.admin : change.actor},
       ${change.session === undefined ? ids.adminSession : change.session},
       ${change.key ?? randomUUID()}::uuid, ${change.target ?? ids.member},
@@ -132,7 +133,7 @@ export async function inLockOrder<T>(
   first: postgres.Sql,
   setup: (tx: postgres.TransactionSql) => Promise<unknown>,
   contender: () => Promise<T>,
-  beforeRelease?: () => Promise<unknown>
+  beforeRelease?: (blocker: number) => Promise<unknown>
 ) {
   const locked = signal();
   const release = signal();
@@ -147,18 +148,89 @@ export async function inLockOrder<T>(
   try {
     await Promise.race([locked.promise, holder]);
     pending = contender();
-    await Promise.race([
-      waitForLockWaiters(observer, pid, 1),
-      pending.then(() => {
-        throw new Error('K1 contender returned before the lock was released');
-      }),
-    ]);
-    await beforeRelease?.();
+    await Promise.race([waitForLockWaiters(observer, pid, 1), pending.then(premature, premature)]);
+    await beforeRelease?.(pid);
     release.resolve();
     await holder;
     return await pending;
   } finally {
     release.resolve();
     await Promise.allSettled([holder, pending]);
+  }
+
+  function premature(): never {
+    throw new Error('K1 contender settled before a PostgreSQL lock wait was observed');
+  }
+}
+
+export async function proveK1SixthRoleOrders(
+  admin: postgres.Sql,
+  command: postgres.Sql,
+  url: URL,
+  before: () => Promise<{ audit: number; receipts: number }>
+) {
+  for (const rejectFirst of [false, true]) {
+    const allowed = { role: 'agent', key: randomUUID() };
+    const sixth = {
+      actor: ids.admin2,
+      session: ids.adminSession2,
+      role: 'promoter',
+      branch: null,
+      key: randomUUID(),
+    };
+    const beforeRace = await before();
+    const run = async (request: typeof allowed | typeof sixth) => {
+      if (request === sixth) return assert.rejects(roleCommand(command, sixth), { code: 'PK103' });
+      assert.equal(await roleCommand(command, allowed), true);
+    };
+    let second: Promise<void> | undefined;
+    try {
+      await withDisposableClient(url.href, { applicationName: 'k1_race_holder' }, holder =>
+        inLockOrder(
+          admin,
+          holder,
+          tx => tx`SELECT id FROM "user" WHERE id = ${ids.member} FOR UPDATE`,
+          () => run(rejectFirst ? sixth : allowed),
+          async blocker => {
+            second = run(rejectFirst ? allowed : sixth);
+            const premature = () => assert.fail('Second K1 request failed to queue');
+            await Promise.race([
+              waitForLockWaiters(admin, blocker, 2),
+              second.then(premature, premature),
+            ]);
+          }
+        )
+      );
+      await second;
+    } finally {
+      await Promise.allSettled([second]);
+    }
+    const afterRace = await before();
+    assert.equal(afterRace.receipts, beforeRace.receipts + 1);
+    assert.equal(afterRace.audit, beforeRace.audit + 1);
+    assert.deepEqual(
+      [...(await admin`SELECT role, branch_id FROM "user" WHERE id = ${ids.member}`)],
+      [{ role: 'member', branch_id: ids.branch }]
+    );
+    assert.deepEqual(
+      [...(await admin`SELECT role, branch_id FROM user_roles WHERE user_id = ${ids.member}`)],
+      [{ role: 'agent', branch_id: ids.branch }]
+    );
+    assert.deepEqual(
+      [
+        ...(await admin`SELECT tenant_id, actor_id, operation_key FROM pilot_role_receipts
+      WHERE operation_key IN (${allowed.key}, ${sixth.key})`),
+      ],
+      [{ tenant_id: ids.pilot, actor_id: ids.admin, operation_key: allowed.key }]
+    );
+    assert.deepEqual(
+      [
+        ...(await admin`SELECT actor_id, action, metadata->>'role' AS role FROM audit_log
+      WHERE entity_id = ${ids.member}
+        AND metadata->>'operationKey' IN (${allowed.key}, ${sixth.key})`),
+      ],
+      [{ actor_id: ids.admin, action: 'user.role_granted', role: 'agent' }]
+    );
+    await roleCommand(command, { ...allowed, operation: 'revoke', key: randomUUID() });
   }
 }
