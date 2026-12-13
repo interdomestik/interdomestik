@@ -129,6 +129,10 @@ export const mkReportFixture = {
     return suite;
   }),
 };
+/**
+ * @param {string} lane
+ * @param {{ platform?: string, hosted?: boolean, ci?: string, env?: NodeJS.ProcessEnv, mkReport?: string | null }} [options]
+ */
 export function probeLane(
   lane,
   {
@@ -152,12 +156,13 @@ export function probeLane(
     );
     assert.notEqual(runnerSource, source);
     const reportPath = path.join(mkRoot, 'playwright-fixture.json');
-    if (mkReport !== null) writeFileSync(reportPath, mkReport);
+    const hasReport = mkReport !== null;
+    if (hasReport) writeFileSync(reportPath, mkReport);
     env = {
       ...env,
       TEST_RUNNER_SOURCE: runnerSource,
       TEST_MK_ROOT: mkRoot,
-      TEST_MK_REPORT: mkReport === null ? undefined : reportPath,
+      TEST_MK_REPORT: hasReport ? reportPath : undefined,
     };
   }
   let result;

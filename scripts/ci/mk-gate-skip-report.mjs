@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareCodeUnits } from './db-access-order.mjs';
 
@@ -95,10 +96,12 @@ export function assertMkGateSkips(report) {
   const { tests, skipped } = collect(report);
   const baseline = JSON.parse(readFileSync(fixture, 'utf8'));
   const differences = [];
-  for (const [label, actual, expected] of [
+  /** @type {[string, Set<string>, Set<string>][]} */
+  const groups = [
     ['tests', tests, baselineIds(baseline.tests)],
     ['skips', skipped, baselineIds(baseline.skipped)],
-  ]) {
+  ];
+  for (const [label, actual, expected] of groups) {
     const added = actual.difference(expected);
     const removed = expected.difference(actual);
     if (added.size || removed.size) {
@@ -136,7 +139,23 @@ if (import.meta.main) {
     process.env.GITHUB_ACTIONS !== 'true' && process.env.CI === undefined,
     '--write-baseline is disabled in CI; regenerate locally from a complete M4 gate report.'
   );
-  const { tests, skipped } = collect(JSON.parse(readFileSync(reportPath, 'utf8')), true);
+  const repoRoot = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
+  const resolved = path.resolve(reportPath);
+  const relative = path.relative(repoRoot, resolved);
+  const invalidReport = 'Report must be a regular .json file inside the repository';
+  if (
+    relative.startsWith('..') ||
+    path.isAbsolute(relative) ||
+    path.extname(resolved) !== '.json'
+  ) {
+    throw new Error(invalidReport);
+  }
+  const canonical = realpathSync(resolved);
+  if (!canonical.startsWith(`${repoRoot}${path.sep}`) || path.extname(canonical) !== '.json') {
+    throw new Error(invalidReport);
+  }
+  assert.ok(statSync(canonical).isFile(), invalidReport);
+  const { tests, skipped } = collect(JSON.parse(readFileSync(canonical, 'utf8')), true);
   const fixturePath = fileURLToPath(fixture);
   const { format, resolveConfig } = await import('prettier');
   const contents = JSON.stringify({ tests: groupByFile(tests), skipped: groupByFile(skipped) });
