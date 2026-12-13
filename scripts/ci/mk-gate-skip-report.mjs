@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { compareCodeUnits } from './db-access-order.mjs';
 
 const fixture = new URL('./fixtures/mk-gate-expected-skips.json', import.meta.url);
 const project = 'gate-mk-mk';
@@ -103,8 +104,8 @@ export function assertMkGateSkips(report) {
     if (added.size || removed.size) {
       differences.push(
         `MK gate ${label} differ from the M4 baseline`,
-        ...[...added].sort().map(id => `+ ${displayId(id)}`),
-        ...[...removed].sort().map(id => `- ${displayId(id)}`)
+        ...[...added].sort(compareCodeUnits).map(id => `+ ${displayId(id)}`),
+        ...[...removed].sort(compareCodeUnits).map(id => `- ${displayId(id)}`)
       );
     }
   }
@@ -120,9 +121,10 @@ export function assertMkGateSkips(report) {
 
 function groupByFile(ids) {
   const group = Object.create(null);
-  for (const id of [...ids].sort()) {
+  for (const id of [...ids].sort(compareCodeUnits)) {
     const [file, ...titles] = JSON.parse(id);
-    (group[file] ??= []).push(titles);
+    group[file] ??= [];
+    group[file].push(titles);
   }
   return group;
 }

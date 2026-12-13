@@ -260,8 +260,9 @@ function hostedEnv(workflow, job, step, matrix) {
   for (const scope of [workflow.env, job.env, step.env]) {
     const resolved = Object.entries(scope ?? {}).map(([key, raw]) => {
       const value = String(raw);
-      const expression = value.match(/^\$\{\{\s*(.*?)\s*\}\}$/u)?.[1];
-      if (!expression) {
+      const expression =
+        value.startsWith('${{') && value.endsWith('}}') ? value.slice(3, -2).trim() : '';
+      if (!expression || /[\r\n\u2028\u2029]/u.test(expression)) {
         assert.ok(!value.includes('${{'), `unsupported E2E workflow env for ${key}`);
         return [key, value];
       }
@@ -376,7 +377,7 @@ test('MK parity rejects a hosted project selector conditional on workflow E2E_LA
     "'pr-mk-contract': gateLane([process.env.E2E_LANE === 'pr-mk-contract' ? mkContract : mkMk], true)"
   );
   assert.notEqual(fixture, original);
-  assert.throws(() => parityLanes(fixture), /\+.*--project=gate-mk-contract/u);
+  assert.throws(() => parityLanes(fixture), /\+[^+\r\n\u2028\u2029]*--project=gate-mk-contract/u);
 });
 
 test('hosted MK gate rejects a different skipped test set in the Playwright report', () => {
