@@ -182,6 +182,32 @@ describe('handlePaddleWebhookCore retry contract', () => {
     expect(hoisted.markWebhookProcessed).not.toHaveBeenCalled();
   });
 
+  it('records a pilot writer refusal before acknowledging the delivery', async () => {
+    const failure = new Error('Checkout reconciliation failed', {
+      cause: Object.assign(new Error('Role store closed'), { code: 'PK101' }),
+    });
+    hoisted.handlePaddleEvent.mockRejectedValue(failure);
+    hoisted.markWebhookFailed.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    await expect(callCore()).rejects.toBe(failure);
+    await expect(callCore()).resolves.toEqual({
+      status: 200,
+      body: { success: false, error: 'PILOT_ROLE_WRITER_CLOSED' },
+    });
+    expect(hoisted.markWebhookFailed).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        error: new Error('PILOT_ROLE_WRITER_CLOSED'),
+        receiptLease: RECEIPT_ADMISSION.receiptLease,
+        retryable: false,
+      }),
+      expect.any(Object)
+    );
+    expect(hoisted.markWebhookProcessed).not.toHaveBeenCalled();
+    hoisted.insertWebhookEvent.mockResolvedValueOnce({ inserted: false });
+    await expect(callCore()).resolves.toMatchObject({ body: { duplicate: true } });
+    expect(hoisted.handlePaddleEvent).toHaveBeenCalledTimes(2);
+  });
+
   it('preserves invalid-signature persistence before processing', async () => {
     hoisted.verifyPaddleWebhook.mockRejectedValueOnce(new Error('Invalid signature'));
 

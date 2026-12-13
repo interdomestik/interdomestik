@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { observeReleasePublicSchema } from '../../src/release-foreign-owner-admissions';
+import {
+  checkK1OwnerAnchor,
+  checkK1OwnerPrefix,
+  verifyK1ExpandShape,
+} from '../../src/release-k1-owner-admission';
+import { k1Anchor } from '../../src/release-k1-pins';
+import { readReleaseJournal } from '../../src/release-runtime-grants-migrations';
+import { migrateJournalThrough } from '../journal-prefix.support';
+import {
+  withCapabilityDatabase,
+  withForeignOwnerCluster,
+} from './release-foreign-owner-cluster.fixture';
+import { folder, policy } from './release-migration-journal.fixture';
+import { migrateJournal, scratchServerMissing } from './scratch-database';
+
+test('K1 owner admission binds to the exact journal entry', () => {
+  const { entries } = readReleaseJournal(folder, policy, {
+    candidateRoot: folder,
+    policyRoot: folder,
+  });
+  assert.doesNotThrow(() => checkK1OwnerAnchor(entries));
+  const divergent = entries.map(entry =>
+    entry.idx === k1Anchor.idx ? { ...entry, hash: '0'.repeat(64) } : entry
+  );
+  assert.throws(() => checkK1OwnerAnchor(divergent), /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u);
+  assert.throws(
+    () => checkK1OwnerPrefix(0, k1Anchor.idx + 1),
+    /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u
+  );
+});
+
+test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', async t => {
+  const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
+  if (missing) return t.skip(missing);
+
+  await withForeignOwnerCluster(() =>
+    withCapabilityDatabase(
+      { t, dir: folder },
+      async client => {
+        await client`ALTER SCHEMA public OWNER TO CURRENT_USER`;
+        const observe = async (tx: Parameters<typeof observeReleasePublicSchema>[0]) => {
+          const [{ pid }] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+          return observeReleasePublicSchema(tx, pid);
+        };
+        await migrateJournalThrough(client, folder, '0125_wp08_dormant_payment_facts');
+        assert.equal((await observe(client)).k1, 0);
+        await migrateJournal(client, folder);
+        assert.equal((await observe(client)).k1, 10);
+        await verifyK1ExpandShape(client);
+
+        const routine =
+          'public.k1_pilot_role_mutation(text,text,text,uuid,text,text,text,text,uuid)';
+        await assert.rejects(
+          client.begin(async tx => {
+            await tx.unsafe(`GRANT EXECUTE ON FUNCTION ${routine} TO PUBLIC`);
+            await observe(tx);
+          }),
+          /PUBLIC_FOREIGN_OWNER_UNADMITTED/u
+        );
+        await assert.rejects(
+          client.begin(async tx => {
+            await tx.unsafe(`ALTER FUNCTION ${routine} SET lock_timeout TO '0'`);
+            await observe(tx);
+          }),
+          /PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH/u
+        );
+        await assert.rejects(
+          client.begin(async tx => {
+            await tx`ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close`;
+            await verifyK1ExpandShape(tx);
+          }),
+          /K1_EXPAND_SCHEMA_DIVERGENT/u
+        );
+      },
+      [
+        'interdomestik_wp08_cash_close',
+        'interdomestik_k1_role_owner',
+        'interdomestik_k1_role_call',
+        'interdomestik_k1_roster_call',
+        'interdomestik_k1_approval',
+      ]
+    )
+  );
+});

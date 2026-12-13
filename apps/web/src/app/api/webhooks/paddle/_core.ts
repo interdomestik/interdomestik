@@ -91,6 +91,15 @@ function resolveProviderTransactionId(params: {
   );
 }
 
+function pilotRoleStoreClosed(error: unknown): boolean {
+  // The database refusal can be wrapped by Drizzle and by lead reconciliation.
+  for (let depth = 0; depth < 4 && typeof error === 'object' && error !== null; depth += 1) {
+    if ('code' in error && error.code === 'PK101') return true;
+    error = 'cause' in error ? error.cause : undefined;
+  }
+  return false;
+}
+
 export async function handlePaddleWebhookCore(args: {
   paddle: Paddle;
   headers: Headers;
@@ -264,19 +273,24 @@ export async function handlePaddleWebhookCore(args: {
       { logAuditEvent }
     );
   } catch (processingError) {
-    await markWebhookFailed(
+    const pilotClosed = pilotRoleStoreClosed(processingError);
+    const recorded = await markWebhookFailed(
       {
         headers,
         receiptLease,
         eventType,
         eventId: normalizedEventId ?? undefined,
-        error: processingError,
-        retryable: isRetryablePaddleWebhookError(processingError),
+        error: pilotClosed ? new Error('PILOT_ROLE_WRITER_CLOSED') : processingError,
+        retryable: !pilotClosed && isRetryablePaddleWebhookError(processingError),
         tenantId,
         authority: webhookTenant?.authority ?? null,
       },
       { logAuditEvent }
     );
+
+    if (pilotClosed && recorded) {
+      return { status: 200, body: { success: false, error: 'PILOT_ROLE_WRITER_CLOSED' } };
+    }
 
     throw processingError;
   }
