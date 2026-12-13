@@ -7,6 +7,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -83,6 +84,7 @@ export const pilotRoleRosterApprovals = pgTable(
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
   },
   table => [
+    unique('pilot_role_roster_row_uq').on(table.tenantId, table.rosterId),
     foreignKey({
       name: 'pilot_role_roster_branch_fk',
       columns: [table.tenantId, table.branchId],

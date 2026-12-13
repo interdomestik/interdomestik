@@ -189,7 +189,7 @@ test('applies the larger budget only to the canonical SQL-managed object registr
   const json = size => `${JSON.stringify({ payload: 'x'.repeat(size) }, null, 2)}\n`;
   const registry = 'scripts/ci/sql-managed-objects.json';
   const unrelated = 'scripts/ci/other.json';
-  const payloadSizeAtLimit = 160 * 1024 - Buffer.byteLength(json(0));
+  const payloadSizeAtLimit = 192 * 1024 - Buffer.byteLength(json(0));
   writeFile(root, registry, json(payloadSizeAtLimit));
   writeFile(root, unrelated, json(133 * 1024));
   assert.deepEqual(

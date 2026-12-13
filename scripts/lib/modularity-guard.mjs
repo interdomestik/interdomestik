@@ -198,10 +198,10 @@ function evaluateFocused(_root, entry, className, current, base) {
 }
 function evaluateStructured(root, entry, className, current, base) {
   let reason = structuredArtifactOwner(entry.file) ? null : 'structured-owner-required';
-  // CHK-12 keeps SQL-managed facts in one canonical JSON registry.
+  // Owner decision 2026-12-13 sets the canonical CHK-12 SQL registry ceiling to 192 KiB.
   const byteBudget =
     toPolicyPath(entry.file) === 'scripts/ci/sql-managed-objects.json'
-      ? 160 * 1024
+      ? 192 * 1024
       : MODULARITY_POLICY.structuredArtifact.maxBytes;
   if (current.bytes > byteBudget) {
     reason = 'structured-byte-budget';

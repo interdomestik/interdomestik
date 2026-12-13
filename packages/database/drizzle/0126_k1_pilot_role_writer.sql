@@ -42,6 +42,7 @@ CREATE TABLE "pilot_role_roster_approvals" (
 	"user_id" text NOT NULL,
 	"decision_digest" text NOT NULL,
 	"consumed_at" timestamp with time zone,
+	CONSTRAINT "pilot_role_roster_row_uq" UNIQUE("tenant_id","roster_id"),
 	CONSTRAINT "pilot_role_roster_digest_ck" CHECK ("pilot_role_roster_approvals"."decision_digest" ~ '^[a-f0-9]{64}$'),
 	CONSTRAINT "pilot_role_roster_approval_ck" CHECK (length(btrim("pilot_role_roster_approvals"."roster_id")) > 0 AND length(btrim("pilot_role_roster_approvals"."approval_ref")) > 0)
 );
@@ -101,8 +102,11 @@ GRANT SELECT (tenant_id, category, key, value), UPDATE (value)
 GRANT SELECT (id, tenant_id, legal_entity_id, origin, contract_year_id, decision,
   digest, decided_digest, row_count), UPDATE (decision)
   ON public.membership_import_lists TO interdomestik_k1_role_owner;
+GRANT SELECT (tenant_id, legal_entity_id, list_id, origin, digest, revision, event_kind)
+  ON public.membership_prior_paid_list_revisions TO interdomestik_k1_role_owner;
 GRANT SELECT (id, tenant_id, legal_entity_id, list_id, origin, contract_year_id,
-  source_row, fulfillment_state, member_user_id, identity_released_at), UPDATE (fulfillment_state)
+  source_row, fulfillment_state, member_user_id, identity_released_at),
+  UPDATE (member_user_id, member_verified_at)
   ON public.membership_import_rows TO interdomestik_k1_role_owner;
 -- PostgreSQL checks the existing PUBLIC import policy's subquery privileges even when
 -- K1's policy supplies admission. A restrictive policy below keeps assignment rows hidden.
@@ -184,10 +188,16 @@ CREATE POLICY k1_import_list_read ON public.membership_import_lists FOR SELECT T
   USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
 CREATE POLICY k1_import_list_lock ON public.membership_import_lists FOR UPDATE TO interdomestik_k1_role_owner
   USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
+CREATE POLICY k1_prior_paid_revision_read ON public.membership_prior_paid_list_revisions
+  FOR SELECT TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
 CREATE POLICY k1_import_row_read ON public.membership_import_rows FOR SELECT TO interdomestik_k1_role_owner
   USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding));
-CREATE POLICY k1_import_row_lock ON public.membership_import_rows FOR UPDATE TO interdomestik_k1_role_owner
-  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
+CREATE POLICY k1_import_row_bind ON public.membership_import_rows FOR UPDATE TO interdomestik_k1_role_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)
+    AND fulfillment_state = 'pending' AND member_user_id IS NULL AND identity_released_at IS NULL)
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)
+    AND fulfillment_state = 'pending' AND member_user_id IS NOT NULL AND identity_released_at IS NULL);
 CREATE POLICY k1_import_assignment_hidden ON public.membership_import_assignments AS RESTRICTIVE
   FOR SELECT TO interdomestik_k1_role_owner USING (false);
 --> statement-breakpoint
@@ -636,15 +646,26 @@ BEGIN
     FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'K1 new sales closed' USING ERRCODE = 'PK103'; END IF;
 
-  -- roster_id names the exact WP-09 row. Discover its parent, then lock the approved
-  -- list, the active entity and the row before consuming the identity approval.
+  -- The revision foreign key takes a key-share lock on the list. Lock the list first,
+  -- then read the journal with a fresh Read Committed snapshot after any wait.
   SELECT l.id, l.legal_entity_id, l.origin, l.contract_year_id, l.decided_digest, l.row_count
     INTO approved_list FROM public.membership_import_lists l
     WHERE l.tenant_id = pilot_tenant AND l.decision = 'approved' AND l.decided_digest = l.digest
       AND l.id = (SELECT r.list_id FROM public.membership_import_rows r
                   WHERE (r.tenant_id, r.id) = (pilot_tenant, roster_id))
-    FOR SHARE;
+    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'K1 approved roster list required' USING ERRCODE = 'PK103'; END IF;
+  IF approved_list.origin IN ('prior_paid_individual', 'prior_paid_company') THEN
+    IF current_setting('transaction_isolation') <> 'read committed' THEN
+      RAISE EXCEPTION 'K1 prior-paid roster requires read committed' USING ERRCODE = 'PK103';
+    END IF;
+    IF (SELECT j.event_kind FROM public.membership_prior_paid_list_revisions j
+        WHERE (j.tenant_id, j.legal_entity_id, j.list_id, j.origin, j.digest) =
+          (pilot_tenant, approved_list.legal_entity_id, approved_list.id, approved_list.origin, approved_list.decided_digest)
+        ORDER BY j.revision DESC LIMIT 1) IS DISTINCT FROM 'approved' THEN
+      RAISE EXCEPTION 'K1 latest roster revision is not approved' USING ERRCODE = 'PK103';
+    END IF;
+  END IF;
   PERFORM FROM public.legal_entities e WHERE (e.tenant_id, e.id) = (pilot_tenant, approved_list.legal_entity_id)
     AND e.is_active FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'K1 roster entity refused' USING ERRCODE = 'PK103'; END IF;
@@ -654,7 +675,7 @@ BEGIN
       AND r.contract_year_id IS NOT DISTINCT FROM approved_list.contract_year_id
       AND r.source_row <= approved_list.row_count AND r.fulfillment_state = 'pending'
       AND r.member_user_id IS NULL AND r.identity_released_at IS NULL
-    FOR SHARE;
+    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'K1 roster row refused' USING ERRCODE = 'PK103'; END IF;
   decision_hash := encode(sha256(convert_to(
     jsonb_build_array(pilot_tenant, pilot_branch, approved_list.legal_entity_id, approved_list.id,
@@ -668,6 +689,9 @@ BEGIN
   INSERT INTO public."user" (id, tenant_id, branch_id, name, email, "emailVerified", role, "createdAt", "updatedAt")
     VALUES (target_id, pilot_tenant, pilot_branch, member_name, member_email, false, 'member',
       clock_timestamp() AT TIME ZONE 'UTC', clock_timestamp() AT TIME ZONE 'UTC');
+  UPDATE public.membership_import_rows r SET member_user_id = target_id, member_verified_at = clock_timestamp()
+    WHERE (r.tenant_id, r.id) = (pilot_tenant, k1_provision_roster_member.roster_id);
+  IF NOT FOUND THEN RAISE EXCEPTION 'K1 roster row refused' USING ERRCODE = 'PK103'; END IF;
   RETURN target_id;
 END;
 $$;

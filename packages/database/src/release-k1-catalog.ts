@@ -14,7 +14,7 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
         'pilot_role_binding', 'pilot_role_delegations', 'pilot_role_receipts', 'pilot_role_roster_approvals',
         'audit_log', 'user', 'user_roles', 'session', 'tenants', 'branches',
         'tenant_settings', 'legal_entities', 'membership_import_lists', 'membership_import_rows',
-        'membership_import_assignments'
+        'membership_import_assignments', 'membership_prior_paid_list_revisions'
       )
     ), policy_definitions AS (
       SELECT jsonb_build_array(r.relname, p.polname, p.polcmd, p.polpermissive,

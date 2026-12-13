@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { ids, inLockOrder, roleCommand } from './k1-role-writer.fixture';
@@ -113,65 +113,103 @@ export async function proveK1Roster(
   approver: postgres.Sql,
   roster: postgres.Sql
 ) {
-  const refuse = { code: 'PK103' };
   const entity = 'k1-test-entity';
-  const listId = 'k1-test-list';
-  const rosterId = 'k1-test-import-row';
-  const listDigest = 'a'.repeat(64);
-  const approval = randomUUID();
-  const newUser = 'test-approved-k1-member';
-  const email = 'test-approved-k1-member@example.invalid';
-  const provision = (name: string) => roster`SELECT public.k1_provision_roster_member(
-  ${ids.pilot}, ${rosterId}, ${approval}::uuid, ${newUser}, ${name}, ${email}) AS assigned`;
-  async function denied(name = 'Approved') {
-    await assert.rejects(provision(name), refuse);
-    assert.equal((await admin`SELECT id FROM "user" WHERE id = ${newUser}`).length, 0);
-    assert.deepEqual(
-      (await admin`SELECT consumed_at FROM pilot_role_roster_approvals WHERE id = ${approval}`)[0],
-      { consumed_at: null }
-    );
-  }
-  await approver`INSERT INTO pilot_role_roster_approvals
-  (id, roster_id, approval_ref, tenant_id, branch_id, user_id, decision_digest)
-  VALUES (${approval}, ${rosterId}, 'test', ${ids.pilot}, ${ids.branch}, ${newUser},
-    encode(sha256(convert_to(jsonb_build_array(
-      ${ids.pilot}::text, ${ids.branch}::text, ${entity}::text, ${listId}::text, ${listDigest}::text,
-      ${rosterId}::text, ${newUser}::text, 'Approved', ${email}::text)::text, 'UTF8')), 'hex'))`;
-  await denied();
-  await admin`INSERT INTO tenant_settings (id, tenant_id, category, key, value)
-    VALUES ('k1-sales', ${ids.pilot}, 'pilot', 'new_sales', '{"enabled":true,"revision":1}')`;
-  await denied();
-  await admin`INSERT INTO legal_entities (id, tenant_id, legal_name, country_code, is_active)
-    VALUES (${entity}, ${ids.pilot}, 'K1 synthetic entity', 'MK', false)`;
-  await admin.begin(async tx => {
-    await tx`INSERT INTO membership_import_lists (
-    id, tenant_id, legal_entity_id, origin, source_key, upload_key, upload_position, upload_list_count,
-    upload_fingerprint, template_version, canonicalization_version, digest, row_count,
-    submitted_by, submitted_at, verified_by, verified_at
-  ) VALUES (${listId}, ${ids.pilot}, ${entity}, 'prior_paid_individual', 'test-source', 'test-upload',
-    1, 1, ${listDigest}, 'test-template', 'test-version', ${listDigest}, 1,
-    ${ids.admin}, now(), ${ids.admin}, now())`;
-    await tx`INSERT INTO membership_import_rows (
-    id, tenant_id, legal_entity_id, list_id, origin, source_row, email_alias_key,
-    evidence_class, evidence_ref, source_paid_through
-  ) VALUES (${rosterId}, ${ids.pilot}, ${entity}, ${listId}, 'prior_paid_individual', 1, ${listDigest},
-    'receipt', ${'receipt:' + randomUUID()}, current_date + 30)`;
+  const digestFor = (list: string) => createHash('sha256').update(list).digest('hex');
+  const origin = 'prior_paid_individual';
+  const name = 'Approved';
+  const candidate = (suffix: string) => ({
+    approval: randomUUID(),
+    user: `k1-test-member-${suffix}`,
+    email: `k1-test-member-${suffix}@example.invalid`,
   });
-  await denied();
-  await admin`UPDATE membership_import_lists SET decision = 'approved', decided_by = ${ids.admin2},
-    decided_at = now(), decided_digest = digest WHERE id = ${listId}`;
-  await denied();
+  const first = candidate('first');
+  const second = candidate('second');
+
+  const issue = (listId: string, row: string, member: typeof first) => approver`
+    INSERT INTO pilot_role_roster_approvals
+    (id, roster_id, approval_ref, tenant_id, branch_id, user_id, decision_digest)
+    VALUES (${member.approval}, ${row}, 'test', ${ids.pilot}, ${ids.branch}, ${member.user},
+    encode(sha256(convert_to(jsonb_build_array(
+      ${ids.pilot}::text, ${ids.branch}::text, ${entity}::text, ${listId}::text, ${digestFor(listId)}::text,
+      ${row}::text, ${member.user}::text, ${name}::text, ${member.email}::text)::text, 'UTF8')), 'hex'))`;
+  const provision = (row: string, member: typeof first, presentedName = name) => roster`
+    SELECT public.k1_provision_roster_member(${ids.pilot}, ${row}, ${member.approval}::uuid,
+      ${member.user}, ${presentedName}, ${member.email}) AS assigned`;
+  const approvalState = (member: typeof first) => admin`
+    SELECT consumed_at IS NOT NULL AS consumed FROM pilot_role_roster_approvals
+    WHERE id = ${member.approval}`;
+  const binding = (row: string) => admin`
+    SELECT member_user_id, member_verified_at IS NOT NULL AS verified, fulfillment_state
+    FROM membership_import_rows WHERE id = ${row}`;
+  async function denied(row: string, member: typeof first, message: string, presentedName = name) {
+    await assert.rejects(provision(row, member, presentedName), { code: 'PK103', message });
+    assert.equal((await admin`SELECT id FROM "user" WHERE id = ${member.user}`).length, 0);
+    assert.deepEqual(await approvalState(member), [{ consumed: false }]);
+    assert.deepEqual(await binding(row), [
+      { member_user_id: null, verified: false, fulfillment_state: 'pending' },
+    ]);
+  }
+
+  async function seedApprovedList(suffix: string, member: typeof first) {
+    const list = `k1-test-list-${suffix}`;
+    const row = `k1-test-import-row-${suffix}`;
+    const listDigest = digestFor(list);
+    await admin.begin(async tx => {
+      await tx`INSERT INTO membership_import_lists (
+        id, tenant_id, legal_entity_id, origin, source_key, upload_key, upload_position, upload_list_count,
+        upload_fingerprint, template_version, canonicalization_version, digest, row_count,
+        submitted_by, submitted_at, verified_by, verified_at
+      ) VALUES (${list}, ${ids.pilot}, ${entity}, ${origin}, 'test-source', ${list},
+        1, 1, ${listDigest}, 'test-template', 'test-version', ${listDigest}, 1,
+        ${ids.admin}, now(), ${ids.admin}, now())`;
+      await tx`INSERT INTO membership_import_rows (
+        id, tenant_id, legal_entity_id, list_id, origin, source_row, email_alias_key,
+        evidence_class, evidence_ref, source_paid_through
+      ) VALUES (${row}, ${ids.pilot}, ${entity}, ${list}, ${origin}, 1, ${listDigest},
+        'receipt', ${'receipt:' + randomUUID()}, current_date + 30)`;
+      await tx`UPDATE membership_import_lists SET decision = 'approved', decided_by = ${ids.admin2},
+        decided_at = now(), decided_digest = digest WHERE id = ${list}`;
+      await tx`INSERT INTO membership_prior_paid_list_revisions (
+        tenant_id, legal_entity_id, list_id, origin, digest, revision, event_kind, actor_user_id, occurred_at
+      ) SELECT tenant_id, legal_entity_id, id, origin, digest, 1, 'approved', decided_by, decided_at
+        FROM membership_import_lists WHERE id = ${list}`;
+    });
+    await issue(list, row, member);
+    return { list, row };
+  }
+
+  await admin`INSERT INTO legal_entities (id, tenant_id, legal_name, country_code, is_active)
+    VALUES (${entity}, ${ids.pilot}, 'K1 synthetic entity', 'MK', true)`;
+  const { list, row } = await seedApprovedList('first', first);
+  await denied(row, first, 'K1 new sales closed');
+  await admin`INSERT INTO tenant_settings (id, tenant_id, category, key, value)
+    VALUES ('k1-sales', ${ids.pilot}, 'pilot', 'new_sales', '{"enabled":false,"revision":1}')`;
+  await denied(row, first, 'K1 new sales closed');
+  await admin`UPDATE tenant_settings SET value = '{"enabled":true,"revision":"2"}' WHERE id = 'k1-sales'`;
+  await denied(row, first, 'K1 new sales closed');
+  await admin`UPDATE tenant_settings SET value = '{"enabled":true,"revision":3}' WHERE id = 'k1-sales'`;
+
+  await admin`UPDATE legal_entities SET is_active = false WHERE id = ${entity}`;
+  await denied(row, first, 'K1 roster entity refused');
   await admin`UPDATE legal_entities SET is_active = true WHERE id = ${entity}`;
-  await admin`UPDATE tenant_settings SET value = '{"enabled":false,"revision":2}' WHERE id = 'k1-sales'`;
-  await denied();
-  await admin`UPDATE tenant_settings SET value = '{"enabled":true,"revision":"3"}' WHERE id = 'k1-sales'`;
-  await denied();
-  await admin`UPDATE tenant_settings SET value = '{"enabled":true,"revision":4}' WHERE id = 'k1-sales'`;
-  await denied('Wrong record');
-  assert.equal((await provision('Approved'))[0]?.assigned, newUser);
+  await admin`UPDATE membership_import_lists SET decision = NULL, decided_by = NULL,
+    decided_at = NULL, decided_digest = NULL WHERE id = ${list}`;
+  await denied(row, first, 'K1 approved roster list required');
+  await admin`UPDATE membership_import_lists l SET decision = 'approved', decided_by = j.actor_user_id,
+    decided_at = j.occurred_at, decided_digest = j.digest
+    FROM membership_prior_paid_list_revisions j WHERE l.id = ${list} AND j.list_id = l.id AND j.revision = 1`;
+  // Change only the decision. The decided digest and journal approval still match.
+  await admin`UPDATE membership_import_lists SET decision = 'rejected' WHERE id = ${list}`;
+  await denied(row, first, 'K1 approved roster list required');
+  await admin`UPDATE membership_import_lists SET decision = 'approved' WHERE id = ${list}`;
+  await denied(row, first, 'K1 roster approval absent, mismatched or consumed', 'Wrong record');
+
+  const duplicate = { code: '23505', constraint_name: 'pilot_role_roster_row_uq' };
+  await assert.rejects(issue(list, row, second), duplicate);
+  assert.equal((await provision(row, first))[0]?.assigned, first.user);
   assert.deepEqual(
     (
-      await admin`SELECT role, tenant_id, branch_id, tenant_classification_pending FROM "user" WHERE id = ${newUser}`
+      await admin`SELECT role, tenant_id, branch_id, tenant_classification_pending FROM "user" WHERE id = ${first.user}`
     )[0],
     {
       role: 'member',
@@ -180,12 +218,29 @@ export async function proveK1Roster(
       tenant_classification_pending: false,
     }
   );
-  assert.deepEqual(
-    (
-      await admin`SELECT consumed_at IS NOT NULL AS consumed
-    FROM pilot_role_roster_approvals WHERE id = ${approval}`
-    )[0],
-    { consumed: true }
-  );
-  await assert.rejects(provision('Approved'), refuse);
+  assert.deepEqual(await approvalState(first), [{ consumed: true }]);
+  const firstBinding = [
+    { member_user_id: first.user, verified: true, fulfillment_state: 'pending' },
+  ];
+  assert.deepEqual(await binding(row), firstBinding);
+  await assert.rejects(issue(list, row, second), duplicate);
+  for (const member of [first, second]) {
+    await assert.rejects(provision(row, member), {
+      code: 'PK103',
+      message: 'K1 roster row refused',
+    });
+  }
+  assert.deepEqual(await approvalState(second), []);
+  assert.equal((await admin`SELECT id FROM "user" WHERE id = ${second.user}`).length, 0);
+  assert.deepEqual(await binding(row), firstBinding);
+
+  const revoked = candidate('revoked');
+  const revokedRoster = await seedApprovedList('revoked', revoked);
+  await admin`INSERT INTO membership_prior_paid_list_revisions (
+    tenant_id, legal_entity_id, list_id, origin, digest, revision, event_kind, predecessor_revision,
+    actor_user_id, occurred_at, reason_code
+  ) SELECT tenant_id, legal_entity_id, list_id, origin, digest, 2, 'revoked', 1,
+      actor_user_id, greatest(clock_timestamp(), occurred_at), 'approval_withdrawn'
+    FROM membership_prior_paid_list_revisions WHERE list_id = ${revokedRoster.list} AND revision = 1`;
+  await denied(revokedRoster.row, revoked, 'K1 latest roster revision is not approved');
 }

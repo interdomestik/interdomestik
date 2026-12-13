@@ -113,11 +113,14 @@ export async function verifyK1ExpandShape(sql: MigrationExecutionSql) {
       AND NOT EXISTS (SELECT FROM public.pilot_role_binding)
       AND (SELECT count(*) = 4 AND bool_and(relkind = 'r' AND relrowsecurity AND relforcerowsecurity
           AND relowner = current_user::regrole) FROM protected_relations)
-      AND (SELECT count(*) = 13 AND bool_and(c.convalidated AND NOT c.condeferrable)
+      AND (SELECT count(*) = 14 AND bool_and(c.convalidated AND NOT c.condeferrable)
         FROM pg_catalog.pg_constraint c JOIN protected_relations r ON r.oid = c.conrelid)
       AND EXISTS (SELECT FROM pg_catalog.pg_constraint
         WHERE conrelid = 'public.pilot_role_receipts'::regclass AND conname = 'pilot_role_receipts_pk'
           AND pg_catalog.pg_get_constraintdef(oid) = 'PRIMARY KEY (tenant_id, actor_id, operation_key)')
+      AND EXISTS (SELECT FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'public.pilot_role_roster_approvals'::regclass AND conname = 'pilot_role_roster_row_uq'
+          AND pg_catalog.pg_get_constraintdef(oid) = 'UNIQUE (tenant_id, roster_id)')
       AND NOT pg_catalog.has_column_privilege(${owner}, 'public."session"', 'token', 'SELECT')
       AND pg_catalog.has_column_privilege(${owner}, 'public."session"', 'userId', 'SELECT')
       AS valid

@@ -558,7 +558,7 @@
     },
     {
       "key": "function [\"public\",\"k1_provision_roster_member(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text)\"]",
-      "value": "b706b0a071db56c070191ee96c6dad86",
+      "value": "89e8379cd4e55a9919cc9b8137f2b5e7",
       "migration": "0126_k1_pilot_role_writer"
     },
     {
@@ -1642,8 +1642,8 @@
       "migration": "0126_k1_pilot_role_writer"
     },
     {
-      "key": "policy [\"public\",\"membership_import_rows\",\"k1_import_row_lock\"]",
-      "value": "permissive for update to [\"interdomestik_k1_role_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
+      "key": "policy [\"public\",\"membership_import_rows\",\"k1_import_row_bind\"]",
+      "value": "permissive for update to [\"interdomestik_k1_role_owner\"] using ((tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) AND (fulfillment_state = 'pending'::text) AND (member_user_id IS NULL) AND (identity_released_at IS NULL)) check ((tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) AND (fulfillment_state = 'pending'::text) AND (member_user_id IS NOT NULL) AND (identity_released_at IS NULL))",
       "migration": "0126_k1_pilot_role_writer"
     },
     {
@@ -1670,6 +1670,11 @@
       "key": "policy [\"public\",\"membership_plans\",\"tenant_isolation_membership_plans\"]",
       "value": "permissive for all to [\"public\"] using (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting)) check (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting))",
       "migration": "0083_access_tenant_rls_policies"
+    },
+    {
+      "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"k1_prior_paid_revision_read\"]",
+      "value": "permissive for select to [\"interdomestik_k1_role_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check -",
+      "migration": "0126_k1_pilot_role_writer"
     },
     {
       "key": "policy [\"public\",\"notifications\",\"tenant_isolation_notifications\"]",

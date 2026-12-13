@@ -5,12 +5,12 @@ export const k1Anchor = {
   idx: 126,
   tag: '0126_k1_pilot_role_writer',
   when: 1797158026762,
-  hash: '65cc7bb2e8cfc4410ae2cbcc8532ef82b975f16e56ece097e3da1b33cc648dd6',
+  hash: '878bf6a44ecb957145a215b1e5b8297e5c22a54ad469621c6e9def4ac41afa41',
 } satisfies JournalEntry;
 
 export const k1PolicyAndPrivilegeShape = {
-  policies: 'fb2e7db14e9ca19bb7fd1ca2f4374d0f',
-  privileges: '2e5da7ba4e696d794f8fa91dd6527d6c',
+  policies: '35c113062f42d9b5c7c0f0f1ffc771df',
+  privileges: 'ba7e4c71c8a11d744b32ad929a2500ef',
 } as const;
 
 export const k1Routines = [
@@ -48,7 +48,7 @@ export const k1Routines = [
   {
     signature: 'public.k1_provision_roster_member(text, text, uuid, text, text, text)',
     owner: 'interdomestik_k1_role_owner',
-    definition: 'b706b0a071db56c070191ee96c6dad86',
+    definition: '89e8379cd4e55a9919cc9b8137f2b5e7',
     executors: ['interdomestik_k1_roster_call'],
   },
   {

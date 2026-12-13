@@ -1,5 +1,5 @@
 {
-  "id": "61f46ebd-cdc3-4b6b-8ef9-e6b23ed550fe",
+  "id": "14b31819-2f91-4981-9d92-fd3b542cf97c",
   "prevId": "04a89618-fe9e-4864-b635-c5d7c55e554b",
   "version": "7",
   "dialect": "postgresql",
@@ -27839,7 +27839,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "pilot_role_roster_row_uq": {
+          "name": "pilot_role_roster_row_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "roster_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "pilot_role_roster_digest_ck": {
