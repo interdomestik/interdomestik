@@ -4,9 +4,10 @@
 // Advisory: run by the server-mutation-report workflow, not by the ci workflow, until each flip.
 //
 //   node scripts/ci/server-mutation-check.mjs --base <sha> [--head <sha>] [--check <id>]
-//     [--enforcing] [--report <path>] [--repo <path>]
+//     [--inventory <sha> --binding-digest <sha256>] [--enforcing] [--report <path>] [--repo <path>]
 //
 // Exit 0 clean, 1 an enforcing check has new/fixed/tamper findings, 2 any scanner or input error.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -20,12 +21,15 @@ import {
 } from './server-mutation/ast.mjs';
 import {
   BASELINE_PATH,
+  BOUND_CHECKS,
+  bindingsDigest,
   parseBaseline,
   removalRecorded,
   removedChecks,
 } from './server-mutation/baseline.mjs';
 import {
   CHECKS,
+  bindingSnapshot,
   evaluateCheck,
   evaluateRetired,
   exitCode,
@@ -35,6 +39,7 @@ import {
 import { ensureCommit, extractRevision, headSha, showAt } from './server-mutation/git.mjs';
 import { REGISTRY_PATH, loadRegistry, parseRegistry } from './server-mutation/registry.mjs';
 import { annotate, writeReport } from './server-mutation/output.mjs';
+import { createExportResolver } from './server-mutation/units.mjs';
 
 const SCRIPT_PATH = 'scripts/ci/server-mutation-check.mjs';
 const CHECKS_DIR = 'scripts/ci/server-mutation';
@@ -45,7 +50,15 @@ const baseRanCheck = (repo, baseSha, check) =>
   );
 const DEFAULT_REPORT = 'tmp/server-mutation-check/report.json';
 const FLAGS = new Set(['--enforcing', '--advisory']);
-const OPTIONS = new Set(['--base', '--head', '--check', '--report', '--repo']);
+const OPTIONS = new Set([
+  '--base',
+  '--head',
+  '--check',
+  '--report',
+  '--repo',
+  '--inventory',
+  '--binding-digest',
+]);
 
 export function parseArgs(argv) {
   const args = { enforcing: false, report: DEFAULT_REPORT };
@@ -60,6 +73,12 @@ export function parseArgs(argv) {
   }
   if (!args.base) throw new ScanError('--base <sha> is required');
   if (args.check && args.enforcing) throw new ScanError('--check and --enforcing are exclusive');
+  if (args.inventory || args['binding-digest']) {
+    if (!args.inventory || !/^[a-f0-9]{64}$/u.test(args['binding-digest'] ?? ''))
+      throw new ScanError('--inventory requires a trusted --binding-digest <sha256>');
+    if (!args.head || args.check)
+      throw new ScanError('inventory verification needs a committed --head and a complete scan');
+  }
   return args;
 }
 
@@ -129,6 +148,74 @@ function assertRemovalsKept(base, head, only) {
       throw new ScanError(`head baseline drops the recorded removal of ${id}`);
 }
 
+function revisionObject(repo, rev) {
+  try {
+    return execFileSync('/usr/bin/git', ['-C', repo, 'rev-parse', '--verify', rev], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    throw new ScanError(`cannot resolve Git object ${rev}`);
+  }
+}
+
+function sourceContext(root, registry = null) {
+  const parse = createParser(root);
+  return {
+    root,
+    parse,
+    registry,
+    resolver: createExportResolver(root, parse),
+    get files() {
+      return (this.sourceFiles ??= listSourceFiles(root, scanRoots(root)));
+    },
+  };
+}
+
+function inventoryBaseline(repo, sha, only = null) {
+  const baseline = parseBaseline(showAt(repo, sha, BASELINE_PATH), 'inventory', CHECKS, {
+    trustedBase: true,
+    only,
+  });
+  for (const id of only ? [only] : BOUND_CHECKS)
+    if (!baseline.checks[id]) throw new ScanError(`inventory baseline has no ${id}`);
+  return baseline;
+}
+
+function trustedInputs(args, repo, base, report, selected, openRevision) {
+  if (!selected.some(check => BOUND_CHECKS.includes(check.id))) return {};
+  if (!base) {
+    if (args.inventory) throw new ScanError('inventory verification refuses a bootstrap base');
+    return {};
+  }
+  const inventory = args.inventory ? ensureCommit(repo, args.inventory, 'inventory') : report.base;
+  if (args.inventory && revisionObject(repo, `${report.head}^1`) !== report.base)
+    throw new ScanError('base must be the first parent of the committed head');
+  const needsRegistry = selected.some(check => check.id === 'CHK-04');
+  const context = sha =>
+    sourceContext(openRevision(sha), needsRegistry && baseRegistryAt(repo, sha));
+  const trusted = context(inventory);
+  const inventorySettings = inventoryBaseline(repo, inventory, args.check);
+  const bound = bindingSnapshot(selected, { ...trusted, trusted }, inventorySettings);
+  const digest = bindingsDigest(bound);
+  report.inventory = {
+    commit: inventory,
+    tree: revisionObject(repo, `${inventory}^{tree}`),
+    bindingDigest: digest,
+  };
+  if (args.inventory && args['binding-digest'] !== digest)
+    throw new ScanError('inventory binding digest differs from the trusted pin');
+  const parent =
+    inventory === report.base
+      ? bound
+      : bindingSnapshot(selected, { ...context(report.base), trusted }, base);
+  return {
+    trusted,
+    inventorySettings,
+    bindings: { inventory: bound, ...(inventory !== report.base && { parent }) },
+  };
+}
+
 export function run(argv, cwd = process.cwd()) {
   const report = {
     version: 1,
@@ -142,7 +229,7 @@ export function run(argv, cwd = process.cwd()) {
     errors: [],
   };
   let args = { report: DEFAULT_REPORT };
-  let extracted = null;
+  const extracted = new Map();
   const results = [];
   try {
     args = parseArgs(argv);
@@ -150,32 +237,37 @@ export function run(argv, cwd = process.cwd()) {
     const repo = path.resolve(cwd, args.repo ?? '.');
     report.base = ensureCommit(repo, args.base, 'base');
     report.head = args.head ? ensureCommit(repo, args.head, 'head') : headSha(repo);
-    if (args.head) extracted = extractRevision(repo, report.head);
-    const root = extracted ?? repo;
+    const openRevision = sha => {
+      if (!extracted.has(sha)) extracted.set(sha, extractRevision(repo, sha));
+      return extracted.get(sha);
+    };
+    const root = args.head ? openRevision(report.head) : repo;
     // The scope is validated before any baseline is read.
     const scope = args.check ? selectChecks(args, null, null)[0] : null;
     const { base, head, bootstrap } = readBaselines(repo, root, report.base, scope);
     report.bootstrap = bootstrap;
     const selected = selectChecks(args, base, head);
-    const ctx = {
-      root,
-      files: listSourceFiles(root, scanRoots(root)),
-      parse: createParser(root),
-      registry: null,
-    };
+    const ctx = sourceContext(root);
     if (selected.some(check => check.needsRegistry)) {
       ctx.registry = loadRegistry(root);
       ctx.baseRegistry = baseRegistryAt(repo, report.base);
     }
+    const {
+      trusted,
+      inventorySettings,
+      bindings = {},
+    } = trustedInputs(args, repo, base, report, selected, openRevision);
+    ctx.trusted = trusted;
     const shas = { base: report.base, head: report.head };
-    for (const check of selected) results.push(evaluateCheck(check, ctx, base, head, shas));
+    for (const check of selected)
+      results.push(evaluateCheck(check, ctx, base, head, shas, bindings, inventorySettings));
     for (const id of selectRetired(args, base)) results.push(evaluateRetired(id, base, head, shas));
   } catch (error) {
     report.errors.push(
       error instanceof ScanError ? error.message : `scanner failure: ${error?.stack ?? error}`
     );
   } finally {
-    if (extracted) fs.rmSync(extracted, { recursive: true, force: true });
+    for (const root of extracted.values()) fs.rmSync(root, { recursive: true, force: true });
   }
   const code = exitCode(results, report.errors);
   report.status = report.errors.length ? 'error' : 'ok';

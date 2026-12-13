@@ -3,7 +3,7 @@
 // loose member and no shape-changing object-level API.
 import ts from 'typescript';
 
-import { importsOf, resolveModule, unwrap } from './ast.mjs';
+import { importCount, localDeclarations, resolveModule, uniqueImport, unwrap } from './ast.mjs';
 
 const OPEN_FACTORIES = new Set([
   'unknown',
@@ -51,14 +51,53 @@ const WRAPPERS = new Set(['optional', 'nullable', 'nullish', 'readonly', 'descri
 // member or runs caller code. Anything else (extend, merge, pick, partial, refine...) is open.
 const OBJECT_METHODS = new Set([...ROOT_METHODS, ...WRAPPERS]);
 const openMethod = chain => chain.methods.find(m => !OBJECT_METHODS.has(m.name));
+const VALUE_METHODS = new Set([
+  ...WRAPPERS,
+  'min',
+  'max',
+  'length',
+  'nonempty',
+  'int',
+  'positive',
+  'nonnegative',
+  'negative',
+  'nonpositive',
+  'finite',
+  'multipleOf',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'regex',
+  'trim',
+  'toLowerCase',
+  'toUpperCase',
+  'startsWith',
+  'endsWith',
+  'includes',
+  'email',
+  'url',
+  'uuid',
+  'datetime',
+  'date',
+  'time',
+]);
+
+function zodNamespace(node, authentic) {
+  if (!node || !ts.isIdentifier(node)) return false;
+  if (!authentic) return node.text === 'z';
+  const binding = uniqueImport(node.getSourceFile(), node.text);
+  return binding?.specifier === 'zod' && ['z', 'default', '*'].includes(binding.imported);
+}
 
 // Method chain of a Zod expression, from the root factory call outwards.
-export function chainOf(expression) {
+function chainOf(expression, authentic = false) {
   const methods = [];
   let node = unwrap(expression);
   while (node && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+    if (node.questionDotToken || node.expression.questionDotToken) break;
     const receiver = unwrap(node.expression.expression);
-    if (ts.isIdentifier(receiver) && receiver.text === 'z')
+    if (zodNamespace(receiver, authentic))
       return {
         factory: node.expression.name.text,
         args: node.arguments,
@@ -66,9 +105,10 @@ export function chainOf(expression) {
       };
     // Namespaced factories: z.iso.datetime(), z.coerce.number().
     if (
+      receiver &&
       ts.isPropertyAccessExpression(receiver) &&
-      ts.isIdentifier(receiver.expression) &&
-      receiver.expression.text === 'z'
+      !receiver.questionDotToken &&
+      zodNamespace(receiver.expression, authentic)
     )
       return {
         factory: `${receiver.name.text}.${node.expression.name.text}`,
@@ -86,102 +126,165 @@ const isStrictObjectChain = chain =>
     (chain.factory === 'object' && chain.methods.some(m => m.name === 'strict'))) &&
   !chain.methods.some(m => LOOSE_METHODS.has(m.name));
 
-function localConst(identifier) {
+function localBinding(identifier) {
   for (let scope = identifier.parent; scope; scope = scope.parent) {
     const statements = ts.isBlock(scope) || ts.isSourceFile(scope) ? scope.statements : [];
-    for (const statement of statements) {
-      const isConst =
-        ts.isVariableStatement(statement) &&
-        Boolean(statement.declarationList.flags & ts.NodeFlags.Const);
-      const decl =
-        isConst &&
-        statement.declarationList.declarations.find(
-          d => ts.isIdentifier(d.name) && d.name.text === identifier.text
-        );
-      if (decl) return decl;
-    }
+    const match = statements
+      .flatMap(statement =>
+        ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : []
+      )
+      .filter(decl => ts.isIdentifier(decl.name) && decl.name.text === identifier.text);
+    if (match.length) return match.length === 1 && ts.isVarConst(match[0]) ? match[0] : null;
+    if (
+      ts.isFunctionLike(scope) &&
+      scope.parameters.some(p => p.name.getText() === identifier.text)
+    )
+      return null;
   }
-  return null;
+  return undefined;
 }
 
 // Resolves a schema identifier to its `const` initializer (same file or a repository import).
 export function createSchemaResolver(root, parse, exportResolver) {
-  return function resolveSchema(identifier, file) {
-    const local = localConst(identifier);
-    if (local) return { file, init: local.initializer };
-    const imported = importsOf(identifier.getSourceFile()).get(identifier.text);
+  return function resolveSchema(identifier, file, allowFunction = false) {
+    const sf = identifier.getSourceFile();
+    const local = localBinding(identifier);
+    if (local !== undefined)
+      return local &&
+        !(ts.isSourceFile(local.parent.parent.parent) && importCount(sf, identifier.text))
+        ? { file, init: local.initializer }
+        : null;
+    const [direct] = localDeclarations(sf, identifier.text);
+    if (
+      allowFunction &&
+      direct &&
+      ts.isFunctionDeclaration(direct) &&
+      localDeclarations(sf, identifier.text).length === 1 &&
+      !importCount(sf, identifier.text)
+    )
+      return { file, decl: direct };
+    const imported = uniqueImport(sf, identifier.text);
     const target = imported && resolveModule(root, file, imported.specifier);
     const hit = target && exportResolver.resolve(target, imported.imported);
     const decl = hit?.decl;
-    if (!decl || !ts.isVariableDeclaration(decl) || !(decl.parent.flags & ts.NodeFlags.Const))
+    if (allowFunction && decl && ts.isFunctionDeclaration(decl)) return { file: hit.file, decl };
+    if (
+      !decl ||
+      !ts.isVariableDeclaration(decl) ||
+      !ts.isVarConst(decl) ||
+      !ts.isIdentifier(decl.name)
+    )
       return null;
     return { file: hit.file, init: decl.initializer };
   };
 }
 
-function resolvedReasons(identifier, file, resolveSchema, depth) {
-  const hit = resolveSchema(identifier, file);
-  return hit
-    ? openReasons(hit.init, hit.file, resolveSchema, depth + 1)
-    : [`unresolved schema ${identifier.text}`];
+function schemaOperands(chain) {
+  const [first, second] = chain.args;
+  if (['tuple', 'union', 'discriminatedUnion'].includes(chain.factory)) {
+    const arity = chain.factory === 'discriminatedUnion' ? 2 : 1;
+    if (chain.args.length !== arity) return null;
+    const list = unwrap(chain.factory === 'discriminatedUnion' ? second : first);
+    if (!list || !ts.isArrayLiteralExpression(list)) return null;
+    if (chain.factory !== 'tuple' && list.elements.length < 1) return null;
+    return [...list.elements];
+  }
+  return first ? [first] : null;
 }
 
-// A reference may only be wrapped; any other method could extend or reshape what it names.
-function referenceReasons(chain, file, resolveSchema, depth) {
-  const wrappedReference =
-    chain.reference &&
-    ts.isIdentifier(chain.reference) &&
-    chain.methods.every(m => WRAPPERS.has(m.name));
-  return wrappedReference
-    ? resolvedReasons(chain.reference, file, resolveSchema, depth)
-    : ['schema is not a Zod chain'];
-}
-
-function objectReasons(chain, file, resolveSchema, depth) {
+function objectMembers(chain) {
   if (!isStrictObjectChain(chain)) return ['non-strict object'];
-  const changing = openMethod(chain);
-  if (changing) return [`object-level ${changing.name}`];
   const shape = unwrap(chain.args[0]);
   if (!shape || !ts.isObjectLiteralExpression(shape)) return ['object shape is not a literal'];
-  return shape.properties.flatMap(p =>
-    ts.isPropertyAssignment(p)
-      ? openReasons(p.initializer, file, resolveSchema, depth + 1)
-      : ['shape member is not a plain property']
+  const keys = new Set();
+  for (const property of shape.properties) {
+    if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property))
+      return ['shape member is not a plain property'];
+    if (ts.isComputedPropertyName(property.name) || keys.has(property.name.text))
+      return ['computed or duplicate shape key'];
+    keys.add(property.name.text);
+  }
+  return shape.properties;
+}
+
+function scalarRefinement(method) {
+  const [callback] = method.args;
+  return (
+    method.name === 'refine' &&
+    method.args.length === 1 &&
+    (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) &&
+    !callback.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword) &&
+    !callback.asteriskToken
   );
 }
 
-// Every reason the schema subtree is not closed; empty when it is.
-export function openReasons(expression, file, resolveSchema, depth = 0) {
-  if (depth > 12) return ['schema too deep to resolve'];
-  const value = unwrap(expression);
-  if (value && ts.isIdentifier(value)) return resolvedReasons(value, file, resolveSchema, depth);
-  const chain = chainOf(value);
-  if (!chain.factory) return referenceReasons(chain, file, resolveSchema, depth);
-  if (OPEN_FACTORIES.has(chain.factory)) return [`z.${chain.factory}`];
-  if (chain.methods.some(m => LOOSE_METHODS.has(m.name))) return ['loose object'];
-  if (OBJECT_FACTORIES.has(chain.factory)) return objectReasons(chain, file, resolveSchema, depth);
-  if (chain.methods.some(m => m.name === 'pipe' || m.name === 'transform'))
-    return [`scalar ${chain.factory} changes shape`];
-  if (!SCHEMA_ARG_FACTORIES.has(chain.factory))
-    return SCALAR_FACTORIES.has(chain.factory) ? [] : [`unrecognised factory z.${chain.factory}`];
-  return chain.args
-    .flatMap(schemaArgs)
-    .flatMap(arg => openReasons(arg, file, resolveSchema, depth + 1));
+// A union's receiver is visited as part of its ordinary chain; visit each .or() branch as well.
+export function openReasons(expression, file, resolveSchema) {
+  let visits = 0;
+  const active = new Set();
+  function visit(expr, at) {
+    const value = unwrap(expr);
+    if (!value) return ['schema operand is missing'];
+    if (++visits > 5000 || active.size >= 32) return ['schema too large to resolve'];
+    if (active.has(value)) return ['cyclic schema'];
+    active.add(value);
+    const reasons = inspect(value, at);
+    active.delete(value);
+    return reasons;
+  }
+  function inspect(value, at) {
+    const chain = chainOf(value);
+    const object = OBJECT_FACTORIES.has(chain.factory);
+    const operands = [];
+    for (const method of chain.methods) {
+      if (method.name === 'or' && method.args.length === 1) operands.push(method.args[0]);
+      else if (method.name === 'array' && !method.args.length) continue;
+      else if (
+        !(object ? OBJECT_METHODS : VALUE_METHODS).has(method.name) &&
+        !(!object && method.name === 'refine')
+      )
+        return [`${object ? 'object-level' : 'unsupported schema method'} ${method.name}`];
+    }
+    if (!chain.factory) {
+      if (!chain.reference || !ts.isIdentifier(chain.reference))
+        return ['schema is not a Zod chain'];
+      // Methods on aliases can be shape-changing for the resolved schema (e.g. object.min).
+      if (chain.methods.some(m => !WRAPPERS.has(m.name) && !['or', 'array'].includes(m.name)))
+        return ['unsupported schema method on an alias'];
+      const hit = resolveSchema(chain.reference, at);
+      if (!hit) return [`unresolved schema ${chain.reference.text}`];
+      return [...visit(hit.init, hit.file), ...operands.flatMap(arg => visit(arg, at))];
+    }
+    if (OPEN_FACTORIES.has(chain.factory)) return [`z.${chain.factory}`];
+    if (object) {
+      const members = objectMembers(chain);
+      if (typeof members[0] === 'string') return members;
+      operands.push(...members.map(p => (ts.isPropertyAssignment(p) ? p.initializer : p.name)));
+    } else if (SCHEMA_ARG_FACTORIES.has(chain.factory)) {
+      const args = schemaOperands(chain);
+      if (!args) return [`invalid operands for z.${chain.factory}`];
+      operands.push(...args);
+    } else if (!SCALAR_FACTORIES.has(chain.factory)) {
+      return [`unrecognised factory z.${chain.factory}`];
+    }
+    const reasons = [];
+    for (const arg of operands) {
+      reasons.push(...visit(arg, at));
+      if (visits > 5000) break;
+    }
+    return reasons;
+  }
+  return visit(expression, file);
 }
 
-// Schema-valued factory arguments: z.array(x), z.union([a, b]), z.tuple([a]); literals are skipped.
-function schemaArgs(arg) {
-  const value = unwrap(arg);
-  if (!value) return [];
-  if (ts.isArrayLiteralExpression(value)) return value.elements.flatMap(schemaArgs);
-  return ts.isCallExpression(value) || ts.isIdentifier(value) ? [value] : [];
-}
-
-// A parse root: the schema must be a strict object chain whose root methods change nothing.
+// A parse root must be a strict object whose root methods preserve that object.
 export function rootProblem(expression, file, resolveSchema) {
   let value = unwrap(expression);
   let at = file;
-  for (let hops = 0; value && ts.isIdentifier(value) && hops < 6; hops += 1) {
+  const seen = new Set();
+  while (value && ts.isIdentifier(value)) {
+    if (seen.has(value) || seen.size >= 32) return 'cyclic or overly deep schema';
+    seen.add(value);
     const hit = resolveSchema(value, at);
     if (!hit) return `unresolved schema ${value.text}`;
     value = unwrap(hit.init);
@@ -191,6 +294,207 @@ export function rootProblem(expression, file, resolveSchema) {
   if (!isStrictObjectChain(chain)) return 'parse schema is not a strict object';
   const extra = chain.methods.find(m => !ROOT_METHODS.has(m.name));
   return extra ? `parse schema adds ${extra.name}` : null;
+}
+
+// CHK-04 checks the declared result of schema construction. Shape composition can preserve
+// strictness here; CHK-05 keeps its narrower rules for provenance of a spread into a write.
+export function actionSchemaProblem(expression, file, ctx) {
+  const visiting = new Set();
+  let visits = 0;
+  const fail = problem => ({ problem });
+  const leaf = kind => ({ kind });
+  const isObject = schema => schema.kind === 'object';
+  const normalizers = new Set([
+    'trim',
+    'toLowerCase',
+    'toUpperCase',
+    'normalizeNFC',
+    'normalizeNFKC',
+  ]);
+
+  function visit(node, at, inspect) {
+    const value = unwrap(node);
+    if (!value) return fail('missing schema operand');
+    if (visiting.has(value)) return fail('cyclic schema');
+    if (++visits > 5000 || visiting.size >= 32) return fail('schema too large to resolve');
+    visiting.add(value);
+    const result = inspect(value, at);
+    visiting.delete(value);
+    return result;
+  }
+
+  function shape(node, at) {
+    return visit(node, at, (value, current) => {
+      if (ts.isIdentifier(value)) {
+        const hit = ctx.resolveSchema(value, current);
+        return hit ? shape(hit.init, hit.file) : fail('unresolved object shape');
+      }
+      if (
+        ts.isPropertyAccessExpression(value) &&
+        !value.questionDotToken &&
+        value.name.text === 'shape'
+      ) {
+        const source = schema(value.expression, current);
+        if (source.problem) return source;
+        return isObject(source) ? source : fail('shape is not from a resolved object');
+      }
+      if (!ts.isObjectLiteralExpression(value)) return fail('object shape is not a literal');
+      const fields = new Map();
+      const own = new Set();
+      for (const property of value.properties) {
+        if (ts.isSpreadAssignment(property)) {
+          const spread = shape(property.expression, current);
+          if (spread.problem) return spread;
+          for (const [key, field] of spread.fields) fields.set(key, field);
+          continue;
+        }
+        if (
+          (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) ||
+          ts.isComputedPropertyName(property.name) ||
+          own.has(property.name.text)
+        )
+          return fail('shape member is not a unique plain property');
+        own.add(property.name.text);
+        const field = schema(
+          ts.isPropertyAssignment(property) ? property.initializer : property.name,
+          current
+        );
+        if (field.problem) return field;
+        if (isObject(field) && !field.strict) return fail('non-strict object');
+        fields.set(property.name.text, field);
+      }
+      return { fields };
+    });
+  }
+
+  function closedOperands(args, at) {
+    for (const arg of args) {
+      const result = schema(arg, at);
+      if (result.problem) return result;
+      if (isObject(result) && !result.strict) return fail('non-strict object');
+    }
+    return null;
+  }
+
+  function normalizer(method, at) {
+    const arg = method.args[0];
+    if (
+      method.args.length !== 1 ||
+      !ts.isPropertyAccessExpression(arg) ||
+      arg.questionDotToken ||
+      !ts.isIdentifier(arg.expression) ||
+      !normalizers.has(arg.name.text)
+    )
+      return false;
+    const binding = uniqueImport(arg.getSourceFile(), arg.expression.text);
+    const source = binding && resolveModule(ctx.root, at, binding.specifier);
+    return Boolean(
+      source &&
+      ctx.resolver.resolve(source, binding.imported)?.file ===
+        'apps/web/src/lib/safe-action.normalizers.ts' &&
+      binding.imported === 'actionNormalizers'
+    );
+  }
+
+  function base(chain, at) {
+    if (!chain.factory) return visit(chain.reference, at, reference);
+    if (OBJECT_FACTORIES.has(chain.factory)) {
+      const result = shape(chain.args[0], at);
+      return result.problem
+        ? result
+        : { ...result, kind: 'object', strict: chain.factory === 'strictObject' };
+    }
+    if (SCHEMA_ARG_FACTORIES.has(chain.factory)) {
+      const args = schemaOperands(chain);
+      return args
+        ? (closedOperands(args, at) ?? leaf(chain.factory))
+        : fail('invalid schema operands');
+    }
+    return SCALAR_FACTORIES.has(chain.factory)
+      ? leaf(chain.factory)
+      : fail(`unsupported factory z.${chain.factory}`);
+  }
+
+  function reference(value, at) {
+    if (ts.isIdentifier(value)) {
+      const hit = ctx.resolveSchema(value, at);
+      return hit ? schema(hit.init, hit.file) : fail(`unresolved schema ${value.text}`);
+    }
+    if (ts.isPropertyAccessExpression(value) && !value.questionDotToken) {
+      const result = shape(value.expression, at);
+      return result.problem
+        ? result
+        : (result.fields.get(value.name.text) ?? fail('unresolved shape member'));
+    }
+    if (
+      ts.isCallExpression(value) &&
+      !value.questionDotToken &&
+      ts.isIdentifier(value.expression) &&
+      value.arguments.every(arg => ts.isNumericLiteral(arg))
+    ) {
+      const hit = ctx.resolveSchema(value.expression, at, true);
+      const fn = hit?.decl;
+      const statement = fn?.body?.statements[0];
+      if (
+        fn &&
+        fn.body?.statements.length === 1 &&
+        ts.isReturnStatement(statement) &&
+        !fn.asteriskToken &&
+        !fn.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) &&
+        fn.parameters.length === value.arguments.length &&
+        fn.parameters.every(p => ts.isIdentifier(p.name) && !p.initializer && !p.dotDotDotToken)
+      )
+        return schema(statement.expression, hit.file);
+    }
+    return fail('schema is not a resolved Zod expression');
+  }
+
+  function apply(current, method, at) {
+    const { name, args } = method;
+    if (isObject(current)) {
+      if (name === 'strict' && !args.length) return { ...current, strict: true };
+      if (name === 'extend' && args.length === 1 && current.strict) {
+        const extra = shape(args[0], at);
+        return extra.problem
+          ? extra
+          : { ...current, fields: new Map([...current.fields, ...extra.fields]) };
+      }
+      if (!current.strict) return fail('non-strict object');
+    }
+    if (name === 'or' && args.length === 1) return closedOperands(args, at) ?? leaf('union');
+    if (['optional', 'nullable', 'nullish', 'array'].includes(name) && !args.length)
+      return leaf(name);
+    if (name === 'readonly' && !args.length) return leaf(name);
+    if (['describe', 'meta'].includes(name)) return current;
+    if (
+      !isObject(current) &&
+      !['trim', 'toLowerCase', 'toUpperCase'].includes(name) &&
+      (VALUE_METHODS.has(name) ||
+        name === 'mime' ||
+        scalarRefinement(method) ||
+        (name === 'check' && normalizer(method, at)))
+    )
+      return current;
+    return fail(`unsupported schema method ${name}`);
+  }
+
+  function schema(node, at) {
+    return visit(node, at, (value, current) => {
+      const chain = chainOf(value, true);
+      let result = chain.reference === value ? reference(value, current) : base(chain, current);
+      for (const method of chain.methods) {
+        if (result.problem) break;
+        result = apply(result, method, current);
+      }
+      return result;
+    });
+  }
+
+  const checked = schema(expression, file);
+  return (
+    checked.problem ??
+    (isObject(checked) && checked.strict ? null : 'schema root is not a strict object')
+  );
 }
 
 // Why an intermediate object on a spread path is not closed, or null (§6.3, Astra r2 B12).

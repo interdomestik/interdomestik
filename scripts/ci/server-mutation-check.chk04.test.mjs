@@ -5,7 +5,9 @@ import { byCodeUnit } from './server-mutation/ast.mjs';
 import { ids, registryOf, runCheck, tree } from './fixtures/server-mutation-check/harness.mjs';
 
 const A = 'apps/web/src/actions';
-const IMPORT = "'use server';\nimport { defineAction } from '@/lib/safe-action';\n";
+const SCHEMA =
+  "import { z } from 'zod';\nconst schema = z.strictObject({});\nconst STAFF = ['staff'] as const;\n";
+const IMPORT = "'use server';\nimport { defineAction } from '@/lib/safe-action';\n" + SCHEMA;
 const def = (name, extra = '', basis = "{ kind: 'role', roles: STAFF }") =>
   `defineAction({ name: '${name}', basis: ${basis}, input: schema, subject: { type: 'claim', from: 'claimId' }, handler: async () => 1${extra} })`;
 
@@ -58,7 +60,7 @@ test('CHK-04: only a const declaration holds a definition; let, var, using and a
 test('CHK-04: a compliant definition passes; a definition outside a use-server module does not', t => {
   const root = tree(t, {
     [`${A}/ok.ts`]: `${IMPORT}export const ok = ${def('ok.one')};\n`,
-    [`${A}/plain-core.ts`]: `import { defineAction } from '@/lib/safe-action';\nexport const core = ${def('core.one')};\n`,
+    [`${A}/plain-core.ts`]: `${SCHEMA}import { defineAction } from '@/lib/safe-action';\nexport const core = ${def('core.one')};\n`,
     [`${A}/reexport.ts`]: "'use server';\nexport { core } from './plain-core';\n",
   });
   assert.deepEqual(ids(runCheck('CHK-04', root)), [`${A}/reexport.ts#core`]);
@@ -75,29 +77,25 @@ test('CHK-04: a name used twice repo-wide flags both definitions', t => {
   ]);
 });
 
-test('CHK-04: a public definition passes only when the registry binds it; a listed alias passes', t => {
+test('CHK-04: public action admission stays closed even with a registry row and alias', t => {
   const pub = "{ kind: 'public', entry: 'intake' }";
+  const file = `${A}/pub.ts`;
   const root = tree(t, {
-    [`${A}/pub.ts`]: `${IMPORT}export const intake = ${def('intake.submit', '', pub)};\nexport { intake as intakeAlias };\n`,
-    [`${A}/rogue.ts`]: `${IMPORT}export const rogue = ${def('rogue.submit', '', pub)};\n`,
+    [file]: `${IMPORT}export const intake = ${def('intake.submit', '', pub)};\nexport { intake as intakeAlias };\n`,
   });
-  const entry = {
-    id: 'intake',
-    kind: 'server-action',
-    module: `${A}/pub.ts`,
-    export: 'intake',
-    operation: 'intake.submit',
-    rateLimit: { limit: 5, windowSeconds: 60 },
-    aliases: [`${A}/pub.ts#intakeAlias`],
-    writes: true,
-    closedBy: null,
-    source: 'fixture',
-  };
-  assert.deepEqual(ids(runCheck('CHK-04', root, registryOf([entry]))), [`${A}/rogue.ts#rogue`]);
-  const withoutAlias = { ...entry, aliases: [] };
-  assert.deepEqual(ids(runCheck('CHK-04', root, registryOf([withoutAlias]))).sort(byCodeUnit), [
-    `${A}/pub.ts#intakeAlias`,
-    `${A}/rogue.ts#rogue`,
+  const registry = registryOf([
+    {
+      id: 'intake',
+      kind: 'server-action',
+      module: file,
+      export: 'intake',
+      operation: 'intake.submit',
+      aliases: [`${file}#intakeAlias`],
+    },
+  ]);
+  assert.deepEqual(ids(runCheck('CHK-04', root, registry, { root, registry })), [
+    `${file}#intake`,
+    `${file}#intakeAlias`,
   ]);
 });
 
@@ -130,7 +128,10 @@ test('CHK-04: every exported route method is a unit; a registered one with its d
     closedBy: null,
     source: 'fixture',
   });
-  const registered = runCheck('CHK-04', root, registryOf([route('refuses')]));
+  const registry = registryOf([route('refuses')]);
+  const approved = { root, registry };
+  assert.ok(ids(runCheck('CHK-04', root, registry)).includes(`${R}#POST`));
+  const registered = runCheck('CHK-04', root, registry, approved);
   assert.deepEqual(registered.units, { export: 0, route: 5 });
   assert.deepEqual(
     ids(registered)
@@ -138,7 +139,9 @@ test('CHK-04: every exported route method is a unit; a registered one with its d
       .sort(byCodeUnit),
     ['DELETE', 'GET', 'PATCH', 'PUT']
   );
-  const missingTitle = ids(runCheck('CHK-04', root, registryOf([route('no such title')])));
+  const missingTitle = ids(
+    runCheck('CHK-04', root, registryOf([route('no such title')]), approved)
+  );
   assert.ok(missingTitle.includes(`${R}#POST`));
 });
 

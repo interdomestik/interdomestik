@@ -17,6 +17,8 @@ export const shortHash = text => sha256(text).slice(0, 12);
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.turbo', 'coverage']);
 // TypeScript and JavaScript sources alike: a server action can be written in either.
 const SOURCE_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
+export const isAppRoute = rel =>
+  /^apps\/web\/src\/app\/(?:.*\/)?route\.(?:ts|tsx|js|jsx)$/u.test(rel);
 
 // The default sort order (UTF-16 code units), written out.
 export const byCodeUnit = (a, b) => Number(a > b) - Number(a < b);
@@ -69,15 +71,20 @@ export function confinedPath(root, rel) {
 export function listSourceFiles(root, prefixes) {
   const repo = canonicalRoot(root);
   const out = [];
-  const walk = rel => {
+  const walk = (rel, routesOnly = false) => {
     const abs = confinedPath(repo, rel);
     if (abs === null) return;
     for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
-      if (SKIP_DIRS.has(entry.name)) continue;
       const child = rel ? `${rel}/${entry.name}` : entry.name;
+      const excluded = routesOnly || SKIP_DIRS.has(entry.name);
+      if (excluded && !child.startsWith('apps/web/src/app/')) continue;
       if (entry.isSymbolicLink()) confinedPath(repo, child);
-      if (entry.isDirectory()) walk(child);
-      else if (SOURCE_RE.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(child);
+      if (entry.isDirectory()) walk(child, excluded);
+      else if (
+        isAppRoute(child) ||
+        (!excluded && SOURCE_RE.test(entry.name) && !entry.name.endsWith('.d.ts'))
+      )
+        out.push(child);
     }
   };
   for (const prefix of prefixes) walk(prefix);
@@ -100,7 +107,7 @@ export function scanRoots(root) {
 // Tests and test support; e2e route handlers under app/ are production code and stay scanned.
 const TEST_RE =
   /(\.test\.|\.spec\.|test-support|test-helpers|\.fixtures?\.|\/test\/|\/tests\/|\/__tests__\/|\/testing\/|\/fixtures\/)/u;
-export const isTestFile = rel => TEST_RE.test(rel);
+export const isTestFile = rel => !isAppRoute(rel) && TEST_RE.test(rel);
 
 function scriptKind(rel) {
   if (rel.endsWith('.tsx')) return ts.ScriptKind.TSX;
@@ -133,6 +140,19 @@ export const lineOf = node =>
   node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1;
 export const textOf = node => node.getText().replace(/\s+/gu, ' ');
 
+// Hash syntax without comments or formatting. Keep literal text and token boundaries intact.
+export function syntaxDigest(node) {
+  const tokens = [];
+  function visit(child) {
+    if (ts.isJSDoc(child)) return;
+    const children = child.getChildren();
+    if (children.length) children.forEach(visit);
+    else if (child.kind !== ts.SyntaxKind.SyntaxList) tokens.push([child.kind, child.getText()]);
+  }
+  visit(node);
+  return sha256(JSON.stringify(tokens));
+}
+
 export function directiveOf(body) {
   const out = [];
   for (const statement of body?.statements ?? []) {
@@ -160,7 +180,17 @@ export function unwrap(node) {
   return current;
 }
 
-const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx', ''];
+const EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '/index.ts',
+  '/index.tsx',
+  '/index.js',
+  '/index.jsx',
+  '',
+];
 function firstExisting(root, base, extensions) {
   normalizeRelative(base);
   for (const ext of extensions) {
@@ -232,32 +262,96 @@ export function importsOf(sf) {
 }
 
 // Top-level declarations by name (functions, classes, variables incl. destructured, types).
-export function topLevelDeclarations(sf) {
+export function topLevelDeclarations(sf, { types = false } = {}) {
   const map = new Map();
-  const bind = (name, node) => map.has(name) || map.set(name, node);
+  const bind = (name, node) => {
+    const prior = map.get(name);
+    if (!prior || (ts.isFunctionDeclaration(prior) && !prior.body)) map.set(name, node);
+  };
   const bindPattern = (nameNode, decl) => {
     if (ts.isIdentifier(nameNode)) return bind(nameNode.text, decl);
     for (const element of nameNode.elements ?? [])
       if (!ts.isOmittedExpression(element)) bindPattern(element.name, decl);
   };
   for (const statement of sf.statements) {
+    if (types !== isTypeDeclaration(statement)) continue;
     if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name)
       bind(statement.name.text, statement);
     else if (ts.isVariableStatement(statement))
       for (const decl of statement.declarationList.declarations) bindPattern(decl.name, decl);
-    else if (
-      (ts.isInterfaceDeclaration(statement) ||
-        ts.isTypeAliasDeclaration(statement) ||
-        ts.isEnumDeclaration(statement)) &&
-      statement.name
-    )
+    else if (statement.name && (types || ts.isEnumDeclaration(statement)))
       bind(statement.name.text, statement);
   }
   return map;
 }
 
+function bindsName(pattern, name) {
+  if (ts.isIdentifier(pattern)) return pattern.text === name;
+  return pattern.elements.some(
+    element => !ts.isOmittedExpression(element) && bindsName(element.name, name)
+  );
+}
+
+// Count bindings before resolving them: the generic AST maps keep only one name in recovery ASTs.
+export function localDeclarations(sf, name) {
+  const matches = [];
+  for (const statement of sf.statements) {
+    if (ts.isVariableStatement(statement))
+      for (const decl of statement.declarationList.declarations) {
+        if (bindsName(decl.name, name)) matches.push(decl);
+      }
+    else if (
+      !isTypeDeclaration(statement) &&
+      !ts.isImportEqualsDeclaration(statement) &&
+      statement.name?.text === name
+    )
+      matches.push(statement);
+  }
+  return matches;
+}
+
+function importClauseCount(clause, name) {
+  const defaultCount = Number(clause.name?.text === name);
+  const bindings = clause.namedBindings;
+  if (!bindings) return defaultCount;
+  if (ts.isNamespaceImport(bindings)) return defaultCount + Number(bindings.name.text === name);
+  return defaultCount + bindings.elements.filter(entry => entry.name.text === name).length;
+}
+
+export function importCount(sf, name) {
+  let count = 0;
+  for (const statement of sf.statements) {
+    if (ts.isImportEqualsDeclaration(statement)) {
+      count += Number(statement.name.text === name);
+    } else if (ts.isImportDeclaration(statement) && statement.importClause) {
+      count += importClauseCount(statement.importClause, name);
+    }
+  }
+  return count;
+}
+
+export function uniqueImport(sf, name) {
+  return localDeclarations(sf, name).length === 0 && importCount(sf, name) === 1
+    ? importsOf(sf).get(name)
+    : undefined;
+}
+
+export function reviewedDeclaration(sf, name, digest) {
+  if (!sf || importCount(sf, name)) return null;
+  const declarations = localDeclarations(sf, name);
+  const [decl] = declarations;
+  if (declarations.length !== 1) return null;
+  if (ts.isVariableDeclaration(decl) && !ts.isVarConst(decl)) return null;
+  return syntaxDigest(decl) === digest ? decl : null;
+}
+
 export const isTypeDeclaration = node =>
-  Boolean(node) && (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node));
+  Boolean(
+    node &&
+    (ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.DeclareKeyword))
+  );
 
 export const hasExportModifier = node =>
   Boolean(node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword));

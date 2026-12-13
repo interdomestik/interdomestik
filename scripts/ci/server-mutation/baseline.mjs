@@ -1,7 +1,9 @@
 // The shrink-only baseline (design §6.5): schema, the trusted-base comparison and the ratchet.
-import { ScanError } from './ast.mjs';
+import { ScanError, byCodeUnit, sha256 } from './ast.mjs';
 
 export const BASELINE_PATH = 'scripts/ci/server-mutation-baseline.json';
+export const BOUND_CHECKS = Object.freeze(['CHK-04', 'CHK-05']);
+const isBound = id => BOUND_CHECKS.includes(id);
 const MODES = new Set(['report', 'fail']);
 const EXCEPTION_KINDS = new Set(['added', 'replaced', 'downgrade', 'count']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
@@ -30,6 +32,8 @@ function validateCheck(id, check, multiset) {
     throw new ScanError(`${where} has a non-boolean exhausted`);
   if (check.items.length === 0 && check.exhausted !== true)
     throw new ScanError(`${where} has empty items without exhausted: true`);
+  if (check.items.length && check.exhausted === true)
+    throw new ScanError(`${where} is exhausted with retained items`);
   if (!multiset && new Set(check.items).size !== check.items.length)
     throw new ScanError(`${where} has duplicate items`);
 }
@@ -134,12 +138,19 @@ export function multisetMinus(left, right) {
 
 const coverageValues = value => ownMap(isCount(value) ? { '*': value } : value);
 
+export function coverageWasLowered(previous, candidate) {
+  const after = coverageValues(candidate);
+  return Object.entries(coverageValues(previous)).some(([kind, min]) => !atLeast(after[kind], min));
+}
+
 // Tamper findings of one check: the head baseline judged against the trusted base.
 export function tamperFindings(id, base, head) {
   if (!base) return [];
   const fresh = freshExceptions(base, head);
   // Consumes one fresh exception of the first matching kind, so it admits one occurrence only.
   const allowed = (item, ...kinds) => {
+    // Candidate exception rows cannot change either WP-02 baseline's authority.
+    if (isBound(id)) return false;
     const key = kinds
       .map(kind => exceptionKey({ check: id, item, kind }))
       .find(candidate => fresh.get(candidate) > 0);
@@ -158,6 +169,49 @@ export function tamperFindings(id, base, head) {
   ];
 }
 
+// Derive one binding per listed occurrence from the scanned tree. Unresolvable and ambiguous
+// occurrences never earn a binding. A historical inventory can contain items that are already fixed.
+export function boundOccurrences(settings, { findings, bindings }) {
+  const byId = new Map();
+  for (const [index, finding] of findings.entries()) {
+    const group = byId.get(finding.id) ?? [];
+    group.push(finding.ambiguous ? null : bindings[index]);
+    byId.set(finding.id, group);
+  }
+  const items = new Map();
+  for (const id of settings.items) items.set(id, (items.get(id) ?? 0) + 1);
+  return [...items]
+    .sort(([a], [b]) => byCodeUnit(a, b))
+    .map(([id, count]) => {
+      const all = byId.get(id) ?? [];
+      const unique = new Set(all);
+      return {
+        id,
+        count,
+        // A list of IDs cannot select among interchangeable or unresolved occurrences.
+        bindings:
+          all.length === count && !unique.has(null) && unique.size === count
+            ? [...unique].sort(byCodeUnit)
+            : [],
+      };
+    });
+}
+
+export const bindingsDigest = snapshot => sha256(JSON.stringify(snapshot));
+
+export function bindingFindings(id, candidate, trusted, prefix) {
+  const approved = new Map(trusted.map(item => [item.id, item]));
+  const problems = [];
+  for (const item of candidate) {
+    const before = approved.get(item.id);
+    if (!before || before.count < item.count) problems.push(`${id}#${prefix}-added:${item.id}`);
+    else if (!item.bindings.length) problems.push(`${id}#stale-or-ambiguous:${item.id}`);
+    else if (multisetMinus(item.bindings, before.bindings).length)
+      problems.push(`${id}#${prefix}-rebound:${item.id}`);
+  }
+  return problems;
+}
+
 // Findings on a check's mode, digests, coverage floor and exhaustion, in that order.
 function stateFindings(id, baseCheck, headCheck, allowed) {
   const out = [];
@@ -166,9 +220,7 @@ function stateFindings(id, baseCheck, headCheck, allowed) {
   for (const key of ['unit', 'predicate'])
     if (baseCheck[key] !== headCheck[key] && !allowed(`#${key}`, 'replaced'))
       out.push(`${id}#changed-${key}`);
-  const before = coverageValues(baseCheck.coverageMin);
-  const after = coverageValues(headCheck.coverageMin);
-  const lowered = Object.keys(before).some(kind => !atLeast(after[kind], before[kind]));
+  const lowered = coverageWasLowered(baseCheck.coverageMin, headCheck.coverageMin);
   if (lowered && !allowed('#coverageMin', 'count')) out.push(`${id}#lowered-coverageMin`);
   const reopened = baseCheck.exhausted === true && headCheck.exhausted !== true;
   if (reopened && !allowed('#exhausted', 'downgrade')) out.push(`${id}#reopened`);

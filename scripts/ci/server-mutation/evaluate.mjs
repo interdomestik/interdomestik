@@ -5,7 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ScanError, byCodeUnit, sha256 } from './ast.mjs';
-import { coverageShortfall, ratchet, tamperFindings } from './baseline.mjs';
+import {
+  BOUND_CHECKS,
+  bindingFindings,
+  boundOccurrences,
+  coverageShortfall,
+  coverageWasLowered,
+  ratchet,
+  tamperFindings,
+} from './baseline.mjs';
 import { CHK04 } from './chk04.mjs';
 import { CHK05 } from './chk05.mjs';
 import { CHK05B } from './chk05b.mjs';
@@ -53,7 +61,12 @@ export function selectChecks({ check, enforcing }, base, head) {
     return [hit];
   }
   if (enforcing)
-    return CHECKS.filter(candidate => isFail(base, candidate.id) || isFail(head, candidate.id));
+    return CHECKS.filter(
+      candidate =>
+        BOUND_CHECKS.includes(candidate.id) ||
+        isFail(base, candidate.id) ||
+        isFail(head, candidate.id)
+    );
   return [...CHECKS];
 }
 
@@ -85,16 +98,39 @@ export function evaluateRetired(id, base, head, shas) {
   };
 }
 
-export function evaluateCheck(check, ctx, base, head, shas) {
+export function bindingSnapshot(selected, ctx, baseline) {
+  return Object.fromEntries(
+    selected
+      .filter(check => BOUND_CHECKS.includes(check.id))
+      .map(check => {
+        const settings = baseline?.checks[check.id];
+        return [check.id, settings ? boundOccurrences(settings, check.run(ctx)) : []];
+      })
+  );
+}
+
+export function evaluateCheck(check, ctx, base, head, shas, trustedBindings, inventoryBaseline) {
   const settings = head.checks[check.id];
   const enforcing = isFail(base, check.id) || isFail(head, check.id);
   const tamper = tamperFindings(check.id, base, head);
+  const integrity = BOUND_CHECKS.includes(check.id);
+  const inventoryFloor = inventoryBaseline?.checks[check.id]?.coverageMin;
+  const lowered = `${check.id}#lowered-coverageMin`;
+  if (
+    integrity &&
+    settings &&
+    inventoryFloor !== undefined &&
+    !tamper.includes(lowered) &&
+    coverageWasLowered(inventoryFloor, settings.coverageMin)
+  )
+    tamper.push(lowered);
   if (!settings) {
     return {
       id: check.id,
       ...shas,
       digest: null,
       enforcing,
+      integrity,
       units: 0,
       total: 0,
       new: [],
@@ -104,6 +140,11 @@ export function evaluateCheck(check, ctx, base, head, shas) {
     };
   }
   const result = check.run(ctx);
+  if (integrity) {
+    const occurrences = boundOccurrences(settings, result);
+    for (const [name, snapshot] of Object.entries(trustedBindings))
+      tamper.push(...bindingFindings(check.id, occurrences, snapshot[check.id], name));
+  }
   const shortfall = coverageShortfall(result.units, settings.coverageMin);
   if (shortfall.length)
     throw new ScanError(`${check.id} coverage below minimum (${shortfall.join(', ')})`);
@@ -116,6 +157,7 @@ export function evaluateCheck(check, ctx, base, head, shas) {
     digest: predicateDigest(check, settings),
     mode: { base: base?.checks?.[check.id]?.mode ?? null, head: settings.mode },
     enforcing,
+    integrity,
     units: result.units,
     total: result.findings.length,
     new: [...added, ...ambiguous],
@@ -126,11 +168,13 @@ export function evaluateCheck(check, ctx, base, head, shas) {
   };
 }
 
-// 2 on any error; 1 when an enforcing check has new, fixed or tamper findings; else 0.
+// Integrity violations block in report mode as well. Modes select predicate findings only.
 export function exitCode(results, errors) {
   if (errors.length) return 2;
   const blocking = results.some(
-    r => r.enforcing && (r.new.length || r.fixed.length || r.tamper.length)
+    r =>
+      (r.integrity && r.tamper.length) ||
+      (r.enforcing && (r.new.length || r.fixed.length || r.tamper.length))
   );
   return blocking ? 1 : 0;
 }
