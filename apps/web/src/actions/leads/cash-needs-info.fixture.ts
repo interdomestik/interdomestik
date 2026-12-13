@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '@interdomestik/database/schema';
 import {
@@ -67,6 +67,33 @@ export const submit = async (input: unknown) =>
   (await import('@/features/admin/verification/actions/verification')).verifyCashAttemptAction(
     input
   );
+
+// An orphan flag violates the FK, and pre-seeding its parent would fail the inbox write first.
+// Reject only the real restriction INSERT for this intent on the disposable database.
+export async function submitWithRestrictionFault(owner: Owner, id: string, input: unknown) {
+  const name = sql.identifier(`cash_flag_${id.slice(0, 32)}`);
+  await owner.execute(
+    sql`alter table public.notification_preview_restrictions add constraint ${name}
+        check (notification_id <> ${id}) not valid`.inlineParams()
+  );
+  try {
+    return await submit(input);
+  } finally {
+    await owner.execute(
+      sql`alter table public.notification_preview_restrictions drop constraint ${name}`
+    );
+  }
+}
+
+export async function terminateCashBackend(owner: Owner, pid: number) {
+  const [ended] = await owner.execute<{ ended: boolean }>(sql`
+    select pg_terminate_backend(pid, 2000) as ended from pg_stat_activity
+    where pid = ${pid} and datname = current_database()
+      and usename = ${new URL(process.env.DATABASE_URL_RLS!).username}
+      and state = 'idle in transaction'`);
+  return ended?.ended === true;
+}
+
 export async function effects(owner: Owner, f: Fixture, count: number) {
   const rows = await owner
     .select()

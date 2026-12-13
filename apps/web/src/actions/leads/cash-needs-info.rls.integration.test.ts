@@ -9,6 +9,8 @@ import {
   effects,
   intent,
   submit,
+  submitWithRestrictionFault,
+  terminateCashBackend,
   version,
 } from './cash-needs-info.fixture';
 import {
@@ -25,6 +27,7 @@ import {
 const hooks = vi.hoisted(() => ({
   schedule: vi.fn(),
   send: vi.fn(),
+  failed: vi.fn(),
   beforeCommit: undefined as ((tx: TenantTransaction) => Promise<void>) | undefined,
 }));
 vi.mock('next/server', async original => ({
@@ -36,22 +39,18 @@ vi.mock('@interdomestik/database/tenant-authority-context', async original => {
   const real = await original<typeof import('@interdomestik/database/tenant-authority-context')>();
   const withTenantAuthority: typeof real.withTenantAuthority = (authority, work) =>
     real.withTenantAuthority(authority, async tx => {
-      const value = await work(tx);
+      const value = await work(tx).catch(error => {
+        hooks.failed(error);
+        throw error;
+      });
       await hooks.beforeCommit?.(tx);
       return value;
     });
   return { ...real, withTenantAuthority };
 });
 
-const {
-  auditLog,
-  notifications,
-  notificationPreviewRestrictions: flags,
-  leadPaymentAttempts: attempts,
-  memberLeads,
-  user,
-  userLocalePreferences,
-} = schema;
+const attempts = schema.leadPaymentAttempts;
+const { auditLog, notifications, memberLeads, user, userLocalePreferences } = schema;
 type Fixture = Awaited<ReturnType<typeof seedPilotSalesTenant>>;
 type Owner = Parameters<typeof seedPilotSalesTenant>[0];
 
@@ -204,14 +203,16 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
           { observedVersion: version.slice(0, -3) },
         ])
           expect(await submit({ ...a, ...change })).toMatchObject({ success: false });
+        // Fixture-only reassignments must preserve the timestamp checked by the full snapshot.
+        const updatedAt = sql`${memberLeads.updatedAt}`;
         await owner
           .update(memberLeads)
-          .set({ agentId: f.staffId })
+          .set({ agentId: f.staffId, updatedAt })
           .where(eq(memberLeads.id, target.leadId));
         expect(await submit(a)).toMatchObject({ success: false, code: 'FORBIDDEN' });
         await owner
           .update(memberLeads)
-          .set({ agentId: f.agentId })
+          .set({ agentId: f.agentId, updatedAt })
           .where(eq(memberLeads.id, target.leadId));
         await owner.update(user).set({ role: 'member' }).where(eq(user.id, f.agentId));
         expect(await submit(a)).toMatchObject({ success: false });
@@ -259,23 +260,25 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
               content: 'fixture',
               type: 'system',
             });
-          if (fault === 'restriction')
-            await owner
-              .insert(flags)
-              .values({ notificationId: id, tenantId: other.tenantId, restricted: true });
-          let disconnected = false;
+          let disconnected = Promise.resolve(false);
           if (fault === 'commit')
             hooks.beforeCommit = async tx => {
               const [row] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
               hooks.beforeCommit = undefined;
-              const [ended] = await owner.execute<{
-                ended: boolean;
-              }>(sql`select pg_terminate_backend(pid,2000) as ended from pg_stat_activity where
-        pid=${row.pid} and datname=current_database() and usename=${new URL(process.env.DATABASE_URL_RLS!).username} and state='idle in transaction'`);
-              disconnected = ended?.ended === true;
+              // The driver can reject on socket close before the owner receives confirmation.
+              disconnected = terminateCashBackend(owner, row.pid);
+              await disconnected;
             };
-          expect(await submit(a)).toMatchObject({ success: false });
-          expect(disconnected).toBe(fault === 'commit');
+          const result =
+            fault === 'restriction'
+              ? await submitWithRestrictionFault(owner, id, a)
+              : await submit(a);
+          expect(result).toMatchObject({ success: false });
+          if (fault === 'restriction')
+            expect(hooks.failed.mock.lastCall?.[0]).toMatchObject({
+              cause: { code: '23514', constraint_name: `cash_flag_${id.slice(0, 32)}` },
+            });
+          expect(await disconnected).toBe(fault === 'commit');
           expect(await paymentAttemptState(owner, f.tenantId, target)).toEqual(before);
           await effects(owner, f, 0);
           expect(hooks.schedule).not.toHaveBeenCalled();
