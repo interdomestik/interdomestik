@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '@interdomestik/database/schema';
 import {
@@ -70,18 +70,38 @@ export const submit = async (input: unknown) =>
 
 // An orphan flag violates the FK, and pre-seeding its parent would fail the inbox write first.
 // Reject only the real restriction INSERT for this intent on the disposable database.
-export async function submitWithRestrictionFault(owner: Owner, id: string, input: unknown) {
+export async function submitWithRestrictionFault(
+  owner: Pick<Owner, 'transaction'>,
+  id: string,
+  input: unknown,
+  skip: (reason: string) => never
+) {
+  const marker = process.env.INTERDOMESTIK_PG17_FIXTURE_MARKER ?? '';
+  const reason = 'Restriction fault requires a disposable PG17 fixture with a matching marker';
+  if (!/^[a-f0-9]{48}$/u.test(marker)) return skip(reason);
+  // Bind each ALTER to the session that proved the marker, releasing the lock before submit.
+  const alter = (statement: SQL) =>
+    owner.transaction(async tx => {
+      const [state] = await tx.execute<{ allowed: boolean | null }>(
+        sql`select current_setting('interdomestik.fixture_marker', true) = ${marker} as allowed`
+      );
+      if (state?.allowed !== true) return false;
+      await tx.execute(statement);
+      return true;
+    });
   const name = sql.identifier(`cash_flag_${id.slice(0, 32)}`);
-  await owner.execute(
+  const added = await alter(
     sql`alter table public.notification_preview_restrictions add constraint ${name}
         check (notification_id <> ${id}) not valid`.inlineParams()
   );
+  if (!added) return skip(reason);
   try {
     return await submit(input);
   } finally {
-    await owner.execute(
+    const dropped = await alter(
       sql`alter table public.notification_preview_restrictions drop constraint ${name}`
     );
+    if (!dropped) throw new Error('Restriction fault cleanup refused after fixture marker changed');
   }
 }
 

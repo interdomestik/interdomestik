@@ -232,9 +232,9 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
         expect(hooks.schedule).not.toHaveBeenCalled();
       }));
 
-    it.each(['audit', 'inbox', 'restriction', 'commit'])(
+    it.for(['audit', 'inbox', 'restriction', 'commit'])(
       'rolls back %s failure and admits the identical retry',
-      fault =>
+      (fault, { skip }) =>
         setup(async (f, target, other) => {
           const a = intent(target.attemptId);
           const digest = (ns: string) =>
@@ -271,7 +271,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
             };
           const result =
             fault === 'restriction'
-              ? await submitWithRestrictionFault(owner, id, a)
+              ? await submitWithRestrictionFault(owner, id, a, skip)
               : await submit(a);
           expect(result).toMatchObject({ success: false });
           if (fault === 'restriction')
