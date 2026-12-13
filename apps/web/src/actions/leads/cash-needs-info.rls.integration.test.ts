@@ -9,7 +9,7 @@ import {
   effects,
   intent,
   submit,
-  submitWithRestrictionFault,
+  withRestrictionFault,
   terminateCashBackend,
   version,
 } from './cash-needs-info.fixture';
@@ -71,6 +71,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
     ) {
       const ids = [randomUUID(), randomUUID()];
       hooks.schedule.mockReset();
+      hooks.failed.mockReset();
       hooks.send.mockReset().mockResolvedValue({ success: true });
       try {
         const f = await seedPilotSalesTenant(owner, ids[0], true);
@@ -234,7 +235,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
 
     it.for(['audit', 'inbox', 'restriction', 'commit'])(
       'rolls back %s failure and admits the identical retry',
-      (fault, { skip }) =>
+      fault =>
         setup(async (f, target, other) => {
           const a = intent(target.attemptId);
           const digest = (ns: string) =>
@@ -271,12 +272,15 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
             };
           const result =
             fault === 'restriction'
-              ? await submitWithRestrictionFault(owner, id, a, skip)
+              ? await withRestrictionFault(id, () => submit(a))
               : await submit(a);
           expect(result).toMatchObject({ success: false });
           if (fault === 'restriction')
             expect(hooks.failed.mock.lastCall?.[0]).toMatchObject({
-              cause: { code: '23514', constraint_name: `cash_flag_${id.slice(0, 32)}` },
+              cause: {
+                code: '23503',
+                constraint_name: 'notification_preview_restrictions_notification_fk',
+              },
             });
           expect(await disconnected).toBe(fault === 'commit');
           expect(await paymentAttemptState(owner, f.tenantId, target)).toEqual(before);

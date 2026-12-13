@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '@interdomestik/database/schema';
 import {
@@ -14,11 +14,26 @@ export const version = '2026-01-02 00:00:00.123456';
 type Fixture = Awaited<ReturnType<typeof seedPilotSalesTenant>>;
 type Owner = Parameters<typeof seedPilotSalesTenant>[0];
 
+// The staff selector also runs on Z620 task databases. Its run token alone does
+// not distinguish them from an arbitrary loopback database.
+export function cashFixtureUrl() {
+  const url = process.env.E2E_DATABASE_URL!;
+  assertDisposableUrl(url);
+  const { hostname, port, pathname } = new URL(url);
+  const staffTarget =
+    pathname === '/interdomestik_test' ||
+    (port === '54322' && pathname === '/postgres') ||
+    /^\/interdomestik_ci_[a-z0-9_]{1,46}$/u.test(pathname);
+  if (hostname !== '127.0.0.1' || !staffTarget)
+    throw new Error('Cash proof requires a staff test or Z620 task database');
+  expect(process.env.S8_STAFF_DETAIL_RUN_TOKEN).toMatch(/^[a-f0-9]{16}$/);
+  return url;
+}
+
 export function useCashDatabase(ready: (owner: Owner) => void) {
   let close: () => Promise<void>;
   beforeAll(async () => {
-    expect(process.env.S8_STAFF_DETAIL_RUN_TOKEN).toMatch(/^[a-f0-9]{16}$/);
-    const url = process.env.E2E_DATABASE_URL!;
+    const url = cashFixtureUrl();
     const runtime = new URL(process.env.DATABASE_URL_RLS!);
     assertDisposableUrl(runtime.href);
     expect(runtime.host).toBe(new URL(url).host);
@@ -68,40 +83,19 @@ export const submit = async (input: unknown) =>
     input
   );
 
-// An orphan flag violates the FK, and pre-seeding its parent would fail the inbox write first.
-// Reject only the real restriction INSERT for this intent on the disposable database.
-export async function submitWithRestrictionFault(
-  owner: Pick<Owner, 'transaction'>,
-  id: string,
-  input: unknown,
-  skip: (reason: string) => never
-) {
-  const marker = process.env.INTERDOMESTIK_PG17_FIXTURE_MARKER ?? '';
-  const reason = 'Restriction fault requires a disposable PG17 fixture with a matching marker';
-  if (!/^[a-f0-9]{48}$/u.test(marker)) return skip(reason);
-  // Bind each ALTER to the session that proved the marker, releasing the lock before submit.
-  const alter = (statement: SQL) =>
-    owner.transaction(async tx => {
-      const [state] = await tx.execute<{ allowed: boolean | null }>(
-        sql`select current_setting('interdomestik.fixture_marker', true) = ${marker} as allowed`
-      );
-      if (state?.allowed !== true) return false;
-      await tx.execute(statement);
-      return true;
-    });
-  const name = sql.identifier(`cash_flag_${id.slice(0, 32)}`);
-  const added = await alter(
-    sql`alter table public.notification_preview_restrictions add constraint ${name}
-        check (notification_id <> ${id}) not valid`.inlineParams()
-  );
-  if (!added) return skip(reason);
+// Leave the inbox parent intact. Only the matching restriction gets an orphan
+// ID at parameter binding, so PostgreSQL rejects the writer's real INSERT.
+export async function withRestrictionFault<T>(id: string, run: () => Promise<T>) {
+  const encode = flags.notificationId.mapToDriverValue.bind(flags.notificationId);
+  const spy = vi
+    .spyOn(flags.notificationId, 'mapToDriverValue')
+    .mockImplementation(value => encode(value === id ? `missing-${id}` : value));
   try {
-    return await submit(input);
+    const result = await run();
+    expect(spy).toHaveBeenCalledWith(id);
+    return result;
   } finally {
-    const dropped = await alter(
-      sql`alter table public.notification_preview_restrictions drop constraint ${name}`
-    );
-    if (!dropped) throw new Error('Restriction fault cleanup refused after fixture marker changed');
+    spy.mockRestore();
   }
 }
 
