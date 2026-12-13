@@ -75,6 +75,12 @@ const functions = [
   },
 ];
 
+export const wp12RoutineIdentities = functions.map(({ routine, owner_name, input_types }) => ({
+  routine,
+  owner: owner_name,
+  args: input_types.join(', '),
+}));
+
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
 
 export function checkReleaseOwnerAnchor(entries: readonly JournalEntry[]): boolean {
@@ -224,11 +230,7 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
     ].every(value => typeof value === 'boolean')
   )
     throw new MigrationExecutionFault(publicSchemaRejected);
-  if (
-    row.foreign_nonroutine_count !== 0 ||
-    row.ownership_rejected ||
-    row.wp08_ownership_rejected
-  )
+  if (row.foreign_nonroutine_count !== 0 || row.ownership_rejected || row.wp08_ownership_rejected)
     throw new Error('PUBLIC_FOREIGN_OWNER_UNADMITTED');
   if (row.role_rejected || row.wp08_role_rejected)
     throw new Error('PUBLIC_FOREIGN_OWNER_ROLE_POSTURE');

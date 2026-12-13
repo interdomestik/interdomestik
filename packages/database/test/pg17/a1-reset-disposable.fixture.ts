@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { withDisposableClient, type DisposableClient } from '../../src/disposable-client';
+import { bootstrapMigrationLedger } from '../../src/migration-execution-bootstrap';
+import type { MigrationExecutionSql as Session } from '../../src/migration-execution-contracts';
+import {
+  runtimeRole,
+  scratchPrefix,
+  type ResetApproval,
+} from '../../src/staging-pg17-reset/contract';
+import { readResetEvidence } from '../../src/staging-pg17-reset/evidence';
+import { readResetTables } from '../../src/staging-pg17-reset/inventory';
+import { withScratchDatabase } from '../pg/scratch-database';
+import { journal } from './staging-fresh-release.fixture';
+
+const ledgerCount = 118;
+const binding = { ref: 'refs/heads/main', sha: process.env.A1_PG17_CHECKOUT_SHA ?? '' };
+const fixtureAdmin =
+  /^postgresql:\/\/a1_fixture_admin:([a-f0-9]{48})@127\.0\.0\.1:([1-9]\d{0,4})\/postgres$/u;
+const options = { applicationName: 'a1_pg17_fixture' };
+
+async function prepareCluster(admin: DisposableClient, marker: string, password: string) {
+  const [state] = await admin<{ allowed: boolean }[]>`
+    SELECT pg_catalog.current_setting('server_version_num') = '170012'
+      AND pg_catalog.current_database() = 'postgres'
+      AND session_user = 'a1_fixture_admin' AND current_user = session_user
+      AND pg_catalog.current_setting('interdomestik.fixture_marker',true) = ${marker}
+      AND NOT pg_catalog.pg_is_in_recovery()
+      AND NOT coalesce((SELECT ssl FROM pg_catalog.pg_stat_ssl WHERE pid=pg_backend_pid()),true)
+      AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles
+        WHERE rolname=current_user AND oid=10 AND rolsuper)
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname !~ '^pg_' AND oid<>10)
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database
+        WHERE datname NOT IN ('postgres','template0','template1')) AS allowed`;
+  assert.equal(state?.allowed, true, 'A1 fixture requires a new marked PG17.12 cluster');
+  assert.match(password, /^[0-9a-f]{48}$/u);
+  await admin.unsafe(`CREATE ROLE postgres LOGIN CREATEROLE BYPASSRLS PASSWORD '${password}'`);
+  await admin`GRANT pg_read_all_stats TO postgres WITH SET FALSE, INHERIT TRUE, ADMIN FALSE`;
+  await admin`CREATE ROLE anon NOLOGIN NOSUPERUSER NOBYPASSRLS`;
+  await admin`CREATE ROLE authenticated NOLOGIN NOSUPERUSER NOBYPASSRLS`;
+  await admin`CREATE ROLE service_role NOLOGIN NOSUPERUSER BYPASSRLS`;
+}
+
+export async function onSession<T>(client: DisposableClient, work: (sql: Session) => Promise<T>) {
+  const sql = await client.reserve();
+  try {
+    return await work(sql);
+  } finally {
+    sql.release();
+  }
+}
+
+export async function inReadTransaction<T>(
+  client: DisposableClient,
+  work: (sql: Session) => Promise<T>
+) {
+  return onSession(client, async sql => {
+    await sql`BEGIN READ ONLY`;
+    try {
+      await sql`SET LOCAL search_path = pg_catalog`;
+      await sql`SET LOCAL row_security = off`;
+      return await work(sql);
+    } finally {
+      await sql`ROLLBACK`;
+    }
+  });
+}
+
+async function installFixture(client: DisposableClient) {
+  await client`CREATE SCHEMA auth`;
+  await client`CREATE TABLE auth.users (id uuid PRIMARY KEY)`;
+  await client`CREATE SCHEMA storage`;
+  await client`CREATE TABLE storage.objects (id uuid PRIMARY KEY)`;
+  await client`CREATE SCHEMA extensions`;
+  await client`CREATE EXTENSION btree_gist WITH SCHEMA extensions`;
+  await client`GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role`;
+  await client`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role`;
+  await client`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role`;
+
+  await onSession(client, async sql => {
+    await sql`BEGIN`;
+    try {
+      await sql`SET LOCAL search_path = pg_catalog`;
+      await bootstrapMigrationLedger(sql, 'schema_absent');
+      await sql`SET LOCAL search_path = public, extensions, pg_temp`;
+      for (const migration of journal().migrations.slice(0, ledgerCount)) {
+        for (const statement of migration.sql) await sql.unsafe(statement);
+        await sql`INSERT INTO drizzle.__drizzle_migrations (hash,created_at)
+          VALUES (${migration.hash},${migration.folderMillis})`;
+      }
+      await sql`COMMIT`;
+    } catch (error) {
+      await sql`ROLLBACK`;
+      throw error;
+    }
+  });
+
+  await client`CREATE ROLE ${client(runtimeRole)} LOGIN NOINHERIT`;
+  await client`GRANT USAGE ON SCHEMA public TO ${client(runtimeRole)}`;
+  await client`GRANT SELECT ON TABLE public.claim_counters TO ${client(runtimeRole)}`;
+  await client`GRANT SELECT (id) ON public.tenants TO ${client(runtimeRole)}`;
+  await client`INSERT INTO public.claim_counters (tenant_id,year,last_number)
+    VALUES ('tenant_mk',2099,177)`;
+}
+
+type Setup = Awaited<ReturnType<typeof createFixture>>;
+
+async function createFixture(maintenance: DisposableClient, url: URL, marker: string) {
+  url.username = 'postgres';
+  const selected = journal();
+  const provenanceKey = randomBytes(32);
+  const [db] = await maintenance<{ oid: string }[]>`
+    SELECT oid::text FROM pg_catalog.pg_database WHERE datname=${url.pathname.slice(1)}`;
+  assert.ok(db, 'scratch database has a bound OID');
+  const connect = <T>(work: (client: DisposableClient) => Promise<T>) =>
+    withDisposableClient(url.toString(), options, work);
+  await connect(installFixture);
+  const snapshot = () =>
+    connect(client =>
+      inReadTransaction(client, async sql => {
+        const tables = await readResetTables(sql);
+        const { evidence } = await readResetEvidence(
+          sql,
+          tables,
+          selected,
+          ledgerCount,
+          provenanceKey
+        );
+        return evidence;
+      })
+    );
+  const approval: ResetApproval = {
+    binding,
+    marker,
+    databaseOid: db.oid,
+    ledgerCount,
+    evidence: await snapshot(),
+  };
+  const request = (signal = new AbortController().signal) => ({
+    url: url.toString(),
+    binding,
+    journal: selected,
+    provenanceKey,
+    signal,
+  });
+  return { maintenance, connect, approval, snapshot, request };
+}
+
+export async function withA1Fixture(work: (fixture: Setup) => Promise<void>) {
+  const adminUrl = process.env.A1_PG17_ADMIN_URL ?? '';
+  const marker = process.env.A1_PG17_MARKER ?? '';
+  const match = fixtureAdmin.exec(adminUrl);
+  if (
+    !match ||
+    match[0] !== adminUrl ||
+    Number(match[2]) > 65535 ||
+    !/^[0-9a-f]{40}$/u.test(binding.sha) ||
+    !/^[a-f0-9]{48}$/u.test(marker) ||
+    marker === match[1] ||
+    Object.keys(process.env).some(name => name.startsWith('PG'))
+  ) {
+    throw new Error('A1_PG17_FIXTURE_TARGET_REFUSED');
+  }
+  await withDisposableClient(adminUrl, options, admin => prepareCluster(admin, marker, match[1]));
+  await withScratchDatabase(
+    scratchPrefix,
+    async (client, maintenance, url) => {
+      await client.end();
+      await work(await createFixture(maintenance, url, marker));
+    },
+    { adminUrl, loopbackOnly: true, owner: 'postgres' }
+  );
+}
