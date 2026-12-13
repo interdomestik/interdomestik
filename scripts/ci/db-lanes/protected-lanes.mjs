@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
@@ -37,6 +38,50 @@ const prepareCommand = [
 ].join('\n');
 
 class UnprovenSelector extends Error {}
+
+const workflowPath = '.github/workflows/ci.yml';
+const auditContractsPath = '.github/workflows/ci-audit-contracts.yml';
+const auditWorkflowPaths = [
+  workflowPath,
+  auditContractsPath,
+  '.github/actions/ci-audit-verdict/action.yml',
+];
+
+function loadWorkflow(source) {
+  const workflow = yaml.load(source.toString('utf8'));
+  const jobs = workflow?.jobs;
+  if (!jobs || typeof jobs !== 'object' || Array.isArray(jobs) || !Object.keys(jobs).length) {
+    throw new UnprovenSelector('Missing workflow jobs');
+  }
+  if (Object.values(jobs).some(job => !job || typeof job !== 'object' || Array.isArray(job))) {
+    throw new UnprovenSelector('Invalid workflow job');
+  }
+  return workflow;
+}
+
+function findUnprovenAuditWorkflow(root, baseSha, workflowSource) {
+  return auditWorkflowPaths.find(file => {
+    try {
+      const source = file === workflowPath ? workflowSource : readFileSync(join(root, file));
+      const base = execFileSync('/usr/bin/git', ['show', '--no-textconv', `${baseSha}:${file}`], {
+        cwd: root,
+        env: {
+          PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+          GIT_NO_LAZY_FETCH: '1',
+          GIT_NO_REPLACE_OBJECTS: '1',
+        },
+        maxBuffer: 4 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: 30_000,
+      });
+      if (!source.equals(base)) return true;
+      if (file === auditContractsPath) loadWorkflow(source);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+}
 
 function testArguments(part, name, script) {
   const args = part.split(' ');
@@ -142,14 +187,11 @@ export function protectedLanes(
 ) {
   const read = file => readFileSync(join(root, file), 'utf8');
   const manifest = (directory = '.') => JSON.parse(read(`${directory}/package.json`));
-  const workflowPath = '.github/workflows/ci.yml';
+  let workflowSource;
   let workflow;
   try {
-    workflow = yaml.load(read(workflowPath));
-    const jobs = workflow?.jobs;
-    if (!jobs || typeof jobs !== 'object' || Array.isArray(jobs) || !Object.keys(jobs).length) {
-      throw new UnprovenSelector('Missing workflow jobs');
-    }
+    workflowSource = readFileSync(join(root, workflowPath));
+    workflow = loadWorkflow(workflowSource);
   } catch {
     onUnproven?.(workflowPath, new UnprovenSelector('Cannot read a valid checked-out workflow'));
     return [];
@@ -236,7 +278,17 @@ export function protectedLanes(
   if (contractCandidates.length) {
     const selected = new Set(selectedAuditContracts(root, env));
     const files = contractCandidates.filter(file => selected.has(file));
-    if (files.length) lanes.push({ name: 'audit/contracts', files });
+    if (files.length) {
+      const unproven = findUnprovenAuditWorkflow(root, env.BASE_SHA, workflowSource);
+      if (unproven) {
+        onUnproven?.(
+          unproven,
+          new UnprovenSelector('Cannot prove audit workflow matches the base')
+        );
+      } else {
+        lanes.push({ name: 'audit/contracts', files });
+      }
+    }
   }
 
   const release = provenWorkflowStep(workflow, 'unit', 'Release Gate Unit Tests');

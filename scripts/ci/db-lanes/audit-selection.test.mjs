@@ -162,15 +162,48 @@ test('inventory and prepush use PR identity and inventory falls back when checke
   assert.equal(prepush.status, 0, prepush.stdout + prepush.stderr);
 
   const workflow = join(root, evidence[0]);
-  for (const source of ['jobs: [', 'jobs: []', '']) {
+  const original = readFileSync(workflow, 'utf8');
+  const lines = original.split('\n');
+  const validationJob = lines.indexOf('  validation-surface:');
+  assert.ok(validationJob > 0);
+  const truncated = `${lines.slice(0, validationJob + 1).join('\n')}\n`;
+  const nullJob = original.replace(/^jobs:\n/mu, 'jobs:\n  unused: null\n');
+  for (const source of [truncated, nullJob, 'jobs: [', 'jobs: []', '']) {
     writeFileSync(workflow, source);
     checkInventory('advisory/contracts');
   }
-  rmSync(workflow);
-  checkInventory('advisory/contracts');
-  mkdirSync(workflow);
-  checkInventory('advisory/contracts');
+  writeFileSync(workflow, original);
+
+  for (const file of evidence.slice(0, 3)) {
+    const path = join(root, file);
+    const contents = readFileSync(path, 'utf8');
+    writeFileSync(path, `${contents}# Byte difference only\n`);
+    checkInventory('advisory/contracts');
+    rmSync(path);
+    checkInventory('advisory/contracts');
+    mkdirSync(path);
+    checkInventory('advisory/contracts');
+    rmSync(path, { recursive: true });
+    writeFileSync(path, contents);
+  }
+  checkInventory('audit/contracts');
   t.diagnostic(`unusable checkout: 0 credited, ${databaseContracts.length} fallback`);
+});
+
+test('a null job leaves all contracts in fallback even if the checkout matches the base', t => {
+  for (const file of evidence.slice(0, 2)) {
+    const source = readFileSync(join(repoRoot, file), 'utf8');
+    const nullJob = source.replace(/^jobs:\n/mu, 'jobs:\n  unused: null\n');
+    const { root, write, merge } = auditFixture(t, write => write(file, nullJob));
+    const env = merge(() => write(fullPath, 'candidate'));
+    const existing = protectedLanes(root, [], databaseContracts, () => {}, env);
+    const inventory = buildInventory(databaseContracts, existing, []);
+    assert.deepEqual(
+      new Set(inventory.flatMap(row => row.lanes)),
+      new Set(['advisory/contracts']),
+      file
+    );
+  }
 });
 
 test('the workflow and selector are read from the event base, and only the tested PR qualifies', t => {
