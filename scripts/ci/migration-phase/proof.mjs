@@ -40,15 +40,24 @@ function readRegularFile(path, limit) {
   }
 }
 
-export function readBytes(root, file, label, limit = 16_384, extension = '.json') {
+export function resolveProofPath(root, file, label, extension = '.json') {
   try {
     const path = resolveReleasePath(root, file);
     const suffix = extname(path);
     if (suffix !== extension && !(label === 'MANIFEST' && suffix === ''))
       throw new Error('RELEASE_PATH_REJECTED');
-    return readRegularFile(path, limit);
+    return path;
   } catch (error) {
     if (error?.message === 'RELEASE_PATH_REJECTED') throw error;
+    throw new Error(`${label}_MISSING_OR_SIZE`);
+  }
+}
+
+export function readBytes(root, file, label, limit = 16_384, extension = '.json') {
+  const path = resolveProofPath(root, file, label, extension);
+  try {
+    return readRegularFile(path, limit);
+  } catch {
     throw new Error(`${label}_MISSING_OR_SIZE`);
   }
 }

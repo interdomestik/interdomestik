@@ -132,10 +132,18 @@ test('CLI checks manifest paths before spending a signed nonce and parses only a
   const manifest = fixture.files('manifest');
   const input = { ...approval, RELEASE_PHASE_MANIFEST: manifest };
   assertRefusal(await fixture.run('contract', input), 'MANIFEST_MISSING_OR_SIZE');
+  const empty = fixture.files('manifest.json');
+  writeFileSync(empty, '');
+  assertRefusal(await fixture.run('contract', approval), 'MANIFEST_MISSING_OR_SIZE');
+  writeFileSync(empty, '{}');
+  assertRefusal(await fixture.run('contract', approval), 'RECEIPT_REPLAYED');
+
+  const fresh = fixture.approval({ ...fixture.receipt(), manifestSha256: sha256('{}') });
+  const mismatch = { ...fresh, RELEASE_PHASE_MANIFEST: manifest };
   writeFileSync(manifest, '{}');
   assertRefusal(await fixture.run('recover', input), 'MANIFEST_PLAN_MISMATCH');
-  assertRefusal(await fixture.run('contract', input), 'MANIFEST_PLAN_MISMATCH');
-  assertRefusal(await fixture.run('contract', input), 'RECEIPT_REPLAYED');
+  assertRefusal(await fixture.run('contract', mismatch), 'MANIFEST_PLAN_MISMATCH');
+  assertRefusal(await fixture.run('contract', mismatch), 'RECEIPT_REPLAYED');
 });
 
 test('CLI refuses candidate and config inputs outside their declared roots', async t => {
