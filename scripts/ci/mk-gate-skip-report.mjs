@@ -130,6 +130,10 @@ function groupByFile(ids) {
 if (import.meta.main) {
   const [flag, reportPath] = process.argv.slice(2);
   assert.ok(flag === '--write-baseline' && reportPath && process.argv.length === 4, writeBaseline);
+  assert.ok(
+    process.env.GITHUB_ACTIONS !== 'true' && process.env.CI === undefined,
+    '--write-baseline is disabled in CI; regenerate locally from a complete M4 gate report.'
+  );
   const { tests, skipped } = collect(JSON.parse(readFileSync(reportPath, 'utf8')), true);
   const fixturePath = fileURLToPath(fixture);
   const { format, resolveConfig } = await import('prettier');

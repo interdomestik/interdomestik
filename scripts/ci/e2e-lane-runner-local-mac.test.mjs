@@ -416,6 +416,22 @@ test('hosted MK gate rejects a passing test hidden from registration', () => {
   assert.match(result.stderr, /--write-baseline <report\.json>/u);
 });
 
+test('MK baseline writer refuses CI before opening the report', t => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'mk-baseline-ci-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const script = fileURLToPath(new URL('./mk-gate-skip-report.mjs', import.meta.url));
+  const report = path.join(directory, 'missing-report.json');
+  for (const env of [{ GITHUB_ACTIONS: 'true' }, { CI: '1' }]) {
+    const result = spawnSync(process.execPath, [script, '--write-baseline', report], {
+      encoding: 'utf8',
+      env,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /--write-baseline is disabled in CI/u);
+  }
+});
+
 test('MK report rejects an extra test labelled expected whose only attempt skipped', () => {
   const report = structuredClone(mkReportFixture);
   const suite = fileSuite(report, legalFile);
