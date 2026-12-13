@@ -150,6 +150,7 @@
     "scripts/ci/screen-contract-check.workflow.test.mjs",
     "scripts/ci/sentinel-agent-contract.test.mjs",
     "scripts/ci/server-mutation-check.baseline.test.mjs",
+    "scripts/ci/server-mutation-check.chk04-route-units.test.mjs",
     "scripts/ci/server-mutation-check.chk04-route.test.mjs",
     "scripts/ci/server-mutation-check.chk04.test.mjs",
     "scripts/ci/server-mutation-check.chk05.test.mjs",

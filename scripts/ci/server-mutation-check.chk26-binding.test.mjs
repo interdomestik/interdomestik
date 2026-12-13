@@ -78,7 +78,9 @@ test('CHK-26: a portal is the first URL segment after the locale, as the proxy d
   );
   const listed = registryOf([pageEntry('slot', slot)]);
   assert.ok(
-    ids(runCheck('CHK-26', tree(t, { [slot]: page }), listed)).includes(`page-missing@${slot}`)
+    ids(runCheck('CHK-26', tree(t, { [slot]: page }), { registry: listed })).includes(
+      `page-missing@${slot}`
+    )
   );
 });
 
