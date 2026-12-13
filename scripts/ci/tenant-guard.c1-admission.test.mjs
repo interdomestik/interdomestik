@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertDocumentBoundaryAdmission } from './tenant-guard.c1-document-boundary.test-support.mjs';
+import {
+  assertDocumentBoundaryAdmission,
+  assertPilotDocumentBoundaryAdmission,
+} from './tenant-guard.c1-document-boundary.test-support.mjs';
 import { C1_ADMISSIONS } from './tenant-guard/c1-admissions.mjs';
 import { createModuleGraph } from './tenant-guard/modules.mjs';
 import { evaluate, sha256 } from './tenant-guard/rules.mjs';
@@ -36,7 +39,10 @@ function admissionFor(files, { units = ['attack'], sinkEdges } = {}) {
 function runAdmitted(changes, admissions, base = {}) {
   const trusted = new Map(Object.entries({ ...KERNEL, ...base }));
   const sources = new Map(trusted);
-  for (const [file, text] of Object.entries(changes)) sources.set(file, text);
+  for (const [file, text] of Object.entries(changes)) {
+    if (text === null) sources.delete(file);
+    else sources.set(file, text);
+  }
   const graph = createModuleGraph({
     sources,
     packages: PACKAGES,
@@ -284,4 +290,8 @@ test('a successor admission binds every file, unit owner and sink edge of its pr
 
 test('D1 successor rejects partial bundles, helper drift and a missing helper unit', () => {
   assertDocumentBoundaryAdmission(runAdmitted);
+});
+
+test('pilot document successors require complete bundles, exact units and caller edges', () => {
+  assertPilotDocumentBoundaryAdmission(runAdmitted);
 });
