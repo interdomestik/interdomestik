@@ -1,14 +1,24 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import yaml from 'js-yaml';
-import { listContractTestFiles, RETIRED_LEGACY_FILES } from '../contract-test-shards.mjs';
+import {
+  listContractTestFiles,
+  RETIRED_LEGACY_FILES,
+  RETIRED_LEGACY_TESTS,
+} from '../contract-test-shards.mjs';
 import { planHostedAudit } from '../hosted-audit-contracts.mjs';
 import { selectedAuditContracts } from './audit-selection.mjs';
-import { buildInventory, repoRoot, trackedTests } from './inventory.mjs';
-import { scratch } from './inventory-fixture.mjs';
+import { buildInventory, readExclusions, repoRoot, trackedTests } from './inventory.mjs';
+import {
+  copyLaneRunner,
+  fixtureEnvironment,
+  fixtureSource,
+  runNodeFixture,
+  scratch,
+} from './inventory-fixture.mjs';
 import { isContractTest, protectedLanes } from './protected-lanes.mjs';
 import { requiredAuditMatrix } from './workflow-selectors.mjs';
 
@@ -28,6 +38,9 @@ const evidence = [
 const productPath = 'packages/database/change.txt';
 const fullPath = 'scripts/change.txt';
 const selector = 'scripts/ci/contract-suite-surface.mjs';
+const databaseContracts = trackedTests(repoRoot).filter(
+  file => isContractTest(file) && !RETIRED_LEGACY_FILES.includes(file)
+);
 
 function auditFixture(t, prepareBase = () => {}) {
   const root = scratch(t);
@@ -88,9 +101,6 @@ function auditFixture(t, prepareBase = () => {}) {
 
 test('static credit matches the required full and product plans for tracked database contracts', t => {
   const { root, write, merge } = auditFixture(t);
-  const databaseContracts = trackedTests(repoRoot).filter(
-    file => isContractTest(file) && !RETIRED_LEGACY_FILES.includes(file)
-  );
   for (const [lane, path] of [
     ['full', fullPath],
     ['product', productPath],
@@ -113,6 +123,54 @@ test('static credit matches the required full and product plans for tracked data
     else assert.ok(fallback > 0, lane);
     t.diagnostic(`${lane}: ${credited} credited, ${fallback} fallback`);
   }
+});
+
+test('inventory and prepush use PR identity and inventory falls back when checked-out CI is unusable', t => {
+  const directory = 'scripts/ci/db-lanes';
+  const exclusionsPath = `${directory}/exclusions.json`;
+  const copiedContracts = new Set(listContractTestFiles(repoRoot));
+  const exclusions = readExclusions(join(repoRoot, exclusionsPath)).filter(({ file }) =>
+    copiedContracts.has(file)
+  );
+  const { root, write, merge } = auditFixture(t, write => {
+    write(exclusionsPath, JSON.stringify(exclusions));
+    write('packages/database/test/fixture.test.ts', fixtureSource('contract-passing-case'));
+    // Preserve database discovery and retirement markers without running the real contract shards.
+    for (const file of databaseContracts) {
+      const retired = (RETIRED_LEGACY_TESTS[file] ?? [])
+        .map(name => `test(${JSON.stringify(name)}, () => {});`)
+        .join('\n');
+      write(file, `import test from 'node:test';\nvoid process.env;\n${retired}`);
+    }
+  });
+  const env = fixtureEnvironment({ CI: 'true', ...merge(() => write(fullPath, 'candidate')) });
+  symlinkSync(join(repoRoot, 'node_modules'), join(root, 'node_modules'));
+  copyLaneRunner(root);
+
+  const run = (script, ...args) =>
+    runNodeFixture([`${directory}/${script}.mjs`, ...args], root, env);
+  function checkInventory(lane) {
+    const result = run('inventory');
+    assert.equal(result.status, 0, result.stderr);
+    const rows = JSON.parse(result.stdout).filter(row => databaseContracts.includes(row.file));
+    assert.equal(rows.length, databaseContracts.length);
+    for (const row of rows) assert.deepEqual(row.lanes, [lane], row.file);
+  }
+
+  checkInventory('audit/contracts');
+  const prepush = run('run', 'unit');
+  assert.equal(prepush.status, 0, prepush.stdout + prepush.stderr);
+
+  const workflow = join(root, evidence[0]);
+  for (const source of ['jobs: [', 'jobs: []', '']) {
+    writeFileSync(workflow, source);
+    checkInventory('advisory/contracts');
+  }
+  rmSync(workflow);
+  checkInventory('advisory/contracts');
+  mkdirSync(workflow);
+  checkInventory('advisory/contracts');
+  t.diagnostic(`unusable checkout: 0 credited, ${databaseContracts.length} fallback`);
 });
 
 test('the workflow and selector are read from the event base, and only the tested PR qualifies', t => {

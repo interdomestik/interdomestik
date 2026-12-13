@@ -142,7 +142,18 @@ export function protectedLanes(
 ) {
   const read = file => readFileSync(join(root, file), 'utf8');
   const manifest = (directory = '.') => JSON.parse(read(`${directory}/package.json`));
-  const workflow = yaml.load(read('.github/workflows/ci.yml')) ?? {};
+  const workflowPath = '.github/workflows/ci.yml';
+  let workflow;
+  try {
+    workflow = yaml.load(read(workflowPath));
+    const jobs = workflow?.jobs;
+    if (!jobs || typeof jobs !== 'object' || Array.isArray(jobs) || !Object.keys(jobs).length) {
+      throw new UnprovenSelector('Missing workflow jobs');
+    }
+  } catch {
+    onUnproven?.(workflowPath, new UnprovenSelector('Cannot read a valid checked-out workflow'));
+    return [];
+  }
   const roots = manifest()?.scripts ?? {};
 
   function packageTargets(command, ancestors = []) {

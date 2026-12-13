@@ -15,6 +15,9 @@ const workflow = name => readYaml(`.github/workflows/${name}.yml`);
 const ci = workflow('ci');
 const lanes = workflow('database-lanes');
 const job = lanes.jobs['database-lanes-advisory'];
+const tracked = new Set(
+  execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0')
+);
 const triggersAdvisory = file =>
   lanes.on.pull_request.paths.reduce((selected, pattern) => {
     const excluded = pattern.startsWith('!');
@@ -174,9 +177,6 @@ function evaluateJob({
 }
 
 test('tracked claim timelines, role CLI and pooler fixture trigger advisory, while sponsor UI does not', () => {
-  const tracked = new Set(
-    execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0')
-  );
   for (const [file, selected] of [
     ['apps/web/src/features/admin/claims/components/detail/ClaimOpsTimelineSection.tsx', true],
     ['apps/web/src/features/claims/timeline/components/ClaimTimelineSection.tsx', true],
@@ -187,6 +187,32 @@ test('tracked claim timelines, role CLI and pooler fixture trigger advisory, whi
   ]) {
     assert.ok(tracked.has(file), file);
     assert.equal(triggersAdvisory(file), selected, file);
+  }
+});
+
+test('tracked runtime reads, grant scripts and fixture naming variants trigger DB advisory', () => {
+  for (const file of [
+    'apps/web/src/features/agent/dashboard/components/agent-dashboard-v2-reads.ts',
+    'apps/web/src/components/dashboard/member-dashboard-view/data.ts',
+    'scripts/e2e-runtime-role-grants.mjs',
+    'scripts/ci/tenant-guard/rules-lifetime.mjs',
+    'apps/web/src/features/admin/claims/components/detail/claim-ops-detail.test-fixture.ts',
+    'apps/web/src/app/[locale]/components/home/claim-pack-result.test-fixtures.ts',
+    'apps/web/src/app/[locale]/(staff)/staff/claims/staff-claims-controls.fixtures.tsx',
+    'apps/web/e2e-mac/closed-services.setup.fixture.ts',
+  ]) {
+    assert.ok(tracked.has(file), file);
+    assert.equal(triggersAdvisory(file), true, file);
+  }
+});
+
+test('tracked staff and admin sponsor loading skeletons do not trigger DB advisory', () => {
+  for (const file of [
+    'apps/web/src/app/[locale]/(staff)/staff/sponsors/loading.tsx',
+    'apps/web/src/app/[locale]/admin/sponsors/loading.tsx',
+  ]) {
+    assert.ok(tracked.has(file), file);
+    assert.equal(triggersAdvisory(file), false, file);
   }
 });
 
