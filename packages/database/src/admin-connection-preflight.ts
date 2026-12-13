@@ -63,7 +63,6 @@ function caughtCode(error: unknown, phase: number): string {
   if (error === ABORT) return 'ADMIN_DB_PREFLIGHT_ABORTED';
   return phase === 2 ? 'ADMIN_DB_PREFLIGHT_OPERATION_FAILED' : 'ADMIN_DB_PREFLIGHT_CONNECT_FAILED';
 }
-
 async function withServerPolicy(
   env: Readonly<Record<string, unknown>>,
   nowEpochMs: number,
@@ -134,7 +133,6 @@ async function withServerPolicy(
   // prettier-ignore
   return Object.freeze({ ok: true as const, summary: Object.freeze({ contract_version: 'admin_connection_preflight_v1' as const, endpoint_class: kind, session_reserved: true as const, identity_verified: true as const, database_owner_verified: true as const, writable_primary_verified: true as const, transport_verified: kind === 'local_scratch' ? ('loopback_plaintext' as const) : ('explicit_ca_hostname_verified' as const), server_major: RELEASE_POSTGRES_MAJOR, operation_completed: true as const }) });
 }
-
 type PreflightArgs = [
   env: Readonly<Record<string, unknown>>,
   nowEpochMs: number,

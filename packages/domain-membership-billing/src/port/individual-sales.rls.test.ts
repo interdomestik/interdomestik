@@ -22,8 +22,10 @@ import { registerInvariantCases } from '../test/__tests__/individual-sales/indiv
 import { registerOfferCases } from '../test/__tests__/individual-sales/individual-sale-offers.test-support';
 import { registerRaceCases } from '../test/__tests__/individual-sales/individual-sale-races.test-support';
 import { registerScopeCases } from '../test/__tests__/individual-sales/individual-sale-scope.test-support';
+import { registerOfficeBankCases } from '../test/__tests__/individual-sales/office-bank.test-support';
 import { registerRateAgeCases } from '../test/__tests__/individual-sales/rate-age.fixture';
 import { registerRateAgeRaceCases } from '../test/__tests__/individual-sales/rate-age-races.test-support';
+import { registerOfficeCashCases } from '../test/__tests__/individual-sales/office-cash.test-support';
 import { registerLimitReleaseCases } from '../test/__tests__/individual-sales/rate-limit-release.test-support';
 import { registerVerificationCases } from '../test/__tests__/individual-sales/rate-verification.test-support';
 import {
@@ -73,6 +75,8 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     });
 
     const fixture = (maxAgeSeconds?: number | null) => saleFixture(database, maxAgeSeconds);
+    registerOfficeCashCases(fixture);
+    registerOfficeBankCases(fixture);
 
     it('publishes only eligible catalogue values and keeps the exact stored price per plan', async () => {
       const f = await fixture();
