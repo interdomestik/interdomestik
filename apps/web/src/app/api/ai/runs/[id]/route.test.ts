@@ -1,5 +1,7 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { MissingTenantError } from '@interdomestik/shared-auth';
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { acceptanceMocks, memberUser } from '@/lib/privacy/member-acceptance-denial.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
@@ -24,12 +26,12 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
 const query = {
   from: () => query,
   leftJoin: () => query,
-  where: () => query,
+  where: vi.fn((_condition: SQL) => query),
   limit: hoisted.limit,
 };
 
-function runRequest(): Request {
-  return new Request('http://localhost:3000/api/ai/runs/run-1');
+function runRequest(id = 'run-1'): Request {
+  return new Request(`http://localhost:3000/api/ai/runs/${id}`);
 }
 
 describe('GET /api/ai/runs/[id]', () => {
@@ -99,9 +101,10 @@ describe('GET /api/ai/runs/[id]', () => {
   });
 
   it('conceals the same run from its agent requester before querying and returns extraction to its member requester', async () => {
+    const runId = 'run-2';
     hoisted.limit.mockResolvedValue([
       {
-        id: 'run-1',
+        id: runId,
         workflow: 'policy_extract',
         status: 'completed',
         workflowState: 'needs_review',
@@ -129,22 +132,28 @@ describe('GET /api/ai/runs/[id]', () => {
       userId: agent.id,
       role: agent.role,
     });
-    for (const id of ['run-1', 'missing']) {
+    for (const id of [runId, 'missing']) {
       acceptanceMocks.authorize.mockResolvedValueOnce({ authority, session: { user: agent } });
-      const denied = await GET(runRequest(), { params: Promise.resolve({ id }) });
+      const denied = await GET(runRequest(id), { params: Promise.resolve({ id }) });
       expect(denied.status).toBe(404);
       expect(await denied.text()).toBe('{"error":"Not found"}');
     }
     expect(hoisted.select).not.toHaveBeenCalled();
+    expect(query.where).not.toHaveBeenCalled();
     expect(hoisted.limit).not.toHaveBeenCalled();
 
-    const response = await GET(runRequest(), { params: Promise.resolve({ id: 'run-1' }) });
+    const response = await GET(runRequest(runId), { params: Promise.resolve({ id: runId }) });
 
     expect(response.status).toBe(200);
     expect(hoisted.select).toHaveBeenCalledOnce();
+    expect(query.where).toHaveBeenCalledOnce();
+    const [condition] = query.where.mock.calls[0];
+    const lookup = new PgDialect().sqlToQuery(condition);
+    expect(lookup.sql).toContain('"ai_runs"."id" = $2');
+    expect(lookup.params).toEqual([memberUser.tenantId, runId]);
     expect(hoisted.limit).toHaveBeenCalledExactlyOnceWith(1);
     await expect(response.json()).resolves.toEqual({
-      id: 'run-1',
+      id: runId,
       workflow: 'policy_extract',
       status: 'completed',
       workflowState: 'needs_review',

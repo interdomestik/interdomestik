@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { SessionDTO } from '@/app/api/documents/document-access-model';
 import { buildEvidenceStoragePath } from '@/features/claims/upload/server/storage-path';
 import { resolveEvidenceBucketName } from '@/lib/storage/evidence-bucket';
@@ -38,17 +38,35 @@ export async function proveOfficeDocumentRead(fixture: DocumentFixture) {
   const read = (tenantId: string, userId: string, role: 'staff' | 'agent' | 'member') => {
     const session: SessionDTO = { user: { id: userId, tenantId, role } };
     const authority = mintTestTenantAuthority(tenantId, { userId, role });
-    return withTenantAuthority(authority, db =>
-      readLocalDocumentAccess({
-        db,
-        session,
-        tenantId,
-        userRole: role,
-        mode: 'download',
-        finalDisposition: 'attachment',
-        documentId,
-      })
-    );
+    return withTenantAuthority(authority, async db => {
+      // Count reader calls after the restricted transaction has set its RLS context.
+      const select = vi.spyOn(db, 'select');
+      const execute = vi.spyOn(db, 'execute');
+      const transaction = vi.spyOn(db, 'transaction');
+      try {
+        const result = await readLocalDocumentAccess({
+          db,
+          session,
+          tenantId,
+          userRole: role,
+          mode: 'download',
+          finalDisposition: 'attachment',
+          documentId,
+        });
+        if (role === 'agent') {
+          expect(select).not.toHaveBeenCalled();
+          expect(execute).not.toHaveBeenCalled();
+          expect(transaction).not.toHaveBeenCalled();
+        } else {
+          expect(select).toHaveBeenCalled();
+        }
+        return result;
+      } finally {
+        transaction.mockRestore();
+        execute.mockRestore();
+        select.mockRestore();
+      }
+    });
   };
 
   try {
