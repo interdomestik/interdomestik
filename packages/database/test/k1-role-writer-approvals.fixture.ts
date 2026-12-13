@@ -144,10 +144,11 @@ export async function proveK1Roster(
   async function denied(row: string, member: typeof first, message: string, presentedName = name) {
     await assert.rejects(provision(row, member, presentedName), { code: 'PK103', message });
     assert.equal((await admin`SELECT id FROM "user" WHERE id = ${member.user}`).length, 0);
-    assert.deepEqual(await approvalState(member), [{ consumed: false }]);
-    assert.deepEqual(await binding(row), [
-      { member_user_id: null, verified: false, fulfillment_state: 'pending' },
-    ]);
+    assert.deepEqual([...(await approvalState(member))], [{ consumed: false }]);
+    assert.deepEqual(
+      [...(await binding(row))],
+      [{ member_user_id: null, verified: false, fulfillment_state: 'pending' }]
+    );
   }
 
   async function seedApprovedList(suffix: string, member: typeof first) {
@@ -218,11 +219,11 @@ export async function proveK1Roster(
       tenant_classification_pending: false,
     }
   );
-  assert.deepEqual(await approvalState(first), [{ consumed: true }]);
+  assert.deepEqual([...(await approvalState(first))], [{ consumed: true }]);
   const firstBinding = [
     { member_user_id: first.user, verified: true, fulfillment_state: 'pending' },
   ];
-  assert.deepEqual(await binding(row), firstBinding);
+  assert.deepEqual([...(await binding(row))], firstBinding);
   await assert.rejects(issue(list, row, second), duplicate);
   for (const member of [first, second]) {
     await assert.rejects(provision(row, member), {
@@ -230,9 +231,9 @@ export async function proveK1Roster(
       message: 'K1 roster row refused',
     });
   }
-  assert.deepEqual(await approvalState(second), []);
+  assert.deepEqual([...(await approvalState(second))], []);
   assert.equal((await admin`SELECT id FROM "user" WHERE id = ${second.user}`).length, 0);
-  assert.deepEqual(await binding(row), firstBinding);
+  assert.deepEqual([...(await binding(row))], firstBinding);
 
   const revoked = candidate('revoked');
   const revokedRoster = await seedApprovedList('revoked', revoked);
