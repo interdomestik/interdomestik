@@ -18,7 +18,7 @@ import {
 } from '../runtime-grants-matrix.catalog';
 import { type Scope, createRowFactory } from '../runtime-grants-matrix-fixture';
 import { exerciseRelation } from '../runtime-grants-matrix.proof';
-import { runtimeGrantRelations } from '../runtime-grants.manifest';
+import { currentRuntimeGrantRelations, runtimeGrantRelations } from '../runtime-grants.manifest';
 
 async function proveMatrix(t: TestContext, owner: postgres.Sql, login: postgres.Sql) {
   const [session] = await login`select session_user as session, current_user as role,
@@ -56,7 +56,10 @@ async function proveMatrix(t: TestContext, owner: postgres.Sql, login: postgres.
   const scopes: [Scope, Scope] = [await makeScope(), await makeScope()];
   const relations = await readCatalog(owner);
   const factory = createRowFactory(relations);
-  const candidates = [...runtimeGrantRelations].flatMap(([name, grants]) => {
+  // Keep the matrix's relation coverage and apply the latest grants to those relations.
+  const candidates = [...runtimeGrantRelations.keys()].flatMap(name => {
+    const grants = currentRuntimeGrantRelations.get(name);
+    assert.ok(grants, `current inventory grants for ${name}`);
     if (!Object.keys(grants).length) return [];
     const relation = relations.get(name);
     assert.ok(relation, `inventory relation ${name} exists`);

@@ -22,10 +22,11 @@ import { asTenant } from './runtime-grants-restricted.proof';
 
 const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 export const runtime = sponsorRuntimeRole;
-const wp12 = [
+const installationCapabilityRoles = [
   'interdomestik_wp12_guard',
   'interdomestik_wp12_receipt_writer',
   'interdomestik_wp12_verifier',
+  'interdomestik_wp08_cash_close',
 ];
 export const provision = (sql: postgres.Sql | postgres.TransactionSql, role: string = runtime) =>
   sql`select public.interdomestik_apply_runtime_grants(${role})`;
@@ -152,7 +153,26 @@ async function proveMigrationOwner<T>(
     const after = (await readRuntimeAcl(sql)).relations.filter(row => retained.has(row.relation));
     const privileges = (rows: typeof before) => rows.map(({ triggers: _triggers, ...row }) => row);
     assert.equal(before.length, 37);
-    if (order === 'present') assert.deepEqual(privileges(after), privileges(before));
+    // 0125 admits only the sale identity lock needed to bind a receipt to its source.
+    const expected = privileges(before).map(row =>
+      row.relation !== 'membership_sales'
+        ? row
+        : {
+            ...row,
+            columns: row.columns.map(column =>
+              column.name !== 'id'
+                ? column
+                : {
+                    ...column,
+                    acl: `{${runtime}=w/${row.owner}}`,
+                    effective: [...column.effective, 'UPDATE'].sort((left, right) =>
+                      left.localeCompare(right)
+                    ),
+                  }
+            ),
+          }
+    );
+    if (order === 'present') assert.deepEqual(privileges(after), expected);
   } else {
     if (order === 'populated') {
       // N-1 -> N: the journal stops before the vehicle writer, `populate` fills the database
@@ -199,7 +219,7 @@ export async function withMigrationOwner<T>(
       );
       return withDisposableCleanup(
         async () => {
-          await runSequentially(wp12, async name => {
+          await runSequentially(installationCapabilityRoles, async name => {
             const [existing] = await maintenance`select 1 from pg_roles where rolname = ${name}`;
             // An earlier disposable build may have created the shared installation roles.
             if (existing) {

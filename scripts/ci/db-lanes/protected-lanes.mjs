@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import yaml from 'js-yaml';
-import { productContractSelector } from '../contract-suite-run.mjs';
-import { contractTestPlan } from '../contract-test-shards.mjs';
+import {
+  findUnprovenAuditWorkflow,
+  loadWorkflow,
+  UnprovenSelector,
+  workflowPath,
+} from './audit-workflow-model.mjs';
+import { selectedAuditContracts } from './audit-selection.mjs';
 import { coverageTargets } from './coverage-lane.mjs';
 import { provenWorkflowStep } from './workflow-selectors.mjs';
 
@@ -36,8 +40,6 @@ const prepareCommand = [
   'fi',
   'pnpm db:journal:parity',
 ].join('\n');
-
-class UnprovenSelector extends Error {}
 
 function testArguments(part, name, script) {
   const args = part.split(' ');
@@ -148,11 +150,20 @@ export function protectedLanes(
   root,
   coverageCandidates = [],
   databaseFiles = [],
-  onUnproven = null
+  onUnproven = null,
+  env = process.env
 ) {
   const read = file => readFileSync(join(root, file), 'utf8');
   const manifest = (directory = '.') => JSON.parse(read(`${directory}/package.json`));
-  const workflow = yaml.load(read('.github/workflows/ci.yml')) ?? {};
+  let workflowSource;
+  let workflow;
+  try {
+    workflowSource = readFileSync(join(root, workflowPath));
+    workflow = loadWorkflow(workflowSource);
+  } catch {
+    onUnproven?.(workflowPath, new UnprovenSelector('Cannot read a valid checked-out workflow'));
+    return [];
+  }
   const roots = manifest()?.scripts ?? {};
 
   function packageTargets(command, ancestors = []) {
@@ -231,16 +242,20 @@ export function protectedLanes(
   if (coverage.length) lanes.push({ name: 'unit/coverage', files: coverage });
 
   const contractCandidates = databaseFiles.filter(isContractTest);
-  const audit = provenWorkflowStep(workflow, 'audit', 'Run Audits');
-  const firstCommand = audit?.run
-    ?.split('\n')
-    .map(line => line.trim())
-    .find(line => line && !line.startsWith('#'));
-  if (contractCandidates.length && firstCommand === 'node scripts/ci/contract-suite-run.mjs') {
-    const { shards } = contractTestPlan(root);
-    const selected = new Set(productContractSelector(root)(Object.values(shards).flat()));
+  if (contractCandidates.length) {
+    const selected = new Set(selectedAuditContracts(root, env));
     const files = contractCandidates.filter(file => selected.has(file));
-    if (files.length) lanes.push({ name: 'audit/contracts', files });
+    if (files.length) {
+      const unproven = findUnprovenAuditWorkflow(root, env.BASE_SHA, workflowSource);
+      if (unproven) {
+        onUnproven?.(
+          unproven,
+          new UnprovenSelector('Cannot prove audit workflow matches the base')
+        );
+      } else {
+        lanes.push({ name: 'audit/contracts', files });
+      }
+    }
   }
 
   const release = provenWorkflowStep(workflow, 'unit', 'Release Gate Unit Tests');
