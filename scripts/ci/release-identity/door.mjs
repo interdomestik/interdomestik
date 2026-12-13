@@ -12,7 +12,7 @@ import { MAX_SIGNATURE_BYTES, MAX_SIGNED_BYTES } from './schema.mjs';
 import { openStore, peekStoreIdentity } from './store.mjs';
 import { parseBytes } from './strict-json.mjs';
 
-const POSITIONS = ['at-expand', 'unestablished'];
+const POSITIONS = new Set(['at-expand', 'unestablished']);
 
 // Hosted actions are refused. A door action runs only when the caller supplies an executor, and an
 // executor is accepted only for the scratch environment: this module has no hosted effect of its
@@ -33,7 +33,7 @@ async function execute(executor, context) {
 
 function ledgerPosition(begin, outcome) {
   if (begin.action !== 'contract' || outcome.outcome !== 'refused') return null;
-  return POSITIONS.includes(outcome.ledgerPosition) ? outcome.ledgerPosition : 'unestablished';
+  return POSITIONS.has(outcome.ledgerPosition) ? outcome.ledgerPosition : 'unestablished';
 }
 
 function conclusion(begin, outcome, resolved) {
@@ -46,7 +46,7 @@ function conclusion(begin, outcome, resolved) {
   };
 }
 
-const HOSTED = ['staging', 'production'];
+const HOSTED = new Set(['staging', 'production']);
 
 // Classification before authentication. A hosted or `open` request is refused without running the
 // signature verifier, so it can neither spend a nonce nor reach the journal. Anything that does not
@@ -58,7 +58,7 @@ function refuseBeforeVerification(bytes) {
   } catch {
     return;
   }
-  if (HOSTED.includes(peek.environment)) fail('HOSTED_ACTION_REFUSED');
+  if (HOSTED.has(peek.environment)) fail('HOSTED_ACTION_REFUSED');
   return peek;
 }
 

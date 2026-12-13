@@ -7,9 +7,8 @@ const HELPERS = Object.freeze({
   darwin: ['/usr/bin/lockf', ['-s', '-t', '0', '3']],
   linux: ['/usr/bin/flock', ['-n', '-E', String(BUSY_EXIT), '3']],
 });
-// Process-lifetime references. There is deliberately no release function and no unlock: the kernel
-// drops the lock when this process dies, and on nothing else.
-const held = [];
+// openSync returns a numeric descriptor, never closed by GC. On success only process exit
+// releases it. There is deliberately no unlock operation.
 
 function closeQuietly(fd) {
   try {
@@ -70,7 +69,6 @@ export async function acquireDoorLock(lockPath, { helper } = {}) {
           }
         },
       };
-      held.push({ fd, lock });
       return resolve(lock);
     });
   });

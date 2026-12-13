@@ -23,10 +23,11 @@ export function startRunner(w, request, config) {
     ...config,
   };
   const child = spawn(process.execPath, [RUNNER, JSON.stringify(settings)], {
+    cwd: w.root,
     stdio: ['pipe', 'pipe', 'inherit'],
   });
   const lines = [];
-  const waiters = [];
+  const waiters = new Set();
   let buffer = '';
   child.stdout.on('data', chunk => {
     buffer += chunk;
@@ -36,7 +37,7 @@ export function startRunner(w, request, config) {
       lines.push(buffer.slice(0, at));
       buffer = buffer.slice(at + 1);
     }
-    for (const waiter of [...waiters]) waiter();
+    for (const waiter of waiters) waiter();
   });
   const exited = new Promise(resolve =>
     child.once('exit', (code, signal) => resolve({ code, signal }))
@@ -47,14 +48,14 @@ export function startRunner(w, request, config) {
         const found = lines.find(line => pattern.test(line));
         if (found === undefined) return;
         clearTimeout(timer);
-        waiters.splice(waiters.indexOf(check), 1);
+        waiters.delete(check);
         resolve(found);
       };
       const timer = setTimeout(() => {
-        waiters.splice(waiters.indexOf(check), 1);
+        waiters.delete(check);
         reject(new Error(`timeout waiting for ${pattern}; saw ${lines.join(' | ')}`));
       }, ms);
-      waiters.push(check);
+      waiters.add(check);
       check();
     });
   const finish = async (ms = 15_000) => {

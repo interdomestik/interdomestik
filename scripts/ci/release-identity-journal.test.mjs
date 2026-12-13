@@ -273,3 +273,11 @@ for (const point of ['pre-link', 'post-link']) {
     assert.equal(publish(w.store.journal, '2.begin', Buffer.from('{}')), true);
   });
 }
+
+test('journal refuses an entry linked to bytes outside the journal', t => {
+  const w = world(t);
+  const outside = join(w.root, '1.begin');
+  nodeFs.writeFileSync(outside, '{}');
+  nodeFs.symlinkSync(outside, join(w.store.journal, '1.begin'));
+  refuses(() => readEntries(w.store.journal), 'JOURNAL_ENTRY_REJECTED');
+});

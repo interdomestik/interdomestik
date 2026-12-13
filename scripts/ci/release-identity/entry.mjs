@@ -18,9 +18,9 @@ import {
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
-const OUTCOMES = ['committed', 'refused', 'uncertain', 'abandoned'];
-const RESULTS = ['at-expand', 'verified-committed'];
-const POSITIONS = ['at-expand', 'unestablished'];
+const OUTCOMES = new Set(['committed', 'refused', 'uncertain', 'abandoned']);
+const RESULTS = new Set(['at-expand', 'verified-committed']);
+const POSITIONS = new Set(['at-expand', 'unestablished']);
 const BEGIN_KEYS = [
   'version',
   'kind',
@@ -108,16 +108,16 @@ function validateBegin(entry) {
 function validateEnd(entry) {
   const code = 'JOURNAL_ENTRY_INVALID';
   exact(entry, END_KEYS, code);
-  check(OUTCOMES.includes(entry.outcome) && matches(HEX, entry.beginSha256), code);
+  check(OUTCOMES.has(entry.outcome) && matches(HEX, entry.beginSha256), code);
   check(entry.code === null || (typeof entry.code === 'string' && CODE.test(entry.code)), code);
   check(entry.resolvedBy === null || positive(entry.resolvedBy), code);
-  check(entry.ledgerPosition === null || POSITIONS.includes(entry.ledgerPosition), code);
+  check(entry.ledgerPosition === null || POSITIONS.has(entry.ledgerPosition), code);
   check(Array.isArray(entry.resolved) && entry.resolved.length <= MAX_UNRESOLVED, code);
   for (const item of entry.resolved) {
     exact(item, ['generation', 'contractResult', 'endSha256'], code);
     check(matches(HEX, item.endSha256), code);
     check(positive(item.generation), code);
-    check(item.contractResult === null || RESULTS.includes(item.contractResult), code);
+    check(item.contractResult === null || RESULTS.has(item.contractResult), code);
   }
   const abandoned = entry.outcome === 'abandoned';
   check(abandoned === (entry.resolvedBy !== null), code);

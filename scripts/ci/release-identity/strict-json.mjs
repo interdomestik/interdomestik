@@ -3,7 +3,7 @@ import { byCodeUnit, fail } from './errors.mjs';
 const MAX_DEPTH = 6;
 const WHITESPACE = /[ \t\r\n]/u;
 const STRING = /"(?:[^"\\\u0000-\u001f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/uy;
-const INTEGER = /-?(?:0|[1-9][0-9]*)(?![0-9.eE])/uy;
+const INTEGER = /-?(?:0|[1-9]\d*)(?![0-9.eE])/uy;
 
 // Strict JSON: no duplicate keys, no __proto__, integers only, bounded depth. Objects are
 // null-prototype. `JSON.parse` silently keeps the last duplicate, so it cannot authenticate input.

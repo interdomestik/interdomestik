@@ -1,11 +1,12 @@
 import nodeFs from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { resolveReleasePath } from '../../../packages/database/src/release-migration-path.mts';
 import { fail } from './errors.mjs';
 import { MAX_ENTRY_BYTES, MAX_JOURNAL_ENTRIES } from './schema.mjs';
 
 const { O_RDONLY, O_DIRECTORY, O_NOFOLLOW } = nodeFs.constants;
-const NAME = /^[1-9][0-9]{0,8}\.(?:begin|end)$/u;
+const NAME = /^[1-9]\d{0,8}\.(?:begin|end)$/u;
 
 // `io` is the only seam to the filesystem; tests replace single calls to prove failures and
 // mutations. Production always uses node:fs.
@@ -98,7 +99,8 @@ export function readEntries(directory, io = defaultIo) {
     if (!NAME.test(name)) fail('JOURNAL_UNEXPECTED_ENTRY');
     let bytes;
     try {
-      bytes = io.readFileSync(join(directory, name));
+      const file = resolveReleasePath(directory, join(directory, name), { noSymlink: true });
+      bytes = io.readFileSync(file, { flag: O_RDONLY | O_NOFOLLOW });
     } catch {
       fail('JOURNAL_ENTRY_REJECTED');
     }

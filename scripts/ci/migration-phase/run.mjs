@@ -190,7 +190,7 @@ async function main() {
     config = readObject(readBytes(runnerRoot, env.RELEASE_PHASE_CONFIG, 'CONFIG'), 'CONFIG');
     const raw = readBytes(runnerRoot, env.RELEASE_PHASE_RECEIPT, 'RECEIPT');
     const key = verificationKey(runnerRoot, env.RELEASE_PHASE_PUBLIC_KEY, config.publicKeySha256);
-    const signature = readBytes(runnerRoot, env.RELEASE_PHASE_SIGNATURE, 'RECEIPT', 4096);
+    const signature = readBytes(runnerRoot, env.RELEASE_PHASE_SIGNATURE, 'RECEIPT', 4096, '.sig');
     receipt = authenticateDrainReceipt(raw, signature, key);
     // Use the signed nonce even if the invocation names a different attempt or cannot connect.
     reserveAttempt(runnerRoot, config.attemptDirectory, receipt.attempt);

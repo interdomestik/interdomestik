@@ -2,7 +2,8 @@
 // named pause points. It prints one line per event and waits for "go" at a requested pause.
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, resolve } from 'node:path';
+import { resolveReleasePath } from '../../packages/database/src/release-migration-path.mts';
 import { createInterface } from 'node:readline';
 import { runDoor } from './release-identity/door.mjs';
 import { acquireDoorLock } from './release-identity/lock.mjs';
@@ -36,13 +37,16 @@ const hooks = {
 };
 
 let announced = false;
-function waiting(path) {
-  return acquireDoorLock(path).catch(error => {
+async function waiting(path) {
+  try {
+    return await acquireDoorLock(path);
+  } catch (error) {
     if (error.message !== 'DOOR_BUSY') throw error;
     if (!announced) out('WAITING');
     announced = true;
-    return sleep(10).then(() => waiting(path));
-  });
+    await sleep(10);
+    return waiting(path);
+  }
 }
 
 // Mutation: a lock that locks nothing.
@@ -77,13 +81,29 @@ acquire = async path => {
   return lock;
 };
 
+// The parent selects the scratch directory independently of the JSON arguments.
+const root = process.cwd();
+function readInput(file, extension) {
+  const path = resolveReleasePath(root, file, { noSymlink: true });
+  if (extname(path) !== extension) throw new Error('RELEASE_PATH_REJECTED');
+  return readFileSync(path);
+}
+
 try {
+  const role = cfg.role ?? 'x';
+  if (
+    resolveReleasePath(root, cfg.root) !== root ||
+    resolveReleasePath(root, cfg.effects) !== root ||
+    typeof role !== 'string' ||
+    !/^[a-zA-Z0-9_-]+$/u.test(role)
+  )
+    throw new Error('RELEASE_PATH_REJECTED');
   const result = await runDoor({
-    root: cfg.root,
+    root,
     storeDir: cfg.storeDir,
     key: cfg.key,
-    envelopeBytes: readFileSync(cfg.envelopeFile),
-    signature: readFileSync(cfg.signatureFile),
+    envelopeBytes: readInput(cfg.envelopeFile, '.json'),
+    signature: readInput(cfg.signatureFile, '.sig'),
     acquire,
     hooks,
     reconcile: () =>
@@ -92,8 +112,9 @@ try {
         : Promise.reject(new Error('RECONCILIATION_UNAVAILABLE')),
     executor: ({ generation }) => {
       writeFileSync(
-        join(cfg.effects, `effect.${cfg.role ?? 'x'}.${generation}.${process.pid}`),
-        String(Date.now())
+        resolve(root, `effect.${role}.${generation}.${process.pid}`),
+        String(Date.now()),
+        { flag: 'wx' }
       );
       out('EFFECT', generation);
       return Promise.resolve({ outcome: 'committed' });

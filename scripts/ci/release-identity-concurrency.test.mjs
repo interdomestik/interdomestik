@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runDoor } from './release-identity/door.mjs';
@@ -215,4 +215,34 @@ test('C6 a waiting runner stays out until the holder concludes, then both finish
   );
   assert.equal(foldOf(w).state, 'verified');
   assert.equal(IDENTITY.environment, 'scratch');
+});
+
+for (const [field, extension] of [
+  ['envelopeFile', '.json'],
+  ['signatureFile', '.sig'],
+]) {
+  test(`runner confines ${field} to its run and requires ${extension}`, async t => {
+    const w = world(t);
+    const other = world(t);
+    const request = signed(w);
+    for (const file of [join(other.root, 'input' + extension), join(w.root, 'input.txt')]) {
+      writeFileSync(file, field === 'envelopeFile' ? request.bytes : request.signature);
+      const runner = startRunner(w, request, { [field]: file });
+      assert.equal((await runner.finish()).code, 2);
+      assert.deepEqual(runner.lines, ['ERROR RELEASE_PATH_REJECTED']);
+    }
+    assert.deepEqual(journalNames(w), []);
+  });
+}
+
+test('runner refuses a redirected effect or role before acquiring the door', async t => {
+  const w = world(t);
+  const other = world(t);
+  for (const config of [{ effects: other.root }, { role: '../other' }, { root: other.root }]) {
+    const runner = startRunner(w, signed(w), config);
+    assert.equal((await runner.finish()).code, 2);
+    assert.deepEqual(runner.lines, ['ERROR RELEASE_PATH_REJECTED']);
+  }
+  assert.deepEqual(effectsOf(other), []);
+  assert.deepEqual(journalNames(w), []);
 });

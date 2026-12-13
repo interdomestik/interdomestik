@@ -7,9 +7,10 @@ import { fold } from './release-identity/fold.mjs';
 import { readEntries } from './release-identity/journal.mjs';
 import { initStore, openStore } from './release-identity/store.mjs';
 import { startRunner as startChild } from './release-identity-test-child.mjs';
-import { IDENTITY, buildEnvelope, hex } from './release-identity-test-envelope.mjs';
+import { IDENTITY, buildEnvelope } from './release-identity-test-envelope.mjs';
 
-export { IDENTITY, hex };
+export { IDENTITY };
+export { hex } from './release-identity-test-envelope.mjs';
 export { effectsOf } from './release-identity-test-child.mjs';
 
 // Scratch-only fixtures: an ephemeral in-memory signing key, a throwaway store, no provider.

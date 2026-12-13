@@ -3,13 +3,13 @@ import { fail } from './errors.mjs';
 import { publish } from './journal.mjs';
 
 export const refuseReconcile = () => fail('RECONCILIATION_UNAVAILABLE');
-const RESULTS = ['at-expand', 'verified-committed'];
+const RESULTS = new Set(['at-expand', 'verified-committed']);
 
 async function contractResultOf(begin, item, reconcile) {
   if (begin.entry.action !== 'contract') return { contractResult: null };
   try {
     const contractResult = await reconcile(item);
-    return RESULTS.includes(contractResult)
+    return RESULTS.has(contractResult)
       ? { contractResult }
       : { code: 'RECONCILIATION_UNCONCLUDED' };
   } catch (error) {

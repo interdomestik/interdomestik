@@ -16,6 +16,11 @@ export function allowed(action, state, phase) {
   return action === 'open' && state === 'verified';
 }
 
+function checkContractTarget(begin, current) {
+  if (begin.action === 'verify' && current.phase === 'contracted')
+    diverged(same(begin.target, current.target));
+}
+
 function load(entries) {
   const begins = new Map();
   const ends = new Map();
@@ -67,7 +72,7 @@ export function fold(entries) {
     diverged(b.priorState === out.state && b.priorHeadSha256 === out.head);
     diverged(allowed(b.action, out.state, out.phase));
     // After a contract the next verification must name the contracted release identity.
-    diverged(b.action !== 'verify' || out.phase !== 'contracted' || same(b.target, out.target));
+    checkContractTarget(b, out);
     diverged(sameSet(b.resolves, open));
     if (b.action === 'fence') {
       diverged(!fenceIds.has(b.fenceId));

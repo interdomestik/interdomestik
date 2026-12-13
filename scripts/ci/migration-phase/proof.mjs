@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs, { constants, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { resolveReleasePath } from '../../../packages/database/src/release-migration-path.mts';
 
 export const HEX = /^[a-f0-9]{64}$/u;
@@ -40,9 +40,11 @@ function readRegularFile(path, limit) {
   }
 }
 
-export function readBytes(root, file, label, limit = 16_384) {
+export function readBytes(root, file, label, limit = 16_384, extension = '.json') {
   try {
-    return readRegularFile(resolveReleasePath(root, file), limit);
+    const path = resolveReleasePath(root, file);
+    if (extname(path) !== extension) throw new Error('RELEASE_PATH_REJECTED');
+    return readRegularFile(path, limit);
   } catch (error) {
     if (error?.message === 'RELEASE_PATH_REJECTED') throw error;
     throw new Error(`${label}_MISSING_OR_SIZE`);
@@ -63,7 +65,7 @@ export function readObject(raw, label) {
 }
 
 export function verificationKey(root, file, expectedDigest) {
-  const raw = readBytes(root, file, 'KEY', 4096);
+  const raw = readBytes(root, file, 'KEY', 4096, '.pub');
   const key = /^sk-ssh-ed25519@openssh\.com ([A-Za-z0-9+/=]+)(?: [\x20-\x7e]*)?\r?\n?$/u.exec(
     raw.toString('utf8')
   );
