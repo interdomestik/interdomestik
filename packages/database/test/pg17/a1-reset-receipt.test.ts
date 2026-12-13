@@ -1,5 +1,10 @@
+import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acknowledgeResetCommit } from '../../src/staging-pg17-reset/session';
+import { withDisposableCleanup } from '../../src/disposable-client';
+import {
+  acknowledgeResetCommit,
+  withResetCommitOutcome,
+} from '../../src/staging-pg17-reset/session';
 import { refusal } from './staging-fresh-release.fixture';
 
 test('commit receipt must affirm COMMIT, including when the response is lost', async () => {
@@ -15,4 +20,27 @@ test('commit receipt must affirm COMMIT, including when the response is lost', a
       }),
     'A1_RESET_COMMIT_UNCERTAIN'
   );
+});
+
+test('preserves commit uncertainty when closing the client also fails', async () => {
+  for (const loseReceipt of [true, false]) {
+    const sendCommit = async () => {
+      if (loseReceipt) throw new Error('synthetic lost receipt');
+      return { command: 'COMMIT' };
+    };
+    let closeAttempts = 0;
+    const closeClient = async () => {
+      closeAttempts += 1;
+      throw new Error('synthetic close failure');
+    };
+
+    await refusal(
+      () =>
+        withResetCommitOutcome(commit =>
+          withDisposableCleanup(() => commit(sendCommit), closeClient, 'synthetic cleanup')
+        ),
+      'A1_RESET_COMMIT_UNCERTAIN'
+    );
+    assert.equal(closeAttempts, 1);
+  }
 });

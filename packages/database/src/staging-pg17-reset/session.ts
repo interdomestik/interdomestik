@@ -99,3 +99,20 @@ export async function acknowledgeResetCommit(send: () => PromiseLike<{ command: 
     .catch(() => refuse('COMMIT_UNCERTAIN'));
   if (receipt.command !== 'COMMIT') refuse('COMMIT_UNCERTAIN');
 }
+
+export async function withResetCommitOutcome<T>(
+  work: (commit: typeof acknowledgeResetCommit) => Promise<T>
+): Promise<T> {
+  let commitSent = false;
+  try {
+    return await work(send =>
+      acknowledgeResetCommit(() => {
+        commitSent = true;
+        return send();
+      })
+    );
+  } catch (error) {
+    if (commitSent) refuse('COMMIT_UNCERTAIN');
+    throw error;
+  }
+}

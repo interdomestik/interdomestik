@@ -21,12 +21,12 @@ import { dropResetObjects } from './drop';
 import { readResetEvidence, requireApprovedEvidence } from './evidence';
 import { lockResetTables, readResetTables, type Table } from './inventory';
 import {
-  acknowledgeResetCommit,
   boundResetTransaction,
   requireResetBinding,
   requireResetIsolation,
   requireScratchSession,
   requireScratchUrl,
+  withResetCommitOutcome,
 } from './session';
 
 type ResetRequest = Readonly<{
@@ -94,7 +94,7 @@ async function resetInTransaction(
   return { ...proof, journalCount: journal.entries.length, journalSha256: journal.journalSha256 };
 }
 
-async function runReset(
+async function prepareResetCommit(
   sql: Session,
   request: ResetRequest,
   approved: ResetApproval,
@@ -103,16 +103,13 @@ async function runReset(
 ) {
   const pid = await requireScratchSession(sql, { ...approved, database });
   await sql`BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE`;
-  let proof;
   try {
-    proof = await resetInTransaction(sql, request, approved, database, pid, observe);
+    return await resetInTransaction(sql, request, approved, database, pid, observe);
   } catch (error) {
     const receipt = await sql`ROLLBACK`.catch(() => refuse('CLEANUP_FAILED'));
     if (receipt.command !== 'ROLLBACK') refuse('CLEANUP_FAILED');
     throw error;
   }
-  await acknowledgeResetCommit(() => sql`COMMIT`);
-  return { status: 'RESET_COMMITTED' as const, ...proof };
 }
 
 /** Internal disposable-lane entry point. The observer receives phase codes only. */
@@ -140,21 +137,19 @@ export async function runDisposablePg17Reset(
     )
       refuse('LEDGER_DRIFT');
 
-    let committed: Awaited<ReturnType<typeof runReset>> | undefined;
-    await withDisposableClient(request.url, { applicationName: 'a1_pg17_reset' }, async client => {
-      const session = await client.reserve();
-      // Closing this single-use client also closes the reserved backend on ambiguous outcomes.
-      try {
-        committed = await runReset(session, request, approved, database, observe);
-      } finally {
-        session.release();
-      }
-    }).catch(error => {
-      if (committed) refuse('COMMIT_UNCERTAIN');
-      throw error;
-    });
-    if (!committed) refuse('EXECUTION_FAILED');
-    return committed;
+    return await withResetCommitOutcome(commit =>
+      withDisposableClient(request.url, { applicationName: 'a1_pg17_reset' }, async client => {
+        const session = await client.reserve();
+        // Closing this single-use client also closes the reserved backend on ambiguous outcomes.
+        try {
+          const proof = await prepareResetCommit(session, request, approved, database, observe);
+          await commit(() => session`COMMIT`);
+          return { status: 'RESET_COMMITTED' as const, ...proof };
+        } finally {
+          session.release();
+        }
+      })
+    );
   } catch (error) {
     if (error instanceof ResetFault) throw error;
     if (input.signal.aborted) refuse('ABORTED');

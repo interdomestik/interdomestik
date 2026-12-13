@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
-import { refuse, seal } from './contract';
+import { ResetFault, refuse, seal } from './contract';
 
 export type ProvenanceTable = Readonly<{ schema: string; name: string }>;
 type Counts = Map<string, number>;
@@ -52,7 +52,11 @@ async function fingerprintTable(sql: Session, table: ProvenanceTable, secret: Ui
   const columns = await readColumns(sql, table);
   const keyed = columns.filter(column => column.key_position !== null);
   const keyColumns = keyed.sort((a, b) => a.key_position! - b.key_position!).map(c => c.name);
-  const shape = seal([table, columns]);
+  const shape = seal([
+    table.schema,
+    table.name,
+    columns.map(({ name, type, key_position }) => [name, type, key_position]),
+  ]);
   const keys: Counts = new Map();
   const rows: Counts = new Map();
   const digest = (domain: string, value: string) =>
@@ -87,10 +91,17 @@ export async function readResetProvenance(
   secret: Uint8Array
 ) {
   if (secret.byteLength < 32) refuse('VISIBILITY_REFUSED');
-  await canonicalSettings(sql);
-  const summaries: Aggregate[] = [];
-  for (const table of tables) summaries.push(await fingerprintTable(sql, table, secret));
-  return Object.freeze({ tables: Object.freeze(summaries), seal: seal(summaries) });
+  try {
+    await canonicalSettings(sql);
+    const summaries: Aggregate[] = [];
+    for (const table of tables) summaries.push(await fingerprintTable(sql, table, secret));
+    return Object.freeze({ tables: Object.freeze(summaries), seal: seal(summaries) });
+  } catch (error) {
+    if (error instanceof ResetFault) throw error;
+    if (error && typeof error === 'object' && 'code' in error && error.code === '42501')
+      refuse('PROVENANCE_PRIVILEGE_DENIED');
+    refuse('PROVENANCE_READ_FAILED');
+  }
 }
 
 function overlap(a: Counts, b: Counts) {
