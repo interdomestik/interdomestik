@@ -39,17 +39,12 @@ export function isFullTenantClaimsRole(role: string | null | undefined): boolean
   );
 }
 
-export function isScopedClaimReaderRole(role: string | null | undefined): boolean {
-  return role === 'staff' || role === 'branch_manager' || role === 'agent';
-}
-
 export function hasScopedClaimReadAccess(args: {
   branchId?: string | null;
   claim: ScopedClaim;
   role: string | null | undefined;
   userId: string;
 }): boolean {
-  // Agents are scoped by their active client links; see agent-document-scope.ts.
   if (args.role === 'branch_manager') {
     const branchId = args.branchId ?? null;
     return branchId !== null && args.claim.branchId === branchId;

@@ -1,6 +1,7 @@
 import type * as DatabaseModule from '@interdomestik/database';
 import { policies } from '@interdomestik/database/schema';
 import { and, eq } from 'drizzle-orm';
+import { isAgent } from '@/lib/roles.core';
 
 import { isFullTenantClaimsRole } from './access-policy';
 import { canReadPolymorphicClaimDocument } from './claim-document-access';
@@ -25,11 +26,12 @@ export async function canReadPolymorphicDocument(args: {
 }): Promise<boolean> {
   const { db, polyDoc, session, tenantId, userRole } = args;
 
+  if (isAgent(userRole)) return false;
   if (isFullTenantClaimsRole(userRole)) return true;
   if (
     polyDoc.uploadedBy === session.user.id &&
-    // Agents never, and staff only after the claim's draft check, read claim uploads as uploaders.
-    !((userRole === 'agent' || userRole === 'staff') && polyDoc.entityType === 'claim') &&
+    // Staff read claim uploads as uploaders only after the claim's draft check.
+    !(userRole === 'staff' && polyDoc.entityType === 'claim') &&
     polyDoc.entityType !== 'policy'
   ) {
     return true;

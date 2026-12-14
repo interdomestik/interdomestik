@@ -48,13 +48,29 @@ export const E2E_SHARE_PACK_ACCESS = {
 /** Per-document eligibility is an explicit creation expectation, independent of seeded pack rows. */
 export const E2E_SHARE_CREATION_INTENTS = {
   ANCHOR_EVIDENCE: {
-    allowed: ['KS_MEMBER', 'KS_ADMIN', 'KS_STAFF', 'KS_AGENT', 'KS_BRANCH_MANAGER'],
-    denied: ['AUDITOR', 'GLOBAL_SUPPORT', 'KS_MEMBER_A2', 'MK_ADMIN', 'KS_STAFF_UNASSIGNED'],
+    allowed: ['KS_MEMBER', 'KS_ADMIN', 'KS_STAFF'],
+    denied: [
+      'AUDITOR',
+      'GLOBAL_SUPPORT',
+      'KS_MEMBER_A2',
+      'MK_ADMIN',
+      'KS_STAFF_UNASSIGNED',
+      'KS_AGENT',
+      'KS_BRANCH_MANAGER',
+    ],
   },
   ANCHOR_WITH_DELETED: { allowed: [], denied: E2E_DISCOVERY_ACTORS },
   MIXED_OWNER: {
-    allowed: ['KS_ADMIN', 'KS_STAFF', 'KS_AGENT', 'KS_BRANCH_MANAGER'],
-    denied: ['KS_MEMBER', 'KS_MEMBER_A2', 'AUDITOR', 'GLOBAL_SUPPORT', 'MK_ADMIN'],
+    allowed: ['KS_ADMIN', 'KS_STAFF'],
+    denied: [
+      'KS_MEMBER',
+      'KS_MEMBER_A2',
+      'AUDITOR',
+      'GLOBAL_SUPPORT',
+      'MK_ADMIN',
+      'KS_AGENT',
+      'KS_BRANCH_MANAGER',
+    ],
   },
 } as const satisfies Record<
   keyof typeof E2E_SHARE_DOCUMENT_SETS,

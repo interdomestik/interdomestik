@@ -1,4 +1,5 @@
 import { isProductionDeployment } from '@/lib/runtime-environment';
+import { isAgent } from '@/lib/roles.core';
 import { resolveSharePackTenant } from '@interdomestik/database';
 import * as schema from '@interdomestik/database/schema';
 import {
@@ -114,7 +115,17 @@ export async function createSharePack(params: {
   documentIds: string[];
 }) {
   const { authority, actor, documentIds } = params;
-  const { tenantId } = readTenantAuthority(authority);
+  const { tenantId, purpose, principal } = readTenantAuthority(authority);
+  if (
+    purpose !== 'session' ||
+    !principal ||
+    isAgent(principal.role) ||
+    principal.userId !== actor.id ||
+    principal.role !== (actor.role ?? null) ||
+    principal.branchId !== (actor.branchId ?? null)
+  ) {
+    throw new Error('Invalid IDs');
+  }
   const packId = nanoid();
   const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MS);
 

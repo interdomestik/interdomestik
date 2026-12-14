@@ -1,4 +1,5 @@
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
+import { isAgent } from '@/lib/roles.core';
 import { getAiRun } from '@interdomestik/domain-ai';
 import { isStaffOrHigher } from '@interdomestik/shared-auth';
 import { NextResponse } from 'next/server';
@@ -9,6 +10,9 @@ function isPrivilegedRole(role: string | null | undefined) {
 
 export const GET = withMemberAcceptance(
   async ({ session, authority }, _request, { params }: { params: Promise<{ id: string }> }) => {
+    if (isAgent(session.user.role)) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     const { id } = await params;
     const run = await getAiRun({
       authority,

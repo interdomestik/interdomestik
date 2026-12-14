@@ -14,7 +14,11 @@ mocks.nanoid
   .mockReturnValueOnce('run-1')
   .mockReturnValueOnce('extraction-1');
 
-const authority = mintTestTenantAuthority('tenant-1', { userId: 'user-1', role: 'member' });
+const authority = mintTestTenantAuthority('tenant-1', {
+  purpose: 'session',
+  userId: 'user-1',
+  role: 'member',
+});
 
 describe('uploadPolicyFileService', () => {
   it.each([
@@ -86,6 +90,24 @@ describe('queuePolicyAnalysisService', () => {
     mocks.txInsertOnConflictDoNothing.mockResolvedValue(undefined);
     mocks.txUpdateReturning.mockResolvedValue([{ id: 'run-1' }]);
     mocks.txExecute.mockResolvedValue([{ id: 'document-1' }]);
+  });
+
+  it.each([
+    ['agent', 'user-1'],
+    ['member', 'another-user'],
+  ])('refuses a %s authority for %s before opening the queue transaction', async (role, userId) => {
+    await expect(
+      queuePolicyAnalysisService({
+        authority: mintTestTenantAuthority('tenant-1', { purpose: 'session', userId, role }),
+        userId: 'user-1',
+        fileUrl: 'pii/tenants/tenant-1/policies/user-1/file.pdf',
+        fileName: 'file.pdf',
+        mimeType: 'application/pdf',
+        fileSize: 2048,
+      })
+    ).rejects.toThrow('Forbidden');
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.txInsert).not.toHaveBeenCalled();
   });
 
   it('persists a placeholder policy, document, and queued ai run in one transaction', async () => {

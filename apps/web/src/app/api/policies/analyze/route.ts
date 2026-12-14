@@ -1,5 +1,6 @@
 import { ApiErrorCode } from '@/core-contracts';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { isAgent } from '@/lib/roles.core';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { guardSessionWrite } from '@/lib/safe-route.origins';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
@@ -24,6 +25,9 @@ async function analyzePolicy(authorized: AuthorizedSession, req: Request) {
     });
     if (limit) return limit;
 
+    if (isAgent(authorized.session.user.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const formData = await req.formData();
     const file = formData.get('file') as File;
     const arrayBuffer = await file?.arrayBuffer();

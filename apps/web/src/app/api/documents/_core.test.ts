@@ -88,11 +88,6 @@ function setupMocks(poly: unknown[] = [], legacy: unknown[] = []) {
   mockBaseDb.select.mockReset().mockReturnValue(createSelectMock([]));
 }
 
-function grantAgentScope() {
-  mockDb.select.mockReturnValueOnce(createSelectMock([{ branchId: 'branch-a' }]));
-  mockDb.select.mockReturnValueOnce(createSelectMock([{ id: 'link-1' }]));
-}
-
 type CoreSession = Parameters<typeof getDocumentAccessCore>[0]['session'];
 const execAccess = (session: CoreSession, documentId: string, mode: Mode = 'download') => {
   const authority = sessionAuthority(session);
@@ -164,27 +159,6 @@ describe('getDocumentAccessCore Hardening', () => {
       expect(res).toEqual({ ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
     });
 
-    it('allows assigned agent access to claim document', async () => {
-      setupMocks([polymorphicDocs.claim], [{ ...branchScopedClaimRow, claimAgentId: 'agent-1' }]);
-      grantAgentScope();
-      expect((await execAccess(agentSession, 'doc1')).ok).toBe(true);
-    });
-
-    it('denies unassigned agent access to claim document', async () => {
-      setupMocks([polymorphicDocs.claim], [{ ...branchScopedClaimRow, claimAgentId: 'agent-2' }]);
-      const res = await execAccess(agentSession, 'doc1');
-      expect(res).toEqual({ ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
-    });
-
-    it('denies unassigned agent access to claim document they uploaded', async () => {
-      setupMocks(
-        [{ ...polymorphicDocs.claim, uploadedBy: 'agent-1' }],
-        [{ ...branchScopedClaimRow, claimAgentId: 'agent-2' }]
-      );
-      const res = await execAccess(agentSession, 'doc1');
-      expect(res).toEqual({ ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
-    });
-
     it('allows access to own policy document', async () => {
       setupMocks([polymorphicDocs.policy], [{ policyOwnerId: 'member-1' }]);
       expect((await execAccess(memberSession, 'doc-policy')).ok).toBe(true);
@@ -246,39 +220,52 @@ describe('getDocumentAccessCore Hardening', () => {
       expect((await execAccess(memberSession, 'doc1')).ok).toBe(true);
       expect(mockBaseDb.select).not.toHaveBeenCalled();
     });
+  });
 
-    it('allows assigned agent access to legacy docs', async () => {
-      setupMocks([], [{ doc: legacyDoc, ...branchScopedClaimRow, claimAgentId: 'agent-1' }]);
-      grantAgentScope();
-      expect((await execAccess(agentSession, 'doc1')).ok).toBe(true);
-    });
-
-    it('denies unassigned agent access to legacy docs', async () => {
-      setupMocks([], [{ doc: legacyDoc, ...branchScopedClaimRow, claimAgentId: 'agent-2' }]);
-      expect(await execAccess(agentSession, 'doc1')).toEqual({
-        ok: false,
-        code: 'FORBIDDEN',
-        message: 'Forbidden',
-      });
-    });
-
-    it('denies unassigned agent access to legacy docs they uploaded', async () => {
-      setupMocks(
+  describe('Pilot agent denial', () => {
+    it.each([
+      [
+        'attributed polymorphic claim',
+        [polymorphicDocs.claim],
+        [{ ...branchScopedClaimRow, claimAgentId: 'agent-1' }],
+      ],
+      [
+        'unassigned legacy claim',
         [],
-        [
-          {
-            doc: { ...legacyDoc, uploadedBy: 'agent-1' },
-            ...branchScopedClaimRow,
-            claimAgentId: 'agent-2',
-          },
-        ]
-      );
-      expect(await execAccess(agentSession, 'doc1')).toEqual({
+        [{ doc: { ...legacyDoc, uploadedBy: 'agent-1' }, ...branchScopedClaimRow }],
+      ],
+      ['own profile', [{ ...polymorphicDocs.profile, entityId: 'agent-1' }], []],
+      ['own policy', [polymorphicDocs.policy], [{ policyOwnerId: 'agent-1' }]],
+    ])('refuses %s before any data lookup', async (_label, polymorphic, otherRows) => {
+      setupMocks(polymorphic, otherRows);
+      await expect(execAccess(agentSession, 'doc1')).resolves.toEqual({
         ok: false,
-        code: 'FORBIDDEN',
-        message: 'Forbidden',
+        code: 'NOT_FOUND',
+        message: 'Document not found',
       });
+      expect(tenantRun).not.toHaveBeenCalled();
+      expect(mockDb.select).not.toHaveBeenCalled();
+      expect(mockBaseDb.select).not.toHaveBeenCalled();
     });
+
+    it.each([{ id: 'member-2' }, { role: 'agent' }, { tenantId: 't2' }, { branchId: 'branch-b' }])(
+      'refuses a substituted authority before reads (%o)',
+      async user => {
+        setupMocks([polymorphicDocs.profile]);
+        const authority = sessionAuthority({ user: { ...memberSession.user, ...user } });
+        await expect(
+          getDocumentAccessCore({
+            authority,
+            deps: mockDeps,
+            documentId: 'doc-profile',
+            mode: 'signed_url',
+            session: memberSession,
+          })
+        ).resolves.toEqual({ ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
+        expect(tenantRun).not.toHaveBeenCalled();
+        expect(mockBaseDb.select).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('Role-based Access', () => {
