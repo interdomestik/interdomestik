@@ -1,87 +1,19 @@
-import '@/test/tenant-transaction.test-support';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-// getDocumentAccessCore opens its tenant-bound transaction with the database package's
-// withTenantContext; the test stands its runner in there.
-const tenantContext = vi.hoisted(() => ({ run: vi.fn() }));
-vi.mock('@interdomestik/database', async importActual => ({
-  ...(await importActual<typeof import('@interdomestik/database')>()),
-  withTenantContext: tenantContext.run,
-}));
-
-vi.mock('./cross-tenant-document-lookup', () => ({ lookupCrossGrantDoc: vi.fn() }));
-vi.mock('./durable-case-grants', () => ({ hasDurableCaseScopedDocumentGrant: vi.fn() }));
-
+import { describe, expect, it, vi } from 'vitest';
+import {
+  access,
+  baseDb,
+  deps,
+  runner,
+  setupLocalReads,
+  tenantTx,
+  txDb,
+  user,
+} from './_core.tenant-context.test-support';
 import { sessionAuthority, tenantContextOf } from './document-access.test-support';
-import { getDocumentAccessCore, type DocumentAccessDeps } from './_core';
+import { getDocumentAccessCore } from './_core';
 import { lookupCrossGrantDoc } from './cross-tenant-document-lookup';
 import { hasDurableCaseScopedDocumentGrant } from './durable-case-grants';
 import { claimRow, legacyDoc } from './document-access-tenant.test-support';
-
-type SelectChain = { leftJoin: () => SelectChain; where: () => Promise<unknown[]> };
-type Session = Parameters<typeof getDocumentAccessCore>[0]['session'];
-
-const tenantTx = { active: false, released: 0 };
-const txDb = { select: vi.fn() };
-const baseDb = {
-  select: vi.fn(() => {
-    throw new Error('base client used for a normal-tenant read');
-  }),
-};
-const runner = tenantContext.run.mockImplementation(
-  async (_context: unknown, action: (tx: never) => Promise<unknown>) => {
-    tenantTx.active = true;
-    try {
-      return await action(txDb as never);
-    } finally {
-      tenantTx.active = false;
-      tenantTx.released += 1;
-    }
-  }
-);
-const deps: DocumentAccessDeps = {
-  db: baseDb as unknown as DocumentAccessDeps['db'],
-  storage: { createSignedUrl: vi.fn(), download: vi.fn() },
-};
-
-function rowsWhileOpen(rows: unknown[]) {
-  const chain: SelectChain = {
-    leftJoin: () => chain,
-    where: async () => {
-      // Normal-tenant reads must run while the tenant-bound transaction is still open.
-      expect(tenantTx.active).toBe(true);
-      return rows;
-    },
-  };
-  return { from: () => chain };
-}
-
-function setupLocalReads(...results: unknown[][]) {
-  txDb.select.mockReset().mockReturnValue(rowsWhileOpen([]));
-  for (const rows of results) txDb.select.mockReturnValueOnce(rowsWhileOpen(rows));
-}
-
-function user(id: string, role: string): Session {
-  return { user: { id, role, tenantId: 'tenant-a', branchId: 'branch-a' } };
-}
-
-function access(session: Session) {
-  return getDocumentAccessCore({
-    authority: sessionAuthority(session),
-    deps,
-    documentId: 'doc-1',
-    mode: 'download',
-    session,
-  });
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  tenantTx.active = false;
-  tenantTx.released = 0;
-  vi.mocked(hasDurableCaseScopedDocumentGrant).mockResolvedValue(false);
-  vi.mocked(lookupCrossGrantDoc).mockResolvedValue(null);
-});
 
 describe.each([
   ['branch_manager', { ok: false, code: 'FORBIDDEN', message: 'Forbidden' }],
@@ -226,77 +158,5 @@ describe('getDocumentAccessCore normal-tenant transaction', () => {
       role: 'member',
       tenantId: 'tenant-a',
     });
-  });
-});
-
-describe('getDocumentAccessCore cross-tenant fallback', () => {
-  it('runs the fallback on the base client after release', async () => {
-    setupLocalReads([], []);
-    const homeDoc = legacyDoc({ tenantId: 'tenant-home', accessTenantId: null });
-    vi.mocked(lookupCrossGrantDoc).mockImplementationOnce(async args => {
-      expect(tenantTx.active).toBe(false);
-      expect(tenantTx.released).toBe(1);
-      expect(args.db).toBe(baseDb);
-      return { kind: 'legacy', doc: homeDoc as never, homeTenantId: 'tenant-home' };
-    });
-
-    await expect(access(user('legal-1', 'staff'))).resolves.toEqual(
-      expect.objectContaining({ ok: true, document: homeDoc, tenantId: 'tenant-home' })
-    );
-    expect(lookupCrossGrantDoc).toHaveBeenCalledWith({
-      actorId: 'legal-1',
-      accessTenantId: 'tenant-a',
-      db: baseDb,
-      documentId: 'doc-1',
-    });
-  });
-
-  it('returns NOT_FOUND for foreign-tenant or missing documents without a grant', async () => {
-    setupLocalReads([], []);
-
-    await expect(access(user('member-1', 'member'))).resolves.toEqual({
-      ok: false,
-      code: 'NOT_FOUND',
-      message: 'Document not found',
-    });
-    expect(tenantTx.released).toBe(1);
-    expect(lookupCrossGrantDoc).toHaveBeenCalledTimes(1);
-  });
-
-  it('propagates tenant context failures instead of failing open to the fallback', async () => {
-    runner.mockRejectedValueOnce(new Error('tenant context unavailable'));
-
-    await expect(access(user('member-1', 'member'))).rejects.toThrow('tenant context unavailable');
-    expect(lookupCrossGrantDoc).not.toHaveBeenCalled();
-    expect(baseDb.select).not.toHaveBeenCalled();
-  });
-
-  it('opens the local transaction with exactly the authority it is given, and refuses others', async () => {
-    const session = user('member-1', 'member');
-    const authority = sessionAuthority(session);
-    setupLocalReads([], []);
-    await getDocumentAccessCore({
-      authority,
-      deps,
-      documentId: 'doc-1',
-      mode: 'download',
-      session,
-    });
-    expect(runner.mock.calls[0]?.[0]).toBe(authority);
-
-    runner.mockClear();
-    vi.mocked(lookupCrossGrantDoc).mockClear();
-    const forged = { tenantId: 'tenant-a' } as unknown as typeof authority;
-    await expect(
-      getDocumentAccessCore({
-        authority: forged,
-        deps,
-        documentId: 'doc-1',
-        mode: 'download',
-        session,
-      })
-    ).rejects.toThrow('Unrecognized tenant authority');
-    expect(runner).not.toHaveBeenCalled();
-    expect(lookupCrossGrantDoc).not.toHaveBeenCalled();
   });
 });
