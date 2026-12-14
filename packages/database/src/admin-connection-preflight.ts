@@ -1,18 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import postgres from 'postgres';
 import { resolveAdminConnectionConfig } from './admin-connection-config';
-import { probeAdminConnection, type AdminConnectionProbe } from './admin-connection-probe';
-import {
-  isReleasePostgresVersion,
-  isReleaseProofPostgresVersion,
-  RELEASE_POSTGRES_MAJOR,
-} from './release-postgres-version';
+import * as probe from './admin-connection-probe';
+import { createPilotRoleConnection } from './pilot-role-connection';
+import { RELEASE_POSTGRES_MAJOR } from './release-postgres-version';
 
 // prettier-ignore
 export type AdminConnectionAuthority = Readonly<{ environmentClass: 'local_scratch' | 'supabase_direct'; receiptSha256: string; endpointSha256: string; caSha256: string; expectedRolsuper: boolean; expectedRolbypassrls: boolean }>;
 type Reserved = postgres.ReservedSql<Record<never, never>>;
 type Options = postgres.Options<Record<never, never>>;
-type ServerPolicy = 'release' | 'proof';
 const ABORT = Symbol('abort');
 const HEX = /^[a-f0-9]{64}$/;
 const alphabetic = (left: string, right: string) => left.localeCompare(right);
@@ -41,24 +37,6 @@ function authorityMatches(options: Options, kind: string, authority: AdminConnec
     digestMatches(ssl && 'ca' in ssl ? String(ssl.ca) : '', authority.caSha256)
   );
 }
-function classify(
-  row: AdminConnectionProbe,
-  kind: string,
-  policy: ServerPolicy,
-  expectedPid?: number
-): string | null {
-  if (!row.identity_ok) return 'ADMIN_DB_PREFLIGHT_IDENTITY_REJECTED';
-  if (!row.owner_ok || !row.role_ok) return 'ADMIN_DB_PREFLIGHT_ROLE_REJECTED';
-  if (!row.state_ok) return 'ADMIN_DB_PREFLIGHT_STATE_REJECTED';
-  if (row.tls !== (kind === 'supabase_direct')) return 'ADMIN_DB_PREFLIGHT_TRANSPORT_REJECTED';
-  const acceptsVersion =
-    policy === 'proof' || kind === 'local_scratch'
-      ? isReleaseProofPostgresVersion
-      : isReleasePostgresVersion;
-  if (!acceptsVersion(row.server_version_num)) return 'ADMIN_DB_PREFLIGHT_VERSION_REJECTED';
-  if (expectedPid && row.pid !== expectedPid) return 'ADMIN_DB_PREFLIGHT_SESSION_CHANGED';
-  return null;
-}
 function caughtCode(error: unknown, phase: number): string {
   if (error === ABORT) return 'ADMIN_DB_PREFLIGHT_ABORTED';
   return phase === 2 ? 'ADMIN_DB_PREFLIGHT_OPERATION_FAILED' : 'ADMIN_DB_PREFLIGHT_CONNECT_FAILED';
@@ -69,7 +47,7 @@ async function withServerPolicy(
   signal: AbortSignal,
   authority: AdminConnectionAuthority,
   operation: (sql: Reserved, signal: AbortSignal) => Promise<void>,
-  policy: ServerPolicy
+  policy: probe.ServerPolicy
 ) {
   const resolved = resolveAdminConnectionConfig(env, nowEpochMs);
   if (!resolved.ok) return fail('ADMIN_DB_PREFLIGHT_CONFIG_REJECTED');
@@ -104,20 +82,20 @@ async function withServerPolicy(
   };
   signal.addEventListener('abort', onAbort, { once: true });
   let code: string | null = null;
-  let preflight: AdminConnectionProbe | undefined;
+  let preflight: probe.AdminConnectionProbe | undefined;
   try {
     if (signal.aborted) throw ABORT;
     sql = postgres(options);
     reserved = await race(sql.reserve());
     phase = 1;
-    preflight = await race(probeAdminConnection(reserved, options, authority));
-    code = classify(preflight, kind, policy);
+    preflight = await race(probe.probeAdminConnection(reserved, options, authority));
+    code = probe.classifyAdminConnection(preflight, kind, policy);
     if (!code && !signal.aborted) {
       phase = 2;
       await race(operation(reserved, signal));
       phase = 3;
-      const postflight = await race(probeAdminConnection(reserved, options, authority));
-      code = classify(postflight, kind, policy, preflight.pid);
+      const postflight = await race(probe.probeAdminConnection(reserved, options, authority));
+      code = probe.classifyAdminConnection(postflight, kind, policy, preflight.pid);
     }
     if (signal.aborted) throw ABORT;
   } catch (error) {
@@ -149,10 +127,10 @@ export function withPreflightedPg17AdminConnection(...args: PreflightArgs) {
   return withServerPolicy(...args, 'proof');
 }
 
-// K1 uses its own capability login. Keep the role check and work on the same transaction.
+export type PilotRoleTransaction = postgres.TransactionSql;
 let pilotRoleCommandPool: postgres.Sql | undefined;
 
-function commandPool(): postgres.Sql | undefined {
+function beginPilotRoleTransaction<T>(work: (tx: PilotRoleTransaction) => Promise<T>) {
   const connection = process.env.K1_ROLE_COMMAND_DATABASE_URL;
   if (!connection) return undefined;
   pilotRoleCommandPool ??= postgres(connection, {
@@ -163,42 +141,10 @@ function commandPool(): postgres.Sql | undefined {
     idle_timeout: 15,
     ssl: process.env.NODE_ENV === 'production' ? 'require' : undefined,
   });
-  return pilotRoleCommandPool;
+  return pilotRoleCommandPool.begin(work);
 }
 
-export async function withPilotRoleCommandConnection(
-  readOnly: boolean,
-  work: (tx: postgres.TransactionSql) => Promise<'applied' | 'inconclusive'>
-) {
-  const client = commandPool();
-  if (!client) return undefined;
-  return client.begin(async tx => {
-    if (readOnly) await tx`SET TRANSACTION READ ONLY`;
-    await tx`SET LOCAL search_path = pg_catalog, pg_temp`;
-    await tx`SET LOCAL statement_timeout = '8s'`;
-    await tx`SET LOCAL lock_timeout = '2s'`;
-    await tx`SET LOCAL idle_in_transaction_session_timeout = '10s'`;
-    await tx`SET LOCAL synchronous_commit = on`;
-    const [posture] = await tx<{ allowed: boolean }[]>`
-      SELECT current_user = session_user AND rolcanlogin AND NOT
-        (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
-        AND pg_has_role('interdomestik_k1_role_call', 'USAGE')
-        AND NOT pg_has_role('interdomestik_k1_role_owner', 'SET')
-        AND NOT pg_has_role('interdomestik_k1_approval', 'USAGE')
-        AND NOT pg_has_role('interdomestik_k1_approval', 'SET')
-        AND NOT pg_has_role('interdomestik_k1_roster_call', 'USAGE')
-        AND NOT pg_has_role('interdomestik_k1_roster_call', 'SET')
-        AND NOT has_any_column_privilege('public."session"', 'SELECT, UPDATE')
-        AND NOT has_any_column_privilege('public."user"', 'INSERT, UPDATE')
-        AND NOT has_table_privilege('public.user_roles', 'INSERT, UPDATE, DELETE')
-        AS allowed
-      FROM pg_catalog.pg_roles WHERE rolname = current_user
-    `;
-    if (posture?.allowed !== true) return undefined;
-    return work(tx);
-  });
-}
-
-export function pilotRoleSqlState(error: unknown): string | undefined {
-  return error instanceof postgres.PostgresError ? error.code : undefined;
-}
+export const { withPilotRoleCommandConnection, pilotRoleSqlState } = createPilotRoleConnection(
+  beginPilotRoleTransaction,
+  postgres.PostgresError
+);

@@ -17,6 +17,8 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(ROOT, '../..');
 const TEST = join(ROOT, 'test');
+const ADMIN_PREFLIGHT = join(ROOT, 'src/admin-connection-preflight.ts');
+const PILOT_ROLE_COMMAND = join(ROOT, 'src/pilot-role-command.ts');
 const RUNTIME = [
   join(TEST, 'pg/migration-runtime-role-fixture.test.ts'),
   join(TEST, 'migration-runtime-role-lifecycle.support.ts'),
@@ -84,6 +86,9 @@ test('pins the focused command, opt-in and static collector boundary', () => {
   const dynamic = source(RUNTIME[0]!);
   assert.doesNotMatch(dynamic, /\.(?:skip|todo)\b|IDA_PG_FIXTURE\s*=/u);
   assert.deepEqual(findAdminPreflightImports(), [
+    // K1 pilot role writer (owner-approved K1 design)
+    'packages/database/src/pilot-role-command.ts',
+    'packages/database/src/pilot-role-connection.ts',
     'packages/database/src/staging-pg17-migration-runner.ts',
     'packages/database/test/admin-connection-preflight.support.ts',
     'packages/database/test/admin-connection-preflight.test.ts',
@@ -110,7 +115,9 @@ test('closes every runtime import root without production clients or forbidden s
   const files = closure([
     ...RUNTIME,
     ...FROZEN_MIGRATION_ENTRY_FILES.map(name => join(ROOT, 'src', name)),
+    PILOT_ROLE_COMMAND,
   ]);
+  assert.ok(files.has(join(ROOT, 'src/pilot-role-connection.ts')));
   for (const name of ['migration-frozen-corpus.support.ts', 'migration-corpus.support.ts']) {
     assert.ok(files.has(join(TEST, name)), `missing runtime dependency: ${name}`);
   }
@@ -153,8 +160,17 @@ test('refuses an unresolved dotted runtime import', () => {
 test('allows no ungoverned consumer of the new runtime helpers', () => {
   const names = RUNTIME.slice(1).map(path => path.split('/').at(-1)!.replace(/\.ts$/u, ''));
   for (const path of typescriptFiles(REPO)) {
-    if (ALLOWED.has(path)) continue;
     const text = source(path);
-    for (const name of names) assert.doesNotMatch(text, new RegExp(name, 'u'), path);
+    if (!ALLOWED.has(path)) {
+      for (const name of names) assert.doesNotMatch(text, new RegExp(name, 'u'), path);
+    }
+    if (path !== ADMIN_PREFLIGHT) {
+      assert.ok(
+        specifiers(text).every(
+          specifier => !/(?:^|\/)pilot-role-connection(?:\.ts)?$/u.test(specifier)
+        ),
+        `unexpected pilot role connection importer: ${path}`
+      );
+    }
   }
 });
