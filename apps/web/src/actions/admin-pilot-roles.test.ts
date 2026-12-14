@@ -142,13 +142,26 @@ describe('pilot role action', () => {
                 success: false,
                 code: 'FORBIDDEN',
               });
+              expect(await admin`SELECT id FROM "session" WHERE "userId" = ${ids.member}`).toEqual([
+                { id: ids.memberSession },
+              ]);
               await expect(mutatePilotRole(request)).resolves.toEqual({
                 success: true,
                 data: { outcome: 'applied' },
               });
               expect(
-                await admin`SELECT tenant_id, role FROM user_roles WHERE user_id = ${ids.member}`
-              ).toEqual([{ tenant_id: ids.pilot, role: 'staff' }]);
+                await admin`SELECT tenant_id, role, branch_id FROM "user" WHERE id = ${ids.member}`
+              ).toEqual([{ tenant_id: ids.pilot, role: 'staff', branch_id: ids.branch }]);
+              expect(
+                await admin`SELECT tenant_id, role, branch_id FROM user_roles
+                  WHERE user_id = ${ids.member} ORDER BY role`
+              ).toEqual([
+                { tenant_id: ids.pilot, role: 'member', branch_id: null },
+                { tenant_id: ids.pilot, role: 'staff', branch_id: ids.branch },
+              ]);
+              expect(await admin`SELECT id FROM "session" WHERE "userId" = ${ids.member}`).toEqual(
+                []
+              );
               expect(await admin`SELECT tenant_id, actor_id FROM pilot_role_receipts`).toEqual([
                 { tenant_id: ids.pilot, actor_id: ids.operator },
               ]);
