@@ -55,6 +55,7 @@ if (baseline) {
     scripts,
     'scripts/ci/db-lanes/execution.mjs',
     'scripts/ci/pool-proof.test.mjs',
+    'scripts/ci/pool-proof-provenance.test.mjs',
   ])
     cpSync(join(root, path), join(out, path), { recursive: true });
   for (const pkg of ['database', 'domain-users', 'domain-claims', 'domain-membership-billing']) {
@@ -73,7 +74,10 @@ if (baseline) {
   );
   const runner = 'scripts/run-staff-detail-rls.mjs';
   const current = readFileSync(join(root, runner), 'utf8');
-  write(runner, current.replace(/^.*cash-needs-info\.rls\.integration\.test\.ts.*\n/mu, ''));
+  write(
+    runner,
+    current.replace(/^.*cash-needs-info(?:-rollback)?\.rls\.integration\.test\.ts.*\n/gmu, '')
+  );
   replace(scripts + 'supervisor.mjs', /,\s*DB_MAX_CONNECTIONS: '1'(?=\s*[,}])/u, '');
   write(scripts + 'overlaps.mjs', 'export const overlaps = {};\n');
   if (mode === 'capacity-off') {

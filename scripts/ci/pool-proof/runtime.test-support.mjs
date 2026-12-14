@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import {
   allowance,
@@ -12,6 +15,12 @@ import {
 import { overlaps } from './overlaps.mjs';
 import { supervise } from './supervisor.mjs';
 import { contention } from './contention.mjs';
+
+export const proofDirectory = t => {
+  const path = mkdtempSync(join(tmpdir(), 'pool-proof-'));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  return path;
+};
 
 const client = max =>
   Object.assign(() => {}, { begin() {}, unsafe() {}, end() {}, reserve() {}, options: { max } });

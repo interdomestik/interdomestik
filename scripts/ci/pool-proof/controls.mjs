@@ -43,7 +43,7 @@ control(
 );
 control(
   database + 'draft-claim-attachment-rls.proof.ts',
-  [179, 198],
+  [180, 199],
   'claim-evidence-object-lock',
   'lockClaimEvidenceObjects',
   'isolation and lock ordering'

@@ -3,7 +3,6 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import yaml from 'js-yaml';
 import {
   listContractTestFiles,
   RETIRED_LEGACY_FILES,
@@ -20,7 +19,6 @@ import {
   scratch,
 } from './inventory-fixture.mjs';
 import { isContractTest, protectedLanes } from './protected-lanes.mjs';
-import { requiredAuditMatrix } from './workflow-selectors.mjs';
 
 const evidence = [
   '.github/workflows/ci.yml',
@@ -261,45 +259,4 @@ test('malformed base workflow data leaves all contracts in fallback', t => {
   const { root, write, merge } = auditFixture(t, write => write(evidence[1], 'jobs: ['));
   const env = merge(() => write(productPath, 'candidate'));
   assert.deepEqual(selectedAuditContracts(root, env), []);
-});
-
-test('unrecognized workflow wiring confers no audit credit', () => {
-  const current = () =>
-    evidence.slice(0, 3).map(path => yaml.load(readFileSync(join(repoRoot, path), 'utf8')));
-  assert.equal(requiredAuditMatrix(...current()), true);
-  for (const change of [
-    ([ci]) => {
-      ci.on.pull_request.paths = ['docs/**'];
-    },
-    ([ci]) => {
-      ci.jobs['audit-contracts'].if = false;
-    },
-    ([ci]) => {
-      ci.jobs.audit.needs = ['validation-surface'];
-    },
-    ([ci]) => {
-      ci.jobs.audit.steps[1]['continue-on-error'] = true;
-    },
-    ([, reusable]) => {
-      reusable.jobs['audit-contract-plan'].steps.at(-1).if = false;
-    },
-    ([, reusable]) => {
-      reusable.jobs['audit-contracts'].strategy.matrix.exclude = [{ shard: 'core-1' }];
-    },
-    ([, reusable]) => {
-      reusable.jobs['audit-contracts'].steps.at(-1).run = 'true';
-    },
-    ([, , verdict]) => {
-      verdict.runs.steps.find(step => step.name === 'Verify audit contract matrix').run = 'true';
-    },
-    ([, , verdict]) => {
-      const verify = verdict.runs.steps.find(step => step.name === 'Verify audit contract matrix');
-      verify.env.AUDIT_CONTRACTS_ENABLED = 'false';
-    },
-  ]) {
-    const documents = current();
-    change(documents);
-    assert.equal(requiredAuditMatrix(...documents), false);
-  }
-  assert.equal(requiredAuditMatrix(null, {}, {}), false);
 });

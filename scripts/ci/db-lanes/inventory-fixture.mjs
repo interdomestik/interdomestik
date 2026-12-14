@@ -70,6 +70,7 @@ export function copyLaneRunner(root) {
     'screen-contract/registry-lanes',
     'screen-contract/paths',
     'server-mutation/ast',
+    'server-mutation/ast-bindings',
   ]) {
     const file = 'scripts/ci/' + helper + '.mjs';
     mkdirSync(dirname(join(root, file)), { recursive: true });

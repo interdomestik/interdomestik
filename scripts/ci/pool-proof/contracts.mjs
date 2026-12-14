@@ -20,7 +20,7 @@ export function requiredSelectors(base = root) {
     }
   }
   const staff = staffFiles(base);
-  if (staff.length !== 8) throw new Error('pool-proof: expected eight staff files');
+  if (staff.length !== 9) throw new Error('pool-proof: expected nine staff files');
   files.push(...staff);
   if (new Set(files).size !== files.length) throw new Error('pool-proof: duplicate selection');
   return files;

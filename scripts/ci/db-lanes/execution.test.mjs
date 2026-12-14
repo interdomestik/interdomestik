@@ -189,6 +189,7 @@ test('advisory staff and pilot proofs receive scoped restricted fixtures and rep
     'apps/web/src/app/[locale]/(staff)/staff/claims/[id]/staff-detail-rls.integration.test.ts',
     'apps/web/src/features/admin/branches/branch-dashboard-rls.integration.test.ts',
     'apps/web/src/actions/leads/cash-needs-info.rls.integration.test.ts',
+    'apps/web/src/actions/leads/cash-needs-info-rollback.rls.integration.test.ts',
     'apps/web/src/app/api/cron/sponsors/sponsor-routes.rls.test.ts',
     'apps/web/src/actions/free-start-drafts/claim-entitlement.rls.test.ts',
     'apps/web/src/actions/staff-claims/case-write-replay.rls.test.ts',
