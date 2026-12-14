@@ -5,7 +5,7 @@ import { readRoutineAuthority, readRuntimeAuthority } from './authority';
 import { readResetCatalog } from './catalog';
 import { readResetClosure } from './closure';
 import { refuse, seal, type ResetEvidence } from './contract';
-import { readResetRoots, type Table } from './inventory';
+import { readResetRoots, requireReviewedOwners, type Table } from './inventory';
 import { readResetProvenance } from './provenance';
 
 async function readLedgerSeal(sql: Session, journal: Pg17FreshJournal, count: number) {
@@ -40,6 +40,7 @@ export async function readResetEvidence(
   secret: Uint8Array
 ) {
   const roots = await readResetRoots(sql);
+  requireReviewedOwners(roots);
   const closure = await readResetClosure(sql, roots);
   const routineAuthority = await readRoutineAuthority(sql);
   const runtime = await readRuntimeAuthority(sql, closure);
@@ -57,7 +58,7 @@ export async function readResetEvidence(
     data: seal([provenance.seal, await readApplicationSequences(sql)]),
     ledger: await readLedgerSeal(sql, journal, count),
   };
-  return { evidence, roots, closure, routineAuthority, runtimeOid: runtime.oid };
+  return { evidence, closure, routineAuthority, runtimeOid: runtime.oid };
 }
 
 export function requireApprovedEvidence(observed: ResetEvidence, approved: ResetEvidence) {

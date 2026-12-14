@@ -6,7 +6,8 @@ export type Table = { schema: string; name: string; oid: string };
 export type Root = {
   classid: string;
   oid: string;
-  kind: 'r' | 'v' | 'S' | 'e' | 'f';
+  kind: 'r' | 'v' | 'S' | 'e' | 'f' | 'n';
+  schema: 'public' | 'drizzle';
   name: string;
   args: string;
   identity: string;
@@ -47,32 +48,39 @@ export async function readResetRoots(sql: Session) {
   const roots = await sql<Root[]>`
     WITH ns AS (SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = 'public')
     SELECT 'pg_catalog.pg_class'::regclass::oid::text AS classid, c.oid::text,
-      c.relkind::text AS kind,c.relname AS name,'' AS args,'' AS identity,
+      c.relkind::text AS kind,'public' AS schema,c.relname AS name,'' AS args,'' AS identity,
       pg_catalog.pg_get_userbyid(c.relowner) AS owner
     FROM pg_catalog.pg_class c JOIN ns ON ns.oid = c.relnamespace
-    WHERE c.relkind IN ('r','v')
+    WHERE c.relkind = 'r' OR (c.relkind = 'v' AND c.relname = 'tenant_entity_boundaries')
       OR (c.relkind = 'S' AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
         WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = c.oid
           AND d.deptype IN ('a','i') AND d.refclassid = d.classid))
     UNION ALL
-    SELECT 'pg_catalog.pg_type'::regclass::oid::text,t.oid::text,t.typtype::text,t.typname,'','',
+    SELECT 'pg_catalog.pg_type'::regclass::oid::text,t.oid::text,t.typtype::text,'public',t.typname,'','',
       pg_catalog.pg_get_userbyid(t.typowner)
     FROM pg_catalog.pg_type t JOIN ns ON ns.oid = t.typnamespace WHERE t.typtype = 'e'
     UNION ALL
-    SELECT 'pg_catalog.pg_proc'::regclass::oid::text,p.oid::text,p.prokind::text,p.proname,
+    SELECT 'pg_catalog.pg_proc'::regclass::oid::text,p.oid::text,p.prokind::text,'public',p.proname,
       pg_catalog.oidvectortypes(p.proargtypes),pg_catalog.pg_get_function_identity_arguments(p.oid),
       pg_catalog.pg_get_userbyid(p.proowner)
     FROM pg_catalog.pg_proc p JOIN ns ON ns.oid = p.pronamespace
+    UNION ALL
+    SELECT 'pg_catalog.pg_class'::regclass::oid::text,c.oid::text,'r','drizzle',c.relname,'','',
+      pg_catalog.pg_get_userbyid(c.relowner)
+    FROM pg_catalog.pg_class c WHERE c.oid = pg_catalog.to_regclass('drizzle.__drizzle_migrations')
+    UNION ALL
+    SELECT 'pg_catalog.pg_namespace'::regclass::oid::text,n.oid::text,'n','drizzle',n.nspname,'','',
+      pg_catalog.pg_get_userbyid(n.nspowner)
+    FROM pg_catalog.pg_namespace n WHERE n.nspname = 'drizzle'
     ORDER BY kind,name,args`;
-  requireReviewedOwners(roots);
   return roots;
 }
 
-function requireReviewedOwners(roots: readonly Root[]) {
+export function requireReviewedOwners(roots: readonly Root[]) {
   const privateRoutines = roots.filter(root => root.owner !== executor);
   if (
     privateRoutines.length !== wp12RoutineIdentities.length ||
-    roots.some(root => !['r', 'v', 'S', 'e', 'f'].includes(root.kind))
+    roots.some(root => !['r', 'v', 'S', 'e', 'f', 'n'].includes(root.kind))
   )
     refuse('AUTHORITY_REFUSED');
   for (const identity of wp12RoutineIdentities) {

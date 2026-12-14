@@ -7,7 +7,11 @@ import {
   compareResetProvenance,
   readResetProvenance,
 } from '../../src/staging-pg17-reset/provenance';
-import { inReadTransaction, withA1Fixture } from './a1-reset-disposable.fixture';
+import {
+  assertJournalDependencyPlan,
+  inReadTransaction,
+  withA1Fixture,
+} from './a1-reset-disposable.fixture';
 import {
   expectedFingerprint,
   readVerifiedLedger,
@@ -72,7 +76,7 @@ test('A1 disposable transaction on PG17.12', async t => {
           client => client`CREATE VIEW storage.a1_protected AS SELECT id FROM public.tenants`
         );
         try {
-          await refusal(run, 'A1_RESET_CATALOG_DRIFT');
+          await refusal(run, 'A1_RESET_DEPENDENCY_REFUSED');
         } finally {
           await connect(client => client`DROP VIEW storage.a1_protected`);
         }
@@ -84,7 +88,7 @@ test('A1 disposable transaction on PG17.12', async t => {
         client => client`CREATE TABLE drizzle.__release_contract_attempts (id integer)`
       );
       try {
-        await refusal(run, 'A1_RESET_CATALOG_DRIFT');
+        await refusal(run, 'A1_RESET_DEPENDENCY_REFUSED');
       } finally {
         await connect(client => client`DROP TABLE drizzle.__release_contract_attempts`);
       }
@@ -270,6 +274,7 @@ test('A1 disposable transaction on PG17.12', async t => {
         assert.equal(result.schemaFingerprint, expectedFingerprint);
         assert.equal(result.forceFacts, 61);
         await connect(async client => {
+          await assertJournalDependencyPlan(client);
           assert.equal(
             (await readVerifiedLedger(client, request().journal.migrations)).length,
             126

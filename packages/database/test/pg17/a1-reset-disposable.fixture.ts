@@ -3,13 +3,14 @@ import { randomBytes } from 'node:crypto';
 import { withDisposableClient, type DisposableClient } from '../../src/disposable-client';
 import { bootstrapMigrationLedger } from '../../src/migration-execution-bootstrap';
 import type { MigrationExecutionSql as Session } from '../../src/migration-execution-contracts';
+import { readResetClosure } from '../../src/staging-pg17-reset/closure';
 import {
   runtimeRole,
   scratchPrefix,
   type ResetApproval,
 } from '../../src/staging-pg17-reset/contract';
 import { readResetEvidence } from '../../src/staging-pg17-reset/evidence';
-import { readResetTables } from '../../src/staging-pg17-reset/inventory';
+import { readResetRoots, readResetTables } from '../../src/staging-pg17-reset/inventory';
 import { withScratchDatabase } from '../pg/scratch-database';
 import { journal } from './staging-fresh-release.fixture';
 
@@ -66,6 +67,30 @@ export async function inReadTransaction<T>(
   });
 }
 
+export async function assertJournalDependencyPlan(client: DisposableClient) {
+  await inReadTransaction(client, async sql => {
+    const roots = await readResetRoots(sql);
+    const { steps } = await readResetClosure(sql, roots);
+    const tables = steps.findIndex(
+      step =>
+        'roots' in step && step.roots.some(root => root.schema === 'public' && root.kind === 'r')
+    );
+    assert.ok(tables > 0);
+    for (const name of [
+      'tenant_entity_boundaries',
+      'claim_document_provenance_ok',
+      'claim_basis_jurisdiction_appropriate',
+    ]) {
+      assert.ok(
+        steps
+          .slice(0, tables)
+          .some(step => 'roots' in step && step.roots.some(root => root.name === name)),
+        `${name} must be dropped before the application tables`
+      );
+    }
+  });
+}
+
 async function installFixture(client: DisposableClient) {
   await client`CREATE SCHEMA auth`;
   await client`CREATE TABLE auth.users (id uuid PRIMARY KEY)`;
@@ -115,6 +140,7 @@ async function createFixture(maintenance: DisposableClient, url: URL, marker: st
   const connect = <T>(work: (client: DisposableClient) => Promise<T>) =>
     withDisposableClient(url.toString(), options, work);
   await connect(installFixture);
+  await connect(assertJournalDependencyPlan);
   const snapshot = () =>
     connect(client =>
       inReadTransaction(client, async sql => {

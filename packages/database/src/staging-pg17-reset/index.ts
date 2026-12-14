@@ -64,13 +64,7 @@ async function resetInTransaction(
   await requireResetIsolation(sql);
   checkAbort(signal);
 
-  await dropResetObjects(
-    sql,
-    before.roots,
-    before.closure,
-    before.runtimeOid,
-    before.routineAuthority
-  );
+  await dropResetObjects(sql, before.closure, before.runtimeOid, before.routineAuthority);
   if ((await readResetCatalog(sql, false)) !== before.evidence.preserved)
     refuse('PRESERVATION_DRIFT');
   await observe?.('dropped');
