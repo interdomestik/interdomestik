@@ -1017,3 +1017,5 @@ ab6d56d6a2fd24a808231c1a1afb305bd305a82a:docs/plans/2026-11-26-narrowed-mac-gate
 # Replaced by fixed low-entropy UUIDs in a7aa56ca; these exact historical findings stay in PR history.
 8ea0df6035b442f9133b96afe9eccc7d58427499:apps/web/src/actions/office-agent-contact.test.ts:generic-api-key:32
 8ea0df6035b442f9133b96afe9eccc7d58427499:packages/domain-claims/src/office-agent-contact/contracts.test.ts:generic-api-key:11
+# F1: verification read test key replaced by a fixed low-entropy UUID; this historical finding stays in PR history.
+bf7d27abe89f903a515a92312e9b6844933af44a:apps/web/src/features/admin/verification/actions/verification.read.test.ts:generic-api-key:154

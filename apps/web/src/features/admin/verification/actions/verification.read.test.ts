@@ -152,7 +152,7 @@ describe('cash verification action failures', () => {
     { actor: 'injected' },
     { decision: 'reject' },
     { decision: 'approve' },
-    { key: '123e4567-e89b-12d3-a456-426614174000' },
+    { key: '00000000-0000-1000-8000-000000000154' },
   ])('refuses an invalid intent before the command %j', async patch => {
     hoisted.getSession.mockResolvedValue(sessionFor(ROLE_STAFF, 'branch-1'));
     const input = {
