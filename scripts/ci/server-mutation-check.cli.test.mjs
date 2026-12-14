@@ -67,9 +67,10 @@ test('argument errors exit 2: missing base, unknown check, --check with --enforc
   assert.equal(runCli(repo, ['--base', baseSha, '--check', 'CHK-04', '--enforcing']).code, 2);
 });
 
-test('head baseline: missing, unparseable or valid-but-empty exits 2', t => {
+test('head baseline: missing, empty, unparseable or valid-but-empty exits 2', t => {
   for (const broken of [
     null,
+    '  ',
     '{',
     json({ version: 1, takenAt: 'x', checks: {}, exceptions: [] }),
   ]) {
@@ -96,8 +97,10 @@ test('the working-tree baseline refuses an outside parent even when the file is 
 
 test('base baseline: valid-but-empty, or missing a check its own scanner ran, exits 2', t => {
   const empty = json({ version: 1, takenAt: 'x', checks: {}, exceptions: [] });
-  const emptyBase = scenario(t, tree(null, { [BASELINE]: empty }), tree(cleanBaseline()));
-  assert.equal(runCli(emptyBase.repo, ['--base', emptyBase.baseSha]).code, 2);
+  for (const broken of [null, '  ', '{', empty]) {
+    const emptyBase = scenario(t, tree(null, { [BASELINE]: broken }), tree(cleanBaseline()));
+    assert.equal(runCli(emptyBase.repo, ['--base', emptyBase.baseSha]).code, 2);
+  }
   const partial = withoutCheck(cleanBaseline(), 'CHK-05b');
   const ran = { [`${CHECKS_DIR}/chk05b.mjs`]: "export const CHK05B = { id: 'CHK-05b' };\n" };
   const withScanner = scenario(t, tree(partial, ran), tree(cleanBaseline()));
@@ -135,7 +138,7 @@ test('a report that cannot be written exits 2, never 0 or 1', t => {
   assert.match(result.stderr, /report not written/u);
 });
 
-test('a broken registry: advisory 2; enforcing or --check limited to CHK-05b on a clean scan 0 (r8 B18)', t => {
+test('a broken registry blocks complete scans; a scoped CHK-05b replay stays independent', t => {
   const enforcing = cleanBaseline({ 'CHK-05b': { mode: 'fail' } });
   const { repo, baseSha } = scenario(
     t,
@@ -144,8 +147,7 @@ test('a broken registry: advisory 2; enforcing or --check limited to CHK-05b on 
   );
   assert.equal(runCli(repo, ['--base', baseSha]).code, 2);
   const scoped = runCli(repo, ['--base', baseSha, '--enforcing']);
-  assert.equal(scoped.code, 0);
-  assert.deepEqual(Object.keys(scoped.report.checks), ['CHK-05b']);
+  assert.equal(scoped.code, 2);
   assert.equal(runCli(repo, ['--base', baseSha, '--check', 'CHK-05b']).code, 0);
   assert.equal(runCli(repo, ['--base', baseSha, '--check', 'CHK-26']).code, 2);
 });

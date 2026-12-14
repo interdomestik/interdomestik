@@ -3,16 +3,9 @@
 // required workflow loads it through its closed .mjs closure; changing it changes what the guard
 // admits, so it is part of the owner-pinned guard source.
 //
-// An admission is all or nothing. It applies only while EVERY listed file is byte-identical to its
-// bound SHA-256 (the whole reviewed bundle, imports included); any other content leaves the files
-// judged as ordinary changed code. While active it admits only:
-// - the listed units as unchanged inside C1 closure comparisons (a caller's tenant closure and the
-//   closure of a callee handed retained legacy state), and
-// - the listed caller -> legacy sink edges in place of C1's unchanged-caller requirement.
-// Every rule still classifies the listed units as changed code (custody, receivers, module state,
-// legacy pins, C3 contracts); only rules that compare a callee's closure, such as custody's
-// state-callee check, see the admitted closure comparison. The sinks keep propagating through
-// their callers as before.
+// Every listed file must match its SHA-256. Active admissions stand in for C1's unchanged-unit
+// requirement on named closure units and caller-to-legacy-sink edges. Legacy sinks still propagate.
+// Other rules see changed units and can use the same C1 closure comparison.
 import { ACQ2C_CREDENTIAL_HARDENING } from './c1-admissions-auth.mjs';
 import { DE_LOCALE_ADDITION } from './c1-admissions-i18n.mjs';
 import { TX_LIFETIME_TRANSITION } from './c1-admissions-document-lifetime.mjs';
@@ -31,13 +24,19 @@ const deepFreeze = value => {
 };
 
 const DOCUMENTS = 'apps/web/src/app/api/documents';
-const CASE_GRANT_SINK = `${DOCUMENTS}/claim-document-access.ts#hasAnyCaseScopedGrant`;
+const documentEdges = (caller, pairs) =>
+  pairs.map(([unit, sink]) => ({
+    file: `${DOCUMENTS}/${caller}.ts`,
+    unit,
+    sink: `${DOCUMENTS}/${sink}`,
+  }));
 
-// A successor re-binds a reviewed admission to new postimages of some of its files (and may add
-// files and edges); every other file keeps its reviewed SHA-256 and units. The predecessor stays
-// in the list until main carries the successor's bundle, so main and the candidate both match.
-function successor(base, { id, reason, rebind, add = [], sinkEdges = [] }) {
-  const files = base.files.map(entry => ({ ...entry, ...rebind[entry.file] }));
+// Successors keep predecessor bindings except for explicit rebindings, additions and omissions.
+// Keep the predecessor active for main while the candidate carries the successor's bundle.
+function successor(base, { id, reason, rebind, add = [], omit, sinkEdges = [] }) {
+  const files = base.files
+    .filter(entry => entry.file !== omit)
+    .map(entry => ({ ...entry, ...rebind[entry.file] }));
   return { id, reason, files: [...files, ...add], sinkEdges: [...base.sinkEdges, ...sinkEdges] };
 }
 
@@ -76,27 +75,15 @@ const DOCUMENTS_READ_RESTRICTION = {
     },
   ],
   sinkEdges: [
-    {
-      file: `${DOCUMENTS}/claim-document-access.ts`,
-      unit: 'canReadPolymorphicClaimDocument',
-      sink: CASE_GRANT_SINK,
-    },
-    {
-      file: `${DOCUMENTS}/claim-document-access.ts`,
-      unit: 'canReadLegacyClaimDocument',
-      sink: CASE_GRANT_SINK,
-    },
+    ...documentEdges('claim-document-access', [
+      ['canReadPolymorphicClaimDocument', 'claim-document-access.ts#hasAnyCaseScopedGrant'],
+      ['canReadLegacyClaimDocument', 'claim-document-access.ts#hasAnyCaseScopedGrant'],
+    ]),
     // The claim readers carry the case-grant sink to their caller, the local document read.
-    {
-      file: `${DOCUMENTS}/document-access-reads.ts`,
-      unit: 'readLocalDocumentAccess',
-      sink: `${DOCUMENTS}/claim-document-access.ts#canReadLegacyClaimDocument`,
-    },
-    {
-      file: `${DOCUMENTS}/document-access-reads.ts`,
-      unit: 'readLocalDocumentAccess',
-      sink: `${DOCUMENTS}/polymorphic-document-access.ts#canReadPolymorphicDocument`,
-    },
+    ...documentEdges('document-access-reads', [
+      ['readLocalDocumentAccess', 'claim-document-access.ts#canReadLegacyClaimDocument'],
+      ['readLocalDocumentAccess', 'polymorphic-document-access.ts#canReadPolymorphicDocument'],
+    ]),
   ],
 };
 
@@ -116,18 +103,10 @@ const TX_LIFETIME_STAFF_DRAFT = successor(TX_LIFETIME_TRANSITION, {
       units: ['lookupCrossGrantDoc', 'lookupGrantedDocument', 'isSubmittedGrantCase'],
     },
   },
-  sinkEdges: [
-    {
-      file: `${DOCUMENTS}/cross-tenant-document-lookup.ts`,
-      unit: 'lookupGrantedDocument',
-      sink: `${DOCUMENTS}/cross-tenant-document-lookup.ts#lookupPoly`,
-    },
-    {
-      file: `${DOCUMENTS}/cross-tenant-document-lookup.ts`,
-      unit: 'lookupGrantedDocument',
-      sink: `${DOCUMENTS}/cross-tenant-document-lookup.ts#lookupLegacy`,
-    },
-  ],
+  sinkEdges: documentEdges('cross-tenant-document-lookup', [
+    ['lookupGrantedDocument', 'cross-tenant-document-lookup.ts#lookupPoly'],
+    ['lookupGrantedDocument', 'cross-tenant-document-lookup.ts#lookupLegacy'],
+  ]),
 });
 
 const DOCUMENTS_STAFF_DRAFT = successor(DOCUMENTS_READ_RESTRICTION, {
@@ -159,13 +138,9 @@ const DOCUMENTS_STAFF_DRAFT = successor(DOCUMENTS_READ_RESTRICTION, {
       units: ['canReadPolymorphicDocument'],
     },
   ],
-  sinkEdges: [
-    {
-      file: `${DOCUMENTS}/polymorphic-document-access.ts`,
-      unit: 'canReadPolymorphicDocument',
-      sink: `${DOCUMENTS}/claim-document-access.ts#canReadPolymorphicClaimDocument`,
-    },
-  ],
+  sinkEdges: documentEdges('polymorphic-document-access', [
+    ['canReadPolymorphicDocument', 'claim-document-access.ts#canReadPolymorphicClaimDocument'],
+  ]),
 });
 
 const STORAGE_READ_AND_RECEIPT = {
@@ -192,16 +167,88 @@ const STORAGE_READ_AND_RECEIPT = {
         units: ['getPolymorphicStorageFamily', 'getPolymorphicDocumentBucket'],
       },
     ],
-    sinkEdges: [
-      {
-        file: `${DOCUMENTS}/document-access-reads.ts`,
-        unit: 'readCrossGrantDocumentAccess',
-        sink: `${DOCUMENTS}/cross-tenant-document-lookup.ts#lookupCrossGrantDoc`,
-      },
-    ],
+    sinkEdges: documentEdges('document-access-reads', [
+      ['readCrossGrantDocumentAccess', 'cross-tenant-document-lookup.ts#lookupCrossGrantDoc'],
+    ]),
   }),
   requiresStorageReceiptBase: true,
 };
+
+const TX_LIFETIME_BRANCH_MANAGER = successor(TX_LIFETIME_STAFF_DRAFT, {
+  id: 'tx-lifetime-branch-manager-content-denial-2026-11',
+  reason:
+    'Owner-approved D1 (SRS v0.9): branch managers have allocation authority only and no ' +
+    'document preview, read, download or signed URL. The reviewed entrance veto precedes ' +
+    'tenant transactions, local reads and cross-grant fallback. All staff-draft lifetime ' +
+    'files, units and sink edges remain; route-owned forbidden auditing is unchanged.',
+  rebind: {
+    [`${DOCUMENTS}/_core.ts`]: {
+      sha256: '6bb91b937859c42300909491703632a5f90118f5d9518bb9aad3cc3dba9fc3e0',
+      units: ['getDocumentAccessCore'],
+    },
+  },
+  add: [
+    {
+      file: `${DOCUMENTS}/branch-manager-document-boundary.ts`,
+      sha256: 'eb035356d5c13bb548228c1c054ccb52d21893f81800b04e0c7f08281d6dcb96',
+      units: ['deniesClaimDocumentContent'],
+    },
+  ],
+});
+
+const DOCUMENTS_PILOT_AGENT_DENIAL = successor(DOCUMENTS_STAFF_DRAFT, {
+  id: 'documents-pilot-agent-denial-2026-12',
+  reason:
+    'Pilot agent veto before local and cross-grant lookups, bound to the frozen DR postimages.',
+  omit: `${DOCUMENTS}/agent-document-scope.ts`,
+  rebind: {
+    [`${DOCUMENTS}/claim-document-access.ts`]: {
+      sha256: '815be98990543dd53017a5baf96ede8fb55dd713990754d0f0285b80e2f959a8',
+    },
+    [`${DOCUMENTS}/access-policy.ts`]: {
+      sha256: '1dba8f28c6f3bd8278c6721f26ff36cd150da4d4c26102ba2271edcc1927cfd1',
+    },
+    [`${DOCUMENTS}/document-access-reads.ts`]: {
+      sha256: 'b570165682d84e208de89ce809bd9db7709a8874d57e7e12cf0e5b81e65f34dd',
+      units: ['DOCUMENT_NOT_FOUND', 'readLocalDocumentAccess', 'readCrossGrantDocumentAccess'],
+    },
+    [`${DOCUMENTS}/polymorphic-document-access.ts`]: {
+      sha256: '4ff981d79d69a8ff2586f74a6b42ee8b9fff073e4c3eb44f593ac9ab7b745a8a',
+    },
+  },
+  add: [
+    ...TX_LIFETIME_STAFF_DRAFT.files
+      .filter(
+        ({ file }) =>
+          file === `${DOCUMENTS}/cross-tenant-document-lookup.ts` ||
+          file === `${DOCUMENTS}/durable-case-grants.ts`
+      )
+      .map(({ file, sha256 }) => ({ file, sha256, units: [] })),
+    {
+      file: 'apps/web/src/lib/roles.core.ts',
+      sha256: 'bb9619bd7c62fcb879ce5886d77396ecda915b32f84b80f158040654c7c4665b',
+      units: [],
+    },
+  ],
+  sinkEdges: documentEdges('document-access-reads', [
+    ['readCrossGrantDocumentAccess', 'cross-tenant-document-lookup.ts#lookupCrossGrantDoc'],
+  ]),
+});
+
+const TX_LIFETIME_PILOT_AGENT_DENIAL = successor(TX_LIFETIME_BRANCH_MANAGER, {
+  id: 'tx-lifetime-pilot-agent-denial-2026-12',
+  reason:
+    'Pilot agent veto and session authority binding before the tenant read. ' +
+    'The reviewed grant and handoff units carry forward.',
+  rebind: {
+    [`${DOCUMENTS}/_core.ts`]: {
+      sha256: '6cca4f31e61a6997e8d6aa09bdf3454dc907322dceaea40a26a2de5d5e779e65',
+    },
+  },
+  add: DOCUMENTS_PILOT_AGENT_DENIAL.files
+    .filter(({ file }) => !TX_LIFETIME_BRANCH_MANAGER.files.some(entry => entry.file === file))
+    .map(({ file, sha256 }) => ({ file, sha256, units: [] })),
+});
 
 export const C1_ADMISSIONS = deepFreeze([
   DOCUMENTS_READ_RESTRICTION,
@@ -209,27 +256,9 @@ export const C1_ADMISSIONS = deepFreeze([
   DOCUMENTS_STAFF_DRAFT,
   STORAGE_READ_AND_RECEIPT,
   TX_LIFETIME_STAFF_DRAFT,
-  successor(TX_LIFETIME_STAFF_DRAFT, {
-    id: 'tx-lifetime-branch-manager-content-denial-2026-11',
-    reason:
-      'Owner-approved D1 (SRS v0.9): branch managers have allocation authority only and no ' +
-      'document preview, read, download or signed URL. The reviewed entrance veto precedes ' +
-      'tenant transactions, local reads and cross-grant fallback. All staff-draft lifetime ' +
-      'files, units and sink edges remain; route-owned forbidden auditing is unchanged.',
-    rebind: {
-      [`${DOCUMENTS}/_core.ts`]: {
-        sha256: '6bb91b937859c42300909491703632a5f90118f5d9518bb9aad3cc3dba9fc3e0',
-        units: ['getDocumentAccessCore'],
-      },
-    },
-    add: [
-      {
-        file: `${DOCUMENTS}/branch-manager-document-boundary.ts`,
-        sha256: 'eb035356d5c13bb548228c1c054ccb52d21893f81800b04e0c7f08281d6dcb96',
-        units: ['deniesClaimDocumentContent'],
-      },
-    ],
-  }),
+  TX_LIFETIME_BRANCH_MANAGER,
+  DOCUMENTS_PILOT_AGENT_DENIAL,
+  TX_LIFETIME_PILOT_AGENT_DENIAL,
   {
     id: 'draft-handoff-and-airline-stage-2026-11',
     reason:

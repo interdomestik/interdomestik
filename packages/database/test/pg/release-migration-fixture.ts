@@ -31,6 +31,7 @@ type ReleaseFixtureInputs = {
   dir: string;
   registry: string;
   candidateRoot?: string;
+  manifestName?: string;
   commitSha?: string;
   prepare?: (runner: ScratchClient) => Promise<void>;
 };
@@ -114,7 +115,14 @@ export async function assertLedger(
 
 export function releaseFixture(
   url: URL,
-  { t, dir, registry, candidateRoot = dir, commitSha = 'a'.repeat(40) }: ReleaseFixtureInputs
+  {
+    t,
+    dir,
+    registry,
+    candidateRoot = dir,
+    commitSha = 'a'.repeat(40),
+    manifestName = 'manifest.json',
+  }: ReleaseFixtureInputs
 ) {
   const temp = workspace(t);
   const files = (file: string) => path.join(temp, file);
@@ -194,7 +202,7 @@ export function releaseFixture(
             RELEASE_PHASE_CANDIDATE_ROOT: candidateRoot,
             RELEASE_PHASE_RUNNER_ROOT: temp,
             RELEASE_PHASE_CONFIG: files('config.json'),
-            RELEASE_PHASE_MANIFEST: files('manifest.json'),
+            RELEASE_PHASE_MANIFEST: files(manifestName),
             RELEASE_PHASE_PUBLIC_KEY: files('owner.pub'),
             RELEASE_PHASE_TEST_DEPLOYMENT: livePath,
             ...(registry === policy ? {} : { RELEASE_PHASE_TEST_POLICY: registry }),
@@ -216,7 +224,7 @@ export function releaseFixture(
     const result = await run();
     assert.equal(result.code, 0, result.stderr);
     manifestSha256 = sha256(result.stdout);
-    writeFileSync(files('manifest.json'), result.stdout);
+    writeFileSync(files(manifestName), result.stdout);
     return JSON.parse(result.stdout).plan as {
       expand: { tag: string };
       contract: { tag: string } | null;
