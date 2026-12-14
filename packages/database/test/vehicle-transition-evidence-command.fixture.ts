@@ -200,7 +200,7 @@ export async function runVehicleCommandChild<T = CommandReceipt>(
   );
   if (result.code !== 0) {
     const refusal =
-      /pool-proof: (?:missing proof envelope|aliased pools|queryClient(?:Admin|Rls) observed max [0-9]+, expected [0-9]+|disposable target refused)/u.exec(
+      /pool-proof: (?:missing proof envelope|aliased pools|queryClient(?:Admin|Rls) observed max \d+, expected \d+|disposable target refused)/u.exec(
         result.stderr
       );
     if (refusal) console.error(refusal[0]);

@@ -290,7 +290,7 @@ async function main() {
 void main().catch(error => {
   if (
     error instanceof Error &&
-    /^pool-proof: (disposable target refused|aliased pools|queryClient(?:Admin|Rls) observed max [0-9]+, expected [0-9]+)$/u.test(
+    /^pool-proof: (disposable target refused|aliased pools|queryClient(?:Admin|Rls) observed max \d+, expected \d+)$/u.test(
       error.message
     )
   )

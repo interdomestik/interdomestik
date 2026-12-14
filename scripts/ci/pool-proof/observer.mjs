@@ -71,7 +71,7 @@ function probe(client, login, database, role, rendezvous) {
   return client.begin(async tx => {
     const raw = await session(tx, login, login, database);
     if (role) {
-      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/u.test(role)) throw new Error('pool-proof: invalid role');
+      if (!/^[a-zA-Z_]\w*$/u.test(role)) throw new Error('pool-proof: invalid role');
       await tx.unsafe('set local role "' + role + '"');
     }
     const effective = await session(tx, login, role || login, database);
@@ -183,7 +183,9 @@ export function install(
     Object.defineProperty(realm, key, {
       configurable: false,
       get: () => clients[key],
-      set: value => publish(key, value),
+      set(value) {
+        publish(key, value);
+      },
     });
   const api = {
     overlap(name, size) {

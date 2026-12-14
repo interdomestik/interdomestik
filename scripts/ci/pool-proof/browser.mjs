@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { resolvePlaywrightNetwork } from '../../../apps/web/playwright-network.ts';
 import { openDisposableClient } from '../../../packages/database/src/disposable-client.ts';
 import { root, validate } from './observer.mjs';
 
@@ -18,8 +19,14 @@ assert.ok(
     process.env.PW_EXTERNAL_SERVER !== '1' &&
     process.env.PW_REUSE_SERVER !== '1'
 );
-const port = Number(process.env.PW_PORT ?? 3197);
-const host = '127.0.0.1';
+const {
+  PORT: port,
+  BIND_HOST: host,
+  BASE_URL,
+} = resolvePlaywrightNetwork({
+  PW_PORT: process.env.PW_PORT ?? '3197',
+});
+const readiness = new URL('/robots.txt', BASE_URL);
 await new Promise((ok, fail) => {
   const listener = createServer();
   listener.once('error', fail);
@@ -87,7 +94,8 @@ try {
   async function observe() {
     if (Date.now() >= timeout) return;
     if (!ready && has('server'))
-      ready = await fetch('http://' + host + ':' + port + '/robots.txt', {
+      ready = await fetch(readiness, {
+        redirect: 'error',
         signal: AbortSignal.timeout(1200),
       }).then(
         r => r.ok,

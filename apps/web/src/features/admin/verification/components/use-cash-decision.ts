@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { toast } from 'sonner';
+import { createClientUuidV4 } from '@/lib/client-request-id';
 import { verifyCashAttemptAction } from '../actions/verification';
 import { verificationToastKey } from './approval-toast';
 
@@ -45,7 +46,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
       observedVersion,
       decision,
       note,
-      ...(decision === 'needs_info' ? { key: crypto.randomUUID() } : {}),
+      ...(decision === 'needs_info' ? { key: createClientUuidV4() } : {}),
     };
     outstanding.current.set(attemptId, intent);
     busy.current = true;

@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { verifyCashSchema } from '../server/schemas';
 import { useCashDecision } from './use-cash-decision';
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +17,20 @@ const edited = '2026-01-02 00:00:00.123457';
 const hook = () => renderHook(() => useCashDecision(key => key, mocks.refresh)).result.current;
 beforeEach(() => {
   vi.resetAllMocks();
+});
+
+it('submits a valid needs-info key on HTTP tenant origins without randomUUID', async ({
+  onTestFinished,
+}) => {
+  vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  mocks.submit.mockResolvedValue({ success: true, data: { status: 'needs_info' } });
+  expect(await hook()('id', version, 'needs_info', 'Clarify receipt')).toBe(true);
+  expect(mocks.submit).toHaveBeenCalledOnce();
+  const intent = verifyCashSchema.parse(mocks.submit.mock.calls[0][0]);
+  expect(intent.key).toBeDefined();
 });
 
 it('retries the exact uncertain intent even when the displayed version changed', async () => {

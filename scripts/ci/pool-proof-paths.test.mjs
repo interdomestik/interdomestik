@@ -1,17 +1,41 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { require as load } from 'tsx/cjs/api';
 import { receiptPath } from './pool-proof/observer.mjs';
-import { confinedPath, proofPath } from './pool-proof/paths.mjs';
+import { confinedPath, proofPath, standaloneServerPath } from './pool-proof/paths.mjs';
 import { proofDirectory } from './pool-proof/runtime.test-support.mjs';
 
 const { writeBrowserProof } = load(
   '../../apps/web/e2e/gate/test/browser-proof.ts',
   import.meta.url
 );
+
+test('the server accepts one fixed standalone entry and refuses aliases or extra arguments', t => {
+  const root = realpathSync(proofDirectory(t));
+  const dir = join(root, 'apps/web/.next/standalone');
+  const nested = join(dir, 'apps/web/server.js');
+  const flat = join(dir, 'server.js');
+  mkdirSync(join(dir, 'apps/web'), { recursive: true });
+  writeFileSync(nested, '');
+  symlinkSync(nested, flat);
+  for (const argv of [[], ['--version'], [join(root, 'server.js')], [nested, 'extra'], [flat]])
+    assert.throws(() => standaloneServerPath(root, argv), /invalid standalone server/u);
+  rmSync(flat);
+  writeFileSync(flat, '');
+  for (const entry of [nested, flat]) assert.equal(standaloneServerPath(root, [entry]), entry);
+});
 
 test('worktree outputs stay below the selected root even for a new leaf', t => {
   const root = proofDirectory(t);

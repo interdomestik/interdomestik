@@ -16,7 +16,7 @@ const keyedMessageId = (
   ...args: Parameters<ReturnType<typeof getMessageStore>['keyedMessageId']>
 ) => getMessageStore().keyedMessageId(...args);
 
-async function storedWithKey(clientMessageId: string) {
+function storedWithKey(clientMessageId: string) {
   const { claimMessages, dbAdmin } = fixture.database;
   return dbAdmin
     .select({ id: claimMessages.id, content: claimMessages.content })

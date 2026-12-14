@@ -2,14 +2,13 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { childProof } from './supervisor.mjs';
-import { receiptPath } from './observer.mjs';
-import { proofPath } from './paths.mjs';
+import { receiptPath, root } from './observer.mjs';
+import { proofPath, standaloneServerPath } from './paths.mjs';
 
 const dir = process.env.F1_BROWSER_DIR;
-const path = process.argv[2];
+const path = standaloneServerPath(root, process.argv.slice(2));
 if (
   !dir ||
-  !path ||
   !process.env.F1_RUN ||
   !process.env.DATABASE_URL_RLS ||
   process.env.DATABASE_URL === process.env.DATABASE_URL_RLS ||
@@ -25,6 +24,7 @@ const write = (name, data) =>
 write('expected', proof.expected);
 const child = spawn(process.execPath, [...proof.args, path], {
   env: proof.env,
+  shell: false,
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });

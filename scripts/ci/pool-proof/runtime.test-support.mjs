@@ -22,15 +22,13 @@ export const proofDirectory = t => {
   return path;
 };
 
-const client = max =>
-  Object.assign(() => {}, { begin() {}, unsafe() {}, end() {}, reserve() {}, options: { max } });
+const client = (max, reserve = () => Promise.resolve()) =>
+  Object.assign(() => {}, { begin() {}, unsafe() {}, end() {}, reserve, options: { max } });
 // A driver double has a fixed number of real leases independent of options.max.
 function pool(size) {
   const available = Array.from({ length: size }, (_, i) => i + 1);
   const queue = [];
-  const driver = client(1);
-  Object.assign(driver.options, { user: 'login', database: 'db' });
-  driver.reserve = async () => {
+  const driver = client(1, async () => {
     const pid = available.pop() ?? (await new Promise(resolve => queue.push(resolve)));
     return {
       unsafe: () => Promise.resolve([{ pid }]),
@@ -39,7 +37,8 @@ function pool(size) {
         else available.push(pid);
       },
     };
-  };
+  });
+  Object.assign(driver.options, { user: 'login', database: 'db' });
   driver.begin = work => {
     let active = 'login';
     const tx = () =>
