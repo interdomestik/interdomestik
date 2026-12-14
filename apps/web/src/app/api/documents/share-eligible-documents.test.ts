@@ -1,9 +1,6 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const agentScope = vi.hoisted(() => vi.fn());
-vi.mock('./agent-document-scope', () => ({ hasAgentClaimDocumentScope: agentScope }));
+import { describe, expect, it, vi } from 'vitest';
 
 import { canShareAllDocuments, type ShareActor } from './share-eligible-documents';
 
@@ -30,7 +27,6 @@ const doc = (id: string, entityType: string, entityId: string, uploadedBy = 'som
   uploadedBy,
 });
 const claim = (overrides: Record<string, string | null> = {}) => ({
-  agentId: null,
   branchId: 'branch-a',
   caseLifecycleState: 'submitted',
   ownerId: 'member-1',
@@ -42,9 +38,12 @@ async function share(actor: ShareActor, ids: string[], tx: never) {
   return canShareAllDocuments({ actor, documentIds: ids, tenantId: 'tenant-ks', tx });
 }
 
-describe('canShareAllDocuments', () => {
-  beforeEach(() => agentScope.mockReset());
+function shareStaffUpload(id: string, claimRow: ReturnType<typeof claim>) {
+  const { tx } = fakeTx([doc('d', 'claim', 'claim-1', id)], [claimRow]);
+  return share({ id, role: 'staff' }, ['d'], tx);
+}
 
+describe('canShareAllDocuments', () => {
   it('denies a manager uploader and owner before any lookup or scope shortcut', async () => {
     const { tx, select } = fakeTx(
       [doc('d', 'claim', 'claim-1', 'bm-1')],
@@ -54,7 +53,6 @@ describe('canShareAllDocuments', () => {
       share({ id: 'bm-1', role: 'branch_manager', branchId: 'branch-a' }, ['d'], tx)
     ).resolves.toBe(false);
     expect(select).not.toHaveBeenCalled();
-    expect(agentScope).not.toHaveBeenCalled();
   });
 
   it.each(['auditor', 'global_support', null, undefined])(
@@ -132,41 +130,36 @@ describe('canShareAllDocuments', () => {
     const claimReads = actor.role === 'staff' ? [[claimRow], [claimRow]] : [[claimRow]];
     const { tx } = fakeTx([doc('d', 'claim', 'claim-1')], ...claimReads);
     await expect(share(actor as ShareActor, ['d'], tx)).resolves.toBe(expected);
-    expect(agentScope).not.toHaveBeenCalled();
   });
 
   it('denies staff who uploaded a document of a member draft before the uploader shortcut', async () => {
-    const { tx } = fakeTx(
-      [doc('d', 'claim', 'claim-1', 'staff-1')],
-      [claim({ caseLifecycleState: 'draft' })]
+    await expect(shareStaffUpload('staff-1', claim({ caseLifecycleState: 'draft' }))).resolves.toBe(
+      false
     );
-    await expect(share({ id: 'staff-1', role: 'staff' }, ['d'], tx)).resolves.toBe(false);
   });
 
   it('still lets staff share their own upload on a submitted claim', async () => {
-    const { tx } = fakeTx([doc('d', 'claim', 'claim-1', 'staff-1')], [claim()]);
-    await expect(share({ id: 'staff-1', role: 'staff' }, ['d'], tx)).resolves.toBe(true);
+    await expect(shareStaffUpload('staff-1', claim())).resolves.toBe(true);
   });
 
-  it.each([true, false])('defers an agent to its document scope (%s)', async allowed => {
-    agentScope.mockResolvedValueOnce(allowed);
-    const { tx } = fakeTx(
-      [doc('d', 'claim', 'claim-1', 'agent-1')],
-      [claim({ agentId: 'agent-1' })]
-    );
-
-    await expect(share({ id: 'agent-1', role: 'agent' }, ['d'], tx)).resolves.toBe(allowed);
-    expect(agentScope).toHaveBeenCalledWith(
-      expect.objectContaining({ agentId: 'agent-1', tenantId: 'tenant-ks' })
-    );
-  });
-
-  it('holds an agent that owns the claim to its document scope', async () => {
-    agentScope.mockResolvedValueOnce(false);
-    const { tx } = fakeTx([doc('d', 'claim', 'claim-1')], [claim({ ownerId: 'agent-1' })]);
+  it('refuses agent creation for own uploads before eligibility, while the member and staff qualify', async () => {
+    const rows = [doc('d', 'claim', 'claim-1', 'agent-1')];
+    const claimRows = [claim({ ownerId: 'agent-1', staffId: 'staff-1' })];
+    const { tx, select } = fakeTx(rows, claimRows, claimRows);
 
     await expect(share({ id: 'agent-1', role: 'agent' }, ['d'], tx)).resolves.toBe(false);
-    expect(agentScope).toHaveBeenCalledTimes(1);
+    expect(select).not.toHaveBeenCalled();
+    await expect(share({ id: 'staff-1', role: 'staff' }, ['d'], tx)).resolves.toBe(true);
+    expect(select).toHaveBeenCalledTimes(3);
+    const member = fakeTx(rows);
+    await expect(share({ id: 'agent-1', role: 'member' }, ['d'], member.tx)).resolves.toBe(true);
+    expect(member.select).toHaveBeenCalledOnce();
+  });
+
+  it('refuses sharing a draft after its member owner becomes staff', async () => {
+    await expect(
+      shareStaffUpload('member-1', claim({ caseLifecycleState: 'draft' }))
+    ).resolves.toBe(false);
   });
 
   it('denies a claim document whose claim is not in the tenant', async () => {
