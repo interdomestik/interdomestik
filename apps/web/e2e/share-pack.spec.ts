@@ -56,15 +56,15 @@ test.describe('Share Pack API', () => {
         data: { documentIds },
       });
       expect(refused.status()).toBe(403);
-      expect((await refused.text()) === '{"error":"Invalid IDs"}').toBe(true);
+      expect(await refused.text()).toBe('{"error":"Invalid IDs"}');
     }
 
     // A valid bearer token admits the recipient even with an agent session.
     const redeemed = await adminPage.request.get(`${origin}/api/share-pack?token=${token}`);
     expect(redeemed.status()).toBe(200);
     const agentPack = await redeemed.json();
-    expect(agentPack.packId === packId).toBe(true);
-    expect(agentPack.documents.length).toBe(docIds.length);
+    expect(agentPack.packId).toBe(packId);
+    expect(agentPack.documents).toHaveLength(docIds.length);
   });
 
   test('should fail with invalid documentIds', async ({ adminPage }, testInfo) => {
