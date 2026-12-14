@@ -7,11 +7,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { user, userLocalePreferences } from '../src/schema';
 import { grantTablePrivileges } from './activity-access-rls.support';
 import { grantColumnPrivileges } from './column-grants.support';
-import {
-  KS_TENANT_ID,
-  MK_TENANT_ID,
-  openS8RestrictedSession,
-} from './s8-claim-restricted-rls.fixture';
+import { MK_TENANT_ID, openS8RestrictedSession } from './s8-claim-restricted-rls.fixture';
 
 overlap('tenant-locale-overlap.rls', 2);
 

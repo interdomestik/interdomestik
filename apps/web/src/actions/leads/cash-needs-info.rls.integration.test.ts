@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
+import { paymentCopy } from '@/lib/notifications/payment-notice';
 import {
   auditLog,
   leadPaymentAttempts as attempts,
@@ -99,12 +100,14 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
           f.operatorAuthority,
           mintTestTenantAuthority(f.tenantId, { ...actor, accessTenantId: other.tenantId }),
         ]) {
-          await expect(decideCash(grant, input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+          await expect(decideCash(grant, input, paymentCopy)).rejects.toMatchObject({
+            code: 'FORBIDDEN',
+          });
         }
         expect(await paymentAttemptState(owner, f.tenantId, target)).toEqual(before);
         await effects(owner, f, 0);
         await expect(
-          decideCash(mintTestTenantAuthority(f.tenantId, actor), input)
+          decideCash(mintTestTenantAuthority(f.tenantId, actor), input, paymentCopy)
         ).resolves.toMatchObject({ status: 'needs_info', replay: false });
         expect((await effects(owner, f, 1))[0].actorId).toBe(f.operatorId);
       }));

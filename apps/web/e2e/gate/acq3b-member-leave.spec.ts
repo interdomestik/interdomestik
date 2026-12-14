@@ -1,5 +1,4 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { writeBrowserProof } from './test/browser-proof';
 import { expect, test } from '../fixtures/auth.fixture';
 import { path as routePath } from '../fixtures/routes';
 import { gotoApp } from '../utils/navigation';
@@ -71,8 +70,7 @@ test.describe('ACQ-3b member membership and leave', () => {
           await expect(visible(page.getByTestId('membership-current-period-end'))).toHaveText(
             `${formatPilotDate(f.start, locale, '')} – ${formatPilotDate(f.end, locale, '')}`
           );
-          if (process.env.F1_BROWSER_DIR)
-            writeFileSync(join(process.env.F1_BROWSER_DIR, 'completed'), 'sponsor', { flag: 'wx' });
+          writeBrowserProof(process.env.F1_BROWSER_DIR, 'completed', 'sponsor');
           // Product currently lacks the requested leave-company-programme test ID.
           const leave = visible(
             page.getByRole('button', {

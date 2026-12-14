@@ -1,5 +1,6 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { isActionFailure } from '@/lib/safe-action.failure';
+import { paymentCopy } from '@/lib/notifications/payment-notice';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -179,14 +180,20 @@ describe('verifyCashAttemptCore approval', () => {
         accessTenantId: 'tenant-2',
       }),
     ]) {
-      await expect(decideCash(authority, approve)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(decideCash(authority, approve, paymentCopy)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      });
     }
     expect(hoisted.selectFields).not.toHaveBeenCalled();
     expect(hoisted.updates).toEqual([]);
     expect(hoisted.insertValues).not.toHaveBeenCalled();
     hoisted.selectRows.mockResolvedValue(row('pending'));
     await expect(
-      decideCash(mintTestTenantAuthority('tenant-1', { ...actor, purpose: 'session' }), approve)
+      decideCash(
+        mintTestTenantAuthority('tenant-1', { ...actor, purpose: 'session' }),
+        approve,
+        paymentCopy
+      )
     ).resolves.toMatchObject({ status: 'succeeded' });
   });
 

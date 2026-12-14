@@ -102,6 +102,29 @@ describe('verifyCashAttemptCore notice', () => {
     expect(hoisted.notify).not.toHaveBeenCalled();
   });
 
+  it('records only the error class and nested database code when the mailbox read fails', async () => {
+    using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const outcome = await verifyCashAttemptCore(ctx, {
+      ...approve,
+      decision: 'needs_info',
+      key: crypto.randomUUID(),
+      note: 'sensitive',
+    });
+    expect(outcome).toMatchObject({ success: true, status: 'needs_info' });
+    expect(hoisted.rollback).not.toHaveBeenCalled();
+    hoisted.selectRows.mockRejectedValueOnce({
+      name: 'DrizzleQueryError',
+      message: 'sensitive',
+      cause: { code: '42501', detail: 'agent@example.test' },
+    });
+    await hoisted.schedule.mock.calls[0][0]();
+    expect(hoisted.send).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledExactlyOnceWith('Payment email failed', {
+      reason: 'delivery_error',
+      cause: { name: 'DrizzleQueryError', code: '42501' },
+    });
+  });
+
   it.each(['schedule_error', 'delivery_error', 'delivery_refused'])(
     'logs %s without rolling back or leaking the note',
     async reason => {
@@ -129,7 +152,10 @@ describe('verifyCashAttemptCore notice', () => {
           { telemetryPolicy: 'content-free' }
         );
       }
-      expect(log).toHaveBeenCalledExactlyOnceWith('Payment email failed', { reason });
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        'Payment email failed',
+        reason === 'delivery_refused' ? { reason } : { reason, cause: { name: 'Error' } }
+      );
       expect(hoisted.rollback).not.toHaveBeenCalled();
     }
   );

@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { childProof } from './supervisor.mjs';
 import { receiptPath } from './observer.mjs';
+import { proofPath } from './paths.mjs';
 
 const dir = process.env.F1_BROWSER_DIR;
 const path = process.argv[2];
@@ -21,7 +21,7 @@ process.env.POOL_PROOF_DIR = dir;
 process.env.POOL_PROOF_RUN = process.env.F1_RUN;
 const proof = childProof(path, 'server', process.env);
 const write = (name, data) =>
-  writeFileSync(join(dir, name), JSON.stringify(data), { flag: 'wx', mode: 0o600 });
+  writeFileSync(proofPath(dir, name), JSON.stringify(data), { flag: 'wx', mode: 0o600 });
 write('expected', proof.expected);
 const child = spawn(process.execPath, [...proof.args, path], {
   env: proof.env,
@@ -41,7 +41,7 @@ process.on('SIGINT', shutdown);
 for (const stream of [child.stdout, child.stderr])
   createInterface({ input: stream }).on('line', line => {
     const hit = /F1_ACQUIRE_(cash|sponsor)\b/u.exec(line);
-    if (hit && !existsSync(join(dir, 'acquisition'))) {
+    if (hit && !existsSync(proofPath(dir, 'acquisition'))) {
       proof.accept(child.pid);
       write('acquisition', { kind: hit[1], pid: child.pid, at: Date.now() });
     }
@@ -65,6 +65,6 @@ const timer = setInterval(() => {
 }, 100);
 child.once('exit', code => {
   clearInterval(timer);
-  if (!existsSync(join(dir, 'attested'))) process.exitCode = 1;
+  if (!existsSync(proofPath(dir, 'attested'))) process.exitCode = 1;
   else process.exitCode ??= code ?? 0;
 });

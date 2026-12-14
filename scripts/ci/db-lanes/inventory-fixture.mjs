@@ -59,6 +59,9 @@ export function copyProtectedSelectors(root) {
 }
 
 export function copyLaneRunner(root) {
+  const pathGuard = 'packages/database/src/release-migration-path.mts';
+  mkdirSync(dirname(join(root, pathGuard)), { recursive: true });
+  cpSync(join(repoRoot, pathGuard), join(root, pathGuard));
   cpSync(join(repoRoot, 'scripts/ci/pool-proof'), join(root, 'scripts/ci/pool-proof'), {
     recursive: true,
   });

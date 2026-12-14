@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { CapacityError, contention } from './contention.mjs';
 import { overlaps } from './overlaps.mjs';
+import { proofPath } from './paths.mjs';
 
 export const root = resolve(import.meta.dirname, '../../..');
 export const canonical = path => relative(root, realpathSync(path));
@@ -80,8 +81,8 @@ function probe(client, login, database, role, rendezvous) {
   });
 }
 
-export function receiptPath(dir, child) {
-  return join(dir, digest(child) + '.json');
+export function receiptPath(dir, child, start = false) {
+  return proofPath(dir, digest(child) + (start ? '.json.start' : '.json'));
 }
 
 export function allowance(file, name, cap) {
@@ -101,7 +102,10 @@ export function install(
   const target = receiptPath(dir, child);
   if (slots.some(key => key in realm) || realm.__poolProof)
     throw new Error('pool-proof: late installation');
-  writeFileSync(target + '.start', JSON.stringify(identity), { flag: 'wx', mode: 0o600 });
+  writeFileSync(receiptPath(dir, child, true), JSON.stringify(identity), {
+    flag: 'wx',
+    mode: 0o600,
+  });
   let registered, pending, declared, expectedLogin, expectedDatabase;
   let closed = false;
   const clients = {};
@@ -230,7 +234,7 @@ export function validate(dir, expected, application = true) {
   } catch {
     throw new Error('pool-proof: missing attestation ' + expected.child);
   }
-  const started = JSON.parse(readFileSync(receiptPath(dir, expected.child) + '.start', 'utf8'));
+  const started = JSON.parse(readFileSync(receiptPath(dir, expected.child, true), 'utf8'));
   if (
     !Number.isSafeInteger(row?.pid) ||
     row.pid !== started.pid ||

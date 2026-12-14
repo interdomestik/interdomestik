@@ -1,6 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { writeBrowserProof } from './test/browser-proof';
 import { randomUUID } from 'node:crypto';
 import {
   auditLog,
@@ -97,12 +96,11 @@ test('F1 cash decision delivers one restricted notice to the assigned agent', as
       await expect(row).toHaveCount(1);
       await row.getByTestId('cash-needs-info').click();
       await adminPage.getByTestId('verification-action-note').fill('Clarify receipt');
-      if (process.env.F1_BROWSER_DIR)
-        writeFileSync(
-          join(process.env.F1_BROWSER_DIR, 'attempt.json'),
-          JSON.stringify({ attemptId, agentId: f.agentId }),
-          { flag: 'wx' }
-        );
+      writeBrowserProof(
+        process.env.F1_BROWSER_DIR,
+        'attempt.json',
+        JSON.stringify({ attemptId, agentId: f.agentId })
+      );
       await adminPage.getByTestId('verification-action-submit').click();
       await expect.poll(async () => (await noticeRows()).length, { timeout: 20000 }).toBe(1);
       const [notice] = await noticeRows();
@@ -125,8 +123,7 @@ test('F1 cash decision delivers one restricted notice to the assigned agent', as
         page.getByTestId('notification-item-payment_verification_update').filter({ visible: true })
       ).toHaveCount(1);
       expect(await noticeRows()).toHaveLength(1);
-      if (process.env.F1_BROWSER_DIR)
-        writeFileSync(join(process.env.F1_BROWSER_DIR, 'completed'), 'cash', { flag: 'wx' });
+      writeBrowserProof(process.env.F1_BROWSER_DIR, 'completed', 'cash');
     } finally {
       const rows = await noticeRows();
       if (rows.length)

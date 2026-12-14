@@ -20,8 +20,8 @@ const firstWriter = vi.hoisted(() => ({ abort: false, rolledBack: false }));
 vi.mock('@interdomestik/domain-communications/payment-notice', async original => {
   const real =
     await original<typeof import('@interdomestik/domain-communications/payment-notice')>();
-  const enqueuePaymentNotice: typeof real.enqueuePaymentNotice = async (tx, row) => {
-    const id = await real.enqueuePaymentNotice(tx, row);
+  const enqueuePaymentNotice: typeof real.enqueuePaymentNotice = async (tx, row, copy) => {
+    const id = await real.enqueuePaymentNotice(tx, row, copy);
     if (firstWriter.abort) {
       firstWriter.abort = false;
       firstWriter.rolledBack = true;

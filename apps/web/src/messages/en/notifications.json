@@ -25,6 +25,10 @@
       "newMessage": "New Message",
       "slaWarning": "SLA Warning"
     },
+    "paymentNeedsInfo": {
+      "title": "More payment information needed",
+      "content": "Open your leads to review the request."
+    },
     "branchManager": {
       "claimSubmitted": {
         "title": "Claim submitted",

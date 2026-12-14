@@ -2,7 +2,7 @@ import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { eq, inArray, sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 
 import { claimMessages } from '../src/schema';
 import type { TenantTransaction } from '../src/tenant';

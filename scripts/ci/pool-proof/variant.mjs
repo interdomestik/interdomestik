@@ -3,8 +3,10 @@ import { packageCommandRuntime } from '../../package-command-runtime.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
 import { root } from './observer.mjs';
+import { confinedPath } from './paths.mjs';
 
 const [mode, destination] = process.argv.slice(2);
 const base = 'a96862494de6c2a7f68cfa595052104ae28f02f5';
@@ -32,12 +34,12 @@ assert.ok(
       'serialized',
     ].includes(mode)
 );
-const out = resolve(destination);
-assert.ok(!existsSync(out) && !out.startsWith(root + '/'), 'use a new external directory');
+const out = confinedPath(tmpdir(), resolve(destination));
+assert.ok(!existsSync(out) && !out.startsWith(root + sep), 'use a new external directory');
 git('worktree', 'add', '--detach', out, baseline ? base : candidate);
 console.log('pool-proof: variant', mode, 'baseline', base, 'candidate', candidate, 'checkout', out);
-const read = path => readFileSync(join(out, path), 'utf8');
-const write = (path, data) => writeFileSync(join(out, path), data);
+const read = path => readFileSync(confinedPath(out, path), 'utf8');
+const write = (path, data) => writeFileSync(confinedPath(out, path), data);
 function replace(path, pattern, next) {
   const text = read(path);
   const changed = text.replace(pattern, next);
@@ -57,7 +59,7 @@ if (baseline) {
     'scripts/ci/pool-proof.test.mjs',
     'scripts/ci/pool-proof-provenance.test.mjs',
   ])
-    cpSync(join(root, path), join(out, path), { recursive: true });
+    cpSync(join(root, path), confinedPath(out, path), { recursive: true });
   for (const pkg of ['database', 'domain-users', 'domain-claims', 'domain-membership-billing']) {
     const path = 'packages/' + pkg + '/package.json';
     const json = JSON.parse(read(path));
@@ -139,14 +141,14 @@ if (mode === 'cash') {
   );
   replace(
     file,
-    'decideCash(authority, input)',
-    'decideCash(authority, input, getNotificationRecipientRole)'
+    'decideCash(authority, input, paymentCopy)',
+    'decideCash(authority, input, paymentCopy, getNotificationRecipientRole)'
   );
   const command = 'packages/domain-leads/src/cash-decision.ts';
   replace(
     command,
-    /export async function decideCash\(\s*authority: TenantAuthority,\s*input: Decision\s*\)/u,
-    'export async function decideCash(authority: TenantAuthority, input: Decision, recipientRole: (a: TenantAuthority,id: string) => Promise<unknown>)'
+    /export async function decideCash\(\s*authority: TenantAuthority,\s*input: Decision,\s*copy: PaymentCopy\s*\)/u,
+    'export async function decideCash(authority: TenantAuthority, input: Decision, copy: PaymentCopy, recipientRole: (a: TenantAuthority,id: string) => Promise<unknown>)'
   );
   replace(
     command,

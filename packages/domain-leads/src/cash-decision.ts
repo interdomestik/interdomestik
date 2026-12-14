@@ -14,6 +14,7 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import {
   enqueuePaymentNotice,
   paymentMail,
+  type PaymentCopy,
 } from '@interdomestik/domain-communications/payment-notice';
 import { isStaffOrHigher } from '@interdomestik/shared-auth';
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
@@ -123,7 +124,11 @@ async function requireAgent(tx: TenantTransaction, tenantId: string, target: Age
   if (!target.branchId || !(await readAgent(tx, tenantId, target))) conflict();
 }
 
-export async function readPaymentMailbox(authority: TenantAuthority, target: Agent) {
+export async function readPaymentMailbox(
+  authority: TenantAuthority,
+  target: Agent,
+  copy: PaymentCopy
+) {
   const { tenantId } = operator(authority);
   return withTenantAuthority(authority, async tx => {
     const [assigned] = await tx
@@ -141,7 +146,7 @@ export async function readPaymentMailbox(authority: TenantAuthority, target: Age
     if (!assigned) return null;
     const agent = await readAgent(tx, tenantId, target);
     if (!agent?.verified) return null;
-    return { email: agent.email, template: await paymentMail(tx, tenantId, target.agentId) };
+    return { email: agent.email, template: await paymentMail(tx, tenantId, target.agentId, copy) };
   });
 }
 
@@ -179,7 +184,7 @@ function requireOperatorAccess(
   if (lead.agentId === actorId) throw new CashDecisionError('FORBIDDEN');
 }
 
-export async function decideCash(authority: TenantAuthority, input: Decision) {
+export async function decideCash(authority: TenantAuthority, input: Decision, copy: PaymentCopy) {
   const { tenantId, actor, branch } = operator(authority);
   const { attemptId, decision, observedVersion, note, key } = input;
   validateDecision(input);
@@ -256,7 +261,7 @@ export async function decideCash(authority: TenantAuthority, input: Decision) {
 
     if (key) {
       const noticeId = intentId('inbox', tenantId, attemptId, key);
-      await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId });
+      await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId }, copy);
     }
     if (decision === 'approve') {
       const paid = await tx

@@ -54,3 +54,7 @@ The same linked request audience applies to inbox reads and single or bulk ackno
 restriction on the caller's tenant transaction. Both inserts must return their
 expected ID. The email template contains only restricted copy. The caller
 rechecks the assignment and mailbox after commit before sending it.
+Both `enqueuePaymentNotice` and `paymentMail` take a `PaymentCopy` catalogue
+as their last argument and select the recipient's stored locale in the supplied
+transaction. The web application supplies the fixed `notifications.paymentNeedsInfo`
+title and content for every supported locale.

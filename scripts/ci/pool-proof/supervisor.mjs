@@ -52,6 +52,8 @@ export function childProof(path, phase, env) {
   preload.search = new URLSearchParams({ run, child, phase }).toString();
   const final = {
     ...env,
+    // Vehicle children deliberately start with a minimal environment.
+    TMPDIR: tmpdir(),
     REQUIRE_RLS_POOL_OF_ONE: '1',
     REQUIRE_RLS_INTEGRATION: '1',
     DB_MAX_CONNECTIONS: '1',

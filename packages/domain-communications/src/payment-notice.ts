@@ -3,32 +3,17 @@ import { resolveRecipientLocale } from './recipient-locale';
 import { enqueueStrictInboxNotification } from './notification-deliveries/in-app';
 
 // Restricted copy on both channels. No free text, payment amount or lead identity.
-const paymentCopy = {
-  sq: [
-    'Nevojiten informacione shtesë për pagesën',
-    'Hapni listën e klientëve për të parë kërkesën.',
-  ],
-  en: ['More payment information needed', 'Open your leads to review the request.'],
-  de: [
-    'Weitere Zahlungsinformationen benötigt',
-    'Öffnen Sie Ihre Kontakte, um die Anfrage zu prüfen.',
-  ],
-  mk: [
-    'Потребни се дополнителни информации за плаќањето',
-    'Отворете ја листата на клиенти за да го видите барањето.',
-  ],
-  sr: [
-    'Potrebne su dodatne informacije o uplati',
-    'Otvorite listu klijenata da biste pregledali zahtev.',
-  ],
-} as const;
+export type PaymentCopy = Readonly<
+  Record<Awaited<ReturnType<typeof resolveRecipientLocale>>, { title: string; content: string }>
+>;
 
 export async function enqueuePaymentNotice(
   tx: TenantTransaction,
-  recipient: { id: string; tenantId: string; userId: string }
+  recipient: { id: string; tenantId: string; userId: string },
+  copy: PaymentCopy
 ) {
   const { id, tenantId, userId } = recipient;
-  const [title, content] = paymentCopy[await resolveRecipientLocale(tx, tenantId, userId)];
+  const { title, content } = copy[await resolveRecipientLocale(tx, tenantId, userId)];
   await enqueueStrictInboxNotification(tx, {
     id,
     tenantId,
@@ -42,8 +27,14 @@ export async function enqueuePaymentNotice(
   return id;
 }
 
-export async function paymentMail(tx: TenantTransaction, tenantId: string, userId: string) {
-  const [subject, text] = paymentCopy[await resolveRecipientLocale(tx, tenantId, userId)];
+export async function paymentMail(
+  tx: TenantTransaction,
+  tenantId: string,
+  userId: string,
+  copy: PaymentCopy
+) {
+  const { title: subject, content: text } =
+    copy[await resolveRecipientLocale(tx, tenantId, userId)];
   return {
     subject,
     text,

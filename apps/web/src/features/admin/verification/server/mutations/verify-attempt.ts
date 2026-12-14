@@ -1,5 +1,6 @@
 import { after } from 'next/server';
 import { sendEmail } from '@interdomestik/domain-communications/email';
+import { describePublicReplyFailure } from '@interdomestik/domain-communications/messages/send';
 import {
   CashDecisionError,
   decideCash,
@@ -10,6 +11,7 @@ import type { z } from 'zod';
 import type { verifyCashSchema } from '../schemas';
 import { resolveVerificationReadScope, withSessionStaffBranch } from '../queries/read-access';
 import { notifyPaymentVerificationUpdate } from '@/lib/notifications';
+import { paymentCopy } from '@/lib/notifications/payment-notice';
 import { sendMemberActivationInvite } from '@/lib/member-activation-invite';
 import { isMemberEmailConflictError } from '@interdomestik/domain-leads/member-email-conflict';
 import { ProtectedActionContext } from '@/lib/safe-action';
@@ -47,7 +49,7 @@ function scheduleMail(
   try {
     after(async () => {
       try {
-        const delivery = await readPaymentMailbox(authority, target);
+        const delivery = await readPaymentMailbox(authority, target, paymentCopy);
         if (!delivery) {
           console.warn('Payment email skipped', { reason: 'recipient_changed_or_unverified' });
           return;
@@ -56,12 +58,18 @@ function scheduleMail(
           telemetryPolicy: 'content-free',
         });
         if (!result.success) console.error('Payment email failed', { reason: 'delivery_refused' });
-      } catch {
-        console.error('Payment email failed', { reason: 'delivery_error' });
+      } catch (error) {
+        console.error('Payment email failed', {
+          reason: 'delivery_error',
+          cause: describePublicReplyFailure(error),
+        });
       }
     });
-  } catch {
-    console.error('Payment email failed', { reason: 'schedule_error' });
+  } catch (error) {
+    console.error('Payment email failed', {
+      reason: 'schedule_error',
+      cause: describePublicReplyFailure(error),
+    });
   }
 }
 
@@ -81,7 +89,7 @@ export async function verifyCashAttemptCore(
     (scope.kind === 'branch' && grant.principal.branchId !== scope.branchId)
   )
     throw actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-  const result = await decideCash(authority, input).catch(error => {
+  const result = await decideCash(authority, input, paymentCopy).catch(error => {
     if (!(error instanceof CashDecisionError)) throw error;
     if (error.code === 'NOT_FOUND')
       throw actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });

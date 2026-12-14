@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import test from 'node:test';
+import { require as load } from 'tsx/cjs/api';
+import { receiptPath } from './pool-proof/observer.mjs';
+import { confinedPath, proofPath } from './pool-proof/paths.mjs';
+import { proofDirectory } from './pool-proof/runtime.test-support.mjs';
+
+const { writeBrowserProof } = load(
+  '../../apps/web/e2e/gate/test/browser-proof.ts',
+  import.meta.url
+);
+
+test('worktree outputs stay below the selected root even for a new leaf', t => {
+  const root = proofDirectory(t);
+  const other = proofDirectory(t);
+  assert.equal(confinedPath(root, 'new'), join(realpathSync(root), 'new'));
+  assert.throws(() => confinedPath(root, '../outside'), /RELEASE_PATH_REJECTED/u);
+  assert.throws(() => confinedPath(root, root + '-sibling/new'), /RELEASE_PATH_REJECTED/u);
+  assert.throws(() => confinedPath(root, join(other, 'new')), /RELEASE_PATH_REJECTED/u);
+  symlinkSync(other, join(root, 'linked'));
+  assert.throws(() => confinedPath(root, 'linked/new'), /RELEASE_PATH_REJECTED/u);
+});
+
+test('receipt and start files cannot follow links outside the proof folder', t => {
+  const folder = proofDirectory(t);
+  const other = proofDirectory(t);
+  for (const start of [true, false]) {
+    const file = receiptPath(folder, 'worker', start);
+    symlinkSync(join(other, basename(file)), file);
+    assert.throws(() => receiptPath(folder, 'worker', start), /invalid output path/u);
+  }
+  assert.throws(() => proofPath(tmpdir(), 'expected'), /invalid proof directory/u);
+  assert.throws(() => proofPath(folder, '../attested'), /RELEASE_PATH_REJECTED/u);
+});
+
+test('browser markers are optional, confined and exclusive', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'f1-browser-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const marker = join(folder, 'completed');
+  writeBrowserProof(undefined, 'completed', 'cash');
+  assert.equal(existsSync(marker), false);
+  writeBrowserProof(folder, 'attempt.json', '{}');
+  writeBrowserProof(folder, 'completed', 'sponsor');
+  assert.equal(readFileSync(join(folder, 'attempt.json'), 'utf8'), '{}');
+  assert.equal(readFileSync(marker, 'utf8'), 'sponsor');
+  assert.throws(() => writeBrowserProof(folder, 'completed', 'cash'), { code: 'EEXIST' });
+  assert.throws(() => writeBrowserProof(tmpdir(), 'completed', 'cash'), /invalid proof directory/u);
+});
