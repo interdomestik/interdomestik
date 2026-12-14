@@ -10,6 +10,14 @@ import { childProof } from './pool-proof/supervisor.mjs';
 import { proofDirectory as dir, registerRuntimeCases } from './pool-proof/runtime.test-support.mjs';
 
 const enabled = { REQUIRE_RLS_INTEGRATION: '1', REQUIRE_RLS_POOL_OF_ONE: '1' };
+const alive = pid => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 test('all registered selectors and their transitive edges are accounted for', () => {
   const { errors, application, denials, controls } = checkSources();
   assert.deepEqual(errors, []);
@@ -133,7 +141,7 @@ test('the supervisor rejects an invalid pair before launching another tsx select
   assert.equal(existsSync(marker), false);
 });
 
-test('a failed proof terminates the tsx child even if it holds a live handle', t => {
+test('a failed proof terminates the tsx child even if it holds a live handle', async t => {
   const base = dir(t);
   const file = join(base, 'failed.test.ts');
   const marker = join(base, 'pid');
@@ -162,6 +170,10 @@ test('a failed proof terminates the tsx child even if it holds a live handle', t
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /pool-proof: invalid pair fixture/u);
   const pid = Number(readFileSync(marker, 'utf8'));
+  // The abort signal is delivered asynchronously; allow bounded reaping time, far below
+  // the child's 15 s live handle, so a surviving child still fails.
+  const deadline = Date.now() + 5000;
+  while (alive(pid) && Date.now() < deadline) await new Promise(r => setTimeout(r, 50));
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 });
 
