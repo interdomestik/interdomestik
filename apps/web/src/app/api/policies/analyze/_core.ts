@@ -1,4 +1,5 @@
 import { ApiResult } from '@/core-contracts';
+import { isAgent } from '@/lib/roles.core';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -87,6 +88,10 @@ export async function analyzePolicyCore(
   params: AnalyzePolicyParams
 ): Promise<ApiResult<AnalyzePolicyQueuedResult>> {
   const { file, buffer, session, deps } = params;
+  const { tenantId, principal, purpose } = readTenantAuthority(session.authority);
+  if (purpose !== 'session' || principal?.userId !== session.userId || isAgent(principal.role)) {
+    return { ok: false, code: 'FORBIDDEN', message: 'Forbidden' };
+  }
 
   // 1. Validation
   if (!file) {
@@ -106,7 +111,6 @@ export async function analyzePolicyCore(
   }
 
   const safeName = sanitizeFileName(file.name);
-  const { tenantId } = readTenantAuthority(session.authority);
 
   try {
     const uploadResult = await deps.uploadFile({

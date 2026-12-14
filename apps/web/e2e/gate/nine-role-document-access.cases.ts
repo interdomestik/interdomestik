@@ -23,7 +23,7 @@ const ALL_KS: readonly DocumentKey[] = [...KS_A, 'KS_OTHER_BRANCH'];
  * - tenant admins and global support read their home tenant (read-oriented support, ADR-09);
  * - branch managers have allocation authority only and read no document content (D1);
  * - staff read the cases assigned to them, including an assigned case in another branch;
- * - agents read attributed cases of active clients in their branch;
+ * - agents have no document access during the pilot;
  * - members read the cases they own; auditors read none.
  */
 export const KS_DOCUMENT_CASES: readonly DocumentActorCases[] = [
@@ -32,8 +32,7 @@ export const KS_DOCUMENT_CASES: readonly DocumentActorCases[] = [
   { actor: 'KS_BRANCH_MANAGER', allowed: [] },
   { actor: 'KS_STAFF', allowed: ['KS_ANCHOR', 'KS_OTHER_MEMBER', 'KS_OTHER_BRANCH'] },
   { actor: 'KS_STAFF_UNASSIGNED', allowed: ['KS_PEER_STAFF'] },
-  { actor: 'KS_AGENT', allowed: KS_A },
-  // Attribution alone admits no agent: the inactive client link denies the attributed KS-B case.
+  { actor: 'KS_AGENT', allowed: [] },
   { actor: 'KS_AGENT_INACTIVE_LINK', allowed: [] },
   { actor: 'KS_MEMBER', allowed: ['KS_ANCHOR', 'KS_UNASSIGNED'] },
   { actor: 'KS_MEMBER_EMPTY', allowed: [] },
@@ -43,7 +42,7 @@ export const MK_DOCUMENT_CASES: readonly DocumentActorCases[] = [
   { actor: 'SUPER_ADMIN', allowed: ['MK_FOREIGN_TENANT'] },
   { actor: 'MK_ADMIN', allowed: ['MK_FOREIGN_TENANT'] },
   { actor: 'MK_BRANCH_MANAGER', allowed: [] },
-  // The MK case is unassigned and unattributed, so MK staff and agents have no claim to it.
+  // The MK case is unassigned, so MK staff have no claim to it.
   { actor: 'MK_STAFF', allowed: [] },
   { actor: 'MK_AGENT', allowed: [] },
   { actor: 'MK_MEMBER', allowed: ['MK_FOREIGN_TENANT'] },

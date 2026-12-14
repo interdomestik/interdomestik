@@ -131,7 +131,7 @@ describe('POST /api/policies/analyze', () => {
     expect(res!.status).toBe(503);
   }, 10000);
 
-  it('queues a valid upload and returns 202 with a run id', async () => {
+  it('refuses an agent before parsing or doing work and queues the same upload for its member owner', async () => {
     const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x00]);
     const file = {
       name: 'image.png',
@@ -145,10 +145,22 @@ describe('POST /api/policies/analyze', () => {
 
     const req = {
       headers: sameOriginWriteHeaders(MULTIPART),
-      formData: async () => formData,
+      formData: vi.fn().mockResolvedValue(formData),
     };
 
     const { POST } = await import('./route');
+    hoisted.getSession.mockResolvedValueOnce({
+      user: { id: 'user-1', role: 'agent', tenantId: 'tenant_mk' },
+    });
+    const refusal = await POST(req as unknown as NextRequest);
+    expect(refusal.status).toBe(403);
+    await expect(refusal.json()).resolves.toEqual({ error: 'Forbidden' });
+    expect(req.formData).not.toHaveBeenCalled();
+    expect(hoisted.upload).not.toHaveBeenCalled();
+    expect(hoisted.withTenantContext).not.toHaveBeenCalled();
+    expect(hoisted.values).not.toHaveBeenCalled();
+    expect(hoisted.inngestSend).not.toHaveBeenCalled();
+
     const res = await POST(req as unknown as NextRequest);
     expect(res).toBeDefined();
     expect(res!.status).toBe(202);
@@ -162,6 +174,7 @@ describe('POST /api/policies/analyze', () => {
     expect(hoisted.analyzePolicyImages).not.toHaveBeenCalled();
     expect(hoisted.analyzePolicyText).not.toHaveBeenCalled();
     expect(hoisted.inngestSend).toHaveBeenCalledOnce();
+    expect(hoisted.values).toHaveBeenCalledTimes(3);
 
     // The queue write runs under the authority minted from the authenticated session, not a
     // caller-built { tenantId, role } context.

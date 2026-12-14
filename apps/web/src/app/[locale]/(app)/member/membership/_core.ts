@@ -1,4 +1,5 @@
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
+import { isAgent } from '@/lib/roles.core';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { getMembershipAccessBucket } from '@interdomestik/domain-membership-billing';
@@ -186,8 +187,9 @@ export async function getMemberDocumentsCore(args: {
   }
 
   const admission = await requireAdmittedMember();
-  if (!admission.ok || admission.authorized.session.user.id !== args.userId) return [];
-  const { authority } = admission.authorized;
+  if (!admission.ok) return [];
+  const { authority, session } = admission.authorized;
+  if (isAgent(session.user.role) || session.user.id !== args.userId) return [];
   if (!authority || readTenantAuthority(authority).tenantId !== tenantId) return [];
   return withTenantAuthority(authority, db =>
     db.query.documents.findMany({

@@ -36,6 +36,7 @@ const DENIAL_MESSAGES: Readonly<Record<number, string | undefined>> = {
   403: 'Forbidden',
   404: 'Document not found',
 };
+const CONCEALED = { 404: 'Document not found' };
 
 async function expectDenial(response: APIResponse, label: string, messages = DENIAL_MESSAGES) {
   const status = response.status();
@@ -105,7 +106,8 @@ async function expectDocumentAccess(
   info: TestInfo,
   document: OfficeDocument,
   allowed: boolean,
-  expectedBytes?: Buffer
+  expectedBytes?: Buffer,
+  denialMessages = DENIAL_MESSAGES
 ) {
   const { origin } = getProjectUrlInfo(info, null);
   const base = `${origin}/api/documents/${encodeURIComponent(document.id)}`;
@@ -132,9 +134,9 @@ async function expectDocumentAccess(
     }
     return;
   }
-  await expectDenial(metadata, `${label} metadata`);
-  await expectDenial(download, `${label} download`);
-  await expectDenial(preview, `${label} preview`);
+  await expectDenial(metadata, `${label} metadata`, denialMessages);
+  await expectDenial(download, `${label} download`, denialMessages);
+  await expectDenial(preview, `${label} preview`, denialMessages);
 }
 
 function describeActors(project: (name: string) => boolean, cases: readonly DocumentActorCases[]) {
@@ -146,12 +148,15 @@ function describeActors(project: (name: string) => boolean, cases: readonly Docu
       // Before any request: a trace would record the signed URL in the metadata body.
       requireUntracedSignedLane(info.project.use.trace);
       await signInAs(page, info, actor, `10.0.71.${index + 1}`);
+      const denialMessages = E2E_USERS[actor].dbRole === 'agent' ? CONCEALED : DENIAL_MESSAGES;
       for (const key of DOCUMENT_KEYS) {
         await expectDocumentAccess(
           page.request,
           info,
           E2E_DOCUMENT_FIXTURES[key],
-          allowed.includes(key)
+          allowed.includes(key),
+          undefined,
+          denialMessages
         );
       }
     });
@@ -185,7 +190,7 @@ test.describe('nine-role document access matrix', () => {
   });
 
   test.describe('isolated MK office evidence', () => {
-    test('MK assigned staff and an active agent can read evidence without opening foreign or unassigned access', async ({
+    test('MK assigned staff can read evidence while agents receive the unknown-document response', async ({
       page,
     }, info) => {
       requireSeededHost(info, isMkGateProject, 90_000);
@@ -204,10 +209,25 @@ test.describe('nine-role document access matrix', () => {
           await expectDocumentAccess(page.request, info, document, false, bytes);
 
           await signInAs(page, info, 'MK_AGENT', '10.0.76.13');
-          await expectDocumentAccess(page.request, info, document, true, bytes);
-          await expectDocumentAccess(page.request, info, E2E_DOCUMENT_FIXTURES.KS_ANCHOR, false);
+          await expectDocumentAccess(page.request, info, document, false, undefined, CONCEALED);
+          await expectDocumentAccess(
+            page.request,
+            info,
+            E2E_DOCUMENT_FIXTURES.KS_ANCHOR,
+            false,
+            undefined,
+            CONCEALED
+          );
+          await expectDocumentAccess(
+            page.request,
+            info,
+            { ...document, id: 'dr-missing-office-document' },
+            false,
+            undefined,
+            CONCEALED
+          );
           await deactivate();
-          await expectDocumentAccess(page.request, info, document, false, bytes);
+          await expectDocumentAccess(page.request, info, document, false, undefined, CONCEALED);
         }
       );
     });

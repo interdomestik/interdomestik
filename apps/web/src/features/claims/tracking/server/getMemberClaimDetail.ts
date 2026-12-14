@@ -1,4 +1,5 @@
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
+import { isAgent } from '@/lib/roles.core';
 import { ensureClaimsAccess } from '@/server/domains/claims/guards';
 import { deriveClaimSlaPhase } from '@/features/claims/policy';
 import { buildMemberClaimTrustSummary } from '@/features/claims/tracking/memberTrustSummary';
@@ -49,6 +50,7 @@ export async function getMemberClaimDetail(
       const admission = await requireAdmittedMember();
       if (!admission.ok) throw new UnauthorizedError();
       const { session, authority } = admission.authorized;
+      if (isAgent(session.user.role)) return null;
       const access = ensureClaimsAccess(withMemberActorRoleOnSession(session));
       const { tenantId, userId, role, branchId } = access;
 
