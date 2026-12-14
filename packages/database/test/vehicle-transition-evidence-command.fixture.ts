@@ -1,3 +1,4 @@
+import { childProof } from '../../../scripts/ci/pool-proof/supervisor.mjs';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -157,7 +158,8 @@ export function vehicleChildEnv(runtimeUrl: string, cases: unknown, phase?: Chil
     NODE_ENV: 'test' as const,
     REQUIRE_RLS_INTEGRATION: '1',
     DB_RLS_ROLE: runtime,
-    DB_MAX_CONNECTIONS: '4',
+    DB_MAX_CONNECTIONS: '1',
+    SEED_TARGET_CONFIRM: process.env.SEED_TARGET_CONFIRM,
     DATABASE_URL: runtimeUrl,
     DATABASE_URL_RLS: runtimeUrl,
     OFFICE_VEHICLE_COMMAND_PROOF: JSON.stringify(cases),
@@ -174,21 +176,36 @@ export async function runVehicleCommandChild<T = CommandReceipt>(
   cases: unknown,
   phase?: ChildPhase
 ) {
+  const proof = childProof(
+    vehicleChildModule(),
+    phase ?? 'command',
+    vehicleChildEnv(runtimeUrl, cases, phase)
+  );
+  let pid: number | undefined;
   const result = await new Promise<{ code: number | string; stdout: string; stderr: string }>(
     resolve => {
-      execFile(
+      const child = execFile(
         process.execPath,
-        ['--import', 'tsx', vehicleChildModule()],
+        [...proof.args, '--import', 'tsx', vehicleChildModule()],
         {
           cwd: vehicleChildCwd(),
           timeout: 60_000,
           maxBuffer: 256 * 1024,
-          env: vehicleChildEnv(runtimeUrl, cases, phase),
+          env: proof.env,
         },
         (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })
       );
+      pid = child.pid;
     }
   );
+  if (result.code !== 0) {
+    const refusal =
+      /pool-proof: (?:missing proof envelope|aliased pools|queryClient(?:Admin|Rls) observed max \d+, expected \d+|disposable target refused)/u.exec(
+        result.stderr
+      );
+    if (refusal) console.error(refusal[0]);
+  }
+  proof.accept(pid);
   assert.equal(result.code, 0, `${result.stdout}\n${result.stderr}`);
   const lines = result.stdout
     .split('\n')

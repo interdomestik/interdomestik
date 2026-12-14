@@ -23,7 +23,12 @@ const userId = 'office-user';
 const saleId = 'sale-1';
 
 function session(role: 'staff' | 'tenant_admin') {
-  return mintTestTenantAuthority(tenantId, { purpose: 'session', userId, role, branchId: officeId });
+  return mintTestTenantAuthority(tenantId, {
+    purpose: 'session',
+    userId,
+    role,
+    branchId: officeId,
+  });
 }
 
 function readOnlyTransaction(...rows: readonly unknown[][]) {

@@ -8,7 +8,7 @@ import {
   assertRestrictedPosture,
   byText,
   type Cleanups,
-  grantTablePrivileges,
+  grantMemberPrivileges,
   ksActor,
   openActivitySession,
   withCleanup,
@@ -45,11 +45,7 @@ test('the referring agent is refused member activities without an active assignm
   await withCleanup(
     t,
     async () => {
-      revoke = await grantTablePrivileges(adminDb, [
-        ['select, update', 'user'],
-        ['select, update', 'agent_clients'],
-        ['select, insert', 'member_activities'],
-      ]);
+      revoke = await grantMemberPrivileges(adminDb, [['select, insert', 'member_activities']]);
       const now = new Date();
       const person = (id: string, role: string, agentId: string | null = null) => ({
         id,

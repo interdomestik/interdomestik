@@ -289,3 +289,5 @@ export async function withAgentMessageFixture<T>(
     });
   }
 }
+
+export { signInFixtureAgent } from './agent-message-login.fixture';

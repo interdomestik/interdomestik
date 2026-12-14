@@ -45,7 +45,10 @@ function testArguments(part, name, script) {
   const args = part.split(' ');
   let runnerIndex = 0;
   while (requiredFlags.has(args[runnerIndex])) runnerIndex += 1;
-  const command = args.slice(runnerIndex).join(' ');
+  const command = args
+    .slice(runnerIndex)
+    .join(' ')
+    .replace(/^node \.\.\/\.\.\/scripts\/ci\/pool-proof\/run\.mjs /u, '');
   const prefix = runnerPrefixes.find(value => command.startsWith(value));
   if (!prefix) throw new UnprovenSelector(`Unsupported runner in ${name} ${script}`);
   const files = command.slice(prefix.length).split(' ');
@@ -71,6 +74,11 @@ function testArguments(part, name, script) {
   if (billingProof && !flags.includes('BILLING_RLS_INTEGRATION=1')) {
     throw new UnprovenSelector(`Missing BILLING_RLS_INTEGRATION=1 in ${name} ${script}`);
   }
+  if (
+    script === 'test:rls' &&
+    !args.slice(runnerIndex).join(' ').startsWith('node ../../scripts/ci/pool-proof/run.mjs ')
+  )
+    throw new UnprovenSelector('Missing pool supervisor in ' + name + ' ' + script);
   return files;
 }
 
@@ -90,9 +98,11 @@ function pgWorkflowSelectors(workflow, roots, packageTargets, webTargets, onUnpr
     typeof prepare?.run === 'string' &&
     prepare.run.trimEnd() === prepareCommand &&
     prepare.env?.REQUIRE_JOURNAL_SCHEMA_PARITY === '1';
-  const rlsRequired = ['REQUIRE_RLS_INTEGRATION', 'REQUIRE_RLS_COVERAGE'].every(
-    key => rls?.env?.[key] === '1'
-  );
+  const rlsRequired = [
+    'REQUIRE_RLS_INTEGRATION',
+    'REQUIRE_RLS_POOL_OF_ONE',
+    'REQUIRE_RLS_COVERAGE',
+  ].every(key => rls?.env?.[key] === '1');
   const selectors = [
     [
       'e2e-gate/RLS',
@@ -200,12 +210,11 @@ export function protectedLanes(
       throw new UnprovenSelector(`Missing staff detail runner: ${runner}`);
     }
     const lines = source.split('\n').map(line => line.trim());
-    const start = lines.indexOf('const child = spawn(');
+    const start = lines.indexOf('await execute(');
     const prefix = [
-      'const child = spawn(',
-      'process.execPath,',
+      'await execute(',
       '[',
-      'vitest,',
+      "'vitest',",
       "'run',",
       "'--environment=node',",
       "'--maxWorkers=1',",

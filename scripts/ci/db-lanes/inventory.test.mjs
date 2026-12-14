@@ -236,6 +236,8 @@ test('inventories the checked-out selectors', () => {
     assert.deepEqual(rows.get(file)?.lanes, ['conditional/pg17-staging-fresh'], file);
   }
   for (const [file, lane] of [
+    ['apps/web/e2e/gate/acq3b-member-leave.spec.ts', 'pr-e2e/gate-ks-sq'],
+    ['apps/web/e2e/gate/verification.spec.ts', 'pr-e2e/gate-ks-sq'],
     ['packages/database/test/pg/journal-schema-parity.test.ts', 'e2e-gate/journal-parity'],
     ['packages/database/test/s8-claim-restricted-rls.test.ts', 'e2e-gate/RLS'],
     ['packages/database/test/rls/member-claim-title-rls.test.ts', 'e2e-gate/RLS'],

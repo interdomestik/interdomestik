@@ -22,7 +22,7 @@ export async function enqueueStrictInboxNotification(
 ): Promise<void> {
   const inserted = await insertInboxRows(tx, [notification]);
   if (inserted.length !== 1 || inserted[0].id !== notification.id) {
-    throw new Error('Could not create contact request inbox notice');
+    throw new Error('Could not create inbox notice');
   }
 
   // db-access-guard: tenant-scoped -- reason: linked flag inherits the tenant and ID of the exact inbox row just inserted
@@ -31,7 +31,7 @@ export async function enqueueStrictInboxNotification(
     .values(flagRow(notification))
     .returning({ id: notificationPreviewRestrictions.notificationId });
   if (flags.length !== 1 || flags[0].id !== notification.id) {
-    throw new Error('Could not create contact request inbox restriction');
+    throw new Error('Could not create inbox restriction');
   }
 }
 

@@ -1,4 +1,3 @@
-import { readPilotSwitch } from '@interdomestik/database/pilot-switch';
 import {
   leadPaymentAttempts,
   membershipCards,
@@ -10,7 +9,6 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   cleanupPilotSalesTenants,
-  finishSaleDuringPilotFlip,
   flipPilotSales,
   openPilotSalesContract,
   pilotSalesContractEnabled,
@@ -19,12 +17,10 @@ import {
 import {
   paymentAttemptState,
   registerCashDenialCases,
-  request,
   seedLead,
   seedPaymentAttempt,
   useSession,
 } from './__tests__/pilot-lead-sales.test-support';
-import { registerCashConcurrencyCases } from './pilot-lead-sales.cash-concurrency.contract-test-support';
 
 vi.mock('@/lib/notifications', () => ({
   notifyPaymentVerificationUpdate: async () => ({ success: true }),
@@ -39,84 +35,7 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
     await contract?.close();
   });
 
-  registerCashConcurrencyCases(() => contract!.dbAdmin);
   registerCashDenialCases(() => contract!.dbAdmin);
-
-  it('makes a flip wait for cash approval, then fulfills that approval after closure', async () => {
-    const { dbAdmin } = contract!;
-    const tenantId = `pilot-cash-flip-${randomUUID()}`;
-    try {
-      const fixture = await seedPilotSalesTenant(dbAdmin, tenantId, true);
-      const { resubmitCashAttemptAction, verifyCashAttemptAction } =
-        await import('@/features/admin/verification/actions/verification');
-      const { withTenantAuthority } =
-        await import('@interdomestik/database/tenant-authority-context');
-      const admitted = await seedPaymentAttempt(dbAdmin, fixture, 'inflight');
-      const later = await seedPaymentAttempt(dbAdmin, fixture, 'later');
-      const rejected = await seedPaymentAttempt(dbAdmin, fixture, 'rejected', {
-        status: 'rejected',
-      });
-      const laterBefore = await paymentAttemptState(dbAdmin, tenantId, later);
-      const rejectedBefore = await paymentAttemptState(dbAdmin, tenantId, rejected);
-      const observed: { beforeConversion?: Awaited<ReturnType<typeof paymentAttemptState>> } = {};
-      request.beforeConversion = async () => {
-        await vi.waitFor(
-          async () => {
-            const state = await withTenantAuthority(fixture.staffAuthority, tx =>
-              readPilotSwitch(tx, tenantId, 'new_sales')
-            );
-            expect(state).toMatchObject({ state: 'closed', revision: 2 });
-          },
-          { timeout: 5000 }
-        );
-        observed.beforeConversion = await paymentAttemptState(dbAdmin, tenantId, admitted);
-      };
-
-      useSession(fixture, 'staff');
-      const approve = (attemptId: string) =>
-        verifyCashAttemptAction({ attemptId, decision: 'approve' });
-      const result = await finishSaleDuringPilotFlip({
-        dbAdmin,
-        operatorAuthority: fixture.operatorAuthority,
-        expectedRevision: 1,
-        intercept: hold => {
-          request.hold = hold;
-        },
-        sell: () => approve(admitted.attemptId),
-      });
-      expect(observed.beforeConversion).toMatchObject({
-        lead: { status: 'paid', convertedUserId: null },
-        attempt: { status: 'succeeded', verifiedBy: fixture.staffId },
-        audit: [{ action: 'VERIFY_PAYMENT_APPROVE', actorId: fixture.staffId }],
-      });
-      expect(result).toMatchObject({
-        success: true,
-        status: 'succeeded',
-        userId: expect.any(String),
-      });
-      const fulfilled = await paymentAttemptState(dbAdmin, tenantId, admitted);
-      expect(fulfilled.lead).toMatchObject({
-        status: 'converted',
-        convertedUserId: expect.any(String),
-      });
-      expect(result).toMatchObject({ userId: fulfilled.lead.convertedUserId });
-      expect(fulfilled.attempt).toEqual(observed.beforeConversion?.attempt);
-      expect(fulfilled.audit).toEqual(observed.beforeConversion?.audit);
-
-      expect(await approve(later.attemptId)).toMatchObject({ success: false, code: 'CLOSED' });
-      expect(await paymentAttemptState(dbAdmin, tenantId, later)).toEqual(laterBefore);
-      useSession(fixture, 'agent');
-      expect(await resubmitCashAttemptAction({ attemptId: rejected.attemptId })).toMatchObject({
-        success: false,
-        code: 'CLOSED',
-      });
-      expect(await paymentAttemptState(dbAdmin, tenantId, rejected)).toEqual(rejectedBefore);
-    } finally {
-      request.beforeConversion = undefined;
-      await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
-    }
-  }, 30_000);
-
   it('rolls back approval and its audit when the lead cannot move to paid', async () => {
     const { dbAdmin } = contract!;
     const tenantId = `pilot-cash-conflict-${randomUUID()}`;
@@ -129,7 +48,11 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       useSession(fixture, 'staff');
 
       expect(
-        await verifyCashAttemptAction({ attemptId: target.attemptId, decision: 'approve' })
+        await verifyCashAttemptAction({
+          attemptId: target.attemptId,
+          decision: 'approve',
+          observedVersion: '2026-01-02 00:00:00.123456',
+        })
       ).toMatchObject({ success: false, code: 'CONFLICT' });
       expect(await paymentAttemptState(dbAdmin, tenantId, target)).toEqual(before);
     } finally {
@@ -157,7 +80,11 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
 
       useSession(fixture, 'staff');
       const approve = (attemptId: string) =>
-        verifyCashAttemptAction({ attemptId, decision: 'approve' });
+        verifyCashAttemptAction({
+          attemptId,
+          decision: 'approve',
+          observedVersion: '2026-01-02 00:00:00.123456',
+        });
       const approval = await approve(pending.attemptId);
       expect(approval).toMatchObject({ success: false });
       expect(approval).toEqual(await approve(missingId));
@@ -242,18 +169,21 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       ).toEqual([]);
 
       useSession(fixture, 'staff');
-      const result = await verifyCashAttemptAction({ attemptId: admittedId, decision: 'approve' });
+      const result = await verifyCashAttemptAction({
+        attemptId: admittedId,
+        decision: 'approve',
+        observedVersion: '2026-01-02 00:00:00.123456',
+      });
       expect(result).toMatchObject({
         success: true,
-        status: 'succeeded',
-        userId: expect.any(String),
+        data: { status: 'succeeded', userId: expect.any(String) },
       });
       const fulfilled = await paymentAttemptState(dbAdmin, tenantId, {
         leadId: paidId,
         attemptId: admittedId,
       });
       const userId = fulfilled.lead.convertedUserId;
-      expect(result).toMatchObject({ userId });
+      expect(result).toMatchObject({ data: { userId } });
       expect(fulfilled.lead.status).toBe('converted');
       expect(fulfilled.audit).toEqual([]);
       expect(

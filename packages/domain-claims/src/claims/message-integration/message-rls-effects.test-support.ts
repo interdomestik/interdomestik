@@ -99,10 +99,14 @@ export function expectOnlyReceiptChanges(
   expect(after).toEqual([messages, ...before.slice(1)]);
 }
 
-/** Inspect both pooled sessions, including whichever connection performed the operation. */
+/** Hold every session until all have been checked, including both sides of an overlap. */
 export async function expectMessageContextCleared(): Promise<void> {
-  const connections = await Promise.all([fixture.rlsClient.reserve(), fixture.rlsClient.reserve()]);
+  const client = fixture.rlsClient;
+  const size = client.options.max;
+  expect([1, 2]).toContain(size);
+  const connections = [await client.reserve()];
   try {
+    if (size === 2) connections.push(await client.reserve());
     const contexts = await Promise.all(
       connections.map(
         connection => connection`
@@ -113,10 +117,10 @@ export async function expectMessageContextCleared(): Promise<void> {
       `
       )
     );
-    expect(contexts.map(rows => rows[0])).toEqual([
-      { tenant: null, access: null, role: null, visible: 0 },
-      { tenant: null, access: null, role: null, visible: 0 },
-    ]);
+    expect(contexts).toHaveLength(size);
+    for (const rows of contexts) {
+      expect(rows[0]).toEqual({ tenant: null, access: null, role: null, visible: 0 });
+    }
   } finally {
     connections.forEach(connection => connection.release());
   }

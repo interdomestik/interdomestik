@@ -1,3 +1,4 @@
+import { overlap } from '../../../../database/test/pool-proof.fixture';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
@@ -10,6 +11,8 @@ import {
   OVERLAPPED,
   waitForBlockedSend,
 } from './send-idempotency.test-support';
+
+overlap('send-reassignment', 2);
 
 async function staffDeliveryRecipient(messageId: string) {
   const { dbAdmin, notificationDeliveries } = fixture.database;

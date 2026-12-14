@@ -6,6 +6,9 @@ import {
   memberLeads,
   membershipCards,
   membershipPlans,
+  notifications,
+  notificationPreviewRestrictions,
+  userLocalePreferences,
   sponsorMailOutbox,
   sponsorRevisionDecisions,
   sponsorRosterEntries,
@@ -50,7 +53,7 @@ export async function openPilotSalesContract() {
   }
   vi.stubEnv('DATABASE_URL', DATABASE_URL);
   vi.stubEnv('DATABASE_URL_RLS', DATABASE_URL_RLS);
-  vi.stubEnv('DB_MAX_CONNECTIONS', '2');
+  vi.stubEnv('DB_MAX_CONNECTIONS', process.env.DB_MAX_CONNECTIONS ?? '1');
   vi.stubEnv('REQUIRE_RLS_INTEGRATION', '1');
   const { dbAdmin, dbRls, assertRlsConnectionRoleReady } =
     await import('@interdomestik/database/db');
@@ -138,7 +141,12 @@ export async function seedPilotSalesTenant(dbAdmin: AdminDb, tenantId: string, e
       branchId,
       purpose: 'session',
     }),
-    staffAuthority: mintTestTenantAuthority(tenantId, { userId: staffId, role: 'staff' }),
+    staffAuthority: mintTestTenantAuthority(tenantId, {
+      userId: staffId,
+      role: 'staff',
+      purpose: 'session',
+      branchId,
+    }),
     workAuthority: mintTestTenantAuthority(tenantId),
     operatorAuthority: mintTestTenantAuthority(tenantId, {
       userId: operatorId,
@@ -148,6 +156,13 @@ export async function seedPilotSalesTenant(dbAdmin: AdminDb, tenantId: string, e
 }
 
 export async function cleanupPilotSalesTenants(dbAdmin: AdminDb, tenantIds: string[]) {
+  await dbAdmin
+    .delete(notificationPreviewRestrictions)
+    .where(inArray(notificationPreviewRestrictions.tenantId, tenantIds));
+  await dbAdmin.delete(notifications).where(inArray(notifications.tenantId, tenantIds));
+  await dbAdmin
+    .delete(userLocalePreferences)
+    .where(inArray(userLocalePreferences.tenantId, tenantIds));
   await dbAdmin.delete(auditLog).where(inArray(auditLog.tenantId, tenantIds));
   await dbAdmin.delete(sponsorMailOutbox).where(inArray(sponsorMailOutbox.tenantId, tenantIds));
   await dbAdmin

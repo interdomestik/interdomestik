@@ -1,3 +1,4 @@
+import { injectClients, resetClients } from '../../../../database/test/pool-proof.fixture';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect } from 'vitest';
 import postgres from 'postgres';
@@ -12,10 +13,6 @@ const fixtureRole = `message_rls_${suffix.replaceAll('-', '')}`;
 const fixturePassword = randomUUID().replaceAll('-', '');
 let fixtureRoleCreated = false;
 const previousDbRole = process.env.DB_RLS_ROLE;
-const previousClients = {
-  queryClientRls: (globalThis as { queryClientRls?: unknown }).queryClientRls,
-  queryClientAdmin: (globalThis as { queryClientAdmin?: unknown }).queryClientAdmin,
-};
 let database: typeof import('@interdomestik/database');
 let get: (typeof import('@interdomestik/domain-communications/messages/get'))['getMessagesForClaimCore'];
 let markRead: (typeof import('@interdomestik/domain-communications/messages/mark-read'))['markMessagesAsReadCore'];
@@ -108,8 +105,15 @@ export function registerMessageRlsFixture(): void {
     restrictedUrl.password = fixturePassword;
     // Do not inherit credential or session overrides from the administrative URL.
     restrictedUrl.search = '';
-    rlsClient = postgres(restrictedUrl.toString(), { max: 2 });
-    Object.assign(globalThis, { queryClientRls: rlsClient, queryClientAdmin: adminClient });
+    rlsClient = postgres(restrictedUrl.toString(), {
+      max: Number(process.env.DB_MAX_CONNECTIONS ?? 1),
+    });
+    injectClients(
+      adminClient,
+      rlsClient,
+      fixtureRole,
+      decodeURIComponent(restrictedUrl.pathname.slice(1))
+    );
     database = await import('@interdomestik/database');
     ({ getMessagesForClaimCore: get } =
       await import('@interdomestik/domain-communications/messages/get'));
@@ -223,16 +227,7 @@ export function registerMessageRlsFixture(): void {
         await adminClient?.end({ timeout: 2 });
         if (previousDbRole === undefined) delete process.env.DB_RLS_ROLE;
         else process.env.DB_RLS_ROLE = previousDbRole;
-        if (previousClients.queryClientRls === undefined)
-          delete (globalThis as { queryClientRls?: unknown }).queryClientRls;
-        else
-          (globalThis as { queryClientRls?: unknown }).queryClientRls =
-            previousClients.queryClientRls;
-        if (previousClients.queryClientAdmin === undefined)
-          delete (globalThis as { queryClientAdmin?: unknown }).queryClientAdmin;
-        else
-          (globalThis as { queryClientAdmin?: unknown }).queryClientAdmin =
-            previousClients.queryClientAdmin;
+        await resetClients();
       }
     }
   });

@@ -213,9 +213,7 @@ export function registerScopeCases(fixture: () => Promise<SaleFixture>) {
       await import('@interdomestik/database/tenant-authority-context');
     expect(
       await withPaymentPortTestTransaction(
-        f.peer,
-        f.tenantId,
-        'tenant_admin',
+        f.owner.authority,
         tx => recordSaleInTx(tx, f.owner.authority, input, f.owner),
         'repeatable read'
       )

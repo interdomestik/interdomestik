@@ -1,3 +1,4 @@
+import { childProof } from '../../../scripts/ci/pool-proof/supervisor.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -20,15 +21,23 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 // The child process runs the real restricted-login commands; this parent changes the reviewed
 // document through the migration owner and decides which commit comes first.
 function startChild(runtimeUrl: string, cases: unknown, phase: RacePhase) {
-  const child = spawn(process.execPath, ['--import', 'tsx', vehicleChildModule()], {
+  const proof = childProof(vehicleChildModule(), phase, vehicleChildEnv(runtimeUrl, cases, phase));
+  const child = spawn(process.execPath, [...proof.args, '--import', 'tsx', vehicleChildModule()], {
     cwd: vehicleChildCwd(),
-    env: vehicleChildEnv(runtimeUrl, cases, phase),
+    env: proof.env,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   const waiters = new Map<string, () => void>();
   const seen: string[] = [];
   let stderr = '';
-  child.stderr.on('data', chunk => (stderr += String(chunk)));
+  child.stderr.on('data', chunk => {
+    stderr += String(chunk);
+    const hit =
+      /pool-proof: (?:missing proof envelope|aliased pools|queryClient(?:Admin|Rls) observed max [0-9]+, expected [0-9]+|disposable target refused)/u.exec(
+        stderr
+      );
+    if (hit) console.error(hit[0]);
+  });
   createInterface({ input: child.stdout }).on('line', line => {
     seen.push(line);
     for (const [prefix, wake] of waiters) if (line.startsWith(prefix)) wake();
@@ -40,20 +49,39 @@ function startChild(runtimeUrl: string, cases: unknown, phase: RacePhase) {
     line: (prefix: string, ms = 30_000) =>
       new Promise<string>((resolve, reject) => {
         const found = () => seen.find(line => line.startsWith(prefix));
-        if (found()) return resolve(found()!);
+        if (found()) {
+          proof.accept(child.pid);
+          return resolve(found()!);
+        }
         const timer = setTimeout(
           () => reject(new Error(`child never printed ${prefix}\n${seen.join('\n')}\n${stderr}`)),
           ms
         );
+        void exit.then(() => {
+          if (!waiters.delete(prefix)) return;
+          clearTimeout(timer);
+          try {
+            proof.accept(child.pid);
+            reject(new Error('attested vehicle child exited before ' + prefix));
+          } catch (error) {
+            reject(error);
+          }
+        });
         waiters.set(prefix, () => {
           clearTimeout(timer);
           waiters.delete(prefix);
-          resolve(found()!);
+          try {
+            proof.accept(child.pid);
+            resolve(found()!);
+          } catch (error) {
+            reject(error);
+          }
         });
       }),
     dump: () => `${seen.join('\n')}\n${stderr}`,
     finish: async () => {
       const code = await exit;
+      proof.accept(child.pid);
       assert.equal(code, 0, `${seen.join('\n')}\n${stderr}`);
       const result = seen.find(line => line.startsWith('VEHICLE_COMMAND_RESULT '));
       assert.ok(result, 'child returns its proof receipt');

@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { closeApplicationPools, observedPair } from './pool-proof.fixture';
 
 import { selectDomainEventsForRelay, type DomainEventRelayEvent } from '../src/domain-event-relay';
 import * as schema from '../src/schema';
@@ -36,12 +35,13 @@ describe('domain event relay selection', () => {
       }
       return t.skip('DATABASE_URL is required for relay SQL proof');
     }
-    const client = postgres(process.env.DATABASE_URL, { max: 1 });
+    const { dbAdmin: database } = await import('../src/db');
+    const client = database.$client;
     const tenantId = `relay-proof-${randomUUID()}`;
     const eventId = `relay-proof-${randomUUID()}`;
     const eventName = `test.relay_timestamp.${randomUUID()}`;
     try {
-      const database = drizzle(client, { schema });
+      await observedPair();
       const [column] = await client<{ data_type: string }[]>`
         select data_type
         from information_schema.columns
@@ -96,7 +96,7 @@ describe('domain event relay selection', () => {
         /rollback/
       );
     } finally {
-      await client.end({ timeout: 5 });
+      await closeApplicationPools();
     }
   });
 

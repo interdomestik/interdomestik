@@ -20,12 +20,9 @@ export const NOTE_TABLES = ['member_notes', 'user', 'agent_clients'] as const;
 
 /**
  * The privileges the commands use, granted for one proof file and revoked after it
- * (`grantTablePrivileges`). Row locks (FOR SHARE, FOR UPDATE) need UPDATE besides SELECT, so the
- * role gets UPDATE on `user` and `agent_clients` too; the commands never write either table.
+ * (`grantMemberPrivileges` also grants the columns needed for row locks).
  */
 export const NOTE_GRANTS = [
-  ['select, update', 'user'],
-  ['select, update', 'agent_clients'],
   ['select, insert, update, delete', 'member_notes'],
   ['select, insert', 'member_activities'],
 ] as const;

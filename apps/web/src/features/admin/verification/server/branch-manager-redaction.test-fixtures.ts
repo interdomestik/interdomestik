@@ -14,6 +14,7 @@ export const verificationDetails: CashVerificationDetailsDTO = {
   status: 'pending',
   isResubmission: false,
   createdAt: new Date('2026-01-01T00:00:00Z'),
+  observedVersion: '2026-01-02 00:00:00.123456',
   updatedAt: uploadedAt,
   branchId: 'branch-1',
   branchCode: 'B1',

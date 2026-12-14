@@ -126,3 +126,20 @@ test('the loose destructive scripts of DATA-04 and the database-security helpers
     assert.equal(existsSync(join(root, file)), false, file);
   }
 });
+
+test('capacity proof imports the database package factory and never a local lookalike', () => {
+  const capacity = reviewed.scripts.find(
+    entry => entry.path === 'scripts/ci/pool-proof/capacity.mjs'
+  );
+  assert.equal(capacity.kind, 'guarded');
+  const source =
+    "import { withDisposableClient } from '../../../packages/database/src/disposable-client.ts';\nawait withDisposableClient(url, options, run);";
+  assert.doesNotThrow(() => checkEntry(capacity, source));
+  for (const alternate of ['.', '../../../packages/other/src', '../src']) {
+    assert.throws(
+      () => checkEntry(capacity, source.replace('../../../packages/database/src', alternate)),
+      /imports the guarded factory/u
+    );
+  }
+  assert.throws(() => checkEntry(capacity, source + "\nimport pg from 'pg';"), /loads no driver/u);
+});

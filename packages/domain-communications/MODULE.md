@@ -47,3 +47,14 @@ The single-provider email outcome path logs only the classified failure code at 
 `./notification-deliveries` exposes `enqueueOfficeAgentContactNotification` for the caller-owned tenant transaction. The two notice kinds use fixed localized copy and static workspace links. They carry no member or case details, with independent notice IDs linked to the originating request. The strict inbox write throws unless it creates exactly the expected notice and preview flag. Claim writers retain their idempotent conflict handling.
 
 The same linked request audience applies to inbox reads and single or bulk acknowledgements. The badge derives from those reads. Eligible sessions open the request RLS principal context. The audience requires the matching notice kind, workspace link, and visible request for the same tenant, plus the linked agent or terminal office outcome. A stale/revoked attribution or loss of office authorization hides the notice and also refuses acknowledgement by a previously collected ID.
+
+## Payment verification
+
+`./payment-notice` writes the localized payment inbox row and explicit preview
+restriction on the caller's tenant transaction. Both inserts must return their
+expected ID. The email template contains only restricted copy. The caller
+rechecks the assignment and mailbox after commit before sending it.
+Both `enqueuePaymentNotice` and `paymentMail` take a `PaymentCopy` catalogue
+as their last argument and select the recipient's stored locale in the supplied
+transaction. The web application supplies the fixed `notifications.paymentNeedsInfo`
+title and content for every supported locale.

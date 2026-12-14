@@ -1,3 +1,4 @@
+import { playwrightGateFiles } from './playwright-gate.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -217,11 +218,16 @@ test('every potential advisory candidate retains a per-PR proof or advisory path
       : []
   );
   assert.ok(release.size > 0);
+  const candidates = trackedTests(repoRoot, exclusions);
+  const browser = new Set(playwrightGateFiles(repoRoot, candidates));
   const covered = file =>
-    exclusions.has(file) || contracts.has(file) || release.has(file) || triggersAdvisory(file);
+    browser.has(file) ||
+    exclusions.has(file) ||
+    contracts.has(file) ||
+    release.has(file) ||
+    triggersAdvisory(file);
   assert.equal(covered('scripts/release-gate/future-unlisted.test.ts'), false);
   assert.equal(release.has('scripts/release-gate/env-log-redaction.test.ts'), true);
-  const candidates = trackedTests(repoRoot, exclusions);
   assert.ok(candidates.length > 0);
   for (const file of candidates) {
     assert.ok(covered(file), file);

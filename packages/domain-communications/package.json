@@ -5,6 +5,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./payment-notice": "./src/payment-notice.ts",
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./messages/types": "./src/messages/types.ts",

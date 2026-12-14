@@ -32,7 +32,7 @@ test('verified recipient reads under the deployment-equivalent runtime login', a
   const skip = recipientScratchMissing();
   if (skip) return t.skip(skip);
 
-  await withVerifiedRecipientDatabase(2, async ({ admin, runtime, loginName }) => {
+  await withVerifiedRecipientDatabase(1, async ({ admin, runtime, loginName }) => {
     const [
       {
         captureVerifiedRecipientInTx: capture,

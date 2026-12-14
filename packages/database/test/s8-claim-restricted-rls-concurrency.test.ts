@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -9,6 +10,8 @@ import {
   MK_TENANT_ID,
   openS8RestrictedSession,
 } from './s8-claim-restricted-rls.fixture';
+
+overlap('s8-claim-restricted-rls-concurrency', 4);
 
 const POOL_SIZE = 4;
 const CONTEXTS = 12;

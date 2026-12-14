@@ -3,7 +3,7 @@ import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
 
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
-import { importDomain, withDomainPools } from './claim-correspondence-domain.fixture';
+import { importDomain } from './claim-correspondence-domain.fixture';
 import { seedRecipient } from './wp11-verified-recipient-rls.fixture';
 
 const reportingStart = '2026-11-20T00:00:00.000Z';
@@ -82,28 +82,26 @@ export async function proveServiceLevelReport(
   const previous = process.env.SERVICE_LEVEL_REPORTING_START;
   process.env.SERVICE_LEVEL_REPORTING_START = reportingStart;
   try {
-    await withDomainPools(admin, login, async () => {
-      const { getServiceLevelReport } = await importDomain<
-        typeof import('../../domain-claims/src/claims/service-level-report')
-      >('/claims/service-level-report');
-      const begin = t.mock.method(login, 'begin');
-      assert.deepEqual(await getServiceLevelReport(home), {
-        ok: true,
-        reportingStart,
-        claims: onTime,
-        memberMessages: late,
-        supportHandoffs: unanswered,
-      });
-      assert.equal(begin.mock.callCount(), 1);
-      assert.deepEqual(await getServiceLevelReport(away), {
-        ok: true,
-        reportingStart,
-        claims: late,
-        memberMessages: unanswered,
-        supportHandoffs: onTime,
-      });
-      assert.equal(begin.mock.callCount(), 2);
+    const { getServiceLevelReport } = await importDomain<
+      typeof import('../../domain-claims/src/claims/service-level-report')
+    >('/claims/service-level-report');
+    const begin = t.mock.method(login, 'begin');
+    assert.deepEqual(await getServiceLevelReport(home), {
+      ok: true,
+      reportingStart,
+      claims: onTime,
+      memberMessages: late,
+      supportHandoffs: unanswered,
     });
+    assert.equal(begin.mock.callCount(), 1);
+    assert.deepEqual(await getServiceLevelReport(away), {
+      ok: true,
+      reportingStart,
+      claims: late,
+      memberMessages: unanswered,
+      supportHandoffs: onTime,
+    });
+    assert.equal(begin.mock.callCount(), 2);
   } finally {
     if (previous === undefined) delete process.env.SERVICE_LEVEL_REPORTING_START;
     else process.env.SERVICE_LEVEL_REPORTING_START = previous;

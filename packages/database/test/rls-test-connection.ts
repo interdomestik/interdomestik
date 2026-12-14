@@ -1,3 +1,4 @@
+import { clearUnusedClients } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
@@ -67,8 +68,7 @@ export function applyRlsTestConnectionEnv(databaseUrl: string): { restore(): voi
     delete process.env.DB_RLS_ROLE;
   }
 
-  delete (globalThis as { queryClientAdmin?: unknown; queryClientRls?: unknown }).queryClientAdmin;
-  delete (globalThis as { queryClientAdmin?: unknown; queryClientRls?: unknown }).queryClientRls;
+  clearUnusedClients();
 
   return {
     restore() {

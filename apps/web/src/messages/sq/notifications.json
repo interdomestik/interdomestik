@@ -25,6 +25,10 @@
       "newMessage": "Mesazh i Ri",
       "slaWarning": "Paralajmërim SLA"
     },
+    "paymentNeedsInfo": {
+      "title": "Nevojiten informacione shtesë për pagesën",
+      "content": "Hapni listën e klientëve për të parë kërkesën."
+    },
     "branchManager": {
       "claimSubmitted": {
         "title": "Kërkesa u dërgua",

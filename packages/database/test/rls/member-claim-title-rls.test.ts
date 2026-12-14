@@ -1,3 +1,4 @@
+import { injectClients, resetClients } from '../pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
@@ -160,13 +161,17 @@ test('WP-13a member claim titles run under the restricted database role', async 
         };
         const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
         Object.assign(process.env, env);
-        pools.queryClientAdmin = admin;
-        pools.queryClientRls = client;
+
+        injectClients(
+          admin,
+          client,
+          decodeURIComponent(new URL(url).username),
+          decodeURIComponent(new URL(url).pathname.slice(1))
+        );
         try {
           await proveTitleReader(t, client);
         } finally {
-          delete pools.queryClientAdmin;
-          delete pools.queryClientRls;
+          await resetClients();
           for (const [key, value] of previous) {
             if (value === undefined) delete process.env[key];
             else process.env[key] = value;

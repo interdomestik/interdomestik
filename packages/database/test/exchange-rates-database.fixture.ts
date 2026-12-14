@@ -66,7 +66,10 @@ export function requirePaymentPortTestRunner() {
 
 export async function withPaymentPortDatabase(
   run: (fixture: PaymentPortDatabase) => Promise<void>,
-  phase: RateMigrationPhase = 'contract'
+  phase: RateMigrationPhase = 'contract',
+  applicationCap = process.env.REQUIRE_RLS_POOL_OF_ONE === '1'
+    ? Number(process.env.DB_MAX_CONNECTIONS ?? 1)
+    : 4
 ) {
   requirePaymentPortTestRunner();
   // The scratch database owns all append-only rows and disappears after the proof.
@@ -116,7 +119,10 @@ export async function withPaymentPortDatabase(
         DATABASE_URL: process.env.DATABASE_URL,
         DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS,
       };
-      Object.assign(process.env, { DATABASE_URL: url.toString(), DB_MAX_CONNECTIONS: '4' });
+      Object.assign(process.env, {
+        DATABASE_URL: url.toString(),
+        DB_MAX_CONNECTIONS: String(applicationCap),
+      });
       const pools = globalThis as typeof globalThis & {
         queryClientAdmin?: postgres.Sql;
         queryClientRls?: postgres.Sql;
