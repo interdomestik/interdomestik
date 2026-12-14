@@ -3,23 +3,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { fetchVercelAttestation } from '../fetch-vercel-attestation.mjs';
+import {
+  CollectionFailure,
+  fail,
+  isAllowedDeploymentHost,
+  readDeployment,
+  request,
+  REQUEST_TIMEOUT_MS,
+  SHA,
+} from './isolated-collect.mjs';
+import { DOOR, MARKER, PG_VERSION, attestationAdmission } from './a1-staging-authority.mjs';
+import { EnrolError } from './enrol-core.mjs';
+import { checkedOutSha } from './enrol-staging.mjs';
 import { evaluateObservation } from './evaluate.mjs';
 import { readExpectedLedger } from './journal.mjs';
-import { buildReceipt, receiptPathFor } from './receipt.mjs';
+import { buildA1Receipt, buildReceipt, receiptPathFor } from './receipt.mjs';
 import { STAGING_EXPECTATION } from './staging-expectation.mjs';
 
-// U2-e collector: signs in as the dedicated staging observer on the immutable deployment, asks the
-// deployed app to observe its own tenant client, verifies the answer and writes a secret-free
-// receipt. Every request and response body is bounded in time and size, so a receipt is always
-// written. In `enforce` mode only PASS exits 0; in `observe` mode a written receipt exits 0 and a
-// non-PASS status is surfaced as a warning. Credentials and cookies never reach the receipt or log.
-
-const HOST = /^[\da-z][\d.a-z-]*\.vercel\.app$/u;
-const SHA = /^[\da-f]{40}$/u;
-const DIGEST = /^sha256:[\da-f]{64}$/u;
-const REQUEST_TIMEOUT_MS = 20_000;
-const MAX_RESPONSE_BYTES = 256 * 1024;
 const KNOWN_REFUSALS = new Set([
   'UNAUTHENTICATED',
   'FORBIDDEN',
@@ -28,127 +28,6 @@ const KNOWN_REFUSALS = new Set([
   'OBSERVATION_FAILED',
   'OBSERVATION_TIMEOUT',
 ]);
-
-class CollectionFailure extends Error {
-  constructor(code) {
-    super(code);
-    this.code = code;
-  }
-}
-
-/** Only an immutable Vercel deployment host may be contacted. */
-const isAllowedDeploymentHost = value => typeof value === 'string' && HOST.test(value);
-
-const fail = code => {
-  throw new CollectionFailure(code);
-};
-
-/** Rejects once `signal` aborts, so a body that stops sending still ends at the deadline. */
-function abortion(signal) {
-  return new Promise((_resolve, reject) => {
-    const stop = () => reject(new Error('aborted'));
-    if (signal.aborted) stop();
-    else signal.addEventListener('abort', stop, { once: true });
-  });
-}
-
-/** Reads at most MAX_RESPONSE_BYTES of a body before `signal` aborts; otherwise refuses with `code`. */
-async function readLimited(response, code, signal) {
-  const reader = response.body?.getReader();
-  if (!reader) return '';
-  const stopped = abortion(signal);
-  stopped.catch(() => {});
-  const chunks = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await Promise.race([reader.read(), stopped]);
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_RESPONSE_BYTES) fail(code);
-      chunks.push(value);
-    }
-  } catch (error) {
-    await reader.cancel().catch(() => {});
-    throw error;
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
-/** A fetch whose every response body is read under one deadline and size cap, then replayed. */
-function boundedFetch(fetchImpl, signal, code) {
-  return async (url, init = {}) => {
-    const response = await Promise.race([fetchImpl(url, { ...init, signal }), abortion(signal)]);
-    const text = await readLimited(response, code, signal);
-    const empty = [101, 204, 205, 304].includes(response.status);
-    return new Response(empty ? null : text, {
-      status: response.status,
-      headers: response.headers,
-    });
-  };
-}
-
-/** One request whose headers and body share a single deadline; transport failures become `code`. */
-async function request({ fetchImpl, url, init, timeoutMs, code, readBody }) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await Promise.race([
-      fetchImpl(url, { ...init, signal: controller.signal }),
-      abortion(controller.signal),
-    ]);
-    const body = readBody ? await readLimited(response, code, controller.signal) : null;
-    if (!readBody) await response.body?.cancel().catch(() => {});
-    return { response, body };
-  } catch (error) {
-    if (error instanceof CollectionFailure) throw error;
-    return fail(code);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * The immutable deployment's release identity, bound to the expected commit. The shared helper
- * keeps its host and redirect rules; every response it reads is bounded here by one deadline.
- */
-async function readDeployment({ hostname, expectedSha, bypassSecret, fetchImpl, timeoutMs }) {
-  const code = 'DEPLOYMENT_METADATA_UNAVAILABLE';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let metadata;
-  try {
-    const text = await Promise.race([
-      fetchVercelAttestation({
-        metadataUrl: `https://${hostname}/.well-known/interdomestik-release-attestation.json`,
-        expectedHost: hostname,
-        bypassSecret,
-        fetchImpl: boundedFetch(fetchImpl, controller.signal, code),
-        timeoutMs,
-      }),
-      abortion(controller.signal),
-    ]);
-    metadata = JSON.parse(text);
-  } catch {
-    fail(code);
-  } finally {
-    clearTimeout(timer);
-  }
-  const valid =
-    metadata?.environment === 'staging' &&
-    SHA.test(metadata.commitSha ?? '') &&
-    DIGEST.test(metadata.sourceImageDigest ?? '') &&
-    DIGEST.test(metadata.vercelOutputDigest ?? '');
-  if (!valid) fail('DEPLOYMENT_METADATA_INVALID');
-  if (metadata.commitSha !== expectedSha) fail('DEPLOYMENT_COMMIT_MISMATCH');
-  return {
-    environment: 'staging',
-    hostname,
-    commitSha: metadata.commitSha,
-    sourceImageDigest: metadata.sourceImageDigest,
-    vercelOutputDigest: metadata.vercelOutputDigest,
-  };
-}
 
 function cookieHeader(response) {
   const cookies = (response.headers.getSetCookie?.() ?? [])
@@ -203,6 +82,118 @@ async function observe({ origin, cookie, challenge, headers, fetchImpl, timeoutM
   if (response.status === 200) return body;
   const refusal = typeof body?.error === 'string' ? body.error : '';
   return fail(KNOWN_REFUSALS.has(refusal) ? `OBSERVATION_${refusal}` : 'OBSERVATION_REFUSED');
+}
+
+async function canonicalEvidence(io, resource, code) {
+  const { response, body } = await request({
+    ...io,
+    url: `${io.origin}${resource}`,
+    code,
+    readBody: true,
+    init: {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { ...io.headers, 'cache-control': 'no-cache' },
+    },
+  });
+  if (response.status !== 200) fail(code);
+  try {
+    return JSON.parse(body);
+  } catch {
+    return fail(code);
+  }
+}
+
+async function verifyCanonical(io, deployment) {
+  const code = 'A1_CANONICAL_DEPLOYMENT_MISMATCH';
+  const metadata = await canonicalEvidence(
+    io,
+    '/.well-known/interdomestik-release-attestation.json',
+    code
+  );
+  if (
+    metadata?.environment !== 'staging' ||
+    ['commitSha', 'sourceImageDigest', 'vercelOutputDigest'].some(
+      field => metadata[field] !== deployment[field]
+    )
+  )
+    fail(code);
+}
+
+export async function collectA1({
+  env,
+  head,
+  root,
+  fetchImpl = fetch,
+  now = Date.now,
+  randomBytesImpl = randomBytes,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+}) {
+  let handoff;
+  let deployment;
+  let challenge;
+  let observation;
+  let codes = [];
+  try {
+    const journal = readExpectedLedger(root);
+    handoff = attestationAdmission(env, head, journal, now());
+    const approved = handoff.deployment;
+    deployment = await readDeployment({
+      hostname: approved.hostname,
+      expectedSha: head,
+      bypassSecret: env.VERCEL_AUTOMATION_BYPASS_SECRET ?? '',
+      fetchImpl,
+      timeoutMs,
+    });
+    if (
+      deployment.sourceImageDigest !== approved.sourceImageDigest ||
+      deployment.vercelOutputDigest !== approved.vercelOutputDigest
+    )
+      fail('A1_DEPLOYMENT_DIGEST_MISMATCH');
+    const origin = `https://${DOOR}`;
+    const secret = env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    const io = {
+      origin,
+      headers: secret ? { 'x-vercel-protection-bypass': secret } : {},
+      fetchImpl,
+      timeoutMs,
+    };
+    await verifyCanonical(io, deployment);
+    const credentials = {
+      email: env.RUNTIME_ATTESTATION_OBSERVER_EMAIL,
+      password: env.RUNTIME_ATTESTATION_OBSERVER_PASSWORD,
+    };
+    if (!credentials.email || !credentials.password) fail('OBSERVER_ACCOUNT_UNPROVISIONED');
+    const cookie = await signIn({ ...io, canonicalOrigin: origin, credentials });
+    challenge = randomBytesImpl(32).toString('base64url');
+    const start = now();
+    observation = await observe({ ...io, cookie, challenge });
+    codes = evaluateObservation(observation, {
+      expectation: { ...STAGING_EXPECTATION, backendMarker: MARKER },
+      journal: journal.entries,
+      request: { challenge, commitSha: head },
+    }).failureCodes;
+    const observedAt = Date.parse(observation?.observedAt);
+    if (!(start - 30_000 <= observedAt && observedAt <= now() + 30_000))
+      codes.push('A1_OBSERVATION_STALE');
+    if (observation?.serverVersionNum !== PG_VERSION) codes.push('A1_SERVER_VERSION_MISMATCH');
+    const health = await canonicalEvidence(io, '/api/health', 'A1_DATABASE_UNHEALTHY');
+    if (
+      health?.status !== 'healthy' ||
+      health.services?.database?.status !== 'healthy' ||
+      health.build?.commitSha !== head ||
+      health.build?.deployEnv !== 'staging'
+    )
+      fail('A1_DATABASE_UNHEALTHY');
+    await verifyCanonical(io, deployment);
+  } catch (error) {
+    codes.push(
+      error instanceof EnrolError || error instanceof CollectionFailure
+        ? error.code
+        : 'A1_COLLECTOR_ERROR'
+    );
+  }
+  return buildA1Receipt({ codes, deployment, handoff, challenge, observation });
 }
 
 /** Runs one collection. Every input is explicit so tests can drive it without a network. */
@@ -270,6 +261,16 @@ export function exitCodeFor(receipt) {
 
 async function main() {
   const env = process.env;
+  if (env.A1_RUNTIME_ATTESTATION === '1') {
+    const root = process.cwd();
+    const receipt = await collectA1({ env, head: checkedOutSha(root), root });
+    const dir = path.join(root, 'tmp', 'a1-runtime-attestation');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
+    console.log(`A1 runtime attestation: ${receipt.status} ${receipt.failureCodes.join(',')}`);
+    process.exitCode = exitCodeFor(receipt);
+    return;
+  }
   const receipt = await collect({
     root: process.cwd(),
     mode: env.RUNTIME_ATTESTATION_MODE,

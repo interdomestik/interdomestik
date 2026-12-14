@@ -1,3 +1,8 @@
+import { randomBytes } from 'node:crypto';
+import { PG_VERSION, ROLE, requireA1, verifyLedger } from './a1-staging-authority.mjs';
+
+import { EnrolError } from './enrol-core.mjs';
+
 // U2-e staging enrolment privilege proof: what the restricted runtime role holds on the enrolled
 // marker, the migration ledger and everything else in the ledger schema, read inside the enrolment
 // transaction before commit. Grant options, column grants and MAINTAIN (PostgreSQL 17) included.
@@ -6,7 +11,7 @@
 export async function markerAcl(tx) {
   const [acl] = await tx`
     WITH ns AS (SELECT oid, nspowner, nspacl FROM pg_catalog.pg_namespace WHERE nspname = 'runtime_attestation'),
-      tbl AS (SELECT c.oid, c.relowner, c.relacl FROM pg_catalog.pg_class c, ns
+      tbl AS (SELECT c.* FROM pg_catalog.pg_class c, ns
         WHERE c.relnamespace = ns.oid AND c.relname = 'backend_marker')
     SELECT
       (SELECT pg_catalog.string_agg(CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END
@@ -16,7 +21,17 @@ export async function markerAcl(tx) {
         || ':' || a.privilege_type || ':' || a.is_grantable, ',')
         FROM tbl, pg_catalog.aclexplode(tbl.relacl) a WHERE a.grantee <> tbl.relowner) AS "table",
       (SELECT count(*) FROM pg_catalog.pg_attribute x, tbl WHERE x.attrelid = tbl.oid AND x.attacl IS NOT NULL)::int
-        AS "columnAcls"`;
+        AS "columnAcls",
+      EXISTS (SELECT 1 FROM ns, pg_catalog.aclexplode(ns.nspacl) a WHERE a.grantor <> ns.nspowner)
+        OR EXISTS (SELECT 1 FROM tbl, pg_catalog.aclexplode(tbl.relacl) a WHERE a.grantor <> tbl.relowner)
+        AS "nonOwnerGrantor",
+      EXISTS (SELECT 1 FROM tbl WHERE relrowsecurity OR relforcerowsecurity OR relispartition
+        OR relpersistence <> 'p' OR reloptions IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM tbl, pg_catalog.pg_constraint c WHERE c.conrelid = tbl.oid
+          AND (NOT c.convalidated OR c.condeferrable))
+        OR EXISTS (SELECT 1 FROM tbl, pg_catalog.pg_attrdef d WHERE d.adrelid = tbl.oid)
+        OR EXISTS (SELECT 1 FROM tbl, pg_catalog.pg_inherits i WHERE tbl.oid IN (i.inhrelid,i.inhparent))
+        AS "noncanonicalTable"`;
   return acl;
 }
 
@@ -107,3 +122,88 @@ export const EXPECTED_MATRIX = Object.freeze({
   otherRelationAccess: 0,
   functionAccess: 0,
 });
+
+/** The journal function verifies its application ACL. Seal its actual grantor-specific post-state. */
+export async function a1RuntimeAuthority(tx, role) {
+  const [runtime] = await tx`
+    SELECT r.oid::text AS oid,
+      r.rolcanlogin AND NOT r.rolinherit AND NOT r.rolsuper AND NOT r.rolbypassrls
+        AND NOT r.rolcreatedb AND NOT r.rolcreaterole AND NOT r.rolreplication
+        AND r.rolconnlimit = -1 AND r.rolvaliduntil IS NULL
+        AND NOT pg_catalog.has_database_privilege(r.oid, current_database(), 'CREATE')
+        AND NOT pg_catalog.has_schema_privilege(r.oid, 'public', 'CREATE')
+        AND NOT pg_catalog.has_parameter_privilege(r.oid, 'session_replication_role', 'SET')
+        AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s WHERE s.setrole = r.oid)
+        AND (SELECT count(*) = 1 AND bool_and(m.roleid = r.oid AND m.member = current_user::regrole
+          AND m.grantor = 10 AND m.admin_option AND NOT m.set_option AND NOT m.inherit_option)
+          FROM pg_catalog.pg_auth_members m WHERE r.oid IN (m.member, m.roleid, m.grantor)) AS allowed
+    FROM pg_catalog.pg_roles r WHERE r.rolname = ${role}`;
+  if (runtime?.allowed !== true) return null;
+  const dependencies = await tx`
+    SELECT d.classid::text, d.objid::text, d.objsubid AS column, n.nspname::text AS schema,
+      d.dbid = db.oid AND d.deptype = 'a' AND g.safe AS safe, g.acl
+    FROM pg_catalog.pg_shdepend d
+    JOIN pg_catalog.pg_database db ON db.datname = current_database()
+    LEFT JOIN pg_catalog.pg_class c ON d.classid = 'pg_class'::regclass AND c.oid = d.objid
+    LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.objsubid
+    LEFT JOIN pg_catalog.pg_proc p ON d.classid = 'pg_proc'::regclass AND p.oid = d.objid
+    LEFT JOIN pg_catalog.pg_namespace n ON n.oid = coalesce(c.relnamespace, p.pronamespace,
+      CASE WHEN d.classid = 'pg_namespace'::regclass THEN d.objid END)
+    CROSS JOIN LATERAL (
+      SELECT count(*) > 0 AND bool_and(e.grantee = ${runtime.oid}::oid
+        AND NOT e.is_grantable AND (e.grantor = current_user::regrole
+        OR (n.nspname = 'public' AND d.classid = 'pg_namespace'::regclass
+          AND e.grantor = 'pg_database_owner'::regrole AND e.privilege_type = 'USAGE'))) AS safe,
+        jsonb_agg(to_jsonb(e) ORDER BY e.grantor,e.grantee,e.privilege_type) AS acl
+      FROM pg_catalog.aclexplode(CASE WHEN d.objsubid = 0 THEN coalesce(c.relacl,p.proacl,
+        CASE WHEN d.classid = 'pg_namespace'::regclass THEN n.nspacl END) ELSE a.attacl END) e
+      WHERE ${runtime.oid}::oid IN (e.grantee,e.grantor)
+    ) g
+    WHERE d.refclassid = 'pg_authid'::regclass AND d.refobjid = ${runtime.oid}::oid
+    ORDER BY d.dbid,d.classid,d.objid,d.objsubid,d.deptype`;
+  if (
+    !dependencies.length ||
+    dependencies.some(
+      d => d.safe !== true || !['public', 'drizzle', 'runtime_attestation'].includes(d.schema)
+    )
+  )
+    return null;
+  const application = dependencies.filter(d => d.schema === 'public');
+  if (!application.length) return null;
+  return { oid: runtime.oid, application, enrollment: dependencies.length - application.length };
+}
+
+export async function proveRestricted(tx, restricted, target, pid, inputs, entries, enrolled) {
+  const key = randomBytes(8);
+  const first = key.readInt32BE(0);
+  const second = key.readInt32BE(4);
+  const [{ locked }] = await tx`SELECT pg_catalog.pg_try_advisory_xact_lock(${first}::int,
+    ${second}::int) AS locked`;
+  requireA1(locked, 'A1_SESSION_PROOF_REFUSED');
+  await restricted(client =>
+    client.begin('read only', async runtime => {
+      const [state] = await runtime`
+      SELECT session_user = ${ROLE} AND current_user = session_user
+        AND current_database() = ${target.database}
+        AND NOT pg_catalog.pg_is_in_recovery() AND pg_catalog.inet_client_addr() IS NOT NULL
+        AND pg_catalog.current_setting('row_security') = 'on'
+        AND pg_catalog.current_setting('session_replication_role') = 'origin'
+        AND pg_catalog.current_setting('server_version_num')::int = ${PG_VERSION}
+        AND coalesce((SELECT ssl FROM pg_catalog.pg_stat_ssl WHERE pid = pg_backend_pid()),false) = ${Boolean(target.ssl)}
+        AND EXISTS (SELECT 1 FROM pg_catalog.pg_locks l WHERE l.locktype = 'advisory'
+          AND l.pid = ${pid} AND l.database = ${target.databaseOid}::oid
+          AND l.classid::bigint = (${first}::bigint & 4294967295)
+          AND l.objid::bigint = (${second}::bigint & 4294967295)
+          AND l.objsubid = 2 AND l.mode = 'ExclusiveLock' AND l.granted) AS allowed`;
+      requireA1(state?.allowed, 'A1_SESSION_PROOF_REFUSED');
+      if (enrolled) {
+        const markers = await runtime`SELECT marker FROM runtime_attestation.backend_marker`;
+        requireA1(
+          markers.length === 1 && markers[0].marker === inputs.marker,
+          'A1_READBACK_MARKER_REFUSED'
+        );
+        await verifyLedger(runtime, entries);
+      }
+    })
+  );
+}
