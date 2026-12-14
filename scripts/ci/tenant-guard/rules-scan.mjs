@@ -34,6 +34,7 @@ export function scanFiles(ctx) {
     violate,
   } = ctx;
   const deps = {
+    a1ResetSeedNode: ctx.a1ResetSeedNode,
     connectionControlUnits,
     covered,
     graph,
