@@ -1,5 +1,6 @@
 // Seed confinement depends on module reachability, never on exported symbol/value origins.
 import ts from 'typescript';
+import { A1_RESET_ADMISSION } from './a1-reset-admission.mjs';
 import { SEED_TLS_CLOSURE, TEST_SOURCE } from './manifest.mjs';
 import { moduleEdges, reachesSeedClosure } from './seed-tls-import-graph.mjs';
 import { checkDatabaseLoader } from './seed-tls-loaders.mjs';
@@ -15,10 +16,11 @@ export function checkSeedTlsModuleUse(scan, node) {
   if (edge.unsupportedUrl) {
     scan.report(node, 'R-a', `unsupported URL import may reach seed-only closure ${specifier}`);
   }
-  if (
-    !SEED_TLS_CLOSURE.has(scan.file) &&
-    targets.some(target => reachesSeedClosure(graph, target, false))
-  ) {
+  const allowed =
+    scan.file === A1_RESET_ADMISSION.seedImport.file
+      ? node === scan.a1ResetSeedNode
+      : SEED_TLS_CLOSURE.has(scan.file);
+  if (!allowed && targets.some(target => reachesSeedClosure(graph, target, false))) {
     scan.report(node, 'R-a', `import of seed-only closure module ${specifier}`);
   }
   // The existing test-import rule misses export-from, type imports and kernel dynamic imports.

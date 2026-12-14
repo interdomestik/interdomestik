@@ -63,8 +63,14 @@ export function copyLaneRunner(root) {
     const file = `scripts/ci/contract-${name}.mjs`;
     cpSync(join(repoRoot, file), join(root, file));
   }
-  const ordering = 'scripts/ci/db-access-order.mjs';
-  cpSync(join(repoRoot, ordering), join(root, ordering));
+  for (const file of [
+    'scripts/ci/db-access-order.mjs',
+    'scripts/ci/tenant-guard/a1-reset-admission.mjs',
+    'scripts/ci/tenant-guard/rules-digest.mjs',
+  ]) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(join(repoRoot, file), join(root, file));
+  }
   const directory = 'scripts/ci/db-lanes';
   cpSync(join(repoRoot, directory), join(root, directory), {
     recursive: true,

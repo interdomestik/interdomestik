@@ -1,9 +1,41 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
+import { A1_RESET_ADMISSION } from '../tenant-guard/a1-reset-admission.mjs';
+import { sha256 } from '../tenant-guard/rules-digest.mjs';
 import { provenWorkflowStep } from './workflow-selectors.mjs';
 
 const proofWorkflow = '.github/workflows/ci-pg17-staging.yml';
 const proofRunner = 'scripts/ci/staging-pg17-proof.sh';
 const proofStep = 'Prove staging fresh release on disposable PG17.12';
+const a1WorkflowRunner = 'scripts/ci/staging-pg17-a1.sh';
+const proofRun = `bash ${proofRunner}`;
+const proofRunWithA1 = `${proofRun} && bash ${a1WorkflowRunner}`;
+const a1Script = 'test:a1-reset:pg17';
+const a1Inputs = [
+  a1WorkflowRunner,
+  'scripts/ci/tenant-guard/a1-reset-admission.mjs',
+  'scripts/ci/tenant-guard/rules-digest.mjs',
+];
+const database = 'packages/database';
+const a1Runner = 'test/pg17/a1-reset-disposable.sh';
+const a1Tests = ['test/pg17/a1-reset-disposable.test.ts', 'test/pg17/a1-reset-receipt.test.ts'];
+const a1Files = [
+  ...A1_RESET_ADMISSION.files.map(({ file }) => file),
+  ...[
+    a1Runner,
+    ...a1Tests,
+    'test/pg17/a1-reset-disposable.fixture.ts',
+    'test/a1-reset-dependencies.test.ts',
+    'test/a1-reset-provenance.test.ts',
+  ].map(file => `${database}/${file}`),
+];
+// Prove the workflow dispatcher's readiness check, package script and error handling.
+const a1WorkflowRunnerSha256 = '0649018777451d7632da47a906a1f3550c6d56b32bca6986e3fdfdea30998c35';
+// Prove the frozen runner, including its independent container setup, failure handling and cleanup.
+const a1RunnerSha256 = '7249cdbbc5e2efb8e38133a73c1c00469ada3917c2359a0ffeb6c709e1dca179';
+const pinnedImage = /^image='docker\.io\/library\/postgres:17\.12@sha256:[a-f\d]{64}'$/mu;
 const eventGuard =
   "github.event_name == 'pull_request' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')";
 const proofInputs = [
@@ -53,13 +85,39 @@ function optionalFile(read, file) {
   try {
     return read(file);
   } catch (error) {
-    if (error.code === 'ENOENT') return '';
+    if (error.code === 'ENOENT') return undefined;
     throw error;
   }
 }
 
+function a1ResetReady(read, proofSource) {
+  const manifest = optionalFile(read, `${database}/package.json`);
+  const pkg = manifest === undefined ? {} : JSON.parse(manifest);
+  const scripts = pkg.scripts ?? {};
+  const files = new Map(a1Files.map(file => [file, optionalFile(read, file)]));
+  if (!Object.hasOwn(scripts, a1Script) && [...files.values()].every(text => text === undefined))
+    return false;
+
+  for (const [file, text] of files)
+    if (!text?.trim()) throw new Error(`Incomplete A1 PG17 delivery: missing or empty ${file}`);
+  if (pkg.name !== '@interdomestik/database' || scripts[a1Script] !== `bash ${a1Runner}`)
+    throw new Error(`Incomplete A1 PG17 delivery: expected package script ${a1Script}`);
+
+  const runner = files.get(`${database}/${a1Runner}`);
+  const image = proofSource.match(pinnedImage)?.[0];
+  const invocation = `pnpm exec tsx --test --test-concurrency=1 ${a1Tests.join(' ')}`;
+  if (
+    sha256(runner) !== a1RunnerSha256 ||
+    !image ||
+    !runner.split(/\r?\n/u).includes(image) ||
+    !runner.split(/\r?\n/u).includes(invocation)
+  )
+    throw new Error('Unproven A1 PG17 runner, image or test selections');
+  return true;
+}
+
 export function pg17StagingLane(read) {
-  const workflowSource = optionalFile(read, proofWorkflow);
+  const workflowSource = optionalFile(read, proofWorkflow) ?? '';
   const workflow = yaml.load(workflowSource) ?? {};
   const job = workflow.jobs?.qualify;
   const checkout = job?.steps?.[0];
@@ -79,11 +137,11 @@ export function pg17StagingLane(read) {
     checkout.with.ref !== undefined ||
     checkout.if !== undefined ||
     checkout['continue-on-error'] ||
-    step?.run !== `bash ${proofRunner}`
+    (step?.run !== proofRun && step?.run !== proofRunWithA1)
   ) {
     return [];
   }
-  const source = optionalFile(read, proofRunner);
+  const source = optionalFile(read, proofRunner) ?? '';
   const commands = source
     .split(/\r?\n/u)
     .map(line => line.trim())
@@ -91,16 +149,35 @@ export function pg17StagingLane(read) {
     .replaceAll('\\\n', '')
     .split('\n');
   if (
-    !/^image='docker\.io\/library\/postgres:17\.12@sha256:[a-f\d]{64}'$/mu.test(source) ||
+    !pinnedImage.test(source) ||
     !source.includes('--platform linux/amd64') ||
     !commands.includes(expectedInvocation)
   ) {
     return [];
   }
-  return [
+  const lanes = [
     {
       name: 'conditional/pg17-staging-fresh',
       files: testPaths.map(file => `packages/database/${file}`),
     },
   ];
+  if (!a1ResetReady(read, source)) return lanes;
+  if (
+    step.run === proofRunWithA1 &&
+    step.env === undefined &&
+    checkout.with.path === undefined &&
+    a1Inputs.every(file => workflow.on.pull_request.paths.includes(file)) &&
+    sha256(optionalFile(read, a1WorkflowRunner) ?? '') === a1WorkflowRunnerSha256
+  ) {
+    lanes.push({
+      name: 'conditional/pg17-a1-reset',
+      files: a1Tests.map(file => `${database}/${file}`),
+    });
+  }
+  return lanes;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const read = file => readFileSync(file, 'utf8');
+  console.log(a1ResetReady(read, read(proofRunner)) ? 'ready' : 'absent');
 }

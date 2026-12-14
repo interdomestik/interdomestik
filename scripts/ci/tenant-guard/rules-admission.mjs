@@ -3,6 +3,7 @@
 
 import { C1_ADMISSIONS } from './c1-admissions.mjs';
 import { sha256 } from './rules-digest.mjs';
+import { moduleEdges, reachesSeedClosure } from './seed-tls-import-graph.mjs';
 import { storageReceiptPrerequisiteProblem } from './storage-receipt-prerequisite.mjs';
 import { unitName } from './syntax.mjs';
 
@@ -54,4 +55,56 @@ function bundleMatches(graph, admission) {
     const sourceFile = graph.sourceFileOf(file);
     return sourceFile !== null && sourceFile !== undefined && sha256(sourceFile.text) === expected;
   });
+}
+
+// Presence in the merge's first parent prevents a later change from making A1 dormant again.
+export function installA1ResetAdmission(ctx, base, admission) {
+  const { files, id, seedImport } = admission;
+  const basePresent = files.some(({ file }) => base?.has(file));
+  if (!basePresent && !files.some(({ file }) => ctx.sources.has(file))) return false;
+
+  for (const { file, sha256: expected } of files) {
+    const before = base?.get(file);
+    const after = ctx.graph.sourceFileOf(file)?.text;
+    const side =
+      basePresent && (before === undefined || sha256(before) !== expected)
+        ? 'base'
+        : after === undefined || sha256(after) !== expected
+          ? 'candidate'
+          : null;
+    if (side) {
+      ctx.violations.push({
+        file,
+        line: 1,
+        rule: 'C1',
+        unit: id,
+        detail: `A1 reset ${side} does not match the complete reviewed image`,
+      });
+      return false;
+    }
+  }
+
+  const graph = ctx.seedTls?.graph ?? ctx.graph;
+  const seedEdges = [...moduleEdges(graph, seedImport.file)].filter(([, { targets }]) =>
+    targets.some(target => reachesSeedClosure(graph, target, false))
+  );
+  const [node, edge] = seedEdges[0] ?? [];
+  if (
+    seedEdges.length !== 1 ||
+    edge.specifier !== seedImport.specifier ||
+    edge.targets.length !== 1 ||
+    edge.targets[0] !== seedImport.target
+  ) {
+    ctx.violations.push({
+      file: seedImport.file,
+      line: 1,
+      rule: 'R-a',
+      unit: id,
+      detail: 'A1 reset must have exactly one seed-only import resolving to the disposable client',
+    });
+    return false;
+  }
+  ctx.a1ResetSeedNode = node;
+  ctx.contracts = [...ctx.contracts, ...admission.contracts];
+  return true;
 }
