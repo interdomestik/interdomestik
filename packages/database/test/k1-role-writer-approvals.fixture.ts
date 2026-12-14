@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
-import { ids, inLockOrder, roleCommand } from './k1-role-writer.fixture';
+import { ids, inLockOrder, proveDelegatedAdminGrant, roleCommand } from './k1-role-writer.fixture';
 
 export async function proveK1Approvals(
   admin: postgres.Sql,
@@ -45,6 +45,7 @@ export async function proveK1Approvals(
   );
   const [primary] = await admin`SELECT role FROM "user" WHERE id = ${ids.protected}`;
   assert.equal(primary.role, 'member');
+  await proveDelegatedAdminGrant(admin, command, delegation);
   await approver`UPDATE pilot_role_delegations SET revoked_at = now() WHERE id = ${delegation}`;
   await assert.rejects(roleCommand(command, { ...op, operation: 'grant', delegation }), refuse);
 

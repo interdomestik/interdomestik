@@ -559,7 +559,7 @@ BEGIN
   SELECT g.id INTO explicit_id FROM public.user_roles g
     WHERE (g.tenant_id, g.user_id, g.role) = (pilot_tenant, target_id, role_code)
       AND g.branch_id IS NOT DISTINCT FROM requested_branch;
-  IF operation = 'grant' AND (primary_match OR explicit_id IS NOT NULL) THEN RETURN true; END IF;
+  IF operation = 'grant' AND primary_match THEN RETURN true; END IF;
   IF operation = 'revoke' AND ((NOT primary_match AND explicit_id IS NULL)
     OR (role_code = 'member' AND primary_match)) THEN
     RAISE EXCEPTION 'K1 assignment absent or base membership protected' USING ERRCODE = 'PK103';
@@ -571,13 +571,21 @@ BEGIN
     'user', target_id, jsonb_build_object('role', role_code, 'branchId', requested_branch, 'operationKey', op_key));
 
   IF operation = 'grant' THEN
-    IF requested_branch IS NOT NULL AND target_branch IS DISTINCT FROM requested_branch THEN
-      UPDATE public."user" SET branch_id = requested_branch, "updatedAt" = clock_timestamp() AT TIME ZONE 'UTC'
-        WHERE (tenant_id, id) = (pilot_tenant, target_id) AND branch_id IS NULL;
-      IF NOT FOUND THEN RAISE EXCEPTION 'K1 branch assignment conflict' USING ERRCODE = 'PK105'; END IF;
+    next_branch := requested_branch;
+    -- A retained branch-scoped assignment still requires the bound branch on the user.
+    IF next_branch IS NULL AND EXISTS (SELECT FROM public.user_roles g
+      WHERE (g.tenant_id, g.user_id, g.branch_id) = (pilot_tenant, target_id, pilot_branch)) THEN
+      next_branch := pilot_branch;
     END IF;
-    INSERT INTO public.user_roles (id, tenant_id, user_id, role, branch_id)
-      VALUES (gen_random_uuid()::text, pilot_tenant, target_id, role_code, requested_branch);
+    UPDATE public."user" SET role = role_code, branch_id = next_branch, "updatedAt" = clock_timestamp() AT TIME ZONE 'UTC'
+      WHERE (tenant_id, id, role) = (pilot_tenant, target_id, target_role)
+        AND branch_id IS NOT DISTINCT FROM target_branch;
+    IF NOT FOUND THEN RAISE EXCEPTION 'K1 primary assignment conflict' USING ERRCODE = 'PK105'; END IF;
+    IF explicit_id IS NULL THEN
+      INSERT INTO public.user_roles (id, tenant_id, user_id, role, branch_id)
+        VALUES (gen_random_uuid()::text, pilot_tenant, target_id, role_code, requested_branch);
+    END IF;
+    DELETE FROM public."session" WHERE "userId" = target_id;
     RETURN true;
   END IF;
 

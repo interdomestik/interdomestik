@@ -13,6 +13,7 @@ import {
   proveK1SixthRoleOrders,
   roleCommand,
   seedK1,
+  seedK1Session,
   withK1Login,
   type RoleRequest,
 } from './k1-role-writer.fixture';
@@ -158,14 +159,38 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
               null
             );
 
-            const request = { key: randomUUID() };
+            const runtimePrimary = () =>
+              runtime.begin(async tx => {
+                await tx`SELECT set_config('app.current_tenant_id', ${ids.pilot}, true),
+                  set_config('app.current_access_tenant_id', ${ids.pilot}, true),
+                  set_config('app.current_actor_id', ${ids.member}, true)`;
+                const [primary] = await tx`SELECT role, branch_id FROM "user"
+                  WHERE (tenant_id, id) = (${ids.pilot}, ${ids.member})`;
+                return primary;
+              });
+            const memberPrimary = await runtimePrimary();
+            assert.deepEqual(memberPrimary, { role: 'member', branch_id: null });
+
+            const request = { role: 'staff', key: randomUUID() } as const;
             assert.equal(await roleCommand(command, request), true);
+            assert.deepEqual(await runtimePrimary(), { role: 'staff', branch_id: ids.branch });
+            assert.equal(
+              (await admin`SELECT id FROM "session" WHERE id = ${ids.memberSession}`).length,
+              0
+            );
+            const granted = await before();
+            assert.equal(granted.audit, initial.audit + 1);
+            assert.equal(granted.receipts, initial.receipts + 1);
+            const freshSession = await seedK1Session(admin, ids.member);
             assert.equal(await roleCommand(command, request), true);
+            assert.deepEqual(await before(), granted);
+            assert.equal(await roleCommand(command, { ...request, key: randomUUID() }), true);
+            assert.deepEqual(await before(), { ...granted, receipts: granted.receipts + 1 });
             assert.equal(
               await command.begin('read only', tx => roleCommand(tx, request, true)),
               true
             );
-            await assert.rejects(roleCommand(command, { ...request, role: 'staff' }), {
+            await assert.rejects(roleCommand(command, { ...request, role: 'agent' }), {
               code: 'PK105',
             });
 
@@ -173,15 +198,20 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
             const made = await before();
             await assert.rejects(
               command.begin(async tx => {
-                await roleCommand(tx, { role: 'staff' });
+                await roleCommand(tx, { role: 'agent' });
                 throw rollback;
               }),
               rollback
             );
             assert.deepEqual(await before(), made);
-            assert.equal(await roleCommand(command, { operation: 'revoke' }), true);
             assert.equal(
-              (await admin`SELECT id FROM "session" WHERE id = ${ids.memberSession}`).length,
+              (await admin`SELECT id FROM "session" WHERE id = ${freshSession}`).length,
+              1
+            );
+            assert.equal(await roleCommand(command, { operation: 'revoke', role: 'staff' }), true);
+            assert.deepEqual(await runtimePrimary(), memberPrimary);
+            assert.equal(
+              (await admin`SELECT id FROM "session" WHERE id = ${freshSession}`).length,
               0
             );
 
@@ -200,9 +230,20 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
                 ),
                 true
               );
-              assert.equal(
-                (await admin`SELECT id FROM user_roles WHERE user_id = ${ids.member}`).length,
-                2
+              const grants =
+                await admin`SELECT id, role FROM user_roles WHERE user_id = ${ids.member} ORDER BY role`;
+              assert.equal(grants.length, 2);
+              assert.deepEqual(await runtimePrimary(), {
+                role: second.role,
+                branch_id: ids.branch,
+              });
+              assert.equal(await roleCommand(command, first), true);
+              assert.deepEqual(await runtimePrimary(), { role: first.role, branch_id: ids.branch });
+              assert.deepEqual(
+                [
+                  ...(await admin`SELECT id, role FROM user_roles WHERE user_id = ${ids.member} ORDER BY role`),
+                ],
+                [...grants]
               );
               await roleCommand(command, { ...agent, operation: 'revoke' });
               await roleCommand(command, { ...staff, operation: 'revoke' });

@@ -68,6 +68,16 @@ export async function withK1Login<T>(
   }
 }
 
+export async function seedK1Session(
+  admin: postgres.Sql,
+  actor: string,
+  session: string = randomUUID()
+) {
+  await admin`INSERT INTO "session" (id, "userId", token, "expiresAt", "createdAt", "updatedAt")
+    VALUES (${session}, ${actor}, ${randomUUID()}, now() + interval '1 hour', now(), now())`;
+  return session;
+}
+
 export async function seedK1(admin: postgres.Sql) {
   await admin`INSERT INTO tenants (id, name, legal_name, country_code)
     VALUES (${ids.pilot}, 'K1 Pilot', 'K1 Pilot', 'MK'), (${ids.other}, 'K1 Other', 'K1 Other', 'KS')`;
@@ -95,8 +105,7 @@ export async function seedK1(admin: postgres.Sql) {
     [ids.clerkSession, ids.clerk],
   ];
   await runSequentially(sessions, async ([session, actor]) => {
-    await admin`INSERT INTO "session" (id, "userId", token, "expiresAt", "createdAt", "updatedAt")
-      VALUES (${session}, ${actor}, ${randomUUID()}, now() + interval '1 hour', now(), now())`;
+    await seedK1Session(admin, actor, session);
   });
 }
 
@@ -127,6 +136,50 @@ export async function roleCommand(
       ${change.delegation ?? null}::uuid) AS applied
   `;
   return row.applied;
+}
+
+export async function proveDelegatedAdminGrant(
+  admin: postgres.Sql,
+  command: postgres.Sql,
+  delegation: string
+) {
+  assert.equal(await roleCommand(command, { role: 'staff' }), true);
+  const oldSession = await seedK1Session(admin, ids.member);
+  const promotion = {
+    actor: ids.operator,
+    session: ids.operatorSession,
+    delegation,
+    role: 'tenant_admin',
+    branch: null,
+  } as const;
+  assert.equal(await roleCommand(command, promotion), true);
+  const memberRoles = () => admin`SELECT u.role, u.branch_id, g.branch_id AS grant_branch
+    FROM "user" u JOIN user_roles g ON (g.tenant_id, g.user_id, g.role) = (u.tenant_id, u.id, u.role)
+    WHERE (u.tenant_id, u.id) = (${ids.pilot}, ${ids.member})`;
+  assert.deepEqual(
+    [...(await memberRoles())],
+    [{ role: 'tenant_admin', branch_id: ids.branch, grant_branch: null }]
+  );
+  assert.equal((await admin`SELECT id FROM "session" WHERE id = ${oldSession}`).length, 0);
+
+  const staffGrant = { actor: ids.member, target: ids.protected, role: 'staff' } as const;
+  await assert.rejects(roleCommand(command, { ...staffGrant, session: oldSession }), {
+    code: 'PK103',
+  });
+  const session = await seedK1Session(admin, ids.member);
+  await assert.rejects(roleCommand(command, { ...staffGrant, session, target: ids.foreign }), {
+    code: 'PK103',
+  });
+  assert.equal(await roleCommand(command, { ...staffGrant, session }), true);
+  assert.equal(await roleCommand(command, { ...staffGrant, session, operation: 'revoke' }), true);
+
+  assert.equal(await roleCommand(command, { ...promotion, operation: 'revoke' }), true);
+  assert.deepEqual(
+    [...(await memberRoles())],
+    [{ role: 'staff', branch_id: ids.branch, grant_branch: ids.branch }]
+  );
+  assert.equal((await admin`SELECT id FROM "session" WHERE id = ${session}`).length, 0);
+  assert.equal(await roleCommand(command, { role: 'staff', operation: 'revoke' }), true);
 }
 
 function contenderSettledEarly(): never {
@@ -215,7 +268,7 @@ export async function proveK1SixthRoleOrders(
     assert.equal(afterRace.audit, beforeRace.audit + 1);
     assert.deepEqual(
       [...(await admin`SELECT role, branch_id FROM "user" WHERE id = ${ids.member}`)],
-      [{ role: 'member', branch_id: ids.branch }]
+      [{ role: 'agent', branch_id: ids.branch }]
     );
     assert.deepEqual(
       [...(await admin`SELECT role, branch_id FROM user_roles WHERE user_id = ${ids.member}`)],

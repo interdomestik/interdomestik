@@ -558,7 +558,7 @@
     },
     {
       "key": "function [\"public\",\"k1_pilot_role_mutation(pilot_tenant text, actor_id text, session_id text, op_key uuid, target_id text, operation text, role_code text, requested_branch text, delegation_id uuid)\"]",
-      "value": "cd015239281697f88c56a6b7f30c0444",
+      "value": "0cf44cc940e553b9f8e99886a86fdaea",
       "migration": "0126_k1_pilot_role_writer"
     },
     {

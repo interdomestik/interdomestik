@@ -5,7 +5,7 @@ export const k1Anchor = {
   idx: 126,
   tag: '0126_k1_pilot_role_writer',
   when: 1797158026762,
-  hash: '27f03fea3d1caf93e3f6836d017968c1335c90fbb5938924d1af1d525be5858e',
+  hash: 'd043e617943c521622f1ec629183659f8c6aa62c87af49e2bff8ec7058858a39',
 } satisfies JournalEntry;
 
 export const k1PolicyAndPrivilegeShape = {
@@ -33,7 +33,7 @@ export const k1Routines = [
     signature:
       'public.k1_pilot_role_mutation(text, text, text, uuid, text, text, text, text, uuid)',
     owner: 'interdomestik_k1_role_owner',
-    definition: 'cd015239281697f88c56a6b7f30c0444',
+    definition: '0cf44cc940e553b9f8e99886a86fdaea',
     executors: ['interdomestik_k1_role_call'],
   },
   {

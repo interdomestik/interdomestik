@@ -87,7 +87,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0126_k1_pilot_role_writer.sql',
     {
       kind: 'acl-replacement',
-      sha256: '27f03fea3d1caf93e3f6836d017968c1335c90fbb5938924d1af1d525be5858e',
+      sha256: 'd043e617943c521622f1ec629183659f8c6aa62c87af49e2bff8ec7058858a39',
       reason:
         'Protects K1 binding and receipt relations during runtime reprovisioning while preserving both predecessor role-store ACLs.',
     },
