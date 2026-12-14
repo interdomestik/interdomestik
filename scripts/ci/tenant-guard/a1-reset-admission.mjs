@@ -1,4 +1,4 @@
-// A1-DG. Frozen A1 PR1: 62fc11230015fc8c0a09679482a83972182f542e.
+// A1-DG. Frozen A1 PR1: d15a47f700a741ce3d122d32b859e995c7688210.
 const reset = 'packages/database/src/staging-pg17-reset';
 const authority = `${reset}/authority.ts`;
 const drop = `${reset}/drop.ts`;
@@ -20,7 +20,7 @@ export const A1_RESET_ADMISSION = {
     },
     {
       file: `${reset}/catalog.ts`,
-      sha256: '672ee65ec911debaf8ba6e2b14e17812dc2e3ba41ccf0418843154bee02e6be9',
+      sha256: 'a29c99766196d86ba9f85c4f2cd5de064889591b2028bf81bfafadc3f5761a03',
       units: [],
     },
     {
@@ -50,7 +50,7 @@ export const A1_RESET_ADMISSION = {
     },
     {
       file: index,
-      sha256: 'dbb0aeb1b65ac6180eb54d7330f145dccbbd2daff51d91528cf9cf60ca98bce9',
+      sha256: '18db4dbe87cba8a14cc6cc5dfb18323b1f44bedc522f465ddbba792c0bcfbbde',
       units: ['resetInTransaction', 'prepareResetCommit', 'runDisposablePg17Reset'],
     },
     {
