@@ -18,7 +18,7 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
   () => {
     const setup = useCashSetup();
 
-    it.for(['audit', 'inbox', 'restriction', 'commit'])(
+    it.each(['audit', 'inbox', 'restriction', 'commit'])(
       'rolls back %s failure and admits the identical retry',
       fault =>
         setup(async (owner, f, target, other) => {

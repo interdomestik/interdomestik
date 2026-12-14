@@ -111,7 +111,7 @@ test('notification access after a role change under the restricted role', async 
             )
               .filter(row => !row.isRead)
               .map(row => row.id)
-              .sort();
+              .sort((a, b) => a.localeCompare(b));
 
           // As a member the account sees its claim notices (newest first).
           assert.deepEqual(await listed(), [
@@ -130,10 +130,16 @@ test('notification access after a role change under the restricted role', async 
             const refused = await markAsReadCore({ ...(await request()), notificationId: id });
             assert.deepEqual(refused, { success: false, error: 'Notification not found' });
           }
-          assert.deepEqual(await unread(), Object.values(rowIds).sort());
+          assert.deepEqual(
+            await unread(),
+            Object.values(rowIds).sort((a, b) => a.localeCompare(b))
+          );
           assert.deepEqual(await markAllAsReadCore(await request()), { success: true });
           // Bulk acknowledgement marks the controls and leaves every claim row unread.
-          assert.deepEqual(await unread(), [...claimIds].sort());
+          assert.deepEqual(
+            await unread(),
+            [...claimIds].sort((a, b) => a.localeCompare(b))
+          );
           assert.ok(controlIds.every(id => !claimIds.includes(id)));
         } finally {
           try {
