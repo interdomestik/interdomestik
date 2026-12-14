@@ -6,23 +6,23 @@ import { requireClosureRemoved, type readResetClosure } from './closure';
 import { executor, refuse } from './contract';
 import type { Root } from './inventory';
 
-const dropKind = {
-  v: 'VIEW',
-  r: 'TABLE',
-  S: 'SEQUENCE',
-  f: 'FUNCTION',
-  e: 'TYPE',
-  n: 'SCHEMA',
-} as const;
-const identifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
-
-function rootName(root: Root) {
-  if (root.kind === 'n') return identifier(root.name);
-  const name = `${root.schema}.${identifier(root.name)}`;
-  return root.kind === 'f' ? `${name}(${root.identity})` : name;
-}
-
 async function dropRoots(sql: Session, roots: readonly Root[]) {
+  const dropKind = {
+    v: 'VIEW',
+    r: 'TABLE',
+    S: 'SEQUENCE',
+    f: 'FUNCTION',
+    e: 'TYPE',
+    n: 'SCHEMA',
+  } as const;
+  const identifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+  function rootName(root: Root) {
+    if (root.kind === 'n') return identifier(root.name);
+    const name = `${root.schema}.${identifier(root.name)}`;
+    return root.kind === 'f' ? `${name}(${root.identity})` : name;
+  }
+
   const [root] = roots;
   const drop = async () => {
     await sql.unsafe(`DROP ${dropKind[root.kind]} ${roots.map(rootName).join(', ')} RESTRICT`);
