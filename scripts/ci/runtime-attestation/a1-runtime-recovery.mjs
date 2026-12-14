@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { PgDialect } from 'drizzle-orm/pg-core';
 import postgres from 'postgres';
+import { require as loadTs } from 'tsx/cjs/api';
 
 import {
   MARKER,
@@ -28,6 +30,25 @@ import {
 import { a1RuntimeAuthority, proveRestricted } from './enrol-privileges.mjs';
 import { checkedOutSha } from './enrol-staging.mjs';
 import { readExpectedLedger } from './journal.mjs';
+
+let baselineModule;
+async function verifyJournalBaseline(tx) {
+  const { classifyJournalBaseline } = (baselineModule ??= loadTs(
+    '../../../packages/database/src/seed-first-build/classify.ts',
+    import.meta.url
+  ));
+  // PostgreSQL renders constraint intervals in the style used by the fingerprint pins.
+  await tx`SET LOCAL IntervalStyle = 'postgres'`;
+  const dialect = new PgDialect();
+  const result = await classifyJournalBaseline({
+    execute(query) {
+      const { sql, params } = dialect.sqlToQuery(query);
+      return tx.unsafe(sql, params);
+    },
+  });
+  requireA1(result.baseline === true, 'A1_BASELINE_REFUSED');
+  await tx`SET LOCAL search_path = pg_catalog, pg_temp`;
+}
 
 /** The approved credential alphabet is already in SASLprep normal form. */
 export function scramVerifier(password) {
@@ -107,6 +128,7 @@ export async function recoverRuntime({ sql, restricted, input, password, receipt
   try {
     const pid = await transaction(sql, 'read', async tx => {
       const pid = await verifyTarget(tx, input);
+      await verifyJournalBaseline(tx);
       if (approval.phase === 'provision') await verifyAbsent(tx, inputs);
       return pid;
     });
@@ -121,6 +143,7 @@ export async function recoverRuntime({ sql, restricted, input, password, receipt
         'write',
         async tx => {
           await verifyTarget(tx, input, pid);
+          await verifyJournalBaseline(tx);
           await verifyAbsent(tx, inputs);
           requireLiveApproval();
           // Only the generated SCRAM verifier alphabet can enter the role statement.
@@ -160,6 +183,7 @@ export async function recoverRuntime({ sql, restricted, input, password, receipt
         async tx => {
           await lockA1Enrollment(tx);
           await verifyTarget(tx, input, pid);
+          await verifyJournalBaseline(tx);
           await checkRuntime(tx, expected, false);
           await proveRestricted(tx, restricted, target, pid, inputs, entries, false);
           requireLiveApproval();

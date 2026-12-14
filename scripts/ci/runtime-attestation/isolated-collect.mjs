@@ -136,6 +136,26 @@ export async function request({ fetchImpl, url, init, timeoutMs, code, readBody 
   }
 }
 
+export async function canonicalEvidence(io, resource, code) {
+  const { response, body } = await request({
+    ...io,
+    url: `${io.origin}${resource}`,
+    code,
+    readBody: true,
+    init: {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { ...io.headers, 'cache-control': 'no-cache' },
+    },
+  });
+  if (response.status !== 200) fail(code);
+  try {
+    return JSON.parse(body);
+  } catch {
+    return fail(code);
+  }
+}
+
 /**
  * The immutable deployment's release identity, bound to the expected commit. The shared helper
  * keeps its host and redirect rules; every response it reads is bounded here by one deadline.

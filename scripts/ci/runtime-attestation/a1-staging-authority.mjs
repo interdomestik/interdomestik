@@ -229,6 +229,7 @@ export function attestationAdmission(env, head, journal, now = Date.now()) {
   );
   return {
     deployment,
+    deadline: Date.parse(approval.expiresAt),
     runtimeReceiptSha256: approval.runtimeReceiptSha256,
     providerBindingSha256: approval.providerBindingSha256,
     ledgerSha256: approval.ledgerSha256,

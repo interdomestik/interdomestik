@@ -213,7 +213,8 @@ function web(changes = {}) {
   return { calls, fetchImpl };
 }
 
-const attest = (env, fetchImpl) => collectA1({ env, head, root, fetchImpl, now: () => now });
+const attest = (env, fetchImpl, clock = () => now) =>
+  collectA1({ env, head, root, fetchImpl, now: clock });
 
 test('A1 web handoff requires both G-ING acceptances, bootstrap, and the matching verified runtime receipt', async () => {
   for (const env of [
@@ -271,5 +272,26 @@ test('A1 refuses drift, alternate-host redirects and unhealthy or unauthorized o
     assert.ok(receipt.failureCodes.includes(expected), JSON.stringify(receipt.failureCodes));
     assert.equal(receipt.observed, null);
     if (expected.includes('DEPLOYMENT')) assert.ok(mock.calls.every(call => !call.init.body));
+  }
+});
+
+test('A1 expiry stops sign-in, either health request, final metadata and PASS', async () => {
+  const env = attestEnv({ expiresAt: new Date(now + 1000).toISOString() });
+  for (const requests of [2, 3, 4, 5, 6]) {
+    const mock = web();
+    let elapsed = 0;
+    const receipt = await attest(
+      env,
+      (url, init) => {
+        if (requests === 2) elapsed += 650;
+        else if (mock.calls.length + 1 === requests) elapsed += 1000;
+        return mock.fetchImpl(url, init);
+      },
+      () => now + elapsed
+    );
+    assert.equal(mock.calls.length, requests);
+    assert.equal(receipt.status, 'FAIL');
+    assert.deepEqual(receipt.failureCodes, ['A1_APPROVAL_EXPIRED']);
+    assert.equal(receipt.observed, null);
   }
 });

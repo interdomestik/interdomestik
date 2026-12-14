@@ -8,6 +8,7 @@ import { sha256 } from '../../../../scripts/ci/runtime-attestation/enrol-core.mj
 import { a1RuntimeAuthority } from '../../../../scripts/ci/runtime-attestation/enrol-privileges.mjs';
 import { readExpectedLedger } from '../../../../scripts/ci/runtime-attestation/journal.mjs';
 import { run as replay } from './staging-fresh-release.fixture';
+import { checkPassword, readPhaseLog, startPhaseLog } from './staging-runtime-recovery-log.fixture';
 
 type Mode = 'provision' | 'resume-enrolment' | 'reconcile-provisioning' | 'reconcile-enrolment';
 type Hooks = {
@@ -60,34 +61,6 @@ async function prepare(sql: DisposableClient, marker: string, ownerVerifier: str
     CREATE SCHEMA extensions AUTHORIZATION postgres; CREATE EXTENSION btree_gist WITH SCHEMA extensions;
     CREATE EXTENSION pg_stat_statements WITH SCHEMA extensions;
     REVOKE ALL ON TABLE extensions.pg_stat_statements, extensions.pg_stat_statements_info FROM PUBLIC`);
-}
-
-async function checkPassword(sql: DisposableClient, secret: string, present: boolean) {
-  const [role] = await sql`SELECT rolpassword FROM pg_authid WHERE rolname = ${ROLE}`;
-  assert.equal(Boolean(role), present);
-  assert.equal(
-    typeof role?.rolpassword === 'string' && role.rolpassword.startsWith('SCRAM-SHA-256$'),
-    present
-  );
-  const [statements] =
-    await sql`SELECT array_agg(query) AS queries FROM extensions.pg_stat_statements`;
-  assert.equal(
-    statements.queries.some((query: string) => query.includes(secret)),
-    false,
-    'cleartext in statement statistics'
-  );
-  await sql`SELECT 1 AS a1_recovery_log_witness`;
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const [{ log }] = await sql`SELECT pg_read_file(pg_current_logfile()) AS log`;
-    assert.equal(log.includes(secret), false, 'cleartext in PostgreSQL server log');
-    if (
-      log.includes('CREATE ROLE interdomestik_runtime_rls') &&
-      log.includes('a1_recovery_log_witness')
-    )
-      return;
-    await new Promise(resolve => setTimeout(resolve, 50));
-  }
-  assert.fail('role statement and witness were not captured in PostgreSQL server log');
 }
 
 async function denials(admin: DisposableClient, runtime: DisposableClient) {
@@ -152,6 +125,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   await connect(fixture.url, sql => prepare(sql, fixture.marker, scramVerifier(ownerPassword)));
   const applied = await connect(owner, sql => replay(sql, undefined, undefined, true));
   assert.equal(applied.journalCount, 127);
+  await connect(owner, sql => sql`ALTER ROLE postgres SET IntervalStyle = 'iso_8601'`);
   const [proof] = await connect(owner, sql =>
     sql.begin('read only', async tx => {
       await tx`SET LOCAL search_path = pg_catalog, pg_temp`;
@@ -210,8 +184,12 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
       return ack;
     },
   });
-  const redaction = (present: boolean) =>
-    connect(fixture.url, sql => checkPassword(sql, password, present));
+  const capture = () => connect(fixture.url, startPhaseLog);
+  const redaction = (
+    evidence: Awaited<ReturnType<typeof capture>>,
+    present: boolean,
+    statement?: string
+  ) => connect(fixture.url, sql => checkPassword(sql, password, present, evidence, statement));
   await t.test('wrong cluster, database, owner, and journal drift cannot provision', async () => {
     for (const target of [
       { systemIdentifier: '1' },
@@ -225,6 +203,26 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
     const binding = { ...input, entries: input.entries.slice(1) };
     assert.equal((await run('provision', { binding })).code, 'A1_LEDGER_REFUSED');
   });
+  await t.test(
+    'an extra tenant with empty auth and the full ledger refuses before CREATE ROLE',
+    async () => {
+      await connect(
+        owner,
+        sql => sql`INSERT INTO public.tenants (id, name, legal_name, country_code, code)
+      VALUES ('a1_extra', 'Synthetic extra', 'Synthetic extra', 'MK', 'A1')`
+      );
+      try {
+        const evidence = await capture();
+        const result = await run();
+        assert.equal(result.phase, 'HOLD');
+        assert.equal(result.code, 'A1_BASELINE_REFUSED');
+        const log = await connect(fixture.url, sql => readPhaseLog(sql, evidence, password));
+        assert.ok(!log.includes(`CREATE ROLE ${ROLE}`));
+      } finally {
+        await connect(owner, sql => sql`DELETE FROM public.tenants WHERE id = 'a1_extra'`);
+      }
+    }
+  );
   await t.test('migration lock excludes competing provisioners', async () => {
     await connect(owner, client =>
       client.begin(async tx => {
@@ -233,24 +231,32 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
       })
     );
   });
-  await t.test('known rollback leaves no login and leaks no password', async () => {
-    const result = await run('provision', {
-      hooks: {
-        beforeCommit: async () => {
-          throw new Error('driver-detail-sentinel');
+  await t.test(
+    'known rollback leaks no password and is not evidence for the next phase',
+    async () => {
+      const evidence = await capture();
+      const result = await run('provision', {
+        hooks: {
+          beforeCommit: async () => {
+            throw new Error('driver-detail-sentinel');
+          },
         },
-      },
-    });
-    assert.equal(result.code, 'A1_DATABASE_REFUSED');
-    assert.equal(result.phase, 'TARGET_VERIFIED');
-    await redaction(false);
-  });
+      });
+      assert.equal(result.code, 'A1_DATABASE_REFUSED');
+      assert.equal(result.phase, 'TARGET_VERIFIED');
+      await redaction(evidence, false);
+      await assert.rejects(redaction(await capture(), false), {
+        message: 'phase statement missing from PostgreSQL server log',
+      });
+    }
+  );
   await t.test('lost acknowledgments require independent readback', async () => {
+    const provisioningLog = await capture();
     assert.equal(
       (await run('provision', { hooks: lose('provision') })).code,
       'COMMIT_UNACKNOWLEDGED'
     );
-    await redaction(true);
+    await redaction(provisioningLog, true);
     assert.equal((await run()).code, 'A1_RUNTIME_ALREADY_EXISTS');
     const approved = await observed();
     const unrelated = new URL(runtime);
@@ -260,11 +266,12 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
       'A1_SESSION_PROOF_REFUSED'
     );
     assert.equal((await run('reconcile-provisioning', { approved })).phase, 'RUNTIME_PROVISIONED');
+    const enrolmentLog = await capture();
     assert.equal(
       (await run('resume-enrolment', { approved, hooks: lose('enrolment') })).code,
       'COMMIT_UNACKNOWLEDGED'
     );
-    await redaction(true);
+    await redaction(enrolmentLog, true, 'CREATE SCHEMA runtime_attestation');
     assert.equal((await run('resume-enrolment', { approved })).code, 'A1_RUNTIME_ACL_REFUSED');
     assert.equal((await run('reconcile-enrolment', { approved })).phase, 'RUNTIME_VERIFIED');
   });
@@ -280,10 +287,11 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
     await connect(owner, sql => sql`REVOKE USAGE ON SCHEMA runtime_attestation FROM PUBLIC`);
     const prior = new URL(runtime);
     runtime.password = password = randomBytes(24).toString('hex');
+    const evidence = await capture();
     assert.equal((await run('provision', { binding: preserved })).phase, 'RUNTIME_VERIFIED');
     await assert.rejects(() => connect(prior, sql => sql`SELECT 1`), { code: '28P01' });
     assert.notEqual((await observed()).runtimeOid, before.runtimeOid);
-    await redaction(true);
+    await redaction(evidence, true);
   });
   await t.test('real restricted login proves positive scope and required denials', async () => {
     await connect(owner, sql => connect(runtime, login => denials(sql, login)));

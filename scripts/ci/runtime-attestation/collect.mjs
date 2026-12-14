@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 import {
   CollectionFailure,
+  canonicalEvidence,
   fail,
   isAllowedDeploymentHost,
   readDeployment,
@@ -84,26 +85,6 @@ async function observe({ origin, cookie, challenge, headers, fetchImpl, timeoutM
   return fail(KNOWN_REFUSALS.has(refusal) ? `OBSERVATION_${refusal}` : 'OBSERVATION_REFUSED');
 }
 
-async function canonicalEvidence(io, resource, code) {
-  const { response, body } = await request({
-    ...io,
-    url: `${io.origin}${resource}`,
-    code,
-    readBody: true,
-    init: {
-      method: 'GET',
-      redirect: 'manual',
-      headers: { ...io.headers, 'cache-control': 'no-cache' },
-    },
-  });
-  if (response.status !== 200) fail(code);
-  try {
-    return JSON.parse(body);
-  } catch {
-    return fail(code);
-  }
-}
-
 async function verifyCanonical(io, deployment) {
   const code = 'A1_CANONICAL_DEPLOYMENT_MISMATCH';
   const metadata = await canonicalEvidence(
@@ -124,7 +105,7 @@ export async function collectA1({
   env,
   head,
   root,
-  fetchImpl = fetch,
+  fetchImpl: fetchRequest = fetch,
   now = Date.now,
   randomBytesImpl = randomBytes,
   timeoutMs = REQUEST_TIMEOUT_MS,
@@ -137,6 +118,13 @@ export async function collectA1({
   try {
     const journal = readExpectedLedger(root);
     handoff = attestationAdmission(env, head, journal, now());
+    const requireLiveApproval = () => {
+      if (!(now() < handoff.deadline)) fail('A1_APPROVAL_EXPIRED');
+    };
+    const fetchImpl = (url, init) => {
+      requireLiveApproval();
+      return fetchRequest(url, init);
+    };
     const approved = handoff.deployment;
     deployment = await readDeployment({
       hostname: approved.hostname,
@@ -186,6 +174,7 @@ export async function collectA1({
     )
       fail('A1_DATABASE_UNHEALTHY');
     await verifyCanonical(io, deployment);
+    requireLiveApproval();
   } catch (error) {
     codes.push(
       error instanceof EnrolError || error instanceof CollectionFailure
