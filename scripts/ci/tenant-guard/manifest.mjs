@@ -5,6 +5,7 @@
 // reach a symbol under another name. Changing this file changes what the guard admits: it is part
 // of the owner-pinned guard source.
 
+import { A1_RESET_ADMISSION } from './a1-reset-admission.mjs';
 import { DB } from './privileged.mjs';
 
 export const KERNEL = /^packages\/database\//u;
@@ -103,6 +104,7 @@ export const SEED_TLS_CLOSURE = new Set([
   `${DB}/seed-packs/ks-workflow-pack.ts`,
   // R-13: the guarded client for scripts that write to a disposable database (WP-04).
   `${DB}/disposable-client.ts`,
+  A1_RESET_ADMISSION.seedImport.file,
   `${DB}/scripts/rate-verification-limit.ts`,
   `${DB}/scripts/set-rate-verification-limit.ts`,
 ]);
