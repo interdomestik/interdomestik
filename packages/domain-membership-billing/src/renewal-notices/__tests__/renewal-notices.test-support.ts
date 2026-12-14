@@ -21,7 +21,7 @@ export function rlsRun(body: RlsBody) {
     if (process.env.BILLING_RLS_INTEGRATION !== '1') return context.skip();
     const skip = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
     if (skip) return context.skip(skip);
-    await withPaymentPortDatabase(body);
+    await withPaymentPortDatabase(body, undefined, 1);
   };
 }
 

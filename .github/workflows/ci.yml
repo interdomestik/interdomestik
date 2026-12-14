@@ -203,6 +203,7 @@ jobs:
           pnpm db:journal:parity
       - name: RLS Integration Test
         env:
+          REQUIRE_RLS_POOL_OF_ONE: '1'
           REQUIRE_RLS_INTEGRATION: '1'
           REQUIRE_RLS_COVERAGE: '1'
         run: pnpm db:rls:test

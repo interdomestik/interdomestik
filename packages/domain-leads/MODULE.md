@@ -47,3 +47,21 @@ Written by this package (counted from its `insert` and `update` calls, not revie
 - Unit, through the action: `apps/web/src/actions/leads/dashboard.test.ts`.
 - Restricted role on a real database: `pnpm db:rls:test`.
 - Package unit tests: `pnpm --filter @interdomestik/domain-leads test:unit`.
+
+## Cash decisions
+
+`./cash-decision` projects the opaque six-digit PostgreSQL version and owns
+the session-authorized cash decision. Every operator, including a super admin,
+must have session authority with matching home and access tenants. Other
+purposes and cross-tenant grants fail with `FORBIDDEN` before any query.
+The internal `cash-decision-state.ts` validates the request and decides whether a
+locked attempt can change, is already settled, or must return a conflict. The
+command checks the actor and any prior receipt before making that decision.
+Lock new sales for candidate approval,
+then the cash attempt and its lead, then the assigned agent for needs-info.
+The audit receipt binds the key to the actor, exact note and displayed version.
+Replays check current access before returning the current state. Only a fresh
+commit can request email. Verified conversion remains independently retryable.
+`decideCash` and `readPaymentMailbox` take the web application's fixed payment
+notice catalogue as a separate third argument. They pass it to communications
+for locale selection, independently of the decision input and the operator's locale.

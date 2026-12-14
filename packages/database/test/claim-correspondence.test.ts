@@ -1,3 +1,4 @@
+import { injectClients, resetClients } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
@@ -79,7 +80,7 @@ async function importReaders() {
 }
 
 test('WP-12 branch-scoped reader queries run through the restricted runtime connection', async t => {
-  await withRegisterDb(t, async ({ admin, runtime }) => {
+  await withRegisterDb(t, async ({ admin, runtime, role }) => {
     await admin`insert into branches (id, tenant_id, name, slug)
       values (${ownBranch}, ${homeTenant}, 'Own branch', 'own'),
              (${foreignBranch}, ${homeTenant}, 'Foreign branch', 'foreign')`;
@@ -118,17 +119,9 @@ test('WP-12 branch-scoped reader queries run through the restricted runtime conn
     });
 
     // Supply the same guarded pools to the real package entry points as to the raw SQL proofs.
-    const pools = globalThis as typeof globalThis & {
-      queryClientAdmin?: typeof admin;
-      queryClientRls?: typeof runtime;
-    };
-    const previous = {
-      admin: pools.queryClientAdmin,
-      runtime: pools.queryClientRls,
-      role: process.env.DB_RLS_ROLE,
-    };
-    pools.queryClientAdmin = admin;
-    pools.queryClientRls = runtime;
+    const previousRole = process.env.DB_RLS_ROLE;
+    const [{ name }] = await admin<{ name: string }[]>`select current_database() as name`;
+    injectClients(admin, runtime, role, name);
     delete process.env.DB_RLS_ROLE;
     try {
       const { listClaimCorrespondence, getClaimCorrespondenceSummary, listCaseAuthorities } =
@@ -234,10 +227,9 @@ test('WP-12 branch-scoped reader queries run through the restricted runtime conn
         forbidden
       );
     } finally {
-      pools.queryClientAdmin = previous.admin;
-      pools.queryClientRls = previous.runtime;
-      if (previous.role === undefined) delete process.env.DB_RLS_ROLE;
-      else process.env.DB_RLS_ROLE = previous.role;
+      await resetClients();
+      if (previousRole === undefined) delete process.env.DB_RLS_ROLE;
+      else process.env.DB_RLS_ROLE = previousRole;
     }
   });
 });

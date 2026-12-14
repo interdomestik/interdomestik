@@ -6,7 +6,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ownerWorkflowProblems } from './own-database-client-workflow.mjs';
-
 export { ownerWorkflowProblems };
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -67,11 +66,8 @@ export const loadsDriver = source => LOADS_DRIVER.test(source) || PYTHON_DRIVER.
 const commands = source => [...source.matchAll(COMMAND)];
 
 export function scriptFiles() {
-  const listed = spawnSync(
-    '/usr/bin/git',
-    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate'],
-    { cwd: root, encoding: 'utf8' }
-  );
+  const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate'];
+  const listed = spawnSync('/usr/bin/git', args, { cwd: root, encoding: 'utf8' });
   assert.equal(listed.status, 0, listed.stderr);
   return listed.stdout
     .split('\0')
@@ -233,14 +229,18 @@ function checkOwnerOperation(entry) {
   }
 }
 
-// R-13 admits direct factory imports and the role script's loader.
+const CAPACITY_IMPORT =
+  "import { withDisposableClient } from '../../../packages/database/src/disposable-client.ts';";
 export const FACTORY_IMPORT_MODULE = /['"](?:\.\.?\/)+(?:src\/)?disposable-client(?:\.ts)?['"]/u;
 export const FACTORY_IMPORT_ROLE =
   /\bimport\s*\{\s*openGuardedClient\s*\}\s*from\s*['"](?:\.\.?\/)+e2e-runtime-role\.mjs['"]/u;
 const FACTORY_CALL = /\b(?:withDisposableClient|openDisposableClient|openGuardedClient)\s*[(<]/u;
 
 export function checkGuarded(entry, source) {
-  const imports = FACTORY_IMPORT_MODULE.test(source) || FACTORY_IMPORT_ROLE.test(source);
+  const imports =
+    entry.path === 'scripts/ci/pool-proof/capacity.mjs'
+      ? source.split('\n').includes(CAPACITY_IMPORT)
+      : FACTORY_IMPORT_MODULE.test(source) || FACTORY_IMPORT_ROLE.test(source);
   assert.ok(imports, `${entry.path}: imports the guarded factory`);
   assert.match(source, FACTORY_CALL, `${entry.path}: opens clients through it`);
   checkNoDriver(entry, source);

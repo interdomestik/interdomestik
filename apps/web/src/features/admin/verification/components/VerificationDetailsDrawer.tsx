@@ -7,12 +7,12 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { OpsActionBar, OpsDrawer, OpsQueryState } from '@/components/ops';
 import { getVerificationActions } from '@/components/ops/adapters/verification';
-import { verifyCashAttemptAction } from '../actions/verification';
+import { useCashDecision } from './use-cash-decision';
 import { type CashVerificationDetailsDTO } from '../server/types';
 import { VerificationDocuments } from './VerificationDocuments';
 import { VerificationSummary } from './VerificationSummary';
 import { VerificationTimeline } from './VerificationTimeline';
-import { verificationToastKey } from './approval-toast';
+
 import { fetchVerificationDetails } from './verification-details-fetch';
 
 interface VerificationDetailsDrawerProps {
@@ -51,6 +51,10 @@ export function VerificationDetailsDrawer({
       setNote('');
       return undefined;
     }
+    setNote('');
+    setShowNoteInput(false);
+    setPendingDecision(null);
+    setData(null);
     let active = true;
     setLoading(true);
     setError(false);
@@ -80,6 +84,10 @@ export function VerificationDetailsDrawer({
     };
   }, [isOpen, attemptId, t]);
 
+  const submitDecision = useCashDecision(t, () => {
+    onActionComplete();
+    onClose();
+  });
   const initiateAction = (decision: 'reject' | 'needs_info') => {
     setPendingDecision(decision);
     setShowNoteInput(true);
@@ -94,22 +102,12 @@ export function VerificationDetailsDrawer({
       return;
     }
 
+    if (data?.id !== attemptId) return;
     setActionPending(true);
-    const res = await verifyCashAttemptAction({
-      attemptId,
-      decision,
-      note,
-    });
-    setActionPending(false);
-
-    if (res.success) {
-      const toastKey = verificationToastKey(decision, res);
-      if (toastKey === 'toasts.approve_fulfillment_pending') toast.warning(t(toastKey));
-      else toast.success(t(toastKey));
-      onActionComplete();
-      onClose();
-    } else {
-      toast.error(res.error || t('toasts.error'));
+    try {
+      await submitDecision(attemptId, data.observedVersion, decision, note);
+    } finally {
+      setActionPending(false);
     }
   };
 

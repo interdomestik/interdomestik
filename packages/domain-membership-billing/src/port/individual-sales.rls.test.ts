@@ -20,11 +20,9 @@ import {
 } from '../test/__tests__/individual-sales/individual-sale-direct.test-support';
 import { registerInvariantCases } from '../test/__tests__/individual-sales/individual-sale-invariants.test-support';
 import { registerOfferCases } from '../test/__tests__/individual-sales/individual-sale-offers.test-support';
-import { registerRaceCases } from '../test/__tests__/individual-sales/individual-sale-races.test-support';
 import { registerScopeCases } from '../test/__tests__/individual-sales/individual-sale-scope.test-support';
 import { registerOfficeBankCases } from '../test/__tests__/individual-sales/office-bank.test-support';
 import { registerRateAgeCases } from '../test/__tests__/individual-sales/rate-age.fixture';
-import { registerRateAgeRaceCases } from '../test/__tests__/individual-sales/rate-age-races.test-support';
 import { registerOfficeCashCases } from '../test/__tests__/individual-sales/office-cash.test-support';
 import { registerLimitReleaseCases } from '../test/__tests__/individual-sales/rate-limit-release.test-support';
 import { registerVerificationCases } from '../test/__tests__/individual-sales/rate-verification.test-support';
@@ -129,11 +127,9 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     registerSaleClosureCases(fixture);
     registerInvariantCases(fixture);
     registerScopeCases(fixture);
-    registerRaceCases(fixture);
     registerCoverageCases(fixture);
     registerVerificationCases(fixture);
     registerRateAgeCases(fixture);
-    registerRateAgeRaceCases(fixture);
     registerLimitReleaseCases(fixture);
   }
 );

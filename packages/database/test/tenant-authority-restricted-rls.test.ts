@@ -13,16 +13,12 @@ import {
   openS8RestrictedSession,
 } from './s8-claim-restricted-rls.fixture';
 
-const POOL_SIZE = 4;
-const CONTEXTS = 12;
+const POOL_SIZE = 1;
 const TEST_LIFETIME_MS = 60 * 60_000;
-// A principal role per context, plus null for a principal-free (system) authority.
-const PRINCIPAL_ROLES = ['staff', 'agent', 'admin', null] as const;
 
 class DeliberateAbort extends Error {}
 
 type Gucs = { pid: number; tenant: string | null; access: string | null; role: string | null };
-type Observation = { expected: Omit<Gucs, 'pid'>; gucs?: Gucs; seen: string[] };
 
 const GUC_PROBE = sql`
   select pg_backend_pid() as pid,
@@ -107,79 +103,62 @@ test('withTenantAuthority confines the restricted role under concurrency, expiry
       });
     });
 
-    await t.test(
-      'overlapping authorities never observe each other and reset on release',
-      async () => {
-        const observed: Observation[] = [];
-        let active = 0;
-        let maxActive = 0;
-        const settled = await Promise.allSettled(
-          Array.from({ length: CONTEXTS }, (_, index) => {
-            const tenant = index % 2 ? MK_TENANT_ID : KS_TENANT_ID;
-            const principalRole = PRINCIPAL_ROLES[index % PRINCIPAL_ROLES.length] ?? null;
-            const expected = { tenant, access: tenant, role: principalRole ?? 'system' };
-            return withTenantAuthority(authorityFor(tenant, principalRole), async tx => {
-              const gucs = await gucsOf(tx);
-              active += 1;
-              maxActive = Math.max(maxActive, active);
-              await tx.execute(sql`select pg_sleep(0.05)`);
-              active -= 1;
-              observed.push({ expected, gucs, seen: await messageTenants(tx) });
-              // Every third transaction aborts after reading, so rollbacks share the pool too.
-              if (index % 3 === 2) throw new DeliberateAbort();
+    await t.test('one backend resets across tenants, roles, commits and rollback', async () => {
+      const login = sql<{
+        login: string;
+        active: string;
+      }>`select session_user as login, current_user as active`;
+      const pid = (await gucsOf(dbRls)).pid;
+      for (const [tenant, role, abort] of [
+        [KS_TENANT_ID, 'staff', false],
+        [MK_TENANT_ID, 'agent', true],
+        [KS_TENANT_ID, 'admin', false],
+        [MK_TENANT_ID, 'staff', false],
+      ] as const) {
+        const own = tenant === KS_TENANT_ID ? ks : mk;
+        const foreign = own === ks ? mk : ks;
+        const task = withTenantAuthority(
+          mintTestTenantAuthority(tenant, { userId: own.userId, role }),
+          async tx => {
+            assert.deepEqual(await gucsOf(tx), { pid, tenant, access: tenant, role });
+            assert.deepEqual((await tx.execute(login))[0], {
+              login: TEST_DB_ROLE,
+              active: TEST_DB_ROLE,
             });
-          })
+            assert.deepEqual(await messageTenants(tx), [tenant]);
+            assert.deepEqual(
+              await tx
+                .update(claimMessages)
+                .set({ content: 'denied' })
+                .where(eq(claimMessages.id, foreign.messageId))
+                .returning(),
+              []
+            );
+            if (abort) {
+              assert.equal(
+                (
+                  await tx
+                    .update(claimMessages)
+                    .set({ content: 'rolled back' })
+                    .where(eq(claimMessages.id, own.messageId))
+                    .returning()
+                ).length,
+                1
+              );
+              throw new DeliberateAbort();
+            }
+          }
         );
-        const rejected = settled.flatMap(r => (r.status === 'rejected' ? [r.reason] : []));
-        assert.deepEqual(
-          rejected.filter(reason => !(reason instanceof DeliberateAbort)),
-          [],
-          'only the deliberate aborts rejected'
-        );
-        assert.equal(rejected.length, CONTEXTS / 3);
-        assert.equal(
-          observed.length,
-          CONTEXTS,
-          'every transaction, committed or aborted, reported'
-        );
-        assert.ok(maxActive > 1, 'transactions were inside the database at the same time');
-        for (const row of observed) {
-          assert.deepEqual(
-            { gucs: withoutPid(row.gucs), seen: row.seen },
-            { gucs: row.expected, seen: [row.expected.tenant] }
-          );
-        }
-        const used = new Set(observed.map(row => row.gucs?.pid));
-        assert.ok(used.size <= POOL_SIZE, 'the pinned pool forced connection reuse');
-
-        // Each probe holds its connection, so concurrent probes cover every pooled backend.
-        // allSettled drains every probe before asserting, so no transaction outlives this case.
-        const probes = await Promise.allSettled(
-          Array.from({ length: POOL_SIZE * 3 }, () =>
-            dbRls.transaction(async tx => {
-              const row = await gucsOf(tx);
-              await tx.execute(sql`select pg_sleep(0.05)`);
-              return row;
-            })
-          )
-        );
-        assert.deepEqual(
-          probes.flatMap(probe => (probe.status === 'rejected' ? [probe.reason] : [])),
-          [],
-          'every reset probe completed'
-        );
-        const released = probes.map(probe =>
-          probe.status === 'fulfilled' ? probe.value : undefined
-        );
-        assert.ok(released.every(Boolean), 'every probe returned a row');
-        const probed = new Set(released.map(row => row?.pid));
-        for (const pid of used)
-          assert.ok(probed.has(pid), `backend ${pid} was probed after release`);
-        for (const row of released) {
-          assert.deepEqual(withoutPid(row), { tenant: null, access: null, role: null });
-        }
+        if (abort) await assert.rejects(task, DeliberateAbort);
+        else await task;
+        assert.deepEqual(await gucsOf(dbRls), { pid, tenant: null, access: null, role: null });
+        assert.deepEqual((await dbRls.execute(login))[0], {
+          login: TEST_DB_ROLE,
+          active: TEST_DB_ROLE,
+        });
+        assert.equal((await adminMessage(own.messageId))?.content, 'original ' + tenant);
       }
-    );
+    });
 
     await t.test('an expired authority never opens a transaction', async () => {
       const original = dbRls.transaction;

@@ -239,7 +239,4 @@ export async function exerciseRelation(
       foreignKnown
     );
   }
-  if (grants.INSERT && homeFixture.triggered) {
-    return 'direct INSERT has no home-tenant control: the sale trigger already created its unique charge';
-  }
 }

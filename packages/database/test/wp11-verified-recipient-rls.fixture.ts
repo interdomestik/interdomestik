@@ -1,3 +1,4 @@
+import { resetClients } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -117,8 +118,7 @@ export function withVerifiedRecipientDatabase(
             );
           } finally {
             const clients = [pools.queryClientAdmin, pools.queryClientRls];
-            delete pools.queryClientAdmin;
-            delete pools.queryClientRls;
+            await resetClients();
             for (const [name, value] of saved) {
               if (value === undefined) delete process.env[name];
               else process.env[name] = value;

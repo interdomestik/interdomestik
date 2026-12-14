@@ -54,9 +54,7 @@ async function seatAdmission(
 ) {
   const { admitPersonEntries } = await import('../../../sponsor-coverage/admission');
   return withPaymentPortTestTransaction(
-    f.peer,
-    f.tenantId,
-    f.owner.role,
+    f.owner.authority,
     async tx => {
       const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
       const decisions = await admitPersonEntries(tx, f.tenantId, f.member.id);
@@ -88,9 +86,7 @@ async function activateIndividualSubscription(
 async function composedSale(f: SaleFixture, input: SaleInput, who: typeof f.owner) {
   const { recordSaleInTx } = await import('../../../payment-port-compose');
   return withPaymentPortTestTransaction(
-    f.peer,
-    f.tenantId,
-    who.role,
+    who.authority,
     tx => recordSaleInTx(tx, who.authority, input, who),
     'read committed'
   );
@@ -172,7 +168,9 @@ export function registerCoverageCases(fixture: () => Promise<SaleFixture>) {
       expect(await f.counts(newInput.operationKey)).toEqual(absent);
     });
   });
+}
 
+export function registerCoverageRaces(fixture: () => Promise<SaleFixture>) {
   it('refuses a new sale after waiting for seat admission to commit', async () => {
     const f = await fixture();
     const input = accepted(await f.sellable(), { memberUserId: f.member.id });

@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as poll } from 'node:timers/promises';
@@ -18,6 +19,8 @@ import { buildCashStatesToSeed } from '../src/seed-golden/cash-states';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { openS8RestrictedSession } from './s8-claim-restricted-rls.fixture';
+
+overlap('cash-resubmit-concurrency', 4);
 
 function signal() {
   let resolve = (): void => {};

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 import { runSequentially } from './in-order';
 import { migrateJournalBeforeNotificationDeliveries } from './journal-prefix.support';
-import { quoteIdentifier } from './rls-test-connection';
+import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 export const runtimeRole = 'interdomestik_runtime_rls';
@@ -177,7 +178,7 @@ export async function withNotificationDeliveriesFixture(
       const legacy = await install(client);
       const a = await seed(client, 'a');
       const b = await seed(client, 'b');
-      await run(client, a, b, legacy);
+      await withNotificationRuntime(client, () => run(client, a, b, legacy));
     } finally {
       if (!existing) {
         await client.unsafe(`drop owned by ${role}`);
@@ -185,4 +186,47 @@ export async function withNotificationDeliveriesFixture(
       }
     }
   });
+}
+
+// Use the same disposable, non-inheriting login for the serial and overlap suites.
+async function withNotificationRuntime(client: postgres.Sql, work: () => Promise<void>) {
+  const login = `wp11_${randomUUID().replaceAll('-', '')}`;
+  const password = randomUUID();
+  const quotedLogin = quoteIdentifier(login);
+  const [{ dbName }] = await client`select current_database() as "dbName"`;
+  const url = new URL(process.env.DATABASE_URL!);
+  url.pathname = `/${dbName}`;
+  const rlsUrl = new URL(url);
+  rlsUrl.username = login;
+  rlsUrl.password = password;
+  await client.unsafe(
+    `create role ${quotedLogin} login noinherit password ${quoteSqlLiteral(password)}`
+  );
+  const vars = {
+    DATABASE_URL: url.toString(),
+    DATABASE_URL_RLS: rlsUrl.toString(),
+    DB_RLS_ROLE: runtimeRole,
+    DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
+  };
+  const previous = Object.fromEntries(Object.keys(vars).map(name => [name, process.env[name]]));
+  try {
+    await client.unsafe(`grant ${role} to ${quotedLogin}`);
+    Object.assign(process.env, vars);
+    await work();
+  } finally {
+    const pools = globalThis as typeof globalThis & {
+      queryClientAdmin?: postgres.Sql;
+      queryClientRls?: postgres.Sql;
+    };
+    await Promise.all(
+      [...new Set([pools.queryClientAdmin, pools.queryClientRls])].map(pool =>
+        pool?.end({ timeout: 1 })
+      )
+    );
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await client.unsafe(`drop role ${quotedLogin}`);
+  }
 }

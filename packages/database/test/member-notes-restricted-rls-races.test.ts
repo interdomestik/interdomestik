@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -7,6 +8,8 @@ import { memberNotes, user } from '../src/schema';
 import { raceAgainstHeldWrite } from './activity-access-rls.support';
 import { withNotesProof } from './member-notes-restricted-rls.harness';
 import { assertPending, waitUntilBlockedBy } from './member-notes-restricted-rls.support';
+
+overlap('member-notes-restricted-rls-races', 2);
 
 // R-06 proof for the member-notes commands of @interdomestik/domain-activities: the real commands
 // run under the restricted role (no BYPASSRLS) with session authorities, on a disposable

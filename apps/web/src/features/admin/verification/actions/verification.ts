@@ -2,7 +2,7 @@
 
 import { leadSalesClosedFailure } from '@/actions/leads/sales-closed';
 import { defineAction, runAuthenticatedAction } from '@/lib/safe-action';
-import { isActionFailure } from '@/lib/safe-action.failure';
+import { actionFailure, isActionFailure } from '@/lib/safe-action.failure';
 import { ROLES } from '@interdomestik/shared-auth';
 import { redactVerificationRequestsForRole } from '../server/branch-manager-redaction';
 import { withSessionStaffBranch } from '../server/queries/read-access';
@@ -27,17 +27,29 @@ export async function getVerificationRequestsAction(params: {
   });
 }
 
-export async function verifyCashAttemptAction(input: unknown) {
-  return runAuthenticatedAction(async ctx => {
-    const data = verifyCashSchema.parse(input);
-    return verifyCashAttemptCore(ctx, data).catch(error => {
-      if (isActionFailure(error)) {
-        return error;
-      }
+export const verifyCashAttemptAction = defineAction({
+  name: 'verification.verifyCashAttempt',
+  basis: {
+    kind: 'role',
+    roles: [ROLES.staff, ROLES.admin, ROLES.tenant_admin, ROLES.super_admin, ROLES.branch_manager],
+  },
+  input: verifyCashSchema,
+  subject: { type: 'none' },
+  async handler(data, ctx) {
+    if (
+      (data.decision === 'needs_info' ? !data.key : Object.hasOwn(data, 'key')) ||
+      (data.decision !== 'approve' && !data.note?.trim())
+    ) {
+      return actionFailure('VALIDATION_ERROR');
+    }
+    try {
+      return await verifyCashAttemptCore(ctx, data);
+    } catch (error) {
+      if (isActionFailure(error)) return error;
       return leadSalesClosedFailure(error);
-    });
-  });
-}
+    }
+  },
+});
 
 export const resubmitCashAttemptAction = defineAction({
   name: 'verification.resubmitCashAttempt',

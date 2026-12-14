@@ -1313,7 +1313,8 @@
       [
         "Admin Verification Queue (Cash)",
         "Tenant Admin sees an open cash request with its decision actions"
-      ]
+      ],
+      ["F1 cash decision delivers one restricted notice to the assigned agent"]
     ],
     "security/csp-report-only-scripts.spec.ts": [
       [

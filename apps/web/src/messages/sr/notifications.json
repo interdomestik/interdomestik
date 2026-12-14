@@ -25,6 +25,10 @@
       "newMessage": "Nova poruka",
       "slaWarning": "SLA upozorenje"
     },
+    "paymentNeedsInfo": {
+      "title": "Potrebne su dodatne informacije o uplati",
+      "content": "Otvorite listu klijenata da biste pregledali zahtev."
+    },
     "branchManager": {
       "claimSubmitted": {
         "title": "Zahtev je podnet",

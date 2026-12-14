@@ -1,3 +1,4 @@
+import { resetClients } from '../../../../database/test/pool-proof.fixture';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
@@ -101,8 +102,7 @@ async function createFixture(run: (fixture: RoleAuditFixture) => Promise<void>) 
           await run({ owner, runtimeRole, grant, revoke });
         } finally {
           const clients = [...new Set([pools.queryClientAdmin, pools.queryClientRls])];
-          delete pools.queryClientAdmin;
-          delete pools.queryClientRls;
+          await resetClients();
           for (const [key, value] of previous) {
             if (value === undefined) delete process.env[key];
             else process.env[key] = value;

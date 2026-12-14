@@ -89,7 +89,8 @@ export function registerSaleClosureCases(fixture: () => Promise<SaleFixture>) {
       expect(await f.counts(fresh.operationKey)).toStrictEqual(absent);
     }
   );
-
+}
+export function registerClosureRaces(fixture: () => Promise<SaleFixture>) {
   it.each(salePaths)(
     '$entry waits for an operator who acquired the switch first and refuses after commit',
     async ({ write }) => {
@@ -167,17 +168,17 @@ export function registerSaleClosureCases(fixture: () => Promise<SaleFixture>) {
     expect([...second]).toStrictEqual([{ id: leadId }]);
     expect(await f.counts(input.operationKey)).toStrictEqual(completed);
   }, 15_000);
+}
 
-  it('waits to close until an admitted composed sale commits and denies the next sale', async () => {
-    const f = await fixture();
-    const input = accepted(await f.sellable(), { memberUserId: f.member.id });
-    const { second } = await race(f, holdingSale(f, input), () => changeSwitch(f));
-    expect(success(second).switch).toStrictEqual(closedSwitch);
-    expect(await f.counts(input.operationKey)).toStrictEqual(completed);
+export async function verifyClosureAfterSale(fixture: () => Promise<SaleFixture>) {
+  const f = await fixture();
+  const input = accepted(await f.sellable(), { memberUserId: f.member.id });
+  const { second } = await race(f, holdingSale(f, input), () => changeSwitch(f));
+  expect(success(second).switch).toStrictEqual(closedSwitch);
+  expect(await f.counts(input.operationKey)).toStrictEqual(completed);
 
-    const nextBuyer = await f.addUser('member', f.homeBranch);
-    const next = { ...input, buyer: { memberUserId: nextBuyer.id }, operationKey: randomUUID() };
-    expect(await f.sale(next)).toStrictEqual(refused('CLOSED'));
-    expect(await f.counts(next.operationKey)).toStrictEqual(absent);
-  }, 15_000);
+  const nextBuyer = await f.addUser('member', f.homeBranch);
+  const next = { ...input, buyer: { memberUserId: nextBuyer.id }, operationKey: randomUUID() };
+  expect(await f.sale(next)).toStrictEqual(refused('CLOSED'));
+  expect(await f.counts(next.operationKey)).toStrictEqual(absent);
 }

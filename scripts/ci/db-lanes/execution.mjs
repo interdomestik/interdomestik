@@ -45,15 +45,39 @@ export function checkExecution(expected, report) {
   return errors;
 }
 
-export async function nodeExecution(root, selected, execArgv) {
+function reportNodeOutput(type, data, abort) {
+  if (type === 'test:stdout') {
+    for (const line of data.message.split('\n')) {
+      if (/^pool-proof: child [a-z-]+ [a-f0-9-]{36} \d+ 1 1 \d+ \d+$/u.test(line))
+        console.log(line);
+    }
+  }
+  if (type === 'test:stderr' || type === 'test:fail') {
+    const reason = String(data.message ?? data.details?.error?.message ?? '');
+    for (const hit of reason.matchAll(/pool-proof: [a-zA-Z0-9 .,_/-]+/gu)) {
+      console.error(hit[0]);
+      abort?.abort();
+    }
+  }
+}
+
+export async function nodeExecution(
+  root,
+  selected,
+  execArgv,
+  { abortOnProofFailure = false } = {}
+) {
   if (!selected.length) return { complete: false, files: [] };
   const files = [];
   let complete = false;
+  const abort = abortOnProofFailure ? new AbortController() : undefined;
   for await (const { type, data } of run({
     files: selected.map(file => join(root, file)),
     concurrency: 1,
+    signal: abort?.signal,
     execArgv,
   })) {
+    reportNodeOutput(type, data, abort);
     if (type !== 'test:summary') continue;
     if (data.file) {
       const { passed, failed, skipped, todo, cancelled } = data.counts;
@@ -70,5 +94,8 @@ export async function nodeExecution(root, selected, execArgv) {
       complete = data.success;
     }
   }
+  // Abort drains the child first. A receipt written before the failure must
+  // never let this batch advance to another file.
+  if (abort?.signal.aborted) throw new Error('pool-proof: child failed ' + selected[0]);
   return { complete, files };
 }

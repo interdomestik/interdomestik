@@ -14,12 +14,32 @@ import {
   useSession,
 } from './__tests__/pilot-lead-sales.test-support';
 
+// The waiter must acquire the same attempt only after the first writer rolls back
+// its actual receipt, inbox row and restriction. Fault only the first completed insert.
+const firstWriter = vi.hoisted(() => ({ abort: false, rolledBack: false }));
+vi.mock('@interdomestik/domain-communications/payment-notice', async original => {
+  const real =
+    await original<typeof import('@interdomestik/domain-communications/payment-notice')>();
+  const enqueuePaymentNotice: typeof real.enqueuePaymentNotice = async (tx, row, copy) => {
+    const id = await real.enqueuePaymentNotice(tx, row, copy);
+    if (firstWriter.abort) {
+      firstWriter.abort = false;
+      firstWriter.rolledBack = true;
+      throw new Error('cash overlap fault after inbox insert');
+    }
+    return id;
+  };
+  return { ...real, enqueuePaymentNotice };
+});
+
 type AdminDb = Awaited<ReturnType<typeof openPilotSalesContract>>['dbAdmin'];
 
 async function contendOnCashAttempt<Result>(
   dbAdmin: AdminDb,
+  attemptId: string,
   first: () => Promise<Result>,
-  second: () => Promise<Result>
+  second: () => Promise<Result>,
+  firstResubmits: boolean
 ) {
   let release!: () => void;
   const held = new Promise<void>(resolve => {
@@ -30,8 +50,7 @@ async function contendOnCashAttempt<Result>(
     ready = resolve;
   });
   const lock = dbAdmin.transaction(async tx => {
-    // Both runtime transactions can read the attempt, but neither can UPDATE it yet.
-    await tx.execute(sql`lock table lead_payment_attempts in share mode`);
+    await tx.execute(sql`select id from lead_payment_attempts where id = ${attemptId} for update`);
     const [row] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
     ready(row.pid);
     await held;
@@ -42,10 +61,20 @@ async function contendOnCashAttempt<Result>(
     const waitForUpdates = (count: number) =>
       vi.waitFor(
         async () => {
-          const rows = await dbAdmin.execute<{ pid: number }>(sql`select pid from pg_locks
-            where locktype = 'relation' and relation = 'public.lead_payment_attempts'::regclass
-              and mode = 'RowExclusiveLock' and not granted
-              and ${pid}::int = any(pg_blocking_pids(pid))`);
+          const rows = await dbAdmin.execute<{ pid: number; depth: number }>(sql`
+            with recursive blocked(pid, depth) as (
+              select ${pid}::int, 0
+              union all
+              select a.pid, b.depth+1 from pg_stat_activity a join blocked b on b.pid = any(pg_blocking_pids(a.pid))
+              where a.datname = current_database() and a.wait_event_type='Lock' and b.depth < 2
+              and a.usename <> current_user
+              and a.query ilike '%lead_payment_attempts%'
+              and case when b.depth=0 and ${firstResubmits}
+                then a.query ilike '%update %lead_payment_attempts%'
+                else a.query ilike '%for no key update%' end
+            ) select pid, max(depth)::int as depth from blocked where depth > 0 group by pid`);
+          expect(new Set(rows.map(row => row.pid)).size).toBe(count);
+          expect(Math.max(...rows.map(row => row.depth))).toBe(count);
           expect(rows).toHaveLength(count);
         },
         { timeout: 5000 }
@@ -56,7 +85,9 @@ async function contendOnCashAttempt<Result>(
       await Promise.race([
         waitForUpdates(count),
         result.then(() => {
-          throw new Error('The cash action finished without reaching the blocked UPDATE.');
+          throw new Error(
+            'The cash action finished without reaching the expected attempt row lock.'
+          );
         }),
       ]);
     }
@@ -72,12 +103,16 @@ async function contendOnCashAttempt<Result>(
 
 export function registerCashConcurrencyCases(getAdminDb: () => AdminDb) {
   it.each([
-    { first: 'approve', second: 'needs_info', status: 'pending' },
-    { first: 'resubmit', second: 'reject', status: 'needs_info' },
-    { first: 'needs_info', second: 'needs_info', status: 'needs_info' },
+    { first: 'needs_info', second: 'needs_info', status: 'pending', abort: false },
+    { first: 'needs_info', second: 'needs_info', status: 'pending', abort: true },
+    { first: 'approve', second: 'needs_info', status: 'pending', abort: false },
+    { first: 'resubmit', second: 'reject', status: 'needs_info', abort: false },
+    { first: 'needs_info', second: 'needs_info', status: 'needs_info', abort: false },
   ] as const)(
-    'commits one cash update and audit for $first versus $second from $status',
-    async ({ first, second, status }) => {
+    'commits one cash update and audit for $first versus $second from $status (rollback $abort)',
+    async ({ first, second, status, abort }) => {
+      firstWriter.abort = abort;
+      firstWriter.rolledBack = false;
       const dbAdmin = getAdminDb();
       const tenantId = `pilot-cash-race-${randomUUID()}`;
       try {
@@ -85,7 +120,9 @@ export function registerCashConcurrencyCases(getAdminDb: () => AdminDb) {
         const { resubmitCashAttemptAction, verifyCashAttemptAction } =
           await import('@/features/admin/verification/actions/verification');
         const target = await seedPaymentAttempt(dbAdmin, fixture, 'race');
-        const sameStatus = first === second;
+        const sameStatus = status === 'needs_info' && first === second;
+        const replay = first === second && !sameStatus;
+        const key = randomUUID();
         const version = sameStatus ? '2099-01-01 00:00:00.123456' : '2025-01-01 00:00:00.123456';
         await dbAdmin
           .update(leadPaymentAttempts)
@@ -98,20 +135,33 @@ export function registerCashConcurrencyCases(getAdminDb: () => AdminDb) {
             return resubmitCashAttemptAction({ attemptId: target.attemptId, note });
           }
           useSession(fixture, 'staff');
-          return verifyCashAttemptAction({ attemptId: target.attemptId, decision, note });
+          return verifyCashAttemptAction({
+            attemptId: target.attemptId,
+            decision,
+            note: replay ? 'first edit' : note,
+            observedVersion: version,
+            ...(decision === 'needs_info' ? { key: replay ? key : randomUUID() } : {}),
+          });
         };
         const [left, right] = await contendOnCashAttempt(
           dbAdmin,
+          target.attemptId,
           () => run(first, 'first edit'),
-          () => run(second, 'second edit')
+          () => run(second, 'second edit'),
+          first === 'resubmit'
         );
         const [winner, loser] = left.success ? [left, right] : [right, left];
         expect(winner).toMatchObject({ success: true });
-        expect(loser).toMatchObject({ success: false, code: 'CONFLICT' });
+        expect(firstWriter.rolledBack).toBe(abort);
+        if (abort) {
+          expect(left).toMatchObject({ success: false });
+          expect(right).toMatchObject({ success: true, data: { replay: false } });
+        } else if (replay) expect(loser).toMatchObject({ success: true, data: { replay: true } });
+        else expect(loser).toMatchObject({ success: false, code: 'CONFLICT' });
 
         const stored = await paymentAttemptState(dbAdmin, tenantId, target);
         const winningDecision = left.success ? first : second;
-        const winningNote = left.success ? 'first edit' : 'second edit';
+        const winningNote = replay || left.success ? 'first edit' : 'second edit';
         const auditAction =
           winningDecision === 'resubmit'
             ? 'PAYMENT_RESUBMITTED'
@@ -127,6 +177,10 @@ export function registerCashConcurrencyCases(getAdminDb: () => AdminDb) {
             needs_info: 'needs_info',
           }[winningDecision]
         );
+        const [effects] = await dbAdmin.execute<{ n: number }>(sql`select count(*)::int n
+          from notifications n join notification_preview_restrictions p on p.notification_id=n.id and p.tenant_id=n.tenant_id
+          where n.tenant_id=${tenantId} and n.user_id=${fixture.agentId} and p.restricted`);
+        expect(effects.n).toBe(winningDecision === 'needs_info' ? 1 : 0);
         if (sameStatus) {
           const [row] = await dbAdmin
             .select({ token: sql<string>`${leadPaymentAttempts.updatedAt}::text` })
