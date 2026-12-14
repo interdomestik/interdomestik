@@ -38,23 +38,13 @@ test('A1 disposable transaction on PG17.12', async t => {
           'A1_RESET_BINDING_REFUSED'
         );
       }
+      const url = 'postgresql://postgres@db.example.invalid/postgres';
       await refusal(
-        () =>
-          runDisposablePg17Reset(
-            {
-              ...request(),
-              url: 'postgresql://postgres@db.example.invalid/postgres',
-            },
-            approval
-          ),
+        () => runDisposablePg17Reset({ ...request(), url }, approval),
         'A1_RESET_DISPOSABLE_REFUSED'
       );
       await refusal(
-        () =>
-          runDisposablePg17Reset(request(), {
-            ...approval,
-            marker: 'f'.repeat(48),
-          }),
+        () => runDisposablePg17Reset(request(), { ...approval, marker: 'f'.repeat(48) }),
         'A1_RESET_DISPOSABLE_REFUSED'
       );
       assert.deepEqual(await snapshot(), approval.evidence);
