@@ -130,7 +130,12 @@ test('reads proof files only inside the declared runner root', t => {
   symlinkSync(manifest, join(root, 'inside-link'));
   symlinkSync(sibling, join(root, 'outside-link'));
   assert.equal(readBytes(root, join(root, 'inside-link'), 'MANIFEST').toString(), 'inside');
+  const wrongType = join(root, 'manifest.sig');
+  writeFileSync(wrongType, 'wrong type');
+  symlinkSync(wrongType, join(root, 'alias.json'));
   for (const file of [
+    wrongType,
+    join(root, 'alias.json'),
     outside,
     `${root}/../runner-other/manifest.json`,
     join(root, 'outside-link/manifest.json'),
