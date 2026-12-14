@@ -51,6 +51,26 @@ describe('getMemberClaimDetail', () => {
     expect(hoisted.claimFindFirst).not.toHaveBeenCalled();
   });
 
+  it('refuses an agent before member normalization or the claim and document queries', async () => {
+    const user = { ...memberSession.user, role: 'agent' };
+    hoisted.admit.mockResolvedValueOnce({
+      ok: true,
+      authorized: {
+        session: { user },
+        authority: mintTestTenantAuthority(user.tenantId, {
+          userId: user.id,
+          role: user.role,
+          purpose: 'session',
+        }),
+      },
+    });
+    await expect(getMemberClaimDetail('claim-1')).resolves.toBeNull();
+    expect(hoisted.ensureClaimsAccess).not.toHaveBeenCalled();
+    expect(hoisted.context).not.toHaveBeenCalled();
+    expect(hoisted.claimFindFirst).not.toHaveBeenCalled();
+    expect(hoisted.select).not.toHaveBeenCalled();
+  });
+
   it('returns a fallback public timeline event when no stage history rows exist yet', async () => {
     const createdAt = new Date('2026-03-14T09:00:00.000Z');
 

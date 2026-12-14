@@ -17,6 +17,7 @@ const hoisted = vi.hoisted(() => {
     findPoliciesMany: vi.fn(),
     inArray,
     isNull,
+    admit: vi.fn(),
   };
 });
 
@@ -62,19 +63,40 @@ import { getPoliciesWithDocumentLinksCore } from './_core';
 
 const authority = mintTestTenantAuthority('tenant-1');
 vi.mock('@/lib/privacy/require-member-acceptance', () => ({
-  requireAdmittedMember: () =>
-    Promise.resolve({
-      ok: true,
-      authorized: { authority, session: { user: { id: 'user-1' } } },
-    }),
+  requireAdmittedMember: hoisted.admit,
 }));
 
 describe('getPoliciesWithDocumentLinksCore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    hoisted.admit.mockResolvedValue({
+      ok: true,
+      authorized: { authority, session: { user: { id: 'user-1', role: 'member' } } },
+    });
     hoisted.findPoliciesMany.mockResolvedValue([]);
     hoisted.findDocumentExtractionsMany.mockResolvedValue([]);
     hoisted.findDocumentsMany.mockResolvedValue([]);
+  });
+
+  it('refuses an agent before reading their own policy, document or extraction', async () => {
+    hoisted.findPoliciesMany.mockResolvedValue([{ id: 'policy-1', userId: 'user-1' }]);
+    hoisted.findDocumentsMany.mockResolvedValue([{ id: 'doc-1', entityId: 'policy-1' }]);
+    hoisted.admit.mockResolvedValueOnce({
+      ok: true,
+      authorized: { authority, session: { user: { id: 'user-1', role: 'agent' } } },
+    });
+    await expect(getPoliciesWithDocumentLinksCore()).resolves.toEqual([]);
+    expect(hoisted.findPoliciesMany).not.toHaveBeenCalled();
+    expect(hoisted.findDocumentsMany).not.toHaveBeenCalled();
+    expect(hoisted.findDocumentExtractionsMany).not.toHaveBeenCalled();
+    await expect(getPoliciesWithDocumentLinksCore()).resolves.toEqual([
+      expect.objectContaining({
+        documentDownloadHref: '/api/documents/doc-1/download?disposition=inline',
+      }),
+    ]);
+    expect(hoisted.findPoliciesMany).toHaveBeenCalledOnce();
+    expect(hoisted.findDocumentsMany).toHaveBeenCalledOnce();
+    expect(hoisted.findDocumentExtractionsMany).toHaveBeenCalledOnce();
   });
 
   it('uses the latest tenant-scoped policy document link and latest extraction', async () => {

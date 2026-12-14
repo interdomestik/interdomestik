@@ -5,6 +5,7 @@ import {
 import { appendCaseGrantDocumentAudit } from '@interdomestik/database';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ensureAccessTenantId } from '@interdomestik/shared-auth';
+import { isAgent } from '@/lib/roles.core';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import type { TenantStorageFamily } from '@/lib/storage/tenant-prefix';
 import {
@@ -16,7 +17,11 @@ import {
   type DocumentReadArgs,
   type SessionDTO,
 } from './document-access-model';
-import { readCrossGrantDocumentAccess, readLocalDocumentAccess } from './document-access-reads';
+import {
+  DOCUMENT_NOT_FOUND,
+  readCrossGrantDocumentAccess,
+  readLocalDocumentAccess,
+} from './document-access-reads';
 import { deniesClaimDocumentContent } from './branch-manager-document-boundary';
 
 export {
@@ -54,7 +59,8 @@ export async function logDeniedDocumentAccess(args: {
   session: SessionDTO;
   tenantId?: string | null;
 }): Promise<void> {
-  if (args.access.code !== 'FORBIDDEN') {
+  const concealedAgentDenial = args.access.code === 'NOT_FOUND' && isAgent(args.session.user.role);
+  if (args.access.code !== 'FORBIDDEN' && !concealedAgentDenial) {
     return;
   }
   const authority = await documentAuditAuthority(args.headers, args.session);
@@ -132,11 +138,23 @@ export async function getDocumentAccessCore(args: {
   deps: DocumentAccessDeps;
 }): Promise<DocumentAccessResult> {
   const { authority, session, documentId, mode, disposition, deps } = args;
-  if (deniesClaimDocumentContent(session.user.role)) {
+  const userRole = session.user.role ?? undefined;
+  if (isAgent(userRole)) return DOCUMENT_NOT_FOUND;
+  if (deniesClaimDocumentContent(userRole)) {
     return { ok: false, code: 'FORBIDDEN', message: 'Forbidden' };
   }
   const tenantId = ensureAccessTenantId(session);
-  const userRole = (session.user.role as string | undefined) ?? undefined;
+  const binding = readTenantAuthority(authority);
+  if (
+    binding.purpose !== 'session' ||
+    binding.tenantId !== tenantId ||
+    binding.accessTenantId !== tenantId ||
+    binding.principal?.userId !== session.user.id ||
+    binding.principal.role !== (userRole ?? null) ||
+    binding.principal.branchId !== (session.user.branchId ?? null)
+  ) {
+    return { ok: false, code: 'FORBIDDEN', message: 'Forbidden' };
+  }
   const finalDisposition = getFinalDisposition(disposition);
   const read: DocumentReadArgs = {
     documentId,

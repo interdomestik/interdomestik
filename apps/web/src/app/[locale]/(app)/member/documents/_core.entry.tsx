@@ -1,5 +1,6 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
+import { isAgent } from '@/lib/roles.core';
 import { DocumentList } from '@/components/documents/document-list';
 import { ClaimEvidenceUploadDialog } from '@/features/member/claims/components/ClaimEvidenceUploadDialog';
 import { Link } from '@/i18n/routing';
@@ -9,6 +10,7 @@ import { Badge } from '@interdomestik/ui/components/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { Button } from '@interdomestik/ui/components/button';
 import { getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
 import { and } from 'drizzle-orm';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
@@ -24,7 +26,8 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
   const { locale } = await params;
   const admission = await requireAdmittedMember();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
-  const { authority, session: sessionNonNull } = admission.authorized;
+  const { authority, session } = admission.authorized;
+  if (isAgent(session.user.role)) notFound();
   const { tenantId } = readTenantAuthority(authority);
 
   const tDocs = await getTranslations('documents');
@@ -36,7 +39,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
         title: claims.title,
       })
       .from(claims)
-      .where(and(eq(claims.userId, sessionNonNull.user.id), eq(claims.tenantId, tenantId)))
+      .where(and(eq(claims.userId, session.user.id), eq(claims.tenantId, tenantId)))
       .orderBy(desc(claims.createdAt))
   );
 
@@ -53,7 +56,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
       .leftJoin(claims, eq(claimDocuments.claimId, claims.id))
       .where(
         and(
-          eq(claims.userId, sessionNonNull.user.id),
+          eq(claims.userId, session.user.id),
           eq(claims.tenantId, tenantId),
           eq(claimDocuments.tenantId, tenantId)
         )

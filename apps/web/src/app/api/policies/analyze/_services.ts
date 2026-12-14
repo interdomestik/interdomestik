@@ -13,6 +13,7 @@ import {
 } from '@/lib/ai/extraction-pipeline';
 import { inngest } from '@/lib/inngest/client';
 import { throwTransientRetryFailure, withTransientRetry } from '@/lib/reliability/transient-retry';
+import { isAgent } from '@/lib/roles.core';
 import { uploadTenantObject } from '@/lib/storage/service-role';
 import { POLICIES_BUCKET, buildPolicyStoragePath } from '@/lib/storage/tenant-prefix';
 import { authorizeInngestEventTenant } from '@interdomestik/database';
@@ -117,7 +118,10 @@ export async function analyzePdfService(buffer: Buffer): Promise<string> {
 export async function queuePolicyAnalysisService(
   data: QueuePolicyAnalysisArgs
 ): Promise<{ policyId: string; runId: string }> {
-  const { tenantId } = readTenantAuthority(data.authority);
+  const { tenantId, principal, purpose } = readTenantAuthority(data.authority);
+  if (purpose !== 'session' || principal?.userId !== data.userId || isAgent(principal.role)) {
+    throw new Error('Forbidden');
+  }
   return withTenantAuthority(data.authority, async tx => {
     const policyId = nanoid();
     const documentId = nanoid();
