@@ -251,12 +251,18 @@ test('A09: restore retains a signed via digest or explicit null and refuses omis
 });
 
 test('A10: reuse all four caller buffers after snapshot and before the first signature check', t => {
-  const { material, expected } = recordFixture(world(t));
+  const fixture = recordFixture(world(t));
+  const { expected } = fixture;
+  // Small Buffer.from copies come from Node's shared pool, as a caller's buffers may.
+  const material = Object.fromEntries(
+    Object.entries(fixture.material).map(([key, bytes]) => [key, Buffer.from(bytes)])
+  );
   const original = bindRecord(material, expected);
   const result = bindRecord(material, {
     ...expected,
     get doorKey() {
-      for (const buffer of Object.values(material)) buffer.fill(0);
+      // Clear the whole backing ArrayBuffer: pooled caller buffers can share it with a naive copy.
+      for (const buffer of Object.values(material)) new Uint8Array(buffer.buffer).fill(0);
       return expected.doorKey;
     },
   });

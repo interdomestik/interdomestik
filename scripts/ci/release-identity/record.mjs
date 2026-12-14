@@ -40,7 +40,10 @@ const ORIGINS = {
 
 function copy(bytes, limit, code) {
   check(Buffer.isBuffer(bytes) && bytes.length > 0 && bytes.length <= limit, code);
-  return Buffer.from(bytes);
+  // Buffer.alloc owns its memory; Buffer.from may share a pooled ArrayBuffer with caller buffers.
+  const owned = Buffer.alloc(bytes.length);
+  bytes.copy(owned);
+  return owned;
 }
 
 function snapshot(bytes, signature) {
