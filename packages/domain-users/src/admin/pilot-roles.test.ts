@@ -12,7 +12,7 @@ import { writePilotRole } from './pilot-roles';
 const authority = mintTestTenantAuthority('test-pilot');
 const actor = { id: 'test-actor', sessionId: 'test-session' };
 const request = {
-  operationKey: '7b35f617-a97e-42ef-a40c-17930750666f',
+  operationKey: '00000000-0000-4000-8000-000000000127',
   targetId: 'test-target',
   operation: 'revoke',
   role: 'agent',

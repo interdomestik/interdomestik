@@ -34,7 +34,7 @@ vi.mock('./admin-rbac-authority', () => ({ revalidateAdminUserPage: mocks.revali
 import { mutatePilotRole } from './admin-pilot-roles';
 
 const input = {
-  operationKey: 'a97a4eb3-7194-4a41-8b41-caeddc07166d',
+  operationKey: '00000000-0000-4000-8000-000000000126',
   targetId: 'test-target',
   operation: 'grant',
   role: 'staff',
