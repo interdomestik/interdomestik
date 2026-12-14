@@ -66,13 +66,9 @@ export function installA1ResetAdmission(ctx, base, admission) {
   for (const { file, sha256: expected } of files) {
     const before = base?.get(file);
     const after = ctx.graph.sourceFileOf(file)?.text;
-    const side =
-      basePresent && (before === undefined || sha256(before) !== expected)
-        ? 'base'
-        : after === undefined || sha256(after) !== expected
-          ? 'candidate'
-          : null;
-    if (side) {
+    const baseMismatch = basePresent && (before === undefined || sha256(before) !== expected);
+    if (baseMismatch || after === undefined || sha256(after) !== expected) {
+      const side = baseMismatch ? 'base' : 'candidate';
       ctx.violations.push({
         file,
         line: 1,
