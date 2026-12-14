@@ -83,4 +83,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Admits SELECT and INSERT on the six scoped payment relations through the runtime provisioner.',
     },
   ],
+  [
+    'packages/database/drizzle/0126_k1_pilot_role_writer.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'a5d5d72ee3f4e16179935c8c79fdc386c091b6c6149c08fb7db85b7594bae6cf',
+      reason:
+        'Protects K1 binding and receipt relations during runtime reprovisioning while preserving both predecessor role-store ACLs.',
+    },
+  ],
 ]);

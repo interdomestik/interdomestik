@@ -1,0 +1,135 @@
+import type { MigrationExecutionSql } from './migration-execution-contracts';
+import { queryK1PolicyAndPrivilegeShape } from './release-k1-catalog';
+import { k1Anchor, k1PolicyAndPrivilegeShape, k1Routines, k1Triggers } from './release-k1-pins';
+import type { JournalEntry } from './release-migration-journal';
+
+const owner = 'interdomestik_k1_role_owner';
+const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
+
+export function checkK1OwnerAnchor(entries: readonly JournalEntry[]) {
+  if (entries.length <= k1Anchor.idx) return;
+  const entry = entries[k1Anchor.idx];
+  if (
+    entry.idx !== k1Anchor.idx ||
+    entry.tag !== k1Anchor.tag ||
+    entry.when !== k1Anchor.when ||
+    entry.hash !== k1Anchor.hash
+  )
+    throw new Error(inconsistent);
+}
+
+export function checkK1OwnerPrefix(count: number, ledgerCount: number) {
+  if (count !== (ledgerCount <= k1Anchor.idx ? 0 : k1Routines.length))
+    throw new Error(inconsistent);
+}
+
+export async function verifyK1Ledger(
+  sql: MigrationExecutionSql,
+  identities: number,
+  count: number
+) {
+  checkK1OwnerPrefix(identities, count);
+  if (count > k1Anchor.idx) await verifyK1ExpandShape(sql);
+}
+
+export function queryK1OwnerAdmission(sql: MigrationExecutionSql) {
+  return sql`
+    WITH expected AS (
+      SELECT * FROM pg_catalog.jsonb_to_recordset(${JSON.stringify(k1Routines)}::text::jsonb)
+        AS spec(signature text, owner text, definition text, executors text[])
+    ), capability AS (
+      SELECT * FROM pg_catalog.pg_roles WHERE rolname = ${owner}
+    ), routines AS (
+      SELECT p.oid, p.proowner, p.prokind, p.proacl, p.prosupport, p.proleakproof,
+        p.proowner = CASE WHEN expected.owner = 'migration' THEN current_user::regrole
+                          ELSE expected.owner::regrole END AS owner_ok,
+        expected.definition = pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)) AS definition_ok,
+        expected.executors
+      FROM expected JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(expected.signature)
+    ), owned AS (
+      SELECT d.dbid, d.classid, d.objid, d.objsubid FROM pg_catalog.pg_shdepend d
+      JOIN capability c ON c.oid = d.refobjid
+      WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass AND d.deptype = 'o'
+    ), allowed_owned AS (
+      SELECT db.oid, 'pg_catalog.pg_proc'::regclass::oid, p.oid, 0
+      FROM routines p JOIN capability c ON p.proowner = c.oid
+      CROSS JOIN pg_catalog.pg_database db WHERE db.datname = pg_catalog.current_database()
+    ), generic_runtime AS (
+      SELECT oid FROM pg_catalog.pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role')
+        OR rolname::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'
+    )
+    SELECT (SELECT count(*)::int FROM routines) AS k1_identity_count,
+      (SELECT count(*)::int FROM routines r JOIN capability c ON r.proowner = c.oid
+        WHERE r.owner_ok AND r.definition_ok) AS k1_foreign_count,
+      EXISTS (SELECT * FROM owned EXCEPT ALL SELECT * FROM allowed_owned)
+        OR EXISTS (SELECT * FROM allowed_owned EXCEPT ALL SELECT * FROM owned)
+        OR EXISTS (SELECT FROM routines WHERE owner_ok IS NOT TRUE)
+        AS k1_ownership_rejected,
+      EXISTS (SELECT FROM capability c WHERE
+        c.rolcanlogin OR c.rolinherit OR c.rolbypassrls OR c.rolsuper OR c.rolcreaterole
+        OR c.rolcreatedb OR c.rolreplication OR pg_catalog.has_schema_privilege(c.oid, 'public', 'CREATE')
+        OR EXISTS (SELECT FROM pg_catalog.pg_auth_members g WHERE g.member = c.oid)
+        OR EXISTS (SELECT FROM pg_catalog.pg_auth_members g WHERE g.roleid = c.oid
+          AND (g.member <> current_user::regrole OR g.grantor <> 10::oid
+            OR NOT g.admin_option OR g.inherit_option OR g.set_option)))
+        OR EXISTS (SELECT FROM generic_runtime r JOIN pg_catalog.pg_roles c
+          ON c.rolname IN ('interdomestik_k1_role_owner', 'interdomestik_k1_role_call',
+                           'interdomestik_k1_roster_call', 'interdomestik_k1_approval')
+          WHERE pg_catalog.pg_has_role(r.oid, c.oid, 'USAGE') OR pg_catalog.pg_has_role(r.oid, c.oid, 'SET'))
+        AS k1_role_rejected,
+      EXISTS (SELECT FROM routines WHERE definition_ok IS NOT TRUE OR prokind <> 'f'
+        OR prosupport <> 0::oid OR proleakproof) AS k1_definition_rejected,
+      EXISTS (
+        SELECT FROM routines p WHERE p.executors IS DISTINCT FROM ARRAY(
+          SELECT coalesce(r.rolname::text, 'PUBLIC')
+          FROM pg_catalog.aclexplode(coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) acl
+          LEFT JOIN pg_catalog.pg_roles r ON r.oid = acl.grantee
+          WHERE acl.grantee <> p.proowner ORDER BY 1
+        ) OR EXISTS (SELECT FROM pg_catalog.aclexplode(p.proacl) acl
+          WHERE acl.grantee <> p.proowner AND acl.is_grantable)
+      ) OR EXISTS (SELECT FROM routines p CROSS JOIN generic_runtime r
+        WHERE pg_catalog.has_function_privilege(r.oid, p.oid, 'EXECUTE')) AS k1_acl_rejected
+  `;
+}
+
+export async function verifyK1ExpandShape(sql: MigrationExecutionSql) {
+  const [shape] = await sql<{ valid: boolean }[]>`
+    WITH expected AS (
+      SELECT * FROM pg_catalog.jsonb_to_recordset(${JSON.stringify(k1Triggers)}::text::jsonb)
+        AS spec(relation text, trigger text, definition text)
+    ), measured AS (
+      SELECT c.relname::text AS relation, t.tgname::text AS trigger,
+        replace(pg_catalog.pg_get_triggerdef(t.oid), ' EXECUTE FUNCTION public.k1_', ' EXECUTE FUNCTION k1_')
+          || ' enabled=' || t.tgenabled::text AS definition
+      FROM pg_catalog.pg_trigger t JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+      WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal AND t.tgname LIKE 'k1\\_%'
+    ), protected_relations AS (
+      SELECT * FROM pg_catalog.pg_class
+      WHERE oid IN ('public.pilot_role_binding'::regclass, 'public.pilot_role_receipts'::regclass,
+        'public.pilot_role_delegations'::regclass, 'public.pilot_role_roster_approvals'::regclass)
+    )
+    SELECT NOT EXISTS (SELECT * FROM expected EXCEPT ALL SELECT * FROM measured)
+      AND NOT EXISTS (SELECT * FROM measured EXCEPT ALL SELECT * FROM expected)
+      AND NOT EXISTS (SELECT FROM public.pilot_role_binding)
+      AND (SELECT count(*) = 4 AND bool_and(relkind = 'r' AND relrowsecurity AND relforcerowsecurity
+          AND relowner = current_user::regrole) FROM protected_relations)
+      AND (SELECT count(*) = 14 AND bool_and(c.convalidated AND NOT c.condeferrable)
+        FROM pg_catalog.pg_constraint c JOIN protected_relations r ON r.oid = c.conrelid)
+      AND EXISTS (SELECT FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'public.pilot_role_receipts'::regclass AND conname = 'pilot_role_receipts_pk'
+          AND pg_catalog.pg_get_constraintdef(oid) = 'PRIMARY KEY (tenant_id, actor_id, operation_key)')
+      AND EXISTS (SELECT FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'public.pilot_role_roster_approvals'::regclass AND conname = 'pilot_role_roster_row_uq'
+          AND pg_catalog.pg_get_constraintdef(oid) = 'UNIQUE (tenant_id, roster_id)')
+      AND NOT pg_catalog.has_column_privilege(${owner}, 'public."session"', 'token', 'SELECT')
+      AND pg_catalog.has_column_privilege(${owner}, 'public."session"', 'userId', 'SELECT')
+      AS valid
+  `;
+  if (shape?.valid !== true) throw new Error('K1_EXPAND_SCHEMA_DIVERGENT');
+  const [catalog] = await queryK1PolicyAndPrivilegeShape(sql);
+  if (
+    catalog?.policies !== k1PolicyAndPrivilegeShape.policies ||
+    catalog.privileges !== k1PolicyAndPrivilegeShape.privileges
+  )
+    throw new Error('K1_EXPAND_SCHEMA_DIVERGENT');
+}
