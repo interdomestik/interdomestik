@@ -1,0 +1,13 @@
+# PG17.12 release ACL comparison for 0125 -> 0126. Baselines reproduce Z620 BEN #169.
+# Candidate finals require native reproduction with the pins-measure lane.
+# Pass this file to pins-measure.sh with --acl-pins.
+# Run the shared K1 launcher's journal parity step separately on a fresh stock
+# PG17.12 fixture with no anon, authenticated or service_role at startup.
+# Staging fixture cleanup retains these roles. Migration 0036 uses anon and
+# authenticated when present, while journal parity expects PUBLIC.
+# With DATABASE_URL set to the disposable stock fixture, run from the repo root:
+# REQUIRE_JOURNAL_SCHEMA_PARITY=1 pnpm --filter @interdomestik/database exec node --import tsx --test test/pg/journal-schema-parity.test.ts
+acl.stock.release.baseline=24132636ac4f1e4a2a7ddc1c60f94e45c1f0f6e98a55976b92db3200ab305798
+acl.stock.release.final=7ddd2473aecfc321f564bd607e563848fc71e358ef2365d58ff0c11c9efb8da7
+acl.supabaseShaped.release.baseline=e5b8e336a32219c34ebd0a639201544f1c0ad1edd94da86737c9698aeeda98df
+acl.supabaseShaped.release.final=1b8e57d4610f7c4d8c24b9428d5d8728070741405a61fc458a73c4a18ccc18e2

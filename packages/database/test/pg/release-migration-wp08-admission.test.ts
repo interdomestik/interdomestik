@@ -58,9 +58,9 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
       async client => {
         await client`alter schema public owner to current_user`;
         await migrateJournalThrough(client, dir, '0124_wp14_membership_renewal_notices');
-        assert.deepEqual(await observe(client), { wp12: 7, wp08: 0 });
+        assert.deepEqual(await observe(client), { wp12: 7, wp08: 0, k1: 0 });
         await migrateJournalThrough(client, dir, wp08OwnerAnchor.tag);
-        assert.deepEqual(await observe(client), { wp12: 7, wp08: 12 });
+        assert.deepEqual(await observe(client), { wp12: 7, wp08: 12, k1: 0 });
 
         const routine = 'public.wp08_cash_close_policy(text)';
         await refuseDrift(client, `drop function ${routine}`, ledgerMismatch);
@@ -76,7 +76,7 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
           `alter role ${wp08OwnerRole} login`,
           'PUBLIC_FOREIGN_OWNER_ROLE_POSTURE'
         );
-        assert.deepEqual(await observe(client), { wp12: 7, wp08: 12 });
+        assert.deepEqual(await observe(client), { wp12: 7, wp08: 12, k1: 0 });
       },
       [wp08OwnerRole]
     );
