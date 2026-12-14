@@ -71,7 +71,7 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
             assert.equal((await scopedRuntime()).length, 1);
             await admin`UPDATE "user" SET role = 'user' WHERE id = ${ids.member}`;
             await assert.rejects(activate(), { code: 'PK102' });
-            await admin`UPDATE "user" SET role = 'member' WHERE id = ${ids.member}`;
+            await admin`UPDATE "user" SET role = 'member', branch_id = NULL WHERE id = ${ids.member}`;
             await admin`UPDATE user_roles SET role = 'promoter' WHERE id = 'k1-fixture-extra-admin'`;
             await assert.rejects(activate(), { code: 'PK102' });
             await admin`UPDATE user_roles SET role = 'tenant_admin' WHERE id = 'k1-fixture-extra-admin'`;
@@ -217,6 +217,8 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
 
             const agent = { role: 'agent' } as const;
             const staff = { actor: ids.admin2, session: ids.adminSession2, role: 'staff' } as const;
+            const memberGrants = () => admin`SELECT id, role, branch_id
+              FROM user_roles WHERE user_id = ${ids.member} ORDER BY role`;
             for (const [first, second] of [
               [agent, staff],
               [staff, agent],
@@ -230,21 +232,18 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
                 ),
                 true
               );
-              const grants =
-                await admin`SELECT id, role FROM user_roles WHERE user_id = ${ids.member} ORDER BY role`;
-              assert.equal(grants.length, 2);
+              const grants = await memberGrants();
+              assert.deepEqual(
+                grants.map(({ role }) => role),
+                ['agent', 'member', 'staff']
+              );
               assert.deepEqual(await runtimePrimary(), {
                 role: second.role,
                 branch_id: ids.branch,
               });
               assert.equal(await roleCommand(command, first), true);
               assert.deepEqual(await runtimePrimary(), { role: first.role, branch_id: ids.branch });
-              assert.deepEqual(
-                [
-                  ...(await admin`SELECT id, role FROM user_roles WHERE user_id = ${ids.member} ORDER BY role`),
-                ],
-                [...grants]
-              );
+              assert.deepEqual([...(await memberGrants())], [...grants]);
               await roleCommand(command, { ...agent, operation: 'revoke' });
               await roleCommand(command, { ...staff, operation: 'revoke' });
             }
@@ -258,9 +257,9 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
               ),
               true
             );
-            assert.equal(
-              (await admin`SELECT id FROM user_roles WHERE user_id = ${ids.member}`).length,
-              0
+            assert.deepEqual(
+              (await memberGrants()).map(({ role, branch_id }) => ({ role, branch_id })),
+              [{ role: 'member', branch_id: null }]
             );
             await roleCommand(command, agent);
             assert.equal(

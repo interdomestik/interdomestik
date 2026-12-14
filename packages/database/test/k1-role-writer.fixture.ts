@@ -20,6 +20,8 @@ export const ids = {
   operatorSession: 'k1-test-operator-session',
   member: 'k1-test-member',
   memberSession: 'k1-test-member-session',
+  primaryRegrantAgent: 'k1-test-primary-regrant-agent',
+  primaryPromoteAgent: 'k1-test-primary-promote-agent',
   protected: 'k1-test-protected',
   foreign: 'k1-test-foreign',
   clerk: 'k1-test-clerk',
@@ -89,6 +91,8 @@ export async function seedK1(admin: postgres.Sql) {
     [ids.admin2, ids.pilot, 'tenant_admin', null],
     [ids.operator, ids.other, 'super_admin', null],
     [ids.member, ids.pilot, 'member', null],
+    [ids.primaryRegrantAgent, ids.pilot, 'agent', ids.branch],
+    [ids.primaryPromoteAgent, ids.pilot, 'agent', ids.branch],
     [ids.clerk, ids.pilot, 'member', null],
     [ids.protected, ids.pilot, 'branch_manager', ids.branch],
     [ids.foreign, ids.other, 'user', null],
@@ -136,50 +140,6 @@ export async function roleCommand(
       ${change.delegation ?? null}::uuid) AS applied
   `;
   return row.applied;
-}
-
-export async function proveDelegatedAdminGrant(
-  admin: postgres.Sql,
-  command: postgres.Sql,
-  delegation: string
-) {
-  assert.equal(await roleCommand(command, { role: 'staff' }), true);
-  const oldSession = await seedK1Session(admin, ids.member);
-  const promotion = {
-    actor: ids.operator,
-    session: ids.operatorSession,
-    delegation,
-    role: 'tenant_admin',
-    branch: null,
-  } as const;
-  assert.equal(await roleCommand(command, promotion), true);
-  const memberRoles = () => admin`SELECT u.role, u.branch_id, g.branch_id AS grant_branch
-    FROM "user" u JOIN user_roles g ON (g.tenant_id, g.user_id, g.role) = (u.tenant_id, u.id, u.role)
-    WHERE (u.tenant_id, u.id) = (${ids.pilot}, ${ids.member})`;
-  assert.deepEqual(
-    [...(await memberRoles())],
-    [{ role: 'tenant_admin', branch_id: ids.branch, grant_branch: null }]
-  );
-  assert.equal((await admin`SELECT id FROM "session" WHERE id = ${oldSession}`).length, 0);
-
-  const staffGrant = { actor: ids.member, target: ids.protected, role: 'staff' } as const;
-  await assert.rejects(roleCommand(command, { ...staffGrant, session: oldSession }), {
-    code: 'PK103',
-  });
-  const session = await seedK1Session(admin, ids.member);
-  await assert.rejects(roleCommand(command, { ...staffGrant, session, target: ids.foreign }), {
-    code: 'PK103',
-  });
-  assert.equal(await roleCommand(command, { ...staffGrant, session }), true);
-  assert.equal(await roleCommand(command, { ...staffGrant, session, operation: 'revoke' }), true);
-
-  assert.equal(await roleCommand(command, { ...promotion, operation: 'revoke' }), true);
-  assert.deepEqual(
-    [...(await memberRoles())],
-    [{ role: 'staff', branch_id: ids.branch, grant_branch: ids.branch }]
-  );
-  assert.equal((await admin`SELECT id FROM "session" WHERE id = ${session}`).length, 0);
-  assert.equal(await roleCommand(command, { role: 'staff', operation: 'revoke' }), true);
 }
 
 function contenderSettledEarly(): never {
@@ -271,8 +231,13 @@ export async function proveK1SixthRoleOrders(
       [{ role: 'agent', branch_id: ids.branch }]
     );
     assert.deepEqual(
-      [...(await admin`SELECT role, branch_id FROM user_roles WHERE user_id = ${ids.member}`)],
-      [{ role: 'agent', branch_id: ids.branch }]
+      [
+        ...(await admin`SELECT role, branch_id FROM user_roles WHERE user_id = ${ids.member} ORDER BY role`),
+      ],
+      [
+        { role: 'agent', branch_id: ids.branch },
+        { role: 'member', branch_id: null },
+      ]
     );
     assert.deepEqual(
       [
