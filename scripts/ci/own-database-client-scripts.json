@@ -162,6 +162,11 @@
       "reason": "Tests actual reservation limits of disposable admin and runtime clients through withDisposableClient."
     },
     {
+      "path": "scripts/ci/pool-proof/preflight.mjs",
+      "kind": "contract",
+      "reason": "Statically classifies the pinned K1 and admin preflight postgres constructors for the pool-of-one proof; opens no connection."
+    },
+    {
       "path": "scripts/ci/pool-proof/run.mjs",
       "kind": "launcher",
       "reason": "Supervises selected tests and delegates restricted login provisioning to the guarded E2E role helper when required."

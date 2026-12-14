@@ -18,7 +18,10 @@ export function isPreflightDriver(node, { file, location, syntax, checker }) {
     file !== preflight ||
     location(node) !== preflight + ':2' ||
     !ts.isImportDeclaration(node) ||
-    node.getText() !== "import postgres from 'postgres';"
+    node.moduleSpecifier.text !== 'postgres' ||
+    node.importClause?.name?.text !== 'postgres' ||
+    node.importClause.namedBindings ||
+    node.importClause.isTypeOnly
   )
     return false;
   const uses = [];
