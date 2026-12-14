@@ -1,5 +1,6 @@
 'use client';
 
+import { createClientUuidV4 } from '@/lib/client-request-id';
 import type { ActionResult } from '@/lib/safe-action';
 import { Button, Input } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
@@ -162,22 +163,13 @@ export function utcInputValue(iso: string | null): string {
   return iso?.slice(0, -1) ?? '';
 }
 
-function createCorrelationId() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 export function useRegisterCorrelation() {
   const last = useRef<{ fingerprint: string; id: string } | null>(null);
   return {
     forInput(input: object) {
       const fingerprint = JSON.stringify(input);
       if (last.current?.fingerprint !== fingerprint) {
-        last.current = { fingerprint, id: createCorrelationId() };
+        last.current = { fingerprint, id: createClientUuidV4() };
       }
       return last.current.id;
     },

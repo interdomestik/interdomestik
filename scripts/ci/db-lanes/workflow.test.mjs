@@ -22,6 +22,7 @@ import {
 } from './inventory-fixture.mjs';
 import { buildInventory, repoRoot, repositoryInventory } from './inventory.mjs';
 import { protectedLanes } from './protected-lanes.mjs';
+import { requiredAuditMatrix } from './workflow-selectors.mjs';
 
 const readYaml = file => yaml.load(readFileSync(join(repoRoot, file), 'utf8'));
 const workflow = name => readYaml(`.github/workflows/${name}.yml`);
@@ -252,4 +253,48 @@ test('release-gate tests use advisory when their workflow step or prerequisite i
     jobs['validation-surface'].if = false;
   });
   assert.deepEqual(lanesFor(root, release), ['advisory/release-gate']);
+});
+
+test('unrecognized workflow wiring confers no audit credit', () => {
+  const current = () => [
+    workflow('ci'),
+    workflow('ci-audit-contracts'),
+    readYaml('.github/actions/ci-audit-verdict/action.yml'),
+  ];
+  assert.equal(requiredAuditMatrix(...current()), true);
+  for (const change of [
+    ([ci]) => {
+      ci.on.pull_request.paths = ['docs/**'];
+    },
+    ([ci]) => {
+      ci.jobs['audit-contracts'].if = false;
+    },
+    ([ci]) => {
+      ci.jobs.audit.needs = ['validation-surface'];
+    },
+    ([ci]) => {
+      ci.jobs.audit.steps[1]['continue-on-error'] = true;
+    },
+    ([, reusable]) => {
+      reusable.jobs['audit-contract-plan'].steps.at(-1).if = false;
+    },
+    ([, reusable]) => {
+      reusable.jobs['audit-contracts'].strategy.matrix.exclude = [{ shard: 'core-1' }];
+    },
+    ([, reusable]) => {
+      reusable.jobs['audit-contracts'].steps.at(-1).run = 'true';
+    },
+    ([, , verdict]) => {
+      verdict.runs.steps.find(step => step.name === 'Verify audit contract matrix').run = 'true';
+    },
+    ([, , verdict]) => {
+      const verify = verdict.runs.steps.find(step => step.name === 'Verify audit contract matrix');
+      verify.env.AUDIT_CONTRACTS_ENABLED = 'false';
+    },
+  ]) {
+    const documents = current();
+    change(documents);
+    assert.equal(requiredAuditMatrix(...documents), false);
+  }
+  assert.equal(requiredAuditMatrix(null, {}, {}), false);
 });

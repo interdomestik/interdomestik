@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Explicit SQL proof; usage and required database posture: scripts/staff-detail-rls.md.
-import { spawn } from 'node:child_process';
+import { execute } from './ci/pool-proof/run.mjs';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,13 +32,9 @@ async function run() {
     runtimeUrl: process.env.E2E_SERVER_DATABASE_URL_RLS,
   });
   const webRoot = fileURLToPath(new URL('../apps/web/', import.meta.url));
-  const vitest = fileURLToPath(
-    new URL('../apps/web/node_modules/vitest/vitest.mjs', import.meta.url)
-  );
-  const child = spawn(
-    process.execPath,
+  await execute(
     [
-      vitest,
+      'vitest',
       'run',
       '--environment=node',
       '--maxWorkers=1',
@@ -51,29 +47,22 @@ async function run() {
       'src/actions/membership-billing/record-rate-verification.rls.test.ts',
       'src/lib/refusal-audit-rls.integration.test.ts',
       'src/actions/staff-claims/case-write-replay.rls.test.ts',
+      'src/actions/leads/cash-needs-info.rls.integration.test.ts',
+      'src/actions/leads/cash-needs-info-rollback.rls.integration.test.ts',
     ],
+    webRoot,
     {
-      cwd: webRoot,
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        E2E_DATABASE_URL: adminUrl,
-        DATABASE_URL: adminUrl,
-        DATABASE_URL_RLS: runtimeUrl,
-        DB_MAX_CONNECTIONS: '1',
-        REQUIRE_RLS_INTEGRATION: '1',
-        S8_STAFF_DETAIL_DB_PROOF: '1',
-        S8_STAFF_DETAIL_RUN_TOKEN: randomBytes(8).toString('hex'),
-      },
+      ...process.env,
+      E2E_DATABASE_URL: adminUrl,
+      DATABASE_URL: adminUrl,
+      DATABASE_URL_RLS: runtimeUrl,
+      DB_MAX_CONNECTIONS: '1',
+      REQUIRE_RLS_INTEGRATION: '1',
+      REQUIRE_RLS_POOL_OF_ONE: '1',
+      S8_STAFF_DETAIL_DB_PROOF: '1',
+      S8_STAFF_DETAIL_RUN_TOKEN: randomBytes(8).toString('hex'),
     }
   );
-  child.on('error', () => {
-    console.error('Unable to start staff detail proof');
-    process.exitCode = 1;
-  });
-  child.on('exit', code => {
-    process.exitCode = code ?? 1;
-  });
 }
 
 try {

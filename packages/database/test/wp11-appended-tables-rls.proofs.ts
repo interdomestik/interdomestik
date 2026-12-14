@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
-import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { withDisposableClient } from '../src/disposable-client';
-import * as schema from '../src/schema';
+import { mintTenantAuthority } from '../src/tenant-authority';
 import type { TenantTransaction } from '../src/tenant';
 import { runSequentially } from './in-order';
 import {
   restricted,
-  role,
   runtimeRole,
   type LegacyPreviews,
   type Rows,
@@ -32,19 +29,9 @@ export const appendedTables = [
   'user_locale_preferences',
 ] as const;
 
-/** Runs `work` in a Drizzle transaction as the runtime role, scoped to `tenantId`. */
-function asRuntime<T>(
-  client: postgres.Sql,
-  tenantId: string,
-  work: (tx: TenantTransaction) => Promise<T>
-) {
-  return drizzle(client, { schema }).transaction(async tx => {
-    await tx.execute(sql.raw(`set local role ${role}`));
-    await tx.execute(sql`set local row_security = on`);
-    await tx.execute(sql`select set_config('app.current_access_tenant_id', ${tenantId}, true),
-      set_config('app.current_tenant_id', ${tenantId}, true)`);
-    return work(tx);
-  });
+async function asRuntime<T>(tenantId: string, work: (tx: TenantTransaction) => Promise<T>) {
+  const { withTenantAuthority } = await import('../src/tenant-authority-context');
+  return withTenantAuthority(mintTenantAuthority({ tenantId, purpose: 'scheduled-work' }), work);
 }
 
 async function flagsOf(client: postgres.Sql, ids: readonly string[]) {
@@ -75,7 +62,7 @@ export async function proveLegacyPreviewState(client: postgres.Sql, legacy: Lega
     actionUrl: `/member/claims/${legacy.claim}`,
     previewRestricted,
   });
-  await asRuntime(client, legacy.tenant, tx =>
+  await asRuntime(legacy.tenant, tx =>
     enqueueClaimInboxNotifications(tx, [row(legacy.existing, false), row(fresh, true)])
   );
   assert.deepEqual(await flagsOf(client, [legacy.existing, fresh]), {
@@ -207,9 +194,7 @@ export async function proveLocalePreference(client: postgres.Sql, a: Rows) {
       values (${a.user}, ${a.tenant}, 'mk')
       on conflict (tenant_id, user_id) do update set locale = excluded.locale, updated_at = now()`;
   });
-  const locale = await asRuntime(client, a.tenant, tx =>
-    resolveRecipientLocale(tx, a.tenant, a.user)
-  );
+  const locale = await asRuntime(a.tenant, tx => resolveRecipientLocale(tx, a.tenant, a.user));
   assert.equal(locale, 'mk');
 
   // The key-share lock holds a concurrent delete of the user until the save commits. The scratch

@@ -14,9 +14,18 @@ const hoisted = vi.hoisted(() => ({
   updates: [] as { table: unknown; values: Record<string, unknown> }[],
   convertLeadToMember: vi.fn(),
   notify: vi.fn(),
+  send: vi.fn(),
+  schedule: vi.fn(),
+  inbox: vi.fn(),
   inTransaction: false,
 }));
 
+vi.mock('@interdomestik/domain-communications/email', () => ({ sendEmail: hoisted.send }));
+vi.mock('next/server', () => ({ after: hoisted.schedule }));
+vi.mock('@interdomestik/domain-communications/payment-notice', () => ({
+  enqueuePaymentNotice: hoisted.inbox,
+  paymentMail: () => Promise.resolve({ subject: 'localized', html: 'safe', text: 'safe' }),
+}));
 vi.mock('@/lib/notifications', () => ({ notifyPaymentVerificationUpdate: hoisted.notify }));
 vi.mock('@/lib/member-activation-invite', () => ({
   sendMemberActivationInvite: () => Promise.resolve({ sent: false, reason: 'email_suppressed' }),
@@ -46,12 +55,13 @@ import { memberLeads } from '@interdomestik/database/schema/leads';
 import type { ProtectedActionContext } from '@/lib/safe-action';
 
 function createTx() {
-  const selectChain = {
+  const selectChain = Object.assign(Promise.resolve([]), {
     from: () => selectChain,
     innerJoin: () => selectChain,
     where: hoisted.selectWhere.mockImplementation(() => selectChain),
     limit: () => hoisted.selectRows(),
-  };
+    for: () => hoisted.selectRows(),
+  });
   return {
     select: hoisted.selectFields.mockImplementation(() => selectChain),
     update: (table: unknown) => ({
@@ -63,7 +73,11 @@ function createTx() {
         },
       }),
     }),
-    insert: () => ({ values: hoisted.insertValues }),
+    insert: () => ({
+      values: hoisted.insertValues.mockImplementation(({ id }) => ({
+        returning: () => Promise.resolve([{ id }]),
+      })),
+    }),
   };
 }
 
@@ -72,7 +86,12 @@ function contextFor(role: string, branchId: string | null = null): ProtectedActi
     tenantId: 'tenant-1',
     userRole: role,
     session: { user: { id: 'staff-1', role, branchId } },
-    authority: mintTestTenantAuthority('tenant-1'),
+    authority: mintTestTenantAuthority('tenant-1', {
+      purpose: 'session',
+      userId: 'staff-1',
+      role,
+      branchId,
+    }),
     scope: { branchId: null, actorAgentId: null, attributedAgentId: null },
   } as unknown as ProtectedActionContext;
 }
@@ -92,11 +111,17 @@ function row(status: string, leadStatus = 'payment_pending', method = 'cash') {
         lastName: 'B',
       },
       agentEmail: 'agent@example.test',
+      email: 'agent@example.test',
+      verified: true,
     },
   ];
 }
 
-const approve = { attemptId: 'att-1', decision: 'approve' as const };
+const approve = {
+  observedVersion: '2026-11-23 09:30:00.123456',
+  attemptId: 'att-1',
+  decision: 'approve' as const,
+};
 const leadUpdates = () => hoisted.updates.filter(update => update.table === memberLeads);
 const verifiedCash = { leadId: 'lead-1', admission: { kind: 'verified_cash', attemptId: 'att-1' } };
 

@@ -59,12 +59,29 @@ export function copyProtectedSelectors(root) {
 }
 
 export function copyLaneRunner(root) {
+  const pathGuard = 'packages/database/src/release-migration-path.mts';
+  mkdirSync(dirname(join(root, pathGuard)), { recursive: true });
+  cpSync(join(repoRoot, pathGuard), join(root, pathGuard));
+  cpSync(join(repoRoot, 'scripts/ci/pool-proof'), join(root, 'scripts/ci/pool-proof'), {
+    recursive: true,
+  });
   for (const name of ['suite-run', 'suite-surface', 'test-shards', 'test-scratch']) {
     const file = `scripts/ci/contract-${name}.mjs`;
     cpSync(join(repoRoot, file), join(root, file));
   }
+  for (const helper of [
+    'screen-contract/registry-lanes',
+    'screen-contract/paths',
+    'server-mutation/ast',
+    'server-mutation/ast-bindings',
+  ]) {
+    const file = 'scripts/ci/' + helper + '.mjs';
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(join(repoRoot, file), join(root, file));
+  }
+  const ordering = 'scripts/ci/db-access-order.mjs';
+  cpSync(join(repoRoot, ordering), join(root, ordering));
   for (const file of [
-    'scripts/ci/db-access-order.mjs',
     'scripts/ci/tenant-guard/a1-reset-admission.mjs',
     'scripts/ci/tenant-guard/rules-digest.mjs',
   ]) {

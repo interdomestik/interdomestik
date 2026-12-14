@@ -38,7 +38,7 @@ The staff-detail RLS lane runs the hourly cron and public opt-out route proofs t
 
 The agent lead payment and status actions return `CLOSED` when `pilot/new_sales` refuses a payment start or a status-only conversion. The lead commands apply the check in the tenant write transaction.
 
-The cash verification action returns the committed decision with `notice: 'pending'` when the agent notification fails after commit.
+Verification queue and detail responses include observedVersion alongside updatedAt. The role-guarded cash action requires that displayed version, plus a UUID v4 key for needs-info. Each caller retains an ambiguous intent and refreshes on conflict. Only rejection can report a pending notice. Needs-info commits its inbox notice with the decision and schedules best-effort email afterwards.
 
 `resubmitCashAttemptAction` uses `defineAction` with the `agent` role and a strict input schema. The assigned agent can resubmit a cash attempt for a lead in the session tenant. Verification and resubmission return `CONFLICT` when another writer changes the observed cash attempt before the update. The losing transaction rolls back without a decision or resubmission audit.
 

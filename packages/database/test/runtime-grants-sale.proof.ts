@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { seedSaleParties } from '../../domain-membership-billing/src/test/__tests__/individual-sales/individual-sale-parties.test-support';
-import { withDomainPools } from './claim-correspondence-domain.fixture';
 import { setSalePilotSwitchFixture } from './exchange-rates-sale.fixture';
 import { asTenant } from './runtime-grants-restricted.proof';
 
-export async function proveRuntimeIndividualSale(admin: postgres.Sql, login: postgres.Sql) {
+export async function proveRuntimeIndividualSale(admin: postgres.Sql) {
   const { member, owner, tenantId, legalEntityId } = await seedSaleParties(admin);
   await setSalePilotSwitchFixture(admin, tenantId, { enabled: true, revision: 1 });
   const [{ today, book }] = await admin<{ today: string; book: string }[]>`
@@ -26,61 +25,57 @@ export async function proveRuntimeIndividualSale(admin: postgres.Sql, login: pos
   });
 
   const operationKey = randomUUID();
-  await withDomainPools(admin, login, async () => {
-    const port = await import('../../domain-membership-billing/src/payment-port');
-    assert.ok(
-      (await port.publishPlanVersion(owner.authority, { planId, legalEntityId }, owner)).ok
-    );
-    const rate = await port.recordExchangeRate(
-      owner.authority,
-      {
-        base: 'EUR',
-        quote: 'MKD',
-        rate: '61.50',
-        effectiveOn: today,
-      },
-      owner
-    );
-    assert.ok(rate.ok);
-    const check = await port.beginRateCheck(
-      owner.authority,
-      { legalEntityId, operationKey: randomUUID() },
-      owner
-    );
-    assert.ok(check.ok);
-    assert.ok(
-      (
-        await port.recordRateVerification(
-          owner.authority,
-          {
-            legalEntityId,
-            operationKey: randomUUID(),
-            observedRate: '61.50',
-            rateId: rate.rate.id,
-            checkId: check.check.id,
-            sourceRef: 'fixture/runtime-grants',
-          },
-          owner
-        )
-      ).ok
-    );
-    const quote = await port.getSaleOffer(owner.authority, { planId }, owner);
-    assert.ok(quote.ok);
-    const sale = await port.recordSale(
-      owner.authority,
-      {
-        buyer: { memberUserId: member.id },
-        planVersionId: quote.offer.planVersionId,
-        rateId: quote.offer.rateId,
-        termsVersion: quote.offer.termsVersion,
-        amountMkdMinor: quote.offer.amountMkdMinor,
-        channel: 'cash',
-        operationKey,
-      },
-      owner
-    );
-    assert.ok(sale.ok, 'the real runtime can insert and record an individual sale');
-  });
+  const port = await import('../../domain-membership-billing/src/payment-port');
+  assert.ok((await port.publishPlanVersion(owner.authority, { planId, legalEntityId }, owner)).ok);
+  const rate = await port.recordExchangeRate(
+    owner.authority,
+    {
+      base: 'EUR',
+      quote: 'MKD',
+      rate: '61.50',
+      effectiveOn: today,
+    },
+    owner
+  );
+  assert.ok(rate.ok);
+  const check = await port.beginRateCheck(
+    owner.authority,
+    { legalEntityId, operationKey: randomUUID() },
+    owner
+  );
+  assert.ok(check.ok);
+  assert.ok(
+    (
+      await port.recordRateVerification(
+        owner.authority,
+        {
+          legalEntityId,
+          operationKey: randomUUID(),
+          observedRate: '61.50',
+          rateId: rate.rate.id,
+          checkId: check.check.id,
+          sourceRef: 'fixture/runtime-grants',
+        },
+        owner
+      )
+    ).ok
+  );
+  const quote = await port.getSaleOffer(owner.authority, { planId }, owner);
+  assert.ok(quote.ok);
+  const sale = await port.recordSale(
+    owner.authority,
+    {
+      buyer: { memberUserId: member.id },
+      planVersionId: quote.offer.planVersionId,
+      rateId: quote.offer.rateId,
+      termsVersion: quote.offer.termsVersion,
+      amountMkdMinor: quote.offer.amountMkdMinor,
+      channel: 'cash',
+      operationKey,
+    },
+    owner
+  );
+  assert.ok(sale.ok, 'the real runtime can insert and record an individual sale');
 
   assert.deepEqual(
     [

@@ -1,3 +1,4 @@
+import { cashVersion } from '@interdomestik/domain-leads/cash-decision';
 import { branches, documents, user } from '@interdomestik/database/schema';
 import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema/leads';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
@@ -89,6 +90,7 @@ export async function getVerificationRequests(
         isResubmission: leadPaymentAttempts.isResubmission,
         createdAt: leadPaymentAttempts.createdAt,
         updatedAt: leadPaymentAttempts.updatedAt,
+        observedVersion: cashVersion(),
         // Branch Info
         branchId: branches.id,
         branchCode: branches.code,

@@ -138,7 +138,7 @@ test('Mac verification runs shared RLS coverage independently of the legacy inst
   assert.ok(rootScripts['pr:verify'].split(' && ').includes('pnpm db:rls:test:required'));
   assert.equal(
     rootScripts['db:rls:test:required'],
-    'REQUIRE_RLS_INTEGRATION=1 REQUIRE_RLS_COVERAGE=1 node scripts/run-with-default-db-url.mjs pnpm db:rls:test'
+    'REQUIRE_RLS_INTEGRATION=1 REQUIRE_RLS_POOL_OF_ONE=1 REQUIRE_RLS_COVERAGE=1 node scripts/run-with-default-db-url.mjs pnpm db:rls:test'
   );
 });
 

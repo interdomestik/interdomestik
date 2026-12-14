@@ -26,22 +26,28 @@ import type { ProtectedActionContext } from '@/lib/safe-action';
 import { verifyCashAttemptCore } from './verify-attempt';
 
 const pendingAttempt = {
+  versionToken: '2026-11-23 09:30:00.123456',
   attempt: { id: 'att-1', leadId: 'lead-1', status: 'pending', amount: 1000, currency: 'EUR' },
   lead: { id: 'lead-1', agentId: 'agent-1', branchId: 'branch-1', status: 'payment_pending' },
   agentEmail: 'agent@example.test',
 };
 
 function createTx() {
-  const chain: Record<string, unknown> = { limit: async () => [pendingAttempt] };
+  const chain: Record<string, unknown> = {
+    limit: () => Promise.resolve([pendingAttempt]),
+    for: () => Promise.resolve([pendingAttempt]),
+  };
   for (const step of ['from', 'innerJoin', 'where']) chain[step] = () => chain;
   return {
     select: () => chain,
     update: () => ({
       set: () => ({
-        where: () => ({ returning: async () => [{ id: 'att-1' }] }),
+        where: () => ({ returning: () => Promise.resolve([{ id: 'att-1' }]) }),
       }),
     }),
-    insert: () => ({ values: async () => undefined }),
+    insert: () => ({
+      values: ({ id }: { id: string }) => ({ returning: () => Promise.resolve([{ id }]) }),
+    }),
   };
 }
 
@@ -49,10 +55,18 @@ const ctx = {
   tenantId: 'tenant-1',
   userRole: 'tenant_admin',
   session: { user: { id: 'staff-1', role: 'tenant_admin', branchId: null } },
-  authority: mintTestTenantAuthority('tenant-1'),
+  authority: mintTestTenantAuthority('tenant-1', {
+    purpose: 'session',
+    userId: 'staff-1',
+    role: 'tenant_admin',
+  }),
   scope: { branchId: null, actorAgentId: null, attributedAgentId: null },
 } as unknown as ProtectedActionContext;
-const approve = { attemptId: 'att-1', decision: 'approve' as const };
+const approve = {
+  observedVersion: pendingAttempt.versionToken,
+  attemptId: 'att-1',
+  decision: 'approve' as const,
+};
 
 // ACQ-2b2: the member is invited after the conversion committed; a failed invite never undoes it.
 describe('verifyCashAttemptCore activation invite', () => {

@@ -23,8 +23,9 @@ vi.mock('@interdomestik/domain-communications/email', async importOriginal => ({
   sendEmail,
 }));
 
-it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
+it(
   'runs the hourly sponsor cron and public opt-out handlers under the runtime RLS role',
+  { skip: process.env.REQUIRE_RLS_INTEGRATION !== '1', timeout: 60_000 },
   async () => {
     const adminUrl = process.env.E2E_DATABASE_URL;
     if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the sponsor route RLS proof');
@@ -32,24 +33,27 @@ it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
     vi.stubEnv('CRON_SECRET', CRON_BEARER);
     vi.stubEnv('SPONSOR_ROSTER_SECRET', ROSTER_SECRET);
     try {
-      await withPaymentPortDatabase(async ({ admin }) => {
-        await grantSponsorRuntimeAccess(admin);
-        // The mail adapter admits deployed tenant IDs. The scratch journal seeds MK and KS.
-        const scope = await seedSponsorScope(admin, 'tenant_al');
-        const liveTerm = await addTerm(admin, scope, LIVE_START, LIVE_END);
-        await assertRestrictedConnection(admin, scope);
-        vi.useFakeTimers({ toFake: ['Date'] });
-        vi.setSystemTime(NOW);
-        try {
-          const otherSponsorEntry = await verifyHourlyCron(admin, scope, liveTerm, sendEmail);
-          await verifyOptOut(admin, scope, otherSponsorEntry);
-        } finally {
-          vi.useRealTimers();
-        }
-      });
+      await withPaymentPortDatabase(
+        async ({ admin }) => {
+          await grantSponsorRuntimeAccess(admin);
+          // The mail adapter admits deployed tenant IDs. The scratch journal seeds MK and KS.
+          const scope = await seedSponsorScope(admin, 'tenant_al');
+          const liveTerm = await addTerm(admin, scope, LIVE_START, LIVE_END);
+          await assertRestrictedConnection(admin, scope);
+          vi.useFakeTimers({ toFake: ['Date'] });
+          vi.setSystemTime(NOW);
+          try {
+            const otherSponsorEntry = await verifyHourlyCron(admin, scope, liveTerm, sendEmail);
+            await verifyOptOut(admin, scope, otherSponsorEntry);
+          } finally {
+            vi.useRealTimers();
+          }
+        },
+        undefined,
+        1
+      );
     } finally {
       vi.unstubAllEnvs();
     }
-  },
-  60_000
+  }
 );

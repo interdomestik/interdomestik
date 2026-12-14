@@ -73,7 +73,7 @@ async function commitRevocationBeforeLink(
       await tx`update "user" set role = ${role}, branch_id = ${branchId} where id = ${homeActor}`;
       denial = assert.rejects(restricted(runtime, write), { code: 'P1203' });
       void denial.catch(() => {});
-      await waitUntilBlocked(peer, () => runtimePid(peer), pid);
+      await waitUntilBlocked(peer, () => runtimePid(peer, pid), pid);
     });
     await denial;
   } finally {

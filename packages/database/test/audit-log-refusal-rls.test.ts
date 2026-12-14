@@ -33,7 +33,9 @@ test(
   'a refusal row stays inside the caller tenant under the restricted role',
   { timeout: 30_000 },
   async t => {
-    const session = await openS8RestrictedSession(t, { DB_MAX_CONNECTIONS: '2' });
+    const session = await openS8RestrictedSession(t, {
+      DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS ?? '1',
+    });
     if (!session) return;
     const { adminDb, fixture } = session;
     const operation = fixture.newId('refusal_rls_operation');

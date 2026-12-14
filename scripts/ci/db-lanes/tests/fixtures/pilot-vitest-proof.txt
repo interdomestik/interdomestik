@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+assert.equal(process.env.REQUIRE_RLS_POOL_OF_ONE, '1');
+assert.ok(globalThis.__poolProof);
 import { describe, test } from 'vitest';
 
 describe.runIf(

@@ -1,3 +1,5 @@
+import { playwrightGateFiles } from './playwright-gate.mjs';
+import { staffFiles } from '../pool-proof/contracts.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -47,14 +49,22 @@ const legacyLiveNodeTests = new Set([
   'tenant-transaction-lifetime.test.ts',
 ]);
 export const advisoryStaffRlsLane = 'advisory/vitest-staff-rls';
-const staffRlsFiles = new Set([
-  'apps/web/src/actions/membership-billing/record-rate-verification.rls.test.ts',
-  'apps/web/src/app/[locale]/(staff)/staff/claims/[id]/staff-detail-rls.integration.test.ts',
-  'apps/web/src/features/admin/branches/branch-dashboard-rls.integration.test.ts',
-  'apps/web/src/lib/refusal-audit-rls.integration.test.ts',
+export const pilotContractFiles = new Set([
+  'apps/web/src/actions/leads/pilot-lead-sales.cash.contract.test.ts',
+  'apps/web/src/actions/leads/pilot-lead-sales.cash-overlap.contract.test.ts',
+  'apps/web/src/actions/leads/pilot-lead-sales.contract.test.ts',
+  'apps/web/src/actions/leads/pilot-lead-sales-overlap.contract.test.ts',
+  'apps/web/src/actions/pilot-billing-test.contract.test.ts',
+  'apps/web/src/actions/public-intake.contract.test.ts',
+  'apps/web/src/features/sponsors/pilot-sponsor-sales.contract.test.ts',
+  'apps/web/src/features/sponsors/pilot-sponsor-sales-overlap.contract.test.ts',
+  'apps/web/src/lib/actions/agent-import-sales.contract.test.ts',
+  'apps/web/src/lib/auth/pilot-identity.contract.test.ts',
+  'apps/web/src/lib/auth/pilot-identity.races.contract.test.ts',
 ]);
 
 function isDatabaseTest(root, file) {
+  if (pilotContractFiles.has(file)) return true;
   const name = basename(file);
   if (name.endsWith('rls.spec.ts')) return true;
   if (packageTests.test(file) || rlsMarked.test(name)) return true;
@@ -121,7 +131,10 @@ export function readExclusions(filename) {
 function advisoryNodeLane(file) {
   if (isContractTest(file) && !RETIRED_LEGACY_FILES.includes(file)) return 'advisory/contracts';
   if (isReleaseGateTest(file)) return 'advisory/release-gate';
-  if (file === 'packages/domain-membership-billing/test/exchange-rates-port.test.ts') {
+  if (
+    file === 'packages/domain-membership-billing/test/exchange-rates-port.test.ts' ||
+    file === 'packages/domain-membership-billing/test/exchange-rates-overlap.test.ts'
+  ) {
     return 'advisory/node-pg';
   }
   const match = databaseNodeTest.exec(file);
@@ -149,7 +162,7 @@ function isVitestCandidate(file) {
   );
 }
 
-function advisoryLane(file, advisoryVitest) {
+function advisoryLane(file, advisoryVitest, staffRlsFiles) {
   if (advisoryVitest.has(file)) {
     return staffRlsFiles.has(file) ? advisoryStaffRlsLane : 'advisory/vitest-pg';
   }
@@ -167,7 +180,13 @@ function recordExistingLanes(lanesByFile, existing) {
   }
 }
 
-export function buildInventory(files, existing, exclusions, advisoryVitest = new Set()) {
+export function buildInventory(
+  files,
+  existing,
+  exclusions,
+  advisoryVitest = new Set(),
+  staffRlsFiles = new Set(staffFiles())
+) {
   const lanesByFile = new Map(files.map(file => [file, []]));
   const excluded = new Map(exclusions.map(entry => [entry.file, entry]));
   recordExistingLanes(lanesByFile, existing);
@@ -178,7 +197,7 @@ export function buildInventory(files, existing, exclusions, advisoryVitest = new
   const inventory = files.map(file => {
     const lanes = lanesByFile.get(file);
     if (excluded.has(file)) return { file, lanes, exclusion: excluded.get(file) };
-    const advisory = advisoryLane(file, advisoryVitest);
+    const advisory = advisoryLane(file, advisoryVitest, staffRlsFiles);
     if (!lanes.length && advisory) lanes.push(advisory);
     return { file, lanes };
   });
@@ -243,6 +262,8 @@ export function repositoryInventory(root = repoRoot) {
   const existing = protectedLanes(root, candidates, files, (name, error) => {
     console.warn(`Database lane ${name}: ${error.message}; using advisory selectors.`);
   });
+  const browser = playwrightGateFiles(root, files);
+  if (browser.length) existing.push({ name: 'pr-e2e/gate-ks-sq', files: browser });
   const protectedFiles = new Set(existing.flatMap(lane => lane.files));
   const advisoryVitest = new Set();
   for (const [project, pending] of vitestProjects(
@@ -258,7 +279,8 @@ export function repositoryInventory(root = repoRoot) {
     files,
     [...existing, ...standalone, ...advisoryDatabaseContracts(root, files)],
     exclusions,
-    advisoryVitest
+    advisoryVitest,
+    new Set(staffFiles(root))
   );
 }
 

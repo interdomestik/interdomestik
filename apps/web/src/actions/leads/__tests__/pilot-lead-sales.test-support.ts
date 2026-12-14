@@ -1,18 +1,10 @@
+import { cashState, paymentAttemptState } from './pilot-cash-state.test-support';
 import { LEAD_NOTICE_VERSION } from '@/features/agent/leads/lead-notice';
 import type { assertNewSalesOpen } from '@interdomestik/database/pilot-switch';
-import {
-  auditLog,
-  branches,
-  leadPaymentAttempts,
-  memberLeads,
-  membershipCards,
-  membershipPeriods,
-  subscriptions,
-  user,
-} from '@interdomestik/database/schema';
+import { branches, leadPaymentAttempts, memberLeads, user } from '@interdomestik/database/schema';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { TenantTransaction } from '@interdomestik/database/tenant';
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import {
@@ -60,7 +52,15 @@ function useSession(
 ) {
   const id = role === 'agent' ? fixture.agentId : fixture.staffId;
   request.authenticate.mockResolvedValue({
-    authority: role === 'agent' ? fixture.agentAuthority : fixture.staffAuthority,
+    authority:
+      role === 'agent'
+        ? fixture.agentAuthority
+        : mintTestTenantAuthority(fixture.tenantId, {
+            purpose: 'session',
+            role,
+            userId: id,
+            branchId,
+          }),
     session: { user: { id, role, branchId, tenantId: fixture.tenantId } },
   });
 }
@@ -113,60 +113,13 @@ async function seedPaymentAttempt(
     method,
     status,
     amount: 2000,
+    updatedAt: sql`timestamp '2026-01-02 00:00:00.123456'`,
   });
   return { leadId, attemptId };
 }
 
-async function paymentAttemptState(
-  dbAdmin: AdminDb,
-  tenantId: string,
-  { leadId, attemptId }: { leadId: string; attemptId: string }
-) {
-  const [lead] = await dbAdmin.select().from(memberLeads).where(eq(memberLeads.id, leadId));
-  const [attempt] = await dbAdmin
-    .select()
-    .from(leadPaymentAttempts)
-    .where(eq(leadPaymentAttempts.id, attemptId));
-  const audit = await dbAdmin
-    .select()
-    .from(auditLog)
-    .where(and(eq(auditLog.tenantId, tenantId), eq(auditLog.entityId, attemptId)));
-  return { lead, attempt, audit };
-}
-
-export { paymentAttemptState, request, seedLead, seedPaymentAttempt, useSession };
-
-async function cashState(db: AdminDb, tenantIds: string[]) {
-  return Promise.all([
-    db
-      .select()
-      .from(memberLeads)
-      .where(inArray(memberLeads.tenantId, tenantIds))
-      .orderBy(memberLeads.id),
-    db
-      .select()
-      .from(leadPaymentAttempts)
-      .where(inArray(leadPaymentAttempts.tenantId, tenantIds))
-      .orderBy(leadPaymentAttempts.id),
-    db.select().from(auditLog).where(inArray(auditLog.tenantId, tenantIds)).orderBy(auditLog.id),
-    db.select().from(user).where(inArray(user.tenantId, tenantIds)).orderBy(user.id),
-    db
-      .select()
-      .from(subscriptions)
-      .where(inArray(subscriptions.tenantId, tenantIds))
-      .orderBy(subscriptions.id),
-    db
-      .select()
-      .from(membershipCards)
-      .where(inArray(membershipCards.tenantId, tenantIds))
-      .orderBy(membershipCards.id),
-    db
-      .select()
-      .from(membershipPeriods)
-      .where(inArray(membershipPeriods.tenantId, tenantIds))
-      .orderBy(membershipPeriods.id),
-  ]);
-}
+export { paymentAttemptState } from './pilot-cash-state.test-support';
+export { request, seedLead, seedPaymentAttempt, useSession };
 
 async function withCashActors(db: AdminDb, run: (home: Fixture, other: Fixture) => Promise<void>) {
   const ids = [`cash-denial-home-${randomUUID()}`, `cash-denial-other-${randomUUID()}`];
@@ -192,7 +145,11 @@ export function registerCashDenialCases(getAdminDb: () => AdminDb) {
         await import('@/features/admin/verification/actions/verification');
       useSession(home, 'staff');
       const approve = (attemptId: string) =>
-        verifyCashAttemptAction({ attemptId, decision: 'approve' });
+        verifyCashAttemptAction({
+          attemptId,
+          decision: 'approve',
+          observedVersion: '2026-01-02 00:00:00.123456',
+        });
       const missingApproval = await approve(`${home.tenantId}-missing`);
       expect(missingApproval).toMatchObject({ success: false });
       expect(await approve(pending.attemptId)).toEqual(missingApproval);
@@ -223,14 +180,22 @@ export function registerCashDenialCases(getAdminDb: () => AdminDb) {
         const before = await cashState(db, [home.tenantId, other.tenantId]);
         useSession(home, 'staff', branchId);
         expect(
-          await verifyCashAttemptAction({ attemptId: target.attemptId, decision: 'approve' })
+          await verifyCashAttemptAction({
+            attemptId: target.attemptId,
+            decision: 'approve',
+            observedVersion: '2026-01-02 00:00:00.123456',
+          })
         ).toMatchObject({ success: false });
         expect(await cashState(db, [home.tenantId, other.tenantId])).toEqual(before);
       }
       await db.update(user).set({ branchId: home.branchId }).where(eq(user.id, home.staffId));
       useSession(home, 'staff');
       expect(
-        await verifyCashAttemptAction({ attemptId: target.attemptId, decision: 'approve' })
+        await verifyCashAttemptAction({
+          attemptId: target.attemptId,
+          decision: 'approve',
+          observedVersion: '2026-01-02 00:00:00.123456',
+        })
       ).toMatchObject({ success: true });
       const after = await paymentAttemptState(db, home.tenantId, target);
       expect(after.attempt).toMatchObject({ status: 'succeeded', verifiedBy: home.staffId });

@@ -10,6 +10,7 @@ export type CashVerificationRequestDTO = {
   isResubmission: boolean; // Added for UI badge
   createdAt: Date;
   updatedAt: Date;
+  observedVersion: string;
   branchId: string;
   branchCode: string;
   branchName: string;

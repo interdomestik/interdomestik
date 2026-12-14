@@ -32,6 +32,7 @@ test('CI audit preserves full E2E, tenant guard, and architecture guards', () =>
 test('CI RLS integration requires both integration and coverage guards', () => {
   const rls = findStep(workflow.jobs['e2e-gate'].steps, 'RLS Integration Test');
   assert.equal(rls.env.REQUIRE_RLS_INTEGRATION, '1');
+  assert.equal(rls.env.REQUIRE_RLS_POOL_OF_ONE, '1');
   assert.equal(rls.env.REQUIRE_RLS_COVERAGE, '1');
   const checkout = workflow.jobs['e2e-gate'].steps.find(
     step => step.uses === 'actions/checkout@v5'
@@ -71,10 +72,11 @@ test('CI RLS integration requires both integration and coverage guards', () => {
   assert.equal(
     claimsScripts['test:rls'],
     [
-      'MESSAGE_RLS_INTEGRATION=1 REQUIRE_RLS_INTEGRATION=1 vitest run --no-file-parallelism',
+      'MESSAGE_RLS_INTEGRATION=1 REQUIRE_RLS_INTEGRATION=1 node ../../scripts/ci/pool-proof/run.mjs vitest run --no-file-parallelism',
       'src/claims/message-integration/tenant-context.integration.test.ts',
       'src/claims/message-integration/send-negative-matrix.integration.test.ts',
       'src/claims/message-integration/send-idempotency.integration.test.ts',
+      'src/claims/message-integration/send-idempotency-overlap.integration.test.ts',
       'src/claims/message-integration/send-reassignment.integration.test.ts',
       'src/claims/message-integration/public-reply-notification.integration.test.ts',
       'src/claims/jurist-projection.rls.test.ts',
@@ -86,8 +88,9 @@ test('CI RLS integration requires both integration and coverage guards', () => {
   assert.equal(
     billingScripts['test:rls'],
     [
-      'BILLING_RLS_INTEGRATION=1 REQUIRE_RLS_INTEGRATION=1 vitest run --no-file-parallelism',
+      'BILLING_RLS_INTEGRATION=1 REQUIRE_RLS_INTEGRATION=1 node ../../scripts/ci/pool-proof/run.mjs vitest run --no-file-parallelism',
       'src/port/individual-sales.rls.test.ts',
+      'src/port/individual-sales-overlap.rls.test.ts',
       'src/port/individual-sale-age-boundary.rls.test.ts',
       'src/port/individual-sale-weekly-rate.rls.test.ts',
       'src/sponsors/sponsor-privacy.rls.test.ts',
@@ -125,7 +128,7 @@ test('CI RLS integration requires both integration and coverage guards', () => {
       'src/prior-paid-import/privacy.rls.test.ts',
       'src/prior-paid-import/source-recorder.rls.test.ts',
       'src/prior-paid-import/submission.rls.test.ts',
-      '&& REQUIRE_RLS_INTEGRATION=1 tsx --test --test-concurrency=1 test/exchange-rates-port.test.ts',
+      '&& REQUIRE_RLS_INTEGRATION=1 node ../../scripts/ci/pool-proof/run.mjs tsx --test --test-concurrency=1 test/exchange-rates-port.test.ts test/exchange-rates-overlap.test.ts',
     ].join(' ')
   );
   assert.equal(billingScripts['test:rls:upgrade'], undefined);

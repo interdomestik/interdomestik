@@ -1,3 +1,5 @@
+import { requiredSelectors } from '../pool-proof/contracts.mjs';
+import { execute } from '../pool-proof/run.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -7,26 +9,21 @@ import { join, relative } from 'node:path';
 import { runParallel } from '../contract-test-shards.mjs';
 import { vitestProjects } from './coverage-lane.mjs';
 import { checkExecution, nodeExecution, readExecution } from './execution.mjs';
-import { advisoryStaffRlsLane, repoRoot, repositoryInventory } from './inventory.mjs';
+import {
+  advisoryStaffRlsLane,
+  pilotContractFiles,
+  repoRoot,
+  repositoryInventory,
+} from './inventory.mjs';
 
 const database = join(repoRoot, 'packages/database');
 const inventory = repositoryInventory();
+const affected = new Set(requiredSelectors());
 const filesIn = lane => inventory.filter(row => row.lanes.includes(lane)).map(row => row.file);
 const integrationFlags = {
   'packages/domain-claims': { MESSAGE_RLS_INTEGRATION: '1' },
   'packages/domain-membership-billing': { BILLING_RLS_INTEGRATION: '1', RUN_DUNNING_POSTGRES: '1' },
 };
-const pilotContractFiles = new Set([
-  'apps/web/src/actions/leads/pilot-lead-sales.cash.contract.test.ts',
-  'apps/web/src/actions/leads/pilot-lead-sales.contract.test.ts',
-  'apps/web/src/actions/pilot-billing-test.contract.test.ts',
-  'apps/web/src/actions/public-intake.contract.test.ts',
-  'apps/web/src/features/sponsors/pilot-sponsor-sales.contract.test.ts',
-  'apps/web/src/lib/actions/agent-import-sales.contract.test.ts',
-  'apps/web/src/lib/auth/pilot-identity.contract.test.ts',
-  'apps/web/src/lib/auth/pilot-identity.races.contract.test.ts',
-]);
-
 function record(lane, files, report, started) {
   const errors = checkExecution(files, report);
   console.log(JSON.stringify({ lane, elapsedMs: Date.now() - started, ...report, errors }));
@@ -36,9 +33,26 @@ function record(lane, files, report, started) {
 async function runNode(lane, cwd = database) {
   const files = filesIn(lane);
   const started = Date.now();
-  const loader = createRequire(join(cwd, 'package.json')).resolve('tsx');
-  process.chdir(cwd);
-  record(lane, files, await nodeExecution(repoRoot, files, ['--import', loader]), started);
+  const monitored = files.filter(file => lane === 'advisory/node-pg' && affected.has(file));
+  const ordinary = files.filter(file => !monitored.includes(file));
+  const output = { complete: files.length > 0, files: [] };
+  if (monitored.length) {
+    const result = await execute(
+      ['tsx', '--test', ...monitored.map(file => join(repoRoot, file))],
+      cwd,
+      { ...process.env, REQUIRE_RLS_POOL_OF_ONE: '1' }
+    );
+    output.files.push(...result.files);
+    output.complete &&= result.complete;
+  }
+  if (ordinary.length) {
+    const loader = createRequire(join(cwd, 'package.json')).resolve('tsx');
+    process.chdir(cwd);
+    const result = await nodeExecution(repoRoot, ordinary, ['--import', loader]);
+    output.files.push(...result.files);
+    output.complete &&= result.complete;
+  }
+  record(lane, files, output, started);
 }
 
 async function runAdvisoryTooling() {
@@ -58,53 +72,81 @@ async function runAdvisoryTooling() {
   }
 }
 
-function runVitest(lane, batches) {
+async function runVitest(lane, batches) {
   const files = filesIn(lane);
   const started = Date.now();
   const report = { complete: batches.length > 0, files: [] };
   const temp = mkdtempSync(join(tmpdir(), 'db-lanes-vitest-'));
-  try {
-    for (const [index, { project, selected, options = [], fixtureEnv = {} }] of batches.entries()) {
-      if (!fixtureEnv) {
-        report.complete = false;
-        continue;
-      }
-      const filename = join(temp, `${index}.json`);
-      const cwd = join(repoRoot, project);
-      const result = spawnSync(
-        'pnpm',
+  async function runBatch({ project, selected, options = [], fixtureEnv = {} }, index) {
+    if (!fixtureEnv) {
+      report.complete = false;
+      return;
+    }
+    const filename = join(temp, `${index}.json`);
+    const cwd = join(repoRoot, project);
+    if (
+      fixtureEnv.S8_STAFF_DETAIL_DB_PROOF ||
+      fixtureEnv.REQUIRE_PILOT_SALES_CONTRACT ||
+      selected.some(file => affected.has(file))
+    ) {
+      const result = await execute(
         [
-          'exec',
           'vitest',
           'run',
           '--no-file-parallelism',
-          '--retry=0',
           ...options,
-          '--reporter',
-          join(import.meta.dirname, 'vitest-reporter.mjs'),
           ...selected.map(file => relative(cwd, join(repoRoot, file))),
         ],
+        cwd,
         {
-          cwd,
-          stdio: 'ignore',
-          env: {
-            ...process.env,
-            ...integrationFlags[project],
-            ...fixtureEnv,
-            DB_LANES_ROOT: repoRoot,
-            DB_LANES_REPORT: filename,
-          },
+          ...process.env,
+          ...integrationFlags[project],
+          ...fixtureEnv,
+          REQUIRE_RLS_POOL_OF_ONE: '1',
         }
       );
-      try {
-        const group = readExecution(filename);
-        report.complete &&= result.status === 0 && group.complete;
-        report.files.push(...group.files);
-      } catch (error) {
-        console.error(`${project}: ${error.message}`);
-        report.complete = false;
-      }
+      report.files.push(...result.files);
+      report.complete &&= result.complete;
+      return;
     }
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(cwd, 'node_modules/vitest/vitest.mjs'),
+        'run',
+        '--no-file-parallelism',
+        '--retry=0',
+        ...options,
+        '--reporter',
+        join(import.meta.dirname, 'vitest-reporter.mjs'),
+        ...selected.map(file => relative(cwd, join(repoRoot, file))),
+      ],
+      {
+        cwd,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          ...integrationFlags[project],
+          ...fixtureEnv,
+          DB_LANES_ROOT: repoRoot,
+          DB_LANES_REPORT: filename,
+        },
+      }
+    );
+    try {
+      const group = readExecution(filename);
+      report.complete &&= result.status === 0 && group.complete;
+      report.files.push(...group.files);
+    } catch (error) {
+      console.error(`${project}: ${error.message}`);
+      report.complete = false;
+    }
+  }
+  try {
+    await batches.reduce(
+      (done, batch, index) => done.then(() => runBatch(batch, index)),
+      Promise.resolve()
+    );
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }
@@ -129,10 +171,15 @@ async function runPgVitest(adminUrl) {
   const pilot = files.filter(file => pilotContractFiles.has(file));
   const staff = filesIn(advisoryStaffRlsLane);
   const runtimeUrl = pilot.length || staff.length ? await provisionRuntimeUrl(adminUrl) : null;
-  const batches = Array.from(vitestProjects(ordinary), ([project, selected]) => ({
-    project,
-    selected,
-  }));
+  const batches = [
+    ordinary.filter(f => affected.has(f)),
+    ordinary.filter(f => !affected.has(f)),
+  ].flatMap(group =>
+    Array.from(vitestProjects(group), ([project, selected]) => ({
+      project,
+      selected,
+    }))
+  );
   if (pilot.length) {
     batches.push({
       project: 'apps/web',
@@ -151,7 +198,7 @@ async function runPgVitest(adminUrl) {
       },
     });
   }
-  runVitest(lane, batches);
+  await runVitest(lane, batches);
   if (staff.length === 0) return;
   const staffBatch = {
     project: 'apps/web',
@@ -165,7 +212,7 @@ async function runPgVitest(adminUrl) {
       S8_STAFF_DETAIL_RUN_TOKEN: randomBytes(8).toString('hex'),
     },
   };
-  runVitest(advisoryStaffRlsLane, [staffBatch]);
+  await runVitest(advisoryStaffRlsLane, [staffBatch]);
 }
 
 if (process.argv[2] === 'unit') {

@@ -8,14 +8,15 @@ import { toast } from 'sonner';
 import { useOpsSelectionParam, trackOpsEvent } from '@/components/ops';
 import { useResponsiveSearch } from '@/hooks/use-responsive-search';
 import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
-import { resendActivationInviteAction, verifyCashAttemptAction } from '../../actions/verification';
+import { useCashDecision } from '../use-cash-decision';
+import { resendActivationInviteAction } from '../../actions/verification';
 import { type CashVerificationRequestDTO } from '../../server/types';
 import { VerificationActionDialog } from '../VerificationActionDialog';
 import { VerificationDetailsDrawer } from '../VerificationDetailsDrawer';
 import { VerificationFiltersBar } from './VerificationFiltersBar';
 import { VerificationKpis } from './VerificationKpis';
 import { VerificationTableV2 } from './VerificationTableV2';
-import { resendInviteToastKey, verificationToastKey } from '../approval-toast';
+import { resendInviteToastKey } from '../approval-toast';
 
 interface VerificationOpsCenterClientProps {
   initialData: CashVerificationRequestDTO[];
@@ -110,41 +111,27 @@ export function VerificationOpsCenterClient({
     return { pending, needsInfo, resubmitted, approved };
   }, [requests]);
 
+  const [selectedVersion, setSelectedVersion] = useState<string>();
+  const submitDecision = useCashDecision(t, () => {
+    setActionDialogOpen(false);
+    router.refresh();
+  });
   const handleVerify = async (
     attemptId: string,
     decision: 'approve' | 'reject' | 'needs_info',
     note?: string
   ) => {
-    const res = await verifyCashAttemptAction({
-      attemptId,
-      decision,
-      note,
-    });
-
-    if (res.success) {
-      trackOpsEvent({ surface: 'verification', action: decision, entityId: attemptId });
-      const toastKey = verificationToastKey(decision, res);
-      if (decision === 'approve' && toastKey !== 'toasts.approve_success')
-        toast.warning(t(toastKey));
-      else toast.success(t(toastKey));
-      if (decision === 'needs_info') {
-        setRequests(prev =>
-          prev.map(r => (r.id === attemptId ? { ...r, status: 'needs_info' } : r))
-        );
-      } else {
-        setRequests(prev => prev.filter(r => r.id !== attemptId));
-      }
-      // If we vetted the currently selected item, close the drawer
-      if (selectedAttemptId === attemptId) {
-        handleCloseDetails();
-      }
-      router.refresh();
-    } else {
-      toast.error(res.error || t('toasts.error'));
-    }
+    const version =
+      decision === 'approve'
+        ? requests.find(row => row.id === attemptId)?.observedVersion
+        : selectedVersion;
+    if (!(await submitDecision(attemptId, version, decision, note))) return;
+    trackOpsEvent({ surface: 'verification', action: decision, entityId: attemptId });
+    if (selectedAttemptId === attemptId) handleCloseDetails();
   };
 
   const initiateAction = (id: string, decision: 'reject' | 'needs_info') => {
+    setSelectedVersion(requests.find(row => row.id === id)?.observedVersion);
     setSelectedId(id);
     setPendingDecision(decision);
     setNote('');
@@ -158,7 +145,6 @@ export function VerificationOpsCenterClient({
       return;
     }
     await handleVerify(selectedId, pendingDecision, note);
-    setActionDialogOpen(false);
   };
 
   const handleResendInvite = async (attemptId: string) => {

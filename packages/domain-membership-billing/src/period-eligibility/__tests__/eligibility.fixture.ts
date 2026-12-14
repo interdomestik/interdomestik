@@ -1,3 +1,4 @@
+import { resetClients } from '../../../../database/test/pool-proof.fixture';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
@@ -72,7 +73,7 @@ export async function withEligibilityDatabase(
             DATABASE_URL: scratchUrl.toString(),
             DATABASE_URL_RLS: runtimeUrl.toString(),
             DB_RLS_ROLE: roleName,
-            DB_MAX_CONNECTIONS: '4',
+            DB_MAX_CONNECTIONS: '1',
           };
           const saved = Object.entries(env).map(([key]) => [key, process.env[key]] as const);
           const pools = globalThis as typeof globalThis & {
@@ -103,8 +104,7 @@ export async function withEligibilityDatabase(
             );
           } finally {
             const clients = [pools.queryClientAdmin, pools.queryClientRls];
-            delete pools.queryClientAdmin;
-            delete pools.queryClientRls;
+            await resetClients();
             for (const [key, value] of saved) {
               if (value === undefined) delete process.env[key];
               else process.env[key] = value;

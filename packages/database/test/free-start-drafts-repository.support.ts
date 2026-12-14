@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import postgres from 'postgres';
+import { closeApplicationPools } from './pool-proof.fixture';
 
 import {
   applyRlsTestConnectionEnv,
@@ -51,7 +52,7 @@ export async function withRepository(
 ) {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) return t.skip('DATABASE_URL is required for free-start repository proof');
-  const admin = postgres(databaseUrl, { max: 2 });
+  const admin = postgres(databaseUrl, { max: 1 });
   const userIds = Array.from(
     { length: ownerCount },
     (_, index) => `draft_repo_${index}_${randomUUID()}`
@@ -96,5 +97,6 @@ export async function withRepository(
       () => undefined
     );
     await admin.end({ timeout: 5 });
+    await closeApplicationPools();
   }
 }

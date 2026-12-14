@@ -1,5 +1,6 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { isActionFailure } from '@/lib/safe-action.failure';
-import { SalesClosedError } from '@interdomestik/database/pilot-switch';
+import { paymentCopy } from '@/lib/notifications/payment-notice';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +13,9 @@ import {
   row,
   verifiedCash,
 } from './__tests__/verify-attempt.test-support';
+// Install the transaction and sales mocks before loading the decision module.
+import { SalesClosedError } from '@interdomestik/database/pilot-switch';
+import { CashDecisionError, decideCash } from '@interdomestik/domain-leads/cash-decision';
 import { verifyCashAttemptCore } from './verify-attempt';
 
 describe('verifyCashAttemptCore approval', () => {
@@ -49,7 +53,7 @@ describe('verifyCashAttemptCore approval', () => {
 
   it('refuses a pending card attempt as missing before any write', async () => {
     const card = row('pending', 'payment_pending', 'card');
-    hoisted.selectRows.mockImplementationOnce(() => {
+    hoisted.selectRows.mockImplementation(() => {
       const predicate = new PgDialect().sqlToQuery(hoisted.selectWhere.mock.calls[0][0]);
       expect(predicate.sql).toBe(
         '("lead_payment_attempts"."id" = $1 and "lead_payment_attempts"."tenant_id" = $2 and "lead_payment_attempts"."method" = $3)'
@@ -58,7 +62,10 @@ describe('verifyCashAttemptCore approval', () => {
       return card.filter(({ attempt }) => attempt.method === predicate.params[2]);
     });
 
-    await expect(verifyCashAttemptCore(ctx, approve)).rejects.toThrow('Payment attempt not found.');
+    await expect(verifyCashAttemptCore(ctx, approve)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      conceal: 'NOT_FOUND',
+    });
     expect(hoisted.updates).toEqual([]);
     expect(hoisted.insertValues).not.toHaveBeenCalled();
     expect(hoisted.assertNewSalesOpen).not.toHaveBeenCalled();
@@ -137,7 +144,7 @@ describe('verifyCashAttemptCore approval', () => {
     hoisted.assertNewSalesOpen.mockRejectedValue(new SalesClosedError());
 
     await expect(
-      verifyCashAttemptCore(ctx, { attemptId: 'att-1', decision: 'reject', note: 'no' })
+      verifyCashAttemptCore(ctx, { ...approve, decision: 'reject', note: 'no' })
     ).resolves.toMatchObject({ success: true, status: 'rejected' });
 
     expect(leadUpdates()).toEqual([]);
@@ -149,17 +156,45 @@ describe('verifyCashAttemptCore approval', () => {
     hoisted.selectRows.mockResolvedValue(row('pending'));
     for (const role of ['member', 'agent', 'auditor'])
       await expect(verifyCashAttemptCore(contextFor(role), approve)).rejects.toThrow(/Forbidden/);
-    await expect(verifyCashAttemptCore(contextFor('staff', null), approve)).rejects.toThrow(
-      'Payment attempt not found.'
-    );
-    await expect(verifyCashAttemptCore(contextFor('staff', 'branch-2'), approve)).rejects.toThrow(
-      'Payment attempt not found.'
-    );
+    await expect(verifyCashAttemptCore(contextFor('staff', null), approve)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      conceal: 'NOT_FOUND',
+    });
+    await expect(
+      verifyCashAttemptCore(contextFor('staff', 'branch-2'), approve)
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', conceal: 'NOT_FOUND' });
     expect(hoisted.updates).toEqual([]);
     expect(hoisted.convertLeadToMember).not.toHaveBeenCalled();
 
     await verifyCashAttemptCore(contextFor('staff', 'branch-1'), approve);
     expect(hoisted.convertLeadToMember).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires a same-tenant session even for a super admin before querying', async () => {
+    const actor = { userId: 'staff-1', role: 'super_admin' };
+    for (const authority of [
+      mintTestTenantAuthority('tenant-1', { ...actor, purpose: 'test' }),
+      mintTestTenantAuthority('tenant-1', {
+        ...actor,
+        purpose: 'session',
+        accessTenantId: 'tenant-2',
+      }),
+    ]) {
+      await expect(decideCash(authority, approve, paymentCopy)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      });
+    }
+    expect(hoisted.selectFields).not.toHaveBeenCalled();
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.insertValues).not.toHaveBeenCalled();
+    hoisted.selectRows.mockResolvedValue(row('pending'));
+    await expect(
+      decideCash(
+        mintTestTenantAuthority('tenant-1', { ...actor, purpose: 'session' }),
+        approve,
+        paymentCopy
+      )
+    ).resolves.toMatchObject({ status: 'succeeded' });
   });
 
   it('lets only one concurrent decision move the attempt; the loser converts nothing', async () => {
@@ -171,14 +206,16 @@ describe('verifyCashAttemptCore approval', () => {
     expect(hoisted.rollback).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ code: 'CONFLICT' })
     );
-    expect(isActionFailure(hoisted.rollback.mock.calls[0][0])).toBe(true);
+    expect(hoisted.rollback.mock.calls[0][0]).toBeInstanceOf(CashDecisionError);
+    await expect(verifyCashAttemptCore(ctx, approve).catch(isActionFailure)).resolves.toBe(true);
     const dialect = new PgDialect();
-    expect(dialect.sqlToQuery(hoisted.selectFields.mock.calls[0][0].versionToken).sql).toBe(
-      '"lead_payment_attempts"."updated_at"::text'
+    expect(hoisted.selectFields.mock.calls[0][0]).not.toHaveProperty('versionToken');
+    expect(dialect.sqlToQuery(hoisted.selectFields.mock.calls[1][0].versionToken).sql).toBe(
+      'to_char("lead_payment_attempts"."updated_at", \'YYYY-MM-DD HH24:MI:SS.US\')'
     );
     expect(dialect.sqlToQuery(hoisted.updateWhere.mock.calls[0][1])).toMatchObject({
-      sql: '("lead_payment_attempts"."id" = $1 and "lead_payment_attempts"."tenant_id" = $2 and "lead_payment_attempts"."status" = $3 and "lead_payment_attempts"."updated_at"::text = $4)',
-      params: ['att-1', 'tenant-1', 'pending', observed[0].versionToken],
+      sql: '("lead_payment_attempts"."id" = $1 and "lead_payment_attempts"."tenant_id" = $2 and "lead_payment_attempts"."method" = $3 and "lead_payment_attempts"."status" = $4 and to_char("lead_payment_attempts"."updated_at", \'YYYY-MM-DD HH24:MI:SS.US\') = $5)',
+      params: ['att-1', 'tenant-1', 'cash', 'pending', observed[0].versionToken],
     });
     expect(dialect.sqlToQuery(hoisted.updates[0].values.updatedAt as SQL).sql).toBe(
       'greatest(clock_timestamp(), "lead_payment_attempts"."updated_at" + interval \'1 microsecond\')'

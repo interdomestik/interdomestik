@@ -40,6 +40,7 @@ export type SponsorFixture = {
   planId: string;
   entityId: string;
   entityName: string;
+  governingLaw: string;
   now: Date;
   start: Date;
   end: Date;
@@ -78,7 +79,8 @@ async function runLockedFixture(
         ),
     }),
   }));
-  if (!seed.agent?.branchId || !seed.plan || !seed.entity) throw new Error('Missing KS E2E seed');
+  if (!seed.agent?.branchId || !seed.plan || !seed.entity?.governingLaw)
+    throw new Error('Missing KS E2E seed');
   const credential = await withTenantAuthority(authority, tx =>
     tx.query.account.findFirst({
       where: (a, { and, eq }) =>
@@ -114,6 +116,7 @@ async function runLockedFixture(
     planId: seed.plan.tier,
     entityId: seed.entity.id,
     entityName: seed.entity.legalName,
+    governingLaw: seed.entity.governingLaw,
     now,
     start: new Date(now.getTime() - day),
     end: new Date(now.getTime() + 364 * day),

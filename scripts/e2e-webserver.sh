@@ -349,6 +349,15 @@ resolve_current_git_sha() {
 	printf '%s' "unknown"
 }
 
+print_standalone_stamp_status() {
+	echo "   stamp gitSha: ${STAMP_GIT_SHA:-<missing>}" >&2
+	echo "   current HEAD: ${CURRENT_GIT_SHA:-<missing>}" >&2
+	echo "   stamp billingTestMode: ${STAMP_BILLING_TEST_MODE:-<missing>}" >&2
+	echo "   requested billingTestMode: ${CURRENT_BILLING_TEST_MODE:-<missing>}" >&2
+	echo "   stamp cspNonceMode: ${STAMP_CSP_NONCE_MODE:-<missing>}" >&2
+	echo "   requested cspNonceMode: ${CURRENT_CSP_NONCE_MODE:-<missing>}" >&2
+}
+
 rebuild_standalone_once() {
 	if (( DID_STANDALONE_REBUILD == 1 )); then
 		return 1
@@ -360,12 +369,7 @@ rebuild_standalone_once() {
 
 	DID_STANDALONE_REBUILD=1
 	echo "⚠️ Standalone artifact ${STAMP_STATUS_REASON} -> rebuilding with build:ci" >&2
-	echo "   stamp gitSha: ${STAMP_GIT_SHA:-<missing>}" >&2
-	echo "   current HEAD: ${CURRENT_GIT_SHA:-<missing>}" >&2
-	echo "   stamp billingTestMode: ${STAMP_BILLING_TEST_MODE:-<missing>}" >&2
-	echo "   requested billingTestMode: ${CURRENT_BILLING_TEST_MODE:-<missing>}" >&2
-	echo "   stamp cspNonceMode: ${STAMP_CSP_NONCE_MODE:-<missing>}" >&2
-	echo "   requested cspNonceMode: ${CURRENT_CSP_NONCE_MODE:-<missing>}" >&2
+	print_standalone_stamp_status
 	rm -rf "${WEB_DIR}/.next"
 	env -u PLAYWRIGHT -u INTERDOMESTIK_AUTOMATED pnpm --filter @interdomestik/web run build:ci
 	link_standalone_static_assets
@@ -377,12 +381,7 @@ if ! refresh_stamp_status; then
 		if ! refresh_stamp_status; then
 			echo "❌ Standalone artifact is still invalid after auto-rebuild." >&2
 			echo "   reason: ${STAMP_STATUS_REASON}" >&2
-			echo "   stamp gitSha: ${STAMP_GIT_SHA:-<missing>}" >&2
-			echo "   current HEAD: ${CURRENT_GIT_SHA:-<missing>}" >&2
-			echo "   stamp billingTestMode: ${STAMP_BILLING_TEST_MODE:-<missing>}" >&2
-			echo "   requested billingTestMode: ${CURRENT_BILLING_TEST_MODE:-<missing>}" >&2
-			echo "   stamp cspNonceMode: ${STAMP_CSP_NONCE_MODE:-<missing>}" >&2
-			echo "   requested cspNonceMode: ${CURRENT_CSP_NONCE_MODE:-<missing>}" >&2
+			print_standalone_stamp_status
 			echo "   Try: pnpm --filter @interdomestik/web run build:ci" >&2
 			exit 1
 		fi
@@ -392,12 +391,7 @@ if ! refresh_stamp_status; then
 		else
 			echo "❌ Standalone artifact is stale." >&2
 		fi
-		echo "   stamp gitSha: ${STAMP_GIT_SHA:-<missing>}" >&2
-		echo "   current HEAD: ${CURRENT_GIT_SHA:-<missing>}" >&2
-		echo "   stamp billingTestMode: ${STAMP_BILLING_TEST_MODE:-<missing>}" >&2
-		echo "   requested billingTestMode: ${CURRENT_BILLING_TEST_MODE:-<missing>}" >&2
-		echo "   stamp cspNonceMode: ${STAMP_CSP_NONCE_MODE:-<missing>}" >&2
-		echo "   requested cspNonceMode: ${CURRENT_CSP_NONCE_MODE:-<missing>}" >&2
+		print_standalone_stamp_status
 		echo "   Rebuild with: pnpm --filter @interdomestik/web run build:ci" >&2
 		echo "   Override: STANDALONE_AUTOREBUILD=true to auto-rebuild once" >&2
 		exit 1
@@ -407,6 +401,10 @@ fi
 link_standalone_static_assets
 
 if STANDALONE_SERVER="$(resolve_standalone_server)"; then
+	if [[ -n "${F1_BROWSER_DIR:-}" ]]; then
+		[[ "${PLAYWRIGHT:-}" == "1" && -n "${DATABASE_URL_RLS:-}" && "${DATABASE_URL_RLS}" != "${DATABASE_URL}" ]] || exit 1
+		exec node "${ROOT_DIR}/scripts/ci/pool-proof/server.mjs" "${STANDALONE_SERVER}"
+	fi
 	if [[ -n "${INHERITED_CODE_LOGIN_PROOF_MODE}" ]]; then
 		exec node "${ROOT_DIR}/scripts/ci/code-login-proof-server.mjs" "${INHERITED_CODE_LOGIN_PROOF_MODE}" "${STANDALONE_SERVER}"
 	fi

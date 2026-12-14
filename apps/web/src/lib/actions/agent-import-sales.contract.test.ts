@@ -1,3 +1,4 @@
+import { overlap } from '../../../../../packages/database/test/pool-proof.fixture';
 import {
   cleanupPilotSalesTenants,
   finishSaleDuringPilotFlip,
@@ -12,6 +13,8 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+
+overlap('pilot-import', 2);
 
 const request = vi.hoisted(() => ({
   authority: null as TenantAuthority | null,

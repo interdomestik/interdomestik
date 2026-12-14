@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { verifyCashAttemptAction } from '../actions/verification';
+import { useCashDecision } from './use-cash-decision';
 import { type CashVerificationRequestDTO } from '../server/types';
 import { VerificationActionDialog } from './VerificationActionDialog';
 import { VerificationDetailsDrawer } from './VerificationDetailsDrawer';
@@ -76,33 +76,25 @@ export function VerificationList({
 
   const totalAmount = filteredRequests.reduce((sum, r) => sum + r.amount, 0);
 
+  const [selectedVersion, setSelectedVersion] = useState<string>();
+  const submitDecision = useCashDecision(t, () => {
+    setActionDialogOpen(false);
+    router.refresh();
+  });
   const handleVerify = async (
     attemptId: string,
     decision: 'approve' | 'reject' | 'needs_info',
     note?: string
   ) => {
-    const res = await verifyCashAttemptAction({
-      attemptId,
-      decision,
-      note,
-    });
-
-    if (res.success) {
-      toast.success(t(`toasts.${decision}_success`));
-      if (decision === 'needs_info') {
-        setRequests(prev =>
-          prev.map(r => (r.id === attemptId ? { ...r, status: 'needs_info' } : r))
-        );
-      } else {
-        setRequests(prev => prev.filter(r => r.id !== attemptId));
-      }
-      router.refresh();
-    } else {
-      toast.error(res.error || t('toasts.error'));
-    }
+    const version =
+      decision === 'approve'
+        ? requests.find(row => row.id === attemptId)?.observedVersion
+        : selectedVersion;
+    if (!(await submitDecision(attemptId, version, decision, note))) return;
   };
 
   const initiateAction = (id: string, decision: 'reject' | 'needs_info') => {
+    setSelectedVersion(requests.find(row => row.id === id)?.observedVersion);
     setSelectedId(id);
     setPendingDecision(decision);
     setNote('');
@@ -116,7 +108,6 @@ export function VerificationList({
       return;
     }
     await handleVerify(selectedId, pendingDecision, note);
-    setActionDialogOpen(false);
   };
 
   const handleDrawerActionComplete = () => {

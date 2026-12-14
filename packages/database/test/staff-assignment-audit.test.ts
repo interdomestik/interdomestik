@@ -1,3 +1,4 @@
+import { overlap } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -9,6 +10,8 @@ import { grantColumnPrivileges } from './column-grants.support';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { KS_TENANT_ID, openS8RestrictedSession } from './s8-claim-restricted-rls.fixture';
 import { gate } from './wp11-claim-status-rls.fixture';
+
+overlap('staff-assignment-audit', 4);
 
 test(
   'concurrent staff assignments serialize and audit the committed change under the restricted role',

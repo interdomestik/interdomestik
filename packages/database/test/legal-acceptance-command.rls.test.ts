@@ -1,3 +1,4 @@
+import { injectClients, resetClients } from './pool-proof.fixture';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -219,7 +220,7 @@ test('WP-13a command and admission run against the restricted database role', as
     };
     assert.equal(clients.queryClientAdmin, undefined);
     assert.equal(clients.queryClientRls, undefined);
-    clients.queryClientAdmin = admin;
+
     process.env.DB_RLS_ROLE = runtime;
     process.env.DATABASE_URL = scratchUrl.toString();
 
@@ -252,15 +253,19 @@ test('WP-13a command and admission run against the restricted database role', as
       }
       await withAcceptanceRuntime(admin, scratchUrl, async (client, url) => {
         process.env.DATABASE_URL_RLS = url;
-        clients.queryClientRls = client;
+        injectClients(
+          admin,
+          client,
+          decodeURIComponent(new URL(url).username),
+          decodeURIComponent(new URL(url).pathname.slice(1))
+        );
         await verifyCommands(t, admin);
         await t.test('guarded tooling cleans and reseeds only the seeded subject', () =>
           verifyReseed(admin, pendingActor)
         );
       });
     } finally {
-      delete clients.queryClientAdmin;
-      delete clients.queryClientRls;
+      await resetClients();
       process.env.DATABASE_URL = originalUrl;
       if (priorRlsUrl === undefined) delete process.env.DATABASE_URL_RLS;
       else process.env.DATABASE_URL_RLS = priorRlsUrl;

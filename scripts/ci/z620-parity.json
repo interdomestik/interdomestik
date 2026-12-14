@@ -2,7 +2,7 @@
   "version": 1,
   "workflowDigests": {
     ".github/workflows/staging-runtime-attestation-enrol.yml": "164255dc6a63eadfcb4d06e74eb52aa080646e39f479ee02ec33e1ac8beb70c3",
-    ".github/workflows/ci.yml": "44bbd933104187098aeb9527a64959ff15c30d5dfb4f30d67ee2f416b241ced3",
+    ".github/workflows/ci.yml": "0e28a01a5569d8b3dbc57bbe398cbc4f7771ac88eb272bc3f3d1cd24f2c00d9e",
     ".github/workflows/ci-audit-contracts.yml": "506842c9ae0a06cafcfba6a745e6f0e15268dad2ff1d7fcd4e81a7e912733fe3",
     ".github/workflows/security.yml": "4fb57012d21e9728ada15aee103fc8cbb35b048801353366b345498e6a97ff5b",
     ".github/workflows/e2e-pr.yml": "7126e987e97fa27ff425b09af586f9a3201c81048bdd36523d8af29d46712be8",

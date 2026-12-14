@@ -32,7 +32,7 @@ export async function withAcceptanceRuntime(
     url.password = password;
     await withDisposableClient(
       url.toString(),
-      { applicationName: 'wp13_acceptance', max: 2 },
+      { applicationName: 'wp13_acceptance', max: 1 },
       client => work(client, url.toString())
     );
   } finally {

@@ -1020,3 +1020,5 @@ ab6d56d6a2fd24a808231c1a1afb305bd305a82a:docs/plans/2026-11-26-narrowed-mac-gate
 # K1: test operation keys replaced by fixed low-entropy UUIDs; these exact historical findings stay in PR history.
 980d88bbb66f9801de7365101d017c9ebe26f91f:apps/web/src/actions/admin-pilot-roles.test.ts:generic-api-key:22
 980d88bbb66f9801de7365101d017c9ebe26f91f:packages/domain-users/src/admin/pilot-roles.test.ts:generic-api-key:15
+# F1: verification read test key replaced by a fixed low-entropy UUID; this historical finding stays in PR history.
+bf7d27abe89f903a515a92312e9b6844933af44a:apps/web/src/features/admin/verification/actions/verification.read.test.ts:generic-api-key:154

@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 
 import { assertDisposableUrl } from '../src/disposable-client';
 import { mintTenantAuthority } from '../src/tenant-authority';
+import { grantColumnPrivileges } from './column-grants.support';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import {
   KS_TENANT_ID,
@@ -110,6 +111,29 @@ export async function grantTablePrivileges(
         )
       )
     );
+}
+
+// FOR SHARE needs UPDATE on just one column. A table grant would collide
+// with pre-existing column grants on the shared restricted test login.
+export async function grantMemberPrivileges(
+  adminDb: AdminDb,
+  grants: Parameters<typeof grantTablePrivileges>[1]
+) {
+  const revokeTables = await grantTablePrivileges(adminDb, [
+    ['select', 'user'],
+    ['select', 'agent_clients'],
+    ...grants,
+  ]);
+  try {
+    const revokeLocks = await grantColumnPrivileges(adminDb, [
+      ['update', 'user', ['id']],
+      ['update', 'agent_clients', ['id']],
+    ]);
+    return () => revokeLocks().finally(revokeTables);
+  } catch (error) {
+    await revokeTables();
+    throw error;
+  }
 }
 
 /** Runs the steps one after another (grants on one connection must not race). */
@@ -221,7 +245,7 @@ function signal(): { fired: Promise<void>; fire: () => void } {
  * R-17 race: a second connection (the admin's) runs `hold` in a transaction and keeps its row locks
  * while `act` starts. The restricted role's command must then wait on those locks (seen through
  * `pg_blocking_pids`, queried under `probe`) before the holder commits; `act`'s answer is returned
- * after the commit. Needs DB_MAX_CONNECTIONS of at least 2, for `act` and the probe.
+ * after the commit. The independent holder observes the waiter on its own connection.
  */
 export async function raceAgainstHeldWrite<T>(options: {
   adminDb: AdminDb;
@@ -229,7 +253,7 @@ export async function raceAgainstHeldWrite<T>(options: {
   hold: (tx: AdminTx) => Promise<unknown>;
   act: () => Promise<T>;
 }): Promise<T> {
-  const { withTenantAuthority } = await import('../src/tenant-authority-context');
+  let observe!: () => PromiseLike<{ pid: number }[]>;
   const released = signal();
   const locked = signal();
   let holderPid = 0;
@@ -237,6 +261,9 @@ export async function raceAgainstHeldWrite<T>(options: {
     await options.hold(tx);
     const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
     holderPid = backend.pid;
+    observe = () =>
+      tx.execute<{ pid: number }>(sql`select pid from pg_stat_activity
+      where usename = ${TEST_DB_ROLE} and ${holderPid}::int = any(pg_blocking_pids(pid))`);
     locked.fire();
     await released.fired;
   });
@@ -251,11 +278,7 @@ export async function raceAgainstHeldWrite<T>(options: {
     // The command's locking read waits on the held row before it decides.
     const deadline = Date.now() + 5000;
     const waitUntilBlocked = async (): Promise<void> => {
-      const blocked = await withTenantAuthority(options.probe, tx =>
-        tx.execute<{ pid: number }>(sql`select pid from pg_stat_activity
-          where usename = ${TEST_DB_ROLE} and state = 'active'
-            and ${holderPid}::int = any(pg_blocking_pids(pid))`)
-      );
+      const blocked = await observe();
       if (blocked.length === 1) return;
       assert.ok(Date.now() < deadline, 'the command must block on the held row');
       await poll(20);

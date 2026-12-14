@@ -25,6 +25,10 @@
       "newMessage": "Neue Nachricht",
       "slaWarning": "SLA-Warnung"
     },
+    "paymentNeedsInfo": {
+      "title": "Weitere Zahlungsinformationen benötigt",
+      "content": "Öffnen Sie Ihre Kontakte, um die Anfrage zu prüfen."
+    },
     "branchManager": {
       "claimSubmitted": {
         "title": "Anspruch eingereicht",
