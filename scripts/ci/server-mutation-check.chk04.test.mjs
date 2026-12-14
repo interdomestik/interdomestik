@@ -5,7 +5,9 @@ import { byCodeUnit } from './server-mutation/ast.mjs';
 import { ids, registryOf, runCheck, tree } from './fixtures/server-mutation-check/harness.mjs';
 
 const A = 'apps/web/src/actions';
-const IMPORT = "'use server';\nimport { defineAction } from '@/lib/safe-action';\n";
+const SCHEMA =
+  "import { z } from 'zod';\nconst schema = z.strictObject({});\nconst STAFF = ['staff'] as const;\n";
+const IMPORT = "'use server';\nimport { defineAction } from '@/lib/safe-action';\n" + SCHEMA;
 const def = (name, extra = '', basis = "{ kind: 'role', roles: STAFF }") =>
   `defineAction({ name: '${name}', basis: ${basis}, input: schema, subject: { type: 'claim', from: 'claimId' }, handler: async () => 1${extra} })`;
 
@@ -58,7 +60,7 @@ test('CHK-04: only a const declaration holds a definition; let, var, using and a
 test('CHK-04: a compliant definition passes; a definition outside a use-server module does not', t => {
   const root = tree(t, {
     [`${A}/ok.ts`]: `${IMPORT}export const ok = ${def('ok.one')};\n`,
-    [`${A}/plain-core.ts`]: `import { defineAction } from '@/lib/safe-action';\nexport const core = ${def('core.one')};\n`,
+    [`${A}/plain-core.ts`]: `${SCHEMA}import { defineAction } from '@/lib/safe-action';\nexport const core = ${def('core.one')};\n`,
     [`${A}/reexport.ts`]: "'use server';\nexport { core } from './plain-core';\n",
   });
   assert.deepEqual(ids(runCheck('CHK-04', root)), [`${A}/reexport.ts#core`]);
@@ -75,29 +77,25 @@ test('CHK-04: a name used twice repo-wide flags both definitions', t => {
   ]);
 });
 
-test('CHK-04: a public definition passes only when the registry binds it; a listed alias passes', t => {
+test('CHK-04: public action admission stays closed even with a registry row and alias', t => {
   const pub = "{ kind: 'public', entry: 'intake' }";
+  const file = `${A}/pub.ts`;
   const root = tree(t, {
-    [`${A}/pub.ts`]: `${IMPORT}export const intake = ${def('intake.submit', '', pub)};\nexport { intake as intakeAlias };\n`,
-    [`${A}/rogue.ts`]: `${IMPORT}export const rogue = ${def('rogue.submit', '', pub)};\n`,
+    [file]: `${IMPORT}export const intake = ${def('intake.submit', '', pub)};\nexport { intake as intakeAlias };\n`,
   });
-  const entry = {
-    id: 'intake',
-    kind: 'server-action',
-    module: `${A}/pub.ts`,
-    export: 'intake',
-    operation: 'intake.submit',
-    rateLimit: { limit: 5, windowSeconds: 60 },
-    aliases: [`${A}/pub.ts#intakeAlias`],
-    writes: true,
-    closedBy: null,
-    source: 'fixture',
-  };
-  assert.deepEqual(ids(runCheck('CHK-04', root, registryOf([entry]))), [`${A}/rogue.ts#rogue`]);
-  const withoutAlias = { ...entry, aliases: [] };
-  assert.deepEqual(ids(runCheck('CHK-04', root, registryOf([withoutAlias]))).sort(byCodeUnit), [
-    `${A}/pub.ts#intakeAlias`,
-    `${A}/rogue.ts#rogue`,
+  const registry = registryOf([
+    {
+      id: 'intake',
+      kind: 'server-action',
+      module: file,
+      export: 'intake',
+      operation: 'intake.submit',
+      aliases: [`${file}#intakeAlias`],
+    },
+  ]);
+  assert.deepEqual(ids(runCheck('CHK-04', root, { registry, approved: { root, registry } })), [
+    `${file}#intake`,
+    `${file}#intakeAlias`,
   ]);
 });
 
@@ -109,37 +107,6 @@ test("CHK-04: an inline 'use server' function is a unit and never compliant", t 
   const found = ids(runCheck('CHK-04', root));
   assert.equal(found.length, 1);
   assert.match(found[0], /^apps\/web\/src\/components\/form\.tsx#save#[0-9a-f]{12}$/u);
-});
-
-test('CHK-04: every exported route method is a unit; a registered one with its denied test is compliant', t => {
-  const R = 'apps/web/src/app/api/thing/route.ts';
-  const root = tree(t, {
-    [R]: 'async function handler() { return new Response(null, { status: 405 }); }\nexport async function POST() { return new Response(null); }\nexport const GET = handler;\nexport const { PUT, PATCH } = make();\nexport { handler as DELETE };\n',
-    'apps/web/src/app/api/thing/route.test.ts':
-      "import { POST } from './route';\nit('refuses', async () => { await POST(); });\n",
-  });
-  const route = title => ({
-    id: 'thing',
-    kind: 'route',
-    module: R,
-    method: 'POST',
-    authentication: 'secret-header',
-    effect: 'work',
-    deniedTest: { path: 'apps/web/src/app/api/thing/route.test.ts', title },
-    writes: true,
-    closedBy: null,
-    source: 'fixture',
-  });
-  const registered = runCheck('CHK-04', root, registryOf([route('refuses')]));
-  assert.deepEqual(registered.units, { export: 0, route: 5 });
-  assert.deepEqual(
-    ids(registered)
-      .map(id => id.split('#')[1])
-      .sort(byCodeUnit),
-    ['DELETE', 'GET', 'PATCH', 'PUT']
-  );
-  const missingTitle = ids(runCheck('CHK-04', root, registryOf([route('no such title')])));
-  assert.ok(missingTitle.includes(`${R}#POST`));
 });
 
 test('CHK-04 reports any importer of runPublicIntake except its own test', t => {
@@ -172,14 +139,6 @@ test('CHK-04 reports dynamic imports and requires of the public intake module (A
 test('CHK-04 counts a JavaScript use-server module', t => {
   const root = tree(t, { [`${A}/legacy.js`]: "'use server';\nexport async function act() {}\n" });
   assert.ok(ids(runCheck('CHK-04', root)).includes(`${A}/legacy.js#act`));
-});
-
-test('CHK-04: a route at the app root is a route unit (Astra r9 B33)', t => {
-  const R = 'apps/web/src/app/route.ts';
-  const root = tree(t, { [R]: 'export async function POST() { return new Response(null); }\n' });
-  const result = runCheck('CHK-04', root);
-  assert.deepEqual(result.units, { export: 0, route: 1 });
-  assert.deepEqual(ids(result), [`${R}#POST`]);
 });
 
 test('CHK-04 accepts exact named async forwarders to protected local action definitions', t => {
@@ -257,7 +216,7 @@ export async function submit(input: unknown) { return local(input); }
   const registry = registryOf([
     { id: 'pub', kind: 'server-action', operation: 'submit', module: file, export: 'submit' },
   ]);
-  const { findings } = runCheck('CHK-04', root, registry);
+  const { findings } = runCheck('CHK-04', root, { registry });
   assert.equal(findings.length, 1);
   assert.equal(findings[0].id, `${file}#submit`);
   assert.match(findings[0].message, /role or self/u);

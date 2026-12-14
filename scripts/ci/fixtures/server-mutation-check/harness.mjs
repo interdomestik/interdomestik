@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createParser, listSourceFiles, scanRoots } from '../../server-mutation/ast.mjs';
 import { CHECKS } from '../../server-mutation/evaluate.mjs';
+import { createExportResolver } from '../../server-mutation/units.mjs';
 import { parseRegistry } from '../../server-mutation/registry.mjs';
 
 export const FIXTURES = path.dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,10 @@ export const check = id => CHECKS.find(candidate => candidate.id === id);
 export const BASE_FILES = Object.freeze({
   'apps/web/src/lib/safe-action.ts':
     'export const defineAction = (d: unknown) => d;\nexport const defineFormAction = defineAction;\n',
+  'apps/web/src/lib/safe-route.ts': 'export const defineRoute = (d: unknown) => d;\n',
+  'packages/shared-auth/package.json': '{"exports":{".":"./src/permissions.ts"}}',
+  'packages/shared-auth/src/permissions.ts':
+    "export const ROLES = { staff: 'staff', agent: 'agent', branch_manager: 'branch_manager' } as const;\n",
   'apps/web/src/lib/safe-action.types.ts':
     "export const REFUSAL_CODES = Object.freeze([\n  'UNAUTHORIZED',\n  'FORBIDDEN',\n  'FORBIDDEN_SCOPE_MISMATCH',\n]);\n",
   'packages/database/src/schema/core.ts':
@@ -68,12 +73,19 @@ export function registryOf(entries) {
   return { version: 1, entries };
 }
 
-export function runCheck(id, root, registry = registryOf([])) {
+export function runCheck(id, root, { registry = registryOf([]), approved } = {}) {
+  const trusted = approved && {
+    root: approved.root,
+    registry: approved.registry,
+    parse: createParser(approved.root),
+  };
+  if (trusted) trusted.resolver = createExportResolver(trusted.root, trusted.parse);
   const ctx = {
     root,
     files: listSourceFiles(root, scanRoots(root)),
     parse: createParser(root),
     registry,
+    trusted,
   };
   return check(id).run(ctx);
 }

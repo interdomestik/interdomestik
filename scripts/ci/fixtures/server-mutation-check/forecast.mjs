@@ -20,7 +20,7 @@ export const forecastEntry = (extra = {}) => ({
   ...extra,
 });
 export const routeProblems = (root, entries) =>
-  ids(runCheck('CHK-26', root, registryOf(entries)))
+  ids(runCheck('CHK-26', root, { registry: registryOf(entries) }))
     .filter(id => id.includes('#route:'))
     .map(id => id.split('#route:')[1]);
 export const withForecast = (t, route = ROUTE, testText = TEST, more = {}) =>

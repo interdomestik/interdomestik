@@ -6,18 +6,25 @@ import path from 'node:path';
 import ts from 'typescript';
 
 import {
+  bindingMutations,
   functionName,
+  isAppRoute,
   isTestFile,
   isUseClientModule,
+  lexicalBindings,
   lineOf,
   listSourceFiles,
+  sha256,
   shortHash,
+  syntaxDigest,
   textOf,
   unwrap,
 } from './ast.mjs';
 import { lookup, provenanceProblem } from './chk05-provenance.mjs';
-import { createSchemaResolver } from './chk05-schema.mjs';
-import { createExportResolver } from './units.mjs';
+import { renewalNoticeRow } from './chk05-renewal-notice.mjs';
+import { createSchemaResolver, ZOD_SOURCES } from './chk05-schema.mjs';
+import { structuralPath } from './chk05-structural-path.mjs';
+import { createExportResolver, implementationBinding } from './units.mjs';
 
 const TENANT_KEYS = ['tenantId', 'accessTenantId'];
 const OWNER_REF_RE = /\.references\(\s*\(\)\s*=>\s*(user|tenants)\.id\b/u;
@@ -116,83 +123,34 @@ function resolveObjects(expression, depth = 0) {
   return { unresolved: [value] };
 }
 
-const LOOPS = new Set([
-  ts.SyntaxKind.ForStatement,
-  ts.SyntaxKind.ForOfStatement,
-  ts.SyntaxKind.ForInStatement,
-  ts.SyntaxKind.WhileStatement,
-  ts.SyntaxKind.DoStatement,
-]);
-const isCallback = node =>
-  ts.isFunctionLike(node) && Boolean(node.parent) && ts.isCallExpression(node.parent);
-const isRootFunction = node =>
-  ts.isFunctionDeclaration(node) ||
-  ts.isMethodDeclaration(node) ||
-  ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && !isCallback(node));
-
-const switchOf = clause => shortHash(textOf(clause.parent.parent.expression));
-function loopHeader(node) {
-  const text = textOf(node);
-  return shortHash(text.slice(0, text.indexOf(textOf(node.statement))));
-}
-
-// A construct's identity, independent of its position among siblings (r5 B8, r6).
-function constructLabel(node) {
-  if (ts.isIfStatement(node)) return `if(${shortHash(textOf(node.expression))})`;
-  if (ts.isTryStatement(node)) return 'try';
-  if (ts.isCaseClause(node))
-    return `switch(${switchOf(node)}).case(${shortHash(textOf(node.expression))})`;
-  if (ts.isDefaultClause(node)) return `switch(${switchOf(node)}).default`;
-  if (LOOPS.has(node.kind)) return `loop(${loopHeader(node)})`;
-  if (isCallback(node))
-    return `cb(${shortHash(textOf(node.parent.expression))})#${node.parent.arguments.indexOf(node)}`;
-  return null;
-}
-
-function branchOf(node, child) {
-  if (ts.isIfStatement(node)) return child === node.elseStatement ? '.else' : '.then';
-  if (ts.isTryStatement(node)) {
-    if (child === node.tryBlock) return '.block';
-    return child === node.finallyBlock ? '.finally' : '.catch';
-  }
-  return '';
-}
-
-// Constructs at the same level as `node`: statements of its container, or callbacks of calls at
-// the same block level.
-function siblingsOf(node) {
-  const container = node.parent;
-  if (ts.isCaseBlock(container)) return container.clauses;
-  if (!isCallback(node)) return container.statements ?? [];
-  let block = container;
-  while (block && !ts.isBlock(block) && !ts.isSourceFile(block)) block = block.parent;
-  const out = [];
-  block?.forEachChild(function visit(child) {
-    if (isCallback(child)) out.push(child);
-    if (!ts.isBlock(child) && !ts.isFunctionLike(child)) child.forEachChild(visit);
-    else if (ts.isFunctionLike(child)) return;
-  });
-  return out;
-}
-
-function structuralPath(call) {
-  const parts = [];
-  let ambiguous = false;
-  let child = call;
-  for (let node = call.parent; node && !ts.isSourceFile(node); child = node, node = node.parent) {
-    const label = constructLabel(node);
-    if (label) {
-      parts.unshift(label + branchOf(node, child));
-      if (
-        siblingsOf(node).some(
-          other => other !== node && other.kind === node.kind && constructLabel(other) === label
-        )
-      )
-        ambiguous = true;
+function writeBinding(resolver, file, node) {
+  const mutations = new Map();
+  const binding = implementationBinding(
+    resolver,
+    { file, decl: node },
+    {
+      localBindings(identifier) {
+        const declarations = lexicalBindings(identifier);
+        if (declarations.length !== 1) return declarations;
+        const [declaration] = declarations;
+        const effects = bindingMutations(identifier, declaration);
+        for (const effect of effects) {
+          if (!mutations.has(effect)) {
+            mutations.set(effect, [
+              identifier.getSourceFile().fileName,
+              effect.getSourceFile() === node.getSourceFile() &&
+                effect.getStart() < node.getStart(),
+              syntaxDigest(effect),
+            ]);
+          }
+        }
+        return [...declarations, ...effects];
+      },
     }
-    if (isRootFunction(node)) break;
-  }
-  return { path: parts.join('/') || 'body', ambiguous };
+  );
+  if (!mutations.size) return binding;
+  const effects = [...mutations.keys()].sort((a, b) => a.pos - b.pos);
+  return sha256(JSON.stringify([binding, effects.map(effect => mutations.get(effect))]));
 }
 
 function spreadProblems(property, ctx, identitySeen) {
@@ -237,7 +195,7 @@ const CONFIG_PROBLEM = 'onConflictDoUpdate config is not an inline object litera
 function writeFinding(node, write, ctx, keys) {
   const { objects = [], unresolved = [] } = write.configProblem
     ? { unresolved: [write.arg] }
-    : resolveObjects(write.arg);
+    : resolveObjects(renewalNoticeRow(node, write, ctx) ?? write.arg);
   const problems = [];
   const lines = [];
   for (const value of unresolved) {
@@ -269,27 +227,40 @@ function writeFinding(node, write, ctx, keys) {
 export const CHK05 = {
   id: 'CHK-05',
   multiset: true,
-  sources: ['ast.mjs', 'units.mjs', 'chk05.mjs', 'chk05-schema.mjs', 'chk05-provenance.mjs'],
+  sources: [
+    'ast.mjs',
+    'units.mjs',
+    'chk05.mjs',
+    'chk05-renewal-notice.mjs',
+    'chk05-structural-path.mjs',
+    ...ZOD_SOURCES,
+    'chk05-provenance.mjs',
+  ],
   needsRegistry: false,
   run({ root, files, parse }) {
     const keys = identityKeys(root);
-    const resolveSchema = createSchemaResolver(root, parse, createExportResolver(root, parse));
+    const resolver = createExportResolver(root, parse);
+    const resolveSchema = createSchemaResolver(root, resolver);
     const findings = [];
+    const bindings = [];
     let units = 0;
     for (const file of files) {
       if (isTestFile(file)) continue;
       const sf = parse(file);
-      if (isUseClientModule(sf)) continue;
-      const ctx = { root, file, resolveSchema };
+      if (!isAppRoute(file) && isUseClientModule(sf)) continue;
+      const ctx = { root, file, parse, resolveSchema, resolver };
       sf.forEachChild(function visit(node) {
         node.forEachChild(visit);
         const write = ts.isCallExpression(node) && writeOf(node);
         if (!write) return;
         units += 1;
         const finding = writeFinding(node, write, ctx, keys);
-        if (finding) findings.push(finding);
+        if (finding) {
+          findings.push(finding);
+          bindings.push(writeBinding(resolver, file, node));
+        }
       });
     }
-    return { units, findings };
+    return { units, findings, bindings };
   },
 };
