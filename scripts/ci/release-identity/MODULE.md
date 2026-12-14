@@ -12,6 +12,7 @@ observation, rollback qualification, opening authorization and A10 completion ar
 - `strict-json.mjs` bounded parser that rejects duplicate keys, `__proto__`, non-integers and
   trailing text; canonical encoding used for journal entries and their hashes.
 - `schema.mjs`, `envelope.mjs` the strict envelope: exact key set per action, no unknown field.
+- `record.mjs` authenticates door records and binds them to fresh v2 authorizations offline.
 - `sshsig.mjs` fixed-purpose SSHSIG verification through `/usr/bin/ssh-keygen`. Two fixed
   namespaces (`release-phase@` for envelopes, `release-door@` for door records); a signature for
   one purpose or for the v1 receipt shape is refused for the other.
@@ -85,6 +86,48 @@ observation, rollback qualification, opening authorization and A10 completion ar
   the same 32 generations stay unresolved and still fit one envelope, and the next fence repeats the
   fence effect (closing the door again) while resolving them. This is acceptable only for the
   scratch door, while journal space remains. A commit is reported only after the stored journal still reads and folds.
+
+## Signed door records (W7a-2a, dormant)
+
+Door record v1 is canonical UTF-8 JSON with exactly these fields, at most 16 KiB. Each
+detached SSHSIG is at most 4 KiB.
+
+- `version` is 1. `environment`, `teamId`, `projectId`, `door` and `storeId` use the v2 scope.
+  Only `https://${door}` is the application origin. It must match the independent origin for
+  the environment. The deployment `hostname` identifies a provider resource only.
+- `commitSha` is a full commit SHA. `buildId` identifies a unique build. `deploymentId`,
+  `hostname`, `imageDigest` and `buildDigest` identify the exact immutable deployment and artifacts.
+- `configSha256`, `provenanceSha256`, `journalSha256`, `registrySha256`, positive `ledgerCount`
+  and ordered `ledgerSha256` describe the expected configuration, provenance and full ledger.
+- `predecessorRecordSha256` and `compatibilitySha256` are both SHA-256 digests or both null.
+  Only an independently established first release takes the null pair.
+
+`authenticateRecord(material, expected)` takes private copies of `recordBytes` and
+`recordSignature` and checks the door signature under `release-door@interdomestik.com`.
+It returns the authenticated `record`, `identitySha256` and `target`. Hash the canonical record
+including the predecessor and omitting only `compatibilitySha256` for the immutable identity.
+Compatibility evidence can refer to this identity before the signer adds its commitment.
+The target holds `doorRecordSha256` over the exact completed record bytes without the signature,
+plus `deploymentId` and `configSha256`. Historical authentication needs no old authorization.
+
+The trusted verifier supplies `expected.record` independently for every field, including build
+identity and provenance, plus `origin`, `firstRelease`, the active `doorKey` pin and a current
+`revokedSha256` list of withdrawn identities, records and authorizations. No verification
+assertion in the material establishes trust. Missing or inconsistent evidence throws a stable
+error code.
+
+`bindRecord(material, expected)` snapshots all four buffers before authentication. It also checks
+`envelopeBytes` and `envelopeSignature` under `release-phase@interdomestik.com` with the independent
+`phaseKey`, time `now` in milliseconds, requested `action` and expected `target`. The fresh v2
+authorization must match the scope and all three target fields. A contract must also agree on the
+immutable deployment fields. The result adds `status` of `RECORD_BOUND`, the authenticated
+`envelope` and its byte digest `authSha256`. Restore retains the signed `viaDoorRecordSha256`
+exactly, including explicit null.
+
+Binding covers contract, verify and restore only. It establishes neither compatibility nor
+eligibility, including the qualification of a restore via another record. It makes no claim,
+reserves no nonce, writes no journal or release state and runs no SQL, executor or provider call.
+The existing scratch, hosted-action, recovery and opening restrictions remain in force.
 
 ## Tests
 
