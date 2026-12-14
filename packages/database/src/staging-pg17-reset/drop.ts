@@ -1,5 +1,6 @@
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
 import { inspectMigrationLedgerCatalog } from '../migration-ledger-catalog';
+import { runSequentially } from '../release-sponsor-sequence';
 import { asRoutineOwner, dropResetRuntime, readRoutineAuthority } from './authority';
 import { requireClosureRemoved, type readResetClosure } from './closure';
 import { executor, refuse } from './contract';
@@ -40,10 +41,10 @@ export async function dropResetObjects(
   runtimeOid: string,
   originalRoutineAuthority: string
 ) {
-  for (const step of closure.steps) {
+  await runSequentially(closure.steps, async step => {
     if ('roots' in step) await dropRoots(sql, step.roots);
     else await sql.unsafe(step.detach);
-  }
+  });
   await requireClosureRemoved(sql, closure);
   await dropResetRuntime(sql, runtimeOid);
   if ((await readRoutineAuthority(sql)) !== originalRoutineAuthority) refuse('AUTHORITY_REFUSED');

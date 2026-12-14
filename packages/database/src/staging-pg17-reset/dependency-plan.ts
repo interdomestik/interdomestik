@@ -70,7 +70,7 @@ function resolveGroups(
   return resolved;
 }
 
-function dependencyOrder(
+function indexPrerequisites(
   steps: ReadonlyMap<string, DropStep>,
   edges: readonly Edge[],
   groups: ReadonlyMap<string, string>
@@ -81,6 +81,15 @@ function dependencyOrder(
     const to = groups.get(edge.referenced);
     if (from && to && from !== to) prerequisites.get(to)?.add(from);
   }
+  return prerequisites;
+}
+
+function dependencyOrder(
+  steps: ReadonlyMap<string, DropStep>,
+  edges: readonly Edge[],
+  groups: ReadonlyMap<string, string>
+) {
+  const prerequisites = indexPrerequisites(steps, edges, groups);
   const ordered: DropStep[] = [];
   while (prerequisites.size) {
     const ready = [...prerequisites].filter(([, dependencies]) => dependencies.size === 0);

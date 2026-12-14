@@ -11,7 +11,7 @@ import {
 } from './contract';
 
 const scratchUrl = new RegExp(
-  `^postgresql://postgres:[a-f0-9]{48}@127\\.0\\.0\\.1:([1-9]\\d{0,4})/(${scratchPrefix}_[a-f0-9]{12})$`,
+  String.raw`^postgresql://postgres:[a-f0-9]{48}@127\.0\.0\.1:([1-9]\d{0,4})/(${scratchPrefix}_[a-f0-9]{12})$`,
   'u'
 );
 
@@ -29,7 +29,7 @@ export function requireResetBinding(binding: ResetBinding, approved: ResetBindin
 export function requireScratchUrl(url: string, marker: string) {
   const target = scratchUrl.exec(url);
   if (
-    !target ||
+    !target?.[0] ||
     target[0] !== url ||
     Number(target[1]) > 65535 ||
     marker.length !== 48 ||

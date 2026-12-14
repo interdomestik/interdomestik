@@ -1,5 +1,6 @@
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
 import { wp12RoutineIdentities } from '../release-foreign-owner-admissions';
+import { runSequentially } from '../release-sponsor-sequence';
 import { executor, refuse, seal } from './contract';
 
 export type Table = { schema: string; name: string; oid: string };
@@ -34,8 +35,9 @@ export async function lockResetTables(sql: Session, approvedSeal: string) {
   const before = await readResetTables(sql);
   if (seal(before) !== approvedSeal) refuse('CATALOG_DRIFT');
   try {
-    for (const row of before)
+    await runSequentially(before, async row => {
       await sql`LOCK TABLE ONLY ${sql(row.schema)}.${sql(row.name)} IN ACCESS EXCLUSIVE MODE NOWAIT`;
+    });
   } catch {
     refuse('LOCK_REFUSED');
   }

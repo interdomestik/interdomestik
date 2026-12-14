@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { withDisposableClient, type DisposableClient } from '../../src/disposable-client';
 import { bootstrapMigrationLedger } from '../../src/migration-execution-bootstrap';
 import type { MigrationExecutionSql as Session } from '../../src/migration-execution-contracts';
+import { runSequentially } from '../../src/release-sponsor-sequence';
 import { readResetClosure } from '../../src/staging-pg17-reset/closure';
 import {
   runtimeRole,
@@ -108,11 +109,13 @@ async function installFixture(client: DisposableClient) {
       await sql`SET LOCAL search_path = pg_catalog`;
       await bootstrapMigrationLedger(sql, 'schema_absent');
       await sql`SET LOCAL search_path = public, extensions, pg_temp`;
-      for (const migration of journal().migrations.slice(0, ledgerCount)) {
-        for (const statement of migration.sql) await sql.unsafe(statement);
+      await runSequentially(journal().migrations.slice(0, ledgerCount), async migration => {
+        await runSequentially(migration.sql, async statement => {
+          await sql.unsafe(statement);
+        });
         await sql`INSERT INTO drizzle.__drizzle_migrations (hash,created_at)
           VALUES (${migration.hash},${migration.folderMillis})`;
-      }
+      });
       await sql`COMMIT`;
     } catch (error) {
       await sql`ROLLBACK`;
@@ -229,7 +232,7 @@ export async function withA1Fixture(work: (fixture: Setup) => Promise<void>) {
   const marker = process.env.A1_PG17_MARKER ?? '';
   const match = fixtureAdmin.exec(adminUrl);
   if (
-    !match ||
+    !match?.[0] ||
     match[0] !== adminUrl ||
     Number(match[2]) > 65535 ||
     !/^[0-9a-f]{40}$/u.test(binding.sha) ||

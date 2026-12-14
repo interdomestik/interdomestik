@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
+import { runSequentially } from '../release-sponsor-sequence';
 import { ResetFault, refuse, seal } from './contract';
 
 export type ProvenanceTable = Readonly<{ schema: string; name: string }>;
@@ -13,7 +14,10 @@ function increment(counts: Counts, digest: string) {
 }
 
 function ordered(counts: Counts) {
-  return [...counts].sort(([a], [b]) => (a < b ? -1 : a === b ? 0 : 1));
+  return [...counts].sort(([a], [b]) => {
+    if (a < b) return -1;
+    return a === b ? 0 : 1;
+  });
 }
 
 type Column = { name: string; type: string; key_position: number | null };
@@ -51,7 +55,8 @@ async function canonicalSettings(sql: Session) {
 async function fingerprintTable(sql: Session, table: ProvenanceTable, secret: Uint8Array) {
   const columns = await readColumns(sql, table);
   const keyed = columns.filter(column => column.key_position !== null);
-  const keyColumns = keyed.sort((a, b) => a.key_position! - b.key_position!).map(c => c.name);
+  keyed.sort((a, b) => a.key_position! - b.key_position!);
+  const keyColumns = keyed.map(c => c.name);
   const shape = seal([
     table.schema,
     table.name,
@@ -94,7 +99,9 @@ export async function readResetProvenance(
   try {
     await canonicalSettings(sql);
     const summaries: Aggregate[] = [];
-    for (const table of tables) summaries.push(await fingerprintTable(sql, table, secret));
+    await runSequentially(tables, async table => {
+      summaries.push(await fingerprintTable(sql, table, secret));
+    });
     return Object.freeze({ tables: Object.freeze(summaries), seal: seal(summaries) });
   } catch (error) {
     if (error instanceof ResetFault) throw error;

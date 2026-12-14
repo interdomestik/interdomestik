@@ -1,5 +1,6 @@
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
 import { verifiedReleaseLedger } from '../release-journal-ledger';
+import { runSequentially } from '../release-sponsor-sequence';
 import type { Pg17FreshJournal } from '../staging-pg17-fresh-release';
 import { readRoutineAuthority, readRuntimeAuthority } from './authority';
 import { readResetCatalog } from './catalog';
@@ -8,12 +9,14 @@ import { refuse, seal, type ResetEvidence } from './contract';
 import { readResetRoots, requireReviewedOwners, type Table } from './inventory';
 import { readResetProvenance } from './provenance';
 
+type SequenceState = { value: string; called: boolean };
+
 async function readLedgerSeal(sql: Session, journal: Pg17FreshJournal, count: number) {
   const rows = await verifiedReleaseLedger(sql, journal.migrations.slice(0, count)).catch(() =>
     refuse('LEDGER_DRIFT')
   );
   if (rows.length !== count) refuse('LEDGER_DRIFT');
-  const [sequence] = await sql<{ value: string; called: boolean }[]>`
+  const [sequence] = await sql<SequenceState[]>`
     SELECT last_value::text AS value,is_called AS called FROM drizzle.__drizzle_migrations_id_seq`;
   return seal([rows, sequence]);
 }
@@ -23,12 +26,12 @@ async function readApplicationSequences(sql: Session) {
     SELECT c.relname AS name FROM pg_catalog.pg_class c
     WHERE c.relnamespace='public'::regnamespace AND c.relkind='S'
     ORDER BY c.relname COLLATE "C"`;
-  const states = [];
-  for (const { name } of names) {
-    const [state] = await sql<{ value: string; called: boolean }[]>`
+  const states: [string, SequenceState][] = [];
+  await runSequentially(names, async ({ name }) => {
+    const [state] = await sql<SequenceState[]>`
       SELECT last_value::text AS value,is_called AS called FROM public.${sql(name)}`;
     states.push([name, state]);
-  }
+  });
   return states;
 }
 

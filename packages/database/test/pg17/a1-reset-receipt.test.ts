@@ -24,14 +24,14 @@ test('commit receipt must affirm COMMIT, including when the response is lost', a
 
 test('preserves commit uncertainty when closing the client also fails', async () => {
   for (const loseReceipt of [true, false]) {
-    const sendCommit = async () => {
-      if (loseReceipt) throw new Error('synthetic lost receipt');
-      return { command: 'COMMIT' };
+    const sendCommit = () => {
+      if (loseReceipt) return Promise.reject(new Error('synthetic lost receipt'));
+      return Promise.resolve({ command: 'COMMIT' });
     };
     let closeAttempts = 0;
-    const closeClient = async () => {
+    const closeClient = () => {
       closeAttempts += 1;
-      throw new Error('synthetic close failure');
+      return Promise.reject(new Error('synthetic close failure'));
     };
 
     await refusal(
