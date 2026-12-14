@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { root } from './observer.mjs';
 import { overlaps } from './overlaps.mjs';
 import { checkCapabilities } from './transactions.mjs';
+import { checkPreflightUse, isPreflightDriver } from './preflight.mjs';
 
 // These existing colocated contract helpers have no test directory. A general
 // "-support" suffix would also exempt production driver construction.
@@ -155,7 +156,8 @@ function recordImport(node, load, context) {
     file !== kernel &&
     /^(?:pg|postgres|drizzle-orm\/(?:postgres-js|node-postgres))$/u.test(spec.text) &&
     !seedTls &&
-    file !== 'packages/database/src/disposable-client.ts'
+    file !== 'packages/database/src/disposable-client.ts' &&
+    !isPreflightDriver(node, context)
   )
     errors.push(location(node) + ' alternate application driver ' + spec.text);
 }
@@ -241,6 +243,7 @@ function scanSource(syntax, state) {
     const load = isLoad(node);
     const name = call ? (node.expression.name?.text ?? node.expression.text) : null;
     recordImport(node, load, context);
+    checkPreflightUse(node, context);
     if (test && call && name === 'injectClients') info.required = true;
     if (launched(node, launches)) launch(node, file, errors);
     if (

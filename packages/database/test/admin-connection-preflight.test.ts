@@ -16,6 +16,10 @@ const PROBE_SOURCE = readFileSync(
   new URL('../src/admin-connection-probe.ts', import.meta.url),
   'utf8'
 );
+const PILOT_SOURCE = readFileSync(
+  new URL('../src/pilot-role-connection.ts', import.meta.url),
+  'utf8'
+);
 let fixture: AdminFixture;
 before(async () => {
   fixture = await startAdminFixture();
@@ -45,10 +49,14 @@ test('keeps the wrapper internal, fixed-query-only, and free of forbidden capabi
   assert.match(SOURCE, /reserved\?\.release\(\)/);
   assert.match(SOURCE, /sql\?\.end\(\{ timeout: 1 \}\)/);
   assert.doesNotMatch(
-    `${SOURCE}\n${PROBE_SOURCE}`,
+    `${SOURCE}\n${PROBE_SOURCE}\n${PILOT_SOURCE}`,
     /\.unsafe\(|\b(?:drizzle|migration)\b|node:(?:fs|path)|console\.|process\.(?:stdout|stderr)/i
   );
+  assert.doesNotMatch(PILOT_SOURCE, /\btx(?:<[^`\n]*>)?\s*(?:\(|\.|\[)|`[^`]*\$\{/u);
   assert.deepEqual(findAdminPreflightImports(), [
+    // K1 pilot role writer (owner-approved K1 design)
+    'packages/database/src/pilot-role-command.ts',
+    'packages/database/src/pilot-role-connection.ts',
     'packages/database/src/staging-pg17-migration-runner.ts',
     'packages/database/test/admin-connection-preflight.support.ts',
     'packages/database/test/admin-connection-preflight.test.ts',

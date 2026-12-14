@@ -195,6 +195,38 @@ test('production support suffixes do not exempt alternate drivers', t => {
   }
 });
 
+test('only the dormant release and K1 constructors qualify for the preflight import', t => {
+  const { base, write, inspect } = project(t);
+  const file = 'packages/database/src/admin-connection-preflight.ts';
+  const source = readFileSync(join(root, file), 'utf8');
+  write(file, source);
+  assert.deepEqual(inspectSelection([file], base).errors, []);
+  for (const changed of [
+    source.replace('max: 1', 'max: 2'),
+    source.replace('max: 1', 'max: 1, ...options'),
+    source.replace('K1_ROLE_COMMAND_DATABASE_URL', 'DATABASE_URL'),
+    source.replace('postgres(options)', 'postgres(otherOptions)'),
+    source + '\nconst another = postgres(url);',
+    source + '\nconst open = postgres;',
+    source + "\nimport { Pool } from 'pg';",
+  ]) {
+    assert.notEqual(changed, source);
+    write(file, changed);
+    assert.match(inspectSelection([file], base).errors.join('\n'), /alternate application driver/u);
+  }
+  write(file, source);
+  assert.match(
+    inspect(
+      "import {withPreflightedAdminConnection as run} from '../packages/database/src/admin-connection-preflight'; run();"
+    ),
+    /unobserved preflight driver use withPreflightedAdminConnection/u
+  );
+  assert.match(
+    inspect("import {executePilotRole as run} from '../packages/database/src'; run();"),
+    /unobserved preflight driver use executePilotRole/u
+  );
+});
+
 test('createRequire and module.require cannot launch unclassified subprocesses', t => {
   const { inspect } = project(t);
   for (const load of ['createRequire(import.meta.url)', 'module.require']) {

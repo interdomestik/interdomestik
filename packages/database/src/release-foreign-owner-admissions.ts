@@ -8,6 +8,7 @@ import {
   type MigrationExecutionSql,
 } from './migration-execution-contracts';
 import type { JournalEntry } from './release-migration-journal';
+import { queryK1OwnerAdmission } from './release-k1-owner-admission';
 import { queryWp08OwnerAdmission } from './release-wp08-owner-admission';
 
 const anchor = {
@@ -106,6 +107,12 @@ type ReleasePublicProbe = PublicProbe & {
   wp08_role_rejected: boolean;
   wp08_definition_rejected: boolean;
   wp08_acl_rejected: boolean;
+  k1_identity_count: number;
+  k1_foreign_count: number;
+  k1_ownership_rejected: boolean;
+  k1_role_rejected: boolean;
+  k1_definition_rejected: boolean;
+  k1_acl_rejected: boolean;
 };
 
 export async function observeReleasePublicSchema(sql: MigrationExecutionSql, expectedPid: number) {
@@ -196,9 +203,10 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
         AS ownership_rejected,
       EXISTS (SELECT FROM role_checks WHERE rejected IS NOT FALSE) AS role_rejected,
       EXISTS (SELECT FROM matching_owners WHERE definition_ok IS NOT TRUE) AS definition_rejected,
-      wp08.*
+      wp08.*, k1.*
     FROM (${queryPublicSchema(sql)}) AS base
     CROSS JOIN (${queryWp08OwnerAdmission(sql)}) AS wp08
+    CROSS JOIN (${queryK1OwnerAdmission(sql)}) AS k1
   `.catch(() => {
     throw new MigrationExecutionFault(publicSchemaRejected);
   });
@@ -215,22 +223,40 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
     row.wp08_identity_count < 0 ||
     row.wp08_foreign_count < 0 ||
     row.wp08_foreign_count > row.wp08_identity_count ||
+    !Number.isSafeInteger(row.k1_identity_count) ||
+    !Number.isSafeInteger(row.k1_foreign_count) ||
+    row.k1_identity_count < 0 ||
+    row.k1_foreign_count < 0 ||
+    row.k1_foreign_count > row.k1_identity_count ||
     ![
       row.definition_rejected,
       row.wp08_ownership_rejected,
       row.wp08_role_rejected,
       row.wp08_definition_rejected,
       row.wp08_acl_rejected,
+      row.k1_ownership_rejected,
+      row.k1_role_rejected,
+      row.k1_definition_rejected,
+      row.k1_acl_rejected,
     ].every(value => typeof value === 'boolean')
   )
     throw new MigrationExecutionFault(publicSchemaRejected);
-  if (row.foreign_nonroutine_count !== 0 || row.ownership_rejected || row.wp08_ownership_rejected)
+  if (
+    row.foreign_nonroutine_count !== 0 ||
+    row.ownership_rejected ||
+    row.wp08_ownership_rejected ||
+    row.k1_ownership_rejected
+  )
     throw new Error('PUBLIC_FOREIGN_OWNER_UNADMITTED');
-  if (row.role_rejected || row.wp08_role_rejected)
+  if (row.role_rejected || row.wp08_role_rejected || row.k1_role_rejected)
     throw new Error('PUBLIC_FOREIGN_OWNER_ROLE_POSTURE');
-  if (row.definition_rejected || row.wp08_definition_rejected)
+  if (row.definition_rejected || row.wp08_definition_rejected || row.k1_definition_rejected)
     throw new Error('PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH');
-  if (row.wp08_acl_rejected || row.foreign_routine_count !== row.wp08_foreign_count)
+  if (
+    row.wp08_acl_rejected ||
+    row.k1_acl_rejected ||
+    row.foreign_routine_count !== row.wp08_foreign_count + row.k1_foreign_count
+  )
     throw new Error('PUBLIC_FOREIGN_OWNER_UNADMITTED');
-  return { wp12: count, wp08: row.wp08_identity_count };
+  return { wp12: count, wp08: row.wp08_identity_count, k1: row.k1_identity_count };
 }

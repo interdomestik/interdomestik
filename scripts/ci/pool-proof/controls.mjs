@@ -55,8 +55,13 @@ control(
   'lockSponsorPerson',
   'competing entitlement writer'
 );
+// The K1 upgrade checks the reserved scratch catalog, then rolls back a
+// deliberately divergent catalog on that same handle before the login races.
+const k1 = database + 'k1-role-writer.rls.test.ts';
+control(k1, [38, 42], 'release-k1-owner-admission', 'verifyK1ExpandShape', 'K1 catalog inspection');
+control(k1, [40], 'release-journal-ledger', 'inReleaseTransaction', 'K1 catalog rollback');
 for (const [file, line] of [
-  ['runtime-grants-fixture.ts', 50],
+  ['runtime-grants-fixture.ts', 51],
   ['e2e-runtime-role-grants.test.ts', 34],
 ])
   control(

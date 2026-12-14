@@ -21,6 +21,23 @@ const alive = pid => {
 test('all registered selectors and their transitive edges are accounted for', () => {
   const { errors, application, denials, controls } = checkSources();
   assert.deepEqual(errors, []);
+  const k1 = 'packages/database/test/k1-role-writer.rls.test.ts';
+  assert.ok(requiredSelectors().includes(k1));
+  assert.equal(application.has(k1), false);
+  assert.equal(overlaps[k1], undefined);
+  assert.deepEqual(
+    controls.filter(site => site.startsWith(k1 + ':')),
+    [
+      k1 + ':38 verifyK1ExpandShape (K1 catalog inspection)',
+      k1 + ':40 inReleaseTransaction (K1 catalog rollback)',
+      k1 + ':42 verifyK1ExpandShape (K1 catalog inspection)',
+    ]
+  );
+  assert.ok(
+    controls.includes(
+      'packages/database/test/runtime-grants-fixture.ts:51 inspectReleaseRuntimeAcl (release ACL inspection)'
+    )
+  );
   assert.ok(application.has('packages/database/test/wp11-notification-deliveries-rls.test.ts'));
   assert.ok(controls.some(s => s.includes('selectDomainEventsForRelay (owner timezone SQL)')));
   assert.equal(
