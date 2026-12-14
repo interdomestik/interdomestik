@@ -22,9 +22,18 @@ test('PG17 suites enter inventory only through the standalone conditional workfl
     read(runner),
     /postgres:17\.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7/u
   );
-  assert.deepEqual(pg17StagingLane(read), [
-    { name: 'conditional/pg17-staging-fresh', files: suites },
-  ]);
+  const expectedLanes = [{ name: 'conditional/pg17-staging-fresh', files: suites }];
+  const { scripts } = JSON.parse(read('packages/database/package.json'));
+  if (Object.hasOwn(scripts, 'test:a1-reset:pg17')) {
+    expectedLanes.push({
+      name: 'conditional/pg17-a1-reset',
+      files: [
+        'packages/database/test/pg17/a1-reset-disposable.test.ts',
+        'packages/database/test/pg17/a1-reset-receipt.test.ts',
+      ],
+    });
+  }
+  assert.deepEqual(pg17StagingLane(read), expectedLanes);
   assert.ok(!read('.github/workflows/ci.yml').includes(standalone));
   assert.doesNotMatch(read(verdict), /AUDIT_PG17_RESULT/u);
   assert.ok(

@@ -7,6 +7,7 @@ import { byCodeUnit } from './tenant-guard/rules-digest.mjs';
 
 const TLS = 'packages/database/src/seed-target-tls.ts';
 const GUARD = 'packages/database/src/seed-target-guard.ts';
+const RESET = 'packages/database/src/staging-pg17-reset/index.ts';
 const CLOSURE = [
   TLS,
   GUARD,
@@ -52,7 +53,10 @@ function refused(result, file) {
 }
 
 test('seed TLS closure contains exactly the reviewed seed and release importers', () => {
-  assert.deepEqual([...manifest.SEED_TLS_CLOSURE].sort(byCodeUnit), [...CLOSURE].sort(byCodeUnit));
+  assert.deepEqual(
+    [...manifest.SEED_TLS_CLOSURE].sort(byCodeUnit),
+    [...CLOSURE, RESET].sort(byCodeUnit)
+  );
 });
 
 test('only the exact seed TLS module gains a driver admission', () => {
@@ -75,13 +79,16 @@ for (const [form, edge] of Object.entries(EDGES)) {
       }
     }
   });
+  test(`an unadmitted A1 reset cannot import seed modules via ${form}`, () => {
+    refused(run({ [TLS]: ordinarySource, [RESET]: edge(relative(RESET, TLS)) }), RESET);
+  });
   for (const from of [
     'apps/web/src/attack.ts',
     'packages/database/src/runtime.ts',
     'packages/database/src/index.ts',
   ]) {
     test(`runtime ${form} ingress is refused for every closure member: ${from}`, () => {
-      for (const to of CLOSURE) {
+      for (const to of [...CLOSURE, RESET]) {
         refused(
           run({
             [to]: ordinarySource,

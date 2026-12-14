@@ -2,10 +2,11 @@
 // context: the install stages declare the analyses, then the scan, propagation and report stages
 // execute them in the original evaluation order.
 
+import { A1_RESET_ADMISSION } from './a1-reset-admission.mjs';
 import { C1_ADMISSIONS } from './c1-admissions.mjs';
 import { LIFETIME_RUNNERS } from './lifetime-runners.mjs';
 import { CONNECTION_CONTROL, CONTRACTS, LEGACY_PINS, STATE_CONTRACTS } from './manifest.mjs';
-import { installAdmission } from './rules-admission.mjs';
+import { installA1ResetAdmission, installAdmission } from './rules-admission.mjs';
 import { installCustody } from './rules-custody.mjs';
 import { installDependencies } from './rules-dependencies.mjs';
 import { installLifetime } from './rules-lifetime.mjs';
@@ -40,6 +41,7 @@ export function evaluate({
   resolverRecord = undefined,
   stateContracts = STATE_CONTRACTS,
   admissions = C1_ADMISSIONS,
+  a1Reset = A1_RESET_ADMISSION,
   lifetimeRunners = LIFETIME_RUNNERS,
 }) {
   const violations = [];
@@ -78,7 +80,8 @@ export function evaluate({
   };
   installTrust(ctx);
   ctx.storageReceipt = storageReceiptAdmission(ctx, schemaAdmission?.candidate, CONNECTION_CONTROL);
-  installAdmission(ctx, admissions);
+  const a1Active = installA1ResetAdmission(ctx, schemaAdmission?.base?.sources, a1Reset);
+  installAdmission(ctx, a1Active ? [...admissions, a1Reset] : admissions);
   installDependencies(ctx);
   installState(ctx);
   installStateUse(ctx);
