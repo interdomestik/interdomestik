@@ -8,7 +8,9 @@ import {
   readResetProvenance,
 } from '../../src/staging-pg17-reset/provenance';
 import {
+  assertExtraLedgerSequenceRefused,
   assertJournalDependencyPlan,
+  assertProtectedStatisticsRefused,
   inReadTransaction,
   withA1Fixture,
 } from './a1-reset-disposable.fixture';
@@ -93,6 +95,13 @@ test('A1 disposable transaction on PG17.12', async t => {
         await connect(client => client`DROP TABLE drizzle.__release_contract_attempts`);
       }
     });
+
+    await t.test('refuses protected statistics before mutation', () =>
+      assertProtectedStatisticsRefused(fixture, run)
+    );
+    await t.test('refuses an extra ledger-owned sequence before mutation', () =>
+      assertExtraLedgerSequenceRefused(fixture, run)
+    );
 
     const provenance = () =>
       connect(client =>

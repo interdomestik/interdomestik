@@ -5,6 +5,8 @@ export type Address = { classid: string; oid: string };
 export const addressKey = ({ classid, oid }: Address) => `${classid}/${oid}`;
 
 export type CatalogObject = Address & {
+  schema: string | null;
+  ledgerMember: boolean;
   implicit: boolean;
   parent: Address | null;
   detach: string | null;
@@ -96,11 +98,17 @@ function dependencyOrder(
   return { ordered, pending: prerequisites };
 }
 
+function isReviewedNamespace({ schema, ledgerMember }: CatalogObject) {
+  if (schema === 'drizzle') return ledgerMember;
+  return schema === 'public' || schema === 'pg_toast';
+}
+
 export function classifyResetDependencies(
   roots: readonly Root[],
   objects: readonly CatalogObject[],
   dependencies: readonly CatalogEdge[]
 ): DropStep[] {
+  if (!objects.every(isReviewedNamespace)) refuse('DEPENDENCY_REFUSED');
   const nodes = new Map(objects.map(object => [addressKey(object), object]));
   // The catalog walk matches column addresses. Ordering projects those addresses to DDL objects.
   const edges = dependencies

@@ -33,6 +33,14 @@ export async function readResetClosure(sql: Session, roots: readonly Root[]): Pr
       WHERE d.deptype IN ('n','a','i')
     ), addresses AS (
       SELECT DISTINCT classid,objid FROM closure
+    ), ledger AS (
+      -- The catalog probe above validates the ledger shape, including its PK and ID sequence.
+      SELECT t.oid,t.reltype,ty.typarray,pk.oid AS constraint_oid,pk.conindid AS index_oid,
+        'drizzle.__drizzle_migrations_id_seq'::regclass::oid AS sequence_oid
+      FROM pg_catalog.pg_class t
+      JOIN pg_catalog.pg_type ty ON ty.oid = t.reltype
+      JOIN pg_catalog.pg_constraint pk ON pk.conrelid = t.oid AND pk.contype = 'p'
+      WHERE t.oid = 'drizzle.__drizzle_migrations'::regclass
     ), outgoing AS (
       SELECT d.* FROM pg_catalog.pg_depend d WHERE EXISTS (
         SELECT 1 FROM closure c WHERE (d.classid,d.objid) = (c.classid,c.objid)
@@ -47,11 +55,13 @@ export async function readResetClosure(sql: Session, roots: readonly Root[]): Pr
       WHERE EXISTS (SELECT 1 FROM closure c WHERE (d.classid,d.objid) = (c.classid,c.objid)
         AND (c.objsubid = 0 OR d.objsubid = c.objsubid))
     ), objects AS (
-      SELECT a.classid::text AS classid,a.objid::text AS oid,
-        coalesce(rel.relkind IN ('i','t','S') AND rel.relpersistence = 'p'
-          AND n.nspname IN ('public','drizzle','pg_toast'),
-          typ.oid IS NOT NULL AND n.nspname IN ('public','drizzle','pg_toast'),
-          false) OR parent.oid IS NOT NULL AS implicit,
+      SELECT a.classid::text AS classid,a.objid::text AS oid,n.nspname AS schema,
+        coalesce(a.classid = 'pg_catalog.pg_namespace'::regclass AND n.nspname = 'drizzle'
+          OR rel.oid IN (ledger.oid,ledger.sequence_oid,ledger.index_oid)
+          OR con.oid = ledger.constraint_oid OR typ.oid IN (ledger.reltype,ledger.typarray)
+          OR (def.adrelid = ledger.oid AND def.adnum = 1),false) AS "ledgerMember",
+        coalesce(rel.relkind IN ('i','t','S') AND rel.relpersistence = 'p',false)
+          OR typ.oid IS NOT NULL OR parent.oid IS NOT NULL AS implicit,
         CASE WHEN parent.oid IS NOT NULL THEN jsonb_build_object(
           'classid','pg_catalog.pg_class'::regclass::oid::text,'oid',parent.oid::text) END AS parent,
         CASE
@@ -68,7 +78,7 @@ export async function readResetClosure(sql: Session, roots: readonly Root[]): Pr
       FROM addresses a
       LEFT JOIN pg_catalog.pg_class rel ON a.classid = 'pg_catalog.pg_class'::regclass AND a.objid = rel.oid
       LEFT JOIN pg_catalog.pg_type typ ON a.classid = 'pg_catalog.pg_type'::regclass AND a.objid = typ.oid
-      LEFT JOIN pg_catalog.pg_namespace n ON n.oid = coalesce(rel.relnamespace,typ.typnamespace)
+      LEFT JOIN pg_catalog.pg_proc proc ON a.classid = 'pg_catalog.pg_proc'::regclass AND a.objid = proc.oid
       LEFT JOIN pg_catalog.pg_policy pol ON a.classid = 'pg_catalog.pg_policy'::regclass AND a.objid = pol.oid
       LEFT JOIN pg_catalog.pg_rewrite rw ON a.classid = 'pg_catalog.pg_rewrite'::regclass AND a.objid = rw.oid
       LEFT JOIN pg_catalog.pg_trigger tg ON a.classid = 'pg_catalog.pg_trigger'::regclass AND a.objid = tg.oid
@@ -79,6 +89,11 @@ export async function readResetClosure(sql: Session, roots: readonly Root[]): Pr
       LEFT JOIN pg_catalog.pg_class parent ON parent.oid =
         coalesce(pol.polrelid,rw.ev_class,tg.tgrelid,con.conrelid,def.adrelid,st.stxrelid)
       LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = parent.relnamespace
+      -- Only objects without their own namespace inherit one from their parent relation.
+      LEFT JOIN pg_catalog.pg_namespace n ON n.oid = coalesce(rel.relnamespace,typ.typnamespace,
+        proc.pronamespace,con.connamespace,st.stxnamespace,parent.relnamespace,
+        CASE WHEN a.classid = 'pg_catalog.pg_namespace'::regclass THEN a.objid END)
+      CROSS JOIN ledger
     )
     SELECT (SELECT jsonb_agg(to_jsonb(x) ORDER BY classid,oid) FROM objects x) AS objects,
       (SELECT coalesce(jsonb_agg(jsonb_build_object(

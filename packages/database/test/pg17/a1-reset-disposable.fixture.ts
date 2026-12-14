@@ -12,7 +12,7 @@ import {
 import { readResetEvidence } from '../../src/staging-pg17-reset/evidence';
 import { readResetRoots, readResetTables } from '../../src/staging-pg17-reset/inventory';
 import { withScratchDatabase } from '../pg/scratch-database';
-import { journal } from './staging-fresh-release.fixture';
+import { journal, refusal } from './staging-fresh-release.fixture';
 
 const ledgerCount = 118;
 const binding = { ref: 'refs/heads/main', sha: process.env.A1_PG17_CHECKOUT_SHA ?? '' };
@@ -129,6 +129,58 @@ async function installFixture(client: DisposableClient) {
 }
 
 type Setup = Awaited<ReturnType<typeof createFixture>>;
+
+export async function assertProtectedStatisticsRefused(
+  { connect, snapshot }: Setup,
+  run: () => Promise<unknown>
+) {
+  const before = await snapshot();
+  const statistics = () =>
+    connect(
+      client => client<{ oid: string }[]>`
+      SELECT s.oid::text FROM pg_catalog.pg_statistic_ext s
+      WHERE s.stxnamespace = 'storage'::regnamespace AND s.stxname = 'a1_keep'`
+    );
+  await connect(
+    client => client`CREATE STATISTICS storage.a1_keep ON year, last_number
+    FROM public.claim_counters`
+  );
+  try {
+    const original = await statistics();
+    assert.equal(original.length, 1);
+    await refusal(run, 'A1_RESET_DEPENDENCY_REFUSED');
+    assert.deepEqual(await statistics(), original);
+  } finally {
+    await connect(client => client`DROP STATISTICS storage.a1_keep`);
+  }
+  assert.deepEqual(await snapshot(), before);
+}
+
+export async function assertExtraLedgerSequenceRefused(
+  { connect, snapshot }: Setup,
+  run: () => Promise<unknown>
+) {
+  const before = await snapshot();
+  const sequence = () =>
+    connect(
+      client => client<{ oid: string; last_value: string; is_called: boolean }[]>`
+      SELECT pg_catalog.to_regclass('drizzle.a1_extra')::oid::text AS oid,
+        last_value::text, is_called FROM drizzle.a1_extra`
+    );
+  await connect(
+    client => client`CREATE SEQUENCE drizzle.a1_extra
+    OWNED BY drizzle.__drizzle_migrations.created_at`
+  );
+  try {
+    const original = await sequence();
+    assert.equal(original.length, 1);
+    await refusal(run, 'A1_RESET_DEPENDENCY_REFUSED');
+    assert.deepEqual(await sequence(), original);
+  } finally {
+    await connect(client => client`DROP SEQUENCE drizzle.a1_extra`);
+  }
+  assert.deepEqual(await snapshot(), before);
+}
 
 async function createFixture(maintenance: DisposableClient, url: URL, marker: string) {
   url.username = 'postgres';

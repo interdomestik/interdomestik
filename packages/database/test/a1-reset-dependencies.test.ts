@@ -21,6 +21,8 @@ const root = (oid: string, kind: Root['kind'], name: string, classid = '1259'): 
 const node = (classid: string, oid: string, parent: Address | null = null): CatalogObject => ({
   classid,
   oid,
+  schema: 'public',
+  ledgerMember: false,
   parent,
   implicit: parent !== null,
   detach: null,
@@ -108,6 +110,59 @@ test('refuses publication membership even when PostgreSQL would remove it automa
         [table],
         [node(table.classid, table.oid), membership],
         [edge(membership, table, 'a')]
+      ),
+    refusal
+  );
+});
+
+test('refuses automatic or internal dependents in protected namespaces', () => {
+  const counter = root('105', 'r', 'claim_counters');
+  const statistics = { ...node('3381', '204', counter), schema: 'storage' };
+  const rowType = { ...node('1247', '205'), schema: 'storage', implicit: true };
+  for (const [dependent, kind] of [
+    [statistics, 'a'],
+    [rowType, 'i'],
+  ] as const) {
+    assert.throws(
+      () =>
+        classifyResetDependencies(
+          [counter],
+          [node(counter.classid, counter.oid), dependent],
+          [edge(dependent, counter, kind, kind === 'a' ? 2 : 0)]
+        ),
+      refusal
+    );
+  }
+});
+
+test('admits the Drizzle ID sequence and refuses an extra sequence owned by the ledger', () => {
+  const namespace = { ...root('300', 'n', 'drizzle', '2615'), schema: 'drizzle' } as const;
+  const ledger = { ...root('301', 'r', '__drizzle_migrations'), schema: 'drizzle' } as const;
+  const resident = (address: Address) => ({
+    ...node(address.classid, address.oid),
+    schema: 'drizzle',
+    ledgerMember: true,
+  });
+  const sequence = { ...resident({ classid: '1259', oid: '302' }), implicit: true };
+  const extra = { ...sequence, oid: '303', ledgerMember: false };
+  const roots = [namespace, ledger];
+  const objects = [resident(namespace), resident(ledger), sequence];
+  const edges = [
+    edge(ledger, namespace, 'n'),
+    edge(sequence, namespace, 'n'),
+    edge(sequence, ledger, 'a', 1),
+  ];
+
+  assert.deepEqual(classifyResetDependencies(roots, objects, edges), [
+    { roots: [ledger] },
+    { roots: [namespace] },
+  ]);
+  assert.throws(
+    () =>
+      classifyResetDependencies(
+        roots,
+        [...objects, extra],
+        [...edges, edge(extra, namespace, 'n'), edge(extra, ledger, 'a', 3)]
       ),
     refusal
   );
