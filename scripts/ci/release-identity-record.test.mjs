@@ -285,13 +285,16 @@ test('A11: repeat binding leaves the scratch store and executor untouched', t =>
 test('A11: verifier imports only existing offline validation and signature primitives', () => {
   const source = readFileSync(new URL('release-identity/record.mjs', import.meta.url), 'utf8');
   const imports = [...source.matchAll(/\bfrom ['"]([^'"]+)['"]/gu)].map(match => match[1]);
-  assert.deepEqual(imports.sort(), [
-    '../migration-phase/proof.mjs',
-    './entry.mjs',
-    './envelope.mjs',
-    './schema.mjs',
-    './sshsig.mjs',
-    './strict-json.mjs',
-  ]);
+  assert.deepEqual(
+    imports.toSorted((a, b) => a.localeCompare(b)),
+    [
+      '../migration-phase/proof.mjs',
+      './entry.mjs',
+      './envelope.mjs',
+      './schema.mjs',
+      './sshsig.mjs',
+      './strict-json.mjs',
+    ]
+  );
   assert.doesNotMatch(source, /\bimport\s*[('"]|\brequire\s*\(/u);
 });

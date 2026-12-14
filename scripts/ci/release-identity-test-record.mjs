@@ -36,7 +36,13 @@ export function makeRecord(fields = {}) {
 }
 
 // Independent encoding oracle for the flat v1 record and its immutable subset.
-export const recordDigest = value => sha256(JSON.stringify(value, Object.keys(value).sort()));
+export const recordDigest = value =>
+  sha256(
+    JSON.stringify(
+      value,
+      Object.keys(value).toSorted((a, b) => (a < b ? -1 : Number(a > b)))
+    )
+  );
 
 export function recordTarget(record) {
   return {
