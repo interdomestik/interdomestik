@@ -134,6 +134,13 @@ export {
   type DelegatedBranchOwner,
   type DelegatedTenantWork,
 } from './platform-directory';
+export {
+  executePilotRole,
+  pilotRoleSqlState,
+  type PilotRoleActor,
+  type PilotRoleCommandOutcome,
+  type PilotRoleRequest,
+} from './pilot-role-command';
 
 // Export Drizzle instance and schema
 export { db, dbAdmin, dbRls } from './db';

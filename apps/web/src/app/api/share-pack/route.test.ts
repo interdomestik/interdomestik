@@ -50,7 +50,7 @@ function sharePackRequest(body?: unknown): SharePackPostRequest {
   }) as SharePackPostRequest;
 }
 
-function session(user?: { id?: string; tenantId?: string | null }) {
+function session(user?: { id?: string; role?: string; tenantId?: string | null }) {
   const baseUser = {
     id: 'user-1',
     role: 'member',
@@ -171,6 +171,24 @@ describe('POST /api/share-pack', () => {
     await expectJson(response, 403, { error: 'Invalid IDs' });
     expect(hoisted.logAuditEvent).not.toHaveBeenCalled();
   });
+
+  it.each([[['doc-1']], [['doc-1', 'doc-1']], [['doc-1', 'foreign-doc']]])(
+    'refuses agent creation for %j before eligibility, regardless of supplied identity',
+    async documentIds => {
+      hoisted.getSession.mockResolvedValue(session({ role: 'agent' }));
+      const response = await POST(
+        sharePackRequest({
+          documentIds,
+          actor: { id: 'staff-1', role: 'staff' },
+          tenantId: 'other-tenant',
+        })
+      );
+
+      await expectJson(response, 403, { error: 'Invalid IDs' });
+      expect(hoisted.createSharePack).not.toHaveBeenCalled();
+      expect(hoisted.logAuditEvent).not.toHaveBeenCalled();
+    }
+  );
 
   it('keeps a foreign document refusal under session authority despite supplied identity', async () => {
     hoisted.getSession.mockResolvedValue(session());

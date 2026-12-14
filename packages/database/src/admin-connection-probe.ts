@@ -1,3 +1,8 @@
+import {
+  isReleasePostgresVersion,
+  isReleaseProofPostgresVersion,
+} from './release-postgres-version';
+
 type Options = Readonly<{ username?: string; database?: string }>;
 // prettier-ignore
 export type AdminConnectionProbe = Record<'identity_ok' | 'owner_ok' | 'role_ok' | 'state_ok' | 'tls', boolean> & { pid: number; server_version_num: number };
@@ -6,7 +11,27 @@ type ProbeQuery = (
   ...params: (string | boolean)[]
 ) => Promise<AdminConnectionProbe[]>;
 type ExpectedRole = Readonly<{ expectedRolsuper: boolean; expectedRolbypassrls: boolean }>;
+export type ServerPolicy = 'release' | 'proof';
 const APPLICATION = 'interdomestik_admin_config_v1';
+
+export function classifyAdminConnection(
+  row: AdminConnectionProbe,
+  kind: string,
+  policy: ServerPolicy,
+  expectedPid?: number
+): string | null {
+  if (!row.identity_ok) return 'ADMIN_DB_PREFLIGHT_IDENTITY_REJECTED';
+  if (!row.owner_ok || !row.role_ok) return 'ADMIN_DB_PREFLIGHT_ROLE_REJECTED';
+  if (!row.state_ok) return 'ADMIN_DB_PREFLIGHT_STATE_REJECTED';
+  if (row.tls !== (kind === 'supabase_direct')) return 'ADMIN_DB_PREFLIGHT_TRANSPORT_REJECTED';
+  const acceptsVersion =
+    policy === 'proof' || kind === 'local_scratch'
+      ? isReleaseProofPostgresVersion
+      : isReleasePostgresVersion;
+  if (!acceptsVersion(row.server_version_num)) return 'ADMIN_DB_PREFLIGHT_VERSION_REJECTED';
+  if (expectedPid && row.pid !== expectedPid) return 'ADMIN_DB_PREFLIGHT_SESSION_CHANGED';
+  return null;
+}
 
 export async function probeAdminConnection(
   sql: ProbeQuery,

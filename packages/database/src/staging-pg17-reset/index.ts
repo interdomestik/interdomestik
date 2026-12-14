@@ -75,7 +75,7 @@ async function resetInTransaction(
   await requireFreshCapabilityRole(sql, true);
   await requireReplayedSchemaGrant(sql);
   if ((await readRoutineAuthority(sql)) !== before.routineAuthority) refuse('AUTHORITY_REFUSED');
-  if ((await readResetCatalog(sql, false)) !== before.evidence.preserved)
+  if ((await readResetCatalog(sql, false, true)) !== before.evidence.preserved)
     refuse('PRESERVATION_DRIFT');
 
   const rebuilt = await readResetTables(sql);

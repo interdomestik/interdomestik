@@ -30,9 +30,13 @@ Builds and asserts every storage path, holds the two private buckets behind a se
 
 ## Tenant boundary
 
-Signed downloads and streamed downloads share the tenant-bound document access decision. Download checks the actor’s role and claim relationship, including the existing scoped agent relationship and durable case grants. Staff cannot read a member draft. Existing bearer credentials follow their recorded expiry and revocation rules.
+Signed URL and metadata requests, attachment downloads and inline previews share one tenant-bound decision. The authenticated agent role receives `404 {"error":"Document not found"}` before any document, claim, policy or grant lookup. Branch managers remain barred from document content. Staff retain read access to their own draft after a role change. Another member's draft is outside staff read scope, including when staff uploaded the file or hold a grant.
 
-The verified session principal governs claim evidence. The signed upload API, direct evidence route, member sign and confirm actions and voice-note action refuse agents before claim lookup or storage work. The initial-evidence verifier refuses an agent's previously issued intent during claim submission or draft update. Member and legacy user uploads keep the ownership and tenant checks; staff and administrators use the separate office predicate in `features/claims/upload/server/access.ts`. Own member, user and policy documents continue to use their existing authorization rules. Historical R1 observations are recorded in `A/modules/tenancy.md:158-163` and `A/modules/case-handoff.md:206`.
+The member document inventory, claim detail, membership documents and policy readers check the authenticated role before querying records. Policy analysis refuses agent uploads and queue requests, and responds to agent run requests with the run-not-found response before lookup.
+
+Share-pack creation refuses agents with 403 before checking document eligibility. The creator must match the session principal. Staff can share eligible documents from submitted claims. Bearer redemption uses the signed token and the matching live pack, including when the recipient is signed in as an agent. Signed download URLs expire after 300 seconds. Pack JWTs expire after 24 hours and require a matching unexpired, unrevoked pack. Previously issued credentials retain their original terms.
+
+The verified session principal governs claim evidence. The signed upload API, direct evidence route, member sign and confirm actions and voice-note action refuse agents before claim lookup or storage work. The initial-evidence verifier refuses an agent's previously issued intent during claim submission or draft update. Member and legacy user uploads keep the ownership and tenant checks. Staff and administrators use the separate office predicate in `features/claims/upload/server/access.ts`. Historical R1 observations are recorded in `A/modules/tenancy.md:158-163` and `A/modules/case-handoff.md:206`.
 
 ## Live and not live
 

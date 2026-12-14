@@ -4,6 +4,7 @@ import { withDisposableClient, type DisposableClient } from '../../src/disposabl
 import { bootstrapMigrationLedger } from '../../src/migration-execution-bootstrap';
 import type { MigrationExecutionSql as Session } from '../../src/migration-execution-contracts';
 import { runSequentially } from '../../src/release-sponsor-sequence';
+import { runDisposablePg17Reset } from '../../src/staging-pg17-reset';
 import { readResetClosure } from '../../src/staging-pg17-reset/closure';
 import {
   runtimeRole,
@@ -132,6 +133,32 @@ async function installFixture(client: DisposableClient) {
 }
 
 type Setup = Awaited<ReturnType<typeof createFixture>>;
+
+export async function assertUnexpectedReplayRoleRefused({
+  maintenance,
+  request,
+  approval,
+  snapshot,
+}: Setup) {
+  const before = await snapshot();
+  const role = maintenance('interdomestik_k1_unexpected');
+  let created = false;
+  try {
+    await refusal(
+      () =>
+        runDisposablePg17Reset(request(), approval, async phase => {
+          if (phase !== 'replaying') return;
+          await maintenance`CREATE ROLE ${role} NOLOGIN NOINHERIT`;
+          created = true;
+        }),
+      'A1_RESET_PRESERVATION_DRIFT'
+    );
+    assert.equal(created, true);
+  } finally {
+    if (created) await maintenance`DROP ROLE ${role}`;
+  }
+  assert.deepEqual(await snapshot(), before);
+}
 
 export async function assertProtectedStatisticsRefused(
   { connect, snapshot }: Setup,

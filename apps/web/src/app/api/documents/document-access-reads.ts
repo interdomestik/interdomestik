@@ -1,6 +1,7 @@
 import { claimDocuments, claims, documents } from '@interdomestik/database/schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import { matchesAccessTenant } from '@/lib/db/access-tenant-predicate';
+import { isAgent } from '@/lib/roles.core';
 import { canReadLegacyClaimDocument } from './claim-document-access';
 import { lookupCrossGrantDoc } from './cross-tenant-document-lookup';
 import { canReadPolymorphicDocument } from './polymorphic-document-access';
@@ -16,10 +17,17 @@ import {
   type DocumentRow,
 } from './document-access-model';
 
+export const DOCUMENT_NOT_FOUND = {
+  ok: false,
+  code: 'NOT_FOUND',
+  message: 'Document not found',
+} as const satisfies DocumentAccessResult;
+
 export async function readLocalDocumentAccess(
   args: DocumentReadArgs & { db: DocumentReadClient }
 ): Promise<DocumentAccessResult | null> {
   const { db, documentId, finalDisposition, mode, session, tenantId, userRole } = args;
+  if (isAgent(session.user.role) || isAgent(userRole)) return DOCUMENT_NOT_FOUND;
 
   // 1. Try Polymorphic Documents Table; a soft-deleted document never reaches authorization.
   const [polyDoc] = await db
@@ -73,7 +81,6 @@ export async function readLocalDocumentAccess(
       claimBranchId: claims.branchId,
       claimCaseLifecycleState: claims.caseLifecycleState,
       claimStaffId: claims.staffId,
-      claimAgentId: claims.agentId,
     })
     .from(claimDocuments)
     .leftJoin(claims, eq(claimDocuments.claimId, claims.id))
@@ -91,7 +98,6 @@ export async function readLocalDocumentAccess(
       caseLifecycleState: row.claimCaseLifecycleState ?? null,
       ownerId: row.claimOwnerId ?? null,
       staffId: row.claimStaffId ?? null,
-      agentId: row.claimAgentId ?? null,
     },
     db,
     document: doc,
@@ -123,6 +129,7 @@ export async function readCrossGrantDocumentAccess(
   args: DocumentReadArgs & { db: DatabaseClient }
 ): Promise<DocumentAccessResult> {
   const { db, documentId, finalDisposition, mode, session, tenantId, userRole } = args;
+  if (isAgent(session.user.role) || isAgent(userRole)) return DOCUMENT_NOT_FOUND;
   // Cross-tenant fallback for jurisdiction-handoff recovery/legal actors. Home tenant contexts
   // come only from the actor's durable grants; the helpers own their grant-scoped transactions.
   const crossDoc = await lookupCrossGrantDoc({
@@ -132,7 +139,7 @@ export async function readCrossGrantDocumentAccess(
     documentId,
   });
   if (crossDoc === null) {
-    return { ok: false, code: 'NOT_FOUND', message: 'Document not found' };
+    return DOCUMENT_NOT_FOUND;
   }
   if (crossDoc.kind === 'poly') {
     const document = buildPolymorphicDocument(crossDoc.doc);

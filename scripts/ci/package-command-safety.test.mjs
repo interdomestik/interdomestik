@@ -15,6 +15,7 @@ const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const databasePackageJson = JSON.parse(
   readFileSync(join(root, 'packages/database/package.json'), 'utf8')
 );
+const journalSchema = './src/{schema.ts,schema/pilot-role-management.ts}';
 
 test('database commands delegate to the intended package tools without applying anything', t => {
   const generate = fixture(t);
@@ -211,9 +212,10 @@ test('package generation alias and Husky prepare execute the intended tools in a
       },
     })
   );
+  const generation = ['generate', '--dialect', 'postgresql', '--schema', journalSchema, '--out', './drizzle'];
   for (const [command, args, expected] of [
-    ['db:generate', [], ['generate']],
-    ['db:generate', ['--name', 'safe-name'], ['generate', '--name', 'safe-name']],
+    ['db:generate', [], generation],
+    ['db:generate', ['--name', 'safe-name'], [...generation, '--name', 'safe-name']],
     ['prepare', [], ['install']],
   ]) {
     const result = spawnSync(realPnpm, ['run', command, ...args], {
@@ -269,5 +271,8 @@ test('package command contracts remain truthful and keep heavy proof explicit', 
   assert.equal(packageJson.scripts['check:tenant-guard'], 'node scripts/ci/tenant-guard.mjs');
   assert.doesNotMatch(packageJson.scripts['pr:verify'], /check:db-access/u);
   assert.equal(databasePackageJson.scripts['db:generate'], 'pnpm run generate');
-  assert.equal(databasePackageJson.scripts.generate, 'drizzle-kit generate');
+  assert.equal(
+    databasePackageJson.scripts.generate,
+    `drizzle-kit generate --dialect postgresql --schema '${journalSchema}' --out ./drizzle`
+  );
 });

@@ -6,6 +6,12 @@ under the caller's tenant authority. Confirmation requires a verified email addr
 and returns `EMAIL_NOT_PROVEN` when an account was found and the conditional update
 changed no row.
 
+`./admin/pilot-roles` implements grant, revoke and receipt reconciliation for the
+WP-10 pilot role action. The action supplies the authenticated actor, Better Auth
+session ID and tenant authority. Keep the same operation key for any retry of
+the same request. The database command verifies the live session, role, binding
+and operator delegation and writes the receipt with the role change.
+
 `searchAssignableStaff(tx, { authority, search, afterId })` returns staff
 options for admin claim detail using the caller's verified admin session and
 restricted transaction. It searches name and email within that tenant's

@@ -23,6 +23,11 @@
     "reason": "Shell access verdict only",
     "evidence": "apps/web/src/actions/admin-access.ts:8"
   },
+  "actions/admin-pilot-roles.ts#mutatePilotRole": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/admin-pilot-roles.ts:9",
+    "proof": "1ade15d9ea5d"
+  },
   "actions/admin-rbac.core.ts#createBranch": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/admin-rbac.core.ts:76",

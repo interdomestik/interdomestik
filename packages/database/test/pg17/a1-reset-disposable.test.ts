@@ -11,6 +11,7 @@ import {
   assertExtraLedgerSequenceRefused,
   assertJournalDependencyPlan,
   assertProtectedStatisticsRefused,
+  assertUnexpectedReplayRoleRefused,
   inReadTransaction,
   withA1Fixture,
 } from './a1-reset-disposable.fixture';
@@ -271,22 +272,26 @@ test('A1 disposable transaction on PG17.12', async t => {
       });
     }
 
+    await t.test('refuses an unexpected K1-prefixed role introduced during replay', () =>
+      assertUnexpectedReplayRoleRefused(fixture)
+    );
+
     await t.test(
-      'rebuilds the ordered journal through 0125 and restores owner posture',
+      'rebuilds the ordered journal through 0126 and restores owner posture',
       async () => {
         const originalAuthority = await connect(client =>
           inReadTransaction(client, readRoutineAuthority)
         );
         const result = await run();
         assert.equal(result.status, 'RESET_COMMITTED');
-        assert.equal(result.journalCount, 126);
+        assert.equal(result.journalCount, 127);
         assert.equal(result.schemaFingerprint, expectedFingerprint);
-        assert.equal(result.forceFacts, 61);
+        assert.equal(result.forceFacts, 65);
         await connect(async client => {
           await assertJournalDependencyPlan(client);
           assert.equal(
             (await readVerifiedLedger(client, request().journal.migrations)).length,
-            126
+            127
           );
           assert.equal(await inReadTransaction(client, readRoutineAuthority), originalAuthority);
           const [state] = await client<{ runtime: boolean; fixture_rows: number }[]>`
