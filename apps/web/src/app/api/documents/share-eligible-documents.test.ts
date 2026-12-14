@@ -38,6 +38,11 @@ async function share(actor: ShareActor, ids: string[], tx: never) {
   return canShareAllDocuments({ actor, documentIds: ids, tenantId: 'tenant-ks', tx });
 }
 
+function shareStaffUpload(id: string, claimRow: ReturnType<typeof claim>) {
+  const { tx } = fakeTx([doc('d', 'claim', 'claim-1', id)], [claimRow]);
+  return share({ id, role: 'staff' }, ['d'], tx);
+}
+
 describe('canShareAllDocuments', () => {
   it('denies a manager uploader and owner before any lookup or scope shortcut', async () => {
     const { tx, select } = fakeTx(
@@ -128,16 +133,13 @@ describe('canShareAllDocuments', () => {
   });
 
   it('denies staff who uploaded a document of a member draft before the uploader shortcut', async () => {
-    const { tx } = fakeTx(
-      [doc('d', 'claim', 'claim-1', 'staff-1')],
-      [claim({ caseLifecycleState: 'draft' })]
+    await expect(shareStaffUpload('staff-1', claim({ caseLifecycleState: 'draft' }))).resolves.toBe(
+      false
     );
-    await expect(share({ id: 'staff-1', role: 'staff' }, ['d'], tx)).resolves.toBe(false);
   });
 
   it('still lets staff share their own upload on a submitted claim', async () => {
-    const { tx } = fakeTx([doc('d', 'claim', 'claim-1', 'staff-1')], [claim()]);
-    await expect(share({ id: 'staff-1', role: 'staff' }, ['d'], tx)).resolves.toBe(true);
+    await expect(shareStaffUpload('staff-1', claim())).resolves.toBe(true);
   });
 
   it('refuses agent creation for own uploads before eligibility, while the member and staff qualify', async () => {
@@ -155,11 +157,9 @@ describe('canShareAllDocuments', () => {
   });
 
   it('refuses sharing a draft after its member owner becomes staff', async () => {
-    const { tx } = fakeTx(
-      [doc('d', 'claim', 'claim-1', 'member-1')],
-      [claim({ caseLifecycleState: 'draft' })]
-    );
-    await expect(share({ id: 'member-1', role: 'staff' }, ['d'], tx)).resolves.toBe(false);
+    await expect(
+      shareStaffUpload('member-1', claim({ caseLifecycleState: 'draft' }))
+    ).resolves.toBe(false);
   });
 
   it('denies a claim document whose claim is not in the tenant', async () => {

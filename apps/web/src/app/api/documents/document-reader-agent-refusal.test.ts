@@ -19,7 +19,7 @@ const concealed = { ok: false, code: 'NOT_FOUND', message: 'Document not found' 
 function selectRows(...results: unknown[][]) {
   const select = vi.fn();
   for (const rows of results) {
-    const chain = { leftJoin: () => chain, where: async () => rows };
+    const chain = { leftJoin: () => chain, where: () => Promise.resolve(rows) };
     select.mockReturnValueOnce({ from: () => chain });
   }
   return select;

@@ -20,7 +20,9 @@ vi.mock('@/features/member/claims/components/ClaimEvidenceUploadDialog', () => (
   ClaimEvidenceUploadDialog: () => null,
 }));
 vi.mock('@/i18n/routing', () => ({ Link: () => null }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (
