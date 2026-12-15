@@ -187,7 +187,7 @@ test('complete Next 16.4.5 minimal-server trace survives Vercel inventory and de
   assert.deepEqual(collectTree(restored), tree);
   const viaTar = join(root, 'standard-tar');
   mkdirSync(viaTar);
-  execFileSync('tar', ['-xf', archive, '-C', viaTar]);
+  execFileSync('/usr/bin/tar', ['-xf', archive, '-C', viaTar]);
   const throughLink = `${functionPath}/apps/web/node_modules/next/dist/compiled/next-server/server.runtime.prod.js`;
   for (const directory of [restored, viaTar]) {
     assert.equal(

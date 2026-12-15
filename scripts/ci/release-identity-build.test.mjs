@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import vm from 'node:vm';
 import yaml from 'js-yaml';
 import ts from 'typescript';
 import { buildScopeReceipt, classifyScope } from './cd-nondeploy-guard.mjs';
@@ -141,10 +140,12 @@ test('packaged health route must return the compiled stamp after comparing its e
     }).outputText;
   };
   const emit = source => writeFileSync(chunk, source);
+  let loaded = 0;
   const readCompiled = source => {
-    const context = { exports: {}, Buffer };
-    vm.runInNewContext(source, context);
-    return context.exports.readReleaseStamp();
+    loaded += 1;
+    const file = join(root, `compiled-${loaded}.cjs`);
+    writeFileSync(file, source);
+    return createRequire(file)(file).readReleaseStamp();
   };
   const approved = compile(stamp);
   const requireWeb = createRequire(new URL('../../apps/web/package.json', import.meta.url));
@@ -285,7 +286,7 @@ test('existing production caller still drops the historical www Docker argument 
   const command = dockerfile.match(/^RUN (export DATABASE_URL=[\s\S]+?)\n\n/mu)[1];
   const module = new URL('../../apps/web/src/lib/auth/utils.ts', import.meta.url).pathname;
   const client = `const tsx=require('tsx/cjs/api'); console.log(tsx.require(${JSON.stringify(module)}, __filename).getAuthBaseURL());`;
-  const shell = `pnpm() { "${process.execPath}" -e '${client.split("'").join("'\\''")}'; };\n${command}`;
+  const shell = `pnpm() { "${process.execPath}" -e '${client.replaceAll("'", "'\\''")}'; };\n${command}`;
   const result = spawnSync('/bin/sh', ['-c', shell], {
     encoding: 'utf8',
     env: {

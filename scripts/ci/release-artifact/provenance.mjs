@@ -9,6 +9,7 @@ import { profileFromEnv } from './config.mjs';
 import { assertApproval, preparationReceipt, REF, REPOSITORY, WORKFLOW } from './dispatch.mjs';
 import { encode, sha256 } from '../release-identity/entry.mjs';
 import { codeOf } from '../release-identity/errors.mjs';
+import { ghBinary } from './gh-binary.mjs';
 import { inspectPackagedHealth } from './inspect-build.mjs';
 import { check } from '../release-identity/schema.mjs';
 
@@ -58,7 +59,7 @@ export function verifyInvocation(result, expected, subject, predicate) {
 function verifyWithGh(path, bundle, predicate, producer) {
   return JSON.parse(
     execFileSync(
-      'gh',
+      ghBinary(REFUSED),
       [
         'attestation',
         'verify',

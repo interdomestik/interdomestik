@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
-  existsSync,
   mkdirSync,
   openSync,
   symlinkSync,
@@ -25,6 +24,7 @@ import {
 } from './dispatch.mjs';
 import { encode } from '../release-identity/entry.mjs';
 import { byCodeUnit, codeOf } from '../release-identity/errors.mjs';
+import { ghBinary } from './gh-binary.mjs';
 import { readAt, scanArchive, writeArchive } from './handoff-tar.mjs';
 import { BUNDLES } from './provenance.mjs';
 import { check, positive } from '../release-identity/schema.mjs';
@@ -139,17 +139,9 @@ export function packArchive(directory, file) {
   return fileHash(file);
 }
 
-const GH_BINARIES = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh'];
-
-function ghBinary() {
-  const binary = GH_BINARIES.find(candidate => existsSync(candidate));
-  check(binary !== undefined, 'HANDOFF_PUBLISH_REFUSED');
-  return binary;
-}
-
 function ghJson(endpoint) {
   return JSON.parse(
-    execFileSync(ghBinary(), ['api', endpoint], {
+    execFileSync(ghBinary('HANDOFF_PUBLISH_REFUSED'), ['api', endpoint], {
       encoding: 'utf8',
       maxBuffer: 2 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'ignore'],
