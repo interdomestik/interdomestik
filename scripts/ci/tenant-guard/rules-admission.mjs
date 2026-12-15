@@ -1,6 +1,7 @@
 // Tenant guard stage: reviewed C1 admissions (see c1-admissions.mjs). An admission activates only
 // for its complete, byte-identical bundle, and then names exact top-level units and sink edges.
 
+import { A1_RESET_PREFIX } from './a1-reset-admission.mjs';
 import { C1_ADMISSIONS } from './c1-admissions.mjs';
 import { sha256 } from './rules-digest.mjs';
 import { moduleEdges, reachesSeedClosure } from './seed-tls-import-graph.mjs';
@@ -57,28 +58,75 @@ function bundleMatches(graph, admission) {
   });
 }
 
-// Presence in the merge's first parent prevents a later change from making A1 dormant again.
-export function installA1ResetAdmission(ctx, base, admission) {
-  const { files, id, seedImport } = admission;
-  const basePresent = files.some(({ file }) => base?.has(file));
-  if (!basePresent && !files.some(({ file }) => ctx.sources.has(file))) return false;
-
-  for (const { file, sha256: expected } of files) {
-    const before = base?.get(file);
-    const after = ctx.graph.sourceFileOf(file)?.text;
-    const baseMismatch = basePresent && (before === undefined || sha256(before) !== expected);
-    if (baseMismatch || after === undefined || sha256(after) !== expected) {
-      const side = baseMismatch ? 'base' : 'candidate';
-      ctx.violations.push({
-        file,
-        line: 1,
-        rule: 'C1',
-        unit: id,
-        detail: `A1 reset ${side} does not match the complete reviewed image`,
-      });
-      return false;
+function resetDigests(
+  sources = new Map(),
+  inventory = sources,
+  textOf = file => sources.get(file)
+) {
+  const digests = new Map();
+  // The tree inventory catches extra tracked entries, including non-source files. The source
+  // scan also sees unexpected checkout sources that aren't in that inventory.
+  for (const entries of new Set([sources, inventory])) {
+    for (const file of entries.keys()) {
+      if (!file.startsWith(A1_RESET_PREFIX) || digests.has(file)) continue;
+      const text = textOf(file);
+      digests.set(file, text === undefined ? null : sha256(text));
     }
   }
+  return digests;
+}
+
+function resetMismatch(digests, { files }) {
+  const changed = files.find(({ file, sha256: expected }) => digests.get(file) !== expected);
+  if (changed) return changed.file;
+  if (digests.size === files.length) return null;
+  return [...digests.keys()].find(file => !files.some(entry => entry.file === file));
+}
+
+function resetImage(digests, predecessor, successor) {
+  if (digests.size === 0) return {};
+  const mismatch = resetMismatch(digests, predecessor);
+  if (!mismatch) return { admission: predecessor };
+  if (!resetMismatch(digests, successor)) return { admission: successor };
+  return { mismatch };
+}
+
+// Only the reviewed predecessor can land on a dormant base. Once the exact successor lands,
+// no later merge can remove it or restore the predecessor.
+export function installA1ResetAdmission(ctx, schema, [predecessor, successor]) {
+  const reject = (file, detail) => {
+    ctx.violations.push({ file, line: 1, rule: 'C1', unit: predecessor.id, detail });
+    return null;
+  };
+  const base = resetImage(
+    resetDigests(schema?.base?.sources, schema?.base?.files),
+    predecessor,
+    successor
+  );
+  if (base.mismatch)
+    return reject(base.mismatch, 'A1 reset base does not match the complete reviewed image');
+  const candidate = resetImage(
+    resetDigests(ctx.sources, schema?.candidate?.files, file => ctx.graph.sourceFileOf(file)?.text),
+    predecessor,
+    successor
+  );
+  if (candidate.mismatch)
+    return reject(
+      candidate.mismatch,
+      'A1 reset candidate does not match the complete reviewed image'
+    );
+
+  const admission = candidate.admission;
+  const { file } = predecessor.seedImport;
+  if (!admission && base.admission)
+    return reject(file, 'A1 reset candidate does not match the complete reviewed image');
+  if (!admission) return null;
+  if (!base.admission && admission === successor)
+    return reject(file, 'A1 reset candidate requires the reviewed predecessor on the base');
+  if (base.admission === successor && admission === predecessor)
+    return reject(file, 'A1 reset candidate cannot restore the reviewed predecessor');
+
+  const { id, seedImport } = admission;
 
   const graph = ctx.seedTls?.graph ?? ctx.graph;
   const seedEdges = [...moduleEdges(graph, seedImport.file)].filter(([, { targets }]) =>
@@ -98,9 +146,9 @@ export function installA1ResetAdmission(ctx, base, admission) {
       unit: id,
       detail: 'A1 reset must have exactly one seed-only import resolving to the disposable client',
     });
-    return false;
+    return null;
   }
   ctx.a1ResetSeedNode = node;
   ctx.contracts = [...ctx.contracts, ...admission.contracts];
-  return true;
+  return admission;
 }
