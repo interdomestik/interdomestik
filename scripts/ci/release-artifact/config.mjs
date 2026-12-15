@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync, lstatSync } from 'node:fs';
 import { extractSupabaseProjectRef } from '../../../apps/web/src/lib/supabase-deployment.mjs';
 import { HEX, matches } from '../migration-phase/proof.mjs';
-import { encode, sha256 } from './entry.mjs';
-import { check, exact } from './schema.mjs';
-import { parseBytes } from './strict-json.mjs';
+import { encode, sha256 } from '../release-identity/entry.mjs';
+import { check, exact } from '../release-identity/schema.mjs';
+import { parseBytes } from '../release-identity/strict-json.mjs';
 
 export const ORIGINS = Object.freeze({
   staging: 'https://staging.interdomestik.com',

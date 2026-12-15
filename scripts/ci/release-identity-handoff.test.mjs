@@ -11,8 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { collectTree, fileHash } from './release-identity/artifact.mjs';
-import { packArchive, restoreArchive, verifyTransport } from './release-identity/handoff.mjs';
+import { collectTree, fileHash } from './release-artifact/artifact.mjs';
+import { packArchive, restoreArchive, verifyTransport } from './release-artifact/handoff.mjs';
 
 const evidenceFiles = [
   'inventory.json',

@@ -14,10 +14,10 @@ import { join, posix } from 'node:path';
 import { COMMIT, DIGEST, HEX, ID, matches } from '../migration-phase/proof.mjs';
 import { validateStamp } from './build.mjs';
 import { REPOSITORY } from './dispatch.mjs';
-import { encode, sha256 } from './entry.mjs';
-import { byCodeUnit } from './errors.mjs';
-import { check, exact, positive } from './schema.mjs';
-import { parseBytes } from './strict-json.mjs';
+import { encode, sha256 } from '../release-identity/entry.mjs';
+import { byCodeUnit } from '../release-identity/errors.mjs';
+import { check, exact, positive } from '../release-identity/schema.mjs';
+import { parseBytes } from '../release-identity/strict-json.mjs';
 
 export const MANIFEST = 'static/.well-known/interdomestik-release-attestation.json';
 export const MAX_INVENTORY = 16 * 1024 * 1024;

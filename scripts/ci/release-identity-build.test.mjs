@@ -10,10 +10,10 @@ import {
   makeBuildId,
   releaseStamp,
   STAMP_PREFIX,
-} from './release-identity/build.mjs';
-import { measure, ORIGINS, PUBLIC_KEYS, targetOf } from './release-identity/config.mjs';
+} from './release-artifact/build.mjs';
+import { measure, ORIGINS, PUBLIC_KEYS, targetOf } from './release-artifact/config.mjs';
 import { encode, sha256 } from './release-identity/entry.mjs';
-import { inspectPackagedHealth } from './release-identity/inspect-build.mjs';
+import { inspectPackagedHealth } from './release-artifact/inspect-build.mjs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const stampPath = 'apps/web/src/features/health/release-stamp.ts';

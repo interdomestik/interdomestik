@@ -106,7 +106,7 @@ runs:
         trap 'status=$?; docker rm "$container" >/dev/null || exit 1; exit "$status"' EXIT
         mkdir -p "$HEALTH_ROOT/server"
         docker cp "$container:/app/apps/web/.next/server/." "$HEALTH_ROOT/server"
-        node scripts/ci/release-identity/inspect-build.mjs docker "$HEALTH_ROOT" "$BUILD_ID"
+        node scripts/ci/release-artifact/inspect-build.mjs docker "$HEALTH_ROOT" "$BUILD_ID"
 
     - name: Generate Image SBOM
       uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0

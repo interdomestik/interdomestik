@@ -20,8 +20,8 @@ const CONTROL_PATHS = new Set([
 ]);
 const CD_OWNER_SCRIPT =
   /^scripts\/ci\/(?:run-vercel-staging-preview|verify-cd-(?:production-release|staging-health))\.sh$/u;
-const PREVIEW_CONTROL_MODULE =
-  /^scripts\/ci\/vercel-staging-preview-(?:bootstrap|browser|provider)\.mjs$/u;
+const CD_CONTROL_MODULE =
+  /^scripts\/ci\/(?:vercel-staging-preview-(?:bootstrap|browser|provider)\.mjs$|release-artifact\/)/u;
 const SHA = /^[a-f0-9]{40}$/u;
 const POSITIVE_INTEGER = /^[1-9]\d*$/u;
 // An absolute path, a parent segment or a glob character.
@@ -67,8 +67,7 @@ export function classifyScope({ eventName, ref, manifest, changedFiles = [], pre
   if (eventName !== 'push' || ref !== 'refs/heads/main') fail('unsupported CD event or ref');
   if (!manifest || changedFiles.length === 0) fail('empty push range or missing parent manifest');
   const control = changedFiles.find(
-    file =>
-      CONTROL_PATHS.has(file) || CD_OWNER_SCRIPT.test(file) || PREVIEW_CONTROL_MODULE.test(file)
+    file => CONTROL_PATHS.has(file) || CD_OWNER_SCRIPT.test(file) || CD_CONTROL_MODULE.test(file)
   );
   if (control) fail(`control path changed: ${control}`);
   const known = new Set(manifest.nonDeployPaths);
@@ -267,7 +266,7 @@ export async function runGuard(
       evidence = readPushEvidence({ root, before, after });
     let preparation, dispatch;
     if (eventName === 'workflow_dispatch' && (env.CD_TARGET || env.CD_PREPARATION_SHA)) {
-      dispatch = await import(pathToFileURL(path.join(root, 'scripts/ci/release-identity/dispatch.mjs')));
+      dispatch = await import(pathToFileURL(path.join(root, 'scripts/ci/release-artifact/dispatch.mjs')));
       const checkout = env.CD_TARGET?.startsWith('prepare-') ? dispatch.checkedSha(root) : sha;
       preparation = dispatch.preparationDispatch(env, checkout);
       if (preparation && (before !== sha || after !== sha)) fail('preparation event range mismatch');

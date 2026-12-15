@@ -46,7 +46,7 @@ runs:
         for builder in docker vercel; do
           git archive --format=tar HEAD | tar -xf - -C "$root/$builder"
         done
-        node scripts/ci/release-identity/build.mjs "$root/docker" "$root/vercel" >> "$GITHUB_OUTPUT"
+        node scripts/ci/release-artifact/build.mjs "$root/docker" "$root/vercel" >> "$GITHUB_OUTPUT"
     - name: Pull approved configuration
       shell: bash
       working-directory: ${{ steps.context.outputs.root }}/vercel
@@ -77,7 +77,7 @@ runs:
         args=("$TARGET"); if [[ "$TARGET" == production ]]; then args+=(--prod); fi
         node scripts/ci/run-with-vercel-env-file.mjs "${args[@]}"
         cd "$GITHUB_WORKSPACE"
-        node scripts/ci/release-identity/inspect-build.mjs vercel "$OLDPWD/.vercel/output" "$BUILD_ID"
+        node scripts/ci/release-artifact/inspect-build.mjs vercel "$OLDPWD/.vercel/output" "$BUILD_ID"
     - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       with: { driver: docker-container }
     - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -126,7 +126,7 @@ runs:
         mv "$ROOT/vercel/.vercel/output" "$ROOT/handoff/output"
         install -m 0600 "$IMAGE_PROVENANCE" "$ROOT/handoff/evidence/image-provenance.bundle"
         install -m 0600 "$IMAGE_SBOM" "$ROOT/handoff/evidence/image-sbom.bundle"
-        node scripts/ci/release-identity/provenance.mjs inventory "$ROOT/handoff/output" "$ROOT/handoff/evidence" >> "$GITHUB_OUTPUT"
+        node scripts/ci/release-artifact/provenance.mjs inventory "$ROOT/handoff/output" "$ROOT/handoff/evidence" >> "$GITHUB_OUTPUT"
     - name: Sign exact inventory file
       id: inventory-attestation
       uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4
@@ -145,8 +145,8 @@ runs:
       run: |
         set -euo pipefail
         install -m 0600 "$INVENTORY_BUNDLE" "$ROOT/handoff/evidence/inventory.bundle"
-        node scripts/ci/release-identity/provenance.mjs signing-evidence "$ROOT/handoff/output" "$ROOT/handoff/evidence" >> "$GITHUB_OUTPUT"
-        node scripts/ci/release-identity/handoff.mjs pack "$ROOT/handoff" "$ROOT/release.tar" >> "$GITHUB_OUTPUT"
+        node scripts/ci/release-artifact/provenance.mjs signing-evidence "$ROOT/handoff/output" "$ROOT/handoff/evidence" >> "$GITHUB_OUTPUT"
+        node scripts/ci/release-artifact/handoff.mjs pack "$ROOT/handoff" "$ROOT/release.tar" >> "$GITHUB_OUTPUT"
         printf 'config_sha256=%s\nproducer_run_id=%s\nproducer_attempt=%s\nproducer_sha=%s\nscope_sha256=%s\n' \
           "$RELEASE_CONFIG_SHA256" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$RELEASE_SCOPE_SHA256" >> "$GITHUB_OUTPUT"
     - name: Publish immutable handoff

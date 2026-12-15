@@ -20,7 +20,7 @@ const { combinedEnv } = loadEnvConfig(process.cwd(), false, {
 });
 if (process.env.RELEASE_PREPARATION_BUILD) {
   const { fileURLToPath } = await import('node:url');
-  const { finishBuildStamp } = await import('../../../scripts/ci/release-identity/build.mjs');
+  const { finishBuildStamp } = await import('../../../scripts/ci/release-artifact/build.mjs');
   finishBuildStamp(fileURLToPath(new URL('../../../', import.meta.url)), combinedEnv);
 }
 const refused = refusedPilotEnvNames(combinedEnv);

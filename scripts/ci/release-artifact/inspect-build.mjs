@@ -5,10 +5,10 @@ import { readBounded } from './artifact.mjs';
 import { releaseStamp, STAMP_PREFIX } from './build.mjs';
 import { profileFromEnv } from './config.mjs';
 import { preparationReceipt } from './dispatch.mjs';
-import { encode } from './entry.mjs';
-import { codeOf } from './errors.mjs';
-import { check, exact } from './schema.mjs';
-import { parseBytes } from './strict-json.mjs';
+import { encode } from '../release-identity/entry.mjs';
+import { codeOf } from '../release-identity/errors.mjs';
+import { check, exact } from '../release-identity/schema.mjs';
+import { parseBytes } from '../release-identity/strict-json.mjs';
 
 const REFUSED = 'OUTPUT_IDENTITY_REFUSED';
 const HEALTH_ROUTE = '/server/app/api/health/route.js';

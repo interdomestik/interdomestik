@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { COMMIT, matches } from '../migration-phase/proof.mjs';
-import { sha256 } from './entry.mjs';
-import { check, exact, positive } from './schema.mjs';
-import { parseBytes } from './strict-json.mjs';
+import { sha256 } from '../release-identity/entry.mjs';
+import { check, exact, positive } from '../release-identity/schema.mjs';
+import { parseBytes } from '../release-identity/strict-json.mjs';
 
 export const REPOSITORY = 'interdomestik/interdomestik';
 export const WORKFLOW = '.github/workflows/cd.yml';

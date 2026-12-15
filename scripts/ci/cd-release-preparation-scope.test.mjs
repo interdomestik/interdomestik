@@ -8,7 +8,7 @@ import {
   REPOSITORY,
   REF,
   WORKFLOW,
-} from './release-identity/dispatch.mjs';
+} from './release-artifact/dispatch.mjs';
 import { sha256 } from './release-identity/entry.mjs';
 
 const sha = 'a'.repeat(40);
@@ -84,7 +84,7 @@ test('a scoped fresh dispatch seals the operation, environment, SHA, run and att
   }
 });
 
-test('wrong repository, workflow, ref, event, SHA, target, mixed inputs and parallel runs refuse', () => {
+test('scope refuses invalid dispatches, parallel runs and changes to artifact controls', () => {
   for (const patch of [
     { GITHUB_REPOSITORY: 'other/repo' },
     { GITHUB_WORKFLOW_REF: 'other.yml' },
@@ -117,6 +117,17 @@ test('wrong repository, workflow, ref, event, SHA, target, mixed inputs and para
         sha,
       }),
     /competing nonterminal run/u
+  );
+  const artifactControl = 'scripts/ci/release-artifact/dispatch.mjs';
+  assert.throws(
+    () =>
+      classifyScope({
+        eventName: 'push',
+        ref: REF,
+        manifest: { version: 1, nonDeployPaths: [artifactControl] },
+        changedFiles: [artifactControl],
+      }),
+    { message: `CD non-deploy guard: control path changed: ${artifactControl}` }
   );
 });
 

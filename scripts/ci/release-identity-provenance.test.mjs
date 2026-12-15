@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { makeRecord, signedRecord } from './release-identity-test-record.mjs';
 import { doorSigner } from './release-identity-test-support.mjs';
-import { buildInventory } from './release-identity/artifact.mjs';
-import { producerIdentity, releaseStamp } from './release-identity/build.mjs';
+import { buildInventory } from './release-artifact/artifact.mjs';
+import { producerIdentity, releaseStamp } from './release-artifact/build.mjs';
 import { encode, sha256 } from './release-identity/entry.mjs';
 import {
   BUNDLES,
@@ -14,7 +14,7 @@ import {
   SLSA,
   verifiedProvenance,
   verifyInvocation,
-} from './release-identity/provenance.mjs';
+} from './release-artifact/provenance.mjs';
 import { authenticateRecord } from './release-identity/record.mjs';
 
 const sha = '1'.repeat(40);

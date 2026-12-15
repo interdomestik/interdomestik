@@ -7,10 +7,10 @@ import { fileHash, readBounded, verifyInventory, writeInventory } from './artifa
 import { producerIdentity, releaseStamp } from './build.mjs';
 import { profileFromEnv } from './config.mjs';
 import { assertApproval, preparationReceipt, REF, REPOSITORY, WORKFLOW } from './dispatch.mjs';
-import { encode, sha256 } from './entry.mjs';
-import { codeOf } from './errors.mjs';
+import { encode, sha256 } from '../release-identity/entry.mjs';
+import { codeOf } from '../release-identity/errors.mjs';
 import { inspectPackagedHealth } from './inspect-build.mjs';
-import { check } from './schema.mjs';
+import { check } from '../release-identity/schema.mjs';
 
 export const IMAGE = `ghcr.io/${REPOSITORY}`;
 export const SLSA = 'https://slsa.dev/provenance/v1';

@@ -27,10 +27,10 @@ import {
   preparationReceipt,
   REPOSITORY,
 } from './dispatch.mjs';
-import { encode } from './entry.mjs';
-import { byCodeUnit, codeOf } from './errors.mjs';
+import { encode } from '../release-identity/entry.mjs';
+import { byCodeUnit, codeOf } from '../release-identity/errors.mjs';
 import { BUNDLES } from './provenance.mjs';
-import { check, positive } from './schema.mjs';
+import { check, positive } from '../release-identity/schema.mjs';
 
 const REFUSED = 'HANDOFF_RESTORE_REFUSED';
 const PRODUCER_REFUSED = 'PRODUCER_IDENTITY_REFUSED';

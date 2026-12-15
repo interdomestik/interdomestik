@@ -5,10 +5,10 @@ import { pathToFileURL } from 'node:url';
 import { COMMIT, HEX, ID, matches } from '../migration-phase/proof.mjs';
 import { assertBuildEnvironment, configuration, ORIGINS, profileFromEnv } from './config.mjs';
 import { assertApproval, preparationReceipt, REPOSITORY } from './dispatch.mjs';
-import { encode } from './entry.mjs';
-import { codeOf } from './errors.mjs';
-import { check, exact } from './schema.mjs';
-import { parseBytes } from './strict-json.mjs';
+import { encode } from '../release-identity/entry.mjs';
+import { codeOf } from '../release-identity/errors.mjs';
+import { check, exact } from '../release-identity/schema.mjs';
+import { parseBytes } from '../release-identity/strict-json.mjs';
 
 export const STAMP_PREFIX = 'INTERDOMESTIK_RELEASE_STAMP_V1:';
 const STAMP_PATH = 'apps/web/src/features/health/release-stamp.ts';

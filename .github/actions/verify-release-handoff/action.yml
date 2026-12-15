@@ -20,15 +20,15 @@ runs:
         set -euo pipefail
         umask 077
         [[ "$RELEASE_PRODUCER_CONFIG_SHA256" == "$RELEASE_CONFIG_SHA256" ]]
-        id="$(node scripts/ci/release-identity/handoff.mjs transport)"
+        id="$(node scripts/ci/release-artifact/handoff.mjs transport)"
         root="$(mktemp -d "$RUNNER_TEMP/w7a-3a-consumer.XXXXXXXX")"
         trap 'rm -rf -- "$root"' EXIT
         gh api "repos/interdomestik/interdomestik/actions/artifacts/$id/zip" > "$root/transport.zip"
-        node scripts/ci/release-identity/handoff.mjs verify-download "$root/transport.zip"
+        node scripts/ci/release-artifact/handoff.mjs verify-download "$root/transport.zip"
         [[ "$(unzip -Z1 "$root/transport.zip")" == 'release.tar' ]]
         unzip -p "$root/transport.zip" release.tar > "$root/release.tar"
-        node scripts/ci/release-identity/handoff.mjs restore "$root/release.tar" "$root/restored"
-        result="$(node scripts/ci/release-identity/provenance.mjs verify-consumer "$root/restored/output" "$root/restored/evidence")"
+        node scripts/ci/release-artifact/handoff.mjs restore "$root/release.tar" "$root/restored"
+        result="$(node scripts/ci/release-artifact/provenance.mjs verify-consumer "$root/restored/output" "$root/restored/evidence")"
         rm -rf -- "$root"
         test ! -e "$root"
         trap - EXIT

@@ -9,7 +9,7 @@ import {
   preparePulledEnvironment,
   PUBLIC_KEYS,
   verifyProject,
-} from './release-identity/config.mjs';
+} from './release-artifact/config.mjs';
 import { encode, sha256 } from './release-identity/entry.mjs';
 
 const origin = 'https://staging.interdomestik.com';

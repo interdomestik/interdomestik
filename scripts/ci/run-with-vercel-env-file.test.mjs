@@ -150,7 +150,7 @@ test('rejects invalid Vercel target arguments', () => {
 
 test('real preparation launcher binds pulled public keys and removes Sentry upload inputs', async () => {
   const { encode, sha256 } = await import('./release-identity/entry.mjs');
-  const { PUBLIC_KEYS } = await import('./release-identity/config.mjs');
+  const { PUBLIC_KEYS } = await import('./release-artifact/config.mjs');
   withTempRepo(repo => {
     const keys = {
       NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',

@@ -13,8 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { MANIFEST, buildInventory } from './release-identity/artifact.mjs';
-import { producerIdentity, releaseStamp } from './release-identity/build.mjs';
+import { MANIFEST, buildInventory } from './release-artifact/artifact.mjs';
+import { producerIdentity, releaseStamp } from './release-artifact/build.mjs';
 import { encode } from './release-identity/entry.mjs';
 
 const receipt = {

@@ -181,7 +181,7 @@ function loadBuildBindings(parsed, env = process.env) {
 }
 
 async function preparationEnvironment(target, prodArg) {
-  const config = await import('./release-identity/config.mjs');
+  const config = await import('./release-artifact/config.mjs');
   const profile = config.profileFromEnv(process.env);
   if (
     target !== profile.target ||
