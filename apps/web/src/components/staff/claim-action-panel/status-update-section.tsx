@@ -61,9 +61,9 @@ export function StatusUpdateSection({
   const { isPending, t } = useClaimActionPanel();
 
   return (
-    <div className="space-y-4 border-t pt-6">
+    <div className="min-w-0 space-y-4 rounded-xl border p-3 [overflow-wrap:anywhere]">
       <div className="space-y-2">
-        <label htmlFor="claim-status-select" className="text-sm font-medium">
+        <label htmlFor="claim-status-select" className="block text-base font-semibold">
           {t('staff_actions.status_update.title')}
         </label>
         <Select
@@ -71,12 +71,19 @@ export function StatusUpdateSection({
           onValueChange={value => setStatus(value as ClaimStatus)}
           disabled={isPending}
         >
-          <SelectTrigger id="claim-status-select">
+          <SelectTrigger
+            id="claim-status-select"
+            className="h-auto min-h-12 whitespace-normal text-start [&>span]:line-clamp-none [&>span]:min-w-0"
+          >
             <SelectValue placeholder={t('staff_actions.status_update.select_status')} />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="max-w-[calc(100vw-2rem)]">
             {renderedStatusOptions.map(s => (
-              <SelectItem key={s.value} value={s.value}>
+              <SelectItem
+                key={s.value}
+                value={s.value}
+                className="min-h-11 whitespace-normal [overflow-wrap:anywhere]"
+              >
                 {s.label}
               </SelectItem>
             ))}
@@ -87,8 +94,11 @@ export function StatusUpdateSection({
       <div className="space-y-2">
         <label htmlFor="claim-status-note" className="text-sm font-medium">
           {t('staff_actions.status_update.note_label')}{' '}
-          <span className="text-xs text-muted-foreground">
-            ({t('staff_actions.status_update.visible_to_member')})
+          <span
+            className="mt-1 block rounded-lg bg-[hsl(var(--info-soft))] px-2 py-2 text-sm font-semibold text-[hsl(var(--info-soft-foreground))] forced-colors:border"
+            data-testid="staff-status-note-audience"
+          >
+            {t('staff_actions.status_update.visible_to_member')}
           </span>
         </label>
         <Textarea
@@ -97,7 +107,7 @@ export function StatusUpdateSection({
           value={note}
           onChange={event => setNote(event.target.value)}
           disabled={isPending}
-          className="min-h-[80px]"
+          className="min-h-28 w-full min-w-0 text-base"
         />
       </div>
 
@@ -146,7 +156,7 @@ export function StatusUpdateSection({
       {statusSaveUnconfirmed && <StatusSaveRecovery onHistoryChecked={onHistoryChecked} />}
 
       <Button
-        className="w-full"
+        className="h-auto min-h-14 w-full whitespace-normal py-3 text-base"
         onClick={onStatusUpdate}
         disabled={
           isPending ||

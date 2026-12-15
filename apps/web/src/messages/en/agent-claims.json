@@ -314,7 +314,8 @@
           "basis": "Basis of the claim",
           "procedure": "Claim procedure",
           "history": "Status history",
-          "internal_note_guidance": "Choose “Internal Note” in the conversation to share a note with office staff.",
+          "reply_guidance": "In your reply to the member, say who is responsible for the case and what they will do next.",
+          "internal_note_guidance": "Internal note · Staff only",
           "reassignment_guidance": "Save the internal note, then assign the case. Each action confirms its own result."
         }
       },
@@ -357,7 +358,7 @@
           "assign_claim": "Assign claim",
           "choose_assignee": "Select an assignee",
           "save": "Save Assignment",
-          "current_assignee": "Current assignee",
+          "current_assignee": "Responsible person",
           "out_of_scope": "{name} (out of scope)",
           "unassigned": "Unassigned",
           "assigned_to_you": "Assigned to you",

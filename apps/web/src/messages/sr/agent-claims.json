@@ -199,7 +199,8 @@
           "basis": "Osnov zahteva",
           "procedure": "Postupak po zahtevu",
           "history": "Istorija statusa",
-          "internal_note_guidance": "Izaberite „Interna beleška” u razgovoru da podelite belešku sa osobljem kancelarije.",
+          "reply_guidance": "U odgovoru članu navedite ko je odgovoran za predmet i koji je sledeći korak.",
+          "internal_note_guidance": "Interna beleška · Samo za osoblje",
           "reassignment_guidance": "Sačuvajte internu belešku, a zatim dodelite predmet. Svaka radnja ima zasebnu potvrdu."
         }
       },
@@ -242,7 +243,7 @@
           "assign_claim": "Dodeli zahtev",
           "choose_assignee": "Izaberite zaduženu osobu",
           "save": "Sačuvaj dodelu",
-          "current_assignee": "Trenutno zaduženi",
+          "current_assignee": "Odgovorno lice",
           "out_of_scope": "{name} (van opsega)",
           "unassigned": "Nedodeljeno",
           "assigned_to_you": "Dodeljeno vama",

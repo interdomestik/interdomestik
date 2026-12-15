@@ -200,7 +200,6 @@ export default async function StaffClaimDetailsPage({
 
       <div className={styles.columns}>
         <div className={styles.record}>
-          {/* Commercial explanations and handling payloads are supplied only to staff. */}
           {isStaff ? (
             <StaffCaseHandling
               title={tClaims('details.workspace.handling')}
@@ -251,6 +250,7 @@ export default async function StaffClaimDetailsPage({
           {isStaff ? (
             <StaffCaseMessages
               title={tClaims('details.messages')}
+              replyGuidance={tClaims('details.workspace.reply_guidance')}
               internalNoteGuidance={tClaims('details.workspace.internal_note_guidance')}
               panel={{
                 claimId: detail.claim.id,

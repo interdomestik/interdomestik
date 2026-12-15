@@ -113,9 +113,21 @@ test('assigned staff case stays inside the shared mobile shell', async ({
   // Cached routes stay mounted but hidden, so only the visible workspace is the page under test.
   const workspace = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });
   await expect(workspace.getByTestId('messaging-panel')).toBeVisible();
-  for (const width of [360, 390, 430, 320]) {
+  await expect(workspace.getByTestId('staff-claim-reply-guidance')).toBeVisible();
+  const audience = workspace.getByTestId('messaging-public-audience');
+  const toggle = workspace.getByTestId('internal-note-toggle');
+  await expect(audience).toBeVisible();
+  for (const width of [360, 375, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expectReflow(page);
+    for (const control of [
+      'staff-assign-claim-button',
+      'staff-update-claim-button',
+      'send-message-button',
+    ]) {
+      const box = await workspace.getByTestId(control).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(56);
+    }
     const sectionNav = workspace.getByTestId('staff-claim-workspace-nav');
     await expect(sectionNav.getByRole('link')).toHaveCount(WORKSPACE_SECTIONS.length);
     for (const section of WORKSPACE_SECTIONS) {
@@ -136,6 +148,15 @@ test('assigned staff case stays inside the shared mobile shell', async ({
         .toBeGreaterThanOrEqual(0);
     }
   }
+
+  // At 320px, change only the audience of an empty draft. Status notes stay public.
+  await toggle.click();
+  await expect(audience).toHaveCount(0);
+  await expect(workspace.getByTestId('messaging-internal-audience')).toBeVisible();
+  await expect(workspace.getByTestId('staff-status-note-audience')).toBeVisible();
+  await expectReflow(page);
+  await toggle.click();
+  await expect(audience).toBeVisible();
 
   // A reduced viewport models keyboard space; hardware keyboard behavior needs device proof.
   await page.setViewportSize({ width: 390, height: 400 });

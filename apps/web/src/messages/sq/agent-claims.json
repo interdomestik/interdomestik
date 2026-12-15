@@ -199,7 +199,8 @@
           "basis": "Baza e kërkesës",
           "procedure": "Procedura e kërkesës",
           "history": "Historiku i statusit",
-          "internal_note_guidance": "Zgjidhni “Shënim i Brendshëm” te biseda për të ndarë një shënim me stafin e zyrës.",
+          "reply_guidance": "Në përgjigjen për anëtarin, tregoni kush e merr përsipër rastin dhe çfarë do të bëjë më pas.",
+          "internal_note_guidance": "Shënim i brendshëm · Vetëm për stafin",
           "reassignment_guidance": "Ruajeni shënimin e brendshëm, pastaj caktojeni rastin. Çdo veprim konfirmon rezultatin e vet."
         }
       },
@@ -242,7 +243,7 @@
           "assign_claim": "Cakto rastin",
           "choose_assignee": "Zgjidh përgjegjësin",
           "save": "Ruaj caktimin",
-          "current_assignee": "Përgjegjësi aktual",
+          "current_assignee": "Përgjegjësi",
           "out_of_scope": "{name} (jashtë fushës)",
           "unassigned": "Pa përgjegjës",
           "assigned_to_you": "Caktuar te ju",
