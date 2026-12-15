@@ -103,7 +103,7 @@ async function proveDrift(fixture: Fixture) {
   const changes = [
     [
       `ALTER FUNCTION ${routine} SET lock_timeout TO '0'`,
-      `ALTER FUNCTION ${routine} RESET lock_timeout`,
+      `ALTER FUNCTION ${routine} SET lock_timeout TO '2s'`,
       codes.definition,
     ],
     [
@@ -198,15 +198,16 @@ export async function proveK1Release(
   await arm(fixture);
   await assertRestricted(runtimeUrl);
 
-  for (const pin of [
+  const wrongPins = [
     undefined,
     sha256(JSON.stringify([true, ids.other, ids.branch])),
     sha256(JSON.stringify([true, ids.pilot, ids.foreignBranch])),
     sha256(JSON.stringify([false, ids.pilot, ids.branch])),
-  ]) {
+  ];
+  await runSequentially(wrongPins, async pin => {
     configure(pin);
     assertRefusal(await fixture.run('expand'), mismatch);
-  }
+  });
 
   configure(armed);
   assert.equal((await fixture.expand()).finalCount, throughK1);
@@ -220,7 +221,7 @@ export async function proveK1Release(
   );
 
   // Rehearse a second contract-compatible application release and return to the first.
-  for (const commitSha of ['b'.repeat(40), fixture.config.commitSha]) {
+  await runSequentially(['b'.repeat(40), fixture.config.commitSha], async commitSha => {
     configure(armed, commitSha);
     const result = await fixture.run('expand');
     assert.equal(result.code, 0, result.stderr);
@@ -235,6 +236,6 @@ export async function proveK1Release(
       assert.equal(receipt.request_digest, sha256('retained'));
       await assert.rejects(owner`DELETE FROM public.pilot_role_binding`, { code: 'PK101' });
     });
-  }
+  });
   await assertRestricted(runtimeUrl);
 }
