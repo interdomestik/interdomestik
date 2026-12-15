@@ -174,7 +174,7 @@ export function implementationBinding(
   if (!target?.decl) return null;
   const bindings = new Set();
   const seen = new Set([target.decl]);
-  const catalogues = followFunctions ? trackCatalogueUses() : null;
+  const catalogues = followFunctions ? trackCatalogueUses(target.decl) : null;
   function record(file, decl, walk, use, local = true) {
     if (catalogues?.record(file, decl, use, local)) return;
     if (seen.has(decl)) return;

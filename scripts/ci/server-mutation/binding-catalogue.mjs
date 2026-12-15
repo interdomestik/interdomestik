@@ -97,8 +97,11 @@ function keysAt(expression, calls) {
   return resolve(expression);
 }
 
-export function trackCatalogueUses() {
+export function trackCatalogueUses(root) {
   const calls = new Map();
+  // An exported action can receive arguments from outside the scanned call sites.
+  const rootFunction = functionOf(root);
+  if (rootFunction) calls.set(rootFunction, new Set([null]));
   const catalogues = new Map();
   return {
     // A function used as a value may be called with arguments outside the resolved sites.
