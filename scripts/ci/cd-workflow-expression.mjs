@@ -1,6 +1,13 @@
 // Evaluates the small GitHub Actions expression subset used by cd.yml job conditions:
-// string literals, context paths, calls, !, ==, !=, && and || with parentheses.
-const TOKEN = /\s*(?:(&&|\|\||==|!=|!|\(|\)|,)|'([^']*)'|([A-Za-z_][\w-]*(?:\.[\w-]+)*))/uy;
+// string and number literals, true/false/null, context paths, calls, !, ==, !=, && and ||
+// with parentheses. Strict: anything else throws, never evaluates to undefined or false.
+const TOKEN =
+  /\s*(?:(&&|\|\||==|!=|!|\(|\)|,)|'([^']*)'|(-?\d+(?:\.\d+)?(?![\w.]))|([A-Za-z_][\w-]*(?:\.[\w-]+)*))/uy;
+const LITERALS = new Map([
+  ['true', true],
+  ['false', false],
+  ['null', null],
+]);
 
 function tokenize(source) {
   const tokens = [];
@@ -10,7 +17,9 @@ function tokenize(source) {
     if (!match) throw new Error(`Unsupported expression near: ${source.slice(TOKEN.lastIndex)}`);
     if (match[1] !== undefined) tokens.push({ op: match[1] });
     else if (match[2] !== undefined) tokens.push({ value: match[2] });
-    else tokens.push({ path: match[3] });
+    else if (match[3] !== undefined) tokens.push({ value: Number(match[3]) });
+    else if (LITERALS.has(match[4])) tokens.push({ value: LITERALS.get(match[4]) });
+    else tokens.push({ path: match[4] });
   }
   return tokens;
 }
@@ -23,8 +32,16 @@ export function evaluateExpression(source, context) {
     if (peek() !== op) throw new Error(`Expected ${op} in: ${source}`);
     index += 1;
   };
-  const lookup = path =>
-    path.split('.').reduce((value, key) => (value === undefined ? undefined : value[key]), context);
+  const lookup = path => {
+    let value = context;
+    for (const key of path.split('.')) {
+      if (value === null || typeof value !== 'object' || !Object.hasOwn(value, key)) {
+        throw new Error(`Unknown context path ${path} in: ${source}`);
+      }
+      value = value[key];
+    }
+    return value;
+  };
   function primary() {
     if (peek() === '!') {
       index += 1;
@@ -38,17 +55,22 @@ export function evaluateExpression(source, context) {
     }
     const token = tokens[index];
     index += 1;
-    if (token?.value !== undefined) return token.value;
+    if (token && 'value' in token) return token.value;
     if (token?.path === undefined) throw new Error(`Unexpected token in: ${source}`);
     if (peek() !== '(') return lookup(token.path);
     index += 1;
+    const call = lookup(token.path);
+    if (typeof call !== 'function') throw new Error(`${token.path} is not a function in: ${source}`);
     const args = [];
-    while (peek() !== ')') {
+    if (peek() !== ')') {
       args.push(disjunction());
-      if (peek() === ',') index += 1;
+      while (peek() === ',') {
+        index += 1;
+        args.push(disjunction());
+      }
     }
     take(')');
-    return lookup(token.path)(...args);
+    return call(...args);
   }
   function comparison() {
     let left = primary();
