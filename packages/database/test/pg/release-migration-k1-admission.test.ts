@@ -97,7 +97,7 @@ test('PG17.12 release CLI verifies 0125, empty expand, armed re-entry and eligib
   await withForeignOwnerCluster(() =>
     withCapabilityDatabase(
       { t, dir: journal.dir },
-      (client, fixture) => proveK1Release(client, fixture, journal),
+      (client, fixture) => proveK1Release(t, client, fixture, journal),
       capabilityRoles
     )
   );

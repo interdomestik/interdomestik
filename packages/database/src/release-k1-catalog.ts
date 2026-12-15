@@ -9,7 +9,7 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
       WHERE rolname IN ('interdomestik_k1_role_owner', 'interdomestik_k1_role_call',
                         'interdomestik_k1_roster_call', 'interdomestik_k1_approval')
     ), relations AS (
-      SELECT oid, relname::text AS name FROM pg_catalog.pg_class
+      SELECT oid, relname::text AS name, relrowsecurity, relforcerowsecurity FROM pg_catalog.pg_class
       WHERE relnamespace = 'public'::regnamespace AND relname IN (
         'pilot_role_binding', 'pilot_role_delegations', 'pilot_role_receipts', 'pilot_role_roster_approvals',
         'audit_log', 'user', 'user_roles', 'session', 'tenants', 'branches',
@@ -17,8 +17,10 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
         'membership_import_assignments', 'membership_prior_paid_list_revisions'
       )
     ), policy_definitions AS (
-      SELECT jsonb_build_array(r.relname, p.polname, p.polcmd, p.polpermissive,
-        r.relrowsecurity, r.relforcerowsecurity, ARRAY(
+      -- Include the RLS posture even for a relation with no policies.
+      SELECT jsonb_build_array(name, relrowsecurity, relforcerowsecurity)::text AS fact FROM relations
+      UNION ALL
+      SELECT jsonb_build_array(r.relname, p.polname, p.polcmd, p.polpermissive, ARRAY(
           SELECT label FROM unnest(p.polroles) AS ids(role_id)
           CROSS JOIN LATERAL (SELECT CASE WHEN role_id = current_user::regrole THEN 'migration'
             WHEN role_id = 0 THEN 'PUBLIC' ELSE role_id::regrole::text END AS label) AS names
@@ -26,7 +28,8 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
         ), replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid), 'public.', ''),
         replace(pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid), 'public.', ''))::text AS fact
       FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class r ON r.oid = p.polrelid
-      WHERE r.relnamespace = 'public'::regnamespace AND left(p.polname, 3) = 'k1_'
+      WHERE r.relnamespace = 'public'::regnamespace
+        AND (r.oid IN (SELECT oid FROM relations) OR left(p.polname, 3) = 'k1_')
     ), effective_privileges AS (
       SELECT jsonb_build_array(role.name, 'public', privilege)::text AS fact
       FROM roles role CROSS JOIN unnest(ARRAY['USAGE', 'CREATE']) AS p(privilege)

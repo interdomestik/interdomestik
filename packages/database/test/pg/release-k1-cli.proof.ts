@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
+import type { TestContext } from 'node:test';
 import { withDisposableClient } from '../../src/disposable-client';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import { inReleaseTransaction } from '../../src/release-journal-ledger';
@@ -19,6 +20,15 @@ import {
   runtime,
   to0113,
 } from './release-foreign-owner.fixture';
+import {
+  proveInheritedBinding,
+  proveOptIn,
+  provePredecessorBinding,
+  proveProtectedChildren,
+  proveSecondBranch,
+  proveTenantPolicy,
+} from './release-k1-drift.proof';
+import { proveArmedInspection, proveCompatibleRevert } from './release-k1-reentry.proof';
 import { assertLedger, assertRefusal } from './release-migration-fixture';
 import { RollbackAclProbe } from './release-migration-runtime-grants-boundaries.proof';
 import type { ScratchClient } from './scratch-database';
@@ -145,12 +155,17 @@ async function proveDrift(fixture: Fixture) {
   });
 }
 
-async function arm(fixture: Fixture) {
+async function seedBranch(fixture: Fixture) {
   await fixture.withOwner(async owner => {
     await owner`INSERT INTO public.tenants (id, name, legal_name, country_code)
       VALUES (${ids.pilot}, 'K1 Pilot', 'K1 Pilot', 'MK')`;
     await owner`INSERT INTO public.branches (id, tenant_id, name, slug)
       VALUES (${ids.branch}, ${ids.pilot}, 'Pilot', 'k1-pilot')`;
+  });
+}
+
+async function arm(fixture: Fixture) {
+  await fixture.withOwner(async owner => {
     await owner`INSERT INTO public.pilot_role_binding VALUES (true, ${ids.pilot}, ${ids.branch})`;
     await owner`INSERT INTO public.pilot_role_receipts (tenant_id, actor_id, operation_key, request_digest)
       VALUES (${ids.pilot}, ${ids.admin}, gen_random_uuid(), ${sha256('retained')})`;
@@ -158,15 +173,19 @@ async function arm(fixture: Fixture) {
 }
 
 export async function proveK1Release(
+  t: TestContext,
   client: ScratchClient,
   fixture: Fixture,
   journal: ReturnType<typeof candidate>
 ) {
+  const original = await to0113(client, fixture);
   journal.writeJournal(journal.entries.slice(0, k1Anchor.idx));
   repin(fixture, journal.dir);
-  await to0113(client, fixture);
   assert.equal((await fixture.expand()).finalCount, k1Anchor.idx);
   await assertLedger(client, fixture.journal, k1Anchor.idx);
+  await t.test('0125 refuses an existing populated binding without a pin', () =>
+    provePredecessorBinding(fixture)
+  );
   await client.end({ timeout: 5 });
 
   journal.writeJournal();
@@ -176,14 +195,13 @@ export async function proveK1Release(
     return url;
   });
   const runtimeGrantsAclSha256 = { [k1Anchor.tag]: await measureAcl(fixture) };
-  const configure = (k1BindingSha256?: string, commitSha = fixture.config.commitSha) =>
+  const configure = (k1BindingSha256?: string) =>
     writeFileSync(
       fixture.files('config.json'),
       JSON.stringify({
         ...fixture.config,
         runtimeGrantsAclSha256,
         k1BindingSha256,
-        commitSha,
       })
     );
 
@@ -195,6 +213,10 @@ export async function proveK1Release(
   assert.equal((await fixture.expand()).finalCount, throughK1);
   configure(armed);
   assertRefusal(await fixture.run('expand'), mismatch);
+  await seedBranch(fixture);
+  await t.test('0126 refuses a pinned row inherited from a child of the empty binding', () =>
+    proveInheritedBinding(fixture)
+  );
   await arm(fixture);
   await assertRestricted(runtimeUrl);
 
@@ -211,6 +233,12 @@ export async function proveK1Release(
 
   configure(armed);
   assert.equal((await fixture.expand()).finalCount, throughK1);
+  await t.test('armed re-entry refuses a restrictive non-K1 tenant policy', () =>
+    proveTenantPolicy(fixture)
+  );
+  await t.test('armed re-entry refuses empty children on all other protected tables', () =>
+    proveProtectedChildren(fixture)
+  );
   await proveDrift(fixture);
   await fixture.withOwner(
     owner => owner`UPDATE public.tenants SET is_active = false WHERE id = ${ids.pilot}`
@@ -220,22 +248,13 @@ export async function proveK1Release(
     owner => owner`UPDATE public.tenants SET is_active = true WHERE id = ${ids.pilot}`
   );
 
-  // Rehearse a second contract-compatible application release and return to the first.
-  await runSequentially(['b'.repeat(40), fixture.config.commitSha], async commitSha => {
-    configure(armed, commitSha);
-    const result = await fixture.run('expand');
-    assert.equal(result.code, 0, result.stderr);
-    const manifest = JSON.parse(result.stdout);
-    assert.equal(manifest.commitSha, commitSha);
-    assert.equal(manifest.k1BindingSha256, armed);
-    assert.equal(manifest.plan.beforeCount, throughK1);
-    assert.equal(manifest.plan.finalCount, throughK1);
-    await fixture.withOwner(async owner => {
-      await assertLedger(owner, fixture.journal, throughK1);
-      const [receipt] = await owner`SELECT request_digest FROM public.pilot_role_receipts`;
-      assert.equal(receipt.request_digest, sha256('retained'));
-      await assert.rejects(owner`DELETE FROM public.pilot_role_binding`, { code: 'PK101' });
-    });
-  });
+  await t.test('armed re-entry refuses a second active branch', () => proveSecondBranch(fixture));
+  await t.test('armed re-entry refuses multi-branch opt-in', () => proveOptIn(fixture));
+  await t.test('contract and recover inspect the armed binding before rejecting a stale plan', () =>
+    proveArmedInspection(fixture, original.RELEASE_PHASE_MANIFEST, armed, configure)
+  );
+  await t.test('armed revert verifies two independently pinned candidate trees', () =>
+    proveCompatibleRevert(t, fixture, armed)
+  );
   await assertRestricted(runtimeUrl);
 }

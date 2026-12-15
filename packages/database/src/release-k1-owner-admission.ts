@@ -33,13 +33,34 @@ export async function verifyK1Ledger(
   readOnly: boolean
 ) {
   checkK1OwnerPrefix(identities, count);
-  if (count <= k1Anchor.idx) {
+  const predecessor = count <= k1Anchor.idx;
+  if (predecessor) {
     if (bindingSha256 !== undefined) throw new Error(bindingMismatch);
-    return;
+    const [binding] = await sql<{ present: boolean }[]>`
+      SELECT pg_catalog.to_regclass('public.pilot_role_binding') IS NOT NULL AS present
+    `;
+    if (binding.present === false) return;
   }
   // Serialize expand/contract with the owner's INSERT. Recovery uses a read-only snapshot.
-  if (!readOnly) await sql`LOCK TABLE public.pilot_role_binding IN SHARE MODE`;
+  if (!readOnly) await sql`LOCK TABLE ONLY public.pilot_role_binding IN SHARE MODE`;
+  if (predecessor) return verifyEmptyPredecessor(sql);
   await verifyK1ExpandShape(sql, bindingSha256);
+}
+
+async function verifyEmptyPredecessor(sql: MigrationExecutionSql) {
+  // No 0126 release policy can be assumed here. A filtered view cannot prove emptiness.
+  const [shape] = await sql<{ valid: boolean }[]>`
+    SELECT c.relkind = 'r' AND c.relpersistence = 'p' AND NOT c.relispartition
+      AND NOT pg_catalog.row_security_active(c.oid)
+      AND NOT EXISTS (SELECT FROM pg_catalog.pg_inherits i
+        WHERE i.inhrelid = c.oid OR i.inhparent = c.oid) AS valid
+    FROM pg_catalog.pg_class c WHERE c.oid = 'public.pilot_role_binding'::regclass
+  `;
+  if (shape?.valid !== true) throw new Error(divergent);
+  const [binding] = await sql<{ empty: boolean }[]>`
+    SELECT NOT EXISTS (SELECT FROM ONLY public.pilot_role_binding) AS empty
+  `;
+  if (binding?.empty !== true) throw new Error(bindingMismatch);
 }
 
 export function queryK1OwnerAdmission(sql: MigrationExecutionSql) {
@@ -109,7 +130,7 @@ async function verifyBinding(sql: MigrationExecutionSql, expected?: string) {
   // The exact release SELECT policy and absence of other policies are checked first.
   const rows = await sql<{ closed: boolean; tenant: string; branch: string }[]>`
     SELECT legacy_role_writers_closed AS closed, tenant_id AS tenant, branch_id AS branch
-    FROM public.pilot_role_binding LIMIT 2
+    FROM ONLY public.pilot_role_binding LIMIT 2
   `;
   if (expected === undefined && rows.length === 0) return;
   const [row] = rows;
@@ -166,8 +187,11 @@ export async function verifyK1ExpandShape(sql: MigrationExecutionSql, bindingSha
       AND NOT EXISTS (SELECT FROM private_grants g CROSS JOIN LATERAL pg_catalog.aclexplode(g.grants) a
         WHERE a.grantee <> g.relowner AND (a.is_grantable OR a.grantor <> g.relowner
           OR a.grantee NOT IN ('interdomestik_k1_role_owner'::regrole, 'interdomestik_k1_approval'::regrole)))
-      AND (SELECT count(*) = 4 AND bool_and(relkind = 'r' AND relrowsecurity AND relforcerowsecurity
+      AND (SELECT count(*) = 4 AND bool_and(relkind = 'r' AND relpersistence = 'p'
+          AND NOT relispartition AND relrowsecurity AND relforcerowsecurity
           AND relowner = current_user::regrole) FROM protected_relations)
+      AND NOT EXISTS (SELECT FROM pg_catalog.pg_inherits i JOIN protected_relations r
+        ON i.inhrelid = r.oid OR i.inhparent = r.oid)
       AND (SELECT count(*) = 14 AND bool_and(c.convalidated AND NOT c.condeferrable)
         FROM pg_catalog.pg_constraint c JOIN protected_relations r ON r.oid = c.conrelid)
       AND EXISTS (SELECT FROM pg_catalog.pg_constraint
