@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { observeReleasePublicSchema } from '../../src/release-foreign-owner-admissions';
 import { inReleaseTransaction } from '../../src/release-journal-ledger';
@@ -8,13 +9,17 @@ import {
   verifyK1ExpandShape,
 } from '../../src/release-k1-owner-admission';
 import { k1Anchor } from '../../src/release-k1-pins';
+import { sha256 } from '../../src/release-migrations';
 import { readReleaseJournal } from '../../src/release-runtime-grants-migrations';
 import { migrateJournalThrough } from '../journal-prefix.support';
 import {
   withCapabilityDatabase,
   withForeignOwnerCluster,
 } from './release-foreign-owner-cluster.fixture';
-import { folder, policy } from './release-migration-journal.fixture';
+import { candidate } from './release-foreign-owner.fixture';
+import { proveK1Release } from './release-k1-cli.proof';
+import { assertRefusal, releaseFixture } from './release-migration-fixture';
+import { folder, makeJournal, policy } from './release-migration-journal.fixture';
 import { migrateJournal, scratchServerMissing } from './scratch-database';
 
 test('K1 owner admission binds to the exact journal entry', () => {
@@ -30,6 +35,71 @@ test('K1 owner admission binds to the exact journal entry', () => {
   assert.throws(
     () => checkK1OwnerPrefix(0, k1Anchor.idx + 1),
     /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u
+  );
+});
+
+test('release CLI rejects malformed binding pins before opening a database', async t => {
+  const fixture = releaseFixture(new URL('postgres://127.0.0.1:5432/unused'), {
+    t,
+    ...makeJournal(t),
+  });
+  for (const k1BindingSha256 of [null, '', 'A'.repeat(64), [sha256('array')]]) {
+    writeFileSync(
+      fixture.files('config.json'),
+      JSON.stringify({ ...fixture.config, k1BindingSha256 })
+    );
+    assertRefusal(await fixture.run('expand'), 'OWNER_CONFIG_INVALID');
+  }
+});
+
+test('release CLI rejects a changed, added or removed binding on recovery before connecting', async t => {
+  const fixture = releaseFixture(new URL('postgres://127.0.0.1:5432/unused'), {
+    t,
+    ...makeJournal(t),
+  });
+  const pin = sha256('approved');
+  for (const [configured, recorded] of [
+    [pin, sha256('other')],
+    [pin, undefined],
+    [undefined, pin],
+  ]) {
+    writeFileSync(
+      fixture.files('config.json'),
+      JSON.stringify({ ...fixture.config, k1BindingSha256: configured })
+    );
+    const { version, commitSha, environment } = fixture.config;
+    writeFileSync(
+      fixture.files('manifest.json'),
+      JSON.stringify({
+        version,
+        commitSha,
+        environment,
+        plan: {},
+        k1BindingSha256: recorded,
+      })
+    );
+    assertRefusal(await fixture.run('recover'), 'MANIFEST_PLAN_MISMATCH');
+  }
+});
+
+const capabilityRoles = [
+  'interdomestik_wp08_cash_close',
+  'interdomestik_k1_role_owner',
+  'interdomestik_k1_role_call',
+  'interdomestik_k1_roster_call',
+  'interdomestik_k1_approval',
+];
+
+test('PG17.12 release CLI verifies 0125, empty expand, armed re-entry and eligible revert', async t => {
+  const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
+  if (missing) return t.skip(missing);
+  const journal = candidate(t, k1Anchor.idx);
+  await withForeignOwnerCluster(() =>
+    withCapabilityDatabase(
+      { t, dir: journal.dir },
+      (client, fixture) => proveK1Release(client, fixture, journal),
+      capabilityRoles
+    )
   );
 });
 
@@ -100,13 +170,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
           catalog.release();
         }
       },
-      [
-        'interdomestik_wp08_cash_close',
-        'interdomestik_k1_role_owner',
-        'interdomestik_k1_role_call',
-        'interdomestik_k1_roster_call',
-        'interdomestik_k1_approval',
-      ]
+      capabilityRoles
     );
   });
 });
