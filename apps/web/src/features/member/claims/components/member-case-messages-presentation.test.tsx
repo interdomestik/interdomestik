@@ -1,5 +1,9 @@
-import { getMessagesForClaim, type MessageWithSender } from '@/actions/messages';
-import { act, render, screen } from '@testing-library/react';
+import {
+  getMessagesForClaim,
+  markMessagesAsRead,
+  type MessageWithSender,
+} from '@/actions/messages';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberCaseMessages } from './member-case-messages';
 
@@ -29,6 +33,7 @@ const message = (patch: Partial<MessageWithSender> = {}): MessageWithSender => (
 describe('member case messages presentation', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(markMessagesAsRead).mockResolvedValue({ success: true });
   });
 
   it('names the panel with a level-two heading and marks own messages apart', async () => {
@@ -44,6 +49,25 @@ describe('member case messages presentation', () => {
     expect(own).toHaveClass('bg-[hsl(var(--primary-soft))]');
     expect(staff).not.toHaveClass('bg-[hsl(var(--primary-soft))]');
     expect(staff).toHaveTextContent('Case team');
+  });
+
+  it('shows the public reply with its sender and timestamp after refresh', async () => {
+    const content = 'Ќе го провериме записникот.\nСледува процена на штетата.';
+    get.mockResolvedValueOnce({ success: true, messages: [] }).mockResolvedValueOnce({
+      success: true,
+      messages: [
+        message({ content }),
+        message({ id: 'note', isInternal: true, content: 'Internal note' }),
+      ],
+    });
+    render(<MemberCaseMessages claimId="case-a" currentUser={{ id: 'member' }} />);
+    await screen.findByText('empty.title');
+    fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
+    const item = (await screen.findByText('Case team')).closest('li');
+    expect(item?.querySelector('time')).toHaveAttribute('datetime', '2026-09-27T10:00:00.000Z');
+    expect(item?.querySelector('p')?.textContent).toBe(content);
+    expect(screen.queryByText('Internal note')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'member.refresh' })).toBeEnabled();
   });
 
   it('shows the empty state as a bordered note only after the load settles', async () => {

@@ -63,6 +63,30 @@ describe('Member portal', () => {
     );
   });
 
+  it.each(['submitted', 'verification'] as const)(
+    'shows title, reference and next action for %s',
+    async status => {
+      const title = 'Штета на паркинг или удар без сторител';
+      const summary = { ...summaries[0]!, title, status };
+      const labels = { ...copy.caseLabels(summary), statusValue: status };
+      render(
+        await PortalCasesRegion({
+          copy: { ...copy, caseLabels: () => labels },
+          promise: Promise.resolve([summary]),
+        })
+      );
+      const card = within(screen.getByRole('article', { name: title }));
+      expect(card.getByText('CLM-001')).toBeVisible();
+      expect(card.getByText(status)).toBeVisible();
+      expect(card.getByText('Team review')).toBeVisible();
+      expect(card.getByRole('link', { name: 'View case CLM-001' })).toHaveAttribute(
+        'href',
+        '/member/claims/claim-1'
+      );
+      expect(screen.queryByTestId('member-turn')).not.toBeInTheDocument();
+    }
+  );
+
   it('maps one unambiguous detail link to each represented case', async () => {
     const anotherMissingReference = {
       ...summaries[1]!,

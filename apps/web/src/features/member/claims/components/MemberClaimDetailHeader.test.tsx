@@ -122,6 +122,10 @@ describe('MemberClaimDetailHeader', () => {
       expect(sectionLinks[index]).toHaveAccessibleName(accessibleName);
       expect(sectionLinks[index]).toHaveAttribute('href', href);
     });
+    expect(within(navigation).getByRole('link', { name: 'Messages' })).toHaveClass(
+      'bg-primary',
+      'min-h-14'
+    );
     expect(Object.isFrozen(MEMBER_CLAIM_DETAIL_SECTION_IDS)).toBe(true);
 
     expect(screen.getByTestId('claim-evidence-upload-dialog')).toHaveAttribute(

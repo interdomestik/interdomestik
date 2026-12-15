@@ -35,11 +35,11 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
   else if (state.loading) statusMessage = t('member.loading');
 
   return (
-    <div className={`${DETAIL_CARD} space-y-4`} data-testid="messaging-panel">
+    <div className={`${DETAIL_CARD} space-y-4 max-sm:p-3`} data-testid="messaging-panel">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h2 className={DETAIL_HEADING}>{t('title')}</h2>
         <Button
-          className={DETAIL_OUTLINE_BUTTON}
+          className={`${DETAIL_OUTLINE_BUTTON} w-full scroll-my-32 sm:w-auto`}
           type="button"
           variant="outline"
           onClick={() => void state.refresh()}
@@ -67,7 +67,7 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
             onScroll={scroll.onScroll}
             tabIndex={0 /* NOSONAR: Keyboard access to this named scroll container. */}
             aria-label={t('title')}
-            className="max-h-96 space-y-3 overflow-y-auto rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="max-h-96 min-w-0 space-y-3 overflow-y-auto rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {state.messages.map(message => (
               <li
@@ -75,21 +75,24 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
                 className={`min-w-0 rounded-xl border p-3 forced-colors:border-[CanvasText] ${
                   message.senderId === currentUser.id
                     ? 'border-primary/40 bg-[hsl(var(--primary-soft))]'
-                    : 'border-[hsl(var(--border-strong))]'
+                    : 'border-[hsl(var(--border-strong))] border-s-4 border-s-primary bg-card'
                 }`}
               >
-                <div className="flex flex-wrap justify-between gap-2 text-sm text-foreground/70">
-                  <span className="font-semibold text-foreground break-words [overflow-wrap:anywhere]">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <span className="min-w-0 text-base font-bold leading-[1.35] text-foreground [overflow-wrap:anywhere]">
                     {message.sender.name}
                   </span>
-                  <time dateTime={new Date(message.createdAt).toISOString()}>
+                  <time
+                    className="min-w-0 tabular-nums"
+                    dateTime={new Date(message.createdAt).toISOString()}
+                  >
                     {formatPilotDateTime(message.createdAt, locale, '')}
                   </time>
                   {message.senderId === currentUser.id && message.readAt && (
                     <span>{t('member.read')}</span>
                   )}
                 </div>
-                <p className="mt-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere]">
                   {message.content}
                 </p>
               </li>
@@ -132,7 +135,7 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
           <Button
             data-testid="send-message-button"
             type="submit"
-            className={DETAIL_BUTTON}
+            className={`${DETAIL_BUTTON} min-h-14 w-full scroll-my-32 sm:w-auto [@media(any-pointer:coarse)]:min-h-14`}
             disabled={state.sending || !state.draft.trim()}
           >
             {t('member.send')}
