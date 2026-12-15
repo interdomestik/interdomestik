@@ -161,6 +161,72 @@ async function postconditions(tx, role, before) {
   return matrix;
 }
 
+/** A1 takes the migration lock first on the same reserved backend. */
+export async function lockA1Enrollment(tx) {
+  await tx.unsafe(ADVISORY_LOCK);
+  await ledgerShape(tx);
+  await tx.unsafe('LOCK TABLE drizzle.__drizzle_migrations IN SHARE MODE');
+  await ledgerShape(tx);
+}
+
+export async function verifyA1Marker(tx, { role, marker, markerState, enrolled = false }) {
+  const [{ present }] = await tx`
+    SELECT pg_catalog.to_regnamespace('runtime_attestation') IS NOT NULL AS present`;
+  if (present !== (enrolled || markerState === 'preserved')) refuse('A1_MARKER_STATE_REFUSED');
+  if (!present) return;
+  await existingMarkerShape(tx, marker);
+  const acl = await markerAcl(tx);
+  if (
+    acl.schema !== (enrolled ? `${role}:USAGE:false` : null) ||
+    acl.table !== (enrolled ? `${role}:SELECT:false` : null) ||
+    acl.columnAcls !== 0 ||
+    acl.nonOwnerGrantor !== false ||
+    acl.noncanonicalTable !== false
+  )
+    refuse('A1_MARKER_ACL_REFUSED');
+}
+
+export async function verifyA1Enrollment(tx, inputs) {
+  await verifyA1Marker(tx, { ...inputs, enrolled: true });
+  const matrix = await privilegeMatrix(tx, inputs.role);
+  for (const [key, expected] of Object.entries(EXPECTED_MATRIX))
+    if (matrix[key] !== expected) refuse('PRIVILEGE_MATRIX_UNEXPECTED');
+  await requireA1LedgerAcl(tx, inputs.role, true);
+}
+
+export async function requireA1LedgerAcl(tx, role, enrolled) {
+  const [{ exact }] = await tx`
+    WITH objects AS (
+      SELECT n.nspowner AS owner, n.nspacl AS acl, 'USAGE' AS expected
+      FROM pg_catalog.pg_namespace n WHERE n.nspname = 'drizzle'
+      UNION ALL
+      SELECT c.relowner, c.relacl, 'SELECT' FROM pg_catalog.pg_class c
+      WHERE c.oid = 'drizzle.__drizzle_migrations'::pg_catalog.regclass
+    )
+    SELECT count(*) = 2 AND bool_and(owner = current_user::pg_catalog.regrole AND
+      (SELECT count(*) = CASE WHEN ${enrolled} THEN 1 ELSE 0 END AND coalesce(bool_and(
+        a.grantee = ${role}::pg_catalog.regrole AND a.grantor = owner AND NOT a.is_grantable
+        AND a.privilege_type = expected), true)
+      FROM pg_catalog.aclexplode(acl) a WHERE a.grantee IN (0, ${role}::pg_catalog.regrole))) AS exact
+    FROM objects`;
+  if (!exact) refuse('A1_LEDGER_ACL_REFUSED');
+}
+
+export async function enrolA1(tx, inputs) {
+  const { role, marker, markerState } = inputs;
+  assertEnrolInputs(inputs);
+  await verifyA1Marker(tx, inputs);
+  await requireA1LedgerAcl(tx, role, false);
+  if (markerState === 'absent') await createMarker(tx, role, marker);
+  else {
+    await tx`GRANT USAGE ON SCHEMA runtime_attestation TO ${tx(role)}`;
+    await tx`GRANT SELECT ON TABLE runtime_attestation.backend_marker TO ${tx(role)}`;
+  }
+  await tx`GRANT USAGE ON SCHEMA drizzle TO ${tx(role)}`;
+  await tx`GRANT SELECT ON TABLE drizzle.__drizzle_migrations TO ${tx(role)}`;
+  await verifyA1Enrollment(tx, inputs);
+}
+
 /**
  * Runs the enrolment on a reserved admin client. The outcome separates a refusal or failure that
  * rolled back (`not_committed`) from a lost commit acknowledgement (`commit_unknown`).

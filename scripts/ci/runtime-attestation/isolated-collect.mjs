@@ -25,10 +25,27 @@ const ALLOWED = Object.freeze([
   'VERCEL_AUTOMATION_BYPASS_SECRET',
 ]);
 
+const A1_ALLOWED = Object.freeze([
+  'A1_RUNTIME_ATTESTATION',
+  'A1_RUNTIME_APPROVAL',
+  'A1_RUNTIME_RECEIPT',
+  'GITHUB_ACTIONS',
+  'GITHUB_ACTOR',
+  'GITHUB_EVENT_NAME',
+  'GITHUB_JOB',
+  'GITHUB_REF',
+  'GITHUB_REPOSITORY',
+  'GITHUB_SHA',
+  'GITHUB_TRIGGERING_ACTOR',
+  'GITHUB_WORKFLOW_REF',
+  'GITHUB_WORKFLOW_SHA',
+]);
+
 /** The collector's environment: the allowlisted names only, nothing else from the step. */
 export function collectorEnv(env) {
+  const names = env.A1_RUNTIME_ATTESTATION === '1' ? [...ALLOWED, ...A1_ALLOWED] : ALLOWED;
   return Object.fromEntries(
-    ALLOWED.filter(name => env[name] !== undefined).map(name => [name, env[name]])
+    names.filter(name => env[name] !== undefined).map(name => [name, env[name]])
   );
 }
 
