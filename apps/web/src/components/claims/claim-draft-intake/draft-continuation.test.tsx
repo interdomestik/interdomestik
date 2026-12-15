@@ -70,7 +70,7 @@ beforeEach(() => {
 });
 afterEach(() => window.history.replaceState(null, '', '/'));
 
-function view(locale: keyof typeof catalogs = 'en') {
+function view(locale: keyof typeof catalogs = 'en', managerOnly = true) {
   const [claims, free] = catalogs[locale];
   return render(
     <NextIntlClientProvider
@@ -81,7 +81,7 @@ function view(locale: keyof typeof catalogs = 'en') {
       <ClaimDraftIntake
         freeStartMessages={free}
         locale={locale}
-        managerOnly
+        managerOnly={managerOnly}
         neutralOtpHost={location.host}
         tenantId="tenant_ks"
       />
@@ -90,6 +90,32 @@ function view(locale: keyof typeof catalogs = 'en') {
 }
 
 describe('saved draft continuation mounted contract', () => {
+  it.each(['sq', 'mk'] as const)(
+    'shows the parked-car receipt and reference in %s',
+    async locale => {
+      const [{ claims }, { freeStart }] = catalogs[locale];
+      const claimNumber = 'CLM-MK-2026-380592';
+      window.history.replaceState(null, '', `/#draft=${id}`);
+      actions.resume.mockResolvedValue({
+        ok: true,
+        expectedContext: { ownerUserId: 'owner-a', tenantId: 'tenant_ks' },
+        draft: { ...saved, issueType: 'parking_damage' },
+      });
+      actions.submit.mockResolvedValue({ success: true, claimId: 'parked', claimNumber });
+      view(locale, false);
+      expect(await screen.findByText(freeStart.issues.vehicle.parking_damage)).toBeVisible();
+      const submit = await screen.findByTestId('claim-draft-submit');
+      await waitFor(() => expect(submit).toBeEnabled());
+      await userEvent.click(submit);
+      const receipt = await screen.findByTestId('claim-created-success');
+      expect(receipt).toHaveAttribute('data-claim-number', claimNumber);
+      expect(receipt).toHaveTextContent(claims.wizard.submit_success);
+      expect(screen.getByText(claims.detail.continuity.referenceLabel)).toBeVisible();
+      expect(screen.getByText(claimNumber)).toBeVisible();
+      expect(receipt.querySelector('a')).toHaveAttribute('href', `/${locale}/member/claims/parked`);
+    }
+  );
+
   it('does not announce loading before a draft selection has been read', () => {
     const html = renderToStaticMarkup(
       <DraftContinuationNotice

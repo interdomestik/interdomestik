@@ -91,13 +91,13 @@ function ClaimDraftIntakeBody({ draftAccount: initialAccount, copy, handoffConte
 <section
 data-testid="claim-draft-intake"
 data-save-behavior={lifecycle.verified ? 'account-autosave' : 'explicit-only'}
-className="mx-auto max-w-5xl space-y-6"
+className="mx-auto min-w-0 max-w-5xl space-y-4 [overflow-wrap:anywhere] sm:space-y-6 [&_button]:max-w-full [&_button]:whitespace-normal [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring [&_:focus]:scroll-my-28"
 >
-<header className="space-y-3">
-<h2 className="text-3xl font-bold tracking-tight text-[#001a33]">{copy.heading}</h2>
-<p className="text-lg text-[#365265]">{copy.supporting}</p>
+<header className="space-y-1 sm:space-y-3">
+<h2 className="text-xl font-bold leading-[1.35] tracking-tight text-foreground sm:text-3xl">{copy.heading}</h2>
+<p className="text-base text-muted-foreground sm:text-lg">{copy.supporting}</p>
 </header>
-{flow.step !== 'preview' && flow.step !== 'complete' ? <div className="rounded-2xl border border-[#006f72]/30 bg-[#eaf5f2] p-4 text-sm font-semibold leading-6 text-[#173b43]">
+{flow.step !== 'preview' && flow.step !== 'complete' ? <div className="rounded-2xl border border-[#006f72]/30 bg-[#eaf5f2] p-3 text-sm font-semibold leading-6 text-[#173b43]">
 {copy.truth}
 </div> : null}
 {initialCategory === 'travel' && <p data-testid="claim-draft-travel">{copy.unsupported}</p>}
@@ -178,8 +178,17 @@ export function ClaimDraftIntake({ freeStartMessages, ...props }: Props) {
   const copy = parseClaimDraftCopy(t.raw('draftIntakeCopy'));
   // prettier-ignore
   const handoffCountryLabel = props.handoffContext ? tDiaspora(`selector.options.${props.handoffContext.country}`) : null;
-  // prettier-ignore
-  const submitCopy = { failed: t('wizard.submit_failed'), goToClaim: t('success.go_to_claim'), goToClaims: t('title'), label: t('wizard.submit_label'), reload: t('wizard.submit_reload'), outdated: t('wizard.submit_outdated'), success: t('wizard.submit_success'), unexpected: t('wizard.submit_unexpected') };
+  const submitCopy: SavedDraftSubmitCopy = {
+    failed: t('wizard.submit_failed'),
+    goToClaim: t('success.go_to_claim'),
+    goToClaims: t('title'),
+    label: t('wizard.submit_label'),
+    referenceLabel: t('detail.continuity.referenceLabel'),
+    reload: t('wizard.submit_reload'),
+    outdated: t('wizard.submit_outdated'),
+    success: t('wizard.submit_success'),
+    unexpected: t('wizard.submit_unexpected'),
+  };
   // prettier-ignore
   return (
 <NextIntlClientProvider locale={props.locale} messages={freeStartMessages}>
