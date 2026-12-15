@@ -1,8 +1,16 @@
 import { X509Certificate } from 'node:crypto';
 
+import {
+  claimRecovery,
+  isDigest,
+  matchesBindings,
+  requireA1,
+  resetBindings,
+} from './a1-control-client.mjs';
 import { EnrolError, sha256 } from './enrol-core.mjs';
 import { STAGING_EXPECTATION } from './staging-expectation.mjs';
 
+export { requireA1 };
 export const OPERATION = 'ida.a1.staging-runtime-recovery.v1';
 export const REPOSITORY = 'interdomestik/interdomestik';
 export const WORKFLOW = `${REPOSITORY}/.github/workflows/staging-a1-runtime-recovery.yml@refs/heads/main`;
@@ -12,15 +20,10 @@ export const DOOR = 'staging.interdomestik.com';
 export const PG_VERSION = 170012;
 export const ROLE = STAGING_EXPECTATION.loginRole;
 export const MARKER = 'ida.staging.backend-marker.v1:6b043c43-aa67-4f81-b313-1594ec6a5bce';
-const isDigest = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
 const SHA = /^[0-9a-f]{40}$/u;
 const ID = /^[1-9]\d{0,19}$/u;
 const ACTOR = /^[a-z0-9][a-z0-9-]{0,38}$/iu;
 const PHASES = ['provision', 'resume-enrolment', 'reconcile-provisioning', 'reconcile-enrolment'];
-
-export function requireA1(condition, code) {
-  if (!condition) throw new EnrolError(code);
-}
 
 function json(text, code) {
   try {
@@ -137,27 +140,18 @@ function assertApproval(env, head, journal, operation, now) {
       ].every(field => isDigest(approval[field])),
     'A1_APPROVAL_REFUSED'
   );
-  return approval;
+  return { ...approval, reset: resetBindings(approval.reset, 'A1_APPROVAL_REFUSED') };
 }
 
-export function recoveryAdmission(env, head, journal, now = Date.now()) {
-  const approval = assertApproval(env, head, journal, 'recover', now);
+export async function recoveryAdmission(env, head, journal, { now, fetchImpl }) {
+  const admittedAt = now();
+  const approval = assertApproval(env, head, journal, 'recover', admittedAt);
   const text = env.A1_RUNTIME_TARGET;
-  const resetText = env.A1_RESET_READBACK;
-  const target = targetAuthority(text, now);
-  const reset = json(resetText, 'A1_RESET_HANDOFF_REFUSED');
+  const target = targetAuthority(text, admittedAt);
+  const { reset } = approval;
   requireA1(
     approval.authoritySha256 === sha256(text) &&
-      approval.resetReadbackSha256 === sha256(resetText) &&
-      reset.accepted === true &&
-      reset.executorExited === true &&
-      reset.head === head &&
-      ACTOR.test(reset.reader ?? '') &&
-      reset.reader.toLowerCase() !== approval.operator.toLowerCase() &&
-      reset.authoritySha256 === approval.authoritySha256 &&
-      reset.ledgerSha256 === approval.ledgerSha256 &&
-      isDigest(reset.grantDefinitionSha256) &&
-      ['absent', 'preserved'].includes(reset.markerState),
+      reset.reader.toLowerCase() !== approval.operator.toLowerCase(),
     'A1_RESET_HANDOFF_REFUSED'
   );
   requireA1(
@@ -169,12 +163,11 @@ export function recoveryAdmission(env, head, journal, now = Date.now()) {
           isDigest(approval.runtimeReadbackSha256))),
     'A1_PHASE_REFUSED'
   );
-  const admin = parseA1Url(env.A1_ADMIN_URL, target.adminUser);
   const restricted = parseA1Url(env.A1_RUNTIME_URL, ROLE);
-  requireA1(
-    /^[a-zA-Z0-9_-]{32,128}$/u.test(restricted.password) && restricted.password !== admin.password,
-    'A1_CREDENTIAL_REFUSED'
-  );
+  requireA1(/^[a-zA-Z0-9_-]{32,128}$/u.test(restricted.password), 'A1_CREDENTIAL_REFUSED');
+  const lease = await claimRecovery({ env, approval, reset, target, fetchImpl, now });
+  const admin = parseA1Url(lease.provisionerUrl, target.adminUser);
+  requireA1(restricted.password !== admin.password, 'A1_CREDENTIAL_REFUSED');
   return {
     approval,
     target,
@@ -182,7 +175,7 @@ export function recoveryAdmission(env, head, journal, now = Date.now()) {
     admin,
     restricted,
     entries: journal.entries,
-    deadline: Date.parse(approval.expiresAt),
+    deadline: lease.expiresAt,
   };
 }
 
@@ -198,7 +191,10 @@ export function attestationAdmission(env, head, journal, now = Date.now()) {
       receipt.projectRef === PROJECT &&
       receipt.sourceSha === head &&
       receipt.authoritySha256 === approval.authoritySha256 &&
+      matchesBindings(approval.reset, receipt.reset) &&
       receipt.resetReadbackSha256 === approval.resetReadbackSha256 &&
+      receipt.providerFenceSha256 === approval.providerFenceSha256 &&
+      receipt.journalSha256 === approval.journalSha256 &&
       receipt.ledgerSha256 === approval.ledgerSha256 &&
       receipt.markerSha256 === sha256(MARKER) &&
       receipt.runtimeRole === ROLE &&

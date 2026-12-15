@@ -65,7 +65,6 @@ export function scramVerifier(password) {
 const migrationLock = tx =>
   tx`SELECT pg_catalog.pg_try_advisory_lock(673167055,-773281837) AS locked`;
 const unlock = tx => tx`SELECT pg_catalog.pg_advisory_unlock(673167055,-773281837) AS unlocked`;
-
 // postgres.js reserved clients do not expose begin(). Keep the lock and both commits on that client.
 async function transaction(sql, kind, work, commit) {
   await sql.unsafe(kind === 'read' ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
@@ -117,7 +116,6 @@ async function checkRuntime(tx, expected, enrolled) {
   return snapshot;
 }
 
-/** The protected writer and the guarded disposable suite share the same transition logic. */
 export async function recoverRuntime({ sql, restricted, input, password, receipt, hooks = {} }) {
   const { approval, target, reset, entries } = input;
   const inputs = { role: ROLE, marker: MARKER, markerState: reset.markerState };
@@ -245,7 +243,7 @@ function connect(target, credentials) {
   });
 }
 
-export async function runRecovery({ env, head, root, open = connect, now = Date.now() }) {
+export async function runRecovery({ env, head, root, open = connect, now = Date.now, fetchImpl = fetch }) {
   const receipt = {
     operation: OPERATION,
     projectRef: PROJECT,
@@ -256,16 +254,19 @@ export async function runRecovery({ env, head, root, open = connect, now = Date.
   let admin;
   try {
     assertA1Dispatch(env, head);
-    const input = recoveryAdmission(env, head, readExpectedLedger(root), now);
+    const input = await recoveryAdmission(env, head, readExpectedLedger(root), { now, fetchImpl });
     Object.assign(receipt, {
       sourceSha: head,
       runId: env.GITHUB_RUN_ID,
       attempt: 1,
       authoritySha256: input.approval.authoritySha256,
+      reset: input.reset,
       resetReadbackSha256: input.approval.resetReadbackSha256,
+      providerFenceSha256: input.approval.providerFenceSha256,
       journalSha256: input.approval.journalSha256,
       approvalSha256: sha256(env.A1_RUNTIME_APPROVAL),
     });
+    requireA1(now() < input.deadline, 'A1_APPROVAL_EXPIRED');
     admin = open(input.target, input.admin);
     const restricted = async work => {
       const client = open(input.target, input.restricted);
@@ -287,7 +288,6 @@ export async function runRecovery({ env, head, root, open = connect, now = Date.
   receipt.ok = receipt.code === null && receipt.phase === 'RUNTIME_VERIFIED';
   return receipt;
 }
-
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const root = process.cwd();
   const receipt = await runRecovery({ env: process.env, head: checkedOutSha(root), root });

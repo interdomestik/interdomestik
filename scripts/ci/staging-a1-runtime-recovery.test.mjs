@@ -50,19 +50,17 @@ const envBase = {
   GITHUB_ACTOR: 'operator',
   GITHUB_TRIGGERING_ACTOR: 'operator',
 };
-const approval = {
-  repository: REPOSITORY,
-  workflow: WORKFLOW,
-  head,
-  runId: '123',
-  attempt: 1,
-  operator: 'operator',
-  reviewer: 'reviewer',
-  expiresAt: '2026-12-14T18:15:00Z',
+const resetEvidence = {
+  authoritySha256: digest,
+  resetReadbackSha256: digest,
   journalSha256: journal.journalSha256,
   ledgerSha256: orderedLedgerDigest(journal.entries),
   providerFenceSha256: digest,
-  recoveryEvidenceSha256: digest,
+  reset: {
+    reservationRef: 'reset-1', xid8: '4294967297', fenceGeneration: '7', reader: 'reader',
+    markerState: 'absent', grantDefinitionSha256: digest, postStateSha256: digest,
+    primaryLineageSha256: digest, executorExitSha256: digest, readerExitSha256: digest,
+  },
 };
 test('A1 derives a compatible, salted SCRAM verifier without embedding the cleartext', () => {
   const verifier = scramVerifier(staged);
@@ -77,7 +75,7 @@ test('A1 derives a compatible, salted SCRAM verifier without embedding the clear
 
 test('A1 refuses a replica before reading the replay or runtime pre-state', async () => {
   let queries = 0;
-  const sql = async () => {
+  const sql = () => {
     queries++;
     return [
       {
@@ -115,9 +113,7 @@ function attestEnv(changes = {}, receiptChanges = {}) {
     applicationAclSha256: digest,
     sourceSha: head,
     phase: 'RUNTIME_VERIFIED',
-    authoritySha256: digest,
-    resetReadbackSha256: digest,
-    ledgerSha256: approval.ledgerSha256,
+    ...resetEvidence,
     markerSha256: hash(MARKER),
     ...receiptChanges,
   });
@@ -125,10 +121,11 @@ function attestEnv(changes = {}, receiptChanges = {}) {
     ...envBase,
     A1_RUNTIME_RECEIPT: receipt,
     A1_RUNTIME_APPROVAL: JSON.stringify({
-      ...approval,
+      repository: REPOSITORY, workflow: WORKFLOW, head, runId: '123', attempt: 1,
+      operator: 'operator', reviewer: 'reviewer', expiresAt: '2026-12-14T18:15:00Z',
+      ...resetEvidence,
       operation: `${OPERATION}:attest`,
-      authoritySha256: digest,
-      resetReadbackSha256: digest,
+      recoveryEvidenceSha256: digest,
       runtimeReceiptSha256: hash(receipt),
       credentialPublicationSha256: digest,
       eligibleRevertSha256: digest,
@@ -148,7 +145,7 @@ function attestEnv(changes = {}, receiptChanges = {}) {
 
 function web(changes = {}) {
   const calls = [];
-  const fetchImpl = async (url, init) => {
+  const fetchImpl = (url, init) => {
     const { hostname, pathname } = new URL(url);
     calls.push({ hostname, pathname, init });
     const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers });
@@ -225,6 +222,8 @@ test('A1 web handoff requires both G-ING acceptances, bootstrap, and the matchin
     attestEnv({ deployment: { ...deployment, canonicalHost: host } }),
     attestEnv({}, { phase: 'ENROLLED' }),
     attestEnv({}, { markerSha256: digest }),
+    attestEnv({}, { reset: { ...resetEvidence.reset, reservationRef: 'wrong' } }),
+    attestEnv({}, { resetReadbackSha256: hash('a different readback') }),
     { ...attestEnv(), A1_RUNTIME_RECEIPT: undefined },
   ]) {
     let requests = 0;

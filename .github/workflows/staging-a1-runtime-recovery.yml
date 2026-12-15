@@ -26,6 +26,9 @@ jobs:
   recover:
     needs: select-recovery
     if: ${{ github.repository == 'interdomestik/interdomestik' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -47,8 +50,7 @@ jobs:
         env:
           A1_RUNTIME_TARGET: ${{ vars.A1_RUNTIME_TARGET }}
           A1_RUNTIME_APPROVAL: ${{ vars.A1_RUNTIME_RECOVERY_APPROVAL }}
-          A1_RESET_READBACK: ${{ vars.A1_RESET_READBACK }}
-          A1_ADMIN_URL: ${{ secrets.A1_RUNTIME_ADMIN_URL }}
+          A1_CONTROL_ORIGIN: ${{ vars.A1_RUNTIME_CONTROL_ORIGIN }}
           A1_RUNTIME_URL: ${{ secrets.A1_RUNTIME_STAGED_URL }}
         run: node scripts/ci/runtime-attestation/a1-runtime-recovery.mjs
       - name: Upload sanitized recovery receipt
