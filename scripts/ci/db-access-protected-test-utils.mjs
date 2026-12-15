@@ -27,8 +27,12 @@ process.on('exit', () => {
       if (fs.statSync(current).isDirectory())
         for (const name of fs.readdirSync(current)) unlock(path.join(current, name));
     };
-    unlock(dir);
-    fs.rmSync(dir, { recursive: true, force: true });
+    try {
+      unlock(dir);
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      console.warn('Failed to clean up fixture', dir, error);
+    }
   }
 });
 const tmp = label => {

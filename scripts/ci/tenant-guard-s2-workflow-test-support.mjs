@@ -3,9 +3,18 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { after } from 'node:test';
 import yaml from 'js-yaml';
 import { officialArchive } from './db-access-required-compiler.mjs';
-import { commit, git, rootDir, showAt, tmp, writeFile } from './db-access-required-git.mjs';
+import {
+  commit,
+  git,
+  removeTmp,
+  rootDir,
+  showAt,
+  tmp as makeTmp,
+  writeFile,
+} from './db-access-required-git.mjs';
 import { ADMISSION_FLOOR, KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
 import { contractBash } from './verification-evidence/worker-profile.mjs';
 
@@ -14,6 +23,16 @@ import { contractBash } from './verification-evidence/worker-profile.mjs';
 // with the guard under test, with the pending source pin set to a fixture commit. Successor of the still
 // applicable legacy workflow negatives: candidate substitution, CI deletion, compiler integrity,
 // environment isolation, exact merge/ref/object identity, closure completeness and resolver data.
+
+// Register before setup can throw. node:test scopes after() to the calling test.
+export function tmp(label) {
+  const dir = makeTmp(label);
+  after(() => removeTmp(dir));
+  return dir;
+}
+
+// The origin is shared across tests in this file.
+after(() => removeTmp(fixture.origin));
 
 export const REPO = 'interdomestik/interdomestik';
 export const TS = '5.9.3';
@@ -46,7 +65,7 @@ export const HISTORICAL_RATE_BOOK_SOURCE = '63fe8633c211c00ac264a5af274998951a47
 export const fixture = { origin: null, main: null, variants: 0, pulls: 0 };
 export function fixtureOrigin() {
   if (fixture.origin) return fixture.origin;
-  const origin = tmp('s2-origin');
+  const origin = makeTmp('s2-origin');
   fixture.origin = origin;
   git(origin, 'init', '-q', '-b', 'main');
   const common = git(rootDir, 'rev-parse', '--path-format=absolute', '--git-common-dir');

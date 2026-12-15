@@ -16,7 +16,7 @@ import {
   requireFreshPublic,
 } from './staging-pg17-fresh-catalog';
 
-type Journal = ReturnType<typeof readReleaseJournal>;
+export type Pg17FreshJournal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
 const JOURNAL_SHA = '75a6c9fd9bf5ff8c9098d734c86cc3a61ef86f4ac9d48cc8f464ee6c9c718abd';
 const LEDGER_SHA = 'a867cf6592027c03bed899fda498452286021cc63fc31d7c9b7f7f3f88c09412';
@@ -40,7 +40,7 @@ function checkAbort(signal: AbortSignal) {
   if (signal.aborted) refuse('ABORTED');
 }
 
-function journalPinsMatch(journal: Journal) {
+function journalPinsMatch(journal: Pg17FreshJournal) {
   return (
     journal.journalSha256 === JOURNAL_SHA &&
     journal.registrySha256 === REGISTRY_SHA &&
@@ -52,7 +52,7 @@ function journalPinsMatch(journal: Journal) {
   );
 }
 
-function validateJournal(journal: Journal) {
+export function validatePg17FreshJournal(journal: Pg17FreshJournal) {
   if (!journalPinsMatch(journal)) refuse('JOURNAL_REFUSED');
   for (const [index, migration] of journal.migrations.entries()) {
     const entry = journal.entries[index];
@@ -86,9 +86,9 @@ async function requireSession(sql: MigrationExecutionSql, pid: number) {
   if (!state.origin || !state.primary || !state.login) refuse('STATE_REFUSED');
 }
 
-async function baseline(
+async function verifyPg17FreshJournal(
   sql: MigrationExecutionSql,
-  journal: Journal,
+  journal: Pg17FreshJournal,
   requireHostedPlatform: boolean
 ) {
   const [runtime] = await sql<{ present: boolean }[]>`
@@ -97,6 +97,8 @@ async function baseline(
     ) AS present`;
   if (runtime?.present !== false) refuse('STATE_REFUSED');
   await sql`SET LOCAL search_path = public`;
+  // Fingerprints use the default interval style, but provenance switches the session to iso_8601.
+  await sql`SET LOCAL IntervalStyle = 'postgres'`;
   const ledger = await verifiedReleaseLedger(sql, journal.migrations).catch(() =>
     refuse('BASELINE_REFUSED')
   );
@@ -123,7 +125,7 @@ async function baseline(
 
 async function applyMigration(
   sql: MigrationExecutionSql,
-  migration: Journal['migrations'][number],
+  migration: Pg17FreshJournal['migrations'][number],
   signal: AbortSignal
 ) {
   await migration.sql.reduce(async (previous, statement) => {
@@ -137,14 +139,35 @@ async function applyMigration(
     VALUES (${migration.hash}, ${migration.folderMillis})`;
 }
 
-async function apply(sql: MigrationExecutionSql, journal: Journal, signal: AbortSignal) {
+async function apply(
+  sql: MigrationExecutionSql,
+  journal: Pg17FreshJournal,
+  signal: AbortSignal,
+  afterEntry?: (count: number) => void | Promise<void>
+) {
   await bootstrapMigrationLedger(sql, 'schema_absent');
   await sql`SET LOCAL search_path = public, extensions, pg_temp`;
   // Each journal entry must finish on the reserved session before the next starts.
-  await journal.migrations.reduce(async (previous, migration) => {
+  await journal.migrations.reduce(async (previous, migration, index) => {
     await previous;
     await applyMigration(sql, migration, signal);
+    await afterEntry?.(index + 1);
   }, Promise.resolve());
+}
+
+// The caller owns the reserved session, advisory lock, timeouts and transaction.
+export async function replayPg17FreshJournal(
+  sql: MigrationExecutionSql,
+  journal: Pg17FreshJournal,
+  signal: AbortSignal,
+  requireHostedPlatform: boolean,
+  afterEntry?: (count: number) => void | Promise<void>
+) {
+  validatePg17FreshJournal(journal);
+  if ((await inspectMigrationLedgerCatalog(sql)) !== 'schema_absent') refuse('STATE_REFUSED');
+  await requireFreshPublic(sql, requireHostedPlatform);
+  await apply(sql, journal, signal, afterEntry);
+  return verifyPg17FreshJournal(sql, journal, requireHostedPlatform);
 }
 
 async function cleanup(sql: MigrationExecutionSql, began: boolean, locked: boolean, pid: number) {
@@ -181,7 +204,7 @@ function redacted(error: unknown, signal: AbortSignal) {
 
 export async function runPg17FreshReleaseOnSession(
   sql: MigrationExecutionSql,
-  journal: Journal,
+  journal: Pg17FreshJournal,
   signal: AbortSignal,
   requireHostedPlatform = false
 ) {
@@ -193,7 +216,7 @@ export async function runPg17FreshReleaseOnSession(
   let result;
   try {
     checkAbort(signal);
-    validateJournal(journal);
+    validatePg17FreshJournal(journal);
     const [lock] = await sql<{ locked: boolean; pid: number }[]>`
       SELECT pg_catalog.pg_try_advisory_lock(673167055, -773281837) AS locked,
         pg_catalog.pg_backend_pid()::int AS pid`;
@@ -208,6 +231,7 @@ export async function runPg17FreshReleaseOnSession(
     await sql`SET LOCAL statement_timeout = '45s'`;
     const catalog = await inspectMigrationLedgerCatalog(sql);
     let status: Status = 'already-verified';
+    let proof;
     if (catalog === 'schema_absent') {
       await requireFreshPublic(sql, requireHostedPlatform);
       await sql`ROLLBACK`;
@@ -220,12 +244,12 @@ export async function runPg17FreshReleaseOnSession(
       await sql`SET LOCAL idle_in_transaction_session_timeout = '45s'`;
       await sql`SET LOCAL synchronous_commit = on`;
       await requireSession(sql, pid);
-      if ((await inspectMigrationLedgerCatalog(sql)) !== 'schema_absent') refuse('STATE_REFUSED');
-      await requireFreshPublic(sql, requireHostedPlatform);
-      await apply(sql, journal, signal);
+      proof = await replayPg17FreshJournal(sql, journal, signal, requireHostedPlatform);
       status = 'migrated';
-    } else if (catalog !== 'table_present') refuse('STATE_REFUSED');
-    const proof = await baseline(sql, journal, requireHostedPlatform);
+    } else {
+      if (catalog !== 'table_present') refuse('STATE_REFUSED');
+      proof = await verifyPg17FreshJournal(sql, journal, requireHostedPlatform);
+    }
     await requireSession(sql, pid);
     await requireExclusiveSession(sql);
     checkAbort(signal);
