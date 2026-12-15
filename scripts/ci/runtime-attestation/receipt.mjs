@@ -74,6 +74,32 @@ export function buildReceipt({ mode, failureCodes, context, observation }) {
   };
 }
 
+export function buildA1Receipt({ codes, deployment, handoff, challenge, observation }) {
+  const status = classify(codes);
+  return {
+    schemaVersion: 'ida.a1-runtime-attestation-receipt.v1',
+    mode: 'enforce',
+    status,
+    failureCodes: [...new Set(codes)].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))),
+    deployment: deployment ?? null,
+    runtimeReceiptSha256: handoff?.runtimeReceiptSha256 ?? null,
+    providerBindingSha256: handoff?.providerBindingSha256 ?? null,
+    ledgerSha256: handoff?.ledgerSha256 ?? null,
+    challenge: challenge ?? null,
+    observed:
+      status === 'PASS'
+        ? {
+            commitSha: observation.commitSha,
+            sessionUser: observation.sessionUser,
+            serverVersionNum: observation.serverVersionNum,
+            backendMarkerSha256: sha256(observation.backendMarker),
+            ledgerCount: observation.migrationLedger.length,
+            observedAt: new Date(observation.observedAt).toISOString(),
+          }
+        : null,
+  };
+}
+
 /**
  * The receipt is written only under this run's staging evidence directory, built from the numeric
  * run id. The configured path must name exactly that file.
