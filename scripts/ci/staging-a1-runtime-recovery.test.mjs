@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 
@@ -62,6 +63,22 @@ const resetEvidence = {
     primaryLineageSha256: digest, executorExitSha256: digest, readerExitSha256: digest,
   },
 };
+
+test('A1 recovery modules load from a tsx CommonJS caller', () => {
+  const probe = `
+    const assert = require('node:assert/strict');
+    const authority = require('./scripts/ci/runtime-attestation/a1-staging-authority.mjs');
+    assert.equal(typeof authority.recoveryAdmission, 'function');
+    import('./scripts/ci/runtime-attestation/a1-runtime-recovery.mjs').then(recovery => {
+      assert.equal(typeof recovery.recoverRuntime, 'function');
+    });
+  `;
+  execFileSync(process.execPath, ['--import', 'tsx', '--input-type=commonjs', '--eval', probe], {
+    cwd: root,
+    stdio: 'pipe',
+  });
+});
+
 test('A1 derives a compatible, salted SCRAM verifier without embedding the cleartext', () => {
   const verifier = scramVerifier(staged);
   assert.match(

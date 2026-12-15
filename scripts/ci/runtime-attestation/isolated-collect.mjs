@@ -2,8 +2,6 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { fetchVercelAttestation } from '../fetch-vercel-attestation.mjs';
-
 // U2-e: runs the collector with only the environment it needs. The staging release-gate step
 // carries every release-gate account secret; none of them may reach the collector.
 
@@ -167,6 +165,8 @@ export async function readDeployment({
   fetchImpl,
   timeoutMs,
 }) {
+  // Keep the CLI's top-level await out of the CommonJS callers of request().
+  const { fetchVercelAttestation } = await import('../fetch-vercel-attestation.mjs');
   const code = 'DEPLOYMENT_METADATA_UNAVAILABLE';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
