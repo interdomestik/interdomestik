@@ -63,12 +63,15 @@ test('A1 recovery modules load from a tsx CommonJS caller', () => {
     assert.equal(typeof authority.recoveryAdmission, 'function');
     import('./scripts/ci/runtime-attestation/a1-runtime-recovery.mjs').then(recovery => {
       assert.equal(typeof recovery.recoverRuntime, 'function');
+      console.log('A1_MODULES_LOADED');
     });
   `;
-  execFileSync(process.execPath, ['--import', 'tsx', '--input-type=commonjs', '--eval', probe], {
+  const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=commonjs', '--eval', probe], {
     cwd: root,
     stdio: 'pipe',
+    encoding: 'utf8',
   });
+  assert.match(output, /A1_MODULES_LOADED/u);
 });
 
 test('A1 derives a compatible, salted SCRAM verifier without embedding the cleartext', () => {

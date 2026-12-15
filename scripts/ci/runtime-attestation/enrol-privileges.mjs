@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { PG_VERSION, ROLE, requireA1, verifyLedger } from './a1-staging-authority.mjs';
 
-import { EnrolError } from './enrol-core.mjs';
 
 // U2-e staging enrolment privilege proof: what the restricted runtime role holds on the enrolled
 // marker, the migration ledger and everything else in the ledger schema, read inside the enrolment

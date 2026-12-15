@@ -23,7 +23,12 @@ export const MARKER = 'ida.staging.backend-marker.v1:6b043c43-aa67-4f81-b313-159
 const SHA = /^[0-9a-f]{40}$/u;
 const ID = /^[1-9]\d{0,19}$/u;
 const ACTOR = /^[a-z0-9][a-z0-9-]{0,38}$/iu;
-const PHASES = ['provision', 'resume-enrolment', 'reconcile-provisioning', 'reconcile-enrolment'];
+const PHASES = new Set([
+  'provision',
+  'resume-enrolment',
+  'reconcile-provisioning',
+  'reconcile-enrolment',
+]);
 
 function json(text, code) {
   try {
@@ -155,7 +160,7 @@ export async function recoveryAdmission(env, head, journal, { now, fetchImpl }) 
     'A1_RESET_HANDOFF_REFUSED'
   );
   requireA1(
-    PHASES.includes(approval.phase) &&
+    PHASES.has(approval.phase) &&
       (approval.phase === 'provision' ||
         (approval.backendExited === true &&
           ID.test(approval.runtimeOid ?? '') &&
