@@ -20,10 +20,19 @@ function unlock(current) {
   if (stat.isDirectory())
     for (const name of fs.readdirSync(current)) unlock(path.join(current, name));
 }
+export function removeTmp(dir) {
+  if (!temporary.has(dir)) return;
+  unlock(dir);
+  fs.rmSync(dir, { recursive: true, force: true });
+  temporary.delete(dir);
+}
 process.on('exit', () => {
   for (const dir of temporary) {
-    unlock(dir);
-    fs.rmSync(dir, { recursive: true, force: true });
+    try {
+      removeTmp(dir);
+    } catch (error) {
+      console.warn('Failed to clean up fixture', dir, error);
+    }
   }
 });
 export function tmp(label) {
