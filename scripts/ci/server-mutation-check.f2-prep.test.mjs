@@ -44,10 +44,12 @@ test('CHK-04 binds only the catalogue keys selected by a retained action', t => 
     [copy]: catalogue,
   };
   const bindings = patch => runCheck('CHK-04', tree(t, { ...files, ...patch })).bindings;
-  const extra = catalogue.replace(
-    '{',
-    "{ office_agent_contact_requested: 'officeAgentContactRequested',"
-  );
+  // Insert one extra key right after the catalogue's opening brace.
+  const open = catalogue.indexOf('{') + 1;
+  const extra =
+    catalogue.slice(0, open) +
+    " office_agent_contact_requested: 'officeAgentContactRequested'," +
+    catalogue.slice(open);
   const original = bindings({});
   assert.equal(original.length, 1);
   assert.deepEqual(bindings({ [copy]: extra }), original);
