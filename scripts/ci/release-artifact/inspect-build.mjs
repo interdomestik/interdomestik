@@ -98,8 +98,9 @@ function probeIdentity(source, payload, stamp, measured) {
     });
     const args = [STAMP_PREFIX, payload, inputs].map(argument => JSON.stringify(argument));
     // Executing the isolated compiled stamp reader is the inspector's purpose (owner A14 decision 2026-12-15).
-    const source = `(${exerciseIdentity})(runPackaged, ${args.join(', ')})`;
-    const result = runInContext(source, context, { timeout: 500 }); // NOSONAR -- intended (A14)
+    const invocation = `(${exerciseIdentity})(runPackaged, ${args.join(', ')})`;
+    // eslint-disable-next-line sonarjs/code-eval -- intended (owner A14 decision 2026-12-15)
+    const result = runInContext(invocation, context, { timeout: 500 }); // NOSONAR -- intended (A14)
     return encode(JSON.parse(result)).equals(encode(stamp));
   } catch {
     return false;
