@@ -1,5 +1,5 @@
 import { EnrolError, sha256 } from './enrol-core.mjs';
-import { request } from './isolated-collect.mjs';
+import { request } from './collection-http.mjs';
 
 const REF = /^[A-Za-z0-9_-]{1,128}$/u;
 const UINT64 = /^[1-9]\d{0,19}$/u;

@@ -12,7 +12,7 @@ import {
   request,
   REQUEST_TIMEOUT_MS,
   SHA,
-} from './isolated-collect.mjs';
+} from './collection-http.mjs';
 import { DOOR, MARKER, PG_VERSION, attestationAdmission } from './a1-staging-authority.mjs';
 import { EnrolError } from './enrol-core.mjs';
 import { checkedOutSha } from './enrol-staging.mjs';
