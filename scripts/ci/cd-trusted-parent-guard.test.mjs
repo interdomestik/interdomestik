@@ -127,3 +127,49 @@ test('classifier executes trusted parent code and limits current code to exact b
     );
   }
 });
+
+test('the reviewed parent refuses a main change to each composite before candidate classification', t => {
+  const manifest = 'scripts/ci/cd-nondeploy-scope.json';
+  const guard = 'scripts/ci/cd-nondeploy-guard.mjs';
+  const controls = ['prepare-release', 'verify-release-handoff', 'verify-production'];
+  for (const action of controls) {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-preparation-parent-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    git(directory, 'init');
+    git(directory, 'config', 'user.name', 'CI Test');
+    git(directory, 'config', 'user.email', 'ci@example.test');
+    const control = `.github/actions/${action}/action.yml`;
+    writeFixtureFile(directory, guard, fs.readFileSync(path.join(repositoryRoot, guard)));
+    writeFixtureFile(
+      directory,
+      manifest,
+      JSON.stringify({ version: 1, nonDeployPaths: ['README.md'] })
+    );
+    writeFixtureFile(directory, control, 'name: parent\n');
+    const before = commit(directory, '.', 'trusted parent');
+    writeFixtureFile(directory, control, 'name: changed\n');
+    const after = commit(directory, control, 'change one control');
+    const checkPush = head => {
+      assert.throws(
+        () =>
+          runClassifier(directory, classifierTemplate, before, {
+            CD_AFTER: head,
+            GITHUB_SHA: head,
+            GITHUB_RUN_ATTEMPT: '1',
+            GITHUB_RUN_ID: '42',
+          }),
+        error => String(error.stderr).includes(`control path changed: ${control}`)
+      );
+      assert.equal(fs.readFileSync(path.join(directory, 'scope-output.txt'), 'utf8'), '');
+      fs.rmSync(path.join(directory, 'tmp'), { recursive: true, force: true });
+    };
+    checkPush(after);
+    writeFixtureGuard(directory, 'candidate');
+    writeFixtureFile(
+      directory,
+      manifest,
+      JSON.stringify({ version: 1, nonDeployPaths: [control] })
+    );
+    checkPush(commit(directory, '.', 'try to admit candidate'));
+  }
+});

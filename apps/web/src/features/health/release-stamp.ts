@@ -1,0 +1,29 @@
+interface CompiledRelease {
+  stamp: {
+    version: 1;
+    environment: 'staging' | 'production';
+    origin: string;
+    commitSha: string;
+    buildId: string;
+    configSha256: string;
+  };
+  measured: { origin: string };
+}
+
+// Preparation substitutes the literal after measuring the effective Next build environment.
+const compiled: string | null = (() => null)();
+
+export function readReleaseStamp(): CompiledRelease['stamp'] | null {
+  if (compiled === null) return null;
+  const prefix = 'INTERDOMESTIK_RELEASE_STAMP_V1:';
+  const release: CompiledRelease = JSON.parse(
+    Buffer.from(compiled.slice(prefix.length), 'base64url').toString('utf8')
+  );
+  if (
+    release.stamp.origin !== release.measured.origin ||
+    release.stamp.origin !== process.env.NEXT_PUBLIC_APP_URL
+  ) {
+    throw new Error('Compiled release origin mismatch.');
+  }
+  return release.stamp;
+}

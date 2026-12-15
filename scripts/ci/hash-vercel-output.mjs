@@ -34,20 +34,34 @@ function collectFiles(dir, files = []) {
   return files;
 }
 
-if (!statSync(outputRoot).isDirectory()) {
-  throw new Error(`${outputRoot} is not a directory`);
+function legacyHash() {
+  if (!statSync(outputRoot).isDirectory()) {
+    throw new Error(`${outputRoot} is not a directory`);
+  }
+
+  const digest = createHash('sha256');
+  for (const relativePath of collectFiles(outputRoot).sort((left, right) =>
+    left.localeCompare(right)
+  )) {
+    const absolutePath = resolveOutputPath(...relativePath.split('/'));
+    const fileDigest = createHash('sha256').update(readFileSync(absolutePath)).digest('hex');
+    digest.update(relativePath);
+    digest.update('\0');
+    digest.update(fileDigest);
+    digest.update('\0');
+  }
+
+  process.stdout.write(`sha256:${digest.digest('hex')}\n`);
 }
 
-const digest = createHash('sha256');
-for (const relativePath of collectFiles(outputRoot).sort((left, right) =>
-  left.localeCompare(right)
-)) {
-  const absolutePath = resolveOutputPath(...relativePath.split('/'));
-  const fileDigest = createHash('sha256').update(readFileSync(absolutePath)).digest('hex');
-  digest.update(relativePath);
-  digest.update('\0');
-  digest.update(fileDigest);
-  digest.update('\0');
+const [mode, requestPath, output, inventory, ...extra] = process.argv.slice(2);
+if (mode === '--release-v2') {
+  if (!requestPath || !output || !inventory || extra.length)
+    throw new Error('OUTPUT_INVENTORY_REFUSED');
+  const { inventoryRequest, writeInventory } = await import('./release-identity/artifact.mjs');
+  const { stamp, imageDigest, producer } = inventoryRequest(requestPath);
+  const result = writeInventory(output, inventory, stamp, imageDigest, producer);
+  process.stdout.write(`${result.buildDigest}\n`);
+} else {
+  legacyHash();
 }
-
-process.stdout.write(`sha256:${digest.digest('hex')}\n`);

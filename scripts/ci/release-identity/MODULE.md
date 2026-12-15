@@ -129,6 +129,27 @@ eligibility, including the qualification of a restore via another record. It mak
 reserves no nonce, writes no journal or release state and runs no SQL, executor or provider call.
 The existing scratch, hosted-action, recovery and opening restrictions remain in force.
 
+## W7a-3a immutable preparation
+
+The CD scope admits a single fresh, main-branch preparation dispatch for the exact approved
+commit. Both jobs bind the scope receipt and protected approval to that attempt. The producer
+builds Vercel output and an OCI candidate in disposable source trees with one compiled identity.
+The configuration v1 commitment covers both effective projections, including fingerprints of
+client keys and explicit absence of optional keys. Build evidence carries no raw keys,
+credentials or pulled environment. Preparation gives neither builder Sentry upload credentials.
+
+The v2 manifest projects the build identity and image digest. Its output digest names the
+canonical inventory of the complete deployable tree and producer identity. The consumer checks
+the immutable artifact ID and transport digest, restores a private verified tree, then checks the
+retained image provenance, SPDX bundle and file-subject inventory bundle against the exact
+signing workflow and attempt. It recomputes the configuration, inventory and provenance digests.
+Every refusal keeps the release on HOLD. Successful independent verification ends at
+`ARTIFACT_VERIFIED`.
+
+The verified evidence supplies the W7a-2a environment, door, commit SHA, build ID, image digest,
+build digest, configuration digest and provenance digest. Provider-resolved deployment identity
+and the remaining independent expectations are required before authenticating a signed record.
+
 ## Tests
 
 `scripts/ci/release-identity-*.test.mjs` run in the standard contract shards. The child-process

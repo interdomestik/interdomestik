@@ -46,6 +46,28 @@ describe('performHealthCheck', () => {
     });
   });
 
+  it('serves the compiled release identity even when runtime metadata disagrees', async () => {
+    vi.doMock('./release-stamp', () => ({
+      readReleaseStamp: () => ({
+        version: 1,
+        commitSha: 'a'.repeat(40),
+        environment: 'production',
+        origin: 'https://interdomestik.com',
+        buildId: 'production-42-1-build',
+        configSha256: 'b'.repeat(64),
+      }),
+    }));
+    try {
+      process.env.COMMIT_SHA = 'runtime-override';
+      process.env.INTERDOMESTIK_DEPLOY_ENV = 'staging';
+      const { performHealthCheck } = await import('./health.service');
+      const result = await performHealthCheck();
+      expect(result.build).toEqual({ commitSha: 'a'.repeat(40), deployEnv: 'production' });
+    } finally {
+      vi.doUnmock('./release-stamp');
+    }
+  });
+
   it('rejects unsafe Redis REST URLs without performing fetch', async () => {
     process.env.UPSTASH_REDIS_REST_URL = 'http://127.0.0.1:6379';
     const fetchMock = vi.fn();

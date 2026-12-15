@@ -1,0 +1,171 @@
+name: Prepare immutable release
+description: Build and sign an attempt-specific release artifact.
+inputs:
+  config-read-token: { required: true }
+  registry-token: { required: true }
+  supabase-url: { required: true }
+  supabase-anon-key: { required: true }
+  production-project-ref: { required: true }
+  paddle-client-token: { required: false, default: '' }
+  posthog-key: { required: false, default: '' }
+  sentry-dsn: { required: false, default: '' }
+  vapid-public-key: { required: false, default: '' }
+  gtm-id: { required: false, default: '' }
+  meta-pixel-id: { required: false, default: '' }
+  retention-days: { required: true }
+outputs:
+  artifact_id: { value: '${{ steps.upload.outputs.artifact-id }}' }
+  upload_digest: { value: '${{ steps.upload.outputs.artifact-digest }}' }
+  archive_sha256: { value: '${{ steps.pack.outputs.archive_sha256 }}' }
+  image_digest: { value: '${{ steps.image.outputs.digest }}' }
+  output_digest: { value: '${{ steps.inventory.outputs.output_digest }}' }
+  build_id: { value: '${{ steps.context.outputs.build_id }}' }
+  config_sha256: { value: '${{ steps.pack.outputs.config_sha256 }}' }
+  provenance_sha256: { value: '${{ steps.pack.outputs.provenance_sha256 }}' }
+  producer_run_id: { value: '${{ steps.pack.outputs.producer_run_id }}' }
+  producer_attempt: { value: '${{ steps.pack.outputs.producer_attempt }}' }
+  producer_sha: { value: '${{ steps.pack.outputs.producer_sha }}' }
+  scope_sha256: { value: '${{ steps.pack.outputs.scope_sha256 }}' }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      with: { node-version: '24' }
+    - name: Check approval and allocate isolated build contexts
+      id: context
+      shell: bash
+      env:
+        RETENTION: ${{ inputs.retention-days }}
+      run: |
+        set -euo pipefail
+        [[ "$RETENTION" =~ ^([1-9]|1[0-4])$ ]]
+        corepack enable
+        root="$(mktemp -d "$RUNNER_TEMP/w7a-3a.XXXXXXXX")"
+        printf 'root=%s\n' "$root" >> "$GITHUB_OUTPUT"
+        mkdir -p "$root/docker" "$root/vercel" "$root/handoff/evidence"
+        for builder in docker vercel; do
+          git archive --format=tar HEAD | tar -xf - -C "$root/$builder"
+        done
+        node scripts/ci/release-identity/build.mjs "$root/docker" "$root/vercel" >> "$GITHUB_OUTPUT"
+    - name: Pull approved configuration
+      shell: bash
+      working-directory: ${{ steps.context.outputs.root }}/vercel
+      env:
+        VERCEL_TOKEN: ${{ inputs.config-read-token }}
+        VERCEL_TELEMETRY_DISABLED: '1'
+        VERCEL_ORG_ID: ${{ steps.context.outputs.team }}
+        VERCEL_PROJECT_ID: ${{ steps.context.outputs.project }}
+        TARGET: ${{ steps.context.outputs.target }}
+      run: |
+        set -euo pipefail
+        umask 077
+        test -n "$VERCEL_TOKEN"
+        options=(--yes "--environment=$TARGET")
+        if [[ "$TARGET" == preview ]]; then options+=(--git-branch=main); fi
+        npx --yes vercel@latest pull "${options[@]}" --token "$VERCEL_TOKEN"
+    - name: Build and inspect Vercel output
+      shell: bash
+      working-directory: ${{ steps.context.outputs.root }}/vercel
+      env:
+        RELEASE_PREPARATION_BUILD: vercel
+        VERCEL_ORG_ID: ${{ steps.context.outputs.team }}
+        VERCEL_PROJECT_ID: ${{ steps.context.outputs.project }}
+        TARGET: ${{ steps.context.outputs.target }}
+        BUILD_ID: ${{ steps.context.outputs.build_id }}
+      run: |
+        set -euo pipefail
+        args=("$TARGET"); if [[ "$TARGET" == production ]]; then args+=(--prod); fi
+        node scripts/ci/run-with-vercel-env-file.mjs "${args[@]}"
+        cd "$GITHUB_WORKSPACE"
+        node scripts/ci/release-identity/inspect-build.mjs vercel "$OLDPWD/.vercel/output" "$BUILD_ID"
+    - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      with: { driver: docker-container }
+    - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.registry-token }}
+    - name: Build, inspect and sign immutable candidate image
+      id: image
+      uses: ./.github/actions/build-attested-image
+      with:
+        registry: ghcr.io
+        image-name: interdomestik/interdomestik
+        tags: ghcr.io/interdomestik/interdomestik:candidate-${{ steps.context.outputs.build_id }}
+        labels: |
+          org.opencontainers.image.source=https://github.com/interdomestik/interdomestik
+          org.opencontainers.image.revision=${{ github.sha }}
+        deploy-env: ${{ env.RELEASE_ENVIRONMENT }}
+        app-url: ${{ steps.context.outputs.origin }}
+        supabase-url: ${{ inputs.supabase-url }}
+        supabase-anon-key: ${{ inputs.supabase-anon-key }}
+        supabase-production-project-ref: ${{ inputs.production-project-ref }}
+        preparation: 'true'
+        preparation-context: ${{ steps.context.outputs.root }}/docker
+        preparation-csp-mode: ${{ steps.context.outputs.csp_mode }}
+        preparation-build-id: ${{ steps.context.outputs.build_id }}
+        preparation-health-root: ${{ steps.context.outputs.root }}/image-health
+        paddle-client-token: ${{ inputs.paddle-client-token }}
+        posthog-key: ${{ inputs.posthog-key }}
+        sentry-dsn: ${{ inputs.sentry-dsn }}
+        vapid-public-key: ${{ inputs.vapid-public-key }}
+        gtm-id: ${{ inputs.gtm-id }}
+        meta-pixel-id: ${{ inputs.meta-pixel-id }}
+    - name: Inventory complete output and retain bundles
+      id: inventory
+      shell: bash
+      env:
+        ROOT: ${{ steps.context.outputs.root }}
+        RELEASE_BUILD_ID: ${{ steps.context.outputs.build_id }}
+        RELEASE_IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        IMAGE_PROVENANCE: ${{ steps.image.outputs.provenance-bundle }}
+        IMAGE_SBOM: ${{ steps.image.outputs.sbom-bundle }}
+      run: |
+        set -euo pipefail
+        export RELEASE_IMAGE_HEALTH="$ROOT/image-health"
+        mv "$ROOT/vercel/.vercel/output" "$ROOT/handoff/output"
+        install -m 0600 "$IMAGE_PROVENANCE" "$ROOT/handoff/evidence/image-provenance.bundle"
+        install -m 0600 "$IMAGE_SBOM" "$ROOT/handoff/evidence/image-sbom.bundle"
+        node scripts/ci/release-identity/provenance.mjs inventory "$ROOT/handoff/output" "$ROOT/handoff/evidence" >> "$GITHUB_OUTPUT"
+    - name: Sign exact inventory file
+      id: inventory-attestation
+      uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4
+      with:
+        subject-path: ${{ steps.context.outputs.root }}/handoff/evidence/inventory.json
+    - name: Verify signed evidence and pack immutable handoff
+      id: pack
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.registry-token }}
+        ROOT: ${{ steps.context.outputs.root }}
+        INVENTORY_BUNDLE: ${{ steps.inventory-attestation.outputs.bundle-path }}
+        RELEASE_BUILD_ID: ${{ steps.context.outputs.build_id }}
+        RELEASE_IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        RELEASE_OUTPUT_DIGEST: ${{ steps.inventory.outputs.output_digest }}
+      run: |
+        set -euo pipefail
+        install -m 0600 "$INVENTORY_BUNDLE" "$ROOT/handoff/evidence/inventory.bundle"
+        node scripts/ci/release-identity/provenance.mjs signing-evidence "$ROOT/handoff/output" "$ROOT/handoff/evidence" >> "$GITHUB_OUTPUT"
+        node scripts/ci/release-identity/handoff.mjs pack "$ROOT/handoff" "$ROOT/release.tar" >> "$GITHUB_OUTPUT"
+        printf 'config_sha256=%s\nproducer_run_id=%s\nproducer_attempt=%s\nproducer_sha=%s\nscope_sha256=%s\n' \
+          "$RELEASE_CONFIG_SHA256" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$RELEASE_SCOPE_SHA256" >> "$GITHUB_OUTPUT"
+    - name: Publish immutable handoff
+      id: upload
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      with:
+        name: release-preparation-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ steps.context.outputs.root }}/release.tar
+        overwrite: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention-days }}
+        compression-level: 0
+    - name: Remove preparation files
+      if: always() && steps.context.outputs.root != ''
+      shell: bash
+      env:
+        ROOT: ${{ steps.context.outputs.root }}
+      run: |
+        set -euo pipefail
+        [[ "$ROOT" == "$RUNNER_TEMP"/w7a-3a.* && -d "$ROOT" && ! -L "$ROOT" ]]
+        rm -rf -- "$ROOT"
+        test ! -e "$ROOT"

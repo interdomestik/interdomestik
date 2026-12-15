@@ -162,18 +162,16 @@ function verifyBootstrapBindings(target, parsed) {
   }
 }
 
-function loadBuildBindings(parsed) {
+function loadBuildBindings(parsed, env = process.env) {
   let loadedCount = 0;
   for (const [key, value] of Object.entries(parsed)) {
-    if (!hasValue(process.env[key])) {
-      process.env[key] = value;
+    if (!hasValue(env[key])) {
+      env[key] = value;
       if (hasValue(value)) loadedCount += 1;
     }
   }
 
-  const missingRequired = ['DATABASE_URL', 'DATABASE_URL_RLS'].filter(
-    key => !hasValue(process.env[key])
-  );
+  const missingRequired = ['DATABASE_URL', 'DATABASE_URL_RLS'].filter(key => !hasValue(env[key]));
 
   if (missingRequired.length > 0) {
     console.error(`Missing required Vercel build env keys: ${missingRequired.join(', ')}`);
@@ -182,13 +180,75 @@ function loadBuildBindings(parsed) {
   return loadedCount;
 }
 
-function main(target, maybeProdArg) {
+async function preparationEnvironment(target, prodArg) {
+  const config = await import('./release-identity/config.mjs');
+  const profile = config.profileFromEnv(process.env);
+  if (
+    target !== profile.target ||
+    Boolean(prodArg) !== profile.production ||
+    process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP ||
+    process.env.VERCEL_ORG_ID !== profile.teamId ||
+    process.env.VERCEL_PROJECT_ID !== profile.projectId
+  ) {
+    throw new Error('CONFIGURATION_REFUSED');
+  }
+  config.verifyProject('.vercel/project.json', profile);
+  const envPath = `.vercel/.env.${target}.local`;
+  const parsed = config.preparePulledEnvironment(envPath, process.env, profile);
+  const inherited = [
+    'PATH',
+    'HOME',
+    'PWD',
+    'TMPDIR',
+    'USER',
+    'CI',
+    'LANG',
+    'COREPACK_HOME',
+    'NEXT_PUBLIC_APP_URL',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_PRODUCTION_PROJECT_REF',
+    'CSP_NONCE_MODE',
+    'INTERDOMESTIK_DEPLOY_ENV',
+    'BILLING_TEST_MODE',
+    'NEXT_PUBLIC_BILLING_TEST_MODE',
+    'VERCEL_ORG_ID',
+    'VERCEL_PROJECT_ID',
+    'VERCEL_ENV',
+    'VERCEL_TARGET_ENV',
+    ...config.PUBLIC_KEYS,
+  ];
+  const childEnv = Object.fromEntries(
+    inherited.filter(key => Object.hasOwn(process.env, key)).map(key => [key, process.env[key]])
+  );
+  const disconnectedDb = 'postgres://p:p@127.0.0.1:54322/postgres';
+  Object.assign(childEnv, {
+    RELEASE_PREPARATION_BUILD: 'vercel',
+    DATABASE_URL: disconnectedDb,
+    DATABASE_URL_RLS: disconnectedDb,
+    INTERDOMESTIK_BUILDING: '1',
+    NEXT_TELEMETRY_DISABLED: '1',
+    VERCEL_TELEMETRY_DISABLED: '1',
+  });
+  loadBuildBindings(parsed, childEnv);
+  childEnv.VERCEL_ENV ??= target;
+  childEnv.VERCEL_TARGET_ENV ??= target;
+  config.assertBuildEnvironment(profile, 'vercel', childEnv);
+  return childEnv;
+}
+
+async function main(target, maybeProdArg) {
   const isStagingBootstrap = process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true';
   validateMode(target, maybeProdArg, isStagingBootstrap);
-  const { envPath, parsed } = loadPulledEnvironment(target);
-  if (isStagingBootstrap) verifyBootstrapBindings(target, parsed);
-  const loadedCount = loadBuildBindings(parsed);
-  console.log(`Loaded ${loadedCount} Vercel env keys from ${envPath}.`);
+  let env = process.env;
+  if (env.RELEASE_PREPARATION_BUILD) {
+    if (env.RELEASE_PREPARATION_BUILD !== 'vercel') throw new Error('CONFIGURATION_REFUSED');
+    env = await preparationEnvironment(target, maybeProdArg);
+  } else {
+    const { envPath, parsed } = loadPulledEnvironment(target);
+    if (isStagingBootstrap) verifyBootstrapBindings(target, parsed);
+    const loadedCount = loadBuildBindings(parsed);
+    console.log(`Loaded ${loadedCount} Vercel env keys from ${envPath}.`);
+  }
 
   const buildArgs = ['--yes', 'vercel@latest', 'build'];
   if (target === 'production') buildArgs.push('--prod');
@@ -197,6 +257,7 @@ function main(target, maybeProdArg) {
   const child = spawn(npxBin, buildArgs, {
     stdio: 'inherit',
     shell: false,
+    env,
   });
 
   child.on('exit', code => {
@@ -210,5 +271,11 @@ function main(target, maybeProdArg) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(...process.argv.slice(2));
+  try {
+    await main(...process.argv.slice(2));
+  } catch (error) {
+    if (process.env.RELEASE_PREPARATION_BUILD !== 'vercel') throw error;
+    console.error('CONFIGURATION_REFUSED');
+    process.exitCode = 1;
+  }
 }

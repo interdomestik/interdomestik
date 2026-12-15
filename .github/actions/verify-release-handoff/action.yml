@@ -1,0 +1,36 @@
+name: Verify immutable release handoff
+description: Independently restore the current attempt and verify its signed evidence.
+inputs:
+  read-token: { required: true }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      with: { node-version: '24' }
+    - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.read-token }}
+    - name: Verify and restore current release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.read-token }}
+      run: |
+        set -euo pipefail
+        umask 077
+        [[ "$RELEASE_PRODUCER_CONFIG_SHA256" == "$RELEASE_CONFIG_SHA256" ]]
+        id="$(node scripts/ci/release-identity/handoff.mjs transport)"
+        root="$(mktemp -d "$RUNNER_TEMP/w7a-3a-consumer.XXXXXXXX")"
+        trap 'rm -rf -- "$root"' EXIT
+        gh api "repos/interdomestik/interdomestik/actions/artifacts/$id/zip" > "$root/transport.zip"
+        node scripts/ci/release-identity/handoff.mjs verify-download "$root/transport.zip"
+        [[ "$(unzip -Z1 "$root/transport.zip")" == 'release.tar' ]]
+        unzip -p "$root/transport.zip" release.tar > "$root/release.tar"
+        node scripts/ci/release-identity/handoff.mjs restore "$root/release.tar" "$root/restored"
+        result="$(node scripts/ci/release-identity/provenance.mjs verify-consumer "$root/restored/output" "$root/restored/evidence")"
+        rm -rf -- "$root"
+        test ! -e "$root"
+        trap - EXIT
+        [[ "$result" == ARTIFACT_VERIFIED ]]
+        printf '%s\n' "$result"
