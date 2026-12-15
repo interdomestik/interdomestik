@@ -91,7 +91,7 @@ describe('POST /api/public/nps', () => {
     expect(m.txUpdate).not.toHaveBeenCalled(); expect(m.txInsert).not.toHaveBeenCalled();
   });
 
-  it.each([{}, { tenantId: 'tenant-2', userId: 'user-2', role: 'admin' }])('returns 404 without any tenant context, update or insert when the token resolves to no tenant: %j', async extra => {
+  async function expectUnresolvedTokenDenied(extra: Record<string, string>) {
     m.resolveNpsSurveyTokenTenant.mockResolvedValue(null);
     m.select.limit.mockReturnValue([tokenRow()]);
     const response = await post({ token: 'unknown-token-12345', score: 7, ...extra });
@@ -101,6 +101,14 @@ describe('POST /api/public/nps', () => {
     expect(m.withTenantContext).not.toHaveBeenCalled();
     expect(m.txSelect).not.toHaveBeenCalled(); expect(m.txUpdate).not.toHaveBeenCalled(); expect(m.txInsert).not.toHaveBeenCalled();
     expect(m.dbSelect).not.toHaveBeenCalled(); expect(m.dbUpdate).not.toHaveBeenCalled(); expect(m.dbInsert).not.toHaveBeenCalled();
+  }
+
+  it('returns 404 without any tenant context, update or insert when the token resolves to no tenant', async () => {
+    await expectUnresolvedTokenDenied({});
+  });
+
+  it('rejects an unresolved token even with an injected tenant, user and role', async () => {
+    await expectUnresolvedTokenDenied({ tenantId: 'tenant-2', userId: 'user-2', role: 'admin' });
   });
 
   it('binds the token lookup and the one-use update to the resolved tenant', async () => {
