@@ -1,6 +1,5 @@
-// CHK-05 (design §6.3): what reaches a Drizzle write. Every spread needs parsed provenance, an
-// unresolvable write value needs it itself, and no spread may follow an identity key. Ids carry the
-// structural path from the function root, by construct identity (r5/r6 B8).
+// CHK-05 (§6.3): spreads and unresolved writes need parsed provenance. No spread after identity.
+// IDs use the structural path from the function root by construct identity (r5/r6 B8).
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -88,10 +87,8 @@ function builderRoot(receiver, operation) {
   return null;
 }
 
-// Drizzle writes: .values(arg) / .set(arg) after .insert( / .update(, and onConflictDoUpdate({ set }).
-// An upsert config is read only as an inline object literal whose members are plain: its `set` key
-// matched by name, quoted or not; any other config is a write with an unresolved config, never
-// followed through bindings (Astra r9 B32).
+// Drizzle writes include insert.values, update.set and onConflictDoUpdate({ set }).
+// Only read plain inline upsert configs. Never follow config bindings (Astra r9 B32).
 function writeOf(call) {
   if (!ts.isPropertyAccessExpression(call.expression)) return null;
   const method = call.expression.name.text;
@@ -227,8 +224,7 @@ function analyseObject(object, ctx, keys) {
   return { problems, order, lines };
 }
 
-// The finding of one write, or null when every value has parsed provenance. An upsert config that
-// is not an inline literal of plain members is one unresolved value, never followed (r9 B32).
+// Treat an unsupported upsert config as one unresolved value (r9 B32).
 const CONFIG_PROBLEM = 'onConflictDoUpdate config is not an inline object literal';
 function writeFinding(node, write, ctx, keys) {
   const { objects = [], unresolved = [] } = write.configProblem
