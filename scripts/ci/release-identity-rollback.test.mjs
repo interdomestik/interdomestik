@@ -9,9 +9,10 @@ import {
   invalidCompatibility,
   qualificationRequest,
   recordTarget,
+  refusedFenceEnd,
+  resignQualification as resign,
   restoreRequest as restore,
   rollbackFixture,
-  signedEnvelope,
   successorRelease,
 } from './release-identity-test-record.mjs';
 import { crashAt, foldOf, hex, step, world } from './release-identity-test-support.mjs';
@@ -22,12 +23,6 @@ const hold = (input, code) => assert.deepEqual(evaluate(input), { status: 'HOLD'
 const eligible = (input, status, release) =>
   assert.deepEqual(evaluate(input), { status, target: target(release) });
 
-function resign({ input, authorization }, fields, omit) {
-  const next = { ...authorization, ...fields };
-  if (omit) delete next[omit];
-  return { ...input, material: { ...input.material, ...signedEnvelope(next) } };
-}
-
 function restored({ input }, release, via = null) {
   assert.deepEqual(evaluate(input), {
     status: via ? 'RESTORE_ELIGIBLE' : 'REVERIFY_ELIGIBLE',
@@ -36,7 +31,7 @@ function restored({ input }, release, via = null) {
   });
 }
 
-test('B01 completed A1 verifies directly and refuses restore and contract replay', async t => {
+test('B01 completed A1 verifies directly and refuses replay or divergent journals', async t => {
   const w = world(t);
   const { first, journal } = rollbackFixture();
   assert.equal(journal.entries.length, 127);
@@ -48,7 +43,17 @@ test('B01 completed A1 verifies directly and refuses restore and contract replay
   await step(w, 'fence');
   const request = (action, count) =>
     qualificationRequest(w, first, journal, { action, count }).input;
-  eligible(request('verify'), 'VERIFY_ELIGIBLE', first);
+  const input = request('verify');
+  eligible(input, 'VERIFY_ELIGIBLE', first);
+  const entries = [...input.entries];
+  eligible({ ...input, entries: new Map(entries.toReversed()) }, 'VERIFY_ELIGIBLE', first);
+  const refused = refusedFenceEnd(input.entries.get('1.end'));
+  const aliased = [['01.end', refused], ...entries];
+  for (const order of [aliased, aliased.toReversed()])
+    hold({ ...input, entries: new Map(order) }, 'DOOR_ENTRIES_INVALID');
+  const duplicate = new Map(entries);
+  duplicate[Symbol.iterator] = () => [['1.end', refused], ...entries].values();
+  hold({ ...input, entries: duplicate }, 'DOOR_ENTRIES_INVALID');
   hold(request('restore'), 'HISTORY_REQUIRED');
   hold(request('contract'), 'EXPAND_PREFIX_MISMATCH');
   eligible(request('contract', 113), 'FORWARD_ELIGIBLE', first);
@@ -82,11 +87,9 @@ test('B03 a committed contract retains B and verification waits for the complete
   const w = world(t);
   const { a, b, c, journal } = rollbackFixture();
   await step(w, 'fence');
-  const forward = qualificationRequest(w, b, journal, {
-    action: 'contract',
-    count: 113,
-    current: a,
-  });
+  const contract = () =>
+    qualificationRequest(w, b, journal, { action: 'contract', count: 113, current: a });
+  const forward = contract();
   eligible(forward.input, 'FORWARD_ELIGIBLE', b);
   hold(resign(forward, { manifestSha256: hex('0') }), 'MANIFEST_MISMATCH');
   await step(w, 'contract', { fields: { target: target(b) } });
@@ -94,12 +97,7 @@ test('B03 a committed contract retains B and verification waits for the complete
   hold(request(b, 114), 'VERIFY_LEDGER_INCOMPLETE');
   eligible(request(b, 127), 'VERIFY_ELIGIBLE', b);
   hold(request(c, 127), 'TARGET_MISMATCH');
-  const contract = qualificationRequest(w, b, journal, {
-    action: 'contract',
-    count: 113,
-    current: a,
-  });
-  hold(contract.input, 'ACTION_NOT_ALLOWED');
+  hold(contract().input, 'ACTION_NOT_ALLOWED');
   assert.deepEqual({ ...foldOf(w).contractedTarget }, target(b));
 });
 
@@ -171,21 +169,20 @@ test('B06 exact R1, R2 and R3 results with independent history retained across f
   restored(restore(w, releases, 'R2'), a, digest(b));
   await step(w, 'fence');
   restored(restore(w, releases, 'R2'), a, digest(b));
-  const r3 = restore(w, releases, 'R3');
-  restored(r3, a);
+  const { input: r2 } = restore(w, releases, 'R2');
+  hold({ ...r2, history: { ...r2.history, predecessor: b } }, 'RESTORE_HISTORY_CONFLICT');
+  const { input: r3 } = restore(w, releases, 'R3');
+  restored({ input: r3 }, a);
+  hold({ ...r3, history: { ...r3.history, failedPromotion: a } }, 'RESTORE_HISTORY_CONFLICT');
   const changed = releases.journal.entries.with(0, {
     ...releases.journal.entries[0],
     hash: hex('0'),
   });
-  r3.input.observation.ledger.entries = changed.slice(0, 112);
-  hold(
-    { ...r3.input, journal: { ...releases.journal, entries: changed } },
-    'REVERIFY_LEDGER_MISMATCH'
-  );
-  r3.input.observation.ledger.entries = releases.journal.entries.slice(0, 113);
-  hold(r3.input, 'REVERIFY_LEDGER_MISMATCH');
-  const missing = restore(w, releases, 'R2').input;
-  hold({ ...missing, history: { ...missing.history, failedPromotion: null } }, 'HISTORY_REQUIRED');
+  r3.observation.ledger.entries = changed.slice(0, 112);
+  hold({ ...r3, journal: { ...releases.journal, entries: changed } }, 'REVERIFY_LEDGER_MISMATCH');
+  r3.observation.ledger.entries = releases.journal.entries.slice(0, 113);
+  hold(r3, 'REVERIFY_LEDGER_MISMATCH');
+  hold({ ...r2, history: { ...r2.history, failedPromotion: null } }, 'HISTORY_REQUIRED');
 });
 
 test('B07 genuine authorization naming C refuses for both R1 and R2', async t => {
@@ -251,6 +248,9 @@ test('B09 independently invalid compatibility, safeguards and revocations refuse
       'MATERIAL_REVOKED'
     );
   hold({ ...valid, policy: {} }, 'POLICY_UNAVAILABLE');
+  const missingReader = restore(w, releases, 'R2').input;
+  delete missingReader.observation.safeguards.grants.reader;
+  hold(missingReader, 'SAFEGUARDS_MISMATCH');
   const empty = restore(w, releases, 'R3').input;
   empty.policy.safeguards.serviceClosures = {};
   empty.observation.safeguards.serviceClosures = {};

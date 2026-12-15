@@ -64,6 +64,16 @@ export function signedEnvelope(value) {
   return { envelopeBytes: bytes, envelopeSignature: signature };
 }
 
+export function resignQualification({ input, authorization }, fields, omit) {
+  const next = { ...authorization, ...fields };
+  if (omit) delete next[omit];
+  return { ...input, material: { ...input.material, ...signedEnvelope(next) } };
+}
+
+export function refusedFenceEnd(bytes) {
+  return encode({ ...JSON.parse(bytes), outcome: 'refused', code: 'FENCE_REFUSED' });
+}
+
 // The trusted plan is separate from both signed messages. A substitution can change the entire
 // supplied deployment and its authorization without changing any expectation.
 export function recordFixture(

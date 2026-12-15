@@ -6,7 +6,7 @@ import {
   ledgerDigest,
   validateMigrationJournal,
 } from './compatibility.mjs';
-import { codeOf } from './errors.mjs';
+import { byCodeUnit, codeOf } from './errors.mjs';
 import { fold } from './fold.mjs';
 import { authenticateRecord, bindRecord } from './record.mjs';
 import { MAX_JOURNAL_ENTRIES, check, exact, positive } from './schema.mjs';
@@ -14,8 +14,28 @@ import { canonical } from './strict-json.mjs';
 
 const SCOPE = ['environment', 'teamId', 'projectId', 'door', 'storeId'];
 const HISTORY = ['current', 'predecessor', 'failedPromotion'];
+// Match the journal reader's filename grammar. The fold uses readEntry for the bytes.
+const JOURNAL_NAME = /^[1-9]\d{0,8}\.(?:begin|end)$/u;
 const sameTarget = (left, right) => canonical(left.target) === canonical(right.target);
 const eligible = (status, { target }) => ({ status, target });
+
+function checkedDoorEntries(source) {
+  const code = 'DOOR_ENTRIES_INVALID';
+  check(source instanceof Map && source.size <= MAX_JOURNAL_ENTRIES, code);
+  const entries = new Map();
+  for (const [name, bytes] of source) {
+    check(
+      typeof name === 'string' &&
+        JOURNAL_NAME.test(name) &&
+        !entries.has(name) &&
+        entries.size < MAX_JOURNAL_ENTRIES,
+      code
+    );
+    entries.set(name, bytes);
+  }
+  check(entries.size === source.size, code);
+  return new Map([...entries].sort(([a], [b]) => byCodeUnit(a, b)));
+}
 
 function historyRecord(slot, { record, expected }) {
   check(slot?.expected && slot.material, 'HISTORY_REQUIRED');
@@ -99,6 +119,15 @@ function qualifyRestore(input, bound, ledger) {
   const { history, expected, journal, policy } = input;
   const context = { record: bound.record, expected };
   const current = historyRecord(history.current, context);
+  const predecessor =
+    history.predecessor === null ? null : historyRecord(history.predecessor, context);
+  const failedPromotion =
+    history.failedPromotion === null ? null : historyRecord(history.failedPromotion, context);
+  const digests = [current, predecessor, failedPromotion]
+    .filter(Boolean)
+    .map(release => release.target.doorRecordSha256);
+  check(new Set(digests).size === digests.length, 'RESTORE_HISTORY_CONFLICT');
+
   const via = bound.envelope.viaDoorRecordSha256;
   const restoresCurrent = sameTarget(bound, current);
   if (via === null) {
@@ -110,14 +139,12 @@ function qualifyRestore(input, bound, ledger) {
     return { ...eligible('REVERIFY_ELIGIBLE', bound), viaDoorRecordSha256: via };
   }
 
-  let successor;
-  if (restoresCurrent) {
-    successor = historyRecord(history.failedPromotion, context);
-  } else {
-    const predecessor = historyRecord(history.predecessor, context);
+  const successor = restoresCurrent ? failedPromotion : current;
+  check(successor, 'HISTORY_REQUIRED');
+  if (!restoresCurrent) {
+    check(predecessor, 'HISTORY_REQUIRED');
     check(sameTarget(bound, predecessor), 'RESTORE_TARGET_MISMATCH');
-    check(history.failedPromotion === null, 'RESTORE_HISTORY_CONFLICT');
-    successor = current;
+    check(failedPromotion === null, 'RESTORE_HISTORY_CONFLICT');
   }
   check(via === successor.target.doorRecordSha256, 'VIA_MISMATCH');
   checkPredecessor(successor, bound);
@@ -139,8 +166,8 @@ function qualifyRestore(input, bound, ledger) {
 // All trusted context is supplied by the caller. The result confers no authority to execute.
 export function evaluateQualification(input) {
   try {
-    const { material, expected, identity, entries, journal, observation, policy, history } = input;
-    check(entries instanceof Map && entries.size <= MAX_JOURNAL_ENTRIES, 'DOOR_ENTRIES_INVALID');
+    const { material, expected, identity, journal, observation, policy, history } = input;
+    const entries = checkedDoorEntries(input.entries);
     const folded = fold(entries);
     check(!folded.pending && folded.unresolved.length === 0, 'UNRESOLVED_PRIOR_OPERATION');
     const bound = bindRecord(material, expected);

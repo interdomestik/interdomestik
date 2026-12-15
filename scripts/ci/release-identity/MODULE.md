@@ -134,14 +134,16 @@ The existing scratch, hosted-action, recovery and opening restrictions remain in
 ## Offline eligibility (W7a-2b, dormant)
 
 `evaluateQualification(input)` takes signed record and envelope `material`, the independent
-W7a-2a `expected` binding, a store `identity` and an in-memory door `entries` map. The trusted
-caller also supplies the following evidence.
+W7a-2a `expected` binding, a store `identity` and an in-memory door `entries` map. It requires
+unique canonical journal names and folds them in a deterministic order. The trusted caller
+also supplies the following evidence.
 
 - `history` has explicit `current`, `predecessor` and `failedPromotion` slots. Each slot is null or
   carries signed `material` and independent `expected.record` and `expected.firstRelease` evidence.
   All historical records use the active door key, origin and revocations. The caller establishes
   which release is current, which predecessor was qualified and which failed promotion never
-  opened. The fold supplies the contracted target and does not supply these historical facts.
+  opened. Restore refuses a record assigned to more than one role. The fold supplies the
+  contracted target and does not supply these historical facts.
 - `journal` carries the independently validated migration journal and registry projection
   (`entries`, contract indexes in `contracts`, `journalSha256` and `registrySha256`). Ledger entries
   retain the existing order and representation (`tag`, `idx`, `when`, `hash`). Their digest is
