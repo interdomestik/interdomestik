@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { commit, git, tmp, writeFile } from './db-access-required-git.mjs';
+import { commit, git, writeFile } from './db-access-required-git.mjs';
 import { KERNEL_ANCHOR } from './tenant-guard/manifest.mjs';
 import { TRUSTED } from './tenant-guard/trusted.mjs';
 import {
@@ -17,6 +17,7 @@ import {
   route,
   skip,
   sourceVariant,
+  tmp,
 } from './tenant-guard-s2-workflow-test-support.mjs';
 
 test(
