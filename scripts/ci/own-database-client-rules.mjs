@@ -203,7 +203,7 @@ const PINNED_GUARDED = Object.freeze({
 // The release entry point applies journaled migrations through admin connection preflight.
 const PINNED_RELEASE_MIGRATIONS = Object.freeze({
   'scripts/ci/migration-phase/run.mjs':
-    'ab940237dc1c5e8f6173782de03e861fbdb675ffc6350031c5311206d118f70d',
+    'e75668d0c7407359b10ac064b16d553e1c636b4dd8ed21d8dd755f738ed2b066',
 });
 
 const pinnedCheck = (pins, what) => (entry, source) => {
