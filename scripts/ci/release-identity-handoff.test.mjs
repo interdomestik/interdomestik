@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -9,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { collectTree, fileHash } from './release-artifact/artifact.mjs';
 import { packArchive, restoreArchive, verifyTransport } from './release-artifact/handoff.mjs';
@@ -69,19 +70,72 @@ test('missing bundles, extra files and output-to-evidence links refuse', t => {
   assert.throws(() => packArchive(staging, archive));
 });
 
-test('archive validation rejects traversal before touching the destination', t => {
+test('Next 16.4.5 traced paths and pnpm links survive a deterministic PAX round trip', t => {
+  const { root, staging, archive } = fixture(t);
+  const runtime =
+    'node_modules/.pnpm/next@16.4.5_patch_hash=9471ca2ea404c9240ec4984f31aa1ce80017844a78439e530fd9bdb5f3376914_cecf5872433b6a7cfee5e962b0472e4f/node_modules/next';
+  const functionPath = 'output/functions/api/health.func';
+  const packagedRuntime = `${functionPath}/${runtime}/dist/compiled/next-server/server.runtime.prod.js`;
+  const linkTarget = `../../../${runtime}`;
+  assert.equal(Buffer.byteLength(packagedRuntime), 239);
+  assert.equal(Buffer.byteLength(linkTarget), 166);
+  const link = join(staging, functionPath, 'apps/web/node_modules/next');
+  mkdirSync(dirname(link), { recursive: true });
+  mkdirSync(dirname(join(staging, packagedRuntime)), { recursive: true });
+  writeFileSync(join(staging, packagedRuntime), 'Next runtime');
+  symlinkSync(linkTarget, link);
+
+  const tree = collectTree(staging);
+  const sha = packArchive(staging, archive);
+  assert.equal(packArchive(staging, join(root, 'again.tar')), sha);
+  const restored = join(root, 'restored');
+  restoreArchive(archive, restored, sha);
+  assert.deepEqual(collectTree(restored), tree);
+  const viaTar = join(root, 'standard-tar');
+  mkdirSync(viaTar);
+  execFileSync('tar', ['-xf', archive, '-C', viaTar]);
+  const throughLink = `${functionPath}/apps/web/node_modules/next/dist/compiled/next-server/server.runtime.prod.js`;
+  for (const directory of [restored, viaTar]) {
+    assert.equal(readFileSync(join(directory, throughLink), 'utf8'), 'Next runtime');
+  }
+
+  for (const [key, value] of [
+    ['path', packagedRuntime],
+    ['linkpath', linkTarget],
+  ]) {
+    const bytes = readFileSync(archive);
+    const offset = bytes.indexOf(`${key}=${value}\n`);
+    assert.ok(offset >= 0);
+    bytes.write('/', offset + key.length + 1);
+    const invalid = join(root, `invalid-${key}.tar`);
+    const destination = join(root, `refused-${key}`);
+    writeFileSync(invalid, bytes);
+    assert.throws(() => restoreArchive(invalid, destination, fileHash(invalid)));
+    assert.throws(() => statSync(destination), { code: 'ENOENT' });
+  }
+});
+
+test('archive validation rejects traversal, device files and oversized entries before restoring', t => {
   const { root, staging, archive } = fixture(t);
   packArchive(staging, archive);
-  const bytes = readFileSync(archive);
-  bytes.fill(0, 0, 100);
-  bytes.write('../escape/', 0);
-  bytes.fill(32, 148, 156);
-  const sum = bytes.subarray(0, 512).reduce((total, byte) => total + byte, 0);
-  bytes.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
-  writeFileSync(archive, bytes);
-  const destination = join(root, 'restored');
-  assert.throws(() => restoreArchive(archive, destination, fileHash(archive)));
-  assert.throws(() => statSync(destination), { code: 'ENOENT' });
+  const valid = readFileSync(archive);
+  for (const [offset, length, value] of [
+    [0, 100, '../escape/'],
+    [156, 1, '3'],
+    [124, 12, '77777777777'],
+  ]) {
+    const invalid = Buffer.from(valid);
+    invalid.fill(0, offset, offset + length);
+    invalid.write(value, offset);
+    invalid.fill(32, 148, 156);
+    const sum = invalid.subarray(0, 512).reduce((total, byte) => total + byte, 0);
+    invalid.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+    const path = join(root, `invalid-${offset}.tar`);
+    const destination = join(root, `refused-${offset}`);
+    writeFileSync(path, invalid);
+    assert.throws(() => restoreArchive(path, destination, fileHash(path)));
+    assert.throws(() => statSync(destination), { code: 'ENOENT' });
+  }
 });
 
 test('transport resolves current successful producer and independent immutable artifact metadata', () => {

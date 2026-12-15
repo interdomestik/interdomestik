@@ -12,8 +12,43 @@ import { parseBytes } from '../release-identity/strict-json.mjs';
 
 const REFUSED = 'OUTPUT_IDENTITY_REFUSED';
 const HEALTH_ROUTE = '/server/app/api/health/route.js';
-const BASE64 = /^[A-Za-z0-9_-]+$/u;
 const JS_LIMIT = 32 * 1024 * 1024;
+
+// Match the complete stamped reader, including its return, without evaluating bundle code.
+// SWC inlines the stamp and prefix length and may reverse the second inequality.
+const declaration = String.raw`(?:const|let|var)\s+`;
+const literal = String.raw`["']${STAMP_PREFIX}(?<payload>[A-Za-z0-9_-]{1,16384})["']`;
+const origin = String.raw`["'](?<origin>https:\/\/[a-z0-9.-]+)["']`;
+function readerPattern(prologue, input, comparison) {
+  const refuse = String.raw`throw\s+(?:new\s+)?Error\(["']Compiled\srelease\sorigin\smismatch\.["']\)\s*;?`;
+  const source = String.raw`(?:\bfunction(?:\s+[$\w]+)?\s*\(\s*\)|\(\s*\)\s*=>)\s*\{\s*
+    ${prologue}${declaration}(?<release>[$\w]+)\s*=\s*JSON\.parse\(Buffer\.from\(
+    ${input}\s*,\s*["']base64url["']\)\.toString\(["']utf8["']\)\)\s*;\s*
+    if\s*\(\s*\k<release>\.stamp\.origin\s*!==\s*\k<release>\.measured\.origin\s*\|\|\s*
+    ${comparison}\s*\)\s*(?:\{\s*${refuse}\s*\}|${refuse})\s*
+    return\s+\k<release>\.stamp\s*;?\s*\}`;
+  return new RegExp(source.split(/\n\s*/u).join(''), 'gu');
+}
+
+const stampOrigin = String.raw`\k<release>\.stamp\.origin`;
+const comparison = String.raw`\s*!==\s*`;
+const readers = [
+  readerPattern(
+    String.raw`${declaration}compiled\s*=\s*${literal}\s*;\s*if\s*\(compiled\s*===\s*null\)\s*return\s+null\s*;\s*${declaration}prefix\s*=\s*["']${STAMP_PREFIX}["']\s*;\s*`,
+    String.raw`compiled\.slice\(prefix\.length\)`,
+    `${stampOrigin}${comparison}${origin}`
+  ),
+  readerPattern(
+    '',
+    String.raw`${literal}\.slice\(${STAMP_PREFIX.length}\)`,
+    `${origin}${comparison}${stampOrigin}`
+  ),
+  readerPattern(
+    '',
+    String.raw`${literal}\.slice\(${STAMP_PREFIX.length}\)`,
+    `${stampOrigin}${comparison}${origin}`
+  ),
+];
 
 function internal(root, path) {
   const rel = relative(root, realpathSync(path));
@@ -65,28 +100,27 @@ export function inspectPackagedHealth(directory, stamp, measured) {
   const [route] = routes;
   const server = route.slice(0, -'/app/api/health/route.js'.length);
   const expected = encode({ stamp, measured });
-  const evidence = [];
+  let evidence = 0;
   for (const file of reachableFiles(root, route, server)) {
     const source = readBounded(file, JS_LIMIT).toString('utf8');
-    for (const [, payload] of source.matchAll(
-      /["']INTERDOMESTIK_RELEASE_STAMP_V1:([A-Za-z0-9_-]+)["']/gu
-    )) {
-      check(BASE64.test(payload) && payload.length <= 16_384, REFUSED);
-      const bytes = Buffer.from(payload, 'base64url');
-      const parsed = parseBytes(bytes, 'COMPILED_RELEASE');
-      exact(parsed, ['stamp', 'measured'], REFUSED);
-      check(
-        bytes.toString('base64url') === payload &&
-          bytes.equals(expected) &&
-          source.includes(JSON.stringify(stamp.origin)) &&
-          source.includes('Compiled release origin mismatch.') &&
-          source.includes(STAMP_PREFIX),
-        REFUSED
-      );
-      evidence.push(file);
-    }
+    if (!source.includes(STAMP_PREFIX)) continue;
+    const literals = source.match(/["']INTERDOMESTIK_RELEASE_STAMP_V1:[A-Za-z0-9_-]+["']/gu);
+    const matches = readers.flatMap(reader => [...source.matchAll(reader)]);
+    check(literals?.length === 1 && matches.length === 1, REFUSED);
+    const { payload, origin } = matches[0].groups;
+    const bytes = Buffer.from(payload, 'base64url');
+    const parsed = parseBytes(bytes, 'COMPILED_RELEASE');
+    exact(parsed, ['stamp', 'measured'], REFUSED);
+    check(
+      bytes.toString('base64url') === payload &&
+        bytes.equals(expected) &&
+        parsed.stamp.origin === parsed.measured.origin &&
+        parsed.stamp.origin === origin,
+      REFUSED
+    );
+    evidence += 1;
   }
-  check(evidence.length === 1, REFUSED);
+  check(evidence === 1, REFUSED);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

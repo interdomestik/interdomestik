@@ -55,6 +55,7 @@ function runClassifier(directory, command, before, event = {}) {
     GITHUB_EVENT_NAME: 'push',
     GITHUB_OUTPUT: output,
     GITHUB_REF: 'refs/heads/main',
+    GITHUB_TOKEN: '',
     ...event,
   };
   execFileSync(contractBash(), ['-c', command], { cwd: directory, env });
@@ -128,11 +129,10 @@ test('classifier executes trusted parent code and limits current code to exact b
   }
 });
 
-test('the reviewed parent refuses a main change to each composite before candidate classification', t => {
-  const manifest = 'scripts/ci/cd-nondeploy-scope.json';
-  const guard = 'scripts/ci/cd-nondeploy-guard.mjs';
-  const controls = ['prepare-release', 'verify-release-handoff', 'verify-production'];
-  for (const action of controls) {
+for (const action of ['prepare-release', 'verify-release-handoff', 'verify-production']) {
+  test(`the reviewed parent refuses edits and renames of the ${action} composite`, t => {
+    const manifest = 'scripts/ci/cd-nondeploy-scope.json';
+    const guard = 'scripts/ci/cd-nondeploy-guard.mjs';
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-preparation-parent-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     git(directory, 'init');
@@ -164,6 +164,16 @@ test('the reviewed parent refuses a main change to each composite before candida
       fs.rmSync(path.join(directory, 'tmp'), { recursive: true, force: true });
     };
     checkPush(after);
+    const renamed = `.github/actions/${action}/action.yaml`;
+    writeFixtureFile(directory, control, 'name: parent\n');
+    git(directory, 'mv', control, renamed);
+    const renameHead = commit(directory, renamed, 'rename the control');
+    git(directory, 'config', 'diff.renames', 'true');
+    assert.equal(
+      git(directory, 'diff', '-M', '--name-status', before, renameHead),
+      `R100\t${control}\t${renamed}`
+    );
+    checkPush(renameHead);
     writeFixtureGuard(directory, 'candidate');
     writeFixtureFile(
       directory,
@@ -171,5 +181,5 @@ test('the reviewed parent refuses a main change to each composite before candida
       JSON.stringify({ version: 1, nonDeployPaths: [control] })
     );
     checkPush(commit(directory, '.', 'try to admit candidate'));
-  }
-});
+  });
+}

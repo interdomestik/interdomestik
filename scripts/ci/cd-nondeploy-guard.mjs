@@ -97,7 +97,7 @@ export function readPushEvidence({ root = process.cwd(), before, after }) {
   } catch {
     fail('parent manifest is unavailable');
   }
-  const changed = git(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', '-z', before, after]);
+  const changed = git(root, ['diff', '--no-renames', '--name-only', '-z', before, after]);
   const changedFiles = changed
     .split('\0')
     .filter(Boolean)

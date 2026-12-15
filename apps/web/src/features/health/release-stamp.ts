@@ -11,9 +11,8 @@ interface CompiledRelease {
 }
 
 // Preparation substitutes the literal after measuring the effective Next build environment.
-const compiled: string | null = (() => null)();
-
 export function readReleaseStamp(): CompiledRelease['stamp'] | null {
+  const compiled: string | null = (() => null)();
   if (compiled === null) return null;
   const prefix = 'INTERDOMESTIK_RELEASE_STAMP_V1:';
   const release: CompiledRelease = JSON.parse(

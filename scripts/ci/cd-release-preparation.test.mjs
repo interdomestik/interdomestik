@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -7,6 +8,57 @@ import yaml from 'js-yaml';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const workflow = yaml.load(read('.github/workflows/cd.yml'));
 const composite = name => yaml.load(read(`.github/actions/${name}/action.yml`));
+
+// Allowlist whole reviewed shell programs so changes inside subshells, traps,
+// continuations and other compound commands also require review.
+const approvedExecution = [
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  [
+    'Check approval and allocate isolated build contexts',
+    '6c8c76a1efc96167c1eede7fd952f03f8097aef3187dd677a527f1b8d2318e1a',
+  ],
+  [
+    'Pull approved configuration',
+    'c199a04d2770adc0ad3d30040e0e813aa2c71c772d58fe4913509b4557bd0a08',
+  ],
+  [
+    'Build and inspect Vercel output',
+    '3ff2a42a69b9059ca56079a0951005f784682eee07d3d71e95bb73361ebbcd9c',
+  ],
+  'docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f',
+  'docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9',
+  './.github/actions/build-attested-image',
+  [
+    'Inventory complete output and retain bundles',
+    '37bfb7dcc67afb2f3bf663842482d5e0a3f7a035b6744fd1390cedb2be3e8aaa',
+  ],
+  'actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26',
+  [
+    'Verify signed evidence and pack immutable handoff',
+    '57979e2c94a9f8a85160cfcb6c3ff1988e7d6b95119c040c9bc8617db42c3d8a',
+  ],
+  'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f',
+  ['Remove preparation files', 'ce0fbca8e52286a3b458e584de9aa1e937d50151ba007113d85faec347ee5534'],
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  'docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9',
+  [
+    'Verify and restore current release',
+    '78ea49ab8840b72e9d3dbd978567121a3e1a03302fec0ffcef54f49c4342b710',
+  ],
+];
+
+const preparationSteps = () =>
+  ['prepare-release', 'verify-release-handoff'].flatMap(name => composite(name).runs.steps);
+
+function assertPreparationCommands(steps) {
+  const execution = steps.map(step => {
+    if (step.run === undefined) return step.uses;
+    assert.equal(step.shell, 'bash');
+    assert.equal(step.uses, undefined);
+    return [step.name, createHash('sha256').update(step.run).digest('hex')];
+  });
+  assert.deepEqual(execution, approvedExecution);
+}
 
 function eligible({ target, deploy, prepare, produced, bootstrap = 'false' }) {
   return Object.entries(workflow.jobs)
@@ -74,18 +126,9 @@ test('preparation graph has only the approved writes and consumer read permissio
     attestations: 'read',
   });
   assert.deepEqual(consumer.needs, ['scope', 'prepare-release']);
-  const steps = ['prepare-release', 'verify-release-handoff'].flatMap(
-    name => composite(name).runs.steps
-  );
+  const steps = preparationSteps();
+  assertPreparationCommands(steps);
   const commands = steps.map(step => step.run ?? '').join('\n');
-  assert.doesNotMatch(
-    commands,
-    /\b(?:vercel@\S+\s+(?:deploy|alias)|prisma migrate|pnpm db:migrate|configure-vercel-gate-url|run-vercel-deploy|release:gate)/u
-  );
-  assert.equal(
-    steps.some(step => step.uses?.includes('trigger-digest-verified-deploy')),
-    false
-  );
   assert.match(commands, /vercel@latest pull/u);
   assert.match(commands, /provenance\.mjs verify-consumer/u);
   const upload = steps.find(step => step.name === 'Publish immutable handoff');
@@ -94,6 +137,21 @@ test('preparation graph has only the approved writes and consumer read permissio
   assert.match(upload.with.path, /\/release\.tar$/u);
   const cleanup = steps.find(step => step.name === 'Remove preparation files');
   assert.match(cleanup.if, /always\(\)/u);
+});
+
+test('preparation refuses Vercel deploy injections regardless of the launcher', () => {
+  for (const deploy of [
+    'npx --yes vercel deploy --prebuilt',
+    'bunx vercel deploy --prebuilt',
+    'pnpm dlx vercel deploy --prebuilt',
+    'vercel deploy --prebuilt',
+    'npx vercel@latest deploy --prebuilt',
+  ]) {
+    const steps = preparationSteps();
+    const build = steps.find(step => step.name === 'Build and inspect Vercel output');
+    build.run += `\n${deploy}\n`;
+    assert.throws(() => assertPreparationCommands(steps), { code: 'ERR_ASSERTION' }, deploy);
+  }
 });
 
 test('production verification preserves setup, Sentry window, gate and evidence upload', () => {

@@ -59,6 +59,27 @@ function runWithFakeNpx(repo, args, env = {}) {
   return runHelper(repo, args, env, writeFakeNodeBin(repo));
 }
 
+// Vercel 65.7.0, dist/chunks/chunk-QBP6E2YB.js, filesWithoutFsRefs2.
+// The replay uses Linux paths and POSIX mode bits as in the hosted runner.
+function selectVercelFiles(files, repoRoot, standalone) {
+  const symlinkDirs = standalone
+    ? Object.entries(files)
+        .filter(([, file]) => file.type === 'FileFsRef' && (file.mode & 0o170000) === 0o120000)
+        .map(([name]) => `${name}/`)
+    : [];
+  let filePathMap;
+  const selected = {};
+  for (const [name, file] of Object.entries(files)) {
+    if (file.type === 'FileFsRef' && !standalone) {
+      filePathMap ??= {};
+      filePathMap[name] = path.posix.relative(repoRoot, file.fsPath);
+    } else if (file.type !== 'FileFsRef' || !symlinkDirs.some(prefix => name.startsWith(prefix))) {
+      selected[name] = file;
+    }
+  }
+  return { files: selected, filePathMap };
+}
+
 test('fails when the pulled Vercel env file is missing', () => {
   withTempRepo(repo => {
     const result = runHelper(repo, ['preview']);
@@ -202,6 +223,7 @@ test -z "${'$'}{SENTRY_ORG+x}${'$'}{SENTRY_PROJECT+x}${'$'}{SENTRY_AUTH_TOKEN+x}
 ! grep -E 'SENTRY_(ORG|PROJECT|AUTH_TOKEN)' .vercel/.env.preview.local
 test "$NEXT_PUBLIC_SUPABASE_ANON_KEY" = public-a
 printf '%s\n' verified-child
+printf 'arg:%s\n' "$@"
 `
     );
     writeFileSync(
@@ -226,5 +248,23 @@ printf '%s\n' verified-child
     const output = runHelper(repo, ['preview'], env, nodePath);
     assert.equal(output.status, 0, output.stderr);
     assert.match(output.stdout, /verified-child/u);
+    const args = output.stdout.split('\n').filter(line => line.startsWith('arg:'));
+    const names = [
+      'apps/web/.next/server/app/api/health/route.js',
+      'apps/web/.next/server/chunks/42.js',
+    ];
+    const files = Object.fromEntries(
+      names.map(name => [
+        name,
+        { type: 'FileFsRef', mode: 0o100644, fsPath: path.posix.join('/work/vercel', name) },
+      ])
+    );
+    const defaults = selectVercelFiles(files, '/work/vercel', false);
+    assert.deepEqual(defaults.files, {});
+    assert.deepEqual(Object.keys(defaults.filePathMap), names);
+    const packaged = selectVercelFiles(files, '/work/vercel', args.includes('arg:--standalone'));
+    assert.deepEqual(Object.keys(packaged.files), names);
+    assert.equal(packaged.filePathMap, undefined);
+    assert.deepEqual(args, ['arg:--yes', 'arg:vercel@latest', 'arg:build', 'arg:--standalone']);
   });
 });

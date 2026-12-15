@@ -3,10 +3,8 @@ import { createHash } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
-  fstatSync,
   mkdirSync,
   openSync,
-  readSync,
   symlinkSync,
   writeSync,
 } from 'node:fs';
@@ -16,9 +14,6 @@ import { HEX, matches } from '../migration-phase/proof.mjs';
 import {
   collectTree,
   fileHash,
-  MAX_ARCHIVE,
-  MAX_ENTRIES,
-  safePath,
   validateTree,
 } from './artifact.mjs';
 import {
@@ -29,6 +24,7 @@ import {
 } from './dispatch.mjs';
 import { encode } from '../release-identity/entry.mjs';
 import { byCodeUnit, codeOf } from '../release-identity/errors.mjs';
+import { readAt, scanArchive, writeArchive } from './handoff-tar.mjs';
 import { BUNDLES } from './provenance.mjs';
 import { check, positive } from '../release-identity/schema.mjs';
 
@@ -41,7 +37,6 @@ const EVIDENCE = new Set([
   'producer.json',
   ...BUNDLES.map(([name]) => name),
 ]);
-const BLOCK = 512;
 function topology(tree) {
   check(
     tree.some(item => item.path === 'output' && item.type === 'directory'),
@@ -74,76 +69,6 @@ function topology(tree) {
   );
 }
 
-function field(header, offset, length) {
-  const bytes = header.subarray(offset, offset + length);
-  const end = bytes.indexOf(0);
-  if (end === -1) return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  check(
-    bytes.subarray(end).every(value => value === 0),
-    REFUSED
-  );
-  return new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end));
-}
-
-function number(header, offset, length) {
-  const value = field(header, offset, length).trim();
-  check(/^[0-7]+$/u.test(value), REFUSED);
-  return Number.parseInt(value, 8);
-}
-
-function readAt(fd, bytes, offset) {
-  check(readSync(fd, bytes, 0, bytes.length, offset) === bytes.length, REFUSED);
-  return bytes;
-}
-
-function parseHeader(header, data) {
-  const sum = header.reduce(
-    (total, byte, index) => total + (index >= 148 && index < 156 ? 32 : byte),
-    0
-  );
-  // POSIX writes checksum with a NUL and trailing space.
-  const checksum = header.subarray(148, 156).toString('ascii');
-  check(/^[0-7]{6}\0 $/u.test(checksum) && Number.parseInt(checksum, 8) === sum, REFUSED);
-  check(field(header, 257, 6) === 'ustar' && field(header, 263, 2) === '00', REFUSED);
-  const type = { 0: 'file', 5: 'directory', 2: 'symlink' }[field(header, 156, 1)];
-  check(type, REFUSED);
-  const prefix = field(header, 345, 155);
-  let name = field(header, 0, 100);
-  if (type === 'directory' && name.endsWith('/')) name = name.slice(0, -1);
-  const path = safePath(prefix ? `${prefix}/${name}` : name);
-  const size = number(header, 124, 12);
-  const mode = number(header, 100, 8);
-  const target = field(header, 157, 100);
-  check(size <= MAX_ARCHIVE && (type === 'file' || size === 0), REFUSED);
-  check(type === 'symlink' ? Boolean(target) : !target, REFUSED);
-  return { path, type, size, mode, target, data };
-}
-
-function scanArchive(fd) {
-  const size = fstatSync(fd).size;
-  check(size >= 2 * BLOCK && size <= MAX_ARCHIVE && size % BLOCK === 0, REFUSED);
-  const entries = [];
-  const header = Buffer.alloc(BLOCK);
-  for (let offset = 0; offset < size;) {
-    readAt(fd, header, offset);
-    if (header.every(value => value === 0)) {
-      check(size - offset >= 2 * BLOCK && size - offset <= 20 * BLOCK, REFUSED);
-      check(
-        readAt(fd, Buffer.alloc(size - offset), offset).every(value => value === 0),
-        REFUSED
-      );
-      validateTree(entries);
-      topology(entries);
-      return entries;
-    }
-    check(entries.length < MAX_ENTRIES, REFUSED);
-    const entry = parseHeader(header, offset + BLOCK);
-    entries.push(entry);
-    offset = entry.data + Math.ceil(entry.size / BLOCK) * BLOCK;
-  }
-  check(false, REFUSED);
-}
-
 function copyEntry(fd, item, path, buffer) {
   const out = openSync(path, 'wx', 0o600);
   try {
@@ -163,7 +88,8 @@ export function restoreArchive(file, destination, expectedSha256) {
   check(matches(HEX, expectedSha256) && fileHash(file) === expectedSha256, REFUSED);
   const fd = openSync(file, 'r');
   try {
-    const tree = scanArchive(fd);
+    const tree = validateTree(scanArchive(fd));
+    topology(tree);
     mkdirSync(destination, { mode: 0o700 });
     const directories = tree
       .filter(item => item.type === 'directory')
@@ -201,12 +127,10 @@ function archiveInventory(fd, tree) {
 export function packArchive(directory, file) {
   const expected = collectTree(directory);
   topology(expected);
-  execFileSync('tar', ['--format=ustar', '-C', directory, '-cf', file, 'output', 'evidence'], {
-    stdio: 'ignore',
-  });
+  writeArchive(directory, file, expected);
   const fd = openSync(file, 'r');
   try {
-    const archived = archiveInventory(fd, scanArchive(fd));
+    const archived = archiveInventory(fd, validateTree(scanArchive(fd)));
     check(encode(archived).equals(encode(expected)), 'HANDOFF_PUBLISH_REFUSED');
   } finally {
     closeSync(fd);

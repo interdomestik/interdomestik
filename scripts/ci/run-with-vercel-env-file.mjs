@@ -252,6 +252,7 @@ async function main(target, maybeProdArg) {
 
   const buildArgs = ['--yes', 'vercel@latest', 'build'];
   if (target === 'production') buildArgs.push('--prod');
+  if (env.RELEASE_PREPARATION_BUILD === 'vercel') buildArgs.push('--standalone');
   const npxBin = join(dirname(process.execPath), process.platform === 'win32' ? 'npx.cmd' : 'npx');
 
   const child = spawn(npxBin, buildArgs, {

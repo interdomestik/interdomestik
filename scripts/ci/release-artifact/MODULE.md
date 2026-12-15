@@ -22,6 +22,11 @@ signing workflow and attempt. It recomputes the configuration, inventory and pro
 Every refusal keeps the release on HOLD. Successful independent verification ends at
 `ARTIFACT_VERIFIED`.
 
+Preparation uses Vercel standalone output so the health entry point and its chunks are
+materialized. Inspection verifies the compiled stamp reader and the origin operand it
+compares. The deterministic handoff tar uses bounded local PAX records for long paths
+and link targets. The consumer validates the whole archive before restoring any entry.
+
 The verified evidence supplies the W7a-2a environment, door, commit SHA, build ID, image digest,
 build digest, configuration digest and provenance digest. Provider-resolved deployment identity
 and the remaining independent expectations are required before authenticating a signed record.

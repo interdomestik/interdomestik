@@ -105,7 +105,7 @@ export function validateTree(entries) {
     if (item.type === 'symlink') {
       check(
         typeof item.target === 'string' &&
-          Buffer.byteLength(item.target) <= 100 &&
+          Buffer.byteLength(item.target) <= 255 &&
           item.target.split('/').every(segment => SEGMENT.test(segment)),
         REFUSED
       );

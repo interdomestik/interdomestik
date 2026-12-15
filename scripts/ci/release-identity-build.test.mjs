@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import yaml from 'js-yaml';
+import ts from 'typescript';
 import {
   finishBuildStamp,
   makeBuildId,
@@ -100,7 +103,13 @@ test('Docker preparation accepts canonical staging and apex origins and refuses 
   }
 });
 
-test('packaged health route must reference the compiled stamp and effective origin', t => {
+function substitute(source, expression, replacement) {
+  const parts = source.split(expression);
+  assert.equal(parts.length, 2, expression);
+  return parts.join(replacement);
+}
+
+test('packaged health route must return the compiled stamp after comparing its effective origin', async t => {
   const { stamp, measured } = fixture('staging');
   const root = mkdtempSync(join(tmpdir(), 'release-inspect-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -110,26 +119,69 @@ test('packaged health route must reference the compiled stamp and effective orig
   mkdirSync(dirname(chunk), { recursive: true });
   writeFileSync(route, 'module.exports=r.X(0,[42],()=>r(42));');
   writeFileSync(join(root, '.build-stamp.json'), encode(stamp));
-  const emit = (identity, origin = stamp.origin) => {
+  const compile = (identity, origin = stamp.origin, returned = 'return release.stamp;') => {
     const value = encode({ stamp: identity, measured }).toString('base64url');
-    writeFileSync(
-      chunk,
-      `const s="${STAMP_PREFIX}${value}"; const o="${origin}"; throw new Error("Compiled release origin mismatch.");`
+    const stamped = substitute(
+      read(stampPath),
+      'const compiled: string | null = (() => null)();',
+      `const compiled: string | null = "${STAMP_PREFIX}${value}";`
     );
+    const inlined = substitute(stamped, 'process.env.NEXT_PUBLIC_APP_URL', JSON.stringify(origin));
+    return ts.transpileModule(substitute(inlined, 'return release.stamp;', returned), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
   };
-  emit(stamp);
+  const emit = source => writeFileSync(chunk, source);
+  const readCompiled = source => {
+    const context = { exports: {}, Buffer };
+    vm.runInNewContext(source, context);
+    return context.exports.readReleaseStamp();
+  };
+  const approved = compile(stamp);
+  const requireWeb = createRequire(new URL('../../apps/web/package.json', import.meta.url));
+  const { loadBindings, minify } = requireWeb('next/dist/build/swc');
+  await loadBindings();
+  emit(approved);
   assert.doesNotThrow(() => inspectPackagedHealth(root, stamp, measured));
   for (const diff of [
     { commitSha: 'b'.repeat(40) },
     { buildId: 'unrelated' },
     { origin: 'https://unrelated.test' },
   ]) {
-    emit({ ...stamp, ...diff });
+    emit(compile({ ...stamp, ...diff }));
     assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
   }
-  emit(stamp, 'https://wrong.test');
-  assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
-  emit(stamp);
+  const wrongSha = 'b'.repeat(40);
+  const wrongReturn = compile(
+    stamp,
+    stamp.origin,
+    `return {...release.stamp,commitSha:"${wrongSha}"};`
+  );
+  const wrongOrigin = compile(stamp, 'https://wrong.test') + `\nexports.other = "${stamp.origin}";`;
+  assert.equal(readCompiled(wrongReturn).commitSha, wrongSha);
+  assert.throws(() => readCompiled(wrongOrigin), /Compiled release origin mismatch/u);
+  for (const [scenario, source] of [
+    ['approved stamp with a different returned commit', wrongReturn],
+    ['wrong compared origin with an unrelated approved literal', wrongOrigin],
+  ]) {
+    await t.test(scenario, async () => {
+      for (const compiled of [
+        source,
+        (await minify(source, { mangle: true, compress: true })).code,
+      ]) {
+        emit(compiled);
+        assert.throws(
+          () => inspectPackagedHealth(root, stamp, measured),
+          /OUTPUT_IDENTITY_REFUSED/u
+        );
+      }
+    });
+  }
+  const optimized = (await minify(approved, { mangle: true, compress: true })).code;
+  emit(optimized);
+  assert.equal(readCompiled(optimized).commitSha, stamp.commitSha);
+  assert.doesNotThrow(() => inspectPackagedHealth(root, stamp, measured));
+  emit(approved);
   writeFileSync(route, 'module.exports = {};');
   assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
 });
