@@ -131,7 +131,7 @@ test('packaged health route must return the compiled stamp after comparing its e
     const value = encode({ stamp: identity, measured }).toString('base64url');
     const stamped = substitute(
       read(stampPath),
-      'const compiled: string | null = (() => null)();',
+      'const compiled = ((): string | null => null)();',
       `const compiled: string | null = "${STAMP_PREFIX}${value}";`
     );
     const inlined = substitute(stamped, 'process.env.NEXT_PUBLIC_APP_URL', JSON.stringify(origin));

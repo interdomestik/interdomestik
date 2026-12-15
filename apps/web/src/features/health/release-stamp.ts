@@ -10,12 +10,14 @@ interface CompiledRelease {
   measured: { origin: string };
 }
 
-// Keep this export in its own webpack factory so artifact inspection can call it in isolation.
-if (typeof module !== 'undefined') void module.id;
+// Webpack treats an ID read as a module concatenation bailout. The inspector needs
+// this factory in isolation, and unbundled tests have no webpack runtime.
+declare const __webpack_module__: { readonly id: string | number };
+if (typeof __webpack_module__ !== 'undefined') void __webpack_module__.id;
 
 // Preparation substitutes the literal after measuring the effective Next build environment.
 export function readReleaseStamp(): CompiledRelease['stamp'] | null {
-  const compiled: string | null = (() => null)();
+  const compiled = ((): string | null => null)();
   if (compiled === null) return null;
   const prefix = 'INTERDOMESTIK_RELEASE_STAMP_V1:';
   const release: CompiledRelease = JSON.parse(

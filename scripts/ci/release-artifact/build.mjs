@@ -87,7 +87,7 @@ export function finishBuildStamp(root, env) {
   configuration(encode(profile), stamp.configSha256, stamp.environment);
   const measured = assertBuildEnvironment(profile, builder, env);
   const path = join(root, STAMP_PATH);
-  const placeholder = 'const compiled: string | null = (() => null)();';
+  const placeholder = 'const compiled = ((): string | null => null)();';
   const parts = readFileSync(path, 'utf8').split(placeholder);
   check(parts.length === 2, REFUSED);
   // These bytes are identical only when both preflights consumed the same approved settings.
