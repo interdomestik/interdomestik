@@ -70,21 +70,115 @@ test('missing bundles, extra files and output-to-evidence links refuse', t => {
   assert.throws(() => packArchive(staging, archive));
 });
 
-test('Next 16.4.5 traced paths and pnpm links survive a deterministic PAX round trip', t => {
+// Captured from Next 16.4.5 collectBuildTraces (standalone, CI=1, VERCEL=1).
+// Vercel CLI 65.7.0's standalone file selector retained all 160 paths.
+const nextStore =
+  'node_modules/.pnpm/next@16.4.5_patch_hash=9471ca2ea404c9240ec4984f31aa1ce80017844a78439e530fd9bdb5f3376914_cecf5872433b6a7cfee5e962b0472e4f/node_modules';
+const nextRuntime = `${nextStore}/next`;
+const traceGroups = `
+>node_modules/.pnpm/@opentelemetry+api@1.9.1/node_modules/@opentelemetry/api
+package.json
+>node_modules/.pnpm/@opentelemetry+api@1.9.1/node_modules/@opentelemetry/api/build/src
+api/context.js api/diag.js api/metrics.js api/propagation.js api/trace.js baggage/context-helpers.js baggage/internal/baggage-impl.js baggage/internal/symbol.js baggage/utils.js
+context-api.js context/NoopContextManager.js context/context.js diag-api.js diag/ComponentLogger.js diag/consoleLogger.js diag/internal/logLevelLogger.js diag/types.js index.js
+internal/global-utils.js internal/semver.js metrics-api.js metrics/Metric.js metrics/NoopMeter.js metrics/NoopMeterProvider.js propagation-api.js propagation/NoopTextMapPropagator.js
+propagation/TextMapPropagator.js trace-api.js trace/NonRecordingSpan.js trace/NoopTracer.js trace/NoopTracerProvider.js trace/ProxyTracer.js trace/ProxyTracerProvider.js
+trace/SamplingResult.js trace/context-utils.js trace/internal/tracestate-impl.js trace/internal/tracestate-validators.js trace/internal/utils.js trace/invalid-span-constants.js
+trace/span_kind.js trace/spancontext-utils.js trace/status.js trace/trace_flags.js version.js
+>node_modules/.pnpm/@swc+helpers@0.5.23/node_modules/@swc/helpers
+_/_interop_require_default/package.json cjs/_interop_require_default.cjs esm/_interop_require_default.js package.json
+>node_modules/.pnpm/client-only@0.0.1/node_modules/client-only
+index.js package.json
+>${nextRuntime}
+package.json
+>${nextRuntime}/dist/compiled
+@opentelemetry/api/index.js @opentelemetry/api/package.json bytes/index.js bytes/package.json hash.js/sha256/256.js hash.js/sha256/package.json next-server/server.runtime.prod.js
+source-map/package.json source-map/source-map.js stacktrace-parser/package.json stacktrace-parser/stack-trace-parser.cjs.js ws/index.js ws/package.json
+>${nextRuntime}/dist/experimental
+testmode/context.js testmode/fetch.js testmode/server-edge.js
+>${nextRuntime}/dist/lib
+client-and-server-references.js constants.js interop-default.js is-error.js picocolors.js
+>${nextRuntime}/dist/server
+after/builtin-request-context.js app-render/after-task-async-storage-instance.js app-render/after-task-async-storage.external.js app-render/async-local-storage.js
+app-render/console-async-storage-instance.js app-render/console-async-storage.external.js app-render/work-async-storage-instance.js app-render/work-async-storage.external.js
+app-render/work-unit-async-storage-instance.js app-render/work-unit-async-storage.external.js body-streams.js lib/incremental-cache/memory-cache.external.js
+lib/incremental-cache/shared-cache-controls.external.js lib/incremental-cache/tags-manifest.external.js lib/lru-cache.js lib/parse-stack.js lib/route-cache-key.js
+lib/router-utils/instrumentation-globals.external.js lib/router-utils/instrumentation-node-extensions.js lib/router-utils/router-server-context.js lib/source-maps.js
+lib/trace/constants.js lib/trace/tracer.js load-manifest.external.js node-environment-extensions/console-dim.external.js node-environment-extensions/fast-set-immediate.external.js
+node-environment-extensions/unhandled-rejection.external.js normalizers/built/app/app-pathname-normalizer.js normalizers/normalizers.js normalizers/underscore-normalizer.js
+normalizers/wrap-normalizer-fn.js patch-error-inspect.js response-cache/types.js route-kind.js route-modules/app-page/module.compiled.js
+route-modules/app-page/vendored/contexts/app-router-context.js route-modules/app-page/vendored/contexts/entrypoints.js
+route-modules/app-page/vendored/contexts/head-manager-context.js route-modules/app-page/vendored/contexts/hooks-client-context.js
+route-modules/app-page/vendored/contexts/image-config-context.js route-modules/app-page/vendored/contexts/router-context.js
+route-modules/app-page/vendored/contexts/server-inserted-html.js route-modules/pages/module.compiled.js route-modules/pages/vendored/contexts/app-router-context.js
+route-modules/pages/vendored/contexts/entrypoints.js route-modules/pages/vendored/contexts/head-manager-context.js route-modules/pages/vendored/contexts/hooks-client-context.js
+route-modules/pages/vendored/contexts/html-context.js route-modules/pages/vendored/contexts/image-config-context.js route-modules/pages/vendored/contexts/loadable-context.js
+route-modules/pages/vendored/contexts/loadable.js route-modules/pages/vendored/contexts/router-context.js route-modules/pages/vendored/contexts/server-inserted-html.js
+runtime-reacts.external.js web/utils.js
+>${nextRuntime}/dist/shared
+lib/constants.js lib/deep-freeze.js lib/entry-constants.js lib/error-source.js lib/i18n/normalize-locale-path.js lib/invariant-error.js lib/is-plain-object.js lib/is-thenable.js
+lib/modern-browserslist-target.js lib/no-fallback-error.external.js lib/page-path/ensure-leading-slash.js lib/page-path/normalize-page-path.js lib/router/utils/app-paths.js
+lib/router/utils/index.js lib/router/utils/interception-routes.js lib/router/utils/is-dynamic.js lib/router/utils/sorted-routes.js lib/segment.js lib/server-reference-info.js
+lib/utils.js
+>node_modules/.pnpm/react@19.3.0/node_modules/react
+cjs/react.production.js index.js package.json
+>node_modules/.pnpm/styled-jsx@5.1.6_@babel+core@7.29.7_react@19.3.0/node_modules/styled-jsx
+dist/index/index.js index.js package.json style.js
+`;
+const tracedFiles = traceGroups
+  .trim()
+  .slice(1)
+  .split(/\n>/u)
+  .flatMap(group => {
+    const [base, ...suffixes] = group.trim().split(/\s+/u);
+    return suffixes.map(file => `${base}/${file}`);
+  });
+const tracedLinks = [
+  [
+    `${nextStore}/@opentelemetry/api`,
+    '../../../@opentelemetry+api@1.9.1/node_modules/@opentelemetry/api',
+  ],
+  [`${nextStore}/@swc/helpers`, '../../../@swc+helpers@0.5.23/node_modules/@swc/helpers'],
+  [
+    `${nextStore}/styled-jsx`,
+    '../../styled-jsx@5.1.6_@babel+core@7.29.7_react@19.3.0/node_modules/styled-jsx',
+  ],
+  [
+    'node_modules/.pnpm/styled-jsx@5.1.6_@babel+core@7.29.7_react@19.3.0/node_modules/client-only',
+    '../../client-only@0.0.1/node_modules/client-only',
+  ],
+  [
+    'node_modules/.pnpm/styled-jsx@5.1.6_@babel+core@7.29.7_react@19.3.0/node_modules/react',
+    '../../react@19.3.0/node_modules/react',
+  ],
+];
+
+test('complete Next 16.4.5 minimal-server trace survives Vercel inventory and deterministic PAX restore', t => {
   const { root, staging, archive } = fixture(t);
-  const runtime =
-    'node_modules/.pnpm/next@16.4.5_patch_hash=9471ca2ea404c9240ec4984f31aa1ce80017844a78439e530fd9bdb5f3376914_cecf5872433b6a7cfee5e962b0472e4f/node_modules/next';
   const functionPath = 'output/functions/api/health.func';
-  const packagedRuntime = `${functionPath}/${runtime}/dist/compiled/next-server/server.runtime.prod.js`;
-  const linkTarget = `../../../${runtime}`;
-  assert.equal(Buffer.byteLength(packagedRuntime), 239);
-  assert.equal(Buffer.byteLength(linkTarget), 166);
+  assert.equal(new Set([...tracedFiles, ...tracedLinks.map(([path]) => path)]).size, 160);
+  for (const relative of tracedFiles) {
+    const path = join(staging, functionPath, relative);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, relative);
+  }
+  for (const [relative, target] of tracedLinks) {
+    const path = join(staging, functionPath, relative);
+    mkdirSync(dirname(path), { recursive: true });
+    symlinkSync(target, path);
+  }
+
+  const packagedRuntime = `${functionPath}/${nextRuntime}/dist/server/route-modules/app-page/vendored/contexts/head-manager-context.js`;
+  const linkTarget = `../../../${nextRuntime}`;
   const link = join(staging, functionPath, 'apps/web/node_modules/next');
   mkdirSync(dirname(link), { recursive: true });
-  mkdirSync(dirname(join(staging, packagedRuntime)), { recursive: true });
-  writeFileSync(join(staging, packagedRuntime), 'Next runtime');
   symlinkSync(linkTarget, link);
-
+  assert.equal(Buffer.byteLength(packagedRuntime.slice('output/'.length)), 260);
+  assert.equal(Buffer.byteLength(packagedRuntime), 267);
+  assert.equal(
+    collectTree(join(staging, 'output')).filter(entry => entry.type === 'file').length,
+    tracedFiles.length + 1
+  );
   const tree = collectTree(staging);
   const sha = packArchive(staging, archive);
   assert.equal(packArchive(staging, join(root, 'again.tar')), sha);
@@ -96,7 +190,10 @@ test('Next 16.4.5 traced paths and pnpm links survive a deterministic PAX round 
   execFileSync('tar', ['-xf', archive, '-C', viaTar]);
   const throughLink = `${functionPath}/apps/web/node_modules/next/dist/compiled/next-server/server.runtime.prod.js`;
   for (const directory of [restored, viaTar]) {
-    assert.equal(readFileSync(join(directory, throughLink), 'utf8'), 'Next runtime');
+    assert.equal(
+      readFileSync(join(directory, throughLink), 'utf8'),
+      `${nextRuntime}/dist/compiled/next-server/server.runtime.prod.js`
+    );
   }
 
   for (const [key, value] of [

@@ -8,6 +8,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import yaml from 'js-yaml';
 import ts from 'typescript';
+import { buildScopeReceipt, classifyScope } from './cd-nondeploy-guard.mjs';
 import {
   finishBuildStamp,
   makeBuildId,
@@ -15,6 +16,13 @@ import {
   STAMP_PREFIX,
 } from './release-artifact/build.mjs';
 import { measure, ORIGINS, PUBLIC_KEYS, targetOf } from './release-artifact/config.mjs';
+import {
+  checkedSha,
+  preparationDispatch,
+  REF,
+  REPOSITORY,
+  WORKFLOW,
+} from './release-artifact/dispatch.mjs';
 import { encode, sha256 } from './release-identity/entry.mjs';
 import { inspectPackagedHealth } from './release-artifact/inspect-build.mjs';
 
@@ -22,7 +30,7 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 const stampPath = 'apps/web/src/features/health/release-stamp.ts';
 const sha = 'a'.repeat(40);
 
-function fixture(environment) {
+function fixture(environment, commitSha = sha) {
   const origin = ORIGINS[environment];
   const production = 'bcdefghijklmnopqrstu';
   const env = {
@@ -55,7 +63,7 @@ function fixture(environment) {
     docker: measured,
     vercel: measured,
   };
-  const receipt = { environment, runId: 42, runAttempt: 1, sha };
+  const receipt = { environment, runId: 42, runAttempt: 1, sha: commitSha };
   const buildId = makeBuildId(receipt);
   const stamp = releaseStamp(receipt, sha256(encode(profile)), buildId);
   return { receipt, profile, stamp, env, measured };
@@ -110,7 +118,7 @@ function substitute(source, expression, replacement) {
 }
 
 test('packaged health route must return the compiled stamp after comparing its effective origin', async t => {
-  const { stamp, measured } = fixture('staging');
+  const { stamp, measured, profile, receipt } = fixture('staging', checkedSha());
   const root = mkdtempSync(join(tmpdir(), 'release-inspect-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const route = join(root, 'server/app/api/health/route.js');
@@ -119,7 +127,7 @@ test('packaged health route must return the compiled stamp after comparing its e
   mkdirSync(dirname(chunk), { recursive: true });
   writeFileSync(route, 'module.exports=r.X(0,[42],()=>r(42));');
   writeFileSync(join(root, '.build-stamp.json'), encode(stamp));
-  const compile = (identity, origin = stamp.origin, returned = 'return release.stamp;') => {
+  const compile = (identity, origin = stamp.origin, transform = source => source) => {
     const value = encode({ stamp: identity, measured }).toString('base64url');
     const stamped = substitute(
       read(stampPath),
@@ -127,7 +135,7 @@ test('packaged health route must return the compiled stamp after comparing its e
       `const compiled: string | null = "${STAMP_PREFIX}${value}";`
     );
     const inlined = substitute(stamped, 'process.env.NEXT_PUBLIC_APP_URL', JSON.stringify(origin));
-    return ts.transpileModule(substitute(inlined, 'return release.stamp;', returned), {
+    return ts.transpileModule(transform(inlined), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
   };
@@ -152,17 +160,32 @@ test('packaged health route must return the compiled stamp after comparing its e
     assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
   }
   const wrongSha = 'b'.repeat(40);
-  const wrongReturn = compile(
+  const wrongReturn = compile(stamp, stamp.origin, source =>
+    substitute(
+      source,
+      'return release.stamp;',
+      `return {...release.stamp,commitSha:"${wrongSha}"};`
+    )
+  );
+  const wrongOrigin =
+    compile(stamp, 'https://wrong.test') +
+    `\nObject.defineProperty(exports, 'other', { value: "${stamp.origin}" });`;
+  const wrongWrapper = compile(
     stamp,
     stamp.origin,
-    `return {...release.stamp,commitSha:"${wrongSha}"};`
+    source =>
+      substitute(source, 'export function readReleaseStamp()', 'function parseStamp()') +
+      `\nexport function readReleaseStamp() {
+      const stamp = parseStamp();
+      return stamp ? { ...stamp, commitSha: "${wrongSha}" } : null;
+    }`
   );
-  const wrongOrigin = compile(stamp, 'https://wrong.test') + `\nexports.other = "${stamp.origin}";`;
   assert.equal(readCompiled(wrongReturn).commitSha, wrongSha);
   assert.throws(() => readCompiled(wrongOrigin), /Compiled release origin mismatch/u);
   for (const [scenario, source] of [
     ['approved stamp with a different returned commit', wrongReturn],
     ['wrong compared origin with an unrelated approved literal', wrongOrigin],
+    ['wrapper substitutes the commit after calling the approved reader', wrongWrapper],
   ]) {
     await t.test(scenario, async () => {
       for (const compiled of [
@@ -181,6 +204,67 @@ test('packaged health route must return the compiled stamp after comparing its e
   emit(optimized);
   assert.equal(readCompiled(optimized).commitSha, stamp.commitSha);
   assert.doesNotThrow(() => inspectPackagedHealth(root, stamp, measured));
+  const bundle = source => `exports.modules = { 237(module, exports, webpack) {
+    const commonJs = {};
+    (function(exports) { ${source}\n })(commonJs);
+    webpack.d(exports, { j: () => commonJs.readReleaseStamp });
+  } };`;
+  emit(bundle(optimized));
+  assert.doesNotThrow(() => inspectPackagedHealth(root, stamp, measured));
+  emit(bundle((await minify(wrongWrapper, { mangle: true, compress: true })).code));
+  assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
+
+  await t.test(
+    'workflow inspector CLI accepts the scoped build and rejects the compiled wrapper',
+    () => {
+      const env = {
+        GITHUB_EVENT_NAME: 'workflow_dispatch',
+        GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_REPOSITORY: REPOSITORY,
+        GITHUB_WORKFLOW_REF: `${REPOSITORY}/${WORKFLOW}@${REF}`,
+        GITHUB_WORKFLOW_SHA: receipt.sha,
+        GITHUB_REF: REF,
+        GITHUB_SHA: receipt.sha,
+        GITHUB_RUN_ID: String(receipt.runId),
+        GITHUB_RUN_ATTEMPT: '1',
+        CD_TARGET: 'prepare-staging',
+        CD_PREPARATION_SHA: receipt.sha,
+        RELEASE_ENVIRONMENT: 'staging',
+        RELEASE_CONFIG: encode(profile).toString('utf8'),
+        RELEASE_CONFIG_SHA256: stamp.configSha256,
+      };
+      const identity = {
+        ...receipt,
+        eventName: 'workflow_dispatch',
+        ref: REF,
+        before: receipt.sha,
+        after: receipt.sha,
+      };
+      const decision = classifyScope({
+        ...identity,
+        preparation: preparationDispatch(env, receipt.sha),
+      });
+      const raw = JSON.stringify(
+        buildScopeReceipt({ ...identity, decision, manifestSha256: null })
+      );
+      const inspect = () =>
+        spawnSync(
+          process.execPath,
+          ['scripts/ci/release-artifact/inspect-build.mjs', 'docker', root, stamp.buildId],
+          {
+            encoding: 'utf8',
+            env: { ...env, RELEASE_SCOPE_RECEIPT: raw, RELEASE_SCOPE_SHA256: sha256(`${raw}\n`) },
+          }
+        );
+      emit(bundle(optimized));
+      const accepted = inspect();
+      assert.equal(accepted.status, 0, accepted.stderr);
+      emit(bundle(wrongWrapper));
+      const refused = inspect();
+      assert.equal(refused.status, 1, refused.stderr);
+      assert.equal(refused.stderr.trim(), 'OUTPUT_IDENTITY_REFUSED');
+    }
+  );
   emit(approved);
   writeFileSync(route, 'module.exports = {};');
   assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);

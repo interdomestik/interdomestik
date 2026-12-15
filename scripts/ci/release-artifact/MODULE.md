@@ -23,8 +23,9 @@ Every refusal keeps the release on HOLD. Successful independent verification end
 `ARTIFACT_VERIFIED`.
 
 Preparation uses Vercel standalone output so the health entry point and its chunks are
-materialized. Inspection verifies the compiled stamp reader and the origin operand it
-compares. The deterministic handoff tar uses bounded local PAX records for long paths
+materialized. Inspection calls the compiled health identity export in a restricted context
+and checks its returned stamp against the approved build identity and measured inputs.
+The deterministic handoff tar uses bounded local PAX records for long paths
 and link targets. The consumer validates the whole archive before restoring any entry.
 
 The verified evidence supplies the W7a-2a environment, door, commit SHA, build ID, image digest,

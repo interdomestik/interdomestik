@@ -50,14 +50,46 @@ const approvedExecution = [
 const preparationSteps = () =>
   ['prepare-release', 'verify-release-handoff'].flatMap(name => composite(name).runs.steps);
 
-function assertPreparationCommands(steps) {
+const checkout = 'actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd';
+const imageBuild = 'docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25';
+const attest = 'actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26';
+const imageExecution = [
+  imageBuild,
+  imageBuild,
+  [
+    'Inspect packaged candidate health',
+    'd55d1f322812393cf6a2b3cac6c28bc45425c2b37fdfc4a797336e2a337c4969',
+  ],
+  'anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610',
+  attest,
+  attest,
+  [
+    'Verify Signed Provenance And SBOM',
+    'c61d526c3cfb872a7f4cd2fa660f2565a928563187e471ea0dfd4e2d17aeca9d',
+  ],
+];
+
+function assertPreparationCommands(steps, approved = approvedExecution) {
   const execution = steps.map(step => {
     if (step.run === undefined) return step.uses;
     assert.equal(step.shell, 'bash');
     assert.equal(step.uses, undefined);
     return [step.name, createHash('sha256').update(step.run).digest('hex')];
   });
-  assert.deepEqual(execution, approvedExecution);
+  assert.deepEqual(execution, approved);
+}
+
+function assertPreparationGraph(jobs, imageSteps) {
+  assertPreparationCommands(jobs['prepare-release'].steps, [
+    checkout,
+    './.github/actions/prepare-release',
+  ]);
+  assertPreparationCommands(jobs['verify-prepared-release'].steps, [
+    checkout,
+    './.github/actions/verify-release-handoff',
+  ]);
+  assertPreparationCommands(preparationSteps());
+  assertPreparationCommands(imageSteps, imageExecution);
 }
 
 function eligible({ target, deploy, prepare, produced, bootstrap = 'false' }) {
@@ -127,7 +159,7 @@ test('preparation graph has only the approved writes and consumer read permissio
   });
   assert.deepEqual(consumer.needs, ['scope', 'prepare-release']);
   const steps = preparationSteps();
-  assertPreparationCommands(steps);
+  assertPreparationGraph(workflow.jobs, composite('build-attested-image').runs.steps);
   const commands = steps.map(step => step.run ?? '').join('\n');
   assert.match(commands, /vercel@latest pull/u);
   assert.match(commands, /provenance\.mjs verify-consumer/u);
@@ -152,6 +184,24 @@ test('preparation refuses Vercel deploy injections regardless of the launcher', 
     build.run += `\n${deploy}\n`;
     assert.throws(() => assertPreparationCommands(steps), { code: 'ERR_ASSERTION' }, deploy);
   }
+});
+
+for (const job of ['prepare-release', 'verify-prepared-release']) {
+  test(`preparation refuses deployment injection in the ${job} workflow job`, () => {
+    const jobs = structuredClone(workflow.jobs);
+    jobs[job].steps.push({ shell: 'bash', run: 'npx --yes vercel deploy --prebuilt' });
+    assert.throws(
+      () => assertPreparationGraph(jobs, composite('build-attested-image').runs.steps),
+      { code: 'ERR_ASSERTION' }
+    );
+  });
+}
+
+test('preparation refuses deployment injection in the nested image inspection', () => {
+  const steps = composite('build-attested-image').runs.steps;
+  steps.find(step => step.name === 'Inspect packaged candidate health').run +=
+    '\nnpx --yes vercel deploy --prebuilt\n';
+  assert.throws(() => assertPreparationGraph(workflow.jobs, steps), { code: 'ERR_ASSERTION' });
 });
 
 test('production verification preserves setup, Sentry window, gate and evidence upload', () => {

@@ -23,13 +23,18 @@ export const MANIFEST = 'static/.well-known/interdomestik-release-attestation.js
 export const MAX_INVENTORY = 16 * 1024 * 1024;
 export const MAX_ENTRIES = 65_536;
 export const MAX_ARCHIVE = 2 * 1024 ** 3;
+export const MAX_PATH_BYTES = 512;
 const REFUSED = 'OUTPUT_INVENTORY_REFUSED';
 const SEGMENT = /^[^/\\\u0000-\u001f\u007f]+$/u;
 
 export function safePath(path) {
-  check(typeof path === 'string' && Buffer.byteLength(path) <= 255, REFUSED);
+  check(typeof path === 'string' && Buffer.byteLength(path) <= MAX_PATH_BYTES, REFUSED);
   check(
-    path.split('/').every(item => SEGMENT.test(item) && !['.', '..'].includes(item)),
+    path
+      .split('/')
+      .every(
+        item => Buffer.byteLength(item) <= 255 && SEGMENT.test(item) && !['.', '..'].includes(item)
+      ),
     REFUSED
   );
   return path;

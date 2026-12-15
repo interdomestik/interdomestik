@@ -10,6 +10,9 @@ interface CompiledRelease {
   measured: { origin: string };
 }
 
+// Keep this export in its own webpack factory so artifact inspection can call it in isolation.
+if (typeof module !== 'undefined') void module.id;
+
 // Preparation substitutes the literal after measuring the effective Next build environment.
 export function readReleaseStamp(): CompiledRelease['stamp'] | null {
   const compiled: string | null = (() => null)();

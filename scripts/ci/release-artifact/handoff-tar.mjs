@@ -1,6 +1,6 @@
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAX_ARCHIVE, MAX_ENTRIES, safePath } from './artifact.mjs';
+import { MAX_ARCHIVE, MAX_ENTRIES, MAX_PATH_BYTES, safePath } from './artifact.mjs';
 import { check } from '../release-identity/schema.mjs';
 
 const REFUSED = 'HANDOFF_RESTORE_REFUSED';
@@ -88,7 +88,8 @@ function parsePax(bytes) {
     const match = /^([1-9]\d{0,3}) (path|linkpath)=([^\n]+)\n$/u.exec(utf8.decode(record));
     check(match && Number(match[1]) === record.length, REFUSED);
     const [, , key, value] = match;
-    check(!Object.hasOwn(values, key) && Buffer.byteLength(value) <= 255, REFUSED);
+    const limit = key === 'path' ? MAX_PATH_BYTES : 255;
+    check(!Object.hasOwn(values, key) && Buffer.byteLength(value) <= limit, REFUSED);
     values[key] = value;
     offset = end + 1;
   }
