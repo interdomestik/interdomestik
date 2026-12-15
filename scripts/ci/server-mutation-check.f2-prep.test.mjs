@@ -138,3 +138,14 @@ test('real CLI requires the exact NPS denial in both the trusted and candidate t
   assert.ok(scan(renamed, headSha).includes(`${route}#POST`));
   assert.deepEqual(scan(renamed, renamed), [`${route}#POST`]);
 });
+
+test('CHK-05 treats await using declarations as const like the NodeFlags.Const mask', t => {
+  const body = binding => `export async function save() {
+    ${binding} builder = resource();
+    if (false) builder = db.insert(things);
+    await builder.values({ value: 1 });
+  }`;
+  const awaitUsing = runCheck('CHK-05', tree(t, { [CORE]: body('await using') }));
+  const plainConst = runCheck('CHK-05', tree(t, { [CORE]: body('const') }));
+  assert.deepEqual(awaitUsing, plainConst);
+});

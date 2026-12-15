@@ -49,8 +49,9 @@ export function identityKeys(root) {
 }
 
 function builderAssignments(reference, decl) {
-  // A const declaration list starts with the const keyword (same meaning as NodeFlags.Const, no bit mask).
-  if (decl.parent.getFirstToken()?.kind === ts.SyntaxKind.ConstKeyword) return [];
+  // NodeFlags.Const without a bit mask: `const` lists, and `await using` lists (Const|Using) start with `await`.
+  const keyword = decl.parent.getFirstToken()?.kind;
+  if (keyword === ts.SyntaxKind.ConstKeyword || keyword === ts.SyntaxKind.AwaitKeyword) return [];
   return bindingMutations(reference, decl)
     .filter(
       effect =>
