@@ -97,9 +97,9 @@ function probeIdentity(source, payload, stamp, measured) {
       parsingContext: context,
     });
     const args = [STAMP_PREFIX, payload, inputs].map(argument => JSON.stringify(argument));
-    const result = runInContext(`(${exerciseIdentity})(runPackaged, ${args.join(', ')})`, context, {
-      timeout: 500,
-    });
+    // Executing the isolated compiled stamp reader is the inspector's purpose (owner A14 decision 2026-12-15).
+    const source = `(${exerciseIdentity})(runPackaged, ${args.join(', ')})`;
+    const result = runInContext(source, context, { timeout: 500 }); // NOSONAR -- intended (A14)
     return encode(JSON.parse(result)).equals(encode(stamp));
   } catch {
     return false;
