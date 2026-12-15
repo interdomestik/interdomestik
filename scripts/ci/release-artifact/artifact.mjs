@@ -157,7 +157,7 @@ export function collectTree(root) {
     }
   }
   walk(root, '');
-  return validateTree(entries.sort((a, b) => byCodeUnit(a.path, b.path)));
+  return validateTree(entries.toSorted((a, b) => byCodeUnit(a.path, b.path)));
 }
 
 function validateProducer(producer, stamp) {

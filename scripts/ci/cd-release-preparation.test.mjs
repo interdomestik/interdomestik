@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
 import yaml from 'js-yaml';
+import { evaluateExpression } from './cd-workflow-expression.mjs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const workflow = yaml.load(read('.github/workflows/cd.yml'));
@@ -97,11 +97,7 @@ function eligible({ target, deploy, prepare, produced, bootstrap = 'false' }) {
     .filter(([name, job]) => {
       if (name === 'scope') return true;
       const expression = job.if.startsWith('${{') ? job.if.slice(3, -2) : job.if;
-      const script = expression.replaceAll(
-        /needs\.([a-z0-9]+(?:-[a-z0-9]+)+)\.result/gu,
-        'needs["$1"].result'
-      );
-      return vm.runInNewContext(script, {
+      return evaluateExpression(expression, {
         always: () => true,
         cancelled: () => false,
         startsWith: (value, prefix) => value.startsWith(prefix),

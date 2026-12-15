@@ -116,3 +116,41 @@ test('pulled and actual project settings are checked before inheritance; unsafe 
   preparePulledEnvironment(pulled, env, profile);
   assert.doesNotMatch(readFileSync(pulled, 'utf8'), /SENTRY_(ORG|PROJECT|AUTH_TOKEN)/u);
 });
+
+test('pulled dotenv lines: accepted and refused spellings of key, export and separator', t => {
+  const root = mkdtempSync(join(tmpdir(), 'w7-dotenv-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const pulled = join(root, 'pulled');
+  const source = Object.entries(env)
+    .map(([key, value]) => `${key}=${value}\n`)
+    .join('');
+  const rows = [
+    ['CSP_NONCE_MODE=off', 'CSP_NONCE_MODE="off"\n'],
+    ['export CSP_NONCE_MODE=off', 'CSP_NONCE_MODE="off"\n'],
+    ['export \t CSP_NONCE_MODE \t = \t off', 'CSP_NONCE_MODE="off"\n'],
+    ['CSP_NONCE_MODE =  "off"', 'CSP_NONCE_MODE="off"\n'],
+    ["CSP_NONCE_MODE='off'", 'CSP_NONCE_MODE="off"\n'],
+    ['CSP_NONCE_MODE=', null],
+    ['CSP_NONCE_MODE=   ', null],
+    ['UNLISTED=', ''],
+    ['UNLISTED =   ', ''],
+    ['UNLISTED = anything', ''],
+    ['export UNLISTED', null],
+    ['1BAD=off', null],
+    ['= off', null],
+    ['CSP_NONCE_MODE off', null],
+    ['CSP_NONCE_MODE=of f', null],
+    ['CSP_NONCE_MODE=off\rUNLISTED=1', null],
+    ['CSP_NONCE_MODE=off\nCSP_NONCE_MODE=off', null],
+  ];
+  for (const [line, expected] of rows) {
+    writeFileSync(pulled, source + `${line}\n`);
+    const run = () => preparePulledEnvironment(pulled, {}, profile);
+    if (expected === null) {
+      assert.throws(run, /CONFIGURATION_REFUSED/u, JSON.stringify(line));
+    } else {
+      run();
+      assert.ok(readFileSync(pulled, 'utf8').endsWith(expected), JSON.stringify(line));
+    }
+  }
+});

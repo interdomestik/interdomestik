@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
+  existsSync,
   mkdirSync,
   openSync,
   symlinkSync,
@@ -138,9 +139,17 @@ export function packArchive(directory, file) {
   return fileHash(file);
 }
 
+const GH_BINARIES = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh'];
+
+function ghBinary() {
+  const binary = GH_BINARIES.find(candidate => existsSync(candidate));
+  check(binary !== undefined, 'HANDOFF_PUBLISH_REFUSED');
+  return binary;
+}
+
 function ghJson(endpoint) {
   return JSON.parse(
-    execFileSync('gh', ['api', endpoint], {
+    execFileSync(ghBinary(), ['api', endpoint], {
       encoding: 'utf8',
       maxBuffer: 2 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'ignore'],

@@ -161,7 +161,7 @@ function pulledSettings(source) {
   for (const row of source.split(/\r?\n/u)) {
     const line = row.trim();
     if (!line || line.startsWith('#')) continue;
-    const match = /^(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*)$/u.exec(line);
+    const match = /^(?:export\s+)?([A-Za-z_]\w*)\s*=\s*((?:(?!\s).*)?)$/u.exec(line);
     check(match && !seen.has(match[1]), CONFIG);
     const [, key, raw] = match;
     seen.add(key);
