@@ -7,7 +7,12 @@ import {
   scenario,
   tree as cliTree,
 } from './fixtures/server-mutation-check/cli-tree.mjs';
-import { ACTION, CORE, DEFINITION, definition } from './fixtures/server-mutation-check/f2-action.mjs';
+import {
+  ACTION,
+  CORE,
+  DEFINITION,
+  definition,
+} from './fixtures/server-mutation-check/f2-action.mjs';
 import {
   commit,
   ids,
@@ -26,6 +31,25 @@ const withLegacy = (mode04 = 'report', mode05 = 'report', items = [ACTION_ID]) =
     'CHK-04': { mode: mode04, exhausted: !items.length, items },
     'CHK-05': { mode: mode05 },
   });
+
+test('CHK-04 binds catalogue keys reachable by external callers of a recursive action', t => {
+  const source = `'use server';
+    const eventKeys = { a: 'first', b: 'second' };
+    export async function save(event: keyof typeof eventKeys, retry: boolean) {
+      if (retry) return save('a', false);
+      return eventKeys[event];
+    }`;
+  const baseline = withLegacy();
+  const { repo, baseSha, headSha } = scenario(
+    t,
+    cliTree(baseline, { [ACTION]: source }),
+    cliTree(baseline, { [ACTION]: source.replace("b: 'second'", "b: 'changed'") })
+  );
+  assert.equal(runCli(repo, ['--base', baseSha, '--head', baseSha]).code, 0);
+  const { code, report } = runCli(repo, ['--base', baseSha, '--head', headSha]);
+  assert.deepEqual(report.checks['CHK-04'].tamper, [`CHK-04#inventory-rebound:${ACTION_ID}`]);
+  assert.equal(code, 1);
+});
 
 test('CHK-04 binds the imported action dependency and its recursive dependencies', t => {
   const entry = 'apps/web/src/actions/activities/get-lead.ts';

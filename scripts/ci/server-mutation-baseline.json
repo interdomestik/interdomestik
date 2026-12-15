@@ -241,7 +241,6 @@
         "apps/web/src/features/admin/lead-duplicates/actions/lead-duplicates.ts#resolveLeadDuplicateAction",
         "apps/web/src/features/admin/verification/actions/verification.ts#getVerificationRequestsAction",
         "apps/web/src/features/admin/verification/actions/verification.ts#resendActivationInviteAction",
-        "apps/web/src/features/admin/verification/actions/verification.ts#verifyCashAttemptAction",
         "apps/web/src/features/agent/leads/actions.ts#convertLeadToClient",
         "apps/web/src/features/agent/leads/actions.ts#updateLeadStatus",
         "apps/web/src/features/agent/pos/actions.ts#registerMemberPOS",

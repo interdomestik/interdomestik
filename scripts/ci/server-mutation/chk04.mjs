@@ -116,6 +116,7 @@ export const CHK04 = {
   sources: [
     'ast.mjs',
     'units.mjs',
+    'binding-catalogue.mjs',
     'registry.mjs',
     'chk04.mjs',
     'chk04-definition.mjs',
