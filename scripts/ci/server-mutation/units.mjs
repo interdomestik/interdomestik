@@ -22,6 +22,7 @@ import {
   unwrap,
   byCodeUnit,
 } from './ast.mjs';
+import { trackCatalogueUses } from './binding-catalogue.mjs';
 import { ROUTE_METHODS } from './registry.mjs';
 
 function addExportDeclaration(statement, named, types, stars) {
@@ -173,11 +174,13 @@ export function implementationBinding(
   if (!target?.decl) return null;
   const bindings = new Set();
   const seen = new Set([target.decl]);
-  function record(file, decl, local) {
+  const catalogues = followFunctions ? trackCatalogueUses() : null;
+  function record(file, decl, walk, use, local = true) {
+    if (catalogues?.record(file, decl, use, local)) return;
     if (seen.has(decl)) return;
     seen.add(decl);
     bindings.add(JSON.stringify([file, decl.name?.getText(), syntaxDigest(decl)]));
-    if (local) visit(decl, file);
+    if (walk) visit(decl, file);
   }
   function recordImport(node, file, imported) {
     const source = resolver.source(file, imported.specifier);
@@ -189,19 +192,25 @@ export function implementationBinding(
     const hit = source && resolver.resolve(source, name);
     bindings.add(JSON.stringify([node.text, source ?? imported.specifier, name]));
     if (hit?.decl)
-      record(hit.file, hit.decl, followsImportedDeclaration(hit.decl, followFunctions));
+      record(
+        hit.file,
+        hit.decl,
+        followsImportedDeclaration(hit.decl, followFunctions),
+        namespaceMember ? node.parent : node,
+        false
+      );
   }
   function reference(node, file) {
     const { parent } = node;
     if (parent.name === node && !ts.isShorthandPropertyAssignment(parent)) return;
     const locals = localBindings?.(node) ?? (followFunctions ? lexicalBindings(node) : []);
     if (locals.length) {
-      for (const local of locals) record(file, local, true);
+      for (const local of locals) record(file, local, true, node);
       return;
     }
     const table = resolver.table(file);
     const decl = table?.decls.get(node.text);
-    if (decl) record(file, decl, true);
+    if (decl) record(file, decl, true, node);
     else {
       const imported = table?.imports.get(node.text);
       if (imported) recordImport(node, file, imported);
@@ -213,6 +222,7 @@ export function implementationBinding(
     else node.forEachChild(child => visit(child, file));
   }
   visit(target.decl, target.file);
+  for (const binding of catalogues?.bindings() ?? []) bindings.add(binding);
   return sha256(
     JSON.stringify([
       target.file,
