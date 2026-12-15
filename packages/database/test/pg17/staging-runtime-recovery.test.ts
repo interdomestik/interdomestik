@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { withDisposableClient, type DisposableClient } from '../../src/disposable-client';
-import { MARKER, ROLE } from '../../../../scripts/ci/runtime-attestation/a1-staging-authority.mjs';
+import { ROLE } from '../../../../scripts/ci/runtime-attestation/a1-staging-authority.mjs';
 import { sha256 } from '../../../../scripts/ci/runtime-attestation/enrol-core.mjs';
 import { a1RuntimeAuthority } from '../../../../scripts/ci/runtime-attestation/enrol-privileges.mjs';
 import { readExpectedLedger } from '../../../../scripts/ci/runtime-attestation/journal.mjs';
