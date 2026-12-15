@@ -1,6 +1,5 @@
-// CHK-05 (design §6.3): what reaches a Drizzle write. Every spread needs parsed provenance, an
-// unresolvable write value needs it itself, and no spread may follow an identity key. Ids carry the
-// structural path from the function root, by construct identity (r5/r6 B8).
+// CHK-05 (§6.3): spreads and unresolved writes need parsed provenance. No spread after identity.
+// IDs use the structural path from the function root by construct identity (r5/r6 B8).
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -48,36 +47,58 @@ export function identityKeys(root) {
   return keys;
 }
 
-function chainCalls(call) {
-  const names = [];
-  for (let node = call.expression; node;) {
-    if (ts.isPropertyAccessExpression(node)) node = node.expression;
-    else if (ts.isCallExpression(node)) {
-      if (ts.isPropertyAccessExpression(node.expression))
-        names.push({ name: node.expression.name.text, call: node });
-      node = node.expression;
-    } else break;
-  }
-  return names;
+function builderAssignments(reference, decl) {
+  // NodeFlags.Const without a bit mask: `const` lists, and `await using` lists (Const|Using) start with `await`.
+  const keyword = decl.parent.getFirstToken()?.kind;
+  if (keyword === ts.SyntaxKind.ConstKeyword || keyword === ts.SyntaxKind.AwaitKeyword) return [];
+  return bindingMutations(reference, decl)
+    .filter(
+      effect =>
+        ts.isBinaryExpression(effect) &&
+        effect.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isIdentifier(effect.left) &&
+        lexicalBindings(effect.left)[0] === decl
+    )
+    .map(effect => effect.right);
 }
 
-// Drizzle writes: .values(arg) / .set(arg) after .insert( / .update(, and onConflictDoUpdate({ set }).
-// An upsert config is read only as an inline object literal whose members are plain: its `set` key
-// matched by name, quoted or not; any other config is a write with an unresolved config, never
-// followed through bindings (Astra r9 B32).
+function builderDeclaration(node, seen) {
+  const [decl, duplicate] = lexicalBindings(node);
+  if (!decl || duplicate || !ts.isVariableDeclaration(decl) || seen.has(decl)) return null;
+  return ts.isIdentifier(decl.name) ? decl : null;
+}
+
+function builderRoot(receiver, operation) {
+  const seen = new Set();
+  const candidates = [receiver];
+  while (candidates.length) {
+    const node = unwrap(candidates.pop());
+    if (!node) continue;
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      if (node.expression.name.text === operation) return node;
+      candidates.push(node.expression.expression);
+    } else if (ts.isIdentifier(node)) {
+      const decl = builderDeclaration(node, seen);
+      if (!decl) continue;
+      seen.add(decl);
+      candidates.push(...builderAssignments(node, decl), decl.initializer);
+    }
+  }
+  return null;
+}
+
+// Drizzle writes include insert.values, update.set and onConflictDoUpdate({ set }).
+// Only read plain inline upsert configs. Never follow config bindings (Astra r9 B32).
 function writeOf(call) {
   if (!ts.isPropertyAccessExpression(call.expression)) return null;
   const method = call.expression.name.text;
-  const chain = chainCalls(call);
-  const root = chain.find(link => link.name === 'insert' || link.name === 'update');
+  if (method !== 'values' && method !== 'set' && method !== 'onConflictDoUpdate') return null;
+  const op = method === 'set' ? 'update' : 'insert';
+  const root = builderRoot(call.expression.expression, op);
   if (!root) return null;
-  const table = textOf(root.call.arguments[0] ?? root.call);
-  if (method === 'values' && root.name === 'insert')
-    return { op: 'insert', table, arg: call.arguments[0] };
-  if (method === 'set' && root.name === 'update')
-    return { op: 'update', table, arg: call.arguments[0] };
+  const table = textOf(root.arguments[0] ?? root);
   if (method === 'onConflictDoUpdate') return upsertOf(call, table);
-  return null;
+  return { op, table, arg: call.arguments[0] };
 }
 
 const PLAIN_MEMBER = p => ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p);
@@ -96,31 +117,45 @@ function upsertOf(call, table) {
   return { op: 'upsert', table, arg: ts.isPropertyAssignment(set) ? set.initializer : set.name };
 }
 
-// Follows identifiers through const bindings to object literals; arrays give every element.
-function resolveObjects(expression, depth = 0) {
+// Check the backing binding as well as an alias to it or to one of its properties.
+function mutatedBatch(expression, depth = 0) {
   const value = unwrap(expression);
-  if (!value || depth > 8) return { unresolved: [expression] };
+  if (!value) return false;
+  if (depth > 8) return true;
+  if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value))
+    return mutatedBatch(value.expression, depth + 1);
+  if (!ts.isIdentifier(value)) return false;
+  const [decl] = lexicalBindings(value);
+  if (bindingMutations(value, decl).length) return true;
+  if (!decl || !ts.isVariableDeclaration(decl)) return false;
+  return mutatedBatch(decl.initializer, depth + 1);
+}
+
+// Inspect every literal row. A mutation can change what reaches .values(), even when the
+// initializer was empty or came from a parse.
+function resolveObjects(expression, batch, depth = 0) {
+  const value = unwrap(expression);
+  if (!value || depth > 8) return { unresolved: [{ value: expression }] };
   if (ts.isObjectLiteralExpression(value)) return { objects: [value] };
   if (ts.isArrayLiteralExpression(value)) {
-    const parts = value.elements.map(element => resolveObjects(element, depth + 1));
+    const parts = value.elements.map(element => resolveObjects(element, batch, depth + 1));
     return {
       objects: parts.flatMap(p => p.objects ?? []),
       unresolved: parts.flatMap(p => p.unresolved ?? []),
     };
   }
-  if (ts.isIdentifier(value)) {
-    const binding = lookup(value);
-    if (binding?.kind === 'const' && !binding.key && binding.decl.initializer) {
-      const inner = unwrap(binding.decl.initializer);
-      if (
-        ts.isObjectLiteralExpression(inner) ||
-        ts.isArrayLiteralExpression(inner) ||
-        ts.isIdentifier(inner)
-      )
-        return resolveObjects(inner, depth + 1);
-    }
-  }
-  return { unresolved: [value] };
+  if (batch && mutatedBatch(value))
+    return { unresolved: [{ value, problem: 'mutable batch provenance' }] };
+  const binding = ts.isIdentifier(value) && lookup(value);
+  const inner = binding?.kind === 'const' && !binding.key && unwrap(binding.decl.initializer);
+  if (
+    inner &&
+    (ts.isObjectLiteralExpression(inner) ||
+      ts.isArrayLiteralExpression(inner) ||
+      ts.isIdentifier(inner))
+  )
+    return resolveObjects(inner, batch, depth + 1);
+  return { unresolved: [{ value }] };
 }
 
 function writeBinding(resolver, file, node) {
@@ -189,17 +224,16 @@ function analyseObject(object, ctx, keys) {
   return { problems, order, lines };
 }
 
-// The finding of one write, or null when every value has parsed provenance. An upsert config that
-// is not an inline literal of plain members is one unresolved value, never followed (r9 B32).
+// Treat an unsupported upsert config as one unresolved value (r9 B32).
 const CONFIG_PROBLEM = 'onConflictDoUpdate config is not an inline object literal';
 function writeFinding(node, write, ctx, keys) {
   const { objects = [], unresolved = [] } = write.configProblem
-    ? { unresolved: [write.arg] }
-    : resolveObjects(renewalNoticeRow(node, write, ctx) ?? write.arg);
+    ? { unresolved: [{ value: write.arg, problem: CONFIG_PROBLEM }] }
+    : resolveObjects(renewalNoticeRow(node, write, ctx) ?? write.arg, write.op === 'insert');
   const problems = [];
   const lines = [];
-  for (const value of unresolved) {
-    const problem = write.configProblem ? CONFIG_PROBLEM : provenanceProblem(value, ctx);
+  for (const { value, problem: reason } of unresolved) {
+    const problem = reason ?? provenanceProblem(value, ctx);
     if (!problem) continue;
     problems.push(`write value ${textOf(value).slice(0, 40)}: ${problem}`);
     lines.push(lineOf(value));
@@ -213,7 +247,7 @@ function writeFinding(node, write, ctx, keys) {
   }
   if (!problems.length) return null;
   const { path: where, ambiguous } = structuralPath(node);
-  const content = shortHash([...order, ...unresolved.map(textOf)].join('|'));
+  const content = shortHash([...order, ...unresolved.map(({ value }) => textOf(value))].join('|'));
   const id = `${ctx.file}#${functionName(node)}#${where}#${write.op}(${write.table})#${content}`;
   return {
     id: ambiguous ? `ambiguous:${id}` : id,

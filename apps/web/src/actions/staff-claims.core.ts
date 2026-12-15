@@ -1,9 +1,18 @@
 'use server';
 
+import { LOCALES } from '@/i18n/locales';
+import { defineAction } from '@/lib/safe-action';
+import {
+  saveNoFeeEvidenceCore as saveNoFeeEvidenceCommand,
+  saveNoFeeEvidenceInputSchema,
+} from '@interdomestik/domain-claims/staff-claims/save-no-fee-evidence';
+import { ROLES } from '@interdomestik/shared-auth';
+import { revalidatePath } from 'next/cache';
+
 import { assignClaimCore } from './staff-claims/assign';
 import { getActionContext } from './staff-claims/context';
 import { saveClaimEscalationAgreementCore } from './staff-claims/save-escalation-agreement.core';
-import { saveNoFeeEvidenceCore } from './staff-claims/save-no-fee-evidence.core';
+import { noFeeEvidenceFailure } from './staff-claims/save-no-fee-evidence.core';
 import { saveRecoveryDecisionCore } from './staff-claims/save-recovery-decision.core';
 import { saveSuccessFeeCollectionCore } from './staff-claims/save-success-fee-collection.core';
 import type {
@@ -102,6 +111,27 @@ export async function saveSuccessFeeCollection(
     session,
   });
 }
+
+/** Staff record why an assigned case closes as resolved without a success fee (R-05 wrapper). */
+const saveNoFeeEvidenceCore = defineAction({
+  name: 'staffClaims.saveNoFeeEvidence',
+  basis: { kind: 'role', roles: [ROLES.staff] },
+  input: saveNoFeeEvidenceInputSchema,
+  subject: { type: 'claim', from: 'claimId' },
+  async handler(input, { authority }) {
+    const result = await saveNoFeeEvidenceCommand(authority, input);
+    if (!result.ok) return noFeeEvidenceFailure(result.code);
+    try {
+      const claimId = input.claimId.trim();
+      for (const locale of LOCALES) {
+        revalidatePath(`/${locale}/staff/claims/${claimId}`);
+      }
+    } catch (error) {
+      console.error('Staff claim refresh failed after commit', error);
+    }
+    return result.evidence;
+  },
+});
 
 /**
  * Record why an assigned case closes as resolved without a success fee. The wrapper admits staff
