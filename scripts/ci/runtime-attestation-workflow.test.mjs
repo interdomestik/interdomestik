@@ -8,13 +8,7 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
 import {
-  HOST,
-  OPERATION,
-  PROJECT,
-  REPOSITORY,
-  ROLE,
-  WORKFLOW,
-  orderedLedgerDigest,
+  HOST, OPERATION, PROJECT, REPOSITORY, ROLE, WORKFLOW, orderedLedgerDigest,
 } from './runtime-attestation/a1-staging-authority.mjs';
 import { runRecovery } from './runtime-attestation/a1-runtime-recovery.mjs';
 import { readExpectedLedger } from './runtime-attestation/journal.mjs';
@@ -250,6 +244,10 @@ test('A1 refuses invalid dispatch, target, TLS, approval and phase before reques
     [recoverEnv({ projectRef: STAGING_AUTHORITY.projectRef }), 'A1_TARGET_REFUSED'],
     [recoverEnv({ host: STAGING_AUTHORITY.host }), 'A1_TARGET_REFUSED'],
     [recoverEnv({ caPem: 'untrusted-ca' }), 'A1_CA_REFUSED'],
+    [
+      recoverEnv({ caPem: `-----BEGIN CERTIFICATE-----${' '.repeat(22000)}!-----END CERTIFICATE-----` }),
+      'A1_CA_REFUSED',
+    ],
     [recoverEnv({ caFingerprint: digest }), 'A1_CA_REFUSED'],
     [{ ...good, A1_RUNTIME_URL: good.A1_RUNTIME_URL.replace('verify-full', 'disable') }, 'A1_URL_REFUSED'],
     [{ ...good, A1_CONTROL_ORIGIN: undefined, A1_RESET_READBACK: '{}' }, 'A1_CONTROL_UNAVAILABLE'],

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { DisposableClient } from '../../src/disposable-client';
+import { runSequentially } from '../in-order';
 import { ROLE } from '../../../../scripts/ci/runtime-attestation/a1-staging-authority.mjs';
 
 export async function startPhaseLog(sql: DisposableClient) {
@@ -22,7 +23,9 @@ export async function readPhaseLog(
 ) {
   const end = `${witness}_end`;
   await sql.unsafe(end);
-  for (let attempt = 0; attempt < 20; attempt++) {
+  let phase: string | undefined;
+  await runSequentially(Array.from({ length: 20 }), async () => {
+    if (phase !== undefined) return;
     const [{ log }] = await sql`SELECT pg_read_file(${file}, ${offset},
       (pg_stat_file(${file})).size - ${offset}) AS log`;
     const finish = log.indexOf(end);
@@ -32,13 +35,15 @@ export async function readPhaseLog(
         start >= 0 && start < finish,
         'phase start witness missing from PostgreSQL server log'
       );
-      const phase = log.slice(start, finish);
-      assert.ok(!phase.includes(secret), 'cleartext in PostgreSQL server log');
-      return phase;
+      const captured = log.slice(start, finish);
+      assert.ok(!captured.includes(secret), 'cleartext in PostgreSQL server log');
+      phase = captured;
+      return;
     }
     await new Promise(resolve => setTimeout(resolve, 50));
-  }
-  assert.fail('phase end witness missing from PostgreSQL server log');
+  });
+  assert.ok(phase !== undefined, 'phase end witness missing from PostgreSQL server log');
+  return phase;
 }
 
 export async function checkPassword(

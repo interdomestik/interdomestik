@@ -237,9 +237,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
       const evidence = await capture();
       const result = await run('provision', {
         hooks: {
-          beforeCommit: async () => {
-            throw new Error('driver-detail-sentinel');
-          },
+          beforeCommit: () => Promise.reject(new Error('driver-detail-sentinel')),
         },
       });
       assert.equal(result.code, 'A1_DATABASE_REFUSED');

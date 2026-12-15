@@ -80,7 +80,7 @@ export function buildA1Receipt({ codes, deployment, handoff, challenge, observat
     schemaVersion: 'ida.a1-runtime-attestation-receipt.v1',
     mode: 'enforce',
     status,
-    failureCodes: [...new Set(codes)].sort(),
+    failureCodes: [...new Set(codes)].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))),
     deployment: deployment ?? null,
     runtimeReceiptSha256: handoff?.runtimeReceiptSha256 ?? null,
     providerBindingSha256: handoff?.providerBindingSha256 ?? null,

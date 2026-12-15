@@ -75,7 +75,7 @@ function targetAuthority(text, now) {
   let ca;
   try {
     const pem = target.caPem?.trim();
-    if (/^-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/u.test(pem))
+    if (/^-----BEGIN CERTIFICATE-----\s[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/u.test(pem))
       ca = new X509Certificate(pem);
   } catch {
     // Invalid certificates are refused before opening a connection.

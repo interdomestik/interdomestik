@@ -102,7 +102,7 @@ async function verifyAbsent(tx, inputs) {
 
 async function checkRuntime(tx, expected, enrolled) {
   const state = await a1RuntimeAuthority(tx, ROLE);
-  requireA1(state && state.enrollment === (enrolled ? 4 : 0), 'A1_RUNTIME_ACL_REFUSED');
+  requireA1(state?.enrollment === (enrolled ? 4 : 0), 'A1_RUNTIME_ACL_REFUSED');
   const snapshot = {
     runtimeOid: state.oid,
     applicationAclSha256: sha256(JSON.stringify(state.application)),
@@ -114,6 +114,11 @@ async function checkRuntime(tx, expected, enrolled) {
       'A1_RUNTIME_DRIFT'
     );
   return snapshot;
+}
+
+function failedTransaction(writing, code) {
+  if (!writing) return 'not_started';
+  return code.endsWith('_UNACKNOWLEDGED') ? 'unknown' : 'not_committed';
 }
 
 export async function recoverRuntime({ sql, restricted, input, password, receipt, hooks = {} }) {
@@ -209,11 +214,7 @@ export async function recoverRuntime({ sql, restricted, input, password, receipt
     });
   } catch (error) {
     receipt.code = error instanceof EnrolError ? error.code : 'A1_DATABASE_REFUSED';
-    receipt.transaction = !writing
-      ? 'not_started'
-      : receipt.code.endsWith('_UNACKNOWLEDGED')
-        ? 'unknown'
-        : 'not_committed';
+    receipt.transaction = failedTransaction(writing, receipt.code);
     receipt.pendingPhase = writing;
   } finally {
     if (locked && receipt.transaction !== 'unknown') {
@@ -295,6 +296,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
   console.log(`A1 recovery: ${receipt.phase} ${receipt.code ?? 'OK'}`);
-  process.exitCode =
-    receipt.ok || (!receipt.code && receipt.phase === 'RUNTIME_PROVISIONED') ? 0 : 1;
+  process.exitCode = receipt.ok || (!receipt.code && receipt.phase === 'RUNTIME_PROVISIONED') ? 0 : 1;
 }

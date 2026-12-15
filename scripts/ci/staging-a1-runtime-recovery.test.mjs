@@ -4,15 +4,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 
 import {
-  DOOR,
-  MARKER,
-  OPERATION,
-  PROJECT,
-  REPOSITORY,
-  ROLE,
-  WORKFLOW,
-  orderedLedgerDigest,
-  verifyTarget,
+  DOOR, MARKER, OPERATION, PROJECT, REPOSITORY, ROLE, WORKFLOW, orderedLedgerDigest, verifyTarget,
 } from './runtime-attestation/a1-staging-authority.mjs';
 import { scramVerifier } from './runtime-attestation/a1-runtime-recovery.mjs';
 import { collectA1 } from './runtime-attestation/collect.mjs';
@@ -92,18 +84,10 @@ test('A1 derives a compatible, salted SCRAM verifier without embedding the clear
 
 test('A1 refuses a replica before reading the replay or runtime pre-state', async () => {
   let queries = 0;
+  const definition = 'journal grant definition';
   const sql = () => {
     queries++;
-    return [
-      {
-        primary: false,
-        allowed: true,
-        pid: 12,
-        database: '42',
-        cluster: '987',
-        definition: 'journal grant definition',
-      },
-    ];
+    return [{ primary: false, allowed: true, pid: 12, database: '42', cluster: '987', definition }];
   };
   await assert.rejects(
     () =>
@@ -111,7 +95,7 @@ test('A1 refuses a replica before reading the replay or runtime pre-state', asyn
         sql,
         {
           target: { databaseOid: '42', systemIdentifier: '987' },
-          reset: { grantDefinitionSha256: hash('journal grant definition') },
+          reset: { grantDefinitionSha256: hash(definition) },
         },
         12
       ),

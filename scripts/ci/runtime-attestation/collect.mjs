@@ -119,7 +119,8 @@ export async function collectA1({
     const journal = readExpectedLedger(root);
     handoff = attestationAdmission(env, head, journal, now());
     const requireLiveApproval = () => {
-      if (!(now() < handoff.deadline)) fail('A1_APPROVAL_EXPIRED');
+      if (now() < handoff.deadline) return;
+      fail('A1_APPROVAL_EXPIRED');
     };
     const fetchImpl = (url, init) => {
       requireLiveApproval();
