@@ -76,6 +76,12 @@ const functions = [
   },
 ];
 
+export const wp12RoutineIdentities = functions.map(({ routine, owner_name, input_types }) => ({
+  routine,
+  owner: owner_name,
+  args: input_types.join(', '),
+}));
+
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
 
 export function checkReleaseOwnerAnchor(entries: readonly JournalEntry[]): boolean {

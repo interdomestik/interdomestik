@@ -258,3 +258,17 @@ The pool-of-one test observer checks the existing client publication in isolated
 proof processes. Vehicle children register two independently guarded clients
 against the original restricted target. Fixture cleanup closes both clients
 before resetting the observer. Runtime connection selection is unchanged.
+
+## A1 staging PG17.12 reset core (dormant)
+
+`src/staging-pg17-reset/` holds the seed-only reset core for the staging database (A1 PR1). It is not exported from `package.json` and has no production caller: its only entry point, `runDisposablePg17Reset` (`src/staging-pg17-reset/index.ts`), is used by the disposable PG17.12 lane `test:a1-reset:pg17`, and `requireScratchUrl` refuses any target other than a disposable scratch URL bound to the approved marker. The staging dispatcher (`scripts/ci/staging-db-reset*.mjs`) stays credential-free and on `RESET_MANIFEST_HOLD`; executing a reset on a real database needs the later protected admission (A1 PR3) and the owner's exact-run approval.
+
+Invariants:
+
+- **Approval and evidence first.** The request binding must equal the approval binding. One disposable client and one bound transaction read the preserved catalog, routine authority and row provenance (OID-free fingerprints, redacted errors) before any DDL.
+- **Closure before DDL.** The drop plan is the full `pg_depend`/`pg_shdepend` closure of the managed objects. A dependent in a protected namespace, or an unexpected object such as an extra Drizzle sequence, is refused before the first DDL statement.
+- **Replay and seal.** The journal is replayed in order through the current head (127 entries, `0126`). The preserved catalog must be unchanged afterwards, except for exactly the four K1 roles from `0126`, which are checked for their exact posture. The replay fingerprint is verified with the default interval style, because provenance switches the transaction to `iso_8601`. Peers are re-checked before `COMMIT`.
+- **Commit uncertainty.** `COMMIT` is sent once. A lost acknowledgement, or a close error after `COMMIT`, is reported as `COMMIT_UNCERTAIN` and is never retried. Any failure before `COMMIT` rolls back. A failed rollback is reported as `CLEANUP_FAILED`.
+- **Protected inputs.** The SHA-256 of each file in `src/staging-pg17-reset/` is pinned by the protected tenant guard admission (`scripts/ci/tenant-guard/a1-reset-admission.mjs`, A1-DG #2401). Changing any of these files needs a reviewed successor admission and a ruleset repin.
+
+Verification: `pnpm --filter @interdomestik/database test:a1-reset:pg17` on the pinned PG17.12 image (registered as a PG17 lane by `scripts/ci/db-lanes/pg17-staging-lane.mjs`), plus the non-PG unit tests of the module.
