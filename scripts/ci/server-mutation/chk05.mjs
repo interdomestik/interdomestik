@@ -49,7 +49,8 @@ export function identityKeys(root) {
 }
 
 function builderAssignments(reference, decl) {
-  if ((decl.parent.flags & ts.NodeFlags.Const) !== 0) return [];
+  // A const declaration list starts with the const keyword (same meaning as NodeFlags.Const, no bit mask).
+  if (decl.parent.getFirstToken()?.kind === ts.SyntaxKind.ConstKeyword) return [];
   return bindingMutations(reference, decl)
     .filter(
       effect =>
