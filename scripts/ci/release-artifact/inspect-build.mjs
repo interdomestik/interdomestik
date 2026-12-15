@@ -40,7 +40,7 @@ function exerciseIdentity(runPackaged, prefix, payload, inputs) {
     },
   };
   runPackaged(module, module.exports, require, Buffer);
-  factories.push(...Object.values(module.exports.modules ?? {}));
+  factories.push(...Object.values(module.exports?.modules ?? {}));
   let exported = module.exports;
   if (factories.length) {
     const matches = factories.filter(factory =>

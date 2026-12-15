@@ -126,6 +126,7 @@ test('packaged health route must return the compiled stamp after comparing its e
   mkdirSync(dirname(route), { recursive: true });
   mkdirSync(dirname(chunk), { recursive: true });
   writeFileSync(route, 'module.exports=r.X(0,[42],()=>r(42));');
+  writeFileSync(join(root, 'server/webpack-runtime.js'), '// runtime\n');
   writeFileSync(join(root, '.build-stamp.json'), encode(stamp));
   const compile = (identity, origin = stamp.origin, transform = source => source) => {
     const value = encode({ stamp: identity, measured }).toString('base64url');
@@ -247,19 +248,18 @@ test('packaged health route must return the compiled stamp after comparing its e
       const raw = JSON.stringify(
         buildScopeReceipt({ ...identity, decision, manifestSha256: null })
       );
+      const args = ['scripts/ci/release-artifact/inspect-build.mjs', 'docker', root, stamp.buildId];
       const inspect = () =>
-        spawnSync(
-          process.execPath,
-          ['scripts/ci/release-artifact/inspect-build.mjs', 'docker', root, stamp.buildId],
-          {
-            encoding: 'utf8',
-            env: { ...env, RELEASE_SCOPE_RECEIPT: raw, RELEASE_SCOPE_SHA256: sha256(`${raw}\n`) },
-          }
-        );
-      emit(bundle(optimized));
+        spawnSync(process.execPath, args, {
+          encoding: 'utf8',
+          env: { ...env, RELEASE_SCOPE_RECEIPT: raw, RELEASE_SCOPE_SHA256: sha256(`${raw}\n`) },
+        });
+      const register = source =>
+        `${bundle(source)}\nconst r = require('../../../webpack-runtime.js'); r.C(exports); module.exports = r.X(0, [], () => r(237));`;
+      writeFileSync(route, register(optimized));
       const accepted = inspect();
       assert.equal(accepted.status, 0, accepted.stderr);
-      emit(bundle(wrongWrapper));
+      writeFileSync(route, register(wrongWrapper));
       const refused = inspect();
       assert.equal(refused.status, 1, refused.stderr);
       assert.equal(refused.stderr.trim(), 'OUTPUT_IDENTITY_REFUSED');
