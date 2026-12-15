@@ -97,6 +97,8 @@ async function verifyPg17FreshJournal(
     ) AS present`;
   if (runtime?.present !== false) refuse('STATE_REFUSED');
   await sql`SET LOCAL search_path = public`;
+  // Fingerprints use the default interval style, but provenance switches the session to iso_8601.
+  await sql`SET LOCAL IntervalStyle = 'postgres'`;
   const ledger = await verifiedReleaseLedger(sql, journal.migrations).catch(() =>
     refuse('BASELINE_REFUSED')
   );
