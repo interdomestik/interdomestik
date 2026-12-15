@@ -32,6 +32,27 @@ The verified evidence supplies the W7a-2a environment, door, commit SHA, build I
 build digest, configuration digest and provenance digest. Provider-resolved deployment identity
 and the remaining independent expectations are required before authenticating a signed record.
 
+## Limit of compiled identity inspection (A14)
+
+The packaged-output inspector (`scripts/ci/release-artifact/inspect-build.mjs`) proves that the
+packaged health code carries exactly the approved stamp and that the stamp reader enforces origin
+comparison. It does not prove what `GET /api/health` returns, because it executes the isolated
+stamp-reader factory, not its callers.
+
+Owner decision 2026-12-15: the response-path proof belongs to W7a-3b and must pass before any
+promotion.
+
+- B12a: boot the packaged standalone server and require `GET` and challenged `POST /api/health`
+  to return SHA, build ID and origin equal to the stamp. A database failure returns 503 with the
+  build object, so read the body.
+- B12b: on the built artifact, a changed `commitSha` projection in `health.service` and a
+  `parseStamp` wrapper substituting the SHA are refused, in both TypeScript and SWC-minified form.
+- B12c: conflicting `COMMIT_SHA`, `GITHUB_SHA` and `VERCEL_GIT_COMMIT_SHA` values do not change
+  the response.
+- B12d: the hosted qualification covers the Vercel function.
+
+W7a-3a promotes nothing. Its terminal state is `ARTIFACT_VERIFIED`.
+
 ## Tests
 
 The standard contract shards run the artifact, build, configuration, handoff, provenance and
