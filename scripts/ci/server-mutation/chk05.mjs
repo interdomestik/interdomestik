@@ -49,7 +49,7 @@ export function identityKeys(root) {
 }
 
 function builderAssignments(reference, decl) {
-  if (decl.parent.flags & ts.NodeFlags.Const) return [];
+  if ((decl.parent.flags & ts.NodeFlags.Const) !== 0) return [];
   return bindingMutations(reference, decl)
     .filter(
       effect =>
@@ -59,6 +59,12 @@ function builderAssignments(reference, decl) {
         lexicalBindings(effect.left)[0] === decl
     )
     .map(effect => effect.right);
+}
+
+function builderDeclaration(node, seen) {
+  const [decl, duplicate] = lexicalBindings(node);
+  if (!decl || duplicate || !ts.isVariableDeclaration(decl) || seen.has(decl)) return null;
+  return ts.isIdentifier(decl.name) ? decl : null;
 }
 
 function builderRoot(receiver, operation) {
@@ -71,9 +77,8 @@ function builderRoot(receiver, operation) {
       if (node.expression.name.text === operation) return node;
       candidates.push(node.expression.expression);
     } else if (ts.isIdentifier(node)) {
-      const [decl, duplicate] = lexicalBindings(node);
-      if (!decl || duplicate || !ts.isVariableDeclaration(decl) || seen.has(decl)) continue;
-      if (!ts.isIdentifier(decl.name)) continue;
+      const decl = builderDeclaration(node, seen);
+      if (!decl) continue;
       seen.add(decl);
       candidates.push(...builderAssignments(node, decl), decl.initializer);
     }
