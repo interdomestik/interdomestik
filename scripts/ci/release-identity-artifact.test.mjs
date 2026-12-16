@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { MANIFEST, buildInventory } from './release-artifact/artifact.mjs';
 import { producerIdentity, releaseStamp } from './release-artifact/build.mjs';
 import { artifactPath } from './release-artifact/paths.mjs';
-import { encode } from './release-identity/entry.mjs';
+import { encode, sha256 } from './release-identity/entry.mjs';
 
 const receipt = {
   environment: 'staging',
@@ -55,6 +55,39 @@ function fixture(t) {
     );
   return { root, output, inventory, call };
 }
+
+const ci = fileURLToPath(new URL('.', import.meta.url));
+const checkout = fileURLToPath(new URL('../../', import.meta.url));
+function verifyDownload(input, expected, runnerTemp = checkout) {
+  return spawnSync(process.execPath, ['release-artifact/handoff.mjs', 'verify-download', input], {
+    cwd: ci,
+    encoding: 'utf8',
+    env: { RUNNER_TEMP: runnerTemp, RELEASE_UPLOAD_DIGEST: sha256(readFileSync(expected)) },
+  });
+}
+
+test('verify-download reads a relative file from scripts/ci inside RUNNER_TEMP', () => {
+  const file = 'release-artifact/artifact.mjs';
+  const result = verifyDownload(file, join(ci, file));
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('verify-download never substitutes the checkout copy of a missing relative file', () => {
+  const result = verifyDownload('AGENTS.md', join(checkout, 'AGENTS.md'));
+  assert.equal(result.status, 1, result.stderr);
+});
+
+test('verify-download refuses a relative escape even with the correct file digest', () => {
+  const file = 'release-artifact/artifact.mjs';
+  for (const result of [
+    verifyDownload('../../AGENTS.md', join(checkout, 'AGENTS.md'), ci),
+    verifyDownload(file, join(ci, file), join(ci, 'release-identity')),
+    verifyDownload(`release-artifact/../${file}`, join(ci, file)),
+  ]) {
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stderr.trim(), 'HANDOFF_RESTORE_REFUSED');
+  }
+});
 
 test('release paths reject traversal before normalization, absolute escapes and prefix siblings', t => {
   const { output, inventory } = fixture(t);

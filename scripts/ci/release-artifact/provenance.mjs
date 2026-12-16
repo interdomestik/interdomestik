@@ -133,7 +133,7 @@ export function applyEvidence(mode, outputDir, evidenceDir, env) {
   const imageDigest = env.RELEASE_IMAGE_DIGEST;
   const output = runnerPath(outputDir, REFUSED);
   const evidence = runnerPath(evidenceDir, REFUSED);
-  const health = artifactPath(output, 'functions/api/health.func', REFUSED);
+  const health = artifactPath(output, 'functions/api/health.func', REFUSED, 'follow');
   const file = artifactPath(evidence, 'inventory.json', REFUSED);
   const configFile = artifactPath(evidence, 'configuration.json', REFUSED);
   const producerFile = artifactPath(evidence, 'producer.json', REFUSED);

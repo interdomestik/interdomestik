@@ -184,7 +184,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const profile = profileFromEnv(process.env);
     const root = runnerPath(directory, REFUSED);
     const expected =
-      builder === 'vercel' ? artifactPath(root, 'functions/api/health.func', REFUSED) : root;
+      builder === 'vercel'
+        ? artifactPath(root, 'functions/api/health.func', REFUSED, 'follow')
+        : root;
     inspectPackagedHealth(expected, stamp, profile[builder]);
   } catch (error) {
     console.error(codeOf(error));

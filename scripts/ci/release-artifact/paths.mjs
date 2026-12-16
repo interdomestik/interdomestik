@@ -4,7 +4,7 @@ import path from 'node:path';
 import { confinedPath } from '../pool-proof/paths.mjs';
 
 // The root comes from the caller's approved workspace, never from the candidate.
-// Inventory needs the link itself. Only the inspector follows internal module links.
+// Inventory needs the link itself. Inspection follows internal function and module links.
 export function artifactPath(base, input, refusal, mode = 'plain') {
   if (!base || !input || input.split(path.sep).includes('..')) throw new Error(refusal);
   const declared = path.resolve(base);
@@ -31,5 +31,7 @@ export function artifactPath(base, input, refusal, mode = 'plain') {
 }
 
 export function runnerPath(input, refusal) {
-  return artifactPath(process.env.RUNNER_TEMP || tmpdir(), input, refusal);
+  // Anchor CLI arguments at cwd, keeping any '..' segments visible to artifactPath.
+  const file = input && !path.isAbsolute(input) ? process.cwd() + path.sep + input : input;
+  return artifactPath(process.env.RUNNER_TEMP || tmpdir(), file, refusal);
 }

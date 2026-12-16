@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import yaml from 'js-yaml';
 import ts from 'typescript';
-import { buildScopeReceipt, classifyScope } from './cd-nondeploy-guard.mjs';
+import { buildCliEnv, groupedHealth } from './release-identity-test-build.mjs';
 import {
   finishBuildStamp,
   makeBuildId,
@@ -16,13 +24,7 @@ import {
   STAMP_PREFIX,
 } from './release-artifact/build.mjs';
 import { measure, ORIGINS, PUBLIC_KEYS, targetOf } from './release-artifact/config.mjs';
-import {
-  checkedSha,
-  preparationDispatch,
-  REF,
-  REPOSITORY,
-  WORKFLOW,
-} from './release-artifact/dispatch.mjs';
+import { checkedSha } from './release-artifact/dispatch.mjs';
 import { encode, sha256 } from './release-identity/entry.mjs';
 import { inspectPackagedHealth } from './release-artifact/inspect-build.mjs';
 
@@ -118,8 +120,9 @@ function substitute(source, expression, replacement) {
 
 test('packaged health route must return the compiled stamp after comparing its effective origin', async t => {
   const { stamp, measured, profile, receipt } = fixture('staging', checkedSha());
-  const root = mkdtempSync(join(tmpdir(), 'release-inspect-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const workspace = mkdtempSync(join(tmpdir(), 'release-inspect-'));
+  const root = join(workspace, 'image');
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
   const route = join(root, 'server/app/api/health/route.js');
   const chunk = join(root, 'server/chunks/42.js');
   mkdirSync(dirname(route), { recursive: true });
@@ -216,45 +219,38 @@ test('packaged health route must return the compiled stamp after comparing its e
   emit(bundle((await minify(wrongWrapper, { mangle: true, compress: true })).code));
   assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
 
+  const env = buildCliEnv(workspace, receipt, profile, stamp);
+  emit(approved);
+  const { output, evidence, link } = groupedHealth(workspace, root);
+  for (const [name, args, refusal] of [
+    ['inspect-build', ['vercel', output, stamp.buildId], 'OUTPUT_IDENTITY_REFUSED'],
+    ['provenance', ['inventory', output, evidence], 'ARTIFACT_ATTESTATION_REFUSED'],
+  ]) {
+    const run = () =>
+      spawnSync(process.execPath, [`scripts/ci/release-artifact/${name}.mjs`, ...args], {
+        encoding: 'utf8',
+        env: { ...env, RELEASE_IMAGE_HEALTH: root },
+      });
+    await t.test(`${name} CLI refuses health.func pointing to a valid build outside output`, () => {
+      symlinkSync('../../../image', link);
+      const result = run();
+      rmSync(link);
+      assert.equal(result.status, 1, result.stderr);
+      assert.equal(result.stderr.trim(), refusal);
+      assert.deepEqual(readdirSync(evidence), []);
+    });
+    await t.test(`${name} CLI accepts health.func pointing to the grouped index.func`, () => {
+      symlinkSync('index.func', link);
+      const result = run();
+      rmSync(link);
+      assert.equal(result.status, 0, result.stderr);
+    });
+  }
   await t.test(
     'workflow inspector CLI accepts the scoped build and rejects the compiled wrapper',
     () => {
-      const env = {
-        RUNNER_TEMP: tmpdir(),
-        GITHUB_EVENT_NAME: 'workflow_dispatch',
-        GITHUB_SERVER_URL: 'https://github.com',
-        GITHUB_REPOSITORY: REPOSITORY,
-        GITHUB_WORKFLOW_REF: `${REPOSITORY}/${WORKFLOW}@${REF}`,
-        GITHUB_WORKFLOW_SHA: receipt.sha,
-        GITHUB_REF: REF,
-        GITHUB_SHA: receipt.sha,
-        GITHUB_RUN_ID: String(receipt.runId),
-        GITHUB_RUN_ATTEMPT: '1',
-        CD_TARGET: 'prepare-staging',
-        CD_PREPARATION_SHA: receipt.sha,
-        RELEASE_ENVIRONMENT: 'staging',
-        RELEASE_CONFIG: encode(profile).toString('utf8'),
-        RELEASE_CONFIG_SHA256: stamp.configSha256,
-      };
-      const identity = {
-        ...receipt,
-        eventName: 'workflow_dispatch',
-        ref: REF,
-        before: receipt.sha,
-        after: receipt.sha,
-      };
-      const decision = classifyScope({
-        ...identity,
-        preparation: preparationDispatch(env, receipt.sha),
-      });
-      const scope = buildScopeReceipt({ ...identity, decision, manifestSha256: null });
-      const raw = JSON.stringify(scope);
       const args = ['scripts/ci/release-artifact/inspect-build.mjs', 'docker', root, stamp.buildId];
-      const inspect = () =>
-        spawnSync(process.execPath, args, {
-          encoding: 'utf8',
-          env: { ...env, RELEASE_SCOPE_RECEIPT: raw, RELEASE_SCOPE_SHA256: sha256(`${raw}\n`) },
-        });
+      const inspect = () => spawnSync(process.execPath, args, { encoding: 'utf8', env });
       const register = source =>
         `${bundle(source)}\nconst r = require('../../../webpack-runtime.js'); r.C(exports); module.exports = r.X(0, [], () => r(237));`;
       writeFileSync(route, register(optimized));
