@@ -46,7 +46,7 @@ describe('member claim cards', () => {
     );
     const link = screen.getByRole('link');
     expect(link).toHaveAccessibleName('Kërkesë për dëmshpërblim – Automjet');
-    expect(link).toHaveClass('max-md:min-h-14', 'max-md:w-full');
+    expect(link).toHaveClass('max-md:min-h-14', 'max-md:w-full', 'dark:max-md:text-foreground');
     expect(link).toHaveAttribute('href', '/member/claims/claim-1');
     expect(link).toHaveClass('font-semibold', 'min-h-11', '[overflow-wrap:anywhere]');
     expect(link).not.toHaveClass('md:truncate');

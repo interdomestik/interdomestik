@@ -58,6 +58,7 @@ function view(overrides: Partial<React.ComponentProps<typeof DormantPreview>> = 
 describe('saved draft canonical submit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    h.submit.mockReset();
     h.lookup.mockResolvedValue({ claim: null });
     h.monitor.mockReturnValue({ finish: h.outcome });
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
@@ -161,7 +162,9 @@ describe('saved draft canonical submit', () => {
       'href',
       '/en/member/claims'
     );
-    fireEvent.click(screen.getByRole('button', { name: submitCopy.label }));
+    const retry = screen.getByRole('button', { name: submitCopy.label });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(submitCopy.unexpected));
     expect(h.submit).toHaveBeenCalledTimes(2);
     expect(h.outcome.mock.calls).toEqual([['rejected'], ['unexpected']]);

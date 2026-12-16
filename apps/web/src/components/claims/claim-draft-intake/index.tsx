@@ -91,11 +91,11 @@ function ClaimDraftIntakeBody({ draftAccount: initialAccount, copy, handoffConte
 <section
 data-testid="claim-draft-intake"
 data-save-behavior={lifecycle.verified ? 'account-autosave' : 'explicit-only'}
-className="mx-auto min-w-0 max-w-5xl space-y-4 [overflow-wrap:anywhere] sm:space-y-6 [&_button]:max-w-full [&_button]:whitespace-normal [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring [&_:focus]:scroll-my-28"
+className="mx-auto min-w-0 max-w-5xl space-y-4 [overflow-wrap:anywhere] sm:space-y-6 [&_:is(input,textarea,select):focus-visible]:outline [&_:is(input,textarea,select):focus-visible]:outline-2 [&_:is(input,textarea,select):focus-visible]:outline-offset-2 [&_:is(input,textarea,select):focus-visible]:outline-ring [&_:focus]:scroll-my-28"
 >
 <header className="space-y-1 sm:space-y-3">
 <h2 className="text-xl font-bold leading-[1.35] tracking-tight text-foreground sm:text-3xl">{copy.heading}</h2>
-<p className="text-base text-muted-foreground sm:text-lg">{copy.supporting}</p>
+<p className="text-base text-muted-foreground dark:text-muted-100 sm:text-lg">{copy.supporting}</p>
 </header>
 {flow.step !== 'preview' && flow.step !== 'complete' ? <div className="rounded-2xl border border-[#006f72]/30 bg-[#eaf5f2] p-3 text-sm font-semibold leading-6 text-[#173b43]">
 {copy.truth}

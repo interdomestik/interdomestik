@@ -55,6 +55,9 @@ function draftReadiness(props: Props) {
     firstSaveExplanation,
   };
 }
+const PREVIEW_ACTION =
+  'max-w-full whitespace-normal rounded-xl bg-primary px-3 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
 function reloadAction(locale: string, props: Props): ReactNode {
   if (!props.activeDraftId) return null;
   const href = savedDraftRecoveryHref(
@@ -67,7 +70,7 @@ function reloadAction(locale: string, props: Props): ReactNode {
     <a
       href={href}
       data-testid="claim-draft-reload"
-      className="inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-3 py-3 font-bold text-primary-foreground sm:w-auto"
+      className={`inline-flex min-h-14 w-full items-center justify-center ${PREVIEW_ACTION} font-bold text-primary-foreground sm:w-auto`}
     >
       {props.submitCopy.reload}
     </a>
@@ -115,7 +118,7 @@ export function DormantPreview(props: Props) {
           {origin === 'background_lookup' ? copy.existingCaseSuccess : submitCopy.success}
         </span>
         <Link
-          className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-3 py-3 text-center font-bold text-primary-foreground hover:bg-primary/90"
+          className={`flex min-h-14 w-full items-center justify-center ${PREVIEW_ACTION} text-center font-bold text-primary-foreground hover:bg-primary/90`}
           href={`/${locale}/member/claims/${claim.id}`}
         >
           {submitCopy.goToClaim}
@@ -132,7 +135,7 @@ export function DormantPreview(props: Props) {
         disabled={pending || lookupStatus === 'checking'}
         aria-busy={pending || lookupStatus === 'checking'}
         onClick={submit}
-        className="min-h-14 w-full rounded-xl bg-primary px-3 py-3 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+        className={`min-h-14 w-full ${PREVIEW_ACTION} font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60`}
       >
         {submitCopy.label}
       </button>
@@ -159,12 +162,14 @@ export function DormantPreview(props: Props) {
         <h3 ref={headingRef} tabIndex={-1} className="text-lg font-bold leading-[1.35] sm:text-2xl">
           {copy.previewHeading}
         </h3>
-        <p className="text-muted-foreground">{copy.previewBody}</p>
+        <p className="text-muted-foreground dark:text-muted-100">{copy.previewBody}</p>
       </div>
       <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0 border-b py-2 sm:rounded-xl sm:border sm:p-3">
-            <dt className="text-sm font-semibold text-muted-foreground">{label}</dt>
+            <dt className="text-sm font-semibold text-muted-foreground dark:text-muted-100">
+              {label}
+            </dt>
             <dd className="mt-1 whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">
               {value}
             </dd>
@@ -180,7 +185,10 @@ export function DormantPreview(props: Props) {
         <div className="w-full min-w-0 sm:max-w-md">
           {submitAction}
           {showTruth ? (
-            <p id="claim-draft-submit-explanation" className="mt-2 text-sm text-muted-foreground">
+            <p
+              id="claim-draft-submit-explanation"
+              className="mt-2 text-sm text-muted-foreground dark:text-muted-100"
+            >
               {submitExplanation}
             </p>
           ) : null}

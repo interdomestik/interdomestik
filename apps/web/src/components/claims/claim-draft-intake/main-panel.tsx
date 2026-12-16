@@ -18,7 +18,7 @@ type Props = Readonly<{ signedIn?: boolean; onContinuationRejected?: (receipt?: 
 const NEUTRAL_HOSTS = new Set(['ida.interdomestik.com', 'ida.localhost', 'ida.127.0.0.1.nip.io']);
 const INTAKE_CATEGORIES = CATEGORY_CONFIG.filter(({ id }) => isClaimCategoryOpenForIntake(id));
 const ACTION_CLASS =
-  'inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-3 py-3 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto sm:px-5';
+  'inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-3 max-w-full whitespace-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring py-3 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto sm:px-5';
 
 function isNeutralHost(configured?: string | null) {
   return (
@@ -92,7 +92,7 @@ export function ClaimDraftMainPanel(props: Props) {
         >
           {categoryStep ? copy.categoryHeading : tFree('details.heading')}
         </h3>
-        <p className="text-muted-foreground">
+        <p className="text-muted-foreground dark:text-muted-100">
           {categoryStep ? copy.categoryBody : tFree('details.body')}
         </p>
       </div>
@@ -135,7 +135,10 @@ export function ClaimDraftMainPanel(props: Props) {
         </>
       ) : null}
       {flow.step === 'details' && flow.selectedCategory ? (
-        <div className="min-w-0 space-y-4 [&_button]:min-h-14 [&_button]:px-2 max-sm:[&_button]:w-full [&_textarea]:min-w-0 [&_input]:px-1.5 [&_select]:px-1.5 motion-reduce:[&_*]:transition-none">
+        <div
+          data-testid="claim-draft-details"
+          className="min-w-0 space-y-4 dark:[&_label]:text-card-foreground [&_[data-details-continue]]:min-h-14 [&_[data-details-continue]]:px-2 max-sm:[&_[data-details-continue]]:w-full [&_textarea]:min-w-0 [&_input]:px-1.5 [&_select]:px-1.5 motion-reduce:[&_:is(input,select,textarea,[data-details-continue])]:transition-none"
+        >
           <DetailsStep
             draft={flow.draft}
             issueIds={issueIds}

@@ -65,6 +65,8 @@ describe('member case messages presentation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
     const item = (await screen.findByText('Case team')).closest('li');
     expect(item?.querySelector('time')).toHaveAttribute('datetime', '2026-09-27T10:00:00.000Z');
+    expect(item).toHaveClass('bg-card');
+    expect(item?.querySelector('time')).toHaveClass('dark:text-muted-100');
     expect(item?.querySelector('p')?.textContent).toBe(content);
     expect(screen.queryByText('Internal note')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'member.refresh' })).toBeEnabled();

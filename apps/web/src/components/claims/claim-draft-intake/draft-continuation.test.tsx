@@ -4,6 +4,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SecureSaveBand } from '@/app/[locale]/components/home/free-start-intake-shell/secure-save-band';
+import deFree from '@/messages/de/freeStart.json';
+import de from '@/messages/de/claims.json';
 import enFree from '@/messages/en/freeStart.json';
 import sqFree from '@/messages/sq/freeStart.json';
 import mkFree from '@/messages/mk/freeStart.json';
@@ -14,7 +16,6 @@ import mk from '@/messages/mk/claims.json';
 import sr from '@/messages/sr/claims.json';
 import { ClaimDraftIntake } from './index';
 import { DraftContinuationNotice } from './draft-continuation-notice';
-
 vi.unmock('next-intl');
 const actions = vi.hoisted(() => ({
   account: vi.fn(),
@@ -54,6 +55,7 @@ const saved = {
   summary: 'Exact saved facts.',
 };
 const catalogs = {
+  de: [de, deFree],
   en: [en, enFree],
   sq: [sq, sqFree],
   mk: [mk, mkFree],
@@ -88,9 +90,8 @@ function view(locale: keyof typeof catalogs = 'en', managerOnly = true) {
     </NextIntlClientProvider>
   );
 }
-
 describe('saved draft continuation mounted contract', () => {
-  it.each(['sq', 'mk'] as const)(
+  it.each(['sq', 'mk', 'de', 'sr'] as const)(
     'shows the parked-car receipt and reference in %s',
     async locale => {
       const [{ claims }, { freeStart }] = catalogs[locale];
@@ -116,6 +117,18 @@ describe('saved draft continuation mounted contract', () => {
     }
   );
 
+  it('scopes the member card label color and primary sizing to the details form', async () => {
+    view('en', false);
+    await userEvent.click(screen.getByTestId('claim-draft-category-vehicle'));
+    await userEvent.click(screen.getByTestId('claim-draft-category-continue'));
+    const primary = screen.getByRole('button', { name: enFree.freeStart.details.continue });
+    const back = screen.getByRole('button', { name: enFree.freeStart.details.back });
+    expect(primary).toHaveAttribute('data-details-continue');
+    expect(back).not.toHaveAttribute('data-details-continue');
+    const form = screen.getByTestId('claim-draft-details');
+    expect(form).toHaveClass('dark:[&_label]:text-card-foreground');
+    expect(form).toHaveClass('[&_[data-details-continue]]:min-h-14');
+  });
   it('does not announce loading before a draft selection has been read', () => {
     const html = renderToStaticMarkup(
       <DraftContinuationNotice

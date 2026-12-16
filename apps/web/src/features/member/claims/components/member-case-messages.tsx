@@ -83,7 +83,7 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
                     {message.sender.name}
                   </span>
                   <time
-                    className="min-w-0 tabular-nums"
+                    className="min-w-0 tabular-nums dark:text-muted-100"
                     dateTime={new Date(message.createdAt).toISOString()}
                   >
                     {formatPilotDateTime(message.createdAt, locale, '')}
