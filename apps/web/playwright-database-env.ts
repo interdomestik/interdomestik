@@ -25,21 +25,9 @@ export function configureE2eDatabaseEnv(): string {
 
   // Fixtures keep the setup credential; only the app server runs as the restricted runtime role
   // and must prove that role cannot bypass RLS before its first query.
-  const external = process.env.PW_EXTERNAL_SERVER === '1';
+  const startsManagedServer =
+    process.env.PW_EXTERNAL_SERVER !== '1' && process.env.PW_REUSE_SERVER !== '1';
   const configuredRuntimeUrl = process.env.E2E_SERVER_DATABASE_URL_RLS?.trim();
-  // Nightly requests reuse without supplying a running server's login. In local CI,
-  // require our launcher to provision and prove the role instead of trusting a listener.
-  if (
-    !external &&
-    e2eDatabaseUrl &&
-    !configuredRuntimeUrl &&
-    process.env.PW_REUSE_SERVER === '1' &&
-    process.env.CI === '1' &&
-    process.env.INTERDOMESTIK_LOCAL_E2E === '1'
-  ) {
-    process.env.PW_REUSE_SERVER = '0';
-  }
-  const startsManagedServer = !external && process.env.PW_REUSE_SERVER !== '1';
   const e2eServerDatabaseUrlRls =
     startsManagedServer && e2eDatabaseUrl
       ? resolveManagedServerUrl(e2eDatabaseUrl, configuredRuntimeUrl)

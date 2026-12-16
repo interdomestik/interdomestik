@@ -111,16 +111,24 @@ test('Nightly E2E builds the app, as the lazy web-server build would, before eve
   assert.ok(steps.filter(step => PLAYWRIGHT_RUN.test(step.run ?? '')).length >= 4);
 });
 
-test('Nightly starts the managed server and supplies its restricted login to office fixtures', () => {
-  const { env } = yaml.load(readText('.github/workflows/e2e-nightly.yml')).jobs.e2e;
-  assert.equal(env.PW_REUSE_SERVER, '1');
+test('Nightly requests no reuse and derives the managed server login for office fixtures', () => {
+  const workflow = yaml.load(readText('.github/workflows/e2e-nightly.yml'));
+  const job = workflow.jobs.e2e;
+  for (const scope of [workflow, job, ...job.steps]) {
+    assert.equal(scope.env?.PW_REUSE_SERVER, undefined);
+  }
   // Use the workflow's disposable service defaults, with no inherited database settings.
   const defaults = Object.fromEntries(
-    Object.entries(env).map(([key, value]) => [key, /'([^']+)' \}\}$/u.exec(value)?.[1] ?? value])
+    Object.entries({ ...workflow.env, ...job.env }).map(([key, value]) => [
+      key,
+      /'([^']+)' \}\}$/u.exec(value)?.[1] ?? value,
+    ])
   );
   const probe = `
     const assert = require('node:assert/strict');
     const { resolveE2eRuntimeUrl } = require('../../scripts/e2e-runtime-role.mjs');
+    // Loading the real config calls configureE2eDatabaseEnv before selecting the server.
+    assert.ok(!process.env.E2E_SERVER_DATABASE_URL_RLS);
     const { webServer } = require('./playwright.config.ts').default;
     const { requireOfficeDatabase } = require('./e2e/gate/office-mk-document.fixture.ts');
     const env = process.env;
