@@ -7,7 +7,12 @@ import type { z } from 'zod';
 import { assertSessionContext, checkBasis } from './safe-action.basis';
 import { ACCESSOR, isOwnReadable, ownValue } from './safe-action.check-def';
 import { classifyThrown } from './safe-action.classify';
-import { actionFailure, toActionError, type ActionFailure } from './safe-action.failure';
+import {
+  actionFailure,
+  FAILURE_CODES,
+  toActionError,
+  type ActionFailure,
+} from './safe-action.failure';
 import type { InputGuard } from './safe-action.guard';
 import {
   assertPristineObjectPrototype,
@@ -84,7 +89,8 @@ export async function authenticate(): Promise<Authenticated> {
 
 export type Operation = {
   name: string;
-  basis: ActionBasis | { kind: 'legacy' };
+  basis: ActionBasis | { kind: 'legacy' | 'officeOrSelf' };
+  mandatoryRefusal?: boolean;
   subject: ActionSubject | null;
   form: boolean;
 };
@@ -124,7 +130,8 @@ export async function finalize<T>(
     return result;
   }
   const reason = ownValue(outcome, 'reason');
-  if (isRefusalCode(code)) {
+  const refusalCode = isRefusalCode(code) ? code : FAILURE_CODES.find(key => key === code);
+  if (op.mandatoryRefusal || isRefusalCode(code)) {
     const subject =
       actor && op.subject
         ? extractSubject(op.subject, raw, { form: op.form, actorId: actor.actorId, snapshotted })
@@ -134,12 +141,14 @@ export async function finalize<T>(
       __proto__: null,
       operation: op.name,
       basis: op.basis.kind,
-      code,
+      code: refusalCode ?? 'INTERNAL_SERVER_ERROR',
       subject,
       ...(reason === 'cross_tenant' ? ({ reason } as const) : {}),
     } as const;
-    await recordRefusal(refusal, actor);
+    const audit = await recordRefusal(refusal, actor, op.mandatoryRefusal);
     assertPristineObjectPrototype();
+    if (op.mandatoryRefusal && !audit.ok)
+      return toActionError(actionFailure('SERVICE_UNAVAILABLE'));
   }
   const options: ActionFailure = Object.assign(Object.create(null), {
     code,

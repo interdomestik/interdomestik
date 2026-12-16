@@ -1,3 +1,5 @@
+import { uploadErrorResponse } from '@/app/api/claims/evidence-upload/upload-error-response';
+import { LOCALES } from '@/i18n/locales';
 import type { z } from 'zod';
 
 import { isKey } from './safe-action.check-def';
@@ -16,6 +18,9 @@ export const ROUTE_STATUS = Object.freeze({
   FORBIDDEN_SCOPE_MISMATCH: 403,
   MISSING_TENANT: 403,
   NOT_FOUND: 404,
+  CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
   RATE_LIMITED: 429,
   SERVICE_UNAVAILABLE: 503,
   INTERNAL_SERVER_ERROR: 500,
@@ -82,9 +87,20 @@ function jsonSuccessResponse(name: string, body: unknown, status: number): Respo
 export function routeResponse<T>(
   name: string,
   result: ActionSuccess<T> | ActionError,
-  inputFailure = false
+  inputFailure = false,
+  multipartLocale?: string
 ): Response {
   assertPristineObjectPrototype();
+  if (!result.success && result.code === 'PAYLOAD_TOO_LARGE' && multipartLocale !== undefined) {
+    const locale = LOCALES.find(value => value === multipartLocale.toLowerCase()) ?? 'en';
+    const response = uploadErrorResponse(
+      'evidence_too_large',
+      ROUTE_STATUS.PAYLOAD_TOO_LARGE,
+      locale
+    );
+    response.headers.set('Cache-Control', CACHE_HEADERS['Cache-Control']);
+    return response;
+  }
   if (!result.success) return failureResponse(result, inputFailure);
   const reply = replies.get(result.data as RouteReply);
   if (!reply) return jsonSuccessResponse(name, result, 200);
