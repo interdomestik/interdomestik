@@ -3,14 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Deploy target; production needs environment approval
+        description: CD target; production and preparation require environment approval
         type: choice
-        options: [staging, production, staging-preview-bootstrap]
+        options: [staging, production, staging-preview-bootstrap, prepare-staging, prepare-production]
         default: staging
-      staging_preview_sha:
-        description: Full approved main SHA for staging-preview-bootstrap only
-        type: string
-        required: false
+      preparation_sha: { description: Full approved main SHA for artifact preparation, type: string, required: false }
+      staging_preview_sha: { description: Full approved main SHA for staging-preview-bootstrap only, type: string, required: false }
   # Main pushes deploy staging; v* tags continue to production after staging passes.
   push: { branches: [main], tags: ['v*'] }
 concurrency: { group: 'cd-staging-canonical-${{ github.repository }}', cancel-in-progress: false }
@@ -21,20 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { actions: read, contents: read }
-    outputs: { deploy: '${{ steps.classify.outputs.deploy }}', receipt_sha256: '${{ steps.classify.outputs.receipt_sha256 }}', bootstrap: '${{ steps.classify.outputs.bootstrap }}' }
+    outputs: { deploy: '${{ steps.classify.outputs.deploy }}', receipt_sha256: '${{ steps.classify.outputs.receipt_sha256 }}', bootstrap: '${{ steps.classify.outputs.bootstrap }}', prepare: '${{ steps.classify.outputs.prepare }}', preparation_environment: '${{ steps.classify.outputs.preparation_environment }}', receipt: '${{ steps.classify.outputs.receipt }}' }
     steps:
-      - name: Checkout exact event range
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
-        with: { fetch-depth: 0, ref: '${{ github.sha }}' }
+      - { name: Checkout exact event range, uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd, with: { fetch-depth: 0, ref: '${{ github.sha }}' } } # v4
+      - { uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444, with: { node-version: '24' } } # v5
       - name: Classify deployment scope
         id: classify
         shell: bash
-        env:
-          CD_BEFORE: ${{ github.event.before || github.sha }}
-          CD_AFTER: ${{ github.event.after || github.sha }}
-          GITHUB_TOKEN: ${{ github.token }}
-          CD_TARGET: ${{ inputs.target }}
-          CD_STAGING_PREVIEW_SHA: ${{ inputs.staging_preview_sha }}
+        env: { CD_BEFORE: '${{ github.event.before || github.sha }}', CD_AFTER: '${{ github.event.after || github.sha }}', GITHUB_TOKEN: '${{ github.token }}', CD_TARGET: '${{ inputs.target }}',
+          CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}', CD_PREPARATION_SHA: '${{ inputs.preparation_sha }}' }
         run: |
           set -euo pipefail
           current_guard='scripts/ci/cd-nondeploy-guard.mjs'
@@ -61,6 +54,41 @@ jobs:
           fi
           node scripts/ci/vercel-staging-preview-bootstrap.mjs mode >> "${GITHUB_OUTPUT}"
       - { name: Upload exact scope receipt, if: '${{ always() }}', uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f, with: { name: 'cd-scope-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}', path: 'tmp/cd-evidence/${{ github.run_id }}/scope-${{ github.run_attempt }}-${{ github.sha }}.json', if-no-files-found: error, retention-days: 14 } } # v6
+  prepare-release:
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.prepare == 'true' && needs.scope.outputs.deploy == 'false' }}
+    needs: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    environment: { name: '${{ inputs.target }}', deployment: false }
+    permissions: { contents: read, actions: read, packages: write, id-token: write, attestations: write }
+    outputs: { artifact_id: '${{ steps.preparation.outputs.artifact_id }}', upload_digest: '${{ steps.preparation.outputs.upload_digest }}', archive_sha256: '${{ steps.preparation.outputs.archive_sha256 }}', image_digest: '${{ steps.preparation.outputs.image_digest }}', output_digest: '${{ steps.preparation.outputs.output_digest }}', build_id: '${{ steps.preparation.outputs.build_id }}',
+      config_sha256: '${{ steps.preparation.outputs.config_sha256 }}', provenance_sha256: '${{ steps.preparation.outputs.provenance_sha256 }}', producer_run_id: '${{ steps.preparation.outputs.producer_run_id }}', producer_attempt: '${{ steps.preparation.outputs.producer_attempt }}', producer_sha: '${{ steps.preparation.outputs.producer_sha }}', scope_sha256: '${{ steps.preparation.outputs.scope_sha256 }}' }
+    env: { CD_TARGET: '${{ inputs.target }}', CD_PREPARATION_SHA: '${{ inputs.preparation_sha }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}', RELEASE_ENVIRONMENT: '${{ needs.scope.outputs.preparation_environment }}',
+      RELEASE_SCOPE_RECEIPT: '${{ needs.scope.outputs.receipt }}', RELEASE_SCOPE_SHA256: '${{ needs.scope.outputs.receipt_sha256 }}', RELEASE_APPROVED_SHA: '${{ vars.RELEASE_APPROVED_SHA }}', RELEASE_APPROVED_RUN_ID: '${{ vars.RELEASE_APPROVED_RUN_ID }}',
+      RELEASE_APPROVED_ATTEMPT: '${{ vars.RELEASE_APPROVED_ATTEMPT }}', RELEASE_CONFIG: '${{ vars.RELEASE_CONFIG }}', RELEASE_CONFIG_SHA256: '${{ vars.RELEASE_CONFIG_SHA256 }}' }
+    steps:
+      - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd, with: { ref: '${{ github.sha }}', persist-credentials: false } } # v4
+      - { id: preparation, uses: ./.github/actions/prepare-release,
+        with: { config-read-token: '${{ secrets.VERCEL_PREPARATION_READ_TOKEN }}', registry-token: '${{ github.token }}', supabase-url: '${{ vars.NEXT_PUBLIC_SUPABASE_URL }}', supabase-anon-key: '${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}',
+          production-project-ref: '${{ vars.SUPABASE_PRODUCTION_PROJECT_REF }}', retention-days: '${{ vars.RELEASE_ARTIFACT_RETENTION_DAYS }}', paddle-client-token: '${{ vars.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }}', posthog-key: '${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}',
+          sentry-dsn: '${{ vars.NEXT_PUBLIC_SENTRY_DSN }}', vapid-public-key: '${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}',
+          gtm-id: '${{ vars.NEXT_PUBLIC_GTM_ID }}', meta-pixel-id: '${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}' } }
+  verify-prepared-release:
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.prepare == 'true' && needs.scope.outputs.deploy == 'false' && needs.prepare-release.result == 'success' }}
+    needs: [scope, prepare-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: { name: '${{ inputs.target }}', deployment: false }
+    permissions: { contents: read, actions: read, packages: read, attestations: read }
+    env: { CD_TARGET: '${{ inputs.target }}', CD_PREPARATION_SHA: '${{ inputs.preparation_sha }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}', RELEASE_ENVIRONMENT: '${{ needs.scope.outputs.preparation_environment }}',
+      RELEASE_SCOPE_RECEIPT: '${{ needs.scope.outputs.receipt }}', RELEASE_SCOPE_SHA256: '${{ needs.scope.outputs.receipt_sha256 }}', RELEASE_APPROVED_SHA: '${{ vars.RELEASE_APPROVED_SHA }}', RELEASE_APPROVED_RUN_ID: '${{ vars.RELEASE_APPROVED_RUN_ID }}',
+      RELEASE_APPROVED_ATTEMPT: '${{ vars.RELEASE_APPROVED_ATTEMPT }}', RELEASE_CONFIG: '${{ vars.RELEASE_CONFIG }}', RELEASE_CONFIG_SHA256: '${{ vars.RELEASE_CONFIG_SHA256 }}', RELEASE_ARTIFACT_ID: '${{ needs.prepare-release.outputs.artifact_id }}',
+      RELEASE_UPLOAD_DIGEST: '${{ needs.prepare-release.outputs.upload_digest }}', RELEASE_ARCHIVE_SHA256: '${{ needs.prepare-release.outputs.archive_sha256 }}', RELEASE_IMAGE_DIGEST: '${{ needs.prepare-release.outputs.image_digest }}', RELEASE_OUTPUT_DIGEST: '${{ needs.prepare-release.outputs.output_digest }}',
+      RELEASE_BUILD_ID: '${{ needs.prepare-release.outputs.build_id }}', RELEASE_PRODUCER_CONFIG_SHA256: '${{ needs.prepare-release.outputs.config_sha256 }}', RELEASE_PROVENANCE_SHA256: '${{ needs.prepare-release.outputs.provenance_sha256 }}', RELEASE_PRODUCER_RUN_ID: '${{ needs.prepare-release.outputs.producer_run_id }}',
+      RELEASE_PRODUCER_ATTEMPT: '${{ needs.prepare-release.outputs.producer_attempt }}', RELEASE_PRODUCER_SHA: '${{ needs.prepare-release.outputs.producer_sha }}', RELEASE_PRODUCER_SCOPE_SHA256: '${{ needs.prepare-release.outputs.scope_sha256 }}' }
+    steps:
+      - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd, with: { ref: '${{ github.sha }}', persist-credentials: false } } # v4
+      - { uses: ./.github/actions/verify-release-handoff, with: { read-token: '${{ github.token }}' } }
   build-staging:
     if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' }}
     needs: scope
@@ -75,36 +103,16 @@ jobs:
       - name: Generate deterministic image metadata
         id: meta
         shell: bash
-        env:
-          CD_BOOTSTRAP: ${{ needs.scope.outputs.bootstrap }}
-          VERCEL_ORG_ID: ${{ needs.scope.outputs.bootstrap == 'true' && vars.VERCEL_ORG_ID || '' }}
-          VERCEL_PROJECT_ID: ${{ needs.scope.outputs.bootstrap == 'true' && vars.VERCEL_PROJECT_ID || '' }}
-          VERCEL_TOKEN: ${{ needs.scope.outputs.bootstrap == 'true' && secrets.VERCEL_TOKEN || '' }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.scope.outputs.bootstrap == 'true' && secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET || '' }}
-          STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: ${{ needs.scope.outputs.bootstrap == 'true' && vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF || '' }}
-          SUPABASE_PRODUCTION_PROJECT_REF: ${{ needs.scope.outputs.bootstrap == 'true' && (vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF) || '' }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ needs.scope.outputs.bootstrap == 'true' && (vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL) || '' }}
+        env: { CD_BOOTSTRAP: '${{ needs.scope.outputs.bootstrap }}', VERCEL_ORG_ID: '${{ needs.scope.outputs.bootstrap == ''true'' && vars.VERCEL_ORG_ID || '''' }}', VERCEL_PROJECT_ID: '${{ needs.scope.outputs.bootstrap == ''true'' && vars.VERCEL_PROJECT_ID || '''' }}', VERCEL_TOKEN: '${{ needs.scope.outputs.bootstrap == ''true'' && secrets.VERCEL_TOKEN || '''' }}',
+          VERCEL_AUTOMATION_BYPASS_SECRET: '${{ needs.scope.outputs.bootstrap == ''true'' && secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET || '''' }}', STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: '${{ needs.scope.outputs.bootstrap == ''true'' && vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF || '''' }}', SUPABASE_PRODUCTION_PROJECT_REF: '${{ needs.scope.outputs.bootstrap == ''true'' && (vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF) || '''' }}', NEXT_PUBLIC_SUPABASE_URL: '${{ needs.scope.outputs.bootstrap == ''true'' && (vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL) || '''' }}' }
         run: >-
           set -euo pipefail; node scripts/ci/vercel-staging-preview-bootstrap.mjs preflight-build; [[ "${GITHUB_SHA}" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::Invalid exact commit SHA for staging image metadata."; exit 1; }; [[ "${REGISTRY}" == "ghcr.io" && "${IMAGE_NAME}" == "${GITHUB_REPOSITORY}" && "${GITHUB_SERVER_URL}" == "https://github.com" ]] || { echo "::error::Untrusted staging image metadata context."; exit 1; }; version="staging-${GITHUB_SHA}"; { printf 'version=%s\n' "${version}"; printf 'tags=%s/%s:%s\n' "${REGISTRY}" "${IMAGE_NAME}" "${version}"; printf 'labels<<EOF\norg.opencontainers.image.source=%s/%s\norg.opencontainers.image.revision=%s\norg.opencontainers.image.version=%s\nEOF\n' "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_SHA}" "${version}"; } >> "${GITHUB_OUTPUT}"
-      - name: Log in to the Container registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build, attest, and verify Docker image
-        id: build
-        uses: ./.github/actions/build-attested-image
-        with:
-          registry: ${{ env.REGISTRY }}
-          image-name: ${{ env.IMAGE_NAME }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          deploy-env: staging
-          app-url: https://staging.interdomestik.com
-          supabase-url: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          supabase-anon-key: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          supabase-production-project-ref: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
+      - { name: Log in to the Container registry, uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9,
+          with: { registry: '${{ env.REGISTRY }}', username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' } } # v3
+      - { name: 'Build, attest, and verify Docker image', id: build, uses: ./.github/actions/build-attested-image,
+        with: { registry: '${{ env.REGISTRY }}', image-name: '${{ env.IMAGE_NAME }}', tags: '${{ steps.meta.outputs.tags }}', labels: '${{ steps.meta.outputs.labels }}',
+          deploy-env: staging, app-url: 'https://staging.interdomestik.com', supabase-url: '${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}', supabase-anon-key: '${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}',
+          supabase-production-project-ref: '${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}' } }
   deploy-staging:
     if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' }}
     needs: [scope, build-staging]
@@ -118,38 +126,18 @@ jobs:
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
       - { uses: ./.github/actions/setup, with: { install-playwright: 'false' } }
-      - name: Deploy Staging to Vercel
-        id: vercel
-        uses: ./.github/actions/trigger-digest-verified-deploy
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATABASE_URL_RLS: ${{ secrets.DATABASE_URL_RLS }}
-          ENABLE_VERCEL_DEPLOYMENTS: '1'
-          INTERDOMESTIK_VERCEL_IPV4_ONLY: '1'
-          NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs'
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-        with:
-          environment: staging
-          production: 'false'
-          commit-sha: ${{ github.sha }}
-          attested-image-digest: ${{ needs.build-staging.outputs.image_digest }}
-          vercel-automation-bypass-secret: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - { name: 'Deploy Staging to Vercel', id: vercel, uses: ./.github/actions/trigger-digest-verified-deploy,
+        env: { DATABASE_URL: '${{ secrets.DATABASE_URL }}', DATABASE_URL_RLS: '${{ secrets.DATABASE_URL_RLS }}', ENABLE_VERCEL_DEPLOYMENTS: '1', INTERDOMESTIK_VERCEL_IPV4_ONLY: '1',
+          NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs', VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}', VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}', VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}' },
+        with: { environment: staging, production: 'false', commit-sha: '${{ github.sha }}', attested-image-digest: '${{ needs.build-staging.outputs.image_digest }}',
+          vercel-automation-bypass-secret: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}' } }
       - name: Upload staging alias preimage receipt
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: staging-alias-preimage-${{ github.run_id }}
-          path: ${{ env.STAGING_PREIMAGE_RECEIPT_PATH }}
-          if-no-files-found: ignore
-          retention-days: 14
+        with: { name: 'staging-alias-preimage-${{ github.run_id }}', path: '${{ env.STAGING_PREIMAGE_RECEIPT_PATH }}', if-no-files-found: ignore, retention-days: 14 }
       - name: Verify Staging Health and Provenance
         shell: bash
-        env:
-          BASE_URL: ${{ steps.vercel.outputs.base_url }}
-          GATE_BASE_URL: ${{ steps.vercel.outputs.gate_base_url }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        env: { BASE_URL: '${{ steps.vercel.outputs.base_url }}', GATE_BASE_URL: '${{ steps.vercel.outputs.gate_base_url }}', VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}' }
         run: bash scripts/ci/verify-cd-staging-health.sh
   bootstrap-staging-preview:
     if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'true' }}
@@ -168,24 +156,11 @@ jobs:
     timeout-minutes: 30
     environment: { name: staging, deployment: false }
     permissions: { contents: read }
-    env:
-      BASE_URL: ${{ needs.deploy-staging.outputs.gate_base_url }}
-      AUTH_BASE_URL: https://staging.interdomestik.com
-      EVIDENCE_DIR: tmp/cd-evidence/${{ github.run_id }}/staging
-      RELEASE_GATE_EXTRA_HOSTNAME: ${{ needs.deploy-staging.outputs.hostname }}
-      RELEASE_GATE_EXPECTED_SHA: ${{ github.sha }}
-      RELEASE_GATE_ALLOW_DEPLOYMENT_FALLBACK: 'false'
-      RELEASE_GATE_MEMBER_EMAIL: ${{ secrets.RELEASE_GATE_MEMBER_EMAIL }}
-      RELEASE_GATE_MEMBER_PASSWORD: ${{ secrets.RELEASE_GATE_MEMBER_PASSWORD }}
-      RELEASE_GATE_AGENT_EMAIL: ${{ secrets.RELEASE_GATE_AGENT_EMAIL }}
-      RELEASE_GATE_AGENT_PASSWORD: ${{ secrets.RELEASE_GATE_AGENT_PASSWORD }}
-      RELEASE_GATE_OFFICE_AGENT_EMAIL: ${{ secrets.RELEASE_GATE_OFFICE_AGENT_EMAIL }}
-      RELEASE_GATE_STAFF_EMAIL: ${{ secrets.RELEASE_GATE_STAFF_EMAIL }}
-      RELEASE_GATE_STAFF_PASSWORD: ${{ secrets.RELEASE_GATE_STAFF_PASSWORD }}
-      RELEASE_GATE_ADMIN_KS_EMAIL: ${{ secrets.RELEASE_GATE_ADMIN_KS_EMAIL }}
-      RELEASE_GATE_ADMIN_KS_PASSWORD: ${{ secrets.RELEASE_GATE_ADMIN_KS_PASSWORD }}
-      RELEASE_GATE_ADMIN_MK_EMAIL: ${{ secrets.RELEASE_GATE_ADMIN_MK_EMAIL }}
-      RELEASE_GATE_ADMIN_MK_PASSWORD: ${{ secrets.RELEASE_GATE_ADMIN_MK_PASSWORD }}
+    env: { BASE_URL: '${{ needs.deploy-staging.outputs.gate_base_url }}', AUTH_BASE_URL: 'https://staging.interdomestik.com', EVIDENCE_DIR: 'tmp/cd-evidence/${{ github.run_id }}/staging', RELEASE_GATE_EXTRA_HOSTNAME: '${{ needs.deploy-staging.outputs.hostname }}',
+      RELEASE_GATE_EXPECTED_SHA: '${{ github.sha }}', RELEASE_GATE_ALLOW_DEPLOYMENT_FALLBACK: 'false', RELEASE_GATE_MEMBER_EMAIL: '${{ secrets.RELEASE_GATE_MEMBER_EMAIL }}', RELEASE_GATE_MEMBER_PASSWORD: '${{ secrets.RELEASE_GATE_MEMBER_PASSWORD }}',
+      RELEASE_GATE_AGENT_EMAIL: '${{ secrets.RELEASE_GATE_AGENT_EMAIL }}', RELEASE_GATE_AGENT_PASSWORD: '${{ secrets.RELEASE_GATE_AGENT_PASSWORD }}', RELEASE_GATE_OFFICE_AGENT_EMAIL: '${{ secrets.RELEASE_GATE_OFFICE_AGENT_EMAIL }}', RELEASE_GATE_STAFF_EMAIL: '${{ secrets.RELEASE_GATE_STAFF_EMAIL }}',
+      RELEASE_GATE_STAFF_PASSWORD: '${{ secrets.RELEASE_GATE_STAFF_PASSWORD }}', RELEASE_GATE_ADMIN_KS_EMAIL: '${{ secrets.RELEASE_GATE_ADMIN_KS_EMAIL }}', RELEASE_GATE_ADMIN_KS_PASSWORD: '${{ secrets.RELEASE_GATE_ADMIN_KS_PASSWORD }}', RELEASE_GATE_ADMIN_MK_EMAIL: '${{ secrets.RELEASE_GATE_ADMIN_MK_EMAIL }}',
+      RELEASE_GATE_ADMIN_MK_PASSWORD: '${{ secrets.RELEASE_GATE_ADMIN_MK_PASSWORD }}' }
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
       - { uses: ./.github/actions/setup, with: { install-playwright: 'true' } }
@@ -195,17 +170,9 @@ jobs:
       # its own exit status is preserved.
       - name: Run Staging Release Gate
         shell: bash
-        env:
-          INTERDOMESTIK_VERCEL_IPV4_ONLY: '1'
-          NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs'
-          VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}'
-          EXPECTED_COMMIT_SHA: '${{ github.sha }}'
-          RUNTIME_ATTESTATION_MODE: enforce
-          RUNTIME_ATTESTATION_HOSTNAME: '${{ needs.deploy-staging.outputs.hostname }}'
-          RUNTIME_ATTESTATION_CANONICAL_HOST: staging.interdomestik.com
-          RUNTIME_ATTESTATION_RECEIPT_PATH: 'tmp/cd-evidence/${{ github.run_id }}/staging/runtime-attestation/receipt.json'
-          RUNTIME_ATTESTATION_OBSERVER_EMAIL: '${{ secrets.RUNTIME_ATTESTATION_OBSERVER_EMAIL }}'
-          RUNTIME_ATTESTATION_OBSERVER_PASSWORD: '${{ secrets.RUNTIME_ATTESTATION_OBSERVER_PASSWORD }}'
+        env: { INTERDOMESTIK_VERCEL_IPV4_ONLY: '1', NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs', VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}', EXPECTED_COMMIT_SHA: '${{ github.sha }}',
+          RUNTIME_ATTESTATION_MODE: enforce, RUNTIME_ATTESTATION_HOSTNAME: '${{ needs.deploy-staging.outputs.hostname }}', RUNTIME_ATTESTATION_CANONICAL_HOST: staging.interdomestik.com, RUNTIME_ATTESTATION_RECEIPT_PATH: 'tmp/cd-evidence/${{ github.run_id }}/staging/runtime-attestation/receipt.json',
+          RUNTIME_ATTESTATION_OBSERVER_EMAIL: '${{ secrets.RUNTIME_ATTESTATION_OBSERVER_EMAIL }}', RUNTIME_ATTESTATION_OBSERVER_PASSWORD: '${{ secrets.RUNTIME_ATTESTATION_OBSERVER_PASSWORD }}' }
         run: >-
           set -euo pipefail; mkdir -p "${EVIDENCE_DIR}/logs" "${EVIDENCE_DIR}/release-gates";
           attestation_status=0; node scripts/ci/runtime-attestation/isolated-collect.mjs || attestation_status=$?;
@@ -214,11 +181,7 @@ jobs:
       - name: Upload staging verification artifacts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: staging-verification-${{ github.run_id }}
-          path: ${{ env.EVIDENCE_DIR }}/**
-          if-no-files-found: error
-          retention-days: 14
+        with: { name: 'staging-verification-${{ github.run_id }}', path: '${{ env.EVIDENCE_DIR }}/**', if-no-files-found: error, retention-days: 14 }
   rollback-staging-alias:
     if: ${{ always() && !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' && (needs.deploy-staging.result == 'failure' || needs.e2e-staging.result == 'failure') }}
     needs: [scope, deploy-staging, e2e-staging]
@@ -250,11 +213,7 @@ jobs:
       - name: Upload staging alias rollback receipt
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: staging-alias-rollback-${{ github.run_id }}
-          path: tmp/cd-evidence/${{ github.run_id }}/staging-alias-rollback.json
-          if-no-files-found: error
-          retention-days: 14
+        with: { name: 'staging-alias-rollback-${{ github.run_id }}', path: 'tmp/cd-evidence/${{ github.run_id }}/staging-alias-rollback.json', if-no-files-found: error, retention-days: 14 }
   production-evidence:
     if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, e2e-staging]
@@ -264,9 +223,7 @@ jobs:
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
       - { uses: ./.github/actions/setup, with: { install-playwright: 'false' } }
-      - name: Check Production Human Evidence
-        shell: bash
-        run: pnpm release:evidence:check
+      - { name: Check Production Human Evidence, shell: bash, run: 'pnpm release:evidence:check' }
   build-production:
     if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, production-evidence]
@@ -276,15 +233,9 @@ jobs:
     outputs: { image_tag: '${{ steps.meta.outputs.version }}', image_digest: '${{ steps.build.outputs.digest }}' }
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-        with: { driver: docker-container }
-      - name: Log in to the Container registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      - { name: Set up Docker Buildx, uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f, with: { driver: docker-container } } # v3
+      - { name: Log in to the Container registry, uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9,
+          with: { registry: '${{ env.REGISTRY }}', username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' } } # v3
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
@@ -295,19 +246,10 @@ jobs:
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-      - name: Build, attest, and verify Docker image
-        id: build
-        uses: ./.github/actions/build-attested-image
-        with:
-          registry: ${{ env.REGISTRY }}
-          image-name: ${{ env.IMAGE_NAME }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          deploy-env: production
-          app-url: https://www.interdomestik.com
-          supabase-url: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          supabase-anon-key: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          supabase-production-project-ref: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
+      - { name: 'Build, attest, and verify Docker image', id: build, uses: ./.github/actions/build-attested-image,
+        with: { registry: '${{ env.REGISTRY }}', image-name: '${{ env.IMAGE_NAME }}', tags: '${{ steps.meta.outputs.tags }}', labels: '${{ steps.meta.outputs.labels }}',
+          deploy-env: production, app-url: 'https://www.interdomestik.com', supabase-url: '${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}', supabase-anon-key: '${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}',
+          supabase-production-project-ref: '${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}' } }
   deploy-production:
     if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, build-production]
@@ -316,23 +258,12 @@ jobs:
     environment: { name: production, url: https://www.interdomestik.com }
     permissions: { contents: read, id-token: write, attestations: write }
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
-      - name: Deploy Production to Vercel
-        id: vercel
-        uses: ./.github/actions/trigger-digest-verified-deploy
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATABASE_URL_RLS: ${{ secrets.DATABASE_URL_RLS }}
-          ENABLE_VERCEL_DEPLOYMENTS: '1'
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-        with:
-          environment: production
-          production: 'true'
-          commit-sha: ${{ github.sha }}
-          attested-image-digest: ${{ needs.build-production.outputs.image_digest }}
-          vercel-automation-bypass-secret: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
+      - { name: 'Deploy Production to Vercel', id: vercel, uses: ./.github/actions/trigger-digest-verified-deploy,
+        env: { DATABASE_URL: '${{ secrets.DATABASE_URL }}', DATABASE_URL_RLS: '${{ secrets.DATABASE_URL_RLS }}', ENABLE_VERCEL_DEPLOYMENTS: '1', VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}',
+          VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}', VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}' },
+        with: { environment: production, production: 'true', commit-sha: '${{ github.sha }}', attested-image-digest: '${{ needs.build-production.outputs.image_digest }}',
+          vercel-automation-bypass-secret: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}' } }
   verify-production:
     if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, deploy-production]
@@ -340,69 +271,11 @@ jobs:
     timeout-minutes: 20
     environment: { name: production, deployment: false }
     permissions: { contents: read }
-    env:
-      BASE_URL: https://www.interdomestik.com
-      EVIDENCE_DIR: tmp/cd-evidence/${{ github.run_id }}
-      EXPECTED_COMMIT_SHA: ${{ github.sha }}
-      RELEASE_GATE_EXPECTED_SHA: ${{ github.sha }}
-      RELEASE_GATE_MEMBER_EMAIL: ${{ secrets.RELEASE_GATE_MEMBER_EMAIL }}
-      RELEASE_GATE_MEMBER_PASSWORD: ${{ secrets.RELEASE_GATE_MEMBER_PASSWORD }}
-      RELEASE_GATE_AGENT_EMAIL: ${{ secrets.RELEASE_GATE_AGENT_EMAIL }}
-      RELEASE_GATE_AGENT_PASSWORD: ${{ secrets.RELEASE_GATE_AGENT_PASSWORD }}
-      RELEASE_GATE_OFFICE_AGENT_EMAIL: ${{ secrets.RELEASE_GATE_OFFICE_AGENT_EMAIL }}
-      RELEASE_GATE_STAFF_EMAIL: ${{ secrets.RELEASE_GATE_STAFF_EMAIL }}
-      RELEASE_GATE_STAFF_PASSWORD: ${{ secrets.RELEASE_GATE_STAFF_PASSWORD }}
-      RELEASE_GATE_ADMIN_KS_EMAIL: ${{ secrets.RELEASE_GATE_ADMIN_KS_EMAIL }}
-      RELEASE_GATE_ADMIN_KS_PASSWORD: ${{ secrets.RELEASE_GATE_ADMIN_KS_PASSWORD }}
-      RELEASE_GATE_ADMIN_MK_EMAIL: ${{ secrets.RELEASE_GATE_ADMIN_MK_EMAIL }}
-      RELEASE_GATE_ADMIN_MK_PASSWORD: ${{ secrets.RELEASE_GATE_ADMIN_MK_PASSWORD }}
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_ORG: ${{ vars.SENTRY_ORG || secrets.SENTRY_ORG }}
-      SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT || secrets.SENTRY_PROJECT }}
-      SENTRY_ENVIRONMENT: production
-      SENTRY_SEVERITY_THRESHOLD: error
+    env: { BASE_URL: 'https://www.interdomestik.com', EVIDENCE_DIR: 'tmp/cd-evidence/${{ github.run_id }}', EXPECTED_COMMIT_SHA: '${{ github.sha }}', RELEASE_GATE_EXPECTED_SHA: '${{ github.sha }}',
+      RELEASE_GATE_MEMBER_EMAIL: '${{ secrets.RELEASE_GATE_MEMBER_EMAIL }}', RELEASE_GATE_MEMBER_PASSWORD: '${{ secrets.RELEASE_GATE_MEMBER_PASSWORD }}', RELEASE_GATE_AGENT_EMAIL: '${{ secrets.RELEASE_GATE_AGENT_EMAIL }}', RELEASE_GATE_AGENT_PASSWORD: '${{ secrets.RELEASE_GATE_AGENT_PASSWORD }}',
+      RELEASE_GATE_OFFICE_AGENT_EMAIL: '${{ secrets.RELEASE_GATE_OFFICE_AGENT_EMAIL }}', RELEASE_GATE_STAFF_EMAIL: '${{ secrets.RELEASE_GATE_STAFF_EMAIL }}', RELEASE_GATE_STAFF_PASSWORD: '${{ secrets.RELEASE_GATE_STAFF_PASSWORD }}', RELEASE_GATE_ADMIN_KS_EMAIL: '${{ secrets.RELEASE_GATE_ADMIN_KS_EMAIL }}',
+      RELEASE_GATE_ADMIN_KS_PASSWORD: '${{ secrets.RELEASE_GATE_ADMIN_KS_PASSWORD }}', RELEASE_GATE_ADMIN_MK_EMAIL: '${{ secrets.RELEASE_GATE_ADMIN_MK_EMAIL }}', RELEASE_GATE_ADMIN_MK_PASSWORD: '${{ secrets.RELEASE_GATE_ADMIN_MK_PASSWORD }}', SENTRY_AUTH_TOKEN: '${{ secrets.SENTRY_AUTH_TOKEN }}',
+      SENTRY_ORG: '${{ vars.SENTRY_ORG || secrets.SENTRY_ORG }}', SENTRY_PROJECT: '${{ vars.SENTRY_PROJECT || secrets.SENTRY_PROJECT }}', SENTRY_ENVIRONMENT: production, SENTRY_SEVERITY_THRESHOLD: error }
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
-      - uses: ./.github/actions/setup
-        with: { install-playwright: 'true' }
-      - name: Validate optional Sentry Seer configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-          sentry_missing=()
-          for name in SENTRY_AUTH_TOKEN SENTRY_ORG SENTRY_PROJECT; do
-            [[ -n "${!name:-}" ]] || sentry_missing+=("${name}")
-          done
-          if (( ${#sentry_missing[@]} == 0 )); then
-            echo "SENTRY_SEER_ENABLED=true" >> "$GITHUB_ENV"
-          else
-            echo "::warning::Skipping Sentry Seer sweep due to missing configuration: ${sentry_missing[*]}"
-            echo "SENTRY_SEER_ENABLED=false" >> "$GITHUB_ENV"
-          fi
-      - name: Open Sentry Seer sweep window
-        if: env.SENTRY_SEER_ENABLED == 'true'
-        shell: bash
-        env:
-          SENTRY_SWEEP_CONTEXT: post-deploy verification
-        run: bash scripts/sentry-seer-sweep.sh pre
-      - name: Verify Production Health, Provenance, and Release Gate
-        shell: bash
-        run: bash scripts/ci/verify-cd-production-release.sh
-      - name: Close Sentry Seer sweep window
-        if: always() && env.SENTRY_SEER_ENABLED == 'true'
-        continue-on-error: true
-        shell: bash
-        env:
-          SENTRY_SWEEP_CONTEXT: post-deploy verification
-        run: bash scripts/sentry-seer-sweep.sh post
-      - name: Upload production verification artifacts
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: production-verification-${{ github.run_id }}
-          path: |
-            ${{ env.EVIDENCE_DIR }}/logs/*
-            ${{ env.EVIDENCE_DIR }}/notes/*
-            ${{ env.EVIDENCE_DIR }}/release-gates/*
-          if-no-files-found: error
-          retention-days: 14
+      - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
+      - uses: ./.github/actions/verify-production
