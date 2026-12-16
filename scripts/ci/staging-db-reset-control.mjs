@@ -134,8 +134,9 @@ export async function claimResetReader(options) {
         && record.postStateSha256 === null && ['not-issued', 'revoked-and-exited'].includes(record.issuance)
       : validXid(record.xid8) && record.issuance === 'revoked-and-exited' &&
         (record.postStateSha256 === null || isDigest(record.postStateSha256))));
-  const durableOutcome = record.state === 'COMMITTED_UNVERIFIED_HOLD' ? 'committed'
-    : record.state === 'ROLLED_BACK_UNVERIFIED_HOLD' ? 'aborted' : null;
+  let durableOutcome = null;
+  if (record.state === 'COMMITTED_UNVERIFIED_HOLD') durableOutcome = 'committed';
+  else if (record.state === 'ROLLED_BACK_UNVERIFIED_HOLD') durableOutcome = 'aborted';
   requireReset(durableOutcome !== 'committed' || (validXid(record.xid8) &&
     isDigest(record.postStateSha256)));
   const basis = { xid8: record.xid8, postStateSha256: record.postStateSha256, durableOutcome };

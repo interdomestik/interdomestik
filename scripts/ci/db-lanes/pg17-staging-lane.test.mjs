@@ -245,7 +245,9 @@ test('protected PG17 credit needs the exact chain, pinned wrapper, test, fixture
   inputs.set(protectedRunner, readFileSync(protectedRunner, 'utf8') + '\n');
   assert.deepEqual(lanes(), before);
   inputs.set(protectedRunner, readFileSync(protectedRunner, 'utf8'));
-  inputs.set(workflow, source.replace(/.*staging-db-reset-readback\.yml.*\n/u, ''));
+  const readbackFilter = "      - '.github/workflows/staging-db-reset-readback.yml'\n";
+  assert.ok(source.includes(readbackFilter));
+  inputs.set(workflow, source.replace(readbackFilter, ''));
   assert.deepEqual(lanes(), before);
   inputs.set(workflow, source.replace(protectedTail, ' && true'));
   assert.deepEqual(lanes(), []);

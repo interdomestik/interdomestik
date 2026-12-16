@@ -166,15 +166,19 @@ async function classifyBaseline(
     }
     return await comparePinnedRows(tx, expected.tables, inventory);
   } catch (error) {
-    const original = error instanceof Error ? (error.cause ?? error) : error;
-    if (original && typeof original === 'object' && 'code' in original) {
-      const code = original.code;
-      if (typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code)) {
-        return { baseline: false, reason: 'inventory-failed', sqlState: code };
-      }
-    }
-    return { baseline: false, reason: 'inventory-failed' };
+    return inventoryFailure(error);
   }
+}
+
+function inventoryFailure(error: unknown): BaselineResult {
+  const original = error instanceof Error ? (error.cause ?? error) : error;
+  if (original && typeof original === 'object' && 'code' in original) {
+    const code = original.code;
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code)) {
+      return { baseline: false, reason: 'inventory-failed', sqlState: code };
+    }
+  }
+  return { baseline: false, reason: 'inventory-failed' };
 }
 
 async function readReceiptVersion(tx: SeedTransaction) {

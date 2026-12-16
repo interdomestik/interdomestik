@@ -57,12 +57,79 @@ function options(mode = 'executor', extra = {}, envExtra = {}) {
   };
   return { env, packet, text: JSON.stringify(packet), head: sha, target, journal, now };
 }
+
+function closeExecutor(op, record, body, done) {
+  const exit = { executorExited: true, executorRevoked: true, issuanceHistoryComplete: true,
+    executorExitSha256: hash('executor exit') };
+  if (op === 'reconcile') {
+    record.runnerRetired = true;
+    record.version++;
+  } else {
+    assert.equal(body.reservationRef, record.reservationRef);
+    assert.equal(body.providerAdmissionId, record.providerAdmissionId);
+    assert.equal(body.fenceGeneration, record.fenceGeneration);
+    assert.equal(body.leaseId, undefined);
+  }
+  if (record.issuance === 'issued') record.issuance = 'revoked-and-exited';
+  return done({ ...record, ...exit, packetSha256: hash(body.approval) });
+}
+
 export function fixture() {
   const disk = { consumed: new Set(), usedRuns: new Set(), record: null, readerIssuance: 'not-issued' };
   const calls = [];
   const failures = new Map();
   const receipts = {};
   const result = (body, status = 200) => new Response(JSON.stringify(body), { status });
+
+  function reserve(body, approval, done) {
+    if (disk.record || disk.consumed.has(approval.approvalId) || disk.usedRuns.has(approval.runId))
+      return result({}, 409);
+    disk.consumed.add(approval.approvalId);
+    disk.usedRuns.add(approval.runId);
+    disk.record = {
+      reservationRef: 'reservation-1', active: true, protectedApproved: true, fenceActive: true,
+      version: 1, resetBindingSha256: catalogSha256(resetSealBindings(approval)), providerAdmissionId: body.providerAdmissionId, fenceGeneration: approval.fenceGeneration,
+      providerFenceSha256: approval.providerFenceSha256, packetSha256: hash(body.approval),
+      preStateSha256: approval.preStateSha256, primaryLineageSha256: approval.primaryLineageSha256,
+      head: approval.head, xid8: null, postStateSha256: null, state: 'RESERVED', issuance: 'not-issued',
+    };
+    return done(disk.record, 201);
+  }
+
+  function transition(record, body, done) {
+    if (record.runnerRetired || record.version !== body.version || record.state !== body.from)
+      return result({}, 409);
+    Object.assign(record, body.evidence, { state: body.state, evidenceSha256: body.evidenceSha256, version: record.version + 1 });
+    if (failures.get('transition') === body.state) throw new Error('transition acknowledgment lost');
+    return done(record);
+  }
+
+  function issueLease(op, record, approval, done) {
+    if (op === 'executor-lease') {
+      if (record.issuance !== 'not-issued' || record.runnerRetired) return result({}, 409);
+      record.issuance = 'issued';
+    } else {
+      if (!record.runnerRetired) return result({}, 409);
+      if (disk.consumed.has(approval.approvalId) || disk.usedRuns.has(approval.runId))
+        return result({}, 409);
+      disk.consumed.add(approval.approvalId);
+      disk.usedRuns.add(approval.runId);
+      disk.readerIssuance = 'issued';
+    }
+    return done({ ...record, leaseId: 'fixture-lease', expiresAt: approval.expiresAt, password: 'private-test',
+      provenanceKeyHex: hexKey, roleOid: op === 'executor-lease' ? target.executor.oid : target.reader.oid }, 201);
+  }
+
+  function publishReadback(record, body, done) {
+    if (body.active !== true || body.fenceActive !== true || record.fenceActive !== true ||
+      body.providerFenceSha256 !== record.providerFenceSha256 ||
+      body.fenceGeneration !== record.fenceGeneration || body.version !== record.version)
+      return result({}, 409);
+    Object.assign(record, { state: body.readback.state, resetReadbackSha256: body.readbackSha256,
+      reset: body.reset, version: record.version + 1 });
+    return done(record);
+  }
+
   function restart() {
     return (url, request) => {
       if (url.hostname === 'token.actions.githubusercontent.com') return result({ value: 'oidc.token.proof' });
@@ -76,58 +143,11 @@ export function fixture() {
         if (typeof receipt === 'function') return receipt(status);
         return result({ ...value, ...receipt }, status);
       };
-      if (op === 'reserve') {
-        if (disk.record || disk.consumed.has(approval.approvalId) || disk.usedRuns.has(approval.runId))
-          return result({}, 409);
-        disk.consumed.add(approval.approvalId);
-        disk.usedRuns.add(approval.runId);
-        disk.record = {
-          reservationRef: 'reservation-1', active: true, protectedApproved: true, fenceActive: true,
-          version: 1, resetBindingSha256: catalogSha256(resetSealBindings(approval)), providerAdmissionId: body.providerAdmissionId, fenceGeneration: approval.fenceGeneration,
-          providerFenceSha256: approval.providerFenceSha256, packetSha256: hash(body.approval),
-          preStateSha256: approval.preStateSha256, primaryLineageSha256: approval.primaryLineageSha256,
-          head: approval.head, xid8: null, postStateSha256: null, state: 'RESERVED', issuance: 'not-issued',
-        };
-        return done(disk.record, 201);
-      }
+      if (op === 'reserve') return reserve(body, approval, done);
       const record = disk.record;
-      if (op === 'transition') {
-        if (record.runnerRetired || record.version !== body.version || record.state !== body.from)
-          return result({}, 409);
-        Object.assign(record, body.evidence, { state: body.state, evidenceSha256: body.evidenceSha256, version: record.version + 1 });
-        if (failures.get(op) === body.state) throw new Error('transition acknowledgment lost');
-        return done(record);
-      }
-      const exit = { executorExited: true, executorRevoked: true, issuanceHistoryComplete: true,
-        executorExitSha256: hash('executor exit') };
-      if (op === 'reconcile' || op === 'revoke-executor') {
-        if (op === 'reconcile') {
-          record.runnerRetired = true;
-          record.version++;
-        } else {
-          assert.equal(body.reservationRef, record.reservationRef);
-          assert.equal(body.providerAdmissionId, record.providerAdmissionId);
-          assert.equal(body.fenceGeneration, record.fenceGeneration);
-          assert.equal(body.leaseId, undefined);
-        }
-        if (record.issuance === 'issued') record.issuance = 'revoked-and-exited';
-        return done({ ...record, ...exit, packetSha256: hash(body.approval) });
-      }
-      if (op === 'executor-lease' || op === 'reader-lease') {
-        if (op === 'executor-lease') {
-          if (record.issuance !== 'not-issued' || record.runnerRetired) return result({}, 409);
-          record.issuance = 'issued';
-        } else {
-          if (!record.runnerRetired) return result({}, 409);
-          if (disk.consumed.has(approval.approvalId) || disk.usedRuns.has(approval.runId))
-            return result({}, 409);
-          disk.consumed.add(approval.approvalId);
-          disk.usedRuns.add(approval.runId);
-          disk.readerIssuance = 'issued';
-        }
-        return done({ ...record, leaseId: 'fixture-lease', expiresAt: approval.expiresAt, password: 'private-test',
-          provenanceKeyHex: hexKey, roleOid: op === 'executor-lease' ? target.executor.oid : target.reader.oid }, 201);
-      }
+      if (op === 'transition') return transition(record, body, done);
+      if (op === 'reconcile' || op === 'revoke-executor') return closeExecutor(op, record, body, done);
+      if (op === 'executor-lease' || op === 'reader-lease') return issueLease(op, record, approval, done);
       if (op === 'revoke-reader') {
         assert.equal(body.reservationRef, record.reservationRef);
         assert.equal(body.providerAdmissionId, record.providerAdmissionId);
@@ -139,15 +159,7 @@ export function fixture() {
         return done({ ...record, leaseId: 'fixture-lease', readerRevoked: true, readerExited: true,
           readerExitSha256: hash('reader exit') });
       }
-      if (op === 'publish-readback') {
-        if (body.active !== true || body.fenceActive !== true || record.fenceActive !== true ||
-          body.providerFenceSha256 !== record.providerFenceSha256 ||
-          body.fenceGeneration !== record.fenceGeneration || body.version !== record.version)
-          return result({}, 409);
-        Object.assign(record, { state: body.readback.state, resetReadbackSha256: body.readbackSha256,
-          reset: body.reset, version: record.version + 1 });
-        return done(record);
-      }
+      if (op === 'publish-readback') return publishReadback(record, body, done);
       assert.fail(op);
     };
   }

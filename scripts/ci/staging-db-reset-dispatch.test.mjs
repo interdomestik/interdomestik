@@ -20,7 +20,7 @@ import { catalogSha256 } from './staging-db-reset.mjs';
 function certificate(t, subjectAltName) {
   const dir = mkdtempSync(join(tmpdir(), 'a1-reset-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  return execFileSync('openssl', [
+  return execFileSync('/usr/bin/openssl', [
     'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
     '-addext', subjectAltName, '-addext', 'basicConstraints=critical,CA:TRUE',
     '-keyout', join(dir, 'server.key'),
@@ -100,6 +100,25 @@ function frame(tag, bytes) {
   return Buffer.concat([header, bytes]);
 }
 
+function processFrames(socket, chunk, queries, ready) {
+  for (let offset = 0; offset < chunk.length;) {
+    const tag = String.fromCodePoint(chunk[offset]);
+    const length = chunk.readUInt32BE(offset + 1);
+    const input = chunk.subarray(offset + 5, offset + 1 + length);
+    offset += length + 1;
+    if (tag === 'P' || tag === 'Q') {
+      const sql = input.subarray(tag === 'P' ? input.indexOf(0) + 1 : 0);
+      const statement = sql.subarray(0, sql.indexOf(0)).toString().trim();
+      if (statement) queries.push(statement);
+    }
+    if (tag === 'Q' || tag === 'S') {
+      const message = tag === 'Q' && input.length === 1 ? frame('I', Buffer.alloc(0)) :
+        frame('C', Buffer.from('SELECT 0\0'));
+      setImmediate(() => socket.push(Buffer.concat([message, ready])));
+    }
+  }
+}
+
 function postgresTransport(queries) {
   let started = false;
   const ready = frame('Z', Buffer.from('I'));
@@ -115,22 +134,7 @@ function postgresTransport(queries) {
         assert.equal(chunk.readUInt32BE(4), 196608);
         setImmediate(() => this.push(Buffer.concat([frame('R', Buffer.alloc(4)), ready])));
       } else {
-        for (let offset = 0; offset < chunk.length;) {
-          const tag = String.fromCharCode(chunk[offset]);
-          const length = chunk.readUInt32BE(offset + 1);
-          const input = chunk.subarray(offset + 5, offset + 1 + length);
-          offset += length + 1;
-          if (tag === 'P' || tag === 'Q') {
-            const sql = input.subarray(tag === 'P' ? input.indexOf(0) + 1 : 0);
-            const statement = sql.subarray(0, sql.indexOf(0)).toString().trim();
-            if (statement) queries.push(statement);
-          }
-          if (tag === 'Q' || tag === 'S') {
-            const message = tag === 'Q' && input.length === 1 ? frame('I', Buffer.alloc(0)) :
-              frame('C', Buffer.from('SELECT 0\0'));
-            setImmediate(() => this.push(Buffer.concat([message, ready])));
-          }
-        }
+        processFrames(this, chunk, queries, ready);
       }
       done();
     },

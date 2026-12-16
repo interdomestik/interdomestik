@@ -12,7 +12,7 @@ const requireDatabase = createRequire(new URL('../../packages/database/package.j
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 export function exactCheckout() {
-  return execFileSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  return execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 }
 
 export async function preparedReset(options) {

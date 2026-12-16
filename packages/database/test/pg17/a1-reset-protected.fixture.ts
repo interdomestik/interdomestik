@@ -8,7 +8,10 @@ import { inspectMigrationLedgerCatalog } from '../../src/migration-ledger-catalo
 import { verifiedReleaseLedger } from '../../src/release-journal-ledger';
 import type { SeedTransaction } from '../../src/seed-first-build';
 import { firstBuildBaseline } from '../../src/seed-first-build/baseline';
-import { classifyReadOnlyJournalBaseline, readPinnedRows } from '../../src/seed-first-build/classify';
+import {
+  classifyReadOnlyJournalBaseline,
+  readPinnedRows,
+} from '../../src/seed-first-build/classify';
 import { readResetClosure } from '../../src/staging-pg17-reset/closure';
 import { readResetRoots } from '../../src/staging-pg17-reset/inventory';
 import type { MigrationExecutionSql as Session } from '../../src/migration-execution-contracts';
@@ -47,10 +50,12 @@ async function prepare(fixture: Fixture) {
   await maintenance`CREATE ROLE a1_wrong_owner NOLOGIN`;
   await maintenance`GRANT pg_read_all_stats, pg_read_all_data TO ${maintenance(reader)}
     WITH SET FALSE, INHERIT TRUE, ADMIN FALSE`;
-  for (const role of ['postgres', reader]) {
+  async function grantControlRead(role: string) {
     await maintenance`GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system(),
       pg_catalog.pg_control_checkpoint() TO ${maintenance(role)}`;
   }
+  await grantControlRead('postgres');
+  await grantControlRead(reader);
   await connect(async sql => {
     await sql`REVOKE TEMPORARY ON DATABASE ${sql(database)} FROM PUBLIC`;
   });
@@ -150,7 +155,7 @@ function seedTransaction(sql: Session): SeedTransaction {
 }
 
 export async function assertPinnedArrayDecoding(tls: Awaited<ReturnType<typeof prepare>>['tls']) {
-  for (const mode of ['executor', 'reader'] as const) {
+  async function checkMode(mode: 'executor' | 'reader') {
     await tls(mode, async sql => {
       const tx = seedTransaction(sql);
       const { tables } = firstBuildBaseline;
@@ -160,7 +165,9 @@ export async function assertPinnedArrayDecoding(tls: Awaited<ReturnType<typeof p
       for (const { times, ids } of tenants) {
         assert.ok(Array.isArray(times), `${mode}: timestamps must decode to an array`);
         assert.equal(times.length, 2);
-        assert.ok(times.every(time => typeof time === 'string' && Number.isFinite(Date.parse(time))));
+        assert.ok(
+          times.every(time => typeof time === 'string' && Number.isFinite(Date.parse(time)))
+        );
         assert.deepEqual(ids, []);
       }
       for (const { times, ids } of books) {
@@ -171,6 +178,8 @@ export async function assertPinnedArrayDecoding(tls: Awaited<ReturnType<typeof p
       }
     });
   }
+  await checkMode('executor');
+  await checkMode('reader');
 }
 
 export async function assertIndependentLedgerOwners(
