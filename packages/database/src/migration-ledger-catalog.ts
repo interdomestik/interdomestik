@@ -27,9 +27,27 @@ function validProbe(value: unknown): value is LedgerCatalogProbe {
   );
 }
 
-export async function inspectMigrationLedgerCatalog(sql: LedgerSql): Promise<LedgerCatalogState> {
+export type LedgerOwner = Readonly<{ name: string; oid: string }>;
+
+export async function resolveLedgerOwner(sql: LedgerSql, owner: LedgerOwner) {
+  const [role] = await sql<{ oid: string }[]>`
+    SELECT oid::text FROM pg_catalog.pg_roles WHERE rolname::text = ${owner.name}
+      AND oid::text = ${owner.oid}`;
+  if (role?.oid !== owner.oid) reject('MIGRATION_LEDGER_OWNER_REJECTED');
+  return role.oid;
+}
+
+export async function inspectMigrationLedgerCatalog(
+  sql: LedgerSql,
+  owner?: LedgerOwner
+): Promise<LedgerCatalogState> {
+  const ownerOid = owner ? await resolveLedgerOwner(sql, owner) : null;
   const rows = await sql<LedgerCatalogProbe[]>`
-    WITH ns AS (
+    WITH expected_owner AS (
+      SELECT oid FROM pg_catalog.pg_roles
+      WHERE CASE WHEN ${ownerOid}::text IS NULL THEN rolname = current_user
+        ELSE oid::text = ${ownerOid} AND rolname::text = ${owner?.name ?? null} END
+    ), ns AS (
       SELECT n.oid, n.nspowner, n.nspacl
       FROM pg_catalog.pg_namespace n WHERE n.nspname = 'drizzle'
     ), tab AS (
@@ -43,16 +61,16 @@ export async function inspectMigrationLedgerCatalog(sql: LedgerSql): Promise<Led
       (SELECT count(*)::int FROM ns) AS schema_count,
       (SELECT count(*)::int FROM tab) AS table_count,
       (SELECT count(*)::int FROM seq) AS sequence_count,
-      (SELECT n.nspowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+      (SELECT n.nspowner = (SELECT oid FROM expected_owner)
         FROM ns n) AS schema_owner_ok,
       (SELECT NOT EXISTS (
         SELECT 1 FROM pg_catalog.aclexplode(COALESCE(n.nspacl,
           pg_catalog.acldefault('n', n.nspowner))) acl
         WHERE acl.grantee <> n.nspowner AND acl.privilege_type = 'CREATE'
       ) FROM ns n) AS schema_acl_ok,
-      (SELECT t.relowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+      (SELECT t.relowner = (SELECT oid FROM expected_owner)
         FROM tab t) AS table_owner_ok,
-      (SELECT s.relowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+      (SELECT s.relowner = (SELECT oid FROM expected_owner)
         FROM seq s) AS sequence_owner_ok,
       (SELECT NOT EXISTS (
         SELECT 1 FROM pg_catalog.aclexplode(COALESCE(t.relacl,

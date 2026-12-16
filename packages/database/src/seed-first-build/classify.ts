@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { sql } from 'drizzle-orm';
+import type { LedgerOwner } from '../migration-ledger-catalog';
 import { readReleaseJournal, verifiedReleaseLedger } from '../release-journal-ledger';
 import { firstBuildBaseline, type BaselineSnapshot, type PinnedTable } from './baseline';
 import { CLAIM_VERSION, type BaselineResult, type FirstBuildDecision } from './codes';
@@ -15,13 +16,14 @@ export function ledgerSql(tx: SeedTransaction) {
     tx.execute(sql(strings, ...values));
 }
 
-async function hasFullJournal(tx: SeedTransaction) {
+async function hasFullJournal(tx: SeedTransaction, owner?: LedgerOwner) {
   try {
     const journal = readReleaseJournal(migrationsFolder);
     // The release verifier uses only the callable portion of the reserved SQL handle.
     const rows = await verifiedReleaseLedger(
       ledgerSql(tx) as unknown as Parameters<typeof verifiedReleaseLedger>[0],
-      journal
+      journal,
+      owner
     );
     return rows.length === journal.length;
   } catch {
@@ -58,11 +60,11 @@ export async function readPinnedRows(
     valid_time: boolean;
   }>(sql`
     select to_jsonb(fixture) - array[${sql.join(projection, sql`, `)}]::text[] as projection,
-      array[${sql.join(
+      to_jsonb(array[${sql.join(
         timestamps.map(time => sql`(${time})::text`),
         sql`, `
-      )}]::text[] as times,
-      array[${sql.join(uuids, sql`, `)}]::text[] as ids,
+      )}]::text[]) as times,
+      to_jsonb(array[${sql.join(uuids, sql`, `)}]::text[]) as ids,
       ${sql.join([sql`true`, ...validTime], sql` and `)} as valid_time
     from public.${sql.identifier(relation)} as fixture order by ${sql.join(key, sql`, `)}
   `);
@@ -72,7 +74,7 @@ type PinnedRow = Awaited<ReturnType<typeof readPinnedRows>>[number];
 type PinnedRowState = { migrationTime?: string; ids: Set<string> };
 
 function validatePinnedRow(row: PinnedRow, state: PinnedRowState): boolean {
-  if (row.valid_time !== true) return false;
+  if (!Array.isArray(row.times) || !Array.isArray(row.ids) || row.valid_time !== true) return false;
   for (const time of row.times) {
     if (!time || (state.migrationTime !== undefined && time !== state.migrationTime)) return false;
     state.migrationTime = time;
@@ -118,14 +120,35 @@ async function comparePinnedRows(
 }
 
 // The optional snapshot supports read-only comparison. The writing entry always uses the reviewed pins.
-export async function classifyJournalBaseline(
+export function classifyJournalBaseline(
   tx: SeedTransaction,
   expected: BaselineSnapshot = firstBuildBaseline
+): Promise<BaselineResult> {
+  return classifyBaseline(tx, expected);
+}
+
+export async function classifyReadOnlyJournalBaseline(
+  tx: SeedTransaction,
+  owner: LedgerOwner
+): Promise<BaselineResult> {
+  const [state] = await tx.execute<{ allowed: boolean }>(sql`
+    select current_setting('transaction_read_only') = 'on'
+      and current_user = session_user and current_user::text <> ${owner.name} as allowed
+  `);
+  if (state?.allowed !== true) return { baseline: false, reason: 'inventory-failed' } as const;
+  return await classifyBaseline(tx, firstBuildBaseline, owner);
+}
+
+async function classifyBaseline(
+  tx: SeedTransaction,
+  expected: BaselineSnapshot,
+  owner?: LedgerOwner
 ): Promise<BaselineResult> {
   try {
     const reason = await checkWriterSession(tx);
     if (reason) return { baseline: false, reason };
-    if (!(await hasFullJournal(tx))) return { baseline: false, reason: 'ledger-not-full-journal' };
+    if (!(await hasFullJournal(tx, owner)))
+      return { baseline: false, reason: 'ledger-not-full-journal' };
 
     const { major, fingerprint } = await readFirstBuildSchema(tx);
     if (major === undefined || expected.fingerprints[major] !== fingerprint) {
@@ -142,7 +165,14 @@ export async function classifyJournalBaseline(
       }
     }
     return await comparePinnedRows(tx, expected.tables, inventory);
-  } catch {
+  } catch (error) {
+    const original = error instanceof Error ? (error.cause ?? error) : error;
+    if (original && typeof original === 'object' && 'code' in original) {
+      const code = original.code;
+      if (typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code)) {
+        return { baseline: false, reason: 'inventory-failed', sqlState: code };
+      }
+    }
     return { baseline: false, reason: 'inventory-failed' };
   }
 }

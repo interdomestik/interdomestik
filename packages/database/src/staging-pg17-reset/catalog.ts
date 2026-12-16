@@ -1,3 +1,4 @@
+import { resolveLedgerOwner, type LedgerOwner } from '../migration-ledger-catalog';
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
 import { wp08OwnerRole } from '../release-wp08-owner-pins';
 import { refuse, runtimeRole } from './contract';
@@ -9,9 +10,17 @@ const k1ReplayRoles = [
   'interdomestik_k1_approval',
 ];
 
-export async function readResetCatalog(sql: Session, managed: boolean, afterReplay = false) {
+export async function readResetCatalog(
+  sql: Session,
+  managed: boolean,
+  afterReplay = false,
+  owner?: LedgerOwner
+) {
+  const oid = afterReplay && owner ? await resolveLedgerOwner(sql, owner) : null;
   // Check the 0126 delta in the same catalog snapshot that omits it from the preserved digest.
   const allowK1Delta = !managed && afterReplay;
+  // The WP08 role is created by replay. requireFreshCapabilityRole checks its sole ADMIN edge
+  // against the pinned executor in the same post-state snapshot for independent readback.
   const [row] = await sql<{ digest: string; k1_valid: boolean }[]>`
     WITH namespaces AS (
       SELECT n.* FROM pg_catalog.pg_namespace n
@@ -35,7 +44,7 @@ export async function readResetCatalog(sql: Session, managed: boolean, afterRepl
         NOT (r.rolcanlogin OR r.rolinherit OR r.rolbypassrls OR r.rolsuper
           OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
         AND r.rolconnlimit = -1 AND r.rolvaliduntil IS NULL AND r.rolconfig IS NULL
-        AND (SELECT count(*) = 1 AND bool_and(m.roleid = r.oid AND m.member = current_user::regrole
+        AND (SELECT count(*) = 1 AND bool_and(m.roleid = r.oid AND m.member = coalesce(${oid}::oid,current_user::regrole::oid)
           AND m.grantor = 10::oid AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)
           FROM pg_catalog.pg_auth_members m WHERE r.oid IN (m.roleid,m.member,m.grantor))
         AND (SELECT count(*) = 1 AND bool_and(n.nspname = 'public' AND a.grantee = r.oid

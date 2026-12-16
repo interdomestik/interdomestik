@@ -116,7 +116,8 @@ function fakeCatalog(scenario: Scenario = {}, queries: string[] = []) {
       if (statement.startsWith('set local')) return [];
       if (statement.includes('select version from public.seed_meta'))
         return scenario.receipt === undefined ? [] : [{ version: scenario.receipt }];
-      if (scenario.queryError) throw new Error('fixture query failure');
+      if (scenario.queryError)
+        throw new Error('fixture query failure', { cause: { code: '42501' } });
       const table = /public\."([^"]+)"/.exec(statement)?.[1];
       assert.ok(table, 'fixture saw an unexpected query');
       if (statement.includes(' as present')) {
@@ -232,6 +233,7 @@ for (const [name, scenario, reason] of refusals) {
     const actual = await classifyJournalBaseline(fakeCatalog(scenario), pins);
     assert.equal(actual.baseline, false);
     if (!actual.baseline) assert.equal(actual.reason, reason);
+    if (scenario.queryError) assert.deepEqual(actual, { baseline: false, reason, sqlState: '42501' });
   });
 }
 

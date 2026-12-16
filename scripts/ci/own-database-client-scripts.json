@@ -101,106 +101,26 @@
       "kind": "launcher",
       "reason": "Local CI parity: exports the CI container defaults (ci-postgres) for the lanes it runs; constructs no client and runs no client command."
     },
-    {
-      "path": "scripts/ci/ci-audit-rls-workflow-contracts.mjs",
-      "kind": "contract",
-      "reason": "Contract check over workflow YAML text: compares the e2e-gate job's DATABASE_URL entries; reads no database."
-    },
-    {
-      "path": "scripts/ci/ci-audit-wp07-release-contracts.mjs",
-      "kind": "contract",
-      "reason": "Compares the release candidate workflow's loopback DATABASE_URL wiring and tests the upgrade launcher with a stub executor or missing git; opens no database client."
-    },
-    {
-      "path": "scripts/ci/code-login-proof-targets.mjs",
-      "kind": "contract",
-      "reason": "Checks database endpoints against the disposable service lease before the synthetic code-login gate starts. It opens no client and runs no command."
-    },
-    {
-      "path": "scripts/ci/code-login-proof.mjs",
-      "kind": "launcher",
-      "reason": "Runs existing browser-test commands after checking the task-owned database binding. It opens no database client and runs no direct database command."
-    },
-    {
-      "path": "scripts/ci/db-lanes/inventory.mjs",
-      "kind": "contract",
-      "reason": "Matches database-client names and DATABASE_URL only as discovery tokens in test source; never imports a driver or opens a connection."
-    },
-    {
-      "path": "scripts/ci/db-lanes/pg17-staging-lane.mjs",
-      "kind": "contract",
-      "reason": "Inspects the workflow's empty DATABASE_URL value as YAML metadata to qualify the standalone disposable lane. It opens no client and runs no command."
-    },
-    {
-      "path": "scripts/ci/db-lanes/run.mjs",
-      "kind": "launcher",
-      "reason": "Launches test lanes after clearing database environment variables for unit tests or requiring the exact disposable CI target for pg; never imports a driver or opens a connection itself."
-    },
-    {
-      "path": "scripts/ci/fetch-vercel-health.mjs",
-      "kind": "contract",
-      "reason": "Redacts DATABASE_URL values from fetched health output; never reads or uses the variable."
-    },
-    {
-      "path": "scripts/ci/fixtures/package-command-effects.cjs",
-      "kind": "contract",
-      "reason": "Test fixture naming the variables a package command may read; opens no connection."
-    },
-    {
-      "path": "scripts/ci/main-e2e-reuse.mjs",
-      "kind": "contract",
-      "reason": "Contract check over workflow text for E2E reuse: compares DATABASE_URL wiring; reads no database."
-    },
-    {
-      "path": "scripts/ci/migration-phase/run.mjs",
-      "kind": "pinned-release-migration",
-      "reason": "Owner CLI for journaled release migrations. It passes the enrolled target to withPreflightedAdminConnection, hands the verified client to the phase runner, and retains WP-16.1 evidence in the owner attempt store."
-    },
-    {
-      "path": "scripts/ci/pool-proof/capacity.mjs",
-      "kind": "guarded",
-      "reason": "Tests actual reservation limits of disposable admin and runtime clients through withDisposableClient."
-    },
-    {
-      "path": "scripts/ci/pool-proof/preflight.mjs",
-      "kind": "contract",
-      "reason": "Statically classifies the pinned K1 and admin preflight postgres constructors for the pool-of-one proof; opens no connection."
-    },
-    {
-      "path": "scripts/ci/pool-proof/run.mjs",
-      "kind": "launcher",
-      "reason": "Supervises selected tests and delegates restricted login provisioning to the guarded E2E role helper when required."
-    },
-    {
-      "path": "scripts/ci/pool-proof/select.mjs",
-      "kind": "launcher",
-      "reason": "Selects individual tests for the disposable database and delegates runtime provisioning to the guarded E2E role helper."
-    },
-    {
-      "path": "scripts/ci/pool-proof/server.mjs",
-      "kind": "launcher",
-      "reason": "Checks that the standalone server receives a distinct restricted runtime URL before launching the supervised child."
-    },
-    {
-      "path": "scripts/ci/pool-proof/transactions.mjs",
-      "kind": "contract",
-      "reason": "Recognizes postgres driver symbols and transaction types in the TypeScript analysis of fixture arguments."
-    },
-    {
-      "path": "scripts/ci/pool-proof/variant.mjs",
-      "kind": "contract",
-      "reason": "Builds disposable mutation worktrees with altered test URL wiring for the pool proof negative controls."
-    },
-    {
-      "path": "scripts/ci/pr-e2e-evidence-workflow-contracts.mjs",
-      "kind": "contract",
-      "reason": "Contract check over workflow text for PR E2E evidence: compares DATABASE_URL wiring; reads no database."
-    },
-    {
-      "path": "scripts/ci/run-with-vercel-env-file.mjs",
-      "kind": "launcher",
-      "reason": "Runs a command with a downloaded Vercel environment file after checking that DATABASE_URL and DATABASE_URL_RLS are present; constructs no client."
-    },
+    {"path": "scripts/ci/ci-audit-rls-workflow-contracts.mjs", "kind": "contract", "reason": "Contract check over workflow YAML text: compares the e2e-gate job's DATABASE_URL entries; reads no database."},
+    {"path": "scripts/ci/ci-audit-wp07-release-contracts.mjs", "kind": "contract", "reason": "Compares the release candidate workflow's loopback DATABASE_URL wiring and tests the upgrade launcher with a stub executor or missing git; opens no database client."},
+    {"path": "scripts/ci/code-login-proof-targets.mjs", "kind": "contract", "reason": "Checks database endpoints against the disposable service lease before the synthetic code-login gate starts. It opens no client and runs no command."},
+    {"path": "scripts/ci/code-login-proof.mjs", "kind": "launcher", "reason": "Runs existing browser-test commands after checking the task-owned database binding. It opens no database client and runs no direct database command."},
+    {"path": "scripts/ci/db-lanes/inventory.mjs", "kind": "contract", "reason": "Matches database-client names and DATABASE_URL only as discovery tokens in test source; never imports a driver or opens a connection."},
+    {"path": "scripts/ci/db-lanes/pg17-staging-lane.mjs", "kind": "contract", "reason": "Inspects the workflow's empty DATABASE_URL value as YAML metadata to qualify the standalone disposable lane. It opens no client and runs no command."},
+    {"path": "scripts/ci/db-lanes/run.mjs", "kind": "launcher", "reason": "Launches test lanes after clearing database environment variables for unit tests or requiring the exact disposable CI target for pg; never imports a driver or opens a connection itself."},
+    {"path": "scripts/ci/fetch-vercel-health.mjs", "kind": "contract", "reason": "Redacts DATABASE_URL values from fetched health output; never reads or uses the variable."},
+    {"path": "scripts/ci/fixtures/package-command-effects.cjs", "kind": "contract", "reason": "Test fixture naming the variables a package command may read; opens no connection."},
+    {"path": "scripts/ci/main-e2e-reuse.mjs", "kind": "contract", "reason": "Contract check over workflow text for E2E reuse: compares DATABASE_URL wiring; reads no database."},
+    {"path": "scripts/ci/migration-phase/run.mjs", "kind": "pinned-release-migration", "reason": "Owner CLI for journaled release migrations. It passes the enrolled target to withPreflightedAdminConnection, hands the verified client to the phase runner, and retains WP-16.1 evidence in the owner attempt store."},
+    {"path": "scripts/ci/pool-proof/capacity.mjs", "kind": "guarded", "reason": "Tests actual reservation limits of disposable admin and runtime clients through withDisposableClient."},
+    {"path": "scripts/ci/pool-proof/preflight.mjs", "kind": "contract", "reason": "Statically classifies the pinned K1 and admin preflight postgres constructors for the pool-of-one proof; opens no connection."},
+    {"path": "scripts/ci/pool-proof/run.mjs", "kind": "launcher", "reason": "Supervises selected tests and delegates restricted login provisioning to the guarded E2E role helper when required."},
+    {"path": "scripts/ci/pool-proof/select.mjs", "kind": "launcher", "reason": "Selects individual tests for the disposable database and delegates runtime provisioning to the guarded E2E role helper."},
+    {"path": "scripts/ci/pool-proof/server.mjs", "kind": "launcher", "reason": "Checks that the standalone server receives a distinct restricted runtime URL before launching the supervised child."},
+    {"path": "scripts/ci/pool-proof/transactions.mjs", "kind": "contract", "reason": "Recognizes postgres driver symbols and transaction types in the TypeScript analysis of fixture arguments."},
+    {"path": "scripts/ci/pool-proof/variant.mjs", "kind": "contract", "reason": "Builds disposable mutation worktrees with altered test URL wiring for the pool proof negative controls."},
+    {"path": "scripts/ci/pr-e2e-evidence-workflow-contracts.mjs", "kind": "contract", "reason": "Contract check over workflow text for PR E2E evidence: compares DATABASE_URL wiring; reads no database."},
+    {"path": "scripts/ci/run-with-vercel-env-file.mjs", "kind": "launcher", "reason": "Runs a command with a downloaded Vercel environment file after checking that DATABASE_URL and DATABASE_URL_RLS are present; constructs no client."},
     {
       "path": "scripts/ci/runtime-attestation/a1-runtime-recovery.mjs",
       "kind": "owner-operation",
@@ -236,105 +156,65 @@
       "kind": "launcher",
       "reason": "Starts the pinned PG17.12 container on loopback with a generated fixture credential and runs only the guarded A1 recovery suite. Opens no client or SQL command."
     },
+    {"path": "scripts/ci/verify-machine-docker.mjs", "kind": "pinned-read-probe", "reason": "The verification-machine probe reads the database list once, with psql inside the local fixture container, through the pinned local Unix-socket endpoint; its exact content is pinned by hash in the rules module."},
+    {"path": "scripts/ci/verify-machine-env.mjs", "kind": "contract", "reason": "Checks the names and shape of the database URL variables of the verification run; it opens no client and runs no command."},
+    {"path": "scripts/ci/verify-machine-fixtures.mjs", "kind": "contract", "reason": "Test fixtures for the verification-machine probe: a loopback URL and a container description as data; it opens no client."},
+    {"path": "scripts/ci/z620-resource-lib.mjs", "kind": "guarded", "reason": "Z620 lane helper: creates and drops prefix-checked task databases on the Z620 container's server at its fixed loopback address, through a client from the guarded factory (openGuardedClient)."},
+    {"path": "scripts/ci/z620-resource-run.mjs", "kind": "launcher", "reason": "Z620 lane runner: hands the loopback task database URL to the lane it starts; constructs no client."},
+    {"path": "scripts/ci/z620-runner.mjs", "kind": "container-local", "reason": "Z620 evidence manifest: records pg_isready of the local Supabase container through docker exec."},
+    {"path": "scripts/docker-env-bootstrap.sh", "kind": "launcher", "reason": "Copies DATABASE_URL from the root env file into the docker env file for local containers; constructs no client."},
+    {"path": "scripts/e2e-gate.sh", "kind": "launcher", "reason": "E2E gate entry: defaults DATABASE_URL to the local Supabase loopback database and runs the gate; constructs no client itself."},
+    {"path": "scripts/e2e-webserver.sh", "kind": "launcher", "reason": "E2E web server entry: wires DATABASE_URL and the restricted runtime URL for next start; constructs no client itself."},
+    {"path": "scripts/m4-gatekeeper.sh", "kind": "probe", "reason": "E2E gatekeeper: two readiness probes run select 1 on DATABASE_URL through embedded node; no other statement."},
+    {"path": "scripts/multi-agent/orchestrator.sh", "kind": "launcher", "reason": "Defaults DATABASE_URL to the local Supabase loopback database for the lanes it starts; constructs no client."},
+    {"path": "scripts/multi-agent/pr-hardening-pipeline.sh", "kind": "launcher", "reason": "Defaults DATABASE_URL to the local Supabase loopback database for the lanes it starts; constructs no client."},
+    {"path": "scripts/multi-agent/preflight-agent.sh", "kind": "launcher", "reason": "Defaults DATABASE_URL to the local Supabase loopback database for the checks it starts; constructs no client."},
+    {"path": "scripts/pilot-verify.sh", "kind": "launcher", "reason": "Pilot verification entry: requires DATABASE_URL and runs the pilot checks; constructs no client itself."},
+    {"path": "scripts/pilot/branch-check.ts", "kind": "read-only", "reason": "Pilot branch report against an explicit host:port/database argument (never a URL or an environment value); its one report statement runs through runReadOnlyReport, proved unable to write by test/pg/pilot-report-read-only.test.ts."},
+    {"path": "scripts/run-staff-detail-rls.mjs", "kind": "launcher", "reason": "Reads DATABASE_URL to refuse anything but the loopback restricted-lane database, then hands it to the role set-up and to the staff-detail and branch-dashboard proofs; opens no client itself."},
+    {"path": "scripts/run-with-default-db-url.mjs", "kind": "launcher", "reason": "Sets the loopback local-stack default for DATABASE_URL when it is unset and runs an allow-listed command; opens no client itself."},
+    {"path": "scripts/security-scan.sh", "kind": "contract", "reason": "Security scan: inspects the DATABASE_URL text in .env.local for default credentials and a non-loopback host; opens no connection."},
+    {"path": "scripts/security-setup.sh", "kind": "launcher", "reason": "Local security setup: writes a loopback local-stack DATABASE_URL template into an env file; opens no connection."},
+    {"path": "scripts/security-tests.sh", "kind": "contract", "reason": "Security tests: inspect the DATABASE_URL text in .env.local for default credentials; open no connection."},
     {
-      "path": "scripts/ci/verify-machine-docker.mjs",
-      "kind": "pinned-read-probe",
-      "reason": "The verification-machine probe reads the database list once, with psql inside the local fixture container, through the pinned local Unix-socket endpoint; its exact content is pinned by hash in the rules module."
+      "path": "scripts/ci/staging-db-reset-dispatch.mjs",
+      "operation": "ida.a1.staging-reset.v1",
+      "workflow": ".github/workflows/staging-db-reset.yml",
+      "kind": "owner-operation",
+      "reason": "Protected, single-use A1 operation. The checked-in workflow is credential-free HOLD and the reviewed runtime requires an authenticated exact-run reservation or reader reconciliation.",
+      "modules": [
+        "scripts/ci/staging-db-reset.mjs", "scripts/ci/staging-db-reset-control.mjs",
+        "packages/database/src/migration-ledger-catalog.ts", "packages/database/src/release-journal-ledger.ts",
+        "packages/database/src/release-wp08-owner-admission.ts", "packages/database/src/seed-first-build/classify.ts",
+        "packages/database/src/staging-pg17-fresh-release.ts", "packages/database/src/staging-pg17-reset/authority.ts",
+        "packages/database/src/staging-pg17-reset/catalog.ts", "packages/database/src/staging-pg17-reset/closure.ts",
+        "packages/database/src/staging-pg17-reset/evidence.ts", "packages/database/src/staging-pg17-reset/inventory.ts",
+        "packages/database/src/staging-pg17-reset/provenance.ts", "packages/database/src/staging-pg17-reset/readback.ts",
+        "packages/database/src/staging-pg17-reset/session.ts", "packages/database/src/staging-pg17-reset/transaction.ts",
+        "packages/database/src/staging-pg17-reset/drop.ts", "packages/database/src/staging-pg17-reset/protected.ts"
+      ]
     },
     {
-      "path": "scripts/ci/verify-machine-env.mjs",
-      "kind": "contract",
-      "reason": "Checks the names and shape of the database URL variables of the verification run; it opens no client and runs no command."
+      "path": "scripts/ci/staging-db-reset-readback.mjs",
+      "operation": "ida.a1.staging-reset-readback.v1",
+      "workflow": ".github/workflows/staging-db-reset-readback.yml",
+      "kind": "owner-operation",
+      "reason": "Protected, single-use A1 operation. The checked-in workflow is credential-free HOLD and the reviewed runtime requires an authenticated exact-run reservation or reader reconciliation.",
+      "modules": [
+        "scripts/ci/staging-db-reset.mjs", "scripts/ci/staging-db-reset-control.mjs",
+        "packages/database/src/migration-ledger-catalog.ts", "packages/database/src/release-journal-ledger.ts",
+        "packages/database/src/release-wp08-owner-admission.ts", "packages/database/src/seed-first-build/classify.ts",
+        "packages/database/src/staging-pg17-fresh-release.ts", "packages/database/src/staging-pg17-reset/authority.ts",
+        "packages/database/src/staging-pg17-reset/catalog.ts", "packages/database/src/staging-pg17-reset/closure.ts",
+        "packages/database/src/staging-pg17-reset/evidence.ts", "packages/database/src/staging-pg17-reset/inventory.ts",
+        "packages/database/src/staging-pg17-reset/provenance.ts", "packages/database/src/staging-pg17-reset/readback.ts",
+        "packages/database/src/staging-pg17-reset/session.ts", "packages/database/src/staging-pg17-reset/transaction.ts"
+      ]
     },
     {
-      "path": "scripts/ci/verify-machine-fixtures.mjs",
-      "kind": "contract",
-      "reason": "Test fixtures for the verification-machine probe: a loopback URL and a container description as data; it opens no client."
-    },
-    {
-      "path": "scripts/ci/z620-resource-lib.mjs",
-      "kind": "guarded",
-      "reason": "Z620 lane helper: creates and drops prefix-checked task databases on the Z620 container's server at its fixed loopback address, through a client from the guarded factory (openGuardedClient)."
-    },
-    {
-      "path": "scripts/ci/z620-resource-run.mjs",
+      "path": "scripts/ci/staging-db-reset-pg17.sh",
       "kind": "launcher",
-      "reason": "Z620 lane runner: hands the loopback task database URL to the lane it starts; constructs no client."
-    },
-    {
-      "path": "scripts/ci/z620-runner.mjs",
-      "kind": "container-local",
-      "reason": "Z620 evidence manifest: records pg_isready of the local Supabase container through docker exec."
-    },
-    {
-      "path": "scripts/docker-env-bootstrap.sh",
-      "kind": "launcher",
-      "reason": "Copies DATABASE_URL from the root env file into the docker env file for local containers; constructs no client."
-    },
-    {
-      "path": "scripts/e2e-gate.sh",
-      "kind": "launcher",
-      "reason": "E2E gate entry: defaults DATABASE_URL to the local Supabase loopback database and runs the gate; constructs no client itself."
-    },
-    {
-      "path": "scripts/e2e-webserver.sh",
-      "kind": "launcher",
-      "reason": "E2E web server entry: wires DATABASE_URL and the restricted runtime URL for next start; constructs no client itself."
-    },
-    {
-      "path": "scripts/m4-gatekeeper.sh",
-      "kind": "probe",
-      "reason": "E2E gatekeeper: two readiness probes run select 1 on DATABASE_URL through embedded node; no other statement."
-    },
-    {
-      "path": "scripts/multi-agent/orchestrator.sh",
-      "kind": "launcher",
-      "reason": "Defaults DATABASE_URL to the local Supabase loopback database for the lanes it starts; constructs no client."
-    },
-    {
-      "path": "scripts/multi-agent/pr-hardening-pipeline.sh",
-      "kind": "launcher",
-      "reason": "Defaults DATABASE_URL to the local Supabase loopback database for the lanes it starts; constructs no client."
-    },
-    {
-      "path": "scripts/multi-agent/preflight-agent.sh",
-      "kind": "launcher",
-      "reason": "Defaults DATABASE_URL to the local Supabase loopback database for the checks it starts; constructs no client."
-    },
-    {
-      "path": "scripts/pilot-verify.sh",
-      "kind": "launcher",
-      "reason": "Pilot verification entry: requires DATABASE_URL and runs the pilot checks; constructs no client itself."
-    },
-    {
-      "path": "scripts/pilot/branch-check.ts",
-      "kind": "read-only",
-      "reason": "Pilot branch report against an explicit host:port/database argument (never a URL or an environment value); its one report statement runs through runReadOnlyReport, proved unable to write by test/pg/pilot-report-read-only.test.ts."
-    },
-    {
-      "path": "scripts/run-staff-detail-rls.mjs",
-      "kind": "launcher",
-      "reason": "Reads DATABASE_URL to refuse anything but the loopback restricted-lane database, then hands it to the role set-up and to the staff-detail and branch-dashboard proofs; opens no client itself."
-    },
-    {
-      "path": "scripts/run-with-default-db-url.mjs",
-      "kind": "launcher",
-      "reason": "Sets the loopback local-stack default for DATABASE_URL when it is unset and runs an allow-listed command; opens no client itself."
-    },
-    {
-      "path": "scripts/security-scan.sh",
-      "kind": "contract",
-      "reason": "Security scan: inspects the DATABASE_URL text in .env.local for default credentials and a non-loopback host; opens no connection."
-    },
-    {
-      "path": "scripts/security-setup.sh",
-      "kind": "launcher",
-      "reason": "Local security setup: writes a loopback local-stack DATABASE_URL template into an env file; opens no connection."
-    },
-    {
-      "path": "scripts/security-tests.sh",
-      "kind": "contract",
-      "reason": "Security tests: inspect the DATABASE_URL text in .env.local for default credentials; open no connection."
+      "reason": "Runs the isolated TLS PostgreSQL 17.12 reset and independent reader test suite on a task-owned loopback container. Opens no client directly."
     }
   ]
 }

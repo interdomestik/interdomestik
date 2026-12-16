@@ -4,11 +4,106 @@ import {
   executor,
   markerPattern,
   refuse,
+  ResetFault,
   scratchPrefix,
   shaPattern,
   type ResetApproval,
   type ResetBinding,
 } from './contract';
+
+type ProtectedConnection = Readonly<{
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  password: string;
+  ca: string;
+}>;
+
+function protectedConnectionOptions(connection: ProtectedConnection, onclose: () => void) {
+  const { host, port, database, username, password, ca } = connection;
+  return {
+    host,
+    port,
+    database,
+    username,
+    password,
+    ssl: { ca, servername: host, rejectUnauthorized: true },
+    max: 1,
+    prepare: false,
+    fetch_types: false,
+    connect_timeout: 10,
+    max_lifetime: 0,
+    debug: false,
+    onnotice: () => {},
+    onclose,
+    connection: {
+      application_name: 'ida_a1_staging_reset',
+      search_path: 'pg_catalog',
+      statement_timeout: 15000,
+      idle_in_transaction_session_timeout: 15000,
+    },
+  };
+}
+
+type DriverQuery = {
+  handler: (query: DriverQuery) => void;
+  reject: (error: ResetFault) => void;
+};
+
+/** Runs work on one direct TLS session after the caller's admission checks. */
+export async function withProtectedResetSession<T>(
+  connection: ProtectedConnection,
+  createClient: (
+    options: ReturnType<typeof protectedConnectionOptions>
+  ) => Pick<Session, 'unsafe' | 'reserve' | 'end'>,
+  work: (sql: Session) => Promise<T>
+): Promise<T> {
+  let lost = false;
+  const client = createClient(
+    protectedConnectionOptions(connection, () => {
+      lost = true;
+    })
+  );
+
+  function guardQuery<Q>(query: Q): Q {
+    // postgres.js 3.4.9 executes lazy queries through this handler. Check here even if
+    // the query was built before the socket closed, preserving query modifiers and helpers.
+    const pending = query as Q & DriverQuery;
+    const send = pending.handler;
+    if (typeof send !== 'function' || typeof pending.reject !== 'function') refuse('SESSION_REFUSED');
+    pending.handler = statement => {
+      if (lost) statement.reject(new ResetFault('SESSION_REFUSED'));
+      else send(statement);
+    };
+    return query;
+  }
+
+  try {
+    // Complete startup with an empty protocol message, without SQL or type discovery.
+    await client.unsafe('').simple();
+    if (lost) refuse('SESSION_REFUSED');
+    const session = await client.reserve();
+    if (lost) refuse('SESSION_REFUSED');
+    const unsafe = (...args: Parameters<Session['unsafe']>) => guardQuery(session.unsafe(...args));
+    const guarded = new Proxy(session, {
+      apply(target, receiver, args) {
+        const query = Reflect.apply(target, receiver, args);
+        return Array.isArray(args[0]?.raw) ? guardQuery(query) : query;
+      },
+      get(target, property, receiver) {
+        return property === 'unsafe' ? unsafe : Reflect.get(target, property, receiver);
+      },
+    });
+    try {
+      return await work(guarded);
+    } finally {
+      if (!lost) session.release();
+    }
+  } finally {
+    await client.end({ timeout: 5 });
+  }
+}
 
 const scratchUrl = new RegExp(
   String.raw`^postgresql://postgres:[a-f0-9]{48}@127\.0\.0\.1:([1-9]\d{0,4})/(${scratchPrefix}_[a-f0-9]{12})$`,
@@ -88,6 +183,9 @@ export async function boundResetTransaction(sql: Session) {
   await sql`SET LOCAL idle_in_transaction_session_timeout = '45s'`;
   await sql`SET LOCAL synchronous_commit = on`;
   await sql`SET LOCAL row_security = off`;
+}
+
+export async function lockResetTransaction(sql: Session) {
   const [lock] = await sql<{ locked: boolean }[]>`
     SELECT pg_catalog.pg_try_advisory_xact_lock(673167055, -773281837) AS locked`;
   if (lock?.locked !== true) refuse('LOCK_REFUSED');
@@ -115,4 +213,73 @@ export async function withResetCommitOutcome<T>(
     if (commitSent) refuse('COMMIT_UNCERTAIN');
     throw error;
   }
+}
+
+export type ProtectedTarget = Readonly<{
+  database: string;
+  databaseOid: string;
+  systemIdentifier: string;
+  timeline: number;
+  executor: Readonly<{ name: string; oid: string }>;
+  reader: Readonly<{ name: string; oid: string }>;
+}>;
+
+type Backend = Readonly<{ pid: number; backendStart: string }>;
+
+export async function requireProtectedSession(
+  sql: Session,
+  target: ProtectedTarget,
+  mode: 'executor' | 'reader',
+  previous?: Backend
+): Promise<Backend> {
+  const role = target[mode];
+  const reader = mode === 'reader';
+  const [state] = await sql<(Backend & { allowed: boolean })[]>`
+    SELECT a.pid, (extract(epoch FROM a.backend_start)::numeric)::text AS "backendStart",
+      current_user = session_user AND current_user::text = ${role.name} AND r.oid::text = ${role.oid}
+      AND r.rolcanlogin AND NOT r.rolsuper AND r.rolbypassrls
+      AND (${reader} OR (r.rolcreaterole AND d.datdba = r.oid))
+      AND (NOT ${reader} OR (NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
+        AND r.oid <> d.datdba
+        AND NOT EXISTS (SELECT FROM pg_catalog.pg_roles reachable WHERE reachable.oid <> r.oid
+          AND pg_catalog.pg_has_role(r.oid,reachable.oid,'SET'))
+        AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members m
+          WHERE m.member = r.oid AND m.admin_option)
+        AND NOT pg_catalog.pg_has_role(r.oid,${target.executor.oid}::oid,'USAGE')
+        AND NOT pg_catalog.has_database_privilege(r.oid,d.oid,'CREATE,TEMP')
+        AND NOT EXISTS (SELECT FROM pg_catalog.pg_namespace n
+          WHERE n.nspname !~ '^pg_' AND pg_catalog.has_schema_privilege(r.oid,n.oid,'CREATE'))
+        AND NOT EXISTS (SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n
+          ON n.oid=c.relnamespace WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+          AND CASE WHEN c.relkind = 'S' THEN pg_catalog.has_sequence_privilege(r.oid,c.oid,'USAGE,UPDATE')
+            WHEN c.relkind IN ('r','p','v','f','m') THEN
+              pg_catalog.has_table_privilege(r.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES,MAINTAIN')
+              OR pg_catalog.has_any_column_privilege(r.oid,c.oid,'INSERT,UPDATE,REFERENCES')
+            ELSE false END)))
+      AND pg_catalog.current_setting('server_version_num')::int = ${RELEASE_PROOF_POSTGRES_VERSION}
+      AND pg_catalog.current_setting('session_replication_role') = 'origin'
+      AND pg_catalog.current_setting('transaction_read_only') = CASE WHEN ${reader} THEN 'on' ELSE 'off' END
+      AND NOT pg_catalog.pg_is_in_recovery()
+      AND (SELECT system_identifier::text FROM pg_catalog.pg_control_system()) = ${target.systemIdentifier}
+      AND (SELECT timeline_id FROM pg_catalog.pg_control_checkpoint()) = ${target.timeline}
+      AND a.client_addr IS NOT NULL AND s.ssl IS TRUE AS allowed
+    FROM pg_catalog.pg_stat_activity a JOIN pg_catalog.pg_stat_ssl s USING (pid)
+    JOIN pg_catalog.pg_roles r ON r.rolname = current_user
+    JOIN pg_catalog.pg_database d ON d.datname = pg_catalog.current_database()
+    WHERE a.pid = pg_catalog.pg_backend_pid() AND d.datname = ${target.database}
+      AND d.oid::text = ${target.databaseOid}`;
+  if (
+    !state?.allowed ||
+    !state.backendStart ||
+    (previous && (state.pid !== previous.pid || state.backendStart !== previous.backendStart))
+  )
+    refuse('SESSION_REFUSED');
+  return { pid: state.pid, backendStart: state.backendStart };
+}
+
+export async function assignResetXid(sql: Session) {
+  const [row] = await sql<{ xid8: string }[]>`SELECT pg_catalog.pg_current_xact_id()::text AS xid8`;
+  if (!row || !/^[1-9][0-9]{0,19}$/u.test(row.xid8) || BigInt(row.xid8) < 3n)
+    refuse('SESSION_REFUSED');
+  return row.xid8;
 }

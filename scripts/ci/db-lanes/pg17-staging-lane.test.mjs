@@ -10,6 +10,9 @@ const proofRun = 'bash scripts/ci/staging-pg17-proof.sh';
 const chainedRun = `${proofRun} && bash ${workflowRunner}`;
 const recoveryRunner = 'scripts/ci/staging-pg17-runtime-recovery.sh';
 const recoveryRun = `${chainedRun} && bash ${recoveryRunner}`;
+const protectedRunner = 'scripts/ci/staging-db-reset-pg17.sh';
+const protectedTail = ` && bash ${protectedRunner}`;
+const workflowSource = () => readFileSync(workflow, 'utf8').replace(protectedTail, '');
 const recoveryTest = 'packages/database/test/pg17/staging-runtime-recovery.test.ts';
 const recoveryLane = 'conditional/pg17-staging-runtime-recovery';
 const manifest = 'packages/database/package.json';
@@ -26,7 +29,7 @@ const a1Runner = readFileSync(
 
 function setup() {
   const inputs = new Map([
-    [workflow, readFileSync(workflow, 'utf8').replace(recoveryRun, chainedRun)],
+    [workflow, workflowSource().replace(recoveryRun, chainedRun)],
     [workflowRunner, readFileSync(workflowRunner, 'utf8')],
     [recoveryRunner, readFileSync(recoveryRunner, 'utf8')],
     [manifest, JSON.stringify({ name: '@interdomestik/database', scripts: {} })],
@@ -82,7 +85,7 @@ test('PG17 recovery gets its own credit only in the exact established chain', ()
   const { inputs, deliver, lanes } = setup();
   deliver();
   const prior = lanes();
-  const source = readFileSync(workflow, 'utf8');
+  const source = workflowSource();
   const runner = inputs.get(recoveryRunner);
   const load = () => {
     inputs.set(workflow, source);
@@ -219,4 +222,31 @@ test('PG17 withdraws credit when the chained invocation or A1 dispatcher is unpr
       changed
     );
   }
+});
+
+test('protected PG17 credit needs the exact chain, pinned wrapper, test, fixture and reader filter', () => {
+  const { inputs, deliver, lanes } = setup();
+  deliver();
+  const source = readFileSync(workflow, 'utf8');
+  inputs.set(workflow, source);
+  inputs.set(recoveryTest, '// recovery suite');
+  const suite = 'packages/database/test/pg17/a1-reset-protected.test.ts';
+  const fixture = 'packages/database/test/pg17/a1-reset-protected.fixture.ts';
+  inputs.set(suite, '// protected suite');
+  inputs.set(fixture, '// protected fixture');
+  const before = lanes().slice(0, 3);
+  assert.deepEqual(lanes(), [...before, { name: 'conditional/pg17-a1-protected', files: [suite] }]);
+  for (const file of [protectedRunner, suite, fixture]) {
+    const original = inputs.get(file) ?? readFileSync(file, 'utf8');
+    inputs.set(file, '');
+    assert.deepEqual(lanes(), before);
+    inputs.set(file, original);
+  }
+  inputs.set(protectedRunner, readFileSync(protectedRunner, 'utf8') + '\n');
+  assert.deepEqual(lanes(), before);
+  inputs.set(protectedRunner, readFileSync(protectedRunner, 'utf8'));
+  inputs.set(workflow, source.replace(/.*staging-db-reset-readback\.yml.*\n/u, ''));
+  assert.deepEqual(lanes(), before);
+  inputs.set(workflow, source.replace(protectedTail, ' && true'));
+  assert.deepEqual(lanes(), []);
 });

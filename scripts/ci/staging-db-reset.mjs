@@ -51,3 +51,91 @@ export function stagingResetAdmission(env) {
   // The checked-in manifest identifies blockers. Workflow approval and secrets cannot lift it.
   return 'RESET_MANIFEST_HOLD';
 }
+
+const digest = /^[0-9a-f]{64}$/u;
+const id = /^[1-9][0-9]{0,19}$/u;
+const actor = /^[a-z0-9][a-z0-9-]{0,38}$/iu;
+export const resetRef = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value);
+
+export function requireReset(condition, code = 'RESET_CONTROL_REFUSED') {
+  if (!condition) throw new Error(code);
+}
+
+export function resetDispatchIdentity(env, head, mode) {
+  const job = mode === 'reader' ? 'staging-reset-readback' : 'staging-reset';
+  const path = mode === 'reader' ? 'staging-db-reset-readback' : 'staging-db-reset';
+  const workflowRef = `${repository}/.github/workflows/${path}.yml@${branch}`;
+  requireReset(
+    env.GITHUB_ACTIONS === 'true' && env.GITHUB_REPOSITORY === repository &&
+    env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_REF === branch &&
+    env.GITHUB_WORKFLOW_REF === workflowRef && env.GITHUB_WORKFLOW_SHA === head &&
+    env.GITHUB_JOB === job && env.GITHUB_SHA === head && commitSha.test(head ?? '') &&
+    env.STAGING_RESET_APPROVED_HEAD === head && id.test(env.GITHUB_RUN_ID ?? '') &&
+    env.GITHUB_RUN_ATTEMPT === '1' && actor.test(env.GITHUB_ACTOR ?? '') &&
+    env.GITHUB_ACTOR === env.GITHUB_TRIGGERING_ACTOR,
+    'RESET_DISPATCH_REFUSED'
+  );
+  return { repository, workflow: workflowRef, job, head, runId: env.GITHUB_RUN_ID, attempt: 1,
+    operator: env.GITHUB_ACTOR };
+}
+
+export function requireLive(deadline, now) {
+  requireReset(now() < deadline, 'RESET_APPROVAL_EXPIRED');
+}
+
+function parsePacket(text) {
+  try {
+    requireReset(typeof text === 'string' && Buffer.byteLength(text) <= 24000);
+    return JSON.parse(text);
+  } catch {
+    throw new Error('RESET_APPROVAL_REFUSED');
+  }
+}
+
+const seals = ['exportSha256', 'catalogSha256', 'journalSha256', 'ledgerSha256', 'sqlSha256',
+  'preStateSha256', 'preservationSha256', 'dispositionSha256', 'backupSha256', 'restoreSha256',
+  'primaryLineageSha256', 'providerFenceSha256', 'authoritySha256', 'grantDefinitionSha256',
+  'markerSha256', 'provenanceKeySha256'];
+
+export function resetSealBindings(packet) {
+  return Object.fromEntries(
+    [...seals, 'projectRef', 'targetSha256', 'resetHead', 'fenceGeneration', 'ledgerCount', 'markerState']
+      .map(field => [field, packet[field]])
+  );
+}
+
+export const matches = (expected, record) =>
+  Object.entries(expected).every(([field, value]) => record?.[field] === value);
+
+export function resetApproval({ env, head, text, target, journal, now, mode }) {
+  const context = resetDispatchIdentity(env, head, mode);
+  const packet = parsePacket(text);
+  const deadline = Date.parse(packet?.expiresAt);
+  const at = now();
+  requireReset(
+    matches(context, packet) && resetRef(packet.approvalId) &&
+    actor.test(packet.reviewer ?? '') && packet.reviewer.toLowerCase() !== context.operator.toLowerCase() &&
+    at < deadline && deadline - at <= 3600000 &&
+    packet.projectRef === resetManifest.projectRef && target.projectRef === packet.projectRef &&
+    target.host === `db.${packet.projectRef}.supabase.co` && target.port === 5432 &&
+    target.database === 'postgres' && id.test(target.databaseOid) && id.test(target.systemIdentifier) &&
+    Number.isInteger(target.timeline) && target.timeline > 0 &&
+    target.executor?.name === 'postgres' && id.test(target.executor.oid) &&
+    /^[a-z][a-z0-9_-]{0,62}$/u.test(target.reader?.name ?? '') &&
+    target.reader.name !== target.executor.name && id.test(target.reader.oid) &&
+    target.reader.oid !== target.executor.oid &&
+    ['absent', 'preserved'].includes(packet.markerState) &&
+    id.test(packet.fenceGeneration) && seals.every(field => digest.test(packet[field] ?? '')) &&
+    packet.targetSha256 === catalogSha256(target) &&
+    packet.journalSha256 === journal.journalSha256 &&
+    packet.ledgerSha256 === journal.ledgerSha256 && packet.sqlSha256 === journal.sqlSha256 &&
+    Number.isInteger(packet.ledgerCount) && packet.ledgerCount >= 115 && packet.ledgerCount <= 127 &&
+    digest.test(target.caFingerprint ?? '') && packet.resetHead === head &&
+    (mode === 'reader' ? resetRef(packet.reservationRef) &&
+      packet.reservationRef === env.STAGING_RESET_RESERVATION_REF :
+      env.STAGING_RESET_PROJECT_REF === packet.projectRef &&
+      env.STAGING_RESET_MANIFEST_SHA256 === packet.exportSha256),
+    'RESET_APPROVAL_REFUSED'
+  );
+  return { packet, deadline, context };
+}
