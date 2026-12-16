@@ -1,72 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { A1_RESET_ADMISSION } from './tenant-guard/a1-reset-admission.mjs';
-import { createModuleGraph } from './tenant-guard/modules.mjs';
-import { evaluate, sha256 } from './tenant-guard/rules.mjs';
+import {
+  dormant,
+  full,
+  graphOf,
+  record,
+  run,
+  successor,
+  successorRecord,
+} from './tenant-guard.a1-reset-admission.test-support.mjs';
+import { A1_RESET_ADMISSION, A1_RESET_PREFIX } from './tenant-guard/a1-reset-admission.mjs';
+import { sha256 } from './tenant-guard/rules.mjs';
 import { seedPackageViolations } from './tenant-guard/seed-tls-package-policy.mjs';
-import { fingerprint, topLevelDeclarations } from './tenant-guard/syntax.mjs';
 
 const { files, contracts, sinkEdges, seedImport } = A1_RESET_ADMISSION;
-const client = 'export function openDisposableClient() {}';
-const graphOf = sources => createModuleGraph({ sources, packages: new Map(), appAliases: [] });
-
-// Small sources exercise the same admission and propagation machinery before PR1 lands.
-function resetFixture() {
-  const sources = new Map([[seedImport.target, client]]);
-  for (const { file, units } of files) {
-    const imports = new Set();
-    if (file === seedImport.file)
-      imports.add(`import { openDisposableClient } from '${seedImport.specifier}';`);
-    const callers = units.map(unit => {
-      const calls = sinkEdges
-        .filter(edge => edge.file === file && edge.unit === unit)
-        .map(({ sink }) => {
-          const [target, name] = sink.split('#');
-          if (target !== file)
-            imports.add(`import { ${name} } from './${target.split('/').at(-1)}';`);
-          return `${name}(sql);`;
-        });
-      return `export function ${unit}(sql: any) { ${calls.join(' ')} }`;
-    });
-    const operations = contracts
-      .filter(entry => entry.file === file)
-      .map(({ unit, kinds }) => {
-        const calls = "sql('SET LOCAL ROLE reset_owner'); ".repeat(kinds['connection-control']);
-        return `export function ${unit}(sql: any) { ${calls}}`;
-      });
-    sources.set(file, [...imports, ...callers, ...operations].join('\n') || '// part of A1');
-  }
-  const graph = graphOf(sources);
-  return {
-    sources,
-    record: {
-      ...A1_RESET_ADMISSION,
-      files: files.map(entry => ({ ...entry, sha256: sha256(sources.get(entry.file)) })),
-      contracts: contracts.map(entry => {
-        const source = graph.sourceFileOf(entry.file);
-        const unit = topLevelDeclarations(source).declarations.get(entry.unit);
-        return { ...entry, sha256: sha256(fingerprint(unit, source)) };
-      }),
-    },
-  };
-}
-
-const { sources: full, record } = resetFixture();
-const dormant = new Map([[seedImport.target, client]]);
-function run(sources, { base, admission = record, seedTls } = {}) {
-  return evaluate({
-    sources,
-    trusted: new Map(),
-    graph: graphOf(sources),
-    seedTls,
-    contracts: [],
-    admissions: [],
-    a1Reset: admission,
-    legacyPins: null,
-    lifetimeRunners: [],
-    schemaAdmission: base && { base: { sources: base }, reason: 'fixture has no schema' },
-  });
-}
 
 test('A1 registers only its reviewed units, connections and seed import', () => {
   assert.equal(files.length, 11);
@@ -105,6 +52,28 @@ test('A1 is dormant before landing and active on landing and the next base', () 
   assert.deepEqual(run(new Map([...full, testImport])).violations, []);
 });
 
+test('A1 activates only the successor on a predecessor or successor base', () => {
+  for (const base of [full, successor]) {
+    const result = run(successor, { base });
+    assert.deepEqual(result.violations, []);
+    assert.equal(result.telemetry.contractsUsed, successorRecord.contracts.length);
+    assert.equal(result.telemetry.c1Admissions, 1);
+  }
+});
+
+test('A1 refuses a direct successor landing, a rollback and removal after the successor lands', () => {
+  for (const [base, candidate, detail] of [
+    [dormant, successor, /requires the reviewed predecessor/u],
+    [successor, full, /cannot restore the reviewed predecessor/u],
+    [successor, dormant, /candidate.*reviewed image/u],
+  ]) {
+    const result = run(candidate, { base });
+    assert.equal(result.telemetry.c1Admissions, 0);
+    assert.equal(result.telemetry.contractsUsed, 0);
+    assert.ok(result.violations.some(v => v.rule === 'C1' && detail.test(v.detail)));
+  }
+});
+
 test('A1 refuses each missing or drifted file and refuses total removal from a landed base', () => {
   for (const { file } of files) {
     for (const change of ['missing', 'drift']) {
@@ -129,27 +98,70 @@ test('A1 refuses each missing or drifted file and refuses total removal from a l
   );
 });
 
-test('A1 preserves exact operation counts and only the specified caller edges', () => {
-  for (const contract of record.contracts) {
+test('A1 refuses partial, byte-drifted and mixed successor images on either side', () => {
+  for (const { file } of successorRecord.files) {
+    const missing = new Map(successor);
+    missing.delete(file);
+    const changed = new Map(successor).set(file, `${successor.get(file)} `);
+    const variants = [missing, changed];
+    if (full.has(file) && full.get(file) !== successor.get(file))
+      variants.push(new Map(successor).set(file, full.get(file)));
+    for (const variant of variants) {
+      for (const [base, candidate, side] of [
+        [full, variant, 'candidate'],
+        [variant, successor, 'base'],
+      ]) {
+        const result = run(candidate, { base });
+        assert.equal(result.telemetry.c1Admissions, 0);
+        assert.ok(
+          result.violations.some(v => v.rule === 'C1' && v.detail.includes(`A1 reset ${side}`)),
+          `${side}: ${file}`
+        );
+      }
+    }
+  }
+});
+
+test('A1 refuses extra reset files in the checkout source and the tracked inventory', () => {
+  const sourceFile = `${A1_RESET_PREFIX}extra.ts`;
+  const trackedFile = `${A1_RESET_PREFIX}extra.json`;
+  const source = new Map(successor).set(sourceFile, 'export const extra = 1;');
+  const candidateFiles = new Map([...successor, [trackedFile, {}]]);
+  for (const result of [
+    run(source, { base: full }),
+    run(successor, { base: full, candidateFiles }),
+  ]) {
+    assert.equal(result.telemetry.c1Admissions, 0);
+    assert.ok(
+      result.violations.some(v => v.rule === 'C1' && /candidate.*reviewed image/u.test(v.detail))
+    );
+  }
+});
+
+function checkContractsAndEdges(sources, admission, runImage) {
+  for (const contract of admission.contracts) {
     for (const delta of [-1, 1]) {
       const changed = {
         ...contract,
         kinds: { 'connection-control': contract.kinds['connection-control'] + delta },
       };
-      const admission = {
-        ...record,
-        contracts: record.contracts.map(entry => (entry === contract ? changed : entry)),
+      const changedAdmission = {
+        ...admission,
+        contracts: admission.contracts.map(entry => (entry === contract ? changed : entry)),
       };
-      const { violations } = run(full, { admission });
+      const { violations } = runImage(sources, changedAdmission);
       assert.ok(
         violations.some(v => v.file === contract.file && ['contract', 'R-d'].includes(v.rule))
       );
     }
   }
-  for (const edge of sinkEdges) {
-    const admission = { ...record, sinkEdges: sinkEdges.filter(entry => entry !== edge) };
+  for (const edge of admission.sinkEdges) {
+    const changedAdmission = {
+      ...admission,
+      sinkEdges: admission.sinkEdges.filter(entry => entry !== edge),
+    };
     assert.ok(
-      run(full, { admission }).violations.some(
+      runImage(sources, changedAdmission).violations.some(
         v =>
           v.rule === 'C1' &&
           v.file === edge.file &&
@@ -159,6 +171,48 @@ test('A1 preserves exact operation counts and only the specified caller edges', 
       edge.sink
     );
   }
+}
+
+test('Both A1 images require their exact operation counts and specified caller edges', () => {
+  checkContractsAndEdges(full, record, (sources, admission) => run(sources, { admission }));
+  checkContractsAndEdges(successor, successorRecord, (sources, successorAdmission) =>
+    run(sources, { base: full, successorAdmission })
+  );
+});
+
+test('A1 successor refuses new production callers and a second seed-only import', () => {
+  const caller = 'packages/database/src/runtime.ts';
+  for (const [module, unit] of [
+    ['protected', 'runProtectedReset'],
+    ['readback', 'readProtectedReset'],
+  ]) {
+    const sources = new Map(successor).set(
+      caller,
+      `import { ${unit} } from './staging-pg17-reset/${module}'; export const call = sql => ${unit}(sql);`
+    );
+    assert.ok(
+      run(sources, { base: full }).violations.some(
+        v => v.file === caller && v.rule === 'C1' && v.detail.includes(unit)
+      )
+    );
+  }
+
+  const secondImport = `${successor.get(seedImport.file)}\nimport '../disposable-client.ts';`;
+  const sources = new Map(successor).set(seedImport.file, secondImport);
+  const successorAdmission = {
+    ...successorRecord,
+    files: successorRecord.files.map(entry =>
+      entry.file === seedImport.file ? { ...entry, sha256: sha256(secondImport) } : entry
+    ),
+  };
+  assert.ok(
+    run(sources, { base: full, successorAdmission }).violations.some(
+      v =>
+        v.file === seedImport.file &&
+        v.rule === 'R-a' &&
+        /exactly one seed-only import/u.test(v.detail)
+    )
+  );
 });
 
 test('A1 only admits the exact unambiguous import and remains unreachable from runtime code', () => {

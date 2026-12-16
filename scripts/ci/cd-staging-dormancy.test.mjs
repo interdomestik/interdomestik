@@ -12,13 +12,16 @@ test('main pushes stage; v* tags reach production', () => {
 });
 
 test('explicit manual releases remain available without another event trigger', () => {
-  assert.deepEqual(Object.keys(workflow.on).sort(), ['push', 'workflow_dispatch']);
+  assert.deepEqual(
+    Object.keys(workflow.on).sort((left, right) => left.localeCompare(right)),
+    ['push', 'workflow_dispatch']
+  );
   assert.ok(Object.hasOwn(workflow.on, 'workflow_dispatch'));
 });
 
 test('every deployment-capable job still requires successful deploy-authorizing scope', () => {
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    if (name === 'scope') continue;
+    if (['scope', 'prepare-release', 'verify-prepared-release'].includes(name)) continue;
     assert.ok([job.needs].flat().includes('scope'), name);
     assert.match(job.if, /needs\.scope\.result == 'success'/u, name);
     assert.match(job.if, /needs\.scope\.outputs\.deploy == 'true'/u, name);
@@ -29,7 +32,16 @@ test('dispatch defaults to staging; production needs a v* tag or an explicit tar
   const target = workflow.on.workflow_dispatch.inputs.target;
   assert.deepEqual(
     [target.default, target.options],
-    ['staging', ['staging', 'production', 'staging-preview-bootstrap']]
+    [
+      'staging',
+      [
+        'staging',
+        'production',
+        'staging-preview-bootstrap',
+        'prepare-staging',
+        'prepare-production',
+      ],
+    ]
   );
   const names = Object.keys(workflow.jobs).filter(
     n => workflow.jobs[n].environment?.name === 'production'
