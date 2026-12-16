@@ -37,6 +37,45 @@ function safeSpec(file) {
   return normalized;
 }
 
+const compareText = (left, right) => left.localeCompare(right);
+const compareAttempt = (left, right) =>
+  compareText(left.file, right.file) ||
+  compareText(left.title, right.title) ||
+  compareText(left.project, right.project);
+
+// Every attempt stays in the summary. Hosted-only R-04 evidence requires attemptGate.clean; any
+// failure, retry, missing or unmatched attempt requires a fresh full M4 gate instead.
+function attemptEvidence(evidence) {
+  const attempts = [...evidence.attempts].sort(compareAttempt);
+  const findings = attempts.filter(record => record.finding);
+  const pick = finding =>
+    findings
+      .filter(record => record.finding === finding)
+      .map(({ file, title, project, attempts: outcomes }) => ({
+        file,
+        title,
+        project,
+        attempts: outcomes,
+      }));
+  const reasons = [...new Set(findings.map(record => record.finding))].sort(compareText);
+  if (evidence.failed) reasons.unshift('status-fail');
+  return {
+    attempts,
+    flaky: pick('retry-recovered'),
+    retryFailed: pick('retry-failed'),
+    attemptAnomalies: findings
+      .filter(record => record.finding.startsWith('attempt-'))
+      .map(({ file, title, project, attempts: outcomes, finding }) => ({
+        file,
+        title,
+        project,
+        attempts: outcomes,
+        reason: finding,
+      })),
+    attemptGate: { clean: reasons.length === 0, fullM4Required: reasons.length > 0, reasons },
+  };
+}
+
 export function summarizePlaywrightReport({ report, headSha, lane }) {
   if (typeof headSha !== 'string' || !/^[0-9a-f]{40}$/iu.test(headSha)) {
     fail('HEAD_SHA_INVALID');
@@ -50,9 +89,8 @@ export function summarizePlaywrightReport({ report, headSha, lane }) {
     fail('REPORT_JSON_INVALID');
   }
   const evidence = collectReportEvidence(parsed, { safeName: SAFE_NAME, safeSpec });
-  const compareText = (left, right) => left.localeCompare(right);
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     headSha: headSha.toLowerCase(),
     lane,
     status: evidence.failed ? 'fail' : 'pass',
@@ -61,6 +99,7 @@ export function summarizePlaywrightReport({ report, headSha, lane }) {
     total: evidence.total,
     retryRecovered: [...evidence.retryRecovered].sort(compareText),
     quarantined: [...evidence.quarantined].sort(compareText),
+    ...attemptEvidence(evidence),
     reportSha256: createHash('sha256').update(bytes).digest('hex'),
   };
 }

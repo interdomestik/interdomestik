@@ -13,7 +13,37 @@ function validateConfiguredProjects(configured) {
   }
 }
 
-function collectTest(currentTest, specFile, specProjects, state) {
+const FAILED_ATTEMPTS = new Set(['failed', 'timedOut', 'interrupted']);
+
+// R-04: a retry, a missing attempt or an outcome that its attempts do not explain is never clean.
+function attemptFinding({ status, expectedStatus, results }) {
+  const attempts = results.map(result => result.status);
+  const last = attempts.at(-1);
+  if (
+    (attempts.length === 0 && expectedStatus !== 'skipped') ||
+    results.some((result, index) => result.retry !== index)
+  ) {
+    return 'attempt-missing';
+  }
+  switch (status) {
+    case 'expected':
+      return attempts.length === 1 && last === expectedStatus ? null : 'attempt-unmatched';
+    case 'skipped':
+      return attempts.every(attempt => attempt === 'skipped') ? null : 'attempt-unmatched';
+    case 'flaky':
+      return expectedStatus === 'passed' &&
+        attempts.length > 1 &&
+        last === 'passed' &&
+        attempts.slice(0, -1).every(attempt => FAILED_ATTEMPTS.has(attempt))
+        ? 'retry-recovered'
+        : 'attempt-unmatched';
+    default:
+      if (attempts.length === 0 || last === expectedStatus) return 'attempt-unmatched';
+      return attempts.length > 1 ? 'retry-failed' : null;
+  }
+}
+
+function collectTest(currentTest, specFile, specRef, specProjects, state) {
   const project = currentTest?.projectName;
   if (typeof project !== 'string' || !state.safeName.test(project)) fail('PROJECT_INVALID');
   if (specProjects.has(project)) fail('PROJECT_DUPLICATE');
@@ -26,13 +56,22 @@ function collectTest(currentTest, specFile, specProjects, state) {
     if (!RESULT_OUTCOMES.has(result?.status)) fail('OUTCOME_INVALID');
   }
   if (currentTest.status === 'unexpected') state.failed = true;
+  const finding = attemptFinding(currentTest);
+  state.attempts.push({
+    file: specFile,
+    title: specRef.title,
+    project,
+    outcome: currentTest.status,
+    attempts: currentTest.results.map(result => result.status),
+    ...(finding && { finding }),
+  });
   if (currentTest.results.length > 1 && currentTest.results.at(-1)?.status === 'passed') {
     state.retryRecovered.add(specFile);
   }
   state.total += 1;
 }
 
-function collectSpec(spec, state) {
+function collectSpec(spec, parents, state) {
   if (!spec || typeof spec !== 'object' || typeof spec.id !== 'string' || !spec.id) {
     fail('SPEC_INVALID');
   }
@@ -45,17 +84,26 @@ function collectSpec(spec, state) {
     tag => typeof tag === 'string' && tag.replace(/^@/u, '') === 'quarantine'
   );
   if (quarantined) state.quarantined.add(specFile);
+  const specRef = {
+    title: [...parents, spec.title].filter(title => typeof title === 'string').join(' › '),
+  };
   const specProjects = new Set();
-  for (const currentTest of spec.tests) collectTest(currentTest, specFile, specProjects, state);
+  for (const currentTest of spec.tests) {
+    collectTest(currentTest, specFile, specRef, specProjects, state);
+  }
 }
 
-function collectSuite(suite, state) {
+// The top-level suite is the file; nested suite titles belong to the test identity.
+function collectSuite(suite, parents, state) {
   if (!suite || typeof suite !== 'object' || !Array.isArray(suite.specs)) {
     fail('SUITES_INVALID');
   }
-  for (const spec of suite.specs) collectSpec(spec, state);
+  for (const spec of suite.specs) collectSpec(spec, parents, state);
   if (suite.suites !== undefined && !Array.isArray(suite.suites)) fail('SUITES_INVALID');
-  for (const nested of suite.suites ?? []) collectSuite(nested, state);
+  for (const nested of suite.suites ?? []) {
+    const title = typeof nested?.title === 'string' ? [nested.title] : [];
+    collectSuite(nested, [...parents, ...title], state);
+  }
 }
 
 export function collectReportEvidence(parsed, { safeName, safeSpec }) {
@@ -68,11 +116,12 @@ export function collectReportEvidence(parsed, { safeName, safeSpec }) {
     specs: new Set(),
     specIds: new Set(),
     retryRecovered: new Set(),
+    attempts: [],
     quarantined: new Set(),
     total: 0,
     failed: Array.isArray(parsed.errors) && parsed.errors.length > 0,
   };
-  for (const suite of parsed.suites) collectSuite(suite, state);
+  for (const suite of parsed.suites) collectSuite(suite, [], state);
   if (state.total === 0) fail('REPORT_EMPTY');
   return state;
 }

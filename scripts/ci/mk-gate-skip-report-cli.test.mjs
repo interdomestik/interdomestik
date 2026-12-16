@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { mkReportFixture, probeLane } from './e2e-lane-runner-test-fixture.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const script = fileURLToPath(new URL('./mk-gate-skip-report.mjs', import.meta.url));
@@ -60,4 +61,29 @@ test('MK baseline writer only reads regular JSON reports inside the repository',
     assert.equal(result.status, 1, report);
     assert.match(result.stderr, expected);
   }
+});
+
+test('hosted MK lane names a retry-recovered test as not clean for R-04 without failing', () => {
+  const retryWarning = /Warning: Hosted MK gate test passed only after retry/u;
+  const clean = probeLane('pr-mk-contract', {
+    hosted: true,
+    mkReport: JSON.stringify(mkReportFixture),
+  });
+  assert.ifError(clean.error);
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.doesNotMatch(clean.stderr, retryWarning);
+
+  const report = structuredClone(mkReportFixture);
+  const legal = report.suites.find(suite => suite.title === 'gate/member-legal-acceptance.spec.ts');
+  Object.assign(legal.specs[0].tests[0], {
+    status: 'flaky',
+    results: [{ status: 'failed' }, { status: 'passed' }],
+  });
+  const flaky = probeLane('pr-mk-contract', { hosted: true, mkReport: JSON.stringify(report) });
+  assert.ifError(flaky.error);
+  assert.equal(flaky.status, 0, flaky.stderr);
+  assert.match(
+    flaky.stderr,
+    /Warning: Hosted MK gate test passed only after retry \(attempts: failed, passed\); R-04 requires a full M4 gate: gate\/member-legal-acceptance\.spec\.ts › /u
+  );
 });

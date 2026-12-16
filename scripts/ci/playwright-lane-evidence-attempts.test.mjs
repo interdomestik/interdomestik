@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { encode, HEAD, makeReport, SPEC } from './playwright-lane-evidence-fixtures.mjs';
+
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+const script = fileURLToPath(new URL('./playwright-lane-evidence.mjs', import.meta.url));
+const evidenceRoot = path.join(repoRoot, 'tmp/verification-evidence');
+
+// Runs the real CLI entry point on a fixture report and returns its exit status and summary.
+function runEntryPoint(t, report) {
+  const reportDir = mkdtempSync(path.join(repoRoot, '.lane-evidence-attempts-'));
+  t.after(() => rmSync(reportDir, { recursive: true, force: true }));
+  writeFileSync(path.join(reportDir, 'report.json'), encode(report));
+  const name = `attempts-test-${path.basename(reportDir).slice(-8)}.json`;
+  const outputPath = path.join(evidenceRoot, name);
+  t.after(() => rmSync(outputPath, { force: true }));
+  const result = spawnSync(
+    process.execPath,
+    [
+      script,
+      `--report=${path.relative(repoRoot, path.join(reportDir, 'report.json'))}`,
+      `--head=${HEAD}`,
+      '--lane=pr-gate',
+      `--out=tmp/verification-evidence/${name}`,
+    ],
+    { cwd: repoRoot, encoding: 'utf8', env: {} }
+  );
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(readFileSync(outputPath, 'utf8'));
+}
+
+function firstTest(report) {
+  return report.suites[0].specs[0].tests[0];
+}
+
+function attempts(...statuses) {
+  return statuses.map((status, retry) => ({ retry, status }));
+}
+
+const identity = { file: SPEC, title: 'header fits', project: 'gate-ks-sq' };
+
+test('a clean run keeps every attempt and stays clean for R-04', t => {
+  const summary = runEntryPoint(t, makeReport());
+  assert.equal(summary.status, 'pass');
+  assert.equal(summary.attempts.length, summary.total);
+  assert.ok(summary.attempts.every(record => record.attempts.join() === 'passed'));
+  assert.deepEqual(summary.flaky, []);
+  assert.deepEqual(summary.attemptGate, { clean: true, fullM4Required: false, reasons: [] });
+});
+
+test('a test that passed only after a retry is flaky and requires full M4', t => {
+  const report = makeReport();
+  Object.assign(firstTest(report), { status: 'flaky', results: attempts('failed', 'passed') });
+  const summary = runEntryPoint(t, report);
+  assert.equal(summary.status, 'pass');
+  assert.deepEqual(summary.retryRecovered, [SPEC]);
+  assert.deepEqual(summary.flaky, [{ ...identity, attempts: ['failed', 'passed'] }]);
+  assert.deepEqual(summary.attemptGate, {
+    clean: false,
+    fullM4Required: true,
+    reasons: ['retry-recovered'],
+  });
+  const record = summary.attempts.find(item => item.project === 'gate-ks-sq');
+  assert.deepEqual(record, {
+    ...identity,
+    outcome: 'flaky',
+    attempts: ['failed', 'passed'],
+    finding: 'retry-recovered',
+  });
+});
+
+test('a retry that still failed is recorded with every attempt', t => {
+  const report = makeReport();
+  Object.assign(firstTest(report), {
+    status: 'unexpected',
+    results: attempts('failed', 'timedOut'),
+  });
+  const summary = runEntryPoint(t, report);
+  assert.equal(summary.status, 'fail');
+  assert.deepEqual(summary.flaky, []);
+  assert.deepEqual(summary.retryFailed, [{ ...identity, attempts: ['failed', 'timedOut'] }]);
+  assert.deepEqual(summary.attemptGate.reasons, ['status-fail', 'retry-failed']);
+  assert.equal(summary.attemptGate.fullM4Required, true);
+});
+
+test('missing or unmatched attempts are never clean, even with a pass status', t => {
+  const cases = [
+    [
+      'retry gap',
+      { status: 'flaky', results: [attempts('failed')[0], { retry: 2, status: 'passed' }] },
+      'attempt-missing',
+    ],
+    ['no retry index', { results: [{ status: 'passed' }] }, 'attempt-missing'],
+    ['not run', { status: 'skipped', results: [] }, 'attempt-missing'],
+    ['expected after failure', { results: attempts('failed', 'passed') }, 'attempt-unmatched'],
+    [
+      'flaky without failure',
+      { status: 'flaky', results: attempts('passed', 'passed') },
+      'attempt-unmatched',
+    ],
+    ['skipped that ran', { status: 'skipped', results: attempts('passed') }, 'attempt-unmatched'],
+  ];
+  for (const [label, mutation, reason] of cases) {
+    const report = makeReport();
+    Object.assign(firstTest(report), mutation);
+    const summary = runEntryPoint(t, report);
+    assert.equal(summary.status, 'pass', label);
+    assert.deepEqual(
+      summary.attemptAnomalies,
+      [{ ...identity, attempts: mutation.results.map(item => item.status), reason }],
+      label
+    );
+    assert.deepEqual(
+      summary.attemptGate,
+      { clean: false, fullM4Required: true, reasons: [reason] },
+      label
+    );
+  }
+});

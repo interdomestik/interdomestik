@@ -14,6 +14,10 @@ export function passingTest(projectName) {
   };
 }
 
+function cleanAttempt(title, project) {
+  return { file: SPEC, title, project, outcome: 'expected', attempts: ['passed'] };
+}
+
 export function makeReport() {
   return {
     config: { projects: PROJECTS.map(name => ({ id: name, name })) },
@@ -25,12 +29,14 @@ export function makeReport() {
             file: 'gate/public-header-overflow.spec.ts',
             id: 'spec-a',
             tags: [],
+            title: 'header fits',
             tests: PROJECTS.map(passingTest),
           },
           {
             file: 'gate/public-header-overflow.spec.ts',
             id: 'spec-b',
             tags: [],
+            title: 'header wraps',
             tests: [passingTest('gate-ks-sq')],
           },
         ],
@@ -45,7 +51,7 @@ export function encode(report = makeReport()) {
 
 export function expectedSummary(reportBytes = encode()) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     headSha: HEAD,
     lane: 'pr-gate',
     status: 'pass',
@@ -54,6 +60,14 @@ export function expectedSummary(reportBytes = encode()) {
     total: 4,
     retryRecovered: [],
     quarantined: [],
+    attempts: [
+      ...PROJECTS.map(project => cleanAttempt('header fits', project)),
+      cleanAttempt('header wraps', 'gate-ks-sq'),
+    ],
+    flaky: [],
+    retryFailed: [],
+    attemptAnomalies: [],
+    attemptGate: { clean: true, fullM4Required: false, reasons: [] },
     reportSha256: createHash('sha256').update(reportBytes).digest('hex'),
   };
 }
