@@ -54,6 +54,18 @@ function assertOutputMissing(api, outputPath) {
   fail('OUTPUT_EXISTS');
 }
 
+// A setup report beside the gate report (see run-e2e-lane) is read too. One that cannot be read
+// or resolves outside the repository is summarised as invalid, so the lane is never clean.
+function readSetupReport(api, realRepo, reportPath) {
+  const setupPath = path.join(path.dirname(reportPath), 'setup-report.json');
+  try {
+    const bytes = api.readFileSync(setupPath);
+    return isInside(realRepo, api.realpathSync(setupPath)) ? bytes : Buffer.alloc(0);
+  } catch (error) {
+    return error?.code === 'ENOENT' ? undefined : Buffer.alloc(0);
+  }
+}
+
 export function runCli(args, io = {}) {
   const api = { ...fs, ...io };
   const repoRoot = path.resolve(io.repoRoot ?? REPO_ROOT);
@@ -81,6 +93,7 @@ export function runCli(args, io = {}) {
     report,
     headSha: values.head,
     lane: values.lane,
+    setupReport: readSetupReport(api, realRepo, reportPath),
   });
   assertOutputMissing(api, outputPath);
   try {

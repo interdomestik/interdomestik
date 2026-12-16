@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { mkReportFixture, probeLane } from './e2e-lane-runner-test-fixture.mjs';
+import { makeReport } from './playwright-lane-evidence-fixtures.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const script = fileURLToPath(new URL('./mk-gate-skip-report.mjs', import.meta.url));
@@ -88,4 +89,32 @@ test('hosted MK lane names a retry-recovered test as not clean for R-04 without 
     flaky.stderr,
     /Warning: Hosted MK gate test passed only after retry \(attempts: failed, passed\); R-04 requires a full M4 gate: gate\/member-legal-acceptance\.spec\.ts › /u
   );
+});
+
+test('hosted KS and MK lanes keep setup retries out of a clean R-04 result', () => {
+  const cleanSetup = makeReport();
+  const retriedSetup = makeReport();
+  Object.assign(retriedSetup.suites[0].specs[0].tests[0], {
+    status: 'flaky',
+    results: [
+      { retry: 0, status: 'failed' },
+      { retry: 1, status: 'passed' },
+    ],
+  });
+  for (const lane of ['pr-ks', 'pr-mk-contract']) {
+    for (const [setup, expected] of [
+      [cleanSetup, null],
+      [retriedSetup, 'R04-FULL-M4-REQUIRED setup-retry-recovered'],
+    ]) {
+      const result = probeLane(lane, {
+        hosted: true,
+        env: { PW_EVIDENCE_LANE: 'pr-gate' },
+        setupReport: JSON.stringify(setup),
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      const lines = result.stdout.split('\n').filter(line => line.startsWith('R04-'));
+      assert.deepEqual(lines, expected ? [expected] : [], lane);
+    }
+  }
 });

@@ -10,11 +10,12 @@ const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const script = fileURLToPath(new URL('./playwright-lane-evidence.mjs', import.meta.url));
 const evidenceRoot = path.join(repoRoot, 'tmp/verification-evidence');
 
-// Runs the real CLI entry point on a fixture report and returns its exit status and summary.
-function runEntryPoint(t, report) {
+// Runs the real CLI entry point on fixture reports (bytes, or null for none).
+function spawnEntryPoint(t, report, setupReport = null) {
   const reportDir = mkdtempSync(path.join(repoRoot, '.lane-evidence-attempts-'));
   t.after(() => rmSync(reportDir, { recursive: true, force: true }));
-  writeFileSync(path.join(reportDir, 'report.json'), encode(report));
+  if (report !== null) writeFileSync(path.join(reportDir, 'report.json'), report);
+  if (setupReport !== null) writeFileSync(path.join(reportDir, 'setup-report.json'), setupReport);
   const name = `attempts-test-${path.basename(reportDir).slice(-8)}.json`;
   const outputPath = path.join(evidenceRoot, name);
   t.after(() => rmSync(outputPath, { force: true }));
@@ -30,6 +31,11 @@ function runEntryPoint(t, report) {
     { cwd: repoRoot, encoding: 'utf8', env: {} }
   );
   assert.ifError(result.error);
+  return { result, outputPath };
+}
+
+function runEntryPoint(t, report, setupReport = null) {
+  const { result, outputPath } = spawnEntryPoint(t, encode(report), setupReport);
   assert.equal(result.status, 0, result.stderr);
   const summary = JSON.parse(readFileSync(outputPath, 'utf8'));
   const { clean, reasons } = summary.attemptGate;
@@ -158,5 +164,31 @@ test('a skipped attempt of a test expected to run, or a retried skip, is never c
       { clean: false, fullM4Required: true, reasons: [reason] },
       label
     );
+  }
+});
+
+test('a setup retry or unreadable setup report makes the lane not clean', t => {
+  const setup = makeReport();
+  Object.assign(firstTest(setup), { status: 'flaky', results: attempts('failed', 'passed') });
+  const retried = runEntryPoint(t, makeReport(), encode(setup));
+  assert.deepEqual(retried.flaky, []);
+  assert.deepEqual(retried.setup.flaky, [{ ...identity, attempts: ['failed', 'passed'] }]);
+  assert.deepEqual(retried.attemptGate.reasons, ['setup-retry-recovered']);
+  const invalid = runEntryPoint(t, makeReport(), '{');
+  assert.deepEqual(invalid.attemptGate.reasons, ['setup-report-invalid']);
+  const clean = runEntryPoint(t, makeReport(), encode());
+  assert.deepEqual(clean.attemptGate, { clean: true, fullM4Required: false, reasons: [] });
+  assert.equal(clean.setup.status, 'pass');
+});
+
+test('a missing or unparseable report prints the R-04 line and exits 1', t => {
+  for (const [report, reason, code] of [
+    [null, 'report-missing', 'REPORT_MISSING'],
+    ['{', 'report-invalid', 'REPORT_JSON_INVALID'],
+  ]) {
+    const { result } = spawnEntryPoint(t, report);
+    assert.equal(result.status, 1, code);
+    assert.equal(result.stdout, `R04-FULL-M4-REQUIRED ${reason}\n`);
+    assert.equal(result.stderr, `${code}\n`);
   }
 });

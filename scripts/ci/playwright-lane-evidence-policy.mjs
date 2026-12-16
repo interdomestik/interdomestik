@@ -76,20 +76,49 @@ function attemptEvidence(evidence) {
   };
 }
 
-export function summarizePlaywrightReport({ report, headSha, lane }) {
+function parseReport(bytes) {
+  try {
+    return JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return fail('REPORT_JSON_INVALID');
+  }
+}
+
+// The hosted setup run writes its own report before the gate replaces report.json. Its retries
+// and anomalies count for the lane: an unreadable setup report is never clean either.
+export function setupReportEvidence(report) {
+  try {
+    const bytes = rawReport(report);
+    const evidence = collectReportEvidence(parseReport(bytes), { safeName: SAFE_NAME, safeSpec });
+    return {
+      status: evidence.failed ? 'fail' : 'pass',
+      ...attemptEvidence(evidence),
+      reportSha256: createHash('sha256').update(bytes).digest('hex'),
+    };
+  } catch {
+    const reasons = ['report-invalid'];
+    return { status: 'fail', attemptGate: { clean: false, fullM4Required: true, reasons } };
+  }
+}
+
+function withSetup(summary, setup) {
+  if (!setup) return summary;
+  const reasons = [
+    ...summary.attemptGate.reasons,
+    ...setup.attemptGate.reasons.map(reason => `setup-${reason}`),
+  ];
+  const attemptGate = { clean: reasons.length === 0, fullM4Required: reasons.length > 0, reasons };
+  return { ...summary, attemptGate, setup };
+}
+
+export function summarizePlaywrightReport({ report, headSha, lane, setupReport }) {
   if (typeof headSha !== 'string' || !/^[0-9a-f]{40}$/iu.test(headSha)) {
     fail('HEAD_SHA_INVALID');
   }
   if (typeof lane !== 'string' || !SAFE_NAME.test(lane)) fail('LANE_INVALID');
   const bytes = rawReport(report);
-  let parsed;
-  try {
-    parsed = JSON.parse(bytes.toString('utf8'));
-  } catch {
-    fail('REPORT_JSON_INVALID');
-  }
-  const evidence = collectReportEvidence(parsed, { safeName: SAFE_NAME, safeSpec });
-  return {
+  const evidence = collectReportEvidence(parseReport(bytes), { safeName: SAFE_NAME, safeSpec });
+  const summary = {
     schemaVersion: 2,
     headSha: headSha.toLowerCase(),
     lane,
@@ -102,4 +131,8 @@ export function summarizePlaywrightReport({ report, headSha, lane }) {
     ...attemptEvidence(evidence),
     reportSha256: createHash('sha256').update(bytes).digest('hex'),
   };
+  return withSetup(
+    summary,
+    setupReport === undefined ? undefined : setupReportEvidence(setupReport)
+  );
 }
