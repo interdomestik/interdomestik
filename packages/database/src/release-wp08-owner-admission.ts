@@ -25,6 +25,20 @@ export function checkWp08OwnerPrefix(count: number, ledgerCount: number) {
 }
 
 export function queryWp08OwnerAdmission(sql: MigrationExecutionSql, owner?: LedgerOwner) {
+  // Reset execution uses current_user. Independent readback supplies the pinned executor.
+  return wp08OwnerQuery(sql, 'reset', owner);
+}
+
+export function queryWp08ReleaseObservation(sql: MigrationExecutionSql) {
+  // Migration 0125 needs no temporary membership when the runner already has SET access.
+  return wp08OwnerQuery(sql, 'release');
+}
+
+function wp08OwnerQuery(
+  sql: MigrationExecutionSql,
+  mode: 'reset' | 'release',
+  owner?: LedgerOwner
+) {
   return sql`
     WITH capability AS MATERIALIZED (
       SELECT * FROM pg_catalog.pg_roles WHERE rolname = ${wp08OwnerRole}
@@ -83,8 +97,9 @@ export function queryWp08OwnerAdmission(sql: MigrationExecutionSql, owner?: Ledg
         OR pg_catalog.has_schema_privilege(c.oid, 'public', 'CREATE') IS NOT FALSE
         OR EXISTS (SELECT FROM pg_catalog.pg_auth_members g WHERE g.member = c.oid)
         OR (
-          SELECT count(*) <> 1 OR bool_and(g.member = m.oid AND g.grantor = 10::oid
-            AND g.admin_option AND NOT g.inherit_option AND NOT g.set_option) IS NOT TRUE
+          SELECT CASE WHEN count(*) = 0 THEN ${mode !== 'release'}::boolean
+            ELSE count(*) <> 1 OR bool_and(g.member = m.oid AND g.grantor = 10::oid
+              AND g.admin_option AND NOT g.inherit_option AND NOT g.set_option) IS NOT TRUE END
           FROM pg_catalog.pg_auth_members g WHERE g.roleid = c.oid
         )
         OR EXISTS (

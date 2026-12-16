@@ -9,7 +9,7 @@ import {
 } from './migration-execution-contracts';
 import type { JournalEntry } from './release-migration-journal';
 import { queryK1OwnerAdmission } from './release-k1-owner-admission';
-import { queryWp08OwnerAdmission } from './release-wp08-owner-admission';
+import { queryWp08ReleaseObservation } from './release-wp08-owner-admission';
 
 const anchor = {
   idx: 114,
@@ -211,7 +211,7 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
       EXISTS (SELECT FROM matching_owners WHERE definition_ok IS NOT TRUE) AS definition_rejected,
       wp08.*, k1.*
     FROM (${queryPublicSchema(sql)}) AS base
-    CROSS JOIN (${queryWp08OwnerAdmission(sql)}) AS wp08
+    CROSS JOIN (${queryWp08ReleaseObservation(sql)}) AS wp08
     CROSS JOIN (${queryK1OwnerAdmission(sql)}) AS k1
   `.catch(() => {
     throw new MigrationExecutionFault(publicSchemaRejected);

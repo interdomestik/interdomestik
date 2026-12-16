@@ -1,39 +1,20 @@
 import {
   MigrationLedgerFault,
+  validateLedgerCatalog,
   type LedgerCatalogProbe,
   type LedgerCatalogState,
+  type LedgerOwner,
   type LedgerRow,
   type LedgerSql,
 } from './migration-ledger-contracts';
 
-function reject(code: ConstructorParameters<typeof MigrationLedgerFault>[0]): never {
-  throw new MigrationLedgerFault(code);
-}
-const booleanOrNull = (value: unknown) => value === null || typeof value === 'boolean';
-function validProbe(value: unknown): value is LedgerCatalogProbe {
-  if (!value || typeof value !== 'object') return false;
-  const row = value as Partial<LedgerCatalogProbe>;
-  return (
-    [row.schema_count, row.table_count, row.sequence_count].every(Number.isInteger) &&
-    [
-      row.schema_owner_ok,
-      row.schema_acl_ok,
-      row.table_owner_ok,
-      row.sequence_owner_ok,
-      row.table_acl_ok,
-      row.sequence_acl_ok,
-      row.table_shape_ok,
-    ].every(booleanOrNull)
-  );
-}
-
-export type LedgerOwner = Readonly<{ name: string; oid: string }>;
+export type { LedgerOwner };
 
 export async function resolveLedgerOwner(sql: LedgerSql, owner: LedgerOwner) {
-  const [role] = await sql<{ oid: string }[]>`
-    SELECT oid::text FROM pg_catalog.pg_roles WHERE rolname::text = ${owner.name}
-      AND oid::text = ${owner.oid}`;
-  if (role?.oid !== owner.oid) reject('MIGRATION_LEDGER_OWNER_REJECTED');
+  const roles = await sql<LedgerOwner[]>`
+    SELECT oid::text, rolname::text AS name FROM pg_catalog.pg_roles`;
+  const role = roles.find(row => row.oid === owner.oid && row.name === owner.name);
+  if (!role) throw new MigrationLedgerFault('MIGRATION_LEDGER_OWNER_REJECTED');
   return role.oid;
 }
 
@@ -41,13 +22,8 @@ export async function inspectMigrationLedgerCatalog(
   sql: LedgerSql,
   owner?: LedgerOwner
 ): Promise<LedgerCatalogState> {
-  const ownerOid = owner ? await resolveLedgerOwner(sql, owner) : null;
   const rows = await sql<LedgerCatalogProbe[]>`
-    WITH expected_owner AS (
-      SELECT oid FROM pg_catalog.pg_roles
-      WHERE CASE WHEN ${ownerOid}::text IS NULL THEN rolname = current_user
-        ELSE oid::text = ${ownerOid} AND rolname::text = ${owner?.name ?? null} END
-    ), ns AS (
+    WITH ns AS (
       SELECT n.oid, n.nspowner, n.nspacl
       FROM pg_catalog.pg_namespace n WHERE n.nspname = 'drizzle'
     ), tab AS (
@@ -61,17 +37,17 @@ export async function inspectMigrationLedgerCatalog(
       (SELECT count(*)::int FROM ns) AS schema_count,
       (SELECT count(*)::int FROM tab) AS table_count,
       (SELECT count(*)::int FROM seq) AS sequence_count,
-      (SELECT n.nspowner = (SELECT oid FROM expected_owner)
-        FROM ns n) AS schema_owner_ok,
+      (SELECT oid::text FROM pg_catalog.pg_roles WHERE rolname = current_user) AS current_role_oid,
+      (SELECT nspowner::text FROM ns) AS schema_owner_oid,
+      (SELECT r.rolname::text FROM ns n JOIN pg_catalog.pg_roles r ON r.oid = n.nspowner)
+        AS schema_owner_name,
       (SELECT NOT EXISTS (
         SELECT 1 FROM pg_catalog.aclexplode(COALESCE(n.nspacl,
           pg_catalog.acldefault('n', n.nspowner))) acl
         WHERE acl.grantee <> n.nspowner AND acl.privilege_type = 'CREATE'
       ) FROM ns n) AS schema_acl_ok,
-      (SELECT t.relowner = (SELECT oid FROM expected_owner)
-        FROM tab t) AS table_owner_ok,
-      (SELECT s.relowner = (SELECT oid FROM expected_owner)
-        FROM seq s) AS sequence_owner_ok,
+      (SELECT relowner::text FROM tab) AS table_owner_oid,
+      (SELECT relowner::text FROM seq) AS sequence_owner_oid,
       (SELECT NOT EXISTS (
         SELECT 1 FROM pg_catalog.aclexplode(COALESCE(t.relacl,
           pg_catalog.acldefault('r', t.relowner))) acl
@@ -132,24 +108,10 @@ export async function inspectMigrationLedgerCatalog(
           WHERE i.inhrelid = t.oid OR i.inhparent = t.oid)
       FROM tab t CROSS JOIN seq s) AS table_shape_ok
   `;
-  const row = rows[0];
-  if (!validProbe(row) || row.schema_count < 0 || row.table_count < 0 || row.sequence_count < 0)
-    reject('MIGRATION_LEDGER_CATALOG_REJECTED');
-  if (row.schema_count === 0) {
-    if (row.table_count || row.sequence_count) reject('MIGRATION_LEDGER_CATALOG_REJECTED');
-    return 'schema_absent';
-  }
-  if (row.schema_count !== 1) reject('MIGRATION_LEDGER_CATALOG_REJECTED');
-  if (row.schema_owner_ok !== true) reject('MIGRATION_LEDGER_OWNER_REJECTED');
-  if (row.schema_acl_ok !== true) reject('MIGRATION_LEDGER_ACL_REJECTED');
-  if (row.table_count === 0 && row.sequence_count === 0) return 'table_absent';
-  if (row.table_count !== 1 || row.sequence_count !== 1) reject('MIGRATION_LEDGER_SHAPE_REJECTED');
-  if (row.table_owner_ok !== true || row.sequence_owner_ok !== true)
-    reject('MIGRATION_LEDGER_OWNER_REJECTED');
-  if (row.table_acl_ok !== true || row.sequence_acl_ok !== true)
-    reject('MIGRATION_LEDGER_ACL_REJECTED');
-  if (row.table_shape_ok !== true) reject('MIGRATION_LEDGER_SHAPE_REJECTED');
-  return 'table_present';
+  const state = validateLedgerCatalog(rows[0], owner);
+  // An absent schema cannot supply a role identity for the pinned executor.
+  if (owner && state === 'schema_absent') await resolveLedgerOwner(sql, owner);
+  return state;
 }
 
 export async function readMigrationLedgerRows(sql: LedgerSql): Promise<readonly LedgerRow[]> {

@@ -83,16 +83,18 @@ function fakeCatalog(scenario: Scenario = {}, queries: string[] = []) {
           },
         ];
       }
-      if (statement.includes('schema_owner_ok')) {
+      if (statement.includes('schema_owner_oid')) {
         if (scenario.ledgerError) throw new Error('fixture ledger catalog failure');
         return [
           {
             schema_count: 1,
             table_count: 1,
             sequence_count: 1,
-            schema_owner_ok: true,
-            table_owner_ok: true,
-            sequence_owner_ok: true,
+            current_role_oid: '42',
+            schema_owner_oid: '42',
+            schema_owner_name: 'fixture_owner',
+            table_owner_oid: '42',
+            sequence_owner_oid: '42',
             schema_acl_ok: true,
             table_acl_ok: true,
             sequence_acl_ok: true,
@@ -233,7 +235,8 @@ for (const [name, scenario, reason] of refusals) {
     const actual = await classifyJournalBaseline(fakeCatalog(scenario), pins);
     assert.equal(actual.baseline, false);
     if (!actual.baseline) assert.equal(actual.reason, reason);
-    if (scenario.queryError) assert.deepEqual(actual, { baseline: false, reason, sqlState: '42501' });
+    if (scenario.queryError)
+      assert.deepEqual(actual, { baseline: false, reason, sqlState: '42501' });
   });
 }
 
