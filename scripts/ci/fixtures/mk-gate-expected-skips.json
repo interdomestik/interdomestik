@@ -963,6 +963,20 @@
       ["sr property entry exposes both recovery decisions at 390×844"],
       ["sr vehicle entry exposes both recovery decisions at 390×844"]
     ],
+    "gate/premium-free-start-recovery-states.spec.ts": [
+      [
+        "Free Start recovery states",
+        "discarding a known draft stays discarded after navigating back to the page"
+      ],
+      [
+        "Free Start recovery states",
+        "empty browser offers a usable save panel without activating any save"
+      ],
+      [
+        "Free Start recovery states",
+        "known draft in two tabs stays locked until chosen and restores the original notes"
+      ]
+    ],
     "gate/premium-free-start-recovery.spec.ts": [
       [
         "pre-membership Free Start recovery",
@@ -1128,7 +1142,9 @@
       ]
     ],
     "gate/public-save-options.spec.ts": [
-      ["finds the current disclosure control when the save entry changes"]
+      ["finds the current disclosure control when the save entry changes"],
+      ["opens the save entry only after an empty browser copy finishes loading"],
+      ["waits for a late recovery offer without activating the save entry"]
     ],
     "gate/recovery-decision-visibility.spec.ts": [
       [
