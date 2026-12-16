@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   loginFormMocks as mocks,
@@ -47,9 +48,7 @@ describe('LoginForm', () => {
       });
     });
 
-    await waitFor(() => {
-      expect(mocks.locationAssign).toHaveBeenCalledWith('/en/member');
-    });
+    await waitFor(() => expect(mocks.locationAssign).toHaveBeenCalledWith('/en/member'));
   });
 
   it('redirects admins to canonical route when access is granted', async () => {
@@ -69,9 +68,7 @@ describe('LoginForm', () => {
     expect(mocks.locationAssign).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Loading...' })).toBeDisabled();
     release({ role: 'admin', hasAdminAccess: true });
-    await waitFor(() => {
-      expect(mocks.locationAssign).toHaveBeenCalledWith('/en/admin/overview');
-    });
+    await waitFor(() => expect(mocks.locationAssign).toHaveBeenCalledWith('/en/admin/overview'));
     expect(mocks.readLoginSession).toHaveBeenCalledOnce();
   });
 
@@ -83,13 +80,8 @@ describe('LoginForm', () => {
 
     fillAndSubmitCredentials();
 
-    await waitFor(() => {
-      expect(mocks.locationAssign).not.toHaveBeenCalled();
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText('An error occurred')).toBeInTheDocument();
-    });
+    await waitFor(() => expect(mocks.locationAssign).not.toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('An error occurred')).toBeInTheDocument());
   });
 
   it('shows an error when canonical redirect is unavailable', async () => {
@@ -165,9 +157,7 @@ describe('LoginForm', () => {
 
     fillAndSubmitCredentials();
 
-    await waitFor(() => {
-      expect(screen.getByText('Loading...')).toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.getByText('Loading...')).toBeInTheDocument());
 
     await waitFor(() => expect(mocks.locationAssign).toHaveBeenCalledWith('/en/member'));
     expect(screen.getByRole('button', { name: 'Loading...' })).toBeDisabled();
@@ -229,16 +219,28 @@ describe('LoginForm', () => {
     expect(forgotLink.closest('a')).toHaveAttribute('href', '/forgot-password');
   });
 
-  it('keeps password helper actions keyboard-accessible', () => {
+  it('reveals and masks in place by keyboard without submitting or losing the password', async () => {
+    const user = userEvent.setup();
     render(<LoginForm />);
-
+    const password = screen.getByLabelText('Password');
     const toggle = screen.getByRole('button', { name: 'Show password' });
-    expect(toggle).toHaveClass('size-8');
-    expect(screen.getByRole('link', { name: 'Forgot password?' })).toBeInTheDocument();
-
-    fireEvent.click(toggle);
-
-    expect(screen.getByRole('button', { name: 'Hide password' })).toBeInTheDocument();
+    expect(password.parentElement).toBe(toggle.parentElement);
+    expect(toggle).toHaveClass('size-[44px]');
+    expect(toggle).toHaveAttribute('type', 'button');
+    expect(password).toHaveAttribute('type', 'password');
+    await user.type(password, 'example');
+    await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAccessibleName('Hide password');
+    expect(password).toHaveAttribute('type', 'text');
+    await user.keyboard(' ');
+    expect(toggle).toHaveAccessibleName('Show password');
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveValue('example');
+    expect(mocks.signInEmail).not.toHaveBeenCalled();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveFocus();
   });
 
   it('has register link', () => {
@@ -279,9 +281,7 @@ describe('LoginForm', () => {
 
     fillAndSubmitCredentials();
 
-    await waitFor(() => {
-      expect(mocks.locationAssign).toHaveBeenCalledWith('/en/member/claims');
-    });
+    await waitFor(() => expect(mocks.locationAssign).toHaveBeenCalledWith('/en/member/claims'));
   });
 
   it('falls back to the canonical route when next targets a different protected surface', async () => {
@@ -293,8 +293,6 @@ describe('LoginForm', () => {
 
     fillAndSubmitCredentials();
 
-    await waitFor(() => {
-      expect(mocks.locationAssign).toHaveBeenCalledWith('/en/member');
-    });
+    await waitFor(() => expect(mocks.locationAssign).toHaveBeenCalledWith('/en/member'));
   });
 });
