@@ -1,4 +1,3 @@
-// A1-DG. Frozen A1 PR1: d15a47f700a741ce3d122d32b859e995c7688210.
 const reset = 'packages/database/src/staging-pg17-reset';
 const authority = `${reset}/authority.ts`;
 const drop = `${reset}/drop.ts`;
@@ -12,25 +11,21 @@ const transaction = `${reset}/transaction.ts`;
 
 export const A1_RESET_PREFIX = `${reset}/`;
 
-export const A1_RESET_ADMISSION = {
-  id: 'a1-disposable-pg17-reset',
-  reason:
-    'The seed-only reset uses one disposable client and one bound transaction. These callers ' +
-    'read reset evidence, perform the reviewed drops and prepare the commit through that transaction.',
-  files: [
+function resetCoreFiles(pins) {
+  return [
     {
       file: authority,
-      sha256: '9ff5d51084aa0940f31ea642694dcb0d1dca49e1cf70f636c19d04fc86b162db',
+      sha256: pins.authority,
       units: [],
     },
     {
       file: `${reset}/catalog.ts`,
-      sha256: 'a29c99766196d86ba9f85c4f2cd5de064889591b2028bf81bfafadc3f5761a03',
+      sha256: pins.catalog,
       units: [],
     },
     {
       file: `${reset}/closure.ts`,
-      sha256: '7af255c98e3533452bbc7c8fdc431bf020d5232e6516b57a2343746d73d738c0',
+      sha256: pins.closure,
       units: [],
     },
     {
@@ -50,19 +45,37 @@ export const A1_RESET_ADMISSION = {
     },
     {
       file: evidence,
-      sha256: '07ecd0e799f11d46958713946d1ff776312bd77726d239cc14ecad20905deb61',
+      sha256: pins.evidence,
       units: ['readResetEvidence'],
     },
     {
       file: index,
-      sha256: '18db4dbe87cba8a14cc6cc5dfb18323b1f44bedc522f465ddbba792c0bcfbbde',
-      units: ['resetInTransaction', 'prepareResetCommit', 'runDisposablePg17Reset'],
+      sha256: pins.index,
+      units: pins.indexUnits,
     },
     {
       file: `${reset}/inventory.ts`,
       sha256: 'e91e25f194ddf84ac4979f210247f5646988fca63a36101d8e4601cc4514768e',
       units: [],
     },
+  ];
+}
+
+// A1-DG. Frozen A1 PR1: d15a47f700a741ce3d122d32b859e995c7688210.
+export const A1_RESET_ADMISSION = {
+  id: 'a1-disposable-pg17-reset',
+  reason:
+    'The seed-only reset uses one disposable client and one bound transaction. These callers ' +
+    'read reset evidence, perform the reviewed drops and prepare the commit through that transaction.',
+  files: [
+    ...resetCoreFiles({
+      authority: '9ff5d51084aa0940f31ea642694dcb0d1dca49e1cf70f636c19d04fc86b162db',
+      catalog: 'a29c99766196d86ba9f85c4f2cd5de064889591b2028bf81bfafadc3f5761a03',
+      closure: '7af255c98e3533452bbc7c8fdc431bf020d5232e6516b57a2343746d73d738c0',
+      evidence: '07ecd0e799f11d46958713946d1ff776312bd77726d239cc14ecad20905deb61',
+      index: '18db4dbe87cba8a14cc6cc5dfb18323b1f44bedc522f465ddbba792c0bcfbbde',
+      indexUnits: ['resetInTransaction', 'prepareResetCommit', 'runDisposablePg17Reset'],
+    }),
     {
       file: provenance,
       sha256: 'd169289f91b8d78164da6bdc6f5f4b2bb459432832b1bd0b0f659e33bdef45d3',
@@ -123,51 +136,14 @@ export const A1_RESET_SUCCESSOR_ADMISSION = {
     'The reset core shares the reviewed transaction across disposable and protected execution. ' +
     'Protected readback independently verifies the result on its own bound read-only transaction.',
   files: [
-    {
-      file: authority,
-      sha256: 'b4061568c8b6ae2200c9a7ea3c236b71c936f3b64d7c44d0f8be6fe7f211f3fc',
-      units: [],
-    },
-    {
-      file: `${reset}/catalog.ts`,
-      sha256: '8ae68ab2e1f5793120d25142404992750322cbba60d1bde5edda57d8ec919404',
-      units: [],
-    },
-    {
-      file: `${reset}/closure.ts`,
-      sha256: '7963f493b573998f1ede551f86908ca314fcad056bd0681182a060a3f62ee710',
-      units: [],
-    },
-    {
-      file: `${reset}/contract.ts`,
-      sha256: '40211a0cbc430376c4b48967ccb9ea7fd388374c05575872282c2572ab661359',
-      units: [],
-    },
-    {
-      file: `${reset}/dependency-plan.ts`,
-      sha256: 'f83836d674eb623c4e86125b084afa8878467db1e8cc80ca74c06f4cea1ccbf2',
-      units: [],
-    },
-    {
-      file: drop,
-      sha256: 'dfd9261ec5cfd4b1c457c0ea8b3956b2afe85c80bbc5a6725eba773d3a01cbac',
-      units: ['dropRoots', 'dropResetObjects'],
-    },
-    {
-      file: evidence,
-      sha256: '59f14252523da30816c0e38a426af90bf1c8fb787e161d3871075681bd9fc99f',
-      units: ['readResetEvidence'],
-    },
-    {
-      file: index,
-      sha256: '950848af8c9aa9804c5e14d36f558a04b1ce534af7c9ab785718fe3cd069bce4',
-      units: ['prepareResetCommit', 'runDisposablePg17Reset'],
-    },
-    {
-      file: `${reset}/inventory.ts`,
-      sha256: 'e91e25f194ddf84ac4979f210247f5646988fca63a36101d8e4601cc4514768e',
-      units: [],
-    },
+    ...resetCoreFiles({
+      authority: 'b4061568c8b6ae2200c9a7ea3c236b71c936f3b64d7c44d0f8be6fe7f211f3fc',
+      catalog: '8ae68ab2e1f5793120d25142404992750322cbba60d1bde5edda57d8ec919404',
+      closure: '7963f493b573998f1ede551f86908ca314fcad056bd0681182a060a3f62ee710',
+      evidence: '59f14252523da30816c0e38a426af90bf1c8fb787e161d3871075681bd9fc99f',
+      index: '950848af8c9aa9804c5e14d36f558a04b1ce534af7c9ab785718fe3cd069bce4',
+      indexUnits: ['prepareResetCommit', 'runDisposablePg17Reset'],
+    }),
     {
       file: protectedReset,
       sha256: 'a76f8cf8039974d58ebe6f180ed256624a7d54ceb6d1917243af3e8c5188ff5b',
