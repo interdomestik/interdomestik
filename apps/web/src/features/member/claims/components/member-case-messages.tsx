@@ -78,12 +78,12 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
                     : 'border-[hsl(var(--border-strong))] border-s-4 border-s-primary bg-card'
                 }`}
               >
-                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground dark:text-muted-100">
                   <span className="min-w-0 text-base font-bold leading-[1.35] text-foreground [overflow-wrap:anywhere]">
                     {message.sender.name}
                   </span>
                   <time
-                    className="min-w-0 tabular-nums dark:text-muted-100"
+                    className="min-w-0 tabular-nums"
                     dateTime={new Date(message.createdAt).toISOString()}
                   >
                     {formatPilotDateTime(message.createdAt, locale, '')}
@@ -111,6 +111,7 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
           </label>
           <Textarea
             data-testid="message-input"
+            className="dark:placeholder:text-muted-100"
             id={inputId}
             value={state.draft}
             maxLength={2000}

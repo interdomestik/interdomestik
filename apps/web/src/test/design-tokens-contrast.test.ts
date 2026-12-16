@@ -21,6 +21,7 @@ const PAIRS: readonly Pair[] = [
   { fg: 'foreground', bg: 'surface-strong', min: PRIMARY_TEXT },
   { fg: 'muted-foreground', bg: 'background', min: TEXT },
   { fg: 'muted-foreground', bg: 'surface', min: TEXT },
+  { fg: 'muted-foreground', bg: 'primary-soft', min: TEXT },
   { fg: 'muted-foreground', bg: 'muted', min: TEXT },
   { fg: 'sidebar-foreground', bg: 'sidebar-background', min: TEXT },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT },
@@ -81,7 +82,8 @@ describe('foundation token contrast', () => {
     ['intake labels', 'card-foreground', 'card'],
     ['mobile case links', 'foreground', 'surface'],
     ['staff reply timestamps and intake hints', 'muted-100', 'card'],
-    ['member reply timestamps', 'muted-100', 'primary-soft'],
+    ['member reply timestamps and read receipts', 'muted-100', 'primary-soft'],
+    ['message input placeholder', 'muted-100', 'surface'],
   ])('keeps dark %s readable', (_label, fg, bg) => {
     expect(contrast(fg, bg, '.dark')).toBeGreaterThanOrEqual(TEXT);
   });
