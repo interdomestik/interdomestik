@@ -21,15 +21,30 @@ inputs:
   supabase-production-project-ref:
     required: true
 
+  preparation: { required: false, default: 'false' }
+  preparation-context: { required: false, default: '' }
+  preparation-csp-mode: { required: false, default: '' }
+  preparation-build-id: { required: false, default: '' }
+  preparation-health-root: { required: false, default: '' }
+  paddle-client-token: { required: false, default: '' }
+  posthog-key: { required: false, default: '' }
+  sentry-dsn: { required: false, default: '' }
+  vapid-public-key: { required: false, default: '' }
+  gtm-id: { required: false, default: '' }
+  meta-pixel-id: { required: false, default: '' }
+
 outputs:
   digest:
-    value: ${{ steps.build.outputs.digest }}
+    value: ${{ steps.build.outputs.digest || steps.candidate.outputs.digest }}
+  provenance-bundle: { value: '${{ steps.provenance.outputs.bundle-path }}' }
+  sbom-bundle: { value: '${{ steps.sbom.outputs.bundle-path }}' }
 
 runs:
   using: composite
   steps:
     - name: Build and push Docker image
       id: build
+      if: inputs.preparation == 'false'
       uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
       with:
         context: .
@@ -48,36 +63,84 @@ runs:
           SUPABASE_PRODUCTION_PROJECT_REF=${{ inputs.supabase-production-project-ref }}
           NEXT_PUBLIC_APP_URL=${{ inputs.app-url }}
 
+    - name: Build and push release candidate image
+      if: inputs.preparation == 'true'
+      id: candidate
+      uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+      with:
+        context: ${{ inputs.preparation-context }}
+        file: ${{ inputs.preparation-context }}/apps/web/Dockerfile
+        platforms: linux/amd64
+        push: true
+        provenance: mode=max
+        sbom: true
+        tags: ${{ inputs.tags }}
+        labels: ${{ inputs.labels }}
+        build-args: |
+          COMMIT_SHA=${{ github.sha }}
+          INTERDOMESTIK_DEPLOY_ENV=${{ inputs.deploy-env }}
+          NEXT_PUBLIC_SUPABASE_URL=${{ inputs.supabase-url }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ inputs.supabase-anon-key }}
+          SUPABASE_PRODUCTION_PROJECT_REF=${{ inputs.supabase-production-project-ref }}
+          RELEASE_PREPARATION=1
+          RELEASE_ORIGIN=${{ inputs.app-url }}
+          CSP_NONCE_MODE=${{ inputs.preparation-csp-mode }}
+          NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=${{ inputs.paddle-client-token }}
+          NEXT_PUBLIC_POSTHOG_KEY=${{ inputs.posthog-key }}
+          NEXT_PUBLIC_SENTRY_DSN=${{ inputs.sentry-dsn }}
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ inputs.vapid-public-key }}
+          NEXT_PUBLIC_GTM_ID=${{ inputs.gtm-id }}
+          NEXT_PUBLIC_META_PIXEL_ID=${{ inputs.meta-pixel-id }}
+
+    - name: Inspect packaged candidate health
+      if: inputs.preparation == 'true'
+      shell: bash
+      env:
+        CANDIDATE_IMAGE: ${{ inputs.registry }}/${{ inputs.image-name }}@${{ steps.candidate.outputs.digest }}
+        BUILD_ID: ${{ inputs.preparation-build-id }}
+        HEALTH_ROOT: ${{ inputs.preparation-health-root }}
+      run: |
+        set -euo pipefail
+        docker pull "$CANDIDATE_IMAGE"
+        container="$(docker create "$CANDIDATE_IMAGE")"
+        trap 'status=$?; docker rm "$container" >/dev/null || exit 1; exit "$status"' EXIT
+        mkdir -p "$HEALTH_ROOT/server"
+        docker cp "$container:/app/apps/web/.next/server/." "$HEALTH_ROOT/server"
+        node scripts/ci/release-artifact/inspect-build.mjs docker "$HEALTH_ROOT" "$BUILD_ID"
+
     - name: Generate Image SBOM
       uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
       env:
         SYFT_PLATFORM: linux/amd64
       with:
-        image: ${{ inputs.registry }}/${{ inputs.image-name }}@${{ steps.build.outputs.digest }}
+        image: ${{ inputs.registry }}/${{ inputs.image-name }}@${{ steps.build.outputs.digest || steps.candidate.outputs.digest }}
         format: spdx-json
         output-file: image.sbom.spdx.json
         upload-artifact: false
         upload-release-assets: false
 
     - name: Attest Image Build Provenance
+      id: provenance
       uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4
       with:
         subject-name: ${{ inputs.registry }}/${{ inputs.image-name }}
-        subject-digest: ${{ steps.build.outputs.digest }}
+        subject-digest: ${{ steps.build.outputs.digest || steps.candidate.outputs.digest }}
         push-to-registry: true
 
     - name: Attest Image SBOM
+      id: sbom
       uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4
       with:
         subject-name: ${{ inputs.registry }}/${{ inputs.image-name }}
-        subject-digest: ${{ steps.build.outputs.digest }}
+        subject-digest: ${{ steps.build.outputs.digest || steps.candidate.outputs.digest }}
         sbom-path: image.sbom.spdx.json
         push-to-registry: true
 
     - name: Verify Signed Provenance And SBOM
+      if: inputs.preparation == 'false'
       env:
         GH_TOKEN: ${{ github.token }}
-        IMAGE_REF: ${{ inputs.registry }}/${{ inputs.image-name }}@${{ steps.build.outputs.digest }}
+        IMAGE_REF: ${{ inputs.registry }}/${{ inputs.image-name }}@${{ steps.build.outputs.digest || steps.candidate.outputs.digest }}
       shell: bash
       run: |
         set -euo pipefail
