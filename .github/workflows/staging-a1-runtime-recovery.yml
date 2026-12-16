@@ -1,0 +1,99 @@
+name: Staging A1 runtime recovery
+
+# Protected owner operation ida.a1.staging-runtime-recovery.v1.
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        required: true
+        options: [recover, attest]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-a1-runtime-recovery
+  cancel-in-progress: false
+
+jobs:
+  select-recovery:
+    if: ${{ inputs.operation == 'recover' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: 'true'
+  recover:
+    needs: select-recovery
+    if: ${{ github.repository == 'interdomestik/interdomestik' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      deployment: false
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: '.nvmrc'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Recover the restricted runtime and enroll database attestation
+        env:
+          A1_RUNTIME_TARGET: ${{ vars.A1_RUNTIME_TARGET }}
+          A1_RUNTIME_APPROVAL: ${{ vars.A1_RUNTIME_RECOVERY_APPROVAL }}
+          A1_CONTROL_ORIGIN: ${{ vars.A1_RUNTIME_CONTROL_ORIGIN }}
+          A1_RUNTIME_URL: ${{ secrets.A1_RUNTIME_STAGED_URL }}
+        run: node scripts/ci/runtime-attestation/a1-runtime-recovery.mjs
+      - name: Upload sanitized recovery receipt
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-a1-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/a1-runtime-recovery/receipt.json
+          if-no-files-found: error
+          retention-days: 30
+  attest:
+    if: ${{ github.repository == 'interdomestik/interdomestik' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'attest' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      deployment: false
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: '.nvmrc'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Attest the deployment through the canonical staging door
+        env:
+          A1_RUNTIME_ATTESTATION: '1'
+          A1_RUNTIME_APPROVAL: ${{ vars.A1_RUNTIME_ATTESTATION_APPROVAL }}
+          A1_RUNTIME_RECEIPT: ${{ vars.A1_RUNTIME_RECOVERY_RECEIPT }}
+          RUNTIME_ATTESTATION_OBSERVER_EMAIL: ${{ secrets.A1_RUNTIME_OBSERVER_EMAIL }}
+          RUNTIME_ATTESTATION_OBSERVER_PASSWORD: ${{ secrets.A1_RUNTIME_OBSERVER_PASSWORD }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/ci/runtime-attestation/isolated-collect.mjs
+      - name: Upload sanitized attestation receipt
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-a1-attestation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/a1-runtime-attestation/receipt.json
+          if-no-files-found: error
+          retention-days: 30

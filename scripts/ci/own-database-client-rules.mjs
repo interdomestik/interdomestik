@@ -7,11 +7,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ownerWorkflowProblems } from './own-database-client-workflow.mjs';
 export { ownerWorkflowProblems };
-
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const RULES_MODULE = 'scripts/ci/own-database-client-rules.mjs';
 
-// Script roots, package script folders and roots, the repository root, and the pg test lane.
 const EXTENSIONS = '(?:[cm]?[jt]s|sh|bash|zsh|py)';
 export const SCOPE = new RegExp(
   String.raw`^(?:(?:scripts|tools|ops|apps\/web\/scripts)\/.+|packages\/[^/]+\/(?:test\/pg|src\/scripts)\/.+|packages\/[^/]+\/[^/]+|[^/]+)\.${EXTENSIONS}$`,
@@ -29,7 +27,6 @@ const NAMES_CLIENT = [
   /\b(?:psql|pg_dump|pg_dumpall|pg_restore|pgcli|createdb|dropdb)\b/u,
   /\bDATABASE_URL\b(?!_)/u,
 ];
-// Loading a driver: import, side-effect import, export-from, dynamic import, require.
 const LOADS_DRIVER = new RegExp(
   [
     String.raw`\b(?:from|import)\s*['"\x60]${DRIVER}['"\x60]`,
@@ -37,7 +34,6 @@ const LOADS_DRIVER = new RegExp(
   ].join('|'),
   'u'
 );
-// A write or schema statement.
 const WRITES = [
   /\b(?:insert\s+into|delete\s+from|truncate|grant|revoke)\b/iu,
   /\bdrop\s+(?:table|type|index|schema|policy|database|role|function|trigger|view)\b/iu,
@@ -48,7 +44,7 @@ const WRITES = [
 ];
 export const WRITE = Object.freeze({ test: source => WRITES.some(write => write.test(source)) });
 
-// The one owner operation, pinned here so that the JSON cannot add another.
+// Owner operations are pinned here so the inventory alone cannot admit another.
 export const OWNER_OPERATIONS = Object.freeze([
   Object.freeze({
     path: 'scripts/ci/runtime-attestation/enrol-staging.mjs',
@@ -57,10 +53,19 @@ export const OWNER_OPERATIONS = Object.freeze([
     job: 'enrol',
     modules: Object.freeze(['scripts/ci/runtime-attestation/enrol-core.mjs']),
   }),
+  Object.freeze({
+    path: 'scripts/ci/runtime-attestation/a1-runtime-recovery.mjs',
+    operation: 'ida.a1.staging-runtime-recovery.v1',
+    workflow: '.github/workflows/staging-a1-runtime-recovery.yml',
+    job: 'recover',
+    modules: Object.freeze([
+      'scripts/ci/runtime-attestation/a1-staging-authority.mjs',
+      'scripts/ci/runtime-attestation/enrol-core.mjs',
+      'scripts/ci/runtime-attestation/enrol-privileges.mjs',
+    ]),
+  }),
 ]);
-// Only these modules stand under another entry instead of their own: the owner operation's.
 export const PINNED_MODULES = new Set(OWNER_OPERATIONS.flatMap(operation => operation.modules));
-
 export const namesClient = source => NAMES_CLIENT.some(pattern => pattern.test(source));
 export const loadsDriver = source => LOADS_DRIVER.test(source) || PYTHON_DRIVER.test(source);
 const commands = source => [...source.matchAll(COMMAND)];
@@ -162,7 +167,6 @@ export function checkProbe(entry, source) {
   );
 }
 
-// Local container status only. `pg_isready` is a status command.
 export function checkContainerLocal(entry, source) {
   checkNoClient(entry, source);
   assert.doesNotMatch(source, /\bDATABASE_URL\b(?!_)/u, `${entry.path}: reads no URL`);
@@ -186,7 +190,6 @@ export const PINNED_ADAPTERS = Object.freeze({
 });
 
 const SEED_ADMISSION = 'packages/database/test/pg/seed-golden-first-build-admission.test.ts';
-// The WP-16.1 role fixture accepts the dedicated PG release endpoint through the same guard.
 const PINNED_GUARDED = Object.freeze({
   [SEED_ADMISSION]: 'a3ea98aaa3dc068fe1b6a693f7e56f87dec96609bdde32231a8bb027cdd219f7',
   'packages/database/test/pg/seed-golden-first-build-baseline.test.ts':
@@ -200,7 +203,6 @@ const PINNED_GUARDED = Object.freeze({
   'packages/database/test/pg/wp16-1-runtime-grants.test-support.ts':
     '2548b462d5d2f379044cf7bb846f58c16190358b995fc1264f9982a15b56f025',
 });
-// The release entry point applies journaled migrations through admin connection preflight.
 const PINNED_RELEASE_MIGRATIONS = Object.freeze({
   'scripts/ci/migration-phase/run.mjs':
     'ab940237dc1c5e8f6173782de03e861fbdb675ffc6350031c5311206d118f70d',
@@ -246,7 +248,6 @@ export function checkGuarded(entry, source) {
   checkNoDriver(entry, source);
 }
 
-// Discount reviewed type and adapter imports, including child source, only after the full pin.
 const PINNED_GUARDED_IMPORT =
   /^[ \t]*import (?:type postgres from ['"]postgres['"]|\{ drizzle \} from ['"]drizzle-orm\/postgres-js['"]);$/gmu;
 
@@ -260,7 +261,6 @@ function checkPinnedGuarded(entry, source) {
   checkGuarded(entry, source.replace(PINNED_GUARDED_IMPORT, ''));
 }
 
-// Each kind's promise, checked against the file itself; an unknown kind is refused.
 function checkKind(entry, source) {
   switch (entry.kind) {
     case 'launcher':

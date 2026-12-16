@@ -8,6 +8,10 @@ const workflow = '.github/workflows/ci-pg17-staging.yml';
 const workflowRunner = 'scripts/ci/staging-pg17-a1.sh';
 const proofRun = 'bash scripts/ci/staging-pg17-proof.sh';
 const chainedRun = `${proofRun} && bash ${workflowRunner}`;
+const recoveryRunner = 'scripts/ci/staging-pg17-runtime-recovery.sh';
+const recoveryRun = `${chainedRun} && bash ${recoveryRunner}`;
+const recoveryTest = 'packages/database/test/pg17/staging-runtime-recovery.test.ts';
+const recoveryLane = 'conditional/pg17-staging-runtime-recovery';
 const manifest = 'packages/database/package.json';
 const runner = 'packages/database/test/pg17/a1-reset-disposable.sh';
 const tests = ['disposable', 'receipt'].map(
@@ -22,13 +26,14 @@ const a1Runner = readFileSync(
 
 function setup() {
   const inputs = new Map([
-    [workflow, readFileSync(workflow, 'utf8')],
+    [workflow, readFileSync(workflow, 'utf8').replace(recoveryRun, chainedRun)],
     [workflowRunner, readFileSync(workflowRunner, 'utf8')],
+    [recoveryRunner, readFileSync(recoveryRunner, 'utf8')],
     [manifest, JSON.stringify({ name: '@interdomestik/database', scripts: {} })],
   ]);
   const read = file => {
     if (inputs.has(file)) return inputs.get(file);
-    if (file === workflowRunner || file.startsWith('packages/database/'))
+    if (file === workflowRunner || file === recoveryRunner || file.startsWith('packages/database/'))
       throw Object.assign(new Error(file), { code: 'ENOENT' });
     return readFileSync(file, 'utf8');
   };
@@ -71,6 +76,68 @@ test('PG17 grants only existing proof credit before A1 arrives and separates bot
   ]);
   deliver();
   assert.deepEqual(lanes(), [...before, { name: a1Lane, files: tests }]);
+});
+
+test('PG17 recovery gets its own credit only in the exact established chain', () => {
+  const { inputs, deliver, lanes } = setup();
+  deliver();
+  const prior = lanes();
+  const source = readFileSync(workflow, 'utf8');
+  const runner = inputs.get(recoveryRunner);
+  const load = () => {
+    inputs.set(workflow, source);
+    inputs.set(recoveryRunner, runner);
+    inputs.set(recoveryTest, '// recovery suite');
+  };
+  load();
+  assert.deepEqual(lanes(), [...prior, { name: recoveryLane, files: [recoveryTest] }]);
+  for (const changed of [
+    source.replace(recoveryRun, `${chainedRun}\n      - run: bash ${recoveryRunner}`),
+    ...[recoveryRunner, 'scripts/ci/runtime-attestation/**'].map(path =>
+      source.replace(`      - '${path}'\n`, '')
+    ),
+  ]) {
+    assert.notEqual(changed, source);
+    inputs.set(workflow, changed);
+    assert.deepEqual(lanes(), prior);
+  }
+  for (const [file, changes] of [
+    [recoveryTest, [undefined, '  ']],
+    [
+      recoveryRunner,
+      [
+        undefined,
+        '',
+        `${runner}\n`,
+        runner.replace('postgres:17.12', 'postgres:17.11'),
+        runner.replace('test/pg17/staging-runtime-recovery.test.ts', ''),
+        runner.replace('test/pg17/staging-runtime-recovery.test.ts', 'test/pg17/*.test.ts'),
+        '#!/bin/bash\nexit 0\n',
+      ],
+    ],
+  ]) {
+    for (const change of changes) {
+      load();
+      if (change === undefined) inputs.delete(file);
+      else inputs.set(file, change);
+      assert.deepEqual(lanes(), prior);
+    }
+  }
+  load();
+  for (const run of [
+    `bash ${recoveryRunner} && ${chainedRun}`,
+    `${chainedRun} || bash ${recoveryRunner}`,
+    `${recoveryRun} && true`,
+    `${chainedRun} && true`,
+  ]) {
+    inputs.set(workflow, source.replace(recoveryRun, run));
+    assert.deepEqual(lanes(), []);
+  }
+  inputs.set(
+    workflow,
+    source.replace(`        run: ${recoveryRun}`, `        if: false\n        run: ${recoveryRun}`)
+  );
+  assert.deepEqual(lanes(), []);
 });
 
 test('PG17 rejects partial A1 delivery, including a script-only or source-only change', () => {

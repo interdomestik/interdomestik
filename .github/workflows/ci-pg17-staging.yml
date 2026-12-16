@@ -9,6 +9,8 @@ on:
       - '.github/workflows/staging-db-reset.yml'
       - 'scripts/ci/staging-pg17-proof.*'
       - 'scripts/ci/staging-pg17-a1.sh'
+      - 'scripts/ci/staging-pg17-runtime-recovery.sh'
+      - 'scripts/ci/runtime-attestation/**'
       - 'scripts/ci/staging-db-reset*'
       - 'scripts/ci/db-lanes/**'
       - 'scripts/ci/tenant-guard/a1-reset-admission.mjs'
@@ -40,4 +42,4 @@ jobs:
       - { uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8, with: { persist-credentials: false } } # v6.0.1
       - uses: ./.github/actions/setup
       - name: Prove staging fresh release on disposable PG17.12
-        run: bash scripts/ci/staging-pg17-proof.sh && bash scripts/ci/staging-pg17-a1.sh
+        run: bash scripts/ci/staging-pg17-proof.sh && bash scripts/ci/staging-pg17-a1.sh && bash scripts/ci/staging-pg17-runtime-recovery.sh
