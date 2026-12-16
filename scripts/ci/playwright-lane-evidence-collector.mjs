@@ -13,33 +13,40 @@ function validateConfiguredProjects(configured) {
   }
 }
 
-const FAILED_ATTEMPTS = new Set(['failed', 'timedOut', 'interrupted']);
+// Playwright's own outcome rule (computeTestCaseOutcome, 1.63/1.64): interrupted attempts do not
+// count, a skipped attempt of a test expected to run did not run, and any other mismatch fails.
+function playwrightOutcome(attempts, expectedStatus) {
+  let skipped = 0;
+  let expected = 0;
+  let unexpected = 0;
+  for (const attempt of attempts) {
+    if (attempt === 'interrupted' || (attempt === 'skipped' && expectedStatus !== 'skipped')) {
+      continue;
+    }
+    if (attempt === 'skipped') skipped += 1;
+    else if (attempt === expectedStatus) expected += 1;
+    else unexpected += 1;
+  }
+  if (expected === 0 && unexpected === 0) return 'skipped';
+  if (unexpected === 0) return 'expected';
+  return expected === 0 && skipped === 0 ? 'unexpected' : 'flaky';
+}
 
 // R-04: a retry, a missing attempt or an outcome that its attempts do not explain is never clean.
 function attemptFinding({ status, expectedStatus, results }) {
   const attempts = results.map(result => result.status);
-  const last = attempts.at(-1);
-  if (
-    (attempts.length === 0 && expectedStatus !== 'skipped') ||
-    results.some((result, index) => result.retry !== index)
-  ) {
-    return 'attempt-missing';
-  }
+  if (results.some((result, index) => result.retry !== index)) return 'attempt-missing';
+  if (playwrightOutcome(attempts, expectedStatus) !== status) return 'attempt-unmatched';
   switch (status) {
-    case 'expected':
-      return attempts.length === 1 && last === expectedStatus ? null : 'attempt-unmatched';
-    case 'skipped':
-      return attempts.every(attempt => attempt === 'skipped') ? null : 'attempt-unmatched';
     case 'flaky':
-      return expectedStatus === 'passed' &&
-        attempts.length > 1 &&
-        last === 'passed' &&
-        attempts.slice(0, -1).every(attempt => FAILED_ATTEMPTS.has(attempt))
-        ? 'retry-recovered'
-        : 'attempt-unmatched';
-    default:
-      if (attempts.length === 0 || last === expectedStatus) return 'attempt-unmatched';
+      return 'retry-recovered';
+    case 'unexpected':
       return attempts.length > 1 ? 'retry-failed' : null;
+    case 'skipped':
+      if (expectedStatus !== 'skipped') return 'attempt-missing';
+      return attempts.length > 1 ? 'attempt-retried' : null;
+    default:
+      return attempts.length > 1 ? 'attempt-retried' : null;
   }
 }
 

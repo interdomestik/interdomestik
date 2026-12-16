@@ -31,7 +31,10 @@ function runEntryPoint(t, report) {
   );
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(readFileSync(outputPath, 'utf8'));
+  const summary = JSON.parse(readFileSync(outputPath, 'utf8'));
+  const { clean, reasons } = summary.attemptGate;
+  assert.equal(result.stdout, clean ? '' : `R04-FULL-M4-REQUIRED ${reasons.join(',')}\n`);
+  return summary;
 }
 
 function firstTest(report) {
@@ -113,6 +116,41 @@ test('missing or unmatched attempts are never clean, even with a pass status', t
     assert.deepEqual(
       summary.attemptAnomalies,
       [{ ...identity, attempts: mutation.results.map(item => item.status), reason }],
+      label
+    );
+    assert.deepEqual(
+      summary.attemptGate,
+      { clean: false, fullM4Required: true, reasons: [reason] },
+      label
+    );
+  }
+});
+
+test('Playwright-flaky serial retries after a skipped attempt are retry-recovered', t => {
+  const report = makeReport();
+  const results = attempts('skipped', 'failed', 'passed');
+  Object.assign(firstTest(report), { status: 'flaky', results });
+  const summary = runEntryPoint(t, report);
+  assert.deepEqual(summary.flaky, [{ ...identity, attempts: ['skipped', 'failed', 'passed'] }]);
+  assert.deepEqual(summary.attemptAnomalies, []);
+  assert.deepEqual(summary.attemptGate.reasons, ['retry-recovered']);
+});
+
+test('a skipped attempt of a test expected to run, or a retried skip, is never clean', t => {
+  const cases = [
+    ['expected pass, skipped', 'passed', attempts('skipped'), 'attempt-missing'],
+    ['expected skip, retried', 'skipped', attempts('skipped', 'skipped'), 'attempt-retried'],
+    ['did not run, then passed', 'passed', attempts('skipped', 'passed'), 'attempt-retried'],
+  ];
+  for (const [label, expectedStatus, results, reason] of cases) {
+    const report = makeReport();
+    const status = results.at(-1).status === 'passed' ? 'expected' : 'skipped';
+    Object.assign(firstTest(report), { status, expectedStatus, results });
+    const summary = runEntryPoint(t, report);
+    assert.equal(summary.status, 'pass', label);
+    assert.deepEqual(
+      summary.attemptAnomalies,
+      [{ ...identity, attempts: results.map(item => item.status), reason }],
       label
     );
     assert.deepEqual(

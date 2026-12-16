@@ -72,6 +72,7 @@ test('hosted MK lane names a retry-recovered test as not clean for R-04 without 
   assert.ifError(clean.error);
   assert.equal(clean.status, 0, clean.stderr);
   assert.doesNotMatch(clean.stderr, retryWarning);
+  assert.doesNotMatch(clean.stdout, /R04-FULL-M4-REQUIRED/u);
 
   const report = structuredClone(mkReportFixture);
   const legal = report.suites.find(suite => suite.title === 'gate/member-legal-acceptance.spec.ts');
@@ -82,6 +83,7 @@ test('hosted MK lane names a retry-recovered test as not clean for R-04 without 
   const flaky = probeLane('pr-mk-contract', { hosted: true, mkReport: JSON.stringify(report) });
   assert.ifError(flaky.error);
   assert.equal(flaky.status, 0, flaky.stderr);
+  assert.match(flaky.stdout, /^R04-FULL-M4-REQUIRED retry-recovered$/mu);
   assert.match(
     flaky.stderr,
     /Warning: Hosted MK gate test passed only after retry \(attempts: failed, passed\); R-04 requires a full M4 gate: gate\/member-legal-acceptance\.spec\.ts › /u

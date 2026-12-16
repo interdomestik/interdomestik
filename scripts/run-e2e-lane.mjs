@@ -165,7 +165,9 @@ async function runPlaywright(name, args, env) {
     // Setup uses this report path too. Require the gate invocation to write its own report.
     fs.rmSync(report, { force: true });
     await run('pnpm', args, env);
-    assertMkGateSkips(JSON.parse(fs.readFileSync(report, 'utf8')));
+    const { retried } = assertMkGateSkips(JSON.parse(fs.readFileSync(report, 'utf8')));
+    // Not a blocking check (R-10): the lane result stands, the merge tooling reads this line.
+    if (retried.length) console.log('R04-FULL-M4-REQUIRED retry-recovered');
     return;
   }
   if (!localMac || !['state', 'gate', 'smoke'].includes(name)) {
