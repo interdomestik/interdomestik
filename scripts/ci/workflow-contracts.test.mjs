@@ -257,16 +257,21 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
   for (const envName of RELEASE_GATE_ENV_VARS) {
     assert.match(verifyProductionJob.env[envName], new RegExp(String.raw`secrets\.${envName}`));
   }
-  const productionSetupStep = verifyProductionJob.steps.find(
+  assert.deepEqual(verifyProductionJob.steps.map(step => step.uses), [
+    'actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd',
+    './.github/actions/verify-production',
+  ]);
+  const productionSteps = readWorkflow('.github/actions/verify-production/action.yml').runs.steps;
+  const productionSetupStep = productionSteps.find(
     step => step?.uses === './.github/actions/setup'
   );
   assert.equal(productionSetupStep.with['install-playwright'], 'true');
-  const productionCheck = findStep(verifyProductionJob.steps, 'Verify Production Health, Provenance, and Release Gate');
+  const productionCheck = findStep(productionSteps, 'Verify Production Health, Provenance, and Release Gate');
   assert.equal(productionCheck.run, 'bash scripts/ci/verify-cd-production-release.sh');
   const productionSource = fs.readFileSync(path.join(rootDir, 'scripts/ci/verify-cd-production-release.sh'), 'utf8');
   assert.match(productionSource, /wait-for-vercel-health\.mjs[^\n]*BASE_URL[\s\S]*fetch-vercel-health\.mjs[^\n]*BASE_URL[^\n]*EXPECTED_COMMIT_SHA[\s\S]*release:gate:raw --envName production --suite all[^\n]*BASE_URL/u);
   const productionArtifactsStep = findStep(
-    verifyProductionJob.steps,
+    productionSteps,
     'Upload production verification artifacts'
   );
   assert.equal(productionArtifactsStep['continue-on-error'], undefined);

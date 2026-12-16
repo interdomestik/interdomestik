@@ -18,6 +18,11 @@ const { combinedEnv } = loadEnvConfig(process.cwd(), false, {
     throw new Error('Could not load the Next.js build environment.');
   },
 });
+if (process.env.RELEASE_PREPARATION_BUILD) {
+  const { fileURLToPath } = await import('node:url');
+  const { finishBuildStamp } = await import('../../../scripts/ci/release-artifact/build.mjs');
+  finishBuildStamp(fileURLToPath(new URL('../../../', import.meta.url)), combinedEnv);
+}
 const refused = refusedPilotEnvNames(combinedEnv);
 process.stdout.write(JSON.stringify(publicPilotEnvNames(refused)));
 

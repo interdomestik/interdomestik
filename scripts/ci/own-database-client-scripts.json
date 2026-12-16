@@ -199,7 +199,7 @@
     {
       "path": "scripts/ci/run-with-vercel-env-file.mjs",
       "kind": "launcher",
-      "reason": "Runs a command with a downloaded Vercel environment file after checking that DATABASE_URL and DATABASE_URL_RLS are present; constructs no client."
+      "reason": "Runs a Vercel build with checked database URL bindings. Release preparation uses the public configuration allowlist in scripts/ci/release-artifact/config.mjs and sets both database URLs to disconnected loopback placeholders. The launcher constructs no client."
     },
     {
       "path": "scripts/ci/runtime-attestation/a1-runtime-recovery.mjs",

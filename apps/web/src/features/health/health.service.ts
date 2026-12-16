@@ -1,6 +1,7 @@
 import { assertRlsConnectionRoleReady, db } from '@interdomestik/database/db';
 import { user } from '@interdomestik/database/schema/auth';
 
+import { readReleaseStamp } from './release-stamp';
 import { buildUpstashRedisPingUrl } from './upstash-redis-url';
 
 export interface HealthCheckResult {
@@ -34,6 +35,10 @@ export interface ServiceHealth {
 const startTime = Date.now();
 
 export function resolveBuildMetadata(): HealthCheckResult['build'] {
+  const releaseStamp = readReleaseStamp();
+  if (releaseStamp) {
+    return { commitSha: releaseStamp.commitSha, deployEnv: releaseStamp.environment };
+  }
   return {
     commitSha:
       process.env.COMMIT_SHA ||

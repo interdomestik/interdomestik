@@ -7,6 +7,9 @@ hosted action runs: `runDoor` refuses every action unless the caller supplies an
 accepts an executor only for the `scratch` environment. Live migration integration, provider
 observation, release history persistence, opening authorization and A10 completion are later PRs.
 
+All JavaScript modules here are offline. The [release artifact](../release-artifact/MODULE.md)
+module consumes the offline helpers.
+
 ## Files
 
 - `strict-json.mjs` bounded parser that rejects duplicate keys, `__proto__`, non-integers and

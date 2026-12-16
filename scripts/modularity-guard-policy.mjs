@@ -1,3 +1,4 @@
+import { CD_STRUCTURED_OWNERS } from './modularity-guard-cd-owners.mjs';
 import { FREE_START_CATALOG_OWNERS } from './modularity-guard-free-start-owners.mjs';
 import { WP13_LOCALE_OWNERS, WP13_STRUCTURED_OWNERS } from './modularity-guard-wp13-owners.mjs';
 export const MODULARITY_POLICY = Object.freeze({
@@ -85,7 +86,7 @@ const STRUCTURED_OWNERS = [
   [/^apps\/web\/src\/lib\/public-entry-points\.json$/u, 'public-entry-registry-contract'],
   [/^docs\/release\/production-evidence\.(?:yaml|schema\.json)$/u, RELEASE_EVIDENCE_OWNER],
   [/^docs\/release\/t503-evidence-intake\/manifest-patch-example\.yaml$/u, RELEASE_EVIDENCE_OWNER],
-].concat(WP13_STRUCTURED_OWNERS);
+].concat(CD_STRUCTURED_OWNERS, WP13_STRUCTURED_OWNERS);
 // A constant keeps owner/path pairs such as auth.json clear of secret-scanner key heuristics.
 const PARITY_OWNER = 'i18n-keys-parity-contract';
 const LOCALE_CATALOG_OWNERS = new Map([
@@ -272,9 +273,8 @@ export function structuredArtifactOwner(filePath) {
 }
 export function classifyModularityFile(filePath) {
   const relPath = toPolicyPath(filePath);
-  if (GENERATED_EXACT_FILES.has(relPath) || relPath.endsWith('.d.ts')) {
+  if (GENERATED_EXACT_FILES.has(relPath) || relPath.endsWith('.d.ts'))
     return FILE_CLASSES.generatedOrLock;
-  }
   if (GENERATED_PREFIXES.some(prefix => relPath.startsWith(prefix))) {
     return FILE_CLASSES.generatedOrLock;
   }
