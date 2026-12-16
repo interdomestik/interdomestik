@@ -1,6 +1,6 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
-import { queryK1PolicyAndPrivilegeShape } from './release-k1-catalog';
-import { k1Anchor, k1PolicyAndPrivilegeShape, k1Routines, k1Triggers } from './release-k1-pins';
+import { matchesK1Catalog, queryK1PolicyAndPrivilegeShape } from './release-k1-catalog';
+import { k1Anchor, k1Routines, k1Triggers } from './release-k1-pins';
 import { sha256, type JournalEntry } from './release-migration-journal';
 
 const owner = 'interdomestik_k1_role_owner';
@@ -206,10 +206,6 @@ export async function verifyK1ExpandShape(sql: MigrationExecutionSql, bindingSha
   `;
   if (shape?.valid !== true) throw new Error(divergent);
   const [catalog] = await queryK1PolicyAndPrivilegeShape(sql);
-  if (
-    catalog?.policies !== k1PolicyAndPrivilegeShape.policies ||
-    catalog.privileges !== k1PolicyAndPrivilegeShape.privileges
-  )
-    throw new Error(divergent);
+  if (!matchesK1Catalog(catalog)) throw new Error(divergent);
   await verifyBinding(sql, bindingSha256);
 }

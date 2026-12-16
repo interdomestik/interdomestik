@@ -50,6 +50,53 @@ export async function proveTenantPolicy(fixture: Fixture) {
   });
 }
 
+export async function provePolicyLiteral(fixture: Fixture) {
+  await fixture.withOwner(async owner => {
+    const read = async () => {
+      const [row] = await owner<{ expression: string }[]>`
+        SELECT pg_catalog.pg_get_expr(polqual, polrelid) AS expression
+        FROM pg_catalog.pg_policy WHERE polrelid = 'public.membership_import_lists'::regclass
+          AND polname = 'membership_import_lists_select'`;
+      return row.expression;
+    };
+    const alter = (expression: string) =>
+      owner.unsafe(
+        `ALTER POLICY membership_import_lists_select ON public.membership_import_lists USING (${expression})`
+      );
+    const original = await read();
+    const changed = original.replace("'staff'", "'public.staff'");
+    assert.notEqual(changed, original);
+    await alter(changed);
+    try {
+      assert.equal(await read(), changed);
+      assertRefusal(await fixture.run('expand'), divergent);
+    } finally {
+      await alter(original);
+    }
+    assert.equal(await read(), original);
+  });
+  assert.equal((await fixture.expand()).finalCount, k1Anchor.idx + 1);
+}
+
+export async function proveWrongPolicyAudience(fixture: Fixture) {
+  await fixture.withOwner(async owner => {
+    // Both 0036 policies in the digest must change together to reproduce the stock pin.
+    await owner.begin(async tx => {
+      await tx`ALTER POLICY "No public access" ON public."session" TO PUBLIC`;
+      await tx`ALTER POLICY "No public access" ON public.tenants TO PUBLIC`;
+    });
+    try {
+      assertRefusal(await fixture.run('expand'), divergent);
+    } finally {
+      await owner.begin(async tx => {
+        await tx`ALTER POLICY "No public access" ON public."session" TO anon, authenticated`;
+        await tx`ALTER POLICY "No public access" ON public.tenants TO anon, authenticated`;
+      });
+    }
+  });
+  assert.equal((await fixture.expand()).finalCount, k1Anchor.idx + 1);
+}
+
 export async function proveProtectedChildren(fixture: Fixture) {
   const tables = ['pilot_role_delegations', 'pilot_role_receipts', 'pilot_role_roster_approvals'];
   await fixture.withOwner(owner =>

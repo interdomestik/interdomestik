@@ -1,9 +1,27 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
+import { k1PolicyAndPrivilegeShape } from './release-k1-pins';
 
-// These fingerprints cover PostgreSQL catalog definitions and effective privileges.
-// Role OIDs and search-path-dependent spelling of public relations are normalized.
+// pg_get_expr emits standard SQL quoting. Copy quoted spans (including adjacent
+// spans for doubled quotes) and whole identifier tokens via group 1. Only the
+// unquoted public. qualifier matches without a capture and is removed.
+const expressionToken = `public[.]|('[^']*'|"[^"]*"|[[:alnum:]_$]+)`;
+
+type Catalog = {
+  environment: keyof typeof k1PolicyAndPrivilegeShape.policies | null;
+  policies: string;
+  privileges: string;
+};
+
+export function matchesK1Catalog(catalog: Catalog | undefined) {
+  if (!catalog?.environment) return false;
+  return (
+    catalog.policies === k1PolicyAndPrivilegeShape.policies[catalog.environment] &&
+    catalog.privileges === k1PolicyAndPrivilegeShape.privileges
+  );
+}
+
 export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
-  return sql<{ policies: string; privileges: string }[]>`
+  return sql<Catalog[]>`
     WITH roles AS (
       SELECT oid, rolname::text AS name FROM pg_catalog.pg_roles
       WHERE rolname IN ('interdomestik_k1_role_owner', 'interdomestik_k1_role_call',
@@ -25,8 +43,10 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
           CROSS JOIN LATERAL (SELECT CASE WHEN role_id = current_user::regrole THEN 'migration'
             WHEN role_id = 0 THEN 'PUBLIC' ELSE role_id::regrole::text END AS label) AS names
           ORDER BY label COLLATE "C"
-        ), replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid), 'public.', ''),
-        replace(pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid), 'public.', ''))::text AS fact
+        ), pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid),
+          ${expressionToken}, '\\1', 'g'),
+        pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid),
+          ${expressionToken}, '\\1', 'g'))::text AS fact
       FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class r ON r.oid = p.polrelid
       WHERE r.relnamespace = 'public'::regnamespace
         AND (r.oid IN (SELECT oid FROM relations) OR left(p.polname, 3) = 'k1_')
@@ -52,7 +72,10 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
       WHERE p.pronamespace = 'public'::regnamespace AND left(p.proname, 3) = 'k1_'
         AND pg_catalog.has_function_privilege(role.oid, p.oid, 'EXECUTE')
     )
-    SELECT (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM policy_definitions) AS policies,
+    -- 0036 chooses its audience from the cluster roles. A partial pair has no approved pin.
+    SELECT (SELECT CASE count(*) WHEN 0 THEN 'stock' WHEN 2 THEN 'supabaseShaped' END
+      FROM pg_catalog.pg_roles WHERE rolname IN ('anon', 'authenticated')) AS environment,
+      (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM policy_definitions) AS policies,
       (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM effective_privileges) AS privileges
   `;
 }

@@ -20,6 +20,8 @@ The release migration CLI verifies the binding on every ledger inspection. Omit 
 
 For both empty and armed 0126, require four ordinary, standalone K1 tables and read the binding from the parent alone. Verify every policy on the relations used by K1, including restrictive policies with unrelated names, alongside the journal, routines, triggers and privileges. The PG17.12 CLI proofs exercise predecessor, inheritance, policy and branch drift, armed contract and recovery inspections and a separate compatible candidate tree.
 
+Migration 0036 targets PUBLIC on stock PostgreSQL and the two client roles on a Supabase-shaped cluster. Select the K1 policy pin from the presence of `anon` and `authenticated` in the role catalog. Refuse a partial pair. Preserve quoted policy text when normalizing schema qualifiers.
+
 Rollback during expand is an application rollback with the binding still empty. Retain the database objects and receipts. After activation, rehearse only a separately approved contract-compatible release under the owner’s writer fence, against the same ledger and armed binding pin. An empty-only predecessor is ineligible. Keep the permanent binding and receipts intact.
 
 The seed runner uses the internal `src/seed-receipt.ts` module to build and print receipts. The module uses no database client.

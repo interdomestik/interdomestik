@@ -9,7 +9,10 @@ export const k1Anchor = {
 } satisfies JournalEntry;
 
 export const k1PolicyAndPrivilegeShape = {
-  policies: '5a68de238999fabd0ad3776d39605e56',
+  policies: {
+    stock: '5a68de238999fabd0ad3776d39605e56',
+    supabaseShaped: 'cf3a9cbaa0e782752e8970c88ea46e25',
+  },
   privileges: 'f951e5dfed3aad9a72c5a80f04f36cc2',
 } as const;
 

@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test';
 import { withDisposableClient } from '../../src/disposable-client';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import { inReleaseTransaction } from '../../src/release-journal-ledger';
+import { queryK1PolicyAndPrivilegeShape } from '../../src/release-k1-catalog';
 import { k1Anchor, k1Routines } from '../../src/release-k1-pins';
 import { sha256 } from '../../src/release-migrations';
 import { inspectReleaseRuntimeAcl } from '../../src/release-runtime-acl';
@@ -23,10 +24,12 @@ import {
 import {
   proveInheritedBinding,
   proveOptIn,
+  provePolicyLiteral,
   provePredecessorBinding,
   proveProtectedChildren,
   proveSecondBranch,
   proveTenantPolicy,
+  proveWrongPolicyAudience,
 } from './release-k1-drift.proof';
 import { proveArmedInspection, proveCompatibleRevert } from './release-k1-reentry.proof';
 import { assertLedger, assertRefusal } from './release-migration-fixture';
@@ -47,7 +50,7 @@ async function runtimePin(sql: MigrationExecutionSql) {
 
 // The fixture owner is randomized. Measure its exact ACL pair in a rolled-back transaction.
 // The only committed 0126 application is the CLI's, with both release attestations required.
-async function measureAcl(fixture: Fixture) {
+async function measureAcl(t: TestContext, fixture: Fixture) {
   let pins: { baseline: string; final: string } | undefined;
   await fixture.withOwner(owner =>
     withReleaseInspection(owner, sql =>
@@ -59,6 +62,8 @@ async function measureAcl(fixture: Fixture) {
             await tx.unsafe(statement);
           });
           pins = { baseline, final: await runtimePin(tx) };
+          const [catalog] = await queryK1PolicyAndPrivilegeShape(tx);
+          t.diagnostic(`K1 PG17.12 catalog ${JSON.stringify(catalog)}`);
           throw new RollbackAclProbe();
         }),
         RollbackAclProbe
@@ -176,7 +181,8 @@ export async function proveK1Release(
   t: TestContext,
   client: ScratchClient,
   fixture: Fixture,
-  journal: ReturnType<typeof candidate>
+  journal: ReturnType<typeof candidate>,
+  environment: 'stock' | 'supabaseShaped'
 ) {
   const original = await to0113(client, fixture);
   journal.writeJournal(journal.entries.slice(0, k1Anchor.idx));
@@ -194,7 +200,7 @@ export async function proveK1Release(
     await owner`SELECT public.interdomestik_apply_runtime_grants(${runtime}::name)`;
     return url;
   });
-  const runtimeGrantsAclSha256 = { [k1Anchor.tag]: await measureAcl(fixture) };
+  const runtimeGrantsAclSha256 = { [k1Anchor.tag]: await measureAcl(t, fixture) };
   const configure = (k1BindingSha256?: string) =>
     writeFileSync(
       fixture.files('config.json'),
@@ -232,10 +238,22 @@ export async function proveK1Release(
   });
 
   configure(armed);
-  assert.equal((await fixture.expand()).finalCount, throughK1);
+  await t.test(`${environment} accepts the unmodified armed 0126 catalog`, async () => {
+    assert.equal((await fixture.expand()).finalCount, throughK1);
+  });
+  await t.test(
+    `${environment} refuses 'staff' to 'public.staff' in membership_import_lists_select`,
+    () => provePolicyLiteral(fixture)
+  );
   await t.test('armed re-entry refuses a restrictive non-K1 tenant policy', () =>
     proveTenantPolicy(fixture)
   );
+  if (environment === 'supabaseShaped') {
+    await t.test('Supabase-shaped 0036 policies cannot switch to the stock PUBLIC audience', () =>
+      proveWrongPolicyAudience(fixture)
+    );
+    return;
+  }
   await t.test('armed re-entry refuses empty children on all other protected tables', () =>
     proveProtectedChildren(fixture)
   );
