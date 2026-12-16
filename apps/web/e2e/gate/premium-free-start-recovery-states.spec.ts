@@ -17,6 +17,7 @@ import {
 } from './public-save-options.fixture';
 
 const KEY = 'interdomestik_free_start_recovery_v1';
+const LOCK = 'interdomestik:free-start:anonymous-draft:v1';
 const SUMMARY = 'Scratch on the left door of a parked vehicle.';
 
 function recoveryOrigin() {
@@ -109,9 +110,39 @@ test.describe('Free Start recovery states', () => {
     const context = await newContext(browser, info);
     try {
       const raw = await seedKnownDraft(context, recoveryOrigin());
+      // Hold the shared read lock from a sibling tab so the first tab is caught mid-read.
+      const holder = await context.newPage();
+      await holder.goto(`${recoveryOrigin()}/favicon.ico`);
+      await holder.evaluate(lock => {
+        const view = window as unknown as { __held?: boolean; __release?: () => void };
+        void navigator.locks.request(
+          lock,
+          { mode: 'exclusive' },
+          () =>
+            new Promise<void>(resolve => {
+              view.__held = true;
+              view.__release = resolve;
+            })
+        );
+      }, LOCK);
+      await expect
+        .poll(() =>
+          holder.evaluate(() => Boolean((window as unknown as { __held?: boolean }).__held))
+        )
+        .toBe(true);
       const first = await context.newPage();
-      const second = await context.newPage();
       const firstOrganizer = await openHome(first, info);
+      // During the initial read nothing may accept input and no offer exists yet.
+      await expect(firstOrganizer.getByTestId('free-start-recovery-editor')).toHaveAttribute(
+        'inert',
+        ''
+      );
+      await expect(
+        firstOrganizer.getByTestId('free-start-recovery-secure-actions')
+      ).toHaveAttribute('inert', '');
+      await expect(firstOrganizer.getByTestId('anonymous-draft-recovery-offer')).toHaveCount(0);
+      await holder.evaluate(() => (window as unknown as { __release?: () => void }).__release?.());
+      const second = await context.newPage();
       const secondOrganizer = await openHome(second, info);
       for (const organizer of [firstOrganizer, secondOrganizer]) {
         expect(await settleRecovery(organizer)).toBe('offer');
@@ -122,6 +153,8 @@ test.describe('Free Start recovery states', () => {
       await firstOrganizer.getByRole('button', { name: 'Continue with these notes' }).click();
       await expect(firstOrganizer.getByTestId('anonymous-draft-recovery-offer')).toHaveCount(0);
       await expect(firstOrganizer.getByLabel('Brief summary')).toHaveValue(SUMMARY);
+      await expect(firstOrganizer.getByLabel('What happened?')).toHaveValue('parking_damage');
+      await expect(firstOrganizer.getByLabel('What do you want to recover?')).toHaveValue('repair');
       await expect(firstOrganizer.getByTestId('free-start-recovery-editor')).not.toHaveAttribute(
         'inert'
       );

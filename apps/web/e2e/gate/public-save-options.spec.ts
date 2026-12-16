@@ -40,6 +40,8 @@ test('waits for a late recovery offer without activating the save entry', async 
         const offer = document.createElement('section');
         offer.dataset.testid = 'anonymous-draft-recovery-offer';
         offer.setAttribute('aria-busy', 'true');
+        offer.style.cssText = 'display:block;min-height:40px;padding:8px';
+        offer.textContent = 'Continue with these notes?';
         document.querySelector('main').append(offer);
         setTimeout(() => offer.setAttribute('aria-busy', 'false'), ${LOAD_DELAY_MS});
       }, ${LOAD_DELAY_MS});

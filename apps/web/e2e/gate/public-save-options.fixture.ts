@@ -9,14 +9,19 @@ import { expect, type Locator } from '@playwright/test';
 export async function settleRecovery(flow: Locator): Promise<'offer' | 'ready'> {
   const offer = flow.getByTestId('anonymous-draft-recovery-offer');
   const locked = flow.locator('[data-testid="free-start-recovery-secure-actions"][inert]');
-  await expect(async () => {
-    if (await offer.isVisible()) {
-      await expect(offer).toHaveAttribute('aria-busy', 'false');
-      return;
-    }
-    await expect(locked).toHaveCount(0);
-  }).toPass();
-  return (await offer.isVisible()) ? 'offer' : 'ready';
+  // One poll over the combined condition, so a visible offer that settles late costs only its delay.
+  let settled: 'offer' | 'ready' | null = null;
+  await expect
+    .poll(async () => {
+      if (await offer.isVisible()) {
+        settled = (await offer.getAttribute('aria-busy')) === 'false' ? 'offer' : null;
+      } else {
+        settled = (await locked.count()) === 0 ? 'ready' : null;
+      }
+      return settled;
+    })
+    .not.toBeNull();
+  return settled as unknown as 'offer' | 'ready';
 }
 
 /** A known browser draft locks the editor and save actions until the person chooses. */
