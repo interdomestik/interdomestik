@@ -176,6 +176,15 @@ it('denies a foreign case with the admitted tenant and records only the true con
   expect(pull).not.toHaveBeenCalled();
 });
 
+it('distinguishes an unavailable session service from an anonymous request', async () => {
+  mocks.authorize.mockRejectedValueOnce(new Error('session service unavailable'));
+  const { response, pull } = unread();
+  await expectResponse(await response, 503, 'SERVICE_UNAVAILABLE');
+  expect(pull).not.toHaveBeenCalled();
+  expect(preflight).not.toHaveBeenCalled();
+  expect(mocks.values).not.toHaveBeenCalled();
+});
+
 it('requires explicit preflight approval and fails closed on a dependency error', async () => {
   preflight.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error('private'));
   for (let i = 0; i < 2; i++) {

@@ -123,7 +123,11 @@ async function authorizeRoute<Input>(
     assertPristineObjectPrototype();
     return failure ? { failure, actor } : { ctx, actor, basis };
   } catch (error) {
-    return { failure: failureOfThrown(error, route.name), actor };
+    const failure = failureOfThrown(error, route.name);
+    if (route.mode === 'multipart' && failure.code === 'INTERNAL_SERVER_ERROR') {
+      return { failure: actionFailure('SERVICE_UNAVAILABLE'), actor };
+    }
+    return { failure, actor };
   }
 }
 

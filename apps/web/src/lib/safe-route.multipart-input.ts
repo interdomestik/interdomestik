@@ -75,8 +75,8 @@ async function boundedForm(request: Request, contentType: string) {
     const bytes = await readBytes(request.body, ENVELOPE_LIMIT);
     assertPristineObjectPrototype();
     if (!bytes) return TOO_LARGE;
-    if (length !== null && bytes.byteLength !== Number(length)) return INVALID;
-    return await new Response(bytes, { headers: { 'Content-Type': contentType } }).formData();
+    const form = await new Response(bytes, { headers: { 'Content-Type': contentType } }).formData();
+    return { form, wrongLength: length !== null && bytes.byteLength !== Number(length) };
   } catch (error) {
     checkControlFlow(error);
     return INVALID;
@@ -88,9 +88,10 @@ export async function readMultipart(
   contentType: string,
   claimId: string
 ): Promise<{ body: MultipartBody } | { failure: ActionFailure; locale?: string }> {
-  const form = await boundedForm(request, contentType);
+  const parsed = await boundedForm(request, contentType);
   assertPristineObjectPrototype();
-  if (!(form instanceof FormData)) return { failure: form };
+  if (!('form' in parsed)) return { failure: parsed };
+  const { form, wrongLength } = parsed;
   // Form actions ignore framework fields. A writing route permits only its declared keys.
   for (const key of form.keys()) {
     if (!guard.fieldKind([key])) return { failure: INVALID };
@@ -101,6 +102,7 @@ export async function readMultipart(
   if (result.kind !== 'value') return { failure: INVALID };
   const { claimId: repeated, aiExtractionConsentGranted, ...fields } = result.value as Fields;
   if (fields.file.size > FILE_LIMIT) return { failure: TOO_LARGE, locale: fields.locale };
+  if (wrongLength) return { failure: INVALID };
   if (repeated !== undefined && repeated !== claimId) return { failure: actionFailure('CONFLICT') };
   if (!(await validFile(fields.file))) return { failure: INVALID };
   return { body: { ...fields, aiExtractionConsentGranted: aiExtractionConsentGranted === 'true' } };

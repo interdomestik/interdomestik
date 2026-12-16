@@ -126,6 +126,16 @@ it('accepts exactly 4 MiB and localizes the next file byte from the form', async
   expect(mocks.values.mock.calls[0][0].metadata.code).toBe('PAYLOAD_TOO_LARGE');
 });
 
+it('keeps the file limit authoritative with an understated length inside the envelope', async () => {
+  const req = request({
+    body: form(true, pdf(FILE_LIMIT + 1)),
+    search: SEARCH,
+    headers: { 'Content-Type': '', 'Content-Length': '1' },
+  });
+  await expectResponse(await POST(req, {}), 413);
+  expect(mocks.body).not.toHaveBeenCalled();
+});
+
 it('accepts the exact envelope with quoted boundary and accurate or absent length', async () => {
   const encoded = new Response(form(true, pdf(FILE_LIMIT)));
   const bytes = Buffer.from(await encoded.arrayBuffer());
