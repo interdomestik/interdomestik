@@ -6,8 +6,9 @@ import { beforeEach, vi } from 'vitest';
 
 import { mocks, request } from './test-support';
 
-export const acceptance = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/privacy/require-member-acceptance', () => ({ requireMemberAcceptance: acceptance }));
+const privacy = vi.hoisted(() => ({ requireMemberAcceptance: vi.fn() }));
+vi.mock('@/lib/privacy/require-member-acceptance', () => privacy);
+export const acceptance = privacy.requireMemberAcceptance;
 
 export const preflight = vi.fn<MultipartDefinition<unknown>['preflight']>();
 export const POST = defineRoute({

@@ -29,7 +29,7 @@ const decisions = {
 } satisfies Record<Role, 'office' | 'self' | 'deny'>;
 
 it('classifies the complete role catalogue', () => {
-  expect(Object.keys(decisions).sort()).toEqual(Object.values(ROLES).sort());
+  expect(new Set(Object.keys(decisions))).toEqual(new Set(Object.values(ROLES)));
 });
 
 it.each([...Object.entries(decisions), ['user', 'self']])(
