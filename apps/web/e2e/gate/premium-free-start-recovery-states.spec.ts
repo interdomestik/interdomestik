@@ -17,6 +17,7 @@ import {
 } from './public-save-options.fixture';
 
 const KEY = 'interdomestik_free_start_recovery_v1';
+// Same value as ANONYMOUS_DRAFT_LOCK_NAME in anonymous-draft-recovery.ts.
 const LOCK = 'interdomestik:free-start:anonymous-draft:v1';
 const SUMMARY = 'Scratch on the left door of a parked vehicle.';
 
@@ -132,6 +133,19 @@ test.describe('Free Start recovery states', () => {
         .toBe(true);
       const first = await context.newPage();
       const firstOrganizer = await openHome(first, info);
+      // A pending request behind the holder proves the client hydrated and its read is queued;
+      // the server-rendered HTML alone could not produce it.
+      await expect
+        .poll(() =>
+          first.evaluate(
+            lock =>
+              navigator.locks
+                .query()
+                .then(state => (state.pending ?? []).filter(item => item.name === lock).length),
+            LOCK
+          )
+        )
+        .toBe(1);
       // During the initial read nothing may accept input and no offer exists yet.
       await expect(firstOrganizer.getByTestId('free-start-recovery-editor')).toHaveAttribute(
         'inert',
