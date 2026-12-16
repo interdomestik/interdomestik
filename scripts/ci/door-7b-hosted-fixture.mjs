@@ -14,7 +14,7 @@ const web = fileURLToPath(new URL('../../apps/web/', import.meta.url));
 const cli = createRequire(join(web, 'package.json')).resolve('@playwright/test/cli');
 const { actors, actorNames, resources } = read('catalogue');
 const { origin } = read('hosted-origin');
-const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const source = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const storage = 'abcdefghijklmnopqrst';
 const storageOrigin = `https://${storage}.supabase.co`;
 const indexed = (keys, value) => Object.fromEntries(keys.map(k => [k, value(k)]));

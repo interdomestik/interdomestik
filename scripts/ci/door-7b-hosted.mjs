@@ -13,7 +13,7 @@ function ready() {
   const { plan } = hosted();
   const root = new URL('../../', import.meta.url);
   const changes = execFileSync(
-    'git',
+    '/usr/bin/git',
     [
       'status',
       '--porcelain',

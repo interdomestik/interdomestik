@@ -27,30 +27,34 @@ export function paths({ claimId, documentId }: Ref) {
   return { metadata: base + selector, download: base + '/download' + selector };
 }
 
-async function read(page: Page, path: string) {
-  for (let attempt = 0; ; attempt++) {
-    const response = await page.evaluate(async path => {
-      const result = await fetch(path, { redirect: 'error', cache: 'no-store' });
-      const data = await result.arrayBuffer();
-      const body: unknown = result.headers.get('content-type')?.startsWith('application/json')
-        ? JSON.parse(new TextDecoder().decode(data))
-        : null;
-      const hash = await crypto.subtle.digest('SHA-256', data);
-      return {
-        status: result.status,
-        headers: Object.fromEntries(result.headers),
-        body,
-        sha256: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join(''),
-      };
-    }, path);
-    if (response.status !== 429 || attempt === 4) return response;
-    const seconds = retryAfterSeconds(response.headers['retry-after']);
-    requireProof(seconds);
-    await delay(1000 * seconds);
-  }
+function fetchDocument(page: Page, path: string) {
+  return page.evaluate(async path => {
+    const result = await fetch(path, { redirect: 'error', cache: 'no-store' });
+    const data = await result.arrayBuffer();
+    const body: unknown = result.headers.get('content-type')?.startsWith('application/json')
+      ? JSON.parse(new TextDecoder().decode(data))
+      : null;
+    const hash = await crypto.subtle.digest('SHA-256', data);
+    return {
+      status: result.status,
+      headers: Object.fromEntries(result.headers),
+      body,
+      sha256: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join(''),
+    };
+  }, path);
 }
 
-type Reply = Awaited<ReturnType<typeof read>>;
+type Reply = Awaited<ReturnType<typeof fetchDocument>>;
+
+async function read(page: Page, path: string, attempt = 0): Promise<Reply> {
+  const response = await fetchDocument(page, path);
+  if (response.status !== 429 || attempt === 4) return response;
+  const seconds = retryAfterSeconds(response.headers['retry-after']);
+  requireProof(seconds);
+  await delay(1000 * seconds);
+  return read(page, path, attempt + 1);
+}
+
 export function refused({ status, headers, body }: Reply, expected: Exclude<Expected, 'allow'>) {
   const message = z.strictObject({ error: z.string() }).parse(body).error;
   requireProof(!headers.location && !headers['content-disposition']);
@@ -100,9 +104,11 @@ export async function checkDocument(page: Page, ref: Ref, expected: Expected, la
       size: z.literal(file.buffer.length),
     }).parse(meta.body);
   } else refused(meta, expected);
-  for (const path of [download, download + '&disposition=inline']) {
+  async function checkBytes(path: string) {
     const response = await read(page, path);
     if (expected === 'allow') delivered(response, file.hash);
     else refused(response, expected);
   }
+  await checkBytes(download);
+  await checkBytes(download + '&disposition=inline');
 }

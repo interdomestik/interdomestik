@@ -1,8 +1,9 @@
-import { writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { z } from 'zod';
 import { encode } from '../../../../scripts/ci/release-identity/entry.mjs';
+import { byCodeUnit } from '../../../../scripts/ci/release-identity/errors.mjs';
 import { actorNames, coverage, transfers } from './catalogue';
 import { digest, hosted, id, requireProof, type Plan } from './hosted-origin';
 
@@ -12,7 +13,8 @@ export function selection(plan: Plan) {
     ...transfers.map(scenario => 'transfer ' + scenario),
   ];
   if (plan.office) names.push('closed office document');
-  return names.sort();
+  names.sort(byCodeUnit);
+  return names;
 }
 
 const measurement = z.strictObject({
@@ -63,17 +65,23 @@ export default class Outcomes implements Reporter {
       requireProof(!this.failed && result.status === 'passed');
       const { plan } = hosted();
       const approval = process.env.PW_7B_APPROVAL_SHA256!;
+      const cases = [...this.cases];
+      cases.sort(byCodeUnit);
       const outcome = complete(plan, approval, {
         run: plan.run,
         approval,
-        cases: this.cases.sort(),
+        cases,
         matrix: coverage(),
         published: this.published,
       });
-      writeFileSync(join(process.env.PW_7B_RELEASE_DIR!, 'browser.json'), JSON.stringify(outcome), {
-        flag: 'wx',
-        mode: 0o600,
-      });
+      await writeFile(
+        join(process.env.PW_7B_RELEASE_DIR!, 'browser.json'),
+        JSON.stringify(outcome),
+        {
+          flag: 'wx',
+          mode: 0o600,
+        }
+      );
       console.log('Hosted document browser checks complete. Owner evidence pending.');
     } catch {
       console.error('Hosted document browser evidence incomplete');

@@ -144,7 +144,7 @@ export function admit(env: NodeJS.ProcessEnv, source: string) {
 export function hosted() {
   try {
     checkEnvironment(process.env);
-    const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const source = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     return admit(process.env, source);
   } catch {
     throw new Error('Hosted 7b requires an approved staging release');
