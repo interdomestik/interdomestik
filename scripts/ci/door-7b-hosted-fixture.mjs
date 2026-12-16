@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { require as load } from 'tsx/cjs/api';
+import { read } from './door-7b-hosted-runtime.mjs';
 import { PUBLIC_KEYS } from './release-artifact/config.mjs';
 import { encode, sha256 } from './release-identity/entry.mjs';
 import { makeRecord, signedRecord } from './release-identity-test-record.mjs';
@@ -12,7 +12,6 @@ import { doorSigner } from './release-identity-test-support.mjs';
 
 const web = fileURLToPath(new URL('../../apps/web/', import.meta.url));
 const cli = createRequire(join(web, 'package.json')).resolve('@playwright/test/cli');
-const read = name => load(join(web, 'e2e/door-7b-hosted', name + '.ts'), import.meta.url);
 const { actors, actorNames, resources } = read('catalogue');
 const { origin } = read('hosted-origin');
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();

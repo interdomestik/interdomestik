@@ -4,11 +4,9 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+import { read as load } from './door-7b-hosted-runtime.mjs';
+
 const web = new URL('../../apps/web/', import.meta.url);
-function load(name) {
-  const { require: loadTs } = createRequire(import.meta.url)('tsx/cjs/api');
-  return loadTs(fileURLToPath(new URL('e2e/door-7b-hosted/' + name + '.ts', web)), import.meta.url);
-}
 
 function ready() {
   const { hosted, requireProof } = load('hosted-origin');
@@ -24,6 +22,7 @@ function ready() {
       'apps/web/e2e/door-7b-hosted',
       'apps/web/playwright.door-7b-hosted.config.ts',
       'scripts/ci/door-7b-hosted.mjs',
+      'scripts/ci/door-7b-hosted-runtime.mjs',
     ],
     { cwd: root }
   );
