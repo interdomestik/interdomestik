@@ -116,10 +116,15 @@ test('assigned staff case stays inside the shared mobile shell', async ({
   await expect(workspace.getByTestId('staff-claim-reply-guidance')).toBeVisible();
   const audience = workspace.getByTestId('messaging-public-audience');
   const toggle = workspace.getByTestId('internal-note-toggle');
+  const privateGuidance = workspace.getByTestId('staff-claim-internal-note-guidance');
+  await expect(privateGuidance).toHaveCount(0);
   await expect(audience).toBeVisible();
   for (const width of [360, 375, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expectReflow(page);
+    const picker = await workspace.locator('#claim-status-select').boundingBox();
+    expect(picker?.height).toBeGreaterThanOrEqual(44);
+    expect(picker?.width).toBeGreaterThanOrEqual(44);
     for (const control of [
       'staff-assign-claim-button',
       'staff-update-claim-button',
@@ -153,10 +158,13 @@ test('assigned staff case stays inside the shared mobile shell', async ({
   await toggle.click();
   await expect(audience).toHaveCount(0);
   await expect(workspace.getByTestId('messaging-internal-audience')).toBeVisible();
+  await expect(privateGuidance).toBeVisible();
   await expect(workspace.getByTestId('staff-status-note-audience')).toBeVisible();
   await expectReflow(page);
   await toggle.click();
   await expect(audience).toBeVisible();
+
+  await expect(privateGuidance).toHaveCount(0);
 
   // A reduced viewport models keyboard space; hardware keyboard behavior needs device proof.
   await page.setViewportSize({ width: 390, height: 400 });

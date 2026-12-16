@@ -9,7 +9,10 @@ import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
 import { createClientMessageId } from './client-message-id';
 
+export type AudienceGuidance = Readonly<{ public: string; internal: string }>;
+
 interface MessageInputProps {
+  audienceGuidance?: AudienceGuidance;
   allowInternal?: boolean;
   isAgent?: boolean;
   /** `clientMessageId` stays the same while an unchanged draft is resubmitted after a failure. */
@@ -23,6 +26,7 @@ interface MessageInputProps {
 type PendingDraft = { content: string; isInternal: boolean; clientMessageId: string };
 
 export function MessageInput({
+  audienceGuidance,
   allowInternal = false,
   isAgent = false,
   onSendMessage,
@@ -112,7 +116,13 @@ export function MessageInput({
           className="text-xs text-muted-foreground"
           data-testid={isInternal ? 'messaging-internal-audience' : 'messaging-public-audience'}
         >
-          {isInternal ? t('internalNote') : t('publicAudience')}
+          {isInternal ? (
+            <span data-testid="staff-claim-internal-note-guidance">
+              {audienceGuidance?.internal ?? t('internalNote')}
+            </span>
+          ) : (
+            (audienceGuidance?.public ?? t('publicAudience'))
+          )}
         </p>
       )}
     </>
@@ -143,7 +153,7 @@ export function MessageInput({
       <div className={showSendLabel ? 'grid min-w-0 grid-cols-1 gap-2' : 'relative'}>
         <Textarea
           data-testid="message-input"
-          aria-label={isInternal ? t('internalNote') : t('placeholder')}
+          aria-label={isInternal ? `${t('placeholder')} · ${t('internalNote')}` : t('placeholder')}
           aria-describedby={description}
           value={content}
           onChange={e => {
@@ -167,7 +177,6 @@ export function MessageInput({
               ? 'h-auto min-h-14 w-full gap-2 whitespace-normal px-2 py-3 text-base'
               : 'absolute bottom-2 right-2 h-11 w-11 sm:h-10 sm:w-10'
           }
-          aria-describedby={description}
           disabled={isSending || !content.trim()}
           aria-label={sendLabel}
           data-testid="send-message-button"

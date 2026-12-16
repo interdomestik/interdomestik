@@ -9,12 +9,10 @@ import {
 /** The staff conversation keeps the existing explicit public/internal audience control. */
 export function StaffCaseMessages({
   title,
-  internalNoteGuidance,
   replyGuidance,
   panel,
 }: Readonly<{
   title: string;
-  internalNoteGuidance: string;
   replyGuidance: string;
   panel: ComponentProps<typeof MessagingPanel>;
 }>) {
@@ -30,9 +28,6 @@ export function StaffCaseMessages({
       </h2>
       <p className={styles.reply} data-testid="staff-claim-reply-guidance">
         {replyGuidance}
-      </p>
-      <p className={styles.privateNote} data-testid="staff-claim-internal-note-guidance">
-        {internalNoteGuidance}
       </p>
       <div className="mt-3">
         <MessagingPanel {...panel} />

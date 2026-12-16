@@ -73,7 +73,7 @@ export function StatusUpdateSection({
         >
           <SelectTrigger
             id="claim-status-select"
-            className="h-auto min-h-12 whitespace-normal text-start [&>span]:line-clamp-none [&>span]:min-w-0"
+            className="h-auto !min-h-12 whitespace-normal text-start [&>span]:line-clamp-none [&>span]:min-w-0"
           >
             <SelectValue placeholder={t('staff_actions.status_update.select_status')} />
           </SelectTrigger>

@@ -188,7 +188,6 @@ export default async function StaffClaimDetailsPage({
         sections={sections}
         statusLabel={statusLabel}
       />
-
       {session.user.role === 'branch_manager' ? (
         <section
           className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950"
@@ -197,7 +196,6 @@ export default async function StaffClaimDetailsPage({
           {tClaims('details.branch_manager_readonly_notice')}
         </section>
       ) : null}
-
       <div className={styles.columns}>
         <div className={styles.record}>
           {isStaff ? (
@@ -246,13 +244,15 @@ export default async function StaffClaimDetailsPage({
             ) : null}
             {renderEvidence(tEvidence, tCommon)}
           </section>
-
           {isStaff ? (
             <StaffCaseMessages
               title={tClaims('details.messages')}
               replyGuidance={tClaims('details.workspace.reply_guidance')}
-              internalNoteGuidance={tClaims('details.workspace.internal_note_guidance')}
               panel={{
+                audienceGuidance: {
+                  public: tClaims('staff_actions.status_update.visible_to_member'),
+                  internal: tClaims('details.workspace.internal_note_guidance'),
+                },
                 claimId: detail.claim.id,
                 currentUser: {
                   id: session.user.id,

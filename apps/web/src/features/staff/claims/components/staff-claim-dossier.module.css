@@ -100,8 +100,7 @@
 }
 
 .handover,
-.reply,
-.privateNote {
+.reply {
   margin-top: 0.625rem;
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -111,8 +110,7 @@
   color: hsl(var(--muted-foreground));
 }
 
-.reply,
-.privateNote {
+.reply {
   padding: 0.625rem 0.75rem;
   border-inline-start: 3px solid currentColor;
   border-radius: 0.5rem;
@@ -122,11 +120,6 @@
 .communication form[data-internal='false'] [aria-live='polite'] {
   color: hsl(var(--info-soft-foreground));
   background: hsl(var(--info-soft));
-}
-
-.privateNote {
-  font-weight: 600;
-  color: hsl(var(--muted-foreground));
 }
 
 .communication form[data-internal='true'] {

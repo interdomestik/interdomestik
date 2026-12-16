@@ -108,6 +108,30 @@ describe('MessageInput', () => {
     });
   });
 
+  it.each([
+    ['I dukshëm për anëtarin', 'Shënim i brendshëm · Vetëm për stafin'],
+    ['Видливо за членот', 'Интерна забелешка · Само за персоналот'],
+  ])('shows only the active audience, starting with %s', (visible, internal) => {
+    render(
+      <MessageInput
+        allowInternal
+        audienceGuidance={{ public: visible, internal }}
+        onSendMessage={vi.fn()}
+      />
+    );
+    const input = screen.getByTestId('message-input');
+    const toggle = screen.getByTestId('internal-note-toggle');
+    expect(screen.queryByText(internal)).not.toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription(visible);
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('staff-claim-internal-note-guidance')).toHaveTextContent(internal);
+    expect(input).toHaveAccessibleDescription(internal);
+    expect(screen.queryByText(visible)).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(input).toHaveAccessibleDescription(visible);
+    expect(screen.queryByText(internal)).not.toBeInTheDocument();
+  });
+
   it('keeps a failed note private on retry and returns to a public reply only on success', async () => {
     const send = vi.fn().mockResolvedValue(true).mockResolvedValueOnce(false);
     render(<MessageInput allowInternal onSendMessage={send} />);
@@ -117,9 +141,9 @@ describe('MessageInput', () => {
     expect(input).toHaveAccessibleDescription('Visible to the member and the case team.');
     expect(button).toHaveTextContent('Send message');
     fireEvent.click(toggle);
-    expect(button).toHaveAccessibleDescription('Internal note');
+    expect(button).not.toHaveAttribute('aria-describedby');
     expect(button).toHaveAccessibleName('Send message · Internal note');
-    expect(input).toHaveAccessibleName('Internal note');
+    expect(input).toHaveAccessibleName('Type your message... · Internal note');
     expect(screen.queryByTestId('messaging-public-audience')).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: 'Office note' } });
     fireEvent.click(button);
@@ -132,7 +156,7 @@ describe('MessageInput', () => {
     expect(send).toHaveBeenNthCalledWith(1, 'Office note', true, expect.any(String));
     expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(button).toHaveAccessibleDescription('Visible to the member and the case team.');
+    expect(input).toHaveAccessibleDescription('Visible to the member and the case team.');
     fireEvent.change(input, { target: { value: 'P3 will review the case.' } });
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(input).toHaveValue(''));

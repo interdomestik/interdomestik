@@ -4,7 +4,10 @@ import { Button } from '@interdomestik/ui';
 import { Loader2 } from 'lucide-react';
 
 import { useClaimActionPanel } from './context';
-import type { RenderedAssignmentOption } from './assignment-helpers';
+import {
+  UNASSIGNED_PLACEHOLDER_OPTION_ID,
+  type RenderedAssignmentOption,
+} from './assignment-helpers';
 
 type AssignmentSectionProps = {
   assignmentLabel: string;
@@ -31,6 +34,7 @@ export function AssignmentSection({
   const { isPending, t } = useClaimActionPanel();
 
   const selected = renderedAssignmentOptions.find(option => option.id === selectedAssigneeId);
+  const prompt = selected?.id === UNASSIGNED_PLACEHOLDER_OPTION_ID ? selected.label : null;
   return (
     <div className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-3 [overflow-wrap:anywhere]">
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
@@ -49,7 +53,13 @@ export function AssignmentSection({
           <label htmlFor="staff-assignment-select" className="block text-sm font-semibold">
             {t('staff_actions.assignment.assign_claim')}
           </label>
+          {prompt && (
+            <p id="staff-assignment-prompt" className="text-sm">
+              {prompt}
+            </p>
+          )}
           <select
+            aria-describedby={prompt ? 'staff-assignment-prompt' : undefined}
             id="staff-assignment-select"
             className="min-h-12 w-full min-w-0 rounded-lg border border-input bg-background px-2 py-2 text-base"
             data-testid="staff-assignment-select"
@@ -59,7 +69,7 @@ export function AssignmentSection({
           >
             {renderedAssignmentOptions.map(option => (
               <option key={option.id} value={option.id} disabled={option.disabled}>
-                {option.label}
+                {option.id === UNASSIGNED_PLACEHOLDER_OPTION_ID ? '—' : option.label}
               </option>
             ))}
           </select>
