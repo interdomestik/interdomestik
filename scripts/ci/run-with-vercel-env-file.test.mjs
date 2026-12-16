@@ -59,6 +59,27 @@ function runWithFakeNpx(repo, args, env = {}) {
   return runHelper(repo, args, env, writeFakeNodeBin(repo));
 }
 
+// Vercel 65.7.0, dist/chunks/chunk-QBP6E2YB.js, filesWithoutFsRefs2.
+// The replay uses Linux paths and POSIX mode bits as in the hosted runner.
+function selectVercelFiles(files, repoRoot, standalone) {
+  const symlinkDirs = standalone
+    ? Object.entries(files)
+        .filter(([, file]) => file.type === 'FileFsRef' && (file.mode & 0o170000) === 0o120000)
+        .map(([name]) => `${name}/`)
+    : [];
+  let filePathMap;
+  const selected = {};
+  for (const [name, file] of Object.entries(files)) {
+    if (file.type === 'FileFsRef' && !standalone) {
+      filePathMap ??= {};
+      filePathMap[name] = path.posix.relative(repoRoot, file.fsPath);
+    } else if (file.type !== 'FileFsRef' || !symlinkDirs.some(prefix => name.startsWith(prefix))) {
+      selected[name] = file;
+    }
+  }
+  return { files: selected, filePathMap };
+}
+
 test('fails when the pulled Vercel env file is missing', () => {
   withTempRepo(repo => {
     const result = runHelper(repo, ['preview']);
@@ -145,5 +166,105 @@ test('rejects invalid Vercel target arguments', () => {
       assert.equal(result.status, 2);
       assert.match(result.stderr, message);
     }
+  });
+});
+
+test('real preparation launcher binds pulled public keys and removes Sentry upload inputs', async () => {
+  const { encode, sha256 } = await import('./release-identity/entry.mjs');
+  const { PUBLIC_KEYS } = await import('./release-artifact/config.mjs');
+  withTempRepo(repo => {
+    const keys = {
+      NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-a',
+      SUPABASE_PRODUCTION_PROJECT_REF: 'bcdefghijklmnopqrstu',
+      INTERDOMESTIK_DEPLOY_ENV: 'staging',
+      NEXT_PUBLIC_APP_URL: 'https://staging.interdomestik.com',
+    };
+    const bindings = {
+      deployEnvironment: 'staging',
+      origin: keys.NEXT_PUBLIC_APP_URL,
+      supabaseUrl: keys.NEXT_PUBLIC_SUPABASE_URL,
+      productionRef: keys.SUPABASE_PRODUCTION_PROJECT_REF,
+      billingTestMode: '0',
+      publicBillingTestMode: '0',
+      cspMode: 'off',
+      publicKeyFingerprints: Object.fromEntries(
+        PUBLIC_KEYS.map(key => [key, keys[key] ? sha256(keys[key]) : null])
+      ),
+    };
+    const profile = {
+      version: 1,
+      environment: 'staging',
+      origin: bindings.origin,
+      teamId: 'team_a',
+      projectId: 'prj_b',
+      target: 'preview',
+      production: false,
+      docker: bindings,
+      vercel: bindings,
+    };
+    const sentry = { SENTRY_ORG: 'canary', SENTRY_PROJECT: 'canary', SENTRY_AUTH_TOKEN: 'canary' };
+    const env = {
+      ...keys,
+      ...sentry,
+      RELEASE_PREPARATION_BUILD: 'vercel',
+      RELEASE_ENVIRONMENT: 'staging',
+      RELEASE_CONFIG: encode(profile).toString(),
+      RELEASE_CONFIG_SHA256: sha256(encode(profile)),
+      VERCEL_ORG_ID: 'team_a',
+      VERCEL_PROJECT_ID: 'prj_b',
+    };
+    const nodePath = writeFakeNodeBin(repo);
+    writeFileSync(
+      path.join(repo, 'bin/npx'),
+      `#!/bin/sh
+set -eu
+test -z "${'$'}{SENTRY_ORG+x}${'$'}{SENTRY_PROJECT+x}${'$'}{SENTRY_AUTH_TOKEN+x}"
+! grep -E 'SENTRY_(ORG|PROJECT|AUTH_TOKEN)' .vercel/.env.preview.local
+test "$NEXT_PUBLIC_SUPABASE_ANON_KEY" = public-a
+printf '%s\n' verified-child
+printf 'arg:%s\n' "$@"
+`
+    );
+    writeFileSync(
+      path.join(repo, '.vercel/project.json'),
+      '{"orgId":"team_a","projectId":"prj_b"}'
+    );
+    const dotenv = values =>
+      Object.entries(values)
+        .map(([key, value]) => `${key}="${value}"\n`)
+        .join('');
+    for (const patch of [
+      { NEXT_PUBLIC_SUPABASE_URL: 'https://cdefghijklmnopqrstuv.supabase.co' },
+      { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-b' },
+    ]) {
+      writePreviewEnv(repo, dotenv({ ...keys, ...sentry, ...patch }));
+      const refused = runHelper(repo, ['preview'], env, nodePath);
+      assert.equal(refused.status, 1);
+      assert.doesNotMatch(refused.stdout, /verified-child/u);
+      assert.match(refused.stderr, /CONFIGURATION_REFUSED/u);
+    }
+    writePreviewEnv(repo, dotenv({ ...keys, ...sentry }));
+    const output = runHelper(repo, ['preview'], env, nodePath);
+    assert.equal(output.status, 0, output.stderr);
+    assert.match(output.stdout, /verified-child/u);
+    const args = output.stdout.split('\n').filter(line => line.startsWith('arg:'));
+    const names = [
+      'apps/web/.next/server/app/api/health/route.js',
+      'apps/web/.next/server/chunks/42.js',
+    ];
+    const files = Object.fromEntries(
+      names.map(name => [
+        name,
+        { type: 'FileFsRef', mode: 0o100644, fsPath: path.posix.join('/work/vercel', name) },
+      ])
+    );
+    const defaults = selectVercelFiles(files, '/work/vercel', false);
+    assert.deepEqual(defaults.files, {});
+    assert.deepEqual(Object.keys(defaults.filePathMap), names);
+    const packaged = selectVercelFiles(files, '/work/vercel', args.includes('arg:--standalone'));
+    assert.deepEqual(Object.keys(packaged.files), names);
+    assert.equal(packaged.filePathMap, undefined);
+    assert.deepEqual(args, ['arg:--yes', 'arg:vercel@latest', 'arg:build', 'arg:--standalone']);
   });
 });

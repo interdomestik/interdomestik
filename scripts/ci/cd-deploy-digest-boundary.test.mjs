@@ -105,9 +105,18 @@ test('Vercel deploy action validates config, builds, deploys, and exports base U
   assert.equal(deployAction.inputs['commit-sha'].required, true);
   assert.equal(deployAction.inputs['attested-image-digest'].required, true);
   assert.equal(deployAction.inputs['vercel-automation-bypass-secret'].required, false);
-  assert.equal(deployAction.outputs.vercel_output_digest.value, '${{ steps.deploy.outputs.vercel_output_digest }}');
-  assert.equal(deployAction.outputs.gate_base_url.value, '${{ steps.deploy.outputs.gate_base_url }}');
-  assert.equal(deployAction.outputs.gate_hostname.value, '${{ steps.deploy.outputs.gate_hostname }}');
+  assert.equal(
+    deployAction.outputs.vercel_output_digest.value,
+    '${{ steps.deploy.outputs.vercel_output_digest }}'
+  );
+  assert.equal(
+    deployAction.outputs.gate_base_url.value,
+    '${{ steps.deploy.outputs.gate_base_url }}'
+  );
+  assert.equal(
+    deployAction.outputs.gate_hostname.value,
+    '${{ steps.deploy.outputs.gate_hostname }}'
+  );
   assert.match(validateStep.run, /VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID/u);
   assert.match(validateStep.run, /ENABLE_VERCEL_DEPLOYMENTS=1/u);
   assert.match(pullStep.run, /vercel@latest pull/u);
@@ -126,10 +135,19 @@ test('Vercel deploy action validates config, builds, deploys, and exports base U
   assert.match(renamedDigestStep.env.SOURCE_IMAGE_DIGEST, /inputs\.attested-image-digest/u);
   assert.match(attestStep.uses, /^actions\/attest@[a-f0-9]{40}$/u);
   assert.equal(attestStep.with['subject-name'], 'vercel-output/${{ inputs.environment }}');
-  assert.equal(attestStep.with['subject-digest'], '${{ steps.artifact.outputs.vercel_output_digest }}');
+  assert.equal(
+    attestStep.with['subject-digest'],
+    '${{ steps.artifact.outputs.vercel_output_digest }}'
+  );
   assert.equal(deployStep.id, 'deploy');
-  assert.match(deployStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, /inputs\.vercel-automation-bypass-secret/u);
-  assert.match(deployStep.run, /current_vercel_output_digest="\$\(node scripts\/ci\/hash-vercel-output\.mjs\)"/u);
+  assert.match(
+    deployStep.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+    /inputs\.vercel-automation-bypass-secret/u
+  );
+  assert.match(
+    deployStep.run,
+    /current_vercel_output_digest="\$\(node scripts\/ci\/hash-vercel-output\.mjs\)"/u
+  );
   assert.match(deployStep.run, /Vercel output digest changed after attestation/u);
   assert.match(deployStep.run, /-- deploy --yes --prebuilt/u);
   assert.match(deployStep.run, /VERCEL_DEPLOY_TIMEOUT_SECONDS:-900/u);
@@ -139,12 +157,29 @@ test('Vercel deploy action validates config, builds, deploys, and exports base U
   assert.match(deployStep.run, /deploy_target=.*staging.*preview/u);
   assert.match(deployStep.run, /--target="\$\{deploy_target\}"/u);
   assert.match(deployStep.run, /base_url="\$\{deployment_url\}"/u);
-  assert.match(deployStep.run, /metadata_url="\$\{base_url\}\/\.well-known\/interdomestik-release-attestation\.json"/u);
+  assert.match(
+    deployStep.run,
+    /metadata_url="\$\{base_url\}\/\.well-known\/interdomestik-release-attestation\.json"/u
+  );
   assert.match(deployStep.run, /configure-vercel-gate-url\.mjs "\$\{base_url\}" "\$\{hostname\}"/u);
   assert.doesNotMatch(deployStep.run, /--token/u);
-  assert.match(deployStep.run, /interdomestik-release-attestation\.json[\s\S]*VERCEL_AUTOMATION_BYPASS_SECRET="\$\{VERCEL_AUTOMATION_BYPASS_SECRET:-\}" node scripts\/ci\/fetch-vercel-attestation\.mjs/u);
+  assert.match(
+    deployStep.run,
+    /interdomestik-release-attestation\.json[\s\S]*VERCEL_AUTOMATION_BYPASS_SECRET="\$\{VERCEL_AUTOMATION_BYPASS_SECRET:-\}" node scripts\/ci\/fetch-vercel-attestation\.mjs/u
+  );
   assert.match(deployStep.run, /verify-vercel-attestation\.mjs/u);
   assert.match(deployStep.run, /vercel_output_digest=/u);
   assert.equal(cleanupStep.if, '${{ always() }}');
   assert.match(cleanupStep.run, /rm -rf \.vercel/u);
+});
+
+test('release-v2 remains opt-in and legacy production still uses the unchanged digest commands', () => {
+  const deploy = deployAction.runs.steps;
+  const manifest = deploy.find(step => step.name === 'Write Vercel output attestation metadata');
+  assert.match(manifest.run, /node scripts\/ci\/hash-vercel-output\.mjs\)/u);
+  assert.doesNotMatch(manifest.run, /--release-v2/u);
+  const preparation = readYaml('.github/actions/prepare-release/action.yml');
+  const handoff = readYaml('.github/actions/verify-release-handoff/action.yml');
+  assert.ok(preparation.runs.steps.some(step => step.run?.includes('provenance.mjs inventory')));
+  assert.ok(handoff.runs.steps.some(step => step.run?.includes('provenance.mjs verify-consumer')));
 });

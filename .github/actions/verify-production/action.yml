@@ -1,0 +1,48 @@
+name: Verify production release
+description: Run the existing post-deployment production verification sequence.
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+      with: { install-playwright: 'true' }
+    - name: Validate optional Sentry Seer configuration
+      shell: bash
+      run: |
+        set -euo pipefail
+        sentry_missing=()
+        for name in SENTRY_AUTH_TOKEN SENTRY_ORG SENTRY_PROJECT; do
+          [[ -n "${!name:-}" ]] || sentry_missing+=("${name}")
+        done
+        if (( ${#sentry_missing[@]} == 0 )); then
+          echo "SENTRY_SEER_ENABLED=true" >> "$GITHUB_ENV"
+        else
+          echo "::warning::Skipping Sentry Seer sweep due to missing configuration: ${sentry_missing[*]}"
+          echo "SENTRY_SEER_ENABLED=false" >> "$GITHUB_ENV"
+        fi
+    - name: Open Sentry Seer sweep window
+      if: env.SENTRY_SEER_ENABLED == 'true'
+      shell: bash
+      env:
+        SENTRY_SWEEP_CONTEXT: post-deploy verification
+      run: bash scripts/sentry-seer-sweep.sh pre
+    - name: Verify Production Health, Provenance, and Release Gate
+      shell: bash
+      run: bash scripts/ci/verify-cd-production-release.sh
+    - name: Close Sentry Seer sweep window
+      if: always() && env.SENTRY_SEER_ENABLED == 'true'
+      continue-on-error: true
+      shell: bash
+      env:
+        SENTRY_SWEEP_CONTEXT: post-deploy verification
+      run: bash scripts/sentry-seer-sweep.sh post
+    - name: Upload production verification artifacts
+      if: always()
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      with:
+        name: production-verification-${{ github.run_id }}
+        path: |
+          ${{ env.EVIDENCE_DIR }}/logs/*
+          ${{ env.EVIDENCE_DIR }}/notes/*
+          ${{ env.EVIDENCE_DIR }}/release-gates/*
+        if-no-files-found: error
+        retention-days: 14
