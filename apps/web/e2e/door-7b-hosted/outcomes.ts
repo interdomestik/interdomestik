@@ -63,7 +63,7 @@ export default class Outcomes implements Reporter {
   async onEnd(result: FullResult) {
     try {
       requireProof(!this.failed && result.status === 'passed');
-      const { plan } = hosted();
+      const { plan, releaseDir } = hosted();
       const approval = process.env.PW_7B_APPROVAL_SHA256!;
       const cases = [...this.cases];
       cases.sort(byCodeUnit);
@@ -74,14 +74,10 @@ export default class Outcomes implements Reporter {
         matrix: coverage(),
         published: this.published,
       });
-      await writeFile(
-        join(process.env.PW_7B_RELEASE_DIR!, 'browser.json'),
-        JSON.stringify(outcome),
-        {
-          flag: 'wx',
-          mode: 0o600,
-        }
-      );
+      await writeFile(join(releaseDir, 'browser.json'), JSON.stringify(outcome), {
+        flag: 'wx',
+        mode: 0o600,
+      });
       console.log('Hosted document browser checks complete. Owner evidence pending.');
     } catch {
       console.error('Hosted document browser evidence incomplete');

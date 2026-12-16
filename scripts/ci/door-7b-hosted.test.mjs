@@ -1,36 +1,28 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, symlinkSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import test from 'node:test';
 import { encode, sha256 } from './release-identity/entry.mjs';
+import { byCodeUnit } from './release-identity/errors.mjs';
 import {
   web,
   cli,
   read,
   source,
-  indexed,
+  node,
+  receipts,
+  changedIndex,
+  launchArgs,
   evidence,
   storageOrigin,
   fixture,
 } from './door-7b-hosted-fixture.mjs';
 
-const { actors, actorNames, resources, transfers, home, coverage } = read('catalogue');
+const { actors, resources, home } = read('catalogue');
 const { admit, origin, permitted } = read('hosted-origin');
 const { selection } = read('outcomes');
 const { correlate } = read('correlate');
 const { delivered, refused, pdf } = read('documents');
-
-function node(args, env) {
-  const result = spawnSync(process.execPath, args, {
-    cwd: web,
-    env,
-    encoding: 'utf8',
-    timeout: 240_000,
-  });
-  if (result.error) throw result.error;
-  return result;
-}
 
 test('real runner stays off and rejects every missing switch without disclosing input', t => {
   const { env } = fixture(t);
@@ -62,7 +54,7 @@ test('real Playwright project collects all journeys only for a signed staging ca
       .split('\n')
       .filter(s => s.includes('[door-7b-hosted]'))
       .map(s => s.split(' › ').at(-1))
-      .sort();
+      .sort(byCodeUnit);
     assert.equal(cases.length, office ? 30 : 29);
     assert.equal(cases.includes('closed office document'), Boolean(office));
     assert.deepEqual(cases, selection({ ...plan, office }));
@@ -121,6 +113,38 @@ test('release admission rejects adjacent origins, ambient authority, wrong stora
   assert.throws(() => admit(env, source));
 });
 
+test('release admission refuses relative paths, the repository and symlinks back into it', t => {
+  const { env, dir } = fixture(t);
+  const link = join(dir, 'inside');
+  symlinkSync(web, link, 'dir');
+  const check = path => admit({ ...env, PW_7B_RELEASE_DIR: path }, source);
+  assert.equal(check(dir).source, source);
+  for (const path of [relative(process.cwd(), dir), join(web, '../..'), web, link]) {
+    assert.throws(() => check(path), { message: 'Hosted 7b evidence refused' });
+  }
+});
+
+test('run refuses changed release, browser, JSON and transitive aliased inputs before launch', t => {
+  const { env, dir, plan } = fixture(t);
+  for (const actor of Object.keys(plan.accounts)) env[`PW_7B_${actor}_PASSWORD`] = 'synthetic';
+  const clean = node(launchArgs, env);
+  assert.equal(clean.status, 0, clean.stderr);
+  for (const file of [
+    'scripts/ci/release-identity/record.mjs',
+    'scripts/ci/release-artifact/config.mjs',
+    'packages/database/src/release-migration-path.mts',
+    'apps/web/e2e/routes.ts',
+    'apps/web/e2e/gate/rate-limit-aware-get.ts',
+    'apps/web/src/lib/storage/evidence-bucket.ts',
+    'apps/web/src/messages/sq/claims.json',
+  ]) {
+    const dirty = node(launchArgs, { ...env, GIT_INDEX_FILE: changedIndex(dir, file) });
+    assert.equal(dirty.status, 1, file);
+    assert.equal(dirty.stderr.trim(), 'Hosted 7b refused or incomplete');
+    assert.equal(dirty.stdout, '');
+  }
+});
+
 test('network policy distinguishes the admitted transfer from another host, bucket or navigation', () => {
   const path =
     '/storage/v1/object/upload/sign/claim-evidence/pii/tenants/tenant_ks/claims/c1/f.pdf';
@@ -175,33 +199,6 @@ test('same-size substituted bytes, inline PDF and a denial leaking metadata fail
   assert.throws(() => refused({ ...stale, body: { error: 'Forbidden' } }, 'conceal'));
 });
 
-function receipts(plan, approval) {
-  const measured = {
-    run: plan.run,
-    approval,
-    cases: selection(plan),
-    matrix: coverage(),
-    published: indexed(transfers, k => 'doc-' + k),
-  };
-  const browser = encode(measured);
-  const owner = {
-    browserSha256: sha256(browser),
-    audit: indexed(actorNames, a => indexed(resources, r => sha256(a + r))),
-    transfers: indexed(transfers, k => ({
-      documentId: measured.published[k],
-      audit: evidence,
-      publications: 1,
-      objectSha256: pdf(plan.run + '-' + k).hash,
-    })),
-    overwriteDenied: evidence,
-    lostResponseReconciled: evidence,
-    failedUploadRecovered: evidence,
-    uploadCredential: { outcome: 'expired', evidence },
-    office: null,
-  };
-  return { measured, browser, owner };
-}
-
 test('office qualification requires the complete fence exactly when intake is included', t => {
   const { env, plan, pin } = fixture(t);
   const office = {
@@ -233,6 +230,21 @@ test('office qualification requires the complete fence exactly when intake is in
   assert.throws(() => verify(included, null));
   assert.throws(() => verify(included, { ...office, restrictedSql: null }));
   assert.throws(() => verify(included, { ...office, bodyReads: 1 }));
+});
+
+test('verify refuses drift even in a browser-only import with valid pinned evidence', t => {
+  const { env, dir, plan, write } = fixture(t);
+  const { browser, owner } = receipts(plan, env.PW_7B_APPROVAL_SHA256);
+  write('browser.json', browser);
+  write('owner.json', encode(owner));
+  env.PW_7B_OWNER_SHA256 = sha256(encode(owner));
+  const verify = () => node(['../../scripts/ci/door-7b-hosted.mjs', 'verify'], env);
+  assert.equal(verify().status, 0);
+  env.GIT_INDEX_FILE = changedIndex(dir, 'apps/web/e2e/routes.ts');
+  const dirty = verify();
+  assert.equal(dirty.status, 1);
+  assert.equal(dirty.stderr.trim(), 'Hosted 7b refused or incomplete');
+  assert.equal(dirty.stdout, '');
 });
 
 test('real verify binds the measured browser run, object digests, provider expiry and every audit', t => {

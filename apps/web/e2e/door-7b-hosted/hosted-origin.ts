@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { configuration, ORIGINS } from '../../../../scripts/ci/release-artifact/config.mjs';
 import { sha256 } from '../../../../scripts/ci/release-identity/entry.mjs';
@@ -9,6 +9,12 @@ import { parseBytes } from '../../../../scripts/ci/release-identity/strict-json.
 import { actorNames, resources } from './catalogue';
 
 export const origin = ORIGINS.staging;
+// Playwright loads this as CommonJS. The native Node runner sets cwd to its own web app.
+const root = execFileSync('/usr/bin/git', ['rev-parse', '--show-toplevel'], {
+  cwd: typeof __dirname === 'string' ? __dirname : process.cwd(),
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'ignore'],
+}).trim();
 export const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 export const digest = z.string().regex(/^[a-f0-9]{64}$/u);
 const account = z.strictObject({
@@ -101,10 +107,20 @@ function fixtures(plan: Plan) {
   unique(docs.map(d => d.claimId));
 }
 
+function releaseDirectory(input: string | undefined) {
+  requireProof(input && isAbsolute(input));
+  const declared = resolve(input);
+  const physical = realpathSync.native(declared);
+  for (const path of [declared, physical]) {
+    requireProof(path !== root && !path.startsWith(root + sep));
+  }
+  return physical;
+}
+
 export function admit(env: NodeJS.ProcessEnv, source: string) {
   checkEnvironment(env);
-  const file = (name: string) => readFileSync(join(env.PW_7B_RELEASE_DIR ?? '', name));
-  requireProof(env.PW_7B_RELEASE_DIR);
+  const releaseDir = releaseDirectory(env.PW_7B_RELEASE_DIR);
+  const file = (name: string) => readFileSync(join(releaseDir, name));
   const bytes = file('approval.json');
   requireProof(sha256(bytes) === env.PW_7B_APPROVAL_SHA256);
   const plan = approval.parse(parseBytes(bytes, 'APPROVAL', 64 * 1024));
@@ -138,13 +154,16 @@ export function admit(env: NodeJS.ProcessEnv, source: string) {
       observed.deploymentId === record.deploymentId &&
       !observed.redirect
   );
-  return { plan, storageOrigin, source };
+  return { plan, storageOrigin, source, releaseDir };
 }
 
 export function hosted() {
   try {
     checkEnvironment(process.env);
-    const source = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const source = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
     return admit(process.env, source);
   } catch {
     throw new Error('Hosted 7b requires an approved staging release');

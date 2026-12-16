@@ -66,8 +66,8 @@ export function correlate(
 }
 
 export function verifyOwnerEvidence() {
-  const { plan } = hosted();
-  const read = (name: string) => readFileSync(join(process.env.PW_7B_RELEASE_DIR!, name));
+  const { plan, releaseDir } = hosted();
+  const read = (name: string) => readFileSync(join(releaseDir, name));
   correlate(
     plan,
     process.env.PW_7B_APPROVAL_SHA256!,
