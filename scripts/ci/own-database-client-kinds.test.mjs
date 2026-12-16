@@ -125,42 +125,42 @@ test('a pinned read probe is refused once its bytes change', () => {
   );
 });
 
-const pinned = OWNER_OPERATIONS[0];
-const realWorkflow = readFileSync(join(root, pinned.workflow), 'utf8');
-
-test('the owner operation runs only in its own main-only, staging job', () => {
-  assert.deepEqual(ownerWorkflowProblems(realWorkflow, pinned), []);
-  const condition = /^ {4}if: .*refs\/heads\/main.*$/mu;
-  assert.match(realWorkflow, condition);
-  // The main-ref condition moved from the job to another step of the same job.
-  const onStep = realWorkflow
-    .replace(condition, "    if: ${{ github.event_name == 'workflow_dispatch' }}")
-    .replace(
-      /^ {4}steps:\n/mu,
-      "    steps:\n      - if: ${{ github.ref == 'refs/heads/main' }}\n        run: echo\n"
-    );
-  assert.deepEqual(ownerWorkflowProblems(onStep, pinned), [
-    'the job is not main-only and dispatched',
-  ]);
-  const noEnvironment = realWorkflow.replace(/^ {4}environment:\n {6}name: staging\n/mu, '');
-  assert.deepEqual(ownerWorkflowProblems(noEnvironment, pinned), [
-    'the job does not run in the staging environment',
-  ]);
-  const pushed = realWorkflow.replace(/^on:\n/mu, 'on:\n  push:\n');
-  assert.deepEqual(ownerWorkflowProblems(pushed, pinned), [
-    'the trigger is not workflow_dispatch alone',
-  ]);
-  const secondJob = `${realWorkflow.trimEnd()}\n  other:\n    runs-on: ubuntu-latest\n    steps:\n      - run: node ${pinned.path}\n`;
-  assert.deepEqual(ownerWorkflowProblems(secondJob, pinned), [
-    `the operation is not invoked by job ${pinned.job} alone`,
-  ]);
-  // The invocation only in a comment, or as text after another command, is no invocation.
-  const invocation = `run: node ${pinned.path}`;
-  assert.ok(realWorkflow.includes(invocation));
-  for (const line of [`run: echo # node ${pinned.path}`, `# ${invocation}`]) {
-    assert.deepEqual(ownerWorkflowProblems(realWorkflow.replace(invocation, line), pinned), [
+test('owner operations run only in their own main-only staging jobs', () => {
+  for (const pinned of OWNER_OPERATIONS) {
+    const realWorkflow = readFileSync(join(root, pinned.workflow), 'utf8');
+    assert.deepEqual(ownerWorkflowProblems(realWorkflow, pinned), []);
+    const condition = /^ {4}if: .*refs\/heads\/main.*$/mu;
+    assert.match(realWorkflow, condition);
+    // The main-ref condition moved from the job to another step of the same job.
+    const onStep = realWorkflow
+      .replace(condition, "    if: ${{ github.event_name == 'workflow_dispatch' }}")
+      .replace(
+        /^ {4}steps:\n/mu,
+        "    steps:\n      - if: ${{ github.ref == 'refs/heads/main' }}\n        run: echo\n"
+      );
+    assert.deepEqual(ownerWorkflowProblems(onStep, pinned), [
+      'the job is not main-only and dispatched',
+    ]);
+    const noEnvironment = realWorkflow.replace(/^ {4}environment:\n {6}name: staging\n/mu, '');
+    assert.deepEqual(ownerWorkflowProblems(noEnvironment, pinned), [
+      'the job does not run in the staging environment',
+    ]);
+    const pushed = realWorkflow.replace(/^on:\n/mu, 'on:\n  push:\n');
+    assert.deepEqual(ownerWorkflowProblems(pushed, pinned), [
+      'the trigger is not workflow_dispatch alone',
+    ]);
+    const secondJob = `${realWorkflow.trimEnd()}\n  other:\n    runs-on: ubuntu-latest\n    steps:\n      - run: node ${pinned.path}\n`;
+    assert.deepEqual(ownerWorkflowProblems(secondJob, pinned), [
       `the operation is not invoked by job ${pinned.job} alone`,
     ]);
+    // The invocation only in a comment, or as text after another command, is no invocation.
+    const invocation = `run: node ${pinned.path}`;
+    assert.ok(realWorkflow.includes(invocation));
+    for (const line of [`run: echo # node ${pinned.path}`, `# ${invocation}`]) {
+      assert.deepEqual(ownerWorkflowProblems(realWorkflow.replace(invocation, line), pinned), [
+        `the operation is not invoked by job ${pinned.job} alone`,
+      ]);
+    }
   }
 });
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collect, exitCodeFor } from './runtime-attestation/collect.mjs';
+import { collect, collectA1, exitCodeFor } from './runtime-attestation/collect.mjs';
 import { readExpectedLedger } from './runtime-attestation/journal.mjs';
 import { classify } from './runtime-attestation/receipt.mjs';
 import { STAGING_EXPECTATION } from './runtime-attestation/staging-expectation.mjs';
@@ -270,4 +270,17 @@ test('U2-e receipt: only an empty code list is PASS', () => {
   assert.equal(classify([]), 'PASS');
   assert.equal(classify(['LEDGER_UNREADABLE']), 'INPUTS_NOT_PROVISIONED');
   assert.equal(classify(['LEDGER_UNREADABLE', 'OWNS_OBJECTS']), 'FAIL');
+});
+
+test('A1 never falls through to legacy collection when protected evidence is absent', async () => {
+  const receipt = await collectA1({
+    env: {},
+    head: SHA,
+    root: process.cwd(),
+    fetchImpl: () => {
+      assert.fail('unapproved collection reached a host');
+    },
+  });
+  assert.deepEqual(receipt.failureCodes, ['A1_DISPATCH_REFUSED']);
+  assert.equal(exitCodeFor(receipt), 1);
 });

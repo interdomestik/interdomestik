@@ -1,5 +1,5 @@
 {
-  "about": "CHK-13 (R-13): the reviewed inventory of script files that name a database client: a driver specifier in any form, a client command (psql, pg_dump, pg_dumpall, pg_restore, pgcli, createdb, dropdb), or DATABASE_URL. Each has a kind that scripts/ci/own-database-client.test.mjs enforces: launcher and contract construct no client and run no client command; read-only runs its statement through runReadOnlyReport; probe runs only its pinned select 1 body, as the condition of its pinned if or until construct; container-local uses docker exec on a local container for status only and runs no client command; pinned-read-probe is a reviewed read probe pinned byte for byte by its hash in the rules module; owner-operation is the one pinned owner operation, and only its pinned modules stand under another entry; guarded takes every client from the guarded factory (packages/database/src/disposable-client.ts, behind assertDisposableTarget); pinned-guarded verifies the complete file hash and enforces the guarded checks, accounting for the reviewed driver type or adapter import; client-adapter uses a guarded client it is given and opens none, and is pinned byte for byte by its hash in the rules module; pinned-release-migration verifies the journaled release entry point's complete file hash and refuses driver imports and client commands.",
+  "about": "CHK-13 (R-13): the reviewed inventory of script files that name a database client: a driver specifier in any form, a client command (psql, pg_dump, pg_dumpall, pg_restore, pgcli, createdb, dropdb), or DATABASE_URL. Each has a kind that scripts/ci/own-database-client.test.mjs enforces: launcher and contract construct no client and run no client command; read-only runs its statement through runReadOnlyReport; probe runs only its pinned select 1 body, as the condition of its pinned if or until construct; container-local uses docker exec on a local container for status only and runs no client command; pinned-read-probe is a reviewed read probe pinned byte for byte by its hash in the rules module; owner-operation is a pinned owner operation, and only pinned modules stand under another entry; guarded takes every client from the guarded factory (packages/database/src/disposable-client.ts, behind assertDisposableTarget); pinned-guarded verifies the complete file hash and enforces the guarded checks, accounting for the reviewed driver type or adapter import; client-adapter uses a guarded client it is given and opens none, and is pinned byte for byte by its hash in the rules module; pinned-release-migration verifies the journaled release entry point's complete file hash and refuses driver imports and client commands.",
   "scripts": [
     {
       "path": "packages/database/drizzle.config.ts",
@@ -202,6 +202,18 @@
       "reason": "Runs a command with a downloaded Vercel environment file after checking that DATABASE_URL and DATABASE_URL_RLS are present; constructs no client."
     },
     {
+      "path": "scripts/ci/runtime-attestation/a1-runtime-recovery.mjs",
+      "kind": "owner-operation",
+      "operation": "ida.a1.staging-runtime-recovery.v1",
+      "workflow": ".github/workflows/staging-a1-runtime-recovery.yml",
+      "modules": [
+        "scripts/ci/runtime-attestation/a1-staging-authority.mjs",
+        "scripts/ci/runtime-attestation/enrol-core.mjs",
+        "scripts/ci/runtime-attestation/enrol-privileges.mjs"
+      ],
+      "reason": "A1 stages the exact runtime role only after accepted empty replay on the reviewed direct PG17.12 primary. The protected recovery job validates the run and target before connecting, and independently proves the restricted login and enrollment."
+    },
+    {
       "path": "scripts/ci/runtime-attestation/enrol-staging.mjs",
       "kind": "owner-operation",
       "operation": "ida.u2e.staging-enrol.v1",
@@ -218,6 +230,11 @@
       "path": "scripts/ci/staging-pg17-proof.sh",
       "kind": "launcher",
       "reason": "Boots and checks an owned pinned PostgreSQL 17.12 container, builds a fresh loopback DATABASE_URL, and runs fixture setup, tests, and cleanup through the package's guarded disposable client. The launcher opens no client and executes no database command."
+    },
+    {
+      "path": "scripts/ci/staging-pg17-runtime-recovery.sh",
+      "kind": "launcher",
+      "reason": "Starts the pinned PG17.12 container on loopback with a generated fixture credential and runs only the guarded A1 recovery suite. Opens no client or SQL command."
     },
     {
       "path": "scripts/ci/verify-machine-docker.mjs",
