@@ -176,7 +176,8 @@ async function runPlaywright(name, args, env) {
     }
     const { attemptGate } = setupReportEvidence(bytes);
     if (!attemptGate.clean) {
-      console.log(`R04-FULL-M4-REQUIRED ${attemptGate.reasons.map(r => `setup-${r}`).join(',')}`);
+      const reasons = attemptGate.reasons.map(reason => 'setup-' + reason).join(',');
+      console.log(`R04-FULL-M4-REQUIRED ${reasons}`);
     }
     return;
   }
