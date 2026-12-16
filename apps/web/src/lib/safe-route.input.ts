@@ -65,19 +65,18 @@ export async function readBytes(
 ): Promise<Buffer<ArrayBuffer> | null> {
   const reader = body.getReader();
   let size = 0;
-  // Bound retained memory even if each byte arrives in a separate chunk.
-  const bytes = Buffer.alloc(cap);
+  const chunks: Uint8Array[] = [];
   try {
     for (;;) {
       const chunk = await reader.read();
       assertPristineObjectPrototype();
-      if (chunk.done) return bytes.subarray(0, size);
+      if (chunk.done) return Buffer.concat(chunks, size);
       if (size + chunk.value.byteLength > cap) {
         await reader.cancel().catch(checkControlFlow);
         assertPristineObjectPrototype();
         return null;
       }
-      bytes.set(chunk.value, size);
+      if (chunk.value.byteLength) chunks.push(chunk.value);
       size += chunk.value.byteLength;
     }
   } finally {

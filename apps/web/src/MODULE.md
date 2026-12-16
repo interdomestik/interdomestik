@@ -93,6 +93,9 @@ receives the admitted claim ID. Multipart refusals require an audit outcome
 under the authenticated authority. A failed write returns 503. The failure
 catalogue adds conflict (409), payload too large (413) and unsupported media
 type (415). JSON keeps its existing schemas, file ban and 1 MiB ceiling.
+Both modes count bytes as chunks arrive and cancel on the first chunk over
+the limit. The wrapper and the legacy parser share localized upload errors
+through `lib/evidence-upload-error-response.ts`.
 This wrapper increment leaves the five legacy evidence entries in place.
 
 ## Tenant boundary

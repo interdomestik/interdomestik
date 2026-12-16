@@ -43,6 +43,25 @@ it('preserves validation issue paths from the composed guard', async () => {
   expect(mocks.role).toHaveBeenCalledTimes(0);
 });
 
+it('joins only the received JSON bytes without allocating the default 64 KiB cap', async () => {
+  const bytes = new TextEncoder().encode('{"note":"ë"}');
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes.subarray(0, 10));
+      controller.enqueue(bytes.subarray(10));
+      controller.close();
+    },
+  });
+  const input = request({ body });
+  const alloc = vi.spyOn(Buffer, 'alloc');
+  const concat = vi.spyOn(Buffer, 'concat');
+
+  await expectResponse(await selfPost(input, {}), 200);
+  expect(mocks.self.mock.calls[0][0]).toMatchObject({ body: { note: 'ë' } });
+  expect(alloc.mock.calls.map(([size]) => size)).not.toContain(65_536);
+  expect(concat).toHaveBeenCalledWith(expect.any(Array), bytes.byteLength);
+});
+
 it('reads a valid JSON body at exactly the byte cap and ignores media-type parameters', async () => {
   const body = '{"note":"x"}';
   expect(Buffer.byteLength(body)).toBe(BODY_CAP);

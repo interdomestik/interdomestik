@@ -1,7 +1,7 @@
-import { uploadErrorResponse } from '@/app/api/claims/evidence-upload/upload-error-response';
 import { LOCALES } from '@/i18n/locales';
 import type { z } from 'zod';
 
+import { uploadErrorResponse } from './evidence-upload-error-response';
 import { isKey } from './safe-action.check-def';
 import { defaultFailureMessage, toActionError, type FailureCode } from './safe-action.failure';
 import { assertPristineObjectPrototype } from './safe-action.guard';
