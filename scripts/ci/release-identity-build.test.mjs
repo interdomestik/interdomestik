@@ -12,6 +12,7 @@ import {
   finishBuildStamp,
   makeBuildId,
   releaseStamp,
+  STAMP_PLACEHOLDER,
   STAMP_PREFIX,
 } from './release-artifact/build.mjs';
 import { measure, ORIGINS, PUBLIC_KEYS, targetOf } from './release-artifact/config.mjs';
@@ -63,8 +64,7 @@ function fixture(environment, commitSha = sha) {
     vercel: measured,
   };
   const receipt = { environment, runId: 42, runAttempt: 1, sha: commitSha };
-  const buildId = makeBuildId(receipt);
-  const stamp = releaseStamp(receipt, sha256(encode(profile)), buildId);
+  const stamp = releaseStamp(receipt, sha256(encode(profile)), makeBuildId(receipt));
   return { receipt, profile, stamp, env, measured };
 }
 
@@ -131,7 +131,7 @@ test('packaged health route must return the compiled stamp after comparing its e
     const value = encode({ stamp: identity, measured }).toString('base64url');
     const stamped = substitute(
       read(stampPath),
-      'const compiled = ((): string | null => null)();',
+      STAMP_PLACEHOLDER,
       `const compiled: string | null = "${STAMP_PREFIX}${value}";`
     );
     const inlined = substitute(stamped, 'process.env.NEXT_PUBLIC_APP_URL', JSON.stringify(origin));
@@ -220,6 +220,7 @@ test('packaged health route must return the compiled stamp after comparing its e
     'workflow inspector CLI accepts the scoped build and rejects the compiled wrapper',
     () => {
       const env = {
+        RUNNER_TEMP: tmpdir(),
         GITHUB_EVENT_NAME: 'workflow_dispatch',
         GITHUB_SERVER_URL: 'https://github.com',
         GITHUB_REPOSITORY: REPOSITORY,
@@ -246,9 +247,8 @@ test('packaged health route must return the compiled stamp after comparing its e
         ...identity,
         preparation: preparationDispatch(env, receipt.sha),
       });
-      const raw = JSON.stringify(
-        buildScopeReceipt({ ...identity, decision, manifestSha256: null })
-      );
+      const scope = buildScopeReceipt({ ...identity, decision, manifestSha256: null });
+      const raw = JSON.stringify(scope);
       const args = ['scripts/ci/release-artifact/inspect-build.mjs', 'docker', root, stamp.buildId];
       const inspect = () =>
         spawnSync(process.execPath, args, {
@@ -271,25 +271,24 @@ test('packaged health route must return the compiled stamp after comparing its e
   assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
 });
 
-test('existing production caller still drops the historical www Docker argument and preserves the ida fallback', t => {
-  const caller = yaml
-    .load(read('.github/workflows/cd.yml'))
-    .jobs['build-production'].steps.find(step => step.id === 'build');
+test('existing production caller still drops the historical www Docker argument and preserves the ida fallback', () => {
+  const workflow = yaml.load(read('.github/workflows/cd.yml'));
+  const caller = workflow.jobs['build-production'].steps.find(step => step.id === 'build');
   const action = yaml.load(read('.github/actions/build-attested-image/action.yml'));
   const builder = action.runs.steps.find(step => step.id === 'build');
   assert.equal(caller.with['app-url'], 'https://www.interdomestik.com');
   assert.match(builder.with['build-args'], /NEXT_PUBLIC_APP_URL=\$\{\{ inputs\.app-url \}\}/u);
   const dockerfile = read('apps/web/Dockerfile');
   assert.doesNotMatch(dockerfile, /^ARG NEXT_PUBLIC_APP_URL\b/mu);
-  const root = mkdtempSync(join(tmpdir(), 'docker-production-caller-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   const command = dockerfile.match(/^RUN (export DATABASE_URL=[\s\S]+?)\n\n/mu)[1];
-  const module = new URL('../../apps/web/src/lib/auth/utils.ts', import.meta.url).pathname;
-  const client = `const tsx=require('tsx/cjs/api'); console.log(tsx.require(${JSON.stringify(module)}, __filename).getAuthBaseURL());`;
-  const shell = `pnpm() { "${process.execPath}" -e '${client.replaceAll("'", "'\\''")}'; };\n${command}`;
-  const result = spawnSync('/bin/sh', ['-c', shell], {
+  // Execute only the reviewed Dockerfile program, with a fixed shell invocation.
+  assert.equal(sha256(command), '38c5eaaee6cd83ca91297ae5ee098e09a92b0ea85e68959fc1791f246963d543');
+  const result = spawnSync('/bin/sh', ['-s'], {
+    cwd: new URL('../../', import.meta.url),
+    input: `pnpm() { "$NODE" --require tsx/cjs -p 'require("./apps/web/src/lib/auth/utils.ts").getAuthBaseURL()'; }\n${command}`,
     encoding: 'utf8',
     env: {
+      NODE: process.execPath,
       PATH: process.env.PATH,
       RELEASE_PREPARATION: '0',
       INTERDOMESTIK_DEPLOY_ENV: caller.with['deploy-env'],

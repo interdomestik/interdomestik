@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DIGEST, matches } from '../migration-phase/proof.mjs';
 import { fileHash, readBounded, verifyInventory, writeInventory } from './artifact.mjs';
@@ -11,6 +10,7 @@ import { encode, sha256 } from '../release-identity/entry.mjs';
 import { codeOf } from '../release-identity/errors.mjs';
 import { ghBinary } from './gh-binary.mjs';
 import { inspectPackagedHealth } from './inspect-build.mjs';
+import { artifactPath, runnerPath } from './paths.mjs';
 import { check } from '../release-identity/schema.mjs';
 
 export const IMAGE = `ghcr.io/${REPOSITORY}`;
@@ -96,10 +96,12 @@ export function verifiedProvenance(
   const file = { name: 'inventory.json', digest: sha256(inventory.bytes) };
   const digests = {};
   for (const [name, predicate] of BUNDLES) {
-    const bundle = join(evidence, name);
+    const bundle = artifactPath(evidence, name, REFUSED);
     const bytes = readBounded(bundle, 32 * 1024 * 1024);
     const fileSubject = name === 'inventory.bundle';
-    const path = fileSubject ? join(evidence, 'inventory.json') : `oci://${IMAGE}@${imageDigest}`;
+    const path = fileSubject
+      ? artifactPath(evidence, 'inventory.json', REFUSED)
+      : `oci://${IMAGE}@${imageDigest}`;
     verifyInvocation(
       verify(path, bundle, predicate, producer),
       producer,
@@ -122,22 +124,25 @@ export function verifiedProvenance(
   return { bytes, sha256: sha256(bytes) };
 }
 
-export function applyEvidence(mode, output, evidence, env) {
+export function applyEvidence(mode, outputDir, evidenceDir, env) {
   const receipt = preparationReceipt(env);
   assertApproval(receipt, env);
   const profile = profileFromEnv(env);
   const stamp = releaseStamp(receipt, env.RELEASE_CONFIG_SHA256, env.RELEASE_BUILD_ID);
   const producer = producerIdentity(receipt, stamp.buildId);
   const imageDigest = env.RELEASE_IMAGE_DIGEST;
-  const file = join(evidence, 'inventory.json');
-  const configFile = join(evidence, 'configuration.json');
-  const producerFile = join(evidence, 'producer.json');
-  const provenanceFile = join(evidence, 'provenance.json');
+  const output = runnerPath(outputDir, REFUSED);
+  const evidence = runnerPath(evidenceDir, REFUSED);
+  const health = artifactPath(output, 'functions/api/health.func', REFUSED);
+  const file = artifactPath(evidence, 'inventory.json', REFUSED);
+  const configFile = artifactPath(evidence, 'configuration.json', REFUSED);
+  const producerFile = artifactPath(evidence, 'producer.json', REFUSED);
+  const provenanceFile = artifactPath(evidence, 'provenance.json', REFUSED);
   const configuration = encode(profile);
   const invocation = encode({ producer, scopeSha256: env.RELEASE_SCOPE_SHA256 });
   if (mode === 'inventory') {
-    inspectPackagedHealth(join(output, 'functions/api/health.func'), stamp, profile.vercel);
-    inspectPackagedHealth(env.RELEASE_IMAGE_HEALTH, stamp, profile.docker);
+    inspectPackagedHealth(health, stamp, profile.vercel);
+    inspectPackagedHealth(runnerPath(env.RELEASE_IMAGE_HEALTH, REFUSED), stamp, profile.docker);
     writeFileSync(configFile, configuration, { flag: 'wx', mode: 0o600 });
     writeFileSync(producerFile, invocation, { flag: 'wx', mode: 0o600 });
     const result = writeInventory(output, file, stamp, imageDigest, producer);
@@ -155,7 +160,7 @@ export function applyEvidence(mode, output, evidence, env) {
   }
   check(readBounded(provenanceFile, 16_384).equals(provenance.bytes), REFUSED);
   check(env.RELEASE_PROVENANCE_SHA256 === provenance.sha256, REFUSED);
-  inspectPackagedHealth(join(output, 'functions/api/health.func'), stamp, profile.vercel);
+  inspectPackagedHealth(health, stamp, profile.vercel);
   return 'ARTIFACT_VERIFIED\n';
 }
 

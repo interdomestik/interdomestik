@@ -1,21 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  chmodSync,
-  closeSync,
-  mkdirSync,
-  openSync,
-  symlinkSync,
-  writeSync,
-} from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, closeSync, mkdirSync, openSync, symlinkSync, writeSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { HEX, matches } from '../migration-phase/proof.mjs';
-import {
-  collectTree,
-  fileHash,
-  validateTree,
-} from './artifact.mjs';
+import { collectTree, fileHash, validateTree } from './artifact.mjs';
 import {
   assertApproval,
   assertCurrentPreparation,
@@ -26,6 +14,7 @@ import { encode } from '../release-identity/entry.mjs';
 import { byCodeUnit, codeOf } from '../release-identity/errors.mjs';
 import { ghBinary } from './gh-binary.mjs';
 import { readAt, scanArchive, writeArchive } from './handoff-tar.mjs';
+import { artifactPath, runnerPath } from './paths.mjs';
 import { BUNDLES } from './provenance.mjs';
 import { check, positive } from '../release-identity/schema.mjs';
 
@@ -85,7 +74,9 @@ function copyEntry(fd, item, path, buffer) {
   chmodSync(path, item.mode);
 }
 
-export function restoreArchive(file, destination, expectedSha256) {
+export function restoreArchive(archive, target, expectedSha256) {
+  const file = runnerPath(archive, REFUSED);
+  const destination = runnerPath(target, REFUSED);
   check(matches(HEX, expectedSha256) && fileHash(file) === expectedSha256, REFUSED);
   const fd = openSync(file, 'r');
   try {
@@ -95,13 +86,14 @@ export function restoreArchive(file, destination, expectedSha256) {
     const directories = tree
       .filter(item => item.type === 'directory')
       .sort((left, right) => left.path.length - right.path.length);
-    for (const item of directories) mkdirSync(join(destination, item.path), { mode: 0o700 });
+    const local = item => artifactPath(destination, item.path, REFUSED);
+    for (const item of directories) mkdirSync(local(item), { mode: 0o700 });
     const buffer = Buffer.alloc(256 * 1024);
     for (const item of tree) {
-      if (item.type === 'file') copyEntry(fd, item, join(destination, item.path), buffer);
-      if (item.type === 'symlink') symlinkSync(item.target, join(destination, item.path));
+      if (item.type === 'file') copyEntry(fd, item, local(item), buffer);
+      if (item.type === 'symlink') symlinkSync(item.target, local(item));
     }
-    for (const item of directories.reverse()) chmodSync(join(destination, item.path), item.mode);
+    for (const item of directories.reverse()) chmodSync(local(item), item.mode);
   } finally {
     closeSync(fd);
   }
@@ -125,7 +117,9 @@ function archiveInventory(fd, tree) {
     .sort((left, right) => byCodeUnit(left.path, right.path));
 }
 
-export function packArchive(directory, file) {
+export function packArchive(source, archive) {
+  const directory = runnerPath(source, 'HANDOFF_PUBLISH_REFUSED');
+  const file = runnerPath(archive, 'HANDOFF_PUBLISH_REFUSED');
   const expected = collectTree(directory);
   topology(expected);
   writeArchive(directory, file, expected);
@@ -210,7 +204,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else if (mode === 'restore') {
       restoreArchive(first, second, env.RELEASE_ARCHIVE_SHA256);
     } else if (mode === 'verify-download') {
-      check(fileHash(first) === uploadDigest(env.RELEASE_UPLOAD_DIGEST), REFUSED);
+      const download = runnerPath(first, REFUSED);
+      check(fileHash(download) === uploadDigest(env.RELEASE_UPLOAD_DIGEST), REFUSED);
     } else if (mode === 'transport') {
       const receipt = preparationReceipt(env);
       assertApproval(receipt, env);

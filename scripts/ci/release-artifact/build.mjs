@@ -1,16 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { COMMIT, HEX, ID, matches } from '../migration-phase/proof.mjs';
 import { assertBuildEnvironment, configuration, ORIGINS, profileFromEnv } from './config.mjs';
 import { assertApproval, preparationReceipt, REPOSITORY } from './dispatch.mjs';
+import { artifactPath, runnerPath } from './paths.mjs';
 import { encode } from '../release-identity/entry.mjs';
 import { codeOf } from '../release-identity/errors.mjs';
 import { check, exact } from '../release-identity/schema.mjs';
 import { parseBytes } from '../release-identity/strict-json.mjs';
 
 export const STAMP_PREFIX = 'INTERDOMESTIK_RELEASE_STAMP_V1:';
+export const STAMP_PLACEHOLDER = "const compiled: string | null = JSON.parse('null');";
 const STAMP_PATH = 'apps/web/src/features/health/release-stamp.ts';
 const SETTINGS = '.release-preparation.json';
 const REFUSED = 'BUILD_IDENTITY_REFUSED';
@@ -75,20 +76,21 @@ export function initializeBuild(env, docker, vercel) {
   const stamp = releaseStamp(receipt, env.RELEASE_CONFIG_SHA256, makeBuildId(receipt));
   const bytes = encode({ profile, stamp });
   for (const root of [docker, vercel]) {
-    writeFileSync(join(root, SETTINGS), bytes, { mode: 0o600, flag: 'wx' });
+    const settings = artifactPath(runnerPath(root, REFUSED), SETTINGS, REFUSED);
+    writeFileSync(settings, bytes, { mode: 0o600, flag: 'wx' });
   }
   return { profile, stamp };
 }
 
 export function finishBuildStamp(root, env) {
   const builder = env.RELEASE_PREPARATION_BUILD;
-  const { profile, stamp } = parseBytes(readFileSync(join(root, SETTINGS)), 'BUILD_SETTINGS');
+  const settings = artifactPath(root, SETTINGS, REFUSED);
+  const { profile, stamp } = parseBytes(readFileSync(settings), 'BUILD_SETTINGS');
   validateStamp(stamp);
   configuration(encode(profile), stamp.configSha256, stamp.environment);
   const measured = assertBuildEnvironment(profile, builder, env);
-  const path = join(root, STAMP_PATH);
-  const placeholder = 'const compiled = ((): string | null => null)();';
-  const parts = readFileSync(path, 'utf8').split(placeholder);
+  const path = artifactPath(root, STAMP_PATH, REFUSED);
+  const parts = readFileSync(path, 'utf8').split(STAMP_PLACEHOLDER);
   check(parts.length === 2, REFUSED);
   // These bytes are identical only when both preflights consumed the same approved settings.
   // The compiled health implementation consumes the complete value.

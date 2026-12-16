@@ -1,6 +1,6 @@
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
 import { MAX_ARCHIVE, MAX_ENTRIES, MAX_PATH_BYTES, safePath } from './artifact.mjs';
+import { artifactPath } from './paths.mjs';
 import { check } from '../release-identity/schema.mjs';
 
 const REFUSED = 'HANDOFF_RESTORE_REFUSED';
@@ -174,7 +174,7 @@ export function writeArchive(root, path, tree) {
       }
       write(makeHeader(header));
       if (item.type !== 'file') continue;
-      const input = openSync(join(root, item.path), 'r');
+      const input = openSync(artifactPath(root, item.path, PUBLISH_REFUSED), 'r');
       try {
         check(fstatSync(input).size === item.size, PUBLISH_REFUSED);
         for (let offset = 0; offset < item.size; offset += buffer.length) {

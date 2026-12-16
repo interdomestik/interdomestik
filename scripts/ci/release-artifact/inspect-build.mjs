@@ -1,11 +1,12 @@
 import { lstatSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compileFunction, createContext, runInContext } from 'node:vm';
 import { readBounded } from './artifact.mjs';
 import { releaseStamp, STAMP_PREFIX } from './build.mjs';
 import { profileFromEnv } from './config.mjs';
 import { preparationReceipt } from './dispatch.mjs';
+import { artifactPath, runnerPath } from './paths.mjs';
 import { encode } from '../release-identity/entry.mjs';
 import { codeOf } from '../release-identity/errors.mjs';
 import { check } from '../release-identity/schema.mjs';
@@ -24,16 +25,17 @@ function exerciseIdentity(runPackaged, prefix, payload, inputs) {
     X: () => {},
   };
   const require = path => {
-    if (!path.endsWith('/webpack-runtime.js')) throw new Error();
+    if (!path.endsWith('/webpack-runtime.js')) throw new Error('Unexpected runtime import');
     return runtime;
   };
   let input;
   const Buffer = {
     from(value, encoding) {
-      if (value !== payload || encoding !== 'base64url') throw new Error();
+      if (value !== payload || encoding !== 'base64url')
+        throw new Error('Unexpected stamp encoding or payload');
       return {
         toString(format) {
-          if (format !== 'utf8') throw new Error();
+          if (format !== 'utf8') throw new Error('Unexpected stamp text format');
           return input;
         },
       };
@@ -46,10 +48,10 @@ function exerciseIdentity(runPackaged, prefix, payload, inputs) {
     const matches = factories.filter(factory =>
       Function.prototype.toString.call(factory).includes(prefix + payload)
     );
-    if (matches.length !== 1) throw new Error();
+    if (matches.length !== 1) throw new Error('Expected exactly one stamp factory');
     const inner = { id: 0, exports: {} };
     const load = () => {
-      throw new Error();
+      throw new Error('Unexpected import from the stamp factory');
     };
     load.d = (exports, entries) =>
       Object.defineProperties(
@@ -63,7 +65,8 @@ function exerciseIdentity(runPackaged, prefix, payload, inputs) {
     exported = inner.exports;
   }
   const exports = Object.values(exported);
-  if (exports.length !== 1 || typeof exports[0] !== 'function') throw new Error();
+  if (exports.length !== 1 || typeof exports[0] !== 'function')
+    throw new Error('Expected a single stamp reader export');
   const [readIdentity] = exports;
   const [approved, ...mismatches] = inputs;
   input = approved;
@@ -75,7 +78,7 @@ function exerciseIdentity(runPackaged, prefix, payload, inputs) {
     } catch {
       continue;
     }
-    throw new Error();
+    throw new Error('Stamp reader accepted an origin mismatch');
   }
   return identity;
 }
@@ -107,27 +110,30 @@ function probeIdentity(source, payload, stamp, measured) {
   }
 }
 
-function internal(root, path) {
-  const rel = relative(root, realpathSync(path));
-  check(rel && rel !== '..' && !rel.startsWith('../'), REFUSED);
-  return resolve(root, rel);
-}
-
-function findHealth(root, path = root, out = [], limit = { visits: 0 }) {
-  for (const entry of readdirSync(path, { withFileTypes: true })) {
-    check(++limit.visits <= 80_000, REFUSED);
-    const child = join(path, entry.name);
-    if (entry.isDirectory() && entry.name !== 'node_modules') findHealth(root, child, out, limit);
-    if (entry.isFile() && child.endsWith(HEALTH_ROUTE)) out.push(internal(root, child));
+function findHealth(root) {
+  let visits = 0;
+  const routes = [];
+  function walk(directory) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      check(++visits <= 80_000, REFUSED);
+      const child = join(directory, entry.name);
+      if (entry.isDirectory() && entry.name !== 'node_modules') {
+        walk(artifactPath(root, child, REFUSED));
+      }
+      if (entry.isFile() && child.endsWith(HEALTH_ROUTE)) {
+        routes.push(artifactPath(root, child, REFUSED));
+      }
+    }
   }
-  return out;
+  walk(root);
+  return routes;
 }
 
 function reachableFiles(root, start, server) {
   const pending = [start];
   const seen = new Set();
   while (pending.length) {
-    const path = internal(root, pending.pop());
+    const path = artifactPath(root, pending.pop(), REFUSED, 'follow');
     if (seen.has(path)) continue;
     seen.add(path);
     check(seen.size <= 2000, REFUSED);
@@ -176,8 +182,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const env = process.env;
     const stamp = releaseStamp(preparationReceipt(env), env.RELEASE_CONFIG_SHA256, buildId);
     const profile = profileFromEnv(process.env);
+    const root = runnerPath(directory, REFUSED);
     const expected =
-      builder === 'vercel' ? join(directory, 'functions/api/health.func') : directory;
+      builder === 'vercel' ? artifactPath(root, 'functions/api/health.func', REFUSED) : root;
     inspectPackagedHealth(expected, stamp, profile[builder]);
   } catch (error) {
     console.error(codeOf(error));

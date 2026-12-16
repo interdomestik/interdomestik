@@ -26,7 +26,7 @@ const evidenceFiles = [
 ];
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'release-handoff-'));
+  const root = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'release-handoff-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const staging = join(root, '.vercel');
   mkdirSync(join(staging, 'output'), { recursive: true });

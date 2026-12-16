@@ -10,10 +10,11 @@ import {
   readSync,
   writeFileSync,
 } from 'node:fs';
-import { join, posix } from 'node:path';
+import { posix } from 'node:path';
 import { COMMIT, DIGEST, HEX, ID, matches } from '../migration-phase/proof.mjs';
 import { validateStamp } from './build.mjs';
 import { REPOSITORY } from './dispatch.mjs';
+import { artifactPath, runnerPath } from './paths.mjs';
 import { encode, sha256 } from '../release-identity/entry.mjs';
 import { byCodeUnit } from '../release-identity/errors.mjs';
 import { check, exact, positive } from '../release-identity/schema.mjs';
@@ -140,7 +141,7 @@ export function collectTree(root) {
     for (const name of readdirSync(directory)) {
       check(entries.length < MAX_ENTRIES, REFUSED);
       const path = safePath(relative ? `${relative}/${name}` : name);
-      const local = join(directory, name);
+      const local = artifactPath(root, path, REFUSED, 'entry');
       const stat = lstatSync(local);
       const mode = stat.mode & 0o7777;
       if (stat.isDirectory()) {
@@ -209,29 +210,36 @@ export function buildInventory(root, stamp, imageDigest, producer) {
   };
 }
 
-export function writeInventory(root, file, stamp, imageDigest, producer) {
-  const directory = join(root, 'static/.well-known');
-  if (!readdirSync(root).includes('static')) mkdirSync(join(root, 'static'));
-  check(lstatSync(join(root, 'static')).isDirectory(), REFUSED);
-  if (!readdirSync(join(root, 'static')).includes('.well-known')) mkdirSync(directory);
-  check(lstatSync(directory).isDirectory(), REFUSED);
+export function writeInventory(output, inventory, stamp, imageDigest, producer) {
+  const root = runnerPath(output, REFUSED);
+  const file = runnerPath(inventory, REFUSED);
+  for (const name of ['static', 'static/.well-known']) {
+    const directory = artifactPath(root, name, REFUSED);
+    if (!lstatSync(directory, { throwIfNoEntry: false })) mkdirSync(directory);
+    check(lstatSync(directory).isDirectory(), REFUSED);
+  }
   const result = buildInventory(root, stamp, imageDigest, producer);
-  writeFileSync(join(root, MANIFEST), result.manifest, { flag: 'wx', mode: 0o644 });
+  writeFileSync(artifactPath(root, MANIFEST, REFUSED), result.manifest, {
+    flag: 'wx',
+    mode: 0o644,
+  });
   writeFileSync(file, result.bytes, { flag: 'wx', mode: 0o600 });
   return result;
 }
 
-export function verifyInventory(root, file, stamp, imageDigest, producer) {
-  const bytes = readBounded(file, MAX_INVENTORY);
+export function verifyInventory(output, inventory, stamp, imageDigest, producer) {
+  const root = runnerPath(output, REFUSED);
+  const bytes = readBounded(runnerPath(inventory, REFUSED), MAX_INVENTORY);
   parseBytes(bytes, 'OUTPUT_INVENTORY', MAX_INVENTORY);
   const result = buildInventory(root, stamp, imageDigest, producer);
   check(bytes.equals(result.bytes), REFUSED);
-  check(readBounded(join(root, MANIFEST), 4096).equals(result.manifest), REFUSED);
+  const manifest = artifactPath(root, MANIFEST, REFUSED);
+  check(readBounded(manifest, 4096).equals(result.manifest), REFUSED);
   return result;
 }
 
 export function inventoryRequest(file) {
-  const request = parseBytes(readBounded(file, 16_384), 'OUTPUT_REQUEST');
+  const request = parseBytes(readBounded(runnerPath(file, REFUSED), 16_384), 'OUTPUT_REQUEST');
   exact(request, ['stamp', 'imageDigest', 'producer'], REFUSED);
   check(
     matches(COMMIT, request.stamp?.commitSha) && matches(HEX, request.stamp?.configSha256),

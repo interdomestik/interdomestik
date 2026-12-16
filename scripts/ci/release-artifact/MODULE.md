@@ -28,6 +28,11 @@ and checks its returned stamp against the approved build identity and measured i
 The deterministic handoff tar uses bounded local PAX records for long paths
 and link targets. The consumer validates the whole archive before restoring any entry.
 
+The CLI confines release inputs and outputs to the runner temporary directory (the system
+temporary directory for local runs). Within each build, output, evidence or restore tree,
+`paths.mjs` checks lexical and physical containment. Inventory preserves link metadata for
+the tree validator. Writes require a real parent and never follow a link at the destination.
+
 The verified evidence supplies the W7a-2a environment, door, commit SHA, build ID, image digest,
 build digest, configuration digest and provenance digest. Provider-resolved deployment identity
 and the remaining independent expectations are required before authenticating a signed record.
