@@ -55,6 +55,7 @@ function runClassifier(directory, command, before, event = {}) {
     GITHUB_EVENT_NAME: 'push',
     GITHUB_OUTPUT: output,
     GITHUB_REF: 'refs/heads/main',
+    GITHUB_TOKEN: '',
     ...event,
   };
   execFileSync(contractBash(), ['-c', command], { cwd: directory, env });
@@ -127,3 +128,58 @@ test('classifier executes trusted parent code and limits current code to exact b
     );
   }
 });
+
+for (const action of ['prepare-release', 'verify-release-handoff', 'verify-production']) {
+  test(`the reviewed parent refuses edits and renames of the ${action} composite`, t => {
+    const manifest = 'scripts/ci/cd-nondeploy-scope.json';
+    const guard = 'scripts/ci/cd-nondeploy-guard.mjs';
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-preparation-parent-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    git(directory, 'init');
+    git(directory, 'config', 'user.name', 'CI Test');
+    git(directory, 'config', 'user.email', 'ci@example.test');
+    const control = `.github/actions/${action}/action.yml`;
+    writeFixtureFile(directory, guard, fs.readFileSync(path.join(repositoryRoot, guard)));
+    writeFixtureFile(
+      directory,
+      manifest,
+      JSON.stringify({ version: 1, nonDeployPaths: ['README.md'] })
+    );
+    writeFixtureFile(directory, control, 'name: parent\n');
+    const before = commit(directory, '.', 'trusted parent');
+    writeFixtureFile(directory, control, 'name: changed\n');
+    const after = commit(directory, control, 'change one control');
+    const checkPush = head => {
+      assert.throws(
+        () =>
+          runClassifier(directory, classifierTemplate, before, {
+            CD_AFTER: head,
+            GITHUB_SHA: head,
+            GITHUB_RUN_ATTEMPT: '1',
+            GITHUB_RUN_ID: '42',
+          }),
+        error => String(error.stderr).includes(`control path changed: ${control}`)
+      );
+      assert.equal(fs.readFileSync(path.join(directory, 'scope-output.txt'), 'utf8'), '');
+      fs.rmSync(path.join(directory, 'tmp'), { recursive: true, force: true });
+    };
+    checkPush(after);
+    const renamed = `.github/actions/${action}/action.yaml`;
+    writeFixtureFile(directory, control, 'name: parent\n');
+    git(directory, 'mv', control, renamed);
+    const renameHead = commit(directory, renamed, 'rename the control');
+    git(directory, 'config', 'diff.renames', 'true');
+    assert.equal(
+      git(directory, 'diff', '-M', '--name-status', before, renameHead),
+      `R100\t${control}\t${renamed}`
+    );
+    checkPush(renameHead);
+    writeFixtureGuard(directory, 'candidate');
+    writeFixtureFile(
+      directory,
+      manifest,
+      JSON.stringify({ version: 1, nonDeployPaths: [control] })
+    );
+    checkPush(commit(directory, '.', 'try to admit candidate'));
+  });
+}

@@ -50,7 +50,10 @@ function assertSupplyChainBuildJob(jobName, environmentName) {
 }
 
 function assertAttestedImageAction() {
-  assert.equal(attestedImageAction.outputs.digest.value, '${{ steps.build.outputs.digest }}');
+  assert.equal(
+    attestedImageAction.outputs.digest.value,
+    '${{ steps.build.outputs.digest || steps.candidate.outputs.digest }}'
+  );
   const steps = attestedImageAction.runs.steps;
   const buildStep = findStep(steps, 'Build and push Docker image');
   assert.ok(buildStep, 'attested image action must build and push the image');
@@ -99,7 +102,10 @@ function assertAttestedImageAction() {
   assert.equal(sbomStep.with['upload-artifact'], false);
   assert.match(attestStep.uses, /^actions\/attest@[a-f0-9]{40}$/u);
   assert.equal(attestStep.with['subject-name'], '${{ inputs.registry }}/${{ inputs.image-name }}');
-  assert.equal(attestStep.with['subject-digest'], '${{ steps.build.outputs.digest }}');
+  assert.equal(
+    attestStep.with['subject-digest'],
+    '${{ steps.build.outputs.digest || steps.candidate.outputs.digest }}'
+  );
   assert.equal(attestStep.with['push-to-registry'], true);
   assert.match(attestSbomStep.uses, /^actions\/attest@[a-f0-9]{40}$/u);
   assert.equal(attestSbomStep.with['sbom-path'], 'image.sbom.spdx.json');

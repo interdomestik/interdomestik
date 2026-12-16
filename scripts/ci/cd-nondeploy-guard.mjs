@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-
 const MANIFEST_PATH = 'scripts/ci/cd-nondeploy-scope.json';
 const GIT_BINARY = '/usr/bin/git';
 const GITHUB_RUNS_URL =
@@ -11,6 +10,9 @@ const GITHUB_RUNS_URL =
 const GITHUB_RUN_URL = 'https://api.github.com/repos/interdomestik/interdomestik/actions/runs';
 const CONTROL_PATHS = new Set([
   '.github/workflows/cd.yml',
+  '.github/actions/prepare-release/action.yml',
+  '.github/actions/verify-release-handoff/action.yml',
+  '.github/actions/verify-production/action.yml',
   '.github/workflows/cd-staging-preview.yml',
   'scripts/ci/cd-nondeploy-guard.mjs',
   'scripts/ci/run-with-vercel-env-file.mjs',
@@ -18,8 +20,8 @@ const CONTROL_PATHS = new Set([
 ]);
 const CD_OWNER_SCRIPT =
   /^scripts\/ci\/(?:run-vercel-staging-preview|verify-cd-(?:production-release|staging-health))\.sh$/u;
-const PREVIEW_CONTROL_MODULE =
-  /^scripts\/ci\/vercel-staging-preview-(?:bootstrap|browser|provider)\.mjs$/u;
+const CD_CONTROL_MODULE =
+  /^scripts\/ci\/(?:vercel-staging-preview-(?:bootstrap|browser|provider)\.mjs$|release-artifact\/)/u;
 const SHA = /^[a-f0-9]{40}$/u;
 const POSITIVE_INTEGER = /^[1-9]\d*$/u;
 // An absolute path, a parent segment or a glob character.
@@ -56,7 +58,8 @@ export function parseScopeManifest(source) {
     fail('manifest paths must be unique and sorted');
   return { version: 1, nonDeployPaths: [...paths] };
 }
-export function classifyScope({ eventName, ref, manifest, changedFiles = [] }) {
+export function classifyScope({ eventName, ref, manifest, changedFiles = [], preparation }) {
+  if (preparation) return { deploy: false, reason: 'release_preparation', changedFiles: [], preparation };
   if (eventName === 'workflow_dispatch')
     return { deploy: true, reason: 'manual_dispatch', changedFiles: [] };
   if (eventName === 'push' && ref?.startsWith('refs/tags/v'))
@@ -64,8 +67,7 @@ export function classifyScope({ eventName, ref, manifest, changedFiles = [] }) {
   if (eventName !== 'push' || ref !== 'refs/heads/main') fail('unsupported CD event or ref');
   if (!manifest || changedFiles.length === 0) fail('empty push range or missing parent manifest');
   const control = changedFiles.find(
-    file =>
-      CONTROL_PATHS.has(file) || CD_OWNER_SCRIPT.test(file) || PREVIEW_CONTROL_MODULE.test(file)
+    file => CONTROL_PATHS.has(file) || CD_OWNER_SCRIPT.test(file) || CD_CONTROL_MODULE.test(file)
   );
   if (control) fail(`control path changed: ${control}`);
   const known = new Set(manifest.nonDeployPaths);
@@ -95,14 +97,7 @@ export function readPushEvidence({ root = process.cwd(), before, after }) {
   } catch {
     fail('parent manifest is unavailable');
   }
-  const changed = git(root, [
-    'diff',
-    '--name-only',
-    '--diff-filter=ACDMRTUXB',
-    '-z',
-    before,
-    after,
-  ]);
+  const changed = git(root, ['diff', '--no-renames', '--name-only', '-z', before, after]);
   const changedFiles = changed
     .split('\0')
     .filter(Boolean)
@@ -113,7 +108,6 @@ export function readPushEvidence({ root = process.cwd(), before, after }) {
     changedFiles,
   };
 }
-
 export function assertNoCompetingRuns({ runs, currentRun, runId, runAttempt, sha }) {
   if (
     Number(currentRun?.id) !== runId ||
@@ -135,7 +129,6 @@ function isNonterminal(run) {
     fail('GitHub run lookup response has an invalid status');
   return run.status !== 'completed';
 }
-
 // GitHub cancels a run 35 days after it starts and allows reruns for 30 days, so no live run was
 // created more than 65 days ago (plus a day). Filtered listings stop at 1,000 results.
 const RUN_WINDOW_MS = 66 * 86_400_000;
@@ -224,7 +217,7 @@ function receiptIdentity({ eventName, ref, before, after, sha, runId, runAttempt
 export function buildScopeReceipt(input) {
   const { deploy, reason, changedFiles } = input.decision;
   const { manifestSha256 } = input;
-  return { version: 1, ...receiptIdentity(input), deploy, reason, changedFiles, manifestSha256 };
+  return { version: 1, ...receiptIdentity(input), deploy, reason, changedFiles, manifestSha256, ...input.decision.preparation };
 }
 export function buildFailureReceipt(input) {
   const error = input.error instanceof Error ? input.error.message : String(input.error);
@@ -247,7 +240,6 @@ function resolveReceiptPath(root, { sha, runId, runAttempt }) {
   fs.mkdirSync(path.dirname(receiptPath), { recursive: true, mode: 0o700 });
   return receiptPath;
 }
-
 const stdoutWriter = output => process.stdout.write(output);
 export async function runGuard(
   env = process.env,
@@ -267,29 +259,35 @@ export async function runGuard(
     fail('event SHA, run ID, or attempt is invalid');
   const identity = { eventName, ref, before, after, sha, runId, runAttempt };
   const receiptPath = resolveReceiptPath(root, { sha, runId, runAttempt });
-
   let evidence = { manifestSha256: null, changedFiles: [], manifest: null };
   let decision;
   try {
     if (eventName === 'push' && ref === 'refs/heads/main')
       evidence = readPushEvidence({ root, before, after });
-    decision = classifyScope({ eventName, ref, ...evidence });
+    let preparation, dispatch;
+    if (eventName === 'workflow_dispatch' && (env.CD_TARGET || env.CD_PREPARATION_SHA)) {
+      dispatch = await import(pathToFileURL(path.join(root, 'scripts/ci/release-artifact/dispatch.mjs')));
+      const checkout = env.CD_TARGET?.startsWith('prepare-') ? dispatch.checkedSha(root) : sha;
+      preparation = dispatch.preparationDispatch(env, checkout);
+      if (preparation && (before !== sha || after !== sha)) fail('preparation event range mismatch');
+    }
+    decision = classifyScope({ eventName, ref, ...evidence, preparation });
     const currentRun = await fetchCurrentRun({ token: env.GITHUB_TOKEN, runId, fetchImpl, budget });
+    if (preparation) dispatch.assertCurrentPreparation(currentRun, runId, sha);
     const runs = await fetchNonterminalRuns({ token: env.GITHUB_TOKEN, fetchImpl, budget });
     assertNoCompetingRuns({ runs, currentRun, runId, runAttempt, sha });
   } catch (error) {
     writeReceipt(receiptPath, buildFailureReceipt({ ...identity, error }));
     throw error;
   }
-
   const receipt = buildScopeReceipt({ ...identity, decision, ...evidence });
   const written = writeReceipt(receiptPath, receipt);
   writeOutput(
     `deploy=${decision.deploy}\nreceipt=${written.serialized}\nreceipt_sha256=${written.sha256}\n`
   );
+  if (decision.preparation) writeOutput(`prepare=true\npreparation_environment=${decision.preparation.environment}\n`);
   return receipt;
 }
-
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   try {
     await runGuard();
