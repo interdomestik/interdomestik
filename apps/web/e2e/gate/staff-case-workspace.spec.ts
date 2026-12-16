@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { resolveSeededClaimContext } from '../utils/seeded-claim-context';
 import { gotoApp } from '../utils/navigation';
+import { assertDossierLinkContrast } from './staff-case-workspace-contrast';
 import {
   activateRootFontScale,
   expectAnchorBelowStickyHeader,
@@ -45,25 +46,7 @@ async function chooseNecessaryCookies(page: Page): Promise<string> {
 
 async function expectDossierLinkContrast(page: Page) {
   const links = visible(page, 'staff-claim-workspace-nav-link');
-  const ratios = await links.evaluateAll(elements => {
-    const luminance = (color: string) => {
-      const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
-      if (!channels) throw new Error(`Expected an opaque dossier link color, got ${color}`);
-      const [r, g, b] = channels.slice(1).map(value => {
-        const n = Number(value) / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    return elements.map(link => {
-      const style = getComputedStyle(link);
-      const fg = luminance(style.color);
-      const bg = luminance(style.backgroundColor);
-      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-    });
-  });
-  expect(ratios.length).toBeGreaterThan(0);
-  expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+  await links.evaluateAll(assertDossierLinkContrast);
 }
 
 test.describe('Staff case workspace', () => {
