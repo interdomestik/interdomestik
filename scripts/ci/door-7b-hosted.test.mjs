@@ -63,6 +63,8 @@ test('real Playwright project collects all journeys only for a signed staging ca
       .filter(s => s.includes('[door-7b-hosted]'))
       .map(s => s.split(' › ').at(-1))
       .sort();
+    assert.equal(cases.length, office ? 30 : 29);
+    assert.equal(cases.includes('closed office document'), Boolean(office));
     assert.deepEqual(cases, selection({ ...plan, office }));
     assert.equal(existsSync(join(dir, 'browser.json')), false);
   }
@@ -132,6 +134,8 @@ test('network policy distinguishes the admitted transfer from another host, buck
 
 test('matrix keeps 17 combinations, both pilot agents, six directions and resource distinctions', () => {
   const all = Object.values(actors);
+  assert.equal(all.length, 24);
+  assert.equal(resources.length, 9);
   assert.equal(new Set(all.map(a => a.tenant + '/' + a.role)).size, 17);
   const denied = new Set();
   for (const { tenant, allowed } of all)
@@ -171,9 +175,7 @@ test('same-size substituted bytes, inline PDF and a denial leaking metadata fail
   assert.throws(() => refused({ ...stale, body: { error: 'Forbidden' } }, 'conceal'));
 });
 
-test('real verify binds the measured browser run, object digests, provider expiry and every audit', t => {
-  const { env, plan, write } = fixture(t);
-  const approval = env.PW_7B_APPROVAL_SHA256;
+function receipts(plan, approval) {
   const measured = {
     run: plan.run,
     approval,
@@ -197,6 +199,46 @@ test('real verify binds the measured browser run, object digests, provider expir
     uploadCredential: { outcome: 'expired', evidence },
     office: null,
   };
+  return { measured, browser, owner };
+}
+
+test('office qualification requires the complete fence exactly when intake is included', t => {
+  const { env, plan, pin } = fixture(t);
+  const office = {
+    signing: evidence,
+    multipart: evidence,
+    initial: evidence,
+    confirmation: evidence,
+    inbound: evidence,
+    grants: evidence,
+    picker: evidence,
+    sharePacks: evidence,
+    restrictedSql: evidence,
+    ordinaryControls: evidence,
+    bodyReads: 0,
+    providerCalls: 0,
+    disclosures: 0,
+    publications: 0,
+  };
+  function verify(candidate, fence) {
+    pin(candidate);
+    const approval = env.PW_7B_APPROVAL_SHA256;
+    const { browser, owner } = receipts(candidate, approval);
+    const bytes = encode({ ...owner, office: fence });
+    return correlate(candidate, approval, browser, bytes, sha256(bytes));
+  }
+  const included = { ...plan, office: { claimId: 'office', documentId: 'paper' } };
+  assert.deepEqual(verify(included, office).office, office);
+  assert.throws(() => verify(plan, office));
+  assert.throws(() => verify(included, null));
+  assert.throws(() => verify(included, { ...office, restrictedSql: null }));
+  assert.throws(() => verify(included, { ...office, bodyReads: 1 }));
+});
+
+test('real verify binds the measured browser run, object digests, provider expiry and every audit', t => {
+  const { env, plan, write } = fixture(t);
+  const approval = env.PW_7B_APPROVAL_SHA256;
+  const { measured, browser, owner } = receipts(plan, approval);
   const run = value =>
     node(['../../scripts/ci/door-7b-hosted.mjs', 'verify'], { ...env, PW_7B_OWNER_SHA256: value });
   write('browser.json', browser);
