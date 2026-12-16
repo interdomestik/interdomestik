@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -108,6 +109,43 @@ test('Nightly E2E builds the app, as the lazy web-server build would, before eve
   );
   assert.equal(buildOrderViolation(workflow, expectedBuildLine()), null);
   assert.ok(steps.filter(step => PLAYWRIGHT_RUN.test(step.run ?? '')).length >= 4);
+});
+
+test('Nightly starts the managed server and supplies its restricted login to office fixtures', () => {
+  const { env } = yaml.load(readText('.github/workflows/e2e-nightly.yml')).jobs.e2e;
+  assert.equal(env.PW_REUSE_SERVER, '1');
+  // Use the workflow's disposable service defaults, with no inherited database settings.
+  const defaults = Object.fromEntries(
+    Object.entries(env).map(([key, value]) => [key, /'([^']+)' \}\}$/u.exec(value)?.[1] ?? value])
+  );
+  const probe = `
+    const assert = require('node:assert/strict');
+    const { resolveE2eRuntimeUrl } = require('../../scripts/e2e-runtime-role.mjs');
+    const { webServer } = require('./playwright.config.ts').default;
+    const { requireOfficeDatabase } = require('./e2e/gate/office-mk-document.fixture.ts');
+    const env = process.env;
+    const runtime = resolveE2eRuntimeUrl(env.E2E_DATABASE_URL);
+    assert.ok(env.E2E_SERVER_DATABASE_URL_RLS === runtime, 'missing or mismatched runtime login');
+    assert.equal(webServer.reuseExistingServer, false);
+    assert.ok(webServer.command.startsWith(
+      'E2E_DATABASE_URL_RLS="$E2E_SERVER_DATABASE_URL_RLS" ' +
+      'DATABASE_URL_RLS="$E2E_SERVER_DATABASE_URL_RLS" REQUIRE_RLS_INTEGRATION=1 bash '
+    ));
+    assert.ok(webServer.command.endsWith('/scripts/e2e-webserver.sh'));
+    assert.ok(env.DATABASE_URL_RLS === env.E2E_DATABASE_URL_RLS);
+    const check = () => requireOfficeDatabase(env.NEXT_PUBLIC_APP_URL);
+    assert.ok(check() === env.E2E_DATABASE_URL);
+    env.E2E_SERVER_DATABASE_URL_RLS = runtime.replace('127.0.0.1', 'db.example.test');
+    assert.throws(check, /loopback app and disposable database logins/);
+    env.E2E_SERVER_DATABASE_URL_RLS = env.DATABASE_URL;
+    assert.throws(check, /distinct server logins/);
+  `;
+  const run = spawnSync(process.execPath, ['--import', 'tsx', '-e', probe], {
+    cwd: path.join(root, 'apps/web'),
+    env: { PATH: process.env.PATH, ...defaults },
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, run.stderr);
 });
 
 test('Nightly build order refuses a missing, partial, late or shard-limited build', () => {
