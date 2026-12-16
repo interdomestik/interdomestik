@@ -57,19 +57,19 @@ export function LoginForm({
   const locale = getValidatedLocaleFromPathname(pathname);
 
   return (
-    <Card className="w-full max-w-md animate-fade-in border-none bg-white/80 shadow-xl ring-1 ring-[hsl(var(--border))] backdrop-blur-lg dark:bg-white/5 dark:ring-white/10">
-      <CardHeader className="space-y-1 px-5 py-4 text-center sm:p-6">
+    <Card className="w-full min-w-0 max-w-md [overflow-wrap:anywhere] motion-safe:animate-fade-in border-none bg-white/80 shadow-xl ring-1 ring-[hsl(var(--border))] backdrop-blur-lg dark:bg-white/5 dark:ring-white/10">
+      <CardHeader className="space-y-1 px-[16px] py-4 text-center sm:p-6">
         <Link
           href="/"
           aria-label={common('portalError.home')}
-          className="mb-3 flex items-center justify-center gap-2 transition-transform duration-300 hover:scale-105 sm:mb-6"
+          className="mb-1 flex min-h-[44px] items-center justify-center motion-safe:transition-transform motion-safe:hover:scale-105 sm:mb-6"
         >
           <Shield aria-hidden="true" className="h-8 w-8 text-primary sm:h-10 sm:w-10" />
         </Link>
-        <h2 className="text-xl font-bold sm:text-2xl">{t('title')}</h2>
+        <h2 className="text-xl font-bold leading-snug sm:text-2xl">{t('title')}</h2>
         <CardDescription className="text-muted-foreground">{t('subtitle')}</CardDescription>
       </CardHeader>
-      <CardContent className="px-5 pb-5 sm:p-6 sm:pt-0">
+      <CardContent className="px-[16px] pb-4 sm:p-6 sm:pt-0">
         <form
           method="POST"
           className="space-y-3 sm:space-y-4"
@@ -166,7 +166,9 @@ export function LoginForm({
             </div>
           )}
           <div className="space-y-2">
-            <Label htmlFor="email">{t('email')}</Label>
+            <Label htmlFor="email" className="block text-base leading-snug">
+              {t('email')}
+            </Label>
             <Input
               id="email"
               name="email"
@@ -174,14 +176,16 @@ export function LoginForm({
               placeholder={t('emailPlaceholder')}
               required
               autoComplete="email"
-              className="bg-background/50"
+              className="h-12 bg-background/50 px-[12px] placeholder:text-[min(1em,6vw)] focus:bg-background"
               suppressHydrationWarning
               disabled={loading}
               data-testid="login-email"
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">{t('password')}</Label>
+            <Label htmlFor="password" className="block text-base leading-snug">
+              {t('password')}
+            </Label>
             <div className="relative">
               <Input
                 id="password"
@@ -190,7 +194,7 @@ export function LoginForm({
                 placeholder="••••••••"
                 required
                 autoComplete="current-password"
-                className="bg-background/50 pr-10"
+                className="h-12 bg-background/50 pl-[12px] pr-[56px] focus:bg-background"
                 suppressHydrationWarning
                 disabled={loading}
                 data-testid="login-password"
@@ -198,26 +202,26 @@ export function LoginForm({
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                className="absolute right-[4px] top-1/2 flex size-[44px] -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
                 aria-label={showPassword ? t('hidePassword') : t('showPassword')}
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
               </button>
             </div>
             <div className="flex justify-end">
               <Link
                 href="/forgot-password"
-                className="text-sm font-medium text-primary hover:underline transition-all"
+                className="flex min-h-[44px] items-center text-right text-sm font-medium text-primary hover:underline"
               >
                 {t('forgotPassword')}
               </Link>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Checkbox id="remember" disabled={loading} />
+          <div className="relative flex min-h-[44px] items-center gap-3">
+            <Checkbox id="remember" className="relative z-10" disabled={loading} />
             <Label
               htmlFor="remember"
-              className="text-sm font-normal cursor-pointer select-none text-muted-foreground"
+              className="cursor-pointer select-none text-sm font-normal leading-snug text-muted-foreground before:absolute before:inset-0"
             >
               {t('rememberMe')}
             </Label>
@@ -225,14 +229,14 @@ export function LoginForm({
           <div className="pt-2">
             <Button
               type="submit"
-              className="w-full font-semibold brand-gradient shadow-lg hover:opacity-90 transition-all border-none"
+              className="h-auto min-h-[56px] w-full whitespace-normal border-none px-[12px] py-3 font-semibold brand-gradient shadow-lg hover:opacity-90 [@media(any-pointer:coarse)]:min-h-[56px]"
               size="lg"
               disabled={loading}
               data-testid="login-submit"
             >
               {loading ? (
-                <div className="flex items-center gap-2">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+                  <span className="size-4 motion-safe:animate-spin rounded-full border-2 border-white border-t-transparent" />
                   {common('loading')}
                 </div>
               ) : (
@@ -254,7 +258,7 @@ export function LoginForm({
               <Button
                 variant="outline"
                 type="button"
-                className="w-full bg-background/50"
+                className="h-auto min-h-[44px] w-full whitespace-normal bg-background/50"
                 disabled={loading}
                 onClick={async () => {
                   await authClient.signIn.social({
@@ -280,7 +284,7 @@ export function LoginForm({
             {t('noAccount')}{' '}
             <Link
               href={signupHref}
-              className="text-[hsl(var(--primary))] hover:underline font-medium"
+              className="inline-flex min-h-[44px] max-w-full items-center font-medium text-primary hover:underline"
             >
               {t('registerLink')}
             </Link>
