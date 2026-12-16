@@ -2,30 +2,42 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
 import { Duplex } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { require as loadTs } from 'tsx/cjs/api';
+import { checkedPackageExecutable } from '../package-command-runtime.mjs';
+import safeCommand from '../security/safe-command.cjs';
 import { fixture, hash, target } from './fixtures/staging-db-reset.fixture.mjs';
 import { orderedLedgerDigest } from './runtime-attestation/a1-staging-authority.mjs';
 import { exactCheckout, executeApprovedReset, withResetBackend } from './staging-db-reset-dispatch.mjs';
 import { executeApprovedReadback } from './staging-db-reset-readback.mjs';
 import { catalogSha256 } from './staging-db-reset.mjs';
 
-function certificate(t, subjectAltName) {
+function certificate(t, subjectAltName, searchPath = process.env.PATH ?? '/usr/bin:/bin') {
+  const candidates = searchPath.split(delimiter)
+    .filter(isAbsolute).map(dir => join(dir, 'openssl'));
+  const openssl = safeCommand.resolveTrustedExecutable(candidates, {
+    executableName: 'openssl', trustedDirs: safeCommand.trustedExecutableDirs({}),
+  });
+  if (!openssl) throw Object.assign(new Error('OpenSSL missing from trusted PATH directories'), { code: 'ENOENT' });
   const dir = mkdtempSync(join(tmpdir(), 'a1-reset-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  return execFileSync('/usr/bin/openssl', [
+  return execFileSync(checkedPackageExecutable(openssl), [
     'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
     '-addext', subjectAltName, '-addext', 'basicConstraints=critical,CA:TRUE',
     '-keyout', join(dir, 'server.key'),
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 }
+
+test('certificate generation reports ENOENT when PATH has no OpenSSL', t => {
+  assert.throws(() => certificate(t, 'subjectAltName=IP:127.0.0.1', ''), { code: 'ENOENT' });
+});
 
 function approvedOptions(options, caPem) {
   const head = exactCheckout();
@@ -55,14 +67,14 @@ function approvedOptions(options, caPem) {
   return { ...options, text: JSON.stringify(packet), target: approvedTarget, env, evidence, now: Date.now };
 }
 
-test('both real CLI dispatches HOLD without credentials or preloaded TypeScript support', () => {
+function checkDispatches(environment, expectedWriter, expectedReader) {
   const remote = fixture();
+  const head = exactCheckout();
   for (const [script, input, expected] of [
-    ['staging-db-reset-dispatch.mjs', remote.writer(), 'RESET_MANIFEST_HOLD'],
-    ['staging-db-reset-readback.mjs', remote.reader(), 'RESET_READBACK_HOLD'],
+    ['staging-db-reset-dispatch.mjs', remote.writer(), expectedWriter],
+    ['staging-db-reset-readback.mjs', remote.reader(), expectedReader],
   ]) {
-    const head = exactCheckout();
-    const env = { ...input.env, PATH: process.env.PATH, TMPDIR: tmpdir(),
+    const env = { ...input.env, ...environment, TMPDIR: tmpdir(),
       GITHUB_SHA: head, GITHUB_WORKFLOW_SHA: head, STAGING_RESET_APPROVED_HEAD: head };
     for (const key of ['A1_CONTROL_ORIGIN', 'ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN']) {
       delete env[key];
@@ -70,8 +82,26 @@ test('both real CLI dispatches HOLD without credentials or preloaded TypeScript 
     const cli = spawnSync(process.execPath, [join('scripts/ci', script)], { env, encoding: 'utf8' });
     assert.equal(cli.status, 1);
     assert.equal(cli.stdout, '');
-    assert.equal(cli.stderr.trim(), expected);
+    assert.equal(cli.stderr.trim(), expected, script);
   }
+}
+
+test('both real CLI dispatches HOLD without credentials or preloaded TypeScript support', () => {
+  checkDispatches({ PATH: process.env.PATH }, 'RESET_MANIFEST_HOLD', 'RESET_READBACK_HOLD');
+});
+
+test('both dispatches refuse when PATH has no Git', () => {
+  checkDispatches({ PATH: '' }, 'RESET_DISPATCH_REFUSED', 'RESET_DISPATCH_REFUSED');
+});
+
+const clt = '/Library/Developer/CommandLineTools/usr/bin';
+test('both dispatches use Command Line Tools Git ahead of the stale Xcode shim', {
+  skip: process.platform !== 'darwin' || !existsSync(join(clt, 'git')),
+}, () => {
+  checkDispatches({
+    PATH: [clt, '/usr/bin', '/bin'].join(delimiter),
+    DEVELOPER_DIR: '/Applications/Xcode-previous.app/Contents/Developer',
+  }, 'RESET_MANIFEST_HOLD', 'RESET_READBACK_HOLD');
 });
 
 test('both approved entry points validate the real checkout journal before contacting the provider', async t => {
