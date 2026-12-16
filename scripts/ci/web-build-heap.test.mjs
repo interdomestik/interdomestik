@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { resolveGateCommand } from './z620-gate-command-lib.mjs';
@@ -38,6 +39,48 @@ test('both web builds give Next 6144 MiB old space even under the hosted 4096 Mi
   const expected = heapLimit([required]);
   assert.ok(heapLimit([], inherited) < expected);
   assert.equal(heapLimit([flag], inherited), expected);
+});
+
+function assertInProcessWebpack(config) {
+  // next/dist/build/index.js defaults to a worker without a hook. An explicit true wins
+  // even with the hook, moving compilation back under the inherited 4096 MiB limit.
+  assert.equal(typeof config.webpack, 'function', 'missing custom webpack hook');
+  assert.ok(!config.experimental.webpackBuildWorker, 'webpack build worker enabled');
+}
+
+test('the production webpack compiler stays in the Next CLI process', async t => {
+  const webDir = join(root, 'apps/web');
+  const requireWeb = createRequire(join(webDir, 'package.json'));
+  const previousCwd = process.cwd();
+  const previousEnv = process.env;
+  t.after(() => {
+    process.chdir(previousCwd);
+    process.env = previousEnv;
+  });
+  process.chdir(webDir);
+  process.env = { CI: 'true', NODE_ENV: 'production', NODE_OPTIONS: inherited };
+  process.env.INTERDOMESTIK_BUILT_PILOT_ENV = execFileSync(
+    process.execPath,
+    ['scripts/check-pilot-build-env.mjs'],
+    { encoding: 'utf8' }
+  );
+
+  const { PHASE_PRODUCTION_BUILD } = requireWeb('next/constants');
+  const { Bundler } = requireWeb('next/dist/lib/bundler');
+  const loadConfig = requireWeb('next/dist/server/config').default;
+  const config = await loadConfig(PHASE_PRODUCTION_BUILD, webDir, { bundler: Bundler.Webpack });
+  assert.equal(config.configFile, join(webDir, 'next.config.mjs'));
+  assertInProcessWebpack(config);
+
+  const experimental = { ...config.experimental, webpackBuildWorker: true };
+  assert.throws(
+    () => assertInProcessWebpack({ ...config, experimental }),
+    /webpack build worker enabled/u
+  );
+  assert.throws(
+    () => assertInProcessWebpack({ ...config, webpack: undefined }),
+    /missing custom webpack hook/u
+  );
 });
 
 test('hosted and local build callers use the web package directly or via Turbo and the gatekeeper', () => {
