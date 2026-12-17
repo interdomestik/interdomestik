@@ -148,6 +148,8 @@ test.describe('S5 first-case saved-draft continuity', () => {
         await expect(success.getByRole('link')).toHaveAttribute('href', claimHref);
         const claimNumber = await success.getAttribute('data-claim-number');
         expect(claimNumber, 'claim number is shown').toBeTruthy();
+        if (!claimNumber) throw new Error('Missing receipt reference');
+        await expect(success.getByText(claimNumber, { exact: true })).toBeVisible();
 
         const again = await openSavedDrafts(member, info);
         await again
@@ -156,7 +158,8 @@ test.describe('S5 first-case saved-draft continuity', () => {
           .getByTestId(/^free-start-resume-/)
           .click();
         const existing = again.getByTestId('claim-created-success');
-        await expect(existing).toHaveAttribute('data-claim-number', claimNumber!);
+        await expect(existing).toHaveAttribute('data-claim-number', claimNumber);
+        await expect(existing.getByText(claimNumber, { exact: true })).toBeVisible();
         await expect(again.getByTestId('claim-draft-submit')).toHaveCount(0);
         expect(await journeyClaims(journey), 'still exactly one claim').toHaveLength(1);
       });
