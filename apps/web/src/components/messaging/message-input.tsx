@@ -25,6 +25,26 @@ interface MessageInputProps {
 
 type PendingDraft = { content: string; isInternal: boolean; clientMessageId: string };
 
+function resolveClientMessageId(
+  pending: PendingDraft | null,
+  content: string,
+  isInternal: boolean
+): string {
+  return pending?.content === content && pending.isInternal === isInternal
+    ? pending.clientMessageId
+    : createClientMessageId();
+}
+
+function audienceText(
+  isInternal: boolean,
+  guidance: AudienceGuidance | undefined,
+  fallbacks: { internal: string; public: string }
+): string {
+  return isInternal
+    ? (guidance?.internal ?? fallbacks.internal)
+    : (guidance?.public ?? fallbacks.public);
+}
+
 export function MessageInput({
   audienceGuidance,
   allowInternal = false,
@@ -50,11 +70,7 @@ export function MessageInput({
     setIsSending(true);
     setError(null);
 
-    const pending = pendingDraft.current;
-    const clientMessageId =
-      pending?.content === content && pending.isInternal === isInternal
-        ? pending.clientMessageId
-        : createClientMessageId();
+    const clientMessageId = resolveClientMessageId(pendingDraft.current, content, isInternal);
     pendingDraft.current = { content, isInternal, clientMessageId };
     const success = await onSendMessage(content, isInternal, clientMessageId);
 
@@ -89,6 +105,10 @@ export function MessageInput({
   const SendIcon = showSendLabel && isInternal ? Lock : Send;
 
   const description = allowInternal && (showSendLabel || !isInternal) ? audienceId : undefined;
+  const audienceLine = audienceText(isInternal, audienceGuidance, {
+    internal: t('internalNote'),
+    public: t('publicAudience'),
+  });
   const audienceControls = allowInternal && (
     <>
       <div className="flex min-h-11 min-w-0 items-center gap-2" data-testid="internal-note-row">
@@ -117,11 +137,9 @@ export function MessageInput({
           data-testid={isInternal ? 'messaging-internal-audience' : 'messaging-public-audience'}
         >
           {isInternal ? (
-            <span data-testid="staff-claim-internal-note-guidance">
-              {audienceGuidance?.internal ?? t('internalNote')}
-            </span>
+            <span data-testid="staff-claim-internal-note-guidance">{audienceLine}</span>
           ) : (
-            (audienceGuidance?.public ?? t('publicAudience'))
+            audienceLine
           )}
         </p>
       )}
