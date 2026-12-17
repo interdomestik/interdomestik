@@ -103,9 +103,15 @@ describe('pilot build preflight', () => {
   const script = fileURLToPath(new URL('../../scripts/check-pilot-build-env.mjs', import.meta.url));
   const baseEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, ...production };
 
-  it.each(['build', 'build:ci'] as const)('checks %s before invoking Next', script => {
-    expect(webPackage.scripts[script]).toMatch(
-      /^INTERDOMESTIK_BUILT_PILOT_ENV="\$\(node scripts\/check-pilot-build-env\.mjs\)" && export INTERDOMESTIK_BUILT_PILOT_ENV && next build\b/u
+  it('checks and exports the pilot manifest before Next in both builds', () => {
+    expect(webPackage.scripts.build).toMatch(/^pnpm run build:ci && /u);
+    const steps = webPackage.scripts['build:ci'].split(' && ');
+    expect(steps[0]).toBe(
+      'INTERDOMESTIK_BUILT_PILOT_ENV="$(node scripts/check-pilot-build-env.mjs)"'
+    );
+    expect(steps[1]).toBe('export INTERDOMESTIK_BUILT_PILOT_ENV');
+    expect(steps[2]).toMatch(
+      /^node --max-old-space-size=\d+ \.\/node_modules\/next\/dist\/bin\/next build\b/u
     );
   });
 
