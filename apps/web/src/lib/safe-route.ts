@@ -137,16 +137,22 @@ function readLimits(definition: object, refuse: (detail: string) => never) {
   return { maxBodyBytes, rateLimit: Object.freeze({ limit, windowSeconds }) };
 }
 
-export function defineRoute<T>(definition: MultipartDefinition<T>): RouteMethod;
-export function defineRoute<
-  P extends Schema = undefined,
-  Q extends Schema = undefined,
-  S extends Schema = undefined,
-  T = unknown,
->(definition: RouteDefinition<P, Q, S, T>): RouteMethod;
-export function defineRoute<P extends Schema, Q extends Schema, S extends Schema, T>(
+// Keep the overloads on the type so the inventory follows the value directly to runRoute.
+type DefineRoute = {
+  <T>(definition: MultipartDefinition<T>): RouteMethod;
+  <
+    P extends Schema = undefined,
+    Q extends Schema = undefined,
+    S extends Schema = undefined,
+    T = unknown,
+  >(
+    definition: RouteDefinition<P, Q, S, T>
+  ): RouteMethod;
+};
+
+export const defineRoute: DefineRoute = <P extends Schema, Q extends Schema, S extends Schema, T>(
   definition: RouteDefinition<P, Q, S, T> | MultipartDefinition<T>
-): RouteMethod {
+): RouteMethod => {
   assertPristineObjectPrototype();
   const name = ownValue(definition, 'name');
   if (!isOwnReadable(definition) || typeof name !== 'string' || !OPERATION_NAME.test(name)) {
@@ -200,4 +206,4 @@ export function defineRoute<P extends Schema, Q extends Schema, S extends Schema
     ) => Promise<T | ActionFailure>,
   });
   return (request, context) => runRoute(captured, request, context);
-}
+};
