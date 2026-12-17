@@ -40,8 +40,9 @@ it(
   'collects and replays one staff cash receipt through the Web action under restricted PostgreSQL',
   { skip: process.env.REQUIRE_RLS_INTEGRATION !== '1', timeout: 60_000 },
   async () => {
-    const adminUrl = process.env.E2E_DATABASE_URL;
-    if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the PG17.12 web RLS proof');
+    const adminUrl = process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL;
+    if (!adminUrl)
+      throw new Error('E2E_DATABASE_URL or DATABASE_URL is required for the PG17.12 web RLS proof');
     vi.stubEnv('DATABASE_URL', adminUrl);
     try {
       await withPaymentPortDatabase(
