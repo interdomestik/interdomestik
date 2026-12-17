@@ -158,12 +158,15 @@ async function runAuthorized<Input>(
   try {
     const { params } = await readParams(context);
     assertPristineObjectPrototype();
-    const query = readQuery(request, route.guard.fieldKind);
-    if ('failure' in query) return { outcome: query.failure, snapshot, inputFailure: true };
+    const queryResult = readQuery(request, route.guard.fieldKind);
+    if ('failure' in queryResult) {
+      return { outcome: queryResult.failure, snapshot, inputFailure: true };
+    }
+    const { query } = queryResult;
     const body = await readBody(request, route.hasBody, route.maxBodyBytes);
     assertPristineObjectPrototype();
     if ('failure' in body) return { outcome: body.failure, snapshot, inputFailure: true };
-    const guarded = await route.guard.run({ params, query: query.query, body: body.body }, false);
+    const guarded = await route.guard.run({ params, query, body: body.body }, false);
     assertPristineObjectPrototype();
     snapshot = guarded.snapshot;
     switch (guarded.kind) {
