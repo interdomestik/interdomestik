@@ -127,6 +127,12 @@ export function validateMemberImportTemplate(
   return scanMemberImportTemplate(bytes, openingDay);
 }
 
+function matchesCompanyScope(cells: CsvCell[] | null, companyAgreement: string): boolean {
+  return (
+    cells?.[sourceColumn].value === 'company' && cells[agreementColumn].value === companyAgreement
+  );
+}
+
 function scanMemberImportTemplate(
   bytes: Uint8Array,
   openingDay: string,
@@ -152,11 +158,7 @@ function scanMemberImportTemplate(
       break;
     }
     const { cells } = readCsvRecord(record.text, record.byteLength, columns.length, format);
-    if (
-      companyAgreement !== undefined &&
-      (cells?.[sourceColumn].value !== 'company' ||
-        cells[agreementColumn].value !== companyAgreement)
-    ) {
+    if (companyAgreement !== undefined && !matchesCompanyScope(cells, companyAgreement)) {
       return { ok: false, issues: [{ line: record.line, code: 'shape' }] };
     }
     if (cells === null) {
