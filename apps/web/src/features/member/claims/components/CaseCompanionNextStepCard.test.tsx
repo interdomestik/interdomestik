@@ -48,6 +48,12 @@ describe('CaseCompanionNextStepCard', () => {
     );
 
     expect(screen.getAllByTestId('member-claim-case-companion-next-step')).toHaveLength(1);
+    expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual([
+      'Owner',
+      'Status',
+      'Expected timing',
+    ]);
+    expect(screen.getAllByRole('definition')).toHaveLength(3);
     expect(screen.getByTestId('member-claim-next-step-owner')).toHaveTextContent(
       'Interdomestik case team'
     );

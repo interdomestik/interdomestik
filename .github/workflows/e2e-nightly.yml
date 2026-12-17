@@ -46,7 +46,6 @@ jobs:
       IDENTITY_PUBLIC_SIGN_UP: open
       DEFAULT_PUBLIC_TENANT_ID: tenant_ks
       NEXT_PUBLIC_BILLING_TEST_MODE: '1'
-      PW_REUSE_SERVER: '1'
       PORT: 3000
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
       BETTER_AUTH_URL: http://127.0.0.1:3000
