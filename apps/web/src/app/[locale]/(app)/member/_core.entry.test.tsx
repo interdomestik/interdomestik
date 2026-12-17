@@ -104,9 +104,12 @@ describe('MemberDashboard layout role handling', () => {
   });
 
   it.each(['en', 'sq', 'mk', 'sr', 'de'])('loads claims in %s', async locale => {
-    await ClaimsPage({ params: Promise.resolve({ locale }) });
+    const page = render(await ClaimsPage({ params: Promise.resolve({ locale }) }));
 
-    expect(getTranslations).toHaveBeenCalledExactlyOnceWith({ locale, namespace: 'claims' });
+    expect(getTranslations).toHaveBeenCalledTimes(2);
+    expect(getTranslations).toHaveBeenNthCalledWith(1, { locale, namespace: 'claims' });
+    expect(getTranslations).toHaveBeenNthCalledWith(2, { locale, namespace: 'dashboard.portal' });
+    expect(page.getByTestId('page-title')).toHaveTextContent('regions.case.label');
   });
 
   it('requires the parent app layout to share the request-scoped session source', () => {

@@ -21,6 +21,7 @@ const PAIRS: readonly Pair[] = [
   { fg: 'foreground', bg: 'surface-strong', min: PRIMARY_TEXT },
   { fg: 'muted-foreground', bg: 'background', min: TEXT },
   { fg: 'muted-foreground', bg: 'surface', min: TEXT },
+  { fg: 'muted-foreground', bg: 'primary-soft', min: TEXT },
   { fg: 'muted-foreground', bg: 'muted', min: TEXT },
   { fg: 'sidebar-foreground', bg: 'sidebar-background', min: TEXT },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT },
@@ -42,15 +43,15 @@ const FILLED_BUTTONS = [
   { variant: 'secondary', tone: 'secondary' },
 ] as const;
 
-function rootBlock(): string {
-  const open = CSS.indexOf(':root {');
+function themeBlock(theme: string): string {
+  const open = CSS.indexOf(`${theme} {`);
   expect(open).toBeGreaterThan(-1);
   return CSS.slice(open, CSS.indexOf('\n  }', open));
 }
 
-function readToken(name: string): [number, number, number] {
+function readToken(name: string, theme = ':root'): [number, number, number] {
   const match = new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%;`).exec(
-    rootBlock()
+    themeBlock(theme)
   );
   if (!match) throw new Error(`--${name} is missing or not an HSL channel triple`);
   return [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -70,13 +71,23 @@ function luminance(rgb: [number, number, number]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function contrast(fg: string, bg: string): number {
-  const a = luminance(hslToRgb(readToken(fg)));
-  const b = luminance(hslToRgb(readToken(bg)));
+function contrast(fg: string, bg: string, theme = ':root'): number {
+  const a = luminance(hslToRgb(readToken(fg, theme)));
+  const b = luminance(hslToRgb(readToken(bg, theme)));
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 describe('foundation token contrast', () => {
+  it.each([
+    ['intake labels', 'card-foreground', 'card'],
+    ['mobile case links', 'foreground', 'surface'],
+    ['staff reply timestamps and intake hints', 'muted-100', 'card'],
+    ['member reply timestamps and read receipts', 'muted-100', 'primary-soft'],
+    ['message input placeholder', 'muted-100', 'surface'],
+  ])('keeps dark %s readable', (_label, fg, bg) => {
+    expect(contrast(fg, bg, '.dark')).toBeGreaterThanOrEqual(TEXT);
+  });
+
   it('meets every contrast pair', () => {
     const failures = PAIRS.map(pair => ({ ...pair, ratio: contrast(pair.fg, pair.bg) }))
       .filter(result => result.ratio < result.min)

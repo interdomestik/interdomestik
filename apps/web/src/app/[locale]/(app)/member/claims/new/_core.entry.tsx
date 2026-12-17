@@ -98,10 +98,13 @@ export default async function NewClaimPage({ params, searchParams }: Props) {
 
   if (!hasAccess && !managerOnly) {
     return (
-      <div className="flex flex-col h-full" data-testid="new-claim-page-ready">
+      <div
+        className="flex min-w-0 flex-col [overflow-wrap:anywhere] sm:h-full"
+        data-testid="new-claim-page-ready"
+      >
         <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="flex h-16 items-center px-6">
-            <h1 className="text-lg font-semibold">{t('new')}</h1>
+          <div className="flex min-h-16 items-center px-3 py-3 sm:px-6">
+            <h1 className="text-lg font-bold leading-[1.35]">{t('new')}</h1>
           </div>
         </div>
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
@@ -111,7 +114,10 @@ export default async function NewClaimPage({ params, searchParams }: Props) {
             </div>
             <h2 className="text-2xl font-bold">{t('gate.membership_required_title')}</h2>
             <p className="text-muted-foreground">{t('gate.membership_required_message')}</p>
-            <Button asChild className="mt-4 bg-orange-600 hover:bg-orange-700 text-white">
+            <Button
+              asChild
+              className="mt-4 h-auto min-h-14 w-full whitespace-normal bg-orange-700 py-3 text-white hover:bg-orange-800 sm:w-auto [@media(any-pointer:coarse)]:min-h-14"
+            >
               <Link href="/pricing">{t('gate.view_plans')}</Link>
             </Button>
           </div>
@@ -133,13 +139,16 @@ export default async function NewClaimPage({ params, searchParams }: Props) {
   const freeStartMessages = await loadMessagesForNamespaces(locale, ['freeStart']);
 
   return (
-    <div className="flex flex-col h-full" data-testid="new-claim-page-ready">
+    <div
+      className="flex min-w-0 flex-col [overflow-wrap:anywhere] sm:h-full"
+      data-testid="new-claim-page-ready"
+    >
       <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="flex h-16 items-center px-6">
-          <h1 className="text-lg font-semibold">{t('new')}</h1>
+        <div className="flex min-h-16 items-center px-3 py-3 sm:px-6">
+          <h1 className="text-lg font-bold leading-[1.35]">{t('new')}</h1>
         </div>
       </div>
-      <div className="flex-1 p-6">
+      <div className="min-w-0 flex-1 px-2 py-4 sm:p-6">
         <ClaimDraftIntake
           freeStartMessages={freeStartMessages}
           draftAccount={draftAccount}

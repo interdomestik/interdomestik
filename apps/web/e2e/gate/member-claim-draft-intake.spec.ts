@@ -31,6 +31,49 @@ async function expectPreservedFacts(intake: ReturnType<typeof visibleIntake>) {
   await expect(reviewedFacts.nth(3)).toHaveText(facts.counterparty);
   await expect(reviewedFacts.nth(5)).toHaveText(facts.summary);
 }
+
+async function expectMobileReceipt(page: Page, claimNumber: string) {
+  const receipt = page.getByTestId('claim-created-success');
+  const number = receipt.getByText(claimNumber, { exact: true });
+  const open = receipt.getByRole('link');
+  const root = page.locator('html');
+  const previous = await root.evaluate(element => element.style.fontSize);
+  const viewport = page.viewportSize();
+  try {
+    for (const [width, size] of [
+      [320, previous],
+      [320, '200%'],
+      [360, previous],
+      [375, previous],
+      [390, previous],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await root.evaluate((element, value) => {
+        element.style.fontSize = value;
+      }, size);
+      await expect(number).toBeVisible();
+      for (const part of [receipt, number, open]) {
+        const fits = await part.evaluate(element => {
+          const { left, right } = element.getBoundingClientRect();
+          return (
+            left >= -0.5 &&
+            right <= innerWidth + 0.5 &&
+            element.scrollWidth <= element.clientWidth + 1
+          );
+        });
+        expect(fits, `Receipt at ${width}px with ${size || 'normal'} text`).toBe(true);
+      }
+      expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+      await open.click({ trial: true });
+    }
+  } finally {
+    await root.evaluate((element, value) => {
+      element.style.fontSize = value;
+    }, previous);
+    if (viewport) await page.setViewportSize(viewport);
+  }
+}
+
 async function resumeSavedDraft(page: Page, draftId: string) {
   const intake = visibleIntake(page);
   await intake.getByTestId('free-start-manage-open').click();
@@ -117,6 +160,8 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
         await expect(success).toContainText(sq.claims.wizard.submit_success, { timeout: 15_000 });
         const claimNumber = await success.getAttribute('data-claim-number');
         expect(claimNumber).toMatch(/^CLM-[A-Z0-9]{2,10}-\d{4}-\d{6}$/);
+        if (!claimNumber) throw new Error('Missing receipt reference');
+        await expect(success.getByText(claimNumber, { exact: true })).toBeVisible();
         testInfo.annotations.push({
           type: 'permanent-residue',
           description: `Canonical claim ${claimNumber} and normal member notification retained; source draft ${exactDraftId} retained.`,
@@ -126,6 +171,7 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
         expect(claimHref).toMatch(
           new RegExp(`^/${routes.getLocale(ida.testInfo)}/member/claims/fsd_[a-f0-9]{64}$`)
         );
+        await expectMobileReceipt(resumedPage, claimNumber);
         await claimLink.click();
         await expect(resumedPage.getByTestId('member-claim-progress-summary')).toBeVisible();
         await gotoApp(resumedPage, routes.memberNewClaim(ida.testInfo), ida.testInfo, {
@@ -134,7 +180,8 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
         const retainedIntake = await resumeSavedDraft(resumedPage, exactDraftId);
         const restored = retainedIntake.getByTestId('claim-created-success');
         await expect(restored).toContainText(sqCopy.existingCaseSuccess);
-        await expect(restored).toHaveAttribute('data-claim-number', claimNumber!);
+        await expect(restored).toHaveAttribute('data-claim-number', claimNumber);
+        await expect(restored.getByText(claimNumber, { exact: true })).toBeVisible();
         await expect(restored.locator('a')).toHaveAttribute('href', claimHref!);
         await expect(retainedIntake.getByTestId('claim-draft-submit')).toHaveCount(0);
       } finally {
