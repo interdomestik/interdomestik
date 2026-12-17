@@ -516,6 +516,10 @@
       ["Member pages reflow inside the role shell", "settings fits narrow mobile viewports"],
       [
         "Member pages reflow inside the role shell",
+        "the member home keeps three regions and reachable actions with enlarged text"
+      ],
+      [
+        "Member pages reflow inside the role shell",
         "the neutral membership success recheck fits narrow mobile viewports"
       ]
     ],
