@@ -6,15 +6,17 @@ Module contract, adopted from the review of 2026-11-13 (run A). Paths that begin
 
 Holds memberships and subscriptions, the Paddle integration (**parked**), company sponsors and rosters, commissions and success fees, and the sponsor mail outbox. It is where entitlement is decided today, from a subscription row's status.
 
-## WP-08 dormant office payment facts
+## WP-08 office payment facts
 
-`src/port/payment-facts-input.ts` defines strict payloads for cash receipt and invoice documents, hand-in, settlement, reconciliation and office close. It accepts document facts and selectors only. The private office cash and bank commands obtain authority, frozen sales amounts and timestamps from the transaction. `src/port/office-cash-close.ts` submits bounded requests through the scoped database trigger. A variance receipt describes the original attempt for that operation key. It remains stable after a later successful close. These commands have no application caller yet. Billing owns the shared verified-payment to membership-period path for WP-09.
+`src/port/payment-facts-input.ts` defines strict payloads for cash receipt and invoice documents, hand-in, settlement, reconciliation and office close. It accepts document facts and selectors only. The office cash and private bank commands use session authority and obtain frozen sales amounts and timestamps from the transaction. `src/port/office-cash-close.ts` submits bounded requests through the scoped database trigger. A variance receipt describes the original attempt for that operation key. It remains stable after a later successful close. The bank and cash close commands have no application caller yet. Billing owns the shared verified-payment to membership-period path for WP-09.
 
 ## WP-09 fixed member import format
 
 `src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The new template has no web caller in this slice.
 
 ## Public API
+
+`./payment-port` exposes `collectOfficeCash(authority, input)` and its strict `collectOfficeCashInputSchema` for individual cash sales in MKD. The staff action requires the session’s home tenant to match the access tenant and binds the actor and branch to the session. The command checks the buyer in the staff member’s branch and collects payment in the same transaction as the sale and its debit and audit. It records the external fiscal reference, returns the internal receipt after commit, and returns that same receipt for an identical authorized replay. Membership activation is outside this command.
 
 `./paddle-closed` exposes the client-safe `PADDLE_CLOSED` constant, `PaddleClosedError` and `assertPaddleOpen`. Paddle clients, webhook routes and member actions refuse before provider or local effects in every environment. Reopening requires a code change.
 
@@ -189,6 +191,8 @@ PR-1b tests require the strict schemas to refuse injected `sold_by` in either sa
 - `(individual, card)` channel registration — pending: PR-6.
 
 ## Tests to run
+
+For office cash, run the web unit test for `actions/membership-billing/office-cash.test.ts` and the Billing restricted-role `test:rls` lane. The web test covers the action’s input, session and receipt contract. The database lane proves buyer and actor scope and the single-transaction payment effects.
 
 `pnpm --filter @interdomestik/domain-membership-billing test:unit` (the package has no `test` script: `packages/domain-membership-billing/package.json:63-67`; corrected in the closing pass, review comment R3-C05; vitest; 144 test files under `src/`, 13 of them at its top level; recounted in R3). It runs in CI inside the coverage step: `.github/workflows/ci.yml:138` (`pnpm coverage:gate`, whose `test:coverage` runs the web suite, `shared-auth` and every `domain-*` package, `package.json:86-87`; the step is skipped when coverage is reused, `ci.yml:137`). R1 MEASURED 55 test titles in the route folder, 152 in the billing webhook and receipt tests, and 5 e2e specs (`A/modules/billing-payment-to-entitlement.md:112`). Seven failure paths have **no** protecting test and handler fixtures use a payload shape the route does not produce (BIL-14, `A/modules/billing-payment-to-entitlement.md:150`); untested paths named at `:117-124` include the redelivery after a terminal error, an open lease on a non-`created` event, and refunds.
 

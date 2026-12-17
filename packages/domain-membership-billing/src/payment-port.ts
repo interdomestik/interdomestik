@@ -5,6 +5,7 @@ export { recordExchangeRateInputSchema } from './port/rate-input';
 export { publishPlanVersion, withdrawPlanVersion } from './port/plan-versions';
 export { getSaleOffer } from './port/sale-offer';
 export { recordSale } from './port/record-sale';
+export { collectOfficeCash, collectOfficeCashInputSchema } from './port/office-cash-collection';
 export {
   getSaleOfferInputSchema,
   publishPlanVersionInputSchema,

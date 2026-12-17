@@ -13,11 +13,11 @@ import { recordSaleInTx } from './record-sale';
 import { sessionPrincipal } from './sale-authority';
 import { recordSaleInputSchema } from './sale-input';
 
-const cashSaleInput = z.strictObject({
+export const collectOfficeCashInputSchema = z.strictObject({
   sale: recordSaleInputSchema.extend({ channel: z.literal('cash') }),
   ...issueCashReceiptInput.pick({ fiscalSeries: true, fiscalNumber: true }).shape,
 });
-type CashSale = z.output<typeof cashSaleInput>;
+type CashSale = z.output<typeof collectOfficeCashInputSchema>;
 type Payment = typeof membershipPayments.$inferSelect;
 type Scope = { tenantId: string; userId: string; officeId: string };
 
@@ -123,7 +123,7 @@ async function collect(
 export async function collectOfficeCash(authority: TenantAuthority, input: unknown) {
   const principal = sessionPrincipal(authority, [ROLES.staff]);
   if (!principal?.branchId) return { ok: false, code: 'forbidden' } as const;
-  const request = cashSaleInput.safeParse(input);
+  const request = collectOfficeCashInputSchema.safeParse(input);
   if (!request.success) return { ok: false, code: 'invalid' } as const;
   const scope = {
     tenantId: principal.tenantId,
