@@ -145,6 +145,14 @@ function scanMemberImportTemplate(
   if (first?.kind !== 'record' || first.text.replace(/^\uFEFF/u, '') !== header)
     return { ok: false, issues: [{ line: 1, code: 'header' }] };
 
+  return scanMemberImportRows(records, openingDay, companyAgreement);
+}
+
+function scanMemberImportRows(
+  records: ReturnType<typeof physicalRecords>,
+  openingDay: string,
+  companyAgreement?: string
+): ImportPreview {
   const rows: z.output<typeof rowSchema>[] = [];
   const seen = new Set<string>();
   const issues: ImportIssue[] = [];
