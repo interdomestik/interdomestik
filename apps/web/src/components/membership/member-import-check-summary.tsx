@@ -1,7 +1,7 @@
 'use client';
 
-import { Alert } from '@interdomestik/ui/components/alert';
 import {
+  Alert,
   Table,
   TableBody,
   TableCaption,
@@ -9,7 +9,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@interdomestik/ui/components/table';
+} from '@interdomestik/ui';
 import { useEffect, useId, useRef } from 'react';
 
 type IssueLabel = Readonly<{ key: string; text: string }>;
@@ -40,7 +40,7 @@ type MemberImportCheckSummaryProps = Readonly<{
       }
   );
 
-function IssueList({ issues }: { issues: readonly IssueLabel[] }) {
+function IssueList({ issues }: Readonly<{ issues: readonly IssueLabel[] }>) {
   return (
     <ul className="min-w-0 list-disc space-y-1 ps-5 [overflow-wrap:anywhere]">
       {issues.map(issue => (
