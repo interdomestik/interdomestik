@@ -83,8 +83,13 @@ export function createSourceProgram(directory: string, files: string[]) {
     }
     return ts.resolveModuleName(specifier, from, options, host, cache);
   }
-  host.resolveModuleNameLiterals = (literals, from) =>
-    literals.map(literal => resolveModuleAt(from, literal.text));
+  host.resolveModuleNameLiterals = (literals, from, _redirect, _options, source) => {
+    // Let TypeScript resolve dependencies' declarations without probing repository source paths.
+    if (source.isDeclarationFile && from.split(path.sep).includes('node_modules')) {
+      return literals.map(({ text }) => ts.resolveModuleName(text, from, options, host, cache));
+    }
+    return literals.map(literal => resolveModuleAt(from, literal.text));
+  };
 
   const program = ts.createProgram(
     files.map(file => path.join(directory, file)),
