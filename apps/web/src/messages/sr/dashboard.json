@@ -1,5 +1,15 @@
 {
   "dashboard": {
+    "officeCashReceipt": {
+      "title": "Potvrda za gotovinsko plaćanje u kancelariji",
+      "idle": "Potvrda još nije evidentirana",
+      "pending": "Evidentira se",
+      "recorded": "Potvrda je evidentirana",
+      "awaitingVerification": "Plaćanje čeka verifikaciju od strane druge ovlašćene osobe",
+      "fiscalReference": "Referenca fiskalnog dokumenta",
+      "internalReference": "Interna referenca potvrde",
+      "retry": "Ponovi evidentiranje"
+    },
     "overview": "Pregled panela",
     "member_landing": {
       "account_error_title": "Greška u konfiguraciji naloga",

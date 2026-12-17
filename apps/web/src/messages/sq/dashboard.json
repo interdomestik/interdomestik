@@ -1,5 +1,15 @@
 {
   "dashboard": {
+    "officeCashReceipt": {
+      "title": "Dëftesë për pagesë me para në dorë në zyrë",
+      "idle": "Dëftesa ende nuk është regjistruar",
+      "pending": "Po regjistrohet",
+      "recorded": "Dëftesa u regjistrua",
+      "awaitingVerification": "Pagesa pret verifikimin nga një person tjetër i autorizuar",
+      "fiscalReference": "Referenca e dokumentit fiskal",
+      "internalReference": "Referenca e brendshme e dëftesës",
+      "retry": "Riprovo regjistrimin"
+    },
     "welcome_back": "Mirësevini përsëri! Këtu është një përmbledhje e kërkesave tuaja për dëmshpërblim sot.",
     "overview": "Përmbledhje e Panelit",
     "member_landing": {
