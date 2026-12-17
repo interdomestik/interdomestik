@@ -61,7 +61,17 @@ function overflowingElements(root: Element): string[] {
   return failures;
 }
 
-async function expectReflow(page: Page, label: string): Promise<void> {
+async function expectReachableAction(page: Page, action: Locator): Promise<void> {
+  await action.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(action).toBeFocused();
+  await expect(action).toBeInViewport();
+  expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await action.click({ trial: true });
+}
+
+async function expectReflow(page: Page, label: string, action?: Locator): Promise<void> {
   const content = memberContent(page);
   await expect(content).toHaveCount(1);
   await expect(content.getByRole('heading').first()).toBeVisible();
@@ -72,11 +82,30 @@ async function expectReflow(page: Page, label: string): Promise<void> {
   });
   await expect(content).toHaveCSS('overflow-x', 'visible');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  for (const width of [320, 430]) {
+  const ported = /\/member(?:\/claims(?:\/[^/]+)?|\/membership)?$/u.test(label);
+  for (const width of ported ? [320, 360, 375, 390, 430] : [320, 430]) {
     await page.setViewportSize({ width, height: 800 });
     await expect
       .poll(() => content.evaluate(overflowingElements), { message: `${label} at ${width}px` })
       .toEqual([]);
+    if (action) await expectReachableAction(page, action);
+    if (!ported || width !== 320) continue;
+    const root = page.locator('html');
+    const previous = await root.evaluate(element => {
+      const initial = element.style.fontSize;
+      element.style.fontSize = '200%';
+      return initial;
+    });
+    try {
+      await expect
+        .poll(() => content.evaluate(overflowingElements), { message: `${label} at 320px/200%` })
+        .toEqual([]);
+      if (action) await expectReachableAction(page, action);
+    } finally {
+      await root.evaluate((element, size) => {
+        element.style.fontSize = size;
+      }, previous);
+    }
   }
 }
 
@@ -87,6 +116,20 @@ async function expectClaimsSettled(page: Page): Promise<void> {
 }
 
 test.describe('Member pages reflow inside the role shell', () => {
+  test('the member home keeps three regions and reachable actions with enlarged text', async ({
+    authenticatedPage: page,
+  }, info) => {
+    await initializeConsent(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const path = routes.member(info);
+    await gotoApp(page, path, info, { marker: 'member-dashboard-ready' });
+    const home = memberContent(page).getByTestId('member-dashboard-ready');
+    await expect(home.locator('section[aria-label]')).toHaveCount(3);
+    const action = home.locator('section[aria-label]').nth(1).getByRole('link');
+    await expect(action).toBeVisible();
+    await expectReflow(page, path, action);
+  });
+
   for (const surface of SURFACES) {
     test(`${surface.path} fits narrow mobile viewports`, async ({
       authenticatedPage: page,
