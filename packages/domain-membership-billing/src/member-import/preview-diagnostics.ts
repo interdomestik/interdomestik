@@ -6,7 +6,7 @@ type PreviewIssue =
   | Omit<Extract<ValidationIssue, { code: 'field' }>, 'line'>
   | Omit<Exclude<ValidationIssue, { code: 'field' }>, 'line'>;
 
-type PreviewDiagnostics =
+export type PreviewDiagnostics =
   | { ok: true; version: typeof memberImportTemplate.version; rowCount: number }
   | { ok: false; lines: { line: number; issues: PreviewIssue[] }[] };
 
