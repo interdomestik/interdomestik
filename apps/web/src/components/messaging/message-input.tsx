@@ -30,7 +30,7 @@ export function MessageInput({
   allowInternal = false,
   isAgent = false,
   onSendMessage,
-}: MessageInputProps) {
+}: Readonly<MessageInputProps>) {
   const t = useTranslations('messaging');
   const audienceId = useId();
   const toggleId = useId();
