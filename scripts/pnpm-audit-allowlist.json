@@ -43,6 +43,11 @@
       "id": "1252399",
       "path": "apps__web>better-auth>mongodb",
       "reason": "GHSA-77w5-j825-v4qm: not applicable, mongodb is only an optional peer of better-auth's mongo adapter; the app runs on Postgres (drizzle adapter) and nothing in apps/, packages/ or scripts/ imports mongodb. Owner-approved 2026-12-09 (option A); removing the driver via a workspace override needs a protected tenant-guard S2 pin transition."
+    },
+    {
+      "id": "1253290",
+      "path": "apps__web>better-auth>vitest>@vitest/mocker>vite",
+      "reason": "GHSA-p4f5-76q4-ffq7: not applicable to production, vite >=8.3.0 <8.3.7 is only the vitest test runner's dev dependency (via better-auth peer); no vite dev server is exposed in CI or production. Owner-approved 2026-12-17; review by 2027-01-15; to be removed by the vite 8.3.7 bump with the G0/S2 resolver repin (follow-up)."
     }
   ]
 }
