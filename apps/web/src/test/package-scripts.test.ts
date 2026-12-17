@@ -10,8 +10,11 @@ const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as {
 };
 
 describe('web package build scripts', () => {
-  it('pins production builds to webpack for standalone gate stability', () => {
-    expect(packageJson.scripts.build).toContain('next build --webpack');
-    expect(packageJson.scripts['build:ci']).toContain('next build --webpack');
+  it('shares the stamped webpack build and checks size only for the ordinary build', () => {
+    expect(packageJson.scripts.build).toBe('pnpm run build:ci && pnpm check:size');
+    expect(packageJson.scripts['build:ci']).toMatch(
+      /next build --webpack && pnpm run stamp:standalone$/u
+    );
+    expect(packageJson.scripts['build:ci']).not.toContain('check:size');
   });
 });
