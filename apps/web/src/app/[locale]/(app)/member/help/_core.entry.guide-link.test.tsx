@@ -34,6 +34,38 @@ describe('member help incident guide link', () => {
     expect(screen.getAllByTestId('member-help-incident-guide-link')).toHaveLength(1);
   });
 
+  it('links the help resources directly to the abroad area without forwarding context', async () => {
+    await renderPage({
+      claimId: 'claim-1',
+      country: 'IT',
+      source: 'member_claim_detail',
+      support: 'created',
+    });
+
+    const abroadLink = screen.getByTestId('member-help-abroad-link');
+    expect(abroadLink).toHaveAttribute('href', '/member/diaspora');
+    expect(abroadLink).toHaveTextContent('qa.abroad');
+    expect(abroadLink.getAttribute('href')).not.toContain('?');
+    expect(abroadLink.getAttribute('href')).not.toContain('claim-1');
+    expect(abroadLink.getAttribute('href')).not.toContain('IT');
+    expect(screen.queryByRole('link', { name: /qa\.abroad/ })).toBe(abroadLink);
+    expect(screen.queryByRole('link', { name: /green-card/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href*="/member/green-card"]')).toBeNull();
+
+    const faqCard = screen.getByText('faq.title').closest('section');
+    expect(within(faqCard as HTMLElement).getByTestId('member-help-abroad-link')).toBe(abroadLink);
+    expect(within(faqCard as HTMLElement).getByTestId('member-help-incident-guide-link')).not.toBe(
+      abroadLink
+    );
+    expect(abroadLink).toHaveClass('min-h-11');
+    expect(
+      within(screen.getByTestId('member-support-handoff-card')).queryByTestId(
+        'member-help-abroad-link'
+      )
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('member-help-abroad-link')).toHaveLength(1);
+  });
+
   it('keeps the existing help links intact next to the guide link', async () => {
     await renderPage();
 
@@ -62,6 +94,7 @@ describe('member help incident guide link', () => {
 
     expect(screen.getByTestId('acceptance-step-ready')).toBeVisible();
     expect(screen.queryByTestId('member-help-incident-guide-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('member-help-abroad-link')).not.toBeInTheDocument();
   });
 
   it('redirects non-member roles before any guide link renders', async () => {
@@ -75,5 +108,6 @@ describe('member help incident guide link', () => {
 
     await expect(renderPage()).rejects.toThrow(/^redirect:/);
     expect(screen.queryByTestId('member-help-incident-guide-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('member-help-abroad-link')).not.toBeInTheDocument();
   });
 });
