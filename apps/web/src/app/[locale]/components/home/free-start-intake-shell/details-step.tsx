@@ -59,7 +59,12 @@ export function DetailsStep(props: Props) {
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />
           {props.t('details.back')}
         </button>
-        <button type="button" onClick={props.onContinue} className={PRIMARY_ACTION_CLASS}>
+        <button
+          type="button"
+          data-details-continue
+          onClick={props.onContinue}
+          className={PRIMARY_ACTION_CLASS}
+        >
           {props.t('details.continue')}
           <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </button>

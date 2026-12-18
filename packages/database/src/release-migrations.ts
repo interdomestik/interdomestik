@@ -164,7 +164,7 @@ export async function runReleaseMigrations(
   sql: MigrationExecutionSql,
   journal: ReturnType<typeof readReleaseJournal>,
   backendMarkerSha256: string,
-  request: Request,
+  request: Request & { k1BindingSha256?: string },
   scratch: boolean
 ) {
   checkReleaseOwnerAnchor(journal.entries);
@@ -202,7 +202,7 @@ export async function runReleaseMigrations(
     const ledger = await readLedger(sql, journal.entries, readOnly);
     checkReleaseOwnerPrefix(identities.wp12, ledger.count);
     checkWp08OwnerPrefix(identities.wp08, ledger.count);
-    await verifyK1Ledger(sql, identities.k1, ledger.count);
+    await verifyK1Ledger(sql, identities.k1, ledger.count, request.k1BindingSha256, readOnly);
     return ledger;
   };
   const checkShape = (count: number) =>
