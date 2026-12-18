@@ -3,20 +3,13 @@ import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageMocks as mocks } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/en/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/en/claims-tracking.json';
 
 // Page-level wiring of the rebuilt queue: which empty state, which heading levels and which
 // settled summary the page itself chooses (the component tests supply these as inputs).
-const mocks = vi.hoisted(() => ({
-  authorize: vi.fn(),
-  getSession: vi.fn(),
-  getClaims: vi.fn(),
-  getAttention: vi.fn(),
-  countClaims: vi.fn(),
-}));
-
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
@@ -30,41 +23,27 @@ vi.mock('@/i18n/routing', () => ({
   ),
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', () => ({
-  authorizeStaffClaimPage: mocks.authorize,
-}));
-vi.mock('@/components/shell/session', () => ({
-  getSessionSafe: mocks.getSession,
-  requireSessionOrRedirect: (session: unknown) => session,
-}));
-vi.mock('@interdomestik/domain-claims', () => ({
-  ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
-  countStaffClaims: mocks.countClaims,
-  getStaffClaimsList: mocks.getClaims,
-  getAssignedStaffClaimAttention: mocks.getAttention,
-  parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
-}));
-vi.mock('@/components/dashboard/claims/claim-status-badge', () => ({
-  ClaimStatusBadge: ({ status }: Readonly<{ status: string | null }>) => <span>{status}</span>,
-}));
-vi.mock('next-intl/server', async () => {
-  // The shared setup mocks next-intl; the page copy comes from the real English catalogues.
-  const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl');
-  const messages = { ...agentClaimsCatalog, ...claimsTrackingCatalog };
-  return {
-    setRequestLocale: vi.fn(),
-    getTranslations: vi.fn((args: Readonly<{ locale: string; namespace: string }>) =>
-      Promise.resolve(
-        createTranslator({ locale: 'en', messages, namespace: args.namespace as never })
-      )
-    ),
-  };
-});
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('notFound');
-  },
-}));
+vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', async () =>
+  (await import('./staff-claims-page.test-mocks')).authorizeModule()
+);
+vi.mock('@/components/shell/session', async () =>
+  (await import('./staff-claims-page.test-mocks')).sessionModule()
+);
+vi.mock('@interdomestik/domain-claims', async () =>
+  (await import('./staff-claims-page.test-mocks')).domainClaimsModule()
+);
+vi.mock('@/components/dashboard/claims/claim-status-badge', async () =>
+  (await import('./staff-claims-page.test-mocks')).statusBadgeModule()
+);
+vi.mock('next-intl/server', async () =>
+  (await import('./staff-claims-page.test-mocks')).intlServerModule('en', {
+    ...agentClaimsCatalog,
+    ...claimsTrackingCatalog,
+  })
+);
+vi.mock('next/navigation', async () =>
+  (await import('./staff-claims-page.test-mocks')).navigationModule()
+);
 
 import StaffClaimsPage from './_core.entry';
 
