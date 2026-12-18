@@ -78,4 +78,18 @@ describe('membership overview card eligibility (same resolution as the card page
     );
     expect(h.resolve).not.toHaveBeenCalled();
   });
+
+  it('returns a fresh result per refusal, so mutating one never leaks into the next', async () => {
+    const missingTenant = await getMemberMembershipOverviewCore({ ...args, tenantId: null });
+    missingTenant.subscriptions.push({ id: 'leaked' } as never);
+
+    const wrongMember = await getMemberMembershipOverviewCore({ ...args, userId: 'member-2' });
+
+    expect(wrongMember).not.toBe(missingTenant);
+    expect(wrongMember.subscriptions).toEqual([]);
+    expect(await getMemberMembershipOverviewCore({ ...args, tenantId: null })).toEqual({
+      subscriptions: [],
+      cardSubscription: null,
+    });
+  });
 });

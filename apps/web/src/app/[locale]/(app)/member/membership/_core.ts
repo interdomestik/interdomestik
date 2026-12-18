@@ -56,7 +56,11 @@ export type MemberMembershipOverview = {
   cardSubscription: MemberCardSubscription | null;
 };
 
-const EMPTY_OVERVIEW: MemberMembershipOverview = { subscriptions: [], cardSubscription: null };
+/** A fresh result per refusal, so no caller can mutate what another refusal returns. */
+const emptyOverview = (): MemberMembershipOverview => ({
+  subscriptions: [],
+  cardSubscription: null,
+});
 
 export async function getMemberSubscriptionsCore(args: {
   userId: string;
@@ -76,12 +80,12 @@ export async function getMemberMembershipOverviewCore(args: {
   tenantId: string | null | undefined;
   now?: Date;
 }): Promise<MemberMembershipOverview> {
-  if (!args.tenantId) return EMPTY_OVERVIEW;
+  if (!args.tenantId) return emptyOverview();
   const admission = await requireAdmittedMember();
-  if (!admission.ok || admission.authorized.session.user.id !== args.userId) return EMPTY_OVERVIEW;
+  if (!admission.ok || admission.authorized.session.user.id !== args.userId) return emptyOverview();
   const { authority } = admission.authorized;
   const { tenantId } = readTenantAuthority(authority);
-  if (tenantId !== args.tenantId) return EMPTY_OVERVIEW;
+  if (tenantId !== args.tenantId) return emptyOverview();
   const now = args.now ?? new Date();
   return withTenantAuthority(authority, async tx => {
     const resolved = await resolveEffectiveMembership(tx, tenantId, [args.userId], now);
