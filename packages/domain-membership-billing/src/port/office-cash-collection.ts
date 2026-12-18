@@ -18,6 +18,9 @@ export const collectOfficeCashInputSchema = z.strictObject({
   ...issueCashReceiptInput.pick({ fiscalSeries: true, fiscalNumber: true }).shape,
 });
 type CashSale = z.output<typeof collectOfficeCashInputSchema>;
+type OfficeCashCollectionResult =
+  | ReturnType<typeof receiptResult>
+  | Extract<Awaited<ReturnType<typeof recordSaleInTx>>, { ok: false }>;
 type Payment = typeof membershipPayments.$inferSelect;
 type Scope = { tenantId: string; userId: string; officeId: string };
 
@@ -120,7 +123,10 @@ async function collect(
 }
 
 /** Atomically records an individually priced sale and its office cash receipt. */
-export async function collectOfficeCash(authority: TenantAuthority, input: unknown) {
+export async function collectOfficeCash(
+  authority: TenantAuthority,
+  input: unknown
+): Promise<OfficeCashCollectionResult> {
   const principal = sessionPrincipal(authority, [ROLES.staff]);
   if (!principal?.branchId) return { ok: false, code: 'forbidden' } as const;
   const request = collectOfficeCashInputSchema.safeParse(input);

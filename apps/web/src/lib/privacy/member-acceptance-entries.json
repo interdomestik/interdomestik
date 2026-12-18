@@ -638,6 +638,11 @@
     "evidence": "apps/web/src/actions/membership-billing/individual-sales.ts:35",
     "proof": "4b62802435eb"
   },
+  "actions/membership-billing/office-cash.ts#collectOfficeCash": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/membership-billing/office-cash.ts:12",
+    "proof": "03cd537f383b"
+  },
   "actions/membership-billing/rate-check.ts#beginRateCheck": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/membership-billing/rate-check.ts:12",
