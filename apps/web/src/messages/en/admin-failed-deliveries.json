@@ -9,6 +9,8 @@
       "empty": "No failed messages.",
       "load_error": "The failed messages could not be loaded.",
       "retry": "Try again",
+      "end_of_list": "No more failed messages.",
+      "first_page": "Back to the first page",
       "send_again": "Send again",
       "sending": "Sending...",
       "redrive_sent": "Queued to send again.",

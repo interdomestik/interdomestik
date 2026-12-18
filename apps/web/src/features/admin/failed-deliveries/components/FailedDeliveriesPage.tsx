@@ -40,6 +40,7 @@ export async function FailedDeliveriesPage({
     : { success: false as const };
   const items = result.success ? (result.data?.items ?? []) : [];
   const nextCursor = result.success ? result.data?.cursor : null;
+  const laterPage = cursor.success && cursor.data !== undefined;
   const nextQuery = nextCursor
     ? new URLSearchParams({ beforeCreatedAt: nextCursor.createdAt, beforeId: nextCursor.id })
     : null;
@@ -64,9 +65,10 @@ export async function FailedDeliveriesPage({
       </div>
     );
   } else if (items.length === 0) {
+    // A later page that comes back empty is the end of the list, not "nothing failed".
     content = (
       <p data-testid="failed-deliveries-empty" className={`${styles.state} text-sm`}>
-        {t('empty')}
+        {laterPage ? t('end_of_list') : t('empty')}
       </p>
     );
   } else {
@@ -111,14 +113,27 @@ export async function FailedDeliveriesPage({
       <AdminPageHeader title={t('title')} subtitle={t('subtitle')} className={styles.heading} />
       <RedriveResults>
         {content}
-        {nextQuery && (
-          <Link
-            href={`/admin/failed-deliveries?${nextQuery.toString()}`}
-            data-testid="failed-deliveries-next"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {tCommon('next')}
-          </Link>
+        {(nextQuery || laterPage) && (
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {nextQuery && (
+              <Link
+                href={`/admin/failed-deliveries?${nextQuery.toString()}`}
+                data-testid="failed-deliveries-next"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {tCommon('next')}
+              </Link>
+            )}
+            {laterPage && (
+              <Link
+                href="/admin/failed-deliveries"
+                data-testid="failed-deliveries-first-page"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t('first_page')}
+              </Link>
+            )}
+          </div>
         )}
       </RedriveResults>
     </div>
