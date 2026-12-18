@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkedPackageExecutable } from '../package-command-runtime.mjs';
 import safeCommand from '../security/safe-command.cjs';
+import { runGit } from './db-access-git.mjs';
 import { claimReset } from './staging-db-reset-control.mjs';
 import { orderedLedgerDigest } from './runtime-attestation/a1-staging-authority.mjs';
 import { requireReset, resetApproval, resetDispatchIdentity, stagingResetAdmission } from './staging-db-reset.mjs';
@@ -14,8 +14,7 @@ const requireDatabase = createRequire(new URL('../../packages/database/package.j
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 export function exactCheckout() {
-  // Preserve PATH order among trusted installations, including the direct Apple
-  // binaries from db-access-git.mjs. The macOS system shim depends on Xcode.
+  // Require an eligible Git on PATH before invoking the fixed system Git helper.
   const candidates = (process.env.PATH ?? '/usr/bin:/bin').split(delimiter)
     .filter(isAbsolute).map(dir => join(dir, 'git'));
   const git = safeCommand.resolveTrustedExecutable(candidates, {
@@ -27,9 +26,8 @@ export function exactCheckout() {
     ],
   });
   if (!git) throw Object.assign(new Error('Git missing from trusted PATH directories'), { code: 'ENOENT' });
-  return execFileSync(checkedPackageExecutable(git), ['rev-parse', '--verify', 'HEAD'], {
-    cwd: root, encoding: 'utf8',
-  }).trim();
+  checkedPackageExecutable(git);
+  return runGit(['-C', root, 'rev-parse', '--verify', 'HEAD'], { encoding: 'utf8' }).trim();
 }
 
 export async function preparedReset(options) {
