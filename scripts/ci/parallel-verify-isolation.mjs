@@ -39,11 +39,16 @@ export function prototypeEnvironment(root, source) {
   return Object.fromEntries(names.filter(key => source[key]).map(key => [key, source[key]]));
 }
 
-export function projectEnvironment(base, tenant) {
-  const { database, app } = targets[tenant];
+export function projectDatabaseEnvironment(base, tenant) {
+  const { database } = targets[tenant];
   const url = `postgresql://postgres:postgres@127.0.0.1:${database}/interdomestik_test`;
+  return { ...base, ...Object.fromEntries(DATABASE_ENV_KEYS.map(key => [key, url])) };
+}
+
+export function projectEnvironment(base, tenant) {
+  const { app } = targets[tenant];
   const env = {
-    ...base,
+    ...projectDatabaseEnvironment(base, tenant),
     HOSTNAME: '127.0.0.1',
     PORT: String(app),
     PW_PORT: String(app),
@@ -53,7 +58,6 @@ export function projectEnvironment(base, tenant) {
     INTERDOMESTIK_TASK_OWNS_PORT: '0',
     SKIP_DOCKER_DOCTOR: '1',
   };
-  for (const key of DATABASE_ENV_KEYS) env[key] = url;
   for (const key of HOST_ENV_KEYS)
     env[key] = `${key.split('_')[0].toLowerCase()}.127.0.0.1.nip.io:${app}`;
   return env;

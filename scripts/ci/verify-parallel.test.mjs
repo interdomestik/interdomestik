@@ -7,6 +7,7 @@ import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { joinStages, stageLogger, treeRssKiB } from './parallel-verify-stages.mjs';
 import { MANIFEST } from './verification-evidence/manifest.mjs';
+import { HOST_ENV_KEYS } from './verify-machine-env.mjs';
 import { harness, packageJson, trusted } from './verify-machine-harness.mjs';
 import { runVerifyMachine } from './verify-machine.mjs';
 import { checkDiscovery, checkReport, runSchedule } from './verify-parallel.mjs';
@@ -181,6 +182,23 @@ test('all manifest checks run once, with RLS alone and the build overlapping cov
     assert.equal(gate.VERIFY_PARALLEL, '1');
     assert.equal(setup.DATABASE_URL, gate.DATABASE_URL);
     assert.equal(gate.STANDALONE_AUTOREBUILD, 'false');
+  }
+});
+
+test('only the browser lanes and their setup receive E2E host overrides', async () => {
+  const { run, stages } = schedule();
+  await run();
+
+  assert.equal(stages.find(job => job.name === 'coverage').env.IDA_HOST, undefined);
+  for (const { name, env } of stages.filter(job => job.command === 'pnpm')) {
+    for (const key of [...HOST_ENV_KEYS, 'PLAYWRIGHT_BASE_URL']) {
+      assert.equal(Object.hasOwn(env, key), false, `${name} must omit ${key}`);
+    }
+  }
+  for (const { name, env } of stages.filter(job => job.command === 'playwright')) {
+    const port = name.endsWith('-mk') ? 3311 : 3310;
+    assert.equal(env.IDA_HOST, `ida.127.0.0.1.nip.io:${port}`, name);
+    assert.equal(env.PLAYWRIGHT_BASE_URL, `http://127.0.0.1:${port}`, name);
   }
 });
 

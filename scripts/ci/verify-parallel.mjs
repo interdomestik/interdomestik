@@ -4,6 +4,7 @@ import path from 'node:path';
 import { ensureLocalTestHosts } from './ensure-local-test-hosts.mjs';
 import {
   disposableDatabases,
+  projectDatabaseEnvironment,
   projectEnvironment,
   prototypeEnvironment,
 } from './parallel-verify-isolation.mjs';
@@ -127,14 +128,18 @@ export async function runSchedule({ full, base, databases, stage, browser, readS
   // ports and never expose a check to the default shared development database.
   await together(tenant => databases.start(tenant));
   if (full) {
-    await together(tenant => stage(`migrate-${tenant}`, 'pnpm', ['db:migrate'], env[tenant]));
+    // Serial checks precede the browser setup and use the default host settings.
+    const checkEnv = Object.fromEntries(
+      tenants.map(tenant => [tenant, projectDatabaseEnvironment(base, tenant)])
+    );
+    await together(tenant => stage(`migrate-${tenant}`, 'pnpm', ['db:migrate'], checkEnv[tenant]));
     for (const id of ['repo-size', 'contracts', 'release', 'e2e-contracts', 'migration-journal']) {
-      await step(id, env.ks);
+      await step(id, checkEnv.ks);
     }
     // Even an incidental coverage query or build-time read can reach only MK.
     for (const tenant of tenants) databases.check(tenant);
     await joinStages(
-      () => step('rls', env.ks),
+      () => step('rls', checkEnv.ks),
       async () => {
         for (const id of [
           'production-warnings',
@@ -143,12 +148,12 @@ export async function runSchedule({ full, base, databases, stage, browser, readS
           'tenant-guard',
           'architecture',
         ]) {
-          await step(id, env.mk);
+          await step(id, checkEnv.mk);
         }
         await joinStages(
           () =>
             step('coverage', {
-              ...env.mk,
+              ...checkEnv.mk,
               VITEST_MAX_WORKERS: '2',
               npm_config_workspace_concurrency: '1',
             }),
