@@ -12,7 +12,15 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: hoisted.getSession } } }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({ notFound: hoisted.notFound }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
+// Echo interpolation values so a label built with the wrong (or no) id cannot pass.
+vi.mock('next-intl/server', () => ({
+  getTranslations: async () => (key: string, values?: Record<string, string | number>) =>
+    values
+      ? `${key}(${Object.entries(values)
+          .map(([name, value]) => `${name}=${value}`)
+          .join(',')})`
+      : key,
+}));
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
@@ -21,10 +29,16 @@ vi.mock('@/i18n/routing', () => ({
   }: {
     children: unknown;
     href: string;
+    className?: string;
     'aria-label'?: string;
     'data-testid'?: string;
   }) => (
-    <a href={href} aria-label={rest['aria-label']} data-testid={rest['data-testid']}>
+    <a
+      href={href}
+      aria-label={rest['aria-label']}
+      data-testid={rest['data-testid']}
+      className={rest.className}
+    >
       {children as string}
     </a>
   ),
@@ -99,14 +113,37 @@ describe('FailedDeliveriesPage', () => {
     });
 
     const html = await render();
+    const link = (deliveryId: string) => {
+      const match = new RegExp(
+        `<a href="([^"]*)" aria-label="([^"]*)" data-testid="failed-delivery-claim-${deliveryId}" class="([^"]*)">([^<]*)</a>`
+      ).exec(html);
+      expect(match, deliveryId).not.toBeNull();
+      const [, href = '', label = '', className = '', text = ''] = match ?? [];
+      return { href, label, className, text };
+    };
 
-    expect(html).toContain(
-      '<a href="/admin/claims/claim-9" aria-label="open_claim" data-testid="failed-delivery-claim-delivery-1">claim-9</a>'
+    const first = link('delivery-1');
+    expect(first.href).toBe('/admin/claims/claim-9');
+    // The accessible name carries this row's own case id and keeps the visible text in it.
+    expect(first.label).toBe('open_claim(id=claim-9)');
+    expect(first.label).toContain(first.text);
+    expect(first.text).toBe('claim-9');
+    expect(first.className.split(' ')).toEqual(
+      expect.arrayContaining(['min-h-11', 'focus-visible:ring-2', 'focus-visible:ring-ring'])
     );
-    expect(html).toContain('href="/admin/claims/claim%2F10%3Fx%3D1"');
-    expect(html).toContain('data-testid="failed-delivery-claim-delivery-2"');
+
+    // A hostile id stays one encoded segment of the case route; the label names it unchanged.
+    const second = link('delivery-2');
+    expect(second.href).toBe('/admin/claims/claim%2F10%3Fx%3D1');
+    expect(second.label).toBe('open_claim(id=claim/10?x=1)');
+    expect(second.text).toBe('claim/10?x=1');
     expect(html).not.toContain('href="/admin/claims/claim/10');
+    expect(html).not.toContain(
+      'open_claim(id=claim-9)" data-testid="failed-delivery-claim-delivery-2"'
+    );
+
     expect(html).toContain('data-redrive="delivery-1"');
+    expect(html).toContain('data-redrive="delivery-2"');
     expect(html).not.toContain('secret@example.com');
   });
 
@@ -117,6 +154,7 @@ describe('FailedDeliveriesPage', () => {
 
     expect(html).toContain('failed-deliveries-empty');
     expect(html).not.toContain('failed-deliveries-error');
+    expect(html).not.toContain('/admin/claims/');
   });
 
   it('reports a failed read with a localized alert and a retry, never an empty list', async () => {
@@ -128,6 +166,7 @@ describe('FailedDeliveriesPage', () => {
     expect(html).toContain('load_error');
     expect(html).toContain('href="/admin/failed-deliveries"');
     expect(html).not.toContain('failed-deliveries-empty');
+    expect(html).not.toContain('/admin/claims/');
   });
 
   it('links to the returned cursor and reads page two with the same bounded action', async () => {
