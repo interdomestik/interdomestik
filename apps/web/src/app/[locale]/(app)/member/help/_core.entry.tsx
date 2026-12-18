@@ -216,10 +216,14 @@ export default async function HelpPage({ params, searchParams }: Props) {
               </Button>
               <Button
                 variant="link"
-                className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal px-0 text-left"
+                className="h-auto min-w-0 max-w-full whitespace-normal px-0 text-left"
                 asChild
               >
-                <Link href="/member/diaspora" data-testid="member-help-abroad-link">
+                <Link
+                  href="/member/diaspora"
+                  data-testid="member-help-abroad-link"
+                  className="inline-flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+                >
                   {memberHomeT('qa.abroad')} &rarr;
                 </Link>
               </Button>
