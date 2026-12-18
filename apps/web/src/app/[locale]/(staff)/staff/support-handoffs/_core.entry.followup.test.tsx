@@ -157,6 +157,50 @@ describe('StaffSupportHandoffsPage', () => {
 
     expect(mocks.updateSupportHandoffPublicResponse).toHaveBeenCalled();
     expect(screen.queryByTestId('staff-support-handoffs-row')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-support-handoffs-list')).toHaveFocus();
+  });
+
+  it('keeps focus held outside the queue when a resolved attention row leaves it', async () => {
+    mocks.getQueue.mockResolvedValueOnce([
+      {
+        ...queueItem,
+        needsFollowUp: true,
+        staffId: 'staff-1',
+        staffName: 'Staff One',
+        status: 'accepted',
+      },
+    ]);
+
+    await renderPage({ attention: 'needs_follow_up' });
+    const list = screen.getByRole('region', { name: 'title' });
+    expect(list).toHaveAttribute('tabindex', '-1');
+    await act(() => {
+      fireEvent.click(screen.getByTestId('staff-support-handoff-detail-toggle'));
+    });
+    fireEvent.change(screen.getByTestId('staff-support-handoff-public-response-input'), {
+      target: { value: 'Member-visible response' },
+    });
+    const search = screen.getByTestId('staff-support-handoffs-search-input');
+    search.focus();
+    await act(() => {
+      fireEvent.submit(screen.getByTestId('staff-support-handoff-public-response-form'));
+    });
+
+    expect(mocks.updateSupportHandoffPublicResponse).toHaveBeenCalled();
+    expect(screen.queryByTestId('staff-support-handoffs-row')).not.toBeInTheDocument();
+    expect(search).toHaveFocus();
+    expect(list).not.toHaveFocus();
+  });
+
+  it('keeps the empty queue state inside the labelled list region', async () => {
+    mocks.getQueue.mockResolvedValueOnce([]);
+
+    await renderPage();
+
+    const empty = screen.getByTestId('staff-support-handoffs-empty');
+    expect(screen.getByRole('region', { name: 'title' })).toContainElement(empty);
+    expect(empty).toHaveTextContent('empty');
+    expect(screen.queryByTestId('staff-support-handoffs-row')).not.toBeInTheDocument();
   });
 
   it('hides reassignment for accepted handoffs owned by another staff member', async () => {
