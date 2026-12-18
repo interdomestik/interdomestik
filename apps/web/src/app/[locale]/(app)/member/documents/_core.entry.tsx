@@ -4,7 +4,7 @@ import { isAgent } from '@/lib/roles.core';
 import { DocumentList } from '@/components/documents/document-list';
 import { ClaimEvidenceUploadDialog } from '@/features/member/claims/components/ClaimEvidenceUploadDialog';
 import { Link } from '@/i18n/routing';
-import { toLinkPathSegment } from '@/lib/link-path-segment';
+import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { claimDocuments, claims, desc, eq } from '@interdomestik/database';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { Badge } from '@interdomestik/ui/components/badge';
@@ -99,7 +99,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
         <div className="space-y-4 px-4 md:px-0">
           {userClaims.map(claim => {
             const docs = documentsByClaim[claim.id] ?? [];
-            const caseSegment = toLinkPathSegment(claim.id);
+            const caseSegment = toLinkPathSegment(claim.id, STATIC_CHILD_SEGMENTS.memberClaims);
             return (
               <Card key={claim.id} data-testid={`member-documents-claim-${claim.id}`}>
                 <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
