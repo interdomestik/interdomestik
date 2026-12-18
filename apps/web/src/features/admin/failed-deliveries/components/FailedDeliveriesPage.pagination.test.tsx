@@ -17,13 +17,15 @@ vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
     href,
+    className,
     'data-testid': testId,
   }: {
     children: unknown;
     href: string;
+    className?: string;
     'data-testid'?: string;
   }) => (
-    <a href={href} data-testid={testId}>
+    <a href={href} data-testid={testId} data-class={className}>
       {children as string}
     </a>
   ),
@@ -76,8 +78,8 @@ describe('FailedDeliveriesPage pagination continuity', () => {
     const html = await render(laterPage);
 
     expect(hoisted.list).toHaveBeenCalledWith({ limit: 50, cursor: laterPage });
-    expect(html).toContain(
-      '<a href="/admin/failed-deliveries" data-testid="failed-deliveries-first-page">first_page</a>'
+    expect(html).toMatch(
+      /<a href="\/admin\/failed-deliveries" data-testid="failed-deliveries-first-page" data-class="[^"]*\bmin-h-11\b[^"]*">first_page<\/a>/
     );
     expect(html).not.toContain('failed-deliveries-next');
   });
@@ -102,5 +104,20 @@ describe('FailedDeliveriesPage pagination continuity', () => {
     expect(hoisted.list).not.toHaveBeenCalled();
     expect(html).toContain('failed-deliveries-retry');
     expect(html).not.toContain('failed-deliveries-first-page');
+  });
+
+  it('offers only the retry when the action refuses a well-formed but invalid cursor', async () => {
+    hoisted.list.mockResolvedValue({ success: false, error: 'invalid_input' });
+
+    const html = await render({ createdAt: 'not-a-timestamp', id: 'delivery-1' });
+
+    expect(hoisted.list).toHaveBeenCalledWith({
+      limit: 50,
+      cursor: { createdAt: 'not-a-timestamp', id: 'delivery-1' },
+    });
+    expect(html.match(/href="\/admin\/failed-deliveries"/g)).toHaveLength(1);
+    expect(html).toContain('failed-deliveries-retry');
+    expect(html).not.toContain('failed-deliveries-first-page');
+    expect(html).not.toContain('end_of_list');
   });
 });
