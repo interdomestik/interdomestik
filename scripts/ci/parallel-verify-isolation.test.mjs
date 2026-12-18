@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { require as load } from 'tsx/cjs/api';
 import {
   disposableDatabases,
   localDocker,
@@ -27,6 +28,8 @@ test('no ambient DB, external URL, port, or state override leaks to either worke
     PW_REUSE_SERVER: '1',
     PLAYWRIGHT_JSON_OUTPUT_FILE: 'shared',
     LOGIN_HANDOFF_FIXTURE_DATABASE_URL: 'shared',
+    CI: 'true',
+    BETTER_AUTH_SECRET: 'ignored',
   });
   assert.deepEqual(base, {});
   const ks = projectEnvironment(base, 'ks');
@@ -53,6 +56,49 @@ test('no ambient DB, external URL, port, or state override leaks to either worke
   );
   writeFileSync(path.join(dir, '.env.local'), '');
   assert.throws(() => prototypeEnvironment(dir, {}), /without local env/u);
+});
+
+test('the non-CI MK expiry fixture only uses the prepared parallel gate mapping', () => {
+  const { selectExpiryFixture } = load(
+    '../../apps/web/e2e/gate/test/login-handoff-isolated-expiry.ts',
+    import.meta.url
+  );
+  const env = { ...projectEnvironment({}, 'mk'), PW_FAST_GATES: '1', VERIFY_PARALLEL: '1' };
+  const url = env.DATABASE_URL;
+  assert.deepEqual(selectExpiryFixture(env), { url, bootstrap: false });
+  assert.throws(
+    () => selectExpiryFixture({ ...env, LOGIN_HANDOFF_FIXTURE_DATABASE_URL: url }),
+    /rejected/u
+  );
+  for (const key of [
+    'VERIFY_PARALLEL',
+    'PW_PARALLEL_BUILD',
+    'PW_FAST_GATES',
+    'PW_PORT',
+    'PORT',
+    'PLAYWRIGHT_BASE_URL',
+    ...DATABASE_ENV_KEYS,
+  ]) {
+    assert.throws(() => selectExpiryFixture({ ...env, [key]: undefined }), /rejected/u);
+  }
+  for (const other of [
+    url.replace('127.0.0.1', 'ci-postgres'),
+    url.replace('5432', '54322'),
+    url.replace('interdomestik_test', 'postgres'),
+    url + '?options=override',
+  ]) {
+    const changed = Object.fromEntries(DATABASE_ENV_KEYS.map(key => [key, other]));
+    assert.throws(() => selectExpiryFixture({ ...env, ...changed }), /rejected/u);
+  }
+  assert.throws(() => selectExpiryFixture({ DATABASE_URL: url }), /rejected/u);
+  assert.deepEqual(selectExpiryFixture({ CI: 'true', DATABASE_URL: url }), {
+    url,
+    bootstrap: false,
+  });
+  assert.deepEqual(selectExpiryFixture({ LOGIN_HANDOFF_FIXTURE_DATABASE_URL: url }), {
+    url,
+    bootstrap: true,
+  });
 });
 
 test('docker refuses remote contexts and pins a local socket', () => {

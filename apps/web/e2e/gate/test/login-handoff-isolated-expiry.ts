@@ -38,8 +38,26 @@ function knownLane(url: URL, env: NodeJS.ProcessEnv) {
   );
 }
 
+const loopbackService = 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test';
 export function selectExpiryFixture(env: NodeJS.ProcessEnv) {
   const explicit = env.LOGIN_HANDOFF_FIXTURE_DATABASE_URL;
+  // The parallel runner checks the container binding and seeds it before the MK gate.
+  // Match the exact gatekeeper pair without enabling CI or bootstrapping a spare.
+  if (env.VERIFY_PARALLEL === '1' && env.PW_PORT === '3311') {
+    if (
+      explicit ||
+      env.PW_PARALLEL_BUILD !== '1' ||
+      env.PW_FAST_GATES !== '1' ||
+      env.PORT !== '3311' ||
+      env.PLAYWRIGHT_BASE_URL !== 'http://127.0.0.1:3311' ||
+      env.DATABASE_URL !== loopbackService ||
+      env.DATABASE_URL_RLS !== loopbackService ||
+      env.E2E_DATABASE_URL !== loopbackService ||
+      env.E2E_DATABASE_URL_RLS !== loopbackService
+    )
+      throw new Error('parallel expiry fixture target rejected');
+    return { url: loopbackService, bootstrap: false };
+  }
   if (explicit) {
     const url = parsedURL(explicit);
     if (
@@ -56,10 +74,7 @@ export function selectExpiryFixture(env: NodeJS.ProcessEnv) {
     return { url: configured, bootstrap: false };
   if ((env.CI === '1' || env.CI === 'true') && env.PLAYWRIGHT === '1') {
     // This is the workflow-declared spare service, never the configured remote URL.
-    return {
-      url: 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test',
-      bootstrap: true,
-    };
+    return { url: loopbackService, bootstrap: true };
   }
   throw new Error('isolated expiry fixture selection rejected');
 }

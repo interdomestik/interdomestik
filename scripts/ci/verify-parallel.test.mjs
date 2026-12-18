@@ -9,7 +9,7 @@ import { joinStages, stageLogger, treeRssKiB } from './parallel-verify-stages.mj
 import { MANIFEST } from './verification-evidence/manifest.mjs';
 import { harness, packageJson, trusted } from './verify-machine-harness.mjs';
 import { runVerifyMachine } from './verify-machine.mjs';
-import { checkReport, runSchedule } from './verify-parallel.mjs';
+import { checkDiscovery, checkReport, runSchedule } from './verify-parallel.mjs';
 
 function temporary(t) {
   const root = mkdtempSync(path.join(tmpdir(), 'parallel-gate-'));
@@ -101,7 +101,15 @@ function schedule(failure, changed = false) {
       stage,
       readStamp: () => (changed ? String(reads++) : 'same-build'),
       databases: { start() {}, check() {} },
-      browser: (phase, tenant, env) => stage(`${phase}-${tenant}`, 'playwright', [], env),
+      browser: async (phase, tenant, env, discovered) => {
+        await stage(`${phase}-${tenant}`, 'playwright', [], env);
+        if (phase === 'discover')
+          return new Map([
+            ['gate-ks-sq', 2],
+            ['gate-mk-mk', 3],
+          ]);
+        if (phase === 'gate') assert.equal(discovered, tenant === 'ks' ? 2 : 3);
+      },
     });
   return { run, stages, active };
 }
@@ -137,6 +145,7 @@ test('all manifest checks run once, with RLS alone and the build overlapping cov
   assert.equal(byName('coverage').env.VITEST_MAX_WORKERS, '2');
   assert.deepEqual(byName('prepare-ks').concurrent, []);
   assert.deepEqual(byName('state-ks').concurrent, []);
+  assert.deepEqual(byName('discover-ks').concurrent, []);
   assert.deepEqual(byName('gate-ks').concurrent, []);
   assert.deepEqual(byName('gate-mk').concurrent, ['gate-ks']);
   assert.deepEqual(byName('smoke-ks').concurrent, []);
@@ -146,9 +155,28 @@ test('all manifest checks run once, with RLS alone and the build overlapping cov
     const gate = byName('gate-' + tenant).env;
     assert.equal(setup.PW_FAST_GATES, '0');
     assert.equal(gate.PW_FAST_GATES, '1');
+    assert.equal(gate.VERIFY_PARALLEL, '1');
     assert.equal(setup.DATABASE_URL, gate.DATABASE_URL);
     assert.equal(gate.STANDALONE_AUTOREBUILD, 'false');
   }
+});
+
+test('only browser servers share a fresh signing secret and both projects keep local CI semantics', async () => {
+  async function capture() {
+    const { run, stages } = schedule();
+    await run();
+    const servers = stages.filter(job => /^(state|gate|smoke)-/u.test(job.name));
+    assert.equal(servers.length, 5);
+    const secret = servers[0].env.BETTER_AUTH_SECRET;
+    // Use boolean assertions so even a failed comparison cannot print a secret.
+    assert.ok(typeof secret === 'string' && secret.length >= 32);
+    for (const job of stages) {
+      assert.ok(job.env.CI === undefined);
+      assert.ok(job.env.BETTER_AUTH_SECRET === (servers.includes(job) ? secret : undefined));
+    }
+    return secret;
+  }
+  assert.ok((await capture()) !== (await capture()));
 });
 
 test('every failing stage bars success, both gates are reaped, smoke waits, and the build is immutable', async () => {
@@ -173,7 +201,7 @@ test('a zero exit cannot substitute an empty, failed or wrong-project report', t
   const project = 'gate-mk-mk';
   const report = {
     suites: [{ specs: [{ tests: [{ projectName: project }] }] }],
-    stats: { expected: 1, unexpected: 0 },
+    stats: { expected: 1, unexpected: 0, skipped: 0, flaky: 0 },
     errors: [],
   };
   for (const data of [
@@ -185,11 +213,42 @@ test('a zero exit cannot substitute an empty, failed or wrong-project report', t
     JSON.stringify({ ...report, stats: { expected: 1, unexpected: 1 } }),
   ]) {
     writeFileSync(file, data);
-    assert.throws(() => checkReport(file, project));
+    assert.throws(() => checkReport(file, project, 1));
   }
   writeFileSync(file, JSON.stringify(report));
-  assert.throws(() => checkReport(file, 'gate-ks-sq'));
-  checkReport(file, project);
+  assert.throws(() => checkReport(file, 'gate-ks-sq', 1));
+  checkReport(file, project, 1);
+});
+
+test('serial discovery requires both projects and counts nested tests including legitimate skips', t => {
+  const file = path.join(temporary(t), 'report.json');
+  const ks = 'gate-ks-sq';
+  const mk = 'gate-mk-mk';
+  const write = (names, expected = 0, skipped = names.length - expected) => {
+    const specs = names.map(projectName => ({ tests: [{ projectName }] }));
+    const suites = [{ specs: specs.slice(0, 1), suites: [{ specs: specs.slice(1) }] }];
+    const stats = { expected, skipped, unexpected: 0, flaky: 0 };
+    writeFileSync(file, JSON.stringify({ errors: [], suites, stats }));
+  };
+  assert.throws(() => checkDiscovery(file));
+  for (const names of [[], [ks], [mk], [ks, mk, 'other']]) {
+    write(names);
+    assert.throws(() => checkDiscovery(file));
+  }
+  write([ks, mk, mk], 0, 4);
+  assert.throws(() => checkDiscovery(file));
+  write([ks, mk, mk]);
+  const counts = checkDiscovery(file);
+  assert.equal(counts.get(ks), 1);
+  assert.equal(counts.get(mk), 2);
+  write([mk, mk], 1);
+  checkReport(file, mk, counts.get(mk));
+  write([mk], 1);
+  assert.throws(() => checkReport(file, mk, counts.get(mk)));
+  write([mk], 1, 1);
+  assert.throws(() => checkReport(file, mk, counts.get(mk)));
+  write([ks, mk], 2);
+  assert.throws(() => checkReport(file, mk, counts.get(mk)));
 });
 
 test('the memory sample includes descendants of this job only, regardless of process order', () => {

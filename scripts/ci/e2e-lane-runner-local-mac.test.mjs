@@ -172,9 +172,18 @@ test('parallel Mac uses exactly the serial projects, paths, caps, workers, retri
   for (const mode of ['gate', 'verify-parallel']) {
     const result = probeLane(mode, { env });
     assert.equal(result.status, 0, result.stderr);
-    const calls = result.invocations;
+    const invocations = result.invocations;
+    assert.equal(new Set(invocations.map(call => call.report)).size, invocations.length);
+    const discovery = invocations[2];
+    assert.ok(discovery.report.includes('/discover-'));
+    assert.ok(discovery.args.includes('--list'));
+    assert.deepEqual(
+      normalize(discovery.args).filter(arg => arg !== '--list'),
+      normalize(ordinary[1].args)
+    );
+    const calls = invocations.filter(call => !call.args.includes('--list'));
     assert.equal(calls.length, mode === 'gate' ? 4 : 5);
-    assert.equal(new Set(calls.map(call => call.report)).size, calls.length);
+    assert.equal(invocations.length, calls.length + 1);
     for (const [index, project] of ['setup-ks', 'setup-mk', 'gate-ks-sq', 'gate-mk-mk'].entries()) {
       const call = calls[index];
       assert.equal(call.project, project);

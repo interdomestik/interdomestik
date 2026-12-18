@@ -34,6 +34,7 @@ const laneProbe = `
           console.log(JSON.stringify({ command, args, report: env.PLAYWRIGHT_JSON_OUTPUT_FILE, project }));
         };
         for (const phase of ['state', 'gate']) {
+          if (phase === 'gate') await play('discover', 'ks', {}, capture);
           for (const tenant of ['ks', 'mk']) await play(phase, tenant, {}, capture);
         }
         if (full) await play('smoke', 'ks', {}, capture);

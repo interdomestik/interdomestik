@@ -30,11 +30,15 @@ GATE-EVIDENCE. The separate security guard remains a separate command.
   pool-of-one proof. CPU checks use 5432. Webpack starts with coverage and runs the normal
   web build including the standalone stamp and size check. Both databases are migrated and
   reset with the canonical seed before setup. The servers refuse stale builds.
-- Compare the two gate reports under `.tmp/playwright/local-mac/<head>/gate-*/report.json`
-  with the same head's serial selection, including security specs. At `2193f0560` the list
-  is 419 KS and 419 MK. The older 836-test timing sample predates this head. Each project has
-  its own setup, state file and role directory, one worker, zero retries and its own traces.
-  MK uses the existing CI fixture mapping on 5432. Smoke runs once on KS after both gates.
+- After setup, Playwright lists the complete serial gate selection, including security specs,
+  in `.tmp/playwright/local-mac/<head>/discover-*/report.json`. The runner requires both
+  projects and compares each `gate-*/report.json` test count with its own discovered count,
+  including skips. A missing project or a count mismatch stops the run before smoke.
+- Both projects leave `CI` unset as on the serial Mac. The MK expiry fixture checks app port
+  3311 and all four database URLs against the prepared loopback service on 5432. It never
+  bootstraps a spare in this mode. Each project has its own state, role directory and traces,
+  one worker and zero retries. Setup, gate and the single smoke run on KS inherit one fresh
+  signing key per invocation through their process environments.
 - Expect roughly 8–12 GiB aggregate child RSS during the busiest overlap and 4–7 GiB during
   browsers as planning estimates. Webpack has a 6144 MiB old-space limit and two build CPUs.
   Coverage has two workers and one domain workspace at a time. At most three top-level jobs

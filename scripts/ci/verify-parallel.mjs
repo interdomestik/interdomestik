@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ensureLocalTestHosts } from './ensure-local-test-hosts.mjs';
@@ -11,7 +12,8 @@ import { installCleanupHandlers } from './run-detached-command.mjs';
 import { MANIFEST } from './verification-evidence/manifest.mjs';
 import { runCommand } from './verify-machine-probe.mjs';
 
-const tenants = ['ks', 'mk'];
+const gateProjects = { ks: 'gate-ks-sq', mk: 'gate-mk-mk' };
+const tenants = Object.keys(gateProjects);
 const commands = new Map(MANIFEST.map(([, id, command]) => [id, command]));
 const wrapper = 'scripts/run-with-default-db-url.mjs';
 
@@ -29,24 +31,48 @@ function verifyBuild(root, head) {
   return raw;
 }
 
-export function checkReport(file, project) {
+function reportCounts(file) {
   const report = JSON.parse(readFileSync(file, 'utf8'));
-  const projects = new Set();
+  const counts = new Map();
   function collect(suite) {
     for (const spec of suite.specs ?? []) {
-      for (const test of spec.tests) projects.add(test.projectName);
+      for (const { projectName } of spec.tests) {
+        counts.set(projectName, (counts.get(projectName) ?? 0) + 1);
+      }
     }
     for (const child of suite.suites ?? []) collect(child);
   }
   collect(report);
+  // Playwright lists unexecuted tests as skipped. Count each test once, never its attempts.
+  const { expected, skipped, unexpected, flaky } = report.stats;
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
   if (
-    projects.size !== 1 ||
-    !projects.has(project) ||
-    report.errors?.length ||
-    report.stats?.unexpected !== 0 ||
-    !report.stats.expected
+    !Array.isArray(report.errors) ||
+    report.errors.length ||
+    unexpected !== 0 ||
+    ![expected, skipped, flaky].every(n => Number.isSafeInteger(n) && n >= 0) ||
+    expected + skipped + flaky !== total
   ) {
+    throw new Error('Invalid or unsuccessful Playwright report');
+  }
+  return { counts, expected };
+}
+
+export function checkDiscovery(file) {
+  const { counts } = reportCounts(file);
+  if (counts.size !== tenants.length || tenants.some(tenant => !counts.has(gateProjects[tenant]))) {
+    throw new Error('Incomplete serial gate discovery');
+  }
+  return counts;
+}
+
+export function checkReport(file, project, discovered) {
+  const { counts, expected } = reportCounts(file);
+  if (counts.size !== 1 || !counts.has(project) || !expected) {
     throw new Error(`Missing or unsuccessful ${project} report`);
+  }
+  if (Object.values(gateProjects).includes(project) && counts.get(project) !== discovered) {
+    throw new Error(`Wrong test count for ${project}`);
   }
 }
 
@@ -113,25 +139,33 @@ export async function runSchedule({ full, base, databases, stage, browser, readS
     return gatekeeper(`prepare-${tenant}`, '--parallel-database', env[tenant]);
   });
 
-  // Each setup writes just its own .playwright/state/<tenant>.json and
-  // e2e/.auth/<tenant>/. Both must exist before PW_FAST_GATES validates them.
-  const pair = phase =>
+  // Browser children inherit this run's signing key. Never pass it in argv or
+  // Playwright's webServer.env, which is serialized into the JSON report.
+  const secret = randomBytes(32).toString('base64url');
+  const pair = (phase, discovery) =>
     together(tenant => {
       databases.check(tenant);
-      // The existing login-handoff fixture recognizes the 5432 mapping in CI mode.
-      // The Mac runner still enforces one worker, no retries and local reports.
-      return browser(phase, tenant, {
+      const settings = {
         ...env[tenant],
-        ...(tenant === 'mk' && { CI: 'true' }),
+        BETTER_AUTH_SECRET: secret,
+        VERIFY_PARALLEL: '1',
         NEXT_PUBLIC_BILLING_TEST_MODE: '1',
         PW_FAST_GATES: phase === 'gate' ? '1' : '0',
-      });
+      };
+      return browser(phase, tenant, settings, discovery?.get(gateProjects[tenant]));
     });
+  // Both state files must exist before discovery loads the fast gate config.
   await pair('state');
-  await pair('gate');
+  databases.check('ks');
+  const discovery = await browser('discover', 'ks', {
+    ...env.ks,
+    NEXT_PUBLIC_BILLING_TEST_MODE: '1',
+    PW_FAST_GATES: '1',
+  });
+  await pair('gate', discovery);
   if (full) {
     databases.check('ks');
-    await browser('smoke', 'ks', env.ks);
+    await browser('smoke', 'ks', { ...env.ks, BETTER_AUTH_SECRET: secret });
   }
   if (readStamp() !== stamp) throw new Error('Standalone build changed during verification');
 }
@@ -143,17 +177,23 @@ export async function verifyParallel({ root, full, play }) {
   const stage = stageLogger(root);
   const databases = disposableDatabases(root);
   await ensureLocalTestHosts({ readOnly: true, required: false });
-  const browser = (phase, tenant, env) =>
-    play(phase, tenant, env, async (command, args, settings, project) => {
-      const name = project ?? phase;
+  const browser = async (phase, tenant, env, discovered) => {
+    const name = { gate: gateProjects[tenant], state: `setup-${tenant}` }[phase] ?? phase;
+    const file = await play(phase, tenant, env, async (command, args, settings) => {
       await stage(name, 'node', [wrapper, command, ...args], settings);
-      if (project) {
-        console.log(
-          `[parallel] checking ${project} report ${settings.PLAYWRIGHT_JSON_OUTPUT_FILE}`
-        );
-        checkReport(settings.PLAYWRIGHT_JSON_OUTPUT_FILE, project);
-      }
+      return settings.PLAYWRIGHT_JSON_OUTPUT_FILE;
     });
+    if (phase === 'discover') {
+      const counts = checkDiscovery(file);
+      for (const [project, count] of counts)
+        console.log(`[parallel] discovered ${project}=${count}`);
+      return counts;
+    }
+    if (phase !== 'smoke') {
+      console.log(`[parallel] checking ${name} report ${file}`);
+      checkReport(file, name, discovered);
+    }
+  };
 
   // runDetachedCommand forwards cancellation to every active process group.
   // A synchronous exit handler also disposes the owned containers on that path.

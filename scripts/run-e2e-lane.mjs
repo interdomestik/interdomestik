@@ -169,7 +169,7 @@ async function runPlaywright(name, args, env, invoke = run, project) {
     assertMkGateSkips(JSON.parse(fs.readFileSync(report, 'utf8')));
     return;
   }
-  if (!localMac || !['state', 'gate', 'smoke'].includes(name)) {
+  if (!localMac || !['state', 'gate', 'smoke', 'discover'].includes(name)) {
     return run('pnpm', args, env);
   }
 
@@ -198,6 +198,15 @@ async function runPlaywright(name, args, env, invoke = run, project) {
 }
 
 async function playProject(phase, tenant, env, invoke) {
+  if (phase === 'discover') {
+    // List the complete serial lane before applying any per-tenant filter.
+    return runPlaywright(
+      phase,
+      [...pwArgs, ...laneDefinitions.gate.playwrightArgs, '--list'],
+      env,
+      invoke
+    );
+  }
   const definition = laneDefinitions[phase];
   if (phase === 'smoke') return runPlaywright(phase, definition.pnpmArgs, env, invoke);
   const projectArg =
