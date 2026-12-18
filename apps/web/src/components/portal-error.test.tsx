@@ -28,4 +28,24 @@ describe('portal error recovery', () => {
       vi.restoreAllMocks();
     }
   );
+
+  it('sends members back to their portal home and keeps the other portals on the locale home', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new Error('private provider details');
+    const view = render(<MemberError error={error} reset={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'Kthehu në kryefaqe' })).toHaveAttribute(
+      'href',
+      '/sq/member'
+    );
+    view.unmount();
+    for (const Component of [AgentError, StaffError, AdminError]) {
+      const other = render(<Component error={error} reset={vi.fn()} />);
+      expect(screen.getByRole('link', { name: 'Kthehu në kryefaqe' })).toHaveAttribute(
+        'href',
+        '/sq'
+      );
+      other.unmount();
+    }
+    vi.restoreAllMocks();
+  });
 });
