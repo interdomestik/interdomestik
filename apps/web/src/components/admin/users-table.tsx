@@ -3,7 +3,7 @@
 import { updateUserAgent } from '@/actions/admin-users';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Link, useRouter } from '@/i18n/routing';
-import { toLinkPathSegment } from '@/lib/link-path-segment';
+import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { isMember } from '@/lib/roles';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
@@ -72,7 +72,7 @@ export function UsersTable({
 
   // A dot-segment id ('.', '..') has no reachable profile URL, so it gets no link (1a w50).
   const renderProfileLink = (id: string) => {
-    const segment = toLinkPathSegment(id);
+    const segment = toLinkPathSegment(id, STATIC_CHILD_SEGMENTS.adminUsers);
     if (!segment) return null;
     return (
       <Button

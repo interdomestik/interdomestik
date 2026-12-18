@@ -121,8 +121,8 @@ describe('member documents page inventory', () => {
     expect(within(group).getAllByRole('link')).toHaveLength(1);
   });
 
-  it.each(['..', '.'])(
-    'offers no case link for a case id URL resolution would collapse (%s)',
+  it.each(['..', '.', 'new'])(
+    'offers no case link for a case id that cannot reach its own case page (%s)',
     async id => {
       mocks.query.mockReset();
       mocks.query
