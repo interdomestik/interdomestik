@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import yaml from 'js-yaml';
@@ -14,26 +13,20 @@ import {
   main,
   runParallel,
 } from './contract-test-shards.mjs';
+import {
+  GUARD_TRUST_FILES,
+  RETIRED_FILES,
+  coreCheck,
+  failing,
+  fixtureRoot,
+  minimalSuite,
+  passing,
+} from './contract-test-shards.test-support.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts;
-const GUARD_TRUST_FILES = [
-  'scripts/ci/db-access-required-authority.test.mjs',
-  'scripts/ci/db-access-required-candidate.test.mjs',
-  'scripts/ci/db-access-required-merge.test.mjs',
-  'scripts/ci/db-access-guard.test.mjs',
-  'scripts/ci/db-access-git.test.mjs',
-  'scripts/ci/tenant-guard-s2-workflow.isolation.test.mjs',
-  'scripts/ci/tenant-guard-s2-workflow.test.mjs',
-  'scripts/ci/tenant-guard.bundler-closure.test.mjs',
-  'scripts/ci/tenant-guard.resolver-transitions.test.mjs',
-  'scripts/ci/tenant-guard.resolver-trial.test.mjs',
-];
-const RETIRED_FILES = [
-  'scripts/ci/db-access-protected-bootstrap.test.mjs',
-  'scripts/ci/db-access-protected-route.test.mjs',
-  'scripts/ci/db-access-resolver-transition-ci.test.mjs',
-];
+
+const byCodeUnit = (a, b) => Number(a > b) - Number(a < b);
 
 // Independent of the helper: what the shell expands for the full serialized script.
 const shellGlobFiles = repoRoot =>
@@ -43,45 +36,7 @@ const shellGlobFiles = repoRoot =>
       .filter(name => /^[^.].*\.test\.mjs$/u.test(name))
       .map(name => `scripts/ci/${name}`),
     'scripts/check-modularity-guard.test.mjs',
-  ].sort();
-
-function fixtureRoot(t, files) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-shards-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const [file, body] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file), body);
-  }
-  return dir;
-}
-
-const passing = "import test from 'node:test';\ntest('ok', () => {});\n";
-const failing = "import test from 'node:test';\ntest('broken', () => { throw new Error('x'); });\n";
-const coreCheck = 'scripts/ci/screen-contract-check.fixture.test.mjs';
-// A legacy file keeping its active tests next to a retired one that would fail if it ran.
-const withRetired = (file, body) =>
-  Object.hasOwn(RETIRED_LEGACY_TESTS, file)
-    ? [
-        "import test from 'node:test';",
-        "test('still active', () => {});",
-        ...RETIRED_LEGACY_TESTS[file].map(
-          name =>
-            `test(\n  ${JSON.stringify(name)},\n  () => { throw new Error('retired ran'); }\n);`
-        ),
-        '',
-      ].join('\n')
-    : body;
-const minimalSuite = (overrides = {}) =>
-  Object.fromEntries(
-    [
-      ...GUARD_TRUST_FILES,
-      ...RETIRED_FILES,
-      'scripts/ci/core-a.test.mjs',
-      'scripts/check-modularity-guard.test.mjs',
-    ]
-      .map(file => [file, RETIRED_FILES.includes(file) ? failing : withRetired(file, passing)])
-      .concat(Object.entries(overrides))
-  );
+  ].sort(byCodeUnit);
 
 test('full serialized contract script runs every active file for local and Z620 parity', () => {
   assert.equal(scripts['test:z620-runner'], 'node scripts/ci/contract-test-shards.mjs z620');
@@ -109,7 +64,7 @@ test('guard-trust shards are pinned by exact name and are the only active exclus
   const core = new Set([...shards['core-a'], ...shards['core-b'], ...shards['core-checks']]);
   assert.deepEqual(
     all.filter(file => !core.has(file)),
-    [...GUARD_TRUST_FILES, ...RETIRED_FILES].sort()
+    [...GUARD_TRUST_FILES, ...RETIRED_FILES].sort(byCodeUnit)
   );
 });
 
@@ -143,13 +98,13 @@ test('all shards equal the full glob minus retired files, with no overlap', () =
     splitCore: false,
   }).shards;
   const { 'core-a': first, 'core-b': second, ...unchangedShards } = shards;
-  assert.deepEqual([...first, ...second].sort(), [...firstBeforeSplit].sort());
+  assert.deepEqual([...first, ...second].sort(byCodeUnit), [...firstBeforeSplit].sort(byCodeUnit));
   assert.ok(Math.abs(first.length - second.length) <= 1);
   assert.deepEqual(unchangedShards, otherShards);
   const assigned = Object.values(shards).flat();
   assert.equal(new Set(assigned).size, assigned.length, 'a file is assigned to two shards');
   assert.deepEqual(
-    [...assigned].sort(),
+    [...assigned].sort(byCodeUnit),
     expected.filter(file => !RETIRED_FILES.includes(file))
   );
   assert.ok(assigned.includes('scripts/ci/contract-test-shards.test.mjs'));

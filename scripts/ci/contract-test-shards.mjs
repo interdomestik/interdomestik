@@ -1,14 +1,11 @@
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { contractScratch } from './contract-test-scratch.mjs';
+import { runShard } from './contract-test-scratch.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CONTRACT_DIR = 'scripts/ci';
 const EXTRA_CONTRACT_FILES = Object.freeze(['scripts/check-modularity-guard.test.mjs']);
-const NODE_TEST_ARGS = Object.freeze(['--test', '--test-concurrency=1']);
 // These checker families account for roughly half the old core time in the #2127 Mac sample.
 const CORE_CHECK = /^scripts\/ci\/(?:db-access-|screen-contract-check\.|server-mutation-check\.)/u;
 
@@ -123,103 +120,6 @@ export function contractTestPlan(root = REPO_ROOT, { splitCore = true } = {}) {
     : { core: ordinary };
   const shards = { ...coreShards, 'core-checks': checks, ...GUARD_TRUST_SHARDS };
   return { all, core, retired: [...retired.files], skipArgs: retired.skipArgs, shards };
-}
-
-function runShard(root, name, files, { capture, skipArgs = [], testArgs = [] }) {
-  const started = Date.now();
-  // A shard is always its own top-level test runner, even when launched from inside one.
-  const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  const chunks = [];
-  let failed = false;
-  let finished = false;
-  const reportError = error => {
-    failed = true;
-    const message = `${error.stack ?? error.message}\n`;
-    if (capture) chunks.push(Buffer.from(message));
-    else process.stderr.write(message);
-  };
-  const outcome = (code, signal) => ({
-    name,
-    files: files.length,
-    code,
-    signal,
-    error: failed,
-    seconds: (Date.now() - started) / 1000,
-    output: Buffer.concat(chunks),
-  });
-  let scratch;
-  let child;
-  try {
-    scratch = contractScratch(env);
-    child = spawn(process.execPath, [...NODE_TEST_ARGS, ...skipArgs, ...testArgs, ...files], {
-      cwd: root,
-      env,
-      detached: scratch.detached,
-      stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
-    });
-  } catch (error) {
-    reportError(error);
-    const result = Promise.resolve(scratch?.cleanup())
-      .catch(reportError)
-      .then(() => outcome(null, null));
-    return { stop() {}, result };
-  }
-  try {
-    scratch.register?.(child.pid); // Same tick as the spawn, so an enclosing run can end it.
-  } catch (error) {
-    reportError(error);
-  }
-  if (capture) {
-    child.stdout.on('data', chunk => chunks.push(chunk));
-    child.stderr.on('data', chunk => chunks.push(chunk));
-  }
-  child.on('error', reportError);
-  // Cleanup starts when the runner exits, not when its stdio closes: a descendant that keeps a
-  // pipe open must not postpone the bounded wait. Captured output then drains for at most 2 s.
-  const closed = new Promise(resolve => child.once('close', resolve));
-  const result = new Promise(resolve => {
-    let ended = false;
-    const end = async (code, signal) => {
-      if (ended) return; // 'close' alone ends a runner that failed to spawn.
-      ended = true;
-      try {
-        await scratch.cleanup(child.pid);
-      } catch (error) {
-        reportError(error);
-      }
-      const drained = await Promise.race([
-        closed.then(() => true),
-        delay(2000, false, { ref: false }),
-      ]);
-      if (!drained) {
-        child.stdout?.destroy();
-        child.stderr?.destroy();
-      }
-      finished = true;
-      resolve(outcome(code, signal));
-    };
-    child.once('exit', end).once('close', end);
-  });
-  let escalation;
-  const signalChild = signal => {
-    try {
-      scratch.stop(child, signal);
-    } catch (error) {
-      reportError(error);
-    }
-  };
-  return {
-    // An interrupted runner that ignores the signal is killed after 5 s, with its group.
-    stop(signal) {
-      if (finished) return;
-      signalChild(signal);
-      escalation ??= setTimeout(() => {
-        if (!finished) signalChild('SIGKILL');
-      }, 5000).unref();
-    },
-    result,
-  };
 }
 
 const passed = outcome => outcome.code === 0 && outcome.signal === null && !outcome.error;
