@@ -221,7 +221,7 @@
       "member_since": "Anëtar që nga",
       "valid_thru": "E vlefshme deri",
       "emergency_hotline": "Linja Emergjente",
-      "back_to_dashboard": "Kthehu në Panel"
+      "back_to_membership": "Kthehu te anëtarësia"
     },
     "sponsorCoverage": {
       "covered_until": "Mbuloheni deri më {date}",

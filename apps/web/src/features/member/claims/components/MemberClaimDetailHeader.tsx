@@ -55,14 +55,22 @@ export function MemberClaimDetailHeader({
   return (
     <div className={`${DETAIL_HEADER_CARD} space-y-4 max-sm:p-3 sm:space-y-5`}>
       <header className="min-w-0 space-y-3 sm:space-y-5">
-        <Link href="/member" className={DETAIL_QUIET_LINK}>
-          <ArrowLeft
-            aria-hidden="true"
-            className="size-4 shrink-0"
-            data-testid="member-claim-back-icon"
-          />
-          {t('backToWorkspace')}
-        </Link>
+        <p className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+          <Link
+            href="/member/claims"
+            className={`${DETAIL_QUIET_LINK} min-w-0 [overflow-wrap:anywhere]`}
+          >
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              data-testid="member-claim-back-icon"
+            />
+            {t('backToCases')}
+          </Link>
+          <Link href="/member" className={`${DETAIL_QUIET_LINK} min-w-0 [overflow-wrap:anywhere]`}>
+            {t('backToWorkspace')}
+          </Link>
+        </p>
 
         <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 space-y-3">
