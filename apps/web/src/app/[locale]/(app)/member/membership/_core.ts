@@ -13,6 +13,10 @@ import {
   membershipPlans,
   type documents,
 } from '@interdomestik/database';
+import {
+  resolveCardSubscription,
+  type MemberCardSubscription,
+} from './card/membership-card-subscription';
 import { attachMembershipEntityDisclosure, type SubscriptionRecord } from './_entity-disclosure';
 
 export type { SubscriptionRecord } from './_entity-disclosure';
@@ -46,21 +50,43 @@ export async function getMembershipPageModelCore(args: {
   };
 }
 
+export type MemberMembershipOverview = {
+  subscriptions: SubscriptionRecord[];
+  /** Card proof from the same resolved membership the card page reads; null when it redirects. */
+  cardSubscription: MemberCardSubscription | null;
+};
+
+const EMPTY_OVERVIEW: MemberMembershipOverview = { subscriptions: [], cardSubscription: null };
+
 export async function getMemberSubscriptionsCore(args: {
   userId: string;
   tenantId: string | null | undefined;
   now?: Date;
 }): Promise<SubscriptionRecord[]> {
-  if (!args.tenantId) return [];
+  return (await getMemberMembershipOverviewCore(args)).subscriptions;
+}
+
+/**
+ * The membership page's read: the subscription records plus card eligibility, both derived from
+ * one effective-membership resolution so a sponsored member without a subscription row still
+ * gets the card link when the card page renders.
+ */
+export async function getMemberMembershipOverviewCore(args: {
+  userId: string;
+  tenantId: string | null | undefined;
+  now?: Date;
+}): Promise<MemberMembershipOverview> {
+  if (!args.tenantId) return EMPTY_OVERVIEW;
   const admission = await requireAdmittedMember();
-  if (!admission.ok || admission.authorized.session.user.id !== args.userId) return [];
+  if (!admission.ok || admission.authorized.session.user.id !== args.userId) return EMPTY_OVERVIEW;
   const { authority } = admission.authorized;
   const { tenantId } = readTenantAuthority(authority);
-  if (tenantId !== args.tenantId) return [];
+  if (tenantId !== args.tenantId) return EMPTY_OVERVIEW;
   const now = args.now ?? new Date();
   return withTenantAuthority(authority, async tx => {
     const resolved = await resolveEffectiveMembership(tx, tenantId, [args.userId], now);
     const effective = resolved.get(args.userId);
+    const cardSubscription = resolveCardSubscription(effective, now);
     const records = await tx.query.subscriptions.findMany({
       where: and(eq(subscriptions.userId, args.userId), eq(subscriptions.tenantId, tenantId)),
       with: { plan: true },
@@ -70,7 +96,7 @@ export async function getMemberSubscriptionsCore(args: {
       effective?.source === 'subscription'
         ? records.find(record => record.id === effective.subscription.id)
         : records[0];
-    if (!row) return [];
+    if (!row) return { subscriptions: [], cardSubscription };
     if (effective?.source === 'sponsor') {
       const plan = await tx.query.membershipPlans.findFirst({
         where: and(
@@ -91,7 +117,7 @@ export async function getMemberSubscriptionsCore(args: {
         },
         { tx, tenantId, coverage: effective }
       );
-      return [{ ...record, sponsorCoverage: effective }];
+      return { subscriptions: [{ ...record, sponsorCoverage: effective }], cardSubscription };
     }
     const direct = effective?.source === 'subscription' ? effective.subscription : null;
     const directPeriodEnded =
@@ -103,13 +129,12 @@ export async function getMemberSubscriptionsCore(args: {
       ...(direct ? {} : { status: 'expired' as const }),
     });
     const [leaveEntryId] = await listLeavableSponsorEntries(tx, tenantId, args.userId, now);
-    return [
-      {
-        ...record,
-        ...(directPeriodEnded ? { coverageStatus: 'expired' as const } : {}),
-        ...(leaveEntryId ? { sponsorLeaveEntryId: leaveEntryId } : {}),
-      },
-    ];
+    const subscription = {
+      ...record,
+      ...(directPeriodEnded ? { coverageStatus: 'expired' as const } : {}),
+      ...(leaveEntryId ? { sponsorLeaveEntryId: leaveEntryId } : {}),
+    };
+    return { subscriptions: [subscription], cardSubscription };
   });
 }
 

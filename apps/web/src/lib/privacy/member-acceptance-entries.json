@@ -1100,9 +1100,13 @@
     "disposition": "checked",
     "via": "requireAdmittedMember"
   },
-  "app/[locale]/(app)/member/membership/_core.ts#getMemberSubscriptionsCore": {
+  "app/[locale]/(app)/member/membership/_core.ts#getMemberMembershipOverviewCore": {
     "disposition": "checked",
     "via": "requireAdmittedMember"
+  },
+  "app/[locale]/(app)/member/membership/_core.ts#getMemberSubscriptionsCore": {
+    "disposition": "checked",
+    "via": "app/[locale]/(app)/member/membership/_core.ts#getMemberMembershipOverviewCore"
   },
   "app/[locale]/(app)/member/membership/card/_core.entry.tsx#default": {
     "disposition": "checked",
