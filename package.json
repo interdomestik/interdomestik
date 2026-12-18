@@ -275,7 +275,7 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.2",
     "enhanced-resolve": "5.25.1",
-    "glob": "^14.0.7",
+    "glob": "^14.0.8",
     "gzip-size": "^7.0.0",
     "hono": "^4.13.8",
     "husky": "^8.0.0",
