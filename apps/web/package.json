@@ -16,7 +16,7 @@
     "test:unit": "node scripts/vitest-unit.mjs",
     "test:e2e": "playwright test",
     "e2e:mac:closed-services": "playwright test --config=playwright.closed-services.config.ts",
-    "e2e:gate": "NEXT_PUBLIC_BILLING_TEST_MODE=1 pnpm run build:ci && NEXT_PUBLIC_BILLING_TEST_MODE=1 playwright test --project=gate-ks-sq --project=gate-mk-mk --workers=1",
+    "e2e:gate": "run_gate() { if [ \"$VERIFY_PARALLEL\" = 1 ]; then cd ../.. && node scripts/run-e2e-lane.mjs gate \"$@\"; else NEXT_PUBLIC_BILLING_TEST_MODE=1 pnpm run build:ci && NEXT_PUBLIC_BILLING_TEST_MODE=1 playwright test --project=gate-ks-sq --project=gate-mk-mk --workers=1 \"$@\"; fi; }; run_gate",
     "e2e:gate:pr": "NEXT_PUBLIC_BILLING_TEST_MODE=1 pnpm run build:ci && NEXT_PUBLIC_BILLING_TEST_MODE=1 playwright test --project=gate-ks-sq --project=gate-mk-contract --workers=1",
     "e2e:guards": "cd ../.. && bash scripts/e2e-strict-guards.sh",
     "e2e:gate:fast": "NEXT_PUBLIC_BILLING_TEST_MODE=1 playwright test --project=gate-ks-sq --project=gate-mk-mk --workers=1 --max-failures=1",

@@ -5,15 +5,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
 bash "${SCRIPT_DIR}/node-guard.sh"
 
-# ==============================================================================
-# M4 Gatekeeper: Deterministic Reset & Seed Contract
-# ==============================================================================
-# 1. Stops stale app processes
-# 2. Waits for Postgres readiness (strict contract)
-# 3. Resets DB via migration (not full nukes) for speed & stability
-# 4. Seeds deterministic verification data
-# 5. Ensures no dirty state leaks between runs
-# ==============================================================================
+# Serial verification resets, migrates, seeds and builds. The M5 prototype splits
+# the build from the two database preparations and owns no stale processes.
 
 echo "🚧 [Gatekeeper] Starting Deterministic Reset..."
 
@@ -22,6 +15,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
 
 source "${SCRIPT_DIR}/e2e-port-guard.sh"
+source "${SCRIPT_DIR}/e2e-build-assets.sh"
 configure_e2e_port
 
 # Proof children require their leased database and cannot recover shared services.
@@ -29,6 +23,17 @@ DISPOSABLE_PROOF="${INTERDOMESTIK_CODE_LOGIN_DISPOSABLE_ONLY:-0}"
 if [[ "$DISPOSABLE_PROOF" == "1" && -z "${E2E_DATABASE_URL:-}" ]]; then
   echo "[Gatekeeper] Disposable proof requires an explicit database." >&2
   exit 1
+fi
+
+if [[ "${1:-}" == --parallel-* ]]; then
+  [[ "${INTERDOMESTIK_TASK_OWNS_PORT:-}" == 0 && ! -f .env.local ]] || exit 1
+  case "${PW_PORT}:${E2E_DATABASE_URL:-}" in
+    3310:postgresql://postgres:postgres@127.0.0.1:55438/interdomestik_test|\
+    3311:postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test) ;;
+    *) echo "[Gatekeeper] Invalid parallel fixture." >&2; exit 1 ;;
+  esac
+  [[ "$DATABASE_URL" == "$E2E_DATABASE_URL" && "$DATABASE_URL_RLS" == "$E2E_DATABASE_URL" &&
+     "$E2E_DATABASE_URL_RLS" == "$E2E_DATABASE_URL" ]] || exit 1
 fi
 
 # Preserve explicit shell-provided values before sourcing local env files.
@@ -85,34 +90,6 @@ if [ -z "${BETTER_AUTH_SECRET:-}" ]; then
   echo "⚠️  [Gatekeeper] BETTER_AUTH_SECRET not set; generated an ephemeral secret for this run"
 fi
 
-ensure_disk_space() {
-  # Next.js standalone output tracing can produce multiple GB of files.
-  # Avoid ENOSPC by cleaning stale build artifacts before we start.
-  echo "🧹 [Gatekeeper] Cleaning stale build artifacts..."
-  rm -rf apps/web/.next .turbo || true
-
-  local AVAILABLE_KB
-  AVAILABLE_KB="$(df -Pk . | awk 'NR==2 { print $4 }')"
-  if [ -z "${AVAILABLE_KB}" ]; then
-    return 0
-  fi
-
-  # If we're still very low on disk, optionally prune the pnpm store.
-  # This is safe but can be slow, so we only do it under pressure.
-  if [[ "$DISPOSABLE_PROOF" != "1" && "${AVAILABLE_KB}" -lt $((6 * 1024 * 1024)) ]]; then
-    echo "⚠️  [Gatekeeper] Low disk space detected (<6GiB). Pruning pnpm store..."
-    pnpm store prune || true
-  fi
-
-  # Re-check after cleanup
-  AVAILABLE_KB="$(df -Pk . | awk 'NR==2 { print $4 }')"
-  if [ "${AVAILABLE_KB}" -lt $((4 * 1024 * 1024)) ]; then
-    echo "❌ [Gatekeeper] Not enough free disk space to build reliably (<4GiB)."
-    echo "   Tip: free space or run 'pnpm store prune' and re-run."
-    exit 1
-  fi
-}
-
 cleanup_stale_playwright_processes() {
   echo "🧽 [Gatekeeper] Cleaning stale Playwright helper processes..."
 
@@ -151,6 +128,15 @@ cleanup_stale_supabase_containers() {
   echo "${stale_supabase_containers}" | xargs docker rm -f >/dev/null 2>&1 || true
 }
 
+# The prototype owns two fresh containers. Neither phase may kill a listener, start
+# shared services or prune caches. Only the build phase touches the shared output.
+if [[ "${1:-}" == "--parallel-build" ]]; then
+  [[ ! -L apps && ! -L apps/web && ! -L apps/web/.next && ! -L .turbo ]]
+  ensure_disk_space
+  pnpm --filter @interdomestik/web build
+  exit 0
+fi
+
 # 0. Kill stale processes
 if [[ "${INTERDOMESTIK_TASK_OWNS_PORT:-0}" == "1" ]]; then
   cleanup_stale_playwright_processes
@@ -158,7 +144,9 @@ fi
 
 clear_task_e2e_port "[Gatekeeper]"
 
-ensure_disk_space
+if [[ "${1:-}" != "--parallel-database" ]]; then
+  ensure_disk_space
+fi
 
 ensure_supabase_running() {
   # We use local Supabase (db on 54322). If it's not running, start it.
@@ -237,6 +225,9 @@ echo "🔍 [Gatekeeper] Checking DB connectivity..."
 if [[ "$DISPOSABLE_PROOF" == "1" ]]; then
   # Revalidate the owned healthy services and their target bindings before migration.
   node scripts/ci/code-login-proof-lease.mjs --verify
+elif [[ "${1:-}" == "--parallel-database" ]]; then
+  # Readiness was checked by container id. Never fall back to Supabase.
+  :
 else
   wait_for_postgres
 fi
@@ -253,6 +244,11 @@ echo "🌱 [Gatekeeper] Seeding Deterministic State (Reset Mode)..."
 # The --reset flag in our seed script handles TRUNCATE CASCADE
 # limiting the blast radius compared to a full DB drop.
 pnpm seed:e2e -- --reset
+
+if [[ "${1:-}" == "--parallel-database" ]]; then
+  clear_task_e2e_port "[Gatekeeper pre-Playwright]"
+  exit 0
+fi
 
 echo "🏗️  [Gatekeeper] Building production-like standalone web artifact..."
 pnpm --filter @interdomestik/web build

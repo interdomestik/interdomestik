@@ -4,12 +4,24 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { FULL_CHAIN } from './verification-evidence/manifest.mjs';
 import { fixtureLive, fixtureMarker } from './verify-machine-fixtures.mjs';
 import * as records from './verify-machine-records.mjs';
 
 export const packageJson = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
 );
+export function serialVerifySteps() {
+  assert.equal(packageJson.scripts['pr:verify'], FULL_CHAIN);
+  return packageJson.scripts['pr:verify']
+    .replace(
+      'if [ "$VERIFY_PARALLEL" = 1 ]; then node scripts/run-e2e-lane.mjs verify-parallel; else ',
+      ''
+    )
+    .replace('; fi && ', ' && ')
+    .split(' && ');
+}
+
 export const HEAD = 'c'.repeat(40);
 export const MARKER_SHA = 'f'.repeat(64);
 

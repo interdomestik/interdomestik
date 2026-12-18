@@ -140,7 +140,8 @@ if (laneName === '-h' || laneName === '--help' || laneName === 'help') {
   usage();
   process.exit(0);
 }
-const lane = laneDefinitions[laneName];
+const verify = laneName === 'verify-parallel';
+const lane = verify ? laneDefinitions.gate : laneDefinitions[laneName];
 if (!lane) {
   usage();
   process.exit(2);
@@ -159,7 +160,7 @@ async function run(command, args, env) {
   }
 }
 
-async function runPlaywright(name, args, env) {
+async function runPlaywright(name, args, env, invoke = run, project) {
   if (name === 'pr-mk-contract' && env.GITHUB_ACTIONS === 'true') {
     const report = path.join(rootDir, 'apps/web/test-results/pr-gate/report.json');
     // Setup uses this report path too. Require the gate invocation to write its own report.
@@ -183,7 +184,7 @@ async function runPlaywright(name, args, env) {
   const report = path.join(invocationDir, 'report.json');
   const output = path.join(invocationDir, 'artifacts');
   console.log(`[e2e] ${name} JSON report: ${report}`);
-  return run(
+  return invoke(
     'pnpm',
     [...args, '--retries=0', '--workers=1', '--reporter=line,json', `--output=${output}`],
     {
@@ -191,11 +192,46 @@ async function runPlaywright(name, args, env) {
       // The config creates its evidence directory before applying the CLI overrides.
       PW_EVIDENCE_LANE: 'default',
       PLAYWRIGHT_JSON_OUTPUT_FILE: report,
-    }
+    },
+    project
   );
 }
 
-if (lane.pnpmArgs) {
+async function playProject(phase, tenant, env, invoke) {
+  const definition = laneDefinitions[phase];
+  if (phase === 'smoke') return runPlaywright(phase, definition.pnpmArgs, env, invoke);
+  const projectArg =
+    phase === 'state' ? `--project=setup-${tenant}` : tenant === 'ks' ? ksSq : mkMk;
+  const selected = definition.playwrightArgs.filter(
+    arg => !arg.startsWith('--project=') || arg === projectArg
+  );
+  return runPlaywright(
+    phase,
+    [...pwArgs, ...selected],
+    env,
+    invoke,
+    projectArg.slice('--project='.length)
+  );
+}
+
+if (verify || (laneName === 'gate' && process.env.VERIFY_PARALLEL === '1')) {
+  if (
+    !localMac ||
+    proofDirectory ||
+    extraPlaywrightArgs.length ||
+    process.env.VERIFY_PARALLEL !== '1'
+  ) {
+    console.error('Parallel verification requires a local Mac, VERIFY_PARALLEL=1 and no filters.');
+    process.exit(2);
+  }
+  try {
+    const { verifyParallel } = await import('./ci/verify-parallel.mjs');
+    await verifyParallel({ root: rootDir, full: verify, play: playProject });
+  } catch (error) {
+    console.error(`[parallel] verification failed (${error.code ?? error.name}). See stage logs.`);
+    process.exitCode = error.exitCode ?? 1;
+  }
+} else if (lane.pnpmArgs) {
   // Keep the package smoke command's environment and preparation steps.
   await runPlaywright(laneName, [...lane.pnpmArgs, ...extraPlaywrightArgs], process.env);
 } else {

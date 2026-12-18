@@ -157,6 +157,11 @@
       "reason": "Owner CLI for journaled release migrations. It passes the enrolled target to withPreflightedAdminConnection, hands the verified client to the phase runner, and retains WP-16.1 evidence in the owner attempt store."
     },
     {
+      "path": "scripts/ci/parallel-verify-isolation.mjs",
+      "kind": "container-local",
+      "reason": "Starts disposable CI images on loopback and checks readiness inside each owned container. No driver or SQL command runs in the launcher."
+    },
+    {
       "path": "scripts/ci/pool-proof/capacity.mjs",
       "kind": "guarded",
       "reason": "Tests actual reservation limits of disposable admin and runtime clients through withDisposableClient."

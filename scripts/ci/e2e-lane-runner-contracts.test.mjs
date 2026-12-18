@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { serialVerifySteps } from './verify-machine-harness.mjs';
 import { playwrightReportArgs } from './playwright-lane-evidence.mjs';
 
 const runnerUrl = new URL('../run-e2e-lane.mjs', import.meta.url);
@@ -38,7 +39,7 @@ test('root package script exposes the hardened E2E state setup lane', () => {
 });
 
 test('PR verification owns the full gate and orchestration never repeats it or RLS', () => {
-  const verify = packageJson.scripts['pr:verify'].split(' && ');
+  const verify = serialVerifySteps();
   assert.equal(verify.filter(command => command === 'pnpm db:rls:test:required').length, 1);
   assert.equal(verify.filter(command => command === 'pnpm coverage:gate').length, 1);
   assert.equal(packageJson.scripts['e2e:smoke'], 'node scripts/run-e2e-lane.mjs smoke');

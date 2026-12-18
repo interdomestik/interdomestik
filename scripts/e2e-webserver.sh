@@ -189,11 +189,7 @@ CURRENT_CSP_NONCE_MODE=""
 STAMP_CSP_NONCE_MODE=""
 STAMP_STATUS_REASON=""
 
-link_static_dir() {
-	local targetDir="$1"
-	mkdir -p "$(dirname "${targetDir}")"
-	ln -sfn "${BUILD_STATIC_DIR}" "${targetDir}"
-}
+source "${SCRIPT_DIR}/e2e-build-assets.sh"
 
 resolve_standalone_server() {
 	local discovered_server=""
@@ -223,21 +219,6 @@ resolve_standalone_app_root() {
 	standaloneServer="$(resolve_standalone_server)"
 	[[ -n "${standaloneServer}" ]] || return 1
 	dirname "${standaloneServer}"
-}
-
-link_standalone_static_assets() {
-	if [[ ! -d "${BUILD_STATIC_DIR}" ]]; then
-		return 0
-	fi
-
-	link_static_dir "${STANDALONE_STATIC_DIR}"
-	link_static_dir "${LEGACY_STANDALONE_APP_STATIC_DIR}"
-
-	local standaloneAppRoot
-	standaloneAppRoot="$(resolve_standalone_app_root || true)"
-	if [[ -n "${standaloneAppRoot}" ]]; then
-		link_static_dir "${standaloneAppRoot}/.next/static"
-	fi
 }
 
 should_autorebuild() {

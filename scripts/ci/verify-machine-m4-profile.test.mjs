@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { harness, packageJson, trusted } from './verify-machine-harness.mjs';
+import { harness, packageJson, serialVerifySteps, trusted } from './verify-machine-harness.mjs';
 import {
   M4_HOSTED_CHAIN,
   M4_HOSTED_LANE,
@@ -52,7 +52,7 @@ test('the shortened profile delegates only the five named hosted commands', () =
     'pnpm i18n:purity:check',
     'pnpm coverage:gate',
   ]);
-  const full = packageJson.scripts['pr:verify'].split(' && ');
+  const full = serialVerifySteps();
   const short = M4_HOSTED_CHAIN.split(' && ');
   assert.equal(full.filter(command => delegated.has(command)).length, delegated.size);
   assert.deepEqual(

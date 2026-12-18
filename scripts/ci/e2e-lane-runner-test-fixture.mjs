@@ -28,6 +28,17 @@ const laneProbe = `
         return '${head}\\\\n';
       }
     \`,
+    './ci/verify-parallel.mjs': \`
+      export async function verifyParallel({ full, play }) {
+        const capture = async (command, args, env, project) => {
+          console.log(JSON.stringify({ command, args, report: env.PLAYWRIGHT_JSON_OUTPUT_FILE, project }));
+        };
+        for (const phase of ['state', 'gate']) {
+          for (const tenant of ['ks', 'mk']) await play(phase, tenant, {}, capture);
+        }
+        if (full) await play('smoke', 'ks', {}, capture);
+      }
+    \`,
     './ci/ensure-local-test-hosts.mjs': 'export async function ensureLocalTestHosts() {}',
     './ci/run-detached-command.mjs': \`
       import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';

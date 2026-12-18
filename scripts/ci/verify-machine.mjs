@@ -132,6 +132,7 @@ function begin(lane, deps, repoRoot, shell) {
       ? fail(deps, [reason, ...problems])
       : preCheck(lane, deps, context, reason, problems);
   const markerResult = deps.readMarker();
+  if (deps.parallelTrial) return downgrade('parallel verification is an M5 prototype');
   if (markerResult.status === 'absent') return downgrade('no verification-machine marker');
   if (deps.platform !== 'darwin') return downgrade('a marker is present on a non-macOS host');
   const { marker, sha256 } = markerResult;
@@ -221,7 +222,15 @@ export function runVerifyMachine(argv, deps = defaultDependencies()) {
     return fail(deps, ['the verifier does not run under the Node permission model']);
   }
   const [command, lane] = argv;
-  const unexpected = unexpectedEnvNames(deps.env);
+  // A clean prototype still gets the ordinary shell-bound PRE-CHECK record. Never admit
+  // its extra database or port as evidence under the single-database machine marker.
+  const parallelTrial =
+    lane === 'pr-verify' &&
+    deps.env.npm_lifecycle_event === 'pr:verify' &&
+    deps.env.VERIFY_PARALLEL === '1';
+  const unexpected = unexpectedEnvNames(deps.env).filter(
+    name => !(parallelTrial && name === 'VERIFY_PARALLEL')
+  );
   const composed =
     deps.env.npm_lifecycle_event === M4_SCRIPT ||
     Object.hasOwn(deps.env, DISPATCH_DIR_ENV) ||
@@ -247,7 +256,7 @@ export function runVerifyMachine(argv, deps = defaultDependencies()) {
   if (composed && (exceptional || !deps.env[DISPATCH_DIR_ENV] || !deps.env[QUEUE_SCOPE_ENV])) {
     return fail(deps, ['composed verification requires an M4 dispatcher grant and queued scope']);
   }
-  const run = { ...deps, composed, readMarker: () => markerResult };
+  const run = { ...deps, composed, parallelTrial, readMarker: () => markerResult };
   if (command === 'stamp') return stampRun(lane, run, shellIdentity(deps), exceptional);
   return beginVerification(lane, run, exceptional);
 }

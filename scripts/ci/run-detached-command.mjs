@@ -33,7 +33,7 @@ function stopActiveProcessGroups(signal = 'SIGTERM') {
   }
 }
 
-function installCleanupHandlers() {
+export function installCleanupHandlers() {
   if (cleanupHandlersInstalled) return;
   cleanupHandlersInstalled = true;
 
@@ -48,7 +48,7 @@ function installCleanupHandlers() {
   }
 }
 
-export async function runDetachedCommand(command, args, { cwd, env }) {
+export async function runDetachedCommand(command, args, { cwd, env, logFd }) {
   installCleanupHandlers();
 
   await new Promise((resolve, reject) => {
@@ -57,6 +57,7 @@ export async function runDetachedCommand(command, args, { cwd, env }) {
       detached: true,
       env,
       stdio: ['ignore', 'inherit', 'inherit'],
+      ...(logFd !== undefined && { stdio: ['ignore', logFd, logFd] }),
     });
     if (Number.isInteger(child.pid) && child.pid > 0) activeProcessGroups.add(child.pid);
     let spawnError = false;

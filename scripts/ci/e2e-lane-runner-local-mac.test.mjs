@@ -164,3 +164,36 @@ test('a failed local Mac gate keeps its report, trace and status through follow-
   assert.equal(readReport(smokeReport).exitCode, 0);
   assert.ok(!existsSync(path.join(temp, 'apps/web/test-results')));
 });
+
+test('parallel Mac uses exactly the serial projects, paths, caps, workers, retries and report settings', () => {
+  const env = { VERIFY_PARALLEL: '1' };
+  const ordinary = probeLane('gate').invocations;
+  const normalize = args => args.filter(arg => !arg.startsWith('--output='));
+  for (const mode of ['gate', 'verify-parallel']) {
+    const result = probeLane(mode, { env });
+    assert.equal(result.status, 0, result.stderr);
+    const calls = result.invocations;
+    assert.equal(calls.length, mode === 'gate' ? 4 : 5);
+    assert.equal(new Set(calls.map(call => call.report)).size, calls.length);
+    for (const [index, project] of ['setup-ks', 'setup-mk', 'gate-ks-sq', 'gate-mk-mk'].entries()) {
+      const call = calls[index];
+      assert.equal(call.project, project);
+      assert.equal(call.command, 'pnpm');
+      const expected = normalize(ordinary[Math.floor(index / 2)].args).filter(
+        arg => !arg.startsWith('--project=') || arg === '--project=' + project
+      );
+      assert.deepEqual(normalize(call.args), expected);
+      assert.ok(
+        call.args.includes('--output=' + path.join(path.dirname(call.report), 'artifacts'))
+      );
+    }
+    if (mode === 'verify-parallel') {
+      assert.deepEqual(
+        normalize(calls.at(-1).args),
+        normalize(probeLane('smoke').invocations[0].args)
+      );
+    }
+  }
+  assert.equal(probeLane('gate', { env, hosted: true }).status, 2);
+  assert.equal(probeLane('verify-parallel').status, 2);
+});
