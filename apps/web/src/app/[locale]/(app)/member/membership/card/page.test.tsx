@@ -6,23 +6,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getNamespacedTranslation } from '@/test/coverage-matrix-test-utils';
 
 const hoisted = vi.hoisted(() => ({
-  getSessionSafeMock: vi.fn(async () => ({
-    user: {
-      id: 'member-1',
-      name: 'Test Member',
-      tenantId: 'tenant-ks',
-      createdAt: new Date('2026-03-01T12:00:00.000Z'),
-      memberNumber: 'ID-MEMBER',
-    },
-  })),
+  getSessionSafeMock: vi.fn(() =>
+    Promise.resolve({
+      user: {
+        id: 'member-1',
+        name: 'Test Member',
+        tenantId: 'tenant-ks',
+        createdAt: new Date('2026-03-01T12:00:00.000Z'),
+        memberNumber: 'ID-MEMBER',
+      },
+    })
+  ),
   redirectMock: vi.fn(),
   resolveMock: vi.fn(),
-  findFirstMock: vi.fn(async () => ({
-    status: 'active',
-    planId: 'asistenca',
-    currentPeriodEnd: new Date('2027-03-01T12:00:00.000Z'),
-    gracePeriodEndsAt: null as Date | null,
-  })),
+  findFirstMock: vi.fn(() =>
+    Promise.resolve({
+      status: 'active',
+      planId: 'asistenca',
+      currentPeriodEnd: new Date('2027-03-01T12:00:00.000Z'),
+      gracePeriodEndsAt: null as Date | null,
+    })
+  ),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -30,8 +34,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('next-intl/server', () => ({
-  getTranslations: vi.fn(async (options?: { namespace?: string } | string) =>
-    getNamespacedTranslation(options)
+  getTranslations: vi.fn((options?: { namespace?: string } | string) =>
+    Promise.resolve(getNamespacedTranslation(options))
   ),
   setRequestLocale: vi.fn(),
 }));
@@ -59,8 +63,8 @@ vi.mock('@interdomestik/database', () => {
   return {
     and: vi.fn(),
     db,
-    withTenantContext: vi.fn(async (_context: unknown, callback: (tx: typeof db) => unknown) =>
-      callback(db)
+    withTenantContext: vi.fn((_context: unknown, callback: (tx: typeof db) => unknown) =>
+      Promise.resolve(callback(db))
     ),
     eq: vi.fn(),
     subscriptions: {},

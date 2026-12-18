@@ -10,16 +10,18 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: hoisted.getSession } } }));
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next/navigation', () => ({ notFound: hoisted.notFound }));
 // Echo interpolation values so a label built with the wrong (or no) id cannot pass.
 vi.mock('next-intl/server', () => ({
-  getTranslations: async () => (key: string, values?: Record<string, string | number>) =>
-    values
-      ? `${key}(${Object.entries(values)
-          .map(([name, value]) => `${name}=${value}`)
-          .join(',')})`
-      : key,
+  getTranslations: () =>
+    Promise.resolve((key: string, values?: Record<string, string | number>) =>
+      values
+        ? `${key}(${Object.entries(values)
+            .map(([name, value]) => `${name}=${value}`)
+            .join(',')})`
+        : key
+    ),
 }));
 vi.mock('@/i18n/routing', () => ({
   Link: ({

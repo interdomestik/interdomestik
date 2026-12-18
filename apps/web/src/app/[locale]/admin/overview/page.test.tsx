@@ -25,19 +25,21 @@ function getTranslationValue(source: unknown, key: string): string {
 }
 
 const hoisted = vi.hoisted(() => ({
-  getSessionSafeMock: vi.fn<() => Promise<MockSession>>(async () => ({
-    user: { role: 'admin', tenantId: 'tenant_mk' },
-  })),
-  getAdminOverviewDataMock: vi.fn(async () => ({
-    kpis: {
-      totalMembers: 5,
-      totalAgents: 4,
-      totalActiveClaims: 2,
-      claimsUpdatedLast24h: 2,
-    },
-    claimsByStage: [{ stage: 'submitted', count: 2 }],
-    claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
-  })),
+  getSessionSafeMock: vi.fn<() => Promise<MockSession>>(() =>
+    Promise.resolve({ user: { role: 'admin', tenantId: 'tenant_mk' } })
+  ),
+  getAdminOverviewDataMock: vi.fn(() =>
+    Promise.resolve({
+      kpis: {
+        totalMembers: 5,
+        totalAgents: 4,
+        totalActiveClaims: 2,
+        claimsUpdatedLast24h: 2,
+      },
+      claimsByStage: [{ stage: 'submitted', count: 2 }],
+      claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
+    })
+  ),
   notFoundMock: vi.fn(() => null),
   redirectMock: vi.fn(() => null),
   setRequestLocaleMock: vi.fn(),
@@ -65,16 +67,18 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('next-intl/server', () => ({
-  getTranslations: async (options?: { locale?: 'mk'; namespace?: string } | string) => {
+  getTranslations: (options?: { locale?: 'mk'; namespace?: string } | string) => {
     const namespace = typeof options === 'string' ? options : options?.namespace;
 
     switch (namespace) {
       case 'admin.dashboardOverview':
-        return (key: string) => getTranslationValue(mkAdminDashboard.admin.dashboardOverview, key);
+        return Promise.resolve((key: string) =>
+          getTranslationValue(mkAdminDashboard.admin.dashboardOverview, key)
+        );
       case 'claims.stage':
-        return (key: string) => getTranslationValue(mkClaims.claims.stage, key);
+        return Promise.resolve((key: string) => getTranslationValue(mkClaims.claims.stage, key));
       default:
-        return (key: string) => key;
+        return Promise.resolve((key: string) => key);
     }
   },
   setRequestLocale: hoisted.setRequestLocaleMock,
