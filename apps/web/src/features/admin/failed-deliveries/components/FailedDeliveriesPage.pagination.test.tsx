@@ -1,17 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  list: vi.fn(),
-  notFound: vi.fn(() => {
-    throw new Error('notFound');
-  }),
-}));
+import { hoisted } from './failed-deliveries-page.test-mocks';
 
-vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: hoisted.getSession } } }));
-vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
-vi.mock('next/navigation', () => ({ notFound: hoisted.notFound }));
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
 }));
@@ -32,15 +23,8 @@ vi.mock('@/i18n/routing', () => ({
     </a>
   ),
 }));
-vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
-vi.mock('@/actions/notification-deliveries', () => ({
-  listFailedNotificationDeliveries: hoisted.list,
-}));
 vi.mock('./RedriveResults', () => ({
   RedriveResults: ({ children }: { children: unknown }) => <div>{children as string}</div>,
-}));
-vi.mock('./RedriveDeliveryButton', () => ({
-  RedriveDeliveryButton: ({ id }: { id: string }) => <button data-redrive={id}>redrive</button>,
 }));
 
 import { FailedDeliveriesPage } from './FailedDeliveriesPage';
