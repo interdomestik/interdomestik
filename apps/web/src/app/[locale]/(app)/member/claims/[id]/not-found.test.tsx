@@ -108,4 +108,22 @@ describe('member case not-found recovery', () => {
     member.unmount();
     generic.unmount();
   });
+
+  it('keeps every retained fallback uniquely named, with no shared DOM id', async () => {
+    const { notFound } = selectCatalog(CATALOGS[0]);
+    // React Activity can keep a previous case's fallback mounted next to the current one.
+    const view = render(
+      <>
+        {await MemberClaimNotFound()}
+        {await MemberClaimNotFound()}
+      </>
+    );
+
+    const regions = within(view.container).getAllByRole('region', { name: notFound('title') });
+    expect(regions).toHaveLength(2);
+    for (const region of regions) expect(region).not.toHaveAttribute('aria-labelledby');
+    const ids = [...view.container.querySelectorAll('[id]')].map(node => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    view.unmount();
+  });
 });
