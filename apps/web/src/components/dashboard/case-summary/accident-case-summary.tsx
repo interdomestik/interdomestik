@@ -38,25 +38,35 @@ export function caseSummaryStatusPillClass(status: CaseSummary['status']) {
 
 export function CaseSummaryCard({ entry, labels, referenceValue, summary }: CaseSummaryCardProps) {
   const headingId = `case-summary-${summary.id}`;
+  const title = summary.title?.trim();
+  const hasReference = Boolean(summary.reference?.trim());
 
   return (
     <article
       aria-labelledby={headingId}
-      className="min-w-0 space-y-5 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-5 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]"
+      className="min-w-0 space-y-3 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-3 [overflow-wrap:anywhere] sm:space-y-5 sm:p-6 forced-colors:border-[CanvasText]"
     >
       <div className="space-y-1">
-        <p className="text-sm text-foreground/70">{labels.reference}</p>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <h3 id={headingId} className="min-w-0 text-lg font-semibold">
-            {referenceValue}
-          </h3>
+        {hasReference && (!title || title === referenceValue) && (
+          <p className="text-sm text-muted-foreground">{labels.reference}</p>
+        )}
+        <h3 id={headingId} className="text-lg font-bold leading-[1.35]">
+          {title || referenceValue}
+        </h3>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          {hasReference && title && title !== referenceValue && (
+            <dl className="min-w-0 text-sm">
+              <dt className="text-muted-foreground">{labels.reference}</dt>
+              <dd className="font-semibold tabular-nums">{referenceValue}</dd>
+            </dl>
+          )}
           <dl className="min-w-0 max-w-full">
             <dt className="sr-only">{labels.status}</dt>
             <dd className={caseSummaryStatusPillClass(summary.status)}>{labels.statusValue}</dd>
           </dl>
         </div>
       </div>
-      <dl className="grid min-w-0 gap-4 border-t border-[hsl(var(--border-strong))] pt-5 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] forced-colors:border-[CanvasText]">
+      <dl className="grid min-w-0 grid-cols-1 gap-3 border-t border-[hsl(var(--border-strong))] pt-3 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] forced-colors:border-[CanvasText]">
         <div
           className={`min-w-0 space-y-1 ${
             summary.nextStep === 'member_action'
@@ -65,7 +75,7 @@ export function CaseSummaryCard({ entry, labels, referenceValue, summary }: Case
           }`}
         >
           <dt className="text-foreground/70">{labels.nextStep}</dt>
-          <dd className="font-medium">{labels.nextStepValue}</dd>
+          <dd className="text-base font-semibold">{labels.nextStepValue}</dd>
         </div>
         <div className="min-w-0 space-y-1">
           <dt className="text-foreground/70">{labels.documentCount}</dt>

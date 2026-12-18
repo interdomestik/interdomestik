@@ -283,9 +283,12 @@ describe('member case messages', () => {
     expect(screen.getAllByText('member.read')).toHaveLength(1);
   });
 
-  it('gives the send and refresh buttons a 44px target at every width', async () => {
+  it('gives send a 56px target and refresh a 44px target at every width', async () => {
     renderPanel();
-    expect(await screen.findByTestId('send-message-button')).toHaveClass('min-h-11');
+    expect(await screen.findByTestId('send-message-button')).toHaveClass(
+      'min-h-14',
+      '[@media(any-pointer:coarse)]:min-h-14'
+    );
     expect(screen.getByRole('button', { name: 'member.refresh' })).toHaveClass('min-h-11');
     expect(screen.getByTestId('send-message-button')).not.toHaveClass('sm:h-10');
   });
