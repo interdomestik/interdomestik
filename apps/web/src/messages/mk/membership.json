@@ -221,7 +221,7 @@
       "member_since": "Член од",
       "valid_thru": "Важи до",
       "emergency_hotline": "Итна линија",
-      "back_to_dashboard": "Назад на контролна табла"
+      "back_to_membership": "Назад на членството"
     },
     "sponsorCoverage": {
       "covered_until": "Покриени до {date}",
