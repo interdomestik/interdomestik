@@ -71,6 +71,29 @@ async function expectReachableAction(page: Page, action: Locator): Promise<void>
   await action.click({ trial: true });
 }
 
+/**
+ * Chromium can serve style and layout reads from before a root font-size change until the next
+ * rendered frame. Wait for a frame whose body text uses the new size, so the overflow and focus
+ * checks run on that layout and not on one it replaces right after Tab scrolled.
+ */
+async function setRootFontSize(page: Page, size: string, bodyFontSize: string): Promise<void> {
+  await page.locator('html').evaluate((element, value) => {
+    element.style.fontSize = value;
+  }, size);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string>(resolve => {
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => resolve(getComputedStyle(document.body).fontSize))
+            );
+          })
+      )
+    )
+    .toBe(bodyFontSize);
+}
+
 async function expectReflow(page: Page, label: string, action?: Locator): Promise<void> {
   const content = memberContent(page);
   await expect(content).toHaveCount(1);
@@ -90,21 +113,19 @@ async function expectReflow(page: Page, label: string, action?: Locator): Promis
       .toEqual([]);
     if (action) await expectReachableAction(page, action);
     if (!ported || width !== 320) continue;
-    const root = page.locator('html');
-    const previous = await root.evaluate(element => {
-      const initial = element.style.fontSize;
-      element.style.fontSize = '200%';
-      return initial;
-    });
+    const [previous, bodyFontSize] = await page.evaluate(() => [
+      document.documentElement.style.fontSize,
+      getComputedStyle(document.body).fontSize,
+    ]);
+    const enlarged = `${Number.parseFloat(bodyFontSize) * 2}px`;
+    await setRootFontSize(page, '200%', enlarged);
     try {
       await expect
         .poll(() => content.evaluate(overflowingElements), { message: `${label} at 320px/200%` })
         .toEqual([]);
       if (action) await expectReachableAction(page, action);
     } finally {
-      await root.evaluate((element, size) => {
-        element.style.fontSize = size;
-      }, previous);
+      await setRootFontSize(page, previous, bodyFontSize);
     }
   }
 }
