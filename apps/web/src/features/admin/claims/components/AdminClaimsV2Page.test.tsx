@@ -4,9 +4,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LifecycleStats } from '../types';
 import { STATS, ZERO_STATS, okResponse } from './__tests__/admin-claims-page-fixtures';
-import { state } from './admin-claims-page.test-mocks';
 import AdminClaimsV2Page from './AdminClaimsV2Page';
 
+const state = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  getAdminClaimsV2: vi.fn(),
+  refresh: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
+
+vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: state.getSession } } }));
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+vi.mock('next-intl/server', () => ({
+  getTranslations: async () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}:${JSON.stringify(values)}` : key,
+}));
 vi.mock('next-intl', () => ({
   useLocale: () => 'sq',
   useNow: () => new Date('2026-11-12T12:00:00Z'),
@@ -15,6 +33,17 @@ vi.mock('next-intl', () => ({
 vi.mock('@/i18n/routing', () => ({
   useRouter: () => ({ refresh: state.refresh, push: state.push, replace: state.replace }),
 }));
+// Real visibility policy (canViewAdminClaims); only the DB-backed loader is replaced.
+vi.mock('../server', async () => {
+  const visibility = await vi.importActual<typeof import('../server/claimVisibility')>(
+    '../server/claimVisibility'
+  );
+  return {
+    canViewAdminClaims: visibility.canViewAdminClaims,
+    resolveClaimsVisibility: visibility.resolveClaimsVisibility,
+    getAdminClaimsV2: state.getAdminClaimsV2,
+  };
+});
 vi.mock('@/components/admin/claims/claims-filters', () => ({
   AdminClaimsFilters: () => <input aria-label="Search claims" data-testid="claims-filters" />,
 }));
@@ -39,7 +68,6 @@ vi.mock('./ClaimsOperationalList', () => ({
       </ul>
     ),
 }));
-vi.mock('./ClaimsListPagination', () => ({ ClaimsListPagination: () => null }));
 vi.mock('./ops/OpsCenterPage', () => ({
   default: () => <div data-testid="ops-center-stub" />,
 }));
