@@ -19,7 +19,8 @@
       "searchPlaceholder": "Pretraga...",
       "resultStatus": "Strana {page} od {pages}: {count, plural, one {# slučaj} few {# slučaja} other {# slučajeva}}",
       "updating": "Prethodni rezultati se prikazuju dok traje ažuriranje…",
-      "pageEmpty": "Na ovoj stranici nema slučajeva."
+      "pageEmpty": "Na ovoj stranici nema slučajeva.",
+      "pageEmptyReturn": "{filtered, select, yes {„Prethodno“ otvara stranicu {page} sa istim filterima.} other {„Prethodno“ otvara stranicu {page}.}}"
     },
     "table": {
       "unavailable": "Nije dostupno",
