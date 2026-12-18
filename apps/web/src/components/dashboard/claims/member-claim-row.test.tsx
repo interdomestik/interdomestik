@@ -107,4 +107,53 @@ describe('member claim cards', () => {
     expect(decodeURIComponent(segment)).toBe(id);
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
+
+  function renderCase(id: string) {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Table>
+          <TableBody>
+            <MemberClaimRow
+              locale="en"
+              formatCategory={() => 'Vehicle'}
+              claim={{
+                id,
+                title: 'Dot case',
+                companyName: null,
+                category: null,
+                status: 'submitted',
+                claimAmount: null,
+                currency: 'EUR',
+                createdAt: null,
+                updatedAt: null,
+              }}
+            />
+          </TableBody>
+        </Table>
+      </NextIntlClientProvider>
+    );
+  }
+
+  it.each(['.', '..'])('shows the %s case title without a link that would leave the case', id => {
+    // Even percent-encoded, a dot segment resolves away from the detail page.
+    const resolved = new URL(`/sq/member/claims/${encodeURIComponent(id)}`, 'https://pilot.test');
+    expect(resolved.pathname).not.toBe(`/sq/member/claims/${encodeURIComponent(id)}`);
+    expect(resolved.pathname).toMatch(/^\/sq\/member\/(claims\/)?$/);
+    renderCase(id);
+
+    expect(screen.getByText('Dot case')).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('keeps the link for an id that only contains dots beyond a dot segment', () => {
+    renderCase('...');
+
+    expect(screen.getByRole('link', { name: 'Dot case' })).toHaveAttribute(
+      'href',
+      '/member/claims/...'
+    );
+    expect(new URL('/sq/member/claims/...', 'https://pilot.test').pathname).toBe(
+      '/sq/member/claims/...'
+    );
+  });
 });
