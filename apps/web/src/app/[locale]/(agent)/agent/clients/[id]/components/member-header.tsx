@@ -9,6 +9,7 @@ import { ArrowLeft, BadgeCheck, Mail } from 'lucide-react';
 import { AgentClientMembership, MemberRecord } from '../_core';
 
 interface MemberHeaderProps {
+  readonly backHref?: '/agent/members' | '/agent/clients';
   readonly locale: string;
   readonly member: MemberRecord;
   readonly membership: AgentClientMembership;
@@ -17,6 +18,7 @@ interface MemberHeaderProps {
 }
 
 export function MemberHeader({
+  backHref = '/agent/clients',
   member,
   membership,
   t,
@@ -29,7 +31,7 @@ export function MemberHeader({
     <>
       <div className="flex items-center gap-3 text-sm text-muted-foreground">
         <Button asChild variant="ghost" size="sm">
-          <Link href="/agent/clients">
+          <Link href={backHref} data-testid="agent-member-detail-back">
             <ArrowLeft className="h-4 w-4" />
             {t('actions.back')}
           </Link>
