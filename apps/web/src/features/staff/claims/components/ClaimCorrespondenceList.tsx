@@ -247,10 +247,8 @@ export function ClaimCorrespondenceList({
 
   return (
     <section
-      // Stable target so a queue follow-up signal can land on the register of the same case.
-      id="staff-correspondence-register"
       aria-labelledby={title}
-      className="grid scroll-mt-24 gap-3 rounded-lg border bg-card p-4"
+      className="grid gap-3 rounded-lg border bg-card p-4"
       data-testid="staff-correspondence-list"
     >
       <h2 id={title} className="text-lg font-semibold">

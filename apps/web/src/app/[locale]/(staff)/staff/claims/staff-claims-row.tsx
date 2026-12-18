@@ -44,13 +44,10 @@ export function StaffClaimsRow({
 }: Props) {
   const unavailable = tClaims('staff_queue.table.unavailable');
   const overdueDate = attention?.overdueFollowUpDueAt;
-  const registerSource = attention?.overdueFollowUpSource === 'case_register';
-  const overdueCopy = registerSource
-    ? 'staff_queue.attention.overdue_register_follow_up'
-    : 'staff_queue.attention.overdue_follow_up';
-  const overdueText =
-    overdueDate &&
-    tClaims(overdueCopy, { date: formatPilotDateTime(overdueDate, locale, overdueDate) });
+  const overdueCopy =
+    attention?.overdueFollowUpSource === 'case_register'
+      ? 'staff_queue.attention.overdue_register_follow_up'
+      : 'staff_queue.attention.overdue_follow_up';
 
   return (
     <li className={styles.row} data-testid="staff-claims-row">
@@ -144,21 +141,7 @@ export function StaffClaimsRow({
           className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950 forced-colors:border-[CanvasText]"
           data-testid="staff-claim-overdue-follow-up"
         >
-          {registerSource ? (
-            // The register signal may come from the case follow-up date or from an unanswered
-            // outbound contact on any register page, so it opens the whole register of this same
-            // case rather than claiming to point at one entry.
-            <Link
-              className="inline-flex min-h-11 max-w-full items-center rounded-lg underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
-              href={`/staff/claims/${encodeURIComponent(claim.id)}#staff-case-register`}
-              prefetch={false}
-              data-testid="staff-claim-register-follow-up-link"
-            >
-              {overdueText}
-            </Link>
-          ) : (
-            overdueText
-          )}
+          {tClaims(overdueCopy, { date: formatPilotDateTime(overdueDate, locale, overdueDate) })}
         </p>
       )}
     </li>
