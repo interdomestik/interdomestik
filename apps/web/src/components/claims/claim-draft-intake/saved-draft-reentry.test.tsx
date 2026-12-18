@@ -33,6 +33,7 @@ const copy = {
   unsupported: 'Unsupported',
 };
 const submitCopy = {
+  referenceLabel: 'Reference',
   failed: 'Submission failed.',
   goToClaim: 'Open claim',
   goToClaims: 'My claims',
@@ -91,7 +92,11 @@ describe('saved draft existing claim re-entry', () => {
     expect(screen.getByTestId('claim-created-success')).toHaveTextContent(copy.existingCaseSuccess);
     expect(screen.getByTestId('claim-created-success')).not.toHaveTextContent(submitCopy.success);
     expect(screen.queryByRole('button', { name: submitCopy.label })).not.toBeInTheDocument();
-    expect(screen.getByTestId('claim-created-success')).not.toHaveFocus();
+    const receipt = screen.getByTestId('claim-created-success');
+    expect(receipt).not.toHaveFocus();
+    expect(receipt).toHaveAttribute('data-claim-number', claimA.number);
+    expect(screen.getByText(claimA.number)).toBeVisible();
+    expect(screen.getByText(submitCopy.referenceLabel)).toBeVisible();
   });
 
   it.each([
