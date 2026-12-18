@@ -107,6 +107,46 @@ function failureState(outcome: unknown): 'data' | 'failure' | 'defect' {
   }
   return 'data';
 }
+
+function refusalForAudit(
+  op: Operation,
+  raw: unknown,
+  outcome: unknown,
+  code: string,
+  actor: RefusalActor | null,
+  snapshotted: boolean
+) {
+  const reason = ownValue(outcome, 'reason');
+  const refusalCode = isRefusalCode(code) ? code : FAILURE_CODES.find(key => key === code);
+  if (!op.mandatoryRefusal && !isRefusalCode(code)) return null;
+  const subject =
+    actor && op.subject
+      ? extractSubject(op.subject, raw, { form: op.form, actorId: actor.actorId, snapshotted })
+      : ({ type: op.subject?.type ?? 'unknown' } as RecordedSubject);
+  assertPristineObjectPrototype();
+  return {
+    __proto__: null,
+    operation: op.name,
+    basis: op.basis.kind,
+    code: refusalCode ?? 'INTERNAL_SERVER_ERROR',
+    subject,
+    ...(reason === 'cross_tenant' ? ({ reason } as const) : {}),
+  } as const;
+}
+
+function copyFailure(outcome: unknown, code: string, error: string): ActionFailure {
+  const options: ActionFailure = Object.assign(Object.create(null), {
+    code,
+    error,
+    [failureBrand]: true,
+  });
+  for (const key of ['conceal', 'issues', 'retryAfter'] as const) {
+    const value = ownValue(outcome, key);
+    if (value !== undefined && value !== ACCESSOR) Object.assign(options, { [key]: value });
+  }
+  return options;
+}
+
 export async function finalize<T>(
   op: Operation,
   raw: unknown,
@@ -129,37 +169,14 @@ export async function finalize<T>(
     assertPristineObjectPrototype();
     return result;
   }
-  const reason = ownValue(outcome, 'reason');
-  const refusalCode = isRefusalCode(code) ? code : FAILURE_CODES.find(key => key === code);
-  if (op.mandatoryRefusal || isRefusalCode(code)) {
-    const subject =
-      actor && op.subject
-        ? extractSubject(op.subject, raw, { form: op.form, actorId: actor.actorId, snapshotted })
-        : ({ type: op.subject?.type ?? 'unknown' } as RecordedSubject);
-    assertPristineObjectPrototype();
-    const refusal = {
-      __proto__: null,
-      operation: op.name,
-      basis: op.basis.kind,
-      code: refusalCode ?? 'INTERNAL_SERVER_ERROR',
-      subject,
-      ...(reason === 'cross_tenant' ? ({ reason } as const) : {}),
-    } as const;
+  const refusal = refusalForAudit(op, raw, outcome, code, actor, snapshotted);
+  if (refusal) {
     const audit = await recordRefusal(refusal, actor, op.mandatoryRefusal);
     assertPristineObjectPrototype();
     if (op.mandatoryRefusal && !audit.ok)
       return toActionError(actionFailure('SERVICE_UNAVAILABLE'));
   }
-  const options: ActionFailure = Object.assign(Object.create(null), {
-    code,
-    error,
-    [failureBrand]: true,
-  });
-  for (const key of ['conceal', 'issues', 'retryAfter'] as const) {
-    const value = ownValue(outcome, key);
-    if (value !== undefined && value !== ACCESSOR) Object.assign(options, { [key]: value });
-  }
-  const result = toActionError(options);
+  const result = toActionError(copyFailure(outcome, code, error));
   assertPristineObjectPrototype();
   return result;
 }
