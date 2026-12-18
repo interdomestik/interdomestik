@@ -143,7 +143,14 @@ export default async function HelpPage({ params, searchParams }: Props) {
                   className="mt-1 font-semibold"
                   data-testid="member-support-handoff-claim-title"
                 >
-                  {selectedClaim.claimNumber || selectedClaim.title || selectedClaim.id}
+                  <Link
+                    href={`/member/claims/${encodeURIComponent(selectedClaim.id)}`}
+                    prefetch={false}
+                    className="rounded-sm underline underline-offset-2 hover:text-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2"
+                    data-testid="member-support-handoff-claim-link"
+                  >
+                    {selectedClaim.claimNumber || selectedClaim.title || selectedClaim.id}
+                  </Link>
                 </div>
                 <div
                   className="mt-1 text-xs text-sky-800"
