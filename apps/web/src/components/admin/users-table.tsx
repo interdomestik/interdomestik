@@ -3,6 +3,7 @@
 import { updateUserAgent } from '@/actions/admin-users';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Link, useRouter } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { isMember } from '@/lib/roles';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
@@ -68,6 +69,22 @@ export function UsersTable({
   const router = useRouter();
   const searchParams = useSearchParams();
   const tenantIdFromQuery = searchParams.get('tenantId');
+
+  // A dot-segment id ('.', '..') has no reachable profile URL, so it gets no link (1a w50).
+  const renderProfileLink = (id: string) => {
+    const segment = toLinkPathSegment(id);
+    if (!segment) return null;
+    return (
+      <Button
+        asChild
+        size="sm"
+        variant="ghost"
+        className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
+      >
+        <Link href={withUsersListContext(`/admin/users/${segment}`)}>{t('view_profile')}</Link>
+      </Button>
+    );
+  };
 
   const withUsersListContext = (href: string) => {
     const listQueryString = searchParams.toString();
@@ -180,18 +197,7 @@ export function UsersTable({
                         {t('tenant_classification_pending')}
                       </Badge>
                     )}
-                    <Button
-                      asChild
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
-                    >
-                      <Link
-                        href={withUsersListContext(`/admin/users/${encodeURIComponent(user.id)}`)}
-                      >
-                        {t('view_profile')}
-                      </Link>
-                    </Button>
+                    {renderProfileLink(user.id)}
                     {!!user.unreadCount && user.alertLink && (
                       <Button
                         asChild

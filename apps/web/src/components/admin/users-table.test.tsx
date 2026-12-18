@@ -157,6 +157,21 @@ describe('UsersTable', () => {
     expect(alertUrl.searchParams.get('page')).toBe('2');
   });
 
+  it('offers no profile link for a user id URL resolution would collapse', () => {
+    render(
+      <UsersTable
+        users={[mockUsers[1], { ...mockUsers[1], id: '..' }, { ...mockUsers[1], id: '.' }]}
+        agents={mockAgents}
+      />
+    );
+
+    const links = screen.getAllByRole('link', { name: 'View Profile' });
+    expect(links).toHaveLength(1);
+    expect(new URL(links[0].getAttribute('href')!, TEST_URL_ORIGIN).pathname).toBe(
+      '/admin/users/user-2'
+    );
+  });
+
   it('keeps an opaque user id with reserved delimiters inside one profile path segment', () => {
     const opaqueId = 'opaque?tab=docs#frag/1 %';
     render(
