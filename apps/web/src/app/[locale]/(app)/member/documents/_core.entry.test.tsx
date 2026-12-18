@@ -121,6 +121,22 @@ describe('member documents page inventory', () => {
     expect(within(group).getAllByRole('link')).toHaveLength(1);
   });
 
+  it.each(['..', '.'])(
+    'offers no case link for a case id URL resolution would collapse (%s)',
+    async id => {
+      mocks.query.mockReset();
+      mocks.query
+        .mockResolvedValueOnce([{ id, title: 'Synthetic claim' }])
+        .mockResolvedValueOnce([{ id: 'document-1', claimId: id }]);
+      admit('member');
+      render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+
+      const group = screen.getByTestId(`member-documents-claim-${id}`);
+      expect(within(group).queryByRole('link', { name: 'viewClaim' })).toBeNull();
+      expect(within(group).queryAllByRole('link')).toHaveLength(0);
+    }
+  );
+
   it('falls back to starting a case, with no case link, when the member owns no case', async () => {
     mocks.query.mockReset();
     mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
