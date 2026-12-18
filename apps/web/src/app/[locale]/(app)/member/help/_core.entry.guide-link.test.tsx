@@ -57,7 +57,14 @@ describe('member help incident guide link', () => {
     expect(within(faqCard as HTMLElement).getByTestId('member-help-incident-guide-link')).not.toBe(
       abroadLink
     );
-    expect(abroadLink).toHaveClass('min-h-11');
+    // The rendered anchor itself carries the 44px target and the focus ring.
+    expect(abroadLink.tagName).toBe('A');
+    expect(abroadLink).toHaveClass(
+      'inline-flex',
+      'min-h-11',
+      'items-center',
+      'focus-visible:ring-2'
+    );
     expect(
       within(screen.getByTestId('member-support-handoff-card')).queryByTestId(
         'member-help-abroad-link'
