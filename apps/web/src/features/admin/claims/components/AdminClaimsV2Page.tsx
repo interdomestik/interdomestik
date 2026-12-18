@@ -11,7 +11,6 @@ import { parseAdminDiasporaOriginFilter } from '../lib/diaspora-origin-filter';
 import { canViewAdminClaims, getAdminClaimsV2, resolveClaimsVisibility } from '../server';
 import type { LifecycleStage } from '../types';
 import { ClaimsLifecycleTabs } from './ClaimsLifecycleTabs';
-import { ClaimsListPagination } from './ClaimsListPagination';
 import { ClaimsOperationalList } from './ClaimsOperationalList';
 import OpsCenterPage from './ops/OpsCenterPage';
 
@@ -32,7 +31,6 @@ function sp(
 
 export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2PageProps) {
   const t = await getTranslations('admin.claims_page');
-  const tCommon = await getTranslations('common');
 
   const session = await auth.api.getSession({ headers: await headers() });
   const context = await resolveClaimsVisibility(session);
@@ -92,27 +90,15 @@ export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2P
             <>
               <ClaimsLifecycleTabs stats={data.stats} currentStage={lifecycleStage} />
               <ClaimsOperationalList claims={data.rows} />
-              {(data.pagination.totalPages > 1 || data.pagination.page > 1) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-white/5">
-                  {data.pagination.totalPages > 1 && (
-                    <span className="text-sm text-muted-foreground">
-                      {t('pagination_info', {
-                        page: data.pagination.page,
-                        total: data.pagination.totalPages,
-                        count: data.pagination.totalCount,
-                      })}
-                    </span>
-                  )}
-                  <ClaimsListPagination
-                    params={params}
-                    page={data.pagination.page}
-                    totalPages={data.pagination.totalPages}
-                    labels={{
-                      previous: tCommon('previous'),
-                      next: tCommon('next'),
-                      navigation: t('title'),
-                    }}
-                  />
+              {data.pagination.totalPages > 1 && (
+                <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                  <span className="text-sm text-muted-foreground">
+                    {t('pagination_info', {
+                      page: data.pagination.page,
+                      total: data.pagination.totalPages,
+                      count: data.pagination.totalCount,
+                    })}
+                  </span>
                 </div>
               )}
             </>
