@@ -242,6 +242,22 @@ describe('the office case register', () => {
   );
 });
 
+describe('AdminClaimDetailV2Page timeline focus target', () => {
+  it.each([
+    ['admin', null],
+    ['branch_manager', 'branch-1'],
+  ] as const)('renders the review-blockers timeline target for %s', async (role, branchId) => {
+    signIn(role, branchId);
+
+    await renderPage();
+
+    const timeline = document.getElementById('timeline-section');
+    expect(timeline).not.toBeNull();
+    expect(timeline).toHaveAttribute('tabindex', '-1');
+    expect(document.querySelectorAll('#timeline-section')).toHaveLength(1);
+  });
+});
+
 describe('AdminClaimDetailV2Page internal notes', () => {
   it.each(['admin', 'tenant_admin', 'super_admin'])(
     'offers %s the internal-note toggle',
