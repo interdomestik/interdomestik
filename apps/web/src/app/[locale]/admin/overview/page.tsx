@@ -1,6 +1,7 @@
 import { getAdminOverviewData } from '@/features/admin/overview/server/get-admin-overview-data';
 import { getSessionSafe } from '@/components/shell/session';
 import { localizeSeededBranchName } from '@/lib/localize-seeded-branch-name';
+import { authorizeSessionUserTenant } from '@/lib/tenant-authority.server';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
@@ -31,10 +32,10 @@ export default async function AdminOverviewPage({
     return notFound();
   }
 
-  const overview = await getAdminOverviewData({
-    role: session.user.role,
-    tenantId: session.user.tenantId,
-  });
+  const authority = await authorizeSessionUserTenant(session.user.id);
+  if (!authority) return notFound();
+
+  const overview = await getAdminOverviewData(authority);
 
   return (
     <div className="space-y-6">

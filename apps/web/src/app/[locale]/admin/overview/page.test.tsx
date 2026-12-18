@@ -6,6 +6,7 @@ import AdminOverviewPage from './page';
 
 type MockSession = {
   user: {
+    id: string;
     role: string;
     tenantId: string;
     branchId?: string | null;
@@ -26,8 +27,9 @@ function getTranslationValue(source: unknown, key: string): string {
 
 const hoisted = vi.hoisted(() => ({
   getSessionSafeMock: vi.fn<() => Promise<MockSession>>(async () => ({
-    user: { role: 'admin', tenantId: 'tenant_mk' },
+    user: { id: 'admin-mk', role: 'admin', tenantId: 'tenant_mk' },
   })),
+  authorizeSessionUserTenantMock: vi.fn(),
   getAdminOverviewDataMock: vi.fn(async () => ({
     kpis: {
       totalMembers: 5,
@@ -45,6 +47,10 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('@/components/shell/session', () => ({
   getSessionSafe: hoisted.getSessionSafeMock,
+}));
+
+vi.mock('@/lib/tenant-authority.server', () => ({
+  authorizeSessionUserTenant: hoisted.authorizeSessionUserTenantMock,
 }));
 
 vi.mock('@/features/admin/overview/server/get-admin-overview-data', () => ({
@@ -72,15 +78,19 @@ vi.mock('next-intl/server', () => ({
   setRequestLocale: hoisted.setRequestLocaleMock,
 }));
 
+const SESSION_AUTHORITY = Object.freeze({ authority: 'session-mk' });
+
 describe('AdminOverviewPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.getSessionSafeMock.mockResolvedValue({
       user: {
+        id: 'admin-mk',
         role: 'admin',
         tenantId: 'tenant_mk',
       },
     });
+    hoisted.authorizeSessionUserTenantMock.mockResolvedValue(SESSION_AUTHORITY);
   });
 
   it('renders Macedonian copy for the MK locale route', async () => {
@@ -99,15 +109,23 @@ describe('AdminOverviewPage', () => {
     expect(screen.getByText('Барања по филијала')).toBeInTheDocument();
     expect(screen.getByText('Филијала MK A (Главна)')).toBeInTheDocument();
     expect(screen.queryByText('MK Branch A (Main)')).not.toBeInTheDocument();
-    expect(hoisted.getAdminOverviewDataMock).toHaveBeenCalledWith({
-      role: 'admin',
-      tenantId: 'tenant_mk',
-    });
+    expect(hoisted.authorizeSessionUserTenantMock).toHaveBeenCalledWith('admin-mk');
+    expect(hoisted.getAdminOverviewDataMock).toHaveBeenCalledWith(SESSION_AUTHORITY);
+  });
+
+  it('fails closed without reading aggregates when the request session grants no authority', async () => {
+    hoisted.authorizeSessionUserTenantMock.mockResolvedValue(null);
+
+    await AdminOverviewPage({ params: Promise.resolve({ locale: 'mk' }) });
+
+    expect(hoisted.notFoundMock).toHaveBeenCalledOnce();
+    expect(hoisted.getAdminOverviewDataMock).not.toHaveBeenCalled();
   });
 
   it('redirects a branch manager to the assigned branch without reading tenant aggregates', async () => {
     hoisted.getSessionSafeMock.mockResolvedValue({
       user: {
+        id: 'manager-mk',
         role: 'branch_manager',
         tenantId: 'tenant_mk',
         branchId: 'mk branch/a',
@@ -125,6 +143,7 @@ describe('AdminOverviewPage', () => {
     async branchId => {
       hoisted.getSessionSafeMock.mockResolvedValue({
         user: {
+          id: 'manager-mk',
           role: 'branch_manager',
           tenantId: 'tenant_mk',
           branchId,
