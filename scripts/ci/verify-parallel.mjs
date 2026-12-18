@@ -8,14 +8,42 @@ import {
   prototypeEnvironment,
 } from './parallel-verify-isolation.mjs';
 import { joinStages, monitorRss, stageLogger } from './parallel-verify-stages.mjs';
-import { installCleanupHandlers } from './run-detached-command.mjs';
+import { installCleanupHandlers, runDetachedCommand } from './run-detached-command.mjs';
 import { MANIFEST } from './verification-evidence/manifest.mjs';
+import { childTraceEnabled } from './verify-machine-exec.mjs';
 import { runCommand } from './verify-machine-probe.mjs';
 
 const gateProjects = { ks: 'gate-ks-sq', mk: 'gate-mk-mk' };
 const tenants = Object.keys(gateProjects);
 const commands = new Map(MANIFEST.map(([, id, command]) => [id, command]));
 const wrapper = 'scripts/run-with-default-db-url.mjs';
+
+// Choose before starting the shell. Both machine checks must share that shell,
+// and a failed trial must never fall through to the serial commands or stamp.
+if (import.meta.main) {
+  if (process.argv.length !== 2 || childTraceEnabled()) {
+    console.error('Verification takes no arguments and requires NODE_DEBUG unset.');
+    process.exitCode = 2;
+  } else {
+    const chain =
+      process.env.VERIFY_PARALLEL === '1'
+        ? [
+            commands.get('begin'),
+            'node scripts/run-e2e-lane.mjs verify-parallel',
+            commands.get('stamp'),
+          ].join(' && ')
+        : 'pnpm pr:verify';
+    try {
+      await runDetachedCommand('/bin/sh', ['-c', chain], {
+        cwd: path.resolve(import.meta.dirname, '../..'),
+        env: process.env,
+      });
+    } catch (error) {
+      console.error(`Verification stopped (${error.code ?? error.name}).`);
+      process.exitCode = error.exitCode ?? 1;
+    }
+  }
+}
 
 function verifyBuild(root, head) {
   const raw = readFileSync(path.join(root, 'apps/web/.next/standalone/.build-stamp.json'), 'utf8');

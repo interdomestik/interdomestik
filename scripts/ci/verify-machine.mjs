@@ -224,10 +224,7 @@ export function runVerifyMachine(argv, deps = defaultDependencies()) {
   const [command, lane] = argv;
   // A clean prototype still gets the ordinary shell-bound PRE-CHECK record. Never admit
   // its extra database or port as evidence under the single-database machine marker.
-  const parallelTrial =
-    lane === 'pr-verify' &&
-    deps.env.npm_lifecycle_event === 'pr:verify' &&
-    deps.env.VERIFY_PARALLEL === '1';
+  const parallelTrial = lane === 'pr-verify' && deps.env.VERIFY_PARALLEL === '1';
   const unexpected = unexpectedEnvNames(deps.env).filter(
     name => !(parallelTrial && name === 'VERIFY_PARALLEL')
   );
@@ -248,6 +245,11 @@ export function runVerifyMachine(argv, deps = defaultDependencies()) {
   const markerResult = deps.readMarker();
   if (markerResult.status === 'invalid') {
     return fail(deps, ['the verification marker is not trusted:', ...markerResult.errors]);
+  }
+  if (parallelTrial && deps.env.npm_lifecycle_event !== undefined) {
+    return fail(deps, [
+      'For the M5 trial use VERIFY_PARALLEL=1 node scripts/ci/verify-parallel.mjs',
+    ]);
   }
   const hosted = deps.env.GITHUB_ACTIONS === 'true';
   let exceptional = null;

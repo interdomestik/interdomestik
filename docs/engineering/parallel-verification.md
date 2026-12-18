@@ -10,7 +10,7 @@ outside the serial Mac wrapper, which already owns 55438. Use a fresh directory 
 ```sh
 pnpm install --frozen-lockfile
 env -i HOME="$HOME" USER="$USER" PATH="$PATH" TMPDIR="$TMPDIR" \
-  VERIFY_PARALLEL=1 pnpm pr:verify
+  VERIFY_PARALLEL=1 node scripts/ci/verify-parallel.mjs
 ```
 
 If Chromium is in a dedicated cache, pass its absolute `PLAYWRIGHT_BROWSERS_PATH` to `env`.

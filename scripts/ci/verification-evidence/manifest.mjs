@@ -34,12 +34,7 @@ export const MANIFEST = Object.freeze([
 ].map(Object.freeze));
 
 export const DELEGATED = Object.freeze(MANIFEST.filter(([role]) => role === 'm5'));
-const serialSteps = MANIFEST.slice(1, -1).map(([, , command]) => command).join(' && ');
-export const FULL_CHAIN = [
-  begin,
-  `if [ "$VERIFY_PARALLEL" = 1 ]; then node scripts/run-e2e-lane.mjs verify-parallel; else ${serialSteps}; fi`,
-  stamp,
-].join(' && ');
+export const FULL_CHAIN = MANIFEST.map(([, , command]) => command).join(' && ');
 export const COMPOSED_CHAIN = [
   begin,
   'pnpm security:guard',

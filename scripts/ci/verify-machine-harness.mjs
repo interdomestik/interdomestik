@@ -13,13 +13,7 @@ export const packageJson = JSON.parse(
 );
 export function serialVerifySteps() {
   assert.equal(packageJson.scripts['pr:verify'], FULL_CHAIN);
-  return packageJson.scripts['pr:verify']
-    .replace(
-      'if [ "$VERIFY_PARALLEL" = 1 ]; then node scripts/run-e2e-lane.mjs verify-parallel; else ',
-      ''
-    )
-    .replace('; fi && ', ' && ')
-    .split(' && ');
+  return packageJson.scripts['pr:verify'].split(' && ');
 }
 
 export const HEAD = 'c'.repeat(40);

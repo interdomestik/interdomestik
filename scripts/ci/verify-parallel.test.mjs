@@ -17,25 +17,44 @@ function temporary(t) {
   return root;
 }
 
-test('the real shell branches only on 1 and never stamps a failed prototype', t => {
+const serial = MANIFEST.map(([, , command]) => command);
+
+function commandSpies(t) {
   const root = temporary(t);
   for (const executable of ['node', 'pnpm']) {
     writeFileSync(
       path.join(root, executable),
       `#!/bin/sh
+if [ "$1" = pr:verify ]; then exec /bin/sh -c "$SERIAL"; fi
 echo "${executable} $*"
 if [ "$2" = verify-parallel ]; then exit "$FAIL"; fi
 `,
       { mode: 0o700 }
     );
   }
-  const serial = MANIFEST.map(([, , command]) => command);
+  return {
+    cwd: root,
+    encoding: 'utf8',
+    env: { PATH: root, SERIAL: packageJson.scripts['pr:verify'] },
+  };
+}
+
+test('with VERIFY_PARALLEL unset pr:verify runs exactly the serial chain from main', t => {
+  const options = commandSpies(t);
+  assert.equal(options.env.SERIAL, serial.join(' && '));
+  const result = spawnSync('/bin/sh', ['-c', options.env.SERIAL], options);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split('\n'), serial);
+});
+
+test('the Node entry branches only on 1 and never stamps a failed prototype', t => {
+  const options = commandSpies(t);
+  const entry = path.join(import.meta.dirname, 'verify-parallel.mjs');
   for (const flag of [undefined, '0', 'true', '1']) {
     for (const code of [0, 19]) {
-      const result = spawnSync('/bin/sh', ['-c', packageJson.scripts['pr:verify']], {
-        cwd: root,
-        encoding: 'utf8',
-        env: { PATH: root, VERIFY_PARALLEL: flag, FAIL: String(code) },
+      const result = spawnSync(process.execPath, [entry], {
+        ...options,
+        env: { ...options.env, VERIFY_PARALLEL: flag, FAIL: String(code) },
       });
       assert.equal(result.status, flag === '1' ? code : 0, result.stderr);
       assert.deepEqual(
@@ -55,6 +74,10 @@ if [ "$2" = verify-parallel ]; then exit "$FAIL"; fi
 test('prototype begin and stamp retain the shell-bound pre-check even with an M4 marker', t => {
   const h = harness({ marker: trusted(), env: { VERIFY_PARALLEL: '1' } });
   t.after(h.cleanup);
+  assert.equal(runVerifyMachine(['begin', 'pr-verify'], h.deps), 1);
+  assert.match(h.output.error.at(-1), /node scripts\/ci\/verify-parallel\.mjs/u);
+  assert.deepEqual(h.files(), []);
+  delete h.deps.env.npm_lifecycle_event;
   assert.equal(runVerifyMachine(['begin', 'pr-verify'], h.deps), 0);
   assert.equal(runVerifyMachine(['stamp', 'pr-verify'], h.deps), 0);
   assert.equal(h.readFinal().mode, 'PRE-CHECK');
