@@ -10,7 +10,6 @@ import {
   KERNEL,
   PACKAGES,
   assertRefused,
-  file,
   pinsOf,
   run,
 } from './tenant-guard-test-support.mjs';
