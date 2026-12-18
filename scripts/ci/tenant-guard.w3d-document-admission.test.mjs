@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { C1_ADMISSIONS } from './tenant-guard/c1-admissions.mjs';
+import { CONTRACTS } from './tenant-guard/contracts.mjs';
 import { LIFETIME_RUNNERS } from './tenant-guard/lifetime-runners.mjs';
 import { createModuleGraph } from './tenant-guard/modules.mjs';
 import { PRIVILEGED } from './tenant-guard/privileged.mjs';
@@ -28,6 +29,9 @@ const PAIRS = [
   ['tx-lifetime-pilot-agent-denial-2026-12', 'tx-lifetime-w3d-typed-delivery-2026-12'],
 ];
 
+// Declarations W3d removed; a successor may stop naming them.
+const RETIRED = new Set(['hasScopedClaimDocumentAccess', 'DOCUMENT_NOT_FOUND']);
+
 test('W3d successors keep each predecessor and only rebind, add and name W3d postimages', () => {
   for (const [baseId, nextId] of PAIRS) {
     const [base, next] = [byId.get(baseId), byId.get(nextId)];
@@ -38,7 +42,7 @@ test('W3d successors keep each predecessor and only rebind, add and name W3d pos
     for (const entry of base.files) {
       const rebound = next.files.find(item => item.file === entry.file);
       assert.ok(rebound, `${nextId} keeps ${entry.file}`);
-      for (const unit of entry.units.filter(name => name !== 'hasScopedClaimDocumentAccess'))
+      for (const unit of entry.units.filter(name => !RETIRED.has(name)))
         assert.ok(rebound.units.includes(unit), `${nextId} keeps ${entry.file}#${unit}`);
     }
     assert.ok(next.files.some((entry, index) => entry.sha256 !== base.files[index]?.sha256));
@@ -56,6 +60,16 @@ test('W3d successors keep each predecessor and only rebind, add and name W3d pos
   // The documents successor names no new unit or edge; the lifetime successor carries them.
   const documents = byId.get('documents-w3d-typed-delivery-2026-12');
   assert.deepEqual(documents.sinkEdges, byId.get(PAIRS[0][0]).sinkEdges);
+});
+
+test('each GET carries its reviewed contract and one exact W3d successor with one client use', () => {
+  for (const route of ['[id]/route.ts', '[id]/download/route.ts']) {
+    const entries = CONTRACTS.filter(e => e.file === `${DOCUMENTS}/${route}` && e.unit === 'GET');
+    assert.equal(entries.length, 2, route);
+    assert.notEqual(entries[0].sha256, entries[1].sha256);
+    assert.deepEqual(entries[0].kinds, { 'value:db': 2 });
+    assert.deepEqual(entries[1].kinds, { 'value:db': 1 });
+  }
 });
 
 test('the grant runners are admitted in their W3d files with the reviewed callback shape', () => {

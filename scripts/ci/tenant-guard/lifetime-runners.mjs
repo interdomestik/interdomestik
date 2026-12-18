@@ -46,7 +46,7 @@ export const LIFETIME_RUNNERS = deepFreeze([
     // grant selection and the caller-transaction grant recheck. The entries above stay for main.
     file: 'apps/web/src/app/api/documents/durable-case-grants.ts',
     unit: 'withGrantReadContext',
-    sha256: '0e3d4f9196a7757cf6efcd91e14139fc85eed0679b8110a547537b36c5f79ae5',
+    sha256: 'b8d77f54bae5474eb7a7646c4ab0da557fb0e7cf4a9bd433571482df29e05d0e',
     callback: 2,
     lends: [0],
   },
