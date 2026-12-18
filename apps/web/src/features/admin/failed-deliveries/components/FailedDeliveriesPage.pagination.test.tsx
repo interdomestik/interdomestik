@@ -10,9 +10,11 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: hoisted.getSession } } }));
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next/navigation', () => ({ notFound: hoisted.notFound }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,

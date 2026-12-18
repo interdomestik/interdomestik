@@ -6,11 +6,11 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl/server', () => ({
-  getTranslations: async (options?: { locale?: 'en' | 'mk'; namespace?: string }) => {
+  getTranslations: (options?: { locale?: 'en' | 'mk'; namespace?: string }) => {
     const messages = options?.locale === 'mk' ? mkDashboard : enDashboard;
     const scopedMessages = getJsonNamespaceValue(messages, options?.namespace);
 
-    return (key: string) => getJsonTranslationValue(scopedMessages, key);
+    return Promise.resolve((key: string) => getJsonTranslationValue(scopedMessages, key));
   },
   setRequestLocale: vi.fn(),
 }));

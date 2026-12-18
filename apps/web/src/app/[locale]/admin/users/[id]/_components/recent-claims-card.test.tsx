@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RecentClaimsCard } from './recent-claims-card';
 
 vi.mock('next-intl/server', () => ({
-  getTranslations: vi.fn(async () => (key: string) => key),
+  getTranslations: vi.fn(() => Promise.resolve((key: string) => key)),
 }));
 
 vi.mock('./utils', () => ({

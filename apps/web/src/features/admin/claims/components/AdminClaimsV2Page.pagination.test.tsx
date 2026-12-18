@@ -9,15 +9,17 @@ import AdminClaimsV2Page from './AdminClaimsV2Page';
 const state = vi.hoisted(() => ({ getSession: vi.fn(), getAdminClaimsV2: vi.fn() }));
 
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: state.getSession } } }));
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
 }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: async () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key}:${JSON.stringify(values)}` : key,
+  getTranslations: () =>
+    Promise.resolve((key: string, values?: Record<string, unknown>) =>
+      values ? `${key}:${JSON.stringify(values)}` : key
+    ),
 }));
 vi.mock('@/i18n/routing', () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
