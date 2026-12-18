@@ -48,12 +48,12 @@ export function MembershipOpsPage({
   return (
     <section
       aria-labelledby="member-membership-title"
-      className="min-w-0 space-y-6 [overflow-wrap:anywhere] sm:space-y-8"
+      className="min-w-0 space-y-4 [overflow-wrap:anywhere] sm:space-y-8"
     >
-      <header className="max-w-3xl space-y-3 py-1 sm:py-2">
+      <header className="max-w-3xl space-y-1 py-1 sm:space-y-3 sm:py-2">
         <h1
           id="member-membership-title"
-          className="text-3xl font-semibold tracking-[-0.035em] sm:text-4xl"
+          className="text-2xl font-bold leading-[1.35] tracking-tight sm:text-4xl"
         >
           {t('page.title')}
         </h1>
@@ -84,7 +84,7 @@ export function MembershipOpsPage({
         </section>
       ) : null}
       {selectedSubscription ? (
-        <div className="grid min-w-0 gap-6">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6">
           {subscriptions.length > 1 ? (
             <section aria-labelledby="membership-list-title" className={MEMBERSHIP_REGION}>
               <h2 id="membership-list-title" className="text-lg font-semibold tracking-tight">
@@ -143,7 +143,7 @@ export function MembershipOpsPage({
           <p className="max-w-prose text-sm leading-6 text-foreground/70">
             {t('ops.no_membership_body')}
           </p>
-          <Link href="/pricing" className={PRIMARY_LINK}>
+          <Link href="/pricing" className={`${PRIMARY_LINK} w-full max-sm:min-h-14 sm:w-fit`}>
             <span className="min-w-0">{t('ops.choose_plan')}</span>
             <span aria-hidden="true" className="shrink-0 text-lg leading-none">
               →
