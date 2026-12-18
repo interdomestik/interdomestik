@@ -202,6 +202,9 @@ test('the C1 successor binds the reader, model and splitter without changing eit
     [
       [{ 'value:db': 2 }, '4985fd403c1066179bc0754624f9c942e4401751727409b771bc8ceff173916f'],
       [{ 'value:db': 2 }, '7d2788c7883d701ab445f80d0b8959291088d1c7f6abae2ec10e871a493ed419'],
+      // W3d-G (lead decision 5a): one exact successor postimage per GET, one client hand-off.
+      [{ 'value:db': 1 }, '312e0d2972df717a193c9a151690ee894aeb100f8c56dc660338074a45e5c020'],
+      [{ 'value:db': 1 }, '663eb7a133744e30ae04fc66fb55c833d0c5516f75d7688d9b701fc54787068a'],
     ]
   );
 });
