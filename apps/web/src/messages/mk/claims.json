@@ -19,7 +19,8 @@
       "searchPlaceholder": "Барај...",
       "resultStatus": "Страница {page} од {pages}: {count, plural, one {# случај} other {# случаи}}",
       "updating": "Претходните резултати се прикажуваат додека трае ажурирањето…",
-      "pageEmpty": "Нема случаи на оваа страница."
+      "pageEmpty": "Нема случаи на оваа страница.",
+      "pageEmptyReturn": "{filtered, select, yes {„Претходно“ ја отвора страницата {page} со истите филтри.} other {„Претходно“ ја отвора страницата {page}.}}"
     },
     "table": {
       "unavailable": "Недостапно",

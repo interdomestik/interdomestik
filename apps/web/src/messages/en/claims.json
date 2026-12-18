@@ -19,7 +19,8 @@
       "searchPlaceholder": "Search...",
       "resultStatus": "Page {page} of {pages}: {count, plural, one {# case} other {# cases}}",
       "updating": "Showing the previous results while updating…",
-      "pageEmpty": "There are no cases on this page."
+      "pageEmpty": "There are no cases on this page.",
+      "pageEmptyReturn": "{filtered, select, yes {“Previous” opens page {page} with the same filters.} other {“Previous” opens page {page}.}}"
     },
     "table": {
       "unavailable": "Unavailable",

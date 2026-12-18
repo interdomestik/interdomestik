@@ -85,6 +85,9 @@ export function MemberClaimsTable({
   if (showsSettledEmpty) {
     emptyTestId = 'member-claims-empty';
   }
+  // The empty later page's only action opens page one, not the page before it; say so once settled.
+  const pageOneGuidanceId = `${headerId}-page-one`;
+  const showsPageOneGuidance = Boolean(pageEmptyMessage) && !keepsEmptyPage;
   let announcementClassName = 'text-sm text-foreground/70';
   if (keepsEmptyPage) {
     // Keep the completion announcement mounted without showing the old empty-page copy.
@@ -163,9 +166,25 @@ export function MemberClaimsTable({
                   {t(hasFilters ? 'empty.filtered' : 'empty.description')}
                 </output>
               )}
+              {showsPageOneGuidance && (
+                <p
+                  className="max-w-prose text-sm leading-6 text-foreground/70"
+                  id={pageOneGuidanceId}
+                >
+                  {t('memberList.pageEmptyReturn', {
+                    filtered: hasFilters ? 'yes' : 'no',
+                    page: formatNumber(1, locale) ?? '',
+                  })}
+                </p>
+              )}
             </div>
             {pageEmptyMessage && (
-              <Link {...getPageLinkProps(1)} className={PAGE_LINK} ref={watchControl}>
+              <Link
+                {...getPageLinkProps(1)}
+                aria-describedby={showsPageOneGuidance ? pageOneGuidanceId : undefined}
+                className={PAGE_LINK}
+                ref={watchControl}
+              >
                 {tCommon('previous')}
               </Link>
             )}
