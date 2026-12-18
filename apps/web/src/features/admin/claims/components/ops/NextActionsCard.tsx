@@ -173,9 +173,13 @@ export function NextActionsCard({
           case 'reopen':
             result = await updateStatus(claim.id, 'evaluation', locale);
             break;
-          case 'review_blockers':
-            document.getElementById('timeline-section')?.scrollIntoView({ behavior: 'smooth' });
+          case 'review_blockers': {
+            // Scroll and move focus so keyboard and screen-reader users land on the timeline too.
+            const timeline = document.getElementById('timeline-section');
+            timeline?.scrollIntoView({ behavior: 'smooth' });
+            timeline?.focus({ preventScroll: true });
             return;
+          }
           default:
             return;
         }
