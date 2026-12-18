@@ -9,14 +9,13 @@ type Props = Readonly<{
 
 /**
  * The mounted staff support-handoff queue list. A resolved attention row returns keyboard
- * focus here (SupportHandoffAttentionRow), so the labelled region takes programmatic focus
+ * focus here (SupportHandoffAttentionRow), so the named section (a labelled region) takes programmatic focus
  * only (tabIndex -1) and adds no tab stop.
  */
 export function SupportHandoffList({ children, emptyLabel, isEmpty, label }: Props) {
   return (
-    <div
+    <section
       className="divide-y"
-      role="region"
       aria-label={label}
       tabIndex={-1}
       data-testid="staff-support-handoffs-list"
@@ -30,6 +29,6 @@ export function SupportHandoffList({ children, emptyLabel, isEmpty, label }: Pro
           {emptyLabel}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

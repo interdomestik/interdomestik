@@ -173,6 +173,9 @@ describe('StaffSupportHandoffsPage', () => {
 
     await renderPage({ attention: 'needs_follow_up' });
     const list = screen.getByRole('region', { name: 'title' });
+    // A named <section> (S6819), not a generic element given role="region".
+    expect(list.tagName).toBe('SECTION');
+    expect(list).not.toHaveAttribute('role');
     expect(list).toHaveAttribute('tabindex', '-1');
     await act(() => {
       fireEvent.click(screen.getByTestId('staff-support-handoff-detail-toggle'));
