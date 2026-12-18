@@ -3,12 +3,26 @@
 import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
 import { useLocale, useTranslations } from 'next-intl';
+import type { MouseEvent } from 'react';
 
 export type AdminCorrespondenceQuery = Readonly<{
   documentsAfter?: string;
   staffAfter?: string;
   staffSearch?: string;
 }>;
+
+// Only a plain primary click or keyboard Enter navigates this tab; modified or other-button clicks
+// open elsewhere and must not leave a pending activation behind.
+function activatesInPlace(event: MouseEvent<HTMLAnchorElement>) {
+  return (
+    event.button === 0 &&
+    !event.defaultPrevented &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
 
 export function RegisterPages({
   claimId,
@@ -23,7 +37,7 @@ export function RegisterPages({
   pages: number;
   evidencePage: number;
   adminQuery?: AdminCorrespondenceQuery;
-  /** Called when a paging link is activated, so the register can recover focus on arrival. */
+  /** Called when a paging link navigates this tab, so the register can recover focus on arrival. */
   onActivate: () => void;
 }>) {
   const t = useTranslations('staff-correspondence.list');
@@ -50,7 +64,7 @@ export function RegisterPages({
           prefetch={false}
           scroll={false}
           className={linkClass}
-          onClick={onActivate}
+          onClick={event => activatesInPlace(event) && onActivate()}
         >
           {t('previous')}
         </Link>
@@ -67,7 +81,7 @@ export function RegisterPages({
           prefetch={false}
           scroll={false}
           className={linkClass}
-          onClick={onActivate}
+          onClick={event => activatesInPlace(event) && onActivate()}
         >
           {t('next')}
         </Link>
