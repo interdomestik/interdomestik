@@ -1,4 +1,6 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DocumentsPage from './_core.entry';
 
@@ -19,7 +21,13 @@ vi.mock('@/components/documents/document-list', () => ({ DocumentList: () => nul
 vi.mock('@/features/member/claims/components/ClaimEvidenceUploadDialog', () => ({
   ClaimEvidenceUploadDialog: () => null,
 }));
-vi.mock('@/i18n/routing', () => ({ Link: () => null }));
+vi.mock('@/i18n/routing', async () => {
+  const { createElement } = await import('react');
+  return {
+    Link: ({ children, href, ...rest }: { children?: ReactNode; href: string }) =>
+      createElement('a', { ...rest, href }, children),
+  };
+});
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
 }));
@@ -75,5 +83,32 @@ describe('member documents page inventory', () => {
     });
     expect(mocks.select).toHaveBeenCalledTimes(2);
     expect(mocks.query).toHaveBeenCalledTimes(2);
+  });
+
+  it('links each document group to its owning case by the case id', async () => {
+    admit('member');
+    render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+
+    const group = screen.getByTestId('member-documents-claim-claim-1');
+    expect(within(group).getByText('Synthetic claim')).toBeInTheDocument();
+    expect(within(group).getByRole('link', { name: 'viewClaim' })).toHaveAttribute(
+      'href',
+      '/member/claims/claim-1'
+    );
+    expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();
+  });
+
+  it('falls back to starting a case, with no case link, when the member owns no case', async () => {
+    mocks.query.mockReset();
+    mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    admit('member');
+    render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+
+    expect(screen.getByTestId('member-documents-empty-state')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'createClaim' })).toHaveAttribute(
+      'href',
+      '/member/claims/new'
+    );
+    expect(screen.queryByRole('link', { name: 'viewClaim' })).not.toBeInTheDocument();
   });
 });
