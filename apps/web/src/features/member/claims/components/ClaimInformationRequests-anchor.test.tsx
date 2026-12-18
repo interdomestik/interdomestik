@@ -14,9 +14,10 @@ function card(audience: 'member' | 'staff') {
   return screen.getByTestId('claim-information-request');
 }
 
-// 1a n29/n02: the member portal's next-step link lands on this request card in the case.
-describe('information request card as a link destination', () => {
-  it('gives the member card the anchor id the portal links to, and makes it focusable', () => {
+// 1a n29: the evidence receipt lives on this member request card; the card is an addressable,
+// focusable anchor inside the case. Only the destination is pinned here, not any source link.
+describe('information request card anchor', () => {
+  it('gives the member card its request anchor id and makes it focusable', () => {
     const target = card('member');
     expect(target).toHaveAttribute('id', `information-request-${request.requestId}`);
     expect(target).toHaveAttribute('tabindex', '-1');
