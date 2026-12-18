@@ -92,7 +92,7 @@ function retirement(root, all) {
   return { files: new Set(RETIRED_LEGACY_FILES), skipArgs };
 }
 
-export function contractTestPlan(root = REPO_ROOT) {
+export function contractTestPlan(root = REPO_ROOT, { splitCore = true } = {}) {
   const all = listContractTestFiles(root);
   const present = new Set(all);
   const guardTrust = Object.values(GUARD_TRUST_SHARDS).flat();
@@ -109,8 +109,19 @@ export function contractTestPlan(root = REPO_ROOT) {
   }
   const excluded = new Set([...guardTrust, ...retired.files]);
   const core = all.filter(file => !excluded.has(file));
-  const shards = { core: [], 'core-checks': [], ...GUARD_TRUST_SHARDS };
-  for (const file of core) shards[CORE_CHECK.test(file) ? 'core-checks' : 'core'].push(file);
+  const ordinary = [];
+  const checks = [];
+  for (const file of core) (CORE_CHECK.test(file) ? checks : ordinary).push(file);
+
+  // Interleave the ordered files to spread test families across both local workers.
+  if (splitCore) ordinary.sort(byCodeUnit);
+  const coreShards = splitCore
+    ? {
+        'core-a': ordinary.filter((_, index) => index % 2 === 0),
+        'core-b': ordinary.filter((_, index) => index % 2 === 1),
+      }
+    : { core: ordinary };
+  const shards = { ...coreShards, 'core-checks': checks, ...GUARD_TRUST_SHARDS };
   return { all, core, retired: [...retired.files], skipArgs: retired.skipArgs, shards };
 }
 
@@ -235,8 +246,9 @@ export async function runParallel({
   write = text => process.stdout.write(text),
   select,
   testArgs,
+  splitCore = true,
 } = {}) {
-  const { shards, skipArgs } = contractTestPlan(root);
+  const { shards, skipArgs } = contractTestPlan(root, { splitCore });
   const grouped = process.env.GITHUB_ACTIONS === 'true';
   const running = Object.entries(shards)
     .map(([name, files]) => [name, select ? select(files) : files])

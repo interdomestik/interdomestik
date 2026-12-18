@@ -117,11 +117,11 @@ test('an E2E-area diff runs the e2e tests and the E2E command; an E2E failure fa
     green.output,
     /scripts\/ci\/e2e-lanes\.test\.mjs {2}<- apps\/web\/e2e\/a\.spec\.ts/u
   );
-  assert.match(green.output, /contract shard core: pass/u);
+  assert.match(green.output, /contract shard core-a: pass/u);
   assert.deepEqual(green.ran, ['e2e ', `guard ${repo.base}`]);
   const red = await run(t, repo, { fail: 'e2e' });
   assert.equal(red.code, 1, red.output);
-  assert.match(red.output, /contract shard core: pass/u);
+  assert.match(red.output, /contract shard core-a: pass/u);
 });
 
 test('the guard gets the merge-base, not a tip, even with nothing selected; its failure counts', async t => {
