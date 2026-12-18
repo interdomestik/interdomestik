@@ -32,9 +32,6 @@ vi.mock('next-intl', () => ({
 }));
 vi.mock('@/i18n/routing', () => ({
   useRouter: () => ({ refresh: state.refresh, push: state.push, replace: state.replace }),
-  Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
 }));
 // Real visibility policy (canViewAdminClaims); only the DB-backed loader is replaced.
 vi.mock('../server', async () => {
@@ -71,6 +68,7 @@ vi.mock('./ClaimsOperationalList', () => ({
       </ul>
     ),
 }));
+vi.mock('./ClaimsListPagination', () => ({ ClaimsListPagination: () => null }));
 vi.mock('./ops/OpsCenterPage', () => ({
   default: () => <div data-testid="ops-center-stub" />,
 }));
@@ -160,11 +158,6 @@ describe('AdminClaimsV2Page server consumer', () => {
     expect(screen.getByTestId('claims-lifecycle-tabs')).toHaveTextContent('all (3)');
     expect(screen.getAllByTestId('claim-operational-card')).toHaveLength(2);
     expect(screen.getByText(/^pagination_info:/)).toHaveTextContent('"total":3');
-    expect(screen.queryByRole('link', { name: 'previous' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'next' })).toHaveAttribute(
-      'href',
-      '/admin/claims?page=2'
-    );
   });
 
   it('keeps a successful empty read distinct from a failed read', async () => {
@@ -176,7 +169,6 @@ describe('AdminClaimsV2Page server consumer', () => {
     expect(screen.getByTestId('claims-empty-state')).toHaveTextContent('table.empty_state');
     expect(screen.getByTestId('claims-lifecycle-tabs')).toHaveTextContent('all (0)');
     expect(screen.queryByText(/pagination_info/)).not.toBeInTheDocument();
-    expect(screen.queryByTestId('admin-claims-pagination')).not.toBeInTheDocument();
   });
 
   it('announces the filtered total, not the loaded rows, in a claims-only polite output', async () => {
