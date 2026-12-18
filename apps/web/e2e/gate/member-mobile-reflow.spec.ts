@@ -62,7 +62,10 @@ function overflowingElements(root: Element): string[] {
 }
 
 async function expectReachableAction(page: Page, action: Locator): Promise<void> {
-  await action.focus();
+  // The resized viewport can report its new width before the shell removes the desktop sidebar.
+  await expect(page.getByTestId('role-shell-sidebar')).toHaveCount(0);
+  // Seed the tab order without scrolling the document before the keyboard interaction.
+  await action.evaluate(element => element.focus({ preventScroll: true }));
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(action).toBeFocused();
