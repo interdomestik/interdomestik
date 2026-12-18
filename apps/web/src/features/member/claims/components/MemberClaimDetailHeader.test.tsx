@@ -32,6 +32,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => {
     const translations: Record<string, string> = {
+      backToCases: 'Back to your cases',
       backToWorkspace: 'Back to member workspace',
       caseLabel: 'Case',
       sectionNavigation: 'Case sections',
@@ -79,12 +80,22 @@ describe('MemberClaimDetailHeader', () => {
       />
     );
 
-    const backLink = screen.getByRole('link', { name: 'Back to member workspace' });
-    expect(backLink).toHaveAttribute('href', '/member');
-    expect(within(backLink).getByTestId('member-claim-back-icon')).toHaveAttribute(
+    const casesLink = screen.getByRole('link', { name: 'Back to your cases' });
+    expect(casesLink).toHaveAttribute('href', '/member/claims');
+    expect(casesLink.getAttribute('href')).not.toMatch(/[?#]|\/\/|^https?:/);
+    expect(within(casesLink).getByTestId('member-claim-back-icon')).toHaveAttribute(
       'aria-hidden',
       'true'
     );
+    const backLink = screen.getByRole('link', { name: 'Back to member workspace' });
+    expect(backLink).toHaveAttribute('href', '/member');
+    expect(within(backLink).queryByTestId('member-claim-back-icon')).toBeNull();
+    const returnLinks = casesLink.parentElement;
+    expect(returnLinks).toBe(backLink.parentElement);
+    expect(returnLinks?.closest('header')).toContainElement(
+      screen.getByRole('heading', { level: 1, name: 'Delayed flight' })
+    );
+    expect(returnLinks?.firstElementChild).toBe(casesLink);
     expect(screen.getByText('Case')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Delayed flight' })).toBeInTheDocument();
     expect(screen.getByText(claimId)).toBeInTheDocument();

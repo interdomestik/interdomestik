@@ -14,8 +14,19 @@ vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({ notFound: hoisted.notFound }));
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ children, href }: { children: unknown; href: string }) => (
-    <a href={href}>{children as string}</a>
+  Link: ({
+    children,
+    href,
+    ...rest
+  }: {
+    children: unknown;
+    href: string;
+    'aria-label'?: string;
+    'data-testid'?: string;
+  }) => (
+    <a href={href} aria-label={rest['aria-label']} data-testid={rest['data-testid']}>
+      {children as string}
+    </a>
   ),
 }));
 vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
@@ -78,6 +89,27 @@ describe('FailedDeliveriesPage', () => {
     expect(html).not.toContain('smtp_550');
   });
 
+  it('links each failed delivery to its own case screen, encoded and labelled', async () => {
+    hoisted.list.mockResolvedValue({
+      success: true,
+      data: {
+        items: [row, { ...row, id: 'delivery-2', claimId: 'claim/10?x=1' }],
+        cursor: null,
+      },
+    });
+
+    const html = await render();
+
+    expect(html).toContain(
+      '<a href="/admin/claims/claim-9" aria-label="open_claim" data-testid="failed-delivery-claim-delivery-1">claim-9</a>'
+    );
+    expect(html).toContain('href="/admin/claims/claim%2F10%3Fx%3D1"');
+    expect(html).toContain('data-testid="failed-delivery-claim-delivery-2"');
+    expect(html).not.toContain('href="/admin/claims/claim/10');
+    expect(html).toContain('data-redrive="delivery-1"');
+    expect(html).not.toContain('secret@example.com');
+  });
+
   it('shows the empty state for a loaded list with no failures', async () => {
     hoisted.list.mockResolvedValue({ success: true, data: { items: [], cursor: null } });
 
@@ -107,7 +139,9 @@ describe('FailedDeliveriesPage', () => {
     });
 
     const first = await render();
-    const href = first.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+    const href = first
+      .match(/<a href="([^"]+)"[^>]*data-testid="failed-deliveries-next"/)?.[1]
+      ?.replaceAll('&amp;', '&');
     expect(href).toBeDefined();
     const url = new URL(href ?? '', 'https://example.invalid');
     expect(url.pathname).toBe('/admin/failed-deliveries');
