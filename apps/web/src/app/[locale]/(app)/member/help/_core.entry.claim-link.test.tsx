@@ -16,6 +16,8 @@ describe('member help return link to the selected case', () => {
     expect(link).toHaveAccessibleName('CLM-1');
     expect(screen.getByTestId('member-support-handoff-claim-title')).toContainElement(link);
     expect(screen.getAllByRole('link', { name: 'CLM-1' })).toHaveLength(1);
+    // A short reference still gets a 44px touch target and keeps the focus ring.
+    expect(link).toHaveClass('inline-flex', 'min-h-11', 'items-center', 'focus-visible:ring-2');
   });
 
   it('encodes the resolved claim id instead of the raw search param', async () => {
