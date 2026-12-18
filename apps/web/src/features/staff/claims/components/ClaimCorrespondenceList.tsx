@@ -1,7 +1,6 @@
 'use client';
 
 import { setCorrespondenceFollowUp } from '@/actions/staff-claims/correspondence';
-import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 import type {
@@ -19,6 +18,9 @@ import {
   utcInputValue,
   type RegisterDocument,
 } from './case-register-controls';
+import { RegisterPages, type AdminCorrespondenceQuery } from './claim-correspondence-pages';
+
+export type { AdminCorrespondenceQuery } from './claim-correspondence-pages';
 
 function FollowUpForm({
   claimId,
@@ -164,58 +166,6 @@ function CorrespondenceRow({
   );
 }
 
-export type AdminCorrespondenceQuery = Readonly<{
-  documentsAfter?: string;
-  staffAfter?: string;
-  staffSearch?: string;
-}>;
-
-function RegisterPages({
-  claimId,
-  page,
-  pages,
-  evidencePage,
-  adminQuery,
-}: Readonly<{
-  claimId: string;
-  page: number;
-  pages: number;
-  evidencePage: number;
-  adminQuery?: AdminCorrespondenceQuery;
-}>) {
-  const t = useTranslations('staff-correspondence.list');
-  const locale = useLocale();
-  const href = (target: number) => {
-    const pathname = `/${adminQuery ? 'admin' : 'staff'}/claims/${encodeURIComponent(claimId)}`;
-    const query = new URLSearchParams({ correspondencePage: String(target) });
-    for (const [key, value] of Object.entries(adminQuery ?? {})) {
-      if (value) query.set(key, value);
-    }
-    if (evidencePage > 1) query.set('evidencePage', String(evidencePage));
-    return `${pathname}?${query}`;
-  };
-  return (
-    <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-3 text-sm">
-      {page > 1 && (
-        <Link href={href(page - 1)} prefetch={false} className="underline">
-          {t('previous')}
-        </Link>
-      )}
-      <span aria-current="page">
-        {t('position', {
-          page: formatNumber(page, locale) ?? '',
-          pages: formatNumber(pages, locale) ?? '',
-        })}
-      </span>
-      {page < pages && (
-        <Link href={href(page + 1)} prefetch={false} className="underline">
-          {t('next')}
-        </Link>
-      )}
-    </nav>
-  );
-}
-
 export function ClaimCorrespondenceList({
   canWrite,
   claimId,
@@ -271,11 +221,11 @@ export function ClaimCorrespondenceList({
           ))}
         </ul>
       )}
-      {total > perPage && (
+      {(total > perPage || (total > 0 && page > 1)) && (
         <RegisterPages
           claimId={claimId}
           page={page}
-          pages={Math.ceil(total / perPage)}
+          pages={Math.max(1, Math.ceil(total / perPage))}
           evidencePage={evidencePage}
           adminQuery={adminQuery}
         />
