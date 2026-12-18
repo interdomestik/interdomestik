@@ -2,7 +2,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageMocks as mocks } from './staff-claims-page.test-mocks';
+import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/sq/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/sq/claims-tracking.json';
@@ -20,30 +20,7 @@ import {
 // search clear must start again from page 1 (no old page), keep the other filters and the
 // search, and carry only the parsed filters, never the raw query.
 vi.mock('@/i18n/routing', () => import('./staff-claims-controls.fixtures'));
-vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', () => ({
-  authorizeStaffClaimPage: mocks.authorize,
-}));
-vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', async () =>
-  (await import('./staff-claims-page.test-mocks')).authorizeModule()
-);
-vi.mock('@/components/shell/session', async () =>
-  (await import('./staff-claims-page.test-mocks')).sessionModule()
-);
-vi.mock('@interdomestik/domain-claims', async () =>
-  (await import('./staff-claims-page.test-mocks')).domainClaimsModule()
-);
-vi.mock('@/components/dashboard/claims/claim-status-badge', async () =>
-  (await import('./staff-claims-page.test-mocks')).statusBadgeModule()
-);
-vi.mock('next-intl/server', async () =>
-  (await import('./staff-claims-page.test-mocks')).intlServerModule('sq', {
-    ...agentClaimsCatalog,
-    ...claimsTrackingCatalog,
-  })
-);
-vi.mock('next/navigation', async () =>
-  (await import('./staff-claims-page.test-mocks')).navigationModule()
-);
+setPageCopy('sq', { ...agentClaimsCatalog, ...claimsTrackingCatalog });
 
 import StaffClaimsPage from './_core.entry';
 
