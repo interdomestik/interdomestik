@@ -130,6 +130,14 @@ describe('MemberCardPage hotline disclaimer', () => {
     expect(screen.getByText('membership.card.hotline_disclaimer.body')).toBeInTheDocument();
   });
 
+  it('links back to the localized membership overview, not the dashboard', async () => {
+    render(await MemberCardPage({ params: Promise.resolve({ locale: 'sq' }) }));
+
+    const back = screen.getByRole('link', { name: 'membership.card.back_to_membership' });
+    expect(back).toHaveAttribute('href', '/sq/member/membership');
+    expect(screen.queryByRole('link', { name: /back_to_dashboard/ })).not.toBeInTheDocument();
+  });
+
   it('renders the card for a past_due subscription still inside its grace period', async () => {
     hoisted.findFirstMock.mockResolvedValueOnce({
       status: 'past_due',
