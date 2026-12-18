@@ -135,7 +135,6 @@ async function StaffRegister({
   session,
   authority,
   claimId,
-  locale,
   canWrite,
   documents,
   correspondencePage,
@@ -143,10 +142,12 @@ async function StaffRegister({
   adminQuery,
   presentation,
 }: RegisterProps) {
-  const [[caseFields, authorities, correspondence, citationNames], tList] = await Promise.all([
-    readStaffCaseRegister(session, authority, claimId, correspondencePage),
-    getTranslations({ locale, namespace: 'staff-correspondence.list' }),
-  ]);
+  const [caseFields, authorities, correspondence, citationNames] = await readStaffCaseRegister(
+    session,
+    authority,
+    claimId,
+    correspondencePage
+  );
   const inboundPilot = canWrite && authority ? await isInboundPilotCase(authority, claimId) : false;
   const documentOptions = documents ?? [];
   const citedDocuments = citationNames.ok ? citationNames.documents : [];
@@ -206,24 +207,8 @@ async function StaffRegister({
       )}
     </>
   );
-  // A queue follow-up signal lands on the top of this register; when the correspondence list
-  // rendered, offer a direct jump to it past the case fields and authorizations.
-  const listLink = correspondence.ok ? (
-    <p>
-      <a
-        href="#staff-correspondence-register"
-        className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        data-testid="staff-correspondence-register-link"
-      >
-        {tList('title')}
-      </a>
-    </p>
-  ) : null;
   return presentation ? (
-    <>
-      {listLink}
-      <RegisterPanels presentation={presentation} fields={fields} details={details} />
-    </>
+    <RegisterPanels presentation={presentation} fields={fields} details={details} />
   ) : (
     <>
       {fields}
@@ -262,13 +247,7 @@ export async function caseRegister(
       loading
     );
   return (
-    // Stable landing target for the queue's register follow-up signal: the shared parent of the
-    // case follow-up field and the correspondence list, present in every state including loading.
-    <div
-      id="staff-case-register"
-      className="min-w-0 scroll-mt-80 space-y-4 md:scroll-mt-20"
-      data-testid="staff-case-register"
-    >
+    <div className="min-w-0 space-y-4" data-testid="staff-case-register">
       <Suspense fallback={fallback}>
         {props.restricted ? <BranchSummary {...props} /> : <StaffRegister {...props} />}
       </Suspense>
