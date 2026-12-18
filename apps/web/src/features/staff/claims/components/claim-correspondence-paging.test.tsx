@@ -2,58 +2,22 @@ import catalog from '@/messages/en/staff-correspondence.json';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import type { MouseEvent, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ClaimCorrespondenceList } from './ClaimCorrespondenceList';
 import { claimId, outbound } from './claim-case-register.test-fixture';
+import { copy, show } from './claim-correspondence-paging.test-support';
 
 vi.unmock('next-intl');
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('@/actions/staff-claims/correspondence', () => ({
-  setCorrespondenceFollowUp: vi.fn(),
-}));
+vi.mock('next/navigation', async () =>
+  (await import('./claim-correspondence-paging.test-support')).navigationModule()
+);
+vi.mock('@/actions/staff-claims/correspondence', async () =>
+  (await import('./claim-correspondence-paging.test-support')).correspondenceActionsModule()
+);
 // Exposes the navigation options the shared mock drops, so paging can prove it keeps the scroll.
-vi.mock('@/i18n/routing', () => ({
-  Link: ({
-    children,
-    href,
-    className,
-    prefetch,
-    scroll,
-    onClick,
-  }: {
-    children: ReactNode;
-    href: string;
-    className?: string;
-    prefetch?: boolean;
-    scroll?: boolean;
-    onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
-  }) => (
-    <a
-      href={href}
-      onClick={event => {
-        // Like Next Link: the caller's handler runs first, then the link takes over navigation.
-        onClick?.(event);
-        event.preventDefault();
-      }}
-      className={className}
-      data-prefetch={String(prefetch)}
-      data-scroll={String(scroll)}
-    >
-      {children}
-    </a>
-  ),
-}));
-
-const copy = catalog['staff-correspondence'].list;
-
-function show(view: ReactNode) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={catalog}>
-      {view}
-    </NextIntlClientProvider>
-  );
-}
+vi.mock('@/i18n/routing', async () =>
+  (await import('./claim-correspondence-paging.test-support')).routingModule()
+);
 
 function pageLinks() {
   const pages = within(screen.getByRole('navigation', { name: copy.pages }));
@@ -288,75 +252,5 @@ describe('keyboard focus survives paging to either end', () => {
 
     expect(screen.queryByRole('navigation', { name: copy.pages })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: copy.title })).toHaveFocus();
-  });
-
-  describe.each([
-    ['staff', undefined],
-    ['admin', { staffSearch: 'Alex A' }],
-  ] as const)('%s register', (_route, adminQuery) => {
-    function twoPages(page: number) {
-      return (
-        <NextIntlClientProvider locale="en" messages={catalog}>
-          <ClaimCorrespondenceList
-            claimId={claimId}
-            canWrite={false}
-            entries={[outbound]}
-            documents={[]}
-            page={page}
-            perPage={20}
-            total={21}
-            adminQuery={adminQuery}
-          />
-        </NextIntlClientProvider>
-      );
-    }
-
-    it.each([
-      ['Ctrl', { ctrlKey: true }],
-      ['Cmd', { metaKey: true }],
-      ['Shift', { shiftKey: true }],
-      ['Alt', { altKey: true }],
-    ])(
-      'leaves focus alone on Back after a %s-click opened Previous elsewhere',
-      (_key, modifier) => {
-        const view = render(twoPages(2));
-        fireEvent.click(screen.getByRole('link', { name: copy.previous }), modifier);
-        // The tab stays on page 2; browser Back then returns it to page 1.
-        act(() => {
-          globalThis.dispatchEvent(new PopStateEvent('popstate'));
-        });
-        view.rerender(twoPages(1));
-        expect(document.body).toHaveFocus();
-      }
-    );
-
-    it.each([
-      ['Ctrl-click', { ctrlKey: true }],
-      ['middle-button click', { button: 1 }],
-    ])('records no activation for a %s even without a popstate', (_kind, init) => {
-      const view = render(twoPages(2));
-      fireEvent.click(screen.getByRole('link', { name: copy.previous }), init);
-      view.rerender(twoPages(1));
-      expect(document.body).toHaveFocus();
-    });
-
-    it('drops a pending activation when Back navigates before the paging link lands', () => {
-      const view = render(twoPages(2));
-      fireEvent.click(screen.getByRole('link', { name: copy.previous }));
-      act(() => {
-        globalThis.dispatchEvent(new PopStateEvent('popstate'));
-      });
-      view.rerender(twoPages(1));
-      expect(document.body).toHaveFocus();
-    });
-
-    it('still recovers focus after a plain click on Previous', () => {
-      const view = render(twoPages(2));
-      const previous = screen.getByRole('link', { name: copy.previous });
-      previous.focus();
-      fireEvent.click(previous);
-      view.rerender(twoPages(1));
-      expect(screen.getByRole('link', { name: copy.next })).toHaveFocus();
-    });
   });
 });
