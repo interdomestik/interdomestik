@@ -18,7 +18,7 @@ type Props = Readonly<{ signedIn?: boolean; onContinuationRejected?: (receipt?: 
 const NEUTRAL_HOSTS = new Set(['ida.interdomestik.com', 'ida.localhost', 'ida.127.0.0.1.nip.io']);
 const INTAKE_CATEGORIES = CATEGORY_CONFIG.filter(({ id }) => isClaimCategoryOpenForIntake(id));
 const ACTION_CLASS =
-  'inline-flex min-h-12 items-center justify-center rounded-xl bg-[#006b7b] px-5 py-3 font-bold text-white focus-visible:ring-3 focus-visible:ring-[#008f91] disabled:opacity-60';
+  'inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-3 max-w-full whitespace-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring py-3 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto sm:px-5';
 
 function isNeutralHost(configured?: string | null) {
   return (
@@ -69,7 +69,7 @@ export function ClaimDraftMainPanel(props: Props) {
         <button
           type="button"
           onClick={() => flow.navigate('details')}
-          className="min-h-11 rounded-xl border border-[#001a33]/30 bg-white px-4 font-bold text-[#001a33]"
+          className="min-h-11 w-full rounded-xl border bg-background px-3 py-2 font-bold text-foreground sm:w-auto"
         >
           {copy.backToDetails}
         </button>
@@ -81,22 +81,24 @@ export function ClaimDraftMainPanel(props: Props) {
   return (
     <div
       data-testid="claim-draft-main-panel"
-      className="space-y-6 rounded-3xl border border-[#001a33]/15 bg-[#fffdf9] p-5 sm:p-7"
+      className="min-w-0 space-y-4 rounded-2xl border bg-card p-3 text-card-foreground sm:space-y-6 sm:p-7"
     >
       {accountContextNotice}
       <div className="space-y-2">
         <h3
           ref={flow.stageHeadingRef}
           tabIndex={-1}
-          className="text-2xl font-bold text-[#001a33] outline-none"
+          className="text-lg font-bold leading-[1.35] sm:text-2xl"
         >
           {categoryStep ? copy.categoryHeading : tFree('details.heading')}
         </h3>
-        <p className="text-[#526274]">{categoryStep ? copy.categoryBody : tFree('details.body')}</p>
+        <p className="text-muted-foreground dark:text-muted-100">
+          {categoryStep ? copy.categoryBody : tFree('details.body')}
+        </p>
       </div>
       {categoryStep ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
             {INTAKE_CATEGORIES.map(category => {
               const selected = flow.selectedCategory === category.id;
               const Icon = category.icon;
@@ -107,13 +109,13 @@ export function ClaimDraftMainPanel(props: Props) {
                   aria-pressed={selected}
                   data-testid={`claim-draft-category-${category.id}`}
                   onClick={() => flow.selectCategory(category.id)}
-                  className={`min-h-32 rounded-2xl border p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] ${selected ? 'border-[#008f91] bg-[#e2f2ef]' : 'border-[#001a33]/20 bg-white'}`}
+                  className={`grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-xl border p-3 text-left text-slate-950 sm:p-4 ${selected ? 'border-[#008f91] bg-[#e2f2ef]' : 'border-[#001a33]/20 bg-white'}`}
                 >
-                  <Icon aria-hidden="true" className="mb-3 h-6 w-6 text-[#008f91]" />
-                  <span className="block font-bold">
+                  <Icon aria-hidden="true" className="size-5 text-[#006b7b]" />
+                  <span className="font-bold leading-[1.35]">
                     {tFree(`categories.${category.id}.title`)}
                   </span>
-                  <span className="mt-1 block text-sm text-[#526274]">
+                  <span className="col-span-2 text-sm text-slate-600">
                     {tFree(`categories.${category.id}.examples`)}
                   </span>
                 </button>
@@ -133,15 +135,20 @@ export function ClaimDraftMainPanel(props: Props) {
         </>
       ) : null}
       {flow.step === 'details' && flow.selectedCategory ? (
-        <DetailsStep
-          draft={flow.draft}
-          issueIds={issueIds}
-          selectedCategory={flow.selectedCategory}
-          setDraftField={flow.setDraftField}
-          t={tFree}
-          onBack={() => flow.navigate('category')}
-          onContinue={() => flow.moveToPreview(tFree('validation.completeIntake'))}
-        />
+        <div
+          data-testid="claim-draft-details"
+          className="min-w-0 space-y-4 dark:[&_label]:text-card-foreground [&_[data-details-continue]]:min-h-14 [&_[data-details-continue]]:px-2 max-sm:[&_[data-details-continue]]:w-full [&_textarea]:min-w-0 [&_input]:px-1.5 [&_select]:px-1.5 motion-reduce:[&_:is(input,select,textarea,[data-details-continue])]:transition-none"
+        >
+          <DetailsStep
+            draft={flow.draft}
+            issueIds={issueIds}
+            selectedCategory={flow.selectedCategory}
+            setDraftField={flow.setDraftField}
+            t={tFree}
+            onBack={() => flow.navigate('category')}
+            onContinue={() => flow.moveToPreview(tFree('validation.completeIntake'))}
+          />
+        </div>
       ) : null}
     </div>
   );

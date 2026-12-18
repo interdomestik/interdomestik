@@ -36,13 +36,11 @@ vi.mock('@interdomestik/shared-auth', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/shared-auth')>()),
   ensureTenantId: h.tenant,
 }));
-vi.mock('@interdomestik/ui', () => ({
-  Button: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
-}));
 vi.mock('@/i18n/routing', () => ({
-  // prettier-ignore
-  Link: ({ children, href = '#' }: { children: React.ReactNode; href?: string }) => (
-    <a href={typeof href === 'string' && href.startsWith('/') ? `/en${href}` : href}>{children}</a>
+  Link: ({ children, href = '#', ...props }: React.ComponentProps<'a'>) => (
+    <a {...props} href={href.startsWith('/') ? `/en${href}` : href}>
+      {children}
+    </a>
   ),
 }));
 
@@ -132,10 +130,10 @@ describe('NewClaimPage dormant draft intake', () => {
     const tree = await loadPage();
     render(tree);
     expect(screen.getByTestId('new-claim-page-ready')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'gate.view_plans' })).toHaveAttribute(
-      'href',
-      '/en/pricing'
-    );
+    const plans = screen.getByRole('link', { name: 'gate.view_plans' });
+    expect(plans).toHaveAttribute('href', '/en/pricing');
+    expect(plans).toHaveClass('min-h-14', '[@media(any-pointer:coarse)]:min-h-14', 'w-full');
+    expect(plans).not.toHaveClass('[@media(any-pointer:coarse)]:min-h-11');
     expect(h.intake).not.toHaveBeenCalled();
     expect(h.msg).not.toHaveBeenCalled();
   });

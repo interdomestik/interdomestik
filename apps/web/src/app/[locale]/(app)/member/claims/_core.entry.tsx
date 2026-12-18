@@ -35,25 +35,29 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
     return null;
   }
 
-  const [t, newCase] = await Promise.all([
+  const [t, portal, newCase] = await Promise.all([
     getTranslations({ locale, namespace: 'claims' }),
+    getTranslations({ locale, namespace: 'dashboard.portal' }),
     resolveMemberNewCaseEntry(),
   ]);
   const newCaseLabel = newCase.kind === 'membership' ? t('gate.view_plans') : t('new');
 
   return (
-    <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere] sm:space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-0">
         <div className="min-w-0">
-          <h2 className="text-3xl font-bold tracking-tight" data-testid="page-title">
-            {t('title')}
+          <h2
+            className="text-2xl font-bold leading-[1.35] tracking-tight sm:text-3xl"
+            data-testid="page-title"
+          >
+            {portal('regions.case.label')}
           </h2>
           <p className="text-muted-foreground mt-1">{t('description')}</p>
         </div>
         <Button
           asChild
-          className="h-auto min-h-10 max-w-full whitespace-normal focus-visible:ring-inset focus-visible:ring-primary-foreground focus-visible:ring-offset-0"
+          className="h-auto min-h-14 w-full max-w-full scroll-my-32 whitespace-normal rounded-xl py-3 text-center text-base sm:w-auto focus-visible:ring-inset focus-visible:ring-primary-foreground focus-visible:ring-offset-0 [@media(any-pointer:coarse)]:min-h-14"
         >
           <Link href={newCase.href} data-testid="create-claim-button">
             <Plus className="mr-2 h-4 w-4 shrink-0" />
@@ -63,7 +67,7 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
       </div>
 
       {/* Filters, phone cards and the result count share the title's 16px phone gutter. */}
-      <div className="space-y-6 px-4 md:px-0" data-testid="member-claims-body">
+      <div className="space-y-4 px-4 sm:space-y-6 md:px-0" data-testid="member-claims-body">
         {/* Status chips get a 44px phone target; desktop keeps the compact chip. */}
         <div className={STATUS_CHIP_PHONE_TARGETS} data-testid="member-claims-filters-targets">
           <ClaimsFilters />
