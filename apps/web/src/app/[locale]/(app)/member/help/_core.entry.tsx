@@ -35,6 +35,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const t = await getTranslations('help');
+  const memberHomeT = await getTranslations({ locale, namespace: 'dashboard.member.home' });
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
   const { session } = admission.authorized;
@@ -203,6 +204,15 @@ export default async function HelpPage({ params, searchParams }: Props) {
               <h3 className="font-medium text-sm">{t('faq.q2.question')}</h3>
               <p className="text-sm text-muted-foreground">{t('faq.q2.answer')}</p>
             </div>
+            <Button
+              variant="link"
+              className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal px-0 text-left"
+              asChild
+            >
+              <Link href="/member/incident-guide" data-testid="member-help-incident-guide-link">
+                {memberHomeT('qa.incident_guide')} &rarr;
+              </Link>
+            </Button>
           </CardContent>
         </Card>
 
