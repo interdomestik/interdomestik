@@ -146,7 +146,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
                   <Link
                     href={`/member/claims/${encodeURIComponent(selectedClaim.id)}`}
                     prefetch={false}
-                    className="rounded-sm underline underline-offset-2 hover:text-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2"
+                    className="inline-flex min-h-11 max-w-full items-center rounded-sm underline underline-offset-2 hover:text-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
                     data-testid="member-support-handoff-claim-link"
                   >
                     {selectedClaim.claimNumber || selectedClaim.title || selectedClaim.id}
