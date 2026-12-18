@@ -221,7 +221,7 @@
       "member_since": "Member since",
       "valid_thru": "Valid thru",
       "emergency_hotline": "Emergency Hotline",
-      "back_to_dashboard": "Back to Dashboard"
+      "back_to_membership": "Back to membership"
     },
     "sponsorCoverage": {
       "covered_until": "Covered until {date}",
