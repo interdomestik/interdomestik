@@ -5,10 +5,13 @@ import MemberError from '@/app/[locale]/(app)/member/error';
 import StaffError from '@/app/[locale]/(staff)/staff/error';
 import AdminError from '@/app/[locale]/admin/error';
 
+const routing = vi.hoisted(() => ({ pathname: '/member/claims/claim-1' }));
+
 vi.mock('next-intl', () => ({
   useLocale: () => 'sq',
   useTranslations: () => (key: string) => key,
 }));
+vi.mock('@/i18n/routing', () => ({ usePathname: () => routing.pathname }));
 
 describe('portal error recovery', () => {
   it.each([MemberError, AgentError, StaffError, AdminError])(
@@ -48,4 +51,19 @@ describe('portal error recovery', () => {
     }
     vi.restoreAllMocks();
   });
+
+  it.each(['/member', '/member/'])(
+    'does not send a failing member home (%s) back to itself',
+    pathname => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      routing.pathname = pathname;
+      render(<MemberError error={new Error('home read failed')} reset={vi.fn()} />);
+      expect(screen.getByRole('link', { name: 'Kthehu në kryefaqe' })).toHaveAttribute(
+        'href',
+        '/sq'
+      );
+      routing.pathname = '/member/claims/claim-1';
+      vi.restoreAllMocks();
+    }
+  );
 });

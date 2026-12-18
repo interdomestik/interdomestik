@@ -40,7 +40,8 @@ export async function FailedDeliveriesPage({
     : { success: false as const };
   const items = result.success ? (result.data?.items ?? []) : [];
   const nextCursor = result.success ? result.data?.cursor : null;
-  const laterPage = cursor.success && cursor.data !== undefined;
+  // Only a later page the action actually read; a refused or failed read keeps the single retry.
+  const laterPage = result.success && cursor.success && cursor.data !== undefined;
   const nextQuery = nextCursor
     ? new URLSearchParams({ beforeCreatedAt: nextCursor.createdAt, beforeId: nextCursor.id })
     : null;
@@ -128,7 +129,7 @@ export async function FailedDeliveriesPage({
               <Link
                 href="/admin/failed-deliveries"
                 data-testid="failed-deliveries-first-page"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
               >
                 {t('first_page')}
               </Link>
