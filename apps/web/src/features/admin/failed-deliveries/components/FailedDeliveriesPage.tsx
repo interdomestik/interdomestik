@@ -76,7 +76,15 @@ export async function FailedDeliveriesPage({
           <li key={item.id} className={styles.row} data-testid="failed-delivery-row">
             <div>
               <span className={styles.cellLabel}>{t('columns.claim')}</span>
-              <span className="font-medium">{item.claimId}</span>
+              {/* The case screen authorizes itself; this is only the way there to fix the cause. */}
+              <Link
+                href={`/admin/claims/${encodeURIComponent(item.claimId)}`}
+                aria-label={t('open_claim', { id: item.claimId })}
+                data-testid={`failed-delivery-claim-${item.id}`}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {item.claimId}
+              </Link>
               <div className="text-xs text-muted-foreground">{t(`kinds.${item.kind}`)}</div>
             </div>
             <div>

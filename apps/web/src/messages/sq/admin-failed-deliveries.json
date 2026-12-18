@@ -14,6 +14,7 @@
       "redrive_sent": "U vu në radhë për dërgim të ri.",
       "redrive_conflict": "Ky mesazh nuk është më i dështuar.",
       "redrive_error": "Nuk u dërgua përsëri. Provo përsëri.",
+      "open_claim": "Hap rastin {id}",
       "columns": {
         "claim": "Çështja",
         "channel": "Kanali",

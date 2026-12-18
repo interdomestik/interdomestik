@@ -223,6 +223,7 @@
         }
       },
       "continuity": {
+        "backToCases": "Назад кон вашите случаи",
         "backToWorkspace": "Назад кон членскиот простор",
         "caseLabel": "Случај",
         "sectionNavigation": "Делови од случајот",

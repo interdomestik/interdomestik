@@ -26,7 +26,7 @@ const hoisted = vi.hoisted(() => ({
     'claims-tracking.tracking.assurance.title=Handling assurance|claims-tracking.tracking.assurance.stateLabel=SLA state|claims-tracking.tracking.assurance.latestUpdateLabel=Latest public update|claims-tracking.tracking.assurance.supportLabel=Need help?|claims-tracking.tracking.assurance.supportCta=Contact support',
     'claims-tracking.tracking.assurance.state.member_action_required=Waiting for your action|claims-tracking.tracking.assurance.state.active_handling=Response timer active',
     'claims-tracking.tracking.assurance.body.member_action_required=We need your information before the response timer can continue.|claims-tracking.tracking.assurance.body.active_handling=Your claim is in an active handling stage.',
-    'claims.detail.continuity.backToWorkspace=Back to member workspace|claims.detail.continuity.caseLabel=Case|claims.detail.continuity.sectionNavigation=Case sections|claims.detail.continuity.progress=Progress|claims.detail.continuity.evidence=Evidence|claims.detail.continuity.history=History|claims.detail.continuity.messages=Messages',
+    'claims.detail.continuity.backToCases=Back to your cases|claims.detail.continuity.backToWorkspace=Back to member workspace|claims.detail.continuity.caseLabel=Case|claims.detail.continuity.sectionNavigation=Case sections|claims.detail.continuity.progress=Progress|claims.detail.continuity.evidence=Evidence|claims.detail.continuity.history=History|claims.detail.continuity.messages=Messages',
     'claims.detail.matterAllowance.title=Matter allowance|claims.detail.matterAllowance.used=Used this year|claims.detail.matterAllowance.remaining=Remaining this year|claims.detail.matterAllowance.total=Plan allowance|claims.detail.caseDetails=Case details|claims.detail.evidence=Evidence|claims.detail.documentsEmpty=No documents uploaded yet|claims.detail.viewDocument=View document',
     'claims.detail.recoveryDecision.acceptedTitle=Accepted for staff-led recovery|claims.detail.recoveryDecision.acceptedDescription=We accepted this matter for staff-led recovery.|claims.detail.recoveryDecision.reasons.other.description=Localized safe decline',
     'claims.timeline.title=Timeline|claims.timeline.empty=No updates yet|claims.claimsPro.actions.uploadEvidence=Upload evidence|claims.claimsPro.actions.sendMessage=Send message|claims.detail.progress.title=Progress summary|claims.detail.progress.currentState=Current state|claims.detail.progress.latestUpdate=Latest update|claims.table.amount=Amount',
@@ -145,6 +145,7 @@ async function expectMessageScroll(
 describe('MemberClaimDetailOpsPage', () => {
   it('connects the localized header navigation to exactly four stable page targets', () => {
     renderPage();
+    expect(screen.getByRole('link', { name: 'Back to your cases' })).toHaveAttribute('href', '/member/claims');
     expect(screen.getByRole('link', { name: 'Back to member workspace' })).toHaveAttribute('href', '/member');
     expect(screen.getByText('Case')).toBeInTheDocument();
     const contracts = [

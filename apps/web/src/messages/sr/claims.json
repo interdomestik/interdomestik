@@ -223,6 +223,7 @@
         }
       },
       "continuity": {
+        "backToCases": "Nazad na vaše slučajeve",
         "backToWorkspace": "Nazad u prostor za članove",
         "caseLabel": "Slučaj",
         "sectionNavigation": "Odeljci slučaja",
