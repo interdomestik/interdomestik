@@ -9,6 +9,8 @@
       "empty": "Nuk ka mesazhe të dështuara.",
       "load_error": "Mesazhet e dështuara nuk u ngarkuan.",
       "retry": "Provo përsëri",
+      "end_of_list": "Nuk ka më mesazhe të dështuara.",
+      "first_page": "Kthehu te faqja e parë",
       "send_again": "Dërgo përsëri",
       "sending": "Duke dërguar...",
       "redrive_sent": "U vu në radhë për dërgim të ri.",
