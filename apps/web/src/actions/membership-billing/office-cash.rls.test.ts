@@ -156,13 +156,19 @@ it(
             select p.id, p.sale_id, p.legal_entity_id, p.channel, p.amount_mkd_minor::text as amount,
               p.issuer_id, p.office_id, p.document_type, p.document_version,
               p.document_series, p.document_number, p.fiscal_series, p.fiscal_number, p.issued_at,
+              floor(extract(epoch from p.issued_at) * 1000)::text as issued_at_ms,
               s.operation_key, s.member_user_id, s.sold_by, s.branch_id
             from public.membership_payments p
             join public.membership_sales s on (s.tenant_id, s.id) = (p.tenant_id, p.sale_id)
             where p.tenant_id = ${tenantId}
           `;
           const facts = await readFacts();
-          expect([...facts]).toEqual([
+          expect(
+            [...facts].map(({ issued_at: _rawIssuedAt, issued_at_ms, ...fact }) => ({
+              ...fact,
+              issued_at: issued_at_ms,
+            }))
+          ).toEqual([
             {
               id,
               sale_id: saleId,
@@ -177,7 +183,7 @@ it(
               document_number: saleId,
               fiscal_series: input.fiscalSeries,
               fiscal_number: input.fiscalNumber,
-              issued_at: issuedAt,
+              issued_at: issuedAt.getTime().toString(),
               operation_key: input.sale.operationKey,
               member_user_id: member.id,
               sold_by: staff.id,
