@@ -1,9 +1,27 @@
+import {
+  LIFECYCLE_STAGE_STATUSES,
+  STATUS_TO_LIFECYCLE,
+  type LifecycleStage,
+} from '@/features/admin/claims/types';
 import { getAdminOverviewData } from '@/features/admin/overview/server/get-admin-overview-data';
 import { getSessionSafe } from '@/components/shell/session';
+import { Link } from '@/i18n/routing';
 import { localizeSeededBranchName } from '@/lib/localize-seeded-branch-name';
 import { authorizeSessionUserTenant } from '@/lib/tenant-authority.server';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+
+/**
+ * The claims-list lifecycle filter whose statuses are exactly this one status, so the linked
+ * queue shows the same claims the row counts. Statuses that share a filter with another status
+ * (e.g. submitted with draft) stay unlinked rather than point at a larger list.
+ */
+function exactLifecycleQueueStage(status: string): LifecycleStage | null {
+  if (!Object.hasOwn(STATUS_TO_LIFECYCLE, status)) return null;
+  const stage = STATUS_TO_LIFECYCLE[status as keyof typeof STATUS_TO_LIFECYCLE];
+  const statuses: readonly string[] = LIFECYCLE_STAGE_STATUSES[stage];
+  return statuses.length === 1 && statuses[0] === status ? stage : null;
+}
 
 export default async function AdminOverviewPage({
   params,
@@ -87,16 +105,29 @@ export default async function AdminOverviewPage({
         <article className="rounded-lg border bg-white p-4" data-testid="admin-overview-by-stage">
           <h2 className="text-base font-semibold">{t('sections.byStage')}</h2>
           <div className="mt-3 space-y-2">
-            {overview.claimsByStage.map(item => (
-              <div
-                key={item.stage}
-                className="flex items-center justify-between text-sm"
-                data-testid="admin-overview-stage-row"
-              >
-                <span className="capitalize">{tClaimStage(item.stage)}</span>
-                <span className="font-medium">{item.count}</span>
-              </div>
-            ))}
+            {overview.claimsByStage.map(item => {
+              const queueStage = exactLifecycleQueueStage(item.stage);
+              return (
+                <div
+                  key={item.stage}
+                  className="flex items-center justify-between text-sm"
+                  data-testid="admin-overview-stage-row"
+                >
+                  {queueStage ? (
+                    <Link
+                      href={`/admin/claims?lifecycle=${queueStage}`}
+                      className="inline-flex min-h-6 items-center capitalize text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="admin-overview-stage-link"
+                    >
+                      {tClaimStage(item.stage)}
+                    </Link>
+                  ) : (
+                    <span className="capitalize">{tClaimStage(item.stage)}</span>
+                  )}
+                  <span className="font-medium">{item.count}</span>
+                </div>
+              );
+            })}
             {overview.claimsByStage.length === 0 ? (
               <p className="text-sm text-muted-foreground" data-testid="admin-overview-stage-empty">
                 {t('empty.noActiveClaims')}
