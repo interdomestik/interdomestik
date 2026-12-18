@@ -3,11 +3,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-inline-size: 0;
-  padding: clamp(0.75rem, 3vw, 1.25rem);
+  padding: clamp(12px, 4vw, 20px);
   border: 1px solid hsl(var(--border-strong));
-  border-block-start: 4px solid hsl(var(--primary));
+  border-block-start: 4px solid hsl(var(--warning));
   border-radius: 1rem;
   background: hsl(var(--surface));
+  background: color-mix(in srgb, hsl(var(--warning-soft)) 38%, hsl(var(--surface)));
   color: hsl(var(--foreground));
   overflow-wrap: anywhere;
 }
@@ -15,24 +16,53 @@
 .turn {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-weight: 650;
+  justify-self: start;
+  max-inline-size: 100%;
+  gap: 0.6rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 1rem;
+  background: hsl(var(--info-soft));
+  color: hsl(var(--info-soft-foreground));
+  font-weight: 700;
+  line-height: 1.35;
 }
 
-.turnIcon {
-  display: grid;
+.dot {
   flex: none;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
   border-radius: 50%;
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
+  background: hsl(var(--info));
+}
+
+.card .openRequest {
+  min-block-size: 3.5rem;
+  inline-size: 100%;
+  justify-content: center;
+  scroll-margin-block: 8rem;
+  font-size: 1rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .dot {
+    animation: attention 1.55s ease-out 3;
+  }
+}
+
+@keyframes attention {
+  from {
+    box-shadow: 0 0 0 0 hsl(var(--info) / 0.45);
+  }
+
+  to {
+    box-shadow: 0 0 0 0.45rem hsl(var(--info) / 0);
+  }
 }
 
 .request {
   font-size: 1.25rem;
-  line-height: 1.25;
+  line-height: 1.35;
   font-weight: 650;
   white-space: pre-wrap;
 }
@@ -64,7 +94,9 @@
     border-color: CanvasText;
   }
 
-  .turnIcon {
+  .dot,
+  .turn,
+  .officeDeadline {
     border: 1px solid CanvasText;
   }
 }
