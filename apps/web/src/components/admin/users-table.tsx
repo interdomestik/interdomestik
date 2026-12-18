@@ -186,7 +186,9 @@ export function UsersTable({
                       variant="ghost"
                       className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
                     >
-                      <Link href={withUsersListContext(`/admin/users/${user.id}`)}>
+                      <Link
+                        href={withUsersListContext(`/admin/users/${encodeURIComponent(user.id)}`)}
+                      >
                         {t('view_profile')}
                       </Link>
                     </Button>
