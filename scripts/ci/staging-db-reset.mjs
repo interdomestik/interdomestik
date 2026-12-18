@@ -53,7 +53,7 @@ export function stagingResetAdmission(env) {
 }
 
 const digest = /^[0-9a-f]{64}$/u;
-const id = /^[1-9][0-9]{0,19}$/u;
+const id = /^[1-9]\d{0,19}$/u;
 const actor = /^[a-z0-9][a-z0-9-]{0,38}$/iu;
 export const resetRef = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value);
 

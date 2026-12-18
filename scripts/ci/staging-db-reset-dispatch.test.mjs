@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { Duplex } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -19,13 +19,15 @@ import { exactCheckout, executeApprovedReset, withResetBackend } from './staging
 import { executeApprovedReadback } from './staging-db-reset-readback.mjs';
 import { catalogSha256 } from './staging-db-reset.mjs';
 
-function certificate(t, subjectAltName, searchPath = process.env.PATH ?? '/usr/bin:/bin') {
-  const candidates = searchPath.split(delimiter)
-    .filter(isAbsolute).map(dir => join(dir, 'openssl'));
+const opensslCandidates = process.platform === 'darwin'
+  ? ['/opt/homebrew/bin/openssl', '/usr/local/bin/openssl', '/usr/bin/openssl']
+  : ['/usr/bin/openssl', '/bin/openssl', '/usr/local/bin/openssl'];
+
+function certificate(t, subjectAltName, candidates = opensslCandidates) {
   const openssl = safeCommand.resolveTrustedExecutable(candidates, {
     executableName: 'openssl', trustedDirs: safeCommand.trustedExecutableDirs({}),
   });
-  if (!openssl) throw Object.assign(new Error('OpenSSL missing from trusted PATH directories'), { code: 'ENOENT' });
+  if (!openssl) throw Object.assign(new Error('OpenSSL missing from trusted locations'), { code: 'ENOENT' });
   const dir = mkdtempSync(join(tmpdir(), 'a1-reset-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return execFileSync(checkedPackageExecutable(openssl), [
@@ -35,8 +37,8 @@ function certificate(t, subjectAltName, searchPath = process.env.PATH ?? '/usr/b
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 }
 
-test('certificate generation reports ENOENT when PATH has no OpenSSL', t => {
-  assert.throws(() => certificate(t, 'subjectAltName=IP:127.0.0.1', ''), { code: 'ENOENT' });
+test('certificate generation reports ENOENT when no OpenSSL candidate is available', t => {
+  assert.throws(() => certificate(t, 'subjectAltName=IP:127.0.0.1', []), { code: 'ENOENT' });
 });
 
 function approvedOptions(options, caPem) {

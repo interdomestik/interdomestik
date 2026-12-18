@@ -5,9 +5,9 @@ import {
 } from './staging-db-reset.mjs';
 
 const sha256 = value => createHash('sha256').update(value).digest('hex');
-const terminal = ['COMMITTED_UNVERIFIED_HOLD', 'ROLLED_BACK_UNVERIFIED_HOLD', 'OUTCOME_UNKNOWN'];
-const reconcilable = ['RESERVED', 'EXECUTOR_ADMISSION_PENDING', 'EXECUTING', 'COMMITTING', ...terminal];
-const xidPattern = /^[1-9][0-9]{0,19}$/u;
+const terminal = new Set(['COMMITTED_UNVERIFIED_HOLD', 'ROLLED_BACK_UNVERIFIED_HOLD', 'OUTCOME_UNKNOWN']);
+const reconcilable = new Set(['RESERVED', 'EXECUTOR_ADMISSION_PENDING', 'EXECUTING', 'COMMITTING', ...terminal]);
+const xidPattern = /^[1-9]\d{0,19}$/u;
 const validXid = xid => typeof xid === 'string' && xidPattern.test(xid) &&
   BigInt(xid) >= 3n && BigInt(xid) <= 18446744073709551615n;
 
@@ -88,7 +88,7 @@ export async function claimReset(options) {
       leaseLive();
       requireReset(record.state === 'EXECUTOR_ADMISSION_PENDING' && !registered &&
         Number.isInteger(backend.pid) && backend.pid > 0 &&
-        /^[0-9]+\.[0-9]{6}$/u.test(backend.backendStart) && validXid(backend.xid8));
+        /^\d+\.\d{6}$/u.test(backend.backendStart) && validXid(backend.xid8));
       await advance('EXECUTING', { ...backend, databaseOid: target.databaseOid,
         executorOid: target.executor.oid, primaryLineageSha256: packet.primaryLineageSha256,
         leaseId: lease.leaseId });
@@ -109,7 +109,7 @@ export async function claimReset(options) {
       leaseLive();
     },
     async outcome(state) {
-      requireReset(terminal.includes(state) &&
+      requireReset(terminal.has(state) &&
         (state !== 'COMMITTED_UNVERIFIED_HOLD' || record.state === 'COMMITTING'));
       await advance(state);
     },
@@ -128,7 +128,7 @@ export async function claimResetReader(options) {
     protectedApproved: true, runnerRetired: true, executorExited: true, executorRevoked: true,
     issuanceHistoryComplete: true, primaryLineageSha256: packet.primaryLineageSha256,
     preStateSha256: packet.preStateSha256, head: packet.resetHead }, record) &&
-    reconcilable.includes(record.state) && isDigest(record.executorExitSha256) &&
+    reconcilable.has(record.state) && isDigest(record.executorExitSha256) &&
     (record.xid8 === null
       ? ['RESERVED', 'EXECUTOR_ADMISSION_PENDING', 'ROLLED_BACK_UNVERIFIED_HOLD', 'OUTCOME_UNKNOWN'].includes(record.state)
         && record.postStateSha256 === null && ['not-issued', 'revoked-and-exited'].includes(record.issuance)

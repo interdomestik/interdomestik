@@ -6,10 +6,9 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { claimRecovery } from './runtime-attestation/a1-control-client.mjs';
 import { claimReset, claimResetReader } from './staging-db-reset-control.mjs';
-import { catalogSha256, resetManifest, resetSealBindings, stagingResetAdmission } from './staging-db-reset.mjs';
+import { catalogSha256, resetSealBindings, stagingResetAdmission } from './staging-db-reset.mjs';
 import { dispatch, fixture, hash, now, target } from './fixtures/staging-db-reset.fixture.mjs';
 
-const sha = dispatch.GITHUB_SHA;
 test('only the exact first-attempt main dispatch can reach the manifest disposition', () => {
   for (const variables of [
     { GITHUB_REPOSITORY: 'unrelated/repo' },
