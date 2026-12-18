@@ -1,5 +1,6 @@
 import catalog from '@/messages/en/staff-correspondence.json';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -258,5 +259,33 @@ describe('keyboard focus survives paging to either end', () => {
     const view = render(register(1));
     view.rerender(register(2));
     expect(document.body).toHaveFocus();
+  });
+
+  it('moves focus to the register heading when Enter on Previous leads to a one-page register', async () => {
+    // Five entries, opened at the out-of-range ?correspondencePage=3: page 1 has no pager at all.
+    function single(page: number) {
+      return (
+        <NextIntlClientProvider locale="en" messages={catalog}>
+          <ClaimCorrespondenceList
+            claimId={claimId}
+            canWrite={false}
+            entries={page === 1 ? [outbound] : []}
+            documents={[]}
+            page={page}
+            perPage={20}
+            total={5}
+          />
+        </NextIntlClientProvider>
+      );
+    }
+    const view = render(single(3));
+    const user = userEvent.setup();
+    const previous = screen.getByRole('link', { name: copy.previous });
+    act(() => previous.focus());
+    await user.keyboard('{Enter}');
+    view.rerender(single(1));
+
+    expect(screen.queryByRole('navigation', { name: copy.pages })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: copy.title })).toHaveFocus();
   });
 });
