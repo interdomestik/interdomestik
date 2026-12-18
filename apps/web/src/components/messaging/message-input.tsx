@@ -25,24 +25,62 @@ interface MessageInputProps {
 
 type PendingDraft = { content: string; isInternal: boolean; clientMessageId: string };
 
-function resolveClientMessageId(
-  pending: PendingDraft | null,
-  content: string,
-  isInternal: boolean
-): string {
-  return pending?.content === content && pending.isInternal === isInternal
-    ? pending.clientMessageId
-    : createClientMessageId();
-}
-
-function audienceText(
-  isInternal: boolean,
-  guidance: AudienceGuidance | undefined,
-  fallbacks: { internal: string; public: string }
-): string {
-  return isInternal
-    ? (guidance?.internal ?? fallbacks.internal)
-    : (guidance?.public ?? fallbacks.public);
+function MessageAudienceControls({
+  toggleId,
+  audienceId,
+  isInternal,
+  isSending,
+  showSendLabel,
+  audienceGuidance,
+  onInternalChange,
+}: Readonly<{
+  toggleId: string;
+  audienceId: string;
+  isInternal: boolean;
+  isSending: boolean;
+  showSendLabel: boolean;
+  audienceGuidance?: AudienceGuidance;
+  onInternalChange: (value: boolean) => void;
+}>) {
+  const t = useTranslations('messaging');
+  return (
+    <>
+      <div className="flex min-h-11 min-w-0 items-center gap-2" data-testid="internal-note-row">
+        {/* The pseudo-element widens the 16px box to a 44px hit area; the label fills the row. */}
+        <Checkbox
+          id={toggleId}
+          data-testid="internal-note-toggle"
+          className="relative after:absolute after:-inset-3.5 after:content-['']"
+          checked={isInternal}
+          onCheckedChange={checked => onInternalChange(checked === true)}
+          disabled={isSending}
+        />
+        <Label
+          htmlFor={toggleId}
+          className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+        >
+          <Lock aria-hidden="true" className="h-3 w-3 shrink-0" />
+          {t('internalNoteLabel')}
+        </Label>
+      </div>
+      {(showSendLabel || !isInternal) && (
+        <p
+          id={audienceId}
+          aria-live="polite"
+          className="text-xs text-muted-foreground"
+          data-testid={isInternal ? 'messaging-internal-audience' : 'messaging-public-audience'}
+        >
+          {isInternal ? (
+            <span data-testid="staff-claim-internal-note-guidance">
+              {audienceGuidance?.internal ?? t('internalNote')}
+            </span>
+          ) : (
+            (audienceGuidance?.public ?? t('publicAudience'))
+          )}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function MessageInput({
@@ -70,7 +108,11 @@ export function MessageInput({
     setIsSending(true);
     setError(null);
 
-    const clientMessageId = resolveClientMessageId(pendingDraft.current, content, isInternal);
+    const pending = pendingDraft.current;
+    const clientMessageId =
+      pending?.content === content && pending.isInternal === isInternal
+        ? pending.clientMessageId
+        : createClientMessageId();
     pendingDraft.current = { content, isInternal, clientMessageId };
     const success = await onSendMessage(content, isInternal, clientMessageId);
 
@@ -105,45 +147,16 @@ export function MessageInput({
   const SendIcon = showSendLabel && isInternal ? Lock : Send;
 
   const description = allowInternal && (showSendLabel || !isInternal) ? audienceId : undefined;
-  const audienceLine = audienceText(isInternal, audienceGuidance, {
-    internal: t('internalNote'),
-    public: t('publicAudience'),
-  });
   const audienceControls = allowInternal && (
-    <>
-      <div className="flex min-h-11 min-w-0 items-center gap-2" data-testid="internal-note-row">
-        {/* The pseudo-element widens the 16px box to a 44px hit area; the label fills the row. */}
-        <Checkbox
-          id={toggleId}
-          data-testid="internal-note-toggle"
-          className="relative after:absolute after:-inset-3.5 after:content-['']"
-          checked={isInternal}
-          onCheckedChange={checked => setIsInternal(checked === true)}
-          disabled={isSending}
-        />
-        <Label
-          htmlFor={toggleId}
-          className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
-        >
-          <Lock aria-hidden="true" className="h-3 w-3 shrink-0" />
-          {t('internalNoteLabel')}
-        </Label>
-      </div>
-      {(showSendLabel || !isInternal) && (
-        <p
-          id={audienceId}
-          aria-live="polite"
-          className="text-xs text-muted-foreground"
-          data-testid={isInternal ? 'messaging-internal-audience' : 'messaging-public-audience'}
-        >
-          {isInternal ? (
-            <span data-testid="staff-claim-internal-note-guidance">{audienceLine}</span>
-          ) : (
-            audienceLine
-          )}
-        </p>
-      )}
-    </>
+    <MessageAudienceControls
+      toggleId={toggleId}
+      audienceId={audienceId}
+      isInternal={isInternal}
+      isSending={isSending}
+      showSendLabel={showSendLabel}
+      audienceGuidance={audienceGuidance}
+      onInternalChange={setIsInternal}
+    />
   );
 
   return (
