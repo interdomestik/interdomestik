@@ -8,7 +8,7 @@ import type {
   CorrespondenceReplyParent,
 } from '@interdomestik/domain-claims/claims/correspondence-read';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, type FormEvent } from 'react';
+import { useEffect, useId, useRef, type FormEvent } from 'react';
 import {
   RegisterFeedback,
   RegisterInput,
@@ -194,14 +194,31 @@ export function ClaimCorrespondenceList({
   const names = new Map(documents.map(document => [document.id, document.name]));
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const parentsById = new Map(replyParents.map(parent => [parent.id, parent]));
+  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The page a paging link was activated from; consumed once the next page renders.
+  const activatedFrom = useRef<number | null>(null);
+
+  useEffect(() => {
+    const from = activatedFrom.current;
+    if (from === null || from === page) return;
+    activatedFrom.current = null;
+    // The activated link is gone (first or last page, or a one-page register without a pager):
+    // move focus to a surviving paging link, else this register's heading, never the body.
+    const active = document.activeElement;
+    if (active && active !== document.body && document.contains(active)) return;
+    const link = section.current?.querySelector<HTMLElement>('nav a[href]');
+    (link ?? heading.current)?.focus();
+  }, [page]);
 
   return (
     <section
+      ref={section}
       aria-labelledby={title}
       className="grid gap-3 rounded-lg border bg-card p-4"
       data-testid="staff-correspondence-list"
     >
-      <h2 id={title} className="text-lg font-semibold">
+      <h2 ref={heading} id={title} tabIndex={-1} className="text-lg font-semibold">
         {t('title')}
       </h2>
       {entries.length === 0 ? (
@@ -228,6 +245,9 @@ export function ClaimCorrespondenceList({
           pages={Math.max(1, Math.ceil(total / perPage))}
           evidencePage={evidencePage}
           adminQuery={adminQuery}
+          onActivate={() => {
+            activatedFrom.current = page;
+          }}
         />
       )}
     </section>
