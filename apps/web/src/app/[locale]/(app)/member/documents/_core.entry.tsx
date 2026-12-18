@@ -127,7 +127,9 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
                       size="sm"
                       className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                     >
-                      <Link href={`/member/claims/${claim.id}`}>{tDocs('viewClaim')}</Link>
+                      <Link href={`/member/claims/${encodeURIComponent(claim.id)}`}>
+                        {tDocs('viewClaim')}
+                      </Link>
                     </Button>
                   </div>
                 </CardHeader>
