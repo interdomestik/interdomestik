@@ -212,6 +212,7 @@
         "types": { "evidence": "Nachweis", "legal": "Rechtliches Dokument" }
       },
       "continuity": {
+        "backToCases": "Zurück zu Ihren Fällen",
         "backToWorkspace": "Zurück zum Mitgliederbereich",
         "caseLabel": "Fall",
         "sectionNavigation": "Abschnitte des Falls",

@@ -14,6 +14,7 @@
       "redrive_sent": "Stavljeno u red za ponovno slanje.",
       "redrive_conflict": "Ova poruka više nije neuspela.",
       "redrive_error": "Ponovno slanje nije uspelo. Pokušajte ponovo.",
+      "open_claim": "Otvori slučaj {id}",
       "columns": {
         "claim": "Slučaj",
         "channel": "Kanal",

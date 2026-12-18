@@ -223,6 +223,7 @@
         }
       },
       "continuity": {
+        "backToCases": "Back to your cases",
         "backToWorkspace": "Back to member workspace",
         "caseLabel": "Case",
         "sectionNavigation": "Case sections",
