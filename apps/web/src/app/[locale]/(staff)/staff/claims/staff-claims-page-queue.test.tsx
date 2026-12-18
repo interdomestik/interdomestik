@@ -3,7 +3,7 @@ import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageMocks as mocks } from './staff-claims-page.test-mocks';
+import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/en/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/en/claims-tracking.json';
@@ -23,27 +23,7 @@ vi.mock('@/i18n/routing', () => ({
   ),
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', async () =>
-  (await import('./staff-claims-page.test-mocks')).authorizeModule()
-);
-vi.mock('@/components/shell/session', async () =>
-  (await import('./staff-claims-page.test-mocks')).sessionModule()
-);
-vi.mock('@interdomestik/domain-claims', async () =>
-  (await import('./staff-claims-page.test-mocks')).domainClaimsModule()
-);
-vi.mock('@/components/dashboard/claims/claim-status-badge', async () =>
-  (await import('./staff-claims-page.test-mocks')).statusBadgeModule()
-);
-vi.mock('next-intl/server', async () =>
-  (await import('./staff-claims-page.test-mocks')).intlServerModule('en', {
-    ...agentClaimsCatalog,
-    ...claimsTrackingCatalog,
-  })
-);
-vi.mock('next/navigation', async () =>
-  (await import('./staff-claims-page.test-mocks')).navigationModule()
-);
+setPageCopy('en', { ...agentClaimsCatalog, ...claimsTrackingCatalog });
 
 import StaffClaimsPage from './_core.entry';
 
