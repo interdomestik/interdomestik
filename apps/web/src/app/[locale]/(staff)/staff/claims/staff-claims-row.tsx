@@ -55,14 +55,17 @@ export function StaffClaimsRow({
         <dl className={styles.turn} data-actor={attention.nextActor}>
           <dt>{tClaims('staff_queue.table.next_step')}</dt>
           <dd data-testid="staff-claim-next-actor">
+            {attention.nextActor === 'staff' && (
+              <span aria-hidden="true" className={styles.dot} data-testid="staff-action-cue" />
+            )}
             {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
           </dd>
         </dl>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Heading className="min-w-0">
+        <Heading className={styles.caseTitle}>
           <Link
-            className="inline-flex min-h-11 min-w-11 max-w-full scroll-my-24 items-center gap-3 rounded-lg py-2 text-base font-semibold leading-snug underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+            className={styles.caseLink}
             href={`/staff/claims/${claim.id}`}
             prefetch={false}
             data-testid="staff-claims-view"
@@ -82,29 +85,18 @@ export function StaffClaimsRow({
         )}
       </div>
 
+      <dl className={styles.reference}>
+        <dt>{tClaims('staff_queue.table.reference')}</dt>
+        <dd>
+          <span data-testid="staff-claim-reference">
+            {claim.claimNumber || tClaims('staff_queue.table.no_claim_number')}
+          </span>
+          <span className="block text-muted-foreground">
+            {claim.companyName || tClaims('staff_queue.table.no_company')}
+          </span>
+        </dd>
+      </dl>
       <dl className={styles.facts}>
-        <div>
-          <dt>{tClaims('staff_queue.table.reference')}</dt>
-          <dd>
-            <span className="block">
-              {claim.claimNumber || tClaims('staff_queue.table.no_claim_number')}
-            </span>
-            <span className="block text-muted-foreground">
-              {claim.companyName || tClaims('staff_queue.table.no_company')}
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt>{tClaims('staff_queue.table.member')}</dt>
-          <dd>
-            <span className="block">{claim.memberName || unavailable}</span>
-            <span className="block text-muted-foreground">
-              {claim.memberNumber
-                ? `#${claim.memberNumber}`
-                : tClaims('staff_queue.table.no_member_number')}
-            </span>
-          </dd>
-        </div>
         <div>
           <dt>{tClaims('staff_queue.table.status_stage')}</dt>
           <dd className="flex flex-wrap items-center gap-2">
@@ -125,6 +117,17 @@ export function StaffClaimsRow({
               currentStaffId,
               t: tClaims,
             })}
+          </dd>
+        </div>
+        <div>
+          <dt>{tClaims('staff_queue.table.member')}</dt>
+          <dd>
+            <span className="block">{claim.memberName || unavailable}</span>
+            <span className="block text-muted-foreground">
+              {claim.memberNumber
+                ? `#${claim.memberNumber}`
+                : tClaims('staff_queue.table.no_member_number')}
+            </span>
           </dd>
         </div>
         <div>

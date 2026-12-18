@@ -12,21 +12,28 @@ import {
 vi.unmock('next-intl');
 
 describe('Concept A staff case guidance', () => {
-  it.each(LOCALES)('identifies the office-only note beside the conversation (%s)', async locale => {
-    await renderWorkspacePage(locale);
+  it.each(LOCALES)(
+    'supplies both audiences without a static staff-only notice (%s)',
+    async locale => {
+      await renderWorkspacePage(locale);
 
-    const conversation = within(regionNode('staff-claim-messages'));
-    expect(conversation.getByTestId('staff-claim-internal-note-guidance')).toHaveTextContent(
-      claimText(locale, 'details.workspace.internal_note_guidance')
-    );
-    expect(conversation.getByTestId('staff-claim-messaging-panel')).toHaveAttribute(
-      'data-allow-internal',
-      'true'
-    );
-    expect(
-      within(regionNode('staff-claim-handling')).queryByTestId('staff-claim-internal-note-guidance')
-    ).not.toBeInTheDocument();
-  });
+      const conversation = within(regionNode('staff-claim-messages'));
+      const panel = conversation.getByTestId('staff-claim-messaging-panel');
+      const internal = claimText(locale, 'details.workspace.internal_note_guidance');
+      expect(conversation.queryByText(internal)).not.toBeInTheDocument();
+      expect(panel).toHaveAttribute('data-allow-internal', 'true');
+      expect(panel).toHaveAttribute('data-internal', internal);
+      expect(panel).toHaveAttribute(
+        'data-public',
+        claimText(locale, 'staff_actions.status_update.visible_to_member')
+      );
+      expect(
+        within(regionNode('staff-claim-handling')).queryByTestId(
+          'staff-claim-internal-note-guidance'
+        )
+      ).not.toBeInTheDocument();
+    }
+  );
 
   it.each([false, true])(
     'explains the two actions only with assignment options (%s)',
