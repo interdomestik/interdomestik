@@ -199,6 +199,15 @@ export function ClaimCorrespondenceList({
   // The page a paging link was activated from; consumed once the next page renders.
   const activatedFrom = useRef<number | null>(null);
 
+  // History navigation (Back/Forward) is never a paging activation: drop any pending one.
+  useEffect(() => {
+    const expire = () => {
+      activatedFrom.current = null;
+    };
+    globalThis.addEventListener('popstate', expire);
+    return () => globalThis.removeEventListener('popstate', expire);
+  }, []);
+
   useEffect(() => {
     const from = activatedFrom.current;
     if (from === null || from === page) return;
