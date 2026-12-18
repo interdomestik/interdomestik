@@ -89,7 +89,7 @@ export function MemberClaimRow({
         role="cell"
       >
         <Link
-          href={`/member/claims/${claim.id}`}
+          href={`/member/claims/${encodeURIComponent(claim.id)}`}
           className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-between gap-2 rounded-sm font-semibold underline-offset-4 max-md:min-h-14 max-md:w-full max-md:text-base max-md:leading-[1.35] max-md:text-primary dark:max-md:text-foreground [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:min-h-6 md:min-w-6 md:underline forced-colors:underline forced-colors:focus-visible:outline"
         >
           <span className="min-w-0">{claim.title}</span>
