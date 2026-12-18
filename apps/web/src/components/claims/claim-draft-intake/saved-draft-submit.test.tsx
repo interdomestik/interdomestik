@@ -37,7 +37,7 @@ const draft = {
 // prettier-ignore
 const copy = { backToDetails: 'Back', categoryBody: 'Body', categoryContinue: 'Continue', categoryHeading: 'Category', existingCaseSuccess: 'There is already a submitted case for this saved draft.', heading: 'Draft', previewBody: 'Review', previewHeading: 'Review facts', submitDisabled: 'Not available', submitExplanation: 'Save a complete draft first.', submitFirstSaveExplanation: 'Save this complete draft first. Submitting also requires active membership. Saving the draft does not submit the claim.', submitIncompleteExplanation: 'Complete and save the draft before submitting.', submitMembershipExplanation: 'To submit a claim, you need an active membership. You can keep managing this saved draft; saving it does not submit the claim.', submitUnsavedExplanation: 'Save your changes before submitting. Saving changes does not submit the claim.', supporting: 'Support', truth: 'Draft truth', unsupported: 'Unsupported' };
 // prettier-ignore
-const submitCopy = { reload: 'Reload saved draft', outdated: 'The app was updated. Review the saved draft before submitting.', failed: 'Submission failed.', goToClaim: 'Open claim', goToClaims: 'My claims', label: 'Submit claim', success: 'Case submitted. You can track it from the dashboard. Your saved draft stays separate; later edits to the draft do not change this case.', unexpected: 'Unexpected failure.' };
+const submitCopy = { referenceLabel: 'Reference', reload: 'Reload saved draft', outdated: 'The app was updated. Review the saved draft before submitting.', failed: 'Submission failed.', goToClaim: 'Open claim', goToClaims: 'My claims', label: 'Submit claim', success: 'Case submitted. You can track it from the dashboard. Your saved draft stays separate; later edits to the draft do not change this case.', unexpected: 'Unexpected failure.' };
 const id = '63ffc31e-8c64-4758-995a-c57f40de7568';
 function view(overrides: Partial<React.ComponentProps<typeof DormantPreview>> = {}) {
   return render(
@@ -58,6 +58,7 @@ function view(overrides: Partial<React.ComponentProps<typeof DormantPreview>> = 
 describe('saved draft canonical submit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    h.submit.mockReset();
     h.lookup.mockResolvedValue({ claim: null });
     h.monitor.mockReturnValue({ finish: h.outcome });
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
@@ -118,6 +119,9 @@ describe('saved draft canonical submit', () => {
       'data-claim-number',
       'CLM-KS-2026-000001'
     );
+    expect(screen.getByText(submitCopy.referenceLabel)).toBeVisible();
+    expect(screen.getByText('CLM-KS-2026-000001')).toBeVisible();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByTestId('claim-created-success').tagName).toBe('OUTPUT');
     expect(screen.getByTestId('claim-created-success').querySelector('p')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent(submitCopy.success);
@@ -158,7 +162,9 @@ describe('saved draft canonical submit', () => {
       'href',
       '/en/member/claims'
     );
-    fireEvent.click(screen.getByRole('button', { name: submitCopy.label }));
+    const retry = screen.getByRole('button', { name: submitCopy.label });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(submitCopy.unexpected));
     expect(h.submit).toHaveBeenCalledTimes(2);
     expect(h.outcome.mock.calls).toEqual([['rejected'], ['unexpected']]);
