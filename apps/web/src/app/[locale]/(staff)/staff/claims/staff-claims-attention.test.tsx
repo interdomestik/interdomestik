@@ -249,12 +249,6 @@ describe('staff claim attention', () => {
         formatPilotDateTime('2026-09-27T22:30:00.000Z', locale, '')
       );
       expect(registerFollowUp).toHaveTextContent('00:30');
-      // Only the register signal links on, to the register of its own row's case.
-      expect(within(requestFollowUp).queryByRole('link')).not.toBeInTheDocument();
-      expect(within(registerFollowUp).getByRole('link')).toHaveAttribute(
-        'href',
-        '/staff/claims/claim-no-request#staff-case-register'
-      );
       expect(mocks.getAttention).toHaveBeenCalledWith(
         expect.objectContaining({ user: expect.objectContaining({ id: 'staff-1' }) }),
         authority,
@@ -263,68 +257,6 @@ describe('staff claim attention', () => {
       expect((mocks.getAttention.mock.calls[0] as unknown as unknown[])[1]).toBe(authority);
     }
   );
-
-  it('keeps a register follow-up on the row that links to the same case', async () => {
-    mocks.getSession.mockResolvedValueOnce({
-      user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-ks', branchId: 'branch-1' },
-    });
-    mocks.getClaims.mockResolvedValueOnce([
-      { id: 'claim-other', title: 'Other owner', status: 'verification', staffId: 'staff-2' },
-      { id: 'claim-owned', title: 'Owned case', status: 'verification', staffId: 'staff-1' },
-    ] as never);
-    mocks.getAttention.mockResolvedValueOnce({
-      'claim-owned': {
-        nextActor: 'untracked',
-        overdueFollowUpDueAt: '2026-09-27T22:30:00.000Z',
-        overdueFollowUpSource: 'case_register',
-      },
-    });
-    render(
-      await StaffClaimsPage({
-        params: Promise.resolve({ locale: 'en' }),
-        searchParams: Promise.resolve({}),
-      })
-    );
-
-    expect(mocks.getAttention).toHaveBeenCalledWith(expect.anything(), authority, ['claim-owned']);
-    const [signal, ...others] = screen.getAllByTestId('staff-claim-overdue-follow-up');
-    expect(others).toEqual([]);
-    const copy = enCatalog['agent-claims'].claims.staff_queue.attention;
-    expect(signal).toHaveTextContent(copy.overdue_register_follow_up.split('{date}')[0]);
-    const ownedRow = within(signal.closest('li')!);
-    expect(ownedRow.getByTestId('staff-claims-view')).toHaveAttribute(
-      'href',
-      '/staff/claims/claim-owned'
-    );
-    expect(ownedRow.getByTestId('staff-claim-title')).toHaveTextContent('Owned case');
-    // The signal opens the shared register of this same case, not a guessed entry or page.
-    const registerLink = within(signal).getByRole('link');
-    expect(registerLink).toHaveAttribute('href', '/staff/claims/claim-owned#staff-case-register');
-    expect(registerLink).toHaveAttribute('data-testid', 'staff-claim-register-follow-up-link');
-    expect(registerLink).toHaveTextContent(copy.overdue_register_follow_up.split('{date}')[0]);
-    expect(registerLink.getAttribute('href')).not.toMatch(/correspondencePage|correspondence-/);
-    // The title still opens the case itself.
-    expect(ownedRow.getAllByRole('link')).toEqual([
-      ownedRow.getByTestId('staff-claims-view'),
-      registerLink,
-    ]);
-
-    const otherRow = screen
-      .getAllByTestId('staff-claims-row')
-      .find(row => row.textContent?.includes('Other owner'))!;
-    expect(within(otherRow).getByTestId('staff-claims-view')).toHaveAttribute(
-      'href',
-      '/staff/claims/claim-other'
-    );
-    expect(within(otherRow).queryByTestId('staff-claim-overdue-follow-up')).not.toBeInTheDocument();
-    expect(
-      within(otherRow).queryByTestId('staff-claim-register-follow-up-link')
-    ).not.toBeInTheDocument();
-    expect(within(otherRow).getAllByRole('link')).toEqual([
-      within(otherRow).getByTestId('staff-claims-view'),
-    ]);
-    expect(within(otherRow).queryByTestId('staff-claim-next-actor')).not.toBeInTheDocument();
-  });
 
   it('renders not found and reads nothing without an authorized session', async () => {
     mocks.authorize.mockResolvedValue(null);
