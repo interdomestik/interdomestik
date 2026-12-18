@@ -69,4 +69,42 @@ describe('member claim cards', () => {
       expect(cell).toHaveAccessibleName(messages.claims.table.unavailable);
     }
   });
+
+  it.each([
+    { id: 'claim-1', href: '/member/claims/claim-1' },
+    {
+      id: 'synthetic/a?b#c%d e&f=ë',
+      href: '/member/claims/synthetic%2Fa%3Fb%23c%25d%20e%26f%3D%C3%AB',
+    },
+  ])('links $id to the member case as one encoded segment', ({ id, href }) => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Table>
+          <TableBody>
+            <MemberClaimRow
+              locale="en"
+              formatCategory={() => 'Vehicle'}
+              claim={{
+                id,
+                title: 'Synthetic case',
+                companyName: null,
+                category: null,
+                status: 'submitted',
+                claimAmount: null,
+                currency: 'EUR',
+                createdAt: null,
+                updatedAt: null,
+              }}
+            />
+          </TableBody>
+        </Table>
+      </NextIntlClientProvider>
+    );
+    const link = screen.getByRole('link', { name: 'Synthetic case' });
+    expect(link).toHaveAttribute('href', href);
+    const segment = link.getAttribute('href')?.slice('/member/claims/'.length) ?? '';
+    expect(segment).not.toContain('/');
+    expect(decodeURIComponent(segment)).toBe(id);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
 });
