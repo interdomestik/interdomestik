@@ -42,6 +42,22 @@ export const LIFETIME_RUNNERS = deepFreeze([
     lends: [0],
   },
   {
+    // W3d (WP-19 design r2 §8.1): both grant runners are unchanged; their files carry the typed
+    // grant selection and the caller-transaction grant recheck. The entries above stay for main.
+    file: 'apps/web/src/app/api/documents/durable-case-grants.ts',
+    unit: 'withGrantReadContext',
+    sha256: '0e3d4f9196a7757cf6efcd91e14139fc85eed0679b8110a547537b36c5f79ae5',
+    callback: 2,
+    lends: [0],
+  },
+  {
+    file: 'apps/web/src/app/api/documents/cross-tenant-document-lookup.ts',
+    unit: 'withDocumentReadContext',
+    sha256: '665bc71110b91bf1f4f8ca6c021aaca4089d44247b292f62f6ac7c2bc782d70a',
+    callback: 2,
+    lends: [0],
+  },
+  {
     // Email recovery: serializes one user with a transaction-scoped advisory lock.
     file: 'apps/web/src/lib/auth/different-email-recovery-store.ts',
     unit: 'withUserLock',
