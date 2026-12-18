@@ -81,7 +81,7 @@ export async function FailedDeliveriesPage({
                 href={`/admin/claims/${encodeURIComponent(item.claimId)}`}
                 aria-label={t('open_claim', { id: item.claimId })}
                 data-testid={`failed-delivery-claim-${item.id}`}
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
               >
                 {item.claimId}
               </Link>

@@ -16,7 +16,7 @@
       "redrive_error": "Nuk u dërgua përsëri. Provo përsëri.",
       "open_claim": "Hap rastin {id}",
       "columns": {
-        "claim": "Çështja",
+        "claim": "Rasti",
         "channel": "Kanali",
         "failed_at": "Dështoi më",
         "attempts": "Përpjekje"
