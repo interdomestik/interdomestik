@@ -29,32 +29,38 @@ export function CaseCompanionNextStepCard({
       : t(`awaiting_date.${nextStep.awaitingDateReason ?? 'case_team_review'}`);
 
   return (
-    <Card data-testid="member-claim-case-companion-next-step">
-      <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
+    <Card
+      data-testid="member-claim-case-companion-next-step"
+      className="min-w-0 rounded-2xl [overflow-wrap:anywhere]"
+    >
+      <CardHeader className="p-3 pb-2 sm:p-6 sm:pb-3">
+        <CardTitle className="text-lg font-bold leading-[1.35]">{t('title')}</CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="grid gap-4 md:grid-cols-3">
+      <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+        <dl className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div>
-            <span className="text-xs uppercase text-muted-foreground">{t('ownerLabel')}</span>
-            <p className="mt-1 font-semibold" data-testid="member-claim-next-step-owner">
+            <dt className="text-sm text-muted-foreground">{t('ownerLabel')}</dt>
+            <dd className="mt-1 font-semibold" data-testid="member-claim-next-step-owner">
               {ownerLabel}
-            </p>
+            </dd>
           </div>
           <div>
-            <span className="text-xs uppercase text-muted-foreground">{t('statusLabel')}</span>
-            <p className="mt-1 font-semibold" data-testid="member-claim-next-step-status">
+            <dt className="text-sm text-muted-foreground">{t('statusLabel')}</dt>
+            <dd className="mt-1 font-semibold" data-testid="member-claim-next-step-status">
               {statusSentence}
-            </p>
+            </dd>
           </div>
           <div>
-            <span className="text-xs uppercase text-muted-foreground">{t('expectationLabel')}</span>
-            <p className="mt-1 font-semibold" data-testid="member-claim-next-step-expectation">
+            <dt className="text-sm text-muted-foreground">{t('expectationLabel')}</dt>
+            <dd className="mt-1 font-semibold" data-testid="member-claim-next-step-expectation">
               {expectation}
-            </p>
+            </dd>
           </div>
-        </div>
-        <p className="mt-4 text-sm leading-6" data-testid="member-claim-next-step-action">
+        </dl>
+        <p
+          className="mt-4 rounded-xl bg-[hsl(var(--info-soft))] p-3 font-semibold leading-relaxed text-[hsl(var(--info-soft-foreground))]"
+          data-testid="member-claim-next-step-action"
+        >
           {actionLabel}
         </p>
       </CardContent>

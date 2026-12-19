@@ -53,27 +53,39 @@ export function MemberClaimDetailHeader({
   ];
 
   return (
-    <div className={`${DETAIL_HEADER_CARD} space-y-5`}>
-      <header className="min-w-0 space-y-5">
-        <Link href="/member" className={DETAIL_QUIET_LINK}>
-          <ArrowLeft
-            aria-hidden="true"
-            className="size-4 shrink-0"
-            data-testid="member-claim-back-icon"
-          />
-          {t('backToWorkspace')}
-        </Link>
+    <div className={`${DETAIL_HEADER_CARD} space-y-4 max-sm:p-3 sm:space-y-5`}>
+      <header className="min-w-0 space-y-3 sm:space-y-5">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+          <Link
+            href="/member/claims"
+            className={`${DETAIL_QUIET_LINK} min-w-0 [overflow-wrap:anywhere]`}
+          >
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              data-testid="member-claim-back-icon"
+            />
+            {t('backToCases')}
+          </Link>
+          <Link href="/member" className={`${DETAIL_QUIET_LINK} min-w-0 [overflow-wrap:anywhere]`}>
+            {t('backToWorkspace')}
+          </Link>
+        </p>
 
         <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 space-y-3">
             <div className="space-y-1">
               <p className={DETAIL_TERM}>{t('caseLabel')}</p>
-              <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+              <h1 className="text-xl font-bold leading-[1.35] tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
+                {title}
+              </h1>
             </div>
             <dl className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <dt className="text-foreground/70">{t('referenceLabel')}</dt>
-                <dd className="min-w-0 break-all font-medium">{claimId}</dd>
+                <dd className="min-w-0 font-medium tabular-nums [overflow-wrap:anywhere]">
+                  {claimId}
+                </dd>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                 <dt className="sr-only">{t('statusLabel')}</dt>
@@ -84,7 +96,7 @@ export function MemberClaimDetailHeader({
             </dl>
           </div>
 
-          <div className="flex w-full flex-wrap gap-2 lg:w-auto lg:justify-end">
+          <div className="flex w-full flex-wrap gap-2 max-sm:[&_button]:w-full max-sm:[&_button]:min-h-14 lg:w-auto lg:justify-end">
             {uploadAction && uploadAction.visible !== false ? (
               <ClaimEvidenceUploadDialog
                 claimId={claimId}
@@ -135,10 +147,14 @@ export function MemberClaimDetailHeader({
       <nav aria-label={t('sectionNavigation')} className={DETAIL_DIVIDER}>
         <ul className="flex flex-wrap gap-2">
           {sectionLinks.map(section => (
-            <li key={section.id}>
+            <li key={section.id} className="min-w-0 max-sm:w-full">
               <a
                 href={`#${section.id}`}
-                className="inline-flex min-h-11 items-center rounded-xl border border-[hsl(var(--border-strong))] px-4 text-sm font-semibold hover:bg-[hsl(var(--surface-strong))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:border-[CanvasText] forced-colors:focus-visible:outline"
+                className={`inline-flex w-full min-w-0 scroll-my-32 items-center justify-center rounded-xl border px-3 py-2 text-center text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:border-[CanvasText] forced-colors:focus-visible:outline ${
+                  section.id === MEMBER_CLAIM_DETAIL_SECTION_IDS.messaging
+                    ? 'min-h-14 border-primary bg-primary text-primary-foreground'
+                    : 'min-h-11 border-[hsl(var(--border-strong))] hover:bg-[hsl(var(--surface-strong))]'
+                }`}
               >
                 {section.label}
               </a>

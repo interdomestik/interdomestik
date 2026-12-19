@@ -11,6 +11,23 @@ import {
 import { ClaimActionPanel } from './claim-action-panel';
 
 describe('ClaimActionPanel assigned controls', () => {
+  it.each([
+    ['sq', 'Zgjidh përgjegjësin'],
+    ['mk', 'Изберете одговорно лице'],
+  ])('shows the full %s prompt outside the closed select before assignment', (locale, prompt) => {
+    actionMocks.locale = locale;
+    renderPanel({ density: 'compact' });
+    const select = screen.getByTestId('staff-assignment-select');
+    expect(select).toHaveValue('');
+    expect(select).toHaveAccessibleDescription(prompt);
+    expect(screen.getByText(prompt, { selector: 'p' })).toBeVisible();
+    expect(within(select).getByRole('option', { name: '—' })).toBeDisabled();
+    expect(screen.getByTestId('staff-assign-claim-button')).toBeDisabled();
+    fireEvent.change(select, { target: { value: 'staff-other' } });
+    expect(select).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText(prompt)).not.toBeInTheDocument();
+  });
+
   it('submits a selected staff assignment manually', async () => {
     render(
       <ClaimActionPanel
@@ -29,6 +46,9 @@ describe('ClaimActionPanel assigned controls', () => {
     fireEvent.change(screen.getByTestId('staff-assignment-select'), {
       target: { value: 'staff-other' },
     });
+    const selected = assignmentOptions.find(option => option.id === 'staff-other');
+    expect(screen.getByTestId('staff-assignment-selection')).toHaveTextContent(selected!.label);
+    expect(actionMocks.assignClaim).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save Assignment' }));
 
     await waitFor(() => {
@@ -93,6 +113,14 @@ describe('ClaimActionPanel assigned controls', () => {
     expect(screen.getByTestId('staff-assignee-only-notice')).toBeInTheDocument();
     expect(screen.getByTestId('staff-assignee-case-actions')).toBeDisabled();
     expect(screen.getByTestId('staff-status-update-actions')).toBeEnabled();
+  });
+
+  it('identifies the status note as public before staff type a note', () => {
+    renderPanel({ assigneeId: 'staff-me' });
+    const note = screen.getByRole('textbox', { name: /Status Note.*Visible to member/ });
+    expect(screen.getByTestId('staff-status-note-audience')).toBeVisible();
+    expect(note).toHaveAttribute('id', 'claim-status-note');
+    expect(note).toHaveValue('');
   });
 
   it('enables case-changing controls for the assignee', () => {

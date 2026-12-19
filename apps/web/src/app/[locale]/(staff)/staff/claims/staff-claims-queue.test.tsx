@@ -94,6 +94,17 @@ describe('StaffClaimsQueue', () => {
     );
   });
 
+  it('keeps the full case reference separate from the only case link', () => {
+    const claimNumber = 'CLM-MK-2026-000000000001';
+    renderQueue({ claims: [{ ...queueClaim, claimNumber }], grouped: true });
+    const link = screen.getByRole('link', { name: queueClaim.title ?? '' });
+    const reference = screen.getByText(claimNumber);
+    expect(reference).toBeVisible();
+    expect(reference.closest('a')).toBeNull();
+    expect(screen.getAllByRole('link')).toEqual([link]);
+    expect(screen.queryByTestId('staff-action-cue')).not.toBeInTheDocument();
+  });
+
   it('uses claim h2s in the flat branch-manager queue', () => {
     renderQueue();
 

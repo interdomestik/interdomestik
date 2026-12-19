@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { Button } from '@interdomestik/ui';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import mk from '@/messages/mk/agent.json';
 import { AgentClientDetailV2Page } from './AgentClientDetailV2Page';
@@ -51,6 +51,14 @@ vi.mock('@/app/[locale]/(agent)/agent/clients/[id]/components/preferences-card',
   PreferencesCard: () => null,
 }));
 
+type AgentClientDetailProps = Parameters<typeof AgentClientDetailV2Page>[0];
+
+async function renderRouteDetail(page: Promise<ReactElement<AgentClientDetailProps>>) {
+  const element = await page;
+  expect(element.type).toBe(AgentClientDetailV2Page);
+  render(await AgentClientDetailV2Page(element.props));
+}
+
 describe('Macedonian client detail reflow', () => {
   it('stacks the activity action on phones and wraps the member email', async () => {
     render(await AgentClientDetailV2Page({ id: 'member', locale: 'mk' }));
@@ -73,6 +81,37 @@ describe('Macedonian client detail reflow', () => {
     );
     for (const grid of root.querySelectorAll(':scope > .grid'))
       expect(grid).toHaveClass('min-w-0', 'grid-cols-1');
+  });
+
+  it('returns to the clients list by default', async () => {
+    render(await AgentClientDetailV2Page({ id: 'member', locale: 'mk' }));
+    expect(screen.getByTestId('agent-member-detail-back')).toHaveAttribute(
+      'href',
+      '/agent/clients'
+    );
+  });
+
+  it('returns to My Members when opened from the members route', async () => {
+    const { default: AgentMemberDetailPage } =
+      await import('@/app/[locale]/(agent)/agent/members/[memberId]/page');
+    await renderRouteDetail(
+      AgentMemberDetailPage({ params: Promise.resolve({ locale: 'mk', memberId: 'member' }) })
+    );
+    const back = screen.getByTestId('agent-member-detail-back');
+    expect(back).toHaveAttribute('href', '/agent/members');
+    expect(back).toHaveAccessibleName('actions.back');
+  });
+
+  it('keeps the clients route returning to the clients list', async () => {
+    const { default: AgentMemberProfilePage } =
+      await import('@/app/[locale]/(agent)/agent/clients/[id]/page');
+    await renderRouteDetail(
+      AgentMemberProfilePage({ params: Promise.resolve({ locale: 'mk', id: 'member' }) })
+    );
+    expect(screen.getByTestId('agent-member-detail-back')).toHaveAttribute(
+      'href',
+      '/agent/clients'
+    );
   });
 
   it('renders no claim section for an attributed client', async () => {

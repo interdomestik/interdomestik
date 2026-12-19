@@ -75,11 +75,15 @@ export async function RecentClaimsCard({
         {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
       </span>,
     ],
-    actions: (
+    // A claim without an id has no case to open; render no link rather than `/admin/claims/`.
+    actions: claim.id.trim() ? (
       <Button asChild size="sm" variant="outline">
-        <Link href={withAdminContext(`/admin/claims/${claim.id}`)}>{tCommon('view')}</Link>
+        <Link href={withAdminContext(`/admin/claims/${encodeURIComponent(claim.id)}`)}>
+          {t('actions.view_claim')}
+          {claim.title ? <span className="sr-only">: {claim.title}</span> : null}
+        </Link>
       </Button>
-    ),
+    ) : null,
   }));
 
   return (

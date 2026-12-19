@@ -5,8 +5,12 @@ import {
   claimLifecycleStatusIn,
   claimLifecycleStatusSql,
 } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
-import { withTenantContext } from '@interdomestik/database';
 import { branches, claims, user } from '@interdomestik/database/schema';
+import {
+  readTenantAuthority,
+  type TenantAuthority,
+} from '@interdomestik/database/tenant-authority';
+import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ROLES, type Role } from '@interdomestik/shared-auth';
 import { and, count, desc, eq, gte } from 'drizzle-orm';
 
@@ -30,12 +34,18 @@ export type AdminOverviewReadModel = {
   }>;
 };
 
-export async function getAdminOverviewData(params: {
-  role: Role;
-  tenantId: string;
-}): Promise<AdminOverviewReadModel> {
-  const { role, tenantId } = params;
-  if (!TENANT_OVERVIEW_ROLES.has(role)) throw new Error('Forbidden: Tenant Overview');
+/**
+ * Tenant overview aggregates for the authority's own tenant. The tenant and the role come only
+ * from the authority's principal; tenant-wide admin roles read it, every other principal is refused
+ * before a transaction opens.
+ */
+export async function getAdminOverviewData(
+  authority: TenantAuthority
+): Promise<AdminOverviewReadModel> {
+  const { tenantId, principal } = readTenantAuthority(authority);
+  if (!principal?.role || !TENANT_OVERVIEW_ROLES.has(principal.role as Role)) {
+    throw new Error('Forbidden: Tenant Overview');
+  }
 
   const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const lifecycleStatus = claimLifecycleStatusSql();
@@ -47,7 +57,7 @@ export async function getAdminOverviewData(params: {
     updated24hRes,
     claimsByStageRes,
     claimsByBranchRes,
-  ] = await withTenantContext({ tenantId, role: 'admin' }, tx =>
+  ] = await withTenantAuthority(authority, tx =>
     Promise.all([
       tx
         .select({ value: count() })

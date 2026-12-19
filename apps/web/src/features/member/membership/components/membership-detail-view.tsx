@@ -215,21 +215,25 @@ export function DetailView({ subscription, documents, t }: DetailViewProps): Rea
   });
 
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-6">
       <section
         aria-labelledby="membership-status-title"
-        className={MEMBERSHIP_REGION}
+        className={`${MEMBERSHIP_REGION} border-t-4 border-t-primary max-sm:p-3 max-sm:[&_button]:w-full max-sm:[&_button]:min-h-14`}
         data-testid="membership-status-region"
       >
-        <h2 id="membership-status-title" className="text-lg font-semibold tracking-tight">
+        <h2
+          id="membership-status-title"
+          className="text-xl font-bold leading-[1.35] tracking-tight"
+        >
           {subscription.plan?.name || subscription.planId}
         </h2>
-        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <dl className="grid min-w-0 grid-cols-1 gap-3 rounded-xl bg-[hsl(var(--primary-soft))] p-3 text-sm sm:grid-cols-2 [&_dd]:text-base [&_dd]:tabular-nums">
           <div className="min-w-0 space-y-1">
             <dt className="text-foreground/70">{t('plan.status_label')}</dt>
             <dd>
               <OpsStatusBadge
                 {...toOpsStatus(coverageStatus)}
+                className="max-w-full whitespace-normal text-sm"
                 label={tStatus(membershipStatusKey(coverageStatus))}
               />
             </dd>
