@@ -1,5 +1,6 @@
 import { canViewAdminClaims, resolveClaimsVisibility } from '@/features/admin/claims/server';
 import { findClaimIdInTenantContext } from '@/features/admin/number-resolvers/tenant-context';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -49,9 +50,12 @@ export default async function ClaimNumberResolverPage({ params }: Props) {
     inTenantContext: lookup => findClaimIdInTenantContext(authority, lookup),
   });
 
-  if (!claimId) {
+  // The detail path is the one encoded segment the lists link to; an id with no addressable
+  // detail URL is the same not-found as an unresolved number, never a redirect to another page.
+  const claimSegment = claimId ? toLinkPathSegment(claimId) : null;
+  if (!claimSegment) {
     notFound();
   }
 
-  redirect(`/${locale}/admin/claims/${claimId}?ref=${encodeURIComponent(claimNumber)}`);
+  redirect(`/${locale}/admin/claims/${claimSegment}?ref=${encodeURIComponent(claimNumber)}`);
 }

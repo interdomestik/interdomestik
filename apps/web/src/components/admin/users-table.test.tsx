@@ -143,9 +143,6 @@ describe('UsersTable', () => {
     const alertUrl = new URL(alertHref!, TEST_URL_ORIGIN);
     expect(alertUrl.pathname).toBe('/admin/claims/claim-1');
 
-    // Destination query params preserved
-    expect(alertUrl.searchParams.get('foo')).toBe('bar');
-
     // Full users list context also preserved
     expect(alertUrl.searchParams.get('tenantId')).toBe('tenant_mk');
     expect(alertUrl.searchParams.get('search')).toBe('john');
@@ -155,6 +152,23 @@ describe('UsersTable', () => {
     expect(alertUrl.searchParams.get('dir')).toBe('asc');
     expect(alertUrl.searchParams.get('pageSize')).toBe('50');
     expect(alertUrl.searchParams.get('page')).toBe('2');
+  });
+
+  it('opens the unread claim as one encoded segment and offers no alert link for a dot id', () => {
+    const alertHrefs = (claimId: string) => {
+      const { unmount } = render(
+        <UsersTable users={[{ ...mockUsers[0], unreadClaimId: claimId }]} agents={mockAgents} />
+      );
+      const hrefs = screen
+        .queryAllByRole('link', { name: '3 new message(s)' })
+        .map(link => new URL(link.getAttribute('href')!, TEST_URL_ORIGIN).pathname);
+      unmount();
+      return hrefs;
+    };
+
+    expect(alertHrefs('case:42')).toEqual(['/admin/claims/case%3A42']);
+    expect(alertHrefs('a/b')).toEqual(['/admin/claims/a%2Fb']);
+    expect(alertHrefs('..')).toEqual([]);
   });
 
   it('offers no profile link for a user id URL resolution would collapse', () => {

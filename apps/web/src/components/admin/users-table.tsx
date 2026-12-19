@@ -38,7 +38,6 @@ interface User {
   createdAt: Date;
   unreadCount?: number;
   unreadClaimId?: string | null;
-  alertLink?: string | null;
   memberNumber?: string | null;
   tenantClassificationPending?: boolean;
 }
@@ -84,6 +83,13 @@ export function UsersTable({
         <Link href={withUsersListContext(`/admin/users/${segment}`)}>{t('view_profile')}</Link>
       </Button>
     );
+  };
+
+  // The unread-message alert opens the claim as one encoded path segment; an id with no
+  // addressable detail URL ('..', '') gets no alert link.
+  const alertClaimHref = (claimId: string | null | undefined) => {
+    const segment = claimId ? toLinkPathSegment(claimId) : null;
+    return segment ? withUsersListContext(`/admin/claims/${segment}`) : null;
   };
 
   const withUsersListContext = (href: string) => {
@@ -198,13 +204,13 @@ export function UsersTable({
                       </Badge>
                     )}
                     {renderProfileLink(user.id)}
-                    {!!user.unreadCount && user.alertLink && (
+                    {!!user.unreadCount && alertClaimHref(user.unreadClaimId) && (
                       <Button
                         asChild
                         size="sm"
                         className="h-7 gap-2 px-3 text-xs font-semibold shadow-sm animate-pulse bg-amber-500 text-white hover:bg-amber-600 border-none"
                       >
-                        <Link href={withUsersListContext(user.alertLink)}>
+                        <Link href={alertClaimHref(user.unreadClaimId) ?? ''}>
                           <span className="relative flex h-2 w-2">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 opacity-75" />
                             <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
