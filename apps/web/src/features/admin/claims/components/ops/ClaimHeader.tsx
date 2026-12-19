@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 
 import { useOpenedFromListQuery } from '@/components/shared/list-return-context';
+import { sanitizeListQuery } from '@/lib/list-return-context';
 
 import { ADMIN_CLAIMS_RETURN_POLICY } from '../../lib/claims-list-return';
 import type { NextActionsResult } from '../../components/detail/getNextActions';
@@ -43,16 +44,13 @@ export function ClaimHeader({
     policy: ADMIN_CLAIMS_RETURN_POLICY,
   });
 
-  // Construct smart back URL: preserve filters/page, but drop poolAnchor to force refresh
+  // Back to the list: the view this tab opened the claim from, else list filters carried on this
+  // claim's own URL. Both pass the same allow-list (enum filters and page; never a search, a view
+  // or a detail-only param), on first paint as well as after mount.
   const createBackUrl = () => {
-    if (openedFromQuery) return `/admin/claims?${openedFromQuery}`;
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('poolAnchor');
-    params.delete('documentsAfter');
-    params.delete('staffAfter');
-    params.delete('staffSearch');
-    const queryString = params.toString();
-    return queryString ? `/admin/claims?${queryString}` : '/admin/claims';
+    const query =
+      openedFromQuery ?? sanitizeListQuery(searchParams.toString(), ADMIN_CLAIMS_RETURN_POLICY);
+    return query ? `/admin/claims?${query}` : '/admin/claims';
   };
 
   return (

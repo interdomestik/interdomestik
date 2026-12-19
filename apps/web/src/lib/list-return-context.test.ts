@@ -121,6 +121,13 @@ describe('findOpenedFromListQuery', () => {
     ).toBe('status=court');
   });
 
+  it('is by design where browser Back goes: a pasted claim URL after a filtered queue', () => {
+    // Accepted: the tab's previous entry is that queue, exactly as the browser's own Back.
+    const tab = history(['/sq/staff/claims?status=court&page=2', '/sq/staff/claims/claim-1']);
+    const previous = new URL(tab.entries()[0]!.url!);
+    expect(findOpenedFromListQuery(tab, target)).toBe(previous.search.slice(1));
+  });
+
   it('sanitizes a hostile queue entry', () => {
     expect(
       findOpenedFromListQuery(

@@ -2,13 +2,17 @@ import { act, render, screen } from '@testing-library/react';
 import { Activity } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClaimHeader } from './ClaimHeader';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { headerClaim } from './ClaimHeader.test-support';
+
+// The claim page's own query string (useSearchParams).
+const detailSearch = vi.hoisted(() => ({ value: '' }));
 
 vi.mock('next-intl', async () =>
   (await import('./ClaimHeader.test-support')).headerTranslationsMock()
 );
 vi.mock('next/navigation', async () =>
-  (await import('./ClaimHeader.test-support')).headerNavigationMock()
+  (await import('./ClaimHeader.test-support')).headerNavigationMock(() => detailSearch.value)
 );
 vi.mock('@/i18n/routing', async () =>
   (await import('./ClaimHeader.test-support')).headerRoutingMock()
@@ -42,7 +46,10 @@ function fakeNavigation(paths: string[]) {
 const backHref = () =>
   screen.getByRole('link', { name: 'admin.claims_page.title' }).getAttribute('href');
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  detailSearch.value = '';
+});
 
 describe('ClaimHeader back-link to the claims list view, from tab history (1a n05)', () => {
   it('returns to the list filters and page this tab opened the claim from', () => {
@@ -111,5 +118,41 @@ describe('ClaimHeader back-link to the claims list view, from tab history (1a n0
       </Activity>
     );
     expect(backHref()).toBe('/admin/claims');
+  });
+
+  it('goes exactly where the browser Back would: a pasted claim URL after a filtered list', () => {
+    // Accepted by design: the previous entry of this tab is that list, as for browser Back.
+    const navigation = fakeNavigation([
+      '/sq/admin/claims?status=active&page=2',
+      '/sq/admin/claims/claim-1',
+    ]);
+    render(<ClaimHeader claim={claim} locale="sq" />);
+    const previous = new URL(navigation.entries()[0]!.url);
+    expect(backHref()).toBe(`/admin/claims${previous.search}`);
+  });
+
+  describe("the claim URL's own query (fresh tab, no list in history)", () => {
+    const OWN = 'search=Zqxw7&status=closed&view=ops&correspondencePage=2&staffSearch=x&page=3';
+
+    it('carries only allow-listed list filters on first paint (server render)', () => {
+      detailSearch.value = OWN;
+      const html = renderToStaticMarkup(<ClaimHeader claim={claim} locale="sq" />);
+      expect(html).toContain('href="/admin/claims?status=closed&amp;page=3"');
+      expect(html).not.toContain('Zqxw7');
+    });
+
+    it('carries only allow-listed list filters after mount', () => {
+      detailSearch.value = OWN;
+      fakeNavigation(['/sq/admin/claims/claim-1']);
+      render(<ClaimHeader claim={claim} locale="sq" />);
+      expect(backHref()).toBe('/admin/claims?status=closed&page=3');
+    });
+
+    it('links to the plain list when the claim URL carries only a search', () => {
+      detailSearch.value = 'search=Zqxw7';
+      fakeNavigation(['/sq/admin/claims/claim-1']);
+      render(<ClaimHeader claim={claim} locale="sq" />);
+      expect(backHref()).toBe('/admin/claims');
+    });
   });
 });
