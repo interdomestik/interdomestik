@@ -112,6 +112,16 @@ export const PRIVILEGED = new Map([
     },
   ],
   [
+    // W3d bare-ID compatibility (WP-19 design r2 §5.2): one bit, whether an already authorized
+    // document's ID also exists in the other physical table. Never the row, tenant or target.
+    `${DB}/case-grant-document-audit.ts#hasDocumentIdCollision`,
+    {
+      form: 'call',
+      callers: ['apps/web/src/app/api/documents/_core.ts'],
+      reexports: [`${DB}/index.ts`],
+    },
+  ],
+  [
     // An agent-registered member's first credential is attached by one fixed identity append, only
     // for a member that agent created in the authority's tenant and that has no account yet.
     `${DB}/tenant-member-credential.ts#appendTenantMemberCredential`,
