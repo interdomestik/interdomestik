@@ -37,9 +37,9 @@ export function MembershipCard({
             asChild
             className="-ml-2 h-auto min-h-9 max-w-full whitespace-normal"
           >
-            <Link href={`/${locale}/member`}>
+            <Link href={`/${locale}/member/membership`}>
               <ChevronLeft className="mr-2 h-4 w-4 shrink-0" />
-              {t('back_to_dashboard')}
+              {t('back_to_membership')}
             </Link>
           </Button>
           <span className="inline-flex max-w-full items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-700">

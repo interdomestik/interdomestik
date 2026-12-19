@@ -157,6 +157,47 @@ describe('UsersTable', () => {
     expect(alertUrl.searchParams.get('page')).toBe('2');
   });
 
+  it('offers no profile link for a user id URL resolution would collapse', () => {
+    render(
+      <UsersTable
+        users={[mockUsers[1], { ...mockUsers[1], id: '..' }, { ...mockUsers[1], id: '.' }]}
+        agents={mockAgents}
+      />
+    );
+
+    const links = screen.getAllByRole('link', { name: 'View Profile' });
+    expect(links).toHaveLength(1);
+    expect(new URL(links[0].getAttribute('href')!, TEST_URL_ORIGIN).pathname).toBe(
+      '/admin/users/user-2'
+    );
+  });
+
+  it('keeps an opaque user id with reserved delimiters inside one profile path segment', () => {
+    const opaqueId = 'opaque?tab=docs#frag/1 %';
+    render(
+      <UsersTable users={[mockUsers[1], { ...mockUsers[1], id: opaqueId }]} agents={mockAgents} />
+    );
+
+    const [ordinaryLink, opaqueLink] = screen.getAllByRole('link', { name: 'View Profile' });
+
+    const ordinaryUrl = new URL(ordinaryLink.getAttribute('href')!, TEST_URL_ORIGIN);
+    expect(ordinaryUrl.pathname).toBe('/admin/users/user-2');
+    expect(ordinaryUrl.searchParams.get('search')).toBe('john');
+    expect(ordinaryUrl.searchParams.get('tenantId')).toBe('tenant_mk');
+
+    const opaqueHref = opaqueLink.getAttribute('href')!;
+    expect(opaqueHref.startsWith('/admin/users/opaque%3Ftab%3Ddocs%23frag%2F1%20%25?')).toBe(true);
+    const opaqueUrl = new URL(opaqueHref, TEST_URL_ORIGIN);
+    expect(opaqueUrl.pathname).toBe('/admin/users/opaque%3Ftab%3Ddocs%23frag%2F1%20%25');
+    expect(decodeURIComponent(opaqueUrl.pathname.split('/').at(-1)!)).toBe(opaqueId);
+    expect(opaqueUrl.hash).toBe('');
+    expect(opaqueUrl.searchParams.has('tab')).toBe(false);
+    expect(opaqueUrl.searchParams.get('search')).toBe('john');
+    expect(opaqueUrl.searchParams.get('tenantId')).toBe('tenant_mk');
+    expect(opaqueUrl.searchParams.get('role')).toBe('agent');
+    expect(opaqueUrl.searchParams.get('page')).toBe('2');
+  });
+
   it('renders table headers', () => {
     render(<UsersTable users={mockUsers} agents={mockAgents} />);
 
@@ -205,7 +246,7 @@ describe('UsersTable', () => {
     render(<UsersTable users={mockUsers} agents={mockAgents} />);
 
     const profileButtons = screen.getAllByText('View Profile');
-    expect(profileButtons.length).toBe(2);
+    expect(profileButtons).toHaveLength(2);
   });
 
   it('renders empty state when no users', () => {

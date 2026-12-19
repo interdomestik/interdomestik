@@ -1,49 +1,11 @@
+import { state } from './role-shell.mocks.setup';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberRoleShell } from './member-role-shell';
 import { AgentRoleShell } from './agent-role-shell';
 import { StaffRoleShell } from './staff-role-shell';
 import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation';
-
-const state = vi.hoisted(() => ({
-  pathname: '/member',
-  query: '',
-  signOut: vi.fn(),
-  logout: vi.fn(),
-  useSession: vi.fn(),
-  canAccessAdmin: vi.fn(),
-}));
-vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({ useIsMobile: () => true }));
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(state.query),
-}));
-vi.mock('@/i18n/routing', () => ({
-  Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
-    <a {...props} />
-  ),
-  usePathname: () => state.pathname,
-  useRouter: () => ({ replace: vi.fn() }),
-}));
-vi.mock('next-intl', () => ({
-  useLocale: () => 'sq',
-  useTranslations: () => (key: string) => key,
-}));
-vi.mock('@/actions/admin-access', () => ({ canAccessAdmin: state.canAccessAdmin }));
-vi.mock('@/lib/auth-client', () => ({
-  authClient: { useSession: state.useSession, signOut: state.signOut },
-}));
-vi.mock('@/lib/auth/logout', () => ({ signOutAndRedirectToLogin: state.logout }));
-vi.mock('@/components/notifications', () => ({
-  NotificationBell: () => <button>Notifications</button>,
-}));
-vi.mock('@/components/dashboard/command-menu-trigger', () => ({
-  CommandMenuTrigger: () => <button>Search</button>,
-}));
-vi.mock('@/components/dashboard/portal-surface-indicator', () => ({
-  PortalSurfaceIndicator: () => <span>Member portal</span>,
-}));
 
 const mount = () =>
   render(

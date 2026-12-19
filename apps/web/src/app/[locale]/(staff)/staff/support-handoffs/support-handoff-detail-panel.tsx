@@ -6,6 +6,7 @@ import { Button } from '@interdomestik/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useHandoffDetail } from './use-handoff-detail';
+import { useSupportHandoffRowDetail } from './support-handoff-row-detail';
 import type { DetailLabels } from './support-handoff-detail-labels';
 import {
   ContactPreferenceIcon,
@@ -37,7 +38,11 @@ export function SupportHandoffDetailPanel({
   message,
 }: Props) {
   const [isHydrated, setIsHydrated] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
+  // Inside a queue row the open state and toggle are shared with that row's follow-up badge.
+  const row = useSupportHandoffRowDetail();
+  const [isLocalOpen, setLocalOpen] = useState(false);
+  const isOpen = row ? row.isOpen : isLocalOpen;
+  const setIsOpen = row ? row.setOpen : setLocalOpen;
   const { detail, error, isPending, isResponsePending, retryDetail, submitPublicResponse } =
     useHandoffDetail(handoffId, labels.unavailable);
 
@@ -61,6 +66,7 @@ export function SupportHandoffDetailPanel({
         type="button"
         size="sm"
         variant="outline"
+        ref={row?.toggleRef}
         onClick={toggleDetail}
         aria-expanded={isOpen}
         data-testid="staff-support-handoff-detail-toggle"

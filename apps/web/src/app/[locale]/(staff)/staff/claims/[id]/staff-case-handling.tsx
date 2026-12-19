@@ -1,3 +1,4 @@
+import styles from '@/features/staff/claims/components/staff-claim-dossier.module.css';
 import type { ComponentProps } from 'react';
 import { ClaimActionPanel } from '@/components/staff/claim-action-panel';
 import {
@@ -18,7 +19,7 @@ export function StaffCaseHandling({
   return (
     <section
       aria-labelledby={`${SECTION_HANDLING}-title`}
-      className="rounded-lg border bg-white p-3 sm:p-4"
+      className={styles.handling}
       data-testid="staff-claim-detail-actions"
       id={SECTION_HANDLING}
     >
@@ -26,10 +27,7 @@ export function StaffCaseHandling({
         {title}
       </h2>
       {panel.assignmentOptions.length > 0 ? (
-        <p
-          className="mt-2 text-sm text-muted-foreground"
-          data-testid="staff-claim-reassignment-guidance"
-        >
+        <p className={styles.handover} data-testid="staff-claim-reassignment-guidance">
           {reassignmentGuidance}
         </p>
       ) : null}

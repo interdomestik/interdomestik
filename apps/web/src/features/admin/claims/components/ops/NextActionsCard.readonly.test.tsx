@@ -76,7 +76,12 @@ function everyAction(): NextActionsResult {
 }
 
 function renderCard(
-  options: { readOnly?: boolean; canAssign?: boolean; nextActions?: NextActionsResult } = {}
+  options: {
+    readOnly?: boolean;
+    canAssign?: boolean;
+    nextActions?: NextActionsResult;
+    withTimeline?: boolean;
+  } = {}
 ) {
   render(
     <>
@@ -89,7 +94,10 @@ function renderCard(
         canAssign={options.canAssign ?? true}
         readOnly={options.readOnly}
       />
-      <div id="timeline-section" />
+      {/* Mirrors the mounted page section: AdminClaimDetailV2Page renders it with tabIndex -1. */}
+      {(options.withTimeline ?? true) && (
+        <div id="timeline-section" tabIndex={-1} data-testid="timeline-target" />
+      )}
     </>
   );
 }
@@ -145,13 +153,46 @@ describe('NextActionsCard explicit read-only presentation', () => {
     const user = userEvent.setup();
     renderCard({ readOnly: true });
     const reviewBlockers = screen.getByRole('button', { name: 'Review Blockers' });
+    const timeline = screen.getByTestId('timeline-target');
 
     await user.click(reviewBlockers);
+    await waitFor(() => expect(timeline).toHaveFocus());
+    // Each activation moves focus to the timeline, so return to the button before the next key.
     reviewBlockers.focus();
     await user.keyboard('{Enter}');
+    await waitFor(() => expect(timeline).toHaveFocus());
+    reviewBlockers.focus();
     await user.keyboard(' ');
 
     await waitFor(() => expect(mocks.scrollIntoView).toHaveBeenCalledTimes(3));
+    expect(timeline).toHaveFocus();
+    expectNoMutationCalls();
+  });
+
+  it('moves keyboard focus from review blockers to the timeline section', async () => {
+    const user = userEvent.setup();
+    renderCard({ readOnly: true });
+    const reviewBlockers = screen.getByRole('button', { name: 'Review Blockers' });
+
+    reviewBlockers.focus();
+    await user.keyboard('{Enter}');
+
+    const timeline = screen.getByTestId('timeline-target');
+    await waitFor(() => expect(timeline).toHaveFocus());
+    expect(mocks.scrollIntoView.mock.contexts.at(-1)).toBe(timeline);
+    expectNoMutationCalls();
+  });
+
+  it('keeps focus on review blockers without error when the timeline is absent', async () => {
+    const user = userEvent.setup();
+    renderCard({ readOnly: true, withTimeline: false });
+    const reviewBlockers = screen.getByRole('button', { name: 'Review Blockers' });
+
+    await user.click(reviewBlockers);
+
+    expect(reviewBlockers).toHaveFocus();
+    expect(mocks.scrollIntoView).not.toHaveBeenCalled();
+    expect(mocks.toastError).not.toHaveBeenCalled();
     expectNoMutationCalls();
   });
 
