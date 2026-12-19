@@ -261,7 +261,8 @@
       },
       "timeline": {
         "title": "Aktivitätsverlauf",
-        "empty": "Noch keine Aktivität erfasst."
+        "empty": "Noch keine Aktivität erfasst.",
+        "read_failed": "Der Aktivitätsverlauf konnte nicht geladen werden. Versuchen Sie es erneut."
       },
       "status_form": {
         "placeholder": "Status",

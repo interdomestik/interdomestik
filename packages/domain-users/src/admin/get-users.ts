@@ -59,7 +59,6 @@ export async function getUsersCore(params: {
             users.map(user => user.id)
           )
         : new Map<string, { count: number; claimId: string }>();
-    const alertBase = '/admin/claims/';
 
     return users.map(userRow => {
       const unread = unreadByUser.get(userRow.id);
@@ -67,7 +66,6 @@ export async function getUsersCore(params: {
         ...userRow,
         unreadCount: unread?.count ?? 0,
         unreadClaimId: unread?.claimId ?? null,
-        alertLink: unread ? `${alertBase}${unread.claimId}` : null,
       };
     });
   });

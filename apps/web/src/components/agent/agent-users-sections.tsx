@@ -3,6 +3,7 @@
 import { membershipStatusKey } from '@/lib/utils/membership-status';
 
 import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { isMember } from '@/lib/roles';
 import { Button, cn } from '@interdomestik/ui';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
@@ -52,6 +53,8 @@ type User = {
 
 type UsersSectionsProps = {
   users: User[];
+  /** Whether the client detail page admits this session; otherwise names are not linked. */
+  canOpenProfiles: boolean;
 };
 
 type SectionProps = {
@@ -83,7 +86,10 @@ function Section({ title, count, defaultOpen = true, children }: Readonly<Sectio
   );
 }
 
-export function AgentUsersSections({ users }: Readonly<UsersSectionsProps>): React.JSX.Element {
+export function AgentUsersSections({
+  users,
+  canOpenProfiles,
+}: Readonly<UsersSectionsProps>): React.JSX.Element {
   const locale = useLocale();
   const t = useTranslations('agent-members.members.table');
   const ui = useTranslations('common.interface');
@@ -132,64 +138,69 @@ export function AgentUsersSections({ users }: Readonly<UsersSectionsProps>): Rea
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(member => (
-              <TableRow
-                key={member.id}
-                className={member.unreadCount ? 'bg-amber-50/40 hover:bg-amber-50/60' : undefined}
-              >
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <Avatar>
-                      <AvatarImage src={member.image || ''} />
-                      <AvatarFallback>{member.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col">
-                      <span className="font-medium text-foreground">{member.name}</span>
-                      <span className="text-xs text-muted-foreground font-mono">
-                        {member.email}
-                      </span>
+            {rows.map(member => {
+              const profileSegment = canOpenProfiles ? toLinkPathSegment(member.id, ['new']) : null;
+              return (
+                <TableRow
+                  key={member.id}
+                  className={member.unreadCount ? 'bg-amber-50/40 hover:bg-amber-50/60' : undefined}
+                >
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <Avatar>
+                        <AvatarImage src={member.image || ''} />
+                        <AvatarFallback>{member.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex flex-col">
+                        <span className="font-medium text-foreground">{member.name}</span>
+                        <span className="text-xs text-muted-foreground font-mono">
+                          {member.email}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    className={cn(
-                      'font-medium text-[10px] uppercase tracking-wider',
-                      membershipStatusStyles[member.subscription?.status || 'none']
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      className={cn(
+                        'font-medium text-[10px] uppercase tracking-wider',
+                        membershipStatusStyles[member.subscription?.status || 'none']
+                      )}
+                      variant="outline"
+                    >
+                      {tStatus(membershipStatusKey(member.subscription?.status))}
+                    </Badge>
+                    {member.membershipSource ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {t('headers.source')}: {t(`source.${member.membershipSource}`)}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="text-sm font-bold">
+                    {member.subscription?.planId ? (
+                      <span className="capitalize">
+                        {member.subscription.planId.replace('_', ' ')}
+                      </span>
+                    ) : (
+                      <span className="opacity-30">-</span>
                     )}
-                    variant="outline"
-                  >
-                    {tStatus(membershipStatusKey(member.subscription?.status))}
-                  </Badge>
-                  {member.membershipSource ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {t('headers.source')}: {t(`source.${member.membershipSource}`)}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell className="text-sm font-bold">
-                  {member.subscription?.planId ? (
-                    <span className="capitalize">
-                      {member.subscription.planId.replace('_', ' ')}
-                    </span>
-                  ) : (
-                    <span className="opacity-30">-</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-sm font-medium">
-                  {member.subscription?.currentPeriodEnd ? (
-                    formatPilotDate(member.subscription.currentPeriodEnd, locale, '-')
-                  ) : (
-                    <span className="opacity-30">-</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button asChild size="sm" variant="outline" className="min-h-11 shadow-sm">
-                    <Link href={`/agent/clients/${member.id}`}>{t('view_profile')}</Link>
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+                  </TableCell>
+                  <TableCell className="text-sm font-medium">
+                    {member.subscription?.currentPeriodEnd ? (
+                      formatPilotDate(member.subscription.currentPeriodEnd, locale, '-')
+                    ) : (
+                      <span className="opacity-30">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {profileSegment === null ? null : (
+                      <Button asChild size="sm" variant="outline" className="min-h-11 shadow-sm">
+                        <Link href={`/agent/clients/${profileSegment}`}>{t('view_profile')}</Link>
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </section>

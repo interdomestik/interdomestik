@@ -261,7 +261,8 @@
       },
       "timeline": {
         "title": "Activity Timeline",
-        "empty": "No activity recorded yet."
+        "empty": "No activity recorded yet.",
+        "read_failed": "We couldn't load the activity timeline. Try again."
       },
       "status_form": {
         "placeholder": "Status",

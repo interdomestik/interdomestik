@@ -6,5 +6,5 @@ export default async function AgentMemberDetailPage({
   params: Promise<{ locale: string; memberId: string }>;
 }) {
   const { locale, memberId } = await params;
-  return <AgentClientDetailV2Page id={memberId} locale={locale} />;
+  return <AgentClientDetailV2Page backHref="/agent/members" id={memberId} locale={locale} />;
 }

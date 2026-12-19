@@ -106,4 +106,43 @@ describe('buildQueueUrl', () => {
     expect(params.has('poolAnchor')).toBe(false); // DELETED
     expect(params.has('search')).toBe(false);
   });
+
+  it('keeps only the parameters the Ops Center reads', () => {
+    const current = new URLSearchParams(
+      'view=ops&page=2&search=Zqxw7&lifecycle=intake&priority=sla&assignee=me&branch=b1&poolAnchor=a%7Cb&utm=x'
+    );
+
+    const url = buildQueueUrl(basePath, current, { page: '3' });
+    const params = new URLSearchParams(url.split('?')[1]);
+
+    expect(params.get('view')).toBe('ops');
+    expect(params.get('page')).toBe('3');
+    expect(params.get('poolAnchor')).toBe('a|b');
+    expect(params.has('search')).toBe(false);
+    expect(params.has('utm')).toBe(false);
+    expect([...params.keys()]).toHaveLength(7);
+  });
+
+  it('keeps repeated values of an allow-listed parameter unchanged and in order', () => {
+    const current = new URLSearchParams(
+      'view=ops&page=2&priority=sla&priority=sla&branch=a&branch=b'
+    );
+
+    const next = new URLSearchParams(buildQueueUrl(basePath, current, { page: '3' }).split('?')[1]);
+    const previous = new URLSearchParams(
+      buildQueueUrl(basePath, current, { page: '1' }).split('?')[1]
+    );
+
+    expect(next.getAll('priority')).toEqual(['sla', 'sla']);
+    expect(previous.getAll('priority')).toEqual(['sla', 'sla']);
+    expect(next.getAll('branch')).toEqual(['a', 'b']);
+  });
+
+  it('lets an explicit update replace every repeated value of its key', () => {
+    const current = new URLSearchParams('priority=sla&priority=sla');
+    const url = new URLSearchParams(
+      buildQueueUrl(basePath, current, { priority: 'unassigned' }).split('?')[1]
+    );
+    expect(url.getAll('priority')).toEqual(['unassigned']);
+  });
 });

@@ -42,6 +42,7 @@ function collect(report, allowOtherProjects = false) {
   );
   const tests = new Set();
   const skipped = new Set();
+  const retried = new Map();
 
   function visit(suite, parents) {
     assert.ok(Array.isArray(suite?.specs), 'Invalid MK gate report suite');
@@ -67,6 +68,11 @@ function collect(report, allowOtherProjects = false) {
       assert.ok(!tests.has(id), `Duplicate MK gate test: ${displayId(id)}`);
       tests.add(id);
       if (result.status === 'skipped') skipped.add(id);
+      if (result.status === 'flaky')
+        retried.set(
+          id,
+          result.results.map(item => item.status)
+        );
     }
     assert.ok(
       suite.suites === undefined || Array.isArray(suite.suites),
@@ -81,7 +87,7 @@ function collect(report, allowOtherProjects = false) {
   // The top-level suite is the file. Nested suite titles belong to the test identity.
   for (const suite of report.suites) visit(suite, []);
   assert.ok(tests.size > 0, 'Empty MK gate report');
-  return { tests, skipped };
+  return { tests, skipped, retried };
 }
 
 function baselineIds(group) {
@@ -92,8 +98,10 @@ function baselineIds(group) {
   );
 }
 
+// A pass after a retry keeps the hosted job's result, but R-04 never counts it as clean MK parity:
+// the hosted-only merge path then requires a fresh full M4 gate.
 export function assertMkGateSkips(report) {
-  const { tests, skipped } = collect(report);
+  const { tests, skipped, retried } = collect(report);
   const baseline = JSON.parse(readFileSync(fixture, 'utf8'));
   const baselineTests = baselineIds(baseline.tests);
   const baselineSkips = baselineIds(baseline.skipped);
@@ -125,6 +133,13 @@ export function assertMkGateSkips(report) {
   for (const id of [...baselineSkips.difference(skipped)].sort(compareCodeUnits)) {
     console.info(`Info: Hosted MK gate ran an M4 baseline skip: ${displayId(id)}`);
   }
+  const retriedIds = [...retried.keys()].sort(compareCodeUnits);
+  for (const id of retriedIds) {
+    console.warn(
+      `Warning: Hosted MK gate test passed only after retry (attempts: ${retried.get(id).join(', ')}); R-04 requires a full M4 gate: ${displayId(id)}`
+    );
+  }
+  return { retried: retriedIds.map(id => ({ id: JSON.parse(id), attempts: retried.get(id) })) };
 }
 
 function groupByFile(ids) {

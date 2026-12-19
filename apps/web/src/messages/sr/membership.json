@@ -108,6 +108,7 @@
       "membership_not_active_body": "Ovo članstvo nije aktivno. Dok je neaktivno, ne daje pristup novim predmetima.",
       "complete_membership": "Pogledajte planove",
       "choose_plan": "Pogledajte planove",
+      "open_card": "Otvorite digitalnu člansku kartu",
       "select_subscription": "Izaberite pretplatu",
       "back_to_list": "Nazad na listu",
       "about_title": "O vašem članstvu",
@@ -221,7 +222,7 @@
       "member_since": "Član od",
       "valid_thru": "Važi do",
       "emergency_hotline": "Hitna linija",
-      "back_to_dashboard": "Nazad na kontrolnu tablu"
+      "back_to_membership": "Nazad na članstvo"
     },
     "sponsorCoverage": {
       "covered_until": "Pokriveni do {date}",

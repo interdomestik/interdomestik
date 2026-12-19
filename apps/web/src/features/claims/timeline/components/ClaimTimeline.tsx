@@ -3,16 +3,35 @@
 import { Clock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
+
 import type { TimelineEntry as TimelineEntryType } from '../types';
 import { TimelineEntry } from './TimelineEntry';
 
 interface ClaimTimelineProps {
   entries: TimelineEntryType[];
+  /** The timeline read failed: show the failure and a retry, never the empty timeline. */
+  readFailed?: boolean;
   showNotes?: boolean;
 }
 
-export function ClaimTimeline({ entries, showNotes = false }: ClaimTimelineProps) {
+export function ClaimTimeline({
+  entries,
+  readFailed = false,
+  showNotes = false,
+}: Readonly<ClaimTimelineProps>) {
   const t = useTranslations('claims.timeline');
+  const tCommon = useTranslations('common');
+
+  if (readFailed) {
+    return (
+      <ReadFailedRetry
+        message={t('read_failed')}
+        retryLabel={tCommon('tryAgain')}
+        testId="claim-timeline-read-failed"
+      />
+    );
+  }
 
   if (entries.length === 0) {
     return (
