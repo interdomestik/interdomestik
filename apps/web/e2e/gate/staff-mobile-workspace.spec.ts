@@ -5,6 +5,7 @@ import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
+import { activateRootFontScale } from './staff-case-workspace-presentation';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -52,7 +53,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
   const claimsQueue = page.getByTestId('staff-claims-queue');
   const shellMain = page.getByTestId('role-shell').getByRole('main');
-  for (const width of [360, 390, 430, 320]) {
+  for (const width of [360, 375, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const nav = page.getByTestId('role-shell-bottom-nav');
     await expect(nav).toBeVisible();
@@ -63,6 +64,15 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
       expect(box?.width).toBeGreaterThanOrEqual(44);
       expect(box?.height).toBeGreaterThanOrEqual(44);
     }
+    const search = shellMain.getByTestId('staff-claims-search-form');
+    const input = search.getByTestId('staff-claims-search-input');
+    const label = search.locator('label');
+    await expect(label).toBeVisible();
+    await expect(input).toHaveAccessibleName(await label.innerText());
+    const submit = await search.getByTestId('staff-claims-search-submit').boundingBox();
+    expect(submit?.height).toBeGreaterThanOrEqual(56);
+    await expect(claimsQueue.getByTestId('staff-claim-reference').first()).toBeVisible();
+    await expectReflow(page);
     await expectMoreFocusReturn(page, true);
     await nav.locator('a[href$="/staff/support-handoffs"]').click();
     await expect(page.getByTestId('staff-support-handoffs-queue')).toBeVisible();
@@ -73,6 +83,16 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
     await expect(shellMain.locator(claimsQueue)).toBeVisible();
     await expectReflow(page);
   }
+  // The last viewport is 320px. Check both native disclosure states at doubled text.
+  const baseline = await page.evaluate(() =>
+    Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  );
+  await activateRootFontScale(page, baseline);
+  await expectReflow(page);
+  const filters = shellMain.getByTestId('staff-claims-filters');
+  await filters.locator('details > summary').click();
+  await expect(filters.getByTestId('staff-claims-assignment-filters')).toBeVisible();
+  await expectReflow(page);
 });
 
 test('assigned staff case stays inside the shared mobile shell', async ({
@@ -93,9 +113,26 @@ test('assigned staff case stays inside the shared mobile shell', async ({
   // Cached routes stay mounted but hidden, so only the visible workspace is the page under test.
   const workspace = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });
   await expect(workspace.getByTestId('messaging-panel')).toBeVisible();
-  for (const width of [360, 390, 430, 320]) {
+  await expect(workspace.getByTestId('staff-claim-reply-guidance')).toBeVisible();
+  const audience = workspace.getByTestId('messaging-public-audience');
+  const toggle = workspace.getByTestId('internal-note-toggle');
+  const privateGuidance = workspace.getByTestId('staff-claim-internal-note-guidance');
+  await expect(privateGuidance).toHaveCount(0);
+  await expect(audience).toBeVisible();
+  for (const width of [360, 375, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expectReflow(page);
+    const picker = await workspace.locator('#claim-status-select').boundingBox();
+    expect(picker?.height).toBeGreaterThanOrEqual(44);
+    expect(picker?.width).toBeGreaterThanOrEqual(44);
+    for (const control of [
+      'staff-assign-claim-button',
+      'staff-update-claim-button',
+      'send-message-button',
+    ]) {
+      const box = await workspace.getByTestId(control).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(56);
+    }
     const sectionNav = workspace.getByTestId('staff-claim-workspace-nav');
     await expect(sectionNav.getByRole('link')).toHaveCount(WORKSPACE_SECTIONS.length);
     for (const section of WORKSPACE_SECTIONS) {
@@ -116,6 +153,18 @@ test('assigned staff case stays inside the shared mobile shell', async ({
         .toBeGreaterThanOrEqual(0);
     }
   }
+
+  // At 320px, change only the audience of an empty draft. Status notes stay public.
+  await toggle.click();
+  await expect(audience).toHaveCount(0);
+  await expect(workspace.getByTestId('messaging-internal-audience')).toBeVisible();
+  await expect(privateGuidance).toBeVisible();
+  await expect(workspace.getByTestId('staff-status-note-audience')).toBeVisible();
+  await expectReflow(page);
+  await toggle.click();
+  await expect(audience).toBeVisible();
+
+  await expect(privateGuidance).toHaveCount(0);
 
   // A reduced viewport models keyboard space; hardware keyboard behavior needs device proof.
   await page.setViewportSize({ width: 390, height: 400 });

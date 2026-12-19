@@ -95,6 +95,31 @@ describe('member turn', () => {
     }
   });
 
+  it('encodes the case segment and keeps the anchored request fragment', async () => {
+    await renderRegion({
+      ok: true,
+      request: { ...request, claimId: 'claim/a?b#c', requestId: 'request a#1' },
+    });
+    expect(screen.getByRole('link', { name: copy.open_request })).toHaveAttribute(
+      'href',
+      '/member/claims/claim%2Fa%3Fb%23c#information-request-request%20a%231'
+    );
+  });
+
+  it.each(['new', '.', '..', ''])(
+    'keeps the request but links nowhere for unaddressable case id %j',
+    async claimId => {
+      await renderRegion({ ok: true, request: { ...request, claimId } });
+      const card = screen.getByRole('region', { name: copy.title });
+      expect(card).toHaveTextContent(request.requestedInformation);
+      expect(card).toHaveTextContent(request.explanationForMember);
+      expect(within(card).getByText('06.12.2026 00:30')).toHaveAttribute('datetime', request.dueAt);
+      expect(within(card).getByText(copy.insurer_deadline)).toBeVisible();
+      expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+      expect(card).not.toHaveTextContent(copy.open_request);
+    }
+  );
+
   it('keeps an overdue request actionable', async () => {
     vi.setSystemTime(new Date('2026-12-06T00:00:00.000Z'));
     await renderRegion({ ok: true, request });

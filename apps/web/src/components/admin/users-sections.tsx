@@ -24,7 +24,6 @@ type User = {
   memberNumber?: string | null;
   unreadCount?: number;
   unreadClaimId?: string | null;
-  alertLink?: string | null;
 };
 
 type Agent = {

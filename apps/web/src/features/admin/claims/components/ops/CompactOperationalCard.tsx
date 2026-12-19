@@ -1,6 +1,7 @@
 import { useLocale } from 'next-intl';
 import Link from 'next/link';
 
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { cn } from '@/lib/utils';
 import type { ClaimOperationalRow } from '../../types';
 import { OwnerDirective } from '../OwnerDirective';
@@ -16,23 +17,23 @@ interface CompactOperationalCardProps {
  * CompactOperationalCard — High density card for Ops Center.
  * Height target: ~86px.
  * Truncates content to fit 5+ cards above fold.
+ *
+ * The card links to the claim detail page only when the id is addressable as one path
+ * segment; otherwise it renders the same content without link or hover affordance.
  */
 export function CompactOperationalCard({ claim, isSelected }: CompactOperationalCardProps) {
   const locale = useLocale();
-  const href = `/${locale}/admin/claims/${claim.id}`;
+  const segment = toLinkPathSegment(claim.id);
 
-  return (
-    <Link
-      href={href}
-      className={cn(
-        'group relative flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all text-left shadow-sm',
-        'hover:bg-accent/40 hover:border-accent-foreground/20 hover:shadow-md',
-        isSelected
-          ? 'bg-accent/15 border-primary/20 ring-1 ring-inset ring-primary/10 shadow-md'
-          : 'bg-white/80 border-slate-200/60'
-      )}
-      data-testid="claim-operational-card"
-    >
+  const cardClassName = cn(
+    'relative flex items-start gap-3 p-3 rounded-lg border transition-all text-left shadow-sm',
+    isSelected
+      ? 'bg-accent/15 border-primary/20 ring-1 ring-inset ring-primary/10 shadow-md'
+      : 'bg-white/80 border-slate-200/60'
+  );
+
+  const body = (
+    <>
       {/* 1. Compact Spine */}
       <div className="shrink-0 mt-0.5">
         <StateSpine
@@ -86,6 +87,28 @@ export function CompactOperationalCard({ claim, isSelected }: CompactOperational
           {claim.memberName} • {claim.category}
         </p>
       </div>
+    </>
+  );
+
+  if (segment === null) {
+    return (
+      <div className={cardClassName} data-testid="claim-operational-card">
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href={`/${locale}/admin/claims/${segment}`}
+      className={cn(
+        'group cursor-pointer',
+        'hover:bg-accent/40 hover:border-accent-foreground/20 hover:shadow-md',
+        cardClassName
+      )}
+      data-testid="claim-operational-card"
+    >
+      {body}
 
       {/* Chevron indicator on hover */}
       <div className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">

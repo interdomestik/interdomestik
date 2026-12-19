@@ -1,4 +1,6 @@
 import { db, leadPaymentAttempts, notifications } from '@interdomestik/database';
+import { userLocalePreferences } from '@interdomestik/database/schema';
+import { preferredLocaleForTenant } from '@interdomestik/domain-communications/tenant-locale';
 import { memberLeads } from '@interdomestik/database/schema/leads';
 import { and, eq, gte } from 'drizzle-orm';
 import { OPS_TEST_IDS } from '../../src/components/ops/testids';
@@ -6,6 +8,11 @@ import en from '../../src/messages/en/admin-leads.json';
 import mk from '../../src/messages/mk/admin-leads.json';
 import sq from '../../src/messages/sq/admin-leads.json';
 import sr from '../../src/messages/sr/admin-leads.json';
+import deNotifications from '../../src/messages/de/notifications.json';
+import enNotifications from '../../src/messages/en/notifications.json';
+import mkNotifications from '../../src/messages/mk/notifications.json';
+import sqNotifications from '../../src/messages/sq/notifications.json';
+import srNotifications from '../../src/messages/sr/notifications.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
@@ -21,6 +28,15 @@ const LABELS = {
   sq: sq.admin.leads,
   sr: sr.admin.leads,
 };
+
+// The notice is written in the recipient agent's stored locale, or the tenant default.
+const PAYMENT_NEEDS_INFO_TITLE = {
+  de: deNotifications.notifications.paymentNeedsInfo.title,
+  en: enNotifications.notifications.paymentNeedsInfo.title,
+  mk: mkNotifications.notifications.paymentNeedsInfo.title,
+  sq: sqNotifications.notifications.paymentNeedsInfo.title,
+  sr: srNotifications.notifications.paymentNeedsInfo.title,
+} as const;
 
 // The flow acts on one named seeded request of the admin's own tenant, never on whichever row
 // happens to come first, and restores that attempt to its seeded state afterwards. Every state it
@@ -111,7 +127,20 @@ test.describe('Admin Verification Flow (Golden)', () => {
         ).toBeVisible();
       }
 
-      // 7. The lead's agent was notified of this request, after this test started.
+      // 7. The lead's agent was notified of this request, after this test started, with the
+      // catalogue title of the agent's own locale (not the admin's UI locale).
+      const [agentPreference] = await db
+        .select({ locale: userLocalePreferences.locale })
+        .from(userLocalePreferences)
+        .where(
+          and(
+            eq(userLocalePreferences.tenantId, TENANT_IDS[tenant]),
+            eq(userLocalePreferences.userId, target.agentId)
+          )
+        );
+      const recipientLocale =
+        agentPreference?.locale ?? preferredLocaleForTenant(TENANT_IDS[tenant]);
+      const expectedTitle = PAYMENT_NEEDS_INFO_TITLE[recipientLocale];
       await expect
         .poll(async () => {
           const rows = await db
@@ -126,7 +155,7 @@ test.describe('Admin Verification Flow (Golden)', () => {
             );
           return rows.map(notification => notification.title);
         })
-        .toContain('Payment Needs Info');
+        .toContain(expectedTitle);
     } finally {
       await db
         .update(leadPaymentAttempts)

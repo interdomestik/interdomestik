@@ -257,7 +257,7 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
           }
 
           for (const role of ['admin', 'tenant_admin', 'super_admin'] as const) {
-            const overview = await getAdminOverviewData({ role, tenantId: home.tenantId });
+            const overview = await getAdminOverviewData(officeActor(home, role).authority);
             expect(overview.kpis).toMatchObject({
               totalMembers: 4,
               totalAgents: 2,
@@ -280,7 +280,7 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
               expect.objectContaining({ message: 'Forbidden' }),
               { extra: { branchId: home.ownBranch } }
             );
-            await expect(getAdminOverviewData({ role, tenantId: home.tenantId })).rejects.toThrow(
+            await expect(getAdminOverviewData(officeActor(home, role).authority)).rejects.toThrow(
               'Forbidden: Tenant Overview'
             );
           }

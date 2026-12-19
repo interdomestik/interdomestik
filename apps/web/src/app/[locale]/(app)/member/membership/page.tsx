@@ -8,7 +8,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import {
   getMemberDocumentsCore,
   getMemberLeavableSponsorEntryCore,
-  getMemberSubscriptionsCore,
+  getMemberMembershipOverviewCore,
 } from './_core';
 
 export default async function MembershipPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -20,7 +20,7 @@ export default async function MembershipPage({ params }: { params: Promise<{ loc
   const { session } = admission.authorized;
 
   const tenantId = ensureTenantId(session);
-  const subscriptions = await getMemberSubscriptionsCore({
+  const { subscriptions, cardSubscription } = await getMemberMembershipOverviewCore({
     userId: session.user.id,
     tenantId,
   });
@@ -40,6 +40,7 @@ export default async function MembershipPage({ params }: { params: Promise<{ loc
         subscriptions={subscriptions}
         documents={documents}
         leaveEntryId={leaveEntryId}
+        showCardLink={cardSubscription !== null}
         coverage={
           <CoverageMatrix
             {...buildCoverageMatrixProps(coverageMatrix, 'membership-coverage-matrix')}

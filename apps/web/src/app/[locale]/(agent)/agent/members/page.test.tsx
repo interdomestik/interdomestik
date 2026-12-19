@@ -89,4 +89,62 @@ describe('AgentMembersPage session capability', () => {
     expect(screen.queryByTestId('agent-member-attention-badge')).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/claim/i);
   });
+
+  it('links both member anchors to the same detail with the id as one encoded segment', async () => {
+    mocks.read.mockResolvedValue({
+      members: [
+        { memberId: 'member 1#a?b', name: 'Arta', memberNumber: 'MEM-1' },
+        { memberId: 'member-2', name: 'Besa', memberNumber: null },
+      ],
+      search: undefined,
+    });
+    render(await AgentMembersPage({ params }));
+
+    const nameLinks = screen.getAllByTestId('agent-member-link');
+    const viewLinks = screen.getAllByTestId('agent-member-view-link');
+
+    expect(nameLinks).toHaveLength(2);
+    expect(viewLinks).toHaveLength(2);
+    expect(nameLinks[0]).toHaveAttribute('href', '/agent/members/member%201%23a%3Fb');
+    expect(viewLinks[0]).toHaveAttribute('href', '/agent/members/member%201%23a%3Fb');
+    expect(nameLinks[1]).toHaveAttribute('href', '/agent/members/member-2');
+    expect(viewLinks[1]).toHaveAttribute('href', '/agent/members/member-2');
+    expect(viewLinks[1]).toHaveAttribute('aria-label', 'members.list.viewMember');
+    expect(screen.getByTestId('agent-members-ready')).toBeInTheDocument();
+  });
+
+  it('renders no detail link for dot or empty ids but keeps their rows readable', async () => {
+    mocks.read.mockResolvedValue({
+      members: [
+        { memberId: '.', name: 'Dita', memberNumber: 'MEM-3' },
+        { memberId: '..', name: 'Edi', memberNumber: null },
+        { memberId: '', name: 'Fatos', memberNumber: 'MEM-5' },
+        { memberId: 'member-2', name: 'Besa', memberNumber: null },
+      ],
+      search: undefined,
+    });
+    const { container } = render(await AgentMembersPage({ params }));
+
+    expect(screen.getAllByTestId('agent-member-row')).toHaveLength(4);
+    const nameLinks = screen.getAllByTestId('agent-member-link');
+    const viewLinks = screen.getAllByTestId('agent-member-view-link');
+    expect(nameLinks).toHaveLength(1);
+    expect(viewLinks).toHaveLength(1);
+    expect(nameLinks[0]).toHaveAttribute('href', '/agent/members/member-2');
+    expect(viewLinks[0]).toHaveAttribute('href', '/agent/members/member-2');
+
+    const plainNames = screen.getAllByTestId('agent-member-name');
+    expect(plainNames).toHaveLength(3);
+    expect(plainNames.map(name => name.textContent)).toEqual(['Dita', 'Edi', 'Fatos']);
+    expect(plainNames.every(name => name.closest('a') === null)).toBe(true);
+    expect(screen.getAllByTestId('agent-member-view-cell')).toHaveLength(4);
+
+    const hrefs = Array.from(container.querySelectorAll('tbody a')).map(a =>
+      a.getAttribute('href')
+    );
+    expect(hrefs).toEqual(['/agent/members/member-2', '/agent/members/member-2']);
+    expect(container.querySelector('a[href="/agent/members/"]')).toBeNull();
+    expect(container.querySelector('a[href="/agent/members/."]')).toBeNull();
+    expect(container.querySelector('a[href="/agent/members/.."]')).toBeNull();
+  });
 });

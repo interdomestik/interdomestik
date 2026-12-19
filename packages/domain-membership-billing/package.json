@@ -9,6 +9,9 @@
     "./annual-membership": "./src/annual-membership.ts",
     "./billing-snapshot": "./src/billing-snapshot.ts",
     "./membership-hierarchy": "./src/membership-hierarchy.ts",
+    "./member-import/preview-types": {
+      "types": "./src/member-import/preview-types.ts"
+    },
     "./payment-port": "./src/payment-port.ts",
     "./payment-port/compose": "./src/payment-port-compose.ts",
     "./prior-paid-import": "./src/prior-paid-import/index.ts",

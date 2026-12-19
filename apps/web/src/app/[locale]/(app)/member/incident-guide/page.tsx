@@ -135,6 +135,9 @@ export default async function IncidentGuidePage({
                 <Button asChild variant="outline" className="h-auto min-h-10 whitespace-normal">
                   <Link href="/member/help">{helpNowT('secondary')}</Link>
                 </Button>
+                <Button asChild variant="ghost" className="h-auto min-h-10 whitespace-normal">
+                  <Link href="/member/green-card">{dashboardT('cta_green_card')}</Link>
+                </Button>
               </div>
             </CardContent>
           </Card>

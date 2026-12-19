@@ -209,4 +209,12 @@ describe('SettingsPage commercial billing terms', () => {
       );
     }
   });
+
+  it('jumps in-page to the notification preferences without leaving the settings page', async () => {
+    render(await SettingsPage({ params: Promise.resolve({ locale: 'en' }) }));
+
+    const jump = screen.getByRole('link', { name: 'dashboard.settings_page.notifications_jump' });
+    expect(jump).toHaveAttribute('href', '#notifications');
+    expect(document.getElementById('notifications')).not.toBeNull();
+  });
 });
