@@ -7,9 +7,11 @@ const mocks = vi.hoisted(() => ({
   }),
 }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
 vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
 vi.mock('./MemberImportPreview', () => ({ MemberImportPreview: () => null }));
 

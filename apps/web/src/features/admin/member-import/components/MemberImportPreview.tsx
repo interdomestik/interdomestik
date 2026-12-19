@@ -70,10 +70,11 @@ function PreviewResult({
     );
   }
 
-  const issueText = (issue: (typeof preview.lines)[number]['issues'][number]): string =>
-    issue.code === 'field'
-      ? `${t(`fields.${issue.field}`)}: ${t('errors.field')}`
-      : t(`errors.${issue.code}`);
+  const issueText = (issue: (typeof preview.lines)[number]['issues'][number]): string => {
+    if (issue.code !== 'field') return t(`errors.${issue.code}`);
+    const fieldLabel = t(`fields.${issue.field}`);
+    return `${fieldLabel}: ${t('errors.field')}`;
+  };
   const labelled = preview.lines.map(({ line, issues }) => ({
     line,
     file: issues.filter(issue => FILE_LEVEL_CODES.includes(issue.code)),
@@ -146,9 +147,9 @@ export function MemberImportPreview(): React.JSX.Element {
         </Button>
       </form>
       {pending && (
-        <p role="status" data-testid="member-import-pending" className="text-sm">
+        <output data-testid="member-import-pending" className="block text-sm">
           {t('pending')}
-        </p>
+        </output>
       )}
       {!pending && outcome?.kind === 'error' && (
         <ErrorNotice seq={state.seq}>

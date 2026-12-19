@@ -71,9 +71,10 @@ describe('MemberImportPreview', () => {
     expect(screen.getByRole('button', { name: `${NS}.page.submit` })).toBeDisabled();
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
 
-    await act(async () =>
-      finish({ success: true, data: { preview: { ok: true, version: 1, rowCount: 3 } } })
-    );
+    await act(() => {
+      finish({ success: true, data: { preview: { ok: true, version: 1, rowCount: 3 } } });
+      return Promise.resolve();
+    });
     const heading = await screen.findByRole('heading', { level: 2, name: `${NS}.check.title` });
     expect(heading).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent(
