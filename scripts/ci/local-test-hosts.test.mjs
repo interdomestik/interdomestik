@@ -13,11 +13,7 @@ import {
 } from './ensure-local-test-hosts.mjs';
 
 test('local test host set names the one door and no ida or tenant host', () => {
-  assert.deepEqual(LOCAL_TEST_HOSTS, [
-    '127.0.0.1.nip.io',
-    'app.127.0.0.1.nip.io',
-    'interdomestik.localhost',
-  ]);
+  assert.deepEqual(LOCAL_TEST_HOSTS, ['interdomestik.localhost']);
   assert.deepEqual(
     LOCAL_TEST_HOSTS.filter(host => /^(?:ida|ks|mk|al|pilot)\./u.test(host)),
     []
@@ -62,8 +58,6 @@ test('ensureLocalTestHosts appends missing hosts idempotently', async () => {
   assert.equal(second.changed, false);
   assert.match(buildHostsEntry(['pilot.127.0.0.1.nip.io']), /127\.0\.0\.1 pilot/u);
   assert.deepEqual(missingHosts(fs.readFileSync(hostsPath, 'utf8'), LOCAL_TEST_HOSTS), [
-    '127.0.0.1.nip.io',
-    'app.127.0.0.1.nip.io',
     'interdomestik.localhost',
   ]);
 });

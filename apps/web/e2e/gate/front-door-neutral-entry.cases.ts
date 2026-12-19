@@ -63,7 +63,9 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
         browser,
       }, testInfo) => {
         const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-        test.skip(!isFrontDoorProject(testInfo), 'neutral UI proof uses the front-door projects');
+        expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+          true
+        );
         const context = await browser.newContext({
           extraHTTPHeaders: {},
           storageState: { cookies: [], origins: [] },
@@ -116,7 +118,9 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
       browser,
     }, testInfo) => {
       const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-      test.skip(!isFrontDoorProject(testInfo), 'neutral UI proof uses the front-door projects');
+      expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+        true
+      );
       const context = await browser.newContext({
         extraHTTPHeaders: {},
         storageState: { cookies: [], origins: [] },
@@ -179,7 +183,9 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
       browser,
     }, testInfo) => {
       const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-      test.skip(!isFrontDoorProject(testInfo), 'neutral UI proof uses the front-door projects');
+      expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+        true
+      );
       const context = await browser.newContext({
         extraHTTPHeaders: {},
         storageState: { cookies: [], origins: [] },

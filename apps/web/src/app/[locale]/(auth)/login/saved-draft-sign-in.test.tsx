@@ -4,8 +4,12 @@ import { SavedDraftSignInEntry } from './saved-draft-sign-in';
 
 const h = vi.hoisted(() => ({ host: 'interdomestik.localhost', forwarded: '', child: vi.fn() }));
 vi.mock('next/headers', () => ({
-  headers: async () =>
-    new Headers(h.forwarded ? { host: h.host, 'x-forwarded-host': h.forwarded } : { host: h.host }),
+  headers: () =>
+    Promise.resolve(
+      new Headers(
+        h.forwarded ? { host: h.host, 'x-forwarded-host': h.forwarded } : { host: h.host }
+      )
+    ),
 }));
 vi.mock('next-intl/server', () => ({ getMessages: async () => ({ freeStart: {} }) }));
 vi.mock('next-intl', () => ({

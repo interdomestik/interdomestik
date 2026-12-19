@@ -17,7 +17,10 @@ function stubEnv(env: Readonly<Record<string, string>>): void {
 
 type AccountTenant = 'tenant_ks' | 'tenant_mk';
 
-function signInOn(host: string, lookup = vi.fn(async (): Promise<AccountTenant> => 'tenant_ks')) {
+function signInOn(
+  host: string,
+  lookup = vi.fn((): Promise<AccountTenant> => Promise.resolve('tenant_ks'))
+) {
   return evaluateEmailSignInTenantGuard({
     url: `https://${host}/api/auth/sign-in/email`,
     headers: new Headers({ host, cookie: 'tenantId=tenant_ks' }),
@@ -33,7 +36,7 @@ afterEach(() => {
 describe('auth core sign-in on the one door', () => {
   it('admits a no-hint sign-in on the production apex without a tenant lookup', async () => {
     stubEnv(PROD);
-    const lookup = vi.fn(async () => 'tenant_ks' as const);
+    const lookup = vi.fn(() => Promise.resolve('tenant_ks' as const));
 
     expect(await signInOn('interdomestik.com', lookup)).toEqual({ decision: 'allow' });
     expect(lookup).not.toHaveBeenCalled();
@@ -47,7 +50,7 @@ describe('auth core sign-in on the one door', () => {
     'staging.interdomestik.com',
   ])('refuses production sign-in on %s', async host => {
     stubEnv({ ...PROD, VERCEL_URL: host });
-    const lookup = vi.fn(async () => 'tenant_ks' as const);
+    const lookup = vi.fn(() => Promise.resolve('tenant_ks' as const));
 
     expect(await signInOn(host, lookup)).toMatchObject(WRONG_CONTEXT);
     expect(lookup).not.toHaveBeenCalled();
@@ -66,7 +69,7 @@ describe('auth core sign-in on the one door', () => {
     'al.localhost:3000',
     'pilot.localhost:3000',
   ])('refuses local sign-in on the former tenant host %s', async host => {
-    const lookup = vi.fn(async () => 'tenant_ks' as const);
+    const lookup = vi.fn(() => Promise.resolve('tenant_ks' as const));
 
     expect(await signInOn(host, lookup)).toMatchObject(WRONG_CONTEXT);
     expect(lookup).not.toHaveBeenCalled();
@@ -87,7 +90,7 @@ describe('auth core sign-in on the one door', () => {
     'lets a %s account sign in on the one door and land in its own tenant',
     async accountTenant => {
       stubEnv({ ...PROD, DEFAULT_PUBLIC_TENANT_ID: 'tenant_ks' });
-      const lookup = vi.fn(async () => accountTenant);
+      const lookup = vi.fn(() => Promise.resolve(accountTenant));
 
       expect(await signInOn('interdomestik.com', lookup)).toEqual({ decision: 'allow' });
       expect(lookup).not.toHaveBeenCalled();
@@ -136,7 +139,7 @@ describe('auth core sign-in on the one door', () => {
         email: 'admin.mk@plan070.example.invalid',
         additionalData: { tenantId: 'tenant_mk' },
       },
-      lookupUserTenantByEmail: async () => 'tenant_mk',
+      lookupUserTenantByEmail: () => Promise.resolve('tenant_mk' as const),
     });
 
     expect(result).toEqual({ decision: 'allow' });

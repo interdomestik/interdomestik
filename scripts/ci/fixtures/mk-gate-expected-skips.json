@@ -254,27 +254,6 @@
         "refuses a verified manager submission after public intake closes @ks-intake-switch"
       ]
     ],
-    "gate/front-door-neutral-entry.cases.ts": [
-      [
-        "Neutral credential entry",
-        "explicit tenant query remains deliberate context through normal UI entry"
-      ],
-      ["Neutral credential entry", "neutral entry retains real credential and origin rejection"],
-      ["Neutral credential entry", "normal UI identifies KS member without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies MK member without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies admin without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies agent without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies pilot member without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies staff without tenant selection"]
-    ],
-    "gate/front-door-session-context.spec.ts": [
-      [
-        "Front-door session context",
-        "keeps keyboard acknowledgement truthful and retains action navigation"
-      ],
-      ["Front-door session context", "logs in on the door without any host tenant identity"],
-      ["Front-door session context", "renders the door public landing without a tenant cookie"]
-    ],
     "gate/golden-gate.spec.ts": [
       [
         "Golden Gate: Critical Path",
@@ -368,7 +347,7 @@
       ["Legacy door redirect", "a disagreeing X-Forwarded-Host on a legacy host is refused"],
       [
         "Legacy door redirect",
-        "a hostile ida-looking host is not an alias and is never sent to the door"
+        "a hostile ida-looking host is not an alias and fails closed at sign-in"
       ],
       ["Legacy door redirect", "a write on a legacy host is refused without effect"],
       ["Legacy door redirect", "al.127.0.0.1.nip.io GET 308s to the door without the booking hint"],
@@ -1358,6 +1337,10 @@
       ],
       [
         "P21-QA01 v1.0.0 live surface revalidation",
+        "pilot member session on the door resolves pilot-mk without a tenant cookie"
+      ],
+      [
+        "P21-QA01 v1.0.0 live surface revalidation",
         "public launch entry surfaces serve without server errors"
       ]
     ],
@@ -1507,27 +1490,6 @@
         "IDA-UI03b different-email recovery",
         "refuses a verified manager submission after public intake closes @ks-intake-switch"
       ]
-    ],
-    "gate/front-door-neutral-entry.cases.ts": [
-      [
-        "Neutral credential entry",
-        "explicit tenant query remains deliberate context through normal UI entry"
-      ],
-      ["Neutral credential entry", "neutral entry retains real credential and origin rejection"],
-      ["Neutral credential entry", "normal UI identifies KS member without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies MK member without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies admin without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies agent without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies pilot member without tenant selection"],
-      ["Neutral credential entry", "normal UI identifies staff without tenant selection"]
-    ],
-    "gate/front-door-session-context.spec.ts": [
-      [
-        "Front-door session context",
-        "keeps keyboard acknowledgement truthful and retains action navigation"
-      ],
-      ["Front-door session context", "logs in on the door without any host tenant identity"],
-      ["Front-door session context", "renders the door public landing without a tenant cookie"]
     ],
     "gate/information-request-read-recovery.spec.ts": [
       ["S7 information request read recovery", "member retries a failed read and keeps drafts"],

@@ -1209,7 +1209,7 @@
       "id": "t410-notification-acknowledgement",
       "mode": "bounded",
       "writerPaths": [
-        "apps/web/e2e/gate/front-door-session-context.spec.ts",
+        "apps/web/e2e/door/front-door-session-context.spec.ts",
         "apps/web/src/actions/notifications/mark-read.test.ts",
         "apps/web/src/components/notifications/notification-center.acknowledgement.test.tsx",
         "apps/web/src/components/notifications/notification-focus.test.tsx",
@@ -1236,7 +1236,7 @@
         "tests/e2e": 46031
       },
       "maxPathBytesDelta": {
-        "apps/web/e2e/gate/front-door-session-context.spec.ts": 4000,
+        "apps/web/e2e/door/front-door-session-context.spec.ts": 4000,
         "apps/web/src/actions/notifications/mark-read.test.ts": 200,
         "apps/web/src/components/notifications/notification-center.acknowledgement.test.tsx": 12000,
         "apps/web/src/components/notifications/notification-focus.test.tsx": 2500,

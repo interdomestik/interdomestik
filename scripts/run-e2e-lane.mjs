@@ -117,7 +117,7 @@ const laneDefinitions = {
   'front-door': {
     env: { PW_FRONT_DOOR: '1' },
     playwrightArgs: [
-      'e2e/gate/front-door-session-context.spec.ts',
+      'e2e/door/front-door-session-context.spec.ts',
       '--project=front-door-ks',
       '--project=front-door-mk',
       ...strictWorkers,

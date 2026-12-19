@@ -35,7 +35,7 @@ main() {
 
   cat <<EOF
 System ready:
-  - Web App:  http://localhost:${DOCKER_WEB_PORT:-3000}
+  - Web App:  http://interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000} (the one door)
   - Mailpit:  http://localhost:${DOCKER_MAILPIT_UI_PORT:-8025}
   - MinIO:    http://localhost:${DOCKER_MINIO_CONSOLE_PORT:-9001}
   - Supabase: http://localhost:54323

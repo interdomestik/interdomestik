@@ -14,12 +14,10 @@ import { changeClaimStatus } from '@interdomestik/domain-claims/claims/change-st
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { sendMessageDbCore } from '@interdomestik/domain-claims/claims/send-message';
 import { expect, test } from '../fixtures/auth.fixture';
-import { resolveActorHost } from './_host';
+import { laneActorTenant, resolveActorHost, resolveLaneActors } from './_host';
 
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
 
-const ACTOR_ADMIN_EMAIL = process.env.C2_ACTOR_EMAIL ?? E2E_USERS.MK_ADMIN.email;
-const ACTOR_ADMIN_TENANT_ID = process.env.C2_ACTOR_TENANT_ID ?? E2E_USERS.MK_ADMIN.tenantId;
 const TARGET_TENANT_ID = process.env.C2_TARGET_TENANT_ID ?? E2E_USERS.KS_MEMBER.tenantId;
 
 type SessionUser = {
@@ -98,6 +96,11 @@ test.describe.configure({ mode: 'serial' });
 
 test('C2-03: cross-tenant write attempts are denied without mutation', async ({}, testInfo) => {
   const actorHost = resolveActorHost(testInfo);
+  // The lane's actor tenant comes from its session actor (formerly an AL/pilot host check).
+  const { admin: actorAdmin } = resolveLaneActors(testInfo);
+  expect(actorAdmin.tenantId).toBe(laneActorTenant(testInfo));
+  const ACTOR_ADMIN_EMAIL = actorAdmin.email;
+  const ACTOR_ADMIN_TENANT_ID = actorAdmin.tenantId;
 
   const target = await findKsClaimTarget();
 

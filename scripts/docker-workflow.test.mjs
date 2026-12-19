@@ -129,14 +129,26 @@ test('docker compose avoids fixed container names and allows worktree-safe port 
   assert.match(compose, /- '\$\{DOCKER_MAILPIT_UI_PORT:-8025\}:8025'/);
   assert.match(compose, /- '\$\{DOCKER_MINIO_API_PORT:-9000\}:9000'/);
   assert.match(compose, /- '\$\{DOCKER_MINIO_CONSOLE_PORT:-9001\}:9001'/);
-  assert.match(compose, /http:\/\/127\.0\.0\.1\.nip\.io:\$\{DOCKER_WEB_PORT:-3000\}/);
+  // One entry door: the gate web service trusts and serves only the door origin.
+  assert.match(
+    compose,
+    /BETTER_AUTH_TRUSTED_ORIGINS=http:\/\/interdomestik\.127\.0\.0\.1\.nip\.io:\$\{DOCKER_WEB_PORT:-3000\}\n/
+  );
+  assert.match(
+    compose,
+    /NEUTRAL_DOOR_HOST=interdomestik\.127\.0\.0\.1\.nip\.io:\$\{DOCKER_WEB_PORT:-3000\}/
+  );
+  assert.doesNotMatch(compose, /IDA_HOST|\b(?:ida|ks|mk|al|pilot|app)\.127\.0\.0\.1\.nip\.io/);
+  assert.match(
+    startSystemScript,
+    /http:\/\/interdomestik\.127\.0\.0\.1\.nip\.io:\$\{DOCKER_WEB_PORT:-3000\}/
+  );
   assert.match(compose, /http:\/\/localhost:\$\{DOCKER_MINIO_API_PORT:-9000\}/);
   assert.match(gateScript, /DOCKER_WEB_PORT="\$\{DOCKER_WEB_PORT:-3000\}"/);
   assert.match(
     gateScript,
     /GATE_WEB_READY_URL="\$\{GATE_WEB_READY_URL:-http:\/\/127\.0\.0\.1:\$\{DOCKER_WEB_PORT\}\/robots\.txt\}"/
   );
-  assert.match(startSystemScript, /http:\/\/localhost:\$\{DOCKER_WEB_PORT:-3000\}/);
   assert.match(devUpScript, /⏳ Waiting for MinIO and provisioning buckets\.\.\./);
   assert.doesNotMatch(
     devUpScript,

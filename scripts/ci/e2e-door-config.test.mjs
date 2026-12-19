@@ -15,7 +15,14 @@ const DOOR_ORIGIN = `http://${DOOR}`;
 
 function listConfig(extraEnv = {}) {
   const env = { ...process.env, PW_PORT: PORT, PW_FRONT_DOOR: '1', CI: '', ...extraEnv };
-  for (const key of ['IDA_HOST', 'NEUTRAL_DOOR_HOST', 'PW_FAST_GATES', 'PW_EVIDENCE_LANE']) {
+  for (const key of [
+    'IDA_HOST',
+    'NEUTRAL_DOOR_HOST',
+    'PW_FAST_GATES',
+    'PW_EVIDENCE_LANE',
+    'PW_EXTERNAL_SERVER',
+    'PW_REUSE_SERVER',
+  ]) {
     if (!Object.hasOwn(extraEnv, key)) delete env[key];
   }
   return spawnSync(
@@ -76,5 +83,27 @@ test('the retired IDA_HOST name fails the config before any server starts', () =
     const result = listConfig({ IDA_HOST: value });
     assert.notEqual(result.status, 0, `IDA_HOST=${value} was accepted`);
     assert.match(`${result.stdout}\n${result.stderr}`, /IDA_HOST is retired/u);
+  }
+});
+
+test('every resolved project targets the door and sends no X-Forwarded-Host', () => {
+  const reporter = path.join(root, 'scripts/ci/fixtures/e2e-door-config.reporter.mjs');
+  const env = { ...process.env, PW_PORT: PORT, PW_FRONT_DOOR: '1', CI: '' };
+  for (const key of ['IDA_HOST', 'NEUTRAL_DOOR_HOST', 'PW_EXTERNAL_SERVER']) delete env[key];
+  const result = spawnSync(
+    process.execPath,
+    [cli, 'test', '--list', `--reporter=${reporter}`, 'e2e/gate/legacy-door-redirect.spec.ts'],
+    { cwd: webDir, env, encoding: 'utf8', timeout: 120_000 }
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const line = result.stdout.split('\n').find(entry => entry.startsWith('DOOR_CONFIG_PROJECTS '));
+  assert.ok(line, result.stdout);
+  const projects = JSON.parse(line.slice('DOOR_CONFIG_PROJECTS '.length));
+
+  assert.ok(projects.length > 10, `only ${projects.length} projects resolved`);
+  for (const project of projects) {
+    assert.equal(new URL(project.baseURL).origin, DOOR_ORIGIN, project.name);
+    const headers = Object.keys(project.extraHTTPHeaders).map(name => name.toLowerCase());
+    assert.equal(headers.includes('x-forwarded-host'), false, project.name);
   }
 });

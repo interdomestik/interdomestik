@@ -1,5 +1,6 @@
 import http, { type IncomingHttpHeaders } from 'node:http';
 
+import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import { expect, test } from '@playwright/test';
 
 import { resolvePlaywrightNetwork } from '../../playwright-network';
@@ -32,12 +33,20 @@ type RawResponse = { status: number; headers: IncomingHttpHeaders };
 function rawRequest(
   method: string,
   path: string,
-  headers: Record<string, string>
+  headers: Record<string, string>,
+  body = ''
 ): Promise<RawResponse> {
   const { BIND_HOST, PORT } = resolvePlaywrightNetwork();
+  const length = String(Buffer.byteLength(body));
   return new Promise((resolve, reject) => {
     const request = http.request(
-      { host: BIND_HOST, port: PORT, method, path, headers: { ...headers, 'content-length': '0' } },
+      {
+        host: BIND_HOST,
+        port: PORT,
+        method,
+        path,
+        headers: { ...headers, 'content-length': length },
+      },
       response => {
         response.resume();
         response.on('end', () =>
@@ -46,7 +55,7 @@ function rawRequest(
       }
     );
     request.on('error', reject);
-    request.end();
+    request.end(body);
   });
 }
 
@@ -107,13 +116,28 @@ test.describe('Legacy door redirect', () => {
     expectNoCookie(response);
   });
 
-  test('a hostile ida-looking host is not an alias and is never sent to the door', async () => {
-    const response = await rawRequest('GET', LOGIN, {
-      host: hostWithPort('ida.evil.test', true),
-    });
+  // A hostile ida-looking host is neither an alias nor the door. On this local release the proxy
+  // serves its public pages without a tenant (a hosted release answers 421, proven by the unit
+  // tests), and every entry boundary refuses it: no sign-in, no session cookie, no redirect.
+  test('a hostile ida-looking host is not an alias and fails closed at sign-in', async () => {
+    const host = hostWithPort('ida.evil.test', true);
+    const page = await rawRequest('GET', LOGIN, { host });
 
-    expect(response.status).not.toBe(308);
-    expect(String(response.headers.location ?? '')).not.toContain(e2eDoorOrigin());
+    expect(page.status).toBe(200);
+    expect(page.headers.location).toBeUndefined();
+    expect(page.headers['x-e2e-tenant']).toBe('none');
+    expect(String(page.headers['set-cookie'] ?? '')).not.toMatch(/tenantId=|session_token/u);
+
+    const signIn = await rawRequest(
+      'POST',
+      '/api/auth/sign-in/email',
+      { host, origin: `http://${host}`, 'content-type': 'application/json' },
+      JSON.stringify({ email: E2E_USERS.KS_MEMBER.email, password: E2E_PASSWORD })
+    );
+
+    expect(signIn.status).toBe(401);
+    expect(signIn.headers.location).toBeUndefined();
+    expectNoCookie(signIn);
   });
 
   test('the door itself serves without a redirect', async () => {

@@ -1,5 +1,7 @@
+import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import type { TestInfo } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 function projectOrigin(testInfo: TestInfo): string {
@@ -51,6 +53,38 @@ test.describe('P21-QA01 v1.0.0 live surface revalidation', () => {
       ).toBeLessThan(500);
       await expect(page.getByTestId('services-coverage-matrix')).toBeVisible();
       await expect(page.getByTestId('services-scope-tree')).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  // One entry door (owner, 2026-12-19): the pilot tenant comes from the session on the door, never
+  // from a host or a tenant cookie. It replaces the retired pilot-host cookie check.
+  test('pilot member session on the door resolves pilot-mk without a tenant cookie', async ({
+    browser,
+  }, testInfo) => {
+    const origin = e2eDoorOrigin();
+    const context = await browser.newContext({
+      baseURL: origin,
+      extraHTTPHeaders: {},
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      const page = await context.newPage();
+      const signIn = await page.request.post(`${origin}/api/auth/sign-in/email`, {
+        data: { email: E2E_USERS.PILOT_MK_MEMBER.email, password: E2E_PASSWORD },
+        headers: { Origin: origin, Referer: `${origin}${routes.login(testInfo)}` },
+      });
+      expect(signIn.ok(), await signIn.text()).toBe(true);
+
+      const session = await page.request.get(`${origin}/api/auth/get-session`);
+      expect(session.ok(), await session.text()).toBe(true);
+      const payload = (await session.json()) as { user?: { tenantId?: string | null } } | null;
+      expect(payload?.user?.tenantId).toBe(E2E_USERS.PILOT_MK_MEMBER.tenantId);
+      expect(payload?.user?.tenantId).toBe('pilot-mk');
+
+      const cookies = await context.cookies(origin);
+      expect(cookies.filter(cookie => cookie.name === 'tenantId')).toHaveLength(0);
     } finally {
       await context.close();
     }

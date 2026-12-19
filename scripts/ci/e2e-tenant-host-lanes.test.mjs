@@ -98,6 +98,27 @@ test('tenant-host lane guard blocks new dashboard or auth specs from using host 
   assert.match(result.stderr, /Use the door\/session-context setup/u);
 });
 
+test('tenant-host lane guard blocks retired ida/www door hosts and IDA_HOST', t => {
+  for (const [name, line] of [
+    ['ida-host', "await page.goto('http://ida.localhost:3000/sq');"],
+    ['www-host', "await page.goto('https://www.interdomestik.com/sq');"],
+    ['ida-env', 'const host = process.env.IDA_HOST;'],
+  ]) {
+    const tempRoot = createTempRepo(t);
+    writeFile(
+      tempRoot,
+      'apps/web/playwright.config.ts',
+      readRepoText('apps/web/playwright.config.ts')
+    );
+    writeFile(tempRoot, `apps/web/e2e/gate/${name}.spec.ts`, `${line}\n`);
+
+    const result = runGuard(tempRoot);
+
+    assert.equal(result.status, 1, name);
+    assert.ok(result.stderr.includes(`${name}.spec.ts`), result.stderr);
+  }
+});
+
 test('tenant-host lane guard blocks direct country-host project baseURL literals', t => {
   const tempRoot = createTempRepo(t);
 

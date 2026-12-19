@@ -21,7 +21,7 @@ LOG_FILE="${STATE_DIR}/server.log"
 PORT_FILE="${STATE_DIR}/port"
 URL_FILE="${STATE_DIR}/url"
 PORT="${OBSERVE_LOCAL_PORT:-3000}"
-APP_URL="${OBSERVE_LOCAL_URL:-http://mk.127.0.0.1.nip.io:${PORT}/mk/agent}"
+APP_URL="${OBSERVE_LOCAL_URL:-http://interdomestik.localhost:${PORT}/mk/agent}"
 HEALTH_URL="${OBSERVE_LOCAL_HEALTH_URL:-http://127.0.0.1:${PORT}/mk/login}"
 
 mkdir -p "${STATE_DIR}"

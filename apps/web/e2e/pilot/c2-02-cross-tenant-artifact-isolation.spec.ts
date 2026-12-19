@@ -12,20 +12,16 @@ import { sendMessageDbCore } from '@interdomestik/domain-claims/claims/send-mess
 import type { Page } from '@playwright/test';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { expect, test } from '../fixtures/auth.fixture';
-import { e2eDoorHost } from '../fixtures/door-host';
+import { laneActorTenant, resolveActorHost, resolveLaneActors, type LaneActor } from './_host';
 
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
 
-// One entry door (owner, 2026-12-19): the actor's session, never the host, names the tenant.
-const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? e2eDoorHost();
 const ACTOR_LOCALE = process.env.C2_ACTOR_LOCALE ?? 'mk';
 const ACTOR_LOGIN_PATH = process.env.C2_ACTOR_LOGIN_PATH ?? localePath('/login');
 const ACTOR_ADMIN_OVERVIEW_PATH =
   process.env.C2_ACTOR_ADMIN_OVERVIEW_PATH ?? localePath('/admin/overview');
 const ACTOR_ADMIN_CLAIMS_PREFIX =
   process.env.C2_ACTOR_ADMIN_CLAIMS_PREFIX ?? localePath('/admin/claims');
-const ACTOR_ADMIN_EMAIL = process.env.C2_ACTOR_EMAIL ?? E2E_USERS.MK_ADMIN.email;
-const ACTOR_ADMIN_TENANT_ID = process.env.C2_ACTOR_TENANT_ID ?? E2E_USERS.MK_ADMIN.tenantId;
 const TARGET_TENANT_ID = process.env.C2_TARGET_TENANT_ID ?? E2E_USERS.KS_MEMBER.tenantId;
 
 function localePath(pathname: string): string {
@@ -100,11 +96,10 @@ async function findKsClaimWithArtifacts(): Promise<KsClaimArtifacts> {
   throw new Error('Expected seeded KS claim with linked document and message');
 }
 
-async function loginActorAdmin(page: Page) {
-  const origin = `http://${ACTOR_HOST}`;
+async function loginActorAdmin(page: Page, origin: string, admin: LaneActor) {
   const response = await page.request.post(new URL('/api/auth/sign-in/email', origin).toString(), {
     data: {
-      email: ACTOR_ADMIN_EMAIL,
+      email: admin.email,
       password: E2E_PASSWORD,
     },
     headers: {
@@ -112,7 +107,7 @@ async function loginActorAdmin(page: Page) {
       Referer: `${origin}${ACTOR_LOGIN_PATH}`,
     },
   });
-  expect(response.ok(), `Expected API login success for ${ACTOR_ADMIN_EMAIL}`).toBe(true);
+  expect(response.ok(), `Expected API login success for ${admin.email}`).toBe(true);
   await page.goto(ACTOR_ADMIN_OVERVIEW_PATH, { waitUntil: 'domcontentloaded' });
   await expect(page).toHaveURL(/\/(?:mk\/)?admin(?:\/overview)?(?:[/?#]|$)/, { timeout: 30_000 });
 }
@@ -135,7 +130,15 @@ async function isIsolationDenied(page: Page, statusCode: number) {
 
 test.describe.configure({ mode: 'serial' });
 
-test('C2-02: cross-tenant IDs denied for claim/doc/upload/message', async ({ browser }) => {
+test('C2-02: cross-tenant IDs denied for claim/doc/upload/message', async ({
+  browser,
+}, testInfo) => {
+  // One entry door (owner, 2026-12-19): the lane's session actor, never the host, names the tenant.
+  const ACTOR_HOST = resolveActorHost(testInfo);
+  const { admin } = resolveLaneActors(testInfo);
+  expect(admin.tenantId).toBe(laneActorTenant(testInfo));
+  const ACTOR_ADMIN_EMAIL = admin.email;
+  const ACTOR_ADMIN_TENANT_ID = admin.tenantId;
   const ksArtifacts = await findKsClaimWithArtifacts();
   const ksClaim = {
     id: ksArtifacts.claimId,
@@ -169,7 +172,7 @@ test('C2-02: cross-tenant IDs denied for claim/doc/upload/message', async ({ bro
   const mkAdminPage = await mkContext.newPage();
 
   try {
-    await loginActorAdmin(mkAdminPage);
+    await loginActorAdmin(mkAdminPage, `http://${ACTOR_HOST}`, admin);
 
     const claimResponse = await mkAdminPage.goto(
       `${ACTOR_ADMIN_CLAIMS_PREFIX}/${encodeURIComponent(ksClaim.id)}`,

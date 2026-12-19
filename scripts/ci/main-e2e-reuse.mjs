@@ -6,7 +6,7 @@ import { decideMainE2eReuse, normalizeReuseDecision } from './main-e2e-reuse-cor
 import { collectGitHubEvidence, readLocalGitObjectId } from './main-e2e-reuse-github.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const LANE_SHA256 = 'b4b5f6f1794d8eba5296cfc8a71cbb3b596d856ac962c03133fda5f355764e9a';
-const CONFIG_SHA256 = 'ab604a5d53cb7ae44539bc04c41f091b75e135fe9a6f0cbaef63904a85397923';
+const CONFIG_SHA256 = '8b8c03ed0fc7dd4cc2d3e865b7366c928af3aa79ae72a04b14670e980c6de272';
 const E2E_TREE_SHAS = new Set([
   // S5 member private-document retrieval through the existing authorized signer.
   'a4cdbc8485137385a93cec7a670556608b0fbcf9',

@@ -4,7 +4,7 @@ import { db, E2E_PASSWORD, E2E_USERS, eq, notifications, user } from '@interdome
 import { expect, test, type TestInfo } from '@playwright/test';
 
 import { routes } from '../routes';
-import { registerNeutralCredentialEntryCases } from './front-door-neutral-entry.cases';
+import { registerNeutralCredentialEntryCases } from '../gate/front-door-neutral-entry.cases';
 import { gotoApp } from '../utils/navigation';
 import { e2eDoorHost, e2eDoorOrigin, isFrontDoorProject } from '../fixtures/door-host';
 
@@ -33,9 +33,8 @@ function userForTenant(tenantId: FrontDoorTenant) {
 test.describe('Front-door session context', () => {
   test('renders the door public landing without a tenant cookie', async ({ browser }, testInfo) => {
     const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-    test.skip(
-      !isFrontDoorProject(testInfo),
-      'front-door public contract only runs in door projects'
+    expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+      true
     );
 
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -62,10 +61,10 @@ test.describe('Front-door session context', () => {
     const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
     const projectHeaders = testInfo.project.use.extraHTTPHeaders ?? {};
     const tenantId = frontDoorTenant(testInfo);
-    test.skip(tenantId === null, 'front-door session contract only runs in front-door projects');
-    if (tenantId === null) {
-      throw new Error('unreachable: front-door session skip did not abort the test');
-    }
+    expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+      true
+    );
+    if (tenantId === null) throw new Error('front-door projects name their seeded tenant');
     const seededUser = userForTenant(tenantId);
     const forwardedHostHeader = 'x-forwarded-host';
 
@@ -114,12 +113,10 @@ test.describe('Front-door session context', () => {
     const origin = new URL(String(testInfo.project.use.baseURL)).origin;
     const projectHeaders = testInfo.project.use.extraHTTPHeaders ?? {};
     const tenantId = frontDoorTenant(testInfo);
-    const isDoor = isFrontDoorProject(testInfo);
-    // prettier-ignore
-    test.skip(tenantId === null || !isDoor, 'notification acknowledgement browser proof only runs in front-door projects'); // NOSONAR -- intentional door matrix scope.
-    if (tenantId === null || !isDoor) {
-      throw new Error('unreachable: notification front-door skip did not abort the test');
-    }
+    expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+      true
+    );
+    if (tenantId === null) throw new Error('front-door projects name their seeded tenant');
     const member = userForTenant(tenantId);
 
     const signIn = await page.request.post(new URL('/api/auth/sign-in/email', origin).toString(), {

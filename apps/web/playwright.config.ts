@@ -61,8 +61,15 @@ const GATE_AL_TEST_MATCH = RUNNING_PILOT_MATRIX
   : [...GATE_SECURITY_MATCH];
 const CRM_VISUAL_TEST_MATCH = ['visual/crm-reporting.visual.spec.ts'];
 const CRM_VISUAL_VIEWPORT = { width: 1280, height: 900 };
-const FRONT_DOOR_TEST_MATCH = ['gate/front-door-session-context.spec.ts'];
+const FRONT_DOOR_TEST_MATCH = ['door/front-door-session-context.spec.ts'];
 const DOOR_DASHBOARD_SMOKE_MATCH = ['smoke/ida-dashboard-smoke.spec.ts'];
+// Front-door specs run only in the front-door and smoke-door projects, selected by project (the
+// gate lanes match only gate/**) rather than skipped in the spec, so a lane can never pass by
+// skipping every door test.
+const FRONT_DOOR_ONLY_SPECS = [
+  /door\/front-door-session-context\.spec\.ts$/,
+  /smoke\/ida-dashboard-smoke\.spec\.ts$/,
+];
 const ENABLE_FRONT_DOOR_PROJECTS = process.env.PW_FRONT_DOOR === '1';
 const STRICT_DESKTOP_TIMEOUTS = {
   actionTimeout: 20 * 1000,
@@ -175,7 +182,7 @@ process.env.PADDLE_WEBHOOK_SECRET_KEY_AL = PADDLE_WEBHOOK_SECRET_KEY_AL;
 // run on the same door; CI maps the name to loopback (scripts/ci/ensure-local-test-hosts.mjs).
 // The retired IDA_HOST name makes the app answer 503, so it is refused here first.
 if (typeof process.env.IDA_HOST === 'string') {
-  throw new Error('IDA_HOST is retired; set NEUTRAL_DOOR_HOST (exact host:port) instead');
+  throw new TypeError('IDA_HOST is retired; set NEUTRAL_DOOR_HOST (exact host:port) instead');
 }
 const DOOR_HOST = envOrFallback('NEUTRAL_DOOR_HOST', `interdomestik.localhost:${PORT}`);
 const DOOR_ORIGIN = `http://${DOOR_HOST}`;
@@ -332,7 +339,8 @@ export default defineConfig({
         /setup\.state\.spec\.ts/,
         /claim-resolver-isolation\.spec\.ts/,
         /visual\/.*\.spec\.ts/,
-      ], // Ignore MK tests and opt-in visual baselines
+        ...FRONT_DOOR_ONLY_SPECS,
+      ], // Ignore MK tests, opt-in visual baselines and door-only specs
     },
     {
       name: 'mk-mk',
@@ -343,7 +351,7 @@ export default defineConfig({
         storageState: MK_MEMBER_STATE,
       },
       // Mirror the ks-sq lane: run the normal E2E suite against the MK tenant + mk locale.
-      testIgnore: [/setup\.state\.spec\.ts/, /visual\/.*\.spec\.ts/],
+      testIgnore: [/setup\.state\.spec\.ts/, /visual\/.*\.spec\.ts/, ...FRONT_DOOR_ONLY_SPECS],
     },
     {
       name: 'pilot-mk',
@@ -375,7 +383,7 @@ export default defineConfig({
       name: 'smoke',
       dependencies: ['setup-ks'], // Default to KS for general smoke
       testMatch: /.*\.spec\.ts/,
-      testIgnore: [/visual\/.*\.spec\.ts/],
+      testIgnore: [/visual\/.*\.spec\.ts/, ...FRONT_DOOR_ONLY_SPECS],
       use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'sq'), {}, { storageState: KS_MEMBER_STATE }),
     },
   ],

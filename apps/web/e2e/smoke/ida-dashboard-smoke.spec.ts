@@ -33,7 +33,9 @@ test.describe('@smoke door canonical dashboard smoke', () => {
       if (!baseURL) throw new Error('smoke-door requires project.use.baseURL');
       const origin = new URL(baseURL).origin;
       const forwarded = ['x-forwarded', 'host'].join('-');
-      test.skip(!isFrontDoorProject(testInfo), 'door dashboard smoke only runs in door projects');
+      expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+        true
+      );
       expect(headers[forwarded]).toBeUndefined();
       expect(headers['x-tenant-id']).toBe('tenant_ks');
       await loginAs(item.role);
@@ -66,7 +68,9 @@ test.describe('@smoke door canonical dashboard smoke', () => {
     const baseURL = testInfo.project.use.baseURL?.toString();
     if (!baseURL) throw new Error('smoke-door requires project.use.baseURL');
     const origin = new URL(baseURL).origin;
-    test.skip(!isFrontDoorProject(testInfo), 'C31 runs only on the door projects'); // NOSONAR -- intentional door gate.
+    expect(isFrontDoorProject(testInfo), 'door-only spec selected by a non-door project').toBe(
+      true
+    );
     const headers = testInfo.project.use.extraHTTPHeaders ?? {};
     const runId = `${Date.now()}-${testInfo.workerIndex}-${testInfo.retry}`;
     const summary = `C31-${runId} water damaged two rooms.`;

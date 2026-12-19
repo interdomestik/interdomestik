@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   tenant: vi.fn(() => 'tenant_ks'),
   msg: vi.fn(async () => ({ freeStart: { marker: 'page-scoped' } })),
   t: vi.fn(async () => (key: string) => key),
-  head: vi.fn(async () => new Headers({ host: 'interdomestik.localhost' })),
+  head: vi.fn(() => Promise.resolve(new Headers({ host: 'interdomestik.localhost' }))),
   go: vi.fn(() => {
     throw new Error('NEXT_REDIRECT');
   }),

@@ -12,7 +12,7 @@ export const mutableEnv = process.env as Record<string, string | undefined>;
 export function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const value of bytes) {
-    binary += String.fromCharCode(value);
+    binary += String.fromCodePoint(value);
   }
 
   let encoded = btoa(binary).replaceAll('+', '-').replaceAll('/', '_');

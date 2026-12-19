@@ -59,13 +59,14 @@ services:
       - S3_BUCKET_NAME=claim-evidence
       - NEXT_PUBLIC_SUPABASE_URL=${DOCKER_GATE_SUPABASE_URL:-http://localhost:54321}
       - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
-      - NEXT_PUBLIC_APP_URL=http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - NEXT_PUBLIC_SITE_URL=http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - BETTER_AUTH_URL=http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:${DOCKER_WEB_PORT:-3000},http://127.0.0.1:${DOCKER_WEB_PORT:-3000},http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://app.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
       # One entry door (owner, 2026-12-19). Across containers the door uses its nip.io spelling,
       # aliased to this service below; `*.localhost` would resolve to the caller's own loopback.
+      # Every app, auth and trusted origin is that door and nothing else.
       - NEUTRAL_DOOR_HOST=interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
+      - NEXT_PUBLIC_APP_URL=http://interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
+      - NEXT_PUBLIC_SITE_URL=http://interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
+      - BETTER_AUTH_URL=http://interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
+      - BETTER_AUTH_TRUSTED_ORIGINS=http://interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
       - INTERDOMESTIK_AUTOMATED=1
       - PLAYWRIGHT=1
       - NEXT_PUBLIC_BILLING_TEST_MODE=1
@@ -80,8 +81,6 @@ services:
     networks:
       interdomestik-net:
         aliases:
-          - 127.0.0.1.nip.io
-          - app.127.0.0.1.nip.io
           - interdomestik.127.0.0.1.nip.io
 
   playwright:

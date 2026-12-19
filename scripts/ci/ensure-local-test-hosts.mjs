@@ -6,11 +6,7 @@ import fs from 'node:fs';
 // One local door (owner, 2026-12-19): E2E uses only `interdomestik.localhost`, never an ida or
 // tenant host. Chromium resolves `*.localhost` itself; this entry gives Node clients the same
 // loopback answer. The legacy-redirect proof reaches the aliases by Host header on loopback.
-export const LOCAL_TEST_HOSTS = [
-  '127.0.0.1.nip.io',
-  'app.127.0.0.1.nip.io',
-  'interdomestik.localhost',
-];
+export const LOCAL_TEST_HOSTS = ['interdomestik.localhost'];
 
 function isLoopbackAddress(address) {
   const normalized = address.toLowerCase();

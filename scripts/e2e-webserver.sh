@@ -85,11 +85,7 @@ fi
 # The retired IDA_HOST makes the app answer 503; refuse it before the server starts.
 [[ -z "${IDA_HOST+set}" ]] || { echo "IDA_HOST is retired; set NEUTRAL_DOOR_HOST" >&2 && exit 1; }
 # Always trust the one local door for E2E (owner, 2026-12-19); never an ida or tenant host.
-NIPIO_ORIGINS=(
-	"http://${NEUTRAL_DOOR_HOST:-interdomestik.localhost:${PORT}}"
-	"http://app.127.0.0.1.nip.io:${PORT}"
-	"http://127.0.0.1.nip.io:${PORT}"
-)
+NIPIO_ORIGINS=("http://${NEUTRAL_DOOR_HOST:-interdomestik.localhost:${PORT}}")
 
 IFS=',' read -ra EXISTING_ORIGINS <<< "${BETTER_AUTH_TRUSTED_ORIGINS:-}"
 MERGED_ORIGINS=""

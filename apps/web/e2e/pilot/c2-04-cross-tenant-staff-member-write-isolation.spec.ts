@@ -14,14 +14,8 @@ import { changeClaimStatus } from '@interdomestik/domain-claims/claims/change-st
 import { updateDraftClaimCore } from '@interdomestik/domain-claims/claims/draft';
 import { changeClaimAssignment } from '@interdomestik/domain-claims/staff-claims/assign';
 import { expect, test } from '../fixtures/auth.fixture';
-import { e2eDoorHost } from '../fixtures/door-host';
+import { laneActorTenant, resolveActorHost, resolveLaneActors } from './_host';
 
-// One entry door (owner, 2026-12-19): the actor's session, never the host, names the tenant.
-const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? e2eDoorHost();
-const ACTOR_STAFF_EMAIL = process.env.C2_STAFF_EMAIL ?? E2E_USERS.MK_STAFF.email;
-const ACTOR_MEMBER_EMAIL = process.env.C2_MEMBER_EMAIL ?? E2E_USERS.MK_MEMBER.email;
-const ACTOR_STAFF_TENANT_ID = process.env.C2_STAFF_TENANT_ID ?? E2E_USERS.MK_STAFF.tenantId;
-const ACTOR_MEMBER_TENANT_ID = process.env.C2_MEMBER_TENANT_ID ?? E2E_USERS.MK_MEMBER.tenantId;
 const TARGET_TENANT_ID = process.env.C2_TARGET_TENANT_ID ?? E2E_USERS.KS_MEMBER.tenantId;
 
 type MemberSession = { user: { id: string; role: string | null; tenantId: string | null } };
@@ -63,7 +57,16 @@ async function findKsMutableClaim(): Promise<KsClaimTarget> {
 
 test.describe.configure({ mode: 'serial' });
 
-test('C2-04: staff/member cross-tenant writes are denied without mutation', async () => {
+test('C2-04: staff/member cross-tenant writes are denied without mutation', async ({}, testInfo) => {
+  // One entry door (owner, 2026-12-19): the lane's session actors, never the host, name the tenant.
+  const ACTOR_HOST = resolveActorHost(testInfo);
+  const actors = resolveLaneActors(testInfo);
+  expect(actors.staff.tenantId).toBe(laneActorTenant(testInfo));
+  expect(actors.member.tenantId).toBe(laneActorTenant(testInfo));
+  const ACTOR_STAFF_EMAIL = actors.staff.email;
+  const ACTOR_MEMBER_EMAIL = actors.member.email;
+  const ACTOR_STAFF_TENANT_ID = actors.staff.tenantId;
+  const ACTOR_MEMBER_TENANT_ID = actors.member.tenantId;
   const targetClaim = await findKsMutableClaim();
 
   const mkStaff = await db.query.user.findFirst({

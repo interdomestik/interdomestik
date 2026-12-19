@@ -48,6 +48,12 @@
     "removeWhen": "The protected configured-door workflow proves the exact canary execution to the database-lane inventory."
   },
   {
+    "file": "apps/web/e2e/door/front-door-session-context.spec.ts",
+    "reason": "The door/front-door-session-context browser spec requires a running web application and Playwright project fixtures.",
+    "owner": "Web E2E",
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
+  },
+  {
     "file": "apps/web/e2e/full-seed.spec.ts",
     "reason": "The full-seed browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
@@ -188,12 +194,6 @@
   {
     "file": "apps/web/e2e/gate/different-email-recovery.spec.ts",
     "reason": "The gate/different-email-recovery browser spec requires a running web application and Playwright project fixtures.",
-    "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
-  },
-  {
-    "file": "apps/web/e2e/gate/front-door-session-context.spec.ts",
-    "reason": "The gate/front-door-session-context browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
