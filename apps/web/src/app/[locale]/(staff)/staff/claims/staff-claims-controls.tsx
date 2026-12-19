@@ -189,7 +189,7 @@ export function StaffClaimsControls({
         {hiddenFields.map(field => (
           <input key={field.name} type="hidden" name={field.name} value={field.value} />
         ))}
-        <label className="block text-sm font-semibold" htmlFor={searchId}>
+        <label className="block text-base font-semibold leading-snug" htmlFor={searchId}>
           {searchInputLabel}
         </label>
         <div
@@ -204,7 +204,7 @@ export function StaffClaimsControls({
             placeholder={searchPlaceholder}
             data-testid="staff-claims-search-input"
           />
-          <div className="flex min-w-0 flex-wrap gap-2">
+          <div className={`${styles.searchActions} flex min-w-0 flex-wrap gap-2`}>
             <button
               disabled={controlsBusy}
               className={`${PRIMARY_LINK} scroll-my-24 text-start disabled:cursor-not-allowed disabled:opacity-50`}
@@ -234,10 +234,7 @@ export function StaffClaimsControls({
           className="flex w-fit max-w-full items-center gap-2 rounded-xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface-strong))] px-3 py-2 text-sm font-medium forced-colors:border-[CanvasText]"
           data-testid="staff-claims-pending"
         >
-          <span
-            className="size-2 shrink-0 rounded-full bg-current motion-safe:animate-pulse"
-            aria-hidden="true"
-          />
+          <span className="size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
           <span className="min-w-0">{pendingLabel}</span>
         </output>
       )}

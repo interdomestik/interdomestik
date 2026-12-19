@@ -134,6 +134,29 @@ describe('Member portal', () => {
     }
   });
 
+  it.each(['new', '.', '..', ''])(
+    'keeps the summary but links nowhere for unaddressable case id %j',
+    async id => {
+      render(
+        await PortalCasesRegion({
+          copy,
+          promise: Promise.resolve([{ ...summaries[0]!, id }, summaries[1]!]),
+        })
+      );
+      const card = screen.getByRole('article', { name: 'CLM-001' });
+      expect(within(card).getByText('CLM-001')).toBeVisible();
+      expect(card).toHaveTextContent('Team review');
+      expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+      expect(card).not.toHaveTextContent('View case');
+      expect(card).not.toHaveTextContent('→');
+      expect(screen.getByRole('link', { name: 'View case Property damage case' })).toHaveAttribute(
+        'href',
+        '/member/claims/claim-2'
+      );
+      expect(screen.getAllByRole('link')).toHaveLength(1);
+    }
+  );
+
   it('formats the document count using the current request locale', async () => {
     vi.mocked(getLocale).mockResolvedValueOnce('de');
     render(

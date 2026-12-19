@@ -20,6 +20,7 @@ interface WorkCenterProps {
  */
 export function WorkCenter({ claims, hasMore, currentPage }: WorkCenterProps) {
   const t = useTranslations('admin.claims_page.ops_center');
+  const tCommon = useTranslations('common');
   const searchParams = useSearchParams();
 
   const locale = useLocale();
@@ -31,6 +32,14 @@ export function WorkCenter({ claims, hasMore, currentPage }: WorkCenterProps) {
     page: String(currentPage + 1),
   });
 
+  // Previous page in this same queue: page 1 returns to the first page (no page param),
+  // later pages step back one. Filters, view and poolAnchor are kept by buildQueueUrl.
+  const hasPrevious = Number.isInteger(currentPage) && currentPage > 0;
+  const previousPage = currentPage === 1 ? null : String(currentPage - 1);
+  const previousUrl = hasPrevious
+    ? buildQueueUrl(`/${locale}/admin/claims`, searchParams, { page: previousPage })
+    : null;
+
   return (
     <section className="flex-1 min-w-0 py-4 px-4 overflow-y-auto" data-testid="work-center">
       <h2 className="text-sm font-medium text-muted-foreground mb-4">
@@ -38,11 +47,18 @@ export function WorkCenter({ claims, hasMore, currentPage }: WorkCenterProps) {
       </h2>
       <PrioritizedList claims={claims} />
 
-      {hasMore && (
-        <div className="mt-4 flex justify-center pb-8">
-          <Button asChild variant="outline" data-testid="load-more-button">
-            <a href={loadMoreUrl}>{t('prioritized_list.load_more')}</a>
-          </Button>
+      {(previousUrl || hasMore) && (
+        <div className="mt-4 flex flex-wrap justify-center gap-2 pb-8">
+          {previousUrl && (
+            <Button asChild variant="outline" data-testid="previous-page-button">
+              <a href={previousUrl}>{tCommon('previous')}</a>
+            </Button>
+          )}
+          {hasMore && (
+            <Button asChild variant="outline" data-testid="load-more-button">
+              <a href={loadMoreUrl}>{t('prioritized_list.load_more')}</a>
+            </Button>
+          )}
         </div>
       )}
     </section>

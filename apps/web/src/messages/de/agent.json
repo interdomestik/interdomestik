@@ -93,7 +93,8 @@
         "general": "Allgemein",
         "follow_up": "Nachfassen",
         "issue": "Problem"
-      }
+      },
+      "readFailed": "Die Notizen konnten nicht geladen werden. Versuchen Sie es erneut."
     },
     "commissions": {
       "title": "Provisionen",

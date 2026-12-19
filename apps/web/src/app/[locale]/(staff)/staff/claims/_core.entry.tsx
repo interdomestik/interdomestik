@@ -172,7 +172,7 @@ export default async function StaffClaimsPage({
     <div className={styles.workspace} data-testid="staff-page-ready">
       <header className={styles.heading}>
         <h1
-          className="text-3xl font-semibold tracking-tight sm:text-4xl"
+          className="text-2xl font-bold leading-snug tracking-tight sm:text-4xl"
           data-testid="page-title"
           id="staff-claims-title"
         >

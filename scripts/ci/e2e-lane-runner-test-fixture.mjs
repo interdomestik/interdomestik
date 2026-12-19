@@ -45,6 +45,11 @@ const laneProbe = `
           PW_EVIDENCE_LANE: env.PW_EVIDENCE_LANE,
         } : undefined;
         console.log(JSON.stringify({ args, report, evidenceLane, ci: env.CI, selectionEnv }));
+        if (env.TEST_MK_ROOT && args.includes('e2e/setup.state.spec.ts') && env.TEST_SETUP_REPORT) {
+          const file = path.join(cwd, 'apps/web/test-results/pr-gate/report.json');
+          mkdirSync(path.dirname(file), { recursive: true });
+          copyFileSync(env.TEST_SETUP_REPORT, file);
+        }
         if (env.TEST_MK_ROOT && args.includes('e2e/gate') && env.TEST_MK_REPORT !== undefined) {
           const file = path.join(cwd, 'apps/web/test-results/pr-gate/report.json');
           mkdirSync(path.dirname(file), { recursive: true });
@@ -131,7 +136,7 @@ export const mkReportFixture = {
 };
 /**
  * @param {string} lane
- * @param {{ platform?: string, hosted?: boolean, ci?: string, env?: NodeJS.ProcessEnv, mkReport?: string | null }} [options]
+ * @param {{ platform?: string, hosted?: boolean, ci?: string, env?: NodeJS.ProcessEnv, mkReport?: string | null, setupReport?: string }} [options]
  */
 export function probeLane(
   lane,
@@ -141,10 +146,11 @@ export function probeLane(
     ci,
     env = {},
     mkReport = JSON.stringify(mkReportFixture),
+    setupReport,
   } = {}
 ) {
   const mkRoot =
-    lane === 'pr-mk-contract' && hosted
+    (lane === 'pr-mk-contract' || lane === 'pr-ks') && hosted
       ? mkdtempSync(path.join(tmpdir(), 'mk-lane-report-'))
       : null;
   const runnerPath = fileURLToPath(runnerUrl);
@@ -158,11 +164,14 @@ export function probeLane(
     const reportPath = path.join(mkRoot, 'playwright-fixture.json');
     const hasReport = mkReport !== null;
     if (hasReport) writeFileSync(reportPath, mkReport);
+    const setupPath = path.join(mkRoot, 'setup-fixture.json');
+    if (setupReport !== undefined) writeFileSync(setupPath, setupReport);
     env = {
       ...env,
       TEST_RUNNER_SOURCE: runnerSource,
       TEST_MK_ROOT: mkRoot,
       TEST_MK_REPORT: hasReport ? reportPath : undefined,
+      TEST_SETUP_REPORT: setupReport === undefined ? undefined : setupPath,
     };
   }
   let result;

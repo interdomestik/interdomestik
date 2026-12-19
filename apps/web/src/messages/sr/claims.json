@@ -19,7 +19,8 @@
       "searchPlaceholder": "Pretraga...",
       "resultStatus": "Strana {page} od {pages}: {count, plural, one {# slučaj} few {# slučaja} other {# slučajeva}}",
       "updating": "Prethodni rezultati se prikazuju dok traje ažuriranje…",
-      "pageEmpty": "Na ovoj stranici nema slučajeva."
+      "pageEmpty": "Na ovoj stranici nema slučajeva.",
+      "pageEmptyReturn": "{filtered, select, yes {„Prethodno“ otvara stranicu {page} sa istim filterima.} other {„Prethodno“ otvara stranicu {page}.}}"
     },
     "table": {
       "unavailable": "Nije dostupno",
@@ -223,6 +224,7 @@
         }
       },
       "continuity": {
+        "backToCases": "Nazad na vaše slučajeve",
         "backToWorkspace": "Nazad u prostor za članove",
         "caseLabel": "Slučaj",
         "sectionNavigation": "Odeljci slučaja",
@@ -261,7 +263,8 @@
       "actor_system": "Sistem",
       "actor_staff": "Osoblje",
       "actor_member": "Član",
-      "actor_admin": "Administrator"
+      "actor_admin": "Administrator",
+      "read_failed": "Vremenska linija nije učitana. Pokušajte ponovo."
     },
     "informationRequests": {
       "memberTimeZone": "Vreme u Skoplju",
