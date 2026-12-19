@@ -15,18 +15,13 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
-import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
-
 import { MemberNoteDialog } from './member-note-dialog';
 import { MemberNoteItem } from './member-note-item';
-import { isNotesReadFailure } from './member-notes-read';
 
 interface MemberNotesCardProps {
   memberId: string;
   memberName: string;
   initialNotes?: readonly MemberNote[];
-  /** The server-side notes read failed (not refused): show the read error, not "no notes". */
-  initialReadFailed?: boolean;
 }
 
 /**
@@ -41,24 +36,10 @@ function MemberNotesCardForMember({
   memberId,
   memberName,
   initialNotes,
-  initialReadFailed = false,
 }: Readonly<MemberNotesCardProps>) {
   const t = useTranslations('agent.notes');
-  const tCommon = useTranslations('common');
-  const [readFailed, setReadFailed] = useState(initialReadFailed);
   const needsInitialRead = initialNotes === undefined;
   const [notes, setNotes] = useState<readonly MemberNote[]>(() => initialNotes ?? []);
-  // A server refresh (e.g. after logging an activity) hands in a new read: follow it, so neither an
-  // old failure nor an old empty list outlives the newer read of the same member.
-  const [serverRead, setServerRead] = useState({ initialNotes, initialReadFailed });
-  if (
-    initialNotes !== undefined &&
-    (serverRead.initialNotes !== initialNotes || serverRead.initialReadFailed !== initialReadFailed)
-  ) {
-    setServerRead({ initialNotes, initialReadFailed });
-    setNotes(initialNotes);
-    setReadFailed(initialReadFailed);
-  }
   const [isLoading, setIsLoading] = useState(needsInitialRead);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<MemberNote | null>(null);
@@ -85,7 +66,6 @@ function MemberNotesCardForMember({
     if (!mounted.current || request !== listRequest.current) return;
     const rows = result.success ? (result.data ?? []) : [];
     setNotes(rows);
-    setReadFailed(isNotesReadFailure(result));
     // Access ended, the read failed, or the edited note is gone: close the editor and its draft.
     const editing = editingId.current;
     if (!result.success || (editing !== null && !rows.some(row => row.id === editing))) {
@@ -208,14 +188,7 @@ function MemberNotesCardForMember({
           </Button>
         </CardHeader>
         <CardContent>
-          {readFailed && (
-            <ReadFailedRetry
-              message={t('readFailed')}
-              retryLabel={tCommon('tryAgain')}
-              testId="member-notes-read-failed"
-            />
-          )}
-          {!readFailed && notes.length === 0 && (
+          {notes.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <MessageCircle className="mb-3 h-10 w-10 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">{t('noNotes')}</p>
@@ -223,8 +196,7 @@ function MemberNotesCardForMember({
                 {t('noNotesDescription', { name: memberName })}
               </p>
             </div>
-          )}
-          {!readFailed && notes.length > 0 && (
+          ) : (
             <div className="space-y-3">
               {notes.map(note => (
                 <MemberNoteItem

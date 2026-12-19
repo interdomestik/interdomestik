@@ -93,8 +93,7 @@
         "general": "E Përgjithshme",
         "follow_up": "Ndjekje",
         "issue": "Problem"
-      },
-      "readFailed": "Shënimet nuk u ngarkuan. Provoni përsëri."
+      }
     },
     "commissions": {
       "title": "Komisionet",
