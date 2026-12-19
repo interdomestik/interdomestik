@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { resolveSeededClaimContext } from '../utils/seeded-claim-context';
 import { gotoApp } from '../utils/navigation';
+import { assertDossierLinkContrast } from './staff-case-workspace-contrast';
 import {
   activateRootFontScale,
   expectAnchorBelowStickyHeader,
@@ -43,6 +44,11 @@ async function chooseNecessaryCookies(page: Page): Promise<string> {
   return `necessary-only:${CONSENT_DECLINE_SELECTOR}`;
 }
 
+async function expectDossierLinkContrast(page: Page) {
+  const links = visible(page, 'staff-claim-workspace-nav-link');
+  await links.evaluateAll(assertDossierLinkContrast);
+}
+
 test.describe('Staff case workspace', () => {
   test('assigned staff get handling work before secondary context on desktop and at 320 CSS width', async ({
     staffPage: page,
@@ -75,13 +81,23 @@ test.describe('Staff case workspace', () => {
     await expect(visible(page, 'staff-claim-detail-actions')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-requests')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-detail-messaging')).toHaveCount(1);
-    await expect(visible(page, 'staff-claim-internal-note-guidance')).toHaveCount(1);
+    const toggle = visible(page, 'internal-note-toggle');
+    const privateGuidance = visible(page, 'staff-claim-internal-note-guidance');
+    await expect(visible(page, 'messaging-public-audience')).toHaveCount(1);
+    await expect(privateGuidance).toHaveCount(0);
+    await toggle.click();
+    await expect(privateGuidance).toHaveCount(1);
+    await expect(visible(page, 'messaging-public-audience')).toHaveCount(0);
+    await toggle.click();
+    await expect(visible(page, 'messaging-public-audience')).toHaveCount(1);
+    await expect(privateGuidance).toHaveCount(0);
     await expect(visible(page, 'staff-claim-context')).toHaveCount(1);
     for (const section of WORKSPACE_REGIONS) {
       await expect(navLink(page, section)).toHaveCount(1);
     }
     expect(await regionOrder(page, WORKSPACE_REGIONS)).toEqual([...WORKSPACE_REGIONS]);
 
+    await expectDossierLinkContrast(page);
     const desktop = await recordPresentation(page, testInfo, 'desktop');
     expectNoHorizontalOverflow(desktop);
 
@@ -130,6 +146,17 @@ test.describe('Staff case workspace', () => {
     }
     await expect(visible(page, 'staff-claim-workspace-nav')).toHaveCount(1);
     expectNoHorizontalOverflow(enlarged);
+    const assignment = visible(page, 'staff-assignment-select');
+    if ((await assignment.inputValue()) === '') {
+      const prompt = page.locator('#staff-assignment-prompt').filter({ visible: true });
+      await expect(prompt).toBeVisible();
+      await expect(assignment).toHaveAccessibleDescription(await prompt.innerText());
+      expect(
+        await prompt.evaluate(
+          el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+        )
+      ).toBe(true);
+    }
 
     // The compact header is tallest here, so enlarged text is where occlusion would surface.
     for (const section of WORKSPACE_REGIONS) {
@@ -189,6 +216,7 @@ test.describe('Staff case workspace', () => {
     await expect(visible(page, 'staff-claim-detail-agent')).toHaveCount(1);
     expect(await regionOrder(page, WORKSPACE_REGIONS)).toEqual(MANAGER_REGIONS);
 
+    await expectDossierLinkContrast(page);
     const desktop = await recordPresentation(page, testInfo, 'branch-manager-desktop');
     expectNoHorizontalOverflow(desktop);
 

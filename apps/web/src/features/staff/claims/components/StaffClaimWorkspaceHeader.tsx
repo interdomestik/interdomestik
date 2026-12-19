@@ -1,7 +1,7 @@
-import Link from 'next/link';
-
 import styles from './staff-claim-dossier.module.css';
 import type { StaffClaimDossier } from './staff-claim-workspace-view';
+import { StaffQueueBackLink } from './staff-queue-back-link';
+import { staffQueueReturnPolicy } from './staff-queue-return';
 
 export type StaffClaimSectionLink = Readonly<{
   id: string;
@@ -13,7 +13,7 @@ export type StaffClaimSectionLink = Readonly<{
  * Callers decide which sections are permitted and rendered; this header only links to them.
  */
 export function StaffClaimWorkspaceHeader({
-  backHref,
+  back,
   backLabel,
   dossier,
   navLabel,
@@ -21,7 +21,8 @@ export function StaffClaimWorkspaceHeader({
   sections,
   statusLabel,
 }: Readonly<{
-  backHref: string;
+  /** The queue back-link: the plain queue, plus the queue view this tab opened the claim from. */
+  back: Readonly<{ locale: string; claimId: string; role?: string | null }>;
   backLabel: string;
   dossier: StaffClaimDossier;
   navLabel: string;
@@ -30,22 +31,23 @@ export function StaffClaimWorkspaceHeader({
   sections: readonly StaffClaimSectionLink[];
 }>) {
   return (
-    <header className="space-y-4" data-testid="staff-claim-workspace-header">
+    <header className={styles.header} data-testid="staff-claim-workspace-header">
       <div className={styles.identity}>
-        <Link
+        <StaffQueueBackLink
+          claimId={back.claimId}
           className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-muted-foreground underline underline-offset-4 motion-safe:transition-colors hover:text-slate-900"
-          data-testid="staff-claim-workspace-back"
-          href={backHref}
+          locale={back.locale}
+          policy={staffQueueReturnPolicy(back.role)}
         >
           {backLabel}
-        </Link>
+        </StaffQueueBackLink>
         <div className={styles.reference}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {dossier.label}
           </p>
           <h1
             aria-label={`${referenceLabel} ${dossier.reference}`}
-            className="break-words text-3xl font-bold tracking-tight"
+            className="font-bold tracking-tight"
             data-testid="staff-claim-workspace-reference"
           >
             {dossier.reference}
@@ -55,7 +57,9 @@ export function StaffClaimWorkspaceHeader({
       <dl className={styles.summary} data-testid="staff-claim-dossier-summary">
         <div>
           <dt>{dossier.statusTerm}</dt>
-          <dd>{statusLabel}</dd>
+          <dd className={styles.status} data-testid="staff-dossier-status">
+            {statusLabel}
+          </dd>
         </div>
         {dossier.facts.map(({ label, value }) => (
           <div key={label}>
@@ -66,11 +70,10 @@ export function StaffClaimWorkspaceHeader({
       </dl>
       {sections.length ? (
         <nav aria-label={navLabel} data-testid="staff-claim-workspace-nav">
-          <ul className="flex flex-wrap gap-2">
+          <ul className={styles.destinations}>
             {sections.map(section => (
               <li className="max-w-full" key={section.id}>
                 <a
-                  className="inline-flex min-h-11 max-w-full items-center break-words rounded-md border bg-white px-3 py-2 text-sm font-medium text-slate-900 motion-safe:transition-colors hover:bg-slate-50"
                   data-section={section.id}
                   data-testid="staff-claim-workspace-nav-link"
                   href={`#${section.id}`}

@@ -3,20 +3,13 @@ import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/en/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/en/claims-tracking.json';
 
 // Page-level wiring of the rebuilt queue: which empty state, which heading levels and which
 // settled summary the page itself chooses (the component tests supply these as inputs).
-const mocks = vi.hoisted(() => ({
-  authorize: vi.fn(),
-  getSession: vi.fn(),
-  getClaims: vi.fn(),
-  getAttention: vi.fn(),
-  countClaims: vi.fn(),
-}));
-
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
@@ -30,41 +23,7 @@ vi.mock('@/i18n/routing', () => ({
   ),
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', () => ({
-  authorizeStaffClaimPage: mocks.authorize,
-}));
-vi.mock('@/components/shell/session', () => ({
-  getSessionSafe: mocks.getSession,
-  requireSessionOrRedirect: (session: unknown) => session,
-}));
-vi.mock('@interdomestik/domain-claims', () => ({
-  ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
-  countStaffClaims: mocks.countClaims,
-  getStaffClaimsList: mocks.getClaims,
-  getAssignedStaffClaimAttention: mocks.getAttention,
-  parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
-}));
-vi.mock('@/components/dashboard/claims/claim-status-badge', () => ({
-  ClaimStatusBadge: ({ status }: Readonly<{ status: string | null }>) => <span>{status}</span>,
-}));
-vi.mock('next-intl/server', async () => {
-  // The shared setup mocks next-intl; the page copy comes from the real English catalogues.
-  const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl');
-  const messages = { ...agentClaimsCatalog, ...claimsTrackingCatalog };
-  return {
-    setRequestLocale: vi.fn(),
-    getTranslations: vi.fn((args: Readonly<{ locale: string; namespace: string }>) =>
-      Promise.resolve(
-        createTranslator({ locale: 'en', messages, namespace: args.namespace as never })
-      )
-    ),
-  };
-});
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('notFound');
-  },
-}));
+setPageCopy('en', { ...agentClaimsCatalog, ...claimsTrackingCatalog });
 
 import StaffClaimsPage from './_core.entry';
 
@@ -223,6 +182,29 @@ describe('StaffClaimsPage queue wiring', () => {
       expect(lastCall()).toMatchObject({ offset: 40 });
       expect(screen.getByTestId('staff-claims-page-status')).toHaveTextContent('Page 3 of 3');
       expect(screen.queryByTestId('staff-claims-page-next')).not.toBeInTheDocument();
+    });
+
+    // 1a n18: changing a filter or clearing the search starts again at page 1 of the new result.
+    it('drops the page from every filter, clear-search link and search field on page 2', async () => {
+      mocks.countClaims.mockResolvedValue(45);
+      await renderPage({ page: '2', search: 'Acme', status: 'verification' });
+
+      const filterLinks = [
+        'staff-claims-assignment-filters',
+        'staff-claims-status-filters',
+        'staff-claims-diaspora-filters',
+      ].flatMap(testId => within(screen.getByTestId(testId)).getAllByRole('link'));
+      const searchForm = screen.getByTestId('staff-claims-search-form');
+      const clearSearch = within(searchForm).getAllByRole('link');
+      expect(filterLinks.length).toBeGreaterThan(3);
+      expect(clearSearch).toHaveLength(1);
+      for (const link of filterLinks) {
+        const url = new URL(link.getAttribute('href')!, 'https://x.test');
+        expect(url.searchParams.has('page')).toBe(false);
+        expect(url.searchParams.get('search')).toBe('Acme');
+      }
+      expect(clearSearch[0]).toHaveAttribute('href', '/staff/claims?status=verification');
+      expect(searchForm.querySelector('input[name="page"]')).toBeNull();
     });
 
     it('shows no paging controls when everything fits on one page', async () => {

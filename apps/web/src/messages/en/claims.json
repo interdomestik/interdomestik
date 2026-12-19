@@ -19,7 +19,8 @@
       "searchPlaceholder": "Search...",
       "resultStatus": "Page {page} of {pages}: {count, plural, one {# case} other {# cases}}",
       "updating": "Showing the previous results while updating…",
-      "pageEmpty": "There are no cases on this page."
+      "pageEmpty": "There are no cases on this page.",
+      "pageEmptyReturn": "{filtered, select, yes {“Previous” opens page {page} with the same filters.} other {“Previous” opens page {page}.}}"
     },
     "table": {
       "unavailable": "Unavailable",
@@ -223,6 +224,7 @@
         }
       },
       "continuity": {
+        "backToCases": "Back to your cases",
         "backToWorkspace": "Back to member workspace",
         "caseLabel": "Case",
         "sectionNavigation": "Case sections",
@@ -261,7 +263,8 @@
       "actor_system": "System",
       "actor_staff": "Staff",
       "actor_member": "Member",
-      "actor_admin": "Admin"
+      "actor_admin": "Admin",
+      "read_failed": "We couldn't load the timeline. Try again."
     },
     "informationRequests": {
       "memberTimeZone": "Skopje time",

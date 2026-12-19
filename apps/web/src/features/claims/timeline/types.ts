@@ -30,4 +30,6 @@ export interface TimelineEntry {
 export interface ClaimTimelineResponse {
   claimId: string;
   entries: TimelineEntry[];
+  /** Set when the read itself failed: `entries` is then empty but is not an empty history. */
+  readFailed?: true;
 }

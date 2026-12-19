@@ -1,7 +1,6 @@
 'use client';
 
 import { setCorrespondenceFollowUp } from '@/actions/staff-claims/correspondence';
-import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 import type {
@@ -9,7 +8,7 @@ import type {
   CorrespondenceReplyParent,
 } from '@interdomestik/domain-claims/claims/correspondence-read';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, type FormEvent } from 'react';
+import { useEffect, useId, useRef, type FormEvent } from 'react';
 import {
   RegisterFeedback,
   RegisterInput,
@@ -19,6 +18,9 @@ import {
   utcInputValue,
   type RegisterDocument,
 } from './case-register-controls';
+import { RegisterPages, type AdminCorrespondenceQuery } from './claim-correspondence-pages';
+
+export type { AdminCorrespondenceQuery } from './claim-correspondence-pages';
 
 function FollowUpForm({
   claimId,
@@ -164,58 +166,6 @@ function CorrespondenceRow({
   );
 }
 
-export type AdminCorrespondenceQuery = Readonly<{
-  documentsAfter?: string;
-  staffAfter?: string;
-  staffSearch?: string;
-}>;
-
-function RegisterPages({
-  claimId,
-  page,
-  pages,
-  evidencePage,
-  adminQuery,
-}: Readonly<{
-  claimId: string;
-  page: number;
-  pages: number;
-  evidencePage: number;
-  adminQuery?: AdminCorrespondenceQuery;
-}>) {
-  const t = useTranslations('staff-correspondence.list');
-  const locale = useLocale();
-  const href = (target: number) => {
-    const pathname = `/${adminQuery ? 'admin' : 'staff'}/claims/${encodeURIComponent(claimId)}`;
-    const query = new URLSearchParams({ correspondencePage: String(target) });
-    for (const [key, value] of Object.entries(adminQuery ?? {})) {
-      if (value) query.set(key, value);
-    }
-    if (evidencePage > 1) query.set('evidencePage', String(evidencePage));
-    return `${pathname}?${query}`;
-  };
-  return (
-    <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-3 text-sm">
-      {page > 1 && (
-        <Link href={href(page - 1)} prefetch={false} className="underline">
-          {t('previous')}
-        </Link>
-      )}
-      <span aria-current="page">
-        {t('position', {
-          page: formatNumber(page, locale) ?? '',
-          pages: formatNumber(pages, locale) ?? '',
-        })}
-      </span>
-      {page < pages && (
-        <Link href={href(page + 1)} prefetch={false} className="underline">
-          {t('next')}
-        </Link>
-      )}
-    </nav>
-  );
-}
-
 export function ClaimCorrespondenceList({
   canWrite,
   claimId,
@@ -244,14 +194,40 @@ export function ClaimCorrespondenceList({
   const names = new Map(documents.map(document => [document.id, document.name]));
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const parentsById = new Map(replyParents.map(parent => [parent.id, parent]));
+  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The page a paging link was activated from; consumed once the next page renders.
+  const activatedFrom = useRef<number | null>(null);
+
+  // History navigation (Back/Forward) is never a paging activation: drop any pending one.
+  useEffect(() => {
+    const expire = () => {
+      activatedFrom.current = null;
+    };
+    globalThis.addEventListener('popstate', expire);
+    return () => globalThis.removeEventListener('popstate', expire);
+  }, []);
+
+  useEffect(() => {
+    const from = activatedFrom.current;
+    if (from === null || from === page) return;
+    activatedFrom.current = null;
+    // The activated link is gone (first or last page, or a one-page register without a pager):
+    // move focus to a surviving paging link, else this register's heading, never the body.
+    const active = document.activeElement;
+    if (active && active !== document.body && document.contains(active)) return;
+    const link = section.current?.querySelector<HTMLElement>('nav a[href]');
+    (link ?? heading.current)?.focus();
+  }, [page]);
 
   return (
     <section
+      ref={section}
       aria-labelledby={title}
       className="grid gap-3 rounded-lg border bg-card p-4"
       data-testid="staff-correspondence-list"
     >
-      <h2 id={title} className="text-lg font-semibold">
+      <h2 ref={heading} id={title} tabIndex={-1} className="text-lg font-semibold">
         {t('title')}
       </h2>
       {entries.length === 0 ? (
@@ -271,13 +247,16 @@ export function ClaimCorrespondenceList({
           ))}
         </ul>
       )}
-      {total > perPage && (
+      {(total > perPage || (total > 0 && page > 1)) && (
         <RegisterPages
           claimId={claimId}
           page={page}
-          pages={Math.ceil(total / perPage)}
+          pages={Math.max(1, Math.ceil(total / perPage))}
           evidencePage={evidencePage}
           adminQuery={adminQuery}
+          onActivate={() => {
+            activatedFrom.current = page;
+          }}
         />
       )}
     </section>

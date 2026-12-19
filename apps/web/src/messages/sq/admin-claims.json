@@ -264,7 +264,8 @@
       },
       "timeline": {
         "title": "Kronologjia",
-        "empty": "Nuk ka aktivitet të regjistruar."
+        "empty": "Nuk ka aktivitet të regjistruar.",
+        "read_failed": "Kronologjia nuk u ngarkua. Provoni përsëri."
       },
       "status_form": {
         "placeholder": "Statusi",
