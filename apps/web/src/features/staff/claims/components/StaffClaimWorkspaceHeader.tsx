@@ -1,7 +1,7 @@
-import Link from 'next/link';
-
 import styles from './staff-claim-dossier.module.css';
 import type { StaffClaimDossier } from './staff-claim-workspace-view';
+import { StaffQueueBackLink } from './staff-queue-back-link';
+import { staffQueueReturnPolicy } from './staff-queue-return';
 
 export type StaffClaimSectionLink = Readonly<{
   id: string;
@@ -13,7 +13,7 @@ export type StaffClaimSectionLink = Readonly<{
  * Callers decide which sections are permitted and rendered; this header only links to them.
  */
 export function StaffClaimWorkspaceHeader({
-  backHref,
+  back,
   backLabel,
   dossier,
   navLabel,
@@ -21,7 +21,8 @@ export function StaffClaimWorkspaceHeader({
   sections,
   statusLabel,
 }: Readonly<{
-  backHref: string;
+  /** The queue back-link: the plain queue, plus the queue view this tab opened the claim from. */
+  back: Readonly<{ locale: string; claimId: string; role?: string | null }>;
   backLabel: string;
   dossier: StaffClaimDossier;
   navLabel: string;
@@ -32,13 +33,14 @@ export function StaffClaimWorkspaceHeader({
   return (
     <header className={styles.header} data-testid="staff-claim-workspace-header">
       <div className={styles.identity}>
-        <Link
+        <StaffQueueBackLink
+          claimId={back.claimId}
           className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-muted-foreground underline underline-offset-4 motion-safe:transition-colors hover:text-slate-900"
-          data-testid="staff-claim-workspace-back"
-          href={backHref}
+          locale={back.locale}
+          policy={staffQueueReturnPolicy(back.role)}
         >
           {backLabel}
-        </Link>
+        </StaffQueueBackLink>
         <div className={styles.reference}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {dossier.label}
