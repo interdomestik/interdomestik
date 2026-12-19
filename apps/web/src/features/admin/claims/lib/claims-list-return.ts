@@ -14,10 +14,12 @@ const LIFECYCLE_STAGES: Readonly<Record<LifecycleStage, true>> = {
 
 /**
  * Allow-list for the admin claims list view a claim was opened from: enum filters and the page
- * only. The free-text search, `view` and any other param are never carried.
+ * only. `view` keeps the Ops Center (`ops`, the only non-default view AdminClaimsV2Page renders;
+ * `list` is the default). The free-text search and any other param are never carried.
  */
 export const ADMIN_CLAIMS_RETURN_POLICY: ListReturnPolicy = {
   enums: {
+    view: ['ops'],
     lifecycle: Object.keys(LIFECYCLE_STAGES),
     status: ['active', 'draft', 'closed'],
     assigned: ['unassigned', 'me'],

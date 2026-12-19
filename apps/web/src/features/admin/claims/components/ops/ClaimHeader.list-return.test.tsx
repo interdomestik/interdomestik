@@ -85,9 +85,9 @@ describe('ClaimHeader back-link to the claims list view, from tab history (1a n0
     expect(backHref()).toBe('/admin/claims');
   });
 
-  it('never carries the search text, the view, the tenant or hostile values', () => {
+  it('never carries the search text, an unknown view, the tenant or hostile values', () => {
     fakeNavigation([
-      '/sq/admin/claims?search=Ana&view=ops&tenantId=tenant_mk&next=%2F%2Fevil.com&lifecycle=javascript%3Ax&status=closed&page=abc',
+      '/sq/admin/claims?search=Ana&view=javascript%3Ax&tenantId=tenant_mk&next=%2F%2Fevil.com&lifecycle=javascript%3Ax&status=closed&page=abc',
       '/sq/admin/claims/claim-1',
       '/sq/admin/claims/claim-1?correspondencePage=2',
     ]);
@@ -132,7 +132,7 @@ describe('ClaimHeader back-link to the claims list view, from tab history (1a n0
   });
 
   describe("the claim URL's own query (fresh tab, no list in history)", () => {
-    const OWN = 'search=Zqxw7&status=closed&view=ops&correspondencePage=2&staffSearch=x&page=3';
+    const OWN = 'search=Zqxw7&status=closed&view=grid&correspondencePage=2&staffSearch=x&page=3';
 
     it('carries only allow-listed list filters on first paint (server render)', () => {
       detailSearch.value = OWN;
@@ -153,6 +153,30 @@ describe('ClaimHeader back-link to the claims list view, from tab history (1a n0
       fakeNavigation(['/sq/admin/claims/claim-1']);
       render(<ClaimHeader claim={claim} locale="sq" />);
       expect(backHref()).toBe('/admin/claims');
+    });
+  });
+
+  describe('the Ops Center view (view=ops)', () => {
+    it('keeps view=ops when the claim was opened from the Ops Center', () => {
+      fakeNavigation(['/sq/admin/claims?view=ops&lifecycle=intake', '/sq/admin/claims/claim-1']);
+      render(<ClaimHeader claim={claim} locale="sq" />);
+      expect(backHref()).toBe('/admin/claims?view=ops&lifecycle=intake');
+    });
+
+    it('keeps an explicit view=ops on the claim URL, on first paint and after mount', () => {
+      detailSearch.value = 'view=ops&lifecycle=intake&search=Zqxw7';
+      expect(renderToStaticMarkup(<ClaimHeader claim={claim} locale="sq" />)).toContain(
+        'href="/admin/claims?view=ops&amp;lifecycle=intake"'
+      );
+      fakeNavigation(['/sq/admin/claims/claim-1']);
+      render(<ClaimHeader claim={claim} locale="sq" />);
+      expect(backHref()).toBe('/admin/claims?view=ops&lifecycle=intake');
+    });
+
+    it.each(['list', 'grid', 'OPS', ''])('drops view=%s (the list is the default)', value => {
+      fakeNavigation([`/sq/admin/claims?view=${value}&status=active`, '/sq/admin/claims/claim-1']);
+      render(<ClaimHeader claim={claim} locale="sq" />);
+      expect(backHref()).toBe('/admin/claims?status=active');
     });
   });
 });
