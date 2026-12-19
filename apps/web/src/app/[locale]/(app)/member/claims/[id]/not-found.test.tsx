@@ -62,7 +62,7 @@ function selectCatalog({ locale, common, claims }: (typeof CATALOGS)[number]) {
 
 describe('member case not-found recovery', () => {
   it('takes no props, so no case id, params or session can reach the page', () => {
-    expect(MemberClaimNotFound.length).toBe(0);
+    expect(MemberClaimNotFound).toHaveLength(0);
   });
 
   it.each(CATALOGS)('recovers to the $locale member case list', async catalog => {

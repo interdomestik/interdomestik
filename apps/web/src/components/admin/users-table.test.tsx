@@ -246,7 +246,7 @@ describe('UsersTable', () => {
     render(<UsersTable users={mockUsers} agents={mockAgents} />);
 
     const profileButtons = screen.getAllByText('View Profile');
-    expect(profileButtons.length).toBe(2);
+    expect(profileButtons).toHaveLength(2);
   });
 
   it('renders empty state when no users', () => {
