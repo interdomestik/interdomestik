@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/actions/agent-users', () => ({
-  getAgentUsers: vi.fn(async () => []),
+  getAgentUsers: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock('@/components/agent/agent-users-filters', () => ({
@@ -10,7 +10,9 @@ vi.mock('@/components/agent/agent-users-filters', () => ({
 }));
 
 const sections = vi.hoisted(() => vi.fn((_props: { canOpenProfiles: boolean }) => null));
-const session = vi.hoisted(() => vi.fn(async () => ({ user: { role: 'agent' } }) as unknown));
+const session = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ user: { role: 'agent' } }) as unknown)
+);
 
 vi.mock('@/components/agent/agent-users-sections', () => ({
   AgentUsersSections: (props: { canOpenProfiles: boolean }) => sections(props),
@@ -20,7 +22,7 @@ vi.mock('@/lib/auth.server', () => ({ getCachedSession: session }));
 
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
-  getTranslations: async () => (key: string) => key,
+  getTranslations: () => Promise.resolve((key: string) => key),
 }));
 
 import AgentClientsPage from './_core.entry';
