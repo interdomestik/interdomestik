@@ -77,4 +77,46 @@ describe('MemberNotesCard: a failed read is not "no notes" (1a w56)', () => {
     expect(screen.queryByTestId('note-n1')).toBeNull();
     expect(screen.queryByText('noNotes')).toBeNull();
   });
+
+  it.each([
+    ['an old failure', true, false, 'noNotes'],
+    ['an old empty list', false, true, 'readFailed'],
+  ])(
+    'follows a newer server read of the same member instead of %s',
+    (_label, before, after, shown) => {
+      const view = render(
+        <MemberNotesCard
+          memberId="m1"
+          memberName="Member One"
+          initialNotes={[]}
+          initialReadFailed={before}
+        />
+      );
+      // A page refresh (e.g. after logging an activity) hands the mounted card a new read.
+      view.rerender(
+        <MemberNotesCard
+          memberId="m1"
+          memberName="Member One"
+          initialNotes={[]}
+          initialReadFailed={after}
+        />
+      );
+
+      expect(screen.getByText(shown)).toBeTruthy();
+      expect(screen.queryByText(shown === 'noNotes' ? 'readFailed' : 'noNotes')).toBeNull();
+      expect(actions.getMemberNotes).not.toHaveBeenCalled();
+    }
+  );
+
+  it('shows the rows of a newer successful server read', () => {
+    const view = render(
+      <MemberNotesCard memberId="m1" memberName="Member One" initialNotes={[]} initialReadFailed />
+    );
+    view.rerender(
+      <MemberNotesCard memberId="m1" memberName="Member One" initialNotes={[note('n3', 'm1')]} />
+    );
+
+    expect(screen.getByTestId('note-n3')).toBeTruthy();
+    expect(readFailedBox()).toBeNull();
+  });
 });

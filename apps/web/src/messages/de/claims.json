@@ -98,7 +98,12 @@
       "test": "Test",
       "other": "Sonstiges"
     },
-    "priority": { "low": "Niedrig", "normal": "Normal", "high": "Hoch", "urgent": "Dringend" },
+    "priority": {
+      "low": "Niedrig",
+      "normal": "Normal",
+      "high": "Hoch",
+      "urgent": "Dringend"
+    },
     "wizard": {
       "step1": "Kategorie",
       "step2": "Details",
@@ -154,7 +159,10 @@
       "cancelFailed": "Fall konnte nicht storniert werden"
     },
     "claimsPro": {
-      "actions": { "uploadEvidence": "Nachweise hochladen", "sendMessage": "Nachricht senden" }
+      "actions": {
+        "uploadEvidence": "Nachweise hochladen",
+        "sendMessage": "Nachricht senden"
+      }
     },
     "edit": {
       "title": "Entwurf bearbeiten",
@@ -210,7 +218,10 @@
         "failed": "Nachweis konnte nicht hochgeladen werden",
         "storage": "Speicherdienst nicht verfügbar",
         "aiConsent": "Ich stimme der KI-gestützten Dokumentenauswertung für diese hochgeladene Datei zu, um Fallfelder für die Prüfung durch Menschen vorzubereiten.",
-        "types": { "evidence": "Nachweis", "legal": "Rechtliches Dokument" }
+        "types": {
+          "evidence": "Nachweis",
+          "legal": "Rechtliches Dokument"
+        }
       },
       "continuity": {
         "backToCases": "Zurück zu Ihren Fällen",
@@ -252,7 +263,8 @@
       "actor_system": "System",
       "actor_staff": "Mitarbeitende",
       "actor_member": "Mitglied",
-      "actor_admin": "Admin"
+      "actor_admin": "Admin",
+      "read_failed": "Die Zeitleiste konnte nicht geladen werden. Versuchen Sie es erneut."
     },
     "informationRequests": {
       "memberTimeZone": "Ortszeit in Skopje",

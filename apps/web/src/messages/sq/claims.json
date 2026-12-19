@@ -263,7 +263,8 @@
       "actor_system": "Sistem",
       "actor_staff": "Staf",
       "actor_member": "Anëtar",
-      "actor_admin": "Admini"
+      "actor_admin": "Admini",
+      "read_failed": "Kronologjia nuk u ngarkua. Provoni përsëri."
     },
     "informationRequests": {
       "memberTimeZone": "Ora e Shkupit",

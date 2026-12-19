@@ -263,7 +263,8 @@
       "actor_system": "Систем",
       "actor_staff": "Персонал",
       "actor_member": "Член",
-      "actor_admin": "Админ"
+      "actor_admin": "Админ",
+      "read_failed": "Временската линија не се вчита. Обидете се повторно."
     },
     "informationRequests": {
       "memberTimeZone": "Скопско време",
