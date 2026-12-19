@@ -42,6 +42,10 @@ export async function ClaimTimelineSection({
   });
 
   return (
-    <ClaimTimeline entries={timeline.entries} showNotes={showNotes && viewerRole !== 'member'} />
+    <ClaimTimeline
+      entries={timeline.entries}
+      readFailed={timeline.readFailed === true}
+      showNotes={showNotes && viewerRole !== 'member'}
+    />
   );
 }

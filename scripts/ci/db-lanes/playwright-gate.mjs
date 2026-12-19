@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import yaml from 'js-yaml';
 import { inLane, readLanes } from '../screen-contract/registry-lanes.mjs';
 
-// Both fixture journeys run in the KS project. The sponsored-leave test explicitly
+// These journeys run in the KS project. The sponsored-leave test explicitly
 // skips other projects, so membership in the MK selection alone cannot cover it.
 const reviewed = new Set([
   'apps/web/e2e/gate/acq3b-member-leave.spec.ts',
+  'apps/web/e2e/gate/premium-free-start-recovery-states.spec.ts',
   'apps/web/e2e/gate/verification.spec.ts',
 ]);
 

@@ -18,7 +18,11 @@ export function productContractSelector(root = fileURLToPath(new URL('../../', i
   return files => files.filter(file => !toolingOnly.has(file));
 }
 
-export function contractSuitePlan({ root, selectLane = () => selectRepository({ root }) } = {}) {
+export function contractSuitePlan({
+  root,
+  selectLane = () => selectRepository({ root }),
+  splitCore = true,
+} = {}) {
   let selection;
   try {
     selection = selectLane();
@@ -31,7 +35,7 @@ export function contractSuitePlan({ root, selectLane = () => selectRepository({ 
     selection?.lane === 'product' || selection?.lane === 'full'
       ? selection
       : { lane: 'full', reason: 'unknown-lane' };
-  const { shards } = contractTestPlan(root);
+  const { shards } = contractTestPlan(root, { splitCore });
   const select = lane === 'product' ? productContractSelector(root) : files => files;
   return {
     lane,

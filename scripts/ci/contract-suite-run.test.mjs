@@ -20,7 +20,7 @@ const retained = 'scripts/ci/retained.test.mjs';
 const skipped = GUARD_TRUST_SHARDS.candidate[0];
 const extra = 'scripts/check-modularity-guard.test.mjs';
 const coreCheck = 'scripts/ci/server-mutation-check.fixture.test.mjs';
-const shards = ['core', 'core-checks', ...Object.keys(GUARD_TRUST_SHARDS)];
+const shards = ['core-a', 'core-b', 'core-checks', ...Object.keys(GUARD_TRUST_SHARDS)];
 const passing = "import test from 'node:test';\ntest('passes', () => {});\n";
 const failing =
   "import test from 'node:test';\ntest('fixture fails', () => { throw new Error('fixture failure'); });\n";
@@ -41,8 +41,19 @@ test('hosted matrix partitions the full and product contract file sets without o
     assert.equal(new Set(wanted).size, wanted.length);
     assert.equal(new Set(plan.jobs.map(job => job.id)).size, plan.jobs.length);
     assert.ok(plan.jobs.every(job => job.files.length > 0));
-    assert.ok(plan.jobs.filter(job => /^core-\d/u.test(job.id)).length > 1);
-    assert.ok(plan.jobs.filter(job => job.id.startsWith('core-checks-')).length > 1);
+    assert.deepEqual(
+      plan.jobs.filter(job => job.id.startsWith('core-')).map(job => job.id),
+      [
+        'core-1',
+        'core-2',
+        'core-3',
+        'core-4',
+        'core-5',
+        'core-checks-1',
+        'core-checks-2',
+        'core-checks-3',
+      ]
+    );
   }
 });
 
@@ -178,7 +189,8 @@ test('product skips only listed files and reports empty shards without starting 
   assert.match(output, /contract lane: product \(product-paths-only\)/u);
   assert.match(output, /contract shard candidate: 0 selected file\(s\)/u);
   assert.doesNotMatch(output, /contract shard candidate: (pass|FAIL)/u);
-  assert.match(output, /contract shard core: pass; 2 file\(s\)/u);
+  assert.match(output, /contract shard core-a: pass; 1 file\(s\)/u);
+  assert.match(output, /contract shard core-b: pass; 1 file\(s\)/u);
   assert.match(output, /contract shard core-checks: pass; 1 file\(s\)/u);
 });
 
@@ -189,10 +201,10 @@ test('a failing retained file makes the product entry point exit 1', t => {
   assert.equal(status, 1, output);
   assert.match(output, /contract lane: product/u);
   assert.match(output, /fixture failure/u);
-  assert.match(output, /contract shard core: FAIL \(code=1/u);
+  assert.match(output, /contract shard core-b: FAIL \(code=1/u);
 });
 
-test('a failing check in the second core shard fails the product lane', t => {
+test('a failing check in core-checks fails the product lane', t => {
   const suite = fixture(t, { tests: { [coreCheck]: failing } });
   suite.pullRequest();
   const { status, output } = suite.run();
@@ -280,5 +292,5 @@ test('an interrupted run exits 1', { timeout: 15_000 }, async t => {
   assert.ok(fs.existsSync(started), output);
   assert.ok(child.kill('SIGTERM'));
   assert.deepEqual(await closed, [1, null], output);
-  assert.match(output, /contract shard core: FAIL/u);
+  assert.match(output, /contract shard core-b: FAIL/u);
 });
