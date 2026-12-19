@@ -1,7 +1,7 @@
 import { render, within } from '@testing-library/react';
 import { createTranslator } from 'next-intl';
 import type { ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LocaleNotFound from '@/app/[locale]/not-found';
 import deAgentClaims from '@/messages/de/agent-claims.json';
 import deCommon from '@/messages/de/common.json';
@@ -17,10 +17,38 @@ import StaffClaimNotFound from './not-found';
 
 vi.unmock('next-intl');
 type Translate = (key: string) => string;
+type SessionUser = { id: string; role: string; tenantId: string; branchId: string | null };
 const state = vi.hoisted(() => ({
   locale: 'sq',
   translators: {} as Record<string, (key: string) => string>,
+  session: null as { user: SessionUser } | null,
+  authorityFailure: null as Error | null,
 }));
+// The request session the page and the queue read.
+vi.mock('@/components/shell/session', () => ({
+  getSessionSafe: () => Promise.resolve(state.session),
+}));
+// The session authority producer, minted from that same session: the real staff page authorizer
+// and the real staff claim reader policy then decide whether the queue admits it.
+vi.mock('@/lib/tenant-authority.server', async () => {
+  const { mintTestTenantAuthority } =
+    await import('@interdomestik/database/testing/tenant-authority');
+  return {
+    authorizeSessionUserTenant: (userId: string) => {
+      if (state.authorityFailure) return Promise.reject(state.authorityFailure);
+      const user = state.session?.user;
+      if (user?.id !== userId) return Promise.resolve(null);
+      return Promise.resolve(
+        mintTestTenantAuthority(user.tenantId, {
+          userId: user.id,
+          role: user.role,
+          branchId: user.branchId,
+          purpose: 'session',
+        })
+      );
+    },
+  };
+});
 vi.mock('next-intl/server', () => ({
   getLocale: () => Promise.resolve(state.locale),
   getTranslations: (namespace: string) => Promise.resolve(state.translators[namespace]),
@@ -57,7 +85,14 @@ function selectCatalog({ locale, common, claims }: (typeof CATALOGS)[number]) {
   return { notFound, queue };
 }
 
+function sessionFor(role: string, branchId: string | null) {
+  state.authorityFailure = null;
+  state.session = { user: { id: 'user-1', role, tenantId: 'tenant-a', branchId } };
+}
+
 describe('staff case not-found recovery', () => {
+  beforeEach(() => sessionFor('staff', null));
+
   it('takes no props, so no case id, params or session can reach the page', () => {
     expect(StaffClaimNotFound.length).toBe(0);
   });
@@ -103,5 +138,45 @@ describe('staff case not-found recovery', () => {
     expect(staffBoundary.dataset.notFoundScope).toBe(genericBoundary.dataset.notFoundScope);
     staff.unmount();
     generic.unmount();
+  });
+
+  it.each([
+    ['staff', null],
+    ['branch_manager', 'branch-a'],
+  ])('offers the queue to a %s session the queue admits', async (role, branchId) => {
+    selectCatalog(CATALOGS[0]);
+    sessionFor(role, branchId);
+    const view = render(await StaffClaimNotFound());
+    expect(within(view.container).getByRole('link')).toHaveAttribute('href', '/sq/staff/claims');
+    view.unmount();
+  });
+
+  // The staff layout admits a branch manager without a branch, but the queue's reader policy does
+  // not; any other refused or undecidable session also gets the generic copy without a link.
+  it.each([
+    ['branch manager without a branch', () => sessionFor('branch_manager', null)],
+    ['branch manager with a blank branch', () => sessionFor('branch_manager', '   ')],
+    ['tenant admin', () => sessionFor('tenant_admin', null)],
+    ['member', () => sessionFor('member', null)],
+    ['missing session', () => (state.session = null)],
+    [
+      'failed authority',
+      () => {
+        sessionFor('staff', null);
+        state.authorityFailure = new Error('authority unavailable');
+      },
+    ],
+  ])('offers no queue link to a %s and keeps the generic copy', async (_label, arrange) => {
+    const { notFound } = selectCatalog(CATALOGS[0]);
+    arrange();
+    const view = render(await StaffClaimNotFound());
+    const boundary = within(view.container).getByTestId('not-found-page');
+    expect(within(boundary).queryByRole('link')).toBeNull();
+    expect(within(boundary).getByRole('heading', { level: 1 })).toHaveTextContent(
+      notFound('title')
+    );
+    expect(boundary).toHaveTextContent(notFound('description'));
+    expect(boundary).toHaveAttribute('data-not-found-scope', 'locale-not-found');
+    view.unmount();
   });
 });
