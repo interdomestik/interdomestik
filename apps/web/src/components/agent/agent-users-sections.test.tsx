@@ -90,45 +90,55 @@ describe('AgentUsersSections', () => {
   });
 
   it('renders empty state when no users', () => {
-    render(<AgentUsersSections users={[]} />);
+    render(<AgentUsersSections canOpenProfiles users={[]} />);
     expect(screen.getByText('No users found')).toBeInTheDocument();
   });
 
   it.each(['sponsor', 'subscription', 'none'] as const)(
     'shows the supplied %s source label',
     membershipSource => {
-      render(<AgentUsersSections users={[{ ...mockUsers[0], membershipSource }]} />);
+      render(
+        <AgentUsersSections canOpenProfiles users={[{ ...mockUsers[0], membershipSource }]} />
+      );
       expect(screen.getByText(`headers.source: source.${membershipSource}`)).toBeInTheDocument();
     }
   );
 
   it('renders user names', () => {
-    render(<AgentUsersSections users={mockUsers} />);
+    render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
     expect(screen.getByText('John Doe')).toBeInTheDocument();
   });
 
   it('renders section headers', () => {
-    render(<AgentUsersSections users={mockUsers} />);
+    render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
     expect(screen.getByText('Needs Attention')).toBeInTheDocument();
     expect(screen.getByText('All Members')).toBeInTheDocument();
   });
 
   it('renders view profile buttons', () => {
-    render(<AgentUsersSections users={mockUsers} />);
+    render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
     const profileButtons = screen.getAllByText('View Profile');
     expect(profileButtons.length).toBeGreaterThan(0);
   });
 
   it('links a plain client id to its profile unchanged', () => {
-    render(<AgentUsersSections users={[mockUsers[1]]} />);
+    render(<AgentUsersSections canOpenProfiles users={[mockUsers[1]]} />);
     expect(screen.getByRole('link', { name: 'View Profile' })).toHaveAttribute(
       'href',
       '/agent/clients/user-2'
     );
   });
 
+  it('renders the name without a profile link when the detail page does not admit the session', () => {
+    render(<AgentUsersSections canOpenProfiles={false} users={[mockUsers[1]]} />);
+    expect(screen.getByText('Jane Smith')).toBeInTheDocument();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+  });
+
   it('encodes the client id as one path segment in the profile link', () => {
-    render(<AgentUsersSections users={[{ ...mockUsers[1], id: 'user 2#frag?x=1' }]} />);
+    render(
+      <AgentUsersSections canOpenProfiles users={[{ ...mockUsers[1], id: 'user 2#frag?x=1' }]} />
+    );
     const link = screen.getByRole('link', { name: 'View Profile' });
     expect(link).toHaveAttribute('href', '/agent/clients/user%202%23frag%3Fx%3D1');
     expect(link.getAttribute('href')).not.toMatch(/[ #?]/);
@@ -140,7 +150,7 @@ describe('AgentUsersSections', () => {
     ['a parent dot segment', '..'],
     ['an empty segment', ''],
   ])('keeps the row but renders no profile link for an id that would open %s', (_case, id) => {
-    render(<AgentUsersSections users={[{ ...mockUsers[1], id }]} />);
+    render(<AgentUsersSections canOpenProfiles users={[{ ...mockUsers[1], id }]} />);
     expect(screen.getByText('Jane Smith')).toBeInTheDocument();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     expect(screen.queryByText('View Profile')).not.toBeInTheDocument();
@@ -151,6 +161,7 @@ describe('AgentUsersSections', () => {
   it('still links ids that only contain new or dots alongside other characters', () => {
     render(
       <AgentUsersSections
+        canOpenProfiles
         users={[
           { ...mockUsers[1], id: 'new-1' },
           { ...mockUsers[1], id: '...' },
@@ -166,6 +177,7 @@ describe('AgentUsersSections', () => {
   it('links only the addressable rows when unreachable ids are mixed in', () => {
     render(
       <AgentUsersSections
+        canOpenProfiles
         users={[mockUsers[1], { ...mockUsers[1], id: 'new' }, { ...mockUsers[1], id: '..' }]}
       />
     );
@@ -176,13 +188,14 @@ describe('AgentUsersSections', () => {
   });
 
   it('renders table headers', () => {
-    render(<AgentUsersSections users={mockUsers} />);
+    render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
     expect(screen.getByText('User')).toBeInTheDocument();
     expect(screen.getByText('Actions')).toBeInTheDocument();
   });
   it('formats expiry using the page locale instead of the browser default', () => {
     render(
       <AgentUsersSections
+        canOpenProfiles
         users={[
           {
             ...mockUsers[0],
