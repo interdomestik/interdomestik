@@ -10,6 +10,7 @@ import {
 import en from '../../src/messages/en/agent.json';
 import mk from '../../src/messages/mk/agent.json';
 import sq from '../../src/messages/sq/agent.json';
+import { e2eDoorHost } from '../fixtures/door-host';
 import { approveCash } from '../utils/approve-cash';
 import { gotoApp } from '../utils/navigation';
 import { removeOwnedMemberLead } from '../utils/owned-member-lead';
@@ -29,51 +30,16 @@ type RegisteredExpectation = {
   expectedTenantId: string;
 };
 
-function requireProjectHost(): string {
-  const forwardedHost = test.info().project.use.extraHTTPHeaders?.['x-forwarded-host'];
-  if (typeof forwardedHost === 'string' && forwardedHost.trim().length > 0) {
-    return forwardedHost;
-  }
-
-  const baseURL = test.info().project.use.baseURL?.toString();
-  if (baseURL) {
-    return new URL(baseURL).host;
-  }
-
-  throw new Error('Expected project.use.baseURL or x-forwarded-host for tenant host resolution.');
-}
-
-function siblingTenantHost(host: string, targetLabel: 'ks' | 'mk'): string {
-  const normalized = host.toLowerCase();
-  if (targetLabel === 'ks') {
-    if (normalized.startsWith('mk.')) {
-      return `ks.${host.slice(3)}`;
-    }
-    if (normalized.startsWith('ks.')) {
-      return host;
-    }
-  }
-
-  if (targetLabel === 'mk') {
-    if (normalized.startsWith('ks.')) {
-      return `mk.${host.slice(3)}`;
-    }
-    if (normalized.startsWith('mk.')) {
-      return host;
-    }
-  }
-
-  throw new Error(`Unable to derive ${targetLabel} tenant host from project host: ${host}`);
-}
-
+// One entry door (owner, 2026-12-19): both tenants enter through the same door host; the actor's
+// session, never the host, decides the tenant.
 function buildTenantTargets(): TenantRegistrationTarget[] {
-  const projectHost = requireProjectHost();
+  const doorHost = e2eDoorHost();
   return [
     {
       actorEmail: E2E_USERS.KS_AGENT.email,
       adminEmail: E2E_USERS.KS_ADMIN.email,
       expectedTenantId: E2E_USERS.KS_AGENT.tenantId,
-      host: siblingTenantHost(projectHost, 'ks'),
+      host: doorHost,
       locale: 'sq',
       label: 'ks',
     },
@@ -81,7 +47,7 @@ function buildTenantTargets(): TenantRegistrationTarget[] {
       actorEmail: E2E_USERS.MK_AGENT.email,
       adminEmail: E2E_USERS.MK_ADMIN.email,
       expectedTenantId: E2E_USERS.MK_AGENT.tenantId,
-      host: siblingTenantHost(projectHost, 'mk'),
+      host: doorHost,
       locale: 'mk',
       label: 'mk',
     },
@@ -102,7 +68,6 @@ async function loginActor(
     headers: {
       Origin: origin,
       Referer: `${origin}/${target.locale}/login`,
-      'x-forwarded-host': target.host,
     },
   });
 
@@ -127,7 +92,7 @@ async function leadIdFor(email: string): Promise<string | null> {
   return row?.id ?? null;
 }
 
-const tenantBaseUrl = (target: TenantRegistrationTarget): string =>
+const targetBaseUrl = (target: TenantRegistrationTarget): string =>
   `http://${target.host}/${target.locale}/`;
 
 // The replacement enrollment journey (ACQ-2, owner D1 a): consented lead, then Pay Cash.
@@ -138,7 +103,7 @@ async function recordLeadAndTakeCash(
   label: string
 ): Promise<string> {
   await gotoApp(page, 'agent/leads', test.info(), {
-    baseURL: tenantBaseUrl(target),
+    baseURL: targetBaseUrl(target),
     marker: 'agent-leads-pro',
     markerTimeoutMs: 30_000,
   });
@@ -177,12 +142,12 @@ async function recordLeadAndTakeCash(
 }
 
 test.describe('Registration tenant attribution', () => {
-  test('concurrent tenant-host lead entry keeps tenant attribution; direct registration writes nothing', async ({
+  test('concurrent door lead entry keeps session tenant attribution; direct registration writes nothing', async ({
     browser,
   }, testInfo) => {
     test.skip(
       testInfo.project.name.includes('mk'),
-      'Cross-tenant concurrent attribution proof runs once and covers both hosts directly.'
+      'Cross-tenant concurrent attribution proof runs once and covers both tenants directly.'
     );
 
     const suffix = `${Date.now()}`;
@@ -191,8 +156,8 @@ test.describe('Registration tenant attribution', () => {
     const contexts: BrowserContext[] = [];
     const newContext = async (target: TenantRegistrationTarget, ip: string) => {
       const context = await browser.newContext({
-        baseURL: tenantBaseUrl(target),
-        extraHTTPHeaders: { 'x-forwarded-host': target.host, 'x-forwarded-for': ip },
+        baseURL: targetBaseUrl(target),
+        extraHTTPHeaders: { 'x-forwarded-for': ip },
       });
       contexts.push(context);
       return context;
@@ -225,7 +190,7 @@ test.describe('Registration tenant attribution', () => {
               target,
               target.adminEmail
             );
-            await approveCash(admin, tenantBaseUrl(target), email);
+            await approveCash(admin, targetBaseUrl(target), email);
           })
         )
       );
@@ -233,7 +198,7 @@ test.describe('Registration tenant attribution', () => {
       if (failed) throw failed.reason;
       const emails = expectations.map(entry => entry.email);
 
-      // Every flow waited for its conversion; each member is in the tenant of its lead's host.
+      // Every flow waited for its conversion; each member is in the tenant of its actor's session.
       const members = await db
         .select({ email: user.email, tenantId: user.tenantId, role: user.role })
         .from(user)

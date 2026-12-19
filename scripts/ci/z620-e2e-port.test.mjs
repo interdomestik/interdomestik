@@ -10,13 +10,15 @@ const read = relativePath => fs.readFileSync(path.join(root, relativePath), 'utf
 test('Playwright accepts an isolated port and propagates it to trusted origins', () => {
   const source = `${read('apps/web/playwright.config.ts')}\n${read('apps/web/playwright-network.ts')}`;
   assert.match(source, /environment\.PW_PORT/);
-  assert.match(source, /127\.0\.0\.1:\$\{PORT\}/);
-  assert.doesNotMatch(source, /127\.0\.0\.1:3000/);
+  assert.match(source, /`interdomestik\.localhost:\$\{PORT\}`/);
+  assert.match(source, /BETTER_AUTH_TRUSTED_ORIGINS: DOOR_ORIGIN,/);
+  assert.doesNotMatch(source, /127\.0\.0\.1:3000|localhost:3000/);
 });
 
-test('webserver tenant origins use the selected port', () => {
+test('webserver door origin uses the selected port', () => {
   const source = read('scripts/e2e-webserver.sh');
-  assert.match(source, /ida\.127\.0\.0\.1\.nip\.io:\$\{PORT\}/);
+  assert.match(source, /interdomestik\.localhost:\$\{PORT\}/);
+  assert.doesNotMatch(source, /(?:ida|ks|mk|al|pilot)\.127\.0\.0\.1\.nip\.io/);
   assert.doesNotMatch(source, /nip\.io:3000/);
 });
 

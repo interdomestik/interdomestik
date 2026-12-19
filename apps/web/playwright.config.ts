@@ -5,18 +5,11 @@ import { configureE2eDatabaseEnv } from './playwright-database-env';
 import { resolvePlaywrightNetwork } from './playwright-network';
 const { BASE_URL, BIND_HOST, PORT } = resolvePlaywrightNetwork();
 const WEB_SERVER_SCRIPT = path.resolve(__dirname, '../../scripts/e2e-webserver.sh');
-const tenantBaseUrl = (hostWithPort: string, locale: string) => `http://${hostWithPort}/${locale}`;
-function normalizeLoopbackTenantHost(hostWithPort: string): string {
-  const trimmed = hostWithPort.trim();
-  if (!trimmed.toLowerCase().includes('.localhost')) {
-    return trimmed;
-  }
-  return trimmed.replace(/\.localhost(?=:\d+$|$)/i, `.${BIND_HOST}.nip.io`);
-}
+const doorBaseUrl = (hostWithPort: string, locale: string) => `http://${hostWithPort}/${locale}`;
 const AUTH_DIR = path.resolve(__dirname, './e2e/.auth');
 const KS_MEMBER_STATE = path.join(AUTH_DIR, 'ks', 'member.json');
 const MK_MEMBER_STATE = path.join(AUTH_DIR, 'mk', 'member.json');
-const IDA_KS_MEMBER_STATE = path.join(AUTH_DIR, 'ida-ks', 'member.json');
+const DOOR_KS_MEMBER_STATE = path.join(AUTH_DIR, 'door-ks', 'member.json');
 const GATE_STATE_DIR = path.resolve(__dirname, '.playwright', 'state');
 const GATE_KS_STATE = path.join(GATE_STATE_DIR, 'ks.json');
 const GATE_MK_STATE = path.join(GATE_STATE_DIR, 'mk.json');
@@ -69,7 +62,7 @@ const GATE_AL_TEST_MATCH = RUNNING_PILOT_MATRIX
 const CRM_VISUAL_TEST_MATCH = ['visual/crm-reporting.visual.spec.ts'];
 const CRM_VISUAL_VIEWPORT = { width: 1280, height: 900 };
 const FRONT_DOOR_TEST_MATCH = ['gate/front-door-session-context.spec.ts'];
-const IDA_DASHBOARD_SMOKE_MATCH = ['smoke/ida-dashboard-smoke.spec.ts'];
+const DOOR_DASHBOARD_SMOKE_MATCH = ['smoke/ida-dashboard-smoke.spec.ts'];
 const ENABLE_FRONT_DOOR_PROJECTS = process.env.PW_FRONT_DOOR === '1';
 const STRICT_DESKTOP_TIMEOUTS = {
   actionTimeout: 20 * 1000,
@@ -111,8 +104,6 @@ if (process.env.PW_FAST_GATES === '1') {
   requireState(GATE_KS_STATE);
   requireState(GATE_MK_STATE);
 }
-process.env.NEXT_PUBLIC_APP_URL = BASE_URL;
-process.env.BETTER_AUTH_URL = BASE_URL;
 // Manual env loading to satisfy track:audit (forbidden patterns avoided)
 const envPaths = [
   path.resolve(__dirname, '../../.env'),
@@ -178,27 +169,19 @@ process.env.PADDLE_WEBHOOK_SECRET_KEY_KS = PADDLE_WEBHOOK_SECRET_KEY_KS;
 process.env.PADDLE_WEBHOOK_SECRET_KEY_MK = PADDLE_WEBHOOK_SECRET_KEY_MK;
 process.env.PADDLE_WEBHOOK_SECRET_KEY_AL = PADDLE_WEBHOOK_SECRET_KEY_AL;
 
-// Use nip.io to avoid /etc/hosts dependency in CI.
-// Empty env values should not override working defaults.
-const KS_HOST = normalizeLoopbackTenantHost(
-  envOrFallback('KS_HOST', `ks.${BIND_HOST}.nip.io:${PORT}`)
-);
-const MK_HOST = normalizeLoopbackTenantHost(
-  envOrFallback('MK_HOST', `mk.${BIND_HOST}.nip.io:${PORT}`)
-);
-const AL_HOST = normalizeLoopbackTenantHost(
-  envOrFallback('AL_HOST', `al.${BIND_HOST}.nip.io:${PORT}`)
-);
-const PILOT_HOST = normalizeLoopbackTenantHost(
-  envOrFallback('PILOT_HOST', `pilot.${BIND_HOST}.nip.io:${PORT}`)
-);
-const IDA_HOST = normalizeLoopbackTenantHost(
-  envOrFallback('IDA_HOST', `ida.${BIND_HOST}.nip.io:${PORT}`)
-);
-// Chromium treats *.localhost as a secure context. The OTP secure-save proof uses this
-// explicit browser origin so native auth requests exercise Better Auth's origin check.
-const SECURE_IDA_HOST = `ida.localhost:${PORT}`;
-process.env.IDA_HOST = IDA_HOST;
+// One entry door (owner, 2026-12-19): every lane uses the local door, never a tenant host. The
+// app admits exactly the configured NEUTRAL_DOOR_HOST, so all lanes share one authority. Chromium
+// treats `*.localhost` as a secure context, so the OTP secure-save and Better Auth origin checks
+// run on the same door; CI maps the name to loopback (scripts/ci/ensure-local-test-hosts.mjs).
+// The retired IDA_HOST name makes the app answer 503, so it is refused here first.
+if (typeof process.env.IDA_HOST === 'string') {
+  throw new Error('IDA_HOST is retired; set NEUTRAL_DOOR_HOST (exact host:port) instead');
+}
+const DOOR_HOST = envOrFallback('NEUTRAL_DOOR_HOST', `interdomestik.localhost:${PORT}`);
+const DOOR_ORIGIN = `http://${DOOR_HOST}`;
+process.env.NEUTRAL_DOOR_HOST = DOOR_HOST;
+process.env.NEXT_PUBLIC_APP_URL = DOOR_ORIGIN;
+process.env.BETTER_AUTH_URL = DOOR_ORIGIN;
 
 fs.mkdirSync(TEST_RESULTS_DIR, { recursive: true });
 
@@ -254,47 +237,35 @@ export default defineConfig({
     {
       name: 'gate-ks-sq',
       testMatch: GATE_KS_TEST_MATCH,
-      use: strictDesktopUse(
-        tenantBaseUrl(KS_HOST, 'sq'),
-        { 'x-forwarded-host': KS_HOST },
-        { storageState: GATE_KS_STATE }
-      ),
+      use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'sq'), {}, { storageState: GATE_KS_STATE }),
     },
     {
       name: 'gate-mk-mk',
       testMatch: GATE_MK_TEST_MATCH,
-      use: strictDesktopUse(
-        tenantBaseUrl(MK_HOST, 'mk'),
-        { 'x-forwarded-host': MK_HOST },
-        { storageState: GATE_MK_STATE }
-      ),
+      use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'mk'), {}, { storageState: GATE_MK_STATE }),
     },
     {
       name: 'gate-mk-contract',
       testMatch: GATE_MK_CONTRACT_MATCH,
-      use: strictDesktopUse(
-        tenantBaseUrl(MK_HOST, 'mk'),
-        { 'x-forwarded-host': MK_HOST },
-        { storageState: GATE_MK_STATE }
-      ),
+      use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'mk'), {}, { storageState: GATE_MK_STATE }),
     },
     {
       name: 'gate-al-sq',
       testMatch: GATE_AL_TEST_MATCH,
-      use: strictDesktopUse(tenantBaseUrl(AL_HOST, 'sq'), { 'x-forwarded-host': AL_HOST }),
+      use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'sq'), {}),
     },
 
     ...(ENABLE_FRONT_DOOR_PROJECTS
       ? [
           {
-            name: 'front-door-ida-ks',
+            name: 'front-door-ks',
             testMatch: FRONT_DOOR_TEST_MATCH,
-            use: strictDesktopUse(tenantBaseUrl(IDA_HOST, 'sq'), { 'x-tenant-id': 'tenant_ks' }),
+            use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'sq'), { 'x-tenant-id': 'tenant_ks' }),
           },
           {
-            name: 'front-door-ida-mk',
+            name: 'front-door-mk',
             testMatch: FRONT_DOOR_TEST_MATCH,
-            use: strictDesktopUse(tenantBaseUrl(IDA_HOST, 'mk'), { 'x-tenant-id': 'tenant_mk' }),
+            use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'mk'), { 'x-tenant-id': 'tenant_mk' }),
           },
         ]
       : []),
@@ -310,8 +281,8 @@ export default defineConfig({
       grep: /@crm-visual-ks-sq/,
       retries: process.env.CI ? 1 : 0,
       use: strictDesktopUse(
-        tenantBaseUrl(KS_HOST, 'sq'),
-        { 'x-forwarded-host': KS_HOST },
+        doorBaseUrl(DOOR_HOST, 'sq'),
+        {},
         { viewport: CRM_VISUAL_VIEWPORT, colorScheme: 'light' }
       ),
     },
@@ -321,8 +292,8 @@ export default defineConfig({
       grep: /@crm-visual-mk-mk/,
       retries: process.env.CI ? 1 : 0,
       use: strictDesktopUse(
-        tenantBaseUrl(MK_HOST, 'mk'),
-        { 'x-forwarded-host': MK_HOST },
+        doorBaseUrl(DOOR_HOST, 'mk'),
+        {},
         { viewport: CRM_VISUAL_VIEWPORT, colorScheme: 'light' }
       ),
     },
@@ -333,17 +304,17 @@ export default defineConfig({
     {
       name: 'setup-ks',
       testMatch: /setup\.state\.spec\.ts/,
-      use: setupUse(tenantBaseUrl(KS_HOST, 'sq'), { 'x-forwarded-host': KS_HOST }),
+      use: setupUse(doorBaseUrl(DOOR_HOST, 'sq'), {}),
     },
     {
       name: 'setup-mk',
       testMatch: /setup\.state\.spec\.ts/,
-      use: setupUse(tenantBaseUrl(MK_HOST, 'mk'), { 'x-forwarded-host': MK_HOST }),
+      use: setupUse(doorBaseUrl(DOOR_HOST, 'mk'), {}),
     },
     {
-      name: 'setup-ida-ks',
+      name: 'setup-door-ks',
       testMatch: /setup\.state\.spec\.ts/,
-      use: setupUse(tenantBaseUrl(IDA_HOST, 'sq'), { 'x-tenant-id': 'tenant_ks' }),
+      use: setupUse(doorBaseUrl(DOOR_HOST, 'sq'), { 'x-tenant-id': 'tenant_ks' }),
     },
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -354,10 +325,7 @@ export default defineConfig({
       dependencies: ['setup-ks'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: tenantBaseUrl(KS_HOST, 'sq'),
-        extraHTTPHeaders: {
-          'x-forwarded-host': KS_HOST,
-        },
+        baseURL: doorBaseUrl(DOOR_HOST, 'sq'),
         storageState: KS_MEMBER_STATE,
       },
       testIgnore: [
@@ -371,10 +339,7 @@ export default defineConfig({
       dependencies: ['setup-mk'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: tenantBaseUrl(MK_HOST, 'mk'),
-        extraHTTPHeaders: {
-          'x-forwarded-host': MK_HOST,
-        },
+        baseURL: doorBaseUrl(DOOR_HOST, 'mk'),
         storageState: MK_MEMBER_STATE,
       },
       // Mirror the ks-sq lane: run the normal E2E suite against the MK tenant + mk locale.
@@ -384,41 +349,34 @@ export default defineConfig({
       name: 'pilot-mk',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: tenantBaseUrl(PILOT_HOST, 'en'),
-        extraHTTPHeaders: {
-          'x-forwarded-host': PILOT_HOST,
-        },
+        baseURL: doorBaseUrl(DOOR_HOST, 'en'),
       },
       testMatch: ['pilot/**/*.spec.ts'],
     },
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // SMOKE (Canonical ida.localhost lane)
+    // SMOKE (canonical door lane)
     // ═══════════════════════════════════════════════════════════════════════════
     {
-      name: 'smoke-ida',
-      dependencies: ['setup-ida-ks'],
-      testMatch: IDA_DASHBOARD_SMOKE_MATCH,
+      name: 'smoke-door',
+      dependencies: ['setup-door-ks'],
+      testMatch: DOOR_DASHBOARD_SMOKE_MATCH,
       use: strictDesktopUse(
-        tenantBaseUrl(IDA_HOST, 'sq'),
+        doorBaseUrl(DOOR_HOST, 'sq'),
         { 'x-tenant-id': 'tenant_ks' },
-        { storageState: IDA_KS_MEMBER_STATE }
+        { storageState: DOOR_KS_MEMBER_STATE }
       ),
     },
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // SMOKE (Legacy/Country-Alias Regression Cross-Check)
+    // SMOKE (KS member on the door)
     // ═══════════════════════════════════════════════════════════════════════════
     {
       name: 'smoke',
       dependencies: ['setup-ks'], // Default to KS for general smoke
       testMatch: /.*\.spec\.ts/,
       testIgnore: [/visual\/.*\.spec\.ts/],
-      use: strictDesktopUse(
-        tenantBaseUrl(KS_HOST, 'sq'),
-        { 'x-forwarded-host': KS_HOST },
-        { storageState: KS_MEMBER_STATE }
-      ),
+      use: strictDesktopUse(doorBaseUrl(DOOR_HOST, 'sq'), {}, { storageState: KS_MEMBER_STATE }),
     },
   ],
   webServer: useExternalWebServer
@@ -441,9 +399,10 @@ export default defineConfig({
           NODE_OPTIONS: [process.env.NODE_OPTIONS, '--dns-result-order=ipv4first']
             .filter(Boolean)
             .join(' '),
-          NEXT_PUBLIC_APP_URL: BASE_URL,
-          BETTER_AUTH_URL: BASE_URL,
-          BETTER_AUTH_TRUSTED_ORIGINS: `http://127.0.0.1:${PORT},http://localhost:${PORT},http://${KS_HOST},http://${MK_HOST},http://${AL_HOST},http://${PILOT_HOST},http://${IDA_HOST},http://${SECURE_IDA_HOST},${BASE_URL}`,
+          NEXT_PUBLIC_APP_URL: DOOR_ORIGIN,
+          BETTER_AUTH_URL: DOOR_ORIGIN,
+          NEUTRAL_DOOR_HOST: DOOR_HOST,
+          BETTER_AUTH_TRUSTED_ORIGINS: DOOR_ORIGIN,
           INTERDOMESTIK_AUTOMATED: '1',
           INTERDOMESTIK_LOCAL_E2E: '1',
           IDENTITY_PUBLIC_SIGN_UP: 'open',

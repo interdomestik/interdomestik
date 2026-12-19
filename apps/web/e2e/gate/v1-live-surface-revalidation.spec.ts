@@ -10,15 +10,6 @@ function projectOrigin(testInfo: TestInfo): string {
   return new URL(baseURL).origin;
 }
 
-function normalizeHost(rawHost: string | undefined, fallback: string): string {
-  const value = rawHost?.trim() || fallback;
-  if (value.startsWith('http://') || value.startsWith('https://')) {
-    return new URL(value).host;
-  }
-  return value.split('/')[0] ?? fallback;
-}
-
-const e2ePort = process.env.PW_PORT ?? process.env.PORT ?? '3000';
 test.describe('P21-QA01 v1.0.0 live surface revalidation', () => {
   test('public launch entry surfaces serve without server errors', async ({
     browser,
@@ -60,44 +51,6 @@ test.describe('P21-QA01 v1.0.0 live surface revalidation', () => {
       ).toBeLessThan(500);
       await expect(page.getByTestId('services-coverage-matrix')).toBeVisible();
       await expect(page.getByTestId('services-scope-tree')).toBeVisible();
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('pilot host resolves to pilot-mk and sets the tenant cookie', async ({
-    browser,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name !== 'gate-ks-sq',
-      'Pilot host smoke is project-independent; run it once in the KS gate lane.'
-    );
-
-    const pilotHost = normalizeHost(process.env.PILOT_HOST, `pilot.127.0.0.1.nip.io:${e2ePort}`);
-    const pilotOrigin = `http://${pilotHost}`;
-    const context = await browser.newContext({
-      baseURL: `${pilotOrigin}${routes.home(testInfo)}`,
-      extraHTTPHeaders: {
-        'x-forwarded-host': pilotHost,
-      },
-      storageState: { cookies: [], origins: [] },
-    });
-    const page = await context.newPage();
-
-    try {
-      const response = await gotoApp(page, `${pilotOrigin}${routes.login(testInfo)}`, testInfo, {
-        marker: 'domcontentloaded',
-      });
-      expect(
-        response?.status(),
-        'pilot host login should serve without a server error'
-      ).toBeLessThan(500);
-      await expect(page.getByTestId('tenant-chooser')).toHaveCount(0);
-
-      const tenantCookie = (await context.cookies(pilotOrigin)).find(
-        cookie => cookie.name === 'tenantId'
-      );
-      expect(tenantCookie?.value).toBe('pilot-mk');
     } finally {
       await context.close();
     }

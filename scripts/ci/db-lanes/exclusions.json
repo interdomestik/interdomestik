@@ -204,12 +204,6 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
-    "file": "apps/web/e2e/gate/ida-live-login-cutover.spec.ts",
-    "reason": "The gate/ida-live-login-cutover browser spec requires a running web application and Playwright project fixtures.",
-    "owner": "Web E2E",
-    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
-  },
-  {
     "file": "apps/web/e2e/gate/information-request.spec.ts",
     "reason": "The gate/information-request browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
@@ -224,6 +218,12 @@
   {
     "file": "apps/web/e2e/gate/lead-duplicate-review.spec.ts",
     "reason": "The gate/lead-duplicate-review browser spec requires a running web application and Playwright project fixtures.",
+    "owner": "Web E2E",
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
+  },
+  {
+    "file": "apps/web/e2e/gate/legacy-door-redirect.spec.ts",
+    "reason": "The gate/legacy-door-redirect browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },

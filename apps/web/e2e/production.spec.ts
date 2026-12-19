@@ -9,6 +9,7 @@ import {
 } from './production-draft-continuity.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { e2eDoorOrigin } from './fixtures/door-host';
 
 const MEMBER_KS = { email: E2E_USERS.KS_MEMBER.email, password: E2E_PASSWORD };
 const MEMBER_MK = { email: E2E_USERS.MK_MEMBER.email, password: E2E_PASSWORD };
@@ -21,9 +22,7 @@ let retainedSmokeOwner: SmokeOwnerBaseline | null = null;
 const isMkProject = (testInfo: TestInfo) => testInfo.project.name.includes('mk');
 
 function resolveIdaTarget(testInfo: TestInfo) {
-  const configured = process.env.IDA_HOST?.trim() || 'ida.127.0.0.1.nip.io:3000';
-  const authority = new URL(configured.includes('://') ? configured : `http://${configured}`).host;
-  const baseURL = `http://${authority}/${routes.getLocale(testInfo)}`;
+  const baseURL = `${e2eDoorOrigin()}/${routes.getLocale(testInfo)}`;
   return {
     ...testInfo,
     project: { ...testInfo.project, use: { ...testInfo.project.use, baseURL } },

@@ -14,7 +14,7 @@ import { changeClaimStatus } from '@interdomestik/domain-claims/claims/change-st
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { sendMessageDbCore } from '@interdomestik/domain-claims/claims/send-message';
 import { expect, test } from '../fixtures/auth.fixture';
-import { isAlActorHost, resolveActorHost } from './_host';
+import { resolveActorHost } from './_host';
 
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
 
@@ -98,9 +98,6 @@ test.describe.configure({ mode: 'serial' });
 
 test('C2-03: cross-tenant write attempts are denied without mutation', async ({}, testInfo) => {
   const actorHost = resolveActorHost(testInfo);
-  if (testInfo.project.name === 'gate-al-sq') {
-    expect(isAlActorHost(actorHost)).toBe(true);
-  }
 
   const target = await findKsClaimTarget();
 
@@ -127,7 +124,7 @@ test('C2-03: cross-tenant write attempts are denied without mutation', async ({}
     changeClaimStatus(
       mintTestTenantAuthority(mkAdmin.tenantId, { userId: mkAdmin.id, role: mkAdmin.role }),
       { claimId: target.claimId, toStatus: attemptedStatus },
-      { hostId: mkAdmin.tenantId, requestHeaders: new Headers({ 'x-forwarded-host': actorHost }) }
+      { hostId: mkAdmin.tenantId, requestHeaders: new Headers({ host: actorHost }) }
     )
   ).resolves.toEqual({ ok: false, code: 'not_found' });
 
@@ -150,7 +147,7 @@ test('C2-03: cross-tenant write attempts are denied without mutation', async ({}
       userId: actorSession.user.id,
       role: actorSession.user.role,
     }),
-    requestHeaders: new Headers({ 'x-forwarded-host': actorHost }),
+    requestHeaders: new Headers({ host: actorHost }),
     claimId: target.claimId,
     content: messageProbe,
     isInternal: false,

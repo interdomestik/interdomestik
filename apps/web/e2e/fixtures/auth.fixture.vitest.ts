@@ -31,7 +31,7 @@ describe('auth fixture probe reduction', () => {
       tenant: 'ks',
       locale: kosovoLocale,
       role: 'staff',
-      origin: 'https://ks.127.0.0.1.nip.io:3000',
+      origin: 'https://interdomestik.127.0.0.1.nip.io:3000',
       pathname: `/${kosovoLocale}/staff/claims/pack_ks_claim_123`,
     });
 
@@ -58,7 +58,7 @@ describe('auth fixture probe reduction', () => {
       locale: kosovoLocale,
       surface: 'staff',
       host_class: 'nipio',
-      host_id: 'tenant_ks',
+      host_id: 'host_unknown',
       reason: 'ready_probe_skipped',
       pathname_family: '/staff/claims',
     });

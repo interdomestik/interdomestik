@@ -19,6 +19,7 @@ import {
   exactClaimDescriptions,
   type S3JourneyIdentity,
 } from './member-staff-evidence-journey-cleanup.fixture';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 
 const facts = {
   category: 'vehicle',
@@ -261,14 +262,8 @@ export async function establishDraftTenantContext(
 }
 
 export function idaBaseURL(testInfo: TestInfo): string {
-  const projectBaseURL = testInfo.project.use.baseURL;
-  if (!projectBaseURL) throw new Error('Gate project baseURL missing');
-  const projectPort = new URL(projectBaseURL).port;
-  const portSuffix = projectPort ? `:${projectPort}` : '';
-  const configured = process.env.IDA_HOST?.trim() || `ida.127.0.0.1.nip.io${portSuffix}`;
-  const url = new URL(configured.includes('://') ? configured : `http://${configured}`);
-  if (!url.port && projectPort) url.port = projectPort;
-  return `${url.origin}/${routes.getLocale(testInfo)}`;
+  if (!testInfo.project.use.baseURL) throw new Error('Gate project baseURL missing');
+  return `${e2eDoorOrigin()}/${routes.getLocale(testInfo)}`;
 }
 
 export async function openMemberContext(

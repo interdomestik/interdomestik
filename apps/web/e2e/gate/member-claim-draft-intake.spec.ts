@@ -4,6 +4,7 @@ import sq from '../../src/messages/sq/claims.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 // prettier-ignore
 const facts = { category: 'vehicle', counterparty: 'P00 test operator', date: '2026-07-20', issue: 'collision', outcome: 'repair', summary: 'Bounded vehicle preparation facts.' };
 const pilotHeaders = { 'x-tenant-id': 'tenant_ks' };
@@ -93,9 +94,7 @@ async function freshLogin(page: Page, origin: string, loginPath: string) {
 }
 function resolveIdaTarget(testInfo: TestInfo) {
   const locale = routes.getLocale(testInfo);
-  const configured = process.env.IDA_HOST?.trim() || 'ida.127.0.0.1.nip.io:3000';
-  const authority = new URL(configured.includes('://') ? configured : `http://${configured}`).host;
-  const baseURL = `http://${authority}/${locale}`;
+  const baseURL = `${e2eDoorOrigin()}/${locale}`;
   return {
     origin: new URL(baseURL).origin,
     testInfo: {

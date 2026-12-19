@@ -18,60 +18,15 @@ const playwrightConfigPath = args.get('playwright-config') ?? 'apps/web/playwrig
 const e2eRoot = args.get('e2e-root') ?? 'apps/web/e2e';
 const printInventory = process.argv.includes('--inventory');
 
-const TENANT_HOST_PROJECTS = new Map([
-  ['gate-ks-sq', 'legacy KS gate lane; country host alias until ida/session-context lanes exist'],
-  ['gate-mk-mk', 'legacy MK gate lane; country host alias until ida/session-context lanes exist'],
-  ['gate-mk-contract', 'MK contract lane proving host-scoped regressions'],
-  ['gate-al-sq', 'AL alias/security lane'],
-  ['crm-visual-ks-sq', 'opt-in visual baseline on KS country alias'],
-  ['crm-visual-mk-mk', 'opt-in visual baseline on MK country alias'],
-  ['setup-ks', 'legacy auth state bootstrap for KS alias lane'],
-  ['setup-mk', 'legacy auth state bootstrap for MK alias lane'],
-  ['ks-sq', 'legacy full-suite KS alias lane'],
-  ['mk-mk', 'legacy full-suite MK alias lane'],
-  ['pilot-mk', 'pilot alias lane'],
-  ['smoke', 'legacy smoke lane on KS alias'],
-]);
+// One entry door (owner, 2026-12-19): no Playwright project may route through a tenant host, and
+// no E2E file may use host as tenant identity. The only exception is the legacy-redirect proof,
+// which sends retired ida/www/tenant hosts to the server to prove they 308 to the door.
+const TENANT_HOST_PROJECTS = new Map();
 
 const TENANT_HOST_FILE_ALLOWLIST = new Map([
   [
-    'apps/web/e2e/setup.state.spec.ts',
-    'legacy auth state bootstrap derives tenant from project host',
-  ],
-  [
-    'apps/web/e2e/fixtures/auth.fixture.ts',
-    'shared fixture propagates legacy project host headers',
-  ],
-  [
-    'apps/web/e2e/fixtures/auth.fixture.vitest.ts',
-    'fixture unit contract uses historical host sample',
-  ],
-  [
-    'apps/web/e2e/gate/register-tenant-attribution.spec.ts',
-    'explicit tenant-host attribution contract',
-  ],
-  ['apps/web/e2e/gate/tenant-resolution.spec.ts', 'explicit tenant resolution contract'],
-  [
-    'apps/web/e2e/gate/v1-live-surface-revalidation.spec.ts',
-    'pilot/live host revalidation contract',
-  ],
-  ['apps/web/e2e/live/temp-check-claims.spec.ts', 'temporary live host diagnostic'],
-  ['apps/web/e2e/pilot/_host.ts', 'pilot helper resolving actor host aliases'],
-  [
-    'apps/web/e2e/pilot/c2-02-cross-tenant-artifact-isolation.spec.ts',
-    'cross-tenant isolation check',
-  ],
-  [
-    'apps/web/e2e/pilot/c2-03-cross-tenant-write-isolation.spec.ts',
-    'cross-tenant write isolation check',
-  ],
-  [
-    'apps/web/e2e/pilot/c2-04-cross-tenant-staff-member-write-isolation.spec.ts',
-    'cross-tenant staff/member write isolation check',
-  ],
-  [
-    'apps/web/e2e/support/admin-tenant-classification.ts',
-    'admin tenant classification support helper',
+    'apps/web/e2e/gate/legacy-door-redirect.spec.ts',
+    'retired ida/www/tenant hosts must 308 to the one door',
   ],
 ]);
 
@@ -203,7 +158,7 @@ async function enforcePlaywrightProjectInventory(violations) {
   for (const project of projects) {
     if (!TENANT_HOST_PROJECTS.has(project)) {
       violations.push(
-        `${playwrightConfigPath}: Playwright project "${project}" uses tenant-host routing but is not in the alias/regression inventory.`
+        `${playwrightConfigPath}: Playwright project "${project}" uses tenant-host routing; every project must use the one door.`
       );
     }
   }
@@ -239,8 +194,8 @@ async function enforceE2EFileInventory(violations) {
     violations.push(
       [
         `${relPath}:${line}:${col} tenant-host-identity-usage ${excerpt}`,
-        'Direct country-host tenant identity is limited to inventoried alias/regression files.',
-        'Use ida/session-context setup for new dashboard/auth specs instead of x-forwarded-host or ks/mk host literals.',
+        'Direct country-host tenant identity is limited to the legacy door redirect proof.',
+        'Use the door/session-context setup for new dashboard/auth specs instead of x-forwarded-host or ks/mk host literals.',
       ].join('\n')
     );
   }

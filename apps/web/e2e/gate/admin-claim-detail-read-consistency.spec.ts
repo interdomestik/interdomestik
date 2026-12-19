@@ -9,6 +9,7 @@ import {
   expectMemberProfileResponsiveGeometry,
 } from './test/admin-profile-geometry';
 import { account, interactiveLogin } from './test/login-handoff-page';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 
 // Maintained golden seeds (packages/database/src/seed-golden/claims.ts and users.ts).
 const SEEDS = {
@@ -41,7 +42,7 @@ const KS_EMPTY_MEMBER = {
 type Seed = (typeof SEEDS)[keyof typeof SEEDS];
 type TimelineState = { kind: 'empty' } | { kind: 'entries'; titles: string[] };
 
-const IDA_HOST = 'ida.127.0.0.1.nip.io';
+const LOCAL_DOOR_HOSTNAMES = new Set(['interdomestik.127.0.0.1.nip.io', 'interdomestik.localhost']);
 
 function seedFor(info: TestInfo): Seed {
   const name = info.project.name;
@@ -51,13 +52,17 @@ function seedFor(info: TestInfo): Seed {
   throw new Error(`Unsupported gate project for admin claim detail proof: ${name}`);
 }
 
-// The known IDA front door on the actual loopback port; no IDA_HOST override and no tenant header.
+// The configured local door on the actual loopback port; no tenant header.
 function knownIdaTarget(info: TestInfo): { origin: string; locale: string } {
   const { BIND_HOST, PORT } = resolvePlaywrightNetwork();
   if (BIND_HOST !== '127.0.0.1') throw new Error('Refusing a non-loopback gate target');
-  const origin = new URL(`http://${IDA_HOST}:${PORT}`);
-  if (origin.hostname !== IDA_HOST || origin.protocol !== 'http:') {
-    throw new Error('Refusing a target that is not the known local IDA front door');
+  const origin = new URL(e2eDoorOrigin());
+  if (
+    !LOCAL_DOOR_HOSTNAMES.has(origin.hostname) ||
+    origin.port !== String(PORT) ||
+    origin.protocol !== 'http:'
+  ) {
+    throw new Error('Refusing a target that is not the known local door');
   }
   return { origin: origin.origin, locale: routes.getLocale(info) };
 }

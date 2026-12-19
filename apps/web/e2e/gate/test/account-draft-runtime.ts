@@ -1,4 +1,3 @@
-import { resolvePlaywrightNetwork } from '../../../playwright-network';
 import {
   E2E_PASSWORD,
   E2E_USERS,
@@ -22,11 +21,10 @@ import { gotoApp } from '../../utils/navigation';
 import { routes } from '../../routes';
 import { interactiveLogin, normalLogout } from './login-handoff-page';
 import { passiveRoleObserver } from './login-handoff-observer';
+import { e2eDoorOrigin } from '../../fixtures/door-host';
 
 export function neutralTarget(info: TestInfo) {
-  const host =
-    process.env.IDA_HOST?.trim() || `ida.127.0.0.1.nip.io:${resolvePlaywrightNetwork().PORT}`;
-  const origin = new URL(host.includes('://') ? host : `http://${host}`).origin;
+  const origin = e2eDoorOrigin();
   return {
     ...info,
     project: {

@@ -12,16 +12,16 @@ import {
   nonLoopbackHosts,
 } from './ensure-local-test-hosts.mjs';
 
-test('local test host set covers current compatibility E2E hosts', () => {
+test('local test host set names the one door and no ida or tenant host', () => {
   assert.deepEqual(LOCAL_TEST_HOSTS, [
     '127.0.0.1.nip.io',
     'app.127.0.0.1.nip.io',
-    'ida.127.0.0.1.nip.io',
-    'ks.127.0.0.1.nip.io',
-    'mk.127.0.0.1.nip.io',
-    'al.127.0.0.1.nip.io',
-    'pilot.127.0.0.1.nip.io',
+    'interdomestik.localhost',
   ]);
+  assert.deepEqual(
+    LOCAL_TEST_HOSTS.filter(host => /^(?:ida|ks|mk|al|pilot)\./u.test(host)),
+    []
+  );
 });
 
 test('missingHosts returns only hostnames absent from the hosts file text', () => {
@@ -33,19 +33,13 @@ test('missingHosts returns only hostnames absent from the hosts file text', () =
 
 test('missingHosts ignores hostnames that only appear in comments', () => {
   const existing = '127.0.0.1 localhost\n# ks.127.0.0.1.nip.io\n';
-  assert.deepEqual(missingHosts(existing, ['ks.127.0.0.1.nip.io']), [
-    'ks.127.0.0.1.nip.io',
-  ]);
+  assert.deepEqual(missingHosts(existing, ['ks.127.0.0.1.nip.io']), ['ks.127.0.0.1.nip.io']);
 });
 
 test('missingHosts requires an active loopback mapping', () => {
   const existing = '192.0.2.10 ks.127.0.0.1.nip.io\n';
-  assert.deepEqual(missingHosts(existing, ['ks.127.0.0.1.nip.io']), [
-    'ks.127.0.0.1.nip.io',
-  ]);
-  assert.deepEqual(nonLoopbackHosts(existing, ['ks.127.0.0.1.nip.io']), [
-    'ks.127.0.0.1.nip.io',
-  ]);
+  assert.deepEqual(missingHosts(existing, ['ks.127.0.0.1.nip.io']), ['ks.127.0.0.1.nip.io']);
+  assert.deepEqual(nonLoopbackHosts(existing, ['ks.127.0.0.1.nip.io']), ['ks.127.0.0.1.nip.io']);
 });
 
 test('ensureLocalTestHosts appends missing hosts idempotently', async () => {
@@ -70,9 +64,7 @@ test('ensureLocalTestHosts appends missing hosts idempotently', async () => {
   assert.deepEqual(missingHosts(fs.readFileSync(hostsPath, 'utf8'), LOCAL_TEST_HOSTS), [
     '127.0.0.1.nip.io',
     'app.127.0.0.1.nip.io',
-    'ida.127.0.0.1.nip.io',
-    'mk.127.0.0.1.nip.io',
-    'al.127.0.0.1.nip.io',
+    'interdomestik.localhost',
   ]);
 });
 
@@ -115,7 +107,6 @@ test('ensureLocalTestHosts logs only hosts appended after local DNS filtering', 
   assert.deepEqual(logs, ['[local-test-hosts] added interdomestik.invalid']);
   assert.match(fs.readFileSync(hostsPath, 'utf8'), /interdomestik\.invalid/u);
 });
-
 
 test('an isolated proof requires loopback hosts without appending to the hosts file', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'interdomestik-hosts-'));

@@ -1,16 +1,15 @@
 import { E2E_PASSWORD, E2E_USER_IDS, E2E_USERS, type E2EUserKey } from '@interdomestik/database';
 import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
-import { resolvePlaywrightNetwork } from '../../playwright-network';
+import { e2eDoorOrigin } from './door-host';
 import { waitForTestSignal } from '../gate/signal-wait.fixture';
 import { gotoApp } from '../utils/navigation';
 import { requireDoorActor } from './one-door-data.fixture';
 import { sessionWriteHeaders } from './session-write-headers';
 
-export function doorLocation(info: TestInfo, secure = false): { origin: string; locale: string } {
+// The door (`interdomestik.localhost`) is a secure context on every lane, so `secure` selects nothing.
+export function doorLocation(info: TestInfo, _secure = false): { origin: string; locale: string } {
   const baseUrl = new URL(info.project.use.baseURL?.toString() ?? 'http://localhost:3000');
-  const host = secure ? `ida.localhost:${resolvePlaywrightNetwork().PORT}` : process.env.IDA_HOST;
-  if (!host) throw new Error('One-door proof requires a configured IDA host');
-  const door = new URL(host.includes('://') ? host : `${baseUrl.protocol}//${host}`);
+  const door = new URL(e2eDoorOrigin());
   return { origin: door.origin, locale: baseUrl.pathname.split('/').find(Boolean) ?? 'en' };
 }
 
@@ -43,7 +42,7 @@ export const test = base.extend<{
 });
 export { expect };
 
-// Chromium resolves the secure *.localhost origin even when the Node resolver does not.
+// A same-origin browser fetch keeps the request inside the door page's own session and origin.
 export async function requestFromDoor(page: Page, url: string, json?: object) {
   const response = await page.evaluate(
     async ({ url, json }) => {
@@ -116,16 +115,9 @@ export async function loginAtDoor(
       ).toBeVisible();
     }
     const url = `${origin}/api/auth/get-session`;
-    const session = await (async () => {
-      if (new URL(origin).hostname === 'ida.localhost') {
-        const response = await requestFromDoor(page, url);
-        expect(response.status).toBe(200);
-        return JSON.parse(response.body.toString('utf8'));
-      }
-      const response = await page.request.get(url, { timeout: remaining() });
-      expect(response.status()).toBe(200);
-      return response.json();
-    })();
+    const response = await page.request.get(url, { timeout: remaining() });
+    expect(response.status()).toBe(200);
+    const session = await response.json();
     expect(session?.user?.id).toBe(E2E_USER_IDS[actor]);
     expect(session.user).toMatchObject({
       id: expected.id,

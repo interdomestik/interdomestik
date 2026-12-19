@@ -3,6 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { e2eDoorHost, isFrontDoorProject } from '../fixtures/door-host';
 // prettier-ignore
 const dashboardCases = [{ role: 'member', route: routes.member, marker: 'member-dashboard-ready' }, { role: 'admin', route: routes.admin, marker: 'admin-page-ready' }, { role: 'agent', route: routes.agentMembers, marker: 'agent-members-ready' }, { role: 'staff', route: routes.staffClaims, marker: 'staff-page-ready' }] as const;
 async function signInMember(page: Page, origin: string, headers: Record<string, string>) {
@@ -19,9 +20,9 @@ function assertPublicHost(headers: Record<string, string>, origin: string, cooki
   expect(headers['x-e2e-tenant']).toBe('none');
   expect(headers['x-e2e-tenant-context']).toBe('public');
   expect(cookies.find(cookie => cookie.name === 'tenantId')).toBeUndefined();
-  expect(new URL(origin).hostname.startsWith('ida.')).toBe(true);
+  expect(new URL(origin).host).toBe(e2eDoorHost());
 }
-test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
+test.describe('@smoke door canonical dashboard smoke', () => {
   for (const item of dashboardCases) {
     test(`${item.role} dashboard resolves session context without host tenant`, async ({
       page,
@@ -29,11 +30,10 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
     }, testInfo) => {
       const baseURL = testInfo.project.use.baseURL?.toString();
       const headers = testInfo.project.use.extraHTTPHeaders ?? {};
-      if (!baseURL) throw new Error('smoke-ida requires project.use.baseURL');
+      if (!baseURL) throw new Error('smoke-door requires project.use.baseURL');
       const origin = new URL(baseURL).origin;
-      const isIdaHost = new URL(origin).hostname.startsWith('ida.');
       const forwarded = ['x-forwarded', 'host'].join('-');
-      test.skip(!isIdaHost, 'ida dashboard smoke only runs in ida projects');
+      test.skip(!isFrontDoorProject(testInfo), 'door dashboard smoke only runs in door projects');
       expect(headers[forwarded]).toBeUndefined();
       expect(headers['x-tenant-id']).toBe('tenant_ks');
       await loginAs(item.role);
@@ -64,9 +64,9 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
     browser,
   }, testInfo) => {
     const baseURL = testInfo.project.use.baseURL?.toString();
-    if (!baseURL) throw new Error('smoke-ida requires project.use.baseURL');
+    if (!baseURL) throw new Error('smoke-door requires project.use.baseURL');
     const origin = new URL(baseURL).origin;
-    test.skip(!new URL(origin).hostname.startsWith('ida.'), 'C31 runs only on neutral IDA'); // NOSONAR -- intentional neutral-host gate.
+    test.skip(!isFrontDoorProject(testInfo), 'C31 runs only on the door projects'); // NOSONAR -- intentional door gate.
     const headers = testInfo.project.use.extraHTTPHeaders ?? {};
     const runId = `${Date.now()}-${testInfo.workerIndex}-${testInfo.retry}`;
     const summary = `C31-${runId} water damaged two rooms.`;

@@ -62,12 +62,10 @@ services:
       - NEXT_PUBLIC_APP_URL=http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
       - NEXT_PUBLIC_SITE_URL=http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
       - BETTER_AUTH_URL=http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:${DOCKER_WEB_PORT:-3000},http://127.0.0.1:${DOCKER_WEB_PORT:-3000},http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://app.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://ida.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://ks.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://mk.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://al.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://pilot.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - IDA_HOST=ida.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - KS_HOST=ks.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - MK_HOST=mk.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - AL_HOST=al.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
-      - PILOT_HOST=pilot.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
+      - BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:${DOCKER_WEB_PORT:-3000},http://127.0.0.1:${DOCKER_WEB_PORT:-3000},http://127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://app.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000},http://interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
+      # One entry door (owner, 2026-12-19). Across containers the door uses its nip.io spelling,
+      # aliased to this service below; `*.localhost` would resolve to the caller's own loopback.
+      - NEUTRAL_DOOR_HOST=interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
       - INTERDOMESTIK_AUTOMATED=1
       - PLAYWRIGHT=1
       - NEXT_PUBLIC_BILLING_TEST_MODE=1
@@ -84,10 +82,7 @@ services:
         aliases:
           - 127.0.0.1.nip.io
           - app.127.0.0.1.nip.io
-          - ks.127.0.0.1.nip.io
-          - mk.127.0.0.1.nip.io
-          - al.127.0.0.1.nip.io
-          - pilot.127.0.0.1.nip.io
+          - interdomestik.127.0.0.1.nip.io
 
   playwright:
     profiles: ['gate']
@@ -110,6 +105,7 @@ services:
       - PNPM_STORE_DIR=/pnpm-store
       - PLAYWRIGHT_LOCALE=sq
       - BASE_URL=http://web:3000
+      - NEUTRAL_DOOR_HOST=interdomestik.127.0.0.1.nip.io:${DOCKER_WEB_PORT:-3000}
       - SMTP_HOST=mailpit
       - SMTP_PORT=1025
     depends_on:

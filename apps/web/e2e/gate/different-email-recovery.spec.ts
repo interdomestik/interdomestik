@@ -98,7 +98,7 @@ test.describe('IDA-UI03b different-email recovery', () => {
     );
     requireMailbox();
     test.setTimeout(120_000);
-    const info = idaTarget(rawInfo, 'ida.localhost');
+    const info = idaTarget(rawInfo);
     const adminOrigin = getProjectUrlInfo(rawInfo, null).origin;
 
     await withRecoveryAccount('super_admin', admin =>
@@ -199,7 +199,7 @@ test.describe('IDA-UI03b different-email recovery', () => {
   }, rawInfo) => {
     requireMailbox();
     test.setTimeout(120_000);
-    const info = idaTarget(rawInfo, 'ida.localhost');
+    const info = idaTarget(rawInfo);
     await withRecoveryAccount('member', async owner => {
       const context = await browser.newContext({
         extraHTTPHeaders: {

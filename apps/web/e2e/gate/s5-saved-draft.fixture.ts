@@ -23,6 +23,7 @@ import {
   exactClaimDescriptions,
   type S3JourneyIdentity,
 } from './member-staff-evidence-journey-cleanup.fixture';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 
 export type S5Member = { email: string; tenantId: string };
 export type S5Session = { page: Page; token: string };
@@ -33,12 +34,9 @@ export const KS_MEMBER_A2: S5Member = {
   tenantId: E2E_USERS.KS_MEMBER_A2.tenantId,
 };
 
-// The free-start and secure-save surface is served on the neutral IDA host.
-export function idaTarget(info: TestInfo, secureHost?: string): TestInfo {
-  const configured = process.env.IDA_HOST?.trim() || 'ida.127.0.0.1.nip.io:3000';
-  const target = new URL(configured.includes('://') ? configured : `http://${configured}`);
-  if (secureHost && target.hostname === 'ida.127.0.0.1.nip.io') target.hostname = secureHost;
-  const baseURL = `${target.origin}${routes.home('en')}`;
+// The free-start and secure-save surface is served on the one door (a secure context in E2E).
+export function idaTarget(info: TestInfo): TestInfo {
+  const baseURL = `${e2eDoorOrigin()}${routes.home('en')}`;
   const use = { ...info.project.use, baseURL, extraHTTPHeaders: {} };
   return { ...info, project: { ...info.project, use } } as TestInfo;
 }

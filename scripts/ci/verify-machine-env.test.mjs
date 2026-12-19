@@ -97,9 +97,18 @@ test('the app port and every Playwright origin must use the recorded port on loo
   assert.deepEqual(errorsFor({ MK_HOST: 'mk.127.0.0.1.nip.io:13310' }), [
     'MK_HOST does not use port 3310',
   ]);
-  assert.deepEqual(errorsFor({ IDA_HOST: 'ida.example.test:3310' }), [
-    'IDA_HOST is not a loopback host',
+  assert.deepEqual(errorsFor({ NEUTRAL_DOOR_HOST: 'interdomestik.example.test:3310' }), [
+    'NEUTRAL_DOOR_HOST is not a loopback host',
+    'NEUTRAL_DOOR_HOST is not a local door name',
   ]);
+  // A loopback host that is not the door (a retired ida or tenant host) is refused as the door.
+  assert.deepEqual(errorsFor({ NEUTRAL_DOOR_HOST: 'ida.127.0.0.1.nip.io:3310' }), [
+    'NEUTRAL_DOOR_HOST is not a local door name',
+  ]);
+  assert.deepEqual(errorsFor({ NEUTRAL_DOOR_HOST: 'interdomestik.127.0.0.1.nip.io:3000' }), [
+    'NEUTRAL_DOOR_HOST does not use port 3310',
+  ]);
+  assert.deepEqual(errorsFor({ NEUTRAL_DOOR_HOST: 'interdomestik.localhost:3310' }), []);
   assert.deepEqual(errorsFor({ PLAYWRIGHT_BASE_URL: 'http://localhost:3000' }), [
     'PLAYWRIGHT_BASE_URL does not use port 3310',
   ]);
@@ -171,16 +180,19 @@ test('a gate run takes only the documented variables; every other name is report
     // Anything else, including names no list of dangerous variables would think of.
     NODE_OPTIONS: '--test-name-pattern=x',
     GIT_TRACE2_EVENT: '1',
-    IDA_RECOVERY_ORIGIN: 'http://ida.localhost:3000',
+    DOOR_RECOVERY_ORIGIN: 'http://interdomestik.localhost:3000',
+    // The retired door name is not a gate setting any more (owner, 2026-12-19).
+    IDA_HOST: 'interdomestik.127.0.0.1.nip.io:3310',
     E2E_SERVER_DATABASE_URL_RLS: 'x',
     PGPORT: '1',
     SENTRY_AUTH_TOKEN: '',
     npm_config_bail: 'false',
   };
   assert.deepEqual(unexpectedEnvNames(env), [
+    'DOOR_RECOVERY_ORIGIN',
     'E2E_SERVER_DATABASE_URL_RLS',
     'GIT_TRACE2_EVENT',
-    'IDA_RECOVERY_ORIGIN',
+    'IDA_HOST',
     'NODE_OPTIONS',
     'npm_config_bail',
     'PGPORT',

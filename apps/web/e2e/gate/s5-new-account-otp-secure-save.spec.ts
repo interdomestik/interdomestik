@@ -47,7 +47,7 @@ test.describe('S5 door OTP secure save', () => {
     if (required) expect(mailboxConfigured(), 'the lane provides the mail catcher').toBe(true);
     testInfo.skip(!mailboxConfigured(), 'Needs E2E_SMTP_HOST (loopback mail catcher).');
     test.setTimeout(240_000);
-    const info = idaTarget(testInfo, 'ida.localhost');
+    const info = idaTarget(testInfo);
     const tenant = E2E_USERS.KS_MEMBER.tenantId;
     const runId = `${testInfo.workerIndex}-${testInfo.retry}-${Date.now()}`;
     // The server keys OTP limits on a forwarded client address.

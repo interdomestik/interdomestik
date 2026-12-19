@@ -71,7 +71,7 @@ const fastEnv = { PW_FAST_GATES: '1' };
 const ksSq = '--project=gate-ks-sq';
 const mkMk = '--project=gate-mk-mk';
 const mkContract = '--project=gate-mk-contract';
-const smokeIda = '--project=smoke-ida';
+const smokeDoor = '--project=smoke-door';
 const gateLane = (projects, state = false, runnerArgs = strictWorkers) => ({
   gatekeeper: true,
   state,
@@ -106,9 +106,9 @@ const laneDefinitions = {
     env: fastEnv,
     playwrightArgs: [...mergeArgs, ksSq, mkMk, ...workerArgs],
   },
-  'smoke-ida': {
+  'smoke-door': {
     gatekeeper: true,
-    playwrightArgs: ['e2e/smoke/ida-dashboard-smoke.spec.ts', smokeIda, ...strictWorkers],
+    playwrightArgs: ['e2e/smoke/ida-dashboard-smoke.spec.ts', smokeDoor, ...strictWorkers],
   },
   ks: projectLane(ksSq),
   mk: projectLane(mkMk),
@@ -118,8 +118,8 @@ const laneDefinitions = {
     env: { PW_FRONT_DOOR: '1' },
     playwrightArgs: [
       'e2e/gate/front-door-session-context.spec.ts',
-      '--project=front-door-ida-ks',
-      '--project=front-door-ida-mk',
+      '--project=front-door-ks',
+      '--project=front-door-mk',
       ...strictWorkers,
     ],
   },

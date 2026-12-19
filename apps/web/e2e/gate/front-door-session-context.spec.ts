@@ -6,6 +6,7 @@ import { expect, test, type TestInfo } from '@playwright/test';
 import { routes } from '../routes';
 import { registerNeutralCredentialEntryCases } from './front-door-neutral-entry.cases';
 import { gotoApp } from '../utils/navigation';
+import { e2eDoorHost, e2eDoorOrigin, isFrontDoorProject } from '../fixtures/door-host';
 
 type FrontDoorTenant = 'tenant_ks' | 'tenant_mk';
 
@@ -13,7 +14,7 @@ function projectInfo(baseURL: string | undefined): {
   origin: string;
   locale: string;
 } {
-  const url = new URL(baseURL ?? 'https://ida.127.0.0.1.nip.io:3000');
+  const url = new URL(baseURL ?? e2eDoorOrigin());
   const firstSegment = url.pathname.split('/').find(Boolean) ?? 'en';
   const locale = /^(sq|mk|en)$/i.test(firstSegment) ? firstSegment.toLowerCase() : 'en';
   return { origin: url.origin, locale };
@@ -30,10 +31,12 @@ function userForTenant(tenantId: FrontDoorTenant) {
 }
 
 test.describe('Front-door session context', () => {
-  test('renders ida.* public landing without a tenant cookie', async ({ browser }, testInfo) => {
+  test('renders the door public landing without a tenant cookie', async ({ browser }, testInfo) => {
     const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-    const isIdaHost = new URL(origin).hostname.startsWith('ida.');
-    test.skip(!isIdaHost, 'front-door public contract only runs in ida projects');
+    test.skip(
+      !isFrontDoorProject(testInfo),
+      'front-door public contract only runs in door projects'
+    );
 
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     try {
@@ -55,7 +58,7 @@ test.describe('Front-door session context', () => {
     }
   });
 
-  test('logs in on ida.* without country-host tenant identity', async ({ page }, testInfo) => {
+  test('logs in on the door without any host tenant identity', async ({ page }, testInfo) => {
     const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
     const projectHeaders = testInfo.project.use.extraHTTPHeaders ?? {};
     const tenantId = frontDoorTenant(testInfo);
@@ -67,7 +70,7 @@ test.describe('Front-door session context', () => {
     const forwardedHostHeader = 'x-forwarded-host';
 
     expect(projectHeaders[forwardedHostHeader]).toBeUndefined();
-    expect(new URL(origin).hostname.startsWith('ida.')).toBe(true);
+    expect(new URL(origin).host).toBe(e2eDoorHost());
 
     const signInRes = await page.request.post(
       new URL('/api/auth/sign-in/email', origin).toString(),
@@ -111,10 +114,10 @@ test.describe('Front-door session context', () => {
     const origin = new URL(String(testInfo.project.use.baseURL)).origin;
     const projectHeaders = testInfo.project.use.extraHTTPHeaders ?? {};
     const tenantId = frontDoorTenant(testInfo);
-    const isIdaHost = new URL(origin).hostname.startsWith('ida.');
+    const isDoor = isFrontDoorProject(testInfo);
     // prettier-ignore
-    test.skip(tenantId === null || !isIdaHost, 'notification acknowledgement browser proof only runs in neutral IDA front-door projects'); // NOSONAR -- intentional neutral-host matrix scope.
-    if (tenantId === null || !isIdaHost) {
+    test.skip(tenantId === null || !isDoor, 'notification acknowledgement browser proof only runs in front-door projects'); // NOSONAR -- intentional door matrix scope.
+    if (tenantId === null || !isDoor) {
       throw new Error('unreachable: notification front-door skip did not abort the test');
     }
     const member = userForTenant(tenantId);

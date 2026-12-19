@@ -9,16 +9,14 @@ import { expect, test, type Browser, type BrowserContext, type Locator, type Pag
 import { routes, type Locale } from '../routes';
 import { gotoApp } from '../utils/navigation';
 import { openDeviceDetails, openSaveArea } from './public-save-options.fixture';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 const KEY = 'interdomestik_free_start_recovery_v1';
 const LOCK = 'interdomestik:free-start:anonymous-draft:v1';
 // prettier-ignore
 type BarrierWindow = Window & { __idaStorageTrace?: Array<string | null>; __idaRestoreStorage?: () => void; __idaArm?: () => void; __idaHeld?: boolean; __idaRelease?: () => void; __idaReleaseTurn?: (expire: boolean) => void; __idaRestore?: () => void; __idaSeam?: () => { held: boolean; owned: boolean; turn: number } };
 // prettier-ignore
 function resolveIdaTarget(info: TestInfo): TestInfo {
-  const explicit = process.env.IDA_RECOVERY_ORIGIN?.trim();
-  const configured = explicit || process.env.IDA_HOST?.trim() || 'ida.127.0.0.1.nip.io:3000';
-  const target = new URL(configured.includes('://') ? configured : `http://${configured}`);
-  if (!explicit && target.hostname === 'ida.127.0.0.1.nip.io') target.hostname = 'ida.localhost';
+  const target = new URL(process.env.DOOR_RECOVERY_ORIGIN?.trim() || e2eDoorOrigin());
   return { ...info, project: { ...info.project, use: { ...info.project.use, baseURL: `${target.origin}/${routes.getLocale(info)}`, extraHTTPHeaders: {}, ignoreHTTPSErrors: target.protocol === 'https:' || Boolean(info.project.use.ignoreHTTPSErrors) } } } as TestInfo;
 }
 // prettier-ignore

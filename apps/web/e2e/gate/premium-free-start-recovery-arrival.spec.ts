@@ -8,6 +8,7 @@ import sq from '../../src/messages/sq/freeStart.json';
 import mk from '../../src/messages/mk/freeStart.json';
 import sr from '../../src/messages/sr/freeStart.json';
 import de from '../../src/messages/de/freeStart.json';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 
 const KEY = 'interdomestik_free_start_recovery_v1';
 const LOCK = 'interdomestik:free-start:anonymous-draft:v1';
@@ -30,12 +31,8 @@ function recoveryDraft(category: 'vehicle' | 'property') {
 }
 
 function recoveryOrigin(info: TestInfo) {
-  const configured = process.env.IDA_RECOVERY_ORIGIN?.trim() || process.env.IDA_HOST?.trim();
-  if (!configured) throw new Error('The configured neutral recovery host is required.');
-  const target = new URL(configured.includes('://') ? configured : `http://${configured}`);
-  if (!process.env.IDA_RECOVERY_ORIGIN && target.hostname === 'ida.127.0.0.1.nip.io') {
-    target.hostname = 'ida.localhost';
-  }
+  const configured = process.env.DOOR_RECOVERY_ORIGIN?.trim() || e2eDoorOrigin();
+  const target = new URL(configured);
   expect(target.port).toBe(new URL(String(info.project.use.baseURL)).port);
   return target.origin;
 }

@@ -2,6 +2,7 @@ import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import { expect, test, type Page } from '@playwright/test';
 
 import { gotoApp } from '../utils/navigation';
+import { isFrontDoorProject } from '../fixtures/door-host';
 
 type ProjectInfo = (baseURL: string | undefined) => { origin: string; locale: string };
 
@@ -62,10 +63,7 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
         browser,
       }, testInfo) => {
         const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-        test.skip(
-          !new URL(origin).hostname.startsWith('ida.'),
-          'neutral UI proof uses IDA projects'
-        );
+        test.skip(!isFrontDoorProject(testInfo), 'neutral UI proof uses the front-door projects');
         const context = await browser.newContext({
           extraHTTPHeaders: {},
           storageState: { cookies: [], origins: [] },
@@ -118,7 +116,7 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
       browser,
     }, testInfo) => {
       const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-      test.skip(!new URL(origin).hostname.startsWith('ida.'), 'neutral UI proof uses IDA projects');
+      test.skip(!isFrontDoorProject(testInfo), 'neutral UI proof uses the front-door projects');
       const context = await browser.newContext({
         extraHTTPHeaders: {},
         storageState: { cookies: [], origins: [] },
@@ -181,7 +179,7 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
       browser,
     }, testInfo) => {
       const { origin, locale } = projectInfo(testInfo.project.use.baseURL?.toString());
-      test.skip(!new URL(origin).hostname.startsWith('ida.'), 'neutral UI proof uses IDA projects');
+      test.skip(!isFrontDoorProject(testInfo), 'neutral UI proof uses the front-door projects');
       const context = await browser.newContext({
         extraHTTPHeaders: {},
         storageState: { cookies: [], origins: [] },

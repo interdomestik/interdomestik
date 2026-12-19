@@ -48,19 +48,23 @@ test('tenant-host lane guard is wired into E2E contract checks', () => {
   assert.match(packageJson.scripts['pr:verify'], /pnpm check:e2e-contracts/u);
 });
 
-test('tenant-host lane guard passes current inventoried alias and regression files', () => {
+test('tenant-host lane guard passes with no tenant-host project and only the redirect proof', () => {
   const result = runGuard(rootDir);
 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /E2E tenant-host lane guard passed/u);
-  assert.match(result.stdout, /12 projects, 11 files inventoried/u);
+  assert.match(result.stdout, /\(0 projects, 1 files inventoried\)/u);
 });
 
-test('secure neutral OTP proof uses an explicit trusted browser origin', () => {
+test('every lane trusts only the one door origin, a *.localhost secure context', () => {
   const config = readRepoText('apps/web/playwright.config.ts');
 
-  assert.match(config, /const SECURE_IDA_HOST = `ida\.localhost:\$\{PORT\}`;/u);
-  assert.match(config, /BETTER_AUTH_TRUSTED_ORIGINS:[^\n]*http:\/\/\$\{SECURE_IDA_HOST\}/u);
+  assert.match(config, /BETTER_AUTH_TRUSTED_ORIGINS: DOOR_ORIGIN,/u);
+  assert.match(
+    config,
+    /envOrFallback\('NEUTRAL_DOOR_HOST', `interdomestik\.localhost:\$\{PORT\}`\)/u
+  );
+  assert.doesNotMatch(config, /const (?:SECURE_)?IDA_HOST|\b(?:KS|MK|AL|PILOT)_HOST\b/u);
   assert.doesNotMatch(config, /skip(?:CSRF|Origin)Check/u);
 });
 
@@ -91,7 +95,7 @@ test('tenant-host lane guard blocks new dashboard or auth specs from using host 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /tenant-host-identity-usage/u);
   assert.match(result.stderr, /new-front-door\.spec\.ts/u);
-  assert.match(result.stderr, /Use ida\/session-context setup/u);
+  assert.match(result.stderr, /Use the door\/session-context setup/u);
 });
 
 test('tenant-host lane guard blocks direct country-host project baseURL literals', t => {

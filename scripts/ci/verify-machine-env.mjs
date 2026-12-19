@@ -4,14 +4,18 @@ export const DATABASE_ENV_KEYS = Object.freeze([
   'E2E_DATABASE_URL',
   'E2E_DATABASE_URL_RLS',
 ]);
-// Tenant hosts and the base URL the Playwright projects build their origins from.
+// The one local door the Playwright projects build their origins from (owner, 2026-12-19). The
+// former tenant host names are no longer read; they stay accepted, still checked as loopback, so an
+// existing machine environment is not refused. The retired IDA_HOST name is not accepted.
 export const HOST_ENV_KEYS = Object.freeze([
+  'NEUTRAL_DOOR_HOST',
   'KS_HOST',
   'MK_HOST',
   'AL_HOST',
   'PILOT_HOST',
-  'IDA_HOST',
 ]);
+// The local door names (apps/web/src/lib/tenant/door-host.ts); NEUTRAL_DOOR_HOST names one of them.
+const LOCAL_DOOR_HOSTNAMES = new Set(['interdomestik.localhost', 'interdomestik.127.0.0.1.nip.io']);
 export const GUARDED_ENV_KEYS = Object.freeze([
   ...DATABASE_ENV_KEYS,
   ...HOST_ENV_KEYS,
@@ -64,7 +68,7 @@ function plainUserinfo(userinfo = '') {
     return false;
   }
 }
-// Playwright builds `http://<value>/<locale>` from a tenant host, so it must be a bare host:port.
+// Playwright builds `http://<value>/<locale>` from the door host, so it must be a bare host:port.
 const TENANT_HOST = /^(\[::1\]|[a-z0-9.-]+):(\d{1,5})$/iu;
 const BASE_URL = /^http:\/\/(\[::1\]|[a-z0-9.-]+):(\d{1,5})\/?$/iu;
 // Playwright accepts only decimal digits for PW_PORT and PORT.
@@ -95,6 +99,9 @@ function originErrors(key, raw, appPort) {
   const errors = [];
   if (Number(port) !== appPort) errors.push(`${key} does not use port ${appPort}`);
   if (!LOOPBACK_ORIGIN.test(host.toLowerCase())) errors.push(`${key} is not a loopback host`);
+  if (key === 'NEUTRAL_DOOR_HOST' && !LOCAL_DOOR_HOSTNAMES.has(host.toLowerCase())) {
+    errors.push('NEUTRAL_DOOR_HOST is not a local door name');
+  }
   return errors;
 }
 

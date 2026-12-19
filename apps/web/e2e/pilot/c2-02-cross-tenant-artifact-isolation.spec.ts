@@ -12,10 +12,12 @@ import { sendMessageDbCore } from '@interdomestik/domain-claims/claims/send-mess
 import type { Page } from '@playwright/test';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { expect, test } from '../fixtures/auth.fixture';
+import { e2eDoorHost } from '../fixtures/door-host';
 
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
 
-const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? process.env.MK_HOST ?? 'mk.127.0.0.1.nip.io:3000';
+// One entry door (owner, 2026-12-19): the actor's session, never the host, names the tenant.
+const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? e2eDoorHost();
 const ACTOR_LOCALE = process.env.C2_ACTOR_LOCALE ?? 'mk';
 const ACTOR_LOGIN_PATH = process.env.C2_ACTOR_LOGIN_PATH ?? localePath('/login');
 const ACTOR_ADMIN_OVERVIEW_PATH =
@@ -108,7 +110,6 @@ async function loginActorAdmin(page: Page) {
     headers: {
       Origin: origin,
       Referer: `${origin}${ACTOR_LOGIN_PATH}`,
-      'x-forwarded-host': ACTOR_HOST,
     },
   });
   expect(response.ok(), `Expected API login success for ${ACTOR_ADMIN_EMAIL}`).toBe(true);
@@ -162,7 +163,7 @@ test('C2-02: cross-tenant IDs denied for claim/doc/upload/message', async ({ bro
 
   const mkContext = await browser.newContext({
     baseURL: `http://${ACTOR_HOST}`,
-    extraHTTPHeaders: { 'x-forwarded-host': ACTOR_HOST },
+    extraHTTPHeaders: {},
     locale: 'mk-MK',
   });
   const mkAdminPage = await mkContext.newPage();
@@ -243,7 +244,7 @@ test('C2-02: cross-tenant IDs denied for claim/doc/upload/message', async ({ bro
         userId: mkSession.user.id,
         role: mkSession.user.role,
       }),
-      requestHeaders: new Headers({ 'x-forwarded-host': ACTOR_HOST }),
+      requestHeaders: new Headers({ host: ACTOR_HOST }),
       claimId: ksClaim.id,
       content: `C2-02 denial probe ${Date.now()}`,
       isInternal: false,

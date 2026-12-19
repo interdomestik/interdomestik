@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { routes } from '../routes';
 import { withAnonymousPage } from '../utils/anonymous-context';
 import { gotoApp } from '../utils/navigation';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 
 async function expectNoOverflow(locator: Locator) {
   expect(await locator.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
@@ -69,8 +70,7 @@ test.describe('premium Free Start result', () => {
     });
 
     // prettier-ignore
-    const neutralUrl = new URL(info.project.use.baseURL?.toString() ?? 'http://ida.127.0.0.1.nip.io:3000');
-    neutralUrl.hostname = neutralUrl.hostname.replace(/^[^.]+/, 'ida');
+    const neutralUrl = new URL(info.project.use.baseURL?.toString() ?? e2eDoorOrigin());
     // prettier-ignore
     const neutral = await browser.newContext({ extraHTTPHeaders: {}, storageState: undefined, viewport: { width: 390, height: 844 } });
     // prettier-ignore

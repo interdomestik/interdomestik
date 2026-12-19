@@ -18,7 +18,7 @@ test('only the local Mac full gate uses a cap of 10', () => {
     'pr-fast': [1],
     merge: [null],
     'merge-fast': [null],
-    'smoke-ida': [1],
+    'smoke-door': [1],
     ks: [1],
     mk: [1],
     'ks-fast': [1],

@@ -14,8 +14,10 @@ import { changeClaimStatus } from '@interdomestik/domain-claims/claims/change-st
 import { updateDraftClaimCore } from '@interdomestik/domain-claims/claims/draft';
 import { changeClaimAssignment } from '@interdomestik/domain-claims/staff-claims/assign';
 import { expect, test } from '../fixtures/auth.fixture';
+import { e2eDoorHost } from '../fixtures/door-host';
 
-const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? process.env.MK_HOST ?? 'mk.127.0.0.1.nip.io:3000';
+// One entry door (owner, 2026-12-19): the actor's session, never the host, names the tenant.
+const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? e2eDoorHost();
 const ACTOR_STAFF_EMAIL = process.env.C2_STAFF_EMAIL ?? E2E_USERS.MK_STAFF.email;
 const ACTOR_MEMBER_EMAIL = process.env.C2_MEMBER_EMAIL ?? E2E_USERS.MK_MEMBER.email;
 const ACTOR_STAFF_TENANT_ID = process.env.C2_STAFF_TENANT_ID ?? E2E_USERS.MK_STAFF.tenantId;
@@ -105,7 +107,7 @@ test('C2-04: staff/member cross-tenant writes are denied without mutation', asyn
     userId: mkMember.id,
     role: mkMember.role,
   });
-  const requestHeaders = new Headers({ 'x-forwarded-host': ACTOR_HOST });
+  const requestHeaders = new Headers({ host: ACTOR_HOST });
 
   await expect(
     changeClaimAssignment(staffAuthority, { claimId: targetClaim.id }, { requestHeaders })

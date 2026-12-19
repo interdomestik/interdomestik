@@ -54,9 +54,9 @@ test('Playwright failure reports and artifacts omit reset and tracking credentia
         env: {
           ...process.env,
           PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
-          IDA_HOST: 'ida.localhost',
+          NEUTRAL_DOOR_HOST: 'interdomestik.localhost:3827',
           PW_DOOR_7B: '1',
-          PW_DOOR_7B_ORIGIN: 'http://ida.localhost:3827',
+          PW_DOOR_7B_ORIGIN: 'http://interdomestik.localhost:3827',
           PW_DOOR_7B_CREDENTIAL_WITNESS: '1',
           PW_DOOR_7B_WITNESS_PASSWORD: password,
           PW_DOOR_7B_WITNESS_TOKEN: token,

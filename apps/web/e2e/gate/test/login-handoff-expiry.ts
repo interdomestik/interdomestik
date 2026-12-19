@@ -14,6 +14,7 @@ export async function expireOwnedSession(
   const localHost =
     app.hostname === '127.0.0.1' ||
     app.hostname === 'localhost' ||
+    app.hostname === 'interdomestik.localhost' ||
     app.hostname.endsWith('.127.0.0.1.nip.io');
   const localDB =
     url.hostname === '127.0.0.1' && url.port === '55438' && url.pathname === '/interdomestik_test';

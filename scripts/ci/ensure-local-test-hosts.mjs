@@ -3,14 +3,13 @@ import { spawnSync } from 'node:child_process';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
 
+// One local door (owner, 2026-12-19): E2E uses only `interdomestik.localhost`, never an ida or
+// tenant host. Chromium resolves `*.localhost` itself; this entry gives Node clients the same
+// loopback answer. The legacy-redirect proof reaches the aliases by Host header on loopback.
 export const LOCAL_TEST_HOSTS = [
   '127.0.0.1.nip.io',
   'app.127.0.0.1.nip.io',
-  'ida.127.0.0.1.nip.io',
-  'ks.127.0.0.1.nip.io',
-  'mk.127.0.0.1.nip.io',
-  'al.127.0.0.1.nip.io',
-  'pilot.127.0.0.1.nip.io',
+  'interdomestik.localhost',
 ];
 
 function isLoopbackAddress(address) {
@@ -90,9 +89,7 @@ async function unresolvedLoopbackHosts(hosts) {
     hosts.map(async host => {
       try {
         const records = await dns.lookup(host, { all: true });
-        const hasLoopback = records.some(record =>
-          ['127.0.0.1', '::1'].includes(record.address)
-        );
+        const hasLoopback = records.some(record => ['127.0.0.1', '::1'].includes(record.address));
         return hasLoopback ? null : host;
       } catch {
         return host;

@@ -74,12 +74,15 @@ function assertApplicationTargets(env, appOrigin) {
   }
   const appPort = new URL(app).port;
   const origins = new Set([app, `http://localhost:${appPort}`]);
-  for (const tenant of ['ks', 'mk', 'al', 'pilot', 'ida']) {
-    const hosts = [`${tenant}.127.0.0.1.nip.io:${appPort}`, `${tenant}.localhost:${appPort}`];
-    const configured = env[`${tenant.toUpperCase()}_HOST`];
-    if (configured && !hosts.includes(configured)) refuse('application');
-    for (const host of hosts) origins.add(`http://${host}`);
-  }
+  // One local door on the leased port (owner, 2026-12-19); the retired IDA_HOST name is refused,
+  // because the application answers 503 while it is set.
+  if (Object.hasOwn(env, 'IDA_HOST')) refuse('application');
+  const doorHosts = [
+    `interdomestik.127.0.0.1.nip.io:${appPort}`,
+    `interdomestik.localhost:${appPort}`,
+  ];
+  if (env.NEUTRAL_DOOR_HOST && !doorHosts.includes(env.NEUTRAL_DOOR_HOST)) refuse('application');
+  for (const host of doorHosts) origins.add(`http://${host}`);
   if (
     env.BETTER_AUTH_TRUSTED_ORIGINS &&
     !env.BETTER_AUTH_TRUSTED_ORIGINS.split(',').every(origin => origins.has(origin.trim()))

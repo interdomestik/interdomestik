@@ -217,7 +217,7 @@ async function performLogin(
   // on subsequent navigation (causing /login redirect cascades).
   const loginURL = new URL('/api/auth/sign-in/email', info.origin).toString();
 
-  // Propagate tenant simulation headers (x-forwarded-host) from project config.
+  // Propagate the project's headers (front-door projects name their seeded tenant).
   const projectHeaders = testInfo.project.use.extraHTTPHeaders || {};
 
   const res = await page.request.post(loginURL, {
@@ -242,9 +242,7 @@ async function performLogin(
   const cookies = await page.context().cookies();
   const sessionCookies = cookies.filter(c => c.name.includes('session_token'));
 
-  // We expect cookies to be set for the forwarded host (e.g. mk.127.0.0.1.nip.io) OR 127.0.0.1
-  // But typically Better Auth will set them for the host it thinks it is.
-  // With x-forwarded-host, it should respect that.
+  // Cookies are host-only: they belong to the one door origin the project uses.
 
   if (sessionCookies.length === 0) {
     console.warn(`❌ No session_token cookie found after successful API login for ${role}`);

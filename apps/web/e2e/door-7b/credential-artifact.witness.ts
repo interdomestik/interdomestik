@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickPrivateDoorLink, withPrivateCredentialStep } from './private-credential.fixture';
 
-const origin = 'http://ida.localhost:3827';
+const origin = 'http://interdomestik.localhost:3827';
 const canaryPath = '/__door_7b_credential_canary';
 
 async function installSyntheticDoor(page: Page) {

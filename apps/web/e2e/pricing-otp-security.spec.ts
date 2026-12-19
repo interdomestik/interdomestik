@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { routes } from './routes';
 import { withAnonymousPage } from './utils/anonymous-context';
 import { gotoApp } from './utils/navigation';
+import { e2eDoorOrigin } from './fixtures/door-host';
 
 const closedNotice = {
   sq: 'Blerja e anëtarësive është përkohësisht e mbyllur.',
@@ -19,8 +20,7 @@ const memberSession = {
 };
 
 function getIdaOrigin(): string {
-  const configured = process.env.IDA_HOST ?? 'ida.localhost:3000';
-  return new URL(configured.includes('://') ? configured : `http://${configured}`).origin;
+  return e2eDoorOrigin();
 }
 
 async function watchCheckoutRequests(page: Page) {

@@ -29,7 +29,6 @@ test('Verify Production Claims on Staff Dashboard', async ({ page }, testInfo) =
     headers: {
       Origin: BASE_URL,
       Referer: localizedUrl(BASE_URL, LOGIN_LOCALE, '/login'),
-      'x-forwarded-host': 'ks.interdomestik.com',
     },
   });
 

@@ -30,7 +30,11 @@ test('the configured children can use only the same exact disposable service end
     { DATABASE_URL: lease.databaseUrl + '?host=external.example.test' },
     { PGHOSTADDR: '192.0.2.10' },
     { BETTER_AUTH_URL: 'http://127.0.0.1:4301' },
-    { IDA_HOST: 'shared.example.test:4300' },
+    { NEUTRAL_DOOR_HOST: 'shared.example.test:4300' },
+    { NEUTRAL_DOOR_HOST: 'interdomestik.127.0.0.1.nip.io:4301' },
+    { NEUTRAL_DOOR_HOST: 'ida.localhost:4300' },
+    { IDA_HOST: 'interdomestik.localhost:4300', NEUTRAL_DOOR_HOST: 'interdomestik.localhost:4300' },
+    { BETTER_AUTH_TRUSTED_ORIGINS: 'http://127.0.0.1:4300,http://ks.127.0.0.1.nip.io:4300' },
     { BETTER_AUTH_TRUSTED_ORIGINS: 'http://127.0.0.1:4300,https://shared.example.test' },
     { E2E_MAILPIT_API: lease.mailpitOrigin + '/another-mail-catcher' },
     { E2E_SMTP_HOST: 'external.example.test' },
@@ -45,18 +49,19 @@ test('the configured children can use only the same exact disposable service end
   }
 });
 
-test('canonical tenant aliases stay on the leased application port', () => {
-  assert.doesNotThrow(() =>
-    assertCodeLoginProofTargets(
-      {
-        ...env,
-        IDA_HOST: 'ida.localhost:4300',
-        KS_HOST: 'ks.127.0.0.1.nip.io:4300',
-        BETTER_AUTH_TRUSTED_ORIGINS: 'http://127.0.0.1:4300,http://ida.localhost:4300',
-      },
-      lease
-    )
-  );
+test('the one local door stays on the leased application port', () => {
+  for (const door of ['interdomestik.localhost:4300', 'interdomestik.127.0.0.1.nip.io:4300']) {
+    assert.doesNotThrow(() =>
+      assertCodeLoginProofTargets(
+        {
+          ...env,
+          NEUTRAL_DOOR_HOST: door,
+          BETTER_AUTH_TRUSTED_ORIGINS: `http://127.0.0.1:4300,http://${door}`,
+        },
+        lease
+      )
+    );
+  }
 });
 
 test('a caller cannot turn a shared or remote service into a disposable lease', () => {

@@ -82,12 +82,11 @@ if [[ -z "${NEXT_PUBLIC_SUPABASE_URL:-}" && -n "${SUPABASE_URL:-}" ]]; then
 	export NEXT_PUBLIC_SUPABASE_URL="${SUPABASE_URL}"
 fi
 
-# Always ensure nip.io subdomains are trusted for E2E, even in production
+# The retired IDA_HOST makes the app answer 503; refuse it before the server starts.
+[[ -z "${IDA_HOST+set}" ]] || { echo "IDA_HOST is retired; set NEUTRAL_DOOR_HOST" >&2 && exit 1; }
+# Always trust the one local door for E2E (owner, 2026-12-19); never an ida or tenant host.
 NIPIO_ORIGINS=(
-	"http://ida.127.0.0.1.nip.io:${PORT}"
-	"http://ks.127.0.0.1.nip.io:${PORT}"
-	"http://mk.127.0.0.1.nip.io:${PORT}"
-	"http://pilot.127.0.0.1.nip.io:${PORT}"
+	"http://${NEUTRAL_DOOR_HOST:-interdomestik.localhost:${PORT}}"
 	"http://app.127.0.0.1.nip.io:${PORT}"
 	"http://127.0.0.1.nip.io:${PORT}"
 )

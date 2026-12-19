@@ -272,8 +272,8 @@
         "Front-door session context",
         "keeps keyboard acknowledgement truthful and retains action navigation"
       ],
-      ["Front-door session context", "logs in on ida.* without country-host tenant identity"],
-      ["Front-door session context", "renders ida.* public landing without a tenant cookie"]
+      ["Front-door session context", "logs in on the door without any host tenant identity"],
+      ["Front-door session context", "renders the door public landing without a tenant cookie"]
     ],
     "gate/golden-gate.spec.ts": [
       [
@@ -344,9 +344,6 @@
       ["MOB-01 public Help Now route", "anonymous visitor opens Help Now without auth redirect"],
       ["MOB-01 public Help Now route", "signed-in member stays on Help Now public route"]
     ],
-    "gate/ida-live-login-cutover.spec.ts": [
-      ["ida live-login cutover gate", "country host redirects to ida with default booking hint"]
-    ],
     "gate/information-request-read-recovery.spec.ts": [
       ["S7 information request read recovery", "member retries a failed read and keeps drafts"],
       ["S7 information request read recovery", "staff retries a failed read and keeps drafts"]
@@ -364,6 +361,45 @@
       [
         "Lead duplicate review (IDA-CRM-003)",
         "a refused agent duplicate reaches review, resolves once and stays resolved after reload"
+      ]
+    ],
+    "gate/legacy-door-redirect.spec.ts": [
+      ["Legacy door redirect", "HEAD on a legacy ida host also 308s to the door"],
+      ["Legacy door redirect", "a disagreeing X-Forwarded-Host on a legacy host is refused"],
+      [
+        "Legacy door redirect",
+        "a hostile ida-looking host is not an alias and is never sent to the door"
+      ],
+      ["Legacy door redirect", "a write on a legacy host is refused without effect"],
+      ["Legacy door redirect", "al.127.0.0.1.nip.io GET 308s to the door without the booking hint"],
+      [
+        "Legacy door redirect",
+        "ida.127.0.0.1.nip.io GET 308s to the door without the booking hint"
+      ],
+      [
+        "Legacy door redirect",
+        "ida.interdomestik.com GET 308s to the door without the booking hint"
+      ],
+      ["Legacy door redirect", "ida.localhost GET 308s to the door without the booking hint"],
+      ["Legacy door redirect", "ks.127.0.0.1.nip.io GET 308s to the door without the booking hint"],
+      ["Legacy door redirect", "ks.localhost GET 308s to the door without the booking hint"],
+      [
+        "Legacy door redirect",
+        "ks.staging.interdomestik.com GET 308s to the door without the booking hint"
+      ],
+      ["Legacy door redirect", "mk.127.0.0.1.nip.io GET 308s to the door without the booking hint"],
+      [
+        "Legacy door redirect",
+        "mk.interdomestik.com GET 308s to the door without the booking hint"
+      ],
+      [
+        "Legacy door redirect",
+        "pilot.127.0.0.1.nip.io GET 308s to the door without the booking hint"
+      ],
+      ["Legacy door redirect", "the door itself serves without a redirect"],
+      [
+        "Legacy door redirect",
+        "www.interdomestik.com GET 308s to the door without the booking hint"
       ]
     ],
     "gate/login-handoff-feedback.spec.ts": [
@@ -1159,7 +1195,7 @@
     "gate/register-tenant-attribution.spec.ts": [
       [
         "Registration tenant attribution",
-        "concurrent tenant-host lead entry keeps tenant attribution; direct registration writes nothing"
+        "concurrent door lead entry keeps session tenant attribution; direct registration writes nothing"
       ]
     ],
     "gate/rendering-build-mode.spec.ts": [
@@ -1295,6 +1331,7 @@
       ]
     ],
     "gate/tenant-resolution.spec.ts": [
+      ["Tenant resolution contract", "Door login shows no chooser"],
       [
         "Tenant resolution contract",
         "Neutral host keeps auth entry chooser-free even if locale is /sq"
@@ -1304,8 +1341,7 @@
         "Neutral host resolves a default public tenant without showing chooser"
       ],
       ["Tenant resolution contract", "Neutral host skips chooser when tenantId cookie exists"],
-      ["Tenant resolution contract", "Tenant host is locale-independent (host determines tenant)"],
-      ["Tenant resolution contract", "Tenant host login shows no chooser"]
+      ["Tenant resolution contract", "The door is locale-independent and never names a tenant"]
     ],
     "gate/v1-live-surface-revalidation.spec.ts": [
       [
@@ -1319,10 +1355,6 @@
       [
         "P21-QA01 v1.0.0 live surface revalidation",
         "launch-critical authenticated dashboards serve readiness markers"
-      ],
-      [
-        "P21-QA01 v1.0.0 live surface revalidation",
-        "pilot host resolves to pilot-mk and sets the tenant cookie"
       ],
       [
         "P21-QA01 v1.0.0 live surface revalidation",
@@ -1494,8 +1526,8 @@
         "Front-door session context",
         "keeps keyboard acknowledgement truthful and retains action navigation"
       ],
-      ["Front-door session context", "logs in on ida.* without country-host tenant identity"],
-      ["Front-door session context", "renders ida.* public landing without a tenant cookie"]
+      ["Front-door session context", "logs in on the door without any host tenant identity"],
+      ["Front-door session context", "renders the door public landing without a tenant cookie"]
     ],
     "gate/information-request-read-recovery.spec.ts": [
       ["S7 information request read recovery", "member retries a failed read and keeps drafts"],
@@ -1670,7 +1702,7 @@
     "gate/register-tenant-attribution.spec.ts": [
       [
         "Registration tenant attribution",
-        "concurrent tenant-host lead entry keeps tenant attribution; direct registration writes nothing"
+        "concurrent door lead entry keeps session tenant attribution; direct registration writes nothing"
       ]
     ],
     "gate/s5-first-case-saved-draft-continuity.spec.ts": [
@@ -1704,12 +1736,6 @@
     ],
     "gate/staff-mobile-workspace.spec.ts": [
       ["assigned staff case stays inside the shared mobile shell"]
-    ],
-    "gate/v1-live-surface-revalidation.spec.ts": [
-      [
-        "P21-QA01 v1.0.0 live surface revalidation",
-        "pilot host resolves to pilot-mk and sets the tenant cookie"
-      ]
     ],
     "security/csp-report-only-scripts.spec.ts": [
       [

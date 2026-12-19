@@ -15,6 +15,7 @@ import {
   openSaveArea,
   settleRecovery,
 } from './public-save-options.fixture';
+import { e2eDoorOrigin } from '../fixtures/door-host';
 
 const KEY = 'interdomestik_free_start_recovery_v1';
 // Same value as ANONYMOUS_DRAFT_LOCK_NAME in anonymous-draft-recovery.ts.
@@ -22,13 +23,8 @@ const LOCK = 'interdomestik:free-start:anonymous-draft:v1';
 const SUMMARY = 'Scratch on the left door of a parked vehicle.';
 
 function recoveryOrigin() {
-  const configured = process.env.IDA_RECOVERY_ORIGIN?.trim() || process.env.IDA_HOST?.trim();
-  if (!configured) throw new Error('The configured neutral recovery host is required.');
-  const target = new URL(configured.includes('://') ? configured : `http://${configured}`);
-  if (!process.env.IDA_RECOVERY_ORIGIN && target.hostname === 'ida.127.0.0.1.nip.io') {
-    target.hostname = 'ida.localhost';
-  }
-  return target.origin;
+  const configured = process.env.DOOR_RECOVERY_ORIGIN?.trim() || e2eDoorOrigin();
+  return new URL(configured).origin;
 }
 
 async function newContext(browser: Browser, info: TestInfo) {
