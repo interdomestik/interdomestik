@@ -18,7 +18,7 @@ async function importRowCounts(): Promise<{ lists: number; rows: number }> {
     { lists: number; rows: number }[] | undefined;
   const counts = records?.[0];
   if (typeof counts?.lists !== 'number' || typeof counts.rows !== 'number') {
-    throw new Error('Could not read the import table counts');
+    throw new TypeError('Could not read the import table counts');
   }
   return { lists: counts.lists, rows: counts.rows };
 }
