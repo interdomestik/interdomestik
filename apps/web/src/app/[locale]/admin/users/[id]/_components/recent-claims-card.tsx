@@ -63,8 +63,20 @@ export async function RecentClaimsCard({
     { key: 'created', header: tClaims('table.created') },
   ];
 
-  const rows = recentClaims.map(claim => {
+  const renderClaimAction = (claim: RecentClaim) => {
     const href = claimHref(claim.id);
+    if (!href) return null;
+    return (
+      <Button asChild size="sm" variant="outline">
+        <Link href={href}>
+          {t('actions.view_claim')}
+          {claim.title ? <span className="sr-only">: {claim.title}</span> : null}
+        </Link>
+      </Button>
+    );
+  };
+
+  const rows = recentClaims.map(claim => {
     return {
       id: claim.id,
       cells: [
@@ -87,14 +99,7 @@ export async function RecentClaimsCard({
           {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
         </span>,
       ],
-      actions: href ? (
-        <Button asChild size="sm" variant="outline">
-          <Link href={href}>
-            {t('actions.view_claim')}
-            {claim.title ? <span className="sr-only">: {claim.title}</span> : null}
-          </Link>
-        </Button>
-      ) : null,
+      actions: renderClaimAction(claim),
     };
   });
 
