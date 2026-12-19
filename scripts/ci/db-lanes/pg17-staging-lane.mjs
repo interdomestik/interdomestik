@@ -14,6 +14,12 @@ const proofRun = `bash ${proofRunner}`;
 const proofRunWithA1 = `${proofRun} && bash ${a1WorkflowRunner}`;
 const recoveryRunner = 'scripts/ci/staging-pg17-runtime-recovery.sh';
 const proofRunWithRecovery = `${proofRunWithA1} && bash ${recoveryRunner}`;
+const protectedRunner = 'scripts/ci/staging-db-reset-pg17.sh';
+const protectedRun = `${proofRunWithRecovery} && bash ${protectedRunner}`;
+const protectedRunnerSha256 = '5e28b058683f8acb233dae5ee154d5f15e07c46bdfba87d431670b7f766c09c2';
+const protectedTest = 'test/pg17/a1-reset-protected.test.ts';
+const protectedFixture = 'test/pg17/a1-reset-protected.fixture.ts';
+const readbackWorkflow = '.github/workflows/staging-db-reset-readback.yml';
 const recoveryTest = 'test/pg17/staging-runtime-recovery.test.ts';
 const recoveryInputs = [recoveryRunner, 'scripts/ci/runtime-attestation/**'];
 const recoveryRunnerSha256 = '2801cfe97403ffbe71bc5b349f2d9c831d6dadaf5e270964d55b279ba9553284';
@@ -144,6 +150,18 @@ function recoveryReady(read, paths, proofSource) {
   );
 }
 
+function protectedReady(read, paths, proofSource) {
+  const source = optionalFile(read, protectedRunner) ?? '';
+  const image = proofSource.match(pinnedImage)?.[0];
+  const invocation = expectedInvocation.replace(testPaths.join(' '), protectedTest);
+  return paths.includes(readbackWorkflow) &&
+    Boolean(optionalFile(read, readbackWorkflow)?.trim()) &&
+    [protectedTest, protectedFixture].every(file => optionalFile(read, `${database}/${file}`)?.trim()) &&
+    sha256(source) === protectedRunnerSha256 &&
+    Boolean(image) && source.split(/\r?\n/u).includes(image) &&
+    normalizedCommands(source).includes(invocation);
+}
+
 export function pg17StagingLane(read) {
   const workflowSource = optionalFile(read, proofWorkflow) ?? '';
   const workflow = yaml.load(workflowSource) ?? {};
@@ -165,7 +183,7 @@ export function pg17StagingLane(read) {
     checkout.with.ref !== undefined ||
     checkout.if !== undefined ||
     checkout['continue-on-error'] ||
-    ![proofRun, proofRunWithA1, proofRunWithRecovery].includes(step?.run)
+    ![proofRun, proofRunWithA1, proofRunWithRecovery, protectedRun].includes(step?.run)
   ) {
     return [];
   }
@@ -185,7 +203,7 @@ export function pg17StagingLane(read) {
   ];
   if (!a1ResetReady(read, source)) return lanes;
   if (
-    (step.run === proofRunWithA1 || step.run === proofRunWithRecovery) &&
+    [proofRunWithA1, proofRunWithRecovery, protectedRun].includes(step.run) &&
     step.env === undefined &&
     checkout.with.path === undefined &&
     a1Inputs.every(file => workflow.on.pull_request.paths.includes(file)) &&
@@ -196,13 +214,16 @@ export function pg17StagingLane(read) {
       files: a1Tests.map(file => `${database}/${file}`),
     });
     if (
-      step.run === proofRunWithRecovery &&
+      [proofRunWithRecovery, protectedRun].includes(step.run) &&
       recoveryReady(read, workflow.on.pull_request.paths, source)
     ) {
       lanes.push({
         name: 'conditional/pg17-staging-runtime-recovery',
         files: [`${database}/${recoveryTest}`],
       });
+      if (step.run === protectedRun && protectedReady(read, workflow.on.pull_request.paths, source)) {
+        lanes.push({ name: 'conditional/pg17-a1-protected', files: [`${database}/${protectedTest}`] });
+      }
     }
   }
   return lanes;

@@ -16,6 +16,8 @@ const suites = [
 ];
 const runner = 'scripts/ci/staging-pg17-proof.sh';
 const recoveryRunner = 'scripts/ci/staging-pg17-runtime-recovery.sh';
+const protectedTest = 'packages/database/test/pg17/a1-reset-protected.test.ts';
+const protectedRunner = 'scripts/ci/staging-db-reset-pg17.sh';
 const recoveryTest = 'packages/database/test/pg17/staging-runtime-recovery.test.ts';
 const read = file => readFileSync(join(repoRoot, file), 'utf8');
 
@@ -33,7 +35,8 @@ test('PG17 suites enter inventory only through the standalone conditional workfl
         'packages/database/test/pg17/a1-reset-receipt.test.ts',
       ],
     },
-    { name: 'conditional/pg17-staging-runtime-recovery', files: [recoveryTest] }
+    { name: 'conditional/pg17-staging-runtime-recovery', files: [recoveryTest] },
+    { name: 'conditional/pg17-a1-protected', files: [protectedTest] }
   );
   assert.deepEqual(pg17StagingLane(read), expectedLanes);
   const files = expectedLanes.flatMap(lane => lane.files);
@@ -41,9 +44,11 @@ test('PG17 suites enter inventory only through the standalone conditional workfl
     buildInventory(files, pg17StagingLane(read), []),
     expectedLanes.flatMap(({ name, files }) => files.map(file => ({ file, lanes: [name] })))
   );
+  assert.throws(() => buildInventory(files, pg17StagingLane(file => file === protectedRunner ? '' : read(file)), []),
+    { message: `Database tests with no CI lane: ${protectedTest}` });
   const dropRecovery = file => (file === recoveryRunner ? '' : read(file));
   assert.throws(() => buildInventory(files, pg17StagingLane(dropRecovery), []), {
-    message: `Database tests with no CI lane: ${recoveryTest}`,
+    message: `Database tests with no CI lane: ${recoveryTest}, ${protectedTest}`,
   });
   assert.ok(!read('.github/workflows/ci.yml').includes(standalone));
   assert.doesNotMatch(read(verdict), /AUDIT_PG17_RESULT/u);
@@ -59,6 +64,9 @@ test('PG17 suites enter inventory only through the standalone conditional workfl
     ...suites,
     recoveryTest,
     recoveryRunner,
+    protectedTest,
+    protectedRunner,
+    '.github/workflows/staging-db-reset-readback.yml',
     'scripts/ci/runtime-attestation/a1-runtime-recovery.mjs',
     '.github/actions/setup/action.yml',
     '.github/workflows/staging-db-reset.yml',

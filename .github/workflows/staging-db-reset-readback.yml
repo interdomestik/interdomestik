@@ -1,0 +1,38 @@
+name: Protected staging database reset readback
+
+on:
+  workflow_dispatch:
+    inputs:
+      reservation_ref:
+        description: Durable reservation reference
+        required: true
+        type: string
+      approved_head:
+        description: Full reviewed main commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-database-reset
+  cancel-in-progress: false
+
+jobs:
+  staging-reset-readback:
+    if: ${{ github.repository == 'interdomestik/interdomestik' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    environment:
+      name: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: ida.a1.staging-reset-readback.v1
+        env:
+          STAGING_RESET_RESERVATION_REF: ${{ inputs.reservation_ref }}
+          STAGING_RESET_APPROVED_HEAD: ${{ inputs.approved_head }}
+        run: node scripts/ci/staging-db-reset-readback.mjs

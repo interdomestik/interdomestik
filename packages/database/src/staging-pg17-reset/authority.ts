@@ -1,3 +1,4 @@
+import { resolveLedgerOwner, type LedgerOwner } from '../migration-ledger-catalog';
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
 import { wp12RoutineIdentities } from '../release-foreign-owner-admissions';
 import { queryWp08OwnerAdmission } from '../release-wp08-owner-admission';
@@ -7,22 +8,23 @@ import { closureContains, type readResetClosure } from './closure';
 
 export const routineOwners = [...new Set(wp12RoutineIdentities.map(identity => identity.owner))];
 
-export async function readRoutineAuthority(sql: Session) {
+export async function readRoutineAuthority(sql: Session, owner?: LedgerOwner) {
+  const oid = owner ? await resolveLedgerOwner(sql, owner) : null;
   const rows = await sql<{ flags: unknown; edges: unknown; admin: boolean; clean: boolean }[]>`
     SELECT to_jsonb(r) - 'rolpassword' AS flags,
       (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.oid) FROM pg_catalog.pg_auth_members m
         WHERE r.oid IN (m.roleid,m.member,m.grantor)) AS edges,
       EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.roleid = r.oid
-        AND m.member = current_user::regrole AND m.grantor = 10
+        AND m.member = coalesce(${oid}::oid, current_user::regrole::oid) AND m.grantor = 10
         AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option) AS admin,
-      NOT pg_catalog.pg_has_role(current_user,r.oid,'SET')
-        AND NOT pg_catalog.pg_has_role(current_user,r.oid,'USAGE')
+      NOT pg_catalog.pg_has_role(coalesce(${oid}::oid, current_user::regrole::oid),r.oid,'SET')
+        AND NOT pg_catalog.pg_has_role(coalesce(${oid}::oid, current_user::regrole::oid),r.oid,'USAGE')
         AND NOT r.rolcanlogin AND NOT r.rolinherit AND NOT r.rolbypassrls AND NOT r.rolsuper
         AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
         AND NOT pg_catalog.has_schema_privilege(r.oid,'public','CREATE')
         AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
           WHERE r.oid IN (m.roleid,m.member,m.grantor)
-            AND NOT (m.roleid = r.oid AND m.member = current_user::regrole AND m.grantor = 10
+            AND NOT (m.roleid = r.oid AND m.member = coalesce(${oid}::oid, current_user::regrole::oid) AND m.grantor = 10
               AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)) AS clean
     FROM pg_catalog.pg_roles r WHERE r.rolname IN ${sql(routineOwners)} ORDER BY r.oid`;
   if (rows.length !== routineOwners.length || rows.some(row => !row.admin || !row.clean))
@@ -91,7 +93,8 @@ async function readRuntimeAcl(sql: Session, oid: string): Promise<RuntimeAcl[]> 
 
 export async function readRuntimeAuthority(
   sql: Session,
-  closure: Awaited<ReturnType<typeof readResetClosure>>
+  closure: Awaited<ReturnType<typeof readResetClosure>>,
+  owner?: LedgerOwner
 ) {
   const [role] = await sql<{ oid: string; flags: unknown; edges: unknown; allowed: boolean }[]>`
     SELECT r.oid::text,to_jsonb(r)-'rolpassword' AS flags,e.edges,
@@ -104,7 +107,9 @@ export async function readRuntimeAuthority(
         AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option) AS allowed,
         jsonb_agg(to_jsonb(m) ORDER BY m.oid) AS edges
       FROM pg_catalog.pg_auth_members m WHERE r.oid IN (m.roleid,m.member,m.grantor)
-    ) e WHERE r.rolname = ${runtimeRole} AND me.rolname = ${executor}`;
+    ) e WHERE r.rolname = ${runtimeRole} AND me.rolname = ${executor}
+      AND (${owner?.oid ?? null}::text IS NULL OR (me.oid::text = ${owner?.oid ?? null}
+        AND me.rolname::text = ${owner?.name ?? null}))`;
   if (role?.allowed !== true) refuse('AUTHORITY_REFUSED');
   const acl = await readRuntimeAcl(sql, role.oid);
   if (
@@ -133,14 +138,18 @@ export async function dropResetRuntime(sql: Session, oid: string) {
     refuse('AUTHORITY_REFUSED');
 }
 
-export async function requireFreshCapabilityRole(sql: Session, replayed: boolean) {
+export async function requireFreshCapabilityRole(
+  sql: Session,
+  replayed: boolean,
+  owner?: LedgerOwner
+) {
   if (!replayed) {
     const [state] = await sql<{ absent: boolean }[]>`
       SELECT NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = ${wp08OwnerRole}) AS absent`;
     if (state?.absent !== true) refuse('AUTHORITY_REFUSED');
     return;
   }
-  const [state] = await queryWp08OwnerAdmission(sql);
+  const [state] = await queryWp08OwnerAdmission(sql, owner);
   if (
     state?.wp08_identity_count !== wp08OwnerRoutines.length ||
     state.wp08_foreign_count !== wp08OwnerRoutines.length ||

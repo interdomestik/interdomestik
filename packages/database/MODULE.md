@@ -278,3 +278,17 @@ Invariants:
 - **Protected inputs.** The SHA-256 of each file in `src/staging-pg17-reset/` is pinned by the protected tenant guard admission (`scripts/ci/tenant-guard/a1-reset-admission.mjs`, A1-DG #2401). Changing any of these files needs a reviewed successor admission and a ruleset repin.
 
 Verification: `pnpm --filter @interdomestik/database test:a1-reset:pg17` on the pinned PG17.12 image (registered as a PG17 lane by `scripts/ci/db-lanes/pg17-staging-lane.mjs`), plus the non-PG unit tests of the module.
+
+### A1 staging reset
+
+The disposable and protected paths share a reset transaction. Protected callers must
+obtain a single-use reservation from the independent control authority before
+opening a reserved direct TLS connection. They publish backend identity and the
+full transaction ID before taking reset locks. Recovery uses a separately admitted
+read-only login and verifies the ledger against the pinned executor's role and OID.
+Qualify that login with `pg_read_all_data` membership (`INHERIT TRUE, SET FALSE,
+ADMIN FALSE`) and `BYPASSRLS`. This gives the classifier SELECT on every replayed
+table, including `membership_bank_accounts`, and gives readback access to sequence
+state. Scope the provider lease to the approved database and prove that the reader
+cannot write or assume the executor.
+The protected execution and reader entry points are internal.

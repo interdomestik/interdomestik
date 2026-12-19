@@ -4,7 +4,11 @@ import test from 'node:test';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
 import { observeReleasePublicSchema } from '../../src/release-foreign-owner-admissions';
 import { readReleaseJournal } from '../../src/release-migration-journal';
-import { checkWp08OwnerAnchor, checkWp08OwnerPrefix } from '../../src/release-wp08-owner-admission';
+import {
+  checkWp08OwnerAnchor,
+  checkWp08OwnerPrefix,
+  queryWp08OwnerAdmission,
+} from '../../src/release-wp08-owner-admission';
 import { wp08OwnerAnchor, wp08OwnerRole } from '../../src/release-wp08-owner-pins';
 import { migrateJournalThrough } from '../journal-prefix.support';
 import {
@@ -60,7 +64,20 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
         await migrateJournalThrough(client, dir, '0124_wp14_membership_renewal_notices');
         assert.deepEqual(await observe(client), { wp12: 7, wp08: 0, k1: 0 });
         await migrateJournalThrough(client, dir, wp08OwnerAnchor.tag);
-        assert.deepEqual(await observe(client), { wp12: 7, wp08: 12, k1: 0 });
+        await t.test('only release observation accepts zero WP-08 memberships', async () => {
+          const session = await client.reserve();
+          try {
+            const [row] = await session`
+              SELECT count(*)::int AS memberships FROM pg_catalog.pg_auth_members
+              WHERE roleid = ${wp08OwnerRole}::regrole`;
+            assert.equal(row.memberships, 0);
+            assert.deepEqual(await observe(session), { wp12: 7, wp08: 12, k1: 0 });
+            const [reset] = await queryWp08OwnerAdmission(session);
+            assert.equal(reset.wp08_role_rejected, true);
+          } finally {
+            session.release();
+          }
+        });
 
         const routine = 'public.wp08_cash_close_policy(text)';
         await refuseDrift(client, `drop function ${routine}`, ledgerMismatch);

@@ -11,7 +11,8 @@ export type BaselineMiss =
   | 'replication-role-differs';
 
 export type BaselineResult =
-  { baseline: true } | { baseline: false; reason: BaselineMiss; detail?: string };
+  | { baseline: true }
+  | { baseline: false; reason: BaselineMiss; detail?: string; sqlState?: string };
 
 export type TargetRefusal = 'split-target' | 'first-build-target' | 'rls-integration-env';
 export type BlockedDecision = {

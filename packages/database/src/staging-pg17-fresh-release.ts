@@ -2,11 +2,14 @@ import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { bootstrapMigrationLedger } from './migration-execution-bootstrap';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
-import { inspectMigrationLedgerCatalog } from './migration-ledger-catalog';
+import { inspectMigrationLedgerCatalog, type LedgerOwner } from './migration-ledger-catalog';
 import { sha256, type readReleaseJournal } from './release-migration-journal';
 import { assertTransactionalMigration } from './release-migration-sql';
 import { verifiedReleaseLedger } from './release-journal-ledger';
-import { classifyJournalBaseline } from './seed-first-build/classify';
+import {
+  classifyJournalBaseline,
+  classifyReadOnlyJournalBaseline,
+} from './seed-first-build/classify';
 import { readFirstBuildSchema } from './seed-first-build/fingerprint';
 import type { SeedTransaction } from './seed-first-build';
 import {
@@ -86,11 +89,13 @@ async function requireSession(sql: MigrationExecutionSql, pid: number) {
   if (!state.origin || !state.primary || !state.login) refuse('STATE_REFUSED');
 }
 
-async function verifyPg17FreshJournal(
+export async function verifyPg17FreshJournal(
   sql: MigrationExecutionSql,
   journal: Pg17FreshJournal,
-  requireHostedPlatform: boolean
+  requireHostedPlatform: boolean,
+  owner?: LedgerOwner
 ) {
+  if (owner) validatePg17FreshJournal(journal);
   const [runtime] = await sql<{ present: boolean }[]>`
     SELECT EXISTS (
       SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='interdomestik_runtime_rls'
@@ -99,7 +104,7 @@ async function verifyPg17FreshJournal(
   await sql`SET LOCAL search_path = public`;
   // Fingerprints use the default interval style, but provenance switches the session to iso_8601.
   await sql`SET LOCAL IntervalStyle = 'postgres'`;
-  const ledger = await verifiedReleaseLedger(sql, journal.migrations).catch(() =>
+  const ledger = await verifiedReleaseLedger(sql, journal.migrations, owner).catch(() =>
     refuse('BASELINE_REFUSED')
   );
   if (ledger.length !== 127) refuse('BASELINE_REFUSED');
@@ -112,7 +117,15 @@ async function verifyPg17FreshJournal(
       return sql.unsafe(compiled.sql, compiled.params as Parameters<typeof sql.unsafe>[1]);
     },
   } as unknown as SeedTransaction;
-  if (!(await classifyJournalBaseline(tx)).baseline) refuse('BASELINE_REFUSED');
+  const baseline = owner
+    ? await classifyReadOnlyJournalBaseline(tx, owner)
+    : await classifyJournalBaseline(tx);
+  if (!baseline.baseline) {
+    if (baseline.sqlState) {
+      throw new Error(PREFIX + 'BASELINE_REFUSED', { cause: { sqlState: baseline.sqlState } });
+    }
+    refuse('BASELINE_REFUSED');
+  }
   const schema = await readFirstBuildSchema(tx);
   const [force] = await sql<{ count: number }[]>`
     SELECT count(*)::int AS count FROM pg_catalog.pg_class c

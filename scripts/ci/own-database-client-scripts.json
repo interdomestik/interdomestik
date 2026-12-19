@@ -335,6 +335,63 @@
       "path": "scripts/security-tests.sh",
       "kind": "contract",
       "reason": "Security tests: inspect the DATABASE_URL text in .env.local for default credentials; open no connection."
+    },
+    {
+      "path": "scripts/ci/staging-db-reset-dispatch.mjs",
+      "operation": "ida.a1.staging-reset.v1",
+      "workflow": ".github/workflows/staging-db-reset.yml",
+      "kind": "owner-operation",
+      "reason": "Protected, single-use A1 operation. The checked-in workflow is credential-free HOLD and the reviewed runtime requires an authenticated exact-run reservation or reader reconciliation.",
+      "modules": [
+        "scripts/ci/staging-db-reset.mjs",
+        "scripts/ci/staging-db-reset-control.mjs",
+        "packages/database/src/migration-ledger-catalog.ts",
+        "packages/database/src/release-journal-ledger.ts",
+        "packages/database/src/release-wp08-owner-admission.ts",
+        "packages/database/src/seed-first-build/classify.ts",
+        "packages/database/src/staging-pg17-fresh-release.ts",
+        "packages/database/src/staging-pg17-reset/authority.ts",
+        "packages/database/src/staging-pg17-reset/catalog.ts",
+        "packages/database/src/staging-pg17-reset/closure.ts",
+        "packages/database/src/staging-pg17-reset/evidence.ts",
+        "packages/database/src/staging-pg17-reset/inventory.ts",
+        "packages/database/src/staging-pg17-reset/provenance.ts",
+        "packages/database/src/staging-pg17-reset/readback.ts",
+        "packages/database/src/staging-pg17-reset/session.ts",
+        "packages/database/src/staging-pg17-reset/transaction.ts",
+        "packages/database/src/staging-pg17-reset/drop.ts",
+        "packages/database/src/staging-pg17-reset/protected.ts"
+      ]
+    },
+    {
+      "path": "scripts/ci/staging-db-reset-readback.mjs",
+      "operation": "ida.a1.staging-reset-readback.v1",
+      "workflow": ".github/workflows/staging-db-reset-readback.yml",
+      "kind": "owner-operation",
+      "reason": "Protected, single-use A1 operation. The checked-in workflow is credential-free HOLD and the reviewed runtime requires an authenticated exact-run reservation or reader reconciliation.",
+      "modules": [
+        "scripts/ci/staging-db-reset.mjs",
+        "scripts/ci/staging-db-reset-control.mjs",
+        "packages/database/src/migration-ledger-catalog.ts",
+        "packages/database/src/release-journal-ledger.ts",
+        "packages/database/src/release-wp08-owner-admission.ts",
+        "packages/database/src/seed-first-build/classify.ts",
+        "packages/database/src/staging-pg17-fresh-release.ts",
+        "packages/database/src/staging-pg17-reset/authority.ts",
+        "packages/database/src/staging-pg17-reset/catalog.ts",
+        "packages/database/src/staging-pg17-reset/closure.ts",
+        "packages/database/src/staging-pg17-reset/evidence.ts",
+        "packages/database/src/staging-pg17-reset/inventory.ts",
+        "packages/database/src/staging-pg17-reset/provenance.ts",
+        "packages/database/src/staging-pg17-reset/readback.ts",
+        "packages/database/src/staging-pg17-reset/session.ts",
+        "packages/database/src/staging-pg17-reset/transaction.ts"
+      ]
+    },
+    {
+      "path": "scripts/ci/staging-db-reset-pg17.sh",
+      "kind": "launcher",
+      "reason": "Runs the isolated TLS PostgreSQL 17.12 reset and independent reader test suite on a task-owned loopback container. Opens no client directly."
     }
   ]
 }
