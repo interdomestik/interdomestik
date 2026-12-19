@@ -15,8 +15,11 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
+import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
+
 import { MemberNoteDialog } from './member-note-dialog';
 import { MemberNoteItem } from './member-note-item';
+import { isNotesReadFailure } from './member-notes-read';
 
 interface MemberNotesCardProps {
   memberId: string;
@@ -38,6 +41,8 @@ function MemberNotesCardForMember({
   initialNotes,
 }: Readonly<MemberNotesCardProps>) {
   const t = useTranslations('agent.notes');
+  const tCommon = useTranslations('common');
+  // No server list (none given, or the server read failed): this card reads the notes itself.
   const needsInitialRead = initialNotes === undefined;
   const [notes, setNotes] = useState<readonly MemberNote[]>(() => initialNotes ?? []);
   const [isLoading, setIsLoading] = useState(needsInitialRead);
@@ -46,6 +51,9 @@ function MemberNotesCardForMember({
   const [isPending, startTransition] = useTransition();
   const [noteContent, setNoteContent] = useState('');
   const [noteType, setNoteType] = useState<NoteType>('general');
+  // Whether this card's latest read failed (refusals are an empty list, not a failure).
+  const [readFailed, setReadFailed] = useState(false);
+  const readFailedNow = useRef(false);
   // Whether this member's card is still on screen, and the latest list request: an answer that
   // arrives after the card left, or for a request a newer one replaced, is dropped.
   const mounted = useRef(true);
@@ -66,6 +74,8 @@ function MemberNotesCardForMember({
     if (!mounted.current || request !== listRequest.current) return;
     const rows = result.success ? (result.data ?? []) : [];
     setNotes(rows);
+    readFailedNow.current = isNotesReadFailure(result);
+    setReadFailed(readFailedNow.current);
     // Access ended, the read failed, or the edited note is gone: close the editor and its draft.
     const editing = editingId.current;
     if (!result.success || (editing !== null && !rows.some(row => row.id === editing))) {
@@ -86,6 +96,13 @@ function MemberNotesCardForMember({
       mounted.current = false;
     };
   }, [fetchNotes, needsInitialRead]);
+
+  // A server refresh (e.g. after logging an activity) while this card shows a failed read: read
+  // again here. The card never adopts a server list after mount, so a refresh that started before
+  // a local change cannot bring back what the change removed.
+  useEffect(() => {
+    if (readFailedNow.current && initialNotes !== undefined) void fetchNotes();
+  }, [initialNotes, fetchNotes]);
 
   // A refused change may mean access ended: show the toast, then re-read the list, which clears
   // the rows and closes the editor if the member is no longer reachable.
@@ -188,7 +205,14 @@ function MemberNotesCardForMember({
           </Button>
         </CardHeader>
         <CardContent>
-          {notes.length === 0 ? (
+          {readFailed && (
+            <ReadFailedRetry
+              message={t('readFailed')}
+              retryLabel={tCommon('tryAgain')}
+              testId="member-notes-read-failed"
+            />
+          )}
+          {!readFailed && notes.length === 0 && (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <MessageCircle className="mb-3 h-10 w-10 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">{t('noNotes')}</p>
@@ -196,7 +220,8 @@ function MemberNotesCardForMember({
                 {t('noNotesDescription', { name: memberName })}
               </p>
             </div>
-          ) : (
+          )}
+          {!readFailed && notes.length > 0 && (
             <div className="space-y-3">
               {notes.map(note => (
                 <MemberNoteItem
