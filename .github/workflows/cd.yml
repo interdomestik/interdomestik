@@ -259,14 +259,14 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
       - { name: 'Build, attest, and verify Docker image', id: build, uses: ./.github/actions/build-attested-image,
         with: { registry: '${{ env.REGISTRY }}', image-name: '${{ env.IMAGE_NAME }}', tags: '${{ steps.meta.outputs.tags }}', labels: '${{ steps.meta.outputs.labels }}',
-          deploy-env: production, app-url: 'https://www.interdomestik.com', supabase-url: '${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}', supabase-anon-key: '${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}',
+          deploy-env: production, app-url: 'https://interdomestik.com', supabase-url: '${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}', supabase-anon-key: '${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}',
           supabase-production-project-ref: '${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}' } }
   deploy-production:
     if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, build-production]
     runs-on: [self-hosted, interdomestik-mac]
     timeout-minutes: 25
-    environment: { name: production, url: https://www.interdomestik.com }
+    environment: { name: production, url: https://interdomestik.com }
     permissions: { contents: read, id-token: write, attestations: write }
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
@@ -282,7 +282,7 @@ jobs:
     timeout-minutes: 20
     environment: { name: production, deployment: false }
     permissions: { contents: read }
-    env: { BASE_URL: 'https://www.interdomestik.com', EVIDENCE_DIR: 'tmp/cd-evidence/${{ github.run_id }}', EXPECTED_COMMIT_SHA: '${{ github.sha }}', RELEASE_GATE_EXPECTED_SHA: '${{ github.sha }}',
+    env: { BASE_URL: 'https://interdomestik.com', EVIDENCE_DIR: 'tmp/cd-evidence/${{ github.run_id }}', EXPECTED_COMMIT_SHA: '${{ github.sha }}', RELEASE_GATE_EXPECTED_SHA: '${{ github.sha }}',
       RELEASE_GATE_MEMBER_EMAIL: '${{ secrets.RELEASE_GATE_MEMBER_EMAIL }}', RELEASE_GATE_MEMBER_PASSWORD: '${{ secrets.RELEASE_GATE_MEMBER_PASSWORD }}', RELEASE_GATE_AGENT_EMAIL: '${{ secrets.RELEASE_GATE_AGENT_EMAIL }}', RELEASE_GATE_AGENT_PASSWORD: '${{ secrets.RELEASE_GATE_AGENT_PASSWORD }}',
       RELEASE_GATE_OFFICE_AGENT_EMAIL: '${{ secrets.RELEASE_GATE_OFFICE_AGENT_EMAIL }}', RELEASE_GATE_STAFF_EMAIL: '${{ secrets.RELEASE_GATE_STAFF_EMAIL }}', RELEASE_GATE_STAFF_PASSWORD: '${{ secrets.RELEASE_GATE_STAFF_PASSWORD }}', RELEASE_GATE_ADMIN_KS_EMAIL: '${{ secrets.RELEASE_GATE_ADMIN_KS_EMAIL }}',
       RELEASE_GATE_ADMIN_KS_PASSWORD: '${{ secrets.RELEASE_GATE_ADMIN_KS_PASSWORD }}', RELEASE_GATE_ADMIN_MK_EMAIL: '${{ secrets.RELEASE_GATE_ADMIN_MK_EMAIL }}', RELEASE_GATE_ADMIN_MK_PASSWORD: '${{ secrets.RELEASE_GATE_ADMIN_MK_PASSWORD }}', SENTRY_AUTH_TOKEN: '${{ secrets.SENTRY_AUTH_TOKEN }}',

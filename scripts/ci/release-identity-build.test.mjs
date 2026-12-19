@@ -267,12 +267,12 @@ test('packaged health route must return the compiled stamp after comparing its e
   assert.throws(() => inspectPackagedHealth(root, stamp, measured), /OUTPUT_IDENTITY_REFUSED/u);
 });
 
-test('existing production caller still drops the historical www Docker argument and preserves the ida fallback', () => {
+test('production caller passes the apex door, which Docker drops, and the auth fallback is the apex', () => {
   const workflow = yaml.load(read('.github/workflows/cd.yml'));
   const caller = workflow.jobs['build-production'].steps.find(step => step.id === 'build');
   const action = yaml.load(read('.github/actions/build-attested-image/action.yml'));
   const builder = action.runs.steps.find(step => step.id === 'build');
-  assert.equal(caller.with['app-url'], 'https://www.interdomestik.com');
+  assert.equal(caller.with['app-url'], 'https://interdomestik.com');
   assert.match(builder.with['build-args'], /NEXT_PUBLIC_APP_URL=\$\{\{ inputs\.app-url \}\}/u);
   const dockerfile = read('apps/web/Dockerfile');
   assert.doesNotMatch(dockerfile, /^ARG NEXT_PUBLIC_APP_URL\b/mu);
@@ -291,5 +291,5 @@ test('existing production caller still drops the historical www Docker argument 
     },
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), 'https://ida.interdomestik.com');
+  assert.equal(result.stdout.trim(), 'https://interdomestik.com');
 });

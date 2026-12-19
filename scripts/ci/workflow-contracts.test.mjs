@@ -188,7 +188,7 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
     assert.equal(buildStep.with['app-url'], appUrl);
   };
   assertBuildJob(buildStagingJob, 'staging', 'https://staging.interdomestik.com');
-  assertBuildJob(buildProductionJob, 'production', 'https://www.interdomestik.com');
+  assertBuildJob(buildProductionJob, 'production', 'https://interdomestik.com');
   assert.deepEqual(normalizeNeeds(buildProductionJob.needs), ['scope', 'production-evidence']);
   assert.deepEqual(normalizeNeeds(deployStagingJob.needs), ['scope', 'build-staging']);
   assert.equal(deployStagingJob['timeout-minutes'], 25);
