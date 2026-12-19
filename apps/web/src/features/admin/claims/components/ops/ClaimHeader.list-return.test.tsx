@@ -1,0 +1,115 @@
+import { act, render, screen } from '@testing-library/react';
+import { Activity } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ClaimHeader } from './ClaimHeader';
+import { headerClaim } from './ClaimHeader.test-support';
+
+vi.mock('next-intl', async () =>
+  (await import('./ClaimHeader.test-support')).headerTranslationsMock()
+);
+vi.mock('next/navigation', async () =>
+  (await import('./ClaimHeader.test-support')).headerNavigationMock()
+);
+vi.mock('@/i18n/routing', async () =>
+  (await import('./ClaimHeader.test-support')).headerRoutingMock()
+);
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('../shared/ClaimOriginBadges', () => ({ ClaimOriginBadges: () => null }));
+vi.mock('../shared/InfoPill', () => ({ InfoPill: () => null }));
+
+const claim = headerClaim;
+
+function fakeNavigation(paths: string[]) {
+  const listeners = new Set<() => void>();
+  const state = { paths };
+  const entries = () => state.paths.map(path => ({ url: `${window.location.origin}${path}` }));
+  const navigation = {
+    get currentEntry() {
+      return { index: state.paths.length - 1, url: entries().at(-1)?.url ?? null };
+    },
+    entries,
+    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    go(next: string[]) {
+      state.paths = next;
+      act(() => listeners.forEach(listener => listener()));
+    },
+  };
+  vi.stubGlobal('navigation', navigation);
+  return navigation;
+}
+
+const backHref = () =>
+  screen.getByRole('link', { name: 'admin.claims_page.title' }).getAttribute('href');
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('ClaimHeader back-link to the claims list view, from tab history (1a n05)', () => {
+  it('returns to the list filters and page this tab opened the claim from', () => {
+    fakeNavigation([
+      '/sq/admin/claims?view=list&lifecycle=legal&status=active&assigned=me&diaspora=diaspora&page=2',
+      '/sq/admin/claims/claim-1',
+    ]);
+    render(<ClaimHeader claim={claim} locale="sq" />);
+    expect(backHref()).toBe(
+      '/admin/claims?lifecycle=legal&status=active&assigned=me&diaspora=diaspora&page=2'
+    );
+  });
+
+  it.each([
+    ['a deep link or new tab', ['/sq/admin/claims/claim-1']],
+    [
+      'another page before the claim',
+      ['/sq/admin/claims?status=active', '/sq/admin/users/u-1', '/sq/admin/claims/claim-1'],
+    ],
+    [
+      'the ops view of another route',
+      ['/sq/admin/claims/claim-2?status=active', '/sq/admin/claims/claim-1'],
+    ],
+  ])('links to the plain list for %s', (_label, paths) => {
+    fakeNavigation(paths);
+    render(<ClaimHeader claim={claim} locale="sq" />);
+    expect(backHref()).toBe('/admin/claims');
+  });
+
+  it('links to the plain list without the Navigation API', () => {
+    vi.stubGlobal('navigation', undefined);
+    render(<ClaimHeader claim={claim} locale="sq" />);
+    expect(backHref()).toBe('/admin/claims');
+  });
+
+  it('never carries the search text, the view, the tenant or hostile values', () => {
+    fakeNavigation([
+      '/sq/admin/claims?search=Ana&view=ops&tenantId=tenant_mk&next=%2F%2Fevil.com&lifecycle=javascript%3Ax&status=closed&page=abc',
+      '/sq/admin/claims/claim-1',
+      '/sq/admin/claims/claim-1?correspondencePage=2',
+    ]);
+    render(<ClaimHeader claim={claim} locale="sq" />);
+    expect(backHref()).toBe('/admin/claims?status=closed');
+  });
+
+  it('follows history changes and an Activity re-show', () => {
+    const navigation = fakeNavigation([
+      '/sq/admin/claims?status=active',
+      '/sq/admin/claims/claim-1',
+    ]);
+    const view = render(
+      <Activity mode="visible">
+        <ClaimHeader claim={claim} locale="sq" />
+      </Activity>
+    );
+    expect(backHref()).toBe('/admin/claims?status=active');
+    view.rerender(
+      <Activity mode="hidden">
+        <ClaimHeader claim={claim} locale="sq" />
+      </Activity>
+    );
+    navigation.go(['/sq/admin/claims/claim-1']);
+    view.rerender(
+      <Activity mode="visible">
+        <ClaimHeader claim={claim} locale="sq" />
+      </Activity>
+    );
+    expect(backHref()).toBe('/admin/claims');
+  });
+});
