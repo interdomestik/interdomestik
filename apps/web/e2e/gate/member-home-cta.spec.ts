@@ -30,6 +30,11 @@ async function expectNoDocumentOverflow(page: Page): Promise<void> {
     .toBe(true);
 }
 
+// A suffix match on a literal href (a `?` in the draft entry is not a pattern character).
+function endsWithHref(href: string): RegExp {
+  return new RegExp(href.replaceAll('?', String.raw`\?`) + '$');
+}
+
 test.describe('Unified Member Portal', () => {
   test('renders canonical regions and navigation', async ({
     authenticatedPage: page,
@@ -64,7 +69,7 @@ test.describe('Unified Member Portal', () => {
     await expect(navigation.locator('a')).toHaveCount(hrefs.length);
     // prettier-ignore
     for (const [index, href] of hrefs.entries())
-      await expect(navigation.locator('a').nth(index)).toHaveAttribute('href', new RegExp(`${href.replaceAll('?', String.raw`\?`)}$`));
+      await expect(navigation.locator('a').nth(index)).toHaveAttribute('href', new RegExp(`${href}$`));
   });
 
   test('maps actions', async ({ page }, testInfo) => {
@@ -96,7 +101,7 @@ test.describe('Unified Member Portal', () => {
       await set(values); await page.reload();
       if (label) await expect(actions()).toContainText(label);
       if (warning) await expect(actions()).toContainText(warning);
-      await expect(actions().getByRole('link')).toHaveAttribute('href', new RegExp(`${href.replaceAll('?', String.raw`\?`)}$`));
+      await expect(actions().getByRole('link')).toHaveAttribute('href', endsWithHref(href));
     };
     try {
       // prettier-ignore
