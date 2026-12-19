@@ -390,8 +390,10 @@ They do not establish new-account activation, request fulfilment, whole S5/S6/S7
   does not deliver enforcement, signing authorization or privileged-authentication controls.
   Tenant/RLS and document lifecycle protections remain mandatory.
   Authentication must never be bypassed, including in development.
-- Paddle remains the only V3 pilot billing provider. No routing, auth, tenancy, domain, schema,
-  billing or deployment expansion is implied by a green check or planning entry.
+- Payments only through the provider-neutral payment port. Paddle is removed by the owner decision
+  of 2026-12-19; local banks in MK, KS and AL become adapters of the port. No routing, auth,
+  tenancy, domain, schema, billing or deployment expansion is implied by a green check or planning
+  entry.
 - `README.md`, `AGENTS.md` and architecture documents change only on an explicit owner request.
 - Framework and dependency versions come from the workspace manifests, especially
   `apps/web/package.json`; prose must not duplicate a hard-coded framework version.

@@ -17,7 +17,7 @@ Interdomestik is a subscription-based consumer protection service that helps mem
 | **UI**           | Custom Design System + Radix UI + Tailwind CSS                                                                                   |
 | **Database**     | Supabase (PostgreSQL) + Drizzle ORM                                                                                              |
 | **Auth**         | Better Auth (sole identity/session owner); `@interdomestik/shared-auth` application boundary (enforcement partially implemented) |
-| **Payments**     | **Paddle (V3 only)** — Stripe references exist only in legacy code and are not part of the V3 runtime                            |
+| **Payments**     | **Provider-neutral payment port** — Paddle removed (owner, 2026-12-19); local banks in MK, KS and AL are the planned adapters    |
 | **i18n**         | next-intl (SQ, EN, MK, SR, DE, HR)                                                                                               |
 
 ## 📁 Project Structure
@@ -84,8 +84,8 @@ wording amendment. It does not certify security acceptance or authorize deployme
 3. **Set up environment variables**
    ```bash
    cp .env.example .env.local
-   # Populate .env.local with Supabase, Better Auth, Paddle, Sentry, and tenant host values.
-   # V3 pilot billing uses Paddle only; do not add Stripe runtime credentials.
+   # Populate .env.local with Supabase, Better Auth, Sentry, and tenant host values.
+   # Payments go only through the provider-neutral payment port; add no Paddle or Stripe credentials.
    ```
 
 ### Development Boot
