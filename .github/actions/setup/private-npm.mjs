@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const required = ['package.json', 'bin/npm-cli.js', 'bin/npx-cli.js'];
+const required = new Set(['package.json', 'bin/npm-cli.js', 'bin/npx-cli.js']);
 const members = [...required, 'lib', 'node_modules'];
 
 function regularFile(line, prefix) {
@@ -31,7 +31,7 @@ function archiveFiles(listing, prefix) {
     if (
       files.has(name) ||
       !name.split('/').every(part => /^[\w@.+-]+$/u.test(part) && part !== '.' && part !== '..') ||
-      !(required.includes(name) || name.startsWith('lib/') || name.startsWith('node_modules/'))
+      !(required.has(name) || name.startsWith('lib/') || name.startsWith('node_modules/'))
     )
       throw new Error('invalid npm archive path');
     files.set(name, file);
