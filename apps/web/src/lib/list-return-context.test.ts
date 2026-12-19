@@ -128,6 +128,33 @@ describe('findOpenedFromListQuery', () => {
     expect(findOpenedFromListQuery(tab, target)).toBe(previous.search.slice(1));
   });
 
+  it('strips the locale and trailing slashes only as whole segments', () => {
+    expect(
+      findOpenedFromListQuery(
+        history(['/staff/claims///?status=court', '/de/staff/claims/claim-1//']),
+        target
+      )
+    ).toBe('status=court');
+    expect(
+      findOpenedFromListQuery(
+        history(['/sqx/staff/claims?status=court', '/sq/staff/claims/claim-1']),
+        target
+      )
+    ).toBeNull();
+  });
+
+  it('stays linear on a long adversarial path (no backtracking)', () => {
+    const slashes = '/'.repeat(200_000);
+    const tab = history([
+      `/sq/staff/claims${slashes}x?status=court`,
+      `/sq/staff/claims${slashes}?status=court`,
+      '/sq/staff/claims/claim-1',
+    ]);
+    const started = performance.now();
+    expect(findOpenedFromListQuery(tab, target)).toBe('status=court');
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('sanitizes a hostile queue entry', () => {
     expect(
       findOpenedFromListQuery(
