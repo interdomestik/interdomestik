@@ -2,6 +2,9 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 
+import { useOpenedFromListQuery } from '@/components/shared/list-return-context';
+
+import { ADMIN_CLAIMS_RETURN_POLICY } from '../../lib/claims-list-return';
 import type { NextActionsResult } from '../../components/detail/getNextActions';
 import type { ClaimOpsDetail } from '../../types';
 import { ClaimHeaderBreadcrumb } from './ClaimHeaderBreadcrumb';
@@ -33,9 +36,16 @@ export function ClaimHeader({
   const searchParams = useSearchParams();
   const memberProfileHref = buildAdminUserProfileHref(claim.memberId, searchParams);
   const activeLocale = resolveRouteLocale(pathname, locale);
+  // The list view this tab opened the claim from (allow-listed), read from the tab's history.
+  const openedFromQuery = useOpenedFromListQuery({
+    listPath: '/admin/claims',
+    detailPath: `/admin/claims/${claim.id}`,
+    policy: ADMIN_CLAIMS_RETURN_POLICY,
+  });
 
   // Construct smart back URL: preserve filters/page, but drop poolAnchor to force refresh
   const createBackUrl = () => {
+    if (openedFromQuery) return `/admin/claims?${openedFromQuery}`;
     const params = new URLSearchParams(searchParams.toString());
     params.delete('poolAnchor');
     params.delete('documentsAfter');
