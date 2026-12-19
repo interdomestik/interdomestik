@@ -263,7 +263,8 @@
       "actor_system": "Sistem",
       "actor_staff": "Osoblje",
       "actor_member": "Član",
-      "actor_admin": "Administrator"
+      "actor_admin": "Administrator",
+      "read_failed": "Vremenska linija nije učitana. Pokušajte ponovo."
     },
     "informationRequests": {
       "memberTimeZone": "Vreme u Skoplju",

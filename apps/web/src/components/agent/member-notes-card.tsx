@@ -48,6 +48,17 @@ function MemberNotesCardForMember({
   const [readFailed, setReadFailed] = useState(initialReadFailed);
   const needsInitialRead = initialNotes === undefined;
   const [notes, setNotes] = useState<readonly MemberNote[]>(() => initialNotes ?? []);
+  // A server refresh (e.g. after logging an activity) hands in a new read: follow it, so neither an
+  // old failure nor an old empty list outlives the newer read of the same member.
+  const [serverRead, setServerRead] = useState({ initialNotes, initialReadFailed });
+  if (
+    initialNotes !== undefined &&
+    (serverRead.initialNotes !== initialNotes || serverRead.initialReadFailed !== initialReadFailed)
+  ) {
+    setServerRead({ initialNotes, initialReadFailed });
+    setNotes(initialNotes);
+    setReadFailed(initialReadFailed);
+  }
   const [isLoading, setIsLoading] = useState(needsInitialRead);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<MemberNote | null>(null);
