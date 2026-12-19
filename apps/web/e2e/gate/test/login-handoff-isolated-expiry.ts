@@ -174,8 +174,8 @@ async function bootstrapSpare(
 
 async function awaitOwnedRuntime(child: ChildProcess, port: number) {
   let tail = '';
-  // The launcher states its refusals on stderr (stale build stamp, retired IDA_HOST, ...); keep the
-  // last line so an early exit says why instead of only that it exited.
+  // The launcher states its refusals on stderr (for example a stale build stamp); keep the tail
+  // so an early exit says why instead of only that it exited.
   let refusal = '';
   child.stderr?.on('data', chunk => {
     refusal = (refusal + String(chunk)).slice(-400);
@@ -229,12 +229,8 @@ export async function withIsolatedExpiry(
     const port = await freePort();
     const base = new URL(info.project.use.baseURL as string);
     base.port = String(port);
-    // The retired door names make the launcher refuse to start; the child gets only its own door.
-    const inherited = { ...process.env };
-    delete inherited.IDA_HOST;
-    delete inherited.SECURE_IDA_HOST;
     const env = {
-      ...inherited,
+      ...process.env,
       DATABASE_URL: selected.url,
       DATABASE_URL_RLS: selected.url,
       E2E_DATABASE_URL: selected.url,

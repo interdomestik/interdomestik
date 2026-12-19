@@ -135,10 +135,7 @@ async function openFailedDetail(
   await expect(page).toHaveURL(url => url.pathname === detailPath);
   await expect(scenario.ready(page)).toHaveCount(1);
   expect(await page.evaluate(key => Reflect.get(window, key) === true, NAV_MARK)).toBe(true);
-  // Initial failure stays armed until the member messaging read completed. On the one door no
-  // response writes a tenant cookie, so the messaging server actions no longer make Next.js re-read
-  // the page (the former tenant-host proxy cookie did): no background read is expected, and a late
-  // one would arrive unarmed and fail the final `unarmed: 0` count.
+  // Armed until the messaging read settles; no tenant cookie, so no re-read (late one: `unarmed`).
   if (audience === 'member') {
     const messaging = scenario.messaging(page);
     const refresh = messaging.locator('button:not([data-testid="send-message-button"])');
@@ -149,8 +146,8 @@ async function openFailedDetail(
     await settleFrames(page);
   }
   await seam.finishInitial();
-  // prettier-ignore
-  expect(seam.counts()).toMatchObject({ initialNavigation: 1, backgroundInitial: 0, initialOutstanding: 0, errors: 0 });
+  const initialCounts = { initialNavigation: 1, backgroundInitial: 0, initialOutstanding: 0 };
+  expect(seam.counts()).toMatchObject({ ...initialCounts, errors: 0 });
 }
 
 // Page-side: measures in the same task as an optional swap of the single label text node (React
