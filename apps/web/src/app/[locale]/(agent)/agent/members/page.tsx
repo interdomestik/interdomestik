@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getAgentMembersPageData } from './_core';
 import { AgentMembersSearch } from './components/agent-members-search';
@@ -84,37 +85,51 @@ export default async function AgentMembersPage({
                 </tr>
               </thead>
               <tbody>
-                {members.map(member => (
-                  <tr key={member.memberId} data-testid="agent-member-row" className="border-t">
-                    <td className="py-3">
-                      <Link
-                        href={`/agent/members/${member.memberId}`}
-                        data-testid="agent-member-link"
-                        className="font-medium underline-offset-4 hover:underline"
-                      >
-                        {member.name}
-                      </Link>
-                    </td>
-                    <td className="py-3">{member.memberNumber ?? '—'}</td>
-                    <td className="py-3" data-testid="agent-member-view-cell">
-                      <Link
-                        href={`/agent/members/${member.memberId}`}
-                        data-testid="agent-member-view-link"
-                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                        aria-label={
-                          member.memberNumber
-                            ? t('members.list.viewMemberNumber', {
-                                name: member.name,
-                                number: member.memberNumber,
-                              })
-                            : t('members.list.viewMember', { name: member.name })
-                        }
-                      >
-                        {t('members.list.view')}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {members.map(member => {
+                  const memberSegment = toLinkPathSegment(member.memberId);
+                  const detailHref = memberSegment ? `/agent/members/${memberSegment}` : null;
+                  return (
+                    <tr key={member.memberId} data-testid="agent-member-row" className="border-t">
+                      <td className="py-3">
+                        {detailHref ? (
+                          <Link
+                            href={detailHref}
+                            data-testid="agent-member-link"
+                            className="font-medium underline-offset-4 hover:underline"
+                          >
+                            {member.name}
+                          </Link>
+                        ) : (
+                          <span data-testid="agent-member-name" className="font-medium">
+                            {member.name}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3">{member.memberNumber ?? '—'}</td>
+                      <td className="py-3" data-testid="agent-member-view-cell">
+                        {detailHref ? (
+                          <Link
+                            href={detailHref}
+                            data-testid="agent-member-view-link"
+                            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                            aria-label={
+                              member.memberNumber
+                                ? t('members.list.viewMemberNumber', {
+                                    name: member.name,
+                                    number: member.memberNumber,
+                                  })
+                                : t('members.list.viewMember', { name: member.name })
+                            }
+                          >
+                            {t('members.list.view')}
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
