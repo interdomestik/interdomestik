@@ -79,6 +79,49 @@ describe('ClaimHeader back-link to the claims list view, from tab history (1a n0
     expect(backHref()).toBe('/admin/claims');
   });
 
+  it('finds the list view for an id the lists write as one encoded segment (1a w67 w68)', () => {
+    fakeNavigation([
+      '/sq/admin/claims?status=active&page=2',
+      '/sq/admin/claims/case%3A42',
+      '/sq/admin/claims/case%3A42?documentsPage=2',
+    ]);
+    render(<ClaimHeader claim={{ ...claim, id: 'case:42' }} locale="sq" />);
+    expect(backHref()).toBe('/admin/claims?status=active&page=2');
+  });
+
+  it('finds the Ops view for an encoded id (1a w68)', () => {
+    fakeNavigation(['/sq/admin/claims?view=ops&page=1', '/sq/admin/claims/case%3A1']);
+    render(<ClaimHeader claim={{ ...claim, id: 'case:1' }} locale="sq" />);
+    expect(backHref()).toBe('/admin/claims?view=ops&page=1');
+  });
+
+  it.each([
+    [
+      'an id ending in a slash does not inherit the context of the id without it',
+      'a/',
+      ['/sq/admin/claims?status=active', '/sq/admin/claims/a', '/sq/admin/claims/a%2F'],
+    ],
+    [
+      'a malformed history segment does not match the literal id',
+      'case%ZZ',
+      ['/sq/admin/claims?status=active', '/sq/admin/claims/case%ZZ', '/sq/admin/claims/case%25ZZ'],
+    ],
+    [
+      'an encoded slash in the list route does not supply list params',
+      'claim-1',
+      ['/sq/admin%2Fclaims?view=ops&page=1', '/sq/admin/claims/claim-1'],
+    ],
+    [
+      'an unlinkable id has no context',
+      '..',
+      ['/sq/admin/claims?status=active', '/sq/admin/claims/..'],
+    ],
+  ])('links to the plain list: %s', (_label, id, paths) => {
+    fakeNavigation(paths);
+    render(<ClaimHeader claim={{ ...claim, id }} locale="sq" />);
+    expect(backHref()).toBe('/admin/claims');
+  });
+
   it('links to the plain list without the Navigation API', () => {
     vi.stubGlobal('navigation', undefined);
     render(<ClaimHeader claim={claim} locale="sq" />);
