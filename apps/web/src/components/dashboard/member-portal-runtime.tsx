@@ -11,6 +11,7 @@ import {
 import { renderCaseSummary } from '@/components/dashboard/case-summary/case-kind-registry';
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
+import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
@@ -80,10 +81,12 @@ export async function PortalCasesRegion({ copy, promise }: CaseProps) {
               : formatNumber(index + 1, locale)
           }`;
         const linkStyle = summary.nextStep === 'member_action' ? PRIMARY_LINK : OUTLINED_LINK;
-        const entry = (
+        // An id without an addressable detail URL keeps its summary but gets no link.
+        const caseSegment = toLinkPathSegment(summary.id, STATIC_CHILD_SEGMENTS.memberClaims);
+        const entry = caseSegment !== null && (
           <Link
             className={`${linkStyle} w-full scroll-my-32 max-sm:min-h-14 sm:w-fit`}
-            href={`/member/claims/${encodeURIComponent(summary.id)}`}
+            href={`/member/claims/${caseSegment}`}
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {copy.caseEntryLabel} {referenceValue}
