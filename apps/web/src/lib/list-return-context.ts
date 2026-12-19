@@ -45,16 +45,21 @@ export function sanitizeListQuery(raw: string, policy: ListReturnPolicy): string
 function withoutLocale(pathname: string): string {
   for (const locale of LOCALES) {
     const prefix = `/${locale}`;
-    if (pathname === prefix) return '/';
+    if (pathname === prefix) return '';
     if (pathname.startsWith(`${prefix}/`)) return pathname.slice(prefix.length);
   }
   return pathname;
 }
 
-function routeOf(pathname: string): string {
-  const route = withoutLocale(pathname);
+/**
+ * The locale-free route of a path, compared against the list and detail routes: the root is '/',
+ * trailing slashes are dropped, and a path of slashes only ('//', '/sq//') is '' (matches nothing).
+ */
+export function routeOf(pathname: string): string {
+  const route = withoutLocale(pathname) || '/';
+  if (route.length <= 1) return route;
   let end = route.length;
-  while (end > 1 && route[end - 1] === '/') end -= 1;
+  while (end > 0 && route[end - 1] === '/') end -= 1;
   return route.slice(0, end);
 }
 
