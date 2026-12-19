@@ -108,6 +108,7 @@
       "membership_not_active_body": "This membership is not active. It does not give access to new cases while it is inactive.",
       "complete_membership": "See the plans",
       "choose_plan": "See the plans",
+      "open_card": "Open your digital member card",
       "select_subscription": "Select a subscription",
       "back_to_list": "Back to list",
       "about_title": "About your membership",
@@ -221,7 +222,7 @@
       "member_since": "Member since",
       "valid_thru": "Valid thru",
       "emergency_hotline": "Emergency Hotline",
-      "back_to_dashboard": "Back to Dashboard"
+      "back_to_membership": "Back to membership"
     },
     "sponsorCoverage": {
       "covered_until": "Covered until {date}",

@@ -153,6 +153,11 @@ test('Nightly E2E runs on an available hosted runner while preserving full stric
   const lifecycle = findStep(job.steps, 'E2E Subscription Lifecycle (KS+MK)');
   assert.match(lifecycle.run, /e2e\/golden\/subscription-entry\.spec\.ts/);
 });
+test('Node-only CD scope disables package-manager caching without pnpm installed', () => {
+  const { steps } = readWorkflow('.github/workflows/cd.yml').jobs.scope;
+  const setup = steps.find(step => step.uses?.startsWith('actions/setup-node@'));
+  assert.equal(setup?.with?.['package-manager-cache'], false);
+});
 // prettier-ignore
 test('CD builds distinct staging and production artifacts with explicit Supabase environment separation', () => {
   const cdWorkflowSource = fs.readFileSync(path.join(rootDir, '.github/workflows/cd.yml'), 'utf8');

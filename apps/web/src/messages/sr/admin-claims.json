@@ -270,7 +270,8 @@
       },
       "timeline": {
         "title": "Vremenska linija aktivnosti",
-        "empty": "Nema zabeleženih aktivnosti."
+        "empty": "Nema zabeleženih aktivnosti.",
+        "read_failed": "Vremenska linija nije učitana. Pokušajte ponovo."
       },
       "status_form": {
         "placeholder": "Odaberi status",

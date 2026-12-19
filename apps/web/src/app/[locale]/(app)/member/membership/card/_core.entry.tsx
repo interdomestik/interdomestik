@@ -6,7 +6,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
 import { MembershipCard } from './membership-card';
-import { toMemberCardSubscription } from './membership-card-subscription';
+import { resolveCardSubscription } from './membership-card-subscription';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
 export default async function MemberCardPage({
@@ -39,17 +39,7 @@ export default async function MemberCardPage({
         return resolved.get(session.user.id);
       })
     : null;
-  let subscription = null;
-  if (effective?.source === 'sponsor') {
-    subscription = {
-      ...effective.lifecycle,
-      planId: effective.planId,
-      currentPeriodEnd: effective.windowEnd,
-    };
-  } else if (effective?.source === 'subscription') {
-    subscription = effective.subscription;
-  }
-  const cardSubscription = toMemberCardSubscription(subscription, now);
+  const cardSubscription = resolveCardSubscription(effective, now);
 
   if (!cardSubscription) {
     redirect(`/${locale}/member/membership`);

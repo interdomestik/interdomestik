@@ -108,6 +108,7 @@
       "membership_not_active_body": "Diese Mitgliedschaft ist nicht aktiv. Solange sie inaktiv ist, gibt sie keinen Zugang zu neuen Fällen.",
       "complete_membership": "Pläne ansehen",
       "choose_plan": "Pläne ansehen",
+      "open_card": "Digitale Mitgliedskarte öffnen",
       "select_subscription": "Abonnement auswählen",
       "back_to_list": "Zurück zur Liste",
       "about_title": "Über Ihre Mitgliedschaft",
@@ -221,7 +222,7 @@
       "member_since": "Mitglied seit",
       "valid_thru": "Gültig bis",
       "emergency_hotline": "Notfall-Hotline",
-      "back_to_dashboard": "Zurück zum Dashboard"
+      "back_to_membership": "Zurück zur Mitgliedschaft"
     },
     "sponsorCoverage": {
       "covered_until": "Abgesichert bis {date}",

@@ -69,6 +69,7 @@ function validateConfig(config, env) {
       'caSha256',
     ].every(key => matches(HEX, config[key])) ||
     !validRuntimeGrantsPins(config.runtimeGrantsAclSha256) ||
+    (config.k1BindingSha256 !== undefined && !matches(HEX, config.k1BindingSha256)) ||
     !matches(ID, config.teamId) ||
     !matches(ID, config.projectId) ||
     typeof config.expectedRolsuper !== 'boolean' ||
@@ -221,9 +222,15 @@ async function main() {
     : journalFrom(folder, candidateRoot);
   if (['journalSha256', 'ledgerSha256', 'registrySha256'].some(key => journal[key] !== config[key]))
     throw new Error('CANDIDATE_PIN_MISMATCH');
-  const context = { version: 1, environment: config.environment, commitSha: config.commitSha };
+  // Keep the key even when undefined. Manifest validation must also reject removing a pin.
+  const context = {
+    version: 1,
+    environment: config.environment,
+    commitSha: config.commitSha,
+    k1BindingSha256: config.k1BindingSha256,
+  };
 
-  const request = { mode };
+  const request = { mode, k1BindingSha256: config.k1BindingSha256 };
   const evidence =
     mode === 'expand' &&
     sponsorEvidence(runnerRoot, config.attemptDirectory, {

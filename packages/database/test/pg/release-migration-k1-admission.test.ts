@@ -1,20 +1,26 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { writeFileSync } from 'node:fs';
+import test, { type TestContext } from 'node:test';
 import { observeReleasePublicSchema } from '../../src/release-foreign-owner-admissions';
 import { inReleaseTransaction } from '../../src/release-journal-ledger';
+import { matchesK1Catalog } from '../../src/release-k1-catalog';
 import {
   checkK1OwnerAnchor,
   checkK1OwnerPrefix,
   verifyK1ExpandShape,
 } from '../../src/release-k1-owner-admission';
-import { k1Anchor } from '../../src/release-k1-pins';
+import { k1Anchor, k1PolicyAndPrivilegeShape } from '../../src/release-k1-pins';
+import { sha256 } from '../../src/release-migrations';
 import { readReleaseJournal } from '../../src/release-runtime-grants-migrations';
 import { migrateJournalThrough } from '../journal-prefix.support';
 import {
   withCapabilityDatabase,
   withForeignOwnerCluster,
 } from './release-foreign-owner-cluster.fixture';
-import { folder, policy } from './release-migration-journal.fixture';
+import { candidate } from './release-foreign-owner.fixture';
+import { proveK1Release } from './release-k1-cli.proof';
+import { assertRefusal, releaseFixture } from './release-migration-fixture';
+import { folder, makeJournal, policy } from './release-migration-journal.fixture';
 import { migrateJournal, scratchServerMissing } from './scratch-database';
 
 test('K1 owner admission binds to the exact journal entry', () => {
@@ -32,6 +38,98 @@ test('K1 owner admission binds to the exact journal entry', () => {
     /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u
   );
 });
+
+test('K1 selects only the policy pin for the detected 0036 role pair', () => {
+  const { policies, privileges } = k1PolicyAndPrivilegeShape;
+  for (const environment of ['stock', 'supabaseShaped'] as const) {
+    const catalog = { environment, policies: policies[environment], privileges };
+    const other = environment === 'stock' ? 'supabaseShaped' : 'stock';
+    assert.equal(matchesK1Catalog(catalog), true);
+    assert.equal(matchesK1Catalog({ ...catalog, environment: other }), false);
+    assert.equal(matchesK1Catalog({ ...catalog, environment: null }), false);
+    assert.equal(matchesK1Catalog({ ...catalog, privileges: '' }), false);
+  }
+  assert.equal(matchesK1Catalog(undefined), false);
+});
+
+test('release CLI rejects malformed binding pins before opening a database', async t => {
+  const fixture = releaseFixture(new URL('postgres://127.0.0.1:5432/unused'), {
+    t,
+    ...makeJournal(t),
+  });
+  for (const k1BindingSha256 of [null, '', 'A'.repeat(64), [sha256('array')]]) {
+    writeFileSync(
+      fixture.files('config.json'),
+      JSON.stringify({ ...fixture.config, k1BindingSha256 })
+    );
+    assertRefusal(await fixture.run('expand'), 'OWNER_CONFIG_INVALID');
+  }
+});
+
+test('release CLI rejects a changed, added or removed binding on recovery before connecting', async t => {
+  const fixture = releaseFixture(new URL('postgres://127.0.0.1:5432/unused'), {
+    t,
+    ...makeJournal(t),
+  });
+  const pin = sha256('approved');
+  for (const [configured, recorded] of [
+    [pin, sha256('other')],
+    [pin, undefined],
+    [undefined, pin],
+  ]) {
+    writeFileSync(
+      fixture.files('config.json'),
+      JSON.stringify({ ...fixture.config, k1BindingSha256: configured })
+    );
+    const { version, commitSha, environment } = fixture.config;
+    writeFileSync(
+      fixture.files('manifest.json'),
+      JSON.stringify({
+        version,
+        commitSha,
+        environment,
+        plan: {},
+        k1BindingSha256: recorded,
+      })
+    );
+    assertRefusal(await fixture.run('recover'), 'MANIFEST_PLAN_MISMATCH');
+  }
+});
+
+const capabilityRoles = [
+  'interdomestik_wp08_cash_close',
+  'interdomestik_k1_role_owner',
+  'interdomestik_k1_role_call',
+  'interdomestik_k1_roster_call',
+  'interdomestik_k1_approval',
+];
+
+async function runK1Cli(t: TestContext, environment: 'stock' | 'supabaseShaped') {
+  const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
+  if (missing) return t.skip(missing);
+  const journal = candidate(t, k1Anchor.idx);
+  await withForeignOwnerCluster(async () => {
+    await withCapabilityDatabase(
+      { t, dir: journal.dir },
+      async (client, fixture) => {
+        if (environment === 'supabaseShaped') {
+          await client`CREATE ROLE anon NOLOGIN NOSUPERUSER NOBYPASSRLS`;
+          await client`CREATE ROLE authenticated NOLOGIN NOSUPERUSER NOBYPASSRLS`;
+          await client`CREATE ROLE service_role NOLOGIN NOSUPERUSER BYPASSRLS`;
+        }
+        await proveK1Release(t, client, fixture, journal, environment);
+      },
+      // The cluster fixture requires absence up front and owns teardown after database removal.
+      [...capabilityRoles, 'anon', 'authenticated', 'service_role']
+    );
+  });
+}
+
+test('PG17.12 release CLI verifies 0125, empty expand, armed re-entry and eligible revert', t =>
+  runK1Cli(t, 'stock'));
+
+test('PG17.12 Supabase-shaped release CLI accepts 0036 and refuses K1 policy drift', t =>
+  runK1Cli(t, 'supabaseShaped'));
 
 test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', async t => {
   const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
@@ -100,13 +198,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
           catalog.release();
         }
       },
-      [
-        'interdomestik_wp08_cash_close',
-        'interdomestik_k1_role_owner',
-        'interdomestik_k1_role_call',
-        'interdomestik_k1_roster_call',
-        'interdomestik_k1_approval',
-      ]
+      capabilityRoles
     );
   });
 });

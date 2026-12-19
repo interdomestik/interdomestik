@@ -5,10 +5,21 @@ on:
       target:
         description: CD target; production and preparation require environment approval
         type: choice
-        options: [staging, production, staging-preview-bootstrap, prepare-staging, prepare-production]
+        options:
+          [staging, production, staging-preview-bootstrap, prepare-staging, prepare-production]
         default: staging
-      preparation_sha: { description: Full approved main SHA for artifact preparation, type: string, required: false }
-      staging_preview_sha: { description: Full approved main SHA for staging-preview-bootstrap only, type: string, required: false }
+      preparation_sha:
+        {
+          description: Full approved main SHA for artifact preparation,
+          type: string,
+          required: false,
+        }
+      staging_preview_sha:
+        {
+          description: Full approved main SHA for staging-preview-bootstrap only,
+          type: string,
+          required: false,
+        }
   # Main pushes deploy staging; v* tags continue to production after staging passes.
   push: { branches: [main], tags: ['v*'] }
 concurrency: { group: 'cd-staging-canonical-${{ github.repository }}', cancel-in-progress: false }
@@ -22,7 +33,7 @@ jobs:
     outputs: { deploy: '${{ steps.classify.outputs.deploy }}', receipt_sha256: '${{ steps.classify.outputs.receipt_sha256 }}', bootstrap: '${{ steps.classify.outputs.bootstrap }}', prepare: '${{ steps.classify.outputs.prepare }}', preparation_environment: '${{ steps.classify.outputs.preparation_environment }}', receipt: '${{ steps.classify.outputs.receipt }}' }
     steps:
       - { name: Checkout exact event range, uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd, with: { fetch-depth: 0, ref: '${{ github.sha }}' } } # v4
-      - { uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444, with: { node-version: '24' } } # v5
+      - { uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444, with: { node-version: '24', package-manager-cache: false } } # v5
       - name: Classify deployment scope
         id: classify
         shell: bash

@@ -40,6 +40,8 @@ export async function FailedDeliveriesPage({
     : { success: false as const };
   const items = result.success ? (result.data?.items ?? []) : [];
   const nextCursor = result.success ? result.data?.cursor : null;
+  // Only a later page the action actually read; a refused or failed read keeps the single retry.
+  const laterPage = result.success && cursor.success && cursor.data !== undefined;
   const nextQuery = nextCursor
     ? new URLSearchParams({ beforeCreatedAt: nextCursor.createdAt, beforeId: nextCursor.id })
     : null;
@@ -64,9 +66,10 @@ export async function FailedDeliveriesPage({
       </div>
     );
   } else if (items.length === 0) {
+    // A later page that comes back empty is the end of the list, not "nothing failed".
     content = (
       <p data-testid="failed-deliveries-empty" className={`${styles.state} text-sm`}>
-        {t('empty')}
+        {laterPage ? t('end_of_list') : t('empty')}
       </p>
     );
   } else {
@@ -76,7 +79,15 @@ export async function FailedDeliveriesPage({
           <li key={item.id} className={styles.row} data-testid="failed-delivery-row">
             <div>
               <span className={styles.cellLabel}>{t('columns.claim')}</span>
-              <span className="font-medium">{item.claimId}</span>
+              {/* The case screen authorizes itself; this is only the way there to fix the cause. */}
+              <Link
+                href={`/admin/claims/${encodeURIComponent(item.claimId)}`}
+                aria-label={t('open_claim', { id: item.claimId })}
+                data-testid={`failed-delivery-claim-${item.id}`}
+                className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+              >
+                {item.claimId}
+              </Link>
               <div className="text-xs text-muted-foreground">{t(`kinds.${item.kind}`)}</div>
             </div>
             <div>
@@ -103,14 +114,27 @@ export async function FailedDeliveriesPage({
       <AdminPageHeader title={t('title')} subtitle={t('subtitle')} className={styles.heading} />
       <RedriveResults>
         {content}
-        {nextQuery && (
-          <Link
-            href={`/admin/failed-deliveries?${nextQuery.toString()}`}
-            data-testid="failed-deliveries-next"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {tCommon('next')}
-          </Link>
+        {(nextQuery || laterPage) && (
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {nextQuery && (
+              <Link
+                href={`/admin/failed-deliveries?${nextQuery.toString()}`}
+                data-testid="failed-deliveries-next"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {tCommon('next')}
+              </Link>
+            )}
+            {laterPage && (
+              <Link
+                href="/admin/failed-deliveries"
+                data-testid="failed-deliveries-first-page"
+                className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+              >
+                {t('first_page')}
+              </Link>
+            )}
+          </div>
         )}
       </RedriveResults>
     </div>
