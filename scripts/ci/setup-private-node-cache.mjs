@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { installPrivateNpm } from '../../.github/actions/setup/private-npm.mjs';
 import { appendTrustedRunnerFile, readTrustedRunnerFile } from './trusted-runner-file.mjs';
 import {
   checkOwnedPath,
@@ -224,6 +225,7 @@ async function provisionPrivateNode(cache) {
     const version = spawnSync(node, ['--version'], bootstrapOptions);
     if (version.status !== 0 || version.stdout.toString().trim() !== process.version)
       throw new Error('private Node version differs from setup-node selection');
+    installPrivateNpm(archive, release.member, cache, bootstrapOptions);
     appendTrustedRunnerFile(process.env.GITHUB_PATH, `${join(cache, 'bin')}\n`);
     logPrivateNodeResult({ provisionElapsedMs: Date.now() - started, version: process.version });
   } catch (error) {
