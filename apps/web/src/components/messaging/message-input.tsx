@@ -6,10 +6,13 @@ import { Label } from '@interdomestik/ui/components/label';
 import { Textarea } from '@interdomestik/ui/components/textarea';
 import { Loader2, Lock, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { createClientMessageId } from './client-message-id';
 
+export type AudienceGuidance = Readonly<{ public: string; internal: string }>;
+
 interface MessageInputProps {
+  audienceGuidance?: AudienceGuidance;
   allowInternal?: boolean;
   isAgent?: boolean;
   /** `clientMessageId` stays the same while an unchanged draft is resubmitted after a failure. */
@@ -22,12 +25,74 @@ interface MessageInputProps {
 
 type PendingDraft = { content: string; isInternal: boolean; clientMessageId: string };
 
+function MessageAudienceControls({
+  toggleId,
+  audienceId,
+  isInternal,
+  isSending,
+  showSendLabel,
+  audienceGuidance,
+  onInternalChange,
+}: Readonly<{
+  toggleId: string;
+  audienceId: string;
+  isInternal: boolean;
+  isSending: boolean;
+  showSendLabel: boolean;
+  audienceGuidance?: AudienceGuidance;
+  onInternalChange: (value: boolean) => void;
+}>) {
+  const t = useTranslations('messaging');
+  return (
+    <>
+      <div className="flex min-h-11 min-w-0 items-center gap-2" data-testid="internal-note-row">
+        {/* The pseudo-element widens the 16px box to a 44px hit area; the label fills the row. */}
+        <Checkbox
+          id={toggleId}
+          data-testid="internal-note-toggle"
+          className="relative after:absolute after:-inset-3.5 after:content-['']"
+          checked={isInternal}
+          onCheckedChange={checked => onInternalChange(checked === true)}
+          disabled={isSending}
+        />
+        <Label
+          htmlFor={toggleId}
+          className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+        >
+          <Lock aria-hidden="true" className="h-3 w-3 shrink-0" />
+          {t('internalNoteLabel')}
+        </Label>
+      </div>
+      {(showSendLabel || !isInternal) && (
+        <p
+          id={audienceId}
+          aria-live="polite"
+          className="text-xs text-muted-foreground"
+          data-testid={isInternal ? 'messaging-internal-audience' : 'messaging-public-audience'}
+        >
+          {isInternal ? (
+            <span data-testid="staff-claim-internal-note-guidance">
+              {audienceGuidance?.internal ?? t('internalNote')}
+            </span>
+          ) : (
+            (audienceGuidance?.public ?? t('publicAudience'))
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function MessageInput({
+  audienceGuidance,
   allowInternal = false,
   isAgent = false,
   onSendMessage,
-}: MessageInputProps) {
+}: Readonly<MessageInputProps>) {
   const t = useTranslations('messaging');
+  const audienceId = useId();
+  const toggleId = useId();
+  const showSendLabel = allowInternal && !isAgent;
   const [content, setContent] = useState('');
   const [isInternal, setIsInternal] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +142,25 @@ export function MessageInput({
     setContent(prev => (prev ? `${prev}\n${text}` : text));
   };
 
+  const sendLabel =
+    showSendLabel && isInternal ? `${t('member.send')} · ${t('internalNote')}` : t('member.send');
+  const SendIcon = showSendLabel && isInternal ? Lock : Send;
+
+  const description = allowInternal && (showSendLabel || !isInternal) ? audienceId : undefined;
+  const audienceControls = allowInternal && (
+    <MessageAudienceControls
+      toggleId={toggleId}
+      audienceId={audienceId}
+      isInternal={isInternal}
+      isSending={isSending}
+      showSendLabel={showSendLabel}
+      audienceGuidance={audienceGuidance}
+      onInternalChange={setIsInternal}
+    />
+  );
+
   return (
-    <form onSubmit={handleSubmit} className="border-t p-4 space-y-3">
+    <form onSubmit={handleSubmit} className="border-t p-4 space-y-3" data-internal={isInternal}>
       {isAgent && (
         <div className="flex gap-2 mb-2 overflow-x-auto pb-2 scrollbar-thin">
           {QUICK_REPLIES.map(key => (
@@ -98,9 +180,12 @@ export function MessageInput({
         </div>
       )}
 
-      <div className="relative">
+      {showSendLabel && audienceControls}
+      <div className={showSendLabel ? 'grid min-w-0 grid-cols-1 gap-2' : 'relative'}>
         <Textarea
           data-testid="message-input"
+          aria-label={isInternal ? `${t('placeholder')} · ${t('internalNote')}` : t('placeholder')}
+          aria-describedby={description}
           value={content}
           onChange={e => {
             setContent(e.target.value);
@@ -108,22 +193,31 @@ export function MessageInput({
           }}
           onKeyDown={handleKeyDown}
           placeholder={t('placeholder')}
-          className="min-h-[80px] pr-14 resize-none sm:pr-12"
+          className={
+            showSendLabel
+              ? 'min-h-28 min-w-0 resize-y text-base'
+              : 'min-h-[80px] pr-14 resize-none sm:pr-12'
+          }
           disabled={isSending}
         />
         <Button
           type="submit"
-          size="icon"
-          className="absolute bottom-2 right-2 h-11 w-11 sm:h-10 sm:w-10"
+          size={showSendLabel ? 'default' : 'icon'}
+          className={
+            showSendLabel
+              ? 'h-auto min-h-14 w-full gap-2 whitespace-normal px-2 py-3 text-base'
+              : 'absolute bottom-2 right-2 h-11 w-11 sm:h-10 sm:w-10'
+          }
           disabled={isSending || !content.trim()}
-          aria-label={t('member.send')}
+          aria-label={sendLabel}
           data-testid="send-message-button"
         >
           {isSending ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Send className="h-4 w-4" aria-hidden="true" />
+            <SendIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
+          {showSendLabel && <span className="min-w-0">{sendLabel}</span>}
         </Button>
       </div>
 
@@ -133,33 +227,7 @@ export function MessageInput({
         </p>
       )}
 
-      {allowInternal && (
-        <div className="flex min-h-11 min-w-0 items-center gap-2" data-testid="internal-note-row">
-          {/* The pseudo-element widens the 16px box to a 44px hit area; the label fills the row. */}
-          <Checkbox
-            id="internal"
-            data-testid="internal-note-toggle"
-            className="relative after:absolute after:-inset-3.5 after:content-['']"
-            checked={isInternal}
-            onCheckedChange={checked => setIsInternal(checked === true)}
-            disabled={isSending}
-          />
-          <Label
-            htmlFor="internal"
-            className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
-          >
-            <Lock className="h-3 w-3 shrink-0" />
-            {t('internalNoteLabel')}
-          </Label>
-        </div>
-      )}
-
-      {allowInternal && isAgent && !isInternal && (
-        <p className="text-xs text-muted-foreground" data-testid="messaging-public-audience">
-          {t('publicAudience')}
-        </p>
-      )}
-
+      {isAgent && audienceControls}
       <p className="text-xs text-muted-foreground">{t('shortcut')}</p>
     </form>
   );

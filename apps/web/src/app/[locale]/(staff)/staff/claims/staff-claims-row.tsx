@@ -1,5 +1,6 @@
 import { ClaimStatusBadge } from '@/components/dashboard/claims/claim-status-badge';
 import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik/domain-claims';
 
@@ -44,10 +45,22 @@ export function StaffClaimsRow({
 }: Props) {
   const unavailable = tClaims('staff_queue.table.unavailable');
   const overdueDate = attention?.overdueFollowUpDueAt;
-  const overdueCopy =
-    attention?.overdueFollowUpSource === 'case_register'
-      ? 'staff_queue.attention.overdue_register_follow_up'
-      : 'staff_queue.attention.overdue_follow_up';
+  const registerFollowUp = attention?.overdueFollowUpSource === 'case_register';
+  const overdueCopy = registerFollowUp
+    ? 'staff_queue.attention.overdue_register_follow_up'
+    : 'staff_queue.attention.overdue_follow_up';
+
+  const overdueText =
+    overdueDate &&
+    tClaims(overdueCopy, { date: formatPilotDateTime(overdueDate, locale, overdueDate) });
+  // Staff claims has only the [id] child route; an id with no addressable URL gets no link.
+  const caseSegment = toLinkPathSegment(claim.id);
+  const caseHref = caseSegment === null ? null : `/staff/claims/${caseSegment}`;
+  const titleText = (
+    <span className="min-w-0" data-testid="staff-claim-title">
+      {claim.title || claim.claimNumber || claim.id}
+    </span>
+  );
 
   return (
     <li className={styles.row} data-testid="staff-claims-row">
@@ -55,22 +68,27 @@ export function StaffClaimsRow({
         <dl className={styles.turn} data-actor={attention.nextActor}>
           <dt>{tClaims('staff_queue.table.next_step')}</dt>
           <dd data-testid="staff-claim-next-actor">
+            {attention.nextActor === 'staff' && (
+              <span aria-hidden="true" className={styles.dot} data-testid="staff-action-cue" />
+            )}
             {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
           </dd>
         </dl>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Heading className="min-w-0">
-          <Link
-            className="inline-flex min-h-11 min-w-11 max-w-full scroll-my-24 items-center gap-3 rounded-lg py-2 text-base font-semibold leading-snug underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
-            href={`/staff/claims/${claim.id}`}
-            prefetch={false}
-            data-testid="staff-claims-view"
-          >
-            <span className="min-w-0" data-testid="staff-claim-title">
-              {claim.title || claim.claimNumber || claim.id}
-            </span>
-          </Link>
+        <Heading className={styles.caseTitle}>
+          {caseHref === null ? (
+            titleText
+          ) : (
+            <Link
+              className={styles.caseLink}
+              href={caseHref}
+              prefetch={false}
+              data-testid="staff-claims-view"
+            >
+              {titleText}
+            </Link>
+          )}
         </Heading>
         {claim.isDiasporaOrigin && (
           <span
@@ -82,29 +100,18 @@ export function StaffClaimsRow({
         )}
       </div>
 
+      <dl className={styles.reference}>
+        <dt>{tClaims('staff_queue.table.reference')}</dt>
+        <dd>
+          <span data-testid="staff-claim-reference">
+            {claim.claimNumber || tClaims('staff_queue.table.no_claim_number')}
+          </span>
+          <span className="block text-muted-foreground">
+            {claim.companyName || tClaims('staff_queue.table.no_company')}
+          </span>
+        </dd>
+      </dl>
       <dl className={styles.facts}>
-        <div>
-          <dt>{tClaims('staff_queue.table.reference')}</dt>
-          <dd>
-            <span className="block">
-              {claim.claimNumber || tClaims('staff_queue.table.no_claim_number')}
-            </span>
-            <span className="block text-muted-foreground">
-              {claim.companyName || tClaims('staff_queue.table.no_company')}
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt>{tClaims('staff_queue.table.member')}</dt>
-          <dd>
-            <span className="block">{claim.memberName || unavailable}</span>
-            <span className="block text-muted-foreground">
-              {claim.memberNumber
-                ? `#${claim.memberNumber}`
-                : tClaims('staff_queue.table.no_member_number')}
-            </span>
-          </dd>
-        </div>
         <div>
           <dt>{tClaims('staff_queue.table.status_stage')}</dt>
           <dd className="flex flex-wrap items-center gap-2">
@@ -128,6 +135,17 @@ export function StaffClaimsRow({
           </dd>
         </div>
         <div>
+          <dt>{tClaims('staff_queue.table.member')}</dt>
+          <dd>
+            <span className="block">{claim.memberName || unavailable}</span>
+            <span className="block text-muted-foreground">
+              {claim.memberNumber
+                ? `#${claim.memberNumber}`
+                : tClaims('staff_queue.table.no_member_number')}
+            </span>
+          </dd>
+        </div>
+        <div>
           <dt>{tClaims('staff_queue.table.updated')}</dt>
           <dd>{formatPilotDate(claim.updatedAt, locale, unavailable)}</dd>
         </div>
@@ -138,7 +156,19 @@ export function StaffClaimsRow({
           className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950 forced-colors:border-[CanvasText]"
           data-testid="staff-claim-overdue-follow-up"
         >
-          {tClaims(overdueCopy, { date: formatPilotDateTime(overdueDate, locale, overdueDate) })}
+          {registerFollowUp && caseHref !== null ? (
+            // The register lives on the same authorized case page the title opens.
+            <Link
+              className="inline-flex min-h-11 max-w-full items-center rounded-md underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+              href={caseHref}
+              prefetch={false}
+              data-testid="staff-claim-register-follow-up"
+            >
+              {overdueText}
+            </Link>
+          ) : (
+            overdueText
+          )}
         </p>
       )}
     </li>

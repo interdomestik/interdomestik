@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import yaml from 'js-yaml';
@@ -14,26 +13,20 @@ import {
   main,
   runParallel,
 } from './contract-test-shards.mjs';
+import {
+  GUARD_TRUST_FILES,
+  RETIRED_FILES,
+  coreCheck,
+  failing,
+  fixtureRoot,
+  minimalSuite,
+  passing,
+} from './contract-test-shards.test-support.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts;
-const GUARD_TRUST_FILES = [
-  'scripts/ci/db-access-required-authority.test.mjs',
-  'scripts/ci/db-access-required-candidate.test.mjs',
-  'scripts/ci/db-access-required-merge.test.mjs',
-  'scripts/ci/db-access-guard.test.mjs',
-  'scripts/ci/db-access-git.test.mjs',
-  'scripts/ci/tenant-guard-s2-workflow.isolation.test.mjs',
-  'scripts/ci/tenant-guard-s2-workflow.test.mjs',
-  'scripts/ci/tenant-guard.bundler-closure.test.mjs',
-  'scripts/ci/tenant-guard.resolver-transitions.test.mjs',
-  'scripts/ci/tenant-guard.resolver-trial.test.mjs',
-];
-const RETIRED_FILES = [
-  'scripts/ci/db-access-protected-bootstrap.test.mjs',
-  'scripts/ci/db-access-protected-route.test.mjs',
-  'scripts/ci/db-access-resolver-transition-ci.test.mjs',
-];
+
+const byCodeUnit = (a, b) => Number(a > b) - Number(a < b);
 
 // Independent of the helper: what the shell expands for the full serialized script.
 const shellGlobFiles = repoRoot =>
@@ -43,45 +36,7 @@ const shellGlobFiles = repoRoot =>
       .filter(name => /^[^.].*\.test\.mjs$/u.test(name))
       .map(name => `scripts/ci/${name}`),
     'scripts/check-modularity-guard.test.mjs',
-  ].sort();
-
-function fixtureRoot(t, files) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-shards-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const [file, body] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file), body);
-  }
-  return dir;
-}
-
-const passing = "import test from 'node:test';\ntest('ok', () => {});\n";
-const failing = "import test from 'node:test';\ntest('broken', () => { throw new Error('x'); });\n";
-const coreCheck = 'scripts/ci/screen-contract-check.fixture.test.mjs';
-// A legacy file keeping its active tests next to a retired one that would fail if it ran.
-const withRetired = (file, body) =>
-  Object.hasOwn(RETIRED_LEGACY_TESTS, file)
-    ? [
-        "import test from 'node:test';",
-        "test('still active', () => {});",
-        ...RETIRED_LEGACY_TESTS[file].map(
-          name =>
-            `test(\n  ${JSON.stringify(name)},\n  () => { throw new Error('retired ran'); }\n);`
-        ),
-        '',
-      ].join('\n')
-    : body;
-const minimalSuite = (overrides = {}) =>
-  Object.fromEntries(
-    [
-      ...GUARD_TRUST_FILES,
-      ...RETIRED_FILES,
-      'scripts/ci/core-a.test.mjs',
-      'scripts/check-modularity-guard.test.mjs',
-    ]
-      .map(file => [file, RETIRED_FILES.includes(file) ? failing : withRetired(file, passing)])
-      .concat(Object.entries(overrides))
-  );
+  ].sort(byCodeUnit);
 
 test('full serialized contract script runs every active file for local and Z620 parity', () => {
   assert.equal(scripts['test:z620-runner'], 'node scripts/ci/contract-test-shards.mjs z620');
@@ -106,10 +61,10 @@ test('guard-trust shards are pinned by exact name and are the only active exclus
     'resolver-state': GUARD_TRUST_FILES.slice(7),
   });
   const { all, shards } = contractTestPlan(root);
-  const core = new Set([...shards.core, ...shards['core-checks']]);
+  const core = new Set([...shards['core-a'], ...shards['core-b'], ...shards['core-checks']]);
   assert.deepEqual(
     all.filter(file => !core.has(file)),
-    [...GUARD_TRUST_FILES, ...RETIRED_FILES].sort()
+    [...GUARD_TRUST_FILES, ...RETIRED_FILES].sort(byCodeUnit)
   );
 });
 
@@ -134,30 +89,42 @@ test('legacy retirement is pinned by exact file and exact test name', () => {
   );
 });
 
-test('both core shards plus guard-trust equal the full glob minus retired files, with no overlap', () => {
+test('all shards equal the full glob minus retired files, with no overlap', () => {
   const expected = shellGlobFiles(root);
   assert.ok(expected.length > GUARD_TRUST_FILES.length);
   assert.deepEqual(listContractTestFiles(root), expected);
-  const assigned = Object.values(contractTestPlan(root).shards).flat();
+  const { shards } = contractTestPlan(root);
+  const { core: firstBeforeSplit, ...otherShards } = contractTestPlan(root, {
+    splitCore: false,
+  }).shards;
+  const { 'core-a': first, 'core-b': second, ...unchangedShards } = shards;
+  assert.deepEqual([...first, ...second].sort(byCodeUnit), [...firstBeforeSplit].sort(byCodeUnit));
+  assert.ok(Math.abs(first.length - second.length) <= 1);
+  assert.deepEqual(unchangedShards, otherShards);
+  const assigned = Object.values(shards).flat();
   assert.equal(new Set(assigned).size, assigned.length, 'a file is assigned to two shards');
   assert.deepEqual(
-    [...assigned].sort(),
+    [...assigned].sort(byCodeUnit),
     expected.filter(file => !RETIRED_FILES.includes(file))
   );
   assert.ok(assigned.includes('scripts/ci/contract-test-shards.test.mjs'));
 });
 
-test('new contract tests land in a core shard by filename', t => {
+test('new contract files alternate by code-unit filename order', t => {
   const dir = fixtureRoot(
     t,
-    minimalSuite({ 'scripts/ci/added-later.test.mjs': passing, [coreCheck]: passing })
+    minimalSuite({
+      'scripts/ci/Core-Z.test.mjs': passing,
+      'scripts/ci/added-later.test.mjs': passing,
+      [coreCheck]: passing,
+    })
   );
   const { shards } = contractTestPlan(dir);
-  assert.deepEqual(shards.core, [
+  assert.deepEqual(shards['core-a'], [
     'scripts/check-modularity-guard.test.mjs',
     'scripts/ci/added-later.test.mjs',
-    'scripts/ci/core-a.test.mjs',
   ]);
+  assert.deepEqual(shards['core-b'], ['scripts/ci/Core-Z.test.mjs', 'scripts/ci/core-a.test.mjs']);
   assert.deepEqual(shards['core-checks'], [coreCheck]);
 });
 
@@ -197,11 +164,13 @@ test('the serialized lane runs every active file and none of the retired asserti
   assert.equal(await main(['all'], broken, { capture: true }), 1);
 });
 
-test('the serialized core lane runs both core shards and leaves guard-trust to its own lane', async t => {
+test('the serialized core lane runs all core files and leaves guard-trust to its own lane', async t => {
   const dir = fixtureRoot(t, minimalSuite({ [GUARD_TRUST_FILES[1]]: failing }));
   assert.equal(await main(['core'], dir, { capture: true }), 0);
-  const broken = fixtureRoot(t, minimalSuite({ [coreCheck]: failing }));
-  assert.equal(await main(['core'], broken, { capture: true }), 1);
+  for (const file of ['scripts/ci/core-a.test.mjs', coreCheck]) {
+    const broken = fixtureRoot(t, minimalSuite({ [file]: failing }));
+    assert.equal(await main(['core'], broken, { capture: true }), 1);
+  }
 });
 
 test('parallel run passes only when every shard passes, without fail-fast', async t => {
@@ -212,7 +181,8 @@ test('parallel run passes only when every shard passes, without fail-fast', asyn
     0
   );
   for (const shard of [
-    'core',
+    'core-a',
+    'core-b',
     'core-checks',
     'authority',
     'candidate',
@@ -227,7 +197,14 @@ test('parallel run passes only when every shard passes, without fail-fast', asyn
   assert.equal(await runParallel({ root: fixtureRoot(t, broken), write }), 1);
   const text = output.join('');
   assert.match(text, /contract shard candidate: FAIL \(code=1/u);
-  for (const shard of ['core', 'core-checks', 'authority', 'merge-guard-git', 'resolver-state']) {
+  for (const shard of [
+    'core-a',
+    'core-b',
+    'core-checks',
+    'authority',
+    'merge-guard-git',
+    'resolver-state',
+  ]) {
     assert.match(text, new RegExp(`contract shard ${shard}: pass`, 'u'));
   }
 });
@@ -254,7 +231,7 @@ test('a selected parallel run starts only shards with selected files', async t =
   const broken = fixtureRoot(t, minimalSuite({ [GUARD_TRUST_FILES[1]]: failing }));
   const coreOnly = files => files.filter(file => file === 'scripts/ci/core-a.test.mjs');
   assert.equal(await runParallel({ root: broken, write, select: coreOnly }), 0);
-  assert.match(output.join(''), /contract shard core: pass; 1 file\(s\)/u);
+  assert.match(output.join(''), /contract shard core-b: pass; 1 file\(s\)/u);
   assert.doesNotMatch(output.join(''), /contract shard (authority|candidate|merge-guard-git)/u);
   output.length = 0;
   const guardOnly = files => files.filter(file => file === GUARD_TRUST_FILES[1]);

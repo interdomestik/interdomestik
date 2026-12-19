@@ -1,9 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { setTimeout } from 'node:timers/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 
+const NODE_TEST_ARGS = Object.freeze(['--test', '--test-concurrency=1']);
 const marker = 'INTERDOMESTIK_CONTRACT_TMPDIR';
 // Short on purpose: tools such as tsx create Unix sockets inside TMPDIR, and macOS limits a socket
 // path to 103 bytes (its per-user temporary directory alone is about 57).
@@ -121,7 +122,7 @@ export function contractScratch(env) {
   async function waitForGroup(pid, deadline) {
     if (!signalGroup(pid, 0) || !groupHasLiveMember(pid)) return true;
     if (performance.now() >= deadline) return false;
-    await setTimeout(50);
+    await delay(50);
     return waitForGroup(pid, deadline);
   }
 
@@ -195,5 +196,102 @@ export function contractScratch(env) {
       }
       if (killed) throw new Error('Test subprocesses were still running and were killed');
     },
+  };
+}
+
+export function runShard(root, name, files, { capture, skipArgs = [], testArgs = [] }) {
+  const started = Date.now();
+  // A shard is always its own top-level test runner, even when launched from inside one.
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const chunks = [];
+  let failed = false;
+  let finished = false;
+  const reportError = error => {
+    failed = true;
+    const message = `${error.stack ?? error.message}\n`;
+    if (capture) chunks.push(Buffer.from(message));
+    else process.stderr.write(message);
+  };
+  const outcome = (code, signal) => ({
+    name,
+    files: files.length,
+    code,
+    signal,
+    error: failed,
+    seconds: (Date.now() - started) / 1000,
+    output: Buffer.concat(chunks),
+  });
+  let scratch;
+  let child;
+  try {
+    scratch = contractScratch(env);
+    child = spawn(process.execPath, [...NODE_TEST_ARGS, ...skipArgs, ...testArgs, ...files], {
+      cwd: root,
+      env,
+      detached: scratch.detached,
+      stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    });
+  } catch (error) {
+    reportError(error);
+    const result = Promise.resolve(scratch?.cleanup())
+      .catch(reportError)
+      .then(() => outcome(null, null));
+    return { stop() {}, result };
+  }
+  try {
+    scratch.register?.(child.pid); // Same tick as the spawn, so an enclosing run can end it.
+  } catch (error) {
+    reportError(error);
+  }
+  if (capture) {
+    child.stdout.on('data', chunk => chunks.push(chunk));
+    child.stderr.on('data', chunk => chunks.push(chunk));
+  }
+  child.on('error', reportError);
+  // Cleanup starts when the runner exits, not when its stdio closes: a descendant that keeps a
+  // pipe open must not postpone the bounded wait. Captured output then drains for at most 2 s.
+  const closed = new Promise(resolve => child.once('close', resolve));
+  const result = new Promise(resolve => {
+    let ended = false;
+    const end = async (code, signal) => {
+      if (ended) return; // 'close' alone ends a runner that failed to spawn.
+      ended = true;
+      try {
+        await scratch.cleanup(child.pid);
+      } catch (error) {
+        reportError(error);
+      }
+      const drained = await Promise.race([
+        closed.then(() => true),
+        delay(2000, false, { ref: false }),
+      ]);
+      if (!drained) {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      }
+      finished = true;
+      resolve(outcome(code, signal));
+    };
+    child.once('exit', end).once('close', end);
+  });
+  let escalation;
+  const signalChild = signal => {
+    try {
+      scratch.stop(child, signal);
+    } catch (error) {
+      reportError(error);
+    }
+  };
+  return {
+    // An interrupted runner that ignores the signal is killed after 5 s, with its group.
+    stop(signal) {
+      if (finished) return;
+      signalChild(signal);
+      escalation ??= setTimeout(() => {
+        if (!finished) signalChild('SIGKILL');
+      }, 5000).unref();
+    },
+    result,
   };
 }

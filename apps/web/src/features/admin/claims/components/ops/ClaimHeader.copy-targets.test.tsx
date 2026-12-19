@@ -1,39 +1,22 @@
 import { render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ClaimOpsDetail } from '../../types';
 import { ClaimHeader } from './ClaimHeader';
+import { headerClaim } from './ClaimHeader.test-support';
 
-vi.mock('next-intl', () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
-}));
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/sq/admin/claims/claim-1',
-  useSearchParams: () => new URLSearchParams(),
-}));
-vi.mock('@/i18n/routing', () => ({
-  Link: ({ children, href, ...props }: Readonly<{ children: ReactNode; href: string }>) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock('next-intl', async () =>
+  (await import('./ClaimHeader.test-support')).headerTranslationsMock()
+);
+vi.mock('next/navigation', async () =>
+  (await import('./ClaimHeader.test-support')).headerNavigationMock()
+);
+vi.mock('@/i18n/routing', async () =>
+  (await import('./ClaimHeader.test-support')).headerRoutingMock()
+);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../shared/ClaimOriginBadges', () => ({ ClaimOriginBadges: () => null }));
 vi.mock('../shared/InfoPill', () => ({ InfoPill: () => null }));
 
-const claim = {
-  id: 'claim-1',
-  claimNumber: 'CLM-KS-2026-000002',
-  code: 'CLM-2',
-  memberNumber: 'MEM-2026-000002',
-  memberId: 'member-1',
-  memberName: 'Member',
-  lifecycleStage: 'intake',
-  title: 'Vehicle: Parking damage',
-  category: 'vehicle',
-  createdAt: new Date('2026-11-12T10:00:00Z'),
-} as unknown as ClaimOpsDetail;
+const claim = headerClaim;
 
 describe('ClaimHeader copy targets', () => {
   it('gives every labelled copy button a 44px phone target and the compact desktop size', () => {

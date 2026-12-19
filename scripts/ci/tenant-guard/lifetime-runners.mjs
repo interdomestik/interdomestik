@@ -14,33 +14,44 @@ const deepFreeze = value => {
   return value;
 };
 
+// The document grant runners: each hands the transaction to parameter 2 and lends parameter 0.
+const GRANT_READS = 'apps/web/src/app/api/documents/durable-case-grants.ts';
+const DOCUMENT_READS = 'apps/web/src/app/api/documents/cross-tenant-document-lookup.ts';
+const grantRunner = (file, unit, sha256) => ({ file, unit, sha256, callback: 2, lends: [0] });
+
 export const LIFETIME_RUNNERS = deepFreeze([
-  {
-    // Grant reads: pins row security and the access tenant, then reads on the transaction it opens
-    // or on the caller's own transaction (parameter 0) when it is handed one.
-    file: 'apps/web/src/app/api/documents/durable-case-grants.ts',
-    unit: 'withGrantReadContext',
-    sha256: '184f475d6e7989816be8e81d24b393410148512bf8d5b962bd93c056d2abc35f',
-    callback: 2,
-    lends: [0],
-  },
-  {
-    // Grant-bound document reads: pins row security and the home tenant the same way.
-    file: 'apps/web/src/app/api/documents/cross-tenant-document-lookup.ts',
-    unit: 'withDocumentReadContext',
-    sha256: 'e5d6ceac85c6df6a07636a36911f2a6877cddca4c6c0663705e4c1bb5234632c',
-    callback: 2,
-    lends: [0],
-  },
-  {
-    // The same runner after the staff draft change to its file (owner 2026-11-06, Plan070 with
-    // Codex): the runner itself is unchanged; the entry above stays until main carries this file.
-    file: 'apps/web/src/app/api/documents/cross-tenant-document-lookup.ts',
-    unit: 'withDocumentReadContext',
-    sha256: 'e3e9a34d1b0f84987e7e139a85354fdf7ca0b34f8a67a7f0c445c6cc8cd3a43d',
-    callback: 2,
-    lends: [0],
-  },
+  // Grant reads: pins row security and the access tenant, then reads on the transaction it opens
+  // or on the caller's own transaction (parameter 0) when it is handed one.
+  grantRunner(
+    GRANT_READS,
+    'withGrantReadContext',
+    '184f475d6e7989816be8e81d24b393410148512bf8d5b962bd93c056d2abc35f'
+  ),
+  // Grant-bound document reads: pins row security and the home tenant the same way.
+  grantRunner(
+    DOCUMENT_READS,
+    'withDocumentReadContext',
+    'e5d6ceac85c6df6a07636a36911f2a6877cddca4c6c0663705e4c1bb5234632c'
+  ),
+  // The same runner after the staff draft change to its file (owner 2026-11-06, Plan070 with
+  // Codex): the runner itself is unchanged; the entry above stays until main carries this file.
+  grantRunner(
+    DOCUMENT_READS,
+    'withDocumentReadContext',
+    'e3e9a34d1b0f84987e7e139a85354fdf7ca0b34f8a67a7f0c445c6cc8cd3a43d'
+  ),
+  // W3d (WP-19 design r2 §8.1): both grant runners are unchanged; their files carry the typed
+  // grant selection and the caller-transaction grant recheck. The entries above stay for main.
+  grantRunner(
+    GRANT_READS,
+    'withGrantReadContext',
+    'b8d77f54bae5474eb7a7646c4ab0da557fb0e7cf4a9bd433571482df29e05d0e'
+  ),
+  grantRunner(
+    DOCUMENT_READS,
+    'withDocumentReadContext',
+    '665bc71110b91bf1f4f8ca6c021aaca4089d44247b292f62f6ac7c2bc782d70a'
+  ),
   {
     // Email recovery: serializes one user with a transaction-scoped advisory lock.
     file: 'apps/web/src/lib/auth/different-email-recovery-store.ts',

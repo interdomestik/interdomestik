@@ -1,6 +1,7 @@
 import { getMemberActivities } from '@/actions/activities';
 import { getMemberNotes } from '@/actions/member-notes';
 import { MemberNotesCard } from '@/components/agent/member-notes-card';
+import { isNotesReadFailure } from '@/components/agent/member-notes-read';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 
@@ -16,12 +17,17 @@ export async function OfficeMemberHistory({
     getTranslations('agent.activity'),
   ]);
 
+  // A failed server read hands the card no list, so it reads again and shows the failure itself;
+  // a refusal stays the generic empty list.
+  const rows = notes.success ? (notes.data ?? []) : [];
+  const initialNotes = isNotesReadFailure(notes) ? undefined : rows;
+
   return (
     <>
       <MemberNotesCard
         memberId={member.id}
         memberName={member.fullName}
-        initialNotes={notes.success ? (notes.data ?? []) : []}
+        initialNotes={initialNotes}
       />
       <Card>
         <CardHeader className="flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
