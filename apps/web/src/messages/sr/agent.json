@@ -93,8 +93,7 @@
         "general": "Opšte",
         "follow_up": "Praćenje",
         "issue": "Problem"
-      },
-      "readFailed": "Beleške nisu učitane. Pokušajte ponovo."
+      }
     },
     "leads_page": {
       "backToLeads": "Nazad na potencijalne klijente",

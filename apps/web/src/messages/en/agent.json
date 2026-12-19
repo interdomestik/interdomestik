@@ -93,8 +93,7 @@
         "general": "General",
         "follow_up": "Follow-up",
         "issue": "Issue"
-      },
-      "readFailed": "We couldn't load the notes. Try again."
+      }
     },
     "commissions": {
       "title": "Commissions",
