@@ -1,5 +1,6 @@
 import { ClaimStatusBadge } from '@/components/dashboard/claims/claim-status-badge';
 import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik/domain-claims';
 
@@ -52,6 +53,14 @@ export function StaffClaimsRow({
   const overdueText =
     overdueDate &&
     tClaims(overdueCopy, { date: formatPilotDateTime(overdueDate, locale, overdueDate) });
+  // Staff claims has only the [id] child route; an id with no addressable URL gets no link.
+  const caseSegment = toLinkPathSegment(claim.id);
+  const caseHref = caseSegment === null ? null : `/staff/claims/${caseSegment}`;
+  const titleText = (
+    <span className="min-w-0" data-testid="staff-claim-title">
+      {claim.title || claim.claimNumber || claim.id}
+    </span>
+  );
 
   return (
     <li className={styles.row} data-testid="staff-claims-row">
@@ -68,16 +77,18 @@ export function StaffClaimsRow({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Heading className={styles.caseTitle}>
-          <Link
-            className={styles.caseLink}
-            href={`/staff/claims/${claim.id}`}
-            prefetch={false}
-            data-testid="staff-claims-view"
-          >
-            <span className="min-w-0" data-testid="staff-claim-title">
-              {claim.title || claim.claimNumber || claim.id}
-            </span>
-          </Link>
+          {caseHref === null ? (
+            titleText
+          ) : (
+            <Link
+              className={styles.caseLink}
+              href={caseHref}
+              prefetch={false}
+              data-testid="staff-claims-view"
+            >
+              {titleText}
+            </Link>
+          )}
         </Heading>
         {claim.isDiasporaOrigin && (
           <span
@@ -145,11 +156,11 @@ export function StaffClaimsRow({
           className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950 forced-colors:border-[CanvasText]"
           data-testid="staff-claim-overdue-follow-up"
         >
-          {registerFollowUp ? (
+          {registerFollowUp && caseHref !== null ? (
             // The register lives on the same authorized case page the title opens.
             <Link
               className="inline-flex min-h-11 max-w-full items-center rounded-md underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
-              href={`/staff/claims/${claim.id}`}
+              href={caseHref}
               prefetch={false}
               data-testid="staff-claim-register-follow-up"
             >

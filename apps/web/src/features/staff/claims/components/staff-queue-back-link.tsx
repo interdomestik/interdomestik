@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import { useOpenedFromListQuery } from '@/components/shared/list-return-context';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import type { ListReturnPolicy } from '@/lib/list-return-context';
 
 /**
@@ -23,9 +24,11 @@ export function StaffQueueBackLink({
   policy: ListReturnPolicy;
 }>) {
   const href = `/${locale}/staff/claims`;
+  // The same encoded segment the queue row links to; an unaddressable id has no return context.
+  const caseSegment = toLinkPathSegment(claimId);
   const query = useOpenedFromListQuery({
     listPath: '/staff/claims',
-    detailPath: `/staff/claims/${claimId}`,
+    detailPath: caseSegment === null ? null : `/staff/claims/${caseSegment}`,
     policy,
   });
   return (
