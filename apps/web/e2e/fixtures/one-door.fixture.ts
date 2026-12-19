@@ -115,11 +115,11 @@ export async function loginAtDoor(
       ).toBeVisible();
     }
     const url = `${origin}/api/auth/get-session`;
-    // A same-origin browser fetch: Chromium resolves `*.localhost` itself, so the session proof
-    // does not depend on the Node resolver of the runner.
-    const response = await requestFromDoor(page, url);
-    expect(response.status).toBe(200);
-    const session = JSON.parse(response.body.toString('utf8'));
+    // The session read keeps the phase deadline; the runner maps `interdomestik.localhost` to
+    // loopback (scripts/ci/ensure-local-test-hosts.mjs), so Node resolves the door too.
+    const response = await page.request.get(url, { timeout: remaining() });
+    expect(response.status()).toBe(200);
+    const session = await response.json();
     expect(session?.user?.id).toBe(E2E_USER_IDS[actor]);
     expect(session.user).toMatchObject({
       id: expected.id,

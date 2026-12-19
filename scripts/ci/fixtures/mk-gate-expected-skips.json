@@ -866,19 +866,11 @@
       ],
       [
         "anonymous business ownership follows public admission",
-        "rejects conflicting deliberate choice on the MK country host before lead or reservation writes"
-      ],
-      [
-        "anonymous business ownership follows public admission",
         "rejects conflicting deliberate choice on the door before lead or reservation writes"
       ],
       [
         "anonymous business ownership follows public admission",
         "rejects conflicting hints before lead or reservation writes"
-      ],
-      [
-        "anonymous business ownership follows public admission",
-        "rejects duplicate deliberate choice on the MK country host before lead or reservation writes"
       ],
       [
         "anonymous business ownership follows public admission",
@@ -923,18 +915,6 @@
       [
         "anonymous business ownership follows public admission",
         "rejects unsupported hint before lead or reservation writes"
-      ],
-      [
-        "anonymous business ownership follows public admission",
-        "the MK country host accepts admission tenant tenant_mk by choice without ambient ownership"
-      ],
-      [
-        "anonymous business ownership follows public admission",
-        "the MK country host accepts admission tenant tenant_mk by hint without ambient ownership"
-      ],
-      [
-        "anonymous business ownership follows public admission",
-        "the MK country host accepts admission tenant tenant_mk by matching without ambient ownership"
       ],
       [
         "anonymous business ownership follows public admission",
@@ -1011,7 +991,7 @@
       ],
       [
         "pre-membership Free Start recovery",
-        "keeps discard, generic hosts, no-JavaScript and storage denial truthful"
+        "keeps discard, no-JavaScript and storage denial truthful"
       ],
       [
         "pre-membership Free Start recovery",

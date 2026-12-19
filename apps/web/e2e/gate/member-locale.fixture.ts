@@ -5,6 +5,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { getUserForTenant } from '../fixtures/auth-users';
+import { classifyThrowawayMember, DOOR_SIGNUP_ONBOARDING } from '../fixtures/door-signup';
 import { fixtureLegalAcceptance } from '../fixtures/legal-acceptance.fixture';
 import { inSequence } from './in-sequence';
 
@@ -36,14 +37,15 @@ export function startThrowawayMember(page: Page, testInfo: TestInfo): ThrowawayM
       data: {
         email,
         name: 'WP-11 locale switch',
-        onboarding: { mode: 'resolved', tenant: tenantId },
+        onboarding: DOOR_SIGNUP_ONBOARDING,
         password: E2E_PASSWORD,
       },
       headers: { Origin: origin, Referer: `${origin}/register` },
     });
     if (!signup.ok()) throw new Error(`Throwaway member signup failed: ${signup.status()}`);
-    const { user: member } = signupResponse.parse(await signup.json());
-    expect(member.tenantId).toBe(tenantId);
+    const { user: signedUp } = signupResponse.parse(await signup.json());
+    await classifyThrowawayMember(signedUp.id, tenantId);
+    const member = { ...signedUp, tenantId };
     await fixtureLegalAcceptance('seed', [{ id: member.id, tenantId: member.tenantId, email }]);
     await db.insert(subscriptions).values({
       branchId: member.branchId,

@@ -229,9 +229,11 @@ export async function withIsolatedExpiry(
       PORT: String(port),
       PW_PORT: String(port),
       HOSTNAME: '127.0.0.1',
+      // One entry door: the isolated server's door is the project door on its own port.
+      NEUTRAL_DOOR_HOST: base.host,
       NEXT_PUBLIC_APP_URL: base.origin,
       BETTER_AUTH_URL: base.origin,
-      BETTER_AUTH_TRUSTED_ORIGINS: `http://127.0.0.1:${port},http://localhost:${port},${base.origin}`,
+      BETTER_AUTH_TRUSTED_ORIGINS: base.origin,
       INTERDOMESTIK_AUTOMATED: '1',
       INTERDOMESTIK_LOCAL_E2E: '1',
       PLAYWRIGHT: '1',

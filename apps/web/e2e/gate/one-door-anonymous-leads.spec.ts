@@ -12,10 +12,9 @@ const doorTenant = roster.find(tenant => tenant === configuredTenant);
 if (!doorTenant)
   throw new Error('One-door business intake proof requires a seeded admission tenant');
 
-const admissions = [
-  { name: 'the door', tenant: doorTenant },
-  { name: 'the MK country host', tenant: 'tenant_mk', project: 'gate-mk-contract' },
-] as const;
+// One entry door (owner, 2026-12-19): the former MK country host only 308s to the door
+// (legacy-door-redirect.spec.ts), so the door is the only admission surface.
+const admissions = [{ name: 'the door', tenant: doorTenant }] as const;
 
 function bookingHint(tenant: string) {
   return `?default_booking_tenant_id=${tenant}`;
@@ -28,12 +27,7 @@ async function openIntake(
   query: string,
   ambientTenant: string
 ) {
-  const baseURL =
-    'project' in admission
-      ? info.config.projects.find(project => project.name === admission.project)?.use.baseURL
-      : door.origin;
-  if (!baseURL) throw new Error(`Missing base URL for ${admission.name}`);
-  const { origin } = new URL(baseURL);
+  const { origin } = new URL(door.origin);
   const cookie = { name: 'tenantId', value: ambientTenant, url: origin };
   await door.page.context().addCookies([cookie]);
   await gotoApp(door.page, `/${door.locale}/business-membership${query}`, info, {
@@ -102,7 +96,7 @@ test.describe('anonymous business ownership follows public admission', () => {
     }
   }
 
-  const [doorAdmission, mkAdmission] = admissions;
+  const [doorAdmission] = admissions;
   const foreignTenants = roster.filter(tenant => tenant !== doorTenant);
   const foreignHint = foreignTenants[0];
   const negatives = [
@@ -131,19 +125,6 @@ test.describe('anonymous business ownership follows public admission', () => {
       choice: doorTenant,
       duplicate: true,
     },
-    {
-      label: 'conflicting deliberate choice on the MK country host',
-      query: bookingHint('pilot-mk'),
-      choice: 'tenant_mk',
-      admission: mkAdmission,
-    },
-    {
-      label: 'duplicate deliberate choice on the MK country host',
-      query: '',
-      choice: 'tenant_mk',
-      duplicate: true,
-      admission: mkAdmission,
-    },
     { label: 'unsupported deliberate choice', query: '', choice: 'tenant_al', forged: true },
     ...foreignTenants.flatMap(tenant =>
       modes.map(mode => ({
@@ -160,7 +141,7 @@ test.describe('anonymous business ownership follows public admission', () => {
       const email = `door-negative-${randomUUID()}@example.invalid`;
       const keys: string[] = [];
       try {
-        const admission = 'admission' in example ? example.admission : doorAdmission;
+        const admission = doorAdmission;
         const choice = await openIntake(door, info, admission, example.query, 'tenant_ks');
         await fillBusinessIntake(door.page, email);
         if ('forged' in example && example.forged) {

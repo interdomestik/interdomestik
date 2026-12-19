@@ -32,6 +32,9 @@ it(
     vi.stubEnv('DATABASE_URL', adminUrl);
     vi.stubEnv('CRON_SECRET', CRON_BEARER);
     vi.stubEnv('SPONSOR_ROSTER_SECRET', ROSTER_SECRET);
+    // One entry door: sponsor mail links return to the deployment's auth origin, which every
+    // deployment configures; the test pins the local door instead of inheriting it.
+    vi.stubEnv('BETTER_AUTH_URL', 'http://interdomestik.localhost:3000');
     try {
       await withPaymentPortDatabase(
         async ({ admin }) => {

@@ -10,6 +10,11 @@ import en from '../../src/messages/en/dashboard.json';
 import mk from '../../src/messages/mk/dashboard.json';
 import sq from '../../src/messages/sq/dashboard.json';
 import sr from '../../src/messages/sr/dashboard.json';
+import {
+  classifyThrowawayMember,
+  DOOR_ADMISSION_TENANT,
+  DOOR_SIGNUP_ONBOARDING,
+} from '../fixtures/door-signup';
 
 // prettier-ignore
 const VIEWPORTS = [[320, 740], [768, 1024], [1440, 1000]] as const;
@@ -59,7 +64,7 @@ test.describe('Unified Member Portal', () => {
     await expect(navigation.locator('a')).toHaveCount(hrefs.length);
     // prettier-ignore
     for (const [index, href] of hrefs.entries())
-      await expect(navigation.locator('a').nth(index)).toHaveAttribute('href', new RegExp(`${href}$`));
+      await expect(navigation.locator('a').nth(index)).toHaveAttribute('href', new RegExp(`${href.replaceAll('?', String.raw`\?`)}$`));
   });
 
   test('maps actions', async ({ page }, testInfo) => {
@@ -80,17 +85,27 @@ test.describe('Unified Member Portal', () => {
     const actions = () =>
       page.getByTestId('member-dashboard-ready').locator('section[aria-label]').nth(1);
     const membership = `${routes.member(testInfo)}/membership`;
+    // One entry door: a lapsed member of the door's admission tenant may keep pre-membership drafts
+    // on the door (new-case-entry.server.ts); any other tenant's lapsed member goes to membership.
+    const lapsed =
+      tenantId === DOOR_ADMISSION_TENANT
+        ? `${routes.memberNewClaim(testInfo)}?mode=drafts`
+        : membership;
     // prettier-ignore
     const state = async (values: Parameters<typeof set>[0], label: string | null, warning: string | null = null, href = routes.memberNewClaim(testInfo)) => {
       await set(values); await page.reload();
       if (label) await expect(actions()).toContainText(label);
       if (warning) await expect(actions()).toContainText(warning);
-      await expect(actions().getByRole('link')).toHaveAttribute('href', new RegExp(`${href}$`));
+      await expect(actions().getByRole('link')).toHaveAttribute('href', new RegExp(`${href.replaceAll('?', String.raw`\?`)}$`));
     };
     try {
       // prettier-ignore
-      const signup = await page.request.post(`${origin}/api/auth/sign-up/email`, { data: { email, name: 'T117B lifecycle', onboarding: { mode: 'resolved', tenant: tenantId }, password: E2E_PASSWORD }, headers: { Origin: origin, Referer: `${origin}/register` } });
+      const signup = await page.request.post(`${origin}/api/auth/sign-up/email`, { data: { email, name: 'T117B lifecycle', onboarding: DOOR_SIGNUP_ONBOARDING, password: E2E_PASSWORD }, headers: { Origin: origin, Referer: `${origin}/register` } });
       if (!signup.ok()) throw new Error(`T117B signup failed: ${await signup.text()}`);
+      await classifyThrowawayMember(
+        ((await signup.json()) as { user: { id: string } }).user.id,
+        tenantId
+      );
       member = await findMember();
       if (!member) throw new Error('T117B lifecycle member was not created in the expected tenant');
       await fixtureLegalAcceptance('seed', [member]);
@@ -103,10 +118,10 @@ test.describe('Unified Member Portal', () => {
       // prettier-ignore
       await state({ status: 'past_due', gracePeriodEndsAt: new Date(Date.now() + 86_400_000) }, copy.actions.active_in_grace, copy.warnings.active_in_grace);
       // prettier-ignore
-      await state({ status: 'past_due', gracePeriodEndsAt: new Date(Date.now() - 86_400_000) }, null, copy.warnings.grace_expired, membership);
+      await state({ status: 'past_due', gracePeriodEndsAt: new Date(Date.now() - 86_400_000) }, null, copy.warnings.grace_expired, lapsed);
       // prettier-ignore
       await state({ status: 'active', cancelAtPeriodEnd: true }, copy.actions.scheduled_cancel, copy.warnings.scheduled_cancel);
-      await state({ status: 'canceled' }, null, null, membership);
+      await state({ status: 'canceled' }, null, null, lapsed);
     } finally {
       await db.delete(subscriptions).where(where);
       if (member) await fixtureLegalAcceptance('clean', [member]);

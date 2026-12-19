@@ -1,15 +1,16 @@
 import { account, db, eq, session as authSession, user } from '@interdomestik/database';
 import { expect, test } from '@playwright/test';
+import { DOOR_ADMISSION_TENANT } from '../fixtures/door-signup';
 
 test.describe('SEC-AUTH01 Better Auth authority gate', () => {
   test('signup is canonical and generic update is atomic', async ({ browser }, testInfo) => {
     const baseURL = testInfo.project.use.baseURL?.toString();
     if (!baseURL) throw new Error('Project baseURL is required');
     const origin = new URL(baseURL).origin;
-    const isMk = testInfo.project.name.includes('mk');
-    const tenant = isMk ? 'tenant_mk' : 'tenant_ks';
-    const hostileTenant = isMk ? 'tenant_ks' : 'tenant_mk';
-    const hostileBranch = isMk ? 'ks_branch_a' : 'mk_branch_a';
+    // One entry door: public sign-up admits only the door's admission tenant, deferred.
+    const tenant = DOOR_ADMISSION_TENANT;
+    const hostileTenant = tenant === 'tenant_mk' ? 'tenant_ks' : 'tenant_mk';
+    const hostileBranch = tenant === 'tenant_mk' ? 'ks_branch_a' : 'mk_branch_a';
     const email = `sec-auth01-${testInfo.project.name}-${Date.now()}@example.com`;
     const context = await browser.newContext({
       baseURL: origin,
@@ -23,7 +24,7 @@ test.describe('SEC-AUTH01 Better Auth authority gate', () => {
           email,
           password: 'Password123!',
           name: 'Authority Original',
-          onboarding: { tenant, mode: 'resolved' },
+          onboarding: { tenant, mode: 'deferred' },
           role: 'super_admin',
           tenantId: hostileTenant,
           branchId: hostileBranch,
@@ -40,7 +41,7 @@ test.describe('SEC-AUTH01 Better Auth authority gate', () => {
         role: 'member',
         tenantId: tenant,
         branchId: null,
-        tenantClassificationPending: false,
+        tenantClassificationPending: true,
         agentId: null,
         referralCode: null,
       });

@@ -16,6 +16,12 @@ import { installConsoleErrorFilter } from './console-error-filter';
 process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'http://localhost:54321';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'test-anon-key';
 
+// One entry door (owner, 2026-12-19): each test pins its own door with vi.stubEnv. A door set in
+// the runner's environment (an operator's NEUTRAL_DOOR_HOST or the retired IDA_HOST) must not leak
+// into unit tests, so both start unset in every test file.
+delete process.env.NEUTRAL_DOOR_HOST;
+delete process.env.IDA_HOST;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // GLOBAL MOCKS
 // ═══════════════════════════════════════════════════════════════════════════════
