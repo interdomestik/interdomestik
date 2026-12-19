@@ -216,4 +216,34 @@ describe('findOpenedFromListQuery', () => {
       )
     ).toBe('status=court');
   });
+
+  describe('an id that needs encoding in the address (1a w67)', () => {
+    const colon = { ...target, detailPath: '/staff/claims/case:42' };
+
+    it('treats the encoded detail segment and its decoded id as the same claim', () => {
+      expect(
+        findOpenedFromListQuery(
+          history([
+            '/sq/staff/claims?status=court&page=2',
+            '/sq/staff/claims/case%3A42',
+            '/sq/staff/claims/case%3A42?correspondencePage=2',
+          ]),
+          colon
+        )
+      ).toBe('status=court&page=2');
+    });
+
+    it('does not throw on a malformed sequence and does not match it as this claim', () => {
+      expect(
+        findOpenedFromListQuery(
+          history([
+            '/sq/staff/claims?status=court',
+            '/sq/staff/claims/case%3',
+            '/sq/staff/claims/case%3A42',
+          ]),
+          colon
+        )
+      ).toBeNull();
+    });
+  });
 });
