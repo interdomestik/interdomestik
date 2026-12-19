@@ -98,6 +98,45 @@ describe('member documents page inventory', () => {
     expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();
   });
 
+  it.each([
+    { id: 'claim-1', href: '/member/claims/claim-1' },
+    {
+      id: 'synthetic/a?b#c%d e&f=ë',
+      href: '/member/claims/synthetic%2Fa%3Fb%23c%25d%20e%26f%3D%C3%AB',
+    },
+  ])('links the $id document group to its case as one encoded segment', async ({ id, href }) => {
+    mocks.query.mockReset();
+    mocks.query
+      .mockResolvedValueOnce([{ id, title: 'Synthetic claim' }])
+      .mockResolvedValueOnce([{ id: 'document-1', claimId: id }]);
+    admit('member');
+    render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+
+    const group = screen.getByTestId(`member-documents-claim-${id}`);
+    const link = within(group).getByRole('link', { name: 'viewClaim' });
+    expect(link).toHaveAttribute('href', href);
+    const segment = link.getAttribute('href')?.slice('/member/claims/'.length) ?? '';
+    expect(segment).not.toContain('/');
+    expect(decodeURIComponent(segment)).toBe(id);
+    expect(within(group).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it.each(['..', '.', 'new'])(
+    'offers no case link for a case id that cannot reach its own case page (%s)',
+    async id => {
+      mocks.query.mockReset();
+      mocks.query
+        .mockResolvedValueOnce([{ id, title: 'Synthetic claim' }])
+        .mockResolvedValueOnce([{ id: 'document-1', claimId: id }]);
+      admit('member');
+      render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+
+      const group = screen.getByTestId(`member-documents-claim-${id}`);
+      expect(within(group).queryByRole('link', { name: 'viewClaim' })).toBeNull();
+      expect(within(group).queryAllByRole('link')).toHaveLength(0);
+    }
+  );
+
   it('falls back to starting a case, with no case link, when the member owns no case', async () => {
     mocks.query.mockReset();
     mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);

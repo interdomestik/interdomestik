@@ -49,6 +49,19 @@ function ClaimDetailCell({
   );
 }
 
+// Static routes next to the case detail under /member/claims (app/[locale]/(app)/member/claims).
+// The row test derives this list from the app directory, so a new sibling route fails it.
+export const MEMBER_CLAIMS_STATIC_ROUTES: ReadonlySet<string> = new Set(['new']);
+
+// A case id is one encoded path segment. No link can reach a case whose id is a dot segment
+// ('.' or '..', also when percent-encoded, which the browser resolves away) or the name of a
+// static sibling route (which Next serves instead of the case): show its title only.
+function memberCaseSegment(id: string): string | null {
+  if (id === '.' || id === '..') return null;
+  const segment = encodeURIComponent(id);
+  return MEMBER_CLAIMS_STATIC_ROUTES.has(segment) ? null : segment;
+}
+
 /** One set of links and cells: member-home card styling on phones, table rows on desktop. */
 export function MemberClaimRow({
   claim,
@@ -78,6 +91,7 @@ export function MemberClaimRow({
     created: <span suppressHydrationWarning>{created || unavailable}</span>,
   };
 
+  const caseSegment = memberCaseSegment(claim.id);
   return (
     <TableRow
       className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-4 [overflow-wrap:anywhere] hover:bg-[hsl(var(--surface))] md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0 md:hover:bg-muted/50 forced-colors:border-[CanvasText]"
@@ -88,15 +102,19 @@ export function MemberClaimRow({
         headers={headerIdPrefix && `${headerIdPrefix}-title`}
         role="cell"
       >
-        <Link
-          href={`/member/claims/${claim.id}`}
-          className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-between gap-2 rounded-sm font-semibold underline-offset-4 max-md:min-h-14 max-md:w-full max-md:text-base max-md:leading-[1.35] max-md:text-primary dark:max-md:text-foreground [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:min-h-6 md:min-w-6 md:underline forced-colors:underline forced-colors:focus-visible:outline"
-        >
-          <span className="min-w-0">{claim.title}</span>
-          <span aria-hidden="true" className="hidden shrink-0 text-xl max-md:inline">
-            →
-          </span>
-        </Link>
+        {caseSegment === null ? (
+          <span className="font-semibold">{claim.title}</span>
+        ) : (
+          <Link
+            href={`/member/claims/${caseSegment}`}
+            className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-between gap-2 rounded-sm font-semibold underline-offset-4 max-md:min-h-14 max-md:w-full max-md:text-base max-md:leading-[1.35] max-md:text-primary dark:max-md:text-foreground [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:min-h-6 md:min-w-6 md:underline forced-colors:underline forced-colors:focus-visible:outline"
+          >
+            <span className="min-w-0">{claim.title}</span>
+            <span aria-hidden="true" className="hidden shrink-0 text-xl max-md:inline">
+              →
+            </span>
+          </Link>
+        )}
       </TableCell>
       {MEMBER_CLAIM_DETAIL_COLUMNS.map(column => (
         <ClaimDetailCell
