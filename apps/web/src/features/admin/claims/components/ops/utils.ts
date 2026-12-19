@@ -34,8 +34,8 @@ export function buildQueueUrl(
   // Only what the Ops route reads is carried over (a stray search or tracking param is dropped).
   const newParams = new URLSearchParams();
   OPS_QUEUE_PARAMS.forEach(key => {
-    const value = currentParams.get(key);
-    if (value !== null) newParams.set(key, value);
+    // Every value, in order: the destination must parse what the current page parsed.
+    currentParams.getAll(key).forEach(value => newParams.append(key, value));
   });
 
   // Track if we are hitting a pool-defining change

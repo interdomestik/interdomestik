@@ -35,10 +35,9 @@ export function WorkCenter({ claims, hasMore, currentPage }: WorkCenterProps) {
   // Previous page in this same queue: page 1 returns to the first page (no page param),
   // later pages step back one. Filters, view and poolAnchor are kept by buildQueueUrl.
   const hasPrevious = Number.isInteger(currentPage) && currentPage > 0;
+  const previousPage = currentPage === 1 ? null : String(currentPage - 1);
   const previousUrl = hasPrevious
-    ? buildQueueUrl(`/${locale}/admin/claims`, searchParams, {
-        page: currentPage === 1 ? null : String(currentPage - 1),
-      })
+    ? buildQueueUrl(`/${locale}/admin/claims`, searchParams, { page: previousPage })
     : null;
 
   return (
