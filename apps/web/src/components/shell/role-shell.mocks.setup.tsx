@@ -15,9 +15,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(state.query),
 }));
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
-    <a {...props} />
-  ),
+  Link: ({
+    children,
+    prefetch: _prefetch,
+    ...props
+  }: ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
   usePathname: () => state.pathname,
   useRouter: () => ({ replace: vi.fn() }),
 }));
