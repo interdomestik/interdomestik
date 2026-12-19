@@ -19,7 +19,8 @@
       "searchPlaceholder": "Kërko...",
       "resultStatus": "Faqja {page} nga {pages}: {count, plural, one {# rast} other {# raste}}",
       "updating": "Rastet e mëparshme shfaqen derisa të përditësohen rezultatet…",
-      "pageEmpty": "Nuk ka raste në këtë faqe."
+      "pageEmpty": "Nuk ka raste në këtë faqe.",
+      "pageEmptyReturn": "{filtered, select, yes {“Prapa” hap faqen {page} me të njëjtat filtra.} other {“Prapa” hap faqen {page}.}}"
     },
     "table": {
       "unavailable": "Nuk disponohet",

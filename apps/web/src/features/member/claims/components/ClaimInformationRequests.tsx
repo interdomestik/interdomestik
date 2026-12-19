@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { formatPilotDateTime, resolveDateLocale } from '@/lib/utils/date';
+import { useInformationRequestArrival } from './information-request-arrival';
 import { InformationRequestEvidenceReceipt } from './information-request-evidence-receipt';
 import styles from './information-request-documents.module.css';
 
@@ -87,6 +88,9 @@ export function ClaimInformationRequests({
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [recentFulfilledId, setRecentFulfilledId] = useState<string | null>(null);
   const fulfilledStatusRef = useRef<HTMLElement | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const memberList = audience === 'member' && Boolean(displayRequests?.length);
+  useInformationRequestArrival(listRef, memberList);
   useEffect(() => setDisplayRequests(requests), [requests]);
   useEffect(() => {
     if (recentFulfilledId) fulfilledStatusRef.current?.focus();
@@ -117,7 +121,7 @@ export function ClaimInformationRequests({
     );
   }
   const list = (
-    <div data-testid="claim-information-requests" className="space-y-4">
+    <div ref={listRef} data-testid="claim-information-requests" className="space-y-4">
       {announcement ? (
         <output className="block text-sm" aria-live="polite" aria-atomic="true">
           {announcement}

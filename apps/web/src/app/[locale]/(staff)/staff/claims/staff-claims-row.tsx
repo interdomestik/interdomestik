@@ -44,10 +44,14 @@ export function StaffClaimsRow({
 }: Props) {
   const unavailable = tClaims('staff_queue.table.unavailable');
   const overdueDate = attention?.overdueFollowUpDueAt;
-  const overdueCopy =
-    attention?.overdueFollowUpSource === 'case_register'
-      ? 'staff_queue.attention.overdue_register_follow_up'
-      : 'staff_queue.attention.overdue_follow_up';
+  const registerFollowUp = attention?.overdueFollowUpSource === 'case_register';
+  const overdueCopy = registerFollowUp
+    ? 'staff_queue.attention.overdue_register_follow_up'
+    : 'staff_queue.attention.overdue_follow_up';
+
+  const overdueText =
+    overdueDate &&
+    tClaims(overdueCopy, { date: formatPilotDateTime(overdueDate, locale, overdueDate) });
 
   return (
     <li className={styles.row} data-testid="staff-claims-row">
@@ -141,7 +145,19 @@ export function StaffClaimsRow({
           className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950 forced-colors:border-[CanvasText]"
           data-testid="staff-claim-overdue-follow-up"
         >
-          {tClaims(overdueCopy, { date: formatPilotDateTime(overdueDate, locale, overdueDate) })}
+          {registerFollowUp ? (
+            // The register lives on the same authorized case page the title opens.
+            <Link
+              className="inline-flex min-h-11 max-w-full items-center rounded-md underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+              href={`/staff/claims/${claim.id}`}
+              prefetch={false}
+              data-testid="staff-claim-register-follow-up"
+            >
+              {overdueText}
+            </Link>
+          ) : (
+            overdueText
+          )}
         </p>
       )}
     </li>

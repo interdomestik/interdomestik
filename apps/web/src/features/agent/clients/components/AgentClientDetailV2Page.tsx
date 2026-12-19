@@ -14,9 +14,11 @@ import { MembershipCard } from '@/app/[locale]/(agent)/agent/clients/[id]/compon
 import { PreferencesCard } from '@/app/[locale]/(agent)/agent/clients/[id]/components/preferences-card';
 
 export async function AgentClientDetailV2Page({
+  backHref = '/agent/clients',
   id,
   locale,
 }: {
+  backHref?: '/agent/members' | '/agent/clients';
   id: string;
   locale: string;
 }): Promise<React.JSX.Element> {
@@ -68,7 +70,12 @@ export async function AgentClientDetailV2Page({
       data-testid="agent-member-detail-ready"
       className="min-w-0 space-y-8 [overflow-wrap:anywhere]"
     >
-      <MemberHeader member={member} membership={membership} {...translationProps} />
+      <MemberHeader
+        backHref={backHref}
+        member={member}
+        membership={membership}
+        {...translationProps}
+      />
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
         <MembershipCard membership={membership} {...translationProps} />
