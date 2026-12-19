@@ -19,7 +19,7 @@ export function ClaimTimeline({
   entries,
   readFailed = false,
   showNotes = false,
-}: ClaimTimelineProps) {
+}: Readonly<ClaimTimelineProps>) {
   const t = useTranslations('claims.timeline');
   const tCommon = useTranslations('common');
 

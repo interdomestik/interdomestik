@@ -34,11 +34,21 @@ export function sanitizeListQuery(raw: string, policy: ListReturnPolicy): string
   return output.toString();
 }
 
-const LOCALE_PREFIX = new RegExp(`^/(?:${LOCALES.join('|')})(?=/|$)`);
+// Linear string checks (no regular expressions): the path comes from browser history.
+function withoutLocale(pathname: string): string {
+  for (const locale of LOCALES) {
+    const prefix = `/${locale}`;
+    if (pathname === prefix) return '/';
+    if (pathname.startsWith(`${prefix}/`)) return pathname.slice(prefix.length);
+  }
+  return pathname;
+}
 
 function routeOf(pathname: string): string {
-  const route = pathname.replace(LOCALE_PREFIX, '') || '/';
-  return route.length > 1 ? route.replace(/\/+$/, '') : route;
+  const route = withoutLocale(pathname);
+  let end = route.length;
+  while (end > 1 && route[end - 1] === '/') end -= 1;
+  return route.slice(0, end);
 }
 
 /** The slice of the Navigation API this reads (window.navigation). */
