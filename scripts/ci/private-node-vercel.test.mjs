@@ -76,7 +76,14 @@ function provision({ temp, release }) {
     });
   const prepare = run([setup, 'prepare']);
   assert.equal(prepare.status, 0, prepare.stderr);
-  const cache = fs.readFileSync(output, 'utf8').split('\n')[0].slice('path='.length);
+  // The cache directory is located by its exact name under the fixture's temp directory (never
+  // taken from the output file into a command); the file must agree with what was found.
+  const caches = fs
+    .readdirSync(temp)
+    .filter(name => /^interdomestik-node-[A-Za-z0-9]+$/u.test(name));
+  assert.equal(caches.length, 1);
+  const cache = join(temp, caches[0]);
+  assert.equal(fs.readFileSync(output, 'utf8').split('\n')[0], `path=${cache}`);
   const result = run(['--import', stub, setup, 'provision'], { PRIVATE_NODE_CACHE: cache });
   return { cache, result };
 }
