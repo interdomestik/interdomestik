@@ -10,14 +10,17 @@ vi.mock('./vehicle-transition-evidence', () => ({
   VehicleTransitionEvidence: ({
     documents,
     evidence,
+    retryHref,
   }: {
     documents: { id: string }[] | null;
     evidence: unknown;
+    retryHref?: string;
   }) => (
     <div
       data-testid="vehicle-transition-evidence"
       data-read-failed={documents === null || evidence === null}
       data-documents={documents === null ? '' : documents.map(document => document.id).join(',')}
+      data-retry-href={retryHref}
     />
   ),
 }));
@@ -53,10 +56,13 @@ describe('vehicle evidence page admission', () => {
       claim: { ...detail.claim, ...{ category: 'vehicle' } },
     });
     vehicleEvidenceMock.mockRejectedValueOnce(new Error('private server failure'));
-    await renderPage();
-    expect(screen.getByTestId('vehicle-transition-evidence')).toHaveAttribute(
-      'data-read-failed',
-      'true'
+    await renderPage('en', { correspondencePage: '2', evidencePage: '3' });
+    const panel = screen.getByTestId('vehicle-transition-evidence');
+    expect(panel).toHaveAttribute('data-read-failed', 'true');
+    // 1a w54: the retry reloads this same case with both register pages kept.
+    expect(panel).toHaveAttribute(
+      'data-retry-href',
+      '/en/staff/claims/claim-1?correspondencePage=2&evidencePage=3'
     );
     expect(screen.queryByText('private server failure')).not.toBeInTheDocument();
   });
