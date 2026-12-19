@@ -2,12 +2,11 @@ import 'server-only';
 import { cache } from 'react';
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 
-import { evaluateNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
 // prettier-ignore
 import { type MemberPortalCopy } from '@/components/dashboard/member-portal-runtime';
 import type { MemberTurnCopy, MemberTurnResult } from '@/components/dashboard/member-turn-region';
 import { LOCALES } from '@/i18n/locales';
-import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
+import { isDraftDoorMember } from '@/lib/member-draft-door';
 import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import { getMemberCaseSummaries, getMemberPortalMembership } from '@interdomestik/domain-member';
 import * as Sentry from '@sentry/nextjs';
@@ -59,8 +58,8 @@ export function getMemberPortalContext(requestedLocale: string): Promise<PortalC
     if (access.kind === 'redirect') redirect(access.to);
     if (access.kind === 'forbidden' || actor !== 'member') notFound();
 
-    // prettier-ignore
-    const draft = evaluateNeutralOtpHost(await headers()) && (role === 'member' || role === 'user') && tenantId === resolveDefaultPublicTenantId();
+    // Session-side draft door only; the action also needs a pre-membership lifecycle.
+    const draft = isDraftDoorMember(await headers(), role, tenantId);
 
     // prettier-ignore
     const [t, dashboard] = await Promise.all([getTranslations({ locale, namespace: 'claims' }), getTranslations({ locale, namespace: 'dashboard' })]);

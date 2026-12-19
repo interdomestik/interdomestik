@@ -1,9 +1,8 @@
 import 'server-only';
 
-import { evaluateNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
+import { isDraftDoorMember, keepsPreMembershipDraftEntry } from '@/lib/member-draft-door';
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
-import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
-import { hasActiveMembership } from '@interdomestik/domain-membership-billing/subscription';
+import { getMemberPortalMembership } from '@interdomestik/domain-member';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 import { headers } from 'next/headers';
 
@@ -20,36 +19,34 @@ type EntrySession = Parameters<typeof ensureTenantId>[0] & {
   user: { id: string; role?: string | null };
 };
 
-/** Mirrors the draft-only admission of `/member/claims/new?mode=drafts`; unknown means no. */
-async function canKeepPreMembershipDraft(session: EntrySession): Promise<boolean> {
+/** The session side of the `/member/claims/new?mode=drafts` admission; unknown means no. */
+async function isDraftDoorSession(session: EntrySession): Promise<boolean> {
   try {
-    return (
-      evaluateNeutralOtpHost(await headers()) &&
-      (session.user.role === 'member' || session.user.role === 'user') &&
-      ensureTenantId(session) === resolveDefaultPublicTenantId()
-    );
+    return isDraftDoorMember(await headers(), session.user.role, ensureTenantId(session));
   } catch {
     return false;
   }
 }
 
 /**
- * Where "new case" leads from the member claims list. It mirrors the `/member/claims/new`
- * admission: members with access open a case, members who may keep a pre-membership draft open
- * the draft-only intake, and everyone else is sent to their membership instead of a dead end.
+ * Where "new case" leads from the member claims list, the same as the portal action: members with
+ * access open a case, draft-door members who never held membership open the draft-only intake, and
+ * everyone else, lapsed members included, is sent to their membership instead of a dead end.
  */
 export async function resolveMemberNewCaseEntry(): Promise<MemberNewCaseEntry> {
   const admission = await requireAdmittedMember();
   if (!admission.ok) return MEMBERSHIP_ENTRY;
   const { session, authority } = admission.authorized;
-  const canDraft = await canKeepPreMembershipDraft(session);
+  const draftDoor = await isDraftDoorSession(session);
+  let membership: Awaited<ReturnType<typeof getMemberPortalMembership>>;
   try {
-    if (await hasActiveMembership(session.user.id, authority)) return CASE_ENTRY;
+    membership = await getMemberPortalMembership({ authority, memberId: session.user.id });
   } catch (error) {
     console.error('Member case-entry membership lookup failed', error);
-    // The intake page re-checks access; a draft-eligible member keeps the door that admits them
+    // The intake page re-checks access; a draft-door member keeps the door that admits them
     // with or without membership.
-    return canDraft ? DRAFT_ENTRY : CASE_ENTRY;
+    return draftDoor ? DRAFT_ENTRY : CASE_ENTRY;
   }
-  return canDraft ? DRAFT_ENTRY : MEMBERSHIP_ENTRY;
+  if (membership.grantsNewCaseAccess) return CASE_ENTRY;
+  return draftDoor && keepsPreMembershipDraftEntry(membership) ? DRAFT_ENTRY : MEMBERSHIP_ENTRY;
 }

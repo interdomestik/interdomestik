@@ -11,6 +11,7 @@ import {
 import { renderCaseSummary } from '@/components/dashboard/case-summary/case-kind-registry';
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
+import { keepsPreMembershipDraftEntry } from '@/lib/member-draft-door';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
@@ -108,7 +109,7 @@ export async function PortalActionsRegion({ canDraft, copy, locale, promise }: A
   const action = copy.actions[membership.coverageEnded ? 'none' : bucket];
   let path = 'claims/new';
   if (!grantsAccess) path += '?mode=drafts';
-  if (!grantsAccess && !canDraft) path = 'membership';
+  if (!grantsAccess && !(canDraft && keepsPreMembershipDraftEntry(membership))) path = 'membership';
   const href = `/${locale}/member/${path}`;
   const showMembership = path === 'membership';
   return (

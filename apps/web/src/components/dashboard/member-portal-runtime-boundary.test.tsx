@@ -27,8 +27,15 @@ describe('Member portal', () => {
     for (const bucket of buckets) {
       const view = render(await action(bucket, true));
       const inactive = bucket === 'none' || bucket === 'canceled' || bucket === 'grace_expired';
-      // prettier-ignore
-      expect(screen.getByRole('link', { name: new RegExp(`Action ${bucket}`, 'u') })).toHaveAttribute('href', `/sq/member/claims/new${inactive ? '?mode=drafts' : ''}`);
+      // Draft door: only a member who never held membership keeps the draft-only action; a lapsed
+      // member is led to the membership (lead decision 2026-12-19, one door).
+      if (bucket === 'canceled' || bucket === 'grace_expired') {
+        // prettier-ignore
+        expect(screen.getByRole('link', { name: /Membership/u })).toHaveAttribute('href', '/sq/member/membership');
+      } else {
+        // prettier-ignore
+        expect(screen.getByRole('link', { name: new RegExp(`Action ${bucket}`, 'u') })).toHaveAttribute('href', `/sq/member/claims/new${inactive ? '?mode=drafts' : ''}`);
+      }
       expect(screen.getAllByRole('link')).toHaveLength(1);
       expect(screen.getAllByText('Actions')).toHaveLength(1);
       expect(screen.queryByText(copy.actions[bucket].description)).not.toBeInTheDocument();
@@ -85,7 +92,7 @@ describe('Member portal', () => {
     }
   );
 
-  it('offers a draft and keeps the provider lifecycle when the direct period is over', async () => {
+  it('leads to the membership and keeps the provider lifecycle when the direct period is over', async () => {
     render(
       await PortalActionsRegion({
         canDraft: true,
@@ -100,9 +107,9 @@ describe('Member portal', () => {
       })
     );
 
-    expect(screen.getByRole('link', { name: 'Action none' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Membership/u })).toHaveAttribute(
       'href',
-      '/sq/member/claims/new?mode=drafts'
+      '/sq/member/membership'
     );
     expect(screen.getByText('Status active')).toBeVisible();
     expect(screen.queryByText('Status canceled')).not.toBeInTheDocument();

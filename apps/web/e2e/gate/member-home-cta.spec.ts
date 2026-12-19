@@ -90,14 +90,6 @@ test.describe('Unified Member Portal', () => {
     const actions = () =>
       page.getByTestId('member-dashboard-ready').locator('section[aria-label]').nth(1);
     const membership = `${routes.member(testInfo)}/membership`;
-    // T117B portal gate (docs/plans/2026-08-28-t117b-portal-design-gate.md): on the neutral door a
-    // default-tenant member keeps exact `?mode=drafts` for none, canceled and grace_expired, since the
-    // draft store is keyed to the door's home tenant (DG18a). One door means every member is on that
-    // host, so the session tenant alone decides: other tenants' lapsed members go to membership.
-    const lapsed =
-      tenantId === DOOR_ADMISSION_TENANT
-        ? `${routes.memberNewClaim(testInfo)}?mode=drafts`
-        : membership;
     // prettier-ignore
     const state = async (values: Parameters<typeof set>[0], label: string | null, warning: string | null = null, href = routes.memberNewClaim(testInfo)) => {
       await set(values); await page.reload();
@@ -129,10 +121,10 @@ test.describe('Unified Member Portal', () => {
       // prettier-ignore
       await state({ status: 'past_due', gracePeriodEndsAt: new Date(Date.now() + 86_400_000) }, copy.actions.active_in_grace, copy.warnings.active_in_grace);
       // prettier-ignore
-      await state({ status: 'past_due', gracePeriodEndsAt: new Date(Date.now() - 86_400_000) }, null, copy.warnings.grace_expired, lapsed);
+      await state({ status: 'past_due', gracePeriodEndsAt: new Date(Date.now() - 86_400_000) }, null, copy.warnings.grace_expired, membership);
       // prettier-ignore
       await state({ status: 'active', cancelAtPeriodEnd: true }, copy.actions.scheduled_cancel, copy.warnings.scheduled_cancel);
-      await state({ status: 'canceled' }, null, null, lapsed);
+      await state({ status: 'canceled' }, null, null, membership);
     } finally {
       await db.delete(subscriptions).where(where);
       if (member) await fixtureLegalAcceptance('clean', [member]);

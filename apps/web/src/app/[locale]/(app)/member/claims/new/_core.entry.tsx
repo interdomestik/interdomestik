@@ -2,13 +2,10 @@ import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-ste
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { getFreeStartDraftAccount } from '@/actions/free-start-drafts';
 import { ClaimDraftIntake } from '@/components/claims/claim-draft-intake';
-import {
-  evaluateNeutralOtpHost,
-  resolveConfiguredNeutralOtpHost,
-} from '@/app/api/auth/[...all]/neutral-otp-boundary';
+import { resolveConfiguredNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
 import { loadMessagesForNamespaces } from '@/i18n/messages';
 import { Link } from '@/i18n/routing';
-import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
+import { isDraftDoorMember } from '@/lib/member-draft-door';
 import { hasActiveMembership } from '@interdomestik/domain-membership-billing/subscription';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 import { Button } from '@interdomestik/ui';
@@ -82,9 +79,7 @@ export default async function NewClaimPage({ params, searchParams }: Props) {
     Object.getPrototypeOf(query) === Object.prototype &&
     Object.keys(query).length === 1 &&
     query.mode === 'drafts' &&
-    evaluateNeutralOtpHost(await headers()) &&
-    (session.user.role === 'member' || session.user.role === 'user') &&
-    tenantId === resolveDefaultPublicTenantId();
+    isDraftDoorMember(await headers(), session.user.role, tenantId);
 
   if (!hasAccess && !managerOnly) {
     return (

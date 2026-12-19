@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   admit: vi.fn(),
-  hasActive: vi.fn(),
+  lifecycle: vi.fn(),
   neutral: vi.fn(),
 }));
 
@@ -11,8 +11,14 @@ vi.mock('@/app/api/auth/[...all]/neutral-otp-boundary', () => ({
 }));
 vi.mock('@/lib/privacy/require-member-acceptance', () => ({ requireAdmittedMember: h.admit }));
 vi.mock('@/lib/tenant/tenant-hosts', () => ({ resolveDefaultPublicTenantId: () => 'tenant_ks' }));
-vi.mock('@interdomestik/domain-membership-billing/subscription', () => ({
-  hasActiveMembership: h.hasActive,
+vi.mock('@interdomestik/domain-member', () => ({
+  getMemberPortalMembership: async (params: unknown) => {
+    const result = await h.lifecycle(params);
+    if (typeof result === 'object') return result;
+    return result
+      ? { bucket: 'active', currentPeriodEnd: null, grantsNewCaseAccess: true }
+      : { bucket: 'none', currentPeriodEnd: null, grantsNewCaseAccess: false };
+  },
 }));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 
@@ -29,12 +35,12 @@ function entryFor(user: User) {
 describe('resolveMemberNewCaseEntry', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.hasActive.mockResolvedValue(false);
+    h.lifecycle.mockResolvedValue(false);
     h.neutral.mockReturnValue(true);
   });
 
   it('opens the case intake for a member with access', async () => {
-    h.hasActive.mockResolvedValue(true);
+    h.lifecycle.mockResolvedValue(true);
     await expect(entryFor(MEMBER)).resolves.toEqual({
       href: '/member/claims/new',
       kind: 'case',
@@ -74,11 +80,11 @@ describe('resolveMemberNewCaseEntry', () => {
     h.admit.mockResolvedValue({ ok: false, failure: { code: 'acceptance_required' } });
     h.neutral.mockReturnValue(false);
     await expect(resolveMemberNewCaseEntry()).resolves.toMatchObject({ kind: 'membership' });
-    expect(h.hasActive).not.toHaveBeenCalled();
+    expect(h.lifecycle).not.toHaveBeenCalled();
   });
 
   it('keeps the draft door for an eligible member when the access check fails', async () => {
-    h.hasActive.mockRejectedValue(new Error('db down'));
+    h.lifecycle.mockRejectedValue(new Error('db down'));
     await expect(entryFor(MEMBER)).resolves.toEqual({
       href: '/member/claims/new?mode=drafts',
       kind: 'draft',
@@ -86,12 +92,33 @@ describe('resolveMemberNewCaseEntry', () => {
   });
 
   it('falls back to the gated intake when the access check fails for anyone else', async () => {
-    h.hasActive.mockRejectedValue(new Error('db down'));
+    h.lifecycle.mockRejectedValue(new Error('db down'));
     h.neutral.mockReturnValue(false);
     await expect(entryFor(MEMBER)).resolves.toEqual({
       href: '/member/claims/new',
       kind: 'case',
     });
+  });
+
+  it.each([
+    ['canceled', { bucket: 'canceled' }],
+    ['grace expired', { bucket: 'grace_expired' }],
+    ['coverage ended', { bucket: 'active', coverageEnded: true }],
+  ])('sends a %s draft-door member to the membership', async (_label, lifecycle) => {
+    h.lifecycle.mockResolvedValue({
+      ...lifecycle,
+      currentPeriodEnd: null,
+      grantsNewCaseAccess: false,
+    });
+    await expect(entryFor(MEMBER)).resolves.toEqual({
+      href: '/member/membership',
+      kind: 'membership',
+    });
+  });
+
+  it('reads the lifecycle with the session authority only', async () => {
+    await entryFor(MEMBER);
+    expect(h.lifecycle).toHaveBeenCalledWith({ authority, memberId: 'member-1' });
   });
 
   it('treats an unreadable host as not draft-eligible', async () => {
