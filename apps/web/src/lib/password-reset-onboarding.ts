@@ -7,7 +7,7 @@ import { coerceTenantId, preferredLocaleForTenant } from '@/lib/tenant/tenant-ho
  * host only on a verified production deployment, otherwise this deployment's own auth origin or
  * an explicit tenant host it serves. An unknown tenant never borrows another tenant's host or
  * locale, and an origin that cannot be established throws before any token is minted.
- * `paddle-onboarding.trust.test.ts` pins that Better Auth trusts every URL this returns.
+ * `password-reset-onboarding.trust.test.ts` pins that Better Auth trusts every URL this returns.
  */
 export function buildTenantPasswordResetRedirectUrl(tenantId: string): string {
   const tenant = coerceTenantId(tenantId);

@@ -1,5 +1,5 @@
 import { isEmailSuppressed } from '@interdomestik/domain-communications/email';
-import { requestPasswordResetOnboarding } from '@/app/api/webhooks/paddle/paddle-onboarding';
+import { requestPasswordResetOnboarding } from '@/lib/password-reset-onboarding';
 import { coerceTenantId } from '@/lib/tenant/tenant-hosts';
 
 export type MemberActivationInviteResult =

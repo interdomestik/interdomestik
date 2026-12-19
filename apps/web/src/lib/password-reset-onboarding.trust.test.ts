@@ -3,7 +3,7 @@ import { resolveTenantEmailOrigins } from '@/lib/email-link-origins';
 import type { TenantId } from '@/lib/tenant/tenant-host-aliases';
 import { betterAuth } from 'better-auth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildTenantPasswordResetRedirectUrl } from './paddle-onboarding';
+import { buildTenantPasswordResetRedirectUrl } from './password-reset-onboarding';
 
 /**
  * Server-side `auth.api.requestPasswordReset` calls skip Better Auth's origin check, so a reset

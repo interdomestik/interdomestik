@@ -23,7 +23,7 @@ import {
 } from '@interdomestik/domain-membership-billing/paddle-webhooks/persist';
 
 import type { Paddle } from '@paddle/paddle-node-sdk';
-import { requestPasswordResetOnboarding } from './paddle-onboarding';
+import { requestPasswordResetOnboarding } from '@/lib/password-reset-onboarding';
 import { resolvePaddleCustomer } from './paddle-customer';
 import { buildPaddleEventDispatchParams } from './paddle-event-dispatch';
 import { reconcilePaddleLeadConversion } from './paddle-lead-conversion';
@@ -37,7 +37,7 @@ import {
 export {
   buildTenantPasswordResetRedirectUrl,
   requestPasswordResetOnboarding,
-} from './paddle-onboarding';
+} from '@/lib/password-reset-onboarding';
 
 export type PaddleWebhookCoreResult = {
   status: 200 | 400 | 401 | 500;

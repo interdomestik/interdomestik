@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({ requestReset: vi.fn() }));
-vi.mock('@/app/api/webhooks/paddle/paddle-onboarding', () => ({
+vi.mock('@/lib/password-reset-onboarding', () => ({
   requestPasswordResetOnboarding: hoisted.requestReset,
 }));
 

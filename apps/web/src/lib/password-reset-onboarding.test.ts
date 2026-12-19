@@ -1,6 +1,6 @@
 import { EmailLinkOriginError } from '@/lib/email-link-origins';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestPasswordResetOnboarding } from './paddle-onboarding';
+import { requestPasswordResetOnboarding } from './password-reset-onboarding';
 
 const hoisted = vi.hoisted(() => ({ requestPasswordReset: vi.fn() }));
 
