@@ -18,7 +18,11 @@ vi.mock('next-intl/server', () => ({ getTranslations: vi.fn() }));
 vi.mock('next/headers', () => ({
   headers: () =>
     Promise.resolve(
-      new Headers({ host: 'ida.localhost', 'x-tenant-id': 'foreign', cookie: 'tenantId=foreign' })
+      new Headers({
+        host: 'interdomestik.localhost',
+        'x-tenant-id': 'foreign',
+        cookie: 'tenantId=foreign',
+      })
     ),
 }));
 vi.mock('@/lib/storage/evidence-bucket', async original => ({

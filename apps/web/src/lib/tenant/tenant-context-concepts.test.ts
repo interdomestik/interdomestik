@@ -7,7 +7,7 @@ const request = (url: string, headers: HeadersInit): Request => new Request(url,
 describe('resolveTenantContext tenant concept separation', () => {
   it('keeps host, booking, access, and legal tenant concepts distinct when session provides them', () => {
     const result = resolveTenantContext(
-      request('https://ida.localhost/member', { host: 'ida.localhost:3000' }),
+      request('https://interdomestik.localhost/member', { host: 'interdomestik.localhost:3000' }),
       {
         user: {
           accessTenantId: 'tenant_ks',
@@ -30,7 +30,7 @@ describe('resolveTenantContext tenant concept separation', () => {
 
   it('keeps tenantId as the compatibility access tenant when explicit access tenant is absent', () => {
     const result = resolveTenantContext(
-      request('https://ida.localhost/member', { host: 'ida.localhost:3000' }),
+      request('https://interdomestik.localhost/member', { host: 'interdomestik.localhost:3000' }),
       {
         user: {
           bookingTenantId: 'tenant_mk',
@@ -50,9 +50,9 @@ describe('resolveTenantContext tenant concept separation', () => {
 
   it('does not grant access from booking or legal tenant without an access tenant', () => {
     const result = resolveTenantContext(
-      request('https://ida.localhost/member', {
+      request('https://interdomestik.localhost/member', {
         cookie: 'tenantId=tenant_mk',
-        host: 'ida.localhost:3000',
+        host: 'interdomestik.localhost:3000',
       }),
       {
         user: {
@@ -67,7 +67,7 @@ describe('resolveTenantContext tenant concept separation', () => {
       booking_tenant_id: null,
       access_tenant_id: null,
       legal_tenant_id: null,
-      source: 'ida_front_door',
+      source: 'front_door',
     });
   });
 });

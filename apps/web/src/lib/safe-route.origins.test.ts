@@ -33,7 +33,7 @@ it.each([
     'preview',
     ['staging.interdomestik.com', 'ks.staging.interdomestik.com', 'mk.staging.interdomestik.com'],
   ],
-  ['production', ['ida.interdomestik.com']],
+  ['production', ['interdomestik.com']],
 ] as const)(
   'includes only hosted %s hosts despite a foreign configured base',
   (environment, hosts) => {
@@ -48,7 +48,7 @@ it.each([
 it('refuses malformed hosted trust configuration through the auth check', () => {
   vi.stubEnv('VERCEL', '1');
   vi.stubEnv('VERCEL_ENV', 'production');
-  vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'https://ida.interdomestik.com/path');
+  vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'https://interdomestik.com/path');
   expect(sessionRouteOrigins).toThrow('this deployment does not trust');
 });
 
@@ -58,7 +58,7 @@ it('logs the configuration error for a legacy write and returns a generic 500', 
   vi.stubEnv('VERCEL_TARGET_ENV', 'production');
   vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'https://foreign.example.test');
   const route = '/api/uploads';
-  const origin = 'https://ida.interdomestik.com';
+  const origin = 'https://interdomestik.com';
   const request = new Request(new URL(route, origin), {
     method: 'POST',
     headers: { Origin: origin, 'Sec-Fetch-Site': 'same-origin' },

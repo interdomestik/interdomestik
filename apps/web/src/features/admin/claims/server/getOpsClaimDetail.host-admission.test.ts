@@ -10,7 +10,14 @@ import {
 } from './__tests__/getOpsClaimDetail.test-fixtures';
 import { getOpsClaimDetail } from './getOpsClaimDetail';
 
-const ENV_KEYS = ['IDA_HOST', 'NEXT_PUBLIC_APP_URL', 'BETTER_AUTH_URL', 'VERCEL_URL'] as const;
+const ENV_KEYS = [
+  'NEUTRAL_DOOR_HOST',
+  'NEXT_PUBLIC_APP_URL',
+  'BETTER_AUTH_URL',
+  'VERCEL_URL',
+  'VERCEL',
+  'VERCEL_ENV',
+] as const;
 const originalHostEnv = new Map<string, string | undefined>();
 
 /** Loads the claim with the signed-in user's own session authority. */
@@ -59,39 +66,8 @@ describe('getOpsClaimDetail host admission', () => {
     originalHostEnv.clear();
   });
 
-  it('denies the staging host before SQL when IDA_HOST is not configured', async () => {
-    requestFrom('staging.interdomestik.com');
-
-    expectDeniedBeforeSql(await loadClaim());
-  });
-
-  it('admits the configured IDA_HOST without deployment URL envs', async () => {
-    process.env.IDA_HOST = 'staging.interdomestik.com';
-    requestFrom('staging.interdomestik.com');
-    mockSelectChains();
-
-    const result = await loadClaim();
-
-    expect(result.kind).toBe('ok');
-    expectAccessThenHomeTenantReads();
-  });
-
-  // interdomestik-web.vercel.app is the unchanged NEUTRAL deployment path, not exact IDA evidence.
-  it.each([
-    ['ida.interdomestik.com', 'exact default IDA'],
-    ['interdomestik-web.vercel.app', 'unchanged NEUTRAL deployment'],
-  ])('admits the known unscoped host %s (%s) under the session access tenant', async host => {
-    requestFrom(host);
-    mockSelectChains();
-
-    const result = await loadClaim();
-
-    expect(result.kind).toBe('ok');
-    expectAccessThenHomeTenantReads();
-  });
-
-  it.each(['ida.localhost:3000', 'IDA.127.0.0.1.NIP.IO:3000', 'ida.interdomestik.com.'])(
-    'admits the exact default IDA host %s after normalization',
+  it.each(['interdomestik.localhost:3000', 'INTERDOMESTIK.127.0.0.1.NIP.IO:3000'])(
+    'admits the local door %s under the session access tenant',
     async host => {
       requestFrom(host);
       mockSelectChains();
@@ -103,39 +79,56 @@ describe('getOpsClaimDetail host admission', () => {
     }
   );
 
-  // Scheme-bearing values miss the neutral host set, so only the exact IDA branch can admit them.
+  it('admits only the apex door on a production deployment', async () => {
+    process.env.VERCEL = '1';
+    process.env.VERCEL_ENV = 'production';
+    requestFrom('interdomestik.com');
+    mockSelectChains();
+
+    const result = await loadClaim();
+
+    expect(result.kind).toBe('ok');
+    expectAccessThenHomeTenantReads();
+  });
+
   it.each([
-    ['IDA_HOST', 'https://staging.interdomestik.com:443', 'STAGING.interdomestik.com.'],
-    [
-      'VERCEL_URL',
-      'https://interdomestik-preview-123.vercel.app',
-      'interdomestik-preview-123.vercel.app:443',
-    ],
-  ] as const)(
-    'admits the exact configured %s through the shared normalizer',
-    async (key, value, host) => {
-      process.env[key] = value;
+    'www.interdomestik.com',
+    'ida.interdomestik.com',
+    'interdomestik-web.vercel.app',
+    'interdomestik-preview-123.vercel.app',
+    'staging.interdomestik.com',
+  ])('denies %s before SQL on a production deployment, whatever is configured', async host => {
+    process.env.VERCEL = '1';
+    process.env.VERCEL_ENV = 'production';
+    process.env.VERCEL_URL = 'interdomestik-preview-123.vercel.app';
+    process.env.NEUTRAL_DOOR_HOST = host;
+    process.env.NEXT_PUBLIC_APP_URL = `https://${host}`;
+    process.env.BETTER_AUTH_URL = `https://${host}`;
+    requestFrom(host);
+
+    expectDeniedBeforeSql(await loadClaim());
+  });
+
+  it.each(['ida.localhost:3000', 'ida.127.0.0.1.nip.io:3000', 'staging.interdomestik.com'])(
+    'denies the retired or foreign host %s before SQL on a local runtime',
+    async host => {
       requestFrom(host);
-      mockSelectChains();
 
-      const result = await loadClaim();
-
-      expect(result.kind).toBe('ok');
-      expectAccessThenHomeTenantReads();
+      expectDeniedBeforeSql(await loadClaim());
     }
   );
 
-  it('denies an unknown host before SQL even when IDA_HOST is configured', async () => {
-    process.env.IDA_HOST = 'staging.interdomestik.com';
+  it('denies an unknown host before SQL even when NEUTRAL_DOOR_HOST is configured', async () => {
+    process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
     requestFrom('attacker.invalid');
 
     expectDeniedBeforeSql(await loadClaim());
   });
 
-  it.each(['example.test', 'ida.attacker.invalid', 'ida.interdomestik.com.attacker.invalid'])(
+  it.each(['example.test', 'ida.attacker.invalid', 'interdomestik.localhost.attacker.invalid'])(
     'denies the unknown plain, prefix, or suffix host %s before SQL',
     async host => {
-      process.env.IDA_HOST = 'staging.interdomestik.com';
+      process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
       process.env.VERCEL_URL = 'interdomestik-preview-123.vercel.app';
       requestFrom(host);
 
@@ -143,14 +136,14 @@ describe('getOpsClaimDetail host admission', () => {
     }
   );
 
-  it('keeps forwarded-host priority over an IDA host header', async () => {
-    requestFrom('ida.interdomestik.com', 'attacker.invalid');
+  it('keeps forwarded-host priority over an door host header', async () => {
+    requestFrom('interdomestik.localhost:3000', 'attacker.invalid');
 
     expectDeniedBeforeSql(await loadClaim());
   });
 
-  it('keeps recognized country mismatch denial ahead of IDA admission', async () => {
-    process.env.IDA_HOST = 'mk.localhost';
+  it('keeps recognized country mismatch denial ahead of door admission', async () => {
+    process.env.NEUTRAL_DOOR_HOST = 'mk.localhost';
     requestFrom('mk.localhost:3000');
 
     expectDeniedBeforeSql(await loadClaim());
@@ -163,8 +156,8 @@ describe('getOpsClaimDetail host admission', () => {
     expectDeniedBeforeSql(await loadClaim());
   });
 
-  it('fails closed in SQL for a foreign claim on an IDA host', async () => {
-    requestFrom('ida.interdomestik.com');
+  it('fails closed in SQL for a foreign claim on an door host', async () => {
+    requestFrom('interdomestik.localhost:3000');
     hoisted.visibleClaimFrom.mockResolvedValueOnce([]);
 
     const result = await loadClaim();
@@ -176,8 +169,8 @@ describe('getOpsClaimDetail host admission', () => {
     expect(hoisted.searchAssignableStaff).not.toHaveBeenCalled();
   });
 
-  it('scopes branch managers to their own branch on an IDA host', async () => {
-    requestFrom('ida.interdomestik.com');
+  it('scopes branch managers to their own branch on an door host', async () => {
+    requestFrom('interdomestik.localhost:3000');
     signInAs({ role: 'branch_manager', branchId: 'branch-1' });
     const { docsUnion } = mockSelectChains();
     docsUnion.mockResolvedValueOnce([{ count: 0 }, { count: 0 }]);
@@ -188,8 +181,8 @@ describe('getOpsClaimDetail host admission', () => {
     expect(visibleClaimSql().params).toContain('branch-1');
   });
 
-  it('denies another branch in SQL on an IDA host', async () => {
-    requestFrom('ida.interdomestik.com');
+  it('denies another branch in SQL on an door host', async () => {
+    requestFrom('interdomestik.localhost:3000');
     signInAs({ role: 'branch_manager', branchId: 'branch-2' });
     hoisted.visibleClaimFrom.mockResolvedValueOnce([]);
 
@@ -200,25 +193,25 @@ describe('getOpsClaimDetail host admission', () => {
     expect(visibleClaimSql().params).toContain('branch-2');
   });
 
-  it('denies a branch manager without a branch before SQL on an IDA host', async () => {
-    requestFrom('ida.interdomestik.com');
+  it('denies a branch manager without a branch before SQL on an door host', async () => {
+    requestFrom('interdomestik.localhost:3000');
     signInAs({ role: 'branch_manager' });
 
     expectDeniedBeforeSql(await loadClaim());
   });
 
   it.each(['member', 'staff', 'agent'])(
-    'denies the %s role before SQL on an IDA host',
+    'denies the %s role before SQL on an door host',
     async role => {
-      requestFrom('ida.interdomestik.com');
+      requestFrom('interdomestik.localhost:3000');
       signInAs({ role });
 
       expectDeniedBeforeSql(await loadClaim());
     }
   );
 
-  it('denies anonymous requests before SQL on an IDA host', async () => {
-    requestFrom('ida.interdomestik.com');
+  it('denies anonymous requests before SQL on an door host', async () => {
+    requestFrom('interdomestik.localhost:3000');
     hoisted.getSession.mockResolvedValueOnce(null);
 
     expectDeniedBeforeSql(await loadClaim());

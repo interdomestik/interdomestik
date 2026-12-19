@@ -10,7 +10,7 @@ type RecoveryState = 'idle' | 'saved' | 'offer' | 'conflict' | 'retained' | 'una
 // prettier-ignore
 type Args = Readonly<{ activeFingerprint?: string | null; activeId: string | null; allowWrites: boolean; category: CategoryId | null; draft: DraftState; lifecycleState: DraftSaveState; neutralHost?: string | null; onExternalChange?: () => void; onReset: (beforeReset?: () => Promise<boolean> | boolean) => void | boolean | Promise<void | boolean>; onRestore: (draft: AnonymousDraftSnapshot, lease?: DraftRestorationLease) => unknown; onRestoreReset?: () => Promise<DraftRestorationLease | null> | DraftRestorationLease | null; resetCategory: CategoryId | null; step: StepId }>;
 // prettier-ignore
-function isNeutralHost(configured?: string | null) { return typeof location !== 'undefined' && (location.hostname.toLowerCase() === 'ida.localhost' || configured?.toLowerCase() === location.host.toLowerCase()); }
+function isNeutralHost(configured?: string | null) { return typeof location !== 'undefined' && Boolean(configured) && configured?.toLowerCase() === location.host.toLowerCase(); }
 // prettier-ignore
 function recordFingerprint(value: AnonymousDraftSnapshot) { const { draft } = value; return JSON.stringify([value.category, draft.counterparty, draft.desiredOutcome, draft.incidentDate, draft.issueType, value.resumeStep, draft.summary]); }
 // prettier-ignore

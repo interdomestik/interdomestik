@@ -48,8 +48,8 @@ describe('resolveTenantEmailOrigins', () => {
       BETTER_AUTH_URL: 'https://www.interdomestik.com',
     });
     expect(resolveTenantEmailOrigins('tenant_ks')).toEqual({
-      authOrigin: 'https://ida.interdomestik.com',
-      appOrigin: 'https://ida.interdomestik.com',
+      authOrigin: 'https://interdomestik.com',
+      appOrigin: 'https://interdomestik.com',
     });
   });
 
@@ -79,7 +79,7 @@ describe('resolveTenantEmailOrigins', () => {
 
   it('keeps the production auth fallback only in production', () => {
     stub({ VERCEL_ENV: 'production' });
-    expect(resolveTenantEmailOrigins('tenant_mk').authOrigin).toBe('https://ida.interdomestik.com');
+    expect(resolveTenantEmailOrigins('tenant_mk').authOrigin).toBe('https://interdomestik.com');
     stub({ VERCEL_ENV: 'preview' });
     expect(refusal()).toBe('missing_auth_origin');
   });
@@ -141,7 +141,8 @@ describe('resolveTenantEmailOrigins', () => {
 
   it.each([
     ['the shared front door', 'preview', 'staging.example.test'],
-    ['an ida front door', 'preview', 'ida.example.test'],
+    ['the local door', 'preview', 'interdomestik.localhost'],
+    ['the retired local ida door', 'preview', 'ida.localhost'],
     ["another tenant's canonical host", 'production', 'mk.interdomestik.com'],
     ["another tenant's local host", 'preview', 'mk.localhost'],
   ])('refuses %s as a tenant host', (_label, vercelEnv, host) => {

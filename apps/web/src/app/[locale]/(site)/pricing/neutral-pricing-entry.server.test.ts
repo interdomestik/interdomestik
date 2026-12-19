@@ -6,35 +6,43 @@ import {
 } from './neutral-pricing-entry.server';
 
 describe('neutral pricing entry', () => {
-  it('C27 pins the locale path to canonical, configured or local IDA and rejects unsafe config', () => {
-    expect(buildNeutralPricingEntryUrl('sq', {})).toBe('https://ida.interdomestik.com/sq/pricing');
-    expect(buildNeutralPricingEntryUrl('en', { IDA_HOST: 'https://ida.example.test:8443' })).toBe(
-      'https://ida.example.test:8443/en/pricing'
+  it('C27 pins the locale path to the configured or release door and rejects unsafe config', () => {
+    expect(buildNeutralPricingEntryUrl('sq', {})).toBe('https://interdomestik.com/sq/pricing');
+    expect(buildNeutralPricingEntryUrl('en', { VERCEL: '1', VERCEL_ENV: 'production' })).toBe(
+      'https://interdomestik.com/en/pricing'
+    );
+    expect(buildNeutralPricingEntryUrl('en', { VERCEL: '1', VERCEL_ENV: 'preview' })).toBe(
+      'https://staging.interdomestik.com/en/pricing'
     );
     for (const appOrigin of ['http://127.0.0.1:3000', 'http://ks.localhost:3000']) {
       expect(buildNeutralPricingEntryUrl('sr', { NEXT_PUBLIC_APP_URL: appOrigin })).toBe(
-        'http://ida.localhost:3000/sr/pricing'
+        'http://interdomestik.localhost:3000/sr/pricing'
       );
     }
     expect(
       buildNeutralPricingEntryUrl('mk', {
-        IDA_HOST: 'ida.127.0.0.1.nip.io:3000',
+        NEUTRAL_DOOR_HOST: 'interdomestik.127.0.0.1.nip.io:3000',
         HOST: 'evil.example',
         X_FORWARDED_HOST: 'evil.example',
       })
-    ).toBe('http://ida.127.0.0.1.nip.io:3000/mk/pricing');
+    ).toBe('http://interdomestik.127.0.0.1.nip.io:3000/mk/pricing');
 
-    for (const IDA_HOST of [
+    for (const NEUTRAL_DOOR_HOST of [
       '//evil.example',
       'javascript:alert(1)',
-      'http://example.com',
-      'https://user:secret@ida.example.test',
-      'https://ida.example.test/path',
-      'https://ida.example.test?next=https://evil.example',
-      'https://ida.example.test#fragment',
+      'http://interdomestik.localhost:3000',
+      'user:secret@interdomestik.localhost',
+      'interdomestik.localhost/path',
+      'ida.localhost:3000',
+      'evil.example',
     ]) {
-      expect(() => buildNeutralPricingEntryUrl('sq', { IDA_HOST })).toThrow('invalid_ida_host');
+      expect(() => buildNeutralPricingEntryUrl('sq', { NEUTRAL_DOOR_HOST })).toThrow(
+        'invalid_door_host'
+      );
     }
+    expect(() => buildNeutralPricingEntryUrl('sq', { IDA_HOST: 'ida.localhost:3000' })).toThrow(
+      'invalid_door_host'
+    );
     expect(() => buildNeutralPricingEntryUrl('https://evil.example', {})).toThrow(
       'invalid_pricing_locale'
     );

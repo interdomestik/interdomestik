@@ -14,9 +14,9 @@ describe('resolveTenantContext session precedence', () => {
 
   it('lets session tenant override stale cookie on neutral hosts', () => {
     const result = resolveTenantContext(
-      request('https://ida.localhost/member', {
+      request('https://interdomestik.localhost/member', {
         cookie: 'tenantId=tenant_mk',
-        host: 'ida.localhost:3000',
+        host: 'interdomestik.localhost:3000',
       }),
       SESSION_KS
     );
@@ -68,7 +68,7 @@ describe('resolveTenantContext session precedence', () => {
     vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
 
     const result = resolveTenantContext(
-      request('https://ida.localhost/member?tenantId=tenant_mk', {
+      request('https://interdomestik.localhost/member?tenantId=tenant_mk', {
         cookie: 'tenantId=tenant_mk',
         host: 'localhost:3000',
         'x-tenant-id': 'tenant_mk',
@@ -89,9 +89,9 @@ describe('resolveTenantContext session precedence', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
 
-    for (const host of ['ks.attacker.test', 'ida.localhost:3000']) {
+    for (const host of ['ks.attacker.test', 'interdomestik.localhost:3000']) {
       const result = resolveTenantContext(
-        request('https://ida.localhost/member?tenantId=tenant_mk', {
+        request('https://interdomestik.localhost/member?tenantId=tenant_mk', {
           cookie: 'tenantId=tenant_mk',
           host,
           'x-tenant-id': 'tenant_mk',
@@ -111,9 +111,9 @@ describe('resolveTenantContext session precedence', () => {
 
   it('treats invalid session tenant as missing instead of widening access to hints', () => {
     const result = resolveTenantContext(
-      request('https://ida.localhost/member', {
+      request('https://interdomestik.localhost/member', {
         cookie: 'tenantId=tenant_mk',
-        host: 'ida.localhost:3000',
+        host: 'interdomestik.localhost:3000',
       }),
       { user: { tenantId: 'tenant_unknown' } }
     );
@@ -123,7 +123,7 @@ describe('resolveTenantContext session precedence', () => {
       booking_tenant_id: null,
       access_tenant_id: null,
       legal_tenant_id: null,
-      source: 'ida_front_door',
+      source: 'front_door',
     });
   });
 });

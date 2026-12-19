@@ -62,19 +62,21 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
   beforeEach(() => {
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
   });
 
-  const productionRequest = (redirectTo: unknown, host = 'ida.interdomestik.com') =>
+  const productionRequest = (redirectTo: unknown, host = 'interdomestik.com') =>
     resetRequest({ email: 'member@example.test', redirectTo }, `https://${host}`, host);
 
   it.each([
     'https://staging.interdomestik.com/sq/reset-password',
     'https://interdomestik-abc123-ecohub.vercel.app/sq/reset-password',
     'https://www.interdomestik.com/sq/reset-password',
+    'https://ida.interdomestik.com/sq/reset-password',
     'https://evil.example.test/sq/reset-password',
-    'http://ida.interdomestik.com/sq/reset-password',
-    'https://ida.interdomestik.com:8443/sq/reset-password',
-    'https://user@ida.interdomestik.com/sq/reset-password',
+    'http://interdomestik.com/sq/reset-password',
+    'https://interdomestik.com:8443/sq/reset-password',
+    'https://user@interdomestik.com/sq/reset-password',
     '//evil.example.test/sq/reset-password',
     '/\\evil.example.test',
     'javascript:alert(1)',
@@ -106,10 +108,7 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
   it.each([
     [undefined, null],
     ['/sq/reset-password', '/sq/reset-password'],
-    [
-      'https://IDA.interdomestik.com/sq/reset-password',
-      'https://ida.interdomestik.com/sq/reset-password',
-    ],
+    ['https://INTERDOMESTIK.com/sq/reset-password', 'https://interdomestik.com/sq/reset-password'],
   ])(
     'records a cookie-free one-door request with target %j in the account tenant after the response',
     async (redirectTo, recorded) => {
@@ -119,7 +118,7 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
         resetRequest(
           { email: ' Member@Example.test ', redirectTo },
           'http://localhost:3000',
-          'ida.interdomestik.com'
+          'interdomestik.com'
         )
       );
 
@@ -142,10 +141,10 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
 
   it('keeps the worst-case record under the audit cap, so a crafted target cannot suppress it', async () => {
     hoisted.lookupUserTenantByEmail.mockResolvedValue('tenant_ks');
-    const request = new Request('https://ida.interdomestik.com/api/auth/request-password-reset', {
+    const request = new Request('https://interdomestik.com/api/auth/request-password-reset', {
       method: 'POST',
       headers: {
-        host: 'ida.interdomestik.com',
+        host: 'interdomestik.com',
         'content-type': 'application/json',
         'user-agent': '"'.repeat(512),
         'x-forwarded-for': '1'.repeat(64),

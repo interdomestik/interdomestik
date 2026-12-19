@@ -39,7 +39,7 @@ describe('authConfig', () => {
 
     const { authConfig: productionAuthConfig } = await import('./config');
 
-    expect(productionAuthConfig.baseURL).toBe('https://ida.interdomestik.com');
+    expect(productionAuthConfig.baseURL).toBe('https://interdomestik.com');
   });
 
   it('gives a Vercel preview the exact staging hosts and no pattern', async () => {

@@ -209,8 +209,8 @@ it.each([
 });
 
 it.each([
-  ['preview', 'staging.interdomestik.com', 'ida.interdomestik.com'],
-  ['production', 'ida.interdomestik.com', 'staging.interdomestik.com'],
+  ['preview', 'staging.interdomestik.com', 'interdomestik.com'],
+  ['production', 'interdomestik.com', 'staging.interdomestik.com'],
 ])('trusts only the hosted %s origin', async (environment, accepted, denied) => {
   vi.stubEnv('VERCEL', '1');
   vi.stubEnv('VERCEL_ENV', environment);
@@ -228,7 +228,7 @@ it.each([
 it('fails closed on malformed hosted trust configuration before calling the session', async () => {
   vi.stubEnv('VERCEL', '1');
   vi.stubEnv('VERCEL_ENV', 'production');
-  vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'https://ida.interdomestik.com/path');
+  vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'https://interdomestik.com/path');
 
   await expectResponse(await POST(jsonRequest(), CLAIM), 500, 'INTERNAL_SERVER_ERROR');
   expect(mocks.authorize).toHaveBeenCalledTimes(0);

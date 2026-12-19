@@ -12,14 +12,14 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('isEmailSignInUrl', () => {
   it('returns true for email sign-in route', () => {
-    expect(isEmailSignInUrl('https://interdomestik-web.vercel.app/api/auth/sign-in/email')).toBe(
+    expect(isEmailSignInUrl('https://interdomestik.localhost:3000/api/auth/sign-in/email')).toBe(
       true
     );
   });
 
   it('returns false for non sign-in routes', () => {
     expect(
-      isEmailSignInUrl('https://interdomestik-web.vercel.app/api/auth/request-password-reset')
+      isEmailSignInUrl('https://interdomestik.localhost:3000/api/auth/request-password-reset')
     ).toBe(false);
   });
 });
@@ -61,7 +61,7 @@ describe('resolveTenantIdForEmailSignIn', () => {
     {
       name: 'ignores cookie/header fallback hints when host is neutral in production',
       headers: {
-        host: 'interdomestik-web.vercel.app',
+        host: 'interdomestik.localhost:3000',
         cookie: 'tenantId=tenant_mk',
         'x-tenant-id': 'tenant_ks',
       },
@@ -73,40 +73,34 @@ describe('resolveTenantIdForEmailSignIn', () => {
       expected: 'tenant_mk',
     },
     {
-      name: 'uses explicit tenant context on the ida front door in production builds',
-      headers: { host: 'ida.127.0.0.1.nip.io:3000', 'x-tenant-id': 'tenant_mk' },
+      name: 'uses explicit tenant context on the door in production builds',
+      headers: { host: 'interdomestik.127.0.0.1.nip.io:3000', 'x-tenant-id': 'tenant_mk' },
       expected: 'tenant_mk',
     },
     {
-      name: 'prefers explicit ida front-door tenant context over stale tenant cookies',
+      name: 'prefers explicit door tenant context over stale tenant cookies',
       headers: {
-        host: 'ida.127.0.0.1.nip.io:3000',
+        host: 'interdomestik.127.0.0.1.nip.io:3000',
         cookie: 'tenantId=tenant_ks',
         'x-tenant-id': 'tenant_mk',
       },
       expected: 'tenant_mk',
     },
     {
-      name: 'supports an IDA_HOST override for local front-door auth entry',
+      name: 'never treats a configured NEUTRAL_DOOR_HOST outside the door list as the door',
       idaHost: 'front-door.localhost:3000',
       headers: { host: 'front-door.localhost:3000', 'x-tenant-id': 'tenant_mk' },
-      expected: 'tenant_mk',
+      expected: 'tenant_ks',
     },
     {
-      name: 'supports an IDA_HOST override with a URL value',
-      idaHost: 'https://front-door.localhost:3000',
-      headers: { host: 'front-door.localhost:3000', 'x-tenant-id': 'tenant_mk' },
-      expected: 'tenant_mk',
-    },
-    {
-      name: 'returns null on the ida front door when no tenant context is present',
-      headers: { host: 'ida.127.0.0.1.nip.io:3000' },
+      name: 'returns null on the door when no tenant context is present',
+      headers: { host: 'interdomestik.127.0.0.1.nip.io:3000' },
       expected: null,
     },
     {
-      name: 'fails closed on ida front door when forwarded host conflicts',
+      name: 'fails closed on door when forwarded host conflicts',
       headers: {
-        host: 'ida.127.0.0.1.nip.io:3000',
+        host: 'interdomestik.127.0.0.1.nip.io:3000',
         'x-forwarded-host': 'ks.localhost:3000',
         'x-tenant-id': 'tenant_mk',
       },
@@ -116,7 +110,7 @@ describe('resolveTenantIdForEmailSignIn', () => {
       name: 'does not activate front-door sign-in context from spoofed forwarded host',
       headers: {
         host: 'ks.localhost:3000',
-        'x-forwarded-host': 'ida.127.0.0.1.nip.io:3000',
+        'x-forwarded-host': 'interdomestik.127.0.0.1.nip.io:3000',
         'x-tenant-id': 'tenant_mk',
       },
       expected: 'tenant_ks',
@@ -153,7 +147,7 @@ describe('extractEmailFromSignInBody', () => {
 describe('evaluateEmailSignInTenantGuard', () => {
   it('allows sign-in on a neutral host by using the default public tenant', async () => {
     const result = await evaluateEmailSignInTenantGuard({
-      url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email',
+      url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
       headers: new Headers(),
       body: { email: 'admin.ks@plan070.example.invalid' },
       lookupUserTenantByEmail: async () => 'tenant_ks',
@@ -163,11 +157,11 @@ describe('evaluateEmailSignInTenantGuard', () => {
   it.each([
     {
       name: 'denies sign-in when user tenant and request tenant mismatch',
-      url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email',
+      url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
     },
     {
       name: 'leaves email OTP sign-in to the post-verification neutral tenant guard',
-      url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email-otp',
+      url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email-otp',
     },
   ])('$name', async ({ url }) => {
     const result = await evaluateEmailSignInTenantGuard({
@@ -190,7 +184,7 @@ describe('evaluateEmailSignInTenantGuard', () => {
   });
   it('allows sign-in when tenant matches', async () => {
     const result = await evaluateEmailSignInTenantGuard({
-      url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email',
+      url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
       headers: new Headers({ host: 'ks.localhost:3000' }),
       body: { email: 'admin.ks@plan070.example.invalid' },
       lookupUserTenantByEmail: async () => 'tenant_ks',
@@ -199,13 +193,13 @@ describe('evaluateEmailSignInTenantGuard', () => {
     expect(result).toEqual({ decision: 'allow' });
   });
 
-  it('allows MK sign-in through the ida front door when explicit tenant context matches', async () => {
+  it('allows MK sign-in through the door when explicit tenant context matches', async () => {
     setProductionBuildEnv();
 
     const result = await evaluateEmailSignInTenantGuard({
-      url: 'https://ida.127.0.0.1.nip.io:3000/api/auth/sign-in/email',
+      url: 'https://interdomestik.127.0.0.1.nip.io:3000/api/auth/sign-in/email',
       headers: new Headers({
-        host: 'ida.127.0.0.1.nip.io:3000',
+        host: 'interdomestik.127.0.0.1.nip.io:3000',
         'x-tenant-id': 'tenant_mk',
       }),
       body: { email: 'admin.mk@plan070.example.invalid' },
@@ -215,13 +209,13 @@ describe('evaluateEmailSignInTenantGuard', () => {
     expect(result).toEqual({ decision: 'allow' });
   });
 
-  it('denies ida front-door sign-in when explicit tenant context mismatches the user tenant', async () => {
+  it('denies door sign-in when explicit tenant context mismatches the user tenant', async () => {
     setProductionBuildEnv();
 
     const result = await evaluateEmailSignInTenantGuard({
-      url: 'https://ida.127.0.0.1.nip.io:3000/api/auth/sign-in/email',
+      url: 'https://interdomestik.127.0.0.1.nip.io:3000/api/auth/sign-in/email',
       headers: new Headers({
-        host: 'ida.127.0.0.1.nip.io:3000',
+        host: 'interdomestik.127.0.0.1.nip.io:3000',
         'x-tenant-id': 'tenant_mk',
       }),
       body: { email: 'admin.ks@plan070.example.invalid' },
@@ -239,7 +233,7 @@ describe('evaluateEmailSignInTenantGuard', () => {
 
   it('allows sign-in when pilot tenant matches the host', async () => {
     const result = await evaluateEmailSignInTenantGuard({
-      url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email',
+      url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
       headers: new Headers({ host: 'pilot.localhost:3000' }),
       body: { email: 'member.pilot.prishtina.01@plan070.example.invalid' },
       lookupUserTenantByEmail: async () => 'pilot-mk',

@@ -27,17 +27,9 @@ export function parseSaveEntryCopy(value: unknown): SaveEntryCopy {
   return value as SaveEntryCopy;
 }
 
-const NEUTRAL_FRONT_DOORS = new Set([
-  'ida.interdomestik.com',
-  'ida.localhost',
-  'ida.127.0.0.1.nip.io',
-]);
-
+// The door host comes only from the server (neutralOtpHost); the client keeps no host list.
 export function isNeutralFrontDoor(neutralOtpHost?: string | null): boolean {
-  return (
-    NEUTRAL_FRONT_DOORS.has(globalThis.location.hostname) ||
-    Boolean(neutralOtpHost && globalThis.location.host.toLowerCase() === neutralOtpHost)
-  );
+  return Boolean(neutralOtpHost && globalThis.location.host.toLowerCase() === neutralOtpHost);
 }
 
 /** The same client-only host check the band makes, so the shell can place one optional opener. */

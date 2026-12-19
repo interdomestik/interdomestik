@@ -5,7 +5,7 @@
  * (SEC-11). Anything that is not clearly a staging deployment gets the production list, which
  * names no foreign host.
  */
-const PRODUCTION_AUTH_HOSTS: readonly string[] = ['ida.interdomestik.com'] as const;
+const PRODUCTION_AUTH_HOSTS: readonly string[] = ['interdomestik.com'] as const;
 
 const STAGING_AUTH_HOSTS: readonly string[] = [
   'staging.interdomestik.com',

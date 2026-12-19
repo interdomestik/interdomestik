@@ -123,9 +123,9 @@ describe('POST /api/auth/[...all]', () => {
   });
 
   it('appends no password reset audit when the front door names no tenant', async () => {
-    const req = new Request('http://ida.localhost:3000/api/auth/request-password-reset', {
+    const req = new Request('http://interdomestik.localhost:3000/api/auth/request-password-reset', {
       method: 'POST',
-      headers: { host: 'ida.localhost:3000' },
+      headers: { host: 'interdomestik.localhost:3000' },
     });
 
     const res = await POST(req);

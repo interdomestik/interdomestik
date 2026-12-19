@@ -29,7 +29,7 @@ const memoryUserSchema = {
 async function harness() {
   const instance = await getTestInstance(
     {
-      baseURL: 'http://ida.localhost:3000',
+      baseURL: 'http://interdomestik.localhost:3000',
       hooks: { before: authRequestAuthority },
       databaseHooks,
       user: memoryUserSchema,
@@ -61,11 +61,11 @@ function hasSessionCookie(response: Response) {
 
 async function initiate(auth: Auth, additionalData?: object) {
   const response = await auth.handler(
-    new Request('http://ida.localhost:3000/api/auth/sign-in/social', {
+    new Request('http://interdomestik.localhost:3000/api/auth/sign-in/social', {
       method: 'POST',
       headers: {
-        host: 'ida.localhost:3000',
-        origin: 'http://ida.localhost:3000',
+        host: 'interdomestik.localhost:3000',
+        origin: 'http://interdomestik.localhost:3000',
         'content-type': 'application/json',
       },
       body: JSON.stringify({
@@ -82,10 +82,13 @@ async function initiate(auth: Auth, additionalData?: object) {
 
 async function callback(auth: Auth, state: string, stateCookie: string) {
   return auth.handler(
-    new Request(`http://ida.localhost:3000/api/auth/callback/github?code=ok&state=${state}`, {
-      headers: { host: 'ida.localhost:3000', cookie: stateCookie },
-      redirect: 'manual',
-    })
+    new Request(
+      `http://interdomestik.localhost:3000/api/auth/callback/github?code=ok&state=${state}`,
+      {
+        headers: { host: 'interdomestik.localhost:3000', cookie: stateCookie },
+        redirect: 'manual',
+      }
+    )
   );
 }
 

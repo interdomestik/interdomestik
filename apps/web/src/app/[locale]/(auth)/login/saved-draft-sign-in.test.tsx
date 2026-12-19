@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { SavedDraftSignInEntry } from './saved-draft-sign-in';
 
-const h = vi.hoisted(() => ({ host: 'ida.localhost', forwarded: '', child: vi.fn() }));
+const h = vi.hoisted(() => ({ host: 'interdomestik.localhost', forwarded: '', child: vi.fn() }));
 vi.mock('next/headers', () => ({
   headers: async () => new Headers({ host: h.host, 'x-forwarded-host': h.forwarded }),
 }));
@@ -19,7 +19,7 @@ vi.mock('@/components/auth/saved-draft-sign-in', () => ({
 }));
 beforeEach(() => {
   vi.clearAllMocks();
-  h.host = 'ida.localhost';
+  h.host = 'interdomestik.localhost';
   h.forwarded = '';
 });
 it('uses only the server default tenant on the validated neutral host', async () => {

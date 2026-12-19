@@ -95,7 +95,10 @@ describe('resolveSignInTenantContext', () => {
   it('never treats a tenant cookie as explicit context', () => {
     expect(
       resolveSignInTenantContext(
-        new Headers({ host: 'ida.localhost:3000', cookie: 'tenantId=tenant_ks; other=1' }),
+        new Headers({
+          host: 'interdomestik.localhost:3000',
+          cookie: 'tenantId=tenant_ks; other=1',
+        }),
         { email: 'member@example.test' }
       )
     ).toEqual({ kind: 'absent' });

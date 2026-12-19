@@ -41,7 +41,7 @@ function tenantScope(tenantId: string) {
 
 const KS = 'ks.127.0.0.1.nip.io';
 const MK = 'mk.127.0.0.1.nip.io';
-const IDA = 'ida.127.0.0.1.nip.io';
+const IDA = 'interdomestik.127.0.0.1.nip.io';
 const SCOPE_CASES = [
   { name: 'KS exact host over default and hints', host: KS, tenantId: 'tenant_ks' },
   { name: 'MK exact host over default and hints', host: MK, tenantId: 'tenant_mk' },

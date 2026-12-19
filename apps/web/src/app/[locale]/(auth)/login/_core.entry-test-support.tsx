@@ -26,7 +26,7 @@ type MountArgs = { locale?: string; searchParams?: LoginPageSearchParams };
 export const PUBLIC_FRONT_DOOR_CONTEXT: MockTenantContext = {
   kind: 'public',
   tenantId: null,
-  source: 'ida_front_door',
+  source: 'front_door',
 };
 
 export const COUNTRY_ALIAS_CONTEXT: MockTenantContext = {
@@ -42,7 +42,7 @@ export const COUNTRY_ALIAS_CONTEXT: MockTenantContext = {
 export const NON_NEUTRAL_REQUEST_HOST = 'localhost:3000';
 
 const CONFIGURED_HOST_ENV_KEYS = [
-  'IDA_HOST',
+  'NEUTRAL_DOOR_HOST',
   'VERCEL_URL',
   'BETTER_AUTH_URL',
   'NEXT_PUBLIC_APP_URL',

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { revalidateOnboardingIntent, resolveOnboardingAuthority } from './onboarding-authority';
 
 const at = 1_800_000_000_000;
-const ida = () => new Headers({ host: 'ida.localhost:3000' });
+const ida = () => new Headers({ host: 'interdomestik.localhost:3000' });
 const selector = (tenant = 'tenant_ks', mode: 'resolved' | 'deferred' = 'resolved') => ({
   onboarding: { tenant, mode },
 });
@@ -54,7 +54,7 @@ describe('server onboarding authority', () => {
 
   it('rejects forwarded-host conflict and stale or rebound intents', () => {
     const conflict = new Headers({
-      host: 'ida.localhost:3000',
+      host: 'interdomestik.localhost:3000',
       'x-forwarded-host': 'ks.localhost:3000',
     });
     expect(

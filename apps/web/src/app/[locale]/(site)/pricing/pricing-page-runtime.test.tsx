@@ -131,7 +131,7 @@ describe('PricingPageRuntime', () => {
     window.history.replaceState({}, '', '/sq/pricing?plan=standard');
     renderRuntime({
       neutralEntryPlan: 'standard',
-      neutralPricingEntryUrl: 'https://ida.interdomestik.test/sq/pricing',
+      neutralPricingEntryUrl: 'https://interdomestik.test/sq/pricing',
     });
     await waitFor(() =>
       expect(hoisted.pricingTableMock).toHaveBeenLastCalledWith(

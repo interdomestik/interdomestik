@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   enforceRateLimit: vi.fn(),
@@ -28,10 +28,10 @@ vi.mock('better-auth/next-js', () => ({
 import { POST } from './route';
 
 function signInRequest(tenantId: string, cookieTenantId = 'tenant_ks'): Request {
-  return new Request('http://ida.localhost:3000/api/auth/sign-in/email', {
+  return new Request('http://interdomestik.localhost:3000/api/auth/sign-in/email', {
     method: 'POST',
     headers: {
-      host: 'ida.localhost:3000',
+      host: 'interdomestik.localhost:3000',
       'content-type': 'application/json',
       cookie: `tenantId=${cookieTenantId}`,
     },
@@ -43,7 +43,7 @@ function signInRequest(tenantId: string, cookieTenantId = 'tenant_ks'): Request 
   });
 }
 
-describe('POST /api/auth/[...all] live-login cutover', () => {
+describe('POST /api/auth/[...all] sign-in on the one door', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.enforceRateLimit.mockResolvedValue(null);
@@ -51,7 +51,11 @@ describe('POST /api/auth/[...all] live-login cutover', () => {
     hoisted.lookupUserTenantByEmail.mockResolvedValue('tenant_mk');
   });
 
-  it('uses the validated IDA booking tenant hint before delegating to better-auth', async () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('uses the validated door booking tenant hint before delegating to better-auth', async () => {
     const res = await POST(signInRequest('tenant_mk'));
 
     expect(res.status).toBe(200);
@@ -64,7 +68,7 @@ describe('POST /api/auth/[...all] live-login cutover', () => {
     );
   });
 
-  it('rejects invalid IDA booking tenant hints before better-auth runs', async () => {
+  it('rejects invalid door booking tenant hints before better-auth runs', async () => {
     const res = await POST(signInRequest('evil_tenant', 'tenant_mk'));
 
     expect(res.status).toBe(401);
@@ -72,6 +76,50 @@ describe('POST /api/auth/[...all] live-login cutover', () => {
       code: 'WRONG_TENANT_CONTEXT',
       message: 'Wrong tenant context',
     });
+    expect(hoisted.handlerPOST).not.toHaveBeenCalled();
+  });
+
+  function productionSignIn(host: string): Request {
+    return new Request(`https://${host}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { host, 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'member.ks@interdomestik.test', password: 'not-used' }),
+    });
+  }
+
+  it('delegates a production sign-in on the apex door to better-auth', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_ENV', 'production');
+
+    const res = await POST(productionSignIn('interdomestik.com'));
+
+    expect(res.status).toBe(200);
+    expect(hoisted.handlerPOST).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['www.interdomestik.com', 'ida.interdomestik.com', 'interdomestik-web.vercel.app'])(
+    'refuses a production sign-in on %s before better-auth runs',
+    async host => {
+      vi.stubEnv('VERCEL', '1');
+      vi.stubEnv('VERCEL_ENV', 'production');
+      vi.stubEnv('VERCEL_URL', host);
+      vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
+
+      const res = await POST(productionSignIn(host));
+
+      expect(res.status).toBe(401);
+      expect(hoisted.handlerPOST).not.toHaveBeenCalled();
+    }
+  );
+
+  it('fails closed on a hosted deployment without DEFAULT_PUBLIC_TENANT_ID', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', '');
+
+    await expect(POST(productionSignIn('www.interdomestik.com'))).rejects.toThrow(
+      'DEFAULT_PUBLIC_TENANT_ID is required'
+    );
     expect(hoisted.handlerPOST).not.toHaveBeenCalled();
   });
 });

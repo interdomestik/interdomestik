@@ -28,9 +28,12 @@ describe('resolveTenantContext', () => {
 
   it('resolves the four tenant contexts from host and session tenant truth', () => {
     expect(
-      resolveTenantContext(request('https://ida.localhost/member', { host: 'ks.localhost:3000' }), {
-        user: { tenantId: 'tenant_ks', legalTenantId: 'tenant_mk' },
-      })
+      resolveTenantContext(
+        request('https://interdomestik.localhost/member', { host: 'ks.localhost:3000' }),
+        {
+          user: { tenantId: 'tenant_ks', legalTenantId: 'tenant_mk' },
+        }
+      )
     ).toEqual({
       status: 'resolved',
       host_id: 'tenant_ks',
@@ -43,7 +46,7 @@ describe('resolveTenantContext', () => {
 
   it('lets the session tenant override cookie, header, and query booking hints', () => {
     const result = resolveTenantContext(
-      request('https://ida.localhost/member?tenantId=tenant_mk', {
+      request('https://interdomestik.localhost/member?tenantId=tenant_mk', {
         cookie: 'tenantId=tenant_mk',
         host: 'localhost:3000',
         'x-tenant-id': 'tenant_mk',
@@ -58,8 +61,8 @@ describe('resolveTenantContext', () => {
   });
 
   it('ignores forwarded host by default and accepts it only as a trusted option', () => {
-    const req = request('https://ida.localhost/member', {
-      host: 'ida.localhost:3000',
+    const req = request('https://interdomestik.localhost/member', {
+      host: 'interdomestik.localhost:3000',
       'x-forwarded-host': 'ks.localhost:3000',
     });
 
@@ -72,7 +75,7 @@ describe('resolveTenantContext', () => {
 
   it('preserves tenant-host/session mismatch protection', () => {
     const result = resolveTenantContext(
-      request('https://ida.localhost/member', { host: 'ks.localhost:3000' }),
+      request('https://interdomestik.localhost/member', { host: 'ks.localhost:3000' }),
       SESSION_MK
     );
 
@@ -90,7 +93,7 @@ describe('resolveTenantContext', () => {
     delete mutableEnv.DEFAULT_PUBLIC_TENANT_ID;
 
     const result = resolveTenantContext(
-      request('https://ida.localhost/member', { host: 'ida.localhost:3000' }),
+      request('https://interdomestik.localhost/member', { host: 'interdomestik.localhost:3000' }),
       null
     );
 
@@ -100,7 +103,7 @@ describe('resolveTenantContext', () => {
       booking_tenant_id: null,
       access_tenant_id: null,
       legal_tenant_id: null,
-      source: 'ida_front_door',
+      source: 'front_door',
     });
   });
 });

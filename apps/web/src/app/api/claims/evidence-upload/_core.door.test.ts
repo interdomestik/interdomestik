@@ -33,10 +33,10 @@ vi.mock('./confirm', () => ({ confirmEvidenceUpload: m.confirm }));
 vi.mock('@sentry/nextjs', () => ({ captureMessage: vi.fn(), captureException: vi.fn() }));
 import { POST } from './route';
 const request = () =>
-  new Request('https://ida.localhost/api/claims/evidence-upload', {
+  new Request('https://interdomestik.localhost/api/claims/evidence-upload', {
     method: 'POST',
     headers: sameOriginWriteHeaders(MULTIPART, {
-      host: 'ida.localhost',
+      host: 'interdomestik.localhost',
       'x-tenant-id': 'tenant_ks',
       cookie: 'tenantId=tenant_ks',
     }),

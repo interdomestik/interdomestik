@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   tenant: vi.fn(() => 'tenant_ks'),
   msg: vi.fn(async () => ({ freeStart: { marker: 'page-scoped' } })),
   t: vi.fn(async () => (key: string) => key),
-  head: vi.fn(async () => new Headers({ host: 'ida.localhost' })),
+  head: vi.fn(async () => new Headers({ host: 'interdomestik.localhost' })),
   go: vi.fn(() => {
     throw new Error('NEXT_REDIRECT');
   }),
@@ -45,11 +45,12 @@ vi.mock('@/i18n/routing', () => ({
 }));
 
 import NewClaimPage from './page';
-import { resolveClaimStartHandoff, resolveNeutralOtpHost } from './_core.entry';
+import { resolveConfiguredNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
+import { resolveClaimStartHandoff } from './_core.entry';
 
 type Query = Record<string, string | string[] | undefined>;
 // prettier-ignore
-const loadPage = (query: Query = {}) => NewClaimPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve(query) }), poisonedQuery = Object.setPrototypeOf({ mode: 'drafts' }, ['__proto__', 'x']), ok = ['member', 'tenant_ks', new Headers({ host: 'ida.localhost' })] as const;
+const loadPage = (query: Query = {}) => NewClaimPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve(query) }), poisonedQuery = Object.setPrototypeOf({ mode: 'drafts' }, ['__proto__', 'x']), ok = ['member', 'tenant_ks', new Headers({ host: 'interdomestik.localhost' })] as const;
 
 describe('NewClaimPage dormant draft intake', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -57,7 +58,7 @@ describe('NewClaimPage dormant draft intake', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.head.mockReset();
-    h.head.mockResolvedValue(new Headers({ host: 'ida.localhost' }));
+    h.head.mockResolvedValue(new Headers({ host: 'interdomestik.localhost' }));
     // prettier-ignore
     h.session.mockResolvedValue({ user: { id: 'member-1', role: 'member', tenantId: 'tenant_ks' } });
     h.member.mockResolvedValue(true);
@@ -87,17 +88,24 @@ describe('NewClaimPage dormant draft intake', () => {
   });
 
   it.each([
-    ['ida.localhost:3000', 'ida.localhost:3000'],
-    ['https://ida.localhost:3000', 'ida.localhost:3000'],
-    ['https://ida.localhost:3000/path', null],
-    ['https://front-door.localhost:3000', null],
-  ])('normalizes only an accepted configured IDA host: %s', (configured, expected) => {
-    vi.stubEnv('IDA_HOST', configured);
-    expect(resolveNeutralOtpHost()).toBe(expected);
+    ['interdomestik.localhost:3000', 'interdomestik.localhost:3000'],
+    ['INTERDOMESTIK.127.0.0.1.nip.io:3000', 'interdomestik.127.0.0.1.nip.io:3000'],
+    ['https://interdomestik.localhost:3000', null],
+    ['interdomestik.localhost:3000/path', null],
+    ['ida.localhost:3000', null],
+    ['front-door.localhost:3000', null],
+  ])('accepts only an exact configured door host: %s', (configured, expected) => {
+    vi.stubEnv('NEUTRAL_DOOR_HOST', configured);
+    expect(resolveConfiguredNeutralOtpHost()).toBe(expected);
+  });
+
+  it('accepts no OTP host while only the retired IDA_HOST is set', () => {
+    vi.stubEnv('IDA_HOST', 'interdomestik.localhost:3000');
+    expect(resolveConfiguredNeutralOtpHost()).toBeNull();
   });
 
   it('preserves route context and renders the dormant intake for an active member', async () => {
-    vi.stubEnv('IDA_HOST', 'https://ida.localhost:3000');
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'interdomestik.localhost:3000');
     const handoffContext = {
       source: 'diaspora-green-card',
       country: 'IT',
@@ -111,7 +119,7 @@ describe('NewClaimPage dormant draft intake', () => {
     expect(h.member).toHaveBeenCalledWith('member-1', expect.anything());
     expect(readTenantAuthority(h.member.mock.calls[0]?.[1]).tenantId).toBe('tenant_ks');
     // prettier-ignore
-    expect(h.intake).toHaveBeenCalledWith({ draftAccount: { emailVerified: false, expectedContext: { ownerUserId: 'member-1', tenantId: 'tenant_ks' } }, freeStartMessages: { freeStart: { marker: 'page-scoped' } }, handoffContext, initialCategory: 'travel', locale: 'en', managerOnly: false, neutralOtpHost: 'ida.localhost:3000', tenantId: 'tenant_ks' });
+    expect(h.intake).toHaveBeenCalledWith({ draftAccount: { emailVerified: false, expectedContext: { ownerUserId: 'member-1', tenantId: 'tenant_ks' } }, freeStartMessages: { freeStart: { marker: 'page-scoped' } }, handoffContext, initialCategory: 'travel', locale: 'en', managerOnly: false, neutralOtpHost: 'interdomestik.localhost:3000', tenantId: 'tenant_ks' });
     expect(screen.getByTestId('new-claim-page-ready')).toBeInTheDocument();
     expect(screen.getByTestId('claim-draft-intake-props')).toBeInTheDocument();
     expect(screen.getByTestId('claim-draft-submit-disabled')).toBeDisabled();
@@ -145,10 +153,10 @@ describe('NewClaimPage dormant draft intake', () => {
     ['extra key', { mode: 'drafts', source: 'x' }, ...ok],
     ['case drift', { mode: 'Drafts' }, ...ok],
     ['whitespace', { mode: ' drafts' }, ...ok],
-    ['other role', { mode: 'drafts' }, 'agent', 'tenant_ks', new Headers({ host: 'ida.localhost' })],
-    ['tenant mismatch', { mode: 'drafts' }, 'member', 'tenant_mk', new Headers({ host: 'ida.localhost' })],
+    ['other role', { mode: 'drafts' }, 'agent', 'tenant_ks', new Headers({ host: 'interdomestik.localhost' })],
+    ['tenant mismatch', { mode: 'drafts' }, 'member', 'tenant_mk', new Headers({ host: 'interdomestik.localhost' })],
     ['spoofed host', { mode: 'drafts' }, 'member', 'tenant_ks', new Headers({ host: 'ida.attacker.example' })],
-    ['forwarded mismatch', { mode: 'drafts' }, 'member', 'tenant_ks', new Headers({ host: 'ida.localhost', 'x-forwarded-host': 'attacker.example' })],
+    ['forwarded mismatch', { mode: 'drafts' }, 'member', 'tenant_ks', new Headers({ host: 'interdomestik.localhost', 'x-forwarded-host': 'attacker.example' })],
   ])('fails closed for %s', async (_case, query, role, tenantId, requestHeaders) => {
     h.member.mockResolvedValueOnce(false);
     h.session.mockResolvedValueOnce({ user: { id: 'member-1', role, tenantId } });

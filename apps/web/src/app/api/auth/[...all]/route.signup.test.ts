@@ -4,10 +4,10 @@ import { POST } from './route';
 
 describe('password sign-up admission', () => {
   function request(tenant = 'tenant_ks', forwarded?: string) {
-    return new Request('https://ida.interdomestik.com/api/auth/sign-up/email', {
+    return new Request('https://interdomestik.com/api/auth/sign-up/email', {
       method: 'POST',
       headers: {
-        host: 'ida.interdomestik.com',
+        host: 'interdomestik.com',
         'content-type': 'application/json',
         ...(forwarded ? { 'x-forwarded-host': forwarded } : {}),
       },
@@ -41,9 +41,9 @@ describe('password sign-up admission', () => {
   });
 
   it('keeps the password-set handler reachable while public sign-up is closed', async () => {
-    const activation = new Request('https://ida.interdomestik.com/api/auth/reset-password', {
+    const activation = new Request('https://interdomestik.com/api/auth/reset-password', {
       method: 'POST',
-      headers: { host: 'ida.interdomestik.com', 'content-type': 'application/json' },
+      headers: { host: 'interdomestik.com', 'content-type': 'application/json' },
       body: JSON.stringify({
         token: 'synthetic-invitation-token',
         newPassword: 'synthetic-password-for-route-test',

@@ -21,7 +21,7 @@ import {
 describe('tenant-request public context', () => {
   const mutableEnv = process.env as Record<string, string | undefined>;
   const originalDefaultPublicTenantId = process.env.DEFAULT_PUBLIC_TENANT_ID;
-  const originalIdaHost = process.env.IDA_HOST;
+  const originalIdaHost = process.env.NEUTRAL_DOOR_HOST;
 
   const restoreEnv = (key: string, value: string | undefined): void => {
     if (value === undefined) {
@@ -38,13 +38,13 @@ describe('tenant-request public context', () => {
 
   afterEach(() => {
     restoreEnv('DEFAULT_PUBLIC_TENANT_ID', originalDefaultPublicTenantId);
-    restoreEnv('IDA_HOST', originalIdaHost);
+    restoreEnv('NEUTRAL_DOOR_HOST', originalIdaHost);
   });
 
-  it('returns public no-tenant context for ida.localhost even with stale hints', async () => {
+  it('returns public no-tenant context for interdomestik.localhost even with stale hints', async () => {
     mutableEnv.DEFAULT_PUBLIC_TENANT_ID = 'tenant_ks';
     mocks.headers.mockResolvedValue(
-      new Headers({ host: 'ida.localhost:3000', 'x-tenant-id': 'tenant_mk' })
+      new Headers({ host: 'interdomestik.localhost:3000', 'x-tenant-id': 'tenant_mk' })
     );
     mocks.cookieGet.mockReturnValue({ value: 'tenant_al' });
 
@@ -53,12 +53,12 @@ describe('tenant-request public context', () => {
     ).resolves.toEqual({
       kind: 'public',
       tenantId: null,
-      source: 'ida_front_door',
+      source: 'front_door',
     });
     await expect(resolveTenantIdFromRequest()).rejects.toThrow('required');
   });
 
-  it('returns public no-tenant context for arbitrary ida subdomains with stale hints', async () => {
+  it('no longer treats an arbitrary ida subdomain as the door', async () => {
     mutableEnv.DEFAULT_PUBLIC_TENANT_ID = 'tenant_ks';
     mocks.headers.mockResolvedValue(
       new Headers({ host: 'ida.staging.interdomestik.com:443', 'x-tenant-id': 'tenant_mk' })
@@ -67,23 +67,15 @@ describe('tenant-request public context', () => {
 
     await expect(
       resolveTenantContextFromRequest({ tenantIdFromQuery: 'pilot-mk' })
-    ).resolves.toEqual({
-      kind: 'public',
-      tenantId: null,
-      source: 'ida_front_door',
-    });
+    ).resolves.toMatchObject({ kind: 'tenant' });
   });
 
-  it('supports configured IDA_HOST as a public no-tenant context', async () => {
-    mutableEnv.IDA_HOST = 'front-door.localhost:3000';
+  it('never treats a configured NEUTRAL_DOOR_HOST outside the door list as the door', async () => {
+    mutableEnv.NEUTRAL_DOOR_HOST = 'front-door.localhost:3000';
     mocks.headers.mockResolvedValue(new Headers({ host: 'front-door.localhost:3000' }));
     mocks.cookieGet.mockReturnValue(undefined);
 
-    await expect(resolveTenantContextFromRequest()).resolves.toEqual({
-      kind: 'public',
-      tenantId: null,
-      source: 'ida_front_door',
-    });
+    await expect(resolveTenantContextFromRequest()).resolves.toMatchObject({ kind: 'tenant' });
   });
 });
 

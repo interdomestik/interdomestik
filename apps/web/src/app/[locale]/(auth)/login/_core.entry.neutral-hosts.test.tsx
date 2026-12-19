@@ -96,26 +96,21 @@ beforeEach(() => {
   setProductionNeutralHostEnv();
   hoisted.getSessionSafeMock.mockResolvedValue(null);
   hoisted.redirectMock.mockImplementation(throwNextRedirect);
-  setRequest({ host: 'www.interdomestik.com' });
+  setRequest({ host: 'interdomestik.localhost:3000' });
 });
 
 afterEach(() => restoreNeutralHostEnv(originalEnv));
 
 describe('LoginPage on an exact admitted neutral host', () => {
   it.each([
-    { host: 'interdomestik.com', legacyTenantId: 'tenant_ks' },
-    { host: 'www.interdomestik.com', legacyTenantId: 'tenant_ks' },
-    { host: 'app.interdomestik.com', legacyTenantId: 'tenant_ks' },
-    { host: 'staging.interdomestik.com', legacyTenantId: 'tenant_ks' },
-    { host: 'interdomestik-web.vercel.app', legacyTenantId: 'tenant_ks' },
-    { host: 'ida.interdomestik.com', legacyTenantId: null },
+    { host: 'interdomestik.localhost:3000', legacyTenantId: null },
+    { host: 'interdomestik.127.0.0.1.nip.io:3000', legacyTenantId: null },
   ])(
     'submits no implicit tenant for a no-hint login on $host',
     async ({ host, legacyTenantId }) => {
       setRequest({ host, tenantCookie: FOREIGN_STALE_TENANT_COOKIE });
 
-      // The legacy resolver really does hand back a tenant on most of these hosts, which is exactly
-      // what must not become an implicit sign-in hint.
+      // The door is a public, tenantless context: nothing may become an implicit sign-in hint.
       const legacyContext = await resolveTenantContextFromRequest();
       expect(legacyContext.tenantId).toBe(legacyTenantId);
 
@@ -127,13 +122,12 @@ describe('LoginPage on an exact admitted neutral host', () => {
     }
   );
 
-  it('ignores a foreign stale tenant cookie that the resolver would otherwise honour', async () => {
-    // Outside a production build the resolver accepts the cookie, so the cookie hazard is real.
+  it('ignores a foreign stale tenant cookie on the door outside a production build', async () => {
     setDevelopmentNeutralHostEnv();
-    setRequest({ host: 'app.interdomestik.com', tenantCookie: FOREIGN_STALE_TENANT_COOKIE });
+    setRequest({ host: 'interdomestik.localhost:3000', tenantCookie: FOREIGN_STALE_TENANT_COOKIE });
 
     const legacyContext = await resolveTenantContextFromRequest();
-    expect(legacyContext).toMatchObject({ tenantId: 'tenant_al', source: 'cookie' });
+    expect(legacyContext).toMatchObject({ kind: 'public', tenantId: null });
 
     render(await renderLoginPage(LoginPage, {}));
 
@@ -142,7 +136,7 @@ describe('LoginPage on an exact admitted neutral host', () => {
   });
 
   it('keeps a validated tenant query on the URL for the form without a cookie bootstrap', async () => {
-    setRequest({ host: 'www.interdomestik.com', tenantCookie: FOREIGN_STALE_TENANT_COOKIE });
+    setRequest({ host: 'interdomestik.localhost:3000', tenantCookie: FOREIGN_STALE_TENANT_COOKIE });
 
     render(await renderLoginPage(LoginPage, { searchParams: { tenantId: 'tenant_mk' } }));
 
@@ -160,7 +154,7 @@ describe('LoginPage on an exact admitted neutral host', () => {
   });
 
   it('never turns a booking query into password tenant context', async () => {
-    setRequest({ host: 'staging.interdomestik.com' });
+    setRequest({ host: 'interdomestik.localhost:3000' });
 
     // The page does not parse `default_booking_tenant_id` at all, so it can only reach the client.
     render(await renderLoginPage(LoginPage, {}));

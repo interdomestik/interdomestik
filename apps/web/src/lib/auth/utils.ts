@@ -45,7 +45,7 @@ export function getTrustedOrigins(): string[] | undefined {
     process.env.PLAYWRIGHT === '1'
   ) {
     const devHosts = [
-      'ida.127.0.0.1.nip.io:3000',
+      'interdomestik.127.0.0.1.nip.io:3000',
       'ks.127.0.0.1.nip.io:3000',
       'mk.127.0.0.1.nip.io:3000',
       'pilot.127.0.0.1.nip.io:3000',
@@ -81,8 +81,6 @@ export function getAuthBaseURL(): AuthBaseURL {
   }
 
   return (
-    process.env.BETTER_AUTH_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    'https://ida.interdomestik.com'
+    process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://interdomestik.com'
   );
 }

@@ -85,7 +85,7 @@ function post(auth: ResetAuth, path: string, body: Record<string, unknown>, quer
     new Request(`http://localhost:3000/api/auth/${path}${query}`, {
       method: 'POST',
       headers: {
-        host: 'ida.localhost:3000',
+        host: 'interdomestik.localhost:3000',
         origin: 'http://localhost:3000',
         'content-type': 'application/json',
       },

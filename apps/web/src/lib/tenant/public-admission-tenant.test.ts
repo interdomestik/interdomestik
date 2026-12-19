@@ -23,12 +23,17 @@ describe('resolvePublicAdmission', () => {
 
   it.each([
     // Host, production, staging, development, local E2E.
-    ['ida.interdomestik.com', productionDoor, null, null, null],
+    ['interdomestik.com', productionDoor, null, null, null],
+    ['ida.interdomestik.com', null, null, null, null],
+    ['www.interdomestik.com', null, null, null, null],
+    ['interdomestik-web.vercel.app', null, null, null, null],
+    ['ida.localhost', null, null, null, null],
+    ['ida.127.0.0.1.nip.io', null, null, null, null],
     ['staging.interdomestik.com', null, stagingDoor, null, null],
     ['ks.staging.interdomestik.com', null, kosovo, null, null],
     ['mk.staging.interdomestik.com', null, macedonia, null, null],
-    ['ida.127.0.0.1.nip.io', null, null, localDoor, localDoor],
-    ['ida.localhost', null, null, localDoor, localDoor],
+    ['interdomestik.127.0.0.1.nip.io', null, null, localDoor, localDoor],
+    ['interdomestik.localhost', null, null, localDoor, localDoor],
     ['ks.127.0.0.1.nip.io', null, null, kosovo, kosovo],
     ['mk.127.0.0.1.nip.io', null, null, macedonia, macedonia],
     ['ida.other.example', null, null, null, null],
@@ -43,7 +48,9 @@ describe('resolvePublicAdmission', () => {
 
 describe('resolvePublicAdmissionTenant', () => {
   it.each([
-    [production, 'ida.interdomestik.com', 'tenant_mk'],
+    [production, 'interdomestik.com', 'tenant_mk'],
+    [production, 'ida.interdomestik.com', null],
+    [production, 'www.interdomestik.com', null],
     [production, 'ks.interdomestik.com', null],
     [production, 'staging.interdomestik.com', null],
     [production, 'ida.other.example', null],
@@ -51,27 +58,30 @@ describe('resolvePublicAdmissionTenant', () => {
     [staging, 'ks.staging.interdomestik.com', 'tenant_ks'],
     [staging, 'mk.staging.interdomestik.com', 'tenant_mk'],
     [staging, 'ida.interdomestik.com', null],
-    [development, 'ida.localhost:3000', 'tenant_al'],
-    [development, 'IDA.127.0.0.1.nip.io:3000', 'tenant_al'],
+    [staging, 'interdomestik.com', null],
+    [development, 'interdomestik.localhost:3000', 'tenant_al'],
+    [development, 'INTERDOMESTIK.127.0.0.1.nip.io:3000', 'tenant_al'],
+    [development, 'ida.127.0.0.1.nip.io:3000', null],
+    [development, 'ida.localhost:3000', null],
     [development, 'ks.127.0.0.1.nip.io:3270', 'tenant_ks'],
     [development, 'mk.127.0.0.1.nip.io', 'tenant_mk'],
     [development, 'mk.192.168.1.1.nip.io', null],
     [development, 'ks.localhost', null],
     [development, 'localhost', null],
-    [development, 'ida.localhost.', null],
-    [development, 'http://ida.localhost', null],
-    [development, 'ida.localhost, ida.localhost', null],
+    [development, 'interdomestik.localhost.', null],
+    [development, 'http://interdomestik.localhost', null],
+    [development, 'interdomestik.localhost, interdomestik.localhost', null],
   ] as const)('uses exact ingress (%#)', (env, host, expected) => {
     expect(resolvePublicAdmissionTenant(new Headers({ host }), env)).toBe(expected);
   });
 
   it('requires host and exact forwarded authority, case-insensitively', () => {
-    const host = 'ida.localhost:3000';
+    const host = 'interdomestik.localhost:3000';
     expect(
       resolvePublicAdmissionTenant(
         new Headers({
           host,
-          'x-forwarded-host': 'IDA.LOCALHOST:3000',
+          'x-forwarded-host': 'INTERDOMESTIK.LOCALHOST:3000',
         }),
         development
       )
@@ -79,8 +89,8 @@ describe('resolvePublicAdmissionTenant', () => {
     for (const headers of [
       new Headers({ 'x-forwarded-host': host }),
       new Headers({ host, 'x-forwarded-host': '' }),
-      new Headers({ host, 'x-forwarded-host': 'ida.localhost' }),
-      new Headers({ host, 'x-forwarded-host': 'ida.localhost:3001' }),
+      new Headers({ host, 'x-forwarded-host': 'interdomestik.localhost' }),
+      new Headers({ host, 'x-forwarded-host': 'interdomestik.localhost:3001' }),
     ])
       expect(resolvePublicAdmissionTenant(headers, development)).toBeNull();
   });
@@ -91,10 +101,10 @@ describe('resolvePublicAdmissionTenant', () => {
       expect(
         resolvePublicAdmissionTenant(
           new Headers({
-            host: 'ida.interdomestik.com',
+            host: 'interdomestik.com',
             'x-tenant-id': 'tenant_ks',
             cookie: 'tenantId=tenant_ks',
-            referer: 'https://ida.interdomestik.com/?tenant=tenant_ks',
+            referer: 'https://interdomestik.com/?tenant=tenant_ks',
           }),
           { ...production, DEFAULT_PUBLIC_TENANT_ID: defaultTenant }
         )

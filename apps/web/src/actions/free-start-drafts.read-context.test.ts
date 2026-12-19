@@ -11,7 +11,7 @@ vi.mock('./free-start-drafts/claim-entitlement.core', () => ({
   hasAdmittedClaimEntitlement: vi.fn().mockResolvedValue(false),
 }));
 
-const headers = new Headers({ host: 'ida.interdomestik.com' });
+const headers = new Headers({ host: 'interdomestik.com' });
 const context = {
   ownerUserId: 'owner-a',
   tenantId: 'tenant_ks' as const,

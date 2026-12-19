@@ -38,8 +38,8 @@ import { POST } from './route';
 
 function verifyRequest(
   body: Record<string, unknown>,
-  origin = 'https://ida.interdomestik.com',
-  host = 'ida.interdomestik.com'
+  origin = 'https://interdomestik.com',
+  host = 'interdomestik.com'
 ) {
   const request = new Request(`https://${host}/api/auth/sign-in/email-otp`, {
     method: 'POST',
@@ -60,6 +60,8 @@ describe('IDA-UI03a0b2 neutral OTP verify route', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('INTERDOMESTIK_PRODUCTION', '1');
     vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OTP_RATE_LIMIT_HMAC_SECRET', 's'.repeat(32));
     mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
     mocks.enforceOtpRateLimits.mockReset().mockResolvedValue(null);
@@ -185,7 +187,7 @@ describe('IDA-UI03a0b2 neutral OTP verify route', () => {
     expect(mocks.getSession).not.toHaveBeenCalled();
   });
 
-  it.each(['ida.interdomestik.com', 'staging.interdomestik.com'])(
+  it.each(['interdomestik.com', 'staging.interdomestik.com'])(
     'returns generic INVALID_OTP on %s for a missing explicit default before the quota or lookup',
     async host => {
       if (host === 'staging.interdomestik.com') {

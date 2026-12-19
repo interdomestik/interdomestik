@@ -1,20 +1,38 @@
 import { isE2EDiagnosticsEnabled } from '@/lib/runtime-environment';
-import { buildIdaLiveLoginRedirectUrl } from '@/lib/tenant/ida-live-login-cutover';
+import { readNeutralDoorConfig } from '@/lib/tenant/door-host';
+import { resolveDoorAliasRedirect } from '@/lib/tenant/door-redirect';
 import { TENANT_COOKIE_NAME } from '@/lib/tenant/tenant-hosts';
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveProtectedRouteGuardResponse } from './proxy-gate';
 import { resolveProxyRequestContext } from './proxy-resolve';
 import { applyResponseHardening, createSecurityHeaders } from './proxy-secure';
 
+// Door aliases and an invalid door configuration end here, before the guard and without cookies.
+function resolveDoorResponse(request: NextRequest): NextResponse | null {
+  if (readNeutralDoorConfig().kind === 'invalid') {
+    return new NextResponse(null, { status: 503 });
+  }
+  const decision = resolveDoorAliasRedirect({
+    url: request.nextUrl,
+    method: request.method,
+    host: request.headers.get('host'),
+    forwardedHost: request.headers.get('x-forwarded-host'),
+  });
+  if (decision.kind === 'redirect')
+    return NextResponse.redirect(decision.location, decision.status);
+  if (decision.kind === 'refuse') {
+    const headers = decision.status === 405 ? { Allow: 'GET, HEAD' } : undefined;
+    return new NextResponse(null, { status: decision.status, headers });
+  }
+  return null;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const context = resolveProxyRequestContext(request);
   const securityHeaders = createSecurityHeaders(request);
-  const idaLiveLoginRedirectUrl = buildIdaLiveLoginRedirectUrl(request.nextUrl, context.host);
-
-  if (idaLiveLoginRedirectUrl) {
-    const redirectResponse = NextResponse.redirect(idaLiveLoginRedirectUrl, 301);
-    redirectResponse.headers.set('x-ida-live-login-cutover', 'country-host-redirect');
-    return applyResponseHardening(redirectResponse, request, null, securityHeaders);
+  const doorResponse = resolveDoorResponse(request);
+  if (doorResponse) {
+    return applyResponseHardening(doorResponse, request, null, securityHeaders);
   }
 
   const guardResponse = await resolveProtectedRouteGuardResponse(request, context);

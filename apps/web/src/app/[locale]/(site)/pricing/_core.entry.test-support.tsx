@@ -102,7 +102,7 @@ function installPricingPageHooks() {
   beforeEach(() => {
     hoisted.keepParkedPath = false;
     process.env = { ...ORIGINAL_ENV };
-    process.env.IDA_HOST = 'https://ida.example.test';
+    process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
     process.env.DATABASE_URL = 'postgresql://fixture@localhost:5432/test';
     process.env.DATABASE_URL_RLS = 'postgresql://fixture@localhost:5432/test';
     process.env.PADDLE_DEFAULT_BILLING_ENTITY = 'ks';

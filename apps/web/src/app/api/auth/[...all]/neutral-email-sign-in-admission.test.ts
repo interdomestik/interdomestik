@@ -1,55 +1,75 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { resolveTenantContextFromSources } from '@/lib/tenant/tenant-hosts';
+import type { DoorRelease } from '@/lib/tenant/door-host';
 
-import {
-  resolveNeutralEmailSignInHost,
-  type NeutralSignInHostEnv,
-} from './neutral-email-sign-in-admission';
-
-const NO_CONFIGURED_HOSTS: NeutralSignInHostEnv = {};
-const CONFIGURED_HOST_KEYS = [
-  'IDA_HOST',
-  'VERCEL_URL',
-  'BETTER_AUTH_URL',
-  'NEXT_PUBLIC_APP_URL',
-] as const;
+import { resolveNeutralEmailSignInHost } from './neutral-email-sign-in-admission';
 
 // The three-state decision (admitted / rejected candidate / not a candidate) is asserted in
 // _core.neutral-email-sign-in-hosts.test.ts alongside its terminal guard behaviour.
-function admitted(
-  headers: Record<string, string>,
-  env: NeutralSignInHostEnv = NO_CONFIGURED_HOSTS
-): boolean {
-  return resolveNeutralEmailSignInHost(new Headers(headers), env) === 'admitted';
+function decide(headers: Record<string, string>, release: DoorRelease = 'production') {
+  return resolveNeutralEmailSignInHost(new Headers(headers), release);
+}
+
+function admitted(headers: Record<string, string>, release: DoorRelease = 'production'): boolean {
+  return decide(headers, release) === 'admitted';
 }
 
 describe('neutral email sign-in host admission', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('admits exactly the apex in production', () => {
+    expect(admitted({ host: 'interdomestik.com' })).toBe(true);
+    expect(admitted({ host: 'INTERDOMESTIK.COM.' })).toBe(true);
+  });
+
   it.each([
-    'interdomestik.com',
     'www.interdomestik.com',
     'app.interdomestik.com',
     'ida.interdomestik.com',
     'staging.interdomestik.com',
     'interdomestik-web.vercel.app',
-  ])('admits the exact canonical neutral host %s', host => {
-    expect(admitted({ host })).toBe(true);
+    'interdomestik.localhost:3000',
+  ])('refuses the retired or foreign neutral host %s in production', host => {
+    expect(decide({ host })).toBe('rejected_neutral_candidate');
   });
 
-  it.each(['ida.localhost:3000', 'ida.127.0.0.1.nip.io:3000', 'ida.localhost'])(
-    'admits the exact local neutral entry %s with its configured port',
+  it('refuses a configured deployment URL in production (VERCEL_URL is not a door)', () => {
+    vi.stubEnv('VERCEL_URL', 'interdomestik-pr-1.vercel.app');
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'interdomestik-pr-1.vercel.app');
+    vi.stubEnv('BETTER_AUTH_URL', 'https://www.interdomestik.com');
+
+    expect(admitted({ host: 'interdomestik-pr-1.vercel.app' })).toBe(false);
+    expect(admitted({ host: 'www.interdomestik.com' })).toBe(false);
+  });
+
+  it('admits only the staging door in staging', () => {
+    expect(admitted({ host: 'staging.interdomestik.com' }, 'staging')).toBe(true);
+    expect(decide({ host: 'interdomestik.com' }, 'staging')).toBe('rejected_neutral_candidate');
+  });
+
+  it.each([
+    'interdomestik.localhost:3000',
+    'interdomestik.127.0.0.1.nip.io:3000',
+    'interdomestik.localhost',
+  ])('admits the local door %s with any port', host => {
+    expect(admitted({ host }, 'local')).toBe(true);
+  });
+
+  it.each(['ida.localhost:3000', 'ida.127.0.0.1.nip.io:3000', 'interdomestik.com'])(
+    'refuses %s on a local runtime',
     host => {
-      expect(admitted({ host })).toBe(true);
+      expect(decide({ host }, 'local')).toBe('rejected_neutral_candidate');
     }
   );
 
-  it.each([
-    'www.interdomestik.com:8443',
-    'ida.interdomestik.com:3000',
-    'interdomestik-web.vercel.app:443',
-  ])('does not admit a canonical neutral host with an added port (%s)', host => {
-    expect(admitted({ host })).toBe(false);
-  });
+  it.each(['interdomestik.com:8443', 'interdomestik.com:443'])(
+    'refuses the hosted door with an added port (%s)',
+    host => {
+      expect(decide({ host })).toBe('rejected_neutral_candidate');
+    }
+  );
 
   it.each([
     'ida.anything',
@@ -57,9 +77,9 @@ describe('neutral email sign-in host admission', () => {
     'ida.interdomestik.com.evil.example',
     'idainterdomestik.com',
     'evil.example',
-    'www.interdomestik.com.evil.example',
-  ])('does not admit unrecognized or look-alike host %s', host => {
-    expect(admitted({ host })).toBe(false);
+    'interdomestik.com.evil.example',
+  ])('is not a neutral candidate: unrecognized or look-alike host %s', host => {
+    expect(decide({ host })).toBe('not_a_neutral_candidate');
   });
 
   it.each([
@@ -70,126 +90,52 @@ describe('neutral email sign-in host admission', () => {
     'ks.localhost:3000',
     'pilot.127.0.0.1.nip.io:3000',
   ])('does not admit the country/pilot compatibility alias %s', host => {
-    expect(admitted({ host })).toBe(false);
+    expect(decide({ host })).toBe('not_a_neutral_candidate');
+    expect(decide({ host, 'x-forwarded-host': 'interdomestik.com' })).toBe(
+      'not_a_neutral_candidate'
+    );
   });
 
   it('does not admit a request without a direct host header', () => {
-    expect(admitted({ 'x-forwarded-host': 'www.interdomestik.com' })).toBe(false);
+    expect(decide({ 'x-forwarded-host': 'interdomestik.com' })).toBe('rejected_neutral_candidate');
     expect(admitted({})).toBe(false);
   });
 
   it.each([
-    'www.interdomestik.com, evil.example',
-    'https://www.interdomestik.com',
-    'www.interdomestik.com/login',
-    'user@www.interdomestik.com',
-    'www.interdomestik.com\\evil.example',
-    'www.interdomestik.com:0',
-    'www.interdomestik.com:99999',
-    ' ',
-  ])('does not admit the malformed or ambiguous host value %o', host => {
-    expect(admitted({ host })).toBe(false);
+    'interdomestik.com, evil.example',
+    'https://interdomestik.com',
+    'interdomestik.com/login',
+    'user@interdomestik.com',
+    'interdomestik.com\\evil.example',
+    'interdomestik.com:0',
+    'interdomestik.com:99999',
+  ])('refuses the malformed or ambiguous door value %o', host => {
+    expect(decide({ host })).toBe('rejected_neutral_candidate');
   });
 
-  it('admits an agreeing forwarded host, including a port-equal value', () => {
-    expect(
-      admitted({ host: 'www.interdomestik.com', 'x-forwarded-host': 'www.interdomestik.com' })
-    ).toBe(true);
-    expect(admitted({ host: 'ida.localhost:3000', 'x-forwarded-host': 'ida.localhost:3000' })).toBe(
+  it('admits an agreeing forwarded host, including a port-equal local value', () => {
+    expect(admitted({ host: 'interdomestik.com', 'x-forwarded-host': 'interdomestik.com' })).toBe(
       true
     );
-  });
-
-  it.each([
-    { host: 'www.interdomestik.com', 'x-forwarded-host': 'ks.interdomestik.com' },
-    { host: 'www.interdomestik.com', 'x-forwarded-host': 'evil.example' },
-    { host: 'www.interdomestik.com', 'x-forwarded-host': 'www.interdomestik.com:8443' },
-    { host: 'www.interdomestik.com', 'x-forwarded-host': 'www.interdomestik.com, evil.example' },
-    { host: 'www.interdomestik.com', 'x-forwarded-host': '' },
-    { host: 'ida.localhost:3000', 'x-forwarded-host': 'ida.localhost' },
-  ])('does not admit a disagreeing or ambiguous forwarded host %o', headers => {
-    expect(admitted(headers)).toBe(false);
-  });
-
-  it('does not admit a spoofed forwarded host on an unknown direct host', () => {
-    expect(admitted({ host: 'evil.example', 'x-forwarded-host': 'ida.interdomestik.com' })).toBe(
-      false
-    );
-  });
-
-  it.each<NeutralSignInHostEnv>([
-    { IDA_HOST: 'front-door.localhost:3000' },
-    { IDA_HOST: 'https://front-door.localhost:3000' },
-    { VERCEL_URL: 'front-door.localhost:3000' },
-    { BETTER_AUTH_URL: 'https://front-door.localhost:3000' },
-    { NEXT_PUBLIC_APP_URL: 'https://front-door.localhost:3000' },
-  ])('admits the exact configured neutral entry %o', env => {
-    expect(admitted({ host: 'front-door.localhost:3000' }, env)).toBe(true);
-  });
-
-  it('requires an exact configured authority rather than a derived or wildcard match', () => {
-    const env: NeutralSignInHostEnv = { IDA_HOST: 'front-door.localhost:3000' };
-
-    expect(admitted({ host: 'front-door.localhost' }, env)).toBe(false);
-    expect(admitted({ host: 'front-door.localhost:3001' }, env)).toBe(false);
-    expect(admitted({ host: 'evil.front-door.localhost:3000' }, env)).toBe(false);
     expect(
       admitted(
-        { host: 'interdomestik-pr-1-ecohub.vercel.app' },
-        { VERCEL_URL: 'interdomestik-*-ecohub.vercel.app' }
+        {
+          host: 'interdomestik.localhost:3000',
+          'x-forwarded-host': 'interdomestik.localhost:3000',
+        },
+        'local'
       )
-    ).toBe(false);
-    expect(admitted({ host: 'anything.vercel.app' }, { VERCEL_URL: '*.vercel.app' })).toBe(false);
+    ).toBe(true);
   });
 
   it.each([
-    'https://front-door.localhost:3000/login',
-    'https://front-door.localhost:3000?next=/en/member',
-    'https://user:pass@front-door.localhost:3000',
-    'front-door.localhost:3000, evil.example',
-  ])('ignores the unusable configured value %o', value => {
-    expect(admitted({ host: 'front-door.localhost:3000' }, { IDA_HOST: value })).toBe(false);
+    { host: 'interdomestik.com', 'x-forwarded-host': 'ks.interdomestik.com' },
+    { host: 'interdomestik.com', 'x-forwarded-host': 'evil.example' },
+    { host: 'interdomestik.com', 'x-forwarded-host': 'interdomestik.com:8443' },
+    { host: 'interdomestik.com', 'x-forwarded-host': 'interdomestik.com, evil.example' },
+    { host: 'interdomestik.com', 'x-forwarded-host': '' },
+    { host: 'evil.example', 'x-forwarded-host': 'interdomestik.com' },
+  ])('refuses a disagreeing, ambiguous or spoofed forwarded host %o', headers => {
+    expect(decide(headers)).toBe('rejected_neutral_candidate');
   });
-
-  it('never admits a compatibility alias through a configured host value', () => {
-    expect(admitted({ host: 'ks.interdomestik.com' }, { IDA_HOST: 'ks.interdomestik.com' })).toBe(
-      false
-    );
-  });
-
-  it.each(CONFIGURED_HOST_KEYS)(
-    'keeps aliases outside the neutral entry when configured through %s',
-    key => {
-      for (const alias of ['ks', 'mk', 'al', 'pilot']) {
-        for (const suffix of ['interdomestik.com', 'localhost:3000', '127.0.0.1.nip.io:3000']) {
-          const host = `${alias}.${suffix}`;
-          const env: NeutralSignInHostEnv = { [key]: `https://${host}` };
-          const forwardedHeaders: Record<string, string>[] = [
-            {},
-            { 'x-forwarded-host': host },
-            { 'x-forwarded-host': 'www.interdomestik.com' },
-            { 'x-forwarded-host': 'ida.interdomestik.com' },
-          ];
-
-          for (const forwarded of forwardedHeaders) {
-            expect(resolveNeutralEmailSignInHost(new Headers({ host, ...forwarded }), env)).toBe(
-              'not_a_neutral_candidate'
-            );
-          }
-        }
-      }
-    }
-  );
-
-  it.each(CONFIGURED_HOST_KEYS)(
-    'admits an exact configured non-alias with default-public context through %s',
-    key => {
-      const host = 'neutral-entry.example.test:3000';
-      const env: NeutralSignInHostEnv = { [key]: `https://${host}` };
-
-      expect(resolveTenantContextFromSources({ host }).source).toBe('default_public');
-      expect(admitted({ host }, env)).toBe(true);
-      expect(admitted({ host, 'x-forwarded-host': host }, env)).toBe(true);
-    }
-  );
 });

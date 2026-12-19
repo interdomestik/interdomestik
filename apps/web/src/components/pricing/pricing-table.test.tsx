@@ -30,7 +30,7 @@ describe('PricingTable', () => {
     first.unmount();
     const p = { checkoutConfig, neutralEntryPlan: 'family' as const };
     const entry = (url: string) => <PricingTable {...p} neutralPricingEntryUrl={url} />;
-    const view = render(entry('https://ida.interdomestik.test/pricing'));
+    const view = render(entry('https://interdomestik.test/pricing'));
     await waitFor(() =>
       expect(screen.getByTestId('plan-card-family')).toHaveAttribute('data-selected-plan', '1')
     );
@@ -216,7 +216,7 @@ describe('PricingTable', () => {
 
   it('C30 navigates an anonymous tenant continuation once to trusted IDA without OTP or Paddle', async () => {
     const navigateTopLevel = vi.fn();
-    const neutralPricingEntryUrl = 'https://ida.interdomestik.test/en/pricing';
+    const neutralPricingEntryUrl = 'https://interdomestik.test/en/pricing';
     render(<PricingTable {...{ checkoutConfig, navigateTopLevel, neutralPricingEntryUrl }} />);
 
     const standardCta = screen.getByTestId('plan-cta-standard');

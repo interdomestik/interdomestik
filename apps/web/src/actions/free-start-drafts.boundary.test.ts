@@ -18,7 +18,7 @@ vi.mock('./free-start-drafts/claim-entitlement.core', () => ({
   hasAdmittedClaimEntitlement: vi.fn().mockResolvedValue(false),
 }));
 
-const headers = new Headers({ host: 'ida.interdomestik.com' });
+const headers = new Headers({ host: 'interdomestik.com' });
 // prettier-ignore
 const context = { accessTenantId: 'tenant_ks' as const, actorRole: 'member', ownerUserId: 'session-owner', tenantId: 'tenant_ks' as const };
 // prettier-ignore

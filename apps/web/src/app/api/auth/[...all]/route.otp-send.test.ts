@@ -35,7 +35,7 @@ import { POST } from './route';
 function sendRequest(
   email: string,
   extra: Record<string, unknown> = {},
-  host = 'ida.interdomestik.com'
+  host = 'interdomestik.com'
 ) {
   return new Request(`https://${host}/api/auth/email-otp/send-verification-otp`, {
     method: 'POST',
@@ -62,6 +62,8 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('INTERDOMESTIK_PRODUCTION', '1');
     vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OTP_RATE_LIMIT_HMAC_SECRET', 's'.repeat(32));
     mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
     mocks.enforceOtpRateLimits.mockReset().mockResolvedValue(null);
@@ -170,7 +172,7 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
     expect(mocks.handlerPost).not.toHaveBeenCalled();
   });
 
-  it.each(['ida.interdomestik.com', 'staging.interdomestik.com'])(
+  it.each(['interdomestik.com', 'staging.interdomestik.com'])(
     'returns the generic send response on %s when the explicit default is missing',
     async host => {
       if (host === 'staging.interdomestik.com') useStagingRelease();
@@ -187,27 +189,37 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
     }
   );
 
-  it('requires exact door ingress after host checks and before the quota and body parse', async () => {
-    const host = 'ida.interdomestik.com';
+  it('refuses the production door on a staging release before the quota or body parse', async () => {
+    const host = 'interdomestik.com';
     useStagingRelease();
-    vi.stubEnv('IDA_HOST', host);
     const request = sendRequest('registered@example.com', {}, host);
     const clone = vi.spyOn(request, 'clone');
 
     const response = await POST(request);
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ success: true });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ code: 'OTP_UNAVAILABLE', message: 'Unable to verify' });
     expect(mocks.enforceOtpRateLimits).not.toHaveBeenCalled();
     expect(clone).not.toHaveBeenCalled();
     expect(mocks.lookupAccount).not.toHaveBeenCalled();
     expect(mocks.handlerPost).not.toHaveBeenCalled();
   });
 
-  it('refuses a country host configured in IDA_HOST before the quota or body parse', async () => {
+  it.each(['www.interdomestik.com', 'ida.interdomestik.com', 'interdomestik-web.vercel.app'])(
+    'refuses an OTP send on the retired host %s in production',
+    async host => {
+      const response = await POST(sendRequest('registered@example.com', {}, host));
+
+      expect(response.status).toBe(400);
+      expect(mocks.lookupAccount).not.toHaveBeenCalled();
+      expect(mocks.handlerPost).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses a country host configured in NEUTRAL_DOOR_HOST before the quota or body parse', async () => {
     const host = 'ks.staging.interdomestik.com';
     useStagingRelease();
-    vi.stubEnv('IDA_HOST', host);
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'staging.interdomestik.com');
     const request = sendRequest('registered@example.com', {}, host);
     const clone = vi.spyOn(request, 'clone');
 
@@ -223,7 +235,7 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
 
   it('admits the staging door through both host checks and exact door ingress', async () => {
     useStagingRelease();
-    vi.stubEnv('IDA_HOST', undefined);
+    vi.stubEnv('NEUTRAL_DOOR_HOST', undefined);
 
     const response = await POST(
       sendRequest('registered@example.com', {}, 'staging.interdomestik.com')

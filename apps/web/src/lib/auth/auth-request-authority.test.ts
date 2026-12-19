@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AUTHORITY_FIELDS, AUTHORITY_INTENT_KEY } from './authority-fields';
 import { applyAuthRequestAuthority } from './auth-request-authority';
 
-const headers = new Headers({ host: 'ida.localhost:3000' });
+const headers = new Headers({ host: 'interdomestik.localhost:3000' });
 const onboarding = { tenant: 'tenant_ks', mode: 'deferred' };
 
 async function rejection(body: object) {

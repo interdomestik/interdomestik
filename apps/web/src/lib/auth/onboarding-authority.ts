@@ -1,8 +1,5 @@
-import {
-  isKnownIdaFrontDoorHost,
-  normalizeTenantHost,
-  resolveTenantHostContext,
-} from '@/lib/tenant/tenant-front-door';
+import { isDoorHost } from '@/lib/tenant/door-host';
+import { normalizeTenantHost, resolveTenantHostContext } from '@/lib/tenant/tenant-front-door';
 import { coerceTenantId, TENANT_HEADER_NAME, type TenantId } from '@/lib/tenant/tenant-hosts';
 
 import { recordValue } from './authority-fields';
@@ -103,7 +100,7 @@ export function resolveOnboardingAuthority(args: {
   if (observed.tenant) {
     const failure = countryHostFailure(parsed.selector, observed.tenant);
     if (failure) return failure;
-  } else if (isKnownIdaFrontDoorHost(observed.host)) {
+  } else if (isDoorHost(observed.host)) {
     if (parsed.selector.mode !== 'deferred')
       return { ok: false, reason: 'forbidden_mode', resolvedTenantId: null };
     const headerTenant = coerceTenantId(args.headers.get(TENANT_HEADER_NAME));

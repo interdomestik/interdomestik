@@ -22,7 +22,7 @@ vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) 
 type ContractDatabaseIdentity = { database: string; started: string };
 
 const tenantId = 'tenant_ks';
-const origin = 'http://ida.localhost:3000';
+const origin = 'http://interdomestik.localhost:3000';
 const facts = {
   category: 'vehicle',
   issueType: 'collision',

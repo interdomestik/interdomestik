@@ -4,7 +4,7 @@
  * Deliberately free of test-runner imports: each suite registers its own lifecycle hooks and its
  * own account-lookup spy, so these fixtures stay plain data and env helpers.
  */
-export const SIGN_IN_URL = 'https://www.interdomestik.com/api/auth/sign-in/email';
+export const SIGN_IN_URL = 'http://interdomestik.localhost:3000/api/auth/sign-in/email';
 export const MEMBER_EMAIL = 'member.mk@interdomestik.test';
 export const CREDENTIALS = { email: MEMBER_EMAIL, password: 'not-used-in-unit-test' };
 
@@ -19,19 +19,14 @@ export const MUTABLE_ENV = process.env as Record<string, string | undefined>;
 
 // Host admission and the default public tenant must not inherit ambient configuration.
 const CLEARED_ENV_KEYS = [
-  'IDA_HOST',
+  'NEUTRAL_DOOR_HOST',
   'VERCEL_URL',
   'BETTER_AUTH_URL',
   'NEXT_PUBLIC_APP_URL',
   'DEFAULT_PUBLIC_TENANT_ID',
 ] as const;
 
-const MANAGED_ENV_KEYS = [
-  'NODE_ENV',
-  'VERCEL_ENV',
-  'FEATURE_IDA_LIVE_LOGIN_CUTOVER',
-  ...CLEARED_ENV_KEYS,
-] as const;
+const MANAGED_ENV_KEYS = ['NODE_ENV', 'VERCEL_ENV', ...CLEARED_ENV_KEYS] as const;
 
 export function snapshotManagedEnv(into: Map<string, string | undefined>): void {
   for (const key of MANAGED_ENV_KEYS) into.set(key, MUTABLE_ENV[key]);
@@ -57,14 +52,11 @@ export function setProductionBuildEnv(): void {
   delete MUTABLE_ENV.VERCEL_ENV;
 }
 
+// A local runtime's door spellings (door-host.ts); hosted doors are covered per release elsewhere.
 export const ADMITTED_NEUTRAL_HOSTS = [
-  'interdomestik.com',
-  'www.interdomestik.com',
-  'app.interdomestik.com',
-  'staging.interdomestik.com',
-  'interdomestik-web.vercel.app',
-  'ida.interdomestik.com',
-  'ida.localhost:3000',
+  'interdomestik.localhost:3000',
+  'interdomestik.127.0.0.1.nip.io:3000',
+  'interdomestik.localhost',
 ] as const;
 
 export const EXPLICIT_CONTEXT_SHAPES = [

@@ -1,5 +1,5 @@
 import { BASE_NAMESPACES, HOME_NAMESPACES, pickMessages } from '@/i18n/messages';
-import { evaluateNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
+import { resolveConfiguredNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
@@ -21,19 +21,6 @@ type Props = {
   params: Promise<{ locale: string }>;
 };
 
-function resolveNeutralOtpHost(): string | null {
-  const configured = process.env.IDA_HOST?.trim();
-  if (!configured) return null;
-  try {
-    const url = new URL(configured.includes('://') ? configured : `http://${configured}`);
-    if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
-    const authority = url.host.toLowerCase();
-    return evaluateNeutralOtpHost(new Headers({ host: authority })) ? authority : null;
-  } catch {
-    return null;
-  }
-}
-
 export default async function HomePage({ params }: Props) {
   await connection();
   const { locale } = await params;
@@ -41,7 +28,7 @@ export default async function HomePage({ params }: Props) {
   const admissionTenantId = resolvePublicAdmissionTenant(await headers());
   const publicIntakeOpen = (await authorizeOpenPublicIntake(admissionTenantId)) !== null;
   const defaultPublicTenantId = resolveDefaultPublicTenantId();
-  const neutralOtpHost = resolveNeutralOtpHost();
+  const neutralOtpHost = resolveConfiguredNeutralOtpHost();
 
   const [allMessages] = await Promise.all([getMessages()]);
   const messages = {

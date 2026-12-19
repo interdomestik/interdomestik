@@ -5,7 +5,7 @@ import { getAuthRateLimitConfig, getAuthRateLimitKeySuffix } from './_core';
 describe('getAuthRateLimitConfig', () => {
   it('uses a dedicated higher bucket for get-session probes', () => {
     expect(
-      getAuthRateLimitConfig('GET', 'https://interdomestik-web.vercel.app/api/auth/get-session')
+      getAuthRateLimitConfig('GET', 'https://interdomestik.localhost:3000/api/auth/get-session')
     ).toEqual({
       name: 'api/auth/get-session',
       limit: 180,
@@ -15,7 +15,7 @@ describe('getAuthRateLimitConfig', () => {
 
   it('uses a dedicated sign-out bucket', () => {
     expect(
-      getAuthRateLimitConfig('POST', 'https://interdomestik-web.vercel.app/api/auth/sign-out')
+      getAuthRateLimitConfig('POST', 'https://interdomestik.localhost:3000/api/auth/sign-out')
     ).toEqual({
       name: 'api/auth/sign-out',
       limit: 20,
@@ -25,7 +25,7 @@ describe('getAuthRateLimitConfig', () => {
 
   it('uses a higher pilot-safe bucket for sign-in', () => {
     expect(
-      getAuthRateLimitConfig('POST', 'https://interdomestik-web.vercel.app/api/auth/sign-in/email')
+      getAuthRateLimitConfig('POST', 'https://interdomestik.localhost:3000/api/auth/sign-in/email')
     ).toEqual({
       name: 'api/auth/sign-in/email',
       limit: 20,
@@ -37,7 +37,7 @@ describe('getAuthRateLimitConfig', () => {
     expect(
       getAuthRateLimitConfig(
         'POST',
-        'https://interdomestik-web.vercel.app/api/auth/sign-in/email-otp'
+        'https://interdomestik.localhost:3000/api/auth/sign-in/email-otp'
       )
     ).toEqual({
       name: 'api/auth',
@@ -54,7 +54,7 @@ describe('getAuthRateLimitKeySuffix', () => {
     expect(
       getAuthRateLimitKeySuffix({
         method: 'POST',
-        url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email',
+        url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
         headers,
         body: { email: '  STAFF.KS@plan070.example.invalid ' },
       })
@@ -65,7 +65,7 @@ describe('getAuthRateLimitKeySuffix', () => {
     expect(
       getAuthRateLimitKeySuffix({
         method: 'POST',
-        url: 'https://interdomestik-web.vercel.app/api/auth/request-password-reset',
+        url: 'https://interdomestik.localhost:3000/api/auth/request-password-reset',
         headers: new Headers({ host: 'ks.localhost:3000' }),
         body: { email: 'staff.ks@plan070.example.invalid' },
       })
@@ -76,8 +76,8 @@ describe('getAuthRateLimitKeySuffix', () => {
     expect(
       getAuthRateLimitKeySuffix({
         method: 'POST',
-        url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email',
-        headers: new Headers({ host: 'interdomestik-web.vercel.app' }),
+        url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
+        headers: new Headers({ host: 'interdomestik.localhost:3000' }),
         body: { email: 'staff.ks@plan070.example.invalid' },
       })
     ).toMatch(/^neutral:email_hash:[a-f0-9]{20}$/);
@@ -89,7 +89,7 @@ describe('getAuthRateLimitKeySuffix', () => {
     expect(
       getAuthRateLimitKeySuffix({
         method: 'POST',
-        url: 'https://interdomestik-web.vercel.app/api/auth/sign-in/email-otp',
+        url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email-otp',
         headers,
         body: { email: '  STAFF.KS@plan070.example.invalid ' },
       })

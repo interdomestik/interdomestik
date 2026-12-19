@@ -13,7 +13,9 @@ describe('proxy security headers', () => {
     vi.stubEnv('PLAYWRIGHT', '1');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:54321/path?ignored=1');
 
-    const headers = createSecurityHeaders(new NextRequest('http://ida.127.0.0.1.nip.io:3000/sq'));
+    const headers = createSecurityHeaders(
+      new NextRequest('http://interdomestik.127.0.0.1.nip.io:3000/sq')
+    );
 
     expect(headers.responseHeaders.get('Content-Security-Policy')).toContain(
       "connect-src 'self' http://127.0.0.1:54321 https://*.supabase.co"

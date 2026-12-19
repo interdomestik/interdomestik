@@ -26,7 +26,7 @@ vi.mock('better-auth/next-js', () => ({
   toNextJsHandler: () => ({ GET: hoisted.handlerGET, POST: hoisted.handlerPOST }),
 }));
 
-export const NEUTRAL_HOST = 'www.interdomestik.com';
+export const NEUTRAL_HOST = 'interdomestik.localhost:3000';
 export const MEMBER_EMAIL = 'member.mk@interdomestik.test';
 // The provider checks this credential; the route under test only forwards it.
 const PROVIDER_CHECKED = 'provider-verifies';

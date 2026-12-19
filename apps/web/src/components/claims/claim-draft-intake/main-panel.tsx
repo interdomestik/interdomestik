@@ -15,16 +15,13 @@ import { DormantPreview, type ClaimDraftCopy, type SavedDraftSubmitCopy } from '
 // prettier-ignore
 type Props = Readonly<{ signedIn?: boolean; onContinuationRejected?: (receipt?: { id: string; version: number } | null) => void; prepareForContinuation?: () => Promise<import('@/app/[locale]/components/home/free-start-intake-shell/types').SavedDraft | null>; activeDraftId?: string | null; activeDraftVersion?: number | null; claimStart?: { confirmed: true; handoffContext: ClaimStartHandoffContext; incidentCountryCode: ClaimStartHandoffContext['country'] }; confirmationRequired?: boolean; confirmationRequiredCopy?: string; copy: ClaimDraftCopy; flow: ReturnType<typeof useOrganizerFlow>; hasUnsavedChanges?: boolean; issueIds: ReadonlyArray<IssueId>; labels: { category: string; issue: string; outcome: string }; managerOnly?: boolean; neutralOtpHost?: string | null; submitCopy: SavedDraftSubmitCopy; tFree: FreeStartCopy & { raw: (key: string) => unknown } }>;
 
-const NEUTRAL_HOSTS = new Set(['ida.interdomestik.com', 'ida.localhost', 'ida.127.0.0.1.nip.io']);
 const INTAKE_CATEGORIES = CATEGORY_CONFIG.filter(({ id }) => isClaimCategoryOpenForIntake(id));
 const ACTION_CLASS =
   'inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-3 max-w-full whitespace-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring py-3 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto sm:px-5';
 
+// The door host comes only from the server (neutralOtpHost); the client keeps no host list.
 function isNeutralHost(configured?: string | null) {
-  return (
-    NEUTRAL_HOSTS.has(globalThis.location.hostname) ||
-    Boolean(configured && globalThis.location.host.toLowerCase() === configured)
-  );
+  return Boolean(configured && globalThis.location.host.toLowerCase() === configured);
 }
 
 export function ClaimDraftMainPanel(props: Props) {

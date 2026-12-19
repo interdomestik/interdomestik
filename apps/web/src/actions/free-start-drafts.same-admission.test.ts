@@ -60,7 +60,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: async () => headers }));
 
-const headers = vi.hoisted(() => new Headers({ host: 'ida.interdomestik.com' }));
+const headers = vi.hoisted(() => new Headers({ host: 'interdomestik.com' }));
 const user = { id: 'owner-a', role: 'member', tenantId: 'tenant_ks' };
 const input = () => ({
   category: 'vehicle',

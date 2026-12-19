@@ -1,11 +1,15 @@
 import { parseOnboardingSelector } from '@/lib/auth/onboarding-authority';
-import { releaseClass } from '@/lib/runtime-environment';
+import {
+  doorReleaseOf,
+  hostedDoorHost,
+  isExactDoorHostname,
+  readNeutralDoorConfig,
+} from '@/lib/tenant/door-host';
 
 export type NeutralOtpKind = 'send' | 'verify';
 
 const SEND_PATH = '/api/auth/email-otp/send-verification-otp';
 const VERIFY_PATH = '/api/auth/sign-in/email-otp';
-const FIXED_HOSTS = new Set(['ida.interdomestik.com', 'ida.localhost', 'ida.127.0.0.1.nip.io']);
 
 function record(body: unknown): Record<string, unknown> | null {
   return body && typeof body === 'object' && !Array.isArray(body)
@@ -39,22 +43,33 @@ export function classifyNeutralOtpRequest(url: string, body: unknown): NeutralOt
   return kind === 'send' && record(body)?.type !== 'sign-in' ? null : kind;
 }
 
+// Only this release's exact door; a hosted door is the bare host name, no port or dot (door-host.ts).
 export function evaluateNeutralOtpHost(headers: Headers): boolean {
   const rawDirect = headers.get('host');
   const direct = parseHostAuthority(rawDirect);
   if (!direct) {
     return false;
   }
-  const fixedHostAllowed =
-    FIXED_HOSTS.has(direct.hostname) &&
-    (direct.hostname !== 'ida.interdomestik.com' || direct.authority === direct.hostname);
-  const stagingHostAllowed =
-    rawDirect?.toLowerCase() === 'staging.interdomestik.com' && releaseClass() === 'staging';
-  if (!fixedHostAllowed && !stagingHostAllowed) {
+  const release = doorReleaseOf();
+  const doorAllowed =
+    isExactDoorHostname(direct.hostname, release) &&
+    (release === 'local' || rawDirect?.toLowerCase() === direct.hostname);
+  if (!doorAllowed) {
     return false;
   }
   const forwardedRaw = headers.get('x-forwarded-host');
   return !forwardedRaw || parseHostAuthority(forwardedRaw)?.authority === direct.authority;
+}
+
+/**
+ * The OTP host handed to pages and client components: the configured `NEUTRAL_DOOR_HOST` when it
+ * passes the host check, or a hosted release's door. Null when unset locally or invalid.
+ */
+export function resolveConfiguredNeutralOtpHost(): string | null {
+  const config = readNeutralDoorConfig();
+  if (config.kind === 'invalid') return null;
+  const authority = config.kind === 'configured' ? config.authority : hostedDoorHost();
+  return authority && evaluateNeutralOtpHost(new Headers({ host: authority })) ? authority : null;
 }
 
 export function evaluateNeutralOtpOrigin(request: Request): boolean {

@@ -56,30 +56,40 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
     expect(extractNeutralOtpEmail({ email: '   ' })).toBeNull();
   });
 
-  it('C03 accepts the fixed hosts and refuses custom IDA_HOST values', () => {
-    vi.stubEnv('IDA_HOST', 'https://otp.internal.example:8443');
-    for (const host of [
-      'ida.interdomestik.com',
-      'ida.localhost:3000',
-      'ida.127.0.0.1.nip.io:3000',
-    ]) {
+  it('C03 accepts only the release door and never a configured or retired host', () => {
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'otp.internal.example:8443');
+    for (const host of ['interdomestik.localhost:3000', 'interdomestik.127.0.0.1.nip.io:3000']) {
       expect(evaluateNeutralOtpHost(new Headers({ host }))).toBe(true);
     }
-    expect(evaluateNeutralOtpHost(new Headers({ host: 'ida.attacker.example' }))).toBe(false);
-    expect(evaluateNeutralOtpHost(new Headers({ host: 'preview.vercel.app' }))).toBe(false);
-    expect(evaluateNeutralOtpHost(new Headers({ host: 'otp.internal.example' }))).toBe(false);
-    expect(evaluateNeutralOtpHost(new Headers({ host: 'otp.internal.example:8443' }))).toBe(false);
     for (const host of [
-      'attacker@ida.interdomestik.com',
-      'ida.interdomestik.com/path',
-      'https://ida.interdomestik.com',
-      'ida.interdomestik.com:8443',
-      'ida.interdomestik.com:99999',
+      'ida.localhost:3000',
+      'ida.127.0.0.1.nip.io:3000',
+      'ida.interdomestik.com',
+      'interdomestik.com',
+      'ida.attacker.example',
+      'preview.vercel.app',
+      'otp.internal.example',
+      'otp.internal.example:8443',
     ]) {
       expect(evaluateNeutralOtpHost(new Headers({ host }))).toBe(false);
     }
-    vi.stubEnv('IDA_HOST', 'ida.interdomestik.com:8443');
-    expect(evaluateNeutralOtpHost(new Headers({ host: 'ida.interdomestik.com:8443' }))).toBe(false);
+
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    expect(evaluateNeutralOtpHost(new Headers({ host: 'interdomestik.com' }))).toBe(true);
+    for (const host of [
+      'www.interdomestik.com',
+      'ida.interdomestik.com',
+      'interdomestik-web.vercel.app',
+      'interdomestik.localhost:3000',
+      'attacker@interdomestik.com',
+      'interdomestik.com/path',
+      'https://interdomestik.com',
+      'interdomestik.com:8443',
+      'interdomestik.com:99999',
+    ]) {
+      expect(evaluateNeutralOtpHost(new Headers({ host }))).toBe(false);
+    }
   });
 
   it('admits only the portless staging door in the staging release class', () => {
@@ -89,7 +99,7 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
     vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
     vi.stubEnv('INTERDOMESTIK_DEPLOY_ENV', 'staging');
     vi.stubEnv('INTERDOMESTIK_PRODUCTION', undefined);
-    vi.stubEnv('IDA_HOST', 'ks.staging.interdomestik.com');
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'ks.staging.interdomestik.com');
 
     expect(evaluateNeutralOtpHost(new Headers({ host, 'x-forwarded-host': host }))).toBe(true);
     expect(evaluateNeutralOtpHost(new Headers({ host: `${host}:443` }))).toBe(false);
@@ -119,7 +129,10 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
     vi.stubEnv('DATABASE_URL', 'postgres://fixture@127.0.0.1/interdomestik_test');
     vi.stubEnv('DATABASE_URL_RLS', 'postgres://fixture_rls@127.0.0.1/interdomestik_test');
     expect(evaluateNeutralOtpHost(new Headers({ host }))).toBe(false);
-    for (const localHost of ['ida.localhost:3000', 'ida.127.0.0.1.nip.io:3000']) {
+    for (const localHost of [
+      'interdomestik.localhost:3000',
+      'interdomestik.127.0.0.1.nip.io:3000',
+    ]) {
       expect(evaluateNeutralOtpHost(new Headers({ host: localHost }))).toBe(true);
     }
   });
@@ -127,24 +140,33 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
   it('C04 requires direct Host approval and lets forwarded host restrict but never grant', () => {
     expect(
       evaluateNeutralOtpHost(
-        new Headers({ host: 'attacker.example', 'x-forwarded-host': 'ida.interdomestik.com' })
+        new Headers({
+          host: 'attacker.example',
+          'x-forwarded-host': 'interdomestik.localhost:3000',
+        })
       )
     ).toBe(false);
     expect(
       evaluateNeutralOtpHost(
-        new Headers({ host: 'ida.interdomestik.com', 'x-forwarded-host': 'attacker.example' })
+        new Headers({
+          host: 'interdomestik.localhost:3000',
+          'x-forwarded-host': 'attacker.example',
+        })
       )
     ).toBe(false);
     expect(
       evaluateNeutralOtpHost(
-        new Headers({ host: 'ida.interdomestik.com', 'x-forwarded-host': 'ida.interdomestik.com' })
+        new Headers({
+          host: 'interdomestik.localhost:3000',
+          'x-forwarded-host': 'interdomestik.localhost:3000',
+        })
       )
     ).toBe(true);
     expect(
       evaluateNeutralOtpHost(
         new Headers({
-          host: 'ida.127.0.0.1.nip.io:3000',
-          'x-forwarded-host': 'ida.127.0.0.1.nip.io:3001',
+          host: 'interdomestik.127.0.0.1.nip.io:3000',
+          'x-forwarded-host': 'interdomestik.127.0.0.1.nip.io:3001',
         })
       )
     ).toBe(false);
@@ -186,7 +208,9 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
     expect(evaluateNeutralOtpOrigin(request('null'))).toBe(false);
     expect(evaluateNeutralOtpOrigin(request('https://attacker.example'))).toBe(false);
     expect(
-      evaluateNeutralOtpOrigin(request('https://ida.interdomestik.com', undefined, 'ida.localhost'))
+      evaluateNeutralOtpOrigin(
+        request('https://ida.interdomestik.com', undefined, 'interdomestik.localhost')
+      )
     ).toBe(false);
     expect(evaluateNeutralOtpOrigin(request('http://ida.interdomestik.com'))).toBe(false);
     expect(

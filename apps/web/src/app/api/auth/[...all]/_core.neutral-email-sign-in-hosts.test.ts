@@ -4,8 +4,8 @@ import { evaluateEmailSignInTenantGuard } from './_core';
 import {
   resolveNeutralEmailSignInHost,
   type NeutralSignInHostDecision,
-  type NeutralSignInHostEnv,
 } from './neutral-email-sign-in-admission';
+import type { DoorRelease } from '@/lib/tenant/door-host';
 import {
   clearAmbientEnv,
   CREDENTIALS,
@@ -31,13 +31,13 @@ afterEach(() => restoreManagedEnv(originalEnv));
 
 function decision(
   headers: Record<string, string>,
-  env: NeutralSignInHostEnv = {}
+  release: DoorRelease = 'production'
 ): NeutralSignInHostDecision {
-  return resolveNeutralEmailSignInHost(new Headers(headers), env);
+  return resolveNeutralEmailSignInHost(new Headers(headers), release);
 }
 
-function admitted(headers: Record<string, string>, env: NeutralSignInHostEnv = {}): boolean {
-  return decision(headers, env) === 'admitted';
+function admitted(headers: Record<string, string>, release: DoorRelease = 'production'): boolean {
+  return decision(headers, release) === 'admitted';
 }
 
 function guard(args: { headers: Record<string, string>; accountTenantId: AccountTenantId }) {
@@ -92,8 +92,8 @@ describe('neutral single-entry sign-in host rejection', () => {
       },
     },
     { name: 'a missing direct host', headers: { 'x-forwarded-host': 'www.interdomestik.com' } },
-    { name: 'broad ida.* recognition', headers: { host: 'ida.evil.example' } },
-    { name: 'an ida.* look-alike suffix host', headers: { host: 'ida.interdomestik.com.evil' } },
+    { name: 'the retired local ida door', headers: { host: 'ida.localhost:3000' } },
+    { name: 'the production apex on a local runtime', headers: { host: 'interdomestik.com' } },
     { name: 'a scheme-wrapped canonical host', headers: { host: 'https://www.interdomestik.com' } },
     { name: 'a userinfo-prefixed canonical host', headers: { host: 'user@www.interdomestik.com' } },
   ])(
@@ -111,7 +111,7 @@ describe('neutral single-entry sign-in host rejection', () => {
 
   it('terminates a rejected neutral candidate carrying a matching explicit hint', async () => {
     const { result, lookupUserTenantByEmail } = guard({
-      headers: { host: 'ida.evil.example', 'x-tenant-id': 'tenant_mk' },
+      headers: { host: 'ida.interdomestik.com', 'x-tenant-id': 'tenant_mk' },
       accountTenantId: 'tenant_mk',
     });
 
@@ -136,87 +136,54 @@ describe('neutral single-entry sign-in host rejection', () => {
 describe('neutral email sign-in host decision', () => {
   it.each<Record<string, string>>([
     { host: 'interdomestik.com' },
-    { host: 'www.interdomestik.com' },
-    { host: 'app.interdomestik.com' },
-    { host: 'ida.interdomestik.com' },
-    { host: 'staging.interdomestik.com' },
-    { host: 'interdomestik-web.vercel.app' },
-    { host: 'ida.localhost:3000' },
-    { host: 'ida.127.0.0.1.nip.io:3000' },
-    { host: 'www.interdomestik.com', 'x-forwarded-host': 'www.interdomestik.com' },
-  ])('reports the exact neutral entry %o as admitted', headers => {
+    { host: 'interdomestik.com', 'x-forwarded-host': 'interdomestik.com' },
+  ])('reports the exact production door %o as admitted', headers => {
     expect(decision(headers)).toBe('admitted');
   });
 
-  it('reports an exact configured neutral entry as admitted', () => {
-    expect(
-      decision({ host: 'front-door.localhost:3000' }, { IDA_HOST: 'front-door.localhost:3000' })
-    ).toBe('admitted');
-  });
+  it.each(['interdomestik.localhost:3000', 'interdomestik.127.0.0.1.nip.io:3000'])(
+    'reports the local door %s as admitted on a local runtime',
+    host => {
+      expect(decision({ host }, 'local')).toBe('admitted');
+    }
+  );
 
   it.each<{ name: string; headers: Record<string, string> }>([
-    {
-      name: 'a canonical host with an added port',
-      headers: { host: 'www.interdomestik.com:8443' },
-    },
-    {
-      name: 'a comma-spliced canonical host',
-      headers: { host: 'www.interdomestik.com, evil.example' },
-    },
-    {
-      name: 'a scheme-wrapped canonical host',
-      headers: { host: 'https://www.interdomestik.com' },
-    },
-    {
-      name: 'a path-suffixed canonical host',
-      headers: { host: 'www.interdomestik.com/login' },
-    },
-    {
-      name: 'a userinfo-prefixed canonical host',
-      headers: { host: 'user@www.interdomestik.com' },
-    },
-    {
-      name: 'a backslash-spliced canonical host',
-      headers: { host: 'www.interdomestik.com\\evil.example' },
-    },
+    { name: 'the www alias', headers: { host: 'www.interdomestik.com' } },
+    { name: 'the retired app host', headers: { host: 'app.interdomestik.com' } },
+    { name: 'the retired ida door', headers: { host: 'ida.interdomestik.com' } },
+    { name: 'the staging door', headers: { host: 'staging.interdomestik.com' } },
+    { name: 'the vercel.app name', headers: { host: 'interdomestik-web.vercel.app' } },
+    { name: 'the local door', headers: { host: 'interdomestik.localhost:3000' } },
+    { name: 'the door with an added port', headers: { host: 'interdomestik.com:8443' } },
+    { name: 'a comma-spliced door', headers: { host: 'interdomestik.com, evil.example' } },
+    { name: 'a scheme-wrapped door', headers: { host: 'https://interdomestik.com' } },
+    { name: 'a path-suffixed door', headers: { host: 'interdomestik.com/login' } },
+    { name: 'a userinfo-prefixed door', headers: { host: 'user@interdomestik.com' } },
+    { name: 'a backslash-spliced door', headers: { host: 'interdomestik.com\\evil.example' } },
     {
       name: 'a disagreeing forwarded host',
-      headers: { host: 'www.interdomestik.com', 'x-forwarded-host': 'evil.example' },
+      headers: { host: 'interdomestik.com', 'x-forwarded-host': 'evil.example' },
     },
     {
-      name: 'a comma-joined forwarded host on an admitted direct host',
-      headers: {
-        host: 'ida.interdomestik.com',
-        'x-forwarded-host': 'ida.interdomestik.com, evil.example',
-      },
+      name: 'a comma-joined forwarded host on the door',
+      headers: { host: 'interdomestik.com', 'x-forwarded-host': 'interdomestik.com, evil.example' },
     },
     {
       name: 'an empty forwarded host',
-      headers: { host: 'www.interdomestik.com', 'x-forwarded-host': '' },
+      headers: { host: 'interdomestik.com', 'x-forwarded-host': '' },
     },
     {
-      name: 'a missing direct host behind a forwarded neutral claim',
-      headers: { 'x-forwarded-host': 'www.interdomestik.com' },
+      name: 'a missing direct host behind a forwarded door claim',
+      headers: { 'x-forwarded-host': 'interdomestik.com' },
     },
     {
-      name: 'a spoofed forwarded neutral claim on an unknown direct host',
-      headers: { host: 'evil.example', 'x-forwarded-host': 'ida.interdomestik.com' },
+      name: 'a spoofed forwarded door claim on an unknown direct host',
+      headers: { host: 'evil.example', 'x-forwarded-host': 'interdomestik.com' },
     },
-    { name: 'loose ida.* recognition', headers: { host: 'ida.anything' } },
-    { name: 'a hostile ida.* host', headers: { host: 'ida.evil.example' } },
-    {
-      name: 'an ida.* look-alike suffix host',
-      headers: { host: 'ida.interdomestik.com.evil.example' },
-    },
-  ])('reports $name as a rejected neutral candidate', ({ headers }) => {
+  ])('reports $name as a rejected neutral candidate in production', ({ headers }) => {
     expect(decision(headers)).toBe('rejected_neutral_candidate');
     expect(admitted(headers)).toBe(false);
-  });
-
-  it('reports a configured neutral hostname on the wrong port as a rejected candidate', () => {
-    expect(
-      decision({ host: 'front-door.localhost:3001' }, { IDA_HOST: 'front-door.localhost:3000' })
-    ).toBe('rejected_neutral_candidate');
   });
 
   it.each<{ name: string; headers: Record<string, string> }>([
@@ -224,20 +191,15 @@ describe('neutral email sign-in host decision', () => {
     { name: 'a local country alias host', headers: { host: 'mk.localhost:3000' } },
     { name: 'a pilot alias host', headers: { host: 'pilot.127.0.0.1.nip.io:3000' } },
     {
-      name: 'a country alias host behind a forwarded neutral claim',
-      headers: { host: 'ks.localhost:3000', 'x-forwarded-host': 'ida.interdomestik.com' },
+      name: 'a country alias host behind a forwarded door claim',
+      headers: { host: 'ks.localhost:3000', 'x-forwarded-host': 'interdomestik.com' },
     },
     { name: 'a loopback host', headers: { host: 'localhost:3000' } },
     { name: 'a loopback IP host', headers: { host: '127.0.0.1:3000' } },
     { name: 'an unrelated unknown host', headers: { host: 'evil.example' } },
-    {
-      name: 'a canonical look-alike suffix host',
-      headers: { host: 'www.interdomestik.com.evil.example' },
-    },
-    {
-      name: 'a canonical look-alike without a separator',
-      headers: { host: 'idainterdomestik.com' },
-    },
+    { name: 'a hostile ida.* host', headers: { host: 'ida.evil.example' } },
+    { name: 'a door look-alike suffix host', headers: { host: 'interdomestik.com.evil.example' } },
+    { name: 'a look-alike without a separator', headers: { host: 'idainterdomestik.com' } },
     { name: 'a request without any host headers', headers: {} },
   ])('leaves $name outside the neutral entry decision', ({ headers }) => {
     expect(decision(headers)).toBe('not_a_neutral_candidate');

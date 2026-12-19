@@ -1,5 +1,8 @@
 import { readDisposableTargetClass } from '@interdomestik/database/seed-target-classification';
 import { hostedAuthEnvironmentOf, isHostedDeployment } from './auth/deployment-hosts';
+import { hasPositiveProductionSignal } from './tenant/door-host';
+
+export { hasPositiveProductionSignal } from './tenant/door-host';
 
 export function isAutomatedRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
   return (
@@ -38,17 +41,6 @@ export function isBillingTestActivationEnabled(env: NodeJS.ProcessEnv = process.
     env.NEXT_PUBLIC_BILLING_TEST_MODE === '1' &&
     env.BILLING_TEST_MODE === '1' &&
     (env.NODE_ENV !== 'production' || isLocalE2ERuntime(env))
-  );
-}
-
-export function hasPositiveProductionSignal(
-  env: Readonly<NodeJS.Dict<string>> = process.env
-): boolean {
-  return (
-    env.VERCEL_ENV?.trim().toLowerCase() === 'production' ||
-    env.VERCEL_TARGET_ENV?.trim().toLowerCase() === 'production' ||
-    env.INTERDOMESTIK_PRODUCTION === '1' ||
-    env.INTERDOMESTIK_DEPLOY_ENV?.trim().toLowerCase() === 'production'
   );
 }
 

@@ -19,7 +19,10 @@ vi.mock('@sentry/nextjs', async importOriginal => ({
   captureException,
 }));
 
-const requestHeaders = new Headers({ host: 'ida.localhost', 'x-forwarded-for': '127.0.0.1' });
+const requestHeaders = new Headers({
+  host: 'interdomestik.localhost',
+  'x-forwarded-for': '127.0.0.1',
+});
 const context = { email: 'owner@example.com', tenantId: 'tenant_ks', userId: 'owner-1' } as const;
 const actions = [
   { name: 'start', run: startDifferentEmailRecoveryCore, input: { locale: 'en' } },

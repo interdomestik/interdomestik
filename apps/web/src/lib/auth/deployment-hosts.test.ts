@@ -33,11 +33,12 @@ const FOREIGN_TO_PRODUCTION = [
   'https://www.interdomestik.com/sq/reset-password',
   'https://ks.interdomestik.com/sq/reset-password',
   'https://evil.example.test/sq/reset-password',
-  'http://ida.interdomestik.com/sq/reset-password',
+  'http://interdomestik.com/sq/reset-password',
+  'https://ida.interdomestik.com/sq/reset-password',
 ];
 
 const FOREIGN_TO_STAGING = [
-  'https://ida.interdomestik.com/sq/reset-password',
+  'https://interdomestik.com/sq/reset-password',
   'https://www.interdomestik.com/sq/reset-password',
   'https://interdomestik-abc123-ecohub.vercel.app/sq/reset-password',
   'https://evil.example.test/sq/reset-password',
@@ -63,7 +64,7 @@ describe('per-environment trusted auth hosts (SEC-11)', () => {
   });
 
   it('names exact hosts only: the one door for production, three staging hosts for staging', () => {
-    expect(hostedAuthHosts('production')).toEqual(['ida.interdomestik.com']);
+    expect(hostedAuthHosts('production')).toEqual(['interdomestik.com']);
     expect(hostedAuthHosts('staging')).toEqual([
       'staging.interdomestik.com',
       'ks.staging.interdomestik.com',
@@ -80,7 +81,7 @@ describe('per-environment trusted auth hosts (SEC-11)', () => {
       hosts.push('attacker.example');
       expect(hostedAuthHosts(environment)).not.toContain('attacker.example');
     }
-    expect(hostedAuthHosts('production')).toEqual(['ida.interdomestik.com']);
+    expect(hostedAuthHosts('production')).toEqual(['interdomestik.com']);
   });
 
   it('exports no host list an importer could change', () => {
@@ -110,9 +111,9 @@ describe('per-environment trusted auth hosts (SEC-11)', () => {
   it('never issues links from a configured URL that is off the environment list', () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('BETTER_AUTH_URL', 'https://staging.interdomestik.com');
-    expect(hostedAuthOrigin()).toBe('https://ida.interdomestik.com');
-    vi.stubEnv('BETTER_AUTH_URL', 'https://ida.interdomestik.com');
-    expect(hostedAuthOrigin()).toBe('https://ida.interdomestik.com');
+    expect(hostedAuthOrigin()).toBe('https://interdomestik.com');
+    vi.stubEnv('BETTER_AUTH_URL', 'https://interdomestik.com');
+    expect(hostedAuthOrigin()).toBe('https://interdomestik.com');
     vi.stubEnv('VERCEL_ENV', 'preview');
     expect(hostedAuthOrigin()).toBe('https://staging.interdomestik.com');
   });
@@ -121,16 +122,18 @@ describe('per-environment trusted auth hosts (SEC-11)', () => {
     expect(
       filterHostedOrigins(
         [
+          'https://interdomestik.com',
+          'https://www.interdomestik.com',
           'https://ida.interdomestik.com',
           'https://staging.interdomestik.com',
           'https://interdomestik-x-ecohub.vercel.app',
-          'http://ida.interdomestik.com',
-          'https://ida.interdomestik.com:8443',
+          'http://interdomestik.com',
+          'https://interdomestik.com:8443',
           'not a url',
         ],
         'production'
       )
-    ).toEqual(['https://ida.interdomestik.com']);
+    ).toEqual(['https://interdomestik.com']);
   });
 
   it('a production deployment trusts the one door and nothing else', async () => {
@@ -139,16 +142,16 @@ describe('per-environment trusted auth hosts (SEC-11)', () => {
       VERCEL_ENV: 'production',
       VERCEL_URL: 'interdomestik-abc123-ecohub.vercel.app',
       BETTER_AUTH_URL: 'https://www.interdomestik.com',
-      BETTER_AUTH_TRUSTED_ORIGINS: 'https://ida.interdomestik.com/',
+      BETTER_AUTH_TRUSTED_ORIGINS: 'https://interdomestik.com/',
     });
 
-    expect(getTrustedOrigins()).toEqual(['https://ida.interdomestik.com']);
+    expect(getTrustedOrigins()).toEqual(['https://interdomestik.com']);
     expect(getAuthBaseURL()).toEqual({
-      allowedHosts: ['ida.interdomestik.com'],
-      fallback: 'https://ida.interdomestik.com',
+      allowedHosts: ['interdomestik.com'],
+      fallback: 'https://interdomestik.com',
       protocol: 'https',
     });
-    expect(context.isTrustedOrigin('https://ida.interdomestik.com/sq/reset-password')).toBe(true);
+    expect(context.isTrustedOrigin('https://interdomestik.com/sq/reset-password')).toBe(true);
     for (const foreign of FOREIGN_TO_PRODUCTION) {
       expect(context.isTrustedOrigin(foreign), foreign).toBe(false);
     }
@@ -157,9 +160,9 @@ describe('per-environment trusted auth hosts (SEC-11)', () => {
   it.each([
     ['production', 'https://staging.interdomestik.com'],
     ['production', 'https://interdomestik-abc123-ecohub.vercel.app'],
-    ['production', 'https://ida.interdomestik.com,https://evil.example.test'],
-    ['production', 'https://ida.interdomestik.com/sq'],
-    ['preview', 'https://ida.interdomestik.com'],
+    ['production', 'https://interdomestik.com,https://evil.example.test'],
+    ['production', 'https://interdomestik.com/sq'],
+    ['preview', 'https://interdomestik.com'],
   ])(
     'a %s deployment refuses to configure auth when the trusted-origin variable names %s',
     (vercelEnv, configured) => {

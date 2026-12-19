@@ -75,7 +75,7 @@ describe('neutral single-entry sign-in explicit context', () => {
     },
   ])('denies a neutral-host login carrying a $name', async ({ headers, body }) => {
     const { result, lookupUserTenantByEmail } = guard({
-      headers: { host: 'www.interdomestik.com', ...headers },
+      headers: { host: 'interdomestik.localhost:3000', ...headers },
       body,
       accountTenantId: 'tenant_mk',
     });
@@ -114,10 +114,10 @@ describe('neutral single-entry sign-in explicit context', () => {
     }
   );
 
-  it('compares the parsed hint on a configured neutral entry in a production build', async () => {
+  it('compares the parsed hint on the configured local door in a production build', async () => {
     setProductionBuildEnv();
-    MUTABLE_ENV.IDA_HOST = 'front-door.localhost:3000';
-    const headers = { host: 'front-door.localhost:3000', 'x-tenant-id': 'tenant_mk' };
+    MUTABLE_ENV.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
+    const headers = { host: 'interdomestik.localhost:3000', 'x-tenant-id': 'tenant_mk' };
 
     const allowed = guard({ headers, body: CREDENTIALS, accountTenantId: 'tenant_mk' });
     await expect(allowed.result).resolves.toEqual({ decision: 'allow' });
@@ -128,7 +128,7 @@ describe('neutral single-entry sign-in explicit context', () => {
 
   it('retains the account mismatch guard for an explicit matching-shape tenant hint', async () => {
     const { result, lookupUserTenantByEmail } = guard({
-      headers: { host: 'ida.localhost:3000', 'x-tenant-id': 'tenant_ks' },
+      headers: { host: 'interdomestik.localhost:3000', 'x-tenant-id': 'tenant_ks' },
       body: CREDENTIALS,
       accountTenantId: 'tenant_mk',
     });
@@ -139,7 +139,7 @@ describe('neutral single-entry sign-in explicit context', () => {
 
   it('allows an explicit tenant hint that matches the account tenant', async () => {
     const { result } = guard({
-      headers: { host: 'ida.localhost:3000', 'x-tenant-id': 'tenant_mk' },
+      headers: { host: 'interdomestik.localhost:3000', 'x-tenant-id': 'tenant_mk' },
       body: CREDENTIALS,
       accountTenantId: 'tenant_mk',
     });
@@ -149,7 +149,7 @@ describe('neutral single-entry sign-in explicit context', () => {
 
   it('keeps an explicit booking-context body hint under the mismatch guard', async () => {
     const { result } = guard({
-      headers: { host: 'ida.localhost:3000' },
+      headers: { host: 'interdomestik.localhost:3000' },
       body: { ...CREDENTIALS, additionalData: { default_booking_tenant_id: 'tenant_ks' } },
       accountTenantId: 'tenant_mk',
     });

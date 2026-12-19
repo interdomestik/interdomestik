@@ -5,7 +5,8 @@ import {
   resolveCountryHostCompatibilityAlias,
   type TenantId,
 } from './tenant-host-aliases';
-import { isKnownIdaFrontDoorHost } from './tenant-front-door';
+import { isHostedDeployment } from '../auth/deployment-hosts';
+import { isDoorHost } from './door-host';
 import { isLocalTenantAppHost } from './tenant-local-hosts';
 import type { TenantResolutionResult } from './tenant-resolution-types';
 
@@ -31,8 +32,19 @@ export type TenantResolutionOptions = {
   allowLoopbackFallback?: boolean;
 };
 
-export function resolveDefaultPublicTenantId(): TenantId {
-  return coerceTenantId(process.env.DEFAULT_PUBLIC_TENANT_ID) ?? 'tenant_ks';
+/**
+ * The tenant for public intake without a host tenant. A hosted deployment must configure it: an
+ * unset or invalid value fails closed instead of silently selecting KS.
+ */
+export function resolveDefaultPublicTenantId(
+  env: Readonly<NodeJS.Dict<string>> = process.env
+): TenantId {
+  const configured = coerceTenantId(env.DEFAULT_PUBLIC_TENANT_ID);
+  if (configured) return configured;
+  if (isHostedDeployment(env)) {
+    throw new Error('DEFAULT_PUBLIC_TENANT_ID is required on a hosted deployment');
+  }
+  return 'tenant_ks';
 }
 
 function normalizeHost(host: string): string {
@@ -85,7 +97,7 @@ function isLoopbackHost(host: string | null | undefined): boolean {
 const publicContext = (): TenantResolutionResult => ({
   kind: 'public',
   tenantId: null,
-  source: 'ida_front_door',
+  source: 'front_door',
 });
 
 export function resolveTenantIdFromSources(
@@ -111,7 +123,7 @@ export function resolveTenantContextFromSources(
     };
   }
 
-  if (isKnownIdaFrontDoorHost(sources.host)) return publicContext();
+  if (isDoorHost(sources.host)) return publicContext();
 
   const productionSensitive = options.productionSensitive ?? true;
   const isLocalLoopbackFallbackAllowed =

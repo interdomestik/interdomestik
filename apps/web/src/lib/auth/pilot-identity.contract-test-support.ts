@@ -10,7 +10,7 @@ import { databaseHooks } from './hooks';
 import { buildAuthProviders } from './providers';
 import { userSchemaConfig } from './schema';
 
-export const doorOrigin = 'http://ida.localhost:3000';
+export const doorOrigin = 'http://interdomestik.localhost:3000';
 const targetTenant = 'tenant_ks';
 const password = 'Synthetic-Fixture-Password1!';
 export const replacementPassword = 'Synthetic-Replacement-Password2!';

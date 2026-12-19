@@ -2,7 +2,10 @@ import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-ste
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { getFreeStartDraftAccount } from '@/actions/free-start-drafts';
 import { ClaimDraftIntake } from '@/components/claims/claim-draft-intake';
-import { evaluateNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
+import {
+  evaluateNeutralOtpHost,
+  resolveConfiguredNeutralOtpHost,
+} from '@/app/api/auth/[...all]/neutral-otp-boundary';
 import { loadMessagesForNamespaces } from '@/i18n/messages';
 import { Link } from '@/i18n/routing';
 import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
@@ -47,19 +50,6 @@ export function resolveClaimStartHandoff(query: ClaimQuery): ClaimStartHandoffCo
   };
 }
 
-export function resolveNeutralOtpHost(): string | null {
-  const configured = process.env.IDA_HOST?.trim();
-  if (!configured) return null;
-  try {
-    const url = new URL(configured.includes('://') ? configured : `http://${configured}`);
-    if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
-    const authority = url.host.toLowerCase();
-    return evaluateNeutralOtpHost(new Headers({ host: authority })) ? authority : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `New Claim | Interdomestik`,
@@ -77,7 +67,7 @@ export default async function NewClaimPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const preselectedCategory = typeof query.category === 'string' ? query.category : undefined;
   const handoffContext = resolveClaimStartHandoff(query);
-  const neutralOtpHost = resolveNeutralOtpHost();
+  const neutralOtpHost = resolveConfiguredNeutralOtpHost();
 
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;

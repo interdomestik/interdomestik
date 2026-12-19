@@ -32,7 +32,7 @@ vi.mock('./free-start-drafts/session.core', async importOriginal => {
 
 export { publicIntake };
 
-export const headers = new Headers({ host: 'ida.interdomestik.com' });
+export const headers = new Headers({ host: 'interdomestik.com' });
 export const context = {
   accessTenantId: 'tenant_ks' as const,
   actorRole: 'member',

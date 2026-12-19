@@ -15,9 +15,9 @@ describe('getOpsClaimDetail', () => {
     resetOpsClaimDetailMocks();
   });
 
-  it('falls back to session tenant when the deployment host is generic', async () => {
+  it('falls back to session tenant on the door', async () => {
     hoisted.headersFn.mockResolvedValueOnce(
-      new Headers([['host', 'interdomestik-web.vercel.app']])
+      new Headers([['host', 'interdomestik.localhost:3000']])
     );
     mockSelectChains();
 

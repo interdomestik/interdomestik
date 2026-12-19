@@ -128,8 +128,8 @@ describe('Sentry URL privacy review probes', () => {
     expect(scrubSentryEvent(event!)).toEqual(event);
   });
 
-  it.each(['https://www.interdomestik.com', 'https://staging.interdomestik.com'])(
-    'keeps deployment origins from CD configuration: %s',
+  it.each(['https://interdomestik.com', 'https://staging.interdomestik.com'])(
+    'keeps the door origins: %s',
     origin => {
       expect(scrubUrl(origin + '/en/member/settings')).toBe(origin + '/en/member/settings');
     }

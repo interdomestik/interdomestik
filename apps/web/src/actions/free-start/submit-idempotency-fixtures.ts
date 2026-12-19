@@ -16,7 +16,11 @@ export const REQUEST_CASES: readonly RequestCase[] = [
     host: 'ks.127.0.0.1.nip.io:3000',
     'x-forwarded-host': 'KS.127.0.0.1.nip.io:3000',
   }),
-  requestCase('neutral host with KS default', { host: 'ida.127.0.0.1.nip.io' }, 'tenant_ks'),
+  requestCase(
+    'neutral host with KS default',
+    { host: 'interdomestik.127.0.0.1.nip.io' },
+    'tenant_ks'
+  ),
 ];
 
 export function viaEachRequest<T extends { name: string }>(

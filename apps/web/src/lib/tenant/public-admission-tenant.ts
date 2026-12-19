@@ -1,12 +1,10 @@
-import { hostedAuthHosts } from '@/lib/auth/deployment-hosts';
 import { releaseClass } from '@/lib/runtime-environment';
+import { isExactDoorHostname } from './door-host';
 import { coerceTenantId, type TenantId } from './tenant-hosts';
 
 function localIngress(host: string): TenantId | 'door' | undefined {
+  if (isExactDoorHostname(host, 'local')) return 'door';
   switch (host) {
-    case 'ida.127.0.0.1.nip.io':
-    case 'ida.localhost':
-      return 'door';
     case 'ks.127.0.0.1.nip.io':
       return 'tenant_ks';
     case 'mk.127.0.0.1.nip.io':
@@ -17,9 +15,8 @@ function localIngress(host: string): TenantId | 'door' | undefined {
 }
 
 function stagingIngress(host: string): TenantId | 'door' | undefined {
+  if (isExactDoorHostname(host, 'staging')) return 'door';
   switch (host) {
-    case 'staging.interdomestik.com':
-      return 'door';
     case 'ks.staging.interdomestik.com':
       return 'tenant_ks';
     case 'mk.staging.interdomestik.com':
@@ -48,7 +45,7 @@ export function resolvePublicAdmission(
   const release = releaseClass(env);
   let ingress: TenantId | 'door' | null | undefined;
   if (release === 'production') {
-    if (hostedAuthHosts('production').includes(host)) {
+    if (isExactDoorHostname(host, 'production')) {
       ingress = 'door';
     }
   } else if (release === 'staging') {

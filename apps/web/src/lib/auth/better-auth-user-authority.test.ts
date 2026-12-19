@@ -28,7 +28,7 @@ const memoryUserSchema = {
 async function createHarness() {
   return getTestInstance(
     {
-      baseURL: 'http://ida.localhost:3000',
+      baseURL: 'http://interdomestik.localhost:3000',
       hooks: { before: authRequestAuthority },
       databaseHooks,
       user: memoryUserSchema,
@@ -41,11 +41,11 @@ let auth: Awaited<ReturnType<typeof createHarness>>['auth'];
 
 function call(path: string, body: object, cookie?: string) {
   return auth.handler(
-    new Request(`http://ida.localhost:3000/api/auth/${path}`, {
+    new Request(`http://interdomestik.localhost:3000/api/auth/${path}`, {
       method: 'POST',
       headers: {
-        host: 'ida.localhost:3000',
-        origin: 'http://ida.localhost:3000',
+        host: 'interdomestik.localhost:3000',
+        origin: 'http://interdomestik.localhost:3000',
         'content-type': 'application/json',
         ...(cookie ? { cookie } : {}),
       },

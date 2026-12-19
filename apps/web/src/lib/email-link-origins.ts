@@ -1,5 +1,10 @@
 import { hostedAuthHosts, hostedAuthOrigin, isHostedDeployment } from '@/lib/auth/deployment-hosts';
-import { isKnownIdaFrontDoorHost } from '@/lib/tenant/tenant-front-door';
+import {
+  DOOR_ALIAS_HOSTS,
+  DOOR_HOSTS_BY_RELEASE,
+  isAnyReleaseDoorHost,
+  isDoorAliasHost,
+} from '@/lib/tenant/door-host';
 import {
   canonicalHostForTenant,
   envHostForTenant,
@@ -35,14 +40,15 @@ export class EmailLinkOriginError extends Error {
 }
 
 const TENANT_IDS: readonly TenantId[] = ['tenant_mk', 'tenant_ks', 'tenant_al', 'pilot-mk'];
+// Production names a non-production deployment must never issue links to: the door, its aliases
+// and the retired `app.` name. Only the door itself is ever a link origin.
 const PRODUCTION_FRONT_DOOR_HOSTS: readonly string[] = [
-  'interdomestik.com',
-  'www.interdomestik.com',
+  ...DOOR_HOSTS_BY_RELEASE.production,
+  ...[...DOOR_ALIAS_HOSTS].filter(host => host.endsWith('.interdomestik.com')),
   'app.interdomestik.com',
-  'ida.interdomestik.com',
 ];
 // Mirrors getAuthBaseURL(); used only by a verified production deployment.
-const PRODUCTION_AUTH_FALLBACK = 'https://ida.interdomestik.com';
+const PRODUCTION_AUTH_FALLBACK = 'https://interdomestik.com';
 const AUTH_BASE_PATHS = new Set(['/', '/api/auth', '/api/auth/']);
 const HOST_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/u;
 
@@ -128,7 +134,8 @@ function explicitTenantOrigin(
   // A tenant host is never the shared front door nor another tenant's host.
   if (
     url.host === new URL(authOrigin).host ||
-    isKnownIdaFrontDoorHost(url.hostname) ||
+    isAnyReleaseDoorHost(url.hostname) ||
+    isDoorAliasHost(url.hostname) ||
     isOtherTenantHost(tenantId, url)
   ) {
     throw new EmailLinkOriginError('conflicting_tenant_host');

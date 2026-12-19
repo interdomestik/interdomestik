@@ -20,17 +20,17 @@ vi.mock('@/lib/telemetry', () => ({
 
 import { proxy } from './proxy-logic';
 
-const ORIGINAL_IDA_HOST = process.env.IDA_HOST;
+const ORIGINAL_NEUTRAL_DOOR_HOST = process.env.NEUTRAL_DOOR_HOST;
 const E2E_ENV_KEYS = ['INTERDOMESTIK_LOCAL_E2E', 'INTERDOMESTIK_E2E_DIAGNOSTICS', 'PLAYWRIGHT'];
 let originalE2eEnv: Record<string, string | undefined>;
 
 function restoreIdaHost(): void {
-  if (ORIGINAL_IDA_HOST === undefined) {
-    delete process.env.IDA_HOST;
+  if (ORIGINAL_NEUTRAL_DOOR_HOST === undefined) {
+    delete process.env.NEUTRAL_DOOR_HOST;
     return;
   }
 
-  process.env.IDA_HOST = ORIGINAL_IDA_HOST;
+  process.env.NEUTRAL_DOOR_HOST = ORIGINAL_NEUTRAL_DOOR_HOST;
 }
 
 function restoreE2eEnv(): void {
@@ -47,7 +47,7 @@ function restoreE2eEnv(): void {
 function makeRequest(
   pathname: string,
   cookieHeader?: string,
-  host = 'ida.localhost:3000',
+  host = 'interdomestik.localhost:3000',
   init?: Pick<RequestInit, 'headers' | 'method'>
 ) {
   const headers = new Headers(init?.headers);
@@ -106,7 +106,7 @@ function expectProxyContext(
   expect(setCookie).toEqual(expect.stringContaining(expected.setCookie));
 }
 
-describe('proxy ida front-door context', () => {
+describe('proxy door context', () => {
   beforeEach(() => {
     originalE2eEnv = Object.fromEntries(E2E_ENV_KEYS.map(key => [key, process.env[key]]));
     process.env.INTERDOMESTIK_LOCAL_E2E = '1';
@@ -121,24 +121,24 @@ describe('proxy ida front-door context', () => {
     restoreIdaHost();
   });
 
-  it('resolves ida.localhost as public no-tenant context without setting a tenant cookie', async () => {
+  it('resolves interdomestik.localhost as public no-tenant context without setting a tenant cookie', async () => {
     const response = await proxy(makeRequest('/sq'));
 
     expectProxyContext(response, { tenant: 'none', context: 'public', setCookie: null });
   });
 
-  it('does not refresh stale tenant cookies on ida public requests', async () => {
+  it('does not refresh stale tenant cookies on door public requests', async () => {
     const response = await proxy(
-      makeRequest('/sq/pricing', 'tenantId=tenant_mk', 'ida.127.0.0.1.nip.io:3000')
+      makeRequest('/sq/pricing', 'tenantId=tenant_mk', 'interdomestik.127.0.0.1.nip.io:3000')
     );
 
     expectProxyContext(response, { tenant: 'none', context: 'public', setCookie: null });
   });
 
-  it('supports configured IDA_HOST as public no-tenant context', async () => {
-    process.env.IDA_HOST = 'https://front-door.localhost:3000';
+  it('serves the configured local door as public no-tenant context', async () => {
+    process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
 
-    const response = await proxy(makeRequest('/sq', undefined, 'front-door.localhost:3000'));
+    const response = await proxy(makeRequest('/sq', undefined, 'interdomestik.localhost:3000'));
 
     expectProxyContext(response, { tenant: 'none', context: 'public', setCookie: null });
   });

@@ -112,7 +112,7 @@ import * as page from './page';
 
 const home = async (locale = 'sq') =>
   render(await HomePage({ params: Promise.resolve({ locale }) }));
-const props = (locale: string, neutralOtpHost: string | null = 'ida.localhost:3000') => ({
+const props = (locale: string, neutralOtpHost: string | null = 'interdomestik.localhost:3000') => ({
   defaultPublicTenantId: 'tenant_ks',
   locale,
   neutralOtpHost,
@@ -123,7 +123,7 @@ const props = (locale: string, neutralOtpHost: string | null = 'ida.localhost:30
 describe('HomePage server shell', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.IDA_HOST = 'https://ida.localhost:3000';
+    process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
     hoisted.flag = true;
     hoisted.admit.mockResolvedValue({});
     hoisted.tenant.mockReturnValue('tenant_ks');
@@ -182,12 +182,13 @@ describe('HomePage server shell', () => {
     expect(view.getByTestId('landing-page-ready')).toHaveAttribute('data-variant', 'hero_v2');
   });
 
-  it.each(['https://ida.localhost:3000/unexpected', 'https://front-door.localhost:3000'])(
-    'omits a malformed or unadmitted OTP host (%s)',
-    async configured => {
-      process.env.IDA_HOST = configured;
-      await home();
-      expect(hoisted.runtime).toHaveBeenCalledWith(props('sq', null));
-    }
-  );
+  it.each([
+    'interdomestik.localhost:3000/unexpected',
+    'front-door.localhost:3000',
+    'ida.localhost:3000',
+  ])('omits a malformed or unadmitted OTP host (%s)', async configured => {
+    process.env.NEUTRAL_DOOR_HOST = configured;
+    await home();
+    expect(hoisted.runtime).toHaveBeenCalledWith(props('sq', null));
+  });
 });

@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAuthRateLimitKeySuffix } from './_core';
 
 const EMAIL = 'member.mk@interdomestik.test';
-const URL = 'https://www.interdomestik.com/api/auth/sign-in/email';
+const URL = 'http://interdomestik.localhost:3000/api/auth/sign-in/email';
 
 function suffix(headers: Record<string, string> = {}, body: unknown = { email: EMAIL }, url = URL) {
   return getAuthRateLimitKeySuffix({
     method: 'POST',
     url,
-    headers: new Headers({ host: 'www.interdomestik.com', ...headers }),
+    headers: new Headers({ host: 'interdomestik.localhost:3000', ...headers }),
     body,
   });
 }
@@ -57,15 +57,15 @@ describe('neutral email sign-in rate-limit identity', () => {
     expect(key).not.toContain('tenant');
   });
 
-  it.each(['interdomestik.com', 'ida.interdomestik.com', 'ida.localhost:3000'])(
+  it.each(['interdomestik.localhost', 'interdomestik.127.0.0.1.nip.io:3000'])(
     'uses the same identity on admitted neutral host %s',
     host => expect(suffix({ host, cookie: 'tenantId=tenant_al' })).toBe(suffix())
   );
 
-  it('uses the same identity on an exact configured neutral host', () => {
-    vi.stubEnv('IDA_HOST', 'https://front-door.example.test');
-    expect(suffix({ host: 'front-door.example.test', cookie: 'tenantId=tenant_mk' })).toBe(
-      suffix()
+  it('gives a configured non-door host no neutral identity', () => {
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'front-door.example.test');
+    expect(suffix({ host: 'front-door.example.test', cookie: 'tenantId=tenant_mk' })).toMatch(
+      /^tenant:tenant_mk:email_hash:/
     );
   });
 
@@ -75,7 +75,6 @@ describe('neutral email sign-in rate-limit identity', () => {
   );
 
   it('preserves legacy country keys and does not admit rejected neutral hosts', () => {
-    vi.stubEnv('FEATURE_IDA_LIVE_LOGIN_CUTOVER', 'false');
     expect(suffix({ host: 'ks.interdomestik.com' })).toMatch(/^tenant:tenant_ks:email_hash:/);
     expect(suffix({ host: 'mk.interdomestik.com' })).toMatch(/^tenant:tenant_mk:email_hash:/);
     expect(suffix({ host: 'ida.evil.example', cookie: 'tenantId=tenant_mk' })).toMatch(
@@ -84,10 +83,5 @@ describe('neutral email sign-in rate-limit identity', () => {
     expect(suffix({ host: 'ida.interdomestik.com:8443', cookie: 'tenantId=tenant_ks' })).toMatch(
       /^tenant:tenant_ks:email_hash:/
     );
-  });
-
-  it('preserves blocked country-host cutover behavior', () => {
-    vi.stubEnv('FEATURE_IDA_LIVE_LOGIN_CUTOVER', 'true');
-    expect(suffix({ host: 'ks.interdomestik.com', cookie: 'tenantId=tenant_mk' })).toBeNull();
   });
 });

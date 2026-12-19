@@ -36,31 +36,10 @@ describe('staff auth tolerant tenants flag', () => {
   });
 });
 
-describe('ida live login cutover flag', () => {
-  const originalEnv = process.env;
+describe('retired live-login cutover flag', () => {
+  it('is no longer exported: the alias redirect does not depend on a flag', async () => {
+    const flags: Record<string, unknown> = await import('./feature-flags');
 
-  beforeEach(() => {
-    vi.resetModules();
-    process.env = { ...originalEnv };
-  });
-
-  afterEach(() => {
-    process.env = originalEnv;
-  });
-
-  it('defaults to disabled', async () => {
-    delete process.env.FEATURE_IDA_LIVE_LOGIN_CUTOVER;
-
-    const { isIdaLiveLoginCutoverEnabled } = await import('./feature-flags');
-
-    expect(isIdaLiveLoginCutoverEnabled()).toBe(false);
-  });
-
-  it('enables only on explicit true', async () => {
-    process.env.FEATURE_IDA_LIVE_LOGIN_CUTOVER = 'true';
-
-    const { isIdaLiveLoginCutoverEnabled } = await import('./feature-flags');
-
-    expect(isIdaLiveLoginCutoverEnabled()).toBe(true);
+    expect(flags).not.toHaveProperty('isIdaLiveLoginCutoverEnabled');
   });
 });

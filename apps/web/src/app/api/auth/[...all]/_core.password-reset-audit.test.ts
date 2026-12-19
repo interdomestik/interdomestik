@@ -117,13 +117,13 @@ describe('resolveTenantIdForPasswordResetAudit', () => {
   it('uses explicit tenant context on the ida front door in production builds', () => {
     setProductionBuildEnv();
     const headers = new Headers({
-      host: 'ida.127.0.0.1.nip.io:3000',
+      host: 'interdomestik.127.0.0.1.nip.io:3000',
       'x-tenant-id': 'tenant_mk',
     });
 
     expect(
       resolveTenantIdForPasswordResetAudit(
-        'https://ida.127.0.0.1.nip.io:3000/api/auth/request-password-reset',
+        'https://interdomestik.127.0.0.1.nip.io:3000/api/auth/request-password-reset',
         headers
       )
     ).toBe('tenant_mk');
@@ -131,11 +131,11 @@ describe('resolveTenantIdForPasswordResetAudit', () => {
 
   it('ignores query tenant context on the ida front door in production builds', () => {
     setProductionBuildEnv();
-    const headers = new Headers({ host: 'ida.127.0.0.1.nip.io:3000' });
+    const headers = new Headers({ host: 'interdomestik.127.0.0.1.nip.io:3000' });
 
     expect(
       resolveTenantIdForPasswordResetAudit(
-        'https://ida.127.0.0.1.nip.io:3000/api/auth/request-password-reset?tenantId=tenant_mk',
+        'https://interdomestik.127.0.0.1.nip.io:3000/api/auth/request-password-reset?tenantId=tenant_mk',
         headers
       )
     ).toBeNull();
@@ -144,14 +144,14 @@ describe('resolveTenantIdForPasswordResetAudit', () => {
   it('fails closed on ida front door when forwarded host conflicts', () => {
     setProductionBuildEnv();
     const headers = new Headers({
-      host: 'ida.127.0.0.1.nip.io:3000',
+      host: 'interdomestik.127.0.0.1.nip.io:3000',
       'x-forwarded-host': 'ks.localhost:3000',
       'x-tenant-id': 'tenant_mk',
     });
 
     expect(
       resolveTenantIdForPasswordResetAudit(
-        'https://ida.127.0.0.1.nip.io:3000/api/auth/request-password-reset',
+        'https://interdomestik.127.0.0.1.nip.io:3000/api/auth/request-password-reset',
         headers
       )
     ).toBeNull();
@@ -161,7 +161,7 @@ describe('resolveTenantIdForPasswordResetAudit', () => {
     setProductionBuildEnv();
     const headers = new Headers({
       host: 'ks.localhost:3000',
-      'x-forwarded-host': 'ida.127.0.0.1.nip.io:3000',
+      'x-forwarded-host': 'interdomestik.127.0.0.1.nip.io:3000',
       'x-tenant-id': 'tenant_mk',
     });
 

@@ -49,7 +49,7 @@ describe('PricingPage server shell', () => {
       }),
       entityDisclosure: hoisted.entityDisclosure,
       neutralEntryPlan: 'family',
-      neutralPricingEntryUrl: 'https://ida.example.test/sq/pricing',
+      neutralPricingEntryUrl: 'http://interdomestik.localhost:3000/sq/pricing',
     });
     expect(hoisted.headersMock).toHaveBeenCalledOnce();
     expect(hoisted.authorize).toHaveBeenCalledExactlyOnceWith('tenant_ks');

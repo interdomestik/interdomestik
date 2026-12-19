@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { authorizeSessionTenant, type AuthorizedSession } from '@/lib/tenant-authority.server';
-import { isExactIdaFrontDoorHost } from '@/lib/tenant/tenant-front-door';
+import { isDoorHost } from '@/lib/tenant/door-host';
 import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 import { claimStatusFromLifecycleFields } from '@interdomestik/database/claim-lifecycle';
 import type { ClaimStatus } from '@interdomestik/database/constants';
@@ -32,39 +32,9 @@ export type OpsClaimDetailResult =
       staffPage: NonNullable<Awaited<ReturnType<typeof readOpsClaimDetailData>>>['staffPage'];
     };
 
-const NEUTRAL_DEPLOYMENT_HOSTS = new Set(['interdomestik-web.vercel.app']);
-
-function normalizeRequestHost(host: string): string {
-  const raw = host.split(',')[0]?.trim() ?? '';
-  return raw.replace(/:\d+$/, '').toLowerCase().replace(/\.$/, '');
-}
-
-function configuredNeutralHosts(): Set<string> {
-  const hosts = new Set(NEUTRAL_DEPLOYMENT_HOSTS);
-
-  for (const candidate of [process.env.NEXT_PUBLIC_APP_URL, process.env.BETTER_AUTH_URL]) {
-    if (!candidate) continue;
-    try {
-      hosts.add(new URL(candidate).host.toLowerCase().replace(/\.$/, ''));
-    } catch {
-      // Ignore malformed env and keep the fallback allowlist deterministic.
-    }
-  }
-
-  if (process.env.VERCEL_URL) {
-    hosts.add(process.env.VERCEL_URL.toLowerCase().replace(/\.$/, ''));
-  }
-
-  return hosts;
-}
-
-function isNeutralDeploymentHost(host: string): boolean {
-  return configuredNeutralHosts().has(normalizeRequestHost(host));
-}
-
 /**
  * The tenant this request reads: a tenant host must match the session's access tenant, and a host
- * without a tenant must be a neutral deployment or the exact front door. Null fails closed.
+ * without a tenant must be this release's exact door. Null fails closed.
  */
 function resolveRequestTenant(
   requestHeaders: Headers,
@@ -73,13 +43,7 @@ function resolveRequestTenant(
   const requestHost = requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host') ?? '';
   const hostTenantId = resolveTenantFromHost(requestHost);
   if (hostTenantId && hostTenantId !== sessionAccessTenantId) return null;
-  if (
-    !hostTenantId &&
-    !isNeutralDeploymentHost(requestHost) &&
-    !isExactIdaFrontDoorHost(requestHost)
-  ) {
-    return null;
-  }
+  if (!hostTenantId && !isDoorHost(requestHost)) return null;
   return hostTenantId ?? sessionAccessTenantId;
 }
 

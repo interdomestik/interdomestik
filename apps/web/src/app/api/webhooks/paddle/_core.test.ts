@@ -31,7 +31,7 @@ describe('paddle webhook onboarding helpers', () => {
     vi.stubEnv('BETTER_AUTH_URL', 'https://www.interdomestik.com');
 
     expect(buildTenantPasswordResetRedirectUrl('tenant_ks')).toBe(
-      'https://ida.interdomestik.com/sq/reset-password'
+      'https://interdomestik.com/sq/reset-password'
     );
   });
 

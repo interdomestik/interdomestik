@@ -1,5 +1,5 @@
-// Exact deployment origins from .github/workflows/cd.yml. No tenant subdomains.
-const APP_ORIGINS = new Set(['https://www.interdomestik.com', 'https://staging.interdomestik.com']);
+// Exact door origins (door-host.ts). No alias or tenant subdomains.
+const APP_ORIGINS = new Set(['https://interdomestik.com', 'https://staging.interdomestik.com']);
 
 /** The redaction marker must survive the SDK's second sanitization pass. */
 export function parseTelemetryUrl(value: string): URL {

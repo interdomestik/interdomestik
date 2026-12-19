@@ -143,7 +143,7 @@ import { userSchemaConfig } from '@/lib/auth/schema';
 import { getNotifications, markAllAsRead, markAsRead } from '../notifications';
 
 const contactQuery = drizzle.mock();
-const BASE = 'http://ida.localhost:3000';
+const BASE = 'http://interdomestik.localhost:3000';
 
 async function createHarness() {
   return getTestInstance(
@@ -194,7 +194,7 @@ beforeAll(async () => {
   const signUp = await harness.auth.handler(
     new Request(`${BASE}/api/auth/sign-up/email`, {
       method: 'POST',
-      headers: { host: 'ida.localhost:3000', origin: BASE, 'content-type': 'application/json' },
+      headers: { host: new URL(BASE).host, origin: BASE, 'content-type': 'application/json' },
       body: JSON.stringify({
         email: 'demoted-staff@example.test',
         password: 'password123',

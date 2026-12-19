@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { isCountryHostLiveLoginBlocked } from '@/lib/tenant/ida-live-login-cutover';
-import { isKnownIdaFrontDoorHost, normalizeTenantHost } from '@/lib/tenant/tenant-front-door';
+import { isDoorHost, normalizeTenantHost } from '@/lib/tenant/door-host';
 import {
   coerceTenantId,
   resolveTenantIdFromSources,
@@ -124,12 +123,12 @@ function getDirectRequestHost(headers: Headers): string {
 }
 
 function hasKnownDirectFrontDoorHost(headers: Headers): boolean {
-  return isKnownIdaFrontDoorHost(getDirectRequestHost(headers));
+  return isDoorHost(getDirectRequestHost(headers));
 }
 
 function hasUnambiguousFrontDoorHost(headers: Headers): boolean {
   const host = normalizeTenantHost(getDirectRequestHost(headers));
-  if (!isKnownIdaFrontDoorHost(host)) return false;
+  if (!isDoorHost(host)) return false;
 
   const forwardedHost = headers.get('x-forwarded-host');
   if (!forwardedHost) return true;
@@ -180,10 +179,6 @@ export function isEmailSignInUrl(url: string): boolean {
 }
 
 export function resolveTenantIdForEmailSignIn(headers: Headers, body?: unknown): TenantId | null {
-  if (isCountryHostLiveLoginBlocked(getDirectRequestHost(headers))) {
-    return null;
-  }
-
   if (hasKnownDirectFrontDoorHost(headers)) {
     return resolveFrontDoorTenantHint(headers, body);
   }

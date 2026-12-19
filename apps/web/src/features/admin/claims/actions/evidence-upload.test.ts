@@ -125,7 +125,7 @@ describe('admin claim evidence upload actions', () => {
   );
 
   it('accepts IDA with no tenant-bearing host and one session read', async () => {
-    hoisted.headers.mockResolvedValue(new Headers({ host: 'ida.localhost:3000' }));
+    hoisted.headers.mockResolvedValue(new Headers({ host: 'interdomestik.localhost:3000' }));
     expect(
       (await generateAdminUploadUrl('claim-1', 'evidence.pdf', 'application/pdf', 1024)).success
     ).toBe(true);

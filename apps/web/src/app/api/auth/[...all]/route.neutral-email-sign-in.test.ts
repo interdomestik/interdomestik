@@ -155,7 +155,10 @@ describe('POST /api/auth/[...all] neutral single-entry sign-in', () => {
     hoisted.lookupUserTenantByEmail.mockResolvedValue('tenant_mk');
 
     const res = await POST(
-      buildSignInRequest({ host: 'ida.localhost:3000', headers: { 'x-tenant-id': 'tenant_ks' } })
+      buildSignInRequest({
+        host: 'interdomestik.localhost:3000',
+        headers: { 'x-tenant-id': 'tenant_ks' },
+      })
     );
 
     expect(res.status).toBe(401);
@@ -176,7 +179,7 @@ describe('POST /api/auth/[...all] neutral single-entry sign-in', () => {
 
     const res = await POST(
       buildSignInRequest({
-        host: 'ida.localhost:3000',
+        host: 'interdomestik.localhost:3000',
         path: `/api/auth/${'p'.repeat(4_000)}/api/auth/sign-in/email`,
         headers: {
           'x-tenant-id': 'tenant_ks',
@@ -232,8 +235,10 @@ describe('POST /api/auth/[...all] neutral single-entry sign-in', () => {
     expect(hoisted.lookupUserTenantByEmail).toHaveBeenCalledExactlyOnceWith(MEMBER_EMAIL);
   });
 
-  it('leaves the neutral OTP boundary on its own narrow host list', async () => {
-    const res = await POST(buildSignInRequest({ path: '/api/auth/sign-in/email-otp' }));
+  it('refuses the OTP boundary on a retired neutral host', async () => {
+    const res = await POST(
+      buildSignInRequest({ host: 'ida.localhost:3000', path: '/api/auth/sign-in/email-otp' })
+    );
 
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ code: 'OTP_UNAVAILABLE', message: 'Unable to verify' });

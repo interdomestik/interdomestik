@@ -66,7 +66,7 @@ function request(path: string, body: Record<string, unknown>, cookie?: string) {
   return new Request(`http://localhost:3000/api/auth/${path}`, {
     method: 'POST',
     headers: {
-      host: 'ida.localhost:3000',
+      host: 'interdomestik.localhost:3000',
       origin: 'http://localhost:3000',
       'content-type': 'application/json',
       ...(cookie ? { cookie } : {}),

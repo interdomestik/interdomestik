@@ -32,7 +32,9 @@ describe('resolveProxyRequestContext', () => {
   });
 
   it('keeps public ida front-door requests outside tenant cookie scope', () => {
-    const context = resolveProxyRequestContext(makeRequest('/sq/pricing', 'ida.localhost:3000'));
+    const context = resolveProxyRequestContext(
+      makeRequest('/sq/pricing', 'interdomestik.localhost:3000')
+    );
 
     expect(context.isProtected).toBe(false);
     expect(context.surface).toBe('unknown');
