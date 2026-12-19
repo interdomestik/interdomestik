@@ -106,4 +106,20 @@ describe('buildQueueUrl', () => {
     expect(params.has('poolAnchor')).toBe(false); // DELETED
     expect(params.has('search')).toBe(false);
   });
+
+  it('keeps only the parameters the Ops Center reads', () => {
+    const current = new URLSearchParams(
+      'view=ops&page=2&search=Zqxw7&lifecycle=intake&priority=sla&assignee=me&branch=b1&poolAnchor=a%7Cb&utm=x'
+    );
+
+    const url = buildQueueUrl(basePath, current, { page: '3' });
+    const params = new URLSearchParams(url.split('?')[1]);
+
+    expect(params.get('view')).toBe('ops');
+    expect(params.get('page')).toBe('3');
+    expect(params.get('poolAnchor')).toBe('a|b');
+    expect(params.has('search')).toBe(false);
+    expect(params.has('utm')).toBe(false);
+    expect([...params.keys()]).toHaveLength(7);
+  });
 });

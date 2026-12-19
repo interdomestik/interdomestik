@@ -93,6 +93,19 @@ describe('WorkCenter paging links', () => {
     expectFiltersKept(next);
   });
 
+  it('drops a search the Ops route ignores from the previous and next links', () => {
+    nav.search = 'view=ops&page=2&search=Zqxw7';
+    render(<WorkCenter claims={rows} hasMore currentPage={2} />);
+
+    const previous = parse(screen.getByTestId('previous-page-button').getAttribute('href'));
+    const next = parse(screen.getByTestId('load-more-button').getAttribute('href'));
+
+    expect(previous.searchParams.has('search')).toBe(false);
+    expect(previous.searchParams.get('page')).toBe('1');
+    expect(next.searchParams.has('search')).toBe(false);
+    expect(next.searchParams.get('page')).toBe('3');
+  });
+
   it('steps back one page from an intermediate page and keeps the next link', () => {
     nav.search = `${FILTERED_QUEUE}&page=2`;
     render(<WorkCenter claims={rows} hasMore currentPage={2} />);
