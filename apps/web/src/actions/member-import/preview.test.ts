@@ -1,6 +1,8 @@
 import { authorizedSession, MEMBER_A, STAFF_A } from '@/test/safe-action-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEMBER_IMPORT_PREVIEW_MAX_BYTES, previewMemberImportFormat } from './preview';
+import { MEMBER_IMPORT_PREVIEW_MAX_BYTES } from './limits';
+import * as previewModule from './preview';
+import { previewMemberImportFormat } from './preview';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -33,6 +35,15 @@ function formWith(content: BlobPart, name = 'list.csv', extra: Record<string, st
 }
 
 describe('memberImport.previewFormat action', () => {
+  it("exports only async functions, as a 'use server' module requires", () => {
+    const values = Object.values(previewModule);
+    expect(values.length).toBeGreaterThan(0);
+    for (const value of values) {
+      expect(typeof value).toBe('function');
+      expect((value as { constructor: { name: string } }).constructor.name).toBe('AsyncFunction');
+    }
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.audit.mockResolvedValue({ ok: true });

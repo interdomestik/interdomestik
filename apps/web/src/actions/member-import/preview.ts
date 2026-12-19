@@ -4,9 +4,7 @@ import { defineFormAction } from '@/lib/safe-action';
 import { previewMemberImportFile } from '@interdomestik/domain-membership-billing/member-import/preview';
 import { ROLES } from '@interdomestik/shared-auth';
 import { z } from 'zod';
-
-/** Hard bound on what is read into memory. The v1 template's own limit (2 MiB) is answered as a file issue. */
-export const MEMBER_IMPORT_PREVIEW_MAX_BYTES = 4 * 1024 * 1024;
+import { MEMBER_IMPORT_PREVIEW_MAX_BYTES } from './limits';
 
 const previewFormat = defineFormAction({
   name: 'memberImport.previewFormat',

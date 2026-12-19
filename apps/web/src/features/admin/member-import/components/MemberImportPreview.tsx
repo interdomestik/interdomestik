@@ -13,7 +13,7 @@ type Outcome =
 type ViewState = Readonly<{ seq: number; outcome: Outcome | null }>;
 
 const IDLE: ViewState = { seq: 0, outcome: null };
-const FILE_LEVEL_CODES: readonly string[] = ['header', 'empty', 'limit', 'encoding'];
+const FILE_LEVEL_CODES: ReadonlySet<string> = new Set(['header', 'empty', 'limit', 'encoding']);
 
 async function check(previous: ViewState, formData: FormData): Promise<ViewState> {
   const seq = previous.seq + 1;
@@ -77,8 +77,8 @@ function PreviewResult({
   };
   const labelled = preview.lines.map(({ line, issues }) => ({
     line,
-    file: issues.filter(issue => FILE_LEVEL_CODES.includes(issue.code)),
-    rows: issues.filter(issue => !FILE_LEVEL_CODES.includes(issue.code)),
+    file: issues.filter(issue => FILE_LEVEL_CODES.has(issue.code)),
+    rows: issues.filter(issue => !FILE_LEVEL_CODES.has(issue.code)),
   }));
   const toLabels = (issues: readonly (typeof preview.lines)[number]['issues'][number][]) =>
     issues.map((issue, index) => ({

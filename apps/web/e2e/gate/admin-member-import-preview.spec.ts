@@ -27,7 +27,9 @@ test.describe('WP-18: member list import preview', () => {
     const before = await importRowCounts();
     await gotoApp(page, routePath(info, '/admin/import'), info, { marker: 'member-import-page' });
     await expect(page.getByTestId('member-import-preview')).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    // Next's route announcer is also an alert; look only inside the page's own region.
+    const pageRegion = page.getByTestId('member-import-page');
+    await expect(pageRegion.getByRole('alert')).toHaveCount(0);
 
     const sheet = [
       HEADER,
@@ -42,9 +44,9 @@ test.describe('WP-18: member list import preview', () => {
     });
     await page.getByTestId('member-import-submit').click();
 
-    const heading = page.getByRole('heading', { level: 2 });
+    const heading = pageRegion.getByRole('heading', { level: 2 });
     await expect(heading).toBeFocused();
-    const table = page.getByRole('table');
+    const table = pageRegion.getByRole('table');
     await expect(table.getByRole('rowheader')).toHaveCount(2);
     await expect(table.getByRole('rowheader').first()).toContainText('3');
     await expect(table.getByRole('rowheader').nth(1)).toContainText('4');
@@ -67,9 +69,10 @@ test.describe('WP-18: member list import preview', () => {
       buffer: Buffer.from([HEADER, row('only@plan070.example.invalid', 'REF-9')].join('\r\n')),
     });
     await page.getByTestId('member-import-submit').click();
-    await expect(page.getByRole('status')).toContainText('1');
-    await expect(page.getByRole('table')).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 2 })).toBeFocused();
+    const pageRegion = page.getByTestId('member-import-page');
+    await expect(pageRegion.getByRole('status')).toContainText('1');
+    await expect(pageRegion.getByRole('table')).toHaveCount(0);
+    await expect(pageRegion.getByRole('heading', { level: 2 })).toBeFocused();
   });
 
   test('submitting without a file asks for one', async ({ page, loginAs }, info) => {
