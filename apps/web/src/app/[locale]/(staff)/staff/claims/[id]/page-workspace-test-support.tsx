@@ -165,6 +165,7 @@ vi.mock('@/components/shell/session', () => ({
 }));
 
 vi.mock('@interdomestik/domain-claims', () => ({
+  ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
   getInformationRequests: hoisted.getInformationRequestsMock,
   getStaffClaimDetail: hoisted.getStaffClaimDetailMock,
   readNoFeeEvidenceForAssignedStaff: hoisted.readNoFeeEvidenceMock,

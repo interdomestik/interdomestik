@@ -180,7 +180,7 @@ export default async function StaffClaimDetailsPage({
       data-testid="staff-claim-detail-ready"
     >
       <StaffClaimWorkspaceHeader
-        backHref={`/${locale}/staff/claims`}
+        back={{ locale, claimId: id, role: session.user.role }}
         backLabel={tClaims('details.workspace.back')}
         dossier={buildDossier(detail.claim, locale, isStaff, currentAssigneeLabel, tClaims)}
         navLabel={tClaims('details.workspace.nav_label')}
