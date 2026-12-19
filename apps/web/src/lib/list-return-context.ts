@@ -51,6 +51,9 @@ export type HistoryLike = Readonly<{
  * Walks this tab's history back from the current entry, skipping entries of this same detail route
  * (its own paging or sections). When the first other entry is the fixed list route, returns that
  * entry's allow-listed query; otherwise (a deep link, a new tab, another page) returns null.
+ *
+ * By design this is exactly where the browser's own Back would go: a detail URL pasted into a tab
+ * whose previous entry is a filtered list returns to that list (allow-listed filters and page only).
  */
 export function findOpenedFromListQuery(
   history: HistoryLike,
