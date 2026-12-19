@@ -36,6 +36,8 @@ import {
 import { SupportHandoffAttentionRow } from './support-handoff-attention-row';
 import { SupportHandoffClaimLink } from './support-handoff-claim-link';
 import { SupportHandoffDetailPanel } from './support-handoff-detail-panel';
+import { SupportHandoffFollowUpBadge } from './support-handoff-followup-badge';
+import { SupportHandoffList } from './support-handoff-list';
 import { SupportHandoffMemberCell } from './support-handoff-member-cell';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import styles from './support-handoffs-workspace.module.css';
@@ -344,7 +346,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
           <span>{t('table.owner')}</span>
           <span className="text-right">{t('table.actions')}</span>
         </div>
-        <div className="divide-y" data-testid="staff-support-handoffs-list">
+        <SupportHandoffList emptyLabel={t('empty')} isEmpty={queue.length === 0} label={t('title')}>
           {queue.map(handoff => (
             <SupportHandoffAttentionRow
               key={handoff.id}
@@ -371,13 +373,11 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                   </div>
                 ) : null}
                 {handoff.needsFollowUp ? (
-                  <div
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
-                    data-testid="staff-support-handoff-needs-follow-up-badge"
-                  >
-                    <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t('table.needs_follow_up')}</span>
-                  </div>
+                  <SupportHandoffFollowUpBadge
+                    collapseLabel={detailLabels.collapse}
+                    expandLabel={detailLabels.expand}
+                    label={t('table.needs_follow_up')}
+                  />
                 ) : null}
                 <SupportHandoffClaimLink
                   claim={handoff.claim}
@@ -529,15 +529,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
               />
             </SupportHandoffAttentionRow>
           ))}
-          {queue.length === 0 ? (
-            <div
-              className="px-4 py-10 text-center text-muted-foreground"
-              data-testid="staff-support-handoffs-empty"
-            >
-              {t('empty')}
-            </div>
-          ) : null}
-        </div>
+        </SupportHandoffList>
       </div>
     </div>
   );

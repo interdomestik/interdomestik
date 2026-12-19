@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
+import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
 
 import { OUTLINED_LINK, PRIMARY_LINK } from './member-portal-link-styles';
@@ -48,7 +49,8 @@ export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) 
 
   const officeDeadline = formatPilotDateTime(request.dueAt, locale, '');
   const overdue = Date.parse(request.dueAt) < Date.now();
-  const requestUrl = `/member/claims/${encodeURIComponent(request.claimId)}#information-request-${encodeURIComponent(request.requestId)}`;
+  // A claim id without an addressable detail URL keeps the request content but gets no link.
+  const caseSegment = toLinkPathSegment(request.claimId, STATIC_CHILD_SEGMENTS.memberClaims);
   return (
     <section aria-labelledby="member-turn-title" className={styles.card} data-testid="member-turn">
       <h2 id="member-turn-title" className={styles.turn}>
@@ -67,10 +69,16 @@ export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) 
           {overdue && <p className="mt-2 font-medium">{copy.late_upload}</p>}
         </dd>
       </dl>
-      <Link className={`${PRIMARY_LINK} ${styles.openRequest}`} href={requestUrl} prefetch={false}>
-        <span className="min-w-0">{copy.open_request}</span>
-        <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
-      </Link>
+      {caseSegment !== null && (
+        <Link
+          className={`${PRIMARY_LINK} ${styles.openRequest}`}
+          href={`/member/claims/${caseSegment}#information-request-${encodeURIComponent(request.requestId)}`}
+          prefetch={false}
+        >
+          <span className="min-w-0">{copy.open_request}</span>
+          <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
+        </Link>
+      )}
       <dl className={styles.insurerDeadline}>
         <dt className="font-semibold">{copy.insurer_deadline}</dt>
         <dd>{copy.insurer_unconfirmed}</dd>

@@ -38,7 +38,8 @@ function balance(files, count, fallbackSeconds) {
 }
 
 export function planHostedAudit({ root = ROOT, selectLane } = {}) {
-  const { lane, reason, shards } = contractSuitePlan({ root, selectLane });
+  // The hosted matrix already balances the original core across five jobs.
+  const { lane, reason, shards } = contractSuitePlan({ root, selectLane, splitCore: false });
   const jobs = [];
   for (const [name, files] of Object.entries(shards)) {
     if (name === 'core' || name === 'core-checks') {
@@ -176,6 +177,7 @@ async function main(mode, env) {
     return runParallel({
       root: ROOT,
       select: candidates => candidates.filter(file => files.has(file)),
+      splitCore: false,
     });
   }
   if (mode === 'verify') {

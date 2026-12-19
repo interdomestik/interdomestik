@@ -2,6 +2,11 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 
+import { toLinkPathSegment } from '@/lib/link-path-segment';
+import { useOpenedFromListQuery } from '@/components/shared/list-return-context';
+import { sanitizeListQuery } from '@/lib/list-return-context';
+
+import { ADMIN_CLAIMS_RETURN_POLICY } from '../../lib/claims-list-return';
 import type { NextActionsResult } from '../../components/detail/getNextActions';
 import type { ClaimOpsDetail } from '../../types';
 import { ClaimHeaderBreadcrumb } from './ClaimHeaderBreadcrumb';
@@ -33,16 +38,23 @@ export function ClaimHeader({
   const searchParams = useSearchParams();
   const memberProfileHref = buildAdminUserProfileHref(claim.memberId, searchParams);
   const activeLocale = resolveRouteLocale(pathname, locale);
+  // The list view this tab opened the claim from (allow-listed), read from the tab's history.
+  // The detail path is the same canonical encoded segment the lists link to; none for an
+  // unlinkable id, which the lists render without a link.
+  const claimSegment = toLinkPathSegment(claim.id);
+  const openedFromQuery = useOpenedFromListQuery({
+    listPath: '/admin/claims',
+    detailPath: claimSegment === null ? null : `/admin/claims/${claimSegment}`,
+    policy: ADMIN_CLAIMS_RETURN_POLICY,
+  });
 
-  // Construct smart back URL: preserve filters/page, but drop poolAnchor to force refresh
+  // Back to the list: the view this tab opened the claim from, else list filters carried on this
+  // claim's own URL. Both pass the same allow-list (enum filters and page; never a search, a view
+  // or a detail-only param), on first paint as well as after mount.
   const createBackUrl = () => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('poolAnchor');
-    params.delete('documentsAfter');
-    params.delete('staffAfter');
-    params.delete('staffSearch');
-    const queryString = params.toString();
-    return queryString ? `/admin/claims?${queryString}` : '/admin/claims';
+    const query =
+      openedFromQuery ?? sanitizeListQuery(searchParams.toString(), ADMIN_CLAIMS_RETURN_POLICY);
+    return query ? `/admin/claims?${query}` : '/admin/claims';
   };
 
   return (

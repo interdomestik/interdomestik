@@ -4,7 +4,10 @@ import { RightsContent } from './rights-content';
 
 // Mock next-intl
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => {
+  useTranslations: (namespace: string) => (key: string) => {
+    if (namespace === 'dashboard.member_cta_pages.shared') {
+      return key === 'secondary' ? 'Contact support' : `shared.${key}`;
+    }
     const translations: Record<string, string> = {
       title: 'Your Consumer Rights',
       intro: 'Know your rights under the Law on Consumer Protection',
@@ -47,5 +50,19 @@ describe('RightsContent', () => {
     expect(screen.getByText('Ju ndihmojmë të paraqitni një kërkesë.')).toBeInTheDocument();
     expect(screen.getByText('Right to Information')).toBeInTheDocument();
     expect(screen.getAllByText('Start a Claim')).toHaveLength(2); // Title and Button
+  });
+
+  it('links back to member support next to the claim start, without leaving the member area', () => {
+    render(<RightsContent />);
+
+    const claimLink = screen.getByRole('link', { name: 'Start a Claim' });
+    const supportLink = screen.getByRole('link', { name: 'Contact support' });
+
+    expect(claimLink).toHaveAttribute('href', '/member/claims/new');
+    expect(supportLink).toHaveAttribute('href', '/member/help');
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.getAttribute('href')).toMatch(/^\/member\//);
+    }
   });
 });

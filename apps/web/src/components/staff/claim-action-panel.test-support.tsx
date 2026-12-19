@@ -3,9 +3,17 @@ import { beforeEach, vi } from 'vitest';
 import { buildCommercialHandlingScopeSnapshot } from '@interdomestik/domain-claims/staff-claims/commercial-handling-scope';
 import enAgentClaims from '@/messages/en/agent-claims.json';
 import enClaimsTracking from '@/messages/en/claims-tracking.json';
+import mkAgentClaims from '@/messages/mk/agent-claims.json';
+import mkClaimsTracking from '@/messages/mk/claims-tracking.json';
 import sqAgentClaims from '@/messages/sq/agent-claims.json';
 import sqClaimsTracking from '@/messages/sq/claims-tracking.json';
 import { ClaimActionPanel } from './claim-action-panel';
+
+const catalogs: Record<string, Record<string, unknown>> = {
+  en: { ...enAgentClaims, ...enClaimsTracking },
+  sq: { ...sqAgentClaims, ...sqClaimsTracking },
+  mk: { ...mkAgentClaims, ...mkClaimsTracking },
+};
 
 const routerMocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -38,18 +46,7 @@ vi.mock('next-intl', () => ({
   useLocale: () => actionMocks.locale,
   useTranslations: (namespace?: string) => {
     return (key: string, values?: Record<string, string | number>) => {
-      const locale = actionMocks.locale;
-      const messageCatalog =
-        locale === 'sq'
-          ? {
-              'agent-claims': sqAgentClaims['agent-claims'],
-              'claims-tracking': sqClaimsTracking['claims-tracking'],
-            }
-          : {
-              'agent-claims': enAgentClaims['agent-claims'],
-              'claims-tracking': enClaimsTracking['claims-tracking'],
-            };
-
+      const messageCatalog = catalogs[actionMocks.locale] ?? catalogs.en;
       const path = [...(namespace ? namespace.split('.') : []), ...key.split('.')];
       const template = resolveMessage(messageCatalog, path) ?? key;
 

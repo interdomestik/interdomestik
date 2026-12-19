@@ -1,4 +1,5 @@
 import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { ChevronRight, Copy, Link as LinkIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -25,9 +26,13 @@ export function ClaimHeaderBreadcrumb({
   const tLifecycle = useTranslations('admin.claims_page.lifecycle_tabs');
   const tPage = useTranslations('admin.claims_page');
   const tHeader = useTranslations('admin.claims_page.header');
+  // The detail path is the one encoded segment the lists link to; an id with no addressable
+  // detail URL has no canonical link to follow or copy.
+  const claimSegment = toLinkPathSegment(claim.id);
+  const canonicalPath = claimSegment === null ? null : `/admin/claims/${claimSegment}`;
   const claimResolverHref = claim.claimNumber
     ? `/admin/claims/number/${claim.claimNumber}`
-    : `/admin/claims/${claim.id}`;
+    : canonicalPath;
   const memberResolverHref = claim.memberNumber
     ? `/admin/members/number/${claim.memberNumber}`
     : memberProfileHref;
@@ -44,7 +49,7 @@ export function ClaimHeaderBreadcrumb({
   };
 
   const domain = typeof window !== 'undefined' ? window.location.origin : '';
-  const canonicalUrl = `${domain}/${activeLocale}/admin/claims/${claim.id}`;
+  const canonicalUrl = canonicalPath === null ? null : `${domain}/${activeLocale}${canonicalPath}`;
   const resolverUrl = claim.claimNumber
     ? `${domain}/${activeLocale}/admin/claims/number/${claim.claimNumber}`
     : canonicalUrl;
@@ -70,33 +75,43 @@ export function ClaimHeaderBreadcrumb({
       <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50" />
 
       <div className="flex items-center gap-1 group/claim">
-        <Link
-          href={claimResolverHref}
-          className="font-mono font-medium text-foreground bg-slate-100 px-1.5 py-0.5 rounded text-xs border border-slate-200 hover:bg-slate-200 transition-colors"
-          title={tHeader('claim_number_link')}
-        >
-          {claim.claimNumber ?? claim.code}
-        </Link>
+        {claimResolverHref === null ? (
+          <span className="font-mono font-medium text-foreground bg-slate-100 px-1.5 py-0.5 rounded text-xs border border-slate-200">
+            {claim.claimNumber ?? claim.code}
+          </span>
+        ) : (
+          <Link
+            href={claimResolverHref}
+            className="font-mono font-medium text-foreground bg-slate-100 px-1.5 py-0.5 rounded text-xs border border-slate-200 hover:bg-slate-200 transition-colors"
+            title={tHeader('claim_number_link')}
+          >
+            {claim.claimNumber ?? claim.code}
+          </Link>
+        )}
 
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => copyToClipboard(resolverUrl, tHeader('claim_number_link'))}
-            className={`${COPY_TARGET} p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-600`}
-            title={tHeader('copy_traceable_link')}
-            aria-label={tHeader('copy_traceable_link')}
-          >
-            <LinkIcon className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => copyToClipboard(canonicalUrl, tHeader('canonical_url'))}
-            className={`${COPY_TARGET} p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-600`}
-            title={tHeader('copy_canonical_link')}
-            aria-label={tHeader('copy_canonical_link')}
-          >
-            <Copy className="w-3 h-3" />
-          </button>
+          {resolverUrl !== null && (
+            <button
+              type="button"
+              onClick={() => copyToClipboard(resolverUrl, tHeader('claim_number_link'))}
+              className={`${COPY_TARGET} p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-600`}
+              title={tHeader('copy_traceable_link')}
+              aria-label={tHeader('copy_traceable_link')}
+            >
+              <LinkIcon className="w-3 h-3" />
+            </button>
+          )}
+          {canonicalUrl !== null && (
+            <button
+              type="button"
+              onClick={() => copyToClipboard(canonicalUrl, tHeader('canonical_url'))}
+              className={`${COPY_TARGET} p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-600`}
+              title={tHeader('copy_canonical_link')}
+              aria-label={tHeader('copy_canonical_link')}
+            >
+              <Copy className="w-3 h-3" />
+            </button>
+          )}
         </div>
       </div>
 

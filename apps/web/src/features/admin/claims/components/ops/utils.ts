@@ -11,6 +11,17 @@ export function isPoolDefiningParam(key: string): boolean {
   return ['lifecycle', 'branch', 'assignee', 'search'].includes(key);
 }
 
+/** The parameters the Ops Center route reads (OpsCenterPage, plus `view` that selects it). */
+const OPS_QUEUE_PARAMS = [
+  'view',
+  'lifecycle',
+  'priority',
+  'assignee',
+  'branch',
+  'page',
+  'poolAnchor',
+];
+
 /**
  * Centralized URL builder for Ops Queue.
  * Enforces anchor preservation rules strictly.
@@ -20,7 +31,12 @@ export function buildQueueUrl(
   currentParams: URLSearchParams,
   updates: Record<string, string | null | undefined>
 ): string {
-  const newParams = new URLSearchParams(currentParams.toString());
+  // Only what the Ops route reads is carried over (a stray search or tracking param is dropped).
+  const newParams = new URLSearchParams();
+  OPS_QUEUE_PARAMS.forEach(key => {
+    // Every value, in order: the destination must parse what the current page parsed.
+    currentParams.getAll(key).forEach(value => newParams.append(key, value));
+  });
 
   // Track if we are hitting a pool-defining change
   let isPoolReset = false;

@@ -165,6 +165,7 @@ vi.mock('@/components/shell/session', () => ({
 }));
 
 vi.mock('@interdomestik/domain-claims', () => ({
+  ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
   getInformationRequests: hoisted.getInformationRequestsMock,
   getStaffClaimDetail: hoisted.getStaffClaimDetailMock,
   readNoFeeEvidenceForAssignedStaff: hoisted.readNoFeeEvidenceMock,
@@ -189,9 +190,17 @@ vi.mock('@/components/staff/claim-action-panel', () => ({
 }));
 
 vi.mock('@/components/messaging/messaging-panel', () => ({
-  MessagingPanel: ({ allowInternal }: Readonly<{ allowInternal?: boolean }>) => (
+  MessagingPanel: ({
+    allowInternal,
+    audienceGuidance,
+  }: {
+    allowInternal?: boolean;
+    audienceGuidance?: import('@/components/messaging/message-input').AudienceGuidance;
+  }) => (
     <div
       data-testid="staff-claim-messaging-panel"
+      data-public={audienceGuidance?.public}
+      data-internal={audienceGuidance?.internal}
       data-allow-internal={String(Boolean(allowInternal))}
     />
   ),

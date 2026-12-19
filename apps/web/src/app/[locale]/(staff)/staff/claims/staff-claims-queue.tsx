@@ -56,7 +56,7 @@ export function StaffClaimsQueue({
           return (
             <section aria-labelledby={headingId} className="space-y-3" key={group}>
               <h2
-                className="text-sm font-semibold tracking-tight text-muted-foreground"
+                className="text-lg font-semibold leading-snug tracking-tight"
                 id={headingId}
                 data-testid={headingId}
               >
