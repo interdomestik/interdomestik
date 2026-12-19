@@ -72,10 +72,9 @@ describe('door alias redirect', () => {
     expect(decision.kind).toBe('redirect');
   });
 
-  it('is not an alias decision for the door, tenant hosts or other hosts', () => {
+  it('is not an alias decision for the door or other hosts', () => {
     for (const url of [
       'https://interdomestik.com/sq',
-      'https://ks.interdomestik.com/sq',
       'https://ida.interdomestik.com.evil.test/sq',
       'https://interdomestik-web.vercel.app/sq',
     ]) {

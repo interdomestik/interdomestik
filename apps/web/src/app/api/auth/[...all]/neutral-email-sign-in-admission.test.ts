@@ -89,11 +89,13 @@ describe('neutral email sign-in host admission', () => {
     'pilot.interdomestik.com',
     'ks.localhost:3000',
     'pilot.127.0.0.1.nip.io:3000',
-  ])('does not admit the country/pilot compatibility alias %s', host => {
-    expect(decide({ host })).toBe('not_a_neutral_candidate');
+    'ks.staging.interdomestik.com',
+  ])('refuses the former tenant host %s as a rejected neutral candidate', host => {
+    expect(decide({ host })).toBe('rejected_neutral_candidate');
     expect(decide({ host, 'x-forwarded-host': 'interdomestik.com' })).toBe(
-      'not_a_neutral_candidate'
+      'rejected_neutral_candidate'
     );
+    expect(decide({ host }, 'local')).toBe('rejected_neutral_candidate');
   });
 
   it('does not admit a request without a direct host header', () => {

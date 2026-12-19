@@ -9,14 +9,12 @@ const selector = (tenant = 'tenant_ks', mode: 'resolved' | 'deferred' = 'resolve
 });
 
 describe('server onboarding authority', () => {
-  it('resolves tenant hosts and IDA deferred mode without a fallback tenant', () => {
-    expect(
-      resolveOnboardingAuthority({
-        headers: new Headers({ host: 'ks.localhost:3000' }),
-        body: selector(),
-        now: at,
-      })
-    ).toMatchObject({ ok: true, intent: { tenant: 'tenant_ks', mode: 'resolved' } });
+  it('resolves only the door deferred mode without a fallback tenant', () => {
+    for (const host of ['ks.localhost:3000', 'mk.127.0.0.1.nip.io:3000', 'ks.interdomestik.com']) {
+      expect(
+        resolveOnboardingAuthority({ headers: new Headers({ host }), body: selector(), now: at })
+      ).toMatchObject({ ok: false, reason: 'unknown_host' });
+    }
     expect(
       resolveOnboardingAuthority({
         headers: ida(),
@@ -39,13 +37,9 @@ describe('server onboarding authority', () => {
   it.each([
     [{}, 'missing_selector'],
     [{ onboarding: { tenant: 'invalid', mode: 'resolved' } }, 'malformed_selector'],
-    [selector('tenant_mk'), 'tenant_mismatch'],
-    [selector('tenant_ks', 'deferred'), 'forbidden_mode'],
+    [selector('tenant_mk'), 'forbidden_mode'],
   ] as const)('rejects invalid context: %s', (body, reason) => {
-    const headers =
-      reason === 'missing_selector' || reason === 'malformed_selector'
-        ? ida()
-        : new Headers({ host: 'ks.localhost:3000' });
+    const headers = ida();
     expect(resolveOnboardingAuthority({ headers, body, now: at })).toMatchObject({
       ok: false,
       reason,

@@ -37,25 +37,38 @@ describe('anonymous draft intake after an authRequired session verdict', () => {
     expect(publicIntake.read).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['staging.interdomestik.com', 'tenant_ks'],
-    ['mk.staging.interdomestik.com', 'tenant_mk'],
-  ])('reads only the resolved intake switch for %s', async (host, tenantId) => {
-    const request = new Headers({ host });
-    const authority = mintTestTenantAuthority(tenantId);
-    const tx = {};
-    publicIntake.authorize.mockResolvedValueOnce(authority);
-    publicIntake.transaction.mockImplementationOnce((_, effect) => effect(tx));
-    publicIntake.read.mockResolvedValueOnce({ state: 'open' });
-    await expect(createFreeStartDraftCore(request, createInput(expectedContext))).resolves.toEqual({
-      ok: false,
-      code: 'authRequired',
-    });
-    expect(publicIntake.authorize.mock.calls).toEqual([[tenantId]]);
-    expect(publicIntake.transaction).toHaveBeenCalledExactlyOnceWith(
-      authority,
-      expect.any(Function)
-    );
-    expect(publicIntake.read.mock.calls).toEqual([[tx, tenantId, 'public_intake']]);
+  it.each([['staging.interdomestik.com', 'tenant_ks']])(
+    'reads only the resolved intake switch for %s',
+    async (host, tenantId) => {
+      const request = new Headers({ host });
+      const authority = mintTestTenantAuthority(tenantId);
+      const tx = {};
+      publicIntake.authorize.mockResolvedValueOnce(authority);
+      publicIntake.transaction.mockImplementationOnce((_, effect) => effect(tx));
+      publicIntake.read.mockResolvedValueOnce({ state: 'open' });
+      await expect(
+        createFreeStartDraftCore(request, createInput(expectedContext))
+      ).resolves.toEqual({
+        ok: false,
+        code: 'authRequired',
+      });
+      expect(publicIntake.authorize.mock.calls).toEqual([[tenantId]]);
+      expect(publicIntake.transaction).toHaveBeenCalledExactlyOnceWith(
+        authority,
+        expect.any(Function)
+      );
+      expect(publicIntake.read.mock.calls).toEqual([[tx, tenantId, 'public_intake']]);
+    }
+  );
+
+  it('admits nothing on the former staging tenant host mk.staging.interdomestik.com', async () => {
+    await expect(
+      createFreeStartDraftCore(
+        new Headers({ host: 'mk.staging.interdomestik.com' }),
+        createInput(expectedContext)
+      )
+    ).resolves.toMatchObject({ ok: false });
+    expect(publicIntake.authorize).not.toHaveBeenCalledWith('tenant_mk');
+    expect(publicIntake.read).not.toHaveBeenCalled();
   });
 });

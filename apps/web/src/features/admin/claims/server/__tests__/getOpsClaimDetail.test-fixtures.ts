@@ -11,7 +11,9 @@ const hoisted = vi.hoisted(() => {
   const visibleClaimFrom = vi.fn();
   const dbSelect = vi.fn();
   const getSession = vi.fn();
-  const headersFn = vi.fn(() => Promise.resolve(new Headers([['host', 'ks.localhost:3000']])));
+  const headersFn = vi.fn(() =>
+    Promise.resolve(new Headers([['host', 'interdomestik.localhost:3000']]))
+  );
   const withTenantContext =
     vi.fn<(ctx: unknown, action: (tx: unknown) => unknown) => Promise<unknown>>();
   const mapClaimToOperationalRow = vi.fn(() => ({
@@ -51,14 +53,6 @@ vi.mock('@/lib/storage/service-role', () => ({
 vi.mock('next/headers', () => ({
   headers: hoisted.headersFn,
 }));
-vi.mock('@/lib/tenant/tenant-hosts', () => ({
-  resolveTenantFromHost: vi.fn((host: string) => {
-    if (host.includes('ks.localhost')) return 'tenant_ks';
-    if (host.includes('mk.localhost')) return 'tenant_mk';
-    return null;
-  }),
-}));
-
 vi.mock('@interdomestik/domain-users/admin/search-assignable-staff', () => ({
   searchAssignableStaff: hoisted.searchAssignableStaff,
 }));

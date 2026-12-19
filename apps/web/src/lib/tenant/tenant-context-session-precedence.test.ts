@@ -30,7 +30,7 @@ describe('resolveTenantContext session precedence', () => {
     });
   });
 
-  it('keeps tenant-host mismatch protection stronger than stale cookie precedence', () => {
+  it('keeps the session tenant over a former tenant host and a stale cookie', () => {
     const result = resolveTenantContext(
       request('https://mk.localhost/member', {
         cookie: 'tenantId=tenant_mk',
@@ -40,15 +40,15 @@ describe('resolveTenantContext session precedence', () => {
     );
 
     expect(result).toMatchObject({
-      status: 'tenant_mismatch',
-      host_id: 'tenant_mk',
-      booking_tenant_id: 'tenant_mk',
+      status: 'resolved',
+      host_id: null,
+      booking_tenant_id: 'tenant_ks',
       access_tenant_id: 'tenant_ks',
-      source: 'compatibility_alias',
+      source: 'session',
     });
   });
 
-  it('keeps host-only context as an anonymous booking hint without access', () => {
+  it('takes no booking hint from a former tenant host without a session', () => {
     const result = resolveTenantContext(
       request('https://mk.localhost/member', { host: 'mk.localhost:3000' }),
       null
@@ -56,8 +56,7 @@ describe('resolveTenantContext session precedence', () => {
 
     expect(result).toMatchObject({
       status: 'missing_session_tenant',
-      host_id: 'tenant_mk',
-      booking_tenant_id: 'tenant_mk',
+      host_id: null,
       access_tenant_id: null,
       legal_tenant_id: null,
     });

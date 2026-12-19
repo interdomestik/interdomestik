@@ -30,21 +30,21 @@ vi.mock('./proxy-session-state', () => ({
 import { resolveProtectedRouteGuardResponse } from './proxy-gate';
 
 function makeRequest(pathname = '/sq/member'): NextRequest {
-  return new NextRequest(`http://ks.localhost:3000${pathname}`, {
-    headers: { host: 'ks.localhost:3000' },
+  return new NextRequest(`http://interdomestik.localhost:3000${pathname}`, {
+    headers: { host: 'interdomestik.localhost:3000' },
   });
 }
 
 function makeContext(overrides: Partial<ProxyRequestContext> = {}): ProxyRequestContext {
   return {
-    host: 'ks.localhost:3000',
+    host: 'interdomestik.localhost:3000',
     isLocale: true,
     isProtected: true,
     locale: 'sq',
     localeCandidate: 'sq',
     surface: 'member',
-    tenant: 'tenant_ks',
-    tenantContext: resolveTenantHostContext('ks.localhost:3000'),
+    tenant: null,
+    tenantContext: resolveTenantHostContext('interdomestik.localhost:3000'),
     topLevel: 'member',
     ...overrides,
   };
@@ -78,11 +78,11 @@ describe('resolveProtectedRouteGuardResponse', () => {
     const response = await resolveProtectedRouteGuardResponse(makeRequest(), makeContext());
 
     expect(response?.status).toBe(307);
-    expect(response?.headers.get('location')).toBe('http://ks.localhost:3000/sq/login');
+    expect(response?.headers.get('location')).toBe('http://interdomestik.localhost:3000/sq/login');
     expect(mockEmitAuthTelemetryEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         eventName: 'protected_route_bounce_to_login',
-        hostId: 'tenant_ks',
+        hostId: null,
         reason: 'missing_cookie',
       })
     );

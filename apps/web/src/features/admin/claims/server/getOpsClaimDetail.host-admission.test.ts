@@ -142,21 +142,21 @@ describe('getOpsClaimDetail host admission', () => {
     expectDeniedBeforeSql(await loadClaim());
   });
 
-  it('keeps recognized country mismatch denial ahead of door admission', async () => {
+  it('denies a former tenant host even when configured as the door', async () => {
     process.env.NEUTRAL_DOOR_HOST = 'mk.localhost';
     requestFrom('mk.localhost:3000');
 
     expectDeniedBeforeSql(await loadClaim());
   });
 
-  it('keeps recognized country mismatch denial ahead of a same-country VERCEL_URL', async () => {
+  it('denies a former tenant host even when it is the VERCEL_URL', async () => {
     process.env.VERCEL_URL = 'mk.localhost';
     requestFrom('mk.localhost:3000');
 
     expectDeniedBeforeSql(await loadClaim());
   });
 
-  it('fails closed in SQL for a foreign claim on an door host', async () => {
+  it('fails closed in SQL for a foreign claim on a door host', async () => {
     requestFrom('interdomestik.localhost:3000');
     hoisted.visibleClaimFrom.mockResolvedValueOnce([]);
 
@@ -169,7 +169,7 @@ describe('getOpsClaimDetail host admission', () => {
     expect(hoisted.searchAssignableStaff).not.toHaveBeenCalled();
   });
 
-  it('scopes branch managers to their own branch on an door host', async () => {
+  it('scopes branch managers to their own branch on a door host', async () => {
     requestFrom('interdomestik.localhost:3000');
     signInAs({ role: 'branch_manager', branchId: 'branch-1' });
     const { docsUnion } = mockSelectChains();
@@ -181,7 +181,7 @@ describe('getOpsClaimDetail host admission', () => {
     expect(visibleClaimSql().params).toContain('branch-1');
   });
 
-  it('denies another branch in SQL on an door host', async () => {
+  it('denies another branch in SQL on a door host', async () => {
     requestFrom('interdomestik.localhost:3000');
     signInAs({ role: 'branch_manager', branchId: 'branch-2' });
     hoisted.visibleClaimFrom.mockResolvedValueOnce([]);
@@ -193,7 +193,7 @@ describe('getOpsClaimDetail host admission', () => {
     expect(visibleClaimSql().params).toContain('branch-2');
   });
 
-  it('denies a branch manager without a branch before SQL on an door host', async () => {
+  it('denies a branch manager without a branch before SQL on a door host', async () => {
     requestFrom('interdomestik.localhost:3000');
     signInAs({ role: 'branch_manager' });
 
@@ -201,7 +201,7 @@ describe('getOpsClaimDetail host admission', () => {
   });
 
   it.each(['member', 'staff', 'agent'])(
-    'denies the %s role before SQL on an door host',
+    'denies the %s role before SQL on a door host',
     async role => {
       requestFrom('interdomestik.localhost:3000');
       signInAs({ role });
@@ -210,7 +210,7 @@ describe('getOpsClaimDetail host admission', () => {
     }
   );
 
-  it('denies anonymous requests before SQL on an door host', async () => {
+  it('denies anonymous requests before SQL on a door host', async () => {
     requestFrom('interdomestik.localhost:3000');
     hoisted.getSession.mockResolvedValueOnce(null);
 

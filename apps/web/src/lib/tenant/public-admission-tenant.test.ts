@@ -18,8 +18,6 @@ describe('resolvePublicAdmission', () => {
   const productionDoor = { kind: 'door', tenantId: 'tenant_mk' };
   const stagingDoor = { kind: 'door', tenantId: 'pilot-mk' };
   const localDoor = { kind: 'door', tenantId: 'tenant_al' };
-  const kosovo = { kind: 'country', tenantId: 'tenant_ks' };
-  const macedonia = { kind: 'country', tenantId: 'tenant_mk' };
 
   it.each([
     // Host, production, staging, development, local E2E.
@@ -30,12 +28,13 @@ describe('resolvePublicAdmission', () => {
     ['ida.localhost', null, null, null, null],
     ['ida.127.0.0.1.nip.io', null, null, null, null],
     ['staging.interdomestik.com', null, stagingDoor, null, null],
-    ['ks.staging.interdomestik.com', null, kosovo, null, null],
-    ['mk.staging.interdomestik.com', null, macedonia, null, null],
+    ['ks.staging.interdomestik.com', null, null, null, null],
+    ['mk.staging.interdomestik.com', null, null, null, null],
     ['interdomestik.127.0.0.1.nip.io', null, null, localDoor, localDoor],
     ['interdomestik.localhost', null, null, localDoor, localDoor],
-    ['ks.127.0.0.1.nip.io', null, null, kosovo, kosovo],
-    ['mk.127.0.0.1.nip.io', null, null, macedonia, macedonia],
+    ['ks.127.0.0.1.nip.io', null, null, null, null],
+    ['mk.127.0.0.1.nip.io', null, null, null, null],
+    ['ks.interdomestik.com', null, null, null, null],
     ['ida.other.example', null, null, null, null],
   ])('resolves exact ingress for %s across release classes', (host, prod, stage, dev, e2e) => {
     const headers = new Headers({ host });
@@ -55,16 +54,16 @@ describe('resolvePublicAdmissionTenant', () => {
     [production, 'staging.interdomestik.com', null],
     [production, 'ida.other.example', null],
     [staging, 'staging.interdomestik.com', 'pilot-mk'],
-    [staging, 'ks.staging.interdomestik.com', 'tenant_ks'],
-    [staging, 'mk.staging.interdomestik.com', 'tenant_mk'],
+    [staging, 'ks.staging.interdomestik.com', null],
+    [staging, 'mk.staging.interdomestik.com', null],
     [staging, 'ida.interdomestik.com', null],
     [staging, 'interdomestik.com', null],
     [development, 'interdomestik.localhost:3000', 'tenant_al'],
     [development, 'INTERDOMESTIK.127.0.0.1.nip.io:3000', 'tenant_al'],
     [development, 'ida.127.0.0.1.nip.io:3000', null],
     [development, 'ida.localhost:3000', null],
-    [development, 'ks.127.0.0.1.nip.io:3270', 'tenant_ks'],
-    [development, 'mk.127.0.0.1.nip.io', 'tenant_mk'],
+    [development, 'ks.127.0.0.1.nip.io:3270', null],
+    [development, 'mk.127.0.0.1.nip.io', null],
     [development, 'mk.192.168.1.1.nip.io', null],
     [development, 'ks.localhost', null],
     [development, 'localhost', null],

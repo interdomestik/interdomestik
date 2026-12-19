@@ -8,11 +8,16 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@interdomestik/domain-communications/email', () => ({ sendEmail: h.sendEmail }));
+vi.mock('@/lib/email-link-origins', () => ({
+  resolveTenantEmailOrigins: () => ({
+    authOrigin: 'https://tenant.example',
+    appOrigin: 'https://tenant.example',
+  }),
+}));
 vi.mock('@/lib/member-activation-invite', () => ({ sendMemberActivationInvite: h.activate }));
 vi.mock('@/lib/tenant/tenant-hosts', () => ({
   coerceTenantId: (id: string) => (id === 'tenant_ks' ? id : null),
   preferredLocaleForTenant: () => 'en',
-  resolveTenantAppOrigin: () => 'https://tenant.example',
 }));
 vi.mock('@interdomestik/domain-membership-billing/sponsors/roster-crypto', () => ({
   readSponsorRosterSecret: () => 'x'.repeat(32),

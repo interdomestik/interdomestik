@@ -149,106 +149,61 @@ describe('proxy door context', () => {
     expectProxyContext(response, { tenant: 'none', context: 'unknown', setCookie: null });
   });
 
-  it('keeps country hosts resolving as compatibility aliases', async () => {
-    const response = await proxy(makeRequest('/sq', undefined, 'ks.localhost:3000'));
+  it.each([
+    'ks.localhost:3000',
+    'mk.localhost:3000',
+    'al.localhost:3000',
+    'pilot.localhost:3000',
+    'ks.127.0.0.1.nip.io:3000',
+    'mk.127.0.0.1.nip.io:3000',
+  ])('308s the former tenant host %s to the configured door without a cookie', async host => {
+    process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
+    const response = await proxy(
+      makeRequest(
+        '/sq/login?next=%2Fsq&default_booking_tenant_id=tenant_ks',
+        'tenantId=tenant_mk',
+        host
+      )
+    );
 
-    expectProxyContext(response, {
-      tenant: 'tenant_ks',
-      context: 'compatibility_alias',
-      setCookie: 'tenantId=tenant_ks',
-    });
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(
+      'http://interdomestik.localhost:3000/sq/login?next=%2Fsq'
+    );
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(response.headers.get('x-e2e-tenant')).toBeNull();
   });
 
-  it('overwrites stale tenant cookies on country-host aliases', async () => {
-    const response = await proxy(makeRequest('/sq', 'tenantId=tenant_mk', 'ks.localhost:3000'));
+  it('refuses a homepage action POST on a former tenant host without a cookie', async () => {
+    process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
+    const response = await proxy(
+      makeRequest('/sq', matchingKsCookie, 'ks.localhost:3000', actionPost)
+    );
 
-    expectProxyContext(response, {
-      tenant: 'tenant_ks',
-      context: 'compatibility_alias',
-      setCookie: 'tenantId=tenant_ks',
-    });
-    expect(response.headers.get('set-cookie')).not.toContain('tenantId=tenant_mk');
+    expect(response.status).toBe(405);
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
 
   it.each([
-    ['ks.localhost:3000', '/sq', 'tenant_ks', '/sq'],
-    ['mk.localhost:3000', '/mk', 'tenant_mk', '/mk'],
+    ['/sq', '/sq'],
     // Named limit: Next.js normalizes /<locale>.rsc into the same /<locale> request (MODULE.md).
-    ['ks.localhost:3000', '/sq.rsc', 'tenant_ks', '/sq'],
-    ['ks.localhost:3000', '/sq.rsc?probe=1', 'tenant_ks', '/sq'],
+    ['/sq.rsc', '/sq'],
+    ['/sq.rsc?probe=1', '/sq'],
+    ['/sq/pricing.rsc', '/sq/pricing'],
   ])(
-    'keeps hardening without reissuing an identical cookie on %s%s',
-    async (host, path, tenant, proxyPath) => {
-      const { response } = await runActionThroughAdapter(host, path, tenant, proxyPath);
+    'keeps hardening and writes no tenant cookie for a door action POST %s through Next.js',
+    async (path, proxyPath) => {
+      const { response } = await runActionThroughAdapter(
+        'interdomestik.localhost:3000',
+        path,
+        'tenant_ks',
+        proxyPath
+      );
 
-      expectProxyContext(response, { tenant, context: 'compatibility_alias', setCookie: null });
+      expectProxyContext(response, { tenant: 'none', context: 'public', setCookie: null });
       expect(response.headers.get('x-middleware-set-cookie')).toBeNull();
       expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
       expect(response.headers.get('x-frame-options')).toBe('DENY');
-      expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-      expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
-      expect(response.headers.get('permissions-policy')).toContain('camera=()');
-    }
-  );
-
-  it.each([
-    ['homepage action with a missing cookie', '/sq', undefined, actionPost],
-    ['homepage action with a stale cookie', '/sq', 'tenantId=tenant_mk', actionPost],
-    ['homepage GET with the action header', '/sq', matchingKsCookie, { headers: actionHeaders }],
-    ['homepage POST without the action header', '/sq', matchingKsCookie, { method: 'POST' }],
-    ['action on another localized route', '/sq/pricing', matchingKsCookie, actionPost],
-    ['action on an unsupported locale path', '/hr', matchingKsCookie, actionPost],
-    ['action on the unlocalized root', '/', matchingKsCookie, actionPost],
-    ['action on a locale path with a trailing slash', '/sq/', matchingKsCookie, actionPost],
-  ])('writes the host tenant cookie for a %s', async (_scenario, path, cookie, init) => {
-    const response = await proxy(makeRequest(path, cookie, 'ks.localhost:3000', init));
-
-    expectProxyContext(response, {
-      tenant: 'tenant_ks',
-      context: 'compatibility_alias',
-      setCookie: matchingKsCookie,
-    });
-    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-  });
-
-  it.each([
-    ['/SQ', '/SQ'],
-    ['/sq.segments/_tree.segment.rsc', '/sq.segments/_tree.segment'],
-    ['/sq.json', '/sq.json'],
-    // Next.js sets x-nextjs-data in the router before the adapter receives the request.
-    ['/_next/data/test-build/sq.json', '/sq', { 'x-nextjs-data': '1' }],
-    ['/_next/data/test-build/sq.rsc', '/_next/data/test-build/sq'],
-    ['/_next/data/test-build/index.json', '/', { 'x-nextjs-data': '1' }],
-    [
-      '/_next/data/test-build/sq.segments/_tree.segment.rsc',
-      '/_next/data/test-build/sq.segments/_tree.segment',
-    ],
-    ['/_next/data/test-build/index.rsc', '/_next/data/test-build/index'],
-    [
-      '/_next/data/test-build/index.segments/_tree.segment.rsc',
-      '/_next/data/test-build/index.segments/_tree.segment',
-    ],
-    ['/sq/.rsc', '/sq/'],
-    ['/sq/pricing.rsc', '/sq/pricing'],
-    ['/index.rsc', '/index'],
-    ['/index.segments/_tree.segment.rsc', '/index.segments/_tree.segment'],
-    ['/index.json', '/index.json'],
-  ])(
-    'writes the host tenant cookie for action POST %s through Next.js',
-    async (path, proxyPath, transportHeaders?: Record<string, string>) => {
-      const { response } = await runActionThroughAdapter(
-        'ks.localhost:3000',
-        path,
-        'tenant_ks',
-        proxyPath,
-        transportHeaders
-      );
-
-      expectProxyContext(response, {
-        tenant: 'tenant_ks',
-        context: 'compatibility_alias',
-        setCookie: matchingKsCookie,
-      });
       expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     }
   );

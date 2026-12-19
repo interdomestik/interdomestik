@@ -1,17 +1,13 @@
 /**
  * Hosts a hosted deployment may serve sign-in from and send sign-in or reset links to. Each
  * environment has its own exact list: production trusts only the one door, staging only its own
- * hosts, and neither trusts the other's names, a generated hosting name or a name pattern
+ * door (no former tenant host, owner 2026-12-19), and neither trusts the other's names, a generated hosting name or a name pattern
  * (SEC-11). Anything that is not clearly a staging deployment gets the production list, which
  * names no foreign host.
  */
 const PRODUCTION_AUTH_HOSTS: readonly string[] = ['interdomestik.com'] as const;
 
-const STAGING_AUTH_HOSTS: readonly string[] = [
-  'staging.interdomestik.com',
-  'ks.staging.interdomestik.com',
-  'mk.staging.interdomestik.com',
-] as const;
+const STAGING_AUTH_HOSTS: readonly string[] = ['staging.interdomestik.com'] as const;
 
 export type HostedAuthEnvironment = 'production' | 'staging';
 

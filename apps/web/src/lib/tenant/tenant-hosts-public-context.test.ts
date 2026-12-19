@@ -61,7 +61,7 @@ describe('tenant-hosts public context', () => {
     expect(resolveTenantIdFromSources(sources)).toBe('tenant_ks');
   });
 
-  it('keeps host alias compatibility as tenant context when other hints conflict', () => {
+  it('takes no tenant from a former tenant host when other hints conflict', () => {
     expect(
       resolveTenantContextFromSources({
         host: 'ks.localhost:3000',
@@ -69,11 +69,7 @@ describe('tenant-hosts public context', () => {
         headerTenantId: 'tenant_mk',
         queryTenantId: 'tenant_mk',
       })
-    ).toMatchObject({
-      kind: 'tenant',
-      tenantId: 'tenant_ks',
-      source: 'compatibility_alias',
-    });
+    ).not.toMatchObject({ tenantId: 'tenant_ks' });
   });
 
   it.each([{}, { DEFAULT_PUBLIC_TENANT_ID: '' }, { DEFAULT_PUBLIC_TENANT_ID: 'tenant_evil' }])(

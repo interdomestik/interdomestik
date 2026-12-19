@@ -1,5 +1,4 @@
 import {
-  hasHostSessionTenantMismatch,
   resolveTenantContextFromSources,
   TENANT_COOKIE_NAME,
   TENANT_HEADER_NAME,
@@ -89,17 +88,11 @@ export function resolveTenantContext(
     },
     options
   );
-  const hostId =
-    requestContext.kind === 'tenant' && requestContext.source === 'compatibility_alias'
-      ? requestContext.tenantId
-      : null;
+  // No host names a tenant (one entry door, owner 2026-12-19): the session alone decides.
   const { accessTenantId, bookingTenantId, legalTenantId } = resolveSessionTenantConcepts(session);
-  const requestBookingTenantId =
-    requestContext.kind === 'tenant'
-      ? (requestContext.defaultBookingTenantId ?? requestContext.tenantId)
-      : null;
+  const requestBookingTenantId = requestContext.kind === 'tenant' ? requestContext.tenantId : null;
   const requestBase = {
-    host_id: hostId,
+    host_id: null,
     booking_tenant_id: requestBookingTenantId,
     source: requestContext.source,
   };
@@ -113,18 +106,9 @@ export function resolveTenantContext(
     };
   }
 
-  if (hasHostSessionTenantMismatch(hostId, accessTenantId)) {
-    return {
-      ...requestBase,
-      status: 'tenant_mismatch',
-      access_tenant_id: accessTenantId,
-      legal_tenant_id: legalTenantId ?? accessTenantId,
-    };
-  }
-
   return {
     status: 'resolved',
-    host_id: hostId,
+    host_id: null,
     booking_tenant_id: bookingTenantId ?? accessTenantId,
     access_tenant_id: accessTenantId,
     legal_tenant_id: legalTenantId ?? accessTenantId,

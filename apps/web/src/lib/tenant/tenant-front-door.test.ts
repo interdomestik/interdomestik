@@ -70,24 +70,13 @@ describe('tenant-front-door', () => {
     }
   });
 
-  it('keeps country and pilot hosts as compatibility alias contexts', () => {
-    expect(resolveTenantHostContext('ks.localhost:3000')).toEqual({
-      kind: 'compatibility_alias',
-      tenantId: 'tenant_ks',
-      source: 'country_host_alias',
-      defaultBookingTenantId: 'tenant_ks',
-      hostAlias: 'ks',
-    });
-    expect(resolveTenantHostContext('mk.127.0.0.1.nip.io:3000')).toMatchObject({
-      kind: 'compatibility_alias',
-      tenantId: 'tenant_mk',
-    });
-    expect(resolveTenantHostContext('pilot.127.0.0.1.nip.io:3000')).toEqual({
-      kind: 'compatibility_alias',
-      tenantId: 'pilot-mk',
-      source: 'country_host_alias',
-      defaultBookingTenantId: 'pilot-mk',
-      hostAlias: 'pilot',
-    });
+  it.each([
+    'ks.localhost:3000',
+    'mk.127.0.0.1.nip.io:3000',
+    'pilot.127.0.0.1.nip.io:3000',
+    'al.interdomestik.com',
+    'ks.staging.interdomestik.com',
+  ])('never takes a tenant from the former tenant host %s', host => {
+    expect(resolveTenantHostContext(host)).toEqual(UNKNOWN);
   });
 });

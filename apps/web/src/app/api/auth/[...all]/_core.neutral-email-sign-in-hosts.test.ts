@@ -181,19 +181,19 @@ describe('neutral email sign-in host decision', () => {
       name: 'a spoofed forwarded door claim on an unknown direct host',
       headers: { host: 'evil.example', 'x-forwarded-host': 'interdomestik.com' },
     },
+    { name: 'a former tenant host', headers: { host: 'ks.interdomestik.com' } },
+    { name: 'a local former tenant host', headers: { host: 'mk.localhost:3000' } },
+    { name: 'a former pilot host', headers: { host: 'pilot.127.0.0.1.nip.io:3000' } },
+    {
+      name: 'a former tenant host behind a forwarded door claim',
+      headers: { host: 'ks.localhost:3000', 'x-forwarded-host': 'interdomestik.com' },
+    },
   ])('reports $name as a rejected neutral candidate in production', ({ headers }) => {
     expect(decision(headers)).toBe('rejected_neutral_candidate');
     expect(admitted(headers)).toBe(false);
   });
 
   it.each<{ name: string; headers: Record<string, string> }>([
-    { name: 'a country alias host', headers: { host: 'ks.interdomestik.com' } },
-    { name: 'a local country alias host', headers: { host: 'mk.localhost:3000' } },
-    { name: 'a pilot alias host', headers: { host: 'pilot.127.0.0.1.nip.io:3000' } },
-    {
-      name: 'a country alias host behind a forwarded door claim',
-      headers: { host: 'ks.localhost:3000', 'x-forwarded-host': 'interdomestik.com' },
-    },
     { name: 'a loopback host', headers: { host: 'localhost:3000' } },
     { name: 'a loopback IP host', headers: { host: '127.0.0.1:3000' } },
     { name: 'an unrelated unknown host', headers: { host: 'evil.example' } },

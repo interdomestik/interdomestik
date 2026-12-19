@@ -33,35 +33,21 @@ describe('evaluateEmailSignUpTenantGuard', () => {
     onboarding: { tenant, mode },
   });
 
-  it('allows signup when country host and payload tenant match', () => {
-    const result = evaluateEmailSignUpTenantGuard({
-      admissionTenant: 'tenant_ks',
-      url,
-      headers: new Headers({ host: 'ks.localhost:3000' }),
-      body: onboarding('tenant_ks'),
-    });
+  it.each(['ks.localhost:3000', 'mk.127.0.0.1.nip.io:3000', 'ks.interdomestik.com'])(
+    'refuses signup on the former tenant host %s even with a matching tenant',
+    host => {
+      const result = evaluateEmailSignUpTenantGuard({
+        admissionTenant: 'tenant_ks',
+        url,
+        headers: new Headers({ host }),
+        body: onboarding('tenant_ks'),
+      });
 
-    expect(result).toEqual({ decision: 'allow' });
-  });
+      expect(result).toMatchObject({ decision: 'deny', code: 'WRONG_TENANT_CONTEXT' });
+    }
+  );
 
-  it('denies signup when country host and payload tenant mismatch', () => {
-    const result = evaluateEmailSignUpTenantGuard({
-      admissionTenant: 'tenant_ks',
-      url,
-      headers: new Headers({ host: 'ks.localhost:3000' }),
-      body: onboarding('tenant_mk'),
-    });
-
-    expect(result).toEqual({
-      decision: 'deny',
-      code: 'WRONG_TENANT_CONTEXT',
-      message: 'Wrong tenant context',
-      reason: 'tenant_mismatch',
-      resolvedTenantId: 'tenant_ks',
-    });
-  });
-
-  it('allows the admission tenant on the IDA front door', () => {
+  it('allows the admission tenant on the door', () => {
     setProductionBuildEnv();
 
     const result = evaluateEmailSignUpTenantGuard({

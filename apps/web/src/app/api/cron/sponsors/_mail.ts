@@ -1,9 +1,6 @@
 import { sendMemberActivationInvite } from '@/lib/member-activation-invite';
-import {
-  coerceTenantId,
-  preferredLocaleForTenant,
-  resolveTenantAppOrigin,
-} from '@/lib/tenant/tenant-hosts';
+import { resolveTenantEmailOrigins } from '@/lib/email-link-origins';
+import { coerceTenantId, preferredLocaleForTenant } from '@/lib/tenant/tenant-hosts';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { sendEmail } from '@interdomestik/domain-communications/email';
 import { renderSponsorMail } from '@interdomestik/domain-communications/sponsor-mail';
@@ -33,7 +30,7 @@ export function sponsorMailDeps(
     secret: readSponsorRosterSecret(),
     locale,
     formatDate: date => dates.format(date),
-    appUrl: resolveTenantAppOrigin(tenant),
+    appUrl: resolveTenantEmailOrigins(tenant).appOrigin,
     supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || DEFAULT_SUPPORT_EMAIL,
     hasCredential: sponsorCredentialCheck(authority),
     reportError: (error, stage) =>

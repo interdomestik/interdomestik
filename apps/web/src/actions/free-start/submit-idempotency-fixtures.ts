@@ -8,14 +8,18 @@ function requestCase(
   return { name, headers, defaultTenant };
 }
 
-// Each request is admitted to the KS tenant. Foreign rows must remain invisible even
-// when they hold the globally unique idempotency key.
+// Each request is admitted on the one door to the KS default tenant. Foreign rows must remain
+// invisible even when they hold the globally unique idempotency key.
 export const REQUEST_CASES: readonly RequestCase[] = [
-  requestCase('KS host', { host: 'ks.127.0.0.1.nip.io' }),
-  requestCase('KS forwarded host with port', {
-    host: 'ks.127.0.0.1.nip.io:3000',
-    'x-forwarded-host': 'KS.127.0.0.1.nip.io:3000',
-  }),
+  requestCase('door host', { host: 'interdomestik.localhost' }, 'tenant_ks'),
+  requestCase(
+    'door forwarded host with port',
+    {
+      host: 'interdomestik.127.0.0.1.nip.io:3000',
+      'x-forwarded-host': 'INTERDOMESTIK.127.0.0.1.nip.io:3000',
+    },
+    'tenant_ks'
+  ),
   requestCase(
     'neutral host with KS default',
     { host: 'interdomestik.127.0.0.1.nip.io' },

@@ -1,16 +1,6 @@
-import { hostedAuthHosts, hostedAuthOrigin, isHostedDeployment } from '@/lib/auth/deployment-hosts';
-import {
-  DOOR_ALIAS_HOSTS,
-  DOOR_HOSTS_BY_RELEASE,
-  isAnyReleaseDoorHost,
-  isDoorAliasHost,
-} from '@/lib/tenant/door-host';
-import {
-  canonicalHostForTenant,
-  envHostForTenant,
-  localHostForTenant,
-  type TenantId,
-} from '@/lib/tenant/tenant-host-aliases';
+import { hostedAuthOrigin, isHostedDeployment } from '@/lib/auth/deployment-hosts';
+import { DOOR_ALIAS_HOSTS, DOOR_HOSTS_BY_RELEASE } from '@/lib/tenant/door-host';
+import type { TenantId } from '@/lib/tenant/tenant-host-aliases';
 import { isLocalTenantAppHost } from '@/lib/tenant/tenant-local-hosts';
 
 /**
@@ -25,9 +15,7 @@ export type EmailLinkOriginFailure =
   | 'unknown_tenant'
   | 'missing_auth_origin'
   | 'invalid_auth_origin'
-  | 'production_origin_outside_production'
-  | 'invalid_tenant_host'
-  | 'conflicting_tenant_host';
+  | 'production_origin_outside_production';
 
 export class EmailLinkOriginError extends Error {
   readonly reason: EmailLinkOriginFailure;
@@ -39,9 +27,9 @@ export class EmailLinkOriginError extends Error {
   }
 }
 
-const TENANT_IDS: readonly TenantId[] = ['tenant_mk', 'tenant_ks', 'tenant_al', 'pilot-mk'];
 // Production names a non-production deployment must never issue links to: the door, its aliases
-// and the retired `app.` name. Only the door itself is ever a link origin.
+// (www., ida. and the former tenant hosts) and the retired `app.` name. Only the door is ever a
+// link origin.
 const PRODUCTION_FRONT_DOOR_HOSTS: readonly string[] = [
   ...DOOR_HOSTS_BY_RELEASE.production,
   ...[...DOOR_ALIAS_HOSTS].filter(host => host.endsWith('.interdomestik.com')),
@@ -65,9 +53,7 @@ export function isProductionEmailDeployment(): boolean {
   return process.env.INTERDOMESTIK_DEPLOY_ENV?.trim() === 'production';
 }
 
-function productionHosts(): Set<string> {
-  return new Set([...PRODUCTION_FRONT_DOOR_HOSTS, ...TENANT_IDS.map(canonicalHostForTenant)]);
-}
+const PRODUCTION_HOSTS: ReadonlySet<string> = new Set(PRODUCTION_FRONT_DOOR_HOSTS);
 
 function parseOrigin(raw: string, allowedPaths: ReadonlySet<string>): string | null {
   let url: URL;
@@ -92,66 +78,18 @@ function resolveAuthOrigin(production: boolean): string {
   if (!raw) throw new EmailLinkOriginError('missing_auth_origin');
   const origin = parseOrigin(raw, AUTH_BASE_PATHS);
   if (!origin) throw new EmailLinkOriginError('invalid_auth_origin');
-  if (!production && productionHosts().has(new URL(origin).hostname)) {
+  if (!production && PRODUCTION_HOSTS.has(new URL(origin).hostname)) {
     throw new EmailLinkOriginError('production_origin_outside_production');
-  }
-  return origin;
-}
-
-function isOtherTenantHost(tenantId: TenantId, url: URL): boolean {
-  return TENANT_IDS.some(other => {
-    if (other === tenantId) return false;
-    const otherEnvHost = envHostForTenant(other)?.trim().toLowerCase();
-    return (
-      canonicalHostForTenant(other) === url.hostname ||
-      localHostForTenant(other) === url.hostname ||
-      otherEnvHost === url.host
-    );
-  });
-}
-
-function explicitTenantOrigin(
-  tenantId: TenantId,
-  authOrigin: string,
-  production: boolean
-): string | null {
-  const configured = envHostForTenant(tenantId)?.trim().toLowerCase();
-  if (!configured) return null;
-  const scheme = isLocalTenantAppHost(configured) ? 'http' : 'https';
-  const origin = HOST_PATTERN.test(configured)
-    ? parseOrigin(`${scheme}://${configured}`, new Set(['/']))
-    : null;
-  if (!origin || (production && scheme === 'http')) {
-    throw new EmailLinkOriginError('invalid_tenant_host');
-  }
-  const url = new URL(origin);
-  if (isHostedDeployment() && !hostedAuthHosts().includes(url.hostname)) {
-    throw new EmailLinkOriginError('invalid_tenant_host');
-  }
-  if (!production && productionHosts().has(url.hostname)) {
-    throw new EmailLinkOriginError('production_origin_outside_production');
-  }
-  // A tenant host is never the shared front door nor another tenant's host.
-  if (
-    url.host === new URL(authOrigin).host ||
-    isAnyReleaseDoorHost(url.hostname) ||
-    isDoorAliasHost(url.hostname) ||
-    isOtherTenantHost(tenantId, url)
-  ) {
-    throw new EmailLinkOriginError('conflicting_tenant_host');
   }
   return origin;
 }
 
 /**
- * An explicit tenant host wins; otherwise every deployment, production included, returns members
- * to its own auth origin: production trusts only its one door (SEC-11). Throws a content-free
- * EmailLinkOriginError instead of guessing.
+ * Every deployment, production included, returns every tenant's members to its own auth origin:
+ * one door, no tenant host (owner, 2026-12-19; SEC-11). Throws a content-free EmailLinkOriginError
+ * instead of guessing.
  */
-export function resolveTenantEmailOrigins(tenantId: TenantId): TenantEmailOrigins {
-  const production = isProductionEmailDeployment();
-  const authOrigin = resolveAuthOrigin(production);
-  const explicit = explicitTenantOrigin(tenantId, authOrigin, production);
-  const appOrigin = explicit ?? authOrigin;
-  return Object.freeze({ authOrigin, appOrigin });
+export function resolveTenantEmailOrigins(_tenantId: TenantId): TenantEmailOrigins {
+  const authOrigin = resolveAuthOrigin(isProductionEmailDeployment());
+  return Object.freeze({ authOrigin, appOrigin: authOrigin });
 }

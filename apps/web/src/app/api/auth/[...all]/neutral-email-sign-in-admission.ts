@@ -3,15 +3,15 @@
  *
  * Admission is an exact host-identity decision only: the direct host must be this release's door
  * (door-host.ts). Production admits exactly `interdomestik.com`; no `www.`, `app.`, retired `ida.`,
- * generated deployment name or configured value is admitted. Admission never derives a tenant,
- * never admits country/pilot compatibility aliases and never derives an allowed host from the
- * incoming request. Credential, origin and session verification stay with the auth provider.
+ * generated deployment name, former tenant host or configured value is admitted. Admission never
+ * derives a tenant and never derives an allowed host from the incoming request. Credential, origin and session verification stay with the auth provider.
  *
  * The decision is three-state on purpose. A request that merely *looks* like the neutral entry
- * (a door of any release or a door alias) but fails exact admission is reported as a rejected
- * candidate so the caller can fail closed, instead of falling through to the legacy host resolver
- * and authenticating on a matching tenant cookie. Hosts that are not neutral candidates at all
- * (country aliases, loopback, unrelated unknown hosts) keep their established behaviour.
+ * (a door of any release or a door alias, including the former tenant hosts) but fails exact
+ * admission is reported as a rejected candidate so the caller can fail closed, instead of falling
+ * through to the legacy host resolver and authenticating on a matching tenant cookie. Hosts that
+ * are not neutral candidates at all (loopback, unrelated unknown hosts) keep their established
+ * behaviour.
  */
 import {
   doorReleaseOf,
@@ -20,7 +20,6 @@ import {
   isExactDoorHostname,
   type DoorRelease,
 } from '@/lib/tenant/door-host';
-import { resolveCountryHostCompatibilityAlias } from '@/lib/tenant/tenant-host-aliases';
 
 type HostAuthority = { hostname: string; port: number | null; authority: string };
 
@@ -50,10 +49,6 @@ function isAdmittedNeutralAuthority(direct: HostAuthority, release: DoorRelease)
   return release === 'local' || direct.port === null;
 }
 
-function isCompatibilityAliasHost(host: string): boolean {
-  return resolveCountryHostCompatibilityAlias(host) !== null;
-}
-
 function isExactNeutralEntryRequest(
   rawDirect: string | null,
   rawForwarded: string | null,
@@ -62,8 +57,6 @@ function isExactNeutralEntryRequest(
   const direct = parseHostAuthority(rawDirect);
   if (!direct) return false;
 
-  // A country/pilot compatibility alias keeps its own tenant contract.
-  if (isCompatibilityAliasHost(direct.authority)) return false;
   if (!isAdmittedNeutralAuthority(direct, release)) return false;
 
   if (rawForwarded === null) return true;
@@ -87,7 +80,6 @@ function lenientNeutralHostname(raw: string | null | undefined): string {
 
 function isNeutralEntryCandidateHostname(hostname: string): boolean {
   if (!hostname) return false;
-  if (isCompatibilityAliasHost(hostname)) return false;
 
   return (
     isAnyReleaseDoorHost(hostname) ||
@@ -104,7 +96,8 @@ export type NeutralSignInHostDecision =
  *
  * `admitted` requires this release's exact door whose direct `Host` and any `x-forwarded-host`
  * agree unambiguously; a missing direct host is never admitted. Any other recognizable neutral
- * candidate — another release's door, a door alias (`www.`, `ida.`), a retired neutral name, a
+ * candidate — another release's door, a door alias (`www.`, `ida.`, a former tenant host), a
+ * retired neutral name, a
  * door carrying a comma splice, an added hosted port, a disagreeing forwarded host or a
  * forwarded-only neutral claim — is a rejected candidate that the caller must terminate.
  */
@@ -115,13 +108,7 @@ export function resolveNeutralEmailSignInHost(
   const rawDirect = headers.get('host');
   const rawForwarded = headers.get('x-forwarded-host');
 
-  // An alias direct host owns the request outright, so a forwarded neutral claim cannot turn it
-  // into a neutral candidate.
   const directHostname = lenientNeutralHostname(rawDirect);
-  if (directHostname && isCompatibilityAliasHost(directHostname)) {
-    return 'not_a_neutral_candidate';
-  }
-
   const isCandidate =
     isNeutralEntryCandidateHostname(directHostname) ||
     isNeutralEntryCandidateHostname(lenientNeutralHostname(rawForwarded));

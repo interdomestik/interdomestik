@@ -2,7 +2,6 @@ import 'server-only';
 
 import { authorizeSessionTenant, type AuthorizedSession } from '@/lib/tenant-authority.server';
 import { isDoorHost } from '@/lib/tenant/door-host';
-import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 import { claimStatusFromLifecycleFields } from '@interdomestik/database/claim-lifecycle';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
@@ -33,18 +32,15 @@ export type OpsClaimDetailResult =
     };
 
 /**
- * The tenant this request reads: a tenant host must match the session's access tenant, and a host
- * without a tenant must be this release's exact door. Null fails closed.
+ * The tenant this request reads: the session's access tenant, and only on this release's exact
+ * door; no host names a tenant (owner, 2026-12-19). Null fails closed.
  */
 function resolveRequestTenant(
   requestHeaders: Headers,
   sessionAccessTenantId: string
 ): string | null {
   const requestHost = requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host') ?? '';
-  const hostTenantId = resolveTenantFromHost(requestHost);
-  if (hostTenantId && hostTenantId !== sessionAccessTenantId) return null;
-  if (!hostTenantId && !isDoorHost(requestHost)) return null;
-  return hostTenantId ?? sessionAccessTenantId;
+  return isDoorHost(requestHost) ? sessionAccessTenantId : null;
 }
 
 export async function getOpsClaimDetail(

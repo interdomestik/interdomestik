@@ -57,28 +57,15 @@ export function parseOnboardingSelector(
   return { kind: 'valid', selector: { tenant, mode } };
 }
 
-function observedHost(headers: Headers): {
-  host: string;
-  tenant: TenantId | null;
-  conflict: boolean;
-} {
+// The door host the request was served on; a disagreeing forwarded host is a conflict. No host
+// names a tenant since the one entry door (owner, 2026-12-19).
+function observedHost(headers: Headers): { host: string; conflict: boolean } {
   const direct = normalizeTenantHost(headers.get('host'));
   const forwarded = normalizeTenantHost(headers.get('x-forwarded-host'));
-  const directContext = resolveTenantHostContext(direct);
-  const directTenant = directContext.kind === 'compatibility_alias' ? directContext.tenantId : null;
-  const directKnown = directContext.kind !== 'unknown';
-  if (directKnown && forwarded && forwarded !== direct)
-    return { host: direct, tenant: directTenant, conflict: true };
+  const directKnown = resolveTenantHostContext(direct).kind !== 'unknown';
+  if (directKnown && forwarded && forwarded !== direct) return { host: direct, conflict: true };
   const host = directKnown || !forwarded ? direct : forwarded;
-  const context = resolveTenantHostContext(host);
-  const tenant = context.kind === 'compatibility_alias' ? context.tenantId : null;
-  return { host, tenant, conflict: !host };
-}
-
-function countryHostFailure(s: OnboardingSelector, host: TenantId): OnboardingResolution | null {
-  if (s.tenant === host && s.mode === 'resolved') return null;
-  const reason = s.tenant === host ? 'forbidden_mode' : 'tenant_mismatch';
-  return { ok: false, reason, resolvedTenantId: host };
+  return { host, conflict: !host };
 }
 
 export function resolveOnboardingAuthority(args: {
@@ -95,19 +82,17 @@ export function resolveOnboardingAuthority(args: {
     };
   }
   const observed = observedHost(args.headers);
-  if (observed.conflict)
-    return { ok: false, reason: 'host_conflict', resolvedTenantId: observed.tenant };
-  if (observed.tenant) {
-    const failure = countryHostFailure(parsed.selector, observed.tenant);
-    if (failure) return failure;
-  } else if (isDoorHost(observed.host)) {
-    if (parsed.selector.mode !== 'deferred')
-      return { ok: false, reason: 'forbidden_mode', resolvedTenantId: null };
-    const headerTenant = coerceTenantId(args.headers.get(TENANT_HEADER_NAME));
-    if (headerTenant && headerTenant !== parsed.selector.tenant) {
-      return { ok: false, reason: 'tenant_mismatch', resolvedTenantId: headerTenant };
-    }
-  } else return { ok: false, reason: 'unknown_host', resolvedTenantId: null };
+  if (observed.conflict) return { ok: false, reason: 'host_conflict', resolvedTenantId: null };
+  if (!isDoorHost(observed.host)) {
+    return { ok: false, reason: 'unknown_host', resolvedTenantId: null };
+  }
+  // On the door the tenant is the user's explicit choice, always deferred to revalidation.
+  if (parsed.selector.mode !== 'deferred')
+    return { ok: false, reason: 'forbidden_mode', resolvedTenantId: null };
+  const headerTenant = coerceTenantId(args.headers.get(TENANT_HEADER_NAME));
+  if (headerTenant && headerTenant !== parsed.selector.tenant) {
+    return { ok: false, reason: 'tenant_mismatch', resolvedTenantId: headerTenant };
+  }
   return {
     ok: true,
     intent: {

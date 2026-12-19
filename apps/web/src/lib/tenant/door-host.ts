@@ -4,8 +4,9 @@
  * `interdomestik.localhost` (CI spells it `interdomestik.127.0.0.1.nip.io`). Membership is exact:
  * no prefix, suffix, pattern, generated deployment name or request-derived value is a door.
  *
- * `www.` and the retired `ida.` hosts are aliases: they never serve, they only redirect to the
- * door (see door-redirect.ts). This module is client-safe: it reads no database or server state.
+ * `www.`, the retired `ida.` hosts and the former tenant hosts are aliases: they never serve, they
+ * only redirect to the door (see door-redirect.ts). No host names a tenant. This module is
+ * client-safe: it reads no database or server state.
  */
 import { hostedAuthEnvironmentOf, isHostedDeployment } from '../auth/deployment-hosts';
 
@@ -20,12 +21,24 @@ export const DOOR_HOSTS_BY_RELEASE: Readonly<Record<DoorRelease, ReadonlySet<str
     local: new Set(['interdomestik.localhost', 'interdomestik.127.0.0.1.nip.io']),
   });
 
-/** Exact hosts that only redirect to the door. Never a door, never an admission source. */
+const FORMER_TENANT_HOST_LABELS = ['ks', 'mk', 'al', 'pilot'] as const;
+
+/**
+ * Exact hosts that only redirect to the door: `www.`, the retired `ida.` hosts and the former tenant
+ * hosts (owner, 2026-12-19). Never a door, never an admission source, never a tenant.
+ */
 export const DOOR_ALIAS_HOSTS: ReadonlySet<string> = new Set([
   'www.interdomestik.com',
   'ida.interdomestik.com',
   'ida.localhost',
   'ida.127.0.0.1.nip.io',
+  ...FORMER_TENANT_HOST_LABELS.flatMap(label => [
+    `${label}.interdomestik.com`,
+    `${label}.localhost`,
+    `${label}.127.0.0.1.nip.io`,
+  ]),
+  'ks.staging.interdomestik.com',
+  'mk.staging.interdomestik.com',
 ]);
 
 const DOOR_RELEASES: readonly DoorRelease[] = ['production', 'staging', 'local'];

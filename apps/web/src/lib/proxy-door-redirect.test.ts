@@ -124,16 +124,33 @@ describe('proxy alias -> door redirect (real proxy entry)', () => {
   });
 
   it.each([
-    ['ks.localhost:3000', 'tenant_ks'],
-    ['mk.127.0.0.1.nip.io:3000', 'tenant_mk'],
-  ])('keeps serving the country tenant host %s without a redirect', async (host, tenant) => {
-    stubEnv({ FEATURE_IDA_LIVE_LOGIN_CUTOVER: 'true' });
-    const response = await proxy(makeRequest(`http://${host}/sq/login`));
+    'https://ks.interdomestik.com',
+    'https://mk.interdomestik.com',
+    'https://al.interdomestik.com',
+    'https://pilot.interdomestik.com',
+  ])('308s the former tenant host %s to the apex like any alias', async origin => {
+    stubEnv(PROD);
+    const response = await proxy(
+      makeRequest(`${origin}/mk/login?default_booking_tenant_id=tenant_mk`, {
+        headers: { cookie: 'tenantId=tenant_mk' },
+      })
+    );
 
-    expect(response.status).toBe(200);
-    expect(response.headers.get('location')).toBeNull();
-    expect(response.headers.get('set-cookie')).toContain(`tenantId=${tenant}`);
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('https://interdomestik.com/mk/login');
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
+
+  it.each(['https://ks.staging.interdomestik.com', 'https://mk.staging.interdomestik.com'])(
+    '308s the former staging tenant host %s to the staging door',
+    async origin => {
+      stubEnv({ VERCEL: '1', VERCEL_ENV: 'preview' });
+      const response = await proxy(makeRequest(`${origin}/sq`));
+
+      expect(response.status).toBe(308);
+      expect(response.headers.get('location')).toBe('https://staging.interdomestik.com/sq');
+    }
+  );
 
   it('serves the apex door in production without a redirect', async () => {
     stubEnv(PROD);

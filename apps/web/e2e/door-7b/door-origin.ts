@@ -1,5 +1,5 @@
+import { isDoorAliasHost } from '../../src/lib/tenant/door-host';
 import { normalizeTenantHost } from '../../src/lib/tenant/tenant-front-door';
-import { resolveCountryHostCompatibilityAlias } from '../../src/lib/tenant/tenant-host-aliases';
 
 export function configuredDoorOrigin(env = process.env): string {
   if (env.PW_DOOR_7B !== '1') {
@@ -22,7 +22,7 @@ export function configuredDoorOrigin(env = process.env): string {
     throw new Error('PW_DOOR_7B_ORIGIN must be one explicit HTTP(S) loopback origin with a port');
   }
   const neutralHost = normalizeTenantHost(env.IDA_HOST ?? 'ida.localhost');
-  if (url.hostname !== neutralHost || resolveCountryHostCompatibilityAlias(url.host)) {
+  if (url.hostname !== neutralHost || isDoorAliasHost(url.host)) {
     throw new Error('PW_DOOR_7B_ORIGIN must match the configured neutral IDA door');
   }
   return url.origin;

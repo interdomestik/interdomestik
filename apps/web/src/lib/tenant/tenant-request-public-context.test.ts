@@ -108,7 +108,7 @@ describe('request context inspection (never anonymous ownership)', () => {
     restoreEnv('DEFAULT_PUBLIC_TENANT_ID', originalDefaultPublicTenantId);
   });
 
-  it('Host wins over cookie/header/query', async () => {
+  it('A former tenant host never names the tenant', async () => {
     mocks.headers.mockResolvedValue(
       new Headers({
         host: 'ks.localhost:3000',
@@ -117,7 +117,7 @@ describe('request context inspection (never anonymous ownership)', () => {
     );
     mocks.cookieGet.mockReturnValue({ value: 'tenant_mk' });
 
-    await expect(inspectTenantId({ tenantIdFromQuery: 'tenant_mk' })).resolves.toBe('tenant_ks');
+    await expect(inspectTenantId({ tenantIdFromQuery: 'tenant_mk' })).resolves.toBe('tenant_mk');
   });
 
   it('Cookie is fallback when host is unknown', async () => {
@@ -150,12 +150,12 @@ describe('request context inspection (never anonymous ownership)', () => {
     mocks.headers.mockResolvedValue(
       new Headers({
         host: 'localhost:3000',
-        'x-forwarded-host': 'mk.localhost:3000',
+        'x-forwarded-host': 'interdomestik.localhost:3000',
       })
     );
     mocks.cookieGet.mockReturnValue(undefined);
 
-    await expect(inspectTenantId()).resolves.toBe('tenant_mk');
+    await expect(inspectTenantId()).resolves.toBeNull();
   });
 
   it('Ignores malformed tenant values', async () => {

@@ -97,7 +97,7 @@ describe('emailed reset links and the Better Auth configuration', () => {
     }
   });
 
-  it('notices an explicit tenant host Better Auth was not told to trust', async () => {
+  it('ignores a configured tenant host: the reset link stays on the trusted origin', async () => {
     vi.stubEnv('BETTER_AUTH_URL', 'http://127.0.0.1:3310');
     vi.stubEnv('KS_HOST', 'ks.127.0.0.1.nip.io:3310');
     const context = await betterAuth({
@@ -106,6 +106,8 @@ describe('emailed reset links and the Better Auth configuration', () => {
       secret: 'ida-acq2b2-trust-contract-secret-at-least-32-bytes',
     }).$context;
 
-    expect(context.isTrustedOrigin(buildTenantPasswordResetRedirectUrl('tenant_ks'))).toBe(false);
+    const url = buildTenantPasswordResetRedirectUrl('tenant_ks');
+    expect(new URL(url).origin).toBe('http://127.0.0.1:3310');
+    expect(context.isTrustedOrigin(url)).toBe(true);
   });
 });

@@ -4,12 +4,12 @@ import { evaluateEmailSignInTenantGuard, evaluateNeutralSingleEntryEmailSignIn }
 import {
   clearAmbientEnv,
   CREDENTIALS,
+  MISSING_CONTEXT_DENIAL,
   restoreManagedEnv,
   setProductionBuildEnv,
   SIGN_IN_URL,
   snapshotManagedEnv,
   STALE_TENANT_COOKIE,
-  tenantMismatchDenial,
   type AccountTenantId,
 } from './_core.neutral-email-sign-in.fixtures';
 
@@ -111,15 +111,15 @@ describe('neutral single-entry sign-in delegation', () => {
     expect(lookupUserTenantByEmail).not.toHaveBeenCalled();
   });
 
-  it('keeps country alias account-mismatch behaviour without any cutover flag', async () => {
+  it('terminates sign-in on a former tenant host without a tenant lookup', async () => {
     const { result, lookupUserTenantByEmail } = guard({
       headers: { host: 'ks.localhost:3000' },
       body: CREDENTIALS,
-      accountTenantId: 'tenant_mk',
+      accountTenantId: 'tenant_ks',
     });
 
-    await expect(result).resolves.toEqual(tenantMismatchDenial('tenant_ks'));
-    expect(lookupUserTenantByEmail).toHaveBeenCalledTimes(1);
+    await expect(result).resolves.toEqual(MISSING_CONTEXT_DENIAL);
+    expect(lookupUserTenantByEmail).not.toHaveBeenCalled();
   });
 
   it('leaves unrelated auth endpoints untouched', async () => {
@@ -153,7 +153,7 @@ describe('neutral single-entry sign-in delegation', () => {
         new Headers({ host: 'ks.interdomestik.com' }),
         CREDENTIALS
       )
-    ).toEqual({ kind: 'not_applicable' });
+    ).toEqual({ kind: 'reject' });
     expect(
       evaluateNeutralSingleEntryEmailSignIn(new Headers({ host: 'localhost:3000' }), CREDENTIALS)
     ).toEqual({ kind: 'not_applicable' });

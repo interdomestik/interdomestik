@@ -29,10 +29,7 @@ it('returns an empty set when the local base and trusted origins are unusable', 
 });
 
 it.each([
-  [
-    'preview',
-    ['staging.interdomestik.com', 'ks.staging.interdomestik.com', 'mk.staging.interdomestik.com'],
-  ],
+  ['preview', ['staging.interdomestik.com']],
   ['production', ['interdomestik.com']],
 ] as const)(
   'includes only hosted %s hosts despite a foreign configured base',

@@ -63,13 +63,9 @@ describe('per-environment trusted auth hosts (SEC-11)', () => {
     vi.unstubAllEnvs();
   });
 
-  it('names exact hosts only: the one door for production, three staging hosts for staging', () => {
+  it('names exact hosts only: the one door for production, the one staging door for staging', () => {
     expect(hostedAuthHosts('production')).toEqual(['interdomestik.com']);
-    expect(hostedAuthHosts('staging')).toEqual([
-      'staging.interdomestik.com',
-      'ks.staging.interdomestik.com',
-      'mk.staging.interdomestik.com',
-    ]);
+    expect(hostedAuthHosts('staging')).toEqual(['staging.interdomestik.com']);
     for (const host of [...hostedAuthHosts('production'), ...hostedAuthHosts('staging')]) {
       expect(host).not.toMatch(/[*]|vercel\.app/u);
     }

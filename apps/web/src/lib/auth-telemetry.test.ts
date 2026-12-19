@@ -57,7 +57,7 @@ describe('auth telemetry', () => {
       locale: 'sq',
       surface: 'staff',
       host_class: 'nipio',
-      host_id: 'tenant_ks',
+      host_id: 'host_unknown',
       reason: 'inactive_session',
       pathname_family: '/staff/claims',
     });

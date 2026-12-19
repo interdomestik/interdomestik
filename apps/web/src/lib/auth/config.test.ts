@@ -52,11 +52,7 @@ describe('authConfig', () => {
     const { authConfig: vercelAuthConfig } = await import('./config');
 
     expect(vercelAuthConfig.baseURL).toEqual({
-      allowedHosts: [
-        'staging.interdomestik.com',
-        'ks.staging.interdomestik.com',
-        'mk.staging.interdomestik.com',
-      ],
+      allowedHosts: ['staging.interdomestik.com'],
       fallback: 'https://staging.interdomestik.com',
       protocol: 'https',
     });

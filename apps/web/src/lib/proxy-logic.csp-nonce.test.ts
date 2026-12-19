@@ -21,9 +21,9 @@ vi.mock('@/lib/telemetry', () => ({
 }));
 
 function makeRequest(pathname: string): NextRequest {
-  return new NextRequest(`https://ks.localhost:3000${pathname}`, {
+  return new NextRequest(`https://interdomestik.localhost:3000${pathname}`, {
     headers: {
-      host: 'ks.localhost:3000',
+      host: 'interdomestik.localhost:3000',
       'x-forwarded-proto': 'https',
     },
   });
@@ -105,7 +105,7 @@ describe('proxy CSP nonce Phase 0', () => {
     const response = await proxy(makeRequest('/sq/member'));
 
     expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe('https://ks.localhost:3000/sq/login');
+    expect(response.headers.get('location')).toBe('https://interdomestik.localhost:3000/sq/login');
     expect(response.headers.get('x-auth-guard')).toBe('middleware-redirect');
     expect(response.headers.get('content-security-policy-report-only')).toContain("'nonce-");
     expect(response.headers.get('x-nonce')).toMatch(/^[A-Za-z0-9_-]{22}$/);

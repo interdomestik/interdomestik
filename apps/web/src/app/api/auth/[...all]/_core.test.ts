@@ -32,14 +32,14 @@ describe('resolveTenantIdForEmailSignIn', () => {
     idaHost?: string;
   };
 
-  it('prefers host-derived tenant', () => {
-    const headers = new Headers({ host: 'ks.localhost:3000' });
-    expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_ks');
+  it('takes no tenant from a former tenant host', () => {
+    const headers = new Headers({ host: 'ks.localhost:3000', 'x-tenant-id': 'tenant_mk' });
+    expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_mk');
   });
 
-  it('resolves the pilot tenant from host', () => {
-    const headers = new Headers({ host: 'pilot.localhost:3000' });
-    expect(resolveTenantIdForEmailSignIn(headers)).toBe('pilot-mk');
+  it('takes no tenant from the former pilot host', () => {
+    const headers = new Headers({ host: 'pilot.localhost:3000', cookie: 'tenantId=tenant_mk' });
+    expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_mk');
   });
 
   it('falls back to cookie', () => {
@@ -182,10 +182,10 @@ describe('evaluateEmailSignInTenantGuard', () => {
       resolvedTenantId: 'tenant_mk',
     });
   });
-  it('allows sign-in when tenant matches', async () => {
+  it('allows a no-hint sign-in on the door without a tenant lookup', async () => {
     const result = await evaluateEmailSignInTenantGuard({
       url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
-      headers: new Headers({ host: 'ks.localhost:3000' }),
+      headers: new Headers({ host: 'interdomestik.localhost:3000' }),
       body: { email: 'admin.ks@plan070.example.invalid' },
       lookupUserTenantByEmail: async () => 'tenant_ks',
     });
@@ -231,7 +231,7 @@ describe('evaluateEmailSignInTenantGuard', () => {
     });
   });
 
-  it('allows sign-in when pilot tenant matches the host', async () => {
+  it('refuses sign-in on the former pilot host even when the account tenant matches', async () => {
     const result = await evaluateEmailSignInTenantGuard({
       url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
       headers: new Headers({ host: 'pilot.localhost:3000' }),
@@ -239,6 +239,6 @@ describe('evaluateEmailSignInTenantGuard', () => {
       lookupUserTenantByEmail: async () => 'pilot-mk',
     });
 
-    expect(result).toEqual({ decision: 'allow' });
+    expect(result).toMatchObject({ decision: 'deny', code: 'WRONG_TENANT_CONTEXT' });
   });
 });

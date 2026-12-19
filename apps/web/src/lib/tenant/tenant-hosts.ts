@@ -1,13 +1,6 @@
-import {
-  canonicalHostForTenant,
-  envHostForTenant,
-  localHostForTenant,
-  resolveCountryHostCompatibilityAlias,
-  type TenantId,
-} from './tenant-host-aliases';
+import type { TenantId } from './tenant-host-aliases';
 import { isHostedDeployment } from '../auth/deployment-hosts';
 import { isDoorHost } from './door-host';
-import { isLocalTenantAppHost } from './tenant-local-hosts';
 import type { TenantResolutionResult } from './tenant-resolution-types';
 
 export type { TenantId } from './tenant-host-aliases';
@@ -59,30 +52,9 @@ function isTenantId(value: string | null | undefined): value is TenantId {
   );
 }
 
-export function resolveTenantFromHost(host: string): TenantId | null {
-  return resolveCountryHostCompatibilityAlias(host)?.tenantId ?? null;
-}
-
-export function isTenantHost(host: string): boolean {
-  return resolveTenantFromHost(host) !== null;
-}
-
 export function coerceTenantId(value: string | null | undefined): TenantId | null {
   if (!value) return null;
   return isTenantId(value) ? value : null;
-}
-
-export function preferredHostForTenant(tenantId: TenantId): string {
-  const envHost = envHostForTenant(tenantId);
-  if (envHost) return envHost;
-  return isProductionLikeEnvironment()
-    ? canonicalHostForTenant(tenantId)
-    : localHostForTenant(tenantId);
-}
-
-export function resolveTenantAppOrigin(tenantId: TenantId): string {
-  const host = preferredHostForTenant(tenantId);
-  return `${isLocalTenantAppHost(host) ? 'http' : 'https'}://${host}`;
 }
 
 function isProductionLikeEnvironment(): boolean {
@@ -112,17 +84,6 @@ export function resolveTenantContextFromSources(
   sources: TenantResolutionSources,
   options: TenantResolutionOptions = {}
 ): TenantResolutionResult {
-  const hostAlias = resolveCountryHostCompatibilityAlias(sources.host ?? '');
-  if (hostAlias) {
-    return {
-      kind: 'tenant',
-      tenantId: hostAlias.tenantId,
-      source: 'compatibility_alias',
-      defaultBookingTenantId: hostAlias.defaultBookingTenantId,
-      hostAlias: hostAlias.label,
-    };
-  }
-
   if (isDoorHost(sources.host)) return publicContext();
 
   const productionSensitive = options.productionSensitive ?? true;
@@ -142,13 +103,4 @@ export function resolveTenantContextFromSources(
   }
 
   return { kind: 'tenant', tenantId: resolveDefaultPublicTenantId(), source: 'default_public' };
-}
-
-export function hasHostSessionTenantMismatch(
-  hostTenantId: TenantId | null,
-  sessionTenantId: string | null | undefined
-): boolean {
-  if (!hostTenantId) return false;
-  const normalizedSessionTenantId = coerceTenantId(sessionTenantId ?? undefined);
-  return normalizedSessionTenantId !== null && normalizedSessionTenantId !== hostTenantId;
 }

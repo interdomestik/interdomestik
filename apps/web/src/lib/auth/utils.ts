@@ -46,9 +46,6 @@ export function getTrustedOrigins(): string[] | undefined {
   ) {
     const devHosts = [
       'interdomestik.127.0.0.1.nip.io:3000',
-      'ks.127.0.0.1.nip.io:3000',
-      'mk.127.0.0.1.nip.io:3000',
-      'pilot.127.0.0.1.nip.io:3000',
       'app.127.0.0.1.nip.io:3000',
       '127.0.0.1.nip.io:3000',
       '127.0.0.1:3000',

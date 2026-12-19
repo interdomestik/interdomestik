@@ -59,10 +59,12 @@ const successDto = {
   data: { claimCategory: 'property', desiredOutcome: 'repair', intakeIssue: 'water_damage' },
 };
 
+// The one door admits under the configured default tenant (KS unless a case sets another).
 function submit(overrides: Partial<Parameters<typeof submitFreeStartIntakeCore>[0]> = {}) {
+  if (!process.env.DEFAULT_PUBLIC_TENANT_ID) vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
   return submitFreeStartIntakeCore({
     idempotencyKey: KEY,
-    requestHeaders: new Headers({ host: 'ks.127.0.0.1.nip.io' }),
+    requestHeaders: new Headers({ host: 'interdomestik.127.0.0.1.nip.io' }),
     data: validInput,
     ...overrides,
   });

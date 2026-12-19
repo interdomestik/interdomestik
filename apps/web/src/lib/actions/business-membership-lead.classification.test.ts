@@ -48,8 +48,8 @@ describe('business classification before effects', () => {
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
-    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'pilot-mk');
-    m.headers.mockResolvedValue(new Headers({ host: 'ks.staging.interdomestik.com' }));
+    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
+    m.headers.mockResolvedValue(new Headers({ host: 'staging.interdomestik.com' }));
     m.authorize.mockImplementation(async (id: string | null) =>
       id ? mintTestTenantAuthority(id) : null
     );
@@ -59,26 +59,39 @@ describe('business classification before effects', () => {
     m.rateLimit.mockResolvedValue({ limited: false });
   });
 
-  it.each([
-    ['ks.staging.interdomestik.com', 'tenant_ks'],
-    ['mk.staging.interdomestik.com', 'tenant_mk'],
-    ['staging.interdomestik.com', 'pilot-mk'],
-  ])('writes the %s admission tenant even with ambient foreign hints', async (host, tenantId) => {
-    m.headers.mockResolvedValue(
-      new Headers({ host, 'x-tenant-id': 'tenant_al', cookie: 'tenantId=tenant_al' })
-    );
-    const form = businessForm();
-    form.set('onboardingTenant', tenantId);
-    form.set('default_booking_tenant_id', tenantId);
-    await expect(submitBusinessMembershipLead(null, form)).resolves.toMatchObject({
-      success: true,
-    });
-    expect(m.authorize).toHaveBeenCalledExactlyOnceWith(tenantId);
-    expect(readTenantAuthority(m.create.mock.calls[0][0].authority).tenantId).toBe(tenantId);
-    expect(m.authorize.mock.invocationCallOrder[0]).toBeLessThan(
-      m.reserve.mock.invocationCallOrder[0]
-    );
-  });
+  it.each(['ks.staging.interdomestik.com', 'mk.staging.interdomestik.com'])(
+    'admits nothing on the former tenant host %s and writes nothing',
+    async host => {
+      m.headers.mockResolvedValue(new Headers({ host }));
+      const form = businessForm();
+      form.set('onboardingTenant', 'tenant_ks');
+      await expect(submitBusinessMembershipLead(null, form)).resolves.toMatchObject({
+        success: false,
+      });
+      expect(m.reserve).not.toHaveBeenCalled();
+      expect(m.create).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([['staging.interdomestik.com', 'tenant_ks']])(
+    'writes the %s admission tenant even with ambient foreign hints',
+    async (host, tenantId) => {
+      m.headers.mockResolvedValue(
+        new Headers({ host, 'x-tenant-id': 'tenant_al', cookie: 'tenantId=tenant_al' })
+      );
+      const form = businessForm();
+      form.set('onboardingTenant', tenantId);
+      form.set('default_booking_tenant_id', tenantId);
+      await expect(submitBusinessMembershipLead(null, form)).resolves.toMatchObject({
+        success: true,
+      });
+      expect(m.authorize).toHaveBeenCalledExactlyOnceWith(tenantId);
+      expect(readTenantAuthority(m.create.mock.calls[0][0].authority).tenantId).toBe(tenantId);
+      expect(m.authorize.mock.invocationCallOrder[0]).toBeLessThan(
+        m.reserve.mock.invocationCallOrder[0]
+      );
+    }
+  );
 
   it.each([
     [[], [], 'CLASSIFICATION_REQUIRED'],

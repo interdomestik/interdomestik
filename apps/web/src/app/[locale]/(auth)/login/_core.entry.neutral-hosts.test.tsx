@@ -194,20 +194,19 @@ describe('LoginPage outside exact neutral admission', () => {
     expect(hoisted.redirectMock).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { host: 'ks.interdomestik.com', tenantId: 'tenant_ks' },
-    { host: 'mk.localhost:3000', tenantId: 'tenant_mk' },
-  ])('keeps the resolved country alias tenant on $host', async ({ host, tenantId }) => {
-    setRequest({ host, tenantCookie: FOREIGN_STALE_TENANT_COOKIE });
+  it.each(['ks.interdomestik.com', 'mk.localhost:3000'])(
+    'takes no tenant from the former tenant host %s',
+    async host => {
+      setRequest({ host, tenantCookie: FOREIGN_STALE_TENANT_COOKIE });
 
-    const legacyContext = await resolveTenantContextFromRequest();
-    expect(legacyContext).toMatchObject({ tenantId, source: 'compatibility_alias' });
+      const legacyContext = await resolveTenantContextFromRequest();
+      expect(legacyContext).toMatchObject({ kind: 'tenant', source: 'default_public' });
 
-    render(await renderLoginPage(LoginPage, {}));
+      render(await renderLoginPage(LoginPage, {}));
 
-    expect(submittedTenantId()).toBe(tenantId);
-    expect(hoisted.redirectMock).not.toHaveBeenCalled();
-  });
+      expect(hoisted.redirectMock).not.toHaveBeenCalled();
+    }
+  );
 
   it('keeps the country-alias mismatch bootstrap for an explicit other-tenant query', async () => {
     setRequest({ host: 'ks.interdomestik.com' });

@@ -10,7 +10,7 @@ vi.mock('@/i18n/routing', () => ({
 
 import { resolveProxyRequestContext } from './proxy-resolve';
 
-function makeRequest(pathname: string, host = 'ks.localhost:3000'): NextRequest {
+function makeRequest(pathname: string, host = 'interdomestik.localhost:3000'): NextRequest {
   return new NextRequest(`http://${host}${pathname}`, {
     headers: { host },
   });
@@ -28,7 +28,7 @@ describe('resolveProxyRequestContext', () => {
     expect(context.isProtected).toBe(true);
     expect(context.surface).toBe(surface);
     expect(context.locale).toBe(locale);
-    expect(context.tenant).toBe('tenant_ks');
+    expect(context.tenant).toBeNull();
   });
 
   it('keeps public ida front-door requests outside tenant cookie scope', () => {

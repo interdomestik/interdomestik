@@ -3,7 +3,6 @@
 import { FunnelLandingTracker } from '@/components/analytics/funnel-trackers';
 import { authClient } from '@/lib/auth-client';
 import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
-import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { getLocaleLandingCore } from '../../_core';
@@ -141,7 +140,8 @@ export function HomePageRuntime({
   };
 
   useEffect(() => {
-    setHostTenantId(resolveTenantFromHost(globalThis.location.host));
+    // No host names a tenant (one entry door); mark the landing as mounted without one.
+    setHostTenantId(null);
   }, []);
   const landingSession = getLandingSession(sessionUserId, sessionUserRole);
 

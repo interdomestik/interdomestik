@@ -40,7 +40,7 @@ describe('getOpsClaimDetail', () => {
     expect(hoisted.withTenantContext).not.toHaveBeenCalled();
   });
 
-  it('returns not_found when host tenant and access tenant mismatch', async () => {
+  it('returns not_found on a former tenant host', async () => {
     hoisted.headersFn.mockResolvedValueOnce(new Headers([['host', 'mk.localhost:3000']]));
 
     const result = await getOpsClaimDetail('claim-1');

@@ -102,7 +102,7 @@ describe('actions/claims/submit', () => {
       },
     });
     expect(submitClaimCoreDomain).toHaveBeenCalledWith(
-      expect.objectContaining({ hostId: 'tenant_ks' }),
+      expect.objectContaining({ hostId: null }),
       expect.any(Object)
     );
   });

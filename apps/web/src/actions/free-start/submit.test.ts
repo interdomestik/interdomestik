@@ -39,13 +39,12 @@ function tenantScope(tenantId: string) {
   };
 }
 
-const KS = 'ks.127.0.0.1.nip.io';
+// The one door admits under the configured default tenant; former tenant hosts admit nothing.
+const KS = 'interdomestik.127.0.0.1.nip.io';
 const MK = 'mk.127.0.0.1.nip.io';
-const IDA = 'interdomestik.127.0.0.1.nip.io';
+const IDA = KS;
 const SCOPE_CASES = [
-  { name: 'KS exact host over default and hints', host: KS, tenantId: 'tenant_ks' },
-  { name: 'MK exact host over default and hints', host: MK, tenantId: 'tenant_mk' },
-  { name: 'door configured default', host: IDA, tenantId: 'tenant_mk' },
+  { name: 'door configured default over hints', host: IDA, tenantId: 'tenant_ks' },
 ];
 
 describe('actions/free-start submitFreeStartIntakeCore', () => {
@@ -55,7 +54,7 @@ describe('actions/free-start submitFreeStartIntakeCore', () => {
     open.mockImplementation(async tenantId => mintTestTenantAuthority(tenantId));
     vi.stubEnv('DATABASE_URL', 'postgresql://fixture@localhost:5432/test');
     vi.stubEnv('DATABASE_URL_RLS', 'postgresql://fixture@localhost:5432/test');
-    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_mk');
+    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks');
   });
 
   afterEach(() => {
@@ -124,6 +123,8 @@ describe('actions/free-start submitFreeStartIntakeCore', () => {
     { host: KS, 'x-forwarded-host': MK },
     { host: KS, 'x-forwarded-host': '' },
     { host: 'unknown.example' },
+    { host: MK },
+    { host: 'ks.127.0.0.1.nip.io' },
     { 'x-forwarded-host': KS },
   ])('closes before checking a tenant or reserving for %j', async input => {
     const result = await submitFreeStartIntakeCore({

@@ -74,9 +74,9 @@ describe('neutral email sign-in rate-limit identity', () => {
     body => expect(suffix({ cookie: 'tenantId=tenant_ks' }, body)).toBeNull()
   );
 
-  it('preserves legacy country keys and does not admit rejected neutral hosts', () => {
+  it('keys former tenant hosts by the default tenant, never the host, and admits no neutral id', () => {
     expect(suffix({ host: 'ks.interdomestik.com' })).toMatch(/^tenant:tenant_ks:email_hash:/);
-    expect(suffix({ host: 'mk.interdomestik.com' })).toMatch(/^tenant:tenant_mk:email_hash:/);
+    expect(suffix({ host: 'mk.interdomestik.com' })).toMatch(/^tenant:tenant_ks:email_hash:/);
     expect(suffix({ host: 'ida.evil.example', cookie: 'tenantId=tenant_mk' })).toMatch(
       /^tenant:tenant_mk:email_hash:/
     );

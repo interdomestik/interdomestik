@@ -6,7 +6,6 @@ const h = vi.hoisted(() => ({
   account: vi.fn(),
   funnel: vi.fn((_: unknown) => null),
   hero: vi.fn((_: unknown) => null),
-  host: vi.fn((): string | null => 'tenant_al'),
   intake: vi.fn((_: unknown): ReactNode => null),
   replace: vi.fn(),
   session: vi.fn(),
@@ -17,7 +16,6 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => (key === 'loading' ? 'Duke u ngarkuar...' : key),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: h.replace }) }));
-vi.mock('@/lib/tenant/tenant-hosts', () => ({ resolveTenantFromHost: h.host }));
 // prettier-ignore
 vi.mock('@/i18n/routing', () => ({ Link: () => null, redirect: vi.fn(), usePathname: vi.fn(), useRouter: vi.fn(), getPathname: vi.fn() }));
 vi.mock('@/components/analytics/funnel-trackers', () => ({
@@ -62,7 +60,6 @@ describe('HomePageRuntime', () => {
     vi.clearAllMocks();
     h.session.mockReturnValue({ data: null });
     h.account.mockResolvedValue({ ok: false, code: 'authRequired' });
-    h.host.mockReturnValue('tenant_al');
     h.intake.mockImplementation(() => null);
     intakeMountCount = 0;
   });
@@ -114,7 +111,7 @@ describe('HomePageRuntime', () => {
         locale: 'sq',
         primaryHref: '/help-now',
         secondaryHref: '#free-start-intake',
-        tenantId: 'tenant_al',
+        tenantId: null,
       });
       expect(h.intake).toHaveBeenLastCalledWith({
         continueHref: '/pricing',
@@ -124,7 +121,7 @@ describe('HomePageRuntime', () => {
         neutralOtpTenantId: 'tenant_ks',
         onVerifiedOwner: expect.any(Function),
         publicEntryEnabled: true,
-        tenantId: 'tenant_al',
+        tenantId: null,
       });
     });
     expect(h.funnel).not.toHaveBeenCalled();
@@ -166,7 +163,7 @@ describe('HomePageRuntime', () => {
     await waitFor(() =>
       expect(h.funnel).toHaveBeenLastCalledWith({
         locale: 'sq',
-        tenantId: 'tenant_al',
+        tenantId: null,
         uiV2Enabled: true,
       })
     );
@@ -183,23 +180,23 @@ describe('HomePageRuntime', () => {
       ...pendingIntakeProps,
       onVerifiedOwner: expect.any(Function),
     });
-    expect(pendingIntakeProps).toMatchObject({ publicEntryEnabled: true, tenantId: 'tenant_al' });
+    expect(pendingIntakeProps).toMatchObject({ publicEntryEnabled: true, tenantId: null });
     expect(h.replace).not.toHaveBeenCalled();
   });
 
-  it('AX2 keeps distinct host authority out of the neutral OTP hint', async () => {
+  it('AX2 takes no host tenant into public entry or the neutral OTP hint', async () => {
     renderRuntime('tenant_ks');
     await waitFor(() => {
       expect(h.funnel).toHaveBeenLastCalledWith({
         locale: 'sq',
-        tenantId: 'tenant_al',
+        tenantId: null,
         uiV2Enabled: true,
       });
       expect(h.hero).toHaveBeenLastCalledWith({
         locale: 'sq',
         primaryHref: '/help-now',
         secondaryHref: '#free-start-intake',
-        tenantId: 'tenant_al',
+        tenantId: null,
       });
       expect(h.intake).toHaveBeenLastCalledWith({
         continueHref: '/pricing',
@@ -209,7 +206,7 @@ describe('HomePageRuntime', () => {
         neutralOtpTenantId: 'tenant_ks',
         onVerifiedOwner: expect.any(Function),
         publicEntryEnabled: true,
-        tenantId: 'tenant_al',
+        tenantId: null,
       });
     });
   });

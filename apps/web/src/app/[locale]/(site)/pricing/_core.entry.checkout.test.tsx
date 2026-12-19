@@ -7,7 +7,7 @@ describe('PricingPage server shell', () => {
   installPricingPageHooks();
 
   it.each(['ks', 'mk'])(
-    'the parked checkout uses the disposable CI tenant fixture on %s with both keys open',
+    'the parked checkout uses the disposable CI tenant fixture for the %s door default',
     async country => {
       hoisted.keepParkedPath = true;
       delete process.env.PADDLE_DEFAULT_BILLING_ENTITY;
@@ -15,8 +15,9 @@ describe('PricingPage server shell', () => {
       process.env.BILLING_TEST_MODE = '1';
       process.env.INTERDOMESTIK_LOCAL_E2E = '1';
       process.env.PLAYWRIGHT = '1';
+      process.env.DEFAULT_PUBLIC_TENANT_ID = `tenant_${country}`;
       hoisted.headersMock.mockResolvedValueOnce(
-        new Headers({ host: `${country}.127.0.0.1.nip.io:3000` })
+        new Headers({ host: 'interdomestik.localhost:3000' })
       );
       render(await PricingPage({ params: Promise.resolve({ locale: 'sq' }) }));
       expect(hoisted.pricingPageRuntimeMock).toHaveBeenCalledWith(

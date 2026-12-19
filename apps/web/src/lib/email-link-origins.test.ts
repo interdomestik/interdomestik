@@ -53,29 +53,24 @@ describe('resolveTenantEmailOrigins', () => {
     });
   });
 
-  it('returns a hosted staging member to the staging host or its listed tenant host', () => {
-    stub({
-      VERCEL: '1',
-      VERCEL_ENV: 'preview',
-      BETTER_AUTH_URL: 'https://staging.interdomestik.com',
-    });
-    expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe(
-      'https://staging.interdomestik.com'
-    );
-    stub({ KS_HOST: 'ks.staging.interdomestik.com' });
-    expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe(
-      'https://ks.staging.interdomestik.com'
-    );
-  });
-
   it.each([
-    ['production', 'ks.interdomestik.com'],
-    ['production', 'interdomestik-abc-ecohub.vercel.app'],
-    ['preview', 'ks.example.test'],
-  ])('refuses a %s tenant host that the deployment does not trust: %s', (vercelEnv, host) => {
-    stub({ VERCEL: '1', VERCEL_ENV: vercelEnv, KS_HOST: host });
-    expect(refusal()).toBe('invalid_tenant_host');
-  });
+    ['production', 'https://interdomestik.com'],
+    ['preview', 'https://staging.interdomestik.com'],
+  ])(
+    'returns every %s tenant to the door and ignores any configured tenant host',
+    (vercelEnv, door) => {
+      stub({
+        VERCEL: '1',
+        VERCEL_ENV: vercelEnv,
+        BETTER_AUTH_URL: door,
+        KS_HOST: 'ks.interdomestik.com',
+        MK_HOST: 'mk.staging.interdomestik.com',
+      });
+      for (const tenant of ['tenant_ks', 'tenant_mk', 'tenant_al', 'pilot-mk'] as const) {
+        expect(resolveTenantEmailOrigins(tenant)).toEqual({ authOrigin: door, appOrigin: door });
+      }
+    }
+  );
 
   it('keeps the production auth fallback only in production', () => {
     stub({ VERCEL_ENV: 'production' });
@@ -107,13 +102,11 @@ describe('resolveTenantEmailOrigins', () => {
     expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe(STAGING);
   });
 
-  it('serves a local E2E lane from its own loopback origin or explicit tenant host', () => {
+  it('serves a local E2E lane from its own loopback origin, never a tenant host', () => {
     stub({ BETTER_AUTH_URL: 'http://127.0.0.1:3310', NEXT_PUBLIC_APP_URL: STAGING });
     expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe('http://127.0.0.1:3310');
     stub({ KS_HOST: 'ks.127.0.0.1.nip.io:3310' });
-    expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe(
-      'http://ks.127.0.0.1.nip.io:3310'
-    );
+    expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe('http://127.0.0.1:3310');
   });
 
   it.each([
@@ -132,40 +125,15 @@ describe('resolveTenantEmailOrigins', () => {
     expect(refusal()).toBe('invalid_auth_origin');
   });
 
-  it('refuses production origins outside production', () => {
-    stub({ VERCEL_ENV: 'preview', BETTER_AUTH_URL: 'https://www.interdomestik.com' });
-    expect(refusal()).toBe('production_origin_outside_production');
-    stub({ BETTER_AUTH_URL: STAGING, KS_HOST: 'ks.interdomestik.com' });
-    expect(refusal()).toBe('production_origin_outside_production');
-  });
-
   it.each([
-    ['the shared front door', 'preview', 'staging.example.test'],
-    ['the local door', 'preview', 'interdomestik.localhost'],
-    ['the retired local ida door', 'preview', 'ida.localhost'],
-    ["another tenant's canonical host", 'production', 'mk.interdomestik.com'],
-    ["another tenant's local host", 'preview', 'mk.localhost'],
-  ])('refuses %s as a tenant host', (_label, vercelEnv, host) => {
-    stub({ VERCEL_ENV: vercelEnv, BETTER_AUTH_URL: STAGING, KS_HOST: host });
-    expect(refusal()).toBe('conflicting_tenant_host');
-  });
-
-  it('refuses a tenant host duplicated by another tenant', () => {
-    stub({ VERCEL_ENV: 'preview', BETTER_AUTH_URL: STAGING });
-    stub({ KS_HOST: 'tenants.example.test', MK_HOST: 'tenants.example.test' });
-    expect(refusal()).toBe('conflicting_tenant_host');
-  });
-
-  it.each(['ks.example.test/evil', 'ks.example.test?x=1', 'user@ks.example.test'])(
-    'refuses the malformed tenant host %s',
-    host => {
-      stub({ VERCEL_ENV: 'preview', BETTER_AUTH_URL: STAGING, KS_HOST: host });
-      expect(refusal()).toBe('invalid_tenant_host');
-    }
-  );
-
-  it('refuses a loopback tenant host on a production deployment', () => {
-    stub({ VERCEL_ENV: 'production', KS_HOST: 'ks.localhost:3000' });
-    expect(refusal()).toBe('invalid_tenant_host');
+    'https://www.interdomestik.com',
+    'https://ida.interdomestik.com',
+    'https://ks.interdomestik.com',
+    'https://pilot.interdomestik.com',
+    'https://app.interdomestik.com',
+    'https://interdomestik.com',
+  ])('refuses the production name %s as an origin outside production', origin => {
+    stub({ VERCEL_ENV: 'preview', BETTER_AUTH_URL: origin });
+    expect(refusal()).toBe('production_origin_outside_production');
   });
 });

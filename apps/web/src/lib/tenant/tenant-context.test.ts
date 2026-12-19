@@ -26,7 +26,7 @@ describe('resolveTenantContext', () => {
     restoreEnv('DEFAULT_PUBLIC_TENANT_ID', originalDefaultPublicTenantId);
   });
 
-  it('resolves the four tenant contexts from host and session tenant truth', () => {
+  it('resolves the tenant contexts from session truth alone', () => {
     expect(
       resolveTenantContext(
         request('https://interdomestik.localhost/member', { host: 'ks.localhost:3000' }),
@@ -36,7 +36,7 @@ describe('resolveTenantContext', () => {
       )
     ).toEqual({
       status: 'resolved',
-      host_id: 'tenant_ks',
+      host_id: null,
       booking_tenant_id: 'tenant_ks',
       access_tenant_id: 'tenant_ks',
       legal_tenant_id: 'tenant_mk',
@@ -60,7 +60,7 @@ describe('resolveTenantContext', () => {
     expect(result.source).toBe('session');
   });
 
-  it('ignores forwarded host by default and accepts it only as a trusted option', () => {
+  it('takes no host id from a forwarded host, trusted or not', () => {
     const req = request('https://interdomestik.localhost/member', {
       host: 'interdomestik.localhost:3000',
       'x-forwarded-host': 'ks.localhost:3000',
@@ -68,24 +68,31 @@ describe('resolveTenantContext', () => {
 
     expect(resolveTenantContext(req, SESSION_KS)).toMatchObject({ host_id: null });
     expect(resolveTenantContext(req, SESSION_KS, { trustForwardedHost: true })).toMatchObject({
-      host_id: 'tenant_ks',
+      host_id: null,
       status: 'resolved',
     });
   });
 
-  it('preserves tenant-host/session mismatch protection', () => {
+  it.each<Record<string, string>>([
+    { host: 'ks.localhost:3000' },
+    { host: 'ks.interdomestik.com' },
+    { host: 'ks.staging.interdomestik.com' },
+    { host: 'interdomestik.localhost:3000', 'x-forwarded-host': 'ks.localhost:3000' },
+    { host: 'interdomestik.com', cookie: 'tenantId=tenant_ks', 'x-tenant-id': 'tenant_ks' },
+  ])('never switches an MK session to KS through any host: %o', headers => {
     const result = resolveTenantContext(
-      request('https://interdomestik.localhost/member', { host: 'ks.localhost:3000' }),
-      SESSION_MK
+      request('https://interdomestik.localhost/member?tenantId=tenant_ks', headers),
+      SESSION_MK,
+      { trustForwardedHost: true }
     );
 
     expect(result).toMatchObject({
-      status: 'tenant_mismatch',
-      host_id: 'tenant_ks',
-      booking_tenant_id: 'tenant_ks',
+      status: 'resolved',
+      host_id: null,
+      booking_tenant_id: 'tenant_mk',
       access_tenant_id: 'tenant_mk',
       legal_tenant_id: 'tenant_mk',
-      source: 'compatibility_alias',
+      source: 'session',
     });
   });
 

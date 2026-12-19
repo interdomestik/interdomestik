@@ -10,7 +10,7 @@ const hoisted = vi.hoisted(() => {
     headersMock: vi.fn(
       () =>
         new Promise<Headers>(resolve => {
-          resolve(new Headers([['host', 'ks.127.0.0.1.nip.io:3000']]));
+          resolve(new Headers([['host', 'interdomestik.localhost:3000']]));
         })
     ),
     authorize: vi.fn(),
@@ -103,6 +103,7 @@ function installPricingPageHooks() {
     hoisted.keepParkedPath = false;
     process.env = { ...ORIGINAL_ENV };
     process.env.NEUTRAL_DOOR_HOST = 'interdomestik.localhost:3000';
+    process.env.DEFAULT_PUBLIC_TENANT_ID = 'tenant_ks';
     process.env.DATABASE_URL = 'postgresql://fixture@localhost:5432/test';
     process.env.DATABASE_URL_RLS = 'postgresql://fixture@localhost:5432/test';
     process.env.PADDLE_DEFAULT_BILLING_ENTITY = 'ks';
@@ -112,7 +113,7 @@ function installPricingPageHooks() {
     vi.clearAllMocks();
     hoisted.authorize.mockResolvedValue({});
     hoisted.newSales.mockResolvedValue(true);
-    hoisted.headersMock.mockResolvedValue(new Headers({ host: 'ks.127.0.0.1.nip.io:3000' }));
+    hoisted.headersMock.mockResolvedValue(new Headers({ host: 'interdomestik.localhost:3000' }));
   });
   afterEach(() => {
     process.env = { ...ORIGINAL_ENV };
