@@ -882,7 +882,6 @@
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|jsx-a11y/no-autofocus|Input",
         "A11Y|apps/web/src/components/dashboard/command-menu-trigger.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/components/member/referral-card.tsx|screen-contract/labelled-control|Input",
-        "A11Y|apps/web/src/components/messaging/message-input.tsx|screen-contract/labelled-control|Textarea",
         "A11Y|apps/web/src/components/shared/claim-messenger.tsx|screen-contract/labelled-control|Input",
         "A11Y|apps/web/src/features/admin/verification/components/VerificationActionDialog.tsx|screen-contract/labelled-control|Textarea",
         "A11Y|apps/web/src/features/admin/verification/components/VerificationDetailsDrawer.tsx|screen-contract/labelled-control|Textarea",

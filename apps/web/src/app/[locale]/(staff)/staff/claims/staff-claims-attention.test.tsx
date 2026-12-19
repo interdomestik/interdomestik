@@ -187,6 +187,7 @@ describe('staff claim attention', () => {
     expect(detailLink).toHaveAttribute('href', '/staff/claims/claim-1');
     expect(detailLink).toHaveTextContent(/^Rast$/);
     expect(row.getAllByRole('link')).toEqual([detailLink]);
+    expect(screen.queryByTestId('staff-action-cue')).not.toBeInTheDocument();
     expect(mocks.getAttention).not.toHaveBeenCalled();
     expect(screen.queryByTestId('staff-claim-next-actor')).not.toBeInTheDocument();
   });
@@ -226,6 +227,14 @@ describe('staff claim attention', () => {
         sq: sqCatalog,
         sr: srCatalog,
       }[locale as 'de' | 'en' | 'mk' | 'sq' | 'sr'];
+      const queue = catalog['agent-claims'].claims.staff_queue;
+      expect(screen.getByLabelText(queue.search_label)).toHaveAttribute(
+        'placeholder',
+        queue.search_placeholder
+      );
+      const cue = screen.getByTestId('staff-action-cue');
+      expect(cue).toHaveAttribute('aria-hidden', 'true');
+      expect(cue.closest('dd')).toHaveTextContent(queue.attention.next_actor.staff);
       const copy = catalog['agent-claims'].claims.staff_queue.attention;
       expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(copy.group.staff);
       expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(copy.group.member);

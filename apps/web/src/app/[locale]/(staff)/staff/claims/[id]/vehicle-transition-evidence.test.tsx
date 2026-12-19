@@ -178,7 +178,10 @@ describe('vehicle transition evidence form', () => {
     fireEvent.submit(form);
     expect(h.save).toHaveBeenCalledOnce();
     expect(within(form).getByRole('button')).toBeDisabled();
-    await act(async () => reject(new Error('private database details')));
+    await act(async () => {
+      reject(new Error('private database details'));
+      await Promise.resolve();
+    });
     expect(screen.getByRole('alert')).toHaveTextContent('The evidence could not be saved.');
     expect(screen.queryByText('private database details')).not.toBeInTheDocument();
     expect(h.refresh).not.toHaveBeenCalled();
@@ -193,4 +196,41 @@ describe('vehicle transition evidence form', () => {
       expect(screen.queryByRole('form')).not.toBeInTheDocument();
     }
   );
+
+  const retryHref = '/en/staff/claims/claim-1?correspondencePage=2&evidencePage=3';
+
+  it.each(['documents', 'evidence'] as const)(
+    'offers a same-case full-page reload link after a failed %s read',
+    prop => {
+      mount({ [prop]: null, retryHref, retryLabel: 'Try again' });
+      expect(screen.getByRole('alert')).toHaveTextContent('The evidence could not be loaded.');
+      const retry = screen.getByRole('link', { name: 'Try again' });
+      expect(retry).toHaveAttribute('href', retryHref);
+      expect(retry.getAttribute('href')).not.toContain('#');
+      expect(retry).toHaveClass('min-h-11', 'min-w-11', 'focus-visible:ring-2');
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    }
+  );
+
+  it('shows one alert and one reload link when both reads fail', () => {
+    mount({ documents: null, evidence: null, retryHref, retryLabel: 'Try again' });
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'Try again' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', retryHref);
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+
+  it('keeps the read-failure alert without a link when no reload target is supplied', () => {
+    mount({ evidence: null });
+    expect(screen.getByRole('alert')).toHaveTextContent('The evidence could not be loaded.');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('shows no reload link after successful reads', () => {
+    mount({ retryHref, retryLabel: 'Try again' });
+    expect(screen.queryByRole('link', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Reviewed valuation' })).toBeInTheDocument();
+  });
 });

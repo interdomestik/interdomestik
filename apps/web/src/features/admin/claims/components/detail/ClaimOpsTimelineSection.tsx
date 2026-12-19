@@ -36,6 +36,7 @@ export async function ClaimOpsTimelineSection({
     return <RestrictedClaimTimeline result={result} />;
   }
   const tTimeline = await getTranslations({ locale, namespace: 'admin.claims_page.timeline' });
+  const tCommon = await getTranslations({ locale, namespace: 'common' });
   const timeline = await getClaimTimeline({ claimId, authority, viewerRole });
 
   return (
@@ -43,6 +44,11 @@ export async function ClaimOpsTimelineSection({
       entries={timeline.entries}
       title={tTimeline('title')}
       emptyLabel={tTimeline('empty')}
+      readFailed={
+        timeline.readFailed
+          ? { message: tTimeline('read_failed'), retryLabel: tCommon('tryAgain') }
+          : undefined
+      }
       showNotes={showNotes && viewerRole !== 'member'}
     />
   );

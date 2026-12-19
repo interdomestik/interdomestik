@@ -7,7 +7,7 @@ import { AlertCircle, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useState, useTransition } from 'react';
 import { createClientMessageId } from './client-message-id';
-import { MessageInput } from './message-input';
+import { MessageInput, type AudienceGuidance } from './message-input';
 import { MessageThread } from './message-thread';
 import { NO_MESSAGES, useMessageReadState } from './use-message-read-state';
 
@@ -28,6 +28,7 @@ interface MessagingPanelProps {
   };
   readonly isAgent?: boolean;
   readonly allowInternal?: boolean;
+  readonly audienceGuidance?: AudienceGuidance;
   readonly initialCanAcknowledge?: boolean;
   readonly initialMessages?: MessageWithSender[];
   readonly fetchOnMount?: boolean;
@@ -53,6 +54,7 @@ function ScopedMessagingPanel({
   currentUser,
   isAgent = false,
   allowInternal = false,
+  audienceGuidance,
   initialMessages = NO_MESSAGES,
   initialCanAcknowledge = false,
   fetchOnMount = true,
@@ -270,6 +272,7 @@ function ScopedMessagingPanel({
         {readOnly ? null : (
           <MessageInput
             allowInternal={allowInternal}
+            audienceGuidance={audienceGuidance}
             isAgent={isAgent}
             onSendMessage={handleSendMessage}
           />

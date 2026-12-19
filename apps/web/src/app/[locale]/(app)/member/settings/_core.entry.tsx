@@ -68,6 +68,7 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
     <MemberSettingsFrame
       title={t('title')}
       description={t('description')}
+      jumpLink={{ sectionId: 'notifications', label: tPortal('notifications_jump') }}
       account={[
         {
           id: 'profile',
