@@ -1,17 +1,49 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({ setRequestLocale: vi.fn() }));
-vi.mock('next-intl/server', () => ({ setRequestLocale: hoisted.setRequestLocale }));
-vi.mock('@/features/admin/member-import/components/MemberImportPage', () => ({
-  MemberImportPage: () => null,
+const mocks = vi.hoisted(() => ({
+  setRequestLocale: vi.fn(),
+  authorize: vi.fn(),
+  notFound: vi.fn(() => {
+    throw new Error('NEXT_NOT_FOUND');
+  }),
+}));
+vi.mock('next-intl/server', () => ({
+  setRequestLocale: mocks.setRequestLocale,
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
+vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
+vi.mock('@/features/admin/member-import/components/MemberImportPreview', () => ({
+  MemberImportPreview: () => null,
 }));
 
 import AdminMemberImportRoute from './page';
 
+const params = Promise.resolve({ locale: 'sq' });
+
 describe('AdminMemberImportRoute', () => {
-  it('sets the locale and forwards nothing from the request but the locale', async () => {
-    const view = await AdminMemberImportRoute({ params: Promise.resolve({ locale: 'sq' }) });
-    expect(hoisted.setRequestLocale).toHaveBeenCalledWith('sq');
+  beforeEach(() => vi.clearAllMocks());
+
+  it('sets the locale and renders the page for an admin', async () => {
+    mocks.authorize.mockResolvedValue({ session: { user: { role: 'admin' } }, authority: {} });
+    const view = await AdminMemberImportRoute({ params });
+    expect(mocks.setRequestLocale).toHaveBeenCalledWith('sq');
     expect(view.props).toEqual({ locale: 'sq' });
+    const page = await (view.type as (props: { locale: string }) => Promise<React.JSX.Element>)(
+      view.props
+    );
+    expect(page.props['data-testid']).toBe('member-import-page');
   });
+
+  it.each(['agent', 'staff', 'member', 'branch_manager'])(
+    'answers 404 through the route for %s',
+    async role => {
+      mocks.authorize.mockResolvedValue({ session: { user: { role } }, authority: {} });
+      const view = await AdminMemberImportRoute({ params });
+      await expect(
+        (view.type as (props: { locale: string }) => Promise<unknown>)(view.props)
+      ).rejects.toThrow('NEXT_NOT_FOUND');
+    }
+  );
 });

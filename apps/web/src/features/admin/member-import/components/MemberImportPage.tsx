@@ -1,8 +1,7 @@
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { canPreviewMemberImport } from '@/features/admin/access/admin-capabilities';
-import { auth } from '@/lib/auth';
+import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getTranslations } from 'next-intl/server';
-import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { MemberImportPreview } from './MemberImportPreview';
@@ -14,8 +13,15 @@ import { MemberImportPreview } from './MemberImportPreview';
 export async function MemberImportPage({
   locale,
 }: Readonly<{ locale: string }>): Promise<React.JSX.Element> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !canPreviewMemberImport(session.user.role)) notFound();
+  // The same tenant authority the action requires: no session or no tenant is a 404.
+  let authorized: Awaited<ReturnType<typeof authorizeSessionTenant>>;
+  try {
+    authorized = await authorizeSessionTenant();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'MissingTenantError') notFound();
+    throw error;
+  }
+  if (!authorized || !canPreviewMemberImport(authorized.session.user.role)) notFound();
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportTemplate.page' });
 
   return (

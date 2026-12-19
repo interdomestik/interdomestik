@@ -61,7 +61,11 @@ describe('MemberImportPreview', () => {
   it('shows pending until the action completes, then announces the valid result and focuses it', async () => {
     const user = userEvent.setup();
     let finish: (value: unknown) => void = () => undefined;
-    mocks.preview.mockReturnValue(new Promise(resolve => (finish = resolve)));
+    mocks.preview.mockReturnValue(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
     render(<MemberImportPreview />);
     await submitWithFile(user);
 
@@ -82,6 +86,17 @@ describe('MemberImportPreview', () => {
     );
     expect(screen.queryByTestId('member-import-pending')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: `${NS}.page.submit` })).toBeEnabled();
+  });
+
+  it('reports an oversized file as a limit issue without sending it', async () => {
+    const user = userEvent.setup();
+    render(<MemberImportPreview />);
+    const big = new File(['x'.repeat(2 * 1024 * 1024)], 'big.csv', { type: 'text/csv' });
+    await user.upload(screen.getByLabelText(`${NS}.page.fileLabel`), big);
+    await user.click(screen.getByRole('button', { name: `${NS}.page.submit` }));
+    const group = await screen.findByRole('group', { name: `${NS}.check.fileIssue` });
+    expect(within(group).getByRole('listitem')).toHaveTextContent(`${NS}.errors.limit`);
+    expect(mocks.preview).not.toHaveBeenCalled();
   });
 
   it('groups file and row issues by physical line', async () => {

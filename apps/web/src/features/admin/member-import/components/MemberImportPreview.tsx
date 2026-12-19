@@ -1,5 +1,6 @@
 'use client';
 
+import { MEMBER_IMPORT_CLIENT_MAX_BYTES } from '@/actions/member-import/limits';
 import { previewMemberImportFormat } from '@/actions/member-import/preview';
 import { MemberImportCheckSummary } from '@/components/membership/member-import-check-summary';
 import type { PreviewDiagnostics } from '@interdomestik/domain-membership-billing/member-import/preview-types';
@@ -20,6 +21,14 @@ async function check(previous: ViewState, formData: FormData): Promise<ViewState
   const file = formData.get('file');
   if (file === null || typeof file === 'string' || file.name === '') {
     return { seq, outcome: { kind: 'error', reason: 'no-file' } };
+  }
+  if (file.size > MEMBER_IMPORT_CLIENT_MAX_BYTES) {
+    // Do not send a sheet the server would refuse as too large.
+    const preview: PreviewDiagnostics = {
+      ok: false,
+      lines: [{ line: 1, issues: [{ code: 'limit' }] }],
+    };
+    return { seq, outcome: { kind: 'result', preview } };
   }
   try {
     const result = await previewMemberImportFormat(formData);

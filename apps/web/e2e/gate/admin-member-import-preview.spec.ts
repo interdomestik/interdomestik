@@ -14,8 +14,13 @@ async function importRowCounts(): Promise<{ lists: number; rows: number }> {
       (select count(*)::int from membership_import_lists) as lists,
       (select count(*)::int from membership_import_rows) as rows
   `);
-  const [counts] = result as unknown as { lists: number; rows: number }[];
-  return { lists: counts?.lists ?? -1, rows: counts?.rows ?? -1 };
+  const records = (Array.isArray(result) ? result : (result as { rows?: unknown[] }).rows) as
+    { lists: number; rows: number }[] | undefined;
+  const counts = records?.[0];
+  if (typeof counts?.lists !== 'number' || typeof counts.rows !== 'number') {
+    throw new Error('Could not read the import table counts');
+  }
+  return { lists: counts.lists, rows: counts.rows };
 }
 
 test.describe('WP-18: member list import preview', () => {
@@ -82,7 +87,7 @@ test.describe('WP-18: member list import preview', () => {
     await expect(page.getByTestId('member-import-error')).toBeFocused();
   });
 
-  for (const role of ['agent', 'staff', 'member'] as const) {
+  for (const role of ['agent', 'staff', 'member', 'branch_manager'] as const) {
     test(`${role} cannot open the screen`, async ({ page, loginAs }, info) => {
       await loginAs(role);
       await gotoApp(page, routePath(info, '/admin/import'), info, { marker: 'not-found-page' });

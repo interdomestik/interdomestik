@@ -1,10 +1,13 @@
 'use server';
 
 import { defineFormAction } from '@/lib/safe-action';
-import { previewMemberImportFile } from '@interdomestik/domain-membership-billing/member-import/preview';
+import {
+  previewMemberImportFile,
+  type PreviewDiagnostics,
+} from '@interdomestik/domain-membership-billing/member-import/preview';
 import { ROLES } from '@interdomestik/shared-auth';
 import { z } from 'zod';
-import { MEMBER_IMPORT_PREVIEW_MAX_BYTES } from './limits';
+import { MEMBER_IMPORT_PREVIEW_MAX_BYTES, MEMBER_IMPORT_TEMPLATE_MAX_BYTES } from './limits';
 
 const previewFormat = defineFormAction({
   name: 'memberImport.previewFormat',
@@ -14,6 +17,14 @@ const previewFormat = defineFormAction({
   async handler({ file }) {
     // Held in memory for this request only. Nothing is stored, queried or written, and the result
     // carries line numbers and issue codes, never cell values.
+    if (file.size > MEMBER_IMPORT_TEMPLATE_MAX_BYTES) {
+      // Answered from the size alone: the sheet is not parsed.
+      const preview: PreviewDiagnostics = {
+        ok: false,
+        lines: [{ line: 1, issues: [{ code: 'limit' }] }],
+      };
+      return { preview };
+    }
     const bytes = new Uint8Array(await file.arrayBuffer());
     return { preview: previewMemberImportFile(bytes, Date.now()) };
   },

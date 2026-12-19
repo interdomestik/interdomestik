@@ -34,3 +34,9 @@ describe('member import v1 file preview', () => {
     });
   });
 });
+
+describe('member import preview module surface', () => {
+  it('exposes only the format check at runtime', async () => {
+    expect(Object.keys(await import('./preview'))).toEqual(['previewMemberImportFile']);
+  });
+});

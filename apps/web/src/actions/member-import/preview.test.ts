@@ -1,15 +1,25 @@
 import { authorizedSession, MEMBER_A, STAFF_A } from '@/test/safe-action-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEMBER_IMPORT_PREVIEW_MAX_BYTES } from './limits';
+import { MEMBER_IMPORT_PREVIEW_MAX_BYTES, MEMBER_IMPORT_TEMPLATE_MAX_BYTES } from './limits';
 import * as previewModule from './preview';
 import { previewMemberImportFormat } from './preview';
 
 const mocks = vi.hoisted(() => ({
+  parse: vi.fn(),
+  real: undefined as unknown as (...args: never[]) => unknown,
   authorize: vi.fn(),
   getSession: vi.fn(),
   audit: vi.fn(),
   transact: vi.fn(),
 }));
+vi.mock('@interdomestik/domain-membership-billing/member-import/preview', async importOriginal => {
+  const original =
+    await importOriginal<
+      typeof import('@interdomestik/domain-membership-billing/member-import/preview')
+    >();
+  mocks.real = original.previewMemberImportFile as typeof mocks.real;
+  return { previewMemberImportFile: mocks.parse };
+});
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
 vi.mock('@/lib/auth.server', () => ({ getCachedSession: mocks.getSession }));
@@ -21,7 +31,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
 // The published v1 header and limits (template.ts); the validator itself is private to Billing.
 const HEADER =
   'first_name,last_name,email,phone,preferred_language,source,company_agreement_reference,start_date,paid_through_date,payment_reference\r\n';
-const TEMPLATE_MAX_BYTES = 2 * 1024 * 1024;
+const TEMPLATE_MAX_BYTES = MEMBER_IMPORT_TEMPLATE_MAX_BYTES;
 const ADMIN_A = { ...STAFF_A, role: 'admin' };
 const row = (email: string, start = '2026-01-01', paidThrough = '2099-12-31') =>
   `Test,Person,${email},,sq,direct,,${start},${paidThrough},REF-${email.length}`;
@@ -46,6 +56,7 @@ describe('memberImport.previewFormat action', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.parse.mockImplementation(mocks.real);
     mocks.audit.mockResolvedValue({ ok: true });
   });
 
@@ -165,11 +176,28 @@ describe('memberImport.previewFormat action', () => {
     });
   });
 
-  it('refuses a file above the hard memory bound before reading it', async () => {
+  it('answers a sheet over the template size without parsing it', async () => {
+    mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
+    await expect(
+      previewMemberImportFormat(formWith('x'.repeat(TEMPLATE_MAX_BYTES + 1)))
+    ).resolves.toMatchObject({
+      data: { preview: { ok: false, lines: [{ line: 1, issues: [{ code: 'limit' }] }] } },
+    });
+    expect(mocks.parse).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file above the hard bound before parsing it', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
     await expect(
       previewMemberImportFormat(formWith('x'.repeat(MEMBER_IMPORT_PREVIEW_MAX_BYTES + 1)))
     ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+    expect(mocks.parse).not.toHaveBeenCalled();
+  });
+
+  it('keeps cell values out of the audit sink', async () => {
+    mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
+    await previewMemberImportFormat(formWith(csv(row('x@example.invalid'), row('bad'))));
+    expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain('example.invalid');
   });
 
   it.each([
