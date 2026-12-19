@@ -76,6 +76,28 @@ None of its own: this layer writes the tables of `packages/database` through the
 - A failure is observable — **NOT ENFORCED**: 263 of 573 server-side catch blocks discard the error, logging is 531 unstructured console calls and the structured logger has no importer (SCTX-06); three staff read models return zeros or an empty list on any failure (SCTX-11, `features/admin/claims/server/getOpsCenterData.ts:181-186`); the Sentry scrubber removes tenant, user, entity and message and there is no request correlation id (SCTX-05).
 - A tenant transaction is not nested — **NOT ENFORCED**, and one of the two known offenders is in this layer: `apps/web/src/features/admin/verification/server/mutations/verify-attempt.ts:92,166` calls `apps/web/src/lib/notifications/recipient-role.ts:18`, which opens a second transaction; the member membership page does the same through `apps/web/src/app/[locale]/(app)/member/membership/_core.ts:57,82` → `apps/web/src/lib/entity-disclosure.core.ts:76` (DATA-13). Neither can complete on the hosting platform, where each pool holds one connection (`packages/database/src/db.ts:40-41`).
 
+### W3-1 multipart writing contract
+
+An evidence POST can declare `mode: 'multipart'`, `basis: { kind: 'officeOrSelf' }`,
+the claim subject from `query.claimId`, a rate limit and a required `preflight`.
+The wrapper checks one session and its principal, selects office (staff, admin,
+tenant_admin, super_admin) or self (member, legacy user) and requires current
+member acceptance. The preflight must explicitly approve the external claim,
+case scope, origin and any required header intent before the body is read.
+Both callbacks receive the same protected context and selected branch.
+
+The fixed form allows one evidence file (4 MiB), category, locale, optional
+consent and information request, and an optional matching claim ID in either
+field order. The complete request is capped at 4 MiB + 64 KiB. The handler
+receives the admitted claim ID. Multipart refusals require an audit outcome
+under the authenticated authority. A failed write returns 503. The failure
+catalogue adds conflict (409), payload too large (413) and unsupported media
+type (415). JSON keeps its existing schemas, file ban and 1 MiB ceiling.
+Both modes count bytes as chunks arrive and cancel on the first chunk over
+the limit. The wrapper and the legacy parser share localized upload errors
+through `lib/evidence-upload-error-response.ts`.
+This wrapper increment leaves the five legacy evidence entries in place.
+
 ## Tenant boundary
 
 Admin claim detail resolves its verified session and authority once for the

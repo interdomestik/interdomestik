@@ -59,22 +59,32 @@ export function readQuery(
   return { query };
 }
 
-async function readBytes(body: ReadableStream<Uint8Array>, cap: number): Promise<Buffer | null> {
+export async function readBytes(
+  body: ReadableStream<Uint8Array>,
+  cap: number
+): Promise<Buffer<ArrayBuffer> | null> {
   const reader = body.getReader();
-  let size = 0;
-  const chunks: Uint8Array[] = [];
   try {
+    // Bound retained memory even if each byte arrives in a separate chunk.
+    let bytes = Buffer.alloc(Math.min(cap, 4096));
+    let size = 0;
     for (;;) {
       const chunk = await reader.read();
       assertPristineObjectPrototype();
-      if (chunk.done) return Buffer.concat(chunks, size);
-      size += chunk.value.byteLength;
-      if (size > cap) {
-        await reader.cancel();
+      if (chunk.done) return bytes.subarray(0, size);
+      const nextSize = size + chunk.value.byteLength;
+      if (nextSize > cap) {
+        await reader.cancel().catch(checkControlFlow);
         assertPristineObjectPrototype();
         return null;
       }
-      if (chunk.value.byteLength) chunks.push(chunk.value);
+      if (nextSize > bytes.length) {
+        const grown = Buffer.alloc(Math.min(cap, Math.max(nextSize, bytes.length * 2)));
+        bytes.copy(grown, 0, 0, size);
+        bytes = grown;
+      }
+      bytes.set(chunk.value, size);
+      size = nextSize;
     }
   } finally {
     reader.releaseLock();
