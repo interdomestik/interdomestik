@@ -23,23 +23,26 @@ export async function ClaimDetailPageLinks({
     getTranslations('admin.claims_page'),
   ]);
   const pathname = `/admin/claims/${encodeURIComponent(claimId)}`;
+  // Same-page paging: keep the reader at this list instead of the top of the case.
+  const touchTarget = 'min-h-11 min-w-11';
   return (
     <nav
       aria-label={claims(cursorKey === 'staffAfter' ? 'assignment.label' : 'evidence.title')}
       className="flex flex-wrap gap-2"
     >
       {currentCursor && (
-        <Button asChild variant="outline" size="sm">
-          <Link href={{ pathname, query: firstPageQuery }} prefetch={false}>
+        <Button asChild variant="outline" size="sm" className={touchTarget}>
+          <Link href={{ pathname, query: firstPageQuery }} prefetch={false} scroll={false}>
             {claims('first_page')}
           </Link>
         </Button>
       )}
       {nextCursor && (
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className={touchTarget}>
           <Link
             href={{ pathname, query: { ...firstPageQuery, [cursorKey]: nextCursor } }}
             prefetch={false}
+            scroll={false}
           >
             {t('next')}
           </Link>

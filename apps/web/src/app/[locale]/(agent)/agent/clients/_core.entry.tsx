@@ -1,6 +1,8 @@
 import { getAgentUsers } from '@/actions/agent-users';
 import { AgentUsersFilters } from '@/components/agent/agent-users-filters';
 import { AgentUsersSections } from '@/components/agent/agent-users-sections';
+import { canOpenAgentClientDetail } from '@/features/agent/clients/client-detail-access';
+import { getCachedSession } from '@/lib/auth.server';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 type Props = {
@@ -17,6 +19,8 @@ export default async function AgentUsersPage({
 
   const query = await searchParams;
   const users = await getAgentUsers({ search: query.search });
+  const session = await getCachedSession();
+  const canOpenProfiles = canOpenAgentClientDetail(session?.user?.role);
   const t = await getTranslations({ locale, namespace: 'agent-members.members.page' });
 
   return (
@@ -29,7 +33,7 @@ export default async function AgentUsersPage({
       </div>
 
       <AgentUsersFilters />
-      <AgentUsersSections users={users} />
+      <AgentUsersSections users={users} canOpenProfiles={canOpenProfiles} />
     </div>
   );
 }

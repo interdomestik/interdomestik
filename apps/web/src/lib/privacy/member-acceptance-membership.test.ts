@@ -5,6 +5,7 @@ import { mockActivateSubscription } from '@/actions/billing-test';
 import {
   getMemberDocumentsCore,
   getMemberLeavableSponsorEntryCore,
+  getMemberMembershipOverviewCore,
   getMemberSubscriptionsCore,
 } from '@/app/[locale]/(app)/member/membership/_core';
 import {
@@ -62,6 +63,10 @@ describe('member acceptance on membership entries', () => {
   it('re-resolves admission inside each loader even when the caller has the prior member identity', async () => {
     const input = { userId: memberUser.id, tenantId: memberUser.tenantId };
     await expect(getMemberSubscriptionsCore(input)).resolves.toEqual([]);
+    await expect(getMemberMembershipOverviewCore(input)).resolves.toEqual({
+      subscriptions: [],
+      cardSubscription: null,
+    });
     await expect(getMemberLeavableSponsorEntryCore(input)).resolves.toBeNull();
     await expect(getMemberDocumentsCore(input)).resolves.toEqual([]);
     expect(protectedCalls.readMembership).not.toHaveBeenCalled();

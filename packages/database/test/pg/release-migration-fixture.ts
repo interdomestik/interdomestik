@@ -187,11 +187,15 @@ export function releaseFixture(
   const livePath = files('deployment.json');
   writeFileSync(livePath, JSON.stringify(live));
 
-  async function run(mode?: 'inspect' | 'expand' | 'contract' | 'recover', overrides = {}) {
+  async function run(
+    mode?: 'inspect' | 'expand' | 'contract' | 'recover',
+    overrides = {},
+    alternateCandidate?: string
+  ) {
     return new Promise<{ code: number | string; stdout: string; stderr: string }>(resolve =>
       execFile(
         process.execPath,
-        ['--import', 'tsx', cli, dir, ...(mode ? [mode] : [])],
+        ['--import', 'tsx', cli, alternateCandidate ?? dir, ...(mode ? [mode] : [])],
         {
           cwd: dbPackage,
           timeout: 90_000,
@@ -199,7 +203,7 @@ export function releaseFixture(
             PATH: process.env.PATH,
             NODE_ENV: 'test',
             RELEASE_MIGRATION_URL: url.toString(),
-            RELEASE_PHASE_CANDIDATE_ROOT: candidateRoot,
+            RELEASE_PHASE_CANDIDATE_ROOT: alternateCandidate ?? candidateRoot,
             RELEASE_PHASE_RUNNER_ROOT: temp,
             RELEASE_PHASE_CONFIG: files('config.json'),
             RELEASE_PHASE_MANIFEST: files(manifestName),
