@@ -169,19 +169,23 @@ test('rejects invalid Vercel target arguments', () => {
   });
 });
 
-test('real preparation launcher binds pulled public keys and removes Sentry upload inputs', async () => {
+async function checkReleasePreparation(production) {
   const { encode, sha256 } = await import('./release-identity/entry.mjs');
-  const { PUBLIC_KEYS } = await import('./release-artifact/config.mjs');
+  const { PUBLIC_KEYS, ORIGINS } = await import('./release-artifact/config.mjs');
+  const environment = production ? 'production' : 'staging';
+  const target = production ? 'production' : 'preview';
+  const buildArgs = production ? [target, '--prod'] : [target];
+  const writeEnv = production ? writeProductionEnv : writePreviewEnv;
   withTempRepo(repo => {
     const keys = {
       NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
       NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-a',
-      SUPABASE_PRODUCTION_PROJECT_REF: 'bcdefghijklmnopqrstu',
-      INTERDOMESTIK_DEPLOY_ENV: 'staging',
-      NEXT_PUBLIC_APP_URL: 'https://staging.interdomestik.com',
+      SUPABASE_PRODUCTION_PROJECT_REF: production ? 'abcdefghijklmnopqrst' : 'bcdefghijklmnopqrstu',
+      INTERDOMESTIK_DEPLOY_ENV: environment,
+      NEXT_PUBLIC_APP_URL: ORIGINS[environment],
     };
     const bindings = {
-      deployEnvironment: 'staging',
+      deployEnvironment: environment,
       origin: keys.NEXT_PUBLIC_APP_URL,
       supabaseUrl: keys.NEXT_PUBLIC_SUPABASE_URL,
       productionRef: keys.SUPABASE_PRODUCTION_PROJECT_REF,
@@ -194,12 +198,12 @@ test('real preparation launcher binds pulled public keys and removes Sentry uplo
     };
     const profile = {
       version: 1,
-      environment: 'staging',
+      environment,
       origin: bindings.origin,
       teamId: 'team_a',
       projectId: 'prj_b',
-      target: 'preview',
-      production: false,
+      target,
+      production,
       docker: bindings,
       vercel: bindings,
     };
@@ -208,7 +212,7 @@ test('real preparation launcher binds pulled public keys and removes Sentry uplo
       ...keys,
       ...sentry,
       RELEASE_PREPARATION_BUILD: 'vercel',
-      RELEASE_ENVIRONMENT: 'staging',
+      RELEASE_ENVIRONMENT: environment,
       RELEASE_CONFIG: encode(profile).toString(),
       RELEASE_CONFIG_SHA256: sha256(encode(profile)),
       VERCEL_ORG_ID: 'team_a',
@@ -220,7 +224,7 @@ test('real preparation launcher binds pulled public keys and removes Sentry uplo
       `#!/bin/sh
 set -eu
 test -z "${'$'}{SENTRY_ORG+x}${'$'}{SENTRY_PROJECT+x}${'$'}{SENTRY_AUTH_TOKEN+x}"
-! grep -E 'SENTRY_(ORG|PROJECT|AUTH_TOKEN)' .vercel/.env.preview.local
+if grep -E 'SENTRY_(ORG|PROJECT|AUTH_TOKEN)' .vercel/.env.${target}.local; then exit 1; fi
 test "$NEXT_PUBLIC_SUPABASE_ANON_KEY" = public-a
 printf '%s\n' verified-child
 printf 'arg:%s\n' "$@"
@@ -238,14 +242,14 @@ printf 'arg:%s\n' "$@"
       { NEXT_PUBLIC_SUPABASE_URL: 'https://cdefghijklmnopqrstuv.supabase.co' },
       { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-b' },
     ]) {
-      writePreviewEnv(repo, dotenv({ ...keys, ...sentry, ...patch }));
-      const refused = runHelper(repo, ['preview'], env, nodePath);
+      writeEnv(repo, dotenv({ ...keys, ...sentry, ...patch }));
+      const refused = runHelper(repo, buildArgs, env, nodePath);
       assert.equal(refused.status, 1);
       assert.doesNotMatch(refused.stdout, /verified-child/u);
       assert.match(refused.stderr, /CONFIGURATION_REFUSED/u);
     }
-    writePreviewEnv(repo, dotenv({ ...keys, ...sentry }));
-    const output = runHelper(repo, ['preview'], env, nodePath);
+    writeEnv(repo, dotenv({ ...keys, ...sentry }));
+    const output = runHelper(repo, buildArgs, env, nodePath);
     assert.equal(output.status, 0, output.stderr);
     assert.match(output.stdout, /verified-child/u);
     const args = output.stdout.split('\n').filter(line => line.startsWith('arg:'));
@@ -265,6 +269,17 @@ printf 'arg:%s\n' "$@"
     const packaged = selectVercelFiles(files, '/work/vercel', args.includes('arg:--standalone'));
     assert.deepEqual(Object.keys(packaged.files), names);
     assert.equal(packaged.filePathMap, undefined);
-    assert.deepEqual(args, ['arg:--yes', 'arg:vercel@latest', 'arg:build', 'arg:--standalone']);
+    assert.deepEqual(args, [
+      'arg:--yes',
+      'arg:vercel@latest',
+      'arg:build',
+      ...(production ? ['arg:--prod'] : []),
+      'arg:--standalone',
+    ]);
   });
-});
+}
+
+test('real preparation launcher binds pulled public keys and removes Sentry upload inputs', () =>
+  checkReleasePreparation(false));
+test('production release preparation builds standalone with --prod and filtered inputs', () =>
+  checkReleasePreparation(true));
