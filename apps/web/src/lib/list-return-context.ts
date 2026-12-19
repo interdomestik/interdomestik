@@ -9,8 +9,13 @@ import { LOCALES } from '@/i18n/locales';
 export type ListReturnPolicy = Readonly<{
   /** Params with a closed set of values, in canonical order. Any other value drops the param. */
   enums?: Readonly<Record<string, readonly string[]>>;
-  /** Page param: digits only (at most four), carried only when above 1. */
+  /** Page param: digits only (at most four), carried only when above the first page. */
   pageParam?: string;
+  /**
+   * A view whose pages count from 0 (its first page is 0, so page=1 is its second page and is
+   * carried). The view is read from the already allow-listed enum params. Default: pages from 1.
+   */
+  zeroBasedPagesWhen?: Readonly<{ param: string; value: string }>;
 }>;
 
 const MAX_RAW_LENGTH = 2048;
@@ -27,7 +32,9 @@ export function sanitizeListQuery(raw: string, policy: ListReturnPolicy): string
   }
   if (policy.pageParam) {
     const page = input.get(policy.pageParam);
-    if (page && /^\d{1,4}$/.test(page) && Number(page) > 1) {
+    const zeroBased = policy.zeroBasedPagesWhen ?? { param: '', value: '' };
+    const firstPage = output.get(zeroBased.param) === zeroBased.value ? 0 : 1;
+    if (page && /^\d{1,4}$/.test(page) && Number(page) > firstPage) {
       output.set(policy.pageParam, String(Number(page)));
     }
   }

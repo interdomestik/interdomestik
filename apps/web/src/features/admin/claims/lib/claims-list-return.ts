@@ -26,4 +26,6 @@ export const ADMIN_CLAIMS_RETURN_POLICY: ListReturnPolicy = {
     diaspora: ['diaspora'],
   },
   pageParam: 'page',
+  // The Ops Center pages from 0 (OpsCenterPage / getOpsCenterData); the list pages from 1.
+  zeroBasedPagesWhen: { param: 'view', value: 'ops' },
 };

@@ -55,6 +55,29 @@ describe('sanitizeListQuery', () => {
   });
 });
 
+describe('zero-based pages for one view', () => {
+  const opsPolicy: ListReturnPolicy = {
+    enums: { view: ['ops'] },
+    pageParam: 'page',
+    zeroBasedPagesWhen: { param: 'view', value: 'ops' },
+  };
+
+  it.each([
+    ['view=ops&page=1', 'view=ops&page=1'],
+    ['view=ops&page=0', 'view=ops'],
+    ['view=ops&page=2', 'view=ops&page=2'],
+    ['view=grid&page=1', ''],
+    ['page=1', ''],
+    ['page=2', 'page=2'],
+  ])('%s -> %s', (raw, expected) => {
+    expect(sanitizeListQuery(raw, opsPolicy)).toBe(expected);
+  });
+
+  it('keeps the staff queue one-based', () => {
+    expect(sanitizeListQuery('status=court&page=1', policy)).toBe('status=court');
+  });
+});
+
 describe('findOpenedFromListQuery', () => {
   it('returns the queue view the claim was opened from', () => {
     expect(

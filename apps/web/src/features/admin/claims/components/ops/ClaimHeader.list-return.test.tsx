@@ -156,27 +156,34 @@ describe('ClaimHeader back-link to the claims list view, from tab history (1a n0
     });
   });
 
-  describe('the Ops Center view (view=ops)', () => {
-    it('keeps view=ops when the claim was opened from the Ops Center', () => {
-      fakeNavigation(['/sq/admin/claims?view=ops&lifecycle=intake', '/sq/admin/claims/claim-1']);
+  // The Ops Center keeps its view, and its pages count from 0 (page=1 is its second page).
+  describe('the Ops Center view and its zero-based page', () => {
+    it.each([
+      ['view=ops&lifecycle=intake', '/admin/claims?view=ops&lifecycle=intake'],
+      ['view=ops&page=1', '/admin/claims?view=ops&page=1'],
+      ['view=ops&page=0', '/admin/claims?view=ops'],
+      ['status=active&page=1', '/admin/claims?status=active'],
+      ['view=list&status=active', '/admin/claims?status=active'],
+      ['view=grid&status=active', '/admin/claims?status=active'],
+      ['view=OPS&status=active', '/admin/claims?status=active'],
+      ['view=&status=active', '/admin/claims?status=active'],
+    ])('from the list entry ?%s the back link is %s', (listQuery, expected) => {
+      fakeNavigation([`/sq/admin/claims?${listQuery}`, '/sq/admin/claims/claim-1']);
       render(<ClaimHeader claim={claim} locale="sq" />);
-      expect(backHref()).toBe('/admin/claims?view=ops&lifecycle=intake');
+      expect(backHref()).toBe(expected);
     });
 
-    it('keeps an explicit view=ops on the claim URL, on first paint and after mount', () => {
-      detailSearch.value = 'view=ops&lifecycle=intake&search=Zqxw7';
+    it.each([
+      ['view=ops&lifecycle=intake&search=Zqxw7', '/admin/claims?view=ops&lifecycle=intake'],
+      ['view=ops&page=1', '/admin/claims?view=ops&page=1'],
+    ])('from the claim URL ?%s: %s on first paint and after mount', (own, expected) => {
+      detailSearch.value = own;
       expect(renderToStaticMarkup(<ClaimHeader claim={claim} locale="sq" />)).toContain(
-        'href="/admin/claims?view=ops&amp;lifecycle=intake"'
+        `href="${expected.replaceAll('&', '&amp;')}"`
       );
       fakeNavigation(['/sq/admin/claims/claim-1']);
       render(<ClaimHeader claim={claim} locale="sq" />);
-      expect(backHref()).toBe('/admin/claims?view=ops&lifecycle=intake');
-    });
-
-    it.each(['list', 'grid', 'OPS', ''])('drops view=%s (the list is the default)', value => {
-      fakeNavigation([`/sq/admin/claims?view=${value}&status=active`, '/sq/admin/claims/claim-1']);
-      render(<ClaimHeader claim={claim} locale="sq" />);
-      expect(backHref()).toBe('/admin/claims?status=active');
+      expect(backHref()).toBe(expected);
     });
   });
 });
