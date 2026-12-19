@@ -2,6 +2,7 @@ import { OpsStatusBadge } from '@/components/ops/OpsStatusBadge';
 import { OpsTable } from '@/components/ops/OpsTable';
 import { toOpsBadgeVariant } from '@/components/ops/adapters/status';
 import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { Button } from '@interdomestik/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { getTranslations } from 'next-intl/server';
@@ -49,42 +50,58 @@ export async function RecentClaimsCard({
     return next ? `${path}?${next}` : path;
   };
 
+  // One encoded path segment; a blank id or one with no addressable detail URL ('..') has no case
+  // to open, so it gets no link rather than `/admin/claims/` or its parent.
+  const claimHref = (id: string) => {
+    const segment = id.trim() ? toLinkPathSegment(id) : null;
+    return segment ? withAdminContext(`/admin/claims/${segment}`) : null;
+  };
+
   const columns = [
     { key: 'title', header: tClaims('table.title') },
     { key: 'status', header: tClaims('table.status') },
     { key: 'created', header: tClaims('table.created') },
   ];
 
-  const rows = recentClaims.map(claim => ({
-    id: claim.id,
-    cells: [
-      <div key="title" className="max-w-[240px]">
-        <div className="truncate" title={claim.title ?? undefined}>
-          {claim.title}
-        </div>
-        <div className="text-xs text-muted-foreground">
-          {claim.claimAmount ? `${claim.claimAmount} ${claim.currency || 'EUR'}` : tCommon('none')}
-        </div>
-      </div>,
-      <OpsStatusBadge
-        key="status"
-        variant={toOpsBadgeVariant(claim.status)}
-        label={tClaims(`status.${claim.status}` as never)}
-      />,
-      <span key="created">
-        {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
-      </span>,
-    ],
-    // A claim without an id has no case to open; render no link rather than `/admin/claims/`.
-    actions: claim.id.trim() ? (
+  const renderClaimAction = (claim: RecentClaim) => {
+    const href = claimHref(claim.id);
+    if (!href) return null;
+    return (
       <Button asChild size="sm" variant="outline">
-        <Link href={withAdminContext(`/admin/claims/${encodeURIComponent(claim.id)}`)}>
+        <Link href={href}>
           {t('actions.view_claim')}
           {claim.title ? <span className="sr-only">: {claim.title}</span> : null}
         </Link>
       </Button>
-    ) : null,
-  }));
+    );
+  };
+
+  const rows = recentClaims.map(claim => {
+    return {
+      id: claim.id,
+      cells: [
+        <div key="title" className="max-w-[240px]">
+          <div className="truncate" title={claim.title ?? undefined}>
+            {claim.title}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {claim.claimAmount
+              ? `${claim.claimAmount} ${claim.currency || 'EUR'}`
+              : tCommon('none')}
+          </div>
+        </div>,
+        <OpsStatusBadge
+          key="status"
+          variant={toOpsBadgeVariant(claim.status)}
+          label={tClaims(`status.${claim.status}` as never)}
+        />,
+        <span key="created">
+          {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
+        </span>,
+      ],
+      actions: renderClaimAction(claim),
+    };
+  });
 
   return (
     <Card>

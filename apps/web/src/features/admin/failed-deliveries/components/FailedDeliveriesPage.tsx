@@ -3,6 +3,7 @@ import { listFailedNotificationDeliveries } from '@/actions/notification-deliver
 import { canAccessAdminUsers } from '@/features/admin/access/admin-capabilities';
 import { Link } from '@/i18n/routing';
 import { auth } from '@/lib/auth';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
@@ -75,36 +76,45 @@ export async function FailedDeliveriesPage({
   } else {
     content = (
       <ul className={styles.list} data-testid="failed-deliveries-list">
-        {items.map(item => (
-          <li key={item.id} className={styles.row} data-testid="failed-delivery-row">
-            <div>
-              <span className={styles.cellLabel}>{t('columns.claim')}</span>
-              {/* The case screen authorizes itself; this is only the way there to fix the cause. */}
-              <Link
-                href={`/admin/claims/${encodeURIComponent(item.claimId)}`}
-                aria-label={t('open_claim', { id: item.claimId })}
-                data-testid={`failed-delivery-claim-${item.id}`}
-                className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
-              >
-                {item.claimId}
-              </Link>
-              <div className="text-xs text-muted-foreground">{t(`kinds.${item.kind}`)}</div>
-            </div>
-            <div>
-              <span className={styles.cellLabel}>{t('columns.channel')}</span>
-              {t(`channels.${item.channel}`)}
-            </div>
-            <div>
-              <span className={styles.cellLabel}>{t('columns.failed_at')}</span>
-              {formatPilotDateTime(item.terminalAt ?? item.createdAt, locale, '-')}
-            </div>
-            <div className={styles.attempts}>
-              <span className={styles.cellLabel}>{t('columns.attempts')}</span>
-              {item.attempts}
-            </div>
-            <RedriveDeliveryButton id={item.id} />
-          </li>
-        ))}
+        {items.map(item => {
+          const claimSegment = toLinkPathSegment(item.claimId);
+          return (
+            <li key={item.id} className={styles.row} data-testid="failed-delivery-row">
+              <div>
+                <span className={styles.cellLabel}>{t('columns.claim')}</span>
+                {/* The case screen authorizes itself; this is only the way there to fix the cause. */}
+                {claimSegment === null ? (
+                  <span data-testid={`failed-delivery-claim-${item.id}`} className="font-medium">
+                    {item.claimId}
+                  </span>
+                ) : (
+                  <Link
+                    href={`/admin/claims/${claimSegment}`}
+                    aria-label={t('open_claim', { id: item.claimId })}
+                    data-testid={`failed-delivery-claim-${item.id}`}
+                    className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+                  >
+                    {item.claimId}
+                  </Link>
+                )}
+                <div className="text-xs text-muted-foreground">{t(`kinds.${item.kind}`)}</div>
+              </div>
+              <div>
+                <span className={styles.cellLabel}>{t('columns.channel')}</span>
+                {t(`channels.${item.channel}`)}
+              </div>
+              <div>
+                <span className={styles.cellLabel}>{t('columns.failed_at')}</span>
+                {formatPilotDateTime(item.terminalAt ?? item.createdAt, locale, '-')}
+              </div>
+              <div className={styles.attempts}>
+                <span className={styles.cellLabel}>{t('columns.attempts')}</span>
+                {item.attempts}
+              </div>
+              <RedriveDeliveryButton id={item.id} />
+            </li>
+          );
+        })}
       </ul>
     );
   }

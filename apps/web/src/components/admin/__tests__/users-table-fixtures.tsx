@@ -89,7 +89,7 @@ export const mockUsers = [
     agentId: null,
     createdAt: new Date('2024-01-15'),
     unreadCount: 3,
-    alertLink: '/admin/claims/claim-1?foo=bar',
+    unreadClaimId: 'claim-1',
     memberNumber: 'MEM-2026-000001',
     tenantClassificationPending: true,
   },
