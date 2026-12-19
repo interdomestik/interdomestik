@@ -184,6 +184,29 @@ describe('StaffClaimsPage queue wiring', () => {
       expect(screen.queryByTestId('staff-claims-page-next')).not.toBeInTheDocument();
     });
 
+    // 1a n18: changing a filter or clearing the search starts again at page 1 of the new result.
+    it('drops the page from every filter, clear-search link and search field on page 2', async () => {
+      mocks.countClaims.mockResolvedValue(45);
+      await renderPage({ page: '2', search: 'Acme', status: 'verification' });
+
+      const filterLinks = [
+        'staff-claims-assignment-filters',
+        'staff-claims-status-filters',
+        'staff-claims-diaspora-filters',
+      ].flatMap(testId => within(screen.getByTestId(testId)).getAllByRole('link'));
+      const searchForm = screen.getByTestId('staff-claims-search-form');
+      const clearSearch = within(searchForm).getAllByRole('link');
+      expect(filterLinks.length).toBeGreaterThan(3);
+      expect(clearSearch).toHaveLength(1);
+      for (const link of filterLinks) {
+        const url = new URL(link.getAttribute('href')!, 'https://x.test');
+        expect(url.searchParams.has('page')).toBe(false);
+        expect(url.searchParams.get('search')).toBe('Acme');
+      }
+      expect(clearSearch[0]).toHaveAttribute('href', '/staff/claims?status=verification');
+      expect(searchForm.querySelector('input[name="page"]')).toBeNull();
+    });
+
     it('shows no paging controls when everything fits on one page', async () => {
       mocks.countClaims.mockResolvedValue(20);
       await renderPage();
