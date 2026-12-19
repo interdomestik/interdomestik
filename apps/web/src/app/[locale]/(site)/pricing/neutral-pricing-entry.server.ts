@@ -1,14 +1,18 @@
 import { LOCALES, type AppLocale } from '@/i18n/locales';
 
 import type { SelfServePlanId } from '@/components/pricing/pricing-table/types';
-import { doorReleaseOf, readNeutralDoorConfig, resolveDoorOrigin } from '@/lib/tenant/door-host';
+import {
+  LOCAL_DOOR_DEFAULT_ORIGIN,
+  doorReleaseOf,
+  readNeutralDoorConfig,
+  resolveDoorOrigin,
+} from '@/lib/tenant/door-host';
 
 type PricingEntryEnv = Readonly<Record<string, string | undefined>>;
 
 type PricingSearchParams = Record<string, string | string[] | undefined> | undefined;
 
 const PRODUCTION_DOOR_ORIGIN = 'https://interdomestik.com';
-const LOCAL_DOOR_ORIGIN = 'http://interdomestik.localhost';
 const SELF_SERVE_PLANS = new Set<SelfServePlanId>(['standard', 'family']);
 
 function isLoopbackHost(hostname: string): boolean {
@@ -40,7 +44,8 @@ export function buildNeutralPricingEntryUrl(
   if (!LOCALES.includes(locale as AppLocale)) throw new Error('invalid_pricing_locale');
   if (readNeutralDoorConfig(env).kind === 'invalid') throw new Error('invalid_door_host');
   // A local runtime never falls back to the production door.
-  const fallback = doorReleaseOf(env) === 'local' ? LOCAL_DOOR_ORIGIN : PRODUCTION_DOOR_ORIGIN;
+  const fallback =
+    doorReleaseOf(env) === 'local' ? LOCAL_DOOR_DEFAULT_ORIGIN : PRODUCTION_DOOR_ORIGIN;
   const origin = resolveDoorOrigin(env) ?? localDoorOrigin(env.NEXT_PUBLIC_APP_URL) ?? fallback;
   return `${origin}/${locale}/pricing`;
 }

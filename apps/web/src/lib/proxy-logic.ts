@@ -1,6 +1,5 @@
 import { isE2EDiagnosticsEnabled } from '@/lib/runtime-environment';
-import { doorReleaseOf } from '@/lib/tenant/door-host';
-import { isDoorMisconfigured, isDoorRequest } from '@/lib/tenant/door-request';
+import { isDoorMisconfigured, isRefusedHostedRequest } from '@/lib/tenant/door-request';
 import { resolveDoorAliasRedirect } from '@/lib/tenant/door-redirect';
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveProtectedRouteGuardResponse } from './proxy-gate';
@@ -12,11 +11,6 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 function doorRefusal(status: 405 | 421 | 503): NextResponse {
   const allow = status === 405 ? { Allow: 'GET, HEAD' } : undefined;
   return new NextResponse(null, { status, headers: { ...NO_STORE, ...allow } });
-}
-
-// A hosted deployment serves only its door; aliases redirect, every other host is refused.
-function isRefusedHostedHost(request: NextRequest): boolean {
-  return doorReleaseOf() !== 'local' && !isDoorRequest(request.headers);
 }
 
 // Door aliases, an invalid door configuration and foreign hosted hosts end here: before the
@@ -35,7 +29,7 @@ function resolveDoorResponse(request: NextRequest): NextResponse | null {
     return response;
   }
   if (decision.kind === 'refuse') return doorRefusal(decision.status);
-  return isRefusedHostedHost(request) ? doorRefusal(421) : null;
+  return isRefusedHostedRequest(request.headers) ? doorRefusal(421) : null;
 }
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {

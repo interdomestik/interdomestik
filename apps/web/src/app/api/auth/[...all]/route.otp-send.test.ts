@@ -197,8 +197,8 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
 
     const response = await POST(request);
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ code: 'OTP_UNAVAILABLE', message: 'Unable to verify' });
+    expect(response.status).toBe(421);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(mocks.enforceOtpRateLimits).not.toHaveBeenCalled();
     expect(clone).not.toHaveBeenCalled();
     expect(mocks.lookupAccount).not.toHaveBeenCalled();
@@ -210,7 +210,7 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
     async host => {
       const response = await POST(sendRequest('registered@example.com', {}, host));
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(421);
       expect(mocks.lookupAccount).not.toHaveBeenCalled();
       expect(mocks.handlerPost).not.toHaveBeenCalled();
     }
@@ -225,8 +225,8 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
 
     const response = await POST(request);
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ code: 'OTP_UNAVAILABLE', message: 'Unable to verify' });
+    expect(response.status).toBe(421);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(mocks.enforceOtpRateLimits).not.toHaveBeenCalled();
     expect(clone).not.toHaveBeenCalled();
     expect(mocks.lookupAccount).not.toHaveBeenCalled();

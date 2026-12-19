@@ -107,7 +107,7 @@ describe('POST /api/auth/[...all] sign-in on the one door', () => {
 
       const res = await POST(productionSignIn(host));
 
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(421);
       expect(hoisted.handlerPOST).not.toHaveBeenCalled();
     }
   );
@@ -119,7 +119,7 @@ describe('POST /api/auth/[...all] sign-in on the one door', () => {
 
     // Off the door no default tenant is consulted: the request is refused before Better Auth.
     const res = await POST(productionSignIn('www.interdomestik.com'));
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(421);
     expect(hoisted.handlerPOST).not.toHaveBeenCalled();
   });
 });

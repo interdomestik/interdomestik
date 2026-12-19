@@ -4,9 +4,8 @@ import {
   hostedAuthOrigin,
   isHostedDeployment,
 } from './deployment-hosts';
-import { resolveDoorOrigin } from '../tenant/door-host';
+import { LOCAL_DOOR_DEFAULT_ORIGIN, resolveDoorOrigin } from '../tenant/door-host';
 
-const LOCAL_DOOR_DEFAULT_ORIGIN = 'http://interdomestik.localhost:3000';
 const LOCAL_DOOR_DEFAULT_ORIGINS: readonly string[] = [
   LOCAL_DOOR_DEFAULT_ORIGIN,
   'http://interdomestik.127.0.0.1.nip.io:3000',

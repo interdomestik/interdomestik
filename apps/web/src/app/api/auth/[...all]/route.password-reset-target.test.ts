@@ -101,7 +101,7 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
       productionRequest('https://evil.example.test/sq/reset-password', 'evil.example.test')
     );
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(421);
     expect(hoisted.handlerPOST).not.toHaveBeenCalled();
   });
 

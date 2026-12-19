@@ -66,7 +66,7 @@ describe('password sign-up admission', () => {
   });
 
   it('rejects a forwarded-host mismatch before rate limits, admission and Better Auth', async () => {
-    expect((await POST(request('tenant_ks', 'other.example'))).status).toBe(401);
+    expect((await POST(request('tenant_ks', 'other.example'))).status).toBe(421);
     expect(hoisted.enforceRateLimit).not.toHaveBeenCalled();
     expect(hoisted.publicIntakeOpen).not.toHaveBeenCalled();
     expect(hoisted.handlerPOST).not.toHaveBeenCalled();

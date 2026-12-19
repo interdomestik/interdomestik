@@ -21,6 +21,9 @@ export const DOOR_HOSTS_BY_RELEASE: Readonly<Record<DoorRelease, ReadonlySet<str
     local: new Set(['interdomestik.localhost', 'interdomestik.127.0.0.1.nip.io']),
   });
 
+/** The local door on the default dev port: the fallback when no door is configured. */
+export const LOCAL_DOOR_DEFAULT_ORIGIN = 'http://interdomestik.localhost:3000';
+
 const FORMER_TENANT_HOST_LABELS = ['ks', 'mk', 'al', 'pilot'] as const;
 
 /**

@@ -42,6 +42,17 @@ export function isDoorRequest(headers: Pick<Headers, 'get'>, env: DoorEnv = proc
   return evaluateDoorRequest(headers, env).ok;
 }
 
+/**
+ * A hosted release serves only its door: every other host (aliases, generated deployment names,
+ * a door Host with a disagreeing X-Forwarded-Host) is refused with 421. Local releases never are.
+ */
+export function isRefusedHostedRequest(
+  headers: Pick<Headers, 'get'>,
+  env: DoorEnv = process.env
+): boolean {
+  return doorReleaseOf(env) !== 'local' && !isDoorRequest(headers, env);
+}
+
 /** The door configuration is unusable (IDA_HOST alone or disagreeing, or a bad value). */
 export function isDoorMisconfigured(env: DoorEnv = process.env): boolean {
   return readNeutralDoorConfig(env).kind === 'invalid';
