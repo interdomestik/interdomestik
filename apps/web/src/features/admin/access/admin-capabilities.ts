@@ -34,3 +34,8 @@ export function canReadAdminAnalytics(
 export function canManagePlatformSettings(role: string | null | undefined): boolean {
   return isSuperAdmin(role);
 }
+
+/** The member-list import preview is for the office lead only: admin and tenant_admin. */
+export function canPreviewMemberImport(role: string | null | undefined): boolean {
+  return role === ROLES.admin || role === ROLES.tenant_admin;
+}
