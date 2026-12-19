@@ -2,6 +2,7 @@ import { extractRequestMetadata } from '@/lib/audit.core';
 import { auth } from '@/lib/auth';
 import { lookupUserTenantByEmail } from '@/lib/auth/tenant-lookup';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { isDoorMisconfigured } from '@/lib/tenant/door-request';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
 import { isPublicIntakeOpenForTenant } from '@/lib/tenant/public-intake-admission';
 import { appendAnonymousTenantAuditEvent } from '@interdomestik/database';
@@ -62,7 +63,18 @@ function recordResetForAccountTenant(email: string | null, event: ResetAuditEven
 }
 
 const handler = toNextJsHandler(auth);
+
+// /api is outside the proxy matcher, so the auth route fails closed on its own while the door
+// configuration is invalid (IDA_HOST alone or disagreeing, or a bad NEUTRAL_DOOR_HOST).
+function doorMisconfiguredResponse(): Response | null {
+  return isDoorMisconfigured()
+    ? new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } })
+    : null;
+}
+
 export async function GET(req: Request) {
+  const misconfigured = doorMisconfiguredResponse();
+  if (misconfigured) return misconfigured;
   if (!shouldBypassAuthRateLimit(req.headers)) {
     const limited = await enforceRateLimit({
       ...getAuthRateLimitConfig('GET', req.url),
@@ -74,6 +86,8 @@ export async function GET(req: Request) {
   return handler.GET(req as unknown as Parameters<typeof handler.GET>[0]);
 }
 export async function POST(req: Request) {
+  const misconfigured = doorMisconfiguredResponse();
+  if (misconfigured) return misconfigured;
   const neutral = await prepareNeutralOtpRequest(req);
   if (neutral && 'response' in neutral) return neutral.response;
   if (neutral) {

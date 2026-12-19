@@ -7,7 +7,7 @@ import {
 
 describe('neutral pricing entry', () => {
   it('C27 pins the locale path to the configured or release door and rejects unsafe config', () => {
-    expect(buildNeutralPricingEntryUrl('sq', {})).toBe('https://interdomestik.com/sq/pricing');
+    expect(buildNeutralPricingEntryUrl('sq', {})).toBe('http://interdomestik.localhost/sq/pricing');
     expect(buildNeutralPricingEntryUrl('en', { VERCEL: '1', VERCEL_ENV: 'production' })).toBe(
       'https://interdomestik.com/en/pricing'
     );

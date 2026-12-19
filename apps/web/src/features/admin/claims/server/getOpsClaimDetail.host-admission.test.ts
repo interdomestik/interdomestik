@@ -216,4 +216,15 @@ describe('getOpsClaimDetail host admission', () => {
 
     expectDeniedBeforeSql(await loadClaim());
   });
+
+  it.each<[string, string]>([
+    ['evil.example', 'interdomestik.localhost:3000'],
+    ['interdomestik-web.vercel.app', 'interdomestik.localhost:3000'],
+    ['interdomestik.localhost:3000', 'interdomestik.localhost:3000, evil.example'],
+    ['interdomestik.localhost:3000, evil.example', 'interdomestik.localhost:3000'],
+  ])('denies Host %s with X-Forwarded-Host %s before SQL (review round 1)', async (host, xfh) => {
+    requestFrom(host, xfh);
+
+    expectDeniedBeforeSql(await loadClaim());
+  });
 });

@@ -112,14 +112,14 @@ describe('POST /api/auth/[...all] sign-in on the one door', () => {
     }
   );
 
-  it('fails closed on a hosted deployment without DEFAULT_PUBLIC_TENANT_ID', async () => {
+  it('refuses an alias sign-in without consulting DEFAULT_PUBLIC_TENANT_ID', async () => {
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', '');
 
-    await expect(POST(productionSignIn('www.interdomestik.com'))).rejects.toThrow(
-      'DEFAULT_PUBLIC_TENANT_ID is required'
-    );
+    // Off the door no default tenant is consulted: the request is refused before Better Auth.
+    const res = await POST(productionSignIn('www.interdomestik.com'));
+    expect(res.status).toBe(401);
     expect(hoisted.handlerPOST).not.toHaveBeenCalled();
   });
 });

@@ -10,15 +10,19 @@ import {
   clearAmbientEnv,
   CREDENTIALS,
   MATCHING_TENANT_COOKIE,
-  MEMBER_EMAIL,
   MISSING_CONTEXT_DENIAL,
   restoreManagedEnv,
   setProductionBuildEnv,
   SIGN_IN_URL,
   snapshotManagedEnv,
-  tenantMismatchDenial,
   type AccountTenantId,
 } from './_core.neutral-email-sign-in.fixtures';
+
+const RELEASE_ENV: Record<DoorRelease, Record<string, string>> = {
+  production: { VERCEL: '1', VERCEL_ENV: 'production' },
+  staging: { VERCEL: '1', VERCEL_ENV: 'preview' },
+  local: {},
+};
 
 const originalEnv = new Map<string, string | undefined>();
 
@@ -33,7 +37,7 @@ function decision(
   headers: Record<string, string>,
   release: DoorRelease = 'production'
 ): NeutralSignInHostDecision {
-  return resolveNeutralEmailSignInHost(new Headers(headers), release);
+  return resolveNeutralEmailSignInHost(new Headers(headers), RELEASE_ENV[release]);
 }
 
 function admitted(headers: Record<string, string>, release: DoorRelease = 'production'): boolean {
@@ -56,16 +60,14 @@ describe('neutral single-entry sign-in host rejection', () => {
   it.each<{ name: string; headers: Record<string, string> }>([
     { name: 'an unknown host', headers: { host: 'evil.example' } },
     { name: 'a look-alike host', headers: { host: 'www.interdomestik.com.evil.example' } },
-  ])(
-    'leaves $name on its established unknown-host behaviour without neutral admission',
-    async ({ headers }) => {
-      setProductionBuildEnv();
+  ])('refuses $name with no tenant fallback', async ({ headers }) => {
+    setProductionBuildEnv();
 
-      const { result } = guard({ headers, accountTenantId: 'tenant_mk' });
+    const { result, lookupUserTenantByEmail } = guard({ headers, accountTenantId: 'tenant_mk' });
 
-      await expect(result).resolves.toEqual(tenantMismatchDenial('tenant_ks'));
-    }
-  );
+    await expect(result).resolves.toEqual(MISSING_CONTEXT_DENIAL);
+    expect(lookupUserTenantByEmail).not.toHaveBeenCalled();
+  });
 
   // Each of these is recognizable as a neutral-entry candidate but is not an exact admitted entry,
   // so the decision is terminal. The account tenant deliberately matches the cookie here: a
@@ -119,15 +121,18 @@ describe('neutral single-entry sign-in host rejection', () => {
     expect(lookupUserTenantByEmail).not.toHaveBeenCalled();
   });
 
-  it('keeps the loopback legacy tenant fallback outside the neutral decision', async () => {
-    const { result, lookupUserTenantByEmail } = guard({
-      headers: { host: 'localhost:3000', cookie: MATCHING_TENANT_COOKIE },
-      accountTenantId: 'tenant_mk',
-    });
+  it.each(['localhost:3000', '127.0.0.1:3000', 'interdomestik-web.vercel.app', 'ida.evil.test'])(
+    'refuses %s even with a matching tenant cookie: no legacy fallback',
+    async host => {
+      const { result, lookupUserTenantByEmail } = guard({
+        headers: { host, cookie: MATCHING_TENANT_COOKIE },
+        accountTenantId: 'tenant_mk',
+      });
 
-    await expect(result).resolves.toEqual({ decision: 'allow' });
-    expect(lookupUserTenantByEmail).toHaveBeenCalledExactlyOnceWith(MEMBER_EMAIL);
-  });
+      await expect(result).resolves.toEqual(MISSING_CONTEXT_DENIAL);
+      expect(lookupUserTenantByEmail).not.toHaveBeenCalled();
+    }
+  );
 });
 
 // The guard behaviour above rests on this three-state host decision. Candidate recognition consults
@@ -201,8 +206,8 @@ describe('neutral email sign-in host decision', () => {
     { name: 'a door look-alike suffix host', headers: { host: 'interdomestik.com.evil.example' } },
     { name: 'a look-alike without a separator', headers: { host: 'idainterdomestik.com' } },
     { name: 'a request without any host headers', headers: {} },
-  ])('leaves $name outside the neutral entry decision', ({ headers }) => {
-    expect(decision(headers)).toBe('not_a_neutral_candidate');
+  ])('refuses $name: no sign-in entry off the door', ({ headers }) => {
+    expect(decision(headers)).toBe('rejected_neutral_candidate');
     expect(admitted(headers)).toBe(false);
   });
 });

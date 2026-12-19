@@ -42,7 +42,8 @@ describe('door-host', () => {
 
   it('matches exactly: no prefix, suffix, alias or other release', () => {
     expect(isDoorHost('interdomestik.com', 'production')).toBe(true);
-    expect(isDoorHost('INTERDOMESTIK.COM.', 'production')).toBe(true);
+    expect(isDoorHost('INTERDOMESTIK.COM', 'production')).toBe(true);
+    expect(isDoorHost('interdomestik.com.', 'production')).toBe(false);
     for (const host of [
       'www.interdomestik.com',
       'ida.interdomestik.com',

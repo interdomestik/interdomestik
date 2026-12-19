@@ -1,43 +1,54 @@
 import { isE2EDiagnosticsEnabled } from '@/lib/runtime-environment';
-import { readNeutralDoorConfig } from '@/lib/tenant/door-host';
+import { doorReleaseOf } from '@/lib/tenant/door-host';
+import { isDoorMisconfigured, isDoorRequest } from '@/lib/tenant/door-request';
 import { resolveDoorAliasRedirect } from '@/lib/tenant/door-redirect';
-import { TENANT_COOKIE_NAME } from '@/lib/tenant/tenant-hosts';
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveProtectedRouteGuardResponse } from './proxy-gate';
 import { resolveProxyRequestContext } from './proxy-resolve';
 import { applyResponseHardening, createSecurityHeaders } from './proxy-secure';
 
-// Door aliases and an invalid door configuration end here, before the guard and without cookies.
+const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+
+function doorRefusal(status: 405 | 421 | 503): NextResponse {
+  const allow = status === 405 ? { Allow: 'GET, HEAD' } : undefined;
+  return new NextResponse(null, { status, headers: { ...NO_STORE, ...allow } });
+}
+
+// A hosted deployment serves only its door; aliases redirect, every other host is refused.
+function isRefusedHostedHost(request: NextRequest): boolean {
+  return doorReleaseOf() !== 'local' && !isDoorRequest(request.headers);
+}
+
+// Door aliases, an invalid door configuration and foreign hosted hosts end here: before the
+// request context or the guard, without cookies, and never cached (no-store, owner 2026-12-19).
 function resolveDoorResponse(request: NextRequest): NextResponse | null {
-  if (readNeutralDoorConfig().kind === 'invalid') {
-    return new NextResponse(null, { status: 503 });
-  }
+  if (isDoorMisconfigured()) return doorRefusal(503);
   const decision = resolveDoorAliasRedirect({
     url: request.nextUrl,
     method: request.method,
     host: request.headers.get('host'),
     forwardedHost: request.headers.get('x-forwarded-host'),
   });
-  if (decision.kind === 'redirect')
-    return NextResponse.redirect(decision.location, decision.status);
-  if (decision.kind === 'refuse') {
-    const headers = decision.status === 405 ? { Allow: 'GET, HEAD' } : undefined;
-    return new NextResponse(null, { status: decision.status, headers });
+  if (decision.kind === 'redirect') {
+    const response = NextResponse.redirect(decision.location, decision.status);
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
   }
-  return null;
+  if (decision.kind === 'refuse') return doorRefusal(decision.status);
+  return isRefusedHostedHost(request) ? doorRefusal(421) : null;
 }
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
-  const context = resolveProxyRequestContext(request);
   const securityHeaders = createSecurityHeaders(request);
   const doorResponse = resolveDoorResponse(request);
   if (doorResponse) {
     return applyResponseHardening(doorResponse, request, null, securityHeaders);
   }
+  const context = resolveProxyRequestContext(request);
 
   const guardResponse = await resolveProtectedRouteGuardResponse(request, context);
   if (guardResponse) {
-    return applyResponseHardening(guardResponse, request, context.tenant, securityHeaders);
+    return applyResponseHardening(guardResponse, request, null, securityHeaders);
   }
 
   const response = securityHeaders.requestHeaders
@@ -50,20 +61,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     response.headers.set('x-e2e-host', context.host);
   }
 
-  // Next.js revalidates the page when the proxy sets a cookie during a server action.
-  // The router marks Pages Router data requests even when their pathname becomes /<locale>.
-  const skipTenantCookie =
-    request.method === 'POST' &&
-    request.headers.has('next-action') &&
-    !request.headers.has('x-nextjs-data') &&
-    context.isLocale &&
-    request.nextUrl.pathname === `/${context.locale}` &&
-    request.cookies.get(TENANT_COOKIE_NAME)?.value === context.tenant;
-
-  return applyResponseHardening(
-    response,
-    request,
-    skipTenantCookie ? null : context.tenant,
-    securityHeaders
-  );
+  // No host names a tenant (one entry door), so the proxy never writes a tenant cookie.
+  return applyResponseHardening(response, request, null, securityHeaders);
 }

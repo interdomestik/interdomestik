@@ -97,7 +97,10 @@ describe('resolveTenantEmailOrigins', () => {
       INTERDOMESTIK_DEPLOY_ENV: 'production',
       BETTER_AUTH_URL: 'https://www.interdomestik.com',
     });
-    expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe('https://www.interdomestik.com');
+    // Production links leave only from the door, never an alias.
+    expect(refusal()).toBe('invalid_auth_origin');
+    stub({ BETTER_AUTH_URL: 'https://interdomestik.com' });
+    expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe('https://interdomestik.com');
     stub({ VERCEL_ENV: 'preview', BETTER_AUTH_URL: STAGING });
     expect(resolveTenantEmailOrigins('tenant_ks').appOrigin).toBe(STAGING);
   });

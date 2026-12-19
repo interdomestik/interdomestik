@@ -14,8 +14,7 @@ import { resolveSignInTenantContext } from './sign-in-tenant-hint';
 export type NeutralSingleEntryDecision =
   | { kind: 'delegate_to_provider' }
   | { kind: 'compare_explicit_tenant'; tenantId: TenantId }
-  | { kind: 'reject' }
-  | { kind: 'not_applicable' };
+  | { kind: 'reject' };
 
 /**
  * Owner-authorized neutral single entry: a returning customer may submit normal credentials on an
@@ -28,9 +27,7 @@ export type NeutralSingleEntryDecision =
  * - valid context is compared, as parsed, against the stored account tenant, with nothing
  *   re-deriving it from the host, cookies or the default public tenant.
  *
- * A neutral candidate host that is not an exact admitted entry is terminal, and a
- * compatibility-alias host (with or without the live-login cutover flag) is never a neutral
- * candidate at all.
+ * Any host that is not the release's exact door is terminal: there is no other sign-in entry.
  */
 export function evaluateNeutralSingleEntryEmailSignIn(
   headers: Headers,
@@ -38,7 +35,6 @@ export function evaluateNeutralSingleEntryEmailSignIn(
 ): NeutralSingleEntryDecision {
   const hostDecision = resolveNeutralEmailSignInHost(headers);
   if (hostDecision === 'rejected_neutral_candidate') return { kind: 'reject' };
-  if (hostDecision === 'not_a_neutral_candidate') return { kind: 'not_applicable' };
 
   const explicitContext = resolveSignInTenantContext(headers, body);
   if (explicitContext.kind === 'absent') return { kind: 'delegate_to_provider' };

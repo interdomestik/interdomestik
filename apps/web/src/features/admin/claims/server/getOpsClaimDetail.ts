@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { authorizeSessionTenant, type AuthorizedSession } from '@/lib/tenant-authority.server';
-import { isDoorHost } from '@/lib/tenant/door-host';
+import { isDoorRequest } from '@/lib/tenant/door-request';
 import { claimStatusFromLifecycleFields } from '@interdomestik/database/claim-lifecycle';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
@@ -39,8 +39,7 @@ function resolveRequestTenant(
   requestHeaders: Headers,
   sessionAccessTenantId: string
 ): string | null {
-  const requestHost = requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host') ?? '';
-  return isDoorHost(requestHost) ? sessionAccessTenantId : null;
+  return isDoorRequest(requestHeaders) ? sessionAccessTenantId : null;
 }
 
 export async function getOpsClaimDetail(

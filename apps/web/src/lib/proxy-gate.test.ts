@@ -10,13 +10,9 @@ const mockGetActiveSessionCacheKey = vi.fn();
 const mockHasRecentActiveSession = vi.fn();
 const mockIntrospectSessionState = vi.fn();
 const mockRememberActiveSession = vi.fn();
-const mockIsStaffAuthTolerantTenant = vi.fn();
 
 vi.mock('@/lib/telemetry', () => ({
   emitAuthTelemetryEvent: (...args: unknown[]) => mockEmitAuthTelemetryEvent(...args),
-}));
-vi.mock('@/lib/feature-flags', () => ({
-  isStaffAuthTolerantTenant: (...args: unknown[]) => mockIsStaffAuthTolerantTenant(...args),
 }));
 vi.mock('./proxy-session-state', () => ({
   getSessionCookieValue: (...args: unknown[]) => mockGetSessionCookieValue(...args),
@@ -59,7 +55,6 @@ describe('resolveProtectedRouteGuardResponse', () => {
     mockGetActiveSessionCacheKey.mockResolvedValue('ks::hash');
     mockHasRecentActiveSession.mockReturnValue(false);
     mockIntrospectSessionState.mockResolvedValue({ state: 'inactive', throttled: false });
-    mockIsStaffAuthTolerantTenant.mockReturnValue(false);
   });
 
   it('does not gate public routes', async () => {
@@ -122,8 +117,7 @@ describe('resolveProtectedRouteGuardResponse', () => {
     expect(response).toBeNull();
     expect(mockIntrospectSessionState).not.toHaveBeenCalled();
   });
-  it('does not retry unknown introspection results for tolerant tenants', async () => {
-    mockIsStaffAuthTolerantTenant.mockReturnValue(true);
+  it('does not retry unknown introspection results', async () => {
     mockIntrospectSessionState.mockResolvedValue({ state: 'unknown', throttled: true });
 
     const response = await resolveProtectedRouteGuardResponse(makeRequest(), makeContext());
@@ -135,16 +129,15 @@ describe('resolveProtectedRouteGuardResponse', () => {
     );
   });
 
-  it('retries inactive sessions once for tolerant tenants', async () => {
-    mockIsStaffAuthTolerantTenant.mockReturnValue(true);
+  it('never retries an inactive session: the host-tenant tolerance is gone', async () => {
     mockIntrospectSessionState
       .mockResolvedValueOnce({ state: 'inactive', throttled: false })
       .mockResolvedValueOnce({ state: 'active', throttled: false });
 
     const response = await resolveProtectedRouteGuardResponse(makeRequest(), makeContext());
 
-    expect(response).toBeNull();
-    expect(mockIntrospectSessionState).toHaveBeenCalledTimes(2);
-    expect(mockRememberActiveSession).toHaveBeenCalledWith('ks::hash');
+    expect(response?.headers.get('location')).toBe('http://interdomestik.localhost:3000/sq/login');
+    expect(mockIntrospectSessionState).toHaveBeenCalledTimes(1);
+    expect(mockRememberActiveSession).not.toHaveBeenCalled();
   });
 });

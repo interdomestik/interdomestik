@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { isStaffAuthTolerantTenant } from '@/lib/feature-flags';
 import { emitAuthTelemetryEvent } from '@/lib/telemetry';
 import { resolveEntryHostIdFromHeaders } from '@/lib/tenant/host-id';
 
@@ -18,11 +17,6 @@ import {
 type ProtectedRouteContext = ProxyRequestContext & {
   request: NextRequest;
 };
-
-function canUseProtectedRouteTolerance(tenant: string | null): boolean {
-  const secret = process.env.BETTER_AUTH_SECRET || process.env.AUTH_SECRET;
-  return Boolean(secret && isStaffAuthTolerantTenant(tenant));
-}
 
 function redirectToLogin(context: ProtectedRouteContext): NextResponse {
   const locale = context.isLocale ? context.localeCandidate : 'sq';
@@ -96,16 +90,7 @@ async function resolveProtectedRouteResponse(
   if (firstIntrospection.state === 'unknown') {
     return redirectInactiveSession(context, firstIntrospection);
   }
-  if (!canUseProtectedRouteTolerance(context.tenant)) {
-    return redirectProtectedRouteToLogin(context, 'inactive_session');
-  }
-
-  const retryIntrospection = await introspectSessionState(context.request);
-  if (retryIntrospection.state === 'active') {
-    rememberActiveSession(cacheKey);
-    return null;
-  }
-  return redirectInactiveSession(context, retryIntrospection);
+  return redirectProtectedRouteToLogin(context, 'inactive_session');
 }
 
 export async function resolveProtectedRouteGuardResponse(

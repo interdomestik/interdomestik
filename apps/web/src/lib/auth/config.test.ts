@@ -31,6 +31,7 @@ describe('authConfig', () => {
 
   it('does not fall back to localhost for production auth base URL', async () => {
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('INTERDOMESTIK_DEPLOY_ENV', 'production');
     vi.stubEnv('VERCEL', '');
     vi.stubEnv('VERCEL_URL', '');
     vi.stubEnv('BETTER_AUTH_URL', '');
@@ -40,6 +41,19 @@ describe('authConfig', () => {
     const { authConfig: productionAuthConfig } = await import('./config');
 
     expect(productionAuthConfig.baseURL).toBe('https://interdomestik.com');
+  });
+
+  it('falls back to the local door, never the production door, on a local production build', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL', '');
+    vi.stubEnv('VERCEL_URL', '');
+    vi.stubEnv('BETTER_AUTH_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
+    vi.resetModules();
+
+    const { authConfig: localAuthConfig } = await import('./config');
+
+    expect(localAuthConfig.baseURL).toBe('http://interdomestik.localhost:3000');
   });
 
   it('gives a Vercel preview the exact staging hosts and no pattern', async () => {

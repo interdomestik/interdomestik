@@ -97,12 +97,18 @@ describe('proxy alias -> door redirect (real proxy entry)', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
-  it('does not treat a hostile ida-prefixed host as an alias', async () => {
+  it.each([
+    'https://ida.evil.test',
+    'https://interdomestik-web.vercel.app',
+    'https://interdomestik-pr-1.vercel.app',
+    'https://staging.interdomestik.com',
+  ])('refuses the non-door host %s on a production deployment (421, no-store)', async origin => {
     stubEnv(PROD);
-    const response = await proxy(makeRequest('https://ida.evil.test/sq/login'));
+    const response = await proxy(makeRequest(`${origin}/sq/login`));
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(421);
     expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   it('refuses a local alias when no local door is configured', async () => {
@@ -158,5 +164,42 @@ describe('proxy alias -> door redirect (real proxy entry)', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('marks every 308 no-store so neither hop of a redirect loop is cached', async () => {
+    stubEnv(PROD);
+    const response = await proxy(makeRequest('https://www.interdomestik.com/sq/login'));
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('refuses an alias whose forwarded host is comma-spliced (421)', async () => {
+    stubEnv(PROD);
+    const response = await proxy(
+      makeRequest('https://www.interdomestik.com/sq', {
+        headers: { 'x-forwarded-host': 'www.interdomestik.com, evil.test' },
+      })
+    );
+
+    expect(response.status).toBe(421);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('answers 503, not 500, for a misconfigured hosted deployment without a default tenant', async () => {
+    stubEnv({ VERCEL: '1', VERCEL_ENV: 'production', IDA_HOST: 'interdomestik.com' });
+    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', '');
+    const response = await proxy(makeRequest('https://interdomestik.com/sq/member'));
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('redirects an alias before the request context, even without a default tenant', async () => {
+    stubEnv(PROD);
+    vi.stubEnv('DEFAULT_PUBLIC_TENANT_ID', '');
+    const response = await proxy(makeRequest('https://ks.interdomestik.com/sq'));
+
+    expect(response.status).toBe(308);
   });
 });

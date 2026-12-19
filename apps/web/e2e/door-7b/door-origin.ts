@@ -21,9 +21,9 @@ export function configuredDoorOrigin(env = process.env): string {
   ) {
     throw new Error('PW_DOOR_7B_ORIGIN must be one explicit HTTP(S) loopback origin with a port');
   }
-  const neutralHost = normalizeTenantHost(env.IDA_HOST ?? 'ida.localhost');
+  const neutralHost = normalizeTenantHost(env.NEUTRAL_DOOR_HOST ?? 'interdomestik.localhost');
   if (url.hostname !== neutralHost || isDoorAliasHost(url.host)) {
-    throw new Error('PW_DOOR_7B_ORIGIN must match the configured neutral IDA door');
+    throw new Error('PW_DOOR_7B_ORIGIN must match the configured neutral door');
   }
   return url.origin;
 }

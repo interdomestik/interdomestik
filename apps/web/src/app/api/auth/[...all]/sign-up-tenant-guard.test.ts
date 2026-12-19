@@ -6,14 +6,20 @@ const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 const ORIGINAL_NEUTRAL_DOOR_HOST = process.env.NEUTRAL_DOOR_HOST;
 const MUTABLE_ENV = process.env as Record<string, string | undefined>;
 
-function setProductionBuildEnv(idaHost?: string) {
+function setEnv(key: string, value: string | undefined): void {
+  // process.env stores `undefined` as the string "undefined": delete instead.
+  if (value === undefined) delete MUTABLE_ENV[key];
+  else MUTABLE_ENV[key] = value;
+}
+
+function setProductionBuildEnv(doorHost?: string) {
   MUTABLE_ENV.NODE_ENV = 'production';
-  MUTABLE_ENV.NEUTRAL_DOOR_HOST = idaHost;
+  setEnv('NEUTRAL_DOOR_HOST', doorHost);
 }
 
 afterEach(() => {
   MUTABLE_ENV.NODE_ENV = ORIGINAL_NODE_ENV;
-  MUTABLE_ENV.NEUTRAL_DOOR_HOST = ORIGINAL_NEUTRAL_DOOR_HOST;
+  setEnv('NEUTRAL_DOOR_HOST', ORIGINAL_NEUTRAL_DOOR_HOST);
 });
 
 describe('isEmailSignUpUrl', () => {

@@ -4,6 +4,13 @@ import {
   hostedAuthOrigin,
   isHostedDeployment,
 } from './deployment-hosts';
+import { resolveDoorOrigin } from '../tenant/door-host';
+
+const LOCAL_DOOR_DEFAULT_ORIGIN = 'http://interdomestik.localhost:3000';
+const LOCAL_DOOR_DEFAULT_ORIGINS: readonly string[] = [
+  LOCAL_DOOR_DEFAULT_ORIGIN,
+  'http://interdomestik.127.0.0.1.nip.io:3000',
+];
 
 // Only trailing slashes are tolerated after an origin; a path, query or credential stays off-list.
 function withoutTrailingSlashes(value: string): string {
@@ -14,7 +21,6 @@ function withoutTrailingSlashes(value: string): string {
 
 export function getTrustedOrigins(): string[] | undefined {
   const raw = process.env.BETTER_AUTH_TRUSTED_ORIGINS;
-  const localProtocol = 'http';
   let origins = raw
     ? raw
         .split(',')
@@ -38,21 +44,15 @@ export function getTrustedOrigins(): string[] | undefined {
     return Array.from(new Set([...own, ...allowed]));
   }
 
-  // DX: Automatically trust nip.io subdomains in development or automated tests to fix multi-tenant login
+  // Development and automated tests trust only the local door (owner, 2026-12-19): the configured
+  // NEUTRAL_DOOR_HOST, or both local door spellings on the default port.
   if (
     process.env.NODE_ENV === 'development' ||
     process.env.INTERDOMESTIK_AUTOMATED === '1' ||
     process.env.PLAYWRIGHT === '1'
   ) {
-    const devHosts = [
-      'interdomestik.127.0.0.1.nip.io:3000',
-      'app.127.0.0.1.nip.io:3000',
-      '127.0.0.1.nip.io:3000',
-      '127.0.0.1:3000',
-      'localhost:3000',
-    ];
-    const devOrigins = devHosts.map(host => `${localProtocol}://${host}`);
-    // Deduplicate
+    const configuredDoor = resolveDoorOrigin();
+    const devOrigins = configuredDoor ? [configuredDoor] : LOCAL_DOOR_DEFAULT_ORIGINS;
     origins = Array.from(new Set([...origins, ...devOrigins]));
   }
 
@@ -77,7 +77,11 @@ export function getAuthBaseURL(): AuthBaseURL {
     };
   }
 
+  // Outside a hosted deployment: the configured URL, else this release's door, else the local door.
   return (
-    process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://interdomestik.com'
+    process.env.BETTER_AUTH_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    resolveDoorOrigin() ||
+    LOCAL_DOOR_DEFAULT_ORIGIN
   );
 }

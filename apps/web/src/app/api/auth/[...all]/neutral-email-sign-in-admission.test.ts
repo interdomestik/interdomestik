@@ -4,10 +4,16 @@ import type { DoorRelease } from '@/lib/tenant/door-host';
 
 import { resolveNeutralEmailSignInHost } from './neutral-email-sign-in-admission';
 
+const RELEASE_ENV: Record<DoorRelease, Record<string, string>> = {
+  production: { VERCEL: '1', VERCEL_ENV: 'production' },
+  staging: { VERCEL: '1', VERCEL_ENV: 'preview' },
+  local: {},
+};
+
 // The three-state decision (admitted / rejected candidate / not a candidate) is asserted in
 // _core.neutral-email-sign-in-hosts.test.ts alongside its terminal guard behaviour.
 function decide(headers: Record<string, string>, release: DoorRelease = 'production') {
-  return resolveNeutralEmailSignInHost(new Headers(headers), release);
+  return resolveNeutralEmailSignInHost(new Headers(headers), RELEASE_ENV[release]);
 }
 
 function admitted(headers: Record<string, string>, release: DoorRelease = 'production'): boolean {
@@ -21,7 +27,8 @@ describe('neutral email sign-in host admission', () => {
 
   it('admits exactly the apex in production', () => {
     expect(admitted({ host: 'interdomestik.com' })).toBe(true);
-    expect(admitted({ host: 'INTERDOMESTIK.COM.' })).toBe(true);
+    expect(admitted({ host: 'INTERDOMESTIK.COM' })).toBe(true);
+    expect(admitted({ host: 'interdomestik.com.' })).toBe(false);
   });
 
   it.each([
@@ -78,8 +85,8 @@ describe('neutral email sign-in host admission', () => {
     'idainterdomestik.com',
     'evil.example',
     'interdomestik.com.evil.example',
-  ])('is not a neutral candidate: unrecognized or look-alike host %s', host => {
-    expect(decide({ host })).toBe('not_a_neutral_candidate');
+  ])('refuses the unrecognized or look-alike host %s', host => {
+    expect(decide({ host })).toBe('rejected_neutral_candidate');
   });
 
   it.each([

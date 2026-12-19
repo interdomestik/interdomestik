@@ -58,9 +58,22 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
 
   it('C03 accepts only the release door and never a configured or retired host', () => {
     vi.stubEnv('NEUTRAL_DOOR_HOST', 'otp.internal.example:8443');
-    for (const host of ['interdomestik.localhost:3000', 'interdomestik.127.0.0.1.nip.io:3000']) {
-      expect(evaluateNeutralOtpHost(new Headers({ host }))).toBe(true);
+    // A non-door NEUTRAL_DOOR_HOST is a misconfiguration: everything is refused.
+    expect(evaluateNeutralOtpHost(new Headers({ host: 'interdomestik.localhost:3000' }))).toBe(
+      false
+    );
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'interdomestik.localhost:3000');
+    expect(evaluateNeutralOtpHost(new Headers({ host: 'interdomestik.localhost:3000' }))).toBe(
+      true
+    );
+    for (const host of [
+      'interdomestik.localhost:3001',
+      'interdomestik.127.0.0.1.nip.io:3000',
+      'interdomestik.localhost:3000, evil.test',
+    ]) {
+      expect(evaluateNeutralOtpHost(new Headers({ host }))).toBe(false);
     }
+    vi.stubEnv('NEUTRAL_DOOR_HOST', undefined);
     for (const host of [
       'ida.localhost:3000',
       'ida.127.0.0.1.nip.io:3000',
@@ -76,6 +89,7 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
 
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('NEUTRAL_DOOR_HOST', undefined);
     expect(evaluateNeutralOtpHost(new Headers({ host: 'interdomestik.com' }))).toBe(true);
     for (const host of [
       'www.interdomestik.com',
@@ -99,7 +113,7 @@ describe('IDA-UI03a0b2 neutral OTP boundary', () => {
     vi.stubEnv('VERCEL_TARGET_ENV', 'preview');
     vi.stubEnv('INTERDOMESTIK_DEPLOY_ENV', 'staging');
     vi.stubEnv('INTERDOMESTIK_PRODUCTION', undefined);
-    vi.stubEnv('NEUTRAL_DOOR_HOST', 'ks.staging.interdomestik.com');
+    vi.stubEnv('NEUTRAL_DOOR_HOST', undefined);
 
     expect(evaluateNeutralOtpHost(new Headers({ host, 'x-forwarded-host': host }))).toBe(true);
     expect(evaluateNeutralOtpHost(new Headers({ host: `${host}:443` }))).toBe(false);

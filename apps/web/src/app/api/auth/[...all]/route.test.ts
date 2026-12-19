@@ -56,7 +56,7 @@ describe('POST /api/auth/[...all]', () => {
     return new Request('http://app.example.test/api/auth/sign-in/email', {
       method: 'POST',
       headers: {
-        host: options?.host ?? 'ks.localhost:3000',
+        host: options?.host ?? 'interdomestik.localhost:3000',
         'content-type': 'application/json',
       },
       body: JSON.stringify({
@@ -87,7 +87,7 @@ describe('POST /api/auth/[...all]', () => {
   it('logs audit event for password reset request (no PII)', async () => {
     const req = new Request('http://localhost:3000/api/auth/request-password-reset', {
       method: 'POST',
-      headers: { host: 'ks.localhost:3000' },
+      headers: { host: 'interdomestik.localhost:3000', 'x-tenant-id': 'tenant_ks' },
     });
 
     const res = await POST(req);
@@ -108,7 +108,8 @@ describe('POST /api/auth/[...all]', () => {
     const req = new Request('http://localhost:3000/api/auth/request-password-reset', {
       method: 'POST',
       headers: {
-        host: 'ks.localhost:3000',
+        host: 'interdomestik.localhost:3000',
+        'x-tenant-id': 'tenant_ks',
         'user-agent': 'a'.repeat(5_000),
         'x-forwarded-for': '9'.repeat(200),
       },
@@ -181,29 +182,22 @@ describe('POST /api/auth/[...all]', () => {
       expect.objectContaining({
         name: 'api/auth/sign-in/email:identity',
         limit: 20,
-        keySuffix: 'tenant:tenant_ks:email_hash:78e38b7c59de97579084',
+        keySuffix: expect.stringMatching(/^neutral:email_hash:[a-f0-9]{20}$/),
         productionSensitive: true,
       })
     );
   });
 
-  it('uses the default public tenant to key neutral-host email sign-in traffic', async () => {
-    hoisted.enforceRateLimit.mockResolvedValueOnce(new Response('limited', { status: 429 }));
-
+  it('keys no identity bucket off the door and refuses the sign-in', async () => {
     const req = buildEmailSignInRequest({ host: 'app.example.test' });
 
     const res = await POST(req);
 
-    expect(res.status).toBe(429);
-    expect(hoisted.enforceRateLimit).toHaveBeenCalledTimes(1);
-    expect(hoisted.enforceRateLimit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'api/auth/sign-in/email:identity',
-        limit: 20,
-        keySuffix: 'tenant:tenant_ks:email_hash:78e38b7c59de97579084',
-        productionSensitive: true,
-      })
+    expect(res.status).toBe(401);
+    expect(hoisted.enforceRateLimit).not.toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'api/auth/sign-in/email:identity' })
     );
+    expect(hoisted.handlerPOST).not.toHaveBeenCalled();
   });
 
   it('bypasses auth rate limiting for loopback login posts in development', async () => {

@@ -1,6 +1,5 @@
 import type { TenantId } from './tenant-host-aliases';
-import { isHostedDeployment } from '../auth/deployment-hosts';
-import { isDoorHost } from './door-host';
+import { doorReleaseOf, isDoorHost } from './door-host';
 import type { TenantResolutionResult } from './tenant-resolution-types';
 
 export type { TenantId } from './tenant-host-aliases';
@@ -26,24 +25,27 @@ export type TenantResolutionOptions = {
 };
 
 /**
- * The tenant for public intake without a host tenant. A hosted deployment must configure it: an
- * unset or invalid value fails closed instead of silently selecting KS.
+ * The tenant for public intake on the door. Any hosted or production-signalled deployment must
+ * configure it: an unset or invalid value fails closed instead of silently selecting KS.
  */
 export function resolveDefaultPublicTenantId(
   env: Readonly<NodeJS.Dict<string>> = process.env
 ): TenantId {
   const configured = coerceTenantId(env.DEFAULT_PUBLIC_TENANT_ID);
   if (configured) return configured;
-  if (isHostedDeployment(env)) {
+  if (doorReleaseOf(env) !== 'local') {
     throw new Error('DEFAULT_PUBLIC_TENANT_ID is required on a hosted deployment');
   }
   return 'tenant_ks';
 }
 
+// Bracketed IPv6 (`[::1]:3000`) keeps its address; a bare name loses only its port.
 function normalizeHost(host: string): string {
-  const raw = host.split(',')[0]?.trim() ?? '';
-  const withoutPort = raw.replace(/:\d+$/, '');
-  return withoutPort.toLowerCase().replace(/\.$/, '');
+  const raw = host.split(',')[0]?.trim().toLowerCase() ?? '';
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(raw);
+  if (bracketed?.[1]) return bracketed[1];
+  if (raw.split(':').length > 2) return raw; // a bare IPv6 literal has no port to strip
+  return raw.replace(/:\d+$/, '').replace(/\.$/, '');
 }
 
 function isTenantId(value: string | null | undefined): value is TenantId {

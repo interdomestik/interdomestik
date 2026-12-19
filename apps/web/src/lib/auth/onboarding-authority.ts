@@ -1,5 +1,4 @@
-import { isDoorHost } from '@/lib/tenant/door-host';
-import { normalizeTenantHost, resolveTenantHostContext } from '@/lib/tenant/tenant-front-door';
+import { evaluateDoorRequest } from '@/lib/tenant/door-request';
 import { coerceTenantId, TENANT_HEADER_NAME, type TenantId } from '@/lib/tenant/tenant-hosts';
 
 import { recordValue } from './authority-fields';
@@ -57,17 +56,6 @@ export function parseOnboardingSelector(
   return { kind: 'valid', selector: { tenant, mode } };
 }
 
-// The door host the request was served on; a disagreeing forwarded host is a conflict. No host
-// names a tenant since the one entry door (owner, 2026-12-19).
-function observedHost(headers: Headers): { host: string; conflict: boolean } {
-  const direct = normalizeTenantHost(headers.get('host'));
-  const forwarded = normalizeTenantHost(headers.get('x-forwarded-host'));
-  const directKnown = resolveTenantHostContext(direct).kind !== 'unknown';
-  if (directKnown && forwarded && forwarded !== direct) return { host: direct, conflict: true };
-  const host = directKnown || !forwarded ? direct : forwarded;
-  return { host, conflict: !host };
-}
-
 export function resolveOnboardingAuthority(args: {
   headers: Headers;
   body: unknown;
@@ -81,24 +69,27 @@ export function resolveOnboardingAuthority(args: {
       resolvedTenantId: null,
     };
   }
-  const observed = observedHost(args.headers);
-  if (observed.conflict) return { ok: false, reason: 'host_conflict', resolvedTenantId: null };
-  if (!isDoorHost(observed.host)) {
-    return { ok: false, reason: 'unknown_host', resolvedTenantId: null };
+  // Only the release's exact door (one strict predicate); a disagreeing forwarded host is a
+  // conflict, every other host is unknown. No host names a tenant (owner, 2026-12-19).
+  const door = evaluateDoorRequest(args.headers);
+  if (!door.ok) {
+    const reason = door.reason === 'forwarded_mismatch' ? 'host_conflict' : 'unknown_host';
+    return { ok: false, reason, resolvedTenantId: null };
   }
   // On the door the tenant is the user's explicit choice, always deferred to revalidation.
   if (parsed.selector.mode !== 'deferred')
     return { ok: false, reason: 'forbidden_mode', resolvedTenantId: null };
+  // An untrusted header may only refuse, never stand as a resolved tenant.
   const headerTenant = coerceTenantId(args.headers.get(TENANT_HEADER_NAME));
   if (headerTenant && headerTenant !== parsed.selector.tenant) {
-    return { ok: false, reason: 'tenant_mismatch', resolvedTenantId: headerTenant };
+    return { ok: false, reason: 'tenant_mismatch', resolvedTenantId: null };
   }
   return {
     ok: true,
     intent: {
       version: 1,
       ...parsed.selector,
-      host: observed.host,
+      host: door.authority,
       issuedAt: args.now ?? Date.now(),
     },
   };

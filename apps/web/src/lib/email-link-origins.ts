@@ -1,5 +1,5 @@
 import { hostedAuthOrigin, isHostedDeployment } from '@/lib/auth/deployment-hosts';
-import { DOOR_ALIAS_HOSTS, DOOR_HOSTS_BY_RELEASE } from '@/lib/tenant/door-host';
+import { DOOR_ALIAS_HOSTS, DOOR_HOSTS_BY_RELEASE, isDoorHost } from '@/lib/tenant/door-host';
 import type { TenantId } from '@/lib/tenant/tenant-host-aliases';
 import { isLocalTenantAppHost } from '@/lib/tenant/tenant-local-hosts';
 
@@ -78,8 +78,13 @@ function resolveAuthOrigin(production: boolean): string {
   if (!raw) throw new EmailLinkOriginError('missing_auth_origin');
   const origin = parseOrigin(raw, AUTH_BASE_PATHS);
   if (!origin) throw new EmailLinkOriginError('invalid_auth_origin');
-  if (!production && PRODUCTION_HOSTS.has(new URL(origin).hostname)) {
+  const url = new URL(origin);
+  if (!production && PRODUCTION_HOSTS.has(url.hostname)) {
     throw new EmailLinkOriginError('production_origin_outside_production');
+  }
+  // Production links leave only from the production door, never an alias such as `www.`.
+  if (production && !isDoorHost(url.host, 'production')) {
+    throw new EmailLinkOriginError('invalid_auth_origin');
   }
   return origin;
 }

@@ -48,8 +48,8 @@ describe('getAuthRateLimitConfig', () => {
 });
 
 describe('getAuthRateLimitKeySuffix', () => {
-  it('keys email sign-in rate limiting by tenant and normalized email', () => {
-    const headers = new Headers({ host: 'ks.localhost:3000' });
+  it('keys door email sign-in rate limiting by normalized email only', () => {
+    const headers = new Headers({ host: 'interdomestik.localhost:3000' });
 
     expect(
       getAuthRateLimitKeySuffix({
@@ -58,7 +58,7 @@ describe('getAuthRateLimitKeySuffix', () => {
         headers,
         body: { email: '  STAFF.KS@plan070.example.invalid ' },
       })
-    ).toBe('tenant:tenant_ks:email_hash:6ce4fd837993324df951');
+    ).toMatch(/^neutral:email_hash:[a-f0-9]{20}$/);
   });
 
   it('returns null for non-email auth routes', () => {

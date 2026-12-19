@@ -4,7 +4,7 @@
  * configured door, without `default_booking_tenant_id`. Other methods are refused without effect.
  * The target comes only from configuration, never from Host or X-Forwarded-Host.
  */
-import { isDoorAliasHost, normalizeTenantHost, resolveDoorOrigin } from './door-host';
+import { isDoorAliasHost, parseStrictAuthority, resolveDoorOrigin } from './door-host';
 
 type DoorRedirectEnv = Readonly<NodeJS.Dict<string>>;
 
@@ -41,8 +41,12 @@ export function resolveDoorAliasRedirect(
 ): DoorAliasRedirectDecision {
   if (!isDoorAliasHost(request.host)) return { kind: 'not_alias' };
 
+  // Same X-Forwarded-Host rule as door-request.ts: trusted only when it equals Host exactly.
   const forwarded = request.forwardedHost;
-  if (forwarded !== null && normalizeTenantHost(forwarded) !== normalizeTenantHost(request.host)) {
+  if (
+    forwarded !== null &&
+    parseStrictAuthority(forwarded)?.authority !== parseStrictAuthority(request.host)?.authority
+  ) {
     return { kind: 'refuse', status: 421 };
   }
 

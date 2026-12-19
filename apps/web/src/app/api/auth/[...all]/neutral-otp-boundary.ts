@@ -1,10 +1,10 @@
 import { parseOnboardingSelector } from '@/lib/auth/onboarding-authority';
 import {
-  doorReleaseOf,
   hostedDoorHost,
-  isExactDoorHostname,
+  parseStrictAuthority,
   readNeutralDoorConfig,
 } from '@/lib/tenant/door-host';
+import { isDoorRequest } from '@/lib/tenant/door-request';
 
 export type NeutralOtpKind = 'send' | 'verify';
 
@@ -15,20 +15,6 @@ function record(body: unknown): Record<string, unknown> | null {
   return body && typeof body === 'object' && !Array.isArray(body)
     ? (body as Record<string, unknown>)
     : null;
-}
-
-function parseHostAuthority(
-  raw: string | null | undefined
-): { authority: string; hostname: string } | null {
-  const value = raw?.trim();
-  if (!value || /[,/@\\?#\s]/.test(value) || value.includes('://')) return null;
-  const match = /^([a-z\d](?:[a-z\d.-]*[a-z\d])?\.?)(?::(\d{1,5}))?$/i.exec(value);
-  if (!match) return null;
-  const hostname = match[1]!.toLowerCase().replace(/\.$/, '');
-  const port = match[2] ? Number(match[2]) : null;
-  if (!hostname || (port !== null && (port < 1 || port > 65535))) return null;
-  const portSuffix = port === null ? '' : `:${port}`;
-  return { hostname, authority: hostname + portSuffix };
 }
 
 export function neutralOtpPathKind(url: string): NeutralOtpKind | null {
@@ -43,22 +29,10 @@ export function classifyNeutralOtpRequest(url: string, body: unknown): NeutralOt
   return kind === 'send' && record(body)?.type !== 'sign-in' ? null : kind;
 }
 
-// Only this release's exact door; a hosted door is the bare host name, no port or dot (door-host.ts).
+// Only this release's exact door (lib/tenant/door-request.ts): one strict predicate for every
+// entry boundary.
 export function evaluateNeutralOtpHost(headers: Headers): boolean {
-  const rawDirect = headers.get('host');
-  const direct = parseHostAuthority(rawDirect);
-  if (!direct) {
-    return false;
-  }
-  const release = doorReleaseOf();
-  const doorAllowed =
-    isExactDoorHostname(direct.hostname, release) &&
-    (release === 'local' || rawDirect?.toLowerCase() === direct.hostname);
-  if (!doorAllowed) {
-    return false;
-  }
-  const forwardedRaw = headers.get('x-forwarded-host');
-  return !forwardedRaw || parseHostAuthority(forwardedRaw)?.authority === direct.authority;
+  return isDoorRequest(headers);
 }
 
 /**
@@ -78,7 +52,7 @@ export function evaluateNeutralOtpOrigin(request: Request): boolean {
   try {
     const origin = new URL(rawOrigin);
     const requestUrl = new URL(request.url);
-    const direct = parseHostAuthority(request.headers.get('host'));
+    const direct = parseStrictAuthority(request.headers.get('host'));
     const rawForwardedProto = request.headers.get('x-forwarded-proto')?.trim().toLowerCase();
     if (rawForwardedProto && rawForwardedProto !== 'http' && rawForwardedProto !== 'https') {
       return false;

@@ -1,13 +1,7 @@
 import { createHash } from 'node:crypto';
 
-import { isDoorHost, normalizeTenantHost } from '@/lib/tenant/door-host';
-import {
-  coerceTenantId,
-  resolveTenantIdFromSources,
-  TENANT_COOKIE_NAME,
-  TENANT_HEADER_NAME,
-  type TenantId,
-} from '@/lib/tenant/tenant-hosts';
+import { isDoorRequest } from '@/lib/tenant/door-request';
+import { coerceTenantId, TENANT_COOKIE_NAME, type TenantId } from '@/lib/tenant/tenant-hosts';
 
 import { resolveNeutralEmailSignInHost } from './neutral-email-sign-in-admission';
 import { evaluateNeutralSingleEntryEmailSignIn } from './neutral-email-sign-in-guard';
@@ -114,30 +108,10 @@ function parseCookieValue(cookieHeader: string | null, cookieName: string): stri
   return null;
 }
 
-function getRequestHost(headers: Headers): string {
-  return headers.get('x-forwarded-host') ?? headers.get('host') ?? '';
-}
-
-function getDirectRequestHost(headers: Headers): string {
-  return headers.get('host') ?? '';
-}
-
-function hasKnownDirectFrontDoorHost(headers: Headers): boolean {
-  return isDoorHost(getDirectRequestHost(headers));
-}
-
-function hasUnambiguousFrontDoorHost(headers: Headers): boolean {
-  const host = normalizeTenantHost(getDirectRequestHost(headers));
-  if (!isDoorHost(host)) return false;
-
-  const forwardedHost = headers.get('x-forwarded-host');
-  if (!forwardedHost) return true;
-
-  return normalizeTenantHost(forwardedHost) === host;
-}
-
-function resolveFrontDoorTenantHint(headers: Headers, body?: unknown): TenantId | null {
-  if (!hasUnambiguousFrontDoorHost(headers)) return null;
+// Only the release's exact door carries sign-in context; every other host carries none (no host,
+// cookie, header, query or default tenant).
+function resolveDoorTenantHint(headers: Headers, body?: unknown): TenantId | null {
+  if (!isDoorRequest(headers)) return null;
 
   const explicitContext = resolveSignInTenantContext(headers, body);
   if (explicitContext.kind === 'invalid') return null;
@@ -147,30 +121,10 @@ function resolveFrontDoorTenantHint(headers: Headers, body?: unknown): TenantId 
 }
 
 export function resolveTenantIdForPasswordResetAudit(
-  url: string,
+  _url: string,
   headers: Headers
 ): TenantId | null {
-  let queryTenantId: string | null = null;
-
-  try {
-    queryTenantId = new URL(url).searchParams.get('tenantId');
-  } catch {
-    // ignore malformed URL and fall through to null
-  }
-
-  if (hasKnownDirectFrontDoorHost(headers)) {
-    return resolveFrontDoorTenantHint(headers);
-  }
-
-  return resolveTenantIdFromSources(
-    {
-      host: getRequestHost(headers),
-      cookieTenantId: parseCookieValue(headers.get('cookie'), TENANT_COOKIE_NAME),
-      headerTenantId: headers.get(TENANT_HEADER_NAME),
-      queryTenantId,
-    },
-    { productionSensitive: true, allowLoopbackFallback: true }
-  );
+  return resolveDoorTenantHint(headers);
 }
 
 export function isEmailSignInUrl(url: string): boolean {
@@ -179,18 +133,7 @@ export function isEmailSignInUrl(url: string): boolean {
 }
 
 export function resolveTenantIdForEmailSignIn(headers: Headers, body?: unknown): TenantId | null {
-  if (hasKnownDirectFrontDoorHost(headers)) {
-    return resolveFrontDoorTenantHint(headers, body);
-  }
-
-  return resolveTenantIdFromSources(
-    {
-      host: getRequestHost(headers),
-      cookieTenantId: parseCookieValue(headers.get('cookie'), TENANT_COOKIE_NAME),
-      headerTenantId: headers.get(TENANT_HEADER_NAME),
-    },
-    { productionSensitive: true, allowLoopbackFallback: true }
-  );
+  return resolveDoorTenantHint(headers, body);
 }
 
 function denyMissingTenantContext(): SignInTenantGuardResult {
@@ -228,13 +171,8 @@ export async function evaluateEmailSignInTenantGuard(args: {
   // fails closed here instead of falling back to the loose legacy host/cookie comparison.
   if (neutralEntry.kind === 'reject') return denyMissingTenantContext();
 
-  // On an admitted neutral host the parsed explicit tenant is the comparison authority; everything
-  // else keeps the established host/cookie/header resolution.
-  const resolvedTenantId =
-    neutralEntry.kind === 'compare_explicit_tenant'
-      ? neutralEntry.tenantId
-      : resolveTenantIdForEmailSignIn(headers, body);
-  if (!resolvedTenantId) return denyMissingTenantContext();
+  // On the door the parsed explicit tenant is the comparison authority.
+  const resolvedTenantId = neutralEntry.tenantId;
 
   const email = extractEmailFromSignInBody(body);
   if (!email) return { decision: 'allow' };

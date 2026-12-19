@@ -186,28 +186,20 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
 });
 
 describe('POST /api/auth/request-password-reset target on a local server (SEC-11)', () => {
-  it('serves a tenant-host target although the request URL carries the listening address', async () => {
+  it('serves a door target although the request URL carries the listening address', async () => {
     const res = await POST(
       resetRequest(
         {
           email: 'member@example.test',
-          redirectTo: 'http://ks.127.0.0.1.nip.io:3000/sq/reset-password',
+          redirectTo: 'http://interdomestik.127.0.0.1.nip.io:3000/sq/reset-password',
         },
         'http://localhost:3000',
-        'ks.127.0.0.1.nip.io:3000'
+        'interdomestik.127.0.0.1.nip.io:3000'
       )
     );
 
     expect(res.status).toBe(200);
     expect(hoisted.handlerPOST).toHaveBeenCalledTimes(1);
-    expect(hoisted.appendAnonymousTenantAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: 'tenant_ks',
-        metadata: expect.objectContaining({
-          redirectTarget: 'http://ks.127.0.0.1.nip.io:3000/sq/reset-password',
-        }),
-      })
-    );
   });
 
   it('refuses a foreign target on a local server', async () => {

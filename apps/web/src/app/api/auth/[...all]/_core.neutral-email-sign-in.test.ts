@@ -156,7 +156,7 @@ describe('neutral single-entry sign-in delegation', () => {
     ).toEqual({ kind: 'reject' });
     expect(
       evaluateNeutralSingleEntryEmailSignIn(new Headers({ host: 'localhost:3000' }), CREDENTIALS)
-    ).toEqual({ kind: 'not_applicable' });
+    ).toEqual({ kind: 'reject' });
     expect(
       evaluateNeutralSingleEntryEmailSignIn(new Headers({ host: 'interdomestik.localhost:3000' }), {
         ...CREDENTIALS,

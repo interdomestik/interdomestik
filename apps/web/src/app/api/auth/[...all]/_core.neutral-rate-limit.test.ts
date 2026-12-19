@@ -62,11 +62,9 @@ describe('neutral email sign-in rate-limit identity', () => {
     host => expect(suffix({ host, cookie: 'tenantId=tenant_al' })).toBe(suffix())
   );
 
-  it('gives a configured non-door host no neutral identity', () => {
-    vi.stubEnv('NEUTRAL_DOOR_HOST', 'front-door.example.test');
-    expect(suffix({ host: 'front-door.example.test', cookie: 'tenantId=tenant_mk' })).toMatch(
-      /^tenant:tenant_mk:email_hash:/
-    );
+  it('gives a configured non-door host no identity bucket (IP limit only)', () => {
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'interdomestik.localhost:3000');
+    expect(suffix({ host: 'front-door.example.test', cookie: 'tenantId=tenant_mk' })).toBeNull();
   });
 
   it.each([null, {}, { email: null }, { email: 12 }, { email: '' }, { email: '  ' }])(
@@ -74,14 +72,13 @@ describe('neutral email sign-in rate-limit identity', () => {
     body => expect(suffix({ cookie: 'tenantId=tenant_ks' }, body)).toBeNull()
   );
 
-  it('keys former tenant hosts by the default tenant, never the host, and admits no neutral id', () => {
-    expect(suffix({ host: 'ks.interdomestik.com' })).toMatch(/^tenant:tenant_ks:email_hash:/);
-    expect(suffix({ host: 'mk.interdomestik.com' })).toMatch(/^tenant:tenant_ks:email_hash:/);
-    expect(suffix({ host: 'ida.evil.example', cookie: 'tenantId=tenant_mk' })).toMatch(
-      /^tenant:tenant_mk:email_hash:/
-    );
-    expect(suffix({ host: 'ida.interdomestik.com:8443', cookie: 'tenantId=tenant_ks' })).toMatch(
-      /^tenant:tenant_ks:email_hash:/
-    );
+  it.each([
+    'ks.interdomestik.com',
+    'mk.interdomestik.com',
+    'ida.evil.example',
+    'ida.interdomestik.com:8443',
+    'interdomestik-web.vercel.app',
+  ])('keys no identity bucket off the door (%s): the IP limit applies', host => {
+    expect(suffix({ host, cookie: 'tenantId=tenant_mk' })).toBeNull();
   });
 });

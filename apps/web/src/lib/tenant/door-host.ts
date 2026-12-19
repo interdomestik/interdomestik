@@ -41,9 +41,9 @@ export const DOOR_ALIAS_HOSTS: ReadonlySet<string> = new Set([
   'mk.staging.interdomestik.com',
 ]);
 
-const DOOR_RELEASES: readonly DoorRelease[] = ['production', 'staging', 'local'];
 const AUTHORITY_PATTERN = /^([a-z\d](?:[a-z\d.-]*[a-z\d])?)(?::(\d{1,5}))?$/;
 
+/** Lenient display normalisation only; never an admission decision (use isDoorHost). */
 export function normalizeTenantHost(host: string | null | undefined): string {
   const raw = host?.split(',')[0]?.trim() ?? '';
   let authority = raw.toLowerCase();
@@ -93,9 +93,47 @@ export function doorReleaseOf(env: DoorEnv = process.env): DoorRelease {
     : 'production';
 }
 
-/** Lenient host header: the first value, without scheme, path, port or trailing dot. */
-export function isDoorHost(host: string | null | undefined, release = doorReleaseOf()): boolean {
-  return DOOR_HOSTS_BY_RELEASE[release].has(normalizeTenantHost(host));
+export type HostAuthority = Readonly<{ hostname: string; port: number | null; authority: string }>;
+
+/**
+ * Strict, single parse of a Host-style value: one `hostname[:port]`, lower-cased. A comma splice,
+ * scheme, path, userinfo, whitespace, trailing dot or bracketed IPv6 literal is refused (null).
+ */
+export function parseStrictAuthority(raw: string | null | undefined): HostAuthority | null {
+  if (raw === null || raw === undefined) return null;
+  const match = AUTHORITY_PATTERN.exec(raw.trim().toLowerCase());
+  if (!match?.[1]) return null;
+  const port = match[2] === undefined ? null : Number(match[2]);
+  if (port !== null && (port < 1 || port > 65535)) return null;
+  const authority = port === null ? match[1] : `${match[1]}:${port}`;
+  return { hostname: match[1], port, authority };
+}
+
+/**
+ * The one door predicate. The hostname must be this release's door; a hosted door takes no port;
+ * a local door must equal a configured `NEUTRAL_DOOR_HOST` exactly (unconfigured, the loopback-only
+ * local door names are accepted on any port).
+ */
+export function isDoorAuthority(
+  candidate: HostAuthority,
+  release: DoorRelease = doorReleaseOf(),
+  env: DoorEnv = process.env
+): boolean {
+  if (!DOOR_HOSTS_BY_RELEASE[release].has(candidate.hostname)) return false;
+  if (release !== 'local') return candidate.port === null;
+  const config = readNeutralDoorConfig(env);
+  if (config.kind === 'invalid') return false;
+  return config.kind === 'unset' || config.authority === candidate.authority;
+}
+
+/** One strictly parsed host value against the door predicate. */
+export function isDoorHost(
+  host: string | null | undefined,
+  release: DoorRelease = doorReleaseOf(),
+  env: DoorEnv = process.env
+): boolean {
+  const candidate = parseStrictAuthority(host);
+  return candidate !== null && isDoorAuthority(candidate, release, env);
 }
 
 /** Strict: the hostname must already be bare and lower-case; nothing is stripped. */
@@ -103,13 +141,10 @@ export function isExactDoorHostname(hostname: string, release: DoorRelease): boo
   return DOOR_HOSTS_BY_RELEASE[release].has(hostname);
 }
 
-/** True for a door of any release: used only to refuse, never to admit. */
-export function isAnyReleaseDoorHost(host: string | null | undefined): boolean {
-  return DOOR_RELEASES.some(release => isDoorHost(host, release));
-}
-
+/** A strictly parsed alias host (any port): it only ever redirects to the door. */
 export function isDoorAliasHost(host: string | null | undefined): boolean {
-  return DOOR_ALIAS_HOSTS.has(normalizeTenantHost(host));
+  const candidate = parseStrictAuthority(host);
+  return candidate !== null && DOOR_ALIAS_HOSTS.has(candidate.hostname);
 }
 
 export type NeutralDoorConfig =

@@ -25,110 +25,43 @@ describe('isEmailSignInUrl', () => {
 });
 
 describe('resolveTenantIdForEmailSignIn', () => {
-  type EmailSignInTenantCase = {
-    name: string;
-    headers: Record<string, string>;
-    expected: string | null;
-    idaHost?: string;
-  };
+  // Only the release's exact door carries sign-in context; every other host yields none, so no
+  // host, cookie, header, query or default tenant can choose the sign-in tenant.
+  it.each<Record<string, string>>([
+    {},
+    { cookie: 'tenantId=tenant_mk' },
+    { 'x-tenant-id': 'tenant_ks' },
+    { host: 'localhost:3000', cookie: 'tenantId=tenant_mk' },
+    { host: '127.0.0.1:3000', 'x-tenant-id': 'tenant_mk' },
+    { host: 'ks.localhost:3000', 'x-tenant-id': 'tenant_mk' },
+    { host: 'interdomestik-web.vercel.app', cookie: 'tenantId=tenant_mk' },
+    { host: 'ida.evil.test', 'x-tenant-id': 'tenant_mk' },
+    { host: 'interdomestik.localhost:3000, evil.test', 'x-tenant-id': 'tenant_mk' },
+    {
+      host: 'evil.test',
+      'x-forwarded-host': 'interdomestik.localhost:3000',
+      'x-tenant-id': 'tenant_mk',
+    },
+  ])('takes no sign-in tenant off the door: %o', headers => {
+    expect(resolveTenantIdForEmailSignIn(new Headers(headers))).toBeNull();
+  });
 
-  it('takes no tenant from a former tenant host', () => {
-    const headers = new Headers({ host: 'ks.localhost:3000', 'x-tenant-id': 'tenant_mk' });
+  it('uses an explicit hint on the door and ignores a stale cookie', () => {
+    const headers = new Headers({
+      host: 'interdomestik.localhost:3000',
+      cookie: 'tenantId=tenant_ks',
+      'x-tenant-id': 'tenant_mk',
+    });
     expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_mk');
   });
 
-  it('takes no tenant from the former pilot host', () => {
-    const headers = new Headers({ host: 'pilot.localhost:3000', cookie: 'tenantId=tenant_mk' });
-    expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_mk');
-  });
-
-  it('falls back to cookie', () => {
-    const headers = new Headers({ cookie: 'tenantId=tenant_mk' });
-    expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_mk');
-  });
-
-  it('falls back to x-tenant-id header', () => {
-    const headers = new Headers({ 'x-tenant-id': 'tenant_ks' });
-    expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_ks');
-  });
-
-  it('falls back to the default public tenant when host context is neutral', () => {
-    const headers = new Headers();
-    expect(resolveTenantIdForEmailSignIn(headers)).toBe('tenant_ks');
-  });
-
-  const productionSignInTenantCases: EmailSignInTenantCase[] = [
-    {
-      name: 'ignores cookie/header fallback hints when host is neutral in production',
-      headers: {
-        host: 'interdomestik.localhost:3000',
-        cookie: 'tenantId=tenant_mk',
-        'x-tenant-id': 'tenant_ks',
-      },
-      expected: 'tenant_ks',
-    },
-    {
-      name: 'allows loopback release-gate tenant hints in production builds',
-      headers: { host: '127.0.0.1:3000', 'x-tenant-id': 'tenant_mk' },
-      expected: 'tenant_mk',
-    },
-    {
-      name: 'uses explicit tenant context on the door in production builds',
-      headers: { host: 'interdomestik.127.0.0.1.nip.io:3000', 'x-tenant-id': 'tenant_mk' },
-      expected: 'tenant_mk',
-    },
-    {
-      name: 'prefers explicit door tenant context over stale tenant cookies',
-      headers: {
-        host: 'interdomestik.127.0.0.1.nip.io:3000',
-        cookie: 'tenantId=tenant_ks',
-        'x-tenant-id': 'tenant_mk',
-      },
-      expected: 'tenant_mk',
-    },
-    {
-      name: 'never treats a configured NEUTRAL_DOOR_HOST outside the door list as the door',
-      idaHost: 'front-door.localhost:3000',
-      headers: { host: 'front-door.localhost:3000', 'x-tenant-id': 'tenant_mk' },
-      expected: 'tenant_ks',
-    },
-    {
-      name: 'returns null on the door when no tenant context is present',
-      headers: { host: 'interdomestik.127.0.0.1.nip.io:3000' },
-      expected: null,
-    },
-    {
-      name: 'fails closed on door when forwarded host conflicts',
-      headers: {
-        host: 'interdomestik.127.0.0.1.nip.io:3000',
-        'x-forwarded-host': 'ks.localhost:3000',
-        'x-tenant-id': 'tenant_mk',
-      },
-      expected: null,
-    },
-    {
-      name: 'does not activate front-door sign-in context from spoofed forwarded host',
-      headers: {
-        host: 'ks.localhost:3000',
-        'x-forwarded-host': 'interdomestik.127.0.0.1.nip.io:3000',
-        'x-tenant-id': 'tenant_mk',
-      },
-      expected: 'tenant_ks',
-    },
-    {
-      name: 'uses host tenant in production when fallback hints conflict',
-      headers: {
-        host: 'ks.localhost:3000',
-        cookie: 'tenantId=tenant_mk',
-        'x-tenant-id': 'tenant_mk',
-      },
-      expected: 'tenant_ks',
-    },
-  ];
-
-  it.each(productionSignInTenantCases)('$name', ({ headers, expected, idaHost }) => {
-    setProductionBuildEnv(idaHost);
-    expect(resolveTenantIdForEmailSignIn(new Headers(headers))).toBe(expected);
+  it('fails closed on the door when the forwarded host conflicts', () => {
+    const headers = new Headers({
+      host: 'interdomestik.localhost:3000',
+      'x-forwarded-host': 'ks.localhost:3000',
+      'x-tenant-id': 'tenant_mk',
+    });
+    expect(resolveTenantIdForEmailSignIn(headers)).toBeNull();
   });
 });
 
@@ -145,14 +78,14 @@ describe('extractEmailFromSignInBody', () => {
 });
 
 describe('evaluateEmailSignInTenantGuard', () => {
-  it('allows sign-in on a neutral host by using the default public tenant', async () => {
+  it('refuses sign-in without a door host instead of using the default public tenant', async () => {
     const result = await evaluateEmailSignInTenantGuard({
       url: 'https://interdomestik.localhost:3000/api/auth/sign-in/email',
       headers: new Headers(),
       body: { email: 'admin.ks@plan070.example.invalid' },
       lookupUserTenantByEmail: async () => 'tenant_ks',
     });
-    expect(result).toEqual({ decision: 'allow' });
+    expect(result).toMatchObject({ decision: 'deny', reason: 'missing_tenant_context' });
   });
   it.each([
     {
@@ -166,7 +99,7 @@ describe('evaluateEmailSignInTenantGuard', () => {
   ])('$name', async ({ url }) => {
     const result = await evaluateEmailSignInTenantGuard({
       url,
-      headers: new Headers({ 'x-tenant-id': 'tenant_mk' }),
+      headers: new Headers({ host: 'interdomestik.localhost:3000', 'x-tenant-id': 'tenant_mk' }),
       body: { email: 'admin.ks@plan070.example.invalid' },
       lookupUserTenantByEmail: async () => 'tenant_ks',
     });
