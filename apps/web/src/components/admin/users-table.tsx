@@ -38,7 +38,6 @@ interface User {
   createdAt: Date;
   unreadCount?: number;
   unreadClaimId?: string | null;
-  alertLink?: string | null;
   memberNumber?: string | null;
   tenantClassificationPending?: boolean;
 }
@@ -82,6 +81,28 @@ export function UsersTable({
         className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
       >
         <Link href={withUsersListContext(`/admin/users/${segment}`)}>{t('view_profile')}</Link>
+      </Button>
+    );
+  };
+
+  // The unread-message alert opens the claim as one encoded path segment; an id with no
+  // addressable detail URL ('..', '') gets no alert link.
+  const renderAlertLink = (user: Pick<User, 'unreadCount' | 'unreadClaimId'>) => {
+    const segment = user.unreadClaimId ? toLinkPathSegment(user.unreadClaimId) : null;
+    if (!user.unreadCount || !segment) return null;
+    return (
+      <Button
+        asChild
+        size="sm"
+        className="h-7 gap-2 px-3 text-xs font-semibold shadow-sm animate-pulse bg-amber-500 text-white hover:bg-amber-600 border-none"
+      >
+        <Link href={withUsersListContext(`/admin/claims/${segment}`)}>
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+          </span>
+          {t('message_alert', { count: user.unreadCount })}
+        </Link>
       </Button>
     );
   };
@@ -198,21 +219,7 @@ export function UsersTable({
                       </Badge>
                     )}
                     {renderProfileLink(user.id)}
-                    {!!user.unreadCount && user.alertLink && (
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-7 gap-2 px-3 text-xs font-semibold shadow-sm animate-pulse bg-amber-500 text-white hover:bg-amber-600 border-none"
-                      >
-                        <Link href={withUsersListContext(user.alertLink)}>
-                          <span className="relative flex h-2 w-2">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 opacity-75" />
-                            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
-                          </span>
-                          {t('message_alert', { count: user.unreadCount })}
-                        </Link>
-                      </Button>
-                    )}
+                    {renderAlertLink(user)}
                   </div>
                 </div>
               </div>

@@ -132,6 +132,28 @@ describe('FailedDeliveriesPage', () => {
     expect(html).not.toContain('secret@example.com');
   });
 
+  it('links a colon id as one encoded segment and renders a dot id as plain text', async () => {
+    hoisted.list.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          { ...row, id: 'd-colon', claimId: 'case:42' },
+          { ...row, id: 'd-slash', claimId: 'a/b' },
+          { ...row, id: 'd-dots', claimId: '..' },
+        ],
+        cursor: null,
+      },
+    });
+
+    const html = await render();
+
+    expect(html).toContain('href="/admin/claims/case%3A42"');
+    expect(html).toContain('href="/admin/claims/a%2Fb"');
+    expect(html).not.toContain('href="/admin/claims/.."');
+    expect(html).not.toContain('href="/admin/claims/%2E');
+    expect(html).toMatch(/<span data-testid="failed-delivery-claim-d-dots"[^>]*>\.\.<\/span>/);
+  });
+
   it('shows the empty state for a loaded list with no failures', async () => {
     hoisted.list.mockResolvedValue({ success: true, data: { items: [], cursor: null } });
 

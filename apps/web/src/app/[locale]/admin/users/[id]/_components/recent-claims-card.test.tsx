@@ -68,6 +68,24 @@ describe('RecentClaimsCard', () => {
     expect(document.querySelector('a[href^="/admin/claims"]')).toBeNull();
   });
 
+  it('links a hostile id as one encoded segment and renders no link for a dot id', async () => {
+    const jsx = await RecentClaimsCard({
+      locale: 'en',
+      recentClaims: [
+        { ...mockClaims[0], id: 'case:42', title: 'Colon' },
+        { ...mockClaims[0], id: 'a/b', title: 'Slash' },
+        { ...mockClaims[0], id: '..', title: 'Dots' },
+      ],
+    });
+    render(jsx);
+
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
+      '/admin/claims/case%3A42',
+      '/admin/claims/a%2Fb',
+    ]);
+    expect(screen.getByText('Dots')).toBeInTheDocument();
+  });
+
   it('renders empty state', async () => {
     const jsx = await RecentClaimsCard({ locale: 'en', recentClaims: [] });
     render(jsx);
