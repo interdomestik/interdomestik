@@ -47,7 +47,7 @@ export type ReadSeamCounts = {
   awaitingRelease: boolean;
 };
 
-export type ReadSeamPhase = 'navigation' | 'background' | 'held' | 'settled';
+export type ReadSeamPhase = 'navigation' | 'held' | 'settled';
 
 export type InformationRequestReadSeam = {
   arm(mode: ReadSeamMode): void;
@@ -102,7 +102,6 @@ export async function installInformationRequestReadSeam(
     deliberatePassed: 0,
   };
   let initial: InitialPhase | null = null;
-  let initialReadSettled = createGate();
   const outstanding = new Set<Promise<void>>();
   let armed: Slot | null = null;
   let active: Slot | null = null;
@@ -197,8 +196,6 @@ export async function installInformationRequestReadSeam(
       } finally {
         outstanding.delete(settled);
         if (navigation || storedError) phase.navigationFinished.open();
-        initialReadSettled.open();
-        initialReadSettled = createGate();
       }
       return;
     }
@@ -242,14 +239,9 @@ export async function installInformationRequestReadSeam(
     },
     async waitForRead(phase) {
       if (storedError) return;
-      if (phase === 'navigation' || phase === 'background') {
+      if (phase === 'navigation') {
         if (!initial) throw new ReadSeamError('S7 read-result seam has no initial phase');
-        if (phase === 'navigation') return initial.navigationFinished.promise;
-        // Keep the initial phase open until a background read settled and none remain pending.
-        while (!storedError && (counts.backgroundInitial === 0 || outstanding.size > 0)) {
-          await initialReadSettled.promise;
-        }
-        return;
+        return initial.navigationFinished.promise;
       }
       if (!lastArmed) throw new ReadSeamError('S7 read-result seam has no armed retry');
       return lastArmed.waitForRead(phase);

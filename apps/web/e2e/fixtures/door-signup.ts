@@ -1,4 +1,4 @@
-import { db, eq, user } from '@interdomestik/database';
+import { and, db, eq, user } from '@interdomestik/database';
 
 /**
  * One entry door (owner, 2026-12-19): public sign-up on the door creates the member only in the
@@ -13,10 +13,26 @@ export const DOOR_SIGNUP_ONBOARDING = Object.freeze({
   tenant: DOOR_ADMISSION_TENANT,
 });
 
-/** Classifies a throwaway member into the lane tenant (test data only). */
+/**
+ * Classifies a throwaway member into the lane tenant (test data only). The update only applies to
+ * the row the door created: admission tenant, classification pending. Anything else means sign-up
+ * did not do what the door promises, and the override would hide it, so it throws instead.
+ */
 export async function classifyThrowawayMember(userId: string, tenantId: string): Promise<void> {
-  await db
+  const classified = await db
     .update(user)
     .set({ tenantId, tenantClassificationPending: false })
-    .where(eq(user.id, userId));
+    .where(
+      and(
+        eq(user.id, userId),
+        eq(user.tenantId, DOOR_ADMISSION_TENANT),
+        eq(user.tenantClassificationPending, true)
+      )
+    )
+    .returning({ id: user.id });
+  if (classified.length !== 1) {
+    throw new Error(
+      `door sign-up did not create ${userId} as a pending ${DOOR_ADMISSION_TENANT} member`
+    );
+  }
 }

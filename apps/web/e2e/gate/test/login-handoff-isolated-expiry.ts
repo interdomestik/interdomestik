@@ -174,6 +174,12 @@ async function bootstrapSpare(
 
 async function awaitOwnedRuntime(child: ChildProcess, port: number) {
   let tail = '';
+  // The launcher states its refusals on stderr (stale build stamp, retired IDA_HOST, ...); keep the
+  // last line so an early exit says why instead of only that it exited.
+  let refusal = '';
+  child.stderr?.on('data', chunk => {
+    refusal = (refusal + String(chunk)).slice(-400);
+  });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
@@ -182,7 +188,10 @@ async function awaitOwnedRuntime(child: ChildProcess, port: number) {
         readinessTimeoutMs - 5000
       );
       child.once('error', () => reject(new Error('isolated expiry runtime start failed')));
-      child.once('exit', () => reject(new Error('isolated expiry runtime exited')));
+      child.once('exit', code => {
+        const reason = refusal.trim().split('\n').slice(-3).join(' | ');
+        reject(new Error(`isolated expiry runtime exited (${code}): ${reason}`));
+      });
       child.stdout?.on('data', chunk => {
         tail = (tail + String(chunk)).slice(-256);
         if (/Ready in \d+(?:ms|s)/.test(tail)) resolve();
@@ -220,8 +229,12 @@ export async function withIsolatedExpiry(
     const port = await freePort();
     const base = new URL(info.project.use.baseURL as string);
     base.port = String(port);
+    // The retired door names make the launcher refuse to start; the child gets only its own door.
+    const inherited = { ...process.env };
+    delete inherited.IDA_HOST;
+    delete inherited.SECURE_IDA_HOST;
     const env = {
-      ...process.env,
+      ...inherited,
       DATABASE_URL: selected.url,
       DATABASE_URL_RLS: selected.url,
       E2E_DATABASE_URL: selected.url,
@@ -247,7 +260,7 @@ export async function withIsolatedExpiry(
       cwd: root,
       env,
       detached: true,
-      stdio: ['ignore', 'pipe', 'ignore'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
     await awaitOwnedRuntime(server, port);
     const isolatedInfo = {

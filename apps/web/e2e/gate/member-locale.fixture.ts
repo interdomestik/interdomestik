@@ -5,12 +5,18 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { getUserForTenant } from '../fixtures/auth-users';
-import { classifyThrowawayMember, DOOR_SIGNUP_ONBOARDING } from '../fixtures/door-signup';
+// prettier-ignore
+import { classifyThrowawayMember, DOOR_ADMISSION_TENANT, DOOR_SIGNUP_ONBOARDING } from '../fixtures/door-signup';
 import { fixtureLegalAcceptance } from '../fixtures/legal-acceptance.fixture';
 import { inSequence } from './in-sequence';
 
 const signupResponse = z.object({
-  user: z.object({ branchId: z.string().nullable(), id: z.string(), tenantId: z.string() }),
+  user: z.object({
+    branchId: z.string().nullable(),
+    id: z.string(),
+    tenantClassificationPending: z.boolean(),
+    tenantId: z.string(),
+  }),
 });
 
 export type ThrowawayMember = Readonly<{
@@ -44,8 +50,13 @@ export function startThrowawayMember(page: Page, testInfo: TestInfo): ThrowawayM
     });
     if (!signup.ok()) throw new Error(`Throwaway member signup failed: ${signup.status()}`);
     const { user: signedUp } = signupResponse.parse(await signup.json());
+    // The door admits a new member only in its admission tenant, pending; then the lane classifies.
+    expect(signedUp).toMatchObject({
+      tenantClassificationPending: true,
+      tenantId: DOOR_ADMISSION_TENANT,
+    });
     await classifyThrowawayMember(signedUp.id, tenantId);
-    const member = { ...signedUp, tenantId };
+    const member = { ...signedUp, tenantClassificationPending: false, tenantId };
     await fixtureLegalAcceptance('seed', [{ id: member.id, tenantId: member.tenantId, email }]);
     await db.insert(subscriptions).values({
       branchId: member.branchId,

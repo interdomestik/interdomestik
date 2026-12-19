@@ -135,7 +135,10 @@ async function openFailedDetail(
   await expect(page).toHaveURL(url => url.pathname === detailPath);
   await expect(scenario.ready(page)).toHaveCount(1);
   expect(await page.evaluate(key => Reflect.get(window, key) === true, NAV_MARK)).toBe(true);
-  // Initial failure stays armed until the member messaging read and background GET completed.
+  // Initial failure stays armed until the member messaging read completed. On the one door no
+  // response writes a tenant cookie, so the messaging server actions no longer make Next.js re-read
+  // the page (the former tenant-host proxy cookie did): no background read is expected, and a late
+  // one would arrive unarmed and fail the final `unarmed: 0` count.
   if (audience === 'member') {
     const messaging = scenario.messaging(page);
     const refresh = messaging.locator('button:not([data-testid="send-message-button"])');
@@ -143,11 +146,11 @@ async function openFailedDetail(
     await expect(refresh).toBeEnabled();
     await expect(messaging.getByRole('status')).toHaveText('');
     await expect(messaging.getByRole('alert')).toHaveCount(0);
-    const done = (c: ReadSeamCounts) => c.backgroundInitial >= 1 && c.initialOutstanding === 0;
-    await expectRead(seam, 'member background read was failed', done, 'background');
+    await settleFrames(page);
   }
   await seam.finishInitial();
-  expect(seam.counts()).toMatchObject({ initialNavigation: 1, initialOutstanding: 0, errors: 0 });
+  // prettier-ignore
+  expect(seam.counts()).toMatchObject({ initialNavigation: 1, backgroundInitial: 0, initialOutstanding: 0, errors: 0 });
 }
 
 // Page-side: measures in the same task as an optional swap of the single label text node (React

@@ -30,9 +30,9 @@ async function expectNoDocumentOverflow(page: Page): Promise<void> {
     .toBe(true);
 }
 
-// A suffix match on a literal href (a `?` in the draft entry is not a pattern character).
+// A suffix match on a literal href: every pattern character in it is escaped.
 function endsWithHref(href: string): RegExp {
-  return new RegExp(href.replaceAll('?', String.raw`\?`) + '$');
+  return new RegExp(href.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`) + '$');
 }
 
 test.describe('Unified Member Portal', () => {
@@ -90,8 +90,10 @@ test.describe('Unified Member Portal', () => {
     const actions = () =>
       page.getByTestId('member-dashboard-ready').locator('section[aria-label]').nth(1);
     const membership = `${routes.member(testInfo)}/membership`;
-    // One entry door: a lapsed member of the door's admission tenant may keep pre-membership drafts
-    // on the door (new-case-entry.server.ts); any other tenant's lapsed member goes to membership.
+    // T117B portal gate (docs/plans/2026-08-28-t117b-portal-design-gate.md): on the neutral door a
+    // default-tenant member keeps exact `?mode=drafts` for none, canceled and grace_expired, since the
+    // draft store is keyed to the door's home tenant (DG18a). One door means every member is on that
+    // host, so the session tenant alone decides: other tenants' lapsed members go to membership.
     const lapsed =
       tenantId === DOOR_ADMISSION_TENANT
         ? `${routes.memberNewClaim(testInfo)}?mode=drafts`
@@ -107,10 +109,14 @@ test.describe('Unified Member Portal', () => {
       // prettier-ignore
       const signup = await page.request.post(`${origin}/api/auth/sign-up/email`, { data: { email, name: 'T117B lifecycle', onboarding: DOOR_SIGNUP_ONBOARDING, password: E2E_PASSWORD }, headers: { Origin: origin, Referer: `${origin}/register` } });
       if (!signup.ok()) throw new Error(`T117B signup failed: ${await signup.text()}`);
-      await classifyThrowawayMember(
-        ((await signup.json()) as { user: { id: string } }).user.id,
-        tenantId
-      );
+      // prettier-ignore
+      const { user: signedUp } = (await signup.json()) as { user: { id: string; tenantClassificationPending: boolean; tenantId: string } };
+      // The door admits a new member only in its admission tenant, pending; then the lane classifies.
+      expect(signedUp).toMatchObject({
+        tenantClassificationPending: true,
+        tenantId: DOOR_ADMISSION_TENANT,
+      });
+      await classifyThrowawayMember(signedUp.id, tenantId);
       member = await findMember();
       if (!member) throw new Error('T117B lifecycle member was not created in the expected tenant');
       await fixtureLegalAcceptance('seed', [member]);
