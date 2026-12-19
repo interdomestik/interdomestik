@@ -94,7 +94,7 @@ describe('staff case not-found recovery', () => {
   beforeEach(() => sessionFor('staff', null));
 
   it('takes no props, so no case id, params or session can reach the page', () => {
-    expect(StaffClaimNotFound.length).toBe(0);
+    expect(StaffClaimNotFound).toHaveLength(0);
   });
 
   it.each(CATALOGS)('recovers to the $locale staff claims queue', async catalog => {
