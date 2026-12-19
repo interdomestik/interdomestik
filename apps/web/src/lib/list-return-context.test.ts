@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   findOpenedFromListQuery,
+  routeOf,
   sanitizeListQuery,
   type HistoryLike,
   type ListReturnPolicy,
@@ -75,6 +76,32 @@ describe('zero-based pages for one view', () => {
 
   it('keeps the staff queue one-based', () => {
     expect(sanitizeListQuery('status=court&page=1', policy)).toBe('status=court');
+  });
+});
+
+describe('routeOf', () => {
+  it.each([
+    ['', '/'],
+    ['/', '/'],
+    ['//', ''],
+    ['/sq', '/'],
+    ['/sq/', '/'],
+    ['/sq//', ''],
+    ['/staff/claims/', '/staff/claims'],
+    ['/de/staff/claims///', '/staff/claims'],
+    ['/sqx/a', '/sqx/a'],
+  ])('%j -> %j', (pathname, route) => {
+    expect(routeOf(pathname)).toBe(route);
+  });
+
+  it('does not take a slash-only entry for a root list', () => {
+    const root = { ...target, listPath: '/' };
+    expect(
+      findOpenedFromListQuery(history(['//?status=court', '/sq/staff/claims/claim-1']), root)
+    ).toBeNull();
+    expect(
+      findOpenedFromListQuery(history(['/sq?status=court', '/sq/staff/claims/claim-1']), root)
+    ).toBe('status=court');
   });
 });
 
@@ -166,16 +193,16 @@ describe('findOpenedFromListQuery', () => {
     ).toBeNull();
   });
 
-  it('stays linear on a long adversarial path (no backtracking)', () => {
-    const slashes = '/'.repeat(200_000);
+  it('stays linear on a long adversarial path it must read (no backtracking)', () => {
+    // The entry right before the claim: a long slash run that ends in a non-slash. A backtracking
+    // trailing-slash pattern takes seconds here (quadratic); the linear check takes milliseconds.
     const tab = history([
-      `/sq/staff/claims${slashes}x?status=court`,
-      `/sq/staff/claims${slashes}?status=court`,
+      `/sq/staff/claims${'/'.repeat(100_000)}x?status=court`,
       '/sq/staff/claims/claim-1',
     ]);
     const started = performance.now();
-    expect(findOpenedFromListQuery(tab, target)).toBe('status=court');
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(findOpenedFromListQuery(tab, target)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(250);
   });
 
   it('sanitizes a hostile queue entry', () => {

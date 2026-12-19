@@ -33,10 +33,10 @@ function fakeNavigation(paths: string[]) {
   return navigation;
 }
 
-function header(role = 'staff') {
+function header(role = 'staff', claimId = 'claim-1') {
   return (
     <StaffClaimWorkspaceHeader
-      back={{ locale: 'mk', claimId: 'claim-1', role }}
+      back={{ locale: 'mk', claimId, role }}
       backLabel="Back to case list"
       dossier={dossier}
       navLabel="Sections"
@@ -104,5 +104,31 @@ describe('staff claim back-link to the queue view, from tab history (1a n33)', (
     navigation.go(['/mk/staff/claims?status=verification', '/mk/staff/claims/claim-1']);
     view.rerender(<Activity mode="visible">{header()}</Activity>);
     expect(backHref()).toBe('/mk/staff/claims?status=verification');
+  });
+
+  it('matches the encoded case URL the queue row opens, across its own section entries', () => {
+    fakeNavigation([
+      '/mk/staff/claims?assigned=mine&status=court',
+      '/mk/staff/claims/ref%20%232%3F',
+      '/mk/staff/claims/ref%20%232%3F#register',
+    ]);
+    render(header('staff', 'ref #2?'));
+    expect(backHref()).toBe('/mk/staff/claims?assigned=mine&status=court');
+  });
+
+  it('links to the plain queue when the previous entry is another case', () => {
+    fakeNavigation([
+      '/mk/staff/claims?status=court',
+      '/mk/staff/claims/claim-2',
+      '/mk/staff/claims/claim-1',
+    ]);
+    render(header());
+    expect(backHref()).toBe('/mk/staff/claims');
+  });
+
+  it.each(['.', '..', ''])('links to the plain queue for the unaddressable id %j', claimId => {
+    fakeNavigation(['/mk/staff/claims?status=court', '/mk/staff/claims/claim-1']);
+    render(header('staff', claimId));
+    expect(backHref()).toBe('/mk/staff/claims');
   });
 });

@@ -7,6 +7,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
+import { canOpenAgentClientDetail } from '@/features/agent/clients/client-detail-access';
 import { getAgentClientProfileCore } from '@/app/[locale]/(agent)/agent/clients/[id]/_core';
 import { AgentCard } from '@/app/[locale]/(agent)/agent/clients/[id]/components/agent-card';
 import { MemberHeader } from '@/app/[locale]/(agent)/agent/clients/[id]/components/member-header';
@@ -38,7 +39,7 @@ export async function AgentClientDetailV2Page({
   const { session, authority } = authorized;
 
   const role = (session.user as { role?: string | null }).role;
-  if (role !== 'agent') {
+  if (!canOpenAgentClientDetail(role)) {
     return notFound();
   }
 
