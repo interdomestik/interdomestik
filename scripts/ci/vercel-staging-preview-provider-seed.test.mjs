@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { verifyPreviewHealth } from './vercel-staging-preview-bootstrap.mjs';
 import {
   PREVIEW_PROJECT_ID,
   requireEmptyProtectedProject,
@@ -85,4 +86,34 @@ test('seed production deployment with default vercel.app aliases passes while pr
     ),
     /project-not-empty/u
   );
+});
+
+test('verifyPreviewHealth accepts Vercel SSO 302 redirect to vercel.com/sso-api for anonymous requests', async () => {
+  const sha = '1'.repeat(40);
+  const host = 'interdomestik-staging-candidate.vercel.app';
+  const env = { ...STAGING_ENV, GITHUB_SHA: sha, GITHUB_RUN_ID: '101' };
+  const baseRequest = fixture({
+    [`/v13/deployments/${host}`]: {
+      id: 'dpl_Candidate',
+      url: host,
+      ownerId: TEAM,
+      projectId: PREVIEW_PROJECT_ID,
+      readyState: 'READY',
+      target: null,
+    },
+  });
+  const proof = await verifyPreviewHealth(host, env, async (url, init) => {
+    if (url.hostname === host) {
+      return init?.headers
+        ? json({ status: 'healthy', build: { commitSha: sha } })
+        : new Response(null, {
+            status: 302,
+            headers: {
+              location: 'https://vercel.com/sso-api?url=https%3A%2F%2Fexample.vercel.app',
+            },
+          });
+    }
+    return baseRequest(url, init);
+  });
+  assert.equal(proof.anonymousStatus, 302);
 });
