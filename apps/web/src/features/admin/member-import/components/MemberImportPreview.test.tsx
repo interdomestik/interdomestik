@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ preview: vi.fn() }));
 vi.mock('@/actions/member-import/preview', () => ({ previewMemberImportFormat: mocks.preview }));
@@ -19,8 +19,25 @@ async function submitWithFile(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: `${NS}.page.submit` }));
 }
 
+// jsdom's FormData ignores the file list that user-event attaches to an input, so the test adds
+// the chosen file the way a browser's form submission does.
+const RealFormData = globalThis.FormData;
+class BrowserLikeFormData extends RealFormData {
+  constructor(form?: HTMLFormElement, submitter?: HTMLElement | null) {
+    super(form, submitter);
+    form?.querySelectorAll<HTMLInputElement>('input[type="file"]').forEach(input => {
+      const [chosen] = Array.from(input.files ?? []);
+      if (chosen) this.set(input.name, chosen);
+    });
+  }
+}
+
 describe('MemberImportPreview', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal('FormData', BrowserLikeFormData);
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('starts idle: a labelled file field, a submit button and no result', () => {
     render(<MemberImportPreview />);
