@@ -6,7 +6,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { afterEach, beforeAll, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import { installConsoleErrorFilter } from './console-error-filter';
 
@@ -16,11 +16,19 @@ import { installConsoleErrorFilter } from './console-error-filter';
 process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'http://localhost:54321';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'test-anon-key';
 
-// One entry door (owner, 2026-12-19): each test pins its own door with vi.stubEnv. A door set in
-// the runner's environment (an operator's NEUTRAL_DOOR_HOST or the retired IDA_HOST) must not leak
-// into unit tests, so both start unset in every test file.
-delete process.env.NEUTRAL_DOOR_HOST;
-delete process.env.IDA_HOST;
+// One entry door (owner, 2026-12-19). The explicit unit default is "no door configured": on a local
+// release that admits the door hostname on any port (lib/tenant/door-host.ts isDoorAuthority), so
+// the door branches stay active. A door from the runner's environment (an operator's
+// NEUTRAL_DOOR_HOST, the retired IDA_HOST) and a door left behind by an earlier test must not leak:
+// the default applies at file load, for modules that read it on import, and again before every
+// test. A test that needs a configured door pins it with vi.stubEnv in the test or its beforeEach
+// (getOpsClaimDetail.test.ts and claims/new/page.test.tsx run their cases in both modes).
+const UNIT_DOOR_ENV = ['NEUTRAL_DOOR_HOST', 'IDA_HOST'] as const;
+function applyUnitDoorDefault(): void {
+  for (const name of UNIT_DOOR_ENV) delete process.env[name];
+}
+applyUnitDoorDefault();
+beforeEach(applyUnitDoorDefault);
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // GLOBAL MOCKS

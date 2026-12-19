@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The fixture registers module mocks, so it must be imported before the subject.
 import {
   hoisted,
@@ -10,9 +10,20 @@ import {
 } from './__tests__/getOpsClaimDetail.test-fixtures';
 import { getOpsClaimDetail } from './getOpsClaimDetail';
 
-describe('getOpsClaimDetail', () => {
+// Every case runs with the unit default (no door configured: a local release admits the door
+// hostname on any port) and with the door configured exactly as a deployed local lane sets it.
+const DOOR_MODES = [
+  ['unit default door', undefined],
+  ['configured door', 'interdomestik.localhost:3000'],
+] as const;
+
+describe.each(DOOR_MODES)('getOpsClaimDetail (%s)', (_mode, configuredDoor) => {
   beforeEach(() => {
+    if (configuredDoor) vi.stubEnv('NEUTRAL_DOOR_HOST', configuredDoor);
     resetOpsClaimDetailMocks();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('falls back to session tenant on the door', async () => {
@@ -191,5 +202,38 @@ describe('getOpsClaimDetail', () => {
     expect(docsWhere).toHaveBeenCalledTimes(2);
     expect(readContexts()).toEqual([{ tenantId: 'tenant_ks', role: 'admin' }]);
     expect(hoisted.dbSelect).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('getOpsClaimDetail with a configured door', () => {
+  beforeEach(() => {
+    resetOpsClaimDetailMocks();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('admits only the configured door port', async () => {
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'interdomestik.localhost:3310');
+    hoisted.headersFn.mockResolvedValueOnce(
+      new Headers([['host', 'interdomestik.localhost:3000']])
+    );
+
+    await expect(getOpsClaimDetail('claim-1')).resolves.toEqual({ kind: 'not_found' });
+    expect(hoisted.withTenantContext).not.toHaveBeenCalled();
+
+    hoisted.headersFn.mockResolvedValueOnce(
+      new Headers([['host', 'interdomestik.localhost:3310']])
+    );
+    mockSelectChains();
+    await expect(getOpsClaimDetail('claim-1')).resolves.toMatchObject({ kind: 'ok' });
+  });
+
+  it('refuses every request while the retired IDA_HOST disagrees with the door', async () => {
+    vi.stubEnv('NEUTRAL_DOOR_HOST', 'interdomestik.localhost:3000');
+    vi.stubEnv('IDA_HOST', 'ida.localhost:3000');
+
+    await expect(getOpsClaimDetail('claim-1')).resolves.toEqual({ kind: 'not_found' });
+    expect(hoisted.withTenantContext).not.toHaveBeenCalled();
   });
 });
