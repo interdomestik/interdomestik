@@ -8,7 +8,9 @@ import sq from '@/messages/sq/claims.json';
 import mk from '@/messages/mk/claims.json';
 import sr from '@/messages/sr/claims.json';
 import de from '@/messages/de/claims.json';
-import { MemberClaimRow } from './member-claim-row';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { MEMBER_CLAIMS_STATIC_ROUTES, MemberClaimRow } from './member-claim-row';
 
 vi.unmock('next-intl');
 vi.mock('@/i18n/routing', () => ({ Link: (props: ComponentProps<'a'>) => <a {...props} /> }));
@@ -154,6 +156,35 @@ describe('member claim cards', () => {
     );
     expect(new URL('/sq/member/claims/...', 'https://pilot.test').pathname).toBe(
       '/sq/member/claims/...'
+    );
+  });
+
+  // Every static route beside [id] under /member/claims, read from the app directory.
+  const staticSiblings = readdirSync(
+    path.resolve(import.meta.dirname, '../../../app/[locale]/(app)/member/claims'),
+    { withFileTypes: true }
+  )
+    .filter(entry => entry.isDirectory() && !/^[[(_@]/.test(entry.name))
+    .map(entry => entry.name);
+
+  it('knows every static sibling route of the case detail', () => {
+    expect(staticSiblings).toContain('new');
+    expect(new Set(MEMBER_CLAIMS_STATIC_ROUTES)).toEqual(new Set(staticSiblings));
+  });
+
+  it.each(staticSiblings)('shows the %s case title without a link to that static page', id => {
+    renderCase(id);
+
+    expect(screen.getByText('Dot case')).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('keeps the link for an id that only resembles a static route', () => {
+    renderCase('New');
+
+    expect(screen.getByRole('link', { name: 'Dot case' })).toHaveAttribute(
+      'href',
+      '/member/claims/New'
     );
   });
 });

@@ -49,13 +49,20 @@ function ClaimDetailCell({
   );
 }
 
-/** One set of links and cells: member-home card styling on phones, table rows on desktop. */
-// A case id is one encoded path segment. '.' and '..' (also when percent-encoded) are dot
-// segments that the browser resolves away, so no link can reach such a case: show its title only.
+// Static routes next to the case detail under /member/claims (app/[locale]/(app)/member/claims).
+// The row test derives this list from the app directory, so a new sibling route fails it.
+export const MEMBER_CLAIMS_STATIC_ROUTES: ReadonlySet<string> = new Set(['new']);
+
+// A case id is one encoded path segment. No link can reach a case whose id is a dot segment
+// ('.' or '..', also when percent-encoded, which the browser resolves away) or the name of a
+// static sibling route (which Next serves instead of the case): show its title only.
 function memberCaseSegment(id: string): string | null {
-  return id === '.' || id === '..' ? null : encodeURIComponent(id);
+  if (id === '.' || id === '..') return null;
+  const segment = encodeURIComponent(id);
+  return MEMBER_CLAIMS_STATIC_ROUTES.has(segment) ? null : segment;
 }
 
+/** One set of links and cells: member-home card styling on phones, table rows on desktop. */
 export function MemberClaimRow({
   claim,
   locale,
