@@ -53,6 +53,8 @@ type User = {
 
 type UsersSectionsProps = {
   users: User[];
+  /** Whether the client detail page admits this session; otherwise names are not linked. */
+  canOpenProfiles: boolean;
 };
 
 type SectionProps = {
@@ -84,7 +86,10 @@ function Section({ title, count, defaultOpen = true, children }: Readonly<Sectio
   );
 }
 
-export function AgentUsersSections({ users }: Readonly<UsersSectionsProps>): React.JSX.Element {
+export function AgentUsersSections({
+  users,
+  canOpenProfiles,
+}: Readonly<UsersSectionsProps>): React.JSX.Element {
   const locale = useLocale();
   const t = useTranslations('agent-members.members.table');
   const ui = useTranslations('common.interface');
@@ -134,7 +139,7 @@ export function AgentUsersSections({ users }: Readonly<UsersSectionsProps>): Rea
           </TableHeader>
           <TableBody>
             {rows.map(member => {
-              const profileSegment = toLinkPathSegment(member.id, ['new']);
+              const profileSegment = canOpenProfiles ? toLinkPathSegment(member.id, ['new']) : null;
               return (
                 <TableRow
                   key={member.id}
