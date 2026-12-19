@@ -133,6 +133,8 @@ export async function prepareStaffClaimRegister({
             claimId={claimId}
             documents={vehicleDocuments}
             evidence={vehicleEvidence}
+            retryHref={evidenceHref(evidencePage)}
+            retryLabel={tCommon('tryAgain')}
           />
         ) : null}
       </>

@@ -263,7 +263,8 @@
       "actor_system": "System",
       "actor_staff": "Staff",
       "actor_member": "Member",
-      "actor_admin": "Admin"
+      "actor_admin": "Admin",
+      "read_failed": "We couldn't load the timeline. Try again."
     },
     "informationRequests": {
       "memberTimeZone": "Skopje time",
