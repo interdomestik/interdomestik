@@ -57,6 +57,17 @@ describe('MemberNotesCard: a failed read is not "no notes" (1a w56)', () => {
   });
 });
 
+describe('MemberNotesCard when the client read rejects (1a w56)', () => {
+  it('shows the read error and retry, not Loading, after a server failure then a rejected read', async () => {
+    actions.getMemberNotes.mockRejectedValue(new Error('network'));
+    render(card());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('readFailed');
+    expect(screen.getByRole('link', { name: 'tryAgain' })).toBeTruthy();
+    expect(screen.queryByText('loading')).toBeNull();
+  });
+});
+
 describe('MemberNotesCard after a server refresh (activity logged)', () => {
   it('reads again and clears an old failure when the refreshed server read succeeds', async () => {
     actions.getMemberNotes

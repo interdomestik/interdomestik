@@ -21,6 +21,8 @@ import { MemberNoteDialog } from './member-note-dialog';
 import { MemberNoteItem } from './member-note-item';
 import { isNotesReadFailure } from './member-notes-read';
 
+const NOTES_READ_REJECTED = { success: false, code: 'INTERNAL_SERVER_ERROR' } as const;
+
 interface MemberNotesCardProps {
   memberId: string;
   memberName: string;
@@ -70,7 +72,8 @@ function MemberNotesCardForMember({
 
   const fetchNotes = useCallback(async () => {
     const request = ++listRequest.current;
-    const result = await getMemberNotes({ memberId });
+    // A read that rejects (network, aborted action) is a failed read, not an unhandled rejection.
+    const result = await getMemberNotes({ memberId }).catch(() => NOTES_READ_REJECTED);
     if (!mounted.current || request !== listRequest.current) return;
     const rows = result.success ? (result.data ?? []) : [];
     setNotes(rows);
