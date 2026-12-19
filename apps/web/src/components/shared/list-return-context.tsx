@@ -27,10 +27,10 @@ function tabNavigation(): NavigationLike | null {
 /**
  * The allow-listed query of the list this detail was opened from in this tab, or null for the
  * plain list. Read after mount (server HTML and first paint use the plain list link) and again on
- * every history change; without the Navigation API it is always null.
+ * every history change; `detailPath` is the exact (encoded) path the list wrote, never decoded; without the Navigation API it is always null.
  */
 export function useOpenedFromListQuery(
-  target: Readonly<{ listPath: string; detailPath: string; policy: ListReturnPolicy }>
+  target: Readonly<{ listPath: string; detailPath: string | null; policy: ListReturnPolicy }>
 ): string | null {
   const [query, setQuery] = useState<string | null>(null);
   const { listPath, detailPath } = target;
@@ -39,6 +39,11 @@ export function useOpenedFromListQuery(
   useEffect(() => {
     const navigation = tabNavigation();
     if (!navigation) {
+      setQuery(null);
+      return;
+    }
+    // No addressable detail path (an unlinkable id): there is no list context to find.
+    if (detailPath === null) {
       setQuery(null);
       return;
     }

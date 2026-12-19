@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { useOpenedFromListQuery } from '@/components/shared/list-return-context';
 import { sanitizeListQuery } from '@/lib/list-return-context';
 
@@ -38,9 +39,12 @@ export function ClaimHeader({
   const memberProfileHref = buildAdminUserProfileHref(claim.memberId, searchParams);
   const activeLocale = resolveRouteLocale(pathname, locale);
   // The list view this tab opened the claim from (allow-listed), read from the tab's history.
+  // The detail path is the same canonical encoded segment the lists link to; none for an
+  // unlinkable id, which the lists render without a link.
+  const claimSegment = toLinkPathSegment(claim.id);
   const openedFromQuery = useOpenedFromListQuery({
     listPath: '/admin/claims',
-    detailPath: `/admin/claims/${claim.id}`,
+    detailPath: claimSegment === null ? null : `/admin/claims/${claimSegment}`,
     policy: ADMIN_CLAIMS_RETURN_POLICY,
   });
 

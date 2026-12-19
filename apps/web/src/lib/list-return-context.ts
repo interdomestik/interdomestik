@@ -63,21 +63,6 @@ export function routeOf(pathname: string): string {
   return route.slice(0, end);
 }
 
-// A history entry's path with each segment decoded, so `case%3A42` and `case:42` are one claim.
-// A malformed %-sequence keeps that segment as written (never throws, and matches no decoded id).
-function decodedRouteOf(pathname: string): string {
-  return routeOf(pathname)
-    .split('/')
-    .map(segment => {
-      try {
-        return decodeURIComponent(segment);
-      } catch {
-        return segment;
-      }
-    })
-    .join('/');
-}
-
 /** The slice of the Navigation API this reads (window.navigation). */
 export type HistoryLike = Readonly<{
   currentEntry: Readonly<{ index: number; url: string | null }> | null;
@@ -116,7 +101,7 @@ export function findOpenedFromListQuery(
       return null;
     }
     if (url.origin !== target.origin) return null;
-    const route = decodedRouteOf(url.pathname);
+    const route = routeOf(url.pathname);
     if (route === detail) continue;
     return route === routeOf(target.listPath)
       ? sanitizeListQuery(url.search, target.policy) || null
