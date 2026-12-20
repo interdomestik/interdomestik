@@ -190,9 +190,11 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
   assertBuildJob(buildStagingJob, 'staging', 'https://staging.interdomestik.com');
   assertBuildJob(buildProductionJob, 'production', 'https://www.interdomestik.com');
   assert.deepEqual(normalizeNeeds(buildProductionJob.needs), ['scope', 'production-evidence']);
-  assert.deepEqual(normalizeNeeds(deployStagingJob.needs), ['scope', 'build-staging', 'bootstrap-staging-preview']);
-  assert.equal(deployStagingJob['timeout-minutes'], 25);
+  assert.deepEqual(normalizeNeeds(deployStagingJob.needs), ['scope', 'build-staging']);
+  assert.equal(deployStagingJob['timeout-minutes'], "${{ needs.scope.outputs.repeat == 'canonical' && 60 || 25 }}");
   assert.deepEqual(deployStagingJob.outputs, {
+    preview_id: '${{ steps.preview.outputs.deployment_id }}',
+    preview_host: '${{ steps.preview.outputs.hostname }}',
     alias_moved: '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}',
     base_url: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}',
     hostname: '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}',

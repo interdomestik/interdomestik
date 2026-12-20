@@ -67,11 +67,8 @@ test('only the qualified canonical repeat can promote the protected smoke-tested
     /promote\)\s+verify_dispatch\s+.*== canonical.*\s+node scripts\/ci\/configure-vercel-gate-url\.mjs promote/u
   );
   assert.doesNotMatch(JSON.stringify(promote), /DATABASE_URL|--prod/u);
-  assert.equal(
-    promote.env.PREVIEW_DEPLOYMENT_ID,
-    '${{ needs.bootstrap-staging-preview.outputs.deployment_id }}'
-  );
-  assert.equal(promote.env.PREVIEW_HOST, '${{ needs.bootstrap-staging-preview.outputs.hostname }}');
+  assert.equal(promote.env.PREVIEW_DEPLOYMENT_ID, '${{ steps.preview.outputs.deployment_id }}');
+  assert.equal(promote.env.PREVIEW_HOST, '${{ steps.preview.outputs.hostname }}');
   assert.equal(promote.env.PREVIEW_SOURCE_ID, '${{ needs.build-staging.outputs.source_id }}');
   assert.equal(
     promote.env.PREVIEW_BACKEND_REVISION,
@@ -79,7 +76,7 @@ test('only the qualified canonical repeat can promote the protected smoke-tested
   );
   assert.equal(
     promote.env.VERCEL_OUTPUT_DIGEST,
-    '${{ needs.bootstrap-staging-preview.outputs.output_digest }}'
+    '${{ steps.prepare.outputs.vercel_output_digest }}'
   );
   assert.equal(job.outputs.deployment_id, '${{ steps.preview.outputs.deployment_id }}');
   assert.equal(job.env.PREVIEW_BACKEND_REVISION, '${{ inputs.backend_revision }}');
@@ -91,12 +88,16 @@ test('only the qualified canonical repeat can promote the protected smoke-tested
   );
   assert.ok(job.steps.every(step => !step['continue-on-error']));
   const rollback = cd.jobs['rollback-staging-alias'];
-  for (const key of [
-    'PREVIEW_SOURCE_ID',
-    'PREVIEW_DEPLOYMENT_ID',
-    'PREVIEW_HOST',
-    'PREVIEW_BACKEND_REVISION',
-  ])
+  assert.deepEqual(rollback.needs, ['scope', 'build-staging', 'deploy-staging', 'e2e-staging']);
+  // The candidate must remain identifiable even if promotion fails after the provider write.
+  assert.equal(
+    rollback.env.PREVIEW_DEPLOYMENT_ID,
+    '${{ needs.deploy-staging.outputs.preview_id }}'
+  );
+  assert.equal(rollback.env.PREVIEW_HOST, '${{ needs.deploy-staging.outputs.preview_host }}');
+  assert.equal(deploy.outputs.preview_id, promote.env.PREVIEW_DEPLOYMENT_ID);
+  assert.equal(deploy.outputs.preview_host, promote.env.PREVIEW_HOST);
+  for (const key of ['PREVIEW_SOURCE_ID', 'PREVIEW_BACKEND_REVISION'])
     assert.equal(rollback.env[key], promote.env[key]);
   for (const [name, production] of Object.entries(cd.jobs).filter(
     ([, item]) => item.environment?.name === 'production'
@@ -107,6 +108,64 @@ test('only the qualified canonical repeat can promote the protected smoke-tested
       name
     );
   }
+});
+
+test('canonical promotion requires the same attested Preview, smoke and evidence as the isolated job', () => {
+  const deploy = readCdWorkflow().jobs['deploy-staging'];
+  const isolated = yaml.load(
+    fs.readFileSync(path.join(rootDir, '.github/workflows/cd-staging-preview.yml'), 'utf8')
+  ).jobs['protected-preview'];
+  const [checkout, setup, ordinary, ...steps] = deploy.steps;
+  assert.equal(checkout.uses, isolated.steps[0].uses);
+  assert.equal(
+    setup.with['install-playwright'],
+    "${{ needs.scope.outputs.repeat == 'canonical' && 'true' || 'false' }}"
+  );
+  assert.equal(ordinary.id, 'vercel');
+  // Resolve the reusable workflow's inputs to the caller's expressions. Compare every field,
+  // including step order, status checks, secret scope, both digests and evidence retention.
+  const canonical = isolated.steps.slice(2).map(step => {
+    const expected = { ...step, if: "${{ needs.scope.outputs.repeat == 'canonical' }}" };
+    if (step.if === '${{ always() }}')
+      expected.if = "${{ always() && needs.scope.outputs.repeat == 'canonical' }}";
+    if (step.env) {
+      expected.env = {
+        ...isolated.env,
+        CD_TARGET: '${{ inputs.target }}',
+        CD_STAGING_PREVIEW_MODE: '${{ inputs.staging_preview_mode }}',
+        CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}',
+        COMMIT_SHA: '${{ github.sha }}',
+        PREVIEW_SOURCE_ID: '${{ needs.build-staging.outputs.source_id }}',
+        PREVIEW_BACKEND_REVISION: '${{ needs.build-staging.outputs.backend_revision }}',
+        ...step.env,
+        ATTESTED_IMAGE_DIGEST: '${{ needs.build-staging.outputs.image_digest }}',
+      };
+      if (step.id === 'preview') {
+        assert.equal(
+          deploy.env.INTERDOMESTIK_VERCEL_IPV4_ONLY,
+          step.env.INTERDOMESTIK_VERCEL_IPV4_ONLY
+        );
+        delete expected.env.INTERDOMESTIK_VERCEL_IPV4_ONLY;
+      }
+    }
+    if (step.name === 'Upload isolated Preview evidence')
+      expected.with = { ...step.with, 'if-no-files-found': 'error' };
+    return expected;
+  });
+  assert.deepEqual(steps.slice(0, -3), canonical);
+  const [promote, receipt, health] = steps.slice(-3);
+  assert.equal(promote.id, 'promote');
+  assert.equal(promote['continue-on-error'], undefined);
+  assert.equal(
+    promote.env.ATTESTED_IMAGE_DIGEST,
+    '${{ needs.build-staging.outputs.image_digest }}'
+  );
+  assert.equal(
+    promote.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+    '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}'
+  );
+  assert.equal(receipt.name, 'Upload staging alias preimage receipt');
+  assert.equal(health.name, 'Verify Staging Health and Provenance');
 });
 
 function scratch(t) {

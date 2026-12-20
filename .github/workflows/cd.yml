@@ -131,33 +131,61 @@ jobs:
           deploy-env: staging, app-url: 'https://staging.interdomestik.com', supabase-url: '${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}', supabase-anon-key: '${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}',
           supabase-production-project-ref: '${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}' } }
   deploy-staging:
+    # A skipped Preview job anywhere in this chain would also skip production (actions/runner#491).
     if: >-
-      ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' &&
-      needs.scope.outputs.bootstrap == 'false' && needs.build-staging.result == 'success' &&
-      ((needs.scope.outputs.repeat == '' && needs.bootstrap-staging-preview.result == 'skipped') ||
-      (needs.scope.outputs.repeat == 'canonical' && needs.bootstrap-staging-preview.result == 'success')) }}
-    needs: [scope, build-staging, bootstrap-staging-preview]
+      ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' &&
+      (needs.scope.outputs.repeat == '' || (github.event_name == 'workflow_dispatch' && inputs.target == 'staging' && needs.scope.outputs.repeat == 'canonical')) }}
+    needs: [scope, build-staging]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ needs.scope.outputs.repeat == 'canonical' && 60 || 25 }}
     environment: { name: staging }
     permissions: { contents: read, id-token: write, attestations: write }
     # prettier-ignore
-    outputs: { alias_moved: '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}', base_url: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}', hostname: '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}', gate_base_url: '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}', gate_hostname: '${{ steps.vercel.outputs.gate_hostname || steps.promote.outputs.gate_hostname }}' }
+    outputs: { preview_id: '${{ steps.preview.outputs.deployment_id }}', preview_host: '${{ steps.preview.outputs.hostname }}',
+      alias_moved: '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}', base_url: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}', hostname: '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}', gate_base_url: '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}', gate_hostname: '${{ steps.vercel.outputs.gate_hostname || steps.promote.outputs.gate_hostname }}' }
     env: { EXPECTED_COMMIT_SHA: '${{ github.sha }}', INTERDOMESTIK_VERCEL_IPV4_ONLY: '1', STAGING_PREIMAGE_RECEIPT_PATH: 'tmp/cd-evidence/${{ github.run_id }}/staging-alias-preimage.json' }
     steps:
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
-      - { uses: ./.github/actions/setup, with: { install-playwright: 'false' } }
+      - { uses: ./.github/actions/setup, with: { install-playwright: "${{ needs.scope.outputs.repeat == 'canonical' && 'true' || 'false' }}" } }
       - { name: 'Deploy Staging to Vercel', id: vercel, if: "${{ needs.scope.outputs.repeat == '' }}", uses: ./.github/actions/trigger-digest-verified-deploy,
         env: { DATABASE_URL: '${{ secrets.DATABASE_URL }}', DATABASE_URL_RLS: '${{ secrets.DATABASE_URL_RLS }}', ENABLE_VERCEL_DEPLOYMENTS: '1', INTERDOMESTIK_VERCEL_IPV4_ONLY: '1',
           NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs', VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}', VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}', VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}' },
         with: { environment: staging, production: 'false', commit-sha: '${{ github.sha }}', attested-image-digest: '${{ needs.build-staging.outputs.image_digest }}',
           vercel-automation-bypass-secret: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}' } }
+      - { name: Prepare attested staging Preview, id: prepare, if: "${{ needs.scope.outputs.repeat == 'canonical' }}", shell: bash, run: 'bash scripts/ci/run-vercel-staging-preview.sh prepare',
+          env: { CD_CALLER_WORKFLOW_REF: '${{ github.workflow_ref }}', ENABLE_VERCEL_DEPLOYMENTS: '1', COMMIT_SHA: '${{ github.sha }}',
+            CD_TARGET: '${{ inputs.target }}', CD_STAGING_PREVIEW_MODE: '${{ inputs.staging_preview_mode }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}',
+            PREVIEW_SOURCE_ID: '${{ needs.build-staging.outputs.source_id }}', PREVIEW_BACKEND_REVISION: '${{ needs.build-staging.outputs.backend_revision }}',
+            ATTESTED_IMAGE_DIGEST: '${{ needs.build-staging.outputs.image_digest }}', STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: '${{ vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF }}',
+            SUPABASE_PRODUCTION_PROJECT_REF: '${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}',
+            VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}', VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}',
+            VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}', VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}' } }
+      - { name: Attest Vercel output artifact, if: "${{ needs.scope.outputs.repeat == 'canonical' }}", uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26,
+          with: { subject-name: vercel-output/staging, subject-digest: '${{ steps.prepare.outputs.vercel_output_digest }}' } }
+      - { name: Deploy the isolated staging Preview, id: preview, if: "${{ needs.scope.outputs.repeat == 'canonical' }}", shell: bash, run: 'bash scripts/ci/run-vercel-staging-preview.sh deploy',
+          env: { CD_CALLER_WORKFLOW_REF: '${{ github.workflow_ref }}', ENABLE_VERCEL_DEPLOYMENTS: '1', COMMIT_SHA: '${{ github.sha }}',
+            CD_TARGET: '${{ inputs.target }}', CD_STAGING_PREVIEW_MODE: '${{ inputs.staging_preview_mode }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}',
+            PREVIEW_SOURCE_ID: '${{ needs.build-staging.outputs.source_id }}', PREVIEW_BACKEND_REVISION: '${{ steps.prepare.outputs.backend_revision }}',
+            ATTESTED_IMAGE_DIGEST: '${{ needs.build-staging.outputs.image_digest }}', VERCEL_OUTPUT_DIGEST: '${{ steps.prepare.outputs.vercel_output_digest }}',
+            VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}', VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}',
+            VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}', VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}', NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs' } }
+      - { name: Verify isolated health and protected browser smoke, if: "${{ needs.scope.outputs.repeat == 'canonical' }}", shell: bash, run: 'bash scripts/ci/run-vercel-staging-preview.sh evidence',
+          env: { CD_CALLER_WORKFLOW_REF: '${{ github.workflow_ref }}', ENABLE_VERCEL_DEPLOYMENTS: '1', COMMIT_SHA: '${{ github.sha }}',
+            CD_TARGET: '${{ inputs.target }}', CD_STAGING_PREVIEW_MODE: '${{ inputs.staging_preview_mode }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}',
+            PREVIEW_HOST: '${{ steps.preview.outputs.hostname }}', PREVIEW_DEPLOYMENT_ID: '${{ steps.preview.outputs.deployment_id }}',
+            PREVIEW_SOURCE_ID: '${{ needs.build-staging.outputs.source_id }}', PREVIEW_BACKEND_REVISION: '${{ needs.build-staging.outputs.backend_revision }}',
+            ATTESTED_IMAGE_DIGEST: '${{ needs.build-staging.outputs.image_digest }}', VERCEL_OUTPUT_DIGEST: '${{ steps.prepare.outputs.vercel_output_digest }}',
+            VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}', VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}',
+            VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}', VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}' } }
+      - { name: Upload isolated Preview evidence, if: "${{ always() && needs.scope.outputs.repeat == 'canonical' }}", uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f,
+          with: { name: 'staging-preview-bootstrap-${{ github.run_id }}-${{ github.run_attempt }}', path: '${{ runner.temp }}/staging-preview-bootstrap/*.json', if-no-files-found: error, retention-days: 14 } }
+      - { name: Clean Vercel environment cache, if: "${{ always() && needs.scope.outputs.repeat == 'canonical' }}", shell: bash, run: 'bash scripts/ci/run-vercel-staging-preview.sh cleanup' }
       - { name: Promote verified staging Preview, id: promote, if: "${{ needs.scope.outputs.repeat == 'canonical' }}", shell: bash, run: 'bash scripts/ci/run-vercel-staging-preview.sh promote',
           env: { CD_CALLER_WORKFLOW_REF: '${{ github.workflow_ref }}', ENABLE_VERCEL_DEPLOYMENTS: '1', COMMIT_SHA: '${{ github.sha }}',
             CD_TARGET: '${{ inputs.target }}', CD_STAGING_PREVIEW_MODE: '${{ inputs.staging_preview_mode }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}',
-            PREVIEW_HOST: '${{ needs.bootstrap-staging-preview.outputs.hostname }}', PREVIEW_DEPLOYMENT_ID: '${{ needs.bootstrap-staging-preview.outputs.deployment_id }}',
+            PREVIEW_HOST: '${{ steps.preview.outputs.hostname }}', PREVIEW_DEPLOYMENT_ID: '${{ steps.preview.outputs.deployment_id }}',
             PREVIEW_SOURCE_ID: '${{ needs.build-staging.outputs.source_id }}', PREVIEW_BACKEND_REVISION: '${{ needs.build-staging.outputs.backend_revision }}',
-            ATTESTED_IMAGE_DIGEST: '${{ needs.build-staging.outputs.image_digest }}', VERCEL_OUTPUT_DIGEST: '${{ needs.bootstrap-staging-preview.outputs.output_digest }}',
+            ATTESTED_IMAGE_DIGEST: '${{ needs.build-staging.outputs.image_digest }}', VERCEL_OUTPUT_DIGEST: '${{ steps.prepare.outputs.vercel_output_digest }}',
             VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}', VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}',
             VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}', VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}', NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs' } }
       - name: Upload staging alias preimage receipt
@@ -169,7 +197,7 @@ jobs:
         env: { BASE_URL: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}', GATE_BASE_URL: '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}', VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}' }
         run: bash scripts/ci/verify-cd-staging-health.sh
   bootstrap-staging-preview:
-    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (needs.scope.outputs.bootstrap == 'true' || needs.scope.outputs.repeat == 'candidate-only' || needs.scope.outputs.repeat == 'canonical') }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (needs.scope.outputs.bootstrap == 'true' || (inputs.target == 'staging' && needs.scope.outputs.repeat == 'candidate-only')) }}
     needs: [scope, build-staging]
     permissions: { contents: read, id-token: write, attestations: write }
     uses: ./.github/workflows/cd-staging-preview.yml
@@ -179,7 +207,7 @@ jobs:
       STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET: ${{ secrets.STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET }}
       SUPABASE_PRODUCTION_PROJECT_REF: ${{ secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
   e2e-staging:
-    if: ${{ !cancelled() && needs.deploy-staging.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' && needs.scope.outputs.repeat != 'candidate-only' }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' }}
     needs: [scope, deploy-staging]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -213,13 +241,13 @@ jobs:
         with: { name: 'staging-verification-${{ github.run_id }}', path: '${{ env.EVIDENCE_DIR }}/**', if-no-files-found: error, retention-days: 14 }
   rollback-staging-alias:
     if: ${{ always() && !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' && needs.scope.outputs.repeat != 'candidate-only' && (needs.deploy-staging.result == 'failure' || needs.e2e-staging.result == 'failure') }}
-    needs: [scope, build-staging, bootstrap-staging-preview, deploy-staging, e2e-staging]
+    needs: [scope, build-staging, deploy-staging, e2e-staging]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: { name: staging, deployment: false }
     permissions: { contents: read }
     env: { CD_TARGET: '${{ inputs.target }}', CD_STAGING_PREVIEW_MODE: '${{ inputs.staging_preview_mode }}', CD_STAGING_PREVIEW_SHA: '${{ inputs.staging_preview_sha }}',
-      PREVIEW_DEPLOYMENT_ID: '${{ needs.bootstrap-staging-preview.outputs.deployment_id }}', PREVIEW_HOST: '${{ needs.bootstrap-staging-preview.outputs.hostname }}',
+      PREVIEW_DEPLOYMENT_ID: '${{ needs.deploy-staging.outputs.preview_id }}', PREVIEW_HOST: '${{ needs.deploy-staging.outputs.preview_host }}',
       PREVIEW_SOURCE_ID: '${{ needs.build-staging.outputs.source_id }}', PREVIEW_BACKEND_REVISION: '${{ needs.build-staging.outputs.backend_revision }}',
       STAGING_PREIMAGE_RECEIPT_PATH: 'tmp/cd-evidence/${{ github.run_id }}/staging-alias-preimage/staging-alias-preimage.json', STAGING_ROLLBACK_RECEIPT_PATH: 'tmp/cd-evidence/${{ github.run_id }}/staging-alias-rollback.json' }
     steps:
@@ -247,7 +275,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with: { name: 'staging-alias-rollback-${{ github.run_id }}', path: 'tmp/cd-evidence/${{ github.run_id }}/staging-alias-rollback.json', if-no-files-found: error, retention-days: 14 }
   production-evidence:
-    if: ${{ !cancelled() && needs.e2e-staging.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) }}
+    if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, e2e-staging]
     runs-on: ubuntu-latest
     environment: { name: production, deployment: false }
@@ -257,7 +285,7 @@ jobs:
       - { uses: ./.github/actions/setup, with: { install-playwright: 'false' } }
       - { name: Check Production Human Evidence, shell: bash, run: 'pnpm release:evidence:check' }
   build-production:
-    if: ${{ !cancelled() && needs.production-evidence.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) }}
+    if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, production-evidence]
     runs-on: [self-hosted, interdomestik-mac]
     environment: { name: production }
@@ -283,7 +311,7 @@ jobs:
           deploy-env: production, app-url: 'https://www.interdomestik.com', supabase-url: '${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}', supabase-anon-key: '${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}',
           supabase-production-project-ref: '${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}' } }
   deploy-production:
-    if: ${{ !cancelled() && needs.build-production.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) }}
+    if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, build-production]
     runs-on: [self-hosted, interdomestik-mac]
     timeout-minutes: 25
@@ -297,7 +325,7 @@ jobs:
         with: { environment: production, production: 'true', commit-sha: '${{ github.sha }}', attested-image-digest: '${{ needs.build-production.outputs.image_digest }}',
           vercel-automation-bypass-secret: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}' } }
   verify-production:
-    if: ${{ !cancelled() && needs.deploy-production.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) }}
+    if: needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && (inputs.target == 'production' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: [scope, deploy-production]
     runs-on: [self-hosted, interdomestik-mac]
     timeout-minutes: 20

@@ -153,12 +153,13 @@ const production = [
 ];
 const staging = ['scope', 'build-staging', 'deploy-staging', 'e2e-staging'];
 const preview = ['scope', 'build-staging', 'bootstrap-staging-preview'];
-const canonical = ['scope', 'build-staging', 'deploy-staging', 'bootstrap-staging-preview'];
 
 for (const release of [{ event: 'push', ref: 'refs/tags/v1.2.3' }, { target: 'production' }]) {
   const entry = release.ref ?? 'target=production';
   test(`full production chain follows successful staging on ${entry}`, () => {
     assert.deepEqual(eligible(release), [...staging, ...production]);
+    for (const repeat of ['candidate-only', 'canonical'])
+      assert.deepEqual(eligible({ ...release, repeat }), ['scope', 'build-staging']);
   });
   test(`production stops at each unsuccessful prerequisite or cancellation on ${entry}`, () => {
     const scheduled = options =>
@@ -181,10 +182,7 @@ test('main pushes and all staging dispatch modes exclude production', () => {
   assert.deepEqual(eligible({ target: 'staging' }), staging);
   assert.deepEqual(eligible({ target: 'staging-preview-bootstrap', bootstrap: 'true' }), preview);
   assert.deepEqual(eligible({ target: 'staging', repeat: 'candidate-only' }), preview);
-  assert.deepEqual(eligible({ target: 'staging', repeat: 'canonical' }), [
-    ...canonical,
-    'e2e-staging',
-  ]);
+  assert.deepEqual(eligible({ target: 'staging', repeat: 'canonical' }), staging);
 });
 
 test('both preparation choices admit exactly scope, producer and successful independent handoff', () => {
@@ -281,11 +279,12 @@ test('production verification preserves setup, Sentry window, gate and evidence 
 
 test('a failed canonical staging deploy or gate triggers rollback unless cancelled', () => {
   const repeat = { target: 'staging', repeat: 'canonical' };
-  const verified = [...canonical, 'e2e-staging'];
   const rollback = 'rollback-staging-alias';
   const fail = (id, cancelAt) => eligible({ ...repeat, results: { [id]: 'failure' }, cancelAt });
-  assert.deepEqual(fail('bootstrap-staging-preview'), preview);
-  assert.deepEqual(fail('deploy-staging'), [...canonical, rollback]);
-  assert.deepEqual(fail('e2e-staging'), [...verified, rollback]);
-  assert.deepEqual(fail('e2e-staging', rollback), verified);
+  const results = { 'bootstrap-staging-preview': 'failure' };
+  assert.deepEqual(eligible({ target: 'staging', repeat: 'candidate-only', results }), preview);
+  assert.deepEqual(fail('build-staging'), ['scope', 'build-staging']);
+  assert.deepEqual(fail('deploy-staging'), [...staging.slice(0, -1), rollback]);
+  assert.deepEqual(fail('e2e-staging'), [...staging, rollback]);
+  assert.deepEqual(fail('e2e-staging', rollback), staging);
 });

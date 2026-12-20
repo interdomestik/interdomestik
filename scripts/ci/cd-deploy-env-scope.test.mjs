@@ -57,7 +57,7 @@ test('provider and database credentials stay job/action scoped', () => {
   ])
     assert.equal(cd.env[key], undefined);
 });
-test('deploy action exports rollback controls without expanding historical job outputs', () => {
+test('deploy exports rollback controls and immutable candidate identity without the preimage', () => {
   const deploy = findStep(action.runs.steps, 'Deploy Vercel artifact');
   assert.match(deploy.run, /configure-vercel-gate-url\.mjs/u);
   for (const output of [
@@ -69,6 +69,8 @@ test('deploy action exports rollback controls without expanding historical job o
   ])
     assert.match(action.outputs[output].value, new RegExp(`steps\\.deploy\\.outputs\\.${output}`));
   assert.deepEqual(cd.jobs['deploy-staging'].outputs, {
+    preview_id: '${{ steps.preview.outputs.deployment_id }}',
+    preview_host: '${{ steps.preview.outputs.hostname }}',
     alias_moved: '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}',
     base_url: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}',
     hostname: '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}',
