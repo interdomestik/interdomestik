@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { assertPreviewBuild } from './vercel-staging-preview-bootstrap.mjs';
 
+export const LEGACY_PROJECT = 'prj_K0HT5WpYJUloEmRppA4CBfoY8KtJ';
 export const PREVIEW_PROJECT_ID = 'prj_K6JBzSUkbezRWQk3TeU58bkRkihx';
 export const BACKEND_KEYS = [
   'NEXT_PUBLIC_SUPABASE_URL',
@@ -112,8 +114,14 @@ function hasValue(value) {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-function validateMode(target, maybeProdArg, isStagingBootstrap) {
-  if (process.env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID && !isStagingBootstrap) {
+function validateMode(target, maybeProdArg, isProtectedPreview) {
+  if (
+    target === 'preview' &&
+    process.env.INTERDOMESTIK_DEPLOY_ENV === 'staging' &&
+    process.env.VERCEL_PROJECT_ID === LEGACY_PROJECT
+  )
+    throw new Error('staging-preview-legacy-write-refused');
+  if (process.env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID && !isProtectedPreview) {
     console.error('staging-preview-ordinary-cd-refused');
     process.exit(1);
   }
@@ -141,7 +149,7 @@ function loadPulledEnvironment(target) {
   }
 }
 
-function verifyBootstrapBindings(target, parsed) {
+function verifyPreviewBindings(target, parsed) {
   try {
     const project = JSON.parse(readFileSync('.vercel/project.json', 'utf8'));
     if (
@@ -152,7 +160,7 @@ function verifyBootstrapBindings(target, parsed) {
       throw new Error('unexpected preview project');
     }
     assertPulledPreviewBackend(process.env, parsed);
-    for (const key of BACKEND_KEYS) {
+    for (const key of [...BACKEND_KEYS, 'SUPABASE_URL']) {
       if (hasValue(process.env[key]) && process.env[key] !== parsed[key])
         throw new Error('unexpected inherited backend');
     }
@@ -237,15 +245,18 @@ async function preparationEnvironment(target, prodArg) {
 }
 
 async function main(target, maybeProdArg) {
-  const isStagingBootstrap = process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true';
-  validateMode(target, maybeProdArg, isStagingBootstrap);
+  const isProtectedPreview =
+    process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true' ||
+    process.env.INTERDOMESTIK_STAGING_PREVIEW_REPEAT === 'true';
+  if (isProtectedPreview) assertPreviewBuild(process.env, target);
+  validateMode(target, maybeProdArg, isProtectedPreview);
   let env = process.env;
   if (env.RELEASE_PREPARATION_BUILD) {
     if (env.RELEASE_PREPARATION_BUILD !== 'vercel') throw new Error('CONFIGURATION_REFUSED');
     env = await preparationEnvironment(target, maybeProdArg);
   } else {
     const { envPath, parsed } = loadPulledEnvironment(target);
-    if (isStagingBootstrap) verifyBootstrapBindings(target, parsed);
+    if (isProtectedPreview) verifyPreviewBindings(target, parsed);
     const loadedCount = loadBuildBindings(parsed);
     console.log(`Loaded ${loadedCount} Vercel env keys from ${envPath}.`);
   }
@@ -275,8 +286,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     await main(...process.argv.slice(2));
   } catch (error) {
-    if (process.env.RELEASE_PREPARATION_BUILD !== 'vercel') throw error;
-    console.error('CONFIGURATION_REFUSED');
+    if (process.env.RELEASE_PREPARATION_BUILD === 'vercel') console.error('CONFIGURATION_REFUSED');
+    else if (/^staging-preview-[a-z-]+$/u.test(error?.message)) console.error(error.message);
+    else console.error('Failed to prepare the Vercel build environment.');
     process.exitCode = 1;
   }
 }

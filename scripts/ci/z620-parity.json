@@ -9,8 +9,8 @@
     ".github/workflows/sonar-main-gate.yml": "1f041528aeba76428e7d47877387fd42e3aab32928507ca51ebeec06dcfe8b60",
     ".github/workflows/pilot-gate.yml": "221eb7e0e14be86f354103af565dc3434d18cf6a1cbcea66171420274b4c47ca",
     ".github/workflows/release-candidate.yml": "85d6501b55007432707a802486e86796726c6d8baaeae806d8f8cebdd382e485",
-    ".github/workflows/cd.yml": "4b12000ef3f2eaa7c97764f4b5baf0313453363c24535582da30d5668c1e543a",
-    ".github/workflows/cd-staging-preview.yml": "c81939b1f5aad5c681952cba7c4273812ab2cc3822aa61f9d021db86d2859605"
+    ".github/workflows/cd.yml": "33fcacf02d49537f470be606ee25a5ea1abc3ec8df0bf93923c03268e525d2df",
+    ".github/workflows/cd-staging-preview.yml": "ed4897fc1ca4a90ca448af2c8cd5b705b118396ecec0d844d831a9ab4cbce636"
   },
   "workflows": {
     ".github/workflows/staging-runtime-attestation-enrol.yml": {
