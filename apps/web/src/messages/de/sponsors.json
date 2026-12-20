@@ -67,6 +67,16 @@
         "start_date": "Startdatum",
         "paid_through_date": "Bezahlt bis",
         "payment_reference": "Zahlungsreferenz"
+      },
+      "page": {
+        "title": "Mitgliederlisten-Import",
+        "guard": "Nur Formatprüfung. Sie genehmigt keinen Import, keine Aktivierung und keine Zahlung.",
+        "fileLabel": "Mitgliederliste (CSV)",
+        "fileHelp": "CSV, bis 2 MB. Die Datei wird im Speicher geprüft und nicht gespeichert.",
+        "submit": "Datei prüfen",
+        "pending": "Datei wird geprüft …",
+        "noFile": "Wählen Sie zuerst eine Datei.",
+        "error": "Die Datei konnte nicht geprüft werden. Versuchen Sie es erneut."
       }
     },
     "csvHelp": "CSV-Spalten: firstName, lastName, email. Höchstens {max} Zeilen; keine weiteren personenbezogenen Angaben.",

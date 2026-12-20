@@ -111,6 +111,18 @@
         "branch-manager sees reporting but no routing rule controls"
       ]
     ],
+    "gate/admin-member-import-preview.spec.ts": [
+      ["WP-18: member list import preview", "admin sees a plain success for a valid sheet"],
+      [
+        "WP-18: member list import preview",
+        "admin sees grouped format issues for a synthetic CSV and nothing is written"
+      ],
+      ["WP-18: member list import preview", "agent cannot open the screen"],
+      ["WP-18: member list import preview", "branch_manager cannot open the screen"],
+      ["WP-18: member list import preview", "member cannot open the screen"],
+      ["WP-18: member list import preview", "staff cannot open the screen"],
+      ["WP-18: member list import preview", "submitting without a file asks for one"]
+    ],
     "gate/admin-mobile-account-menu.spec.ts": [
       ["desktop admin account menu preserves normal logout and protected denial"],
       [

@@ -67,6 +67,16 @@
         "start_date": "Start date",
         "paid_through_date": "Paid through",
         "payment_reference": "Payment reference"
+      },
+      "page": {
+        "title": "Member list import",
+        "guard": "Format check only. It does not approve an import, activate a membership or take a payment.",
+        "fileLabel": "Member list (CSV)",
+        "fileHelp": "CSV, up to 2 MB. The file is checked in memory and is not saved.",
+        "submit": "Check file",
+        "pending": "Checking the file…",
+        "noFile": "Choose a file first.",
+        "error": "The file could not be checked. Try again."
       }
     },
     "csvHelp": "CSV columns: firstName, lastName, email. Maximum {max} rows; no other personal information.",
