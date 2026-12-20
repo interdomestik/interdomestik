@@ -97,15 +97,16 @@ function sqliteDatabase() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(DDL);
   const db = drizzle(
-    async (sql, params, method) => {
+    (sql, params, method) => {
       const statement = sqlite.prepare(sql);
       if (method === 'run') {
         statement.run(...params);
-        return { rows: [] };
+        return Promise.resolve({ rows: [] });
       }
       statement.setReturnArrays(true);
-      if (method === 'get') return { rows: (statement.get(...params) ?? []) as unknown[] };
-      return { rows: statement.all(...params) as unknown[] };
+      if (method === 'get')
+        return Promise.resolve({ rows: (statement.get(...params) ?? []) as unknown[] });
+      return Promise.resolve({ rows: statement.all(...params) as unknown[] });
     },
     { schema: sqliteSchema }
   );
@@ -114,7 +115,7 @@ function sqliteDatabase() {
 
 export type LocalAuthOptions = {
   store: StoreKind;
-  env?: Parameters<typeof buildAuthProviders>[0];
+  env?: NonNullable<Parameters<typeof buildAuthProviders>[0]>;
   databaseHooks?: BetterAuthOptions['databaseHooks'];
   rateLimit?: BetterAuthOptions['rateLimit'];
   baseURL?: BetterAuthOptions['baseURL'];
