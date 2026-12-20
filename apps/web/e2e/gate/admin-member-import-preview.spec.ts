@@ -1,4 +1,4 @@
-import { db, sql } from '@interdomestik/database';
+import { db, e2eEmail, sql } from '@interdomestik/database';
 import { expect, test } from '../fixtures/auth.fixture';
 import { path as routePath } from '../fixtures/routes';
 import { gotoApp } from '../utils/navigation';
@@ -38,9 +38,9 @@ test.describe('WP-18: member list import preview', () => {
 
     const sheet = [
       HEADER,
-      row('first@plan070.example.invalid', 'REF-1'),
+      row(e2eEmail('import-preview-first'), 'REF-1'),
       row('not-an-email', 'REF-2'),
-      row('first@plan070.example.invalid', 'REF-3'),
+      row(e2eEmail('import-preview-first'), 'REF-3'),
     ].join('\r\n');
     await page.locator('input[type="file"]').setInputFiles({
       name: 'synthetic.csv',
@@ -71,7 +71,7 @@ test.describe('WP-18: member list import preview', () => {
     await page.locator('input[type="file"]').setInputFiles({
       name: 'valid.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from([HEADER, row('only@plan070.example.invalid', 'REF-9')].join('\r\n')),
+      buffer: Buffer.from([HEADER, row(e2eEmail('import-preview-only'), 'REF-9')].join('\r\n')),
     });
     await page.getByTestId('member-import-submit').click();
     const pageRegion = page.getByTestId('member-import-page');
