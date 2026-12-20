@@ -239,19 +239,19 @@ test('an interrupted assignment restores only a verified movement to this candid
   const pending = { ...receipt, backendRevision: revision };
   const context = { ...env, PREVIEW_BACKEND_REVISION: revision };
   validatePreviewReceipt(pending, context);
-  const stale = movePreview(pending, false, context, request, () => source.sha);
+  const stale = movePreview(pending, false, context, { request, readGit: () => source.sha });
   await assert.rejects(stale, /stale-main/u);
   assert.deepEqual(writes, []);
-  const assign = movePreview(pending, false, context, request, currentMain);
+  const assign = movePreview(pending, false, context, { request, readGit: currentMain });
   await assert.rejects(assign, /response lost/u);
   assert.deepEqual(writes, [
     ['/v2/deployments/dpl_New/aliases', teamId, { alias, redirect: null }],
   ]);
   const unmoved = mockProvider(source);
-  await assert.rejects(movePreview(pending, true, context, unmoved.request), /source-changed/u);
+  await assert.rejects(movePreview(pending, true, context, unmoved), /source-changed/u);
   assert.deepEqual(unmoved.writes, []);
   const moved = mockProvider(candidate);
-  await movePreview(pending, true, context, moved.request);
+  await movePreview(pending, true, context, moved);
   assert.deepEqual(moved.writes, [
     ['/v2/deployments/dpl_Old/aliases', teamId, { alias, redirect: null }],
   ]);
@@ -288,10 +288,10 @@ test('assignment and recovery refuse stale or foreign ownership, protection loss
       { public: true },
       { unhealthy: true },
     ]) {
-      const fixture = mockProvider(restoring ? candidate : source, options);
-      const move = movePreview(ready, restoring, context, fixture.request, currentMain);
+      const { request, writes } = mockProvider(restoring ? candidate : source, options);
+      const move = movePreview(ready, restoring, context, { request, readGit: currentMain });
       await assert.rejects(move, /staging-preview-/u);
-      assert.deepEqual(fixture.writes, []);
+      assert.deepEqual(writes, []);
     }
   }
 });

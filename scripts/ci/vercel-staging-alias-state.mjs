@@ -7,6 +7,7 @@ import {
   identifyPreview,
 } from './vercel-staging-preview-provider.mjs';
 import {
+  boundedProviderText,
   checkCurrentMain,
   previewMode,
   protectedHealth,
@@ -16,6 +17,7 @@ import {
 import { fetchVercelHealth } from './fetch-vercel-health.mjs';
 import { readStagingDeploymentIdentity } from './staging-deployment-identity.mjs';
 import { waitForVercelHealth } from './wait-for-vercel-health.mjs';
+export { boundedProviderText };
 export const CANONICAL_STAGING_ALIAS = 'staging.interdomestik.com';
 const ALIAS_DEFAULTS = { teamSlug: 'ecohub', attempts: 4, confirmAttempts: 12, retryMs: 5_000 };
 function requireValue(name, value) {
@@ -48,20 +50,6 @@ function assignmentUrl(hostname) {
   return new URL(
     `https://api.vercel.com/v2/deployments/${encodeURIComponent(hostname)}/aliases?slug=${ALIAS_DEFAULTS.teamSlug}`
   );
-}
-export function boundedProviderText(value) {
-  return String(value || '')
-    .replace(
-      /x-vercel-protection-bypass(?:["']?\s*[:=]\s*["']?|\s+)[^"',\s}]+/giu,
-      'x-vercel-protection-bypass=[redacted]'
-    )
-    .replace(
-      /(token|secret|password|key)(?:["']?\s*[:=]\s*["']?|\s+)[^"',\s}]+/giu,
-      '$1=[redacted]'
-    )
-    .replace(/\s+/gu, ' ')
-    .trim()
-    .slice(0, 180);
 }
 async function providerJson(response, label) {
   const body = await response.text();
@@ -265,7 +253,7 @@ export async function prepareStagingAlias({
 
 const validMoveId = id => typeof id === 'string' && /^dpl_[A-Za-z0-9]+$/u.test(id);
 // Never retry an ambiguous write. Reconciliation requires a fresh, exact provider mapping.
-export async function movePreview(receipt, restoring, env, request = fetch, readGit) {
+export async function movePreview(receipt, restoring, env, { request = fetch, readGit } = {}) {
   const { source, candidate, teamId } = receipt;
   const [from, to] = restoring ? [candidate, source] : [source, candidate];
   const [fromId, toId] = [from?.id, to?.id];

@@ -14,6 +14,22 @@ const DIGEST = /^sha256:[a-f0-9]{64}$/u;
 
 const CALLER = 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main';
 
+export function boundedProviderText(value) {
+  return String(value || '')
+    .replaceAll(/[\r\n]/gu, ' ')
+    .replace(
+      /x-vercel-protection-bypass(?:["']?\s*[:=]\s*["']?|\s+)[^"',\s}]+/giu,
+      'x-vercel-protection-bypass=[redacted]'
+    )
+    .replace(
+      /(token|secret|password|key)(?:["']?\s*[:=]\s*["']?|\s+)[^"',\s}]+/giu,
+      '$1=[redacted]'
+    )
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
 export function previewMode(env) {
   const mode = env.CD_STAGING_PREVIEW_MODE;
   const repeat = mode && mode !== 'none';
@@ -126,7 +142,7 @@ export async function requireProtection(host, request = fetch) {
   const anonymous = await request(url, init);
   const ssoRedirect =
     anonymous.status === 302 &&
-    (anonymous.headers.get('location') ?? '').match(/^https:\/\/vercel\.com\/sso-api(?:[/?]|$)/u);
+    /^https:\/\/vercel\.com\/sso-api(?:[/?]|$)/u.exec(anonymous.headers.get('location') ?? '');
   if (![401, 403].includes(anonymous.status) && !ssoRedirect)
     throw new Error('staging-preview-unprotected');
   return { url, anonymousStatus: anonymous.status };
@@ -191,7 +207,7 @@ function bootstrapOutput(command, env, revision) {
   if (command === 'preflight-build') return;
   if (command === 'preflight-deploy' && env.PREVIEW_BACKEND_REVISION !== revision)
     throw new Error('staging-preview-backend-revision-changed');
-  if (command === 'preflight-pull') return `backend_revision=${revision}`;
+  if (command === 'preflight-pull') return `backend_revision=${boundedProviderText(revision)}`;
   return 'staging-project=match protected-preview=true existing-deployments=0';
 }
 
@@ -204,10 +220,12 @@ async function preflight(command, mode, env) {
   if (mode !== 'bootstrap') {
     if (command === 'preflight-build') {
       const { revision, sourceId } = await inspectRepeatProject(env);
-      console.log(`backend_revision=${revision}\nsource_id=${sourceId}`);
+      console.log(`backend_revision=${boundedProviderText(revision)}`);
+      console.log(`source_id=${boundedProviderText(sourceId)}`);
     } else {
       const { revision } = await verifyRepeatInventory(env);
-      if (command === 'preflight-pull') console.log(`backend_revision=${revision}`);
+      if (command === 'preflight-pull')
+        console.log(`backend_revision=${boundedProviderText(revision)}`);
     }
     checkCurrentMain(env);
     return;
@@ -229,7 +247,7 @@ async function main(command, host) {
     return preflight(command, mode, env);
   if (command === 'identify') {
     const { id } = await identifyPreview(host, env);
-    console.log(`deployment_id=${id}`);
+    console.log(`deployment_id=${boundedProviderText(id)}`);
     return;
   }
   if (command === 'report') {

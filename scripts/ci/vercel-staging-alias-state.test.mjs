@@ -59,7 +59,7 @@ for (const restoring of [false, true]) {
       const request = t.mock.fn();
       const error = { message: 'staging-preview-move-refused' };
       const move = id =>
-        movePreview({ ...moveReceipt, [side]: { id } }, restoring, moveEnv, request);
+        movePreview({ ...moveReceipt, [side]: { id } }, restoring, moveEnv, { request });
       await Promise.all(invalidIds.map(id => assert.rejects(move(id), error)));
       assert.equal(request.mock.callCount(), 0);
     });

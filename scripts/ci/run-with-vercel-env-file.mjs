@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { assertPreviewBuild } from './vercel-staging-preview-bootstrap.mjs';
 
 export const LEGACY_PROJECT = 'prj_K0HT5WpYJUloEmRppA4CBfoY8KtJ';
 export const PREVIEW_PROJECT_ID = 'prj_K6JBzSUkbezRWQk3TeU58bkRkihx';
@@ -247,10 +248,7 @@ async function main(target, maybeProdArg) {
   const isProtectedPreview =
     process.env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true' ||
     process.env.INTERDOMESTIK_STAGING_PREVIEW_REPEAT === 'true';
-  if (isProtectedPreview) {
-    const { assertPreviewBuild } = await import('./vercel-staging-preview-bootstrap.mjs');
-    assertPreviewBuild(process.env, target);
-  }
+  if (isProtectedPreview) assertPreviewBuild(process.env, target);
   validateMode(target, maybeProdArg, isProtectedPreview);
   let env = process.env;
   if (env.RELEASE_PREPARATION_BUILD) {
@@ -285,11 +283,12 @@ async function main(target, maybeProdArg) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // Let this module finish exporting the binding checks before the dispatch guard imports them.
-  main(...process.argv.slice(2)).catch(error => {
+  try {
+    await main(...process.argv.slice(2));
+  } catch (error) {
     if (process.env.RELEASE_PREPARATION_BUILD === 'vercel') console.error('CONFIGURATION_REFUSED');
     else if (/^staging-preview-[a-z-]+$/u.test(error?.message)) console.error(error.message);
     else console.error('Failed to prepare the Vercel build environment.');
     process.exitCode = 1;
-  });
+  }
 }
