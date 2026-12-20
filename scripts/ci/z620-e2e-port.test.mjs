@@ -18,8 +18,10 @@ test('Playwright accepts an isolated port and propagates it to trusted origins',
 test('webserver door origin uses the selected port', () => {
   const source = read('scripts/e2e-webserver.sh');
   assert.match(source, /interdomestik\.localhost:\$\{PORT\}/);
-  assert.doesNotMatch(source, /(?:ida|ks|mk|al|pilot)\.127\.0\.0\.1\.nip\.io/);
-  assert.doesNotMatch(source, /nip\.io:3000/);
+  for (const label of ['ida', 'ks', 'mk', 'al', 'pilot']) {
+    assert.equal(source.includes(`${label}.127.0.0.1.nip.io`), false, `${label} nip.io host`);
+  }
+  assert.doesNotMatch(source, /(?:^|\W)nip\.io:3000(?=$|\W)/);
 });
 
 test('gatekeeper checks only the selected task port', () => {

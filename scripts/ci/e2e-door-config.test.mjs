@@ -32,6 +32,20 @@ function listConfig(extraEnv = {}) {
   );
 }
 
+// Env values that are comma-separated hosts or origins on localhost or nip.io, compared by parsed host.
+function isLocalDoorHostList(value) {
+  return String(value)
+    .split(',')
+    .some(entry => {
+      const host = entry
+        .trim()
+        .replace(/^[a-z][a-z0-9+.-]*:\/\//iu, '')
+        .split(/[/:?#]/u)[0]
+        .toLowerCase();
+      return ['localhost', 'nip.io'].some(root => host === root || host.endsWith(`.${root}`));
+    });
+}
+
 function parseReport(stdout) {
   return JSON.parse(stdout.slice(stdout.indexOf('{')));
 }
@@ -47,7 +61,7 @@ test('the loaded Playwright config serves only the one local door', () => {
   assert.equal(serverEnv.BETTER_AUTH_URL, DOOR_ORIGIN);
   assert.equal(serverEnv.NEXT_PUBLIC_APP_URL, DOOR_ORIGIN);
   assert.equal(Object.hasOwn(serverEnv, 'IDA_HOST'), false);
-  const hostValues = Object.values(serverEnv).filter(value => /nip\.io|localhost/u.test(value));
+  const hostValues = Object.values(serverEnv).filter(isLocalDoorHostList);
   assert.deepEqual(
     hostValues.filter(value => /(?:^|\/\/|,)(?:ida|ks|mk|al|pilot)\./u.test(value)),
     []

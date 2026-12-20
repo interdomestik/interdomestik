@@ -175,3 +175,36 @@ test('tenant-host lane guard inspects spread conditional project arrays', t => {
   assert.match(result.stderr, /spread-country-host-lane/u);
   assert.match(result.stderr, /uses tenant-host routing/u);
 });
+
+test('tenant-host lane guard matches whole hosts and ignores embedded-word lookalikes', t => {
+  const tempRoot = createTempRepo(t);
+  writeFile(
+    tempRoot,
+    'apps/web/playwright.config.ts',
+    readRepoText('apps/web/playwright.config.ts')
+  );
+  const specPath = 'apps/web/e2e/auth/host-probe.spec.ts';
+  const probe = host => writeFile(tempRoot, specPath, `export const url = '${host}';\n`);
+
+  for (const blocked of [
+    'ks.localhost',
+    'https://ks.localhost:3000/sq',
+    'x,mk.interdomestik.com',
+    'ida.127.0.0.1.nip.io:3000',
+    'WWW.interdomestik.com',
+    'ks.localhost.attacker.example',
+    'evil-ks.interdomestik.com.attacker',
+  ]) {
+    probe(blocked);
+    assert.equal(runGuard(tempRoot).status, 1, `expected block for ${blocked}`);
+  }
+  for (const allowed of [
+    'xks.localhost',
+    'pilotks.interdomestik.com',
+    'interdomestik.localhost:3000',
+  ]) {
+    probe(allowed);
+    const result = runGuard(tempRoot);
+    assert.equal(result.status, 0, `expected pass for ${allowed}: ${result.stderr}`);
+  }
+});

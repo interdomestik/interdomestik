@@ -32,11 +32,11 @@ const TENANT_HOST_FILE_ALLOWLIST = new Map([
 
 const E2E_FILE_GLOBS = [`${e2eRoot}/**/*.{ts,tsx}`];
 const COUNTRY_HOST_PATTERN =
-  /\b(?:ks|mk|al|pilot)\.(?:localhost|127\.0\.0\.1\.nip\.io|interdomestik\.com)(?::\d+)?\b/iu;
+  /(?:^|\W)(?:ks|mk|al|pilot)\.(?:localhost|127\.0\.0\.1\.nip\.io|interdomestik\.com)(?::\d+)?(?=$|\W)/iu;
 const TENANT_HOST_ENV_PATTERN = /\b(?:KS|MK|AL|PILOT)_HOST\b/u;
 // Retired door names: the ida hosts, www and the IDA_HOST setting only redirect or fail closed.
 const RETIRED_DOOR_HOST_PATTERN =
-  /\b(?:ida|www)\.(?:localhost|127\.0\.0\.1\.nip\.io|interdomestik\.com)(?::\d+)?\b/iu;
+  /(?:^|\W)(?:ida|www)\.(?:localhost|127\.0\.0\.1\.nip\.io|interdomestik\.com)(?::\d+)?(?=$|\W)/iu;
 const RETIRED_DOOR_ENV_PATTERN = /\b(?:SECURE_)?IDA_HOST\b/u;
 const FORWARDED_HOST_PATTERN = /['"`]x-forwarded-host['"`]\s*[:\]]/iu;
 const TENANT_BASE_URL_PATTERN = /tenantBaseUrl\s*\(/u;
