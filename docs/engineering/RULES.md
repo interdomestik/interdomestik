@@ -307,7 +307,7 @@ The interface is rebuilt after the stability work (`inputs/R2-owner-input.md` §
 - **Changes.** One CI check; the held PR that removes the scans, merged together with a change of `scripts/release-evidence-check.mjs:56-69`, which today requires the files (`.github/workflows/cd.yml:243-257` blocks the production build otherwise); the two intake procedures.
 
 ### R-27 — The dependency holds
-- **Rule.** `better-auth` stays on ~1.6, with `accountId` equal to the e-mail. Never `postcss-selector-parser` 6.1.3. `turbo` stays pinned at 2.10.7. Breaking a hold needs an explicit owner decision.
+- **Rule.** `better-auth` stays on ~1.7 (owner decision 2026-12-20, "Kalojme ne 1.7"; it was held on ~1.6), with the credential `accountId` equal to the user id: Better Auth writes it so, and from 1.7 signs a password in only on that row. Never `postcss-selector-parser` 6.1.3. `turbo` stays pinned at 2.10.7. Breaking a hold needs an explicit owner decision.
 - **Checked by.** `ENFORCED`, exists: the pins and overrides (`package.json:283`, `pnpm-workspace.yaml:66`, `apps/web/package.json`); the step "Security Guard (Banned Lockfile Versions)" of the required check `pnpm-audit` (`.github/workflows/security.yml:32`); the pilot gate, which caught a break of the first hold (#1800).
 - **Evidence.** Binding decision, CR-COMMON §2.2. A15: all three holds are respected at the pinned commit.
 
