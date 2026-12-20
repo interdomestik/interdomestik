@@ -1,9 +1,15 @@
-name: CD Staging Preview Bootstrap
+name: Protected CD Staging Preview
 on:
   workflow_call:
     inputs:
       commit_sha: { type: string, required: true }
       attested_image_digest: { type: string, required: true }
+      source_id: { type: string, required: false }
+      backend_revision: { type: string, required: false }
+    outputs:
+      hostname: { value: '${{ jobs.protected-preview.outputs.hostname }}' }
+      deployment_id: { value: '${{ jobs.protected-preview.outputs.deployment_id }}' }
+      output_digest: { value: '${{ jobs.protected-preview.outputs.output_digest }}' }
     secrets:
       VERCEL_TOKEN: { required: true }
       STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET: { required: true }
@@ -15,15 +21,27 @@ jobs:
       github.repository == 'interdomestik/interdomestik' && github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
       github.workflow_ref == 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main' &&
-      github.event.inputs.target == 'staging-preview-bootstrap' &&
+      (github.event.inputs.target == 'staging-preview-bootstrap' ||
+      (github.event.inputs.target == 'staging' &&
+      (github.event.inputs.staging_preview_mode == 'candidate-only' || github.event.inputs.staging_preview_mode == 'canonical'))) &&
       github.event.inputs.staging_preview_sha == github.sha && inputs.commit_sha == github.sha
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: { name: staging }
     permissions: { contents: read, id-token: write, attestations: write }
     env:
+      CD_TARGET: ${{ github.event.inputs.target }}
+      CD_STAGING_PREVIEW_MODE: ${{ github.event.inputs.staging_preview_mode }}
+      CD_STAGING_PREVIEW_SHA: ${{ github.event.inputs.staging_preview_sha }}
+      COMMIT_SHA: ${{ inputs.commit_sha }}
+      PREVIEW_SOURCE_ID: ${{ inputs.source_id }}
+      PREVIEW_BACKEND_REVISION: ${{ inputs.backend_revision }}
       CD_CALLER_WORKFLOW_REF: ${{ github.workflow_ref }}
       ENABLE_VERCEL_DEPLOYMENTS: '1'
+    outputs:
+      hostname: ${{ steps.preview.outputs.hostname }}
+      deployment_id: ${{ steps.preview.outputs.deployment_id }}
+      output_digest: ${{ steps.prepare.outputs.vercel_output_digest }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
         with:
@@ -35,9 +53,6 @@ jobs:
         id: prepare
         shell: bash
         env:
-          CD_TARGET: ${{ github.event.inputs.target }}
-          CD_STAGING_PREVIEW_SHA: ${{ github.event.inputs.staging_preview_sha }}
-          COMMIT_SHA: ${{ inputs.commit_sha }}
           ATTESTED_IMAGE_DIGEST: ${{ inputs.attested_image_digest }}
           STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF: ${{ vars.STAGING_PREVIEW_BOOTSTRAP_SUPABASE_REF }}
           SUPABASE_PRODUCTION_PROJECT_REF: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF || secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
@@ -55,9 +70,6 @@ jobs:
         id: preview
         shell: bash
         env:
-          CD_TARGET: ${{ github.event.inputs.target }}
-          CD_STAGING_PREVIEW_SHA: ${{ github.event.inputs.staging_preview_sha }}
-          COMMIT_SHA: ${{ inputs.commit_sha }}
           ATTESTED_IMAGE_DIGEST: ${{ inputs.attested_image_digest }}
           INTERDOMESTIK_VERCEL_IPV4_ONLY: '1'
           NODE_OPTIONS: '--import=${{ github.workspace }}/scripts/ci/cd-runner-preflight.mjs'
@@ -71,6 +83,7 @@ jobs:
       - name: Verify isolated health and protected browser smoke
         shell: bash
         env:
+          PREVIEW_DEPLOYMENT_ID: ${{ steps.preview.outputs.deployment_id }}
           PREVIEW_HOST: ${{ steps.preview.outputs.hostname }}
           ATTESTED_IMAGE_DIGEST: ${{ inputs.attested_image_digest }}
           VERCEL_OUTPUT_DIGEST: ${{ steps.prepare.outputs.vercel_output_digest }}

@@ -101,18 +101,18 @@ test('generates staging image metadata offline from exact trusted inputs', () =>
   assert.match(metadata.run, /tags=.*REGISTRY.*IMAGE_NAME.*version/u);
   assert.match(metadata.run, /org\.opencontainers\.image\.(source|revision|version)/u);
   assert.match(metadata.run, /GITHUB_OUTPUT/u);
-  const hasMetadataAction = build.steps.some(candidate =>
-    /docker\/metadata-action@/u.test(candidate.uses || '')
-  );
-  assert.equal(hasMetadataAction, false);
+  const usesMetadata = candidate => /docker\/metadata-action@/u.test(candidate.uses || '');
+  assert.equal(build.steps.some(usesMetadata), false);
   const buildProduction = cd.jobs['build-production'];
   const productionMetadata = step(buildProduction, 'Extract metadata (tags, labels) for Docker');
   assert.match(productionMetadata.uses, /^docker\/metadata-action@[a-f0-9]{40}$/u);
 });
 test('propagates alias movement independently and always reaches the local guard', () => {
-  const deploy = cd.jobs['deploy-staging'];
-  const rollback = cd.jobs['rollback-staging-alias'];
-  assert.equal(deploy.outputs.alias_moved, '${{ steps.vercel.outputs.alias_moved }}');
+  const { 'deploy-staging': deploy, 'rollback-staging-alias': rollback } = cd.jobs;
+  assert.equal(
+    deploy.outputs.alias_moved,
+    '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}'
+  );
   const download = step(rollback, 'Download staging alias preimage receipt');
   assert.equal(download['continue-on-error'], true);
   const guard = step(rollback, 'Validate staging alias rollback authority');
