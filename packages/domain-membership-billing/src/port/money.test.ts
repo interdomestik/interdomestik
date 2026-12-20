@@ -21,6 +21,12 @@ describe('payment port money', () => {
     expect(toMkdMinor(price, rate)).toBe(expected);
   });
 
+  it('preserves distinct conversions for adjacent amounts above the safe integer range', () => {
+    const rate = '61.50000001';
+    expect(toMkdMinor(9_007_199_254_740_992n, rate)).toBe(553_942_754_256_643_000n);
+    expect(toMkdMinor(9_007_199_254_740_993n, rate)).toBe(553_942_754_256_643_100n);
+  });
+
   it.each(['0', '-1', 'NaN', '1.000000001'])('refuses invalid rate %s', rate => {
     expect(() => toMkdMinor(100n, rate)).toThrow(RangeError);
   });

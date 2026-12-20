@@ -53,6 +53,42 @@ describe('member import template v1', () => {
     });
   });
 
+  describe.each([
+    { name: 'LF', lineEnding: '\n' },
+    { name: 'CRLF', lineEnding: '\r\n' },
+  ])('physical rows with $name', ({ lineEnding }) => {
+    it('accepts a trailing terminator and rejects a trailing blank record', () => {
+      const csv = sheet(rowWith([0, '"Éma, ""Mia"""'])).replaceAll('\r\n', lineEnding);
+
+      expect(validate(csv + lineEnding)).toMatchObject({
+        ok: true,
+        version: 1,
+        rows: [{ first_name: 'Éma, "Mia"' }],
+      });
+      expect(validate(csv + lineEnding + lineEnding)).toStrictEqual({
+        ok: false,
+        issues: [{ line: 3, code: 'shape' }],
+      });
+    });
+
+    it('reports both parts of a split quoted field and the following malformed record', () => {
+      const csv = sheet(
+        rowWith([0, '"Éma,\r\nMia"']),
+        'malformed',
+        rowWith([2, 'second@example.invalid'])
+      ).replaceAll('\r\n', lineEnding);
+
+      expect(validate(csv)).toStrictEqual({
+        ok: false,
+        issues: [
+          { line: 2, code: 'shape' },
+          { line: 3, code: 'shape' },
+          { line: 4, code: 'shape' },
+        ],
+      });
+    });
+  });
+
   it('accepts direct and broker rows without company fields and preserves leading phone zeroes', () => {
     const result = validate(
       sheet(

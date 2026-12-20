@@ -109,7 +109,7 @@ export async function verifyLegacyAlias(env, request = fetch) {
 
 export async function requireEmptyProtectedProject(env, request = fetch) {
   const read = providerReader(env, request);
-  const filter = { projectId: PREVIEW_PROJECT_ID, limit: '2' };
+  const filter = { projectId: PREVIEW_PROJECT_ID, limit: '20' };
   const project = await read(`/v9/projects/${PREVIEW_PROJECT_ID}`);
   if (
     project.id !== PREVIEW_PROJECT_ID ||
@@ -137,9 +137,25 @@ export async function requireEmptyProtectedProject(env, request = fetch) {
     domains[0].customEnvironmentId != null
   )
     throw new Error('staging-preview-unexpected-project-domains');
-  if (terminalCollection(await read('/v4/aliases', filter), 'aliases').length !== 0)
+  const aliases = terminalCollection(await read('/v4/aliases', filter), 'aliases');
+  if (
+    aliases.some(
+      alias =>
+        alias.projectId !== PREVIEW_PROJECT_ID ||
+        alias.redirect != null ||
+        alias.deletedAt != null ||
+        (alias.alias !== DEFAULT_DOMAIN &&
+          !/^interdomestik-staging-[a-z0-9-]+\.vercel\.app$/u.test(alias.alias ?? ''))
+    )
+  )
     throw new Error('staging-preview-existing-project-alias');
-  if (terminalCollection(await read('/v7/deployments', filter), 'deployments').length !== 0)
+  const deployments = terminalCollection(await read('/v7/deployments', filter), 'deployments');
+  if (
+    deployments.some(
+      deployment =>
+        deployment.projectId !== PREVIEW_PROJECT_ID || deployment.target !== 'production'
+    )
+  )
     throw new Error('staging-preview-project-not-empty');
   const revision = readPreviewBackendRevision(
     await read(`/v10/projects/${PREVIEW_PROJECT_ID}/env`, { decrypt: 'false' })
