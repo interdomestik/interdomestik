@@ -14,7 +14,11 @@ Holds memberships and subscriptions, the Paddle integration (**parked**), compan
 
 `src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The new template has no web caller in this slice.
 
+`src/member-import/preview-diagnostics.ts` projects the v1 validator's result for a future preview. A valid sheet yields its format version and row count. A rejected sheet yields error codes and affected field names grouped by physical line. The projection carries no cell values. Its implementation stays internal to Billing.
+
 ## Public API
+
+`./member-import/preview-types` exposes only the existing `PreviewDiagnostics` type for consumers that present the v1 format check. Import it with `import type`. The package export has only a `types` condition. Validation, projection and row data stay private to Billing.
 
 `./paddle-closed` exposes the client-safe `PADDLE_CLOSED` constant, `PaddleClosedError` and `assertPaddleOpen`. Paddle clients, webhook routes and member actions refuse before provider or local effects in every environment. Reopening requires a code change.
 

@@ -35,6 +35,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const t = await getTranslations('help');
+  const memberHomeT = await getTranslations({ locale, namespace: 'dashboard.member.home' });
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
   const { session } = admission.authorized;
@@ -143,7 +144,14 @@ export default async function HelpPage({ params, searchParams }: Props) {
                   className="mt-1 font-semibold"
                   data-testid="member-support-handoff-claim-title"
                 >
-                  {selectedClaim.claimNumber || selectedClaim.title || selectedClaim.id}
+                  <Link
+                    href={`/member/claims/${encodeURIComponent(selectedClaim.id)}`}
+                    prefetch={false}
+                    className="inline-flex min-h-11 max-w-full items-center rounded-sm underline underline-offset-2 hover:text-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+                    data-testid="member-support-handoff-claim-link"
+                  >
+                    {selectedClaim.claimNumber || selectedClaim.title || selectedClaim.id}
+                  </Link>
                 </div>
                 <div
                   className="mt-1 text-xs text-sky-800"
@@ -195,6 +203,30 @@ export default async function HelpPage({ params, searchParams }: Props) {
             <div>
               <h3 className="font-medium text-sm">{t('faq.q2.question')}</h3>
               <p className="text-sm text-muted-foreground">{t('faq.q2.answer')}</p>
+            </div>
+            <div className="flex flex-col items-start gap-1">
+              <Button
+                variant="link"
+                className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal px-0 text-left"
+                asChild
+              >
+                <Link href="/member/incident-guide" data-testid="member-help-incident-guide-link">
+                  {memberHomeT('qa.incident_guide')} &rarr;
+                </Link>
+              </Button>
+              <Button
+                variant="link"
+                className="h-auto min-w-0 max-w-full whitespace-normal px-0 text-left"
+                asChild
+              >
+                <Link
+                  href="/member/diaspora"
+                  data-testid="member-help-abroad-link"
+                  className="inline-flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+                >
+                  {memberHomeT('qa.abroad')} &rarr;
+                </Link>
+              </Button>
             </div>
           </CardContent>
         </Card>

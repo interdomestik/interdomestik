@@ -6,9 +6,11 @@
 // Every listed file must match its SHA-256. Active admissions stand in for C1's unchanged-unit
 // requirement on named closure units and caller-to-legacy-sink edges. Legacy sinks still propagate.
 // Other rules see changed units and can use the same C1 closure comparison.
+import { successor } from './c1-admission-successor.mjs';
 import { ACQ2C_CREDENTIAL_HARDENING } from './c1-admissions-auth.mjs';
 import { DE_LOCALE_ADDITION } from './c1-admissions-i18n.mjs';
 import { TX_LIFETIME_TRANSITION } from './c1-admissions-document-lifetime.mjs';
+import { documentW3dSuccessors } from './c1-admissions-document-w3d.mjs';
 import { WP10_CLOSED_PILOT, WP10_NEUTRAL_OTP_SESSION } from './c1-admissions-pilot.mjs';
 import { DB_TRANSACTION_POOLER } from './c1-admissions-pooler.mjs';
 import { RATE_VERIFICATION_RELEASE_ADMISSION } from './rate-verification-release-admissions.mjs';
@@ -30,15 +32,6 @@ const documentEdges = (caller, pairs) =>
     unit,
     sink: `${DOCUMENTS}/${sink}`,
   }));
-
-// Successors keep predecessor bindings except for explicit rebindings, additions and omissions.
-// Keep the predecessor active for main while the candidate carries the successor's bundle.
-function successor(base, { id, reason, rebind, add = [], omit, sinkEdges = [] }) {
-  const files = base.files
-    .filter(entry => entry.file !== omit)
-    .map(entry => ({ ...entry, ...rebind[entry.file] }));
-  return { id, reason, files: [...files, ...add], sinkEdges: [...base.sinkEdges, ...sinkEdges] };
-}
 
 const DOCUMENTS_READ_RESTRICTION = {
   id: 'documents-read-restriction-2026-11',
@@ -250,6 +243,8 @@ const TX_LIFETIME_PILOT_AGENT_DENIAL = successor(TX_LIFETIME_BRANCH_MANAGER, {
     .map(({ file, sha256 }) => ({ file, sha256, units: [] })),
 });
 
+const W3D = documentW3dSuccessors(DOCUMENTS_PILOT_AGENT_DENIAL, TX_LIFETIME_PILOT_AGENT_DENIAL);
+
 export const C1_ADMISSIONS = deepFreeze([
   DOCUMENTS_READ_RESTRICTION,
   TX_LIFETIME_TRANSITION,
@@ -259,6 +254,7 @@ export const C1_ADMISSIONS = deepFreeze([
   TX_LIFETIME_BRANCH_MANAGER,
   DOCUMENTS_PILOT_AGENT_DENIAL,
   TX_LIFETIME_PILOT_AGENT_DENIAL,
+  ...W3D,
   {
     id: 'draft-handoff-and-airline-stage-2026-11',
     reason:

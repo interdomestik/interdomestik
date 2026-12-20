@@ -33,7 +33,11 @@ export async function verifyPreviewHealth(candidate, env, request = fetch) {
   url.hostname = host;
   const init = { redirect: 'manual', signal: AbortSignal.timeout(10_000) };
   const anonymous = await request(url, init);
-  if (![401, 403].includes(anonymous.status)) throw new Error('staging-preview-unprotected');
+  const ssoRedirect =
+    anonymous.status === 302 &&
+    (anonymous.headers.get('location') ?? '').startsWith('https://vercel.com/sso-api');
+  if (![401, 403].includes(anonymous.status) && !ssoRedirect)
+    throw new Error('staging-preview-unprotected');
   const response = await request(url, {
     ...init,
     signal: AbortSignal.timeout(10_000),

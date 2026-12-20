@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
+
 export type MemberSettingsSection = Readonly<{
   /** The section anchor; other screens link to `#profile` and `#notifications`. Unique on the page. */
   id: string;
@@ -13,6 +15,8 @@ type MemberSettingsFrameProps = Readonly<{
   account: readonly MemberSettingsSection[];
   preferences: readonly MemberSettingsSection[];
   terms: ReactNode;
+  /** An in-page jump to a section below (a plain anchor: the hash stays on this page and locale). */
+  jumpLink?: Readonly<{ sectionId: string; label: string }>;
 }>;
 
 function SettingsSection({ id, title, content }: MemberSettingsSection) {
@@ -33,6 +37,7 @@ export function MemberSettingsFrame({
   account,
   preferences,
   terms,
+  jumpLink,
 }: MemberSettingsFrameProps) {
   return (
     <section
@@ -48,6 +53,15 @@ export function MemberSettingsFrame({
           {title}
         </h1>
         <p className="max-w-2xl text-sm leading-6 text-foreground/70 sm:text-base">{description}</p>
+        {jumpLink ? (
+          <a
+            href={`#${jumpLink.sectionId}`}
+            data-testid="member-settings-jump-link"
+            className={OUTLINED_LINK}
+          >
+            {jumpLink.label}
+          </a>
+        ) : null}
       </header>
       <div className="grid min-w-0 items-start gap-8 lg:grid-cols-2">
         {[account, preferences].map((column, index) => (

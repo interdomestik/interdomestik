@@ -1,34 +1,44 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  list: vi.fn(),
-  notFound: vi.fn(() => {
-    throw new Error('notFound');
-  }),
-}));
+import { hoisted } from './failed-deliveries-page.test-mocks';
 
-vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: hoisted.getSession } } }));
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('next/navigation', () => ({ notFound: hoisted.notFound }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
-vi.mock('@/i18n/routing', () => ({
-  Link: ({ children, href }: { children: unknown; href: string }) => (
-    <a href={href}>{children as string}</a>
-  ),
+vi.mock('next-intl/server', () => ({
+  getTranslations: () =>
+    Promise.resolve((key: string, values?: Record<string, string | number>) =>
+      values
+        ? `${key}(${Object.entries(values)
+            .map(([name, value]) => `${name}=${value}`)
+            .join(',')})`
+        : key
+    ),
 }));
-vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
-vi.mock('@/actions/notification-deliveries', () => ({
-  listFailedNotificationDeliveries: hoisted.list,
+vi.mock('@/i18n/routing', () => ({
+  Link: ({
+    children,
+    href,
+    ...rest
+  }: {
+    children: unknown;
+    href: string;
+    className?: string;
+    'aria-label'?: string;
+    'data-testid'?: string;
+  }) => (
+    <a
+      href={href}
+      aria-label={rest['aria-label']}
+      data-testid={rest['data-testid']}
+      className={rest.className}
+    >
+      {children as string}
+    </a>
+  ),
 }));
 vi.mock('./RedriveResults', () => ({
   RedriveResults: ({ children }: { children: unknown }) => (
     <div data-testid="results-boundary">{children as string}</div>
   ),
-}));
-vi.mock('./RedriveDeliveryButton', () => ({
-  RedriveDeliveryButton: ({ id }: { id: string }) => <button data-redrive={id}>redrive</button>,
 }));
 
 import { FailedDeliveriesPage } from './FailedDeliveriesPage';
@@ -78,6 +88,72 @@ describe('FailedDeliveriesPage', () => {
     expect(html).not.toContain('smtp_550');
   });
 
+  it('links each failed delivery to its own case screen, encoded and labelled', async () => {
+    hoisted.list.mockResolvedValue({
+      success: true,
+      data: {
+        items: [row, { ...row, id: 'delivery-2', claimId: 'claim/10?x=1' }],
+        cursor: null,
+      },
+    });
+
+    const html = await render();
+    const link = (deliveryId: string) => {
+      const match = new RegExp(
+        `<a href="([^"]*)" aria-label="([^"]*)" data-testid="failed-delivery-claim-${deliveryId}" class="([^"]*)">([^<]*)</a>`
+      ).exec(html);
+      expect(match, deliveryId).not.toBeNull();
+      const [, href = '', label = '', className = '', text = ''] = match ?? [];
+      return { href, label, className, text };
+    };
+
+    const first = link('delivery-1');
+    expect(first.href).toBe('/admin/claims/claim-9');
+    // The accessible name carries this row's own case id and keeps the visible text in it.
+    expect(first.label).toBe('open_claim(id=claim-9)');
+    expect(first.label).toContain(first.text);
+    expect(first.text).toBe('claim-9');
+    expect(first.className.split(' ')).toEqual(
+      expect.arrayContaining(['min-h-11', 'focus-visible:ring-2', 'focus-visible:ring-ring'])
+    );
+
+    // A hostile id stays one encoded segment of the case route; the label names it unchanged.
+    const second = link('delivery-2');
+    expect(second.href).toBe('/admin/claims/claim%2F10%3Fx%3D1');
+    expect(second.label).toBe('open_claim(id=claim/10?x=1)');
+    expect(second.text).toBe('claim/10?x=1');
+    expect(html).not.toContain('href="/admin/claims/claim/10');
+    expect(html).not.toContain(
+      'open_claim(id=claim-9)" data-testid="failed-delivery-claim-delivery-2"'
+    );
+
+    expect(html).toContain('data-redrive="delivery-1"');
+    expect(html).toContain('data-redrive="delivery-2"');
+    expect(html).not.toContain('secret@example.com');
+  });
+
+  it('links a colon id as one encoded segment and renders a dot id as plain text', async () => {
+    hoisted.list.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          { ...row, id: 'd-colon', claimId: 'case:42' },
+          { ...row, id: 'd-slash', claimId: 'a/b' },
+          { ...row, id: 'd-dots', claimId: '..' },
+        ],
+        cursor: null,
+      },
+    });
+
+    const html = await render();
+
+    expect(html).toContain('href="/admin/claims/case%3A42"');
+    expect(html).toContain('href="/admin/claims/a%2Fb"');
+    expect(html).not.toContain('href="/admin/claims/.."');
+    expect(html).not.toContain('href="/admin/claims/%2E');
+    expect(html).toMatch(/<span data-testid="failed-delivery-claim-d-dots"[^>]*>\.\.<\/span>/);
+  });
+
   it('shows the empty state for a loaded list with no failures', async () => {
     hoisted.list.mockResolvedValue({ success: true, data: { items: [], cursor: null } });
 
@@ -85,6 +161,7 @@ describe('FailedDeliveriesPage', () => {
 
     expect(html).toContain('failed-deliveries-empty');
     expect(html).not.toContain('failed-deliveries-error');
+    expect(html).not.toContain('/admin/claims/');
   });
 
   it('reports a failed read with a localized alert and a retry, never an empty list', async () => {
@@ -96,6 +173,7 @@ describe('FailedDeliveriesPage', () => {
     expect(html).toContain('load_error');
     expect(html).toContain('href="/admin/failed-deliveries"');
     expect(html).not.toContain('failed-deliveries-empty');
+    expect(html).not.toContain('/admin/claims/');
   });
 
   it('links to the returned cursor and reads page two with the same bounded action', async () => {
@@ -107,7 +185,9 @@ describe('FailedDeliveriesPage', () => {
     });
 
     const first = await render();
-    const href = first.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+    const href = first
+      .match(/<a href="([^"]+)"[^>]*data-testid="failed-deliveries-next"/)?.[1]
+      ?.replaceAll('&amp;', '&');
     expect(href).toBeDefined();
     const url = new URL(href ?? '', 'https://example.invalid');
     expect(url.pathname).toBe('/admin/failed-deliveries');

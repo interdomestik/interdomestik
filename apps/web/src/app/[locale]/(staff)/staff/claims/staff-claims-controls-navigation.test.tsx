@@ -58,6 +58,19 @@ describe('StaffClaimsControls navigation lifecycle', () => {
     vi.useRealTimers();
   });
 
+  it('searches the complete copied reference without dropping active filters', async () => {
+    renderControls();
+    const reference = 'CLM-MK-2026-000123';
+    typeSearch(reference);
+    await submitSearch();
+    const href =
+      '/staff/claims?assigned=unassigned&status=verification&diaspora=diaspora&search=' + reference;
+    expect(routerPush).toHaveBeenCalledWith(href);
+    await completeNavigation(href);
+    expect(screen.getByTestId('staff-claims-search-input')).toHaveValue(reference);
+    expectReleased();
+  });
+
   it('releases the retained controls when the current navigation commits', async () => {
     renderControls();
     const section = screen.getByTestId('staff-claims-filters');

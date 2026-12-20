@@ -82,10 +82,11 @@ export async function getClaimTimeline(
       extra: { claimId, tenantId, viewerRole },
     });
 
-    // Return empty timeline on error
+    // No entries, marked as a failed read so callers never present it as an empty history.
     return {
       claimId,
       entries: [],
+      readFailed: true,
     };
   }
 }

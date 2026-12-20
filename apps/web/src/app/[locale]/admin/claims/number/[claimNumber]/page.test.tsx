@@ -51,6 +51,19 @@ describe('ClaimNumberResolverPage', () => {
     expect(mocks.importedFindFirst).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['case:42', '/mk/admin/claims/case%3A42'],
+    ['a/b', '/mk/admin/claims/a%2Fb'],
+  ])('redirects to the one-segment detail path for id %j', async (id, path) => {
+    resetResolverMocks({ id });
+    expect(await navigate()).toBe(`redirect:${path}?ref=${NUMBER}`);
+  });
+
+  it('returns notFound instead of redirecting to a parent path for the id ..', async () => {
+    resetResolverMocks({ id: '..' });
+    expect(await navigate()).toBe('notFound');
+  });
+
   it('keeps the submitted number as ref while looking up the normalized one', async () => {
     expect(await navigate('clm-mk-2026-900001', 'sq')).toBe(
       'redirect:/sq/admin/claims/claim-1?ref=clm-mk-2026-900001'

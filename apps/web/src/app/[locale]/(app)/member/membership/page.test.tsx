@@ -11,7 +11,7 @@ const hoisted = vi.hoisted(() => ({
     }
     return session.user.tenantId;
   }),
-  getDocumentsMock: vi.fn(async () => []),
+  getDocumentsMock: vi.fn(() => Promise.resolve([])),
   admitMock: vi.fn(() =>
     Promise.resolve({
       user: {
@@ -20,8 +20,11 @@ const hoisted = vi.hoisted(() => ({
       },
     })
   ),
-  getSubscriptionsMock: vi.fn(async () => []),
-  getLeaveMock: vi.fn(async () => 'entry-future'),
+  getOverviewMock: vi.fn(
+    (_args: unknown): Promise<{ subscriptions: unknown[]; cardSubscription: unknown }> =>
+      Promise.resolve({ subscriptions: [], cardSubscription: null })
+  ),
+  getLeaveMock: vi.fn(() => Promise.resolve('entry-future')),
   membershipOpsPageMock: vi.fn((props: { coverage?: ReactNode }) => (
     <div data-testid="membership-ops-page">
       membership-ops-page
@@ -33,8 +36,8 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
-  getTranslations: vi.fn(async (options?: { namespace?: string } | string) =>
-    getNamespacedTranslation(options)
+  getTranslations: vi.fn((options?: { namespace?: string } | string) =>
+    Promise.resolve(getNamespacedTranslation(options))
   ),
 }));
 
@@ -58,7 +61,7 @@ vi.mock('@interdomestik/shared-auth', () => ({
 
 vi.mock('./_core', () => ({
   getMemberDocumentsCore: hoisted.getDocumentsMock,
-  getMemberSubscriptionsCore: hoisted.getSubscriptionsMock,
+  getMemberMembershipOverviewCore: hoisted.getOverviewMock,
   getMemberLeavableSponsorEntryCore: hoisted.getLeaveMock,
 }));
 
@@ -90,7 +93,7 @@ describe('MembershipPage commercial coverage matrix', () => {
         tenantId: 'tenant-ks',
       },
     });
-    expect(hoisted.getSubscriptionsMock).toHaveBeenCalledWith({
+    expect(hoisted.getOverviewMock).toHaveBeenCalledWith({
       userId: 'member-1',
       tenantId: 'tenant-ks',
     });
@@ -107,7 +110,18 @@ describe('MembershipPage commercial coverage matrix', () => {
     );
     // No subscription record: a bound future sponsorship still reaches the leave action.
     expect(hoisted.membershipOpsPageMock).toHaveBeenCalledWith(
-      expect.objectContaining({ leaveEntryId: 'entry-future' })
+      expect.objectContaining({ leaveEntryId: 'entry-future', showCardLink: false })
+    );
+  });
+
+  it('shows the card link exactly when the shared card check yields proof', async () => {
+    hoisted.getOverviewMock.mockResolvedValueOnce({
+      subscriptions: [],
+      cardSubscription: { kind: 'membership_proof', status: 'active', planId: 'family' },
+    });
+    render(await MembershipPage({ params: Promise.resolve({ locale: 'en' }) }));
+    expect(hoisted.membershipOpsPageMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ showCardLink: true })
     );
   });
 });

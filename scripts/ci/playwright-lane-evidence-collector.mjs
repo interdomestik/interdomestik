@@ -13,7 +13,44 @@ function validateConfiguredProjects(configured) {
   }
 }
 
-function collectTest(currentTest, specFile, specProjects, state) {
+// Playwright's own outcome rule (computeTestCaseOutcome, 1.63/1.64): interrupted attempts do not
+// count, a skipped attempt of a test expected to run did not run, and any other mismatch fails.
+function playwrightOutcome(attempts, expectedStatus) {
+  let skipped = 0;
+  let expected = 0;
+  let unexpected = 0;
+  for (const attempt of attempts) {
+    if (attempt === 'interrupted' || (attempt === 'skipped' && expectedStatus !== 'skipped')) {
+      continue;
+    }
+    if (attempt === 'skipped') skipped += 1;
+    else if (attempt === expectedStatus) expected += 1;
+    else unexpected += 1;
+  }
+  if (expected === 0 && unexpected === 0) return 'skipped';
+  if (unexpected === 0) return 'expected';
+  return expected === 0 && skipped === 0 ? 'unexpected' : 'flaky';
+}
+
+// R-04: a retry, a missing attempt or an outcome that its attempts do not explain is never clean.
+function attemptFinding({ status, expectedStatus, results }) {
+  const attempts = results.map(result => result.status);
+  if (results.some((result, index) => result.retry !== index)) return 'attempt-missing';
+  if (playwrightOutcome(attempts, expectedStatus) !== status) return 'attempt-unmatched';
+  switch (status) {
+    case 'flaky':
+      return 'retry-recovered';
+    case 'unexpected':
+      return attempts.length > 1 ? 'retry-failed' : null;
+    case 'skipped':
+      if (expectedStatus !== 'skipped') return 'attempt-missing';
+      return attempts.length > 1 ? 'attempt-retried' : null;
+    default:
+      return attempts.length > 1 ? 'attempt-retried' : null;
+  }
+}
+
+function collectTest(currentTest, specFile, specRef, specProjects, state) {
   const project = currentTest?.projectName;
   if (typeof project !== 'string' || !state.safeName.test(project)) fail('PROJECT_INVALID');
   if (specProjects.has(project)) fail('PROJECT_DUPLICATE');
@@ -26,13 +63,22 @@ function collectTest(currentTest, specFile, specProjects, state) {
     if (!RESULT_OUTCOMES.has(result?.status)) fail('OUTCOME_INVALID');
   }
   if (currentTest.status === 'unexpected') state.failed = true;
+  const finding = attemptFinding(currentTest);
+  state.attempts.push({
+    file: specFile,
+    title: specRef.title,
+    project,
+    outcome: currentTest.status,
+    attempts: currentTest.results.map(result => result.status),
+    ...(finding && { finding }),
+  });
   if (currentTest.results.length > 1 && currentTest.results.at(-1)?.status === 'passed') {
     state.retryRecovered.add(specFile);
   }
   state.total += 1;
 }
 
-function collectSpec(spec, state) {
+function collectSpec(spec, parents, state) {
   if (!spec || typeof spec !== 'object' || typeof spec.id !== 'string' || !spec.id) {
     fail('SPEC_INVALID');
   }
@@ -45,17 +91,26 @@ function collectSpec(spec, state) {
     tag => typeof tag === 'string' && tag.replace(/^@/u, '') === 'quarantine'
   );
   if (quarantined) state.quarantined.add(specFile);
+  const specRef = {
+    title: [...parents, spec.title].filter(title => typeof title === 'string').join(' › '),
+  };
   const specProjects = new Set();
-  for (const currentTest of spec.tests) collectTest(currentTest, specFile, specProjects, state);
+  for (const currentTest of spec.tests) {
+    collectTest(currentTest, specFile, specRef, specProjects, state);
+  }
 }
 
-function collectSuite(suite, state) {
+// The top-level suite is the file; nested suite titles belong to the test identity.
+function collectSuite(suite, parents, state) {
   if (!suite || typeof suite !== 'object' || !Array.isArray(suite.specs)) {
     fail('SUITES_INVALID');
   }
-  for (const spec of suite.specs) collectSpec(spec, state);
+  for (const spec of suite.specs) collectSpec(spec, parents, state);
   if (suite.suites !== undefined && !Array.isArray(suite.suites)) fail('SUITES_INVALID');
-  for (const nested of suite.suites ?? []) collectSuite(nested, state);
+  for (const nested of suite.suites ?? []) {
+    const title = typeof nested?.title === 'string' ? [nested.title] : [];
+    collectSuite(nested, [...parents, ...title], state);
+  }
 }
 
 export function collectReportEvidence(parsed, { safeName, safeSpec }) {
@@ -68,11 +123,12 @@ export function collectReportEvidence(parsed, { safeName, safeSpec }) {
     specs: new Set(),
     specIds: new Set(),
     retryRecovered: new Set(),
+    attempts: [],
     quarantined: new Set(),
     total: 0,
     failed: Array.isArray(parsed.errors) && parsed.errors.length > 0,
   };
-  for (const suite of parsed.suites) collectSuite(suite, state);
+  for (const suite of parsed.suites) collectSuite(suite, [], state);
   if (state.total === 0) fail('REPORT_EMPTY');
   return state;
 }
