@@ -209,15 +209,18 @@ describe('Better Auth 1.7 rate-limit custom rules', () => {
   const enabled = { enabled: true, window: 60, max: 100 };
   const wrongPassword = { email: 'nobody@example.test', password: 'wrong password' };
   const otpSend = { email: 'nobody@example.test', type: 'sign-in' };
+  const otpSignIn = { email: 'nobody@example.test', otp: '123456' };
 
   it('the library throttles these paths by itself (control)', async () => {
     expect(await statuses(enabled, '/sign-in/email', wrongPassword)).toContain(429);
     expect(await statuses(enabled, '/email-otp/send-verification-otp', otpSend)).toContain(429);
+    expect(await statuses(enabled, '/sign-in/email-otp', otpSignIn)).toContain(429);
   });
 
-  it('our custom rules leave /sign-in/email and the OTP send to the app route limiter', async () => {
+  it('our custom rules leave password and OTP sign-in and OTP send to the app limiter', async () => {
     const ours = { ...enabled, customRules };
     expect(await statuses(ours, '/sign-in/email', wrongPassword)).not.toContain(429);
     expect(await statuses(ours, '/email-otp/send-verification-otp', otpSend)).not.toContain(429);
+    expect(await statuses(ours, '/sign-in/email-otp', otpSignIn)).not.toContain(429);
   });
 });
