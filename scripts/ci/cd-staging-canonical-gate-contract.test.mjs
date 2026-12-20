@@ -62,9 +62,10 @@ test('only the qualified canonical repeat can promote the protected smoke-tested
     path.join(rootDir, 'scripts/ci/run-vercel-staging-preview.sh'),
     'utf8'
   );
+  // Keep whitespace runs intact and stop at the first canonical comparison on the guard line.
   assert.match(
     runner,
-    /promote\)\s+verify_dispatch\s+.*== canonical.*\s+node scripts\/ci\/configure-vercel-gate-url\.mjs promote/u
+    /promote\)\s+verify_dispatch\s+(?=\S)(?:(?!== canonical).)*== canonical.*(?<!\s)\s+node scripts\/ci\/configure-vercel-gate-url\.mjs promote/u
   );
   assert.doesNotMatch(JSON.stringify(promote), /DATABASE_URL|--prod/u);
   assert.equal(promote.env.PREVIEW_DEPLOYMENT_ID, '${{ steps.preview.outputs.deployment_id }}');

@@ -52,7 +52,25 @@ function providerReader(env, request) {
   };
 }
 
+function inventoryKey(field, item, seen, invalid) {
+  let key;
+  if (field === 'aliases') key = item?.alias;
+  else if (field === 'domains') key = item?.name;
+  else key = item?.uid ?? item?.id;
+  if (typeof key !== 'string' || !key || seen.has(key)) throw invalid;
+  return key;
+}
+
 // Vercel returns a decreasing millisecond cursor. Never infer completeness from page length.
+function nextInventoryCursor(doc, field, length, until, invalid) {
+  if (field === 'envs' && !Object.hasOwn(doc, 'pagination') && !until) return null;
+  const { count, next } = doc.pagination ?? {};
+  if (count !== length || (until && !count)) throw invalid;
+  if (next === null) return null;
+  if (!count || !Number.isSafeInteger(next) || next <= 0 || next >= until) throw invalid;
+  return next;
+}
+
 async function inventory(read, path, field, query = {}) {
   const rows = [];
   const seen = new Set();
@@ -63,26 +81,11 @@ async function inventory(read, path, field, query = {}) {
     const items = doc[field];
     if (!Array.isArray(items)) throw invalid;
     for (const item of items) {
-      if (field === 'envs') {
-        rows.push(item);
-        continue;
-      }
-      const key =
-        field === 'aliases'
-          ? item?.alias
-          : field === 'domains'
-            ? item?.name
-            : (item?.uid ?? item?.id);
-      if (typeof key !== 'string' || !key || seen.has(key)) throw invalid;
-      seen.add(key);
+      if (field !== 'envs') seen.add(inventoryKey(field, item, seen, invalid));
       rows.push(item);
     }
-    if (field === 'envs' && !Object.hasOwn(doc, 'pagination') && !until) return rows;
-    const { count, next } = doc.pagination ?? {};
-    if (count !== items.length || (until && !count)) throw invalid;
-    if (next === null) return rows;
-    if (!count || !Number.isSafeInteger(next) || next <= 0 || next >= until) throw invalid;
-    until = next;
+    until = nextInventoryCursor(doc, field, items.length, until, invalid);
+    if (until === null) return rows;
   }
   throw invalid;
 }

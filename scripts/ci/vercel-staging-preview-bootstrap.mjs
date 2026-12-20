@@ -171,6 +171,14 @@ export function assertPreviewAttestation(value, env) {
     throw new Error('staging-preview-browser-attestation-mismatch');
 }
 
+function bootstrapOutput(command, env, revision) {
+  if (command === 'preflight-build') return;
+  if (command === 'preflight-deploy' && env.PREVIEW_BACKEND_REVISION !== revision)
+    throw new Error('staging-preview-backend-revision-changed');
+  if (command === 'preflight-pull') return `backend_revision=${revision}`;
+  return 'staging-project=match protected-preview=true existing-deployments=0';
+}
+
 async function preflight(command, mode, env) {
   if (command === 'preflight-build') {
     if (!mode && env.CD_BOOTSTRAP !== 'true') return;
@@ -189,11 +197,8 @@ async function preflight(command, mode, env) {
     return;
   }
   const revision = await requireEmptyProtectedProject(env);
-  if (command === 'preflight-build') return;
-  if (command === 'preflight-deploy' && env.PREVIEW_BACKEND_REVISION !== revision)
-    throw new Error('staging-preview-backend-revision-changed');
-  if (command === 'preflight-pull') console.log(`backend_revision=${revision}`);
-  else console.log('staging-project=match protected-preview=true existing-deployments=0');
+  const output = bootstrapOutput(command, env, revision);
+  if (output !== undefined) console.log(output);
 }
 
 async function main(command, host) {

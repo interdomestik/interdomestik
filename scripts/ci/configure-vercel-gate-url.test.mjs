@@ -181,7 +181,7 @@ function mockProvider(current, options = {}) {
   const writes = [];
   const list = (name, rows) => ({ [name]: rows, pagination: { count: rows.length, next: null } });
   const mapping = { alias, deploymentId: current.id, projectId };
-  const request = async (url, init) => {
+  const request = (url, init) => {
     if (init.method === 'POST') {
       writes.push([url.pathname, url.searchParams.get('teamId'), JSON.parse(init.body)]);
       if (options.interrupt) throw new Error('response lost');

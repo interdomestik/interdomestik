@@ -166,12 +166,12 @@ test('same SHA and hostname with a different deployment ID cannot confirm moveme
       expectedDeploymentId: 'dpl_Approved',
       expectedCommitSha: COMMIT,
       env: { STAGING_ALIAS_CONFIRM_ATTEMPTS: '1' },
-      snapshotImpl: async () => ({
+      snapshotImpl: () => ({
         deploymentId: 'dpl_Other',
         deploymentHostname: HOST,
         commitSha: COMMIT,
       }),
-      healthImpl: async () => {
+      healthImpl: () => {
         probes++;
       },
     }),
