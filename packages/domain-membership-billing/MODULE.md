@@ -12,11 +12,13 @@ Holds memberships and subscriptions, the Paddle integration (**parked**), compan
 
 ## WP-09 fixed member import format
 
-`src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The new template has no web caller in this slice.
+`src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The v1 template's only web caller is the read-only admin preview screen (`/admin/import`).
 
 `src/member-import/preview-diagnostics.ts` projects the v1 validator's result for a future preview. A valid sheet yields its format version and row count. A rejected sheet yields error codes and affected field names grouped by physical line. The projection carries no cell values. Its implementation stays internal to Billing.
 
 ## Public API
+
+`./member-import/preview` exposes `previewMemberImportFile(bytes, asOfEpochMs)` and the `PreviewDiagnostics` type. The function derives the Skopje civil day, runs the v1 validator in memory and returns the cell-value-free projection. It stores nothing. The validator and row data stay private to Billing. The only caller is the admin import preview action; it is a format check and authorizes no import, activation or payment.
 
 `./member-import/preview-types` exposes only the existing `PreviewDiagnostics` type for consumers that present the v1 format check. Import it with `import type`. The package export has only a `types` condition. Validation, projection and row data stay private to Billing.
 

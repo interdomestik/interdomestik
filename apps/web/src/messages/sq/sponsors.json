@@ -67,6 +67,16 @@
         "start_date": "Data e fillimit",
         "paid_through_date": "E paguar deri më",
         "payment_reference": "Referenca e pagesës"
+      },
+      "page": {
+        "title": "Lista e importit",
+        "guard": "Vetëm kontroll i formatit. Nuk autorizon import, aktivizim ose pagesë.",
+        "fileLabel": "Lista e anëtarëve (CSV)",
+        "fileHelp": "CSV, deri në 2 MB. Skedari kontrollohet në memorie dhe nuk ruhet.",
+        "submit": "Kontrollo skedarin",
+        "pending": "Po kontrollohet skedari…",
+        "noFile": "Zgjidhni fillimisht një skedar.",
+        "error": "Skedari nuk u kontrollua. Provoni përsëri."
       }
     },
     "csvHelp": "Kolonat CSV: firstName, lastName, email. Maksimumi {max} rreshta; pa të dhëna të tjera personale.",
