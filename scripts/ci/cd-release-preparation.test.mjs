@@ -92,59 +92,108 @@ function assertPreparationGraph(jobs, imageSteps) {
   assertPreparationCommands(imageSteps, imageExecution);
 }
 
-function eligible({ target, deploy, prepare, produced, bootstrap = 'false' }) {
-  return Object.entries(workflow.jobs)
-    .filter(([name, job]) => {
-      if (name === 'scope') return true;
-      const expression = job.if.startsWith('${{') ? job.if.slice(3, -2) : job.if;
-      const script = expression.replaceAll(
-        /needs\.([a-z0-9]+(?:-[a-z0-9]+)+)\.result/gu,
-        'needs["$1"].result'
-      );
-      // Evaluating the real cd.yml `if` expressions is the test's purpose (owner 2026-12-15).
-      const context = {
-        always: () => true,
-        cancelled: () => false,
-        startsWith: (value, prefix) => value.startsWith(prefix),
-        needs: {
-          scope: { result: 'success', outputs: { deploy, prepare, bootstrap } },
-          'prepare-release': { result: produced ? 'success' : 'failure' },
-          'deploy-staging': { result: 'success' },
-          'e2e-staging': { result: 'success' },
-        },
-        inputs: { target },
-        github: { event_name: 'workflow_dispatch', ref: 'refs/heads/main' },
-      };
-      return vm.runInNewContext(script, context); // NOSONAR -- intended (owner 2026-12-15)
-    })
-    .map(([job]) => job);
+function eligible({
+  target,
+  deploy = 'true',
+  prepare = 'false',
+  bootstrap = 'false',
+  repeat = '',
+  event = 'workflow_dispatch',
+  ref = 'refs/heads/main',
+  results = {},
+  cancelAt,
+}) {
+  const states = new Map();
+  function evaluate(name) {
+    if (states.has(name)) return states.get(name);
+    const job = workflow.jobs[name];
+    const direct = [job.needs ?? []].flat();
+    // Only direct needs are visible, but success() includes every ancestor, even
+    // when an intermediate job explicitly ran after a skip (actions/runner#491).
+    const ancestors = direct.map(evaluate);
+    const needs = Object.fromEntries(direct.map((id, i) => [id, { result: ancestors[i].result }]));
+    if (needs.scope) needs.scope.outputs = { deploy, prepare, bootstrap, repeat };
+    const cancelled = name === cancelAt || ancestors.some(state => state.cancelled);
+    const success = !cancelled && ancestors.every(state => state.success);
+    const failure = ancestors.some(state => state.failure);
+    const condition = job.if ?? 'true';
+    const expression = condition.startsWith('${{') ? condition.slice(3, -2) : condition;
+    const script = expression.replaceAll(/needs\.([a-z0-9-]+)\.result/gu, 'needs["$1"].result');
+    const context = {
+      always: () => true,
+      cancelled: () => cancelled,
+      success: () => success,
+      failure: () => failure,
+      startsWith: (value, prefix) => value.startsWith(prefix),
+      needs,
+      inputs: { target },
+      github: { event_name: event, ref },
+    };
+    const explicitStatus = /\b(?:always|cancelled|success|failure)\s*\(/u.test(expression);
+    // Evaluating the real cd.yml `if` expressions is the test's purpose (owner 2026-12-15).
+    const run = (explicitStatus || success) && vm.runInNewContext(script, context); // NOSONAR -- intended (owner 2026-12-15)
+    const result = run ? (results[name] ?? 'success') : 'skipped';
+    const state = {
+      result,
+      success: success && result === 'success',
+      failure: failure || result === 'failure',
+      cancelled: cancelled || result === 'cancelled',
+    };
+    states.set(name, state);
+    return state;
+  }
+  return Object.keys(workflow.jobs).filter(name => evaluate(name).result !== 'skipped');
 }
+
+const production = [
+  'production-evidence',
+  'build-production',
+  'deploy-production',
+  'verify-production',
+];
+const staging = ['scope', 'build-staging', 'deploy-staging', 'e2e-staging'];
+const preview = ['scope', 'build-staging', 'bootstrap-staging-preview'];
+
+for (const release of [{ event: 'push', ref: 'refs/tags/v1.2.3' }, { target: 'production' }]) {
+  const entry = release.ref ?? 'target=production';
+  test(`full production chain follows successful staging on ${entry}`, () => {
+    assert.deepEqual(eligible(release), [...staging, ...production]);
+    for (const repeat of ['candidate-only', 'canonical'])
+      assert.deepEqual(eligible({ ...release, repeat }), ['scope', 'build-staging']);
+  });
+  test(`production stops at each unsuccessful prerequisite or cancellation on ${entry}`, () => {
+    const scheduled = options =>
+      eligible({ ...release, ...options }).filter(id => production.includes(id));
+    for (const id of staging) {
+      for (const result of ['failure', 'skipped'])
+        assert.deepEqual(scheduled({ results: { [id]: result } }), [], `${id} ${result}`);
+    }
+    for (const [index, id] of production.entries()) {
+      const before = production.slice(0, index);
+      assert.deepEqual(scheduled({ cancelAt: id }), before, id);
+      assert.deepEqual(scheduled({ results: { [id]: 'skipped' } }), before, id);
+      assert.deepEqual(scheduled({ results: { [id]: 'failure' } }), [...before, id], id);
+    }
+  });
+}
+
+test('main pushes and all staging dispatch modes exclude production', () => {
+  assert.deepEqual(eligible({ event: 'push' }), staging);
+  assert.deepEqual(eligible({ target: 'staging' }), staging);
+  assert.deepEqual(eligible({ target: 'staging-preview-bootstrap', bootstrap: 'true' }), preview);
+  assert.deepEqual(eligible({ target: 'staging', repeat: 'candidate-only' }), preview);
+  assert.deepEqual(eligible({ target: 'staging', repeat: 'canonical' }), staging);
+});
 
 test('both preparation choices admit exactly scope, producer and successful independent handoff', () => {
   for (const target of ['prepare-staging', 'prepare-production']) {
     const decisions = { target, deploy: 'false', prepare: 'true' };
-    assert.deepEqual(eligible(decisions), ['scope', 'prepare-release']);
-    assert.deepEqual(eligible({ ...decisions, produced: true }), [
+    assert.deepEqual(eligible({ ...decisions, results: { 'prepare-release': 'failure' } }), [
       'scope',
       'prepare-release',
-      'verify-prepared-release',
     ]);
+    assert.deepEqual(eligible(decisions), ['scope', 'prepare-release', 'verify-prepared-release']);
   }
-  assert.deepEqual(eligible({ target: 'staging', deploy: 'true', prepare: 'false' }), [
-    'scope',
-    'build-staging',
-    'deploy-staging',
-    'e2e-staging',
-  ]);
-  assert.deepEqual(
-    eligible({
-      target: 'staging-preview-bootstrap',
-      deploy: 'true',
-      prepare: 'false',
-      bootstrap: 'true',
-    }),
-    ['scope', 'build-staging', 'bootstrap-staging-preview']
-  );
 });
 
 test('preparation graph has only the approved writes and consumer read permissions', () => {
@@ -226,4 +275,16 @@ test('production verification preserves setup, Sentry window, gate and evidence 
   assert.equal(steps[4]['continue-on-error'], true);
   assert.equal(steps[5].if, 'always()');
   assert.equal(steps[5].with['if-no-files-found'], 'error');
+});
+
+test('a failed canonical staging deploy or gate triggers rollback unless cancelled', () => {
+  const repeat = { target: 'staging', repeat: 'canonical' };
+  const rollback = 'rollback-staging-alias';
+  const fail = (id, cancelAt) => eligible({ ...repeat, results: { [id]: 'failure' }, cancelAt });
+  const results = { 'bootstrap-staging-preview': 'failure' };
+  assert.deepEqual(eligible({ target: 'staging', repeat: 'candidate-only', results }), preview);
+  assert.deepEqual(fail('build-staging'), ['scope', 'build-staging']);
+  assert.deepEqual(fail('deploy-staging'), [...staging.slice(0, -1), rollback]);
+  assert.deepEqual(fail('e2e-staging'), [...staging, rollback]);
+  assert.deepEqual(fail('e2e-staging', rollback), staging);
 });

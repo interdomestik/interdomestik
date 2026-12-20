@@ -283,3 +283,18 @@ test('real preparation launcher binds pulled public keys and removes Sentry uplo
   checkReleasePreparation(false));
 test('production release preparation builds standalone with --prod and filtered inputs', () =>
   checkReleasePreparation(true));
+
+test('repeat flag alone never admits a build or a production target', () => {
+  const env = {
+    INTERDOMESTIK_STAGING_PREVIEW_REPEAT: 'true',
+    CD_TARGET: 'staging',
+    VERCEL_PROJECT_ID: 'prj_K6JBzSUkbezRWQk3TeU58bkRkihx',
+  };
+  withTempRepo(repo => {
+    for (const args of [['preview'], ['production', '--prod']]) {
+      const result = runHelper(repo, args, env);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /staging-preview-build-refused/u);
+    }
+  });
+});
