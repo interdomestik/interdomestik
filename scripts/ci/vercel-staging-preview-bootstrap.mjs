@@ -48,12 +48,28 @@ export function isPreviewBootstrap(env) {
 export function assertPreviewBuild(env, target) {
   const mode = previewMode(env);
   if (
-    !mode ||
     env.VERCEL_PROJECT_ID !== PREVIEW_PROJECT_ID ||
     target !== 'preview' ||
     !/^team_[a-zA-Z0-9]+$/u.test(env.VERCEL_ORG_ID ?? '') ||
+    env.RELEASE_PREPARATION_BUILD
+  )
+    throw new Error('staging-preview-build-refused');
+
+  // Standalone bootstrap builds have no dispatch. The launcher still verifies pulled bindings.
+  const dispatchKey =
+    /^(?:CI$|GITHUB_|CD_|PREVIEW_|COMMIT_SHA$|ATTESTED_IMAGE_DIGEST$|ENABLE_VERCEL_DEPLOYMENTS$)/u;
+  if (
+    !mode &&
+    env.INTERDOMESTIK_STAGING_PREVIEW_BOOTSTRAP === 'true' &&
+    env.INTERDOMESTIK_STAGING_PREVIEW_REPEAT === undefined &&
+    env.INTERDOMESTIK_DEPLOY_ENV === undefined &&
+    !Object.keys(env).some(key => dispatchKey.test(key))
+  )
+    return;
+
+  if (
+    !mode ||
     env.INTERDOMESTIK_DEPLOY_ENV !== 'staging' ||
-    env.RELEASE_PREPARATION_BUILD ||
     env.CD_CALLER_WORKFLOW_REF !== CALLER ||
     env.COMMIT_SHA !== env.GITHUB_SHA ||
     env.ENABLE_VERCEL_DEPLOYMENTS !== '1' ||
