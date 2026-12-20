@@ -69,6 +69,6 @@ Outside full fallback, #103 (owner, 2026-12-06) allows `pnpm pr:verify:m4` only 
 - R-24 No `supabase`, `vercel` or deploy command in a development session; no checkout linked to a shared project. No agent tool reaches production, writes to staging or force-pushes. E~: HOOK-01*, HOOK-02*.
 - R-25 Never print, log, commit or serialize a secret, nor copy a credential into a file or variable. Never work around a sandbox, hook or approval refusal; report it. `.env*` files stay development-only and untracked; local services bind to loopback. E~: `gitleaks`.
 - R-26 No real personal data, scans or office files in the repository, logs or any AI tool; member spreadsheets enter only by the upload screen. E~: CHK-23*.
-- R-27 Holds: `better-auth` ~1.6 with `accountId` equal to the e-mail; never `postcss-selector-parser` 6.1.3; `turbo` 2.10.7. E: pins; `pnpm-audit`.
+- R-27 Holds: `better-auth` ~1.7 (owner, 2026-12-20) with the credential `accountId` equal to the user id; never `postcss-selector-parser` 6.1.3; `turbo` 2.10.7. E: pins; `pnpm-audit`.
 - R-33 Search with `rg` and `fd`; never `rg -r`. E: HOOK-03*.
 - R-36 `pnpm` only; never hand-edit generated output. E~: pin, ignore rules.

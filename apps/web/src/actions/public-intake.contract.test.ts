@@ -185,7 +185,7 @@ describe.runIf(process.env.REQUIRE_PUBLIC_INTAKE_CONTRACT === '1')(
         await fixtureLegalAcceptance('seed', [{ id: ownerUserId, tenantId, email }]);
         await dbAdmin.insert(account).values({
           id: randomUUID(),
-          accountId: email,
+          accountId: ownerUserId,
           providerId: 'credential',
           userId: ownerUserId,
           password: await authProviders.emailAndPassword.password.hash(password),
