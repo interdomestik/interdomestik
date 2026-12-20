@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTestInstance } from 'better-auth/test';
+import type { GithubProfile } from 'better-auth/social-providers';
 
 vi.mock('./member-number-session-hook', () => ({ runMemberNumberSessionHook: vi.fn() }));
 vi.mock('./member-number-user-create-hook', () => ({ runMemberNumberUserCreateHook: vi.fn() }));
@@ -14,7 +15,10 @@ import { authRequestAuthority } from './auth-request-authority';
 import { databaseHooks } from './hooks';
 import { userSchemaConfig } from './schema';
 
-const profile = { id: 'gh', name: 'GitHub', email: 'gh@example.com', emailVerified: true };
+// Better Auth 1.7: `user` carries only mutable local-user fields; the provider subject (GitHub `id`)
+// stays in the raw profile `data`, from which the account key is derived.
+const user = { name: 'GitHub', email: 'gh@example.com', emailVerified: true };
+const profile = { ...user, id: 'gh' } as unknown as GithubProfile;
 const memoryUserSchema = {
   ...userSchemaConfig,
   additionalFields: {
@@ -37,7 +41,7 @@ async function harness() {
         github: {
           clientId: 'test',
           clientSecret: 'test',
-          getUserInfo: async () => ({ user: profile, data: profile }),
+          getUserInfo: () => Promise.resolve({ user, data: profile }),
         },
       },
     },

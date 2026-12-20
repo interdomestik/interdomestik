@@ -32,7 +32,7 @@ export async function withRecoveryAccount(
     `);
     await tx.execute(sql`
       insert into account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
-      values (${randomUUID()}, ${email}, 'credential', ${id}, ${await hash(E2E_PASSWORD, 10)},
+      values (${randomUUID()}, ${id}, 'credential', ${id}, ${await hash(E2E_PASSWORD, 10)},
         ${now}::timestamp, ${now}::timestamp)
     `);
   });

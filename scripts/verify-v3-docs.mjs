@@ -9,8 +9,8 @@ const REQUIRED_PATTERNS = [
   { file: 'README.md', pattern: /Next\.js 15/, message: 'Must specify Next.js 15' },
   {
     file: 'README.md',
-    pattern: /Paddle \(V3 only\)/,
-    message: 'Must specify Paddle as V3 payment provider',
+    pattern: /Provider-neutral payment port/,
+    message: 'Must specify the provider-neutral payment port',
   },
   { file: 'README.md', pattern: /proxy\.ts/, message: 'Must reference proxy.ts' },
   {

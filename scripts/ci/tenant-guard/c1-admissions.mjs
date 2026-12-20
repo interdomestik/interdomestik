@@ -8,6 +8,10 @@
 // Other rules see changed units and can use the same C1 closure comparison.
 import { successor } from './c1-admission-successor.mjs';
 import { ACQ2C_CREDENTIAL_HARDENING } from './c1-admissions-auth.mjs';
+import {
+  ACQ2C_BETTER_AUTH_17,
+  WP10_CLOSED_PILOT_BETTER_AUTH_17,
+} from './c1-admissions-better-auth-17.mjs';
 import { DE_LOCALE_ADDITION } from './c1-admissions-i18n.mjs';
 import { TX_LIFETIME_TRANSITION } from './c1-admissions-document-lifetime.mjs';
 import { documentW3dSuccessors } from './c1-admissions-document-w3d.mjs';
@@ -290,4 +294,6 @@ export const C1_ADMISSIONS = deepFreeze([
   RATE_VERIFICATION_RELEASE_ADMISSION,
   WP10_CLOSED_PILOT,
   WP10_NEUTRAL_OTP_SESSION,
+  ACQ2C_BETTER_AUTH_17,
+  WP10_CLOSED_PILOT_BETTER_AUTH_17,
 ]);

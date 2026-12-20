@@ -1,5 +1,15 @@
 {
   "dashboard": {
+    "officeCashReceipt": {
+      "title": "Beleg für Barzahlung im Büro",
+      "idle": "Beleg noch nicht erfasst",
+      "pending": "Wird erfasst",
+      "recorded": "Beleg erfasst",
+      "awaitingVerification": "Zahlung wartet auf Prüfung durch eine andere berechtigte Person",
+      "fiscalReference": "Referenz des Fiskalbelegs",
+      "internalReference": "Interne Belegreferenz",
+      "retry": "Erfassung erneut versuchen"
+    },
     "welcome_back": "Willkommen zurück! Hier sehen Sie, was heute bei Ihren Fällen passiert.",
     "overview": "Dashboard-Übersicht",
     "member_landing": {

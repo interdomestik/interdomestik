@@ -10,6 +10,24 @@ import { createAuthMiddleware } from 'better-auth/api';
 export function resetCompletionPlugin(): BetterAuthPlugin {
   return {
     id: 'ida-reset-completion',
+    /**
+     * A reset ends every session of its user (ACQ-2c). Better Auth 1.7 revokes them before it writes
+     * the new hash, and the Drizzle adapter runs without a transaction, so a sign-in with the old
+     * password between the two kept a session past the reset. This revokes once more after the hash
+     * is written (`onPasswordReset` runs only then), bound to this instance's own adapter. A revoke
+     * failure fails the reset response; the new password is already in place.
+     */
+    init: context => ({
+      options: {
+        // `enabled` only satisfies the type: the app's own emailAndPassword options take precedence.
+        emailAndPassword: {
+          enabled: true,
+          onPasswordReset: async ({ user }: { user: { id: string } }) => {
+            await context.internalAdapter.deleteUserSessions(user.id);
+          },
+        },
+      },
+    }),
     hooks: {
       after: [
         {
