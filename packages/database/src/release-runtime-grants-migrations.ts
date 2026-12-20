@@ -9,6 +9,7 @@ export const runtimeGrantsMigrationTags: readonly string[] = Object.freeze([
   '0124_wp14_membership_renewal_notices',
   '0125_wp08_dormant_payment_facts',
   '0126_k1_pilot_role_writer',
+  '0127_wp18_import_decisions',
 ]);
 
 export const unregisteredRuntimeGrantsBoundary = 'RUNTIME_GRANTS_BOUNDARY_UNREGISTERED';

@@ -9,7 +9,7 @@ import {
   checkK1OwnerPrefix,
   verifyK1ExpandShape,
 } from '../../src/release-k1-owner-admission';
-import { k1Anchor, k1PolicyAndPrivilegeShape } from '../../src/release-k1-pins';
+import { k1Anchor, wp18Anchor, k1PolicyAndPrivilegeShape } from '../../src/release-k1-pins';
 import { sha256 } from '../../src/release-migrations';
 import { readReleaseJournal } from '../../src/release-runtime-grants-migrations';
 import { migrateJournalThrough } from '../journal-prefix.support';
@@ -29,6 +29,10 @@ test('K1 owner admission binds to the exact journal entry', () => {
     policyRoot: folder,
   });
   assert.doesNotThrow(() => checkK1OwnerAnchor(entries));
+  const wrongImport = entries.map(entry =>
+    entry.idx === wp18Anchor.idx ? { ...entry, when: entry.when + 1 } : entry
+  );
+  assert.throws(() => checkK1OwnerAnchor(wrongImport), /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u);
   const divergent = entries.map(entry =>
     entry.idx === k1Anchor.idx ? { ...entry, hash: '0'.repeat(64) } : entry
   );
@@ -40,16 +44,24 @@ test('K1 owner admission binds to the exact journal entry', () => {
 });
 
 test('K1 selects only the policy pin for the detected 0036 role pair', () => {
-  const { policies, privileges } = k1PolicyAndPrivilegeShape;
+  const { policies, policiesAt0126, privileges } = k1PolicyAndPrivilegeShape;
   for (const environment of ['stock', 'supabaseShaped'] as const) {
-    const catalog = { environment, policies: policies[environment], privileges };
     const other = environment === 'stock' ? 'supabaseShaped' : 'stock';
-    assert.equal(matchesK1Catalog(catalog), true);
-    assert.equal(matchesK1Catalog({ ...catalog, environment: other }), false);
-    assert.equal(matchesK1Catalog({ ...catalog, environment: null }), false);
-    assert.equal(matchesK1Catalog({ ...catalog, privileges: '' }), false);
+    for (const [count, pair] of [
+      [127, policiesAt0126],
+      [128, policies],
+    ] as const) {
+      const catalog = { environment, policies: pair[environment], privileges };
+      assert.equal(matchesK1Catalog(catalog, count), true);
+      for (const wrong of [126, count === 128 ? 127 : 128, 129])
+        assert.equal(matchesK1Catalog(catalog, wrong), false);
+      assert.equal(matchesK1Catalog({ ...catalog, environment: other }, count), false);
+      assert.equal(matchesK1Catalog({ ...catalog, environment: null }, count), false);
+      assert.equal(matchesK1Catalog({ ...catalog, privileges: '' }, count), false);
+      assert.equal(matchesK1Catalog({ ...catalog, policies: '' }, count), false);
+    }
   }
-  assert.equal(matchesK1Catalog(undefined), false);
+  assert.equal(matchesK1Catalog(undefined, 128), false);
 });
 
 test('release CLI rejects malformed binding pins before opening a database', async t => {
@@ -104,10 +116,14 @@ const capabilityRoles = [
   'interdomestik_k1_approval',
 ];
 
-async function runK1Cli(t: TestContext, environment: 'stock' | 'supabaseShaped') {
+async function runK1Cli(
+  t: TestContext,
+  environment: 'stock' | 'supabaseShaped',
+  through = k1Anchor.idx
+) {
   const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
   if (missing) return t.skip(missing);
-  const journal = candidate(t, k1Anchor.idx);
+  const journal = candidate(t, through);
   await withForeignOwnerCluster(async () => {
     await withCapabilityDatabase(
       { t, dir: journal.dir },
@@ -130,6 +146,11 @@ test('PG17.12 release CLI verifies 0125, empty expand, armed re-entry and eligib
 
 test('PG17.12 Supabase-shaped release CLI accepts 0036 and refuses K1 policy drift', t =>
   runK1Cli(t, 'supabaseShaped'));
+
+for (const shape of ['stock', 'supabaseShaped'] as const) {
+  test(`PG17.12 ${shape} verifies 0126 to 0127, empty and armed re-entry and drift`, t =>
+    runK1Cli(t, shape, wp18Anchor.idx));
+}
 
 test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', async t => {
   const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
@@ -155,7 +176,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
         const catalog = await client.reserve();
         try {
           assert.equal((await observe(catalog)).k1, 11);
-          await verifyK1ExpandShape(catalog);
+          await verifyK1ExpandShape(catalog, 128);
 
           const routine =
             'public.k1_pilot_role_mutation(text,text,text,uuid,text,text,text,text,uuid)';
@@ -176,21 +197,21 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
           await assert.rejects(
             inReleaseTransaction(catalog, async tx => {
               await tx`ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close`;
-              await verifyK1ExpandShape(tx);
+              await verifyK1ExpandShape(tx, 128);
             }),
             /K1_EXPAND_SCHEMA_DIVERGENT/u
           );
           await assert.rejects(
             inReleaseTransaction(catalog, async tx => {
               await tx`DROP POLICY k1_receipt_append ON public.pilot_role_receipts`;
-              await verifyK1ExpandShape(tx);
+              await verifyK1ExpandShape(tx, 128);
             }),
             /K1_EXPAND_SCHEMA_DIVERGENT/u
           );
           await assert.rejects(
             inReleaseTransaction(catalog, async tx => {
               await tx`REVOKE INSERT ON public.pilot_role_receipts FROM interdomestik_k1_role_owner`;
-              await verifyK1ExpandShape(tx);
+              await verifyK1ExpandShape(tx, 128);
             }),
             /K1_EXPAND_SCHEMA_DIVERGENT/u
           );

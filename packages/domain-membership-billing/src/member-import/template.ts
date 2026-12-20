@@ -9,7 +9,7 @@ import {
 } from '../prior-paid-import/csv';
 import { normalizeRosterEmail } from '../sponsors/roster-crypto';
 
-const columns = [
+export const columns = [
   'first_name',
   'last_name',
   'email',

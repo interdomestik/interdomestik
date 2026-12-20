@@ -218,6 +218,9 @@ export async function proveK1Roster(
       await tx`ALTER TABLE public.membership_prior_paid_list_revisions OWNER TO k1_no_bypass_proof`;
       await tx`ALTER FUNCTION public.k1_prior_paid_roster_approved(text, text, text, text, text)
         OWNER TO k1_no_bypass_proof`;
+      // The PUBLIC revision read policy references these relations under the caller.
+      await tx`GRANT SELECT ON public."user", public.legal_entities, public.membership_import_lists,
+        public.membership_import_assignments TO k1_no_bypass_proof`;
       await tx`SET LOCAL ROLE ${tx(role)}`;
       await assert.rejects(provision(row, first, name, tx), {
         code: 'PK103',

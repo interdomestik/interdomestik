@@ -192,6 +192,26 @@
       "migration": "0118_wp09_import_assignment_capacity"
     },
     {
+      "key": "fk [\"public\",\"membership_import_receipts\",[\"tenant_id\",\"actor_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "fk [\"public\",\"membership_import_receipts\",[\"tenant_id\",\"legal_entity_id\",\"assignment_id\",\"actor_id\"],\"public\",\"membership_import_assignments\",[\"tenant_id\",\"legal_entity_id\",\"id\",\"staff_user_id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "fk [\"public\",\"membership_import_receipts\",[\"tenant_id\",\"legal_entity_id\",\"list_id\",\"origin\",\"digest\"],\"public\",\"membership_import_lists\",[\"tenant_id\",\"legal_entity_id\",\"id\",\"origin\",\"digest\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "fk [\"public\",\"membership_import_receipts\",[\"tenant_id\",\"legal_entity_id\",\"previous_list_id\",\"origin\"],\"public\",\"membership_import_lists\",[\"tenant_id\",\"legal_entity_id\",\"id\",\"origin\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
       "key": "fk [\"public\",\"membership_import_rows\",[\"tenant_id\",\"legal_entity_id\",\"list_id\",\"contract_year_id\"],\"public\",\"membership_import_lists\",[\"tenant_id\",\"legal_entity_id\",\"id\",\"contract_year_id\"]]",
       "value": "delete=no action update=no action match=s",
       "migration": "0118_wp09_import_assignment_capacity"
@@ -937,9 +957,24 @@
       "migration": "0008_add_multitenant"
     },
     {
+      "key": "index [\"public\",\"membership_import_assignments\",\"wp18_assignment_actor_uq\"]",
+      "value": "unique btree (tenant_id, legal_entity_id, id, staff_user_id)",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
       "key": "index [\"public\",\"membership_import_lists\",\"membership_import_lists_tenant_entity_origin_digest_uq\"]",
       "value": "unique btree (tenant_id, legal_entity_id, id, origin, digest)",
       "migration": "0120_wp07_prior_paid_list_revisions"
+    },
+    {
+      "key": "index [\"public\",\"membership_import_receipts\",\"wp18_decide_key_uq\"]",
+      "value": "unique btree (tenant_id, operation_key) WHERE (operation = 'decide'::text)",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "index [\"public\",\"membership_import_receipts\",\"wp18_predecessor_uq\"]",
+      "value": "unique btree (tenant_id, previous_list_id) WHERE (previous_list_id IS NOT NULL)",
+      "migration": "0127_wp18_import_decisions"
     },
     {
       "key": "index [\"public\",\"membership_import_rows\",\"membership_import_rows_active_alias_uq\"]",
@@ -2485,6 +2520,11 @@
       "key": "rls-force [\"public\",\"membership_import_lists\"]",
       "value": "forced",
       "migration": "0118_wp09_import_assignment_capacity"
+    },
+    {
+      "key": "rls-force [\"public\",\"membership_import_receipts\"]",
+      "value": "forced",
+      "migration": "0127_wp18_import_decisions"
     },
     {
       "key": "rls-force [\"public\",\"membership_import_rows\"]",

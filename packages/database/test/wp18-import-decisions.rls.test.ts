@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { withDisposableClient } from '../src/disposable-client';
+import { waitForLockWaiters } from './exchange-rates-lock.fixture';
+import { insert, uid, type Row } from './sponsor-seed.test-support';
+import { asPrincipal, digest } from './wp09-import.fixture';
+import { denied, incomplete, receiptTable, withWp18 } from './wp18-import-rls.harness';
+import { audit, decideDirect, directList, grant } from './wp18-import.fixture';
+
+test('WP-18 decision constraints and competing delegates', async t => {
+  await withWp18(t, async ({ owner, db, url, a, b, staff, admin, submit, list, read }) => {
+    await t.test('one successor per rejected list and one decision per tenant key', async () => {
+      const first = await submit();
+      const next = await submit();
+      const key = uid();
+      await asPrincipal(db, admin, tx =>
+        decideDirect(tx, a, first.list.id, a.decider, a.decide, 'rejected', key)
+      );
+      await assert.rejects(
+        asPrincipal(db, admin, tx =>
+          decideDirect(tx, a, next.list.id, a.decider, a.decide, 'approved', key)
+        ),
+        { code: '23505', constraint_name: 'wp18_decide_key_uq' }
+      );
+      const successor = () =>
+        asPrincipal(db, staff, async tx => {
+          const pending = await directList(tx, a);
+          await insert(tx, receiptTable, { ...pending.receipt, previous_list_id: first.list.id });
+          await audit(tx, pending.receipt);
+          return pending;
+        });
+      const replacement = await successor();
+      await assert.rejects(successor(), { code: '23505', constraint_name: 'wp18_predecessor_uq' });
+      await assert.rejects(insert(db, receiptTable, { ...replacement.receipt, id: uid() }), {
+        code: '23505',
+        constraint_name: 'wp18_list_operation_uq',
+      });
+      const base = await db.begin(tx => directList(tx, a));
+      for (const patch of Array.of<Row>(
+        { actor_id: b.staff },
+        { assignment_id: a.decide },
+        { digest: digest('different') },
+        { previous_list_id: b.staff }
+      )) {
+        await assert.rejects(insert(db, receiptTable, { ...base.receipt, ...patch }), {
+          code: '23503',
+        });
+      }
+      for (const patch of Array.of<Row>(
+        { outcome: 'rejected', operation: 'decide', reason_code: null },
+        { outcome: 'rejected', operation: 'decide', reason_code: 'unknown' }
+      )) {
+        await assert.rejects(insert(db, receiptTable, { ...base.receipt, ...patch }), incomplete);
+      }
+    });
+    await t.test(
+      'two locked delegates race in both orders, one receipt and one audit survive',
+      async () => {
+        await withDisposableClient(
+          url.href,
+          { applicationName: 'wp18_racing_delegate' },
+          async second => {
+            for (const [winner, loser] of [
+              ['approved', 'rejected'],
+              ['rejected', 'approved'],
+              ['approved', 'approved'],
+            ]) {
+              for (const reverse of [false, true]) {
+                const { list: pending } = await submit();
+                const [one, two] = reverse ? [a.other, a.decider] : [a.decider, a.other];
+                const [g1, g2] = reverse ? [a.otherGrant, a.decide] : [a.decide, a.otherGrant];
+                let rival: Promise<unknown> | undefined;
+                await asPrincipal(db, { ...admin, actor: one }, async tx => {
+                  const [{ pid }] = await tx`select pg_backend_pid() as pid`;
+                  assert.equal(await decideDirect(tx, a, pending.id, one, g1, winner), true);
+                  rival = asPrincipal(second, { ...admin, actor: two }, other =>
+                    decideDirect(other, a, pending.id, two, g2, loser)
+                  );
+                  await waitForLockWaiters(owner, pid, 1);
+                });
+                assert.equal(await rival, false);
+                const [effect] = await second`select decision,decided_by,
+              (select count(*)::int from membership_import_receipts where list_id=l.id and operation='decide') as receipts,
+              (select count(*)::int from audit_log where entity_id=l.id and action<>'member_import.submitted') as audits,
+              (select count(*)::int from membership_prior_paid_list_revisions where list_id=l.id) as revisions
+              from membership_import_lists l where id=${pending.id}`;
+                assert.deepEqual(effect, {
+                  decision: winner,
+                  decided_by: one,
+                  receipts: 1,
+                  audits: 1,
+                  revisions: winner === 'approved' ? 1 : 0,
+                });
+              }
+            }
+          }
+        );
+      }
+    );
+    await t.test('revision 2, changed assignment and repeated decisions are refused', async () => {
+      assert.equal(
+        await asPrincipal(db, admin, tx =>
+          decideDirect(tx, a, list.id, a.decider, a.decide, 'approved')
+        ),
+        true
+      );
+      assert.equal((await read(admin)).length, 1);
+      assert.equal((await read(staff)).length, 1);
+      assert.equal(
+        await asPrincipal(db, admin, tx =>
+          decideDirect(tx, a, list.id, a.decider, a.decide, 'rejected')
+        ),
+        false
+      );
+      await assert.rejects(
+        asPrincipal(
+          db,
+          admin,
+          tx => tx`insert into membership_prior_paid_list_revisions
+        (tenant_id,legal_entity_id,list_id,origin,digest,revision,event_kind,actor_user_id,occurred_at)
+        values (${a.tenant},${a.entity},${list.id},${list.origin},${list.digest},2,'revoked',${a.decider},clock_timestamp())`
+        ),
+        denied
+      );
+      await db`update membership_import_assignments set revoked_at=now(),revoked_by=${a.user} where id=${a.decide}`;
+      await grant(db, a, a.decider, 'decision', 'direct');
+      assert.equal((await read(admin)).length, 0);
+    });
+  });
+});
