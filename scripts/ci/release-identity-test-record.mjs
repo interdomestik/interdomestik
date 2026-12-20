@@ -117,14 +117,14 @@ function a1Journal() {
   const path = new URL('../../packages/database/drizzle/', import.meta.url);
   const { entries } = JSON.parse(readFileSync(new URL('meta/_journal.json', path), 'utf8'));
   return {
-    entries: entries.slice(0, 127).map(({ tag, idx, when }) => ({
+    entries: entries.slice(0, 128).map(({ tag, idx, when }) => ({
       tag,
       idx,
       when,
       hash: sha256(readFileSync(new URL(`${tag}.sql`, path))),
     })),
     contracts: [113],
-    journalSha256: '75a6c9fd9bf5ff8c9098d734c86cc3a61ef86f4ac9d48cc8f464ee6c9c718abd',
+    journalSha256: '520296f1d7ecabeb822e89a550443c404a5e335498a18abb9774530c6ee36182',
     registrySha256: 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca',
   };
 }

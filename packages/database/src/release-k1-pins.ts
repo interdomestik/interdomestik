@@ -17,7 +17,10 @@ export const wp18Anchor = {
 
 export const k1PolicyAndPrivilegeShape = {
   // Empty until the two reviewed PG17.12 measurements. Never fall back to 0126.
-  policies: { stock: '', supabaseShaped: '' },
+  policies: {
+    stock: '9be00f68e2524378991aebb087dad6b5',
+    supabaseShaped: '3a1c5f5770d4abd2f7ea148b0106c6c4',
+  },
   policiesAt0126: {
     stock: '5a68de238999fabd0ad3776d39605e56',
     supabaseShaped: 'cf3a9cbaa0e782752e8970c88ea46e25',

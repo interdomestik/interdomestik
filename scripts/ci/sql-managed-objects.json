@@ -558,8 +558,8 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "79d88ebb7746262558a01fcd5c947f35",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "cfe0bdd896a06db078f256977b4f13a2",
+      "migration": "0127_wp18_import_decisions"
     },
     {
       "key": "function [\"public\",\"k1_activate_role_binding()\"]",
@@ -845,6 +845,11 @@
       "key": "function [\"public\",\"wp09_update_scope_guard()\"]",
       "value": "afa6d1c7a29194db13abd735ba08fcaa",
       "migration": "0118_wp09_import_assignment_capacity"
+    },
+    {
+      "key": "function [\"public\",\"wp18_import_commit_guard()\"]",
+      "value": "aa7434f0c55bf5ba40b968b3487b8413",
+      "migration": "0127_wp18_import_decisions"
     },
     {
       "key": "index [\"public\",\"agent_settings\",\"idx_agent_settings_tenant_id\"]",
@@ -1692,6 +1697,16 @@
       "migration": "0126_k1_pilot_role_writer"
     },
     {
+      "key": "policy [\"public\",\"membership_import_receipts\",\"wp18_receipt_append\"]",
+      "value": "permissive for insert to [\"public\"] using - check (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND ((occurred_at >= transaction_timestamp()) AND (occurred_at <= clock_timestamp())) AND (actor_id = current_setting('app.current_actor_id'::text, true)) AND (EXISTS ( SELECT\n   FROM (((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n     JOIN membership_import_assignments a ON (((a.tenant_id = l.tenant_id) AND (a.legal_entity_id = l.legal_entity_id) AND (a.staff_user_id = u.id) AND (a.id = membership_import_receipts.assignment_id) AND ((a.source_key = l.source_key) OR (a.sponsor_id = l.sponsor_id)) AND (a.revoked_at IS NULL) AND (a.valid_from <= statement_timestamp()) AND (a.valid_until > statement_timestamp()))))\n  WHERE ((l.tenant_id = membership_import_receipts.tenant_id) AND (l.legal_entity_id = membership_import_receipts.legal_entity_id) AND (l.id = membership_import_receipts.list_id) AND (l.origin = membership_import_receipts.origin) AND (l.digest = membership_import_receipts.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.xmin = (pg_current_xact_id())::xid) AND (((membership_import_receipts.operation = 'submit'::text) AND (u.role = 'staff'::text) AND (a.capacity = 'import'::text) AND (u.id = l.submitted_by) AND (l.decision IS NULL) AND (l.verified_by = u.id) AND (membership_import_receipts.operation_key = l.upload_key) AND (membership_import_receipts.occurred_at = l.submitted_at) AND (membership_import_receipts.occurred_at = l.verified_at) AND ((membership_import_receipts.previous_list_id IS NULL) OR (EXISTS ( SELECT\n           FROM membership_import_lists prior\n          WHERE ((prior.tenant_id = l.tenant_id) AND (prior.legal_entity_id = l.legal_entity_id) AND (prior.id = membership_import_receipts.previous_list_id) AND (prior.origin = l.origin) AND (prior.decision = 'rejected'::text) AND (NOT (prior.source_key IS DISTINCT FROM l.source_key)) AND (NOT (prior.sponsor_id IS DISTINCT FROM l.sponsor_id)) AND (NOT (prior.term_id IS DISTINCT FROM l.term_id)) AND (NOT (prior.contract_year_id IS DISTINCT FROM l.contract_year_id))))))) OR ((membership_import_receipts.operation = 'decide'::text) AND (u.role = 'tenant_admin'::text) AND (a.capacity = 'decision'::text) AND (u.id = l.decided_by) AND (membership_import_receipts.outcome = l.decision) AND (l.decided_digest = l.digest) AND (membership_import_receipts.occurred_at = l.decided_at)))))))",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_receipts\",\"wp18_receipt_read\"]",
+      "value": "permissive for select to [\"public\"] using (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND (actor_id = current_setting('app.current_actor_id'::text, true)) AND (EXISTS ( SELECT\n   FROM (((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n     JOIN membership_import_assignments a ON (((a.tenant_id = l.tenant_id) AND (a.legal_entity_id = l.legal_entity_id) AND (a.staff_user_id = u.id) AND (a.id = membership_import_receipts.assignment_id) AND ((a.source_key = l.source_key) OR (a.sponsor_id = l.sponsor_id)) AND (a.revoked_at IS NULL) AND (a.valid_from <= statement_timestamp()) AND (a.valid_until > statement_timestamp()))))\n  WHERE ((l.tenant_id = membership_import_receipts.tenant_id) AND (l.legal_entity_id = membership_import_receipts.legal_entity_id) AND (l.id = membership_import_receipts.list_id) AND (l.origin = membership_import_receipts.origin) AND (l.digest = membership_import_receipts.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (((membership_import_receipts.operation = 'submit'::text) AND (u.role = 'staff'::text) AND (a.capacity = 'import'::text) AND (u.id = l.submitted_by)) OR ((membership_import_receipts.operation = 'decide'::text) AND (u.role = 'tenant_admin'::text) AND (a.capacity = 'decision'::text) AND (u.id = l.decided_by) AND (membership_import_receipts.outcome = l.decision))))))) check -",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
       "key": "policy [\"public\",\"membership_import_rows\",\"k1_import_row_bind\"]",
       "value": "permissive for update to [\"interdomestik_k1_role_owner\"] using ((tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) AND (fulfillment_state = 'pending'::text) AND (member_user_id IS NULL) AND (identity_released_at IS NULL)) check ((tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) AND (fulfillment_state = 'pending'::text) AND (member_user_id IS NOT NULL) AND (identity_released_at IS NULL))",
       "migration": "0126_k1_pilot_role_writer"
@@ -1720,6 +1735,16 @@
       "key": "policy [\"public\",\"membership_plans\",\"tenant_isolation_membership_plans\"]",
       "value": "permissive for all to [\"public\"] using (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting)) check (tenant_id = ( SELECT current_setting('app.current_access_tenant_id'::text, true) AS current_setting))",
       "migration": "0083_access_tenant_rls_policies"
+    },
+    {
+      "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"wp18_revision_approve\"]",
+      "value": "permissive for insert to [\"public\"] using - check (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND ((occurred_at >= transaction_timestamp()) AND (occurred_at <= clock_timestamp())) AND (EXISTS ( SELECT\n   FROM ((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n  WHERE ((l.tenant_id = membership_prior_paid_list_revisions.tenant_id) AND (l.legal_entity_id = membership_prior_paid_list_revisions.legal_entity_id) AND (l.id = membership_prior_paid_list_revisions.list_id) AND (l.origin = membership_prior_paid_list_revisions.origin) AND (l.digest = membership_prior_paid_list_revisions.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.decision = 'approved'::text) AND (l.decided_digest = l.digest) AND (u.role = 'tenant_admin'::text) AND (u.id = l.decided_by) AND (membership_prior_paid_list_revisions.actor_user_id = u.id) AND (membership_prior_paid_list_revisions.revision = 1) AND (membership_prior_paid_list_revisions.event_kind = 'approved'::text) AND (membership_prior_paid_list_revisions.occurred_at = l.decided_at) AND (EXISTS ( SELECT\n           FROM membership_import_receipts r\n          WHERE ((r.tenant_id = l.tenant_id) AND (r.legal_entity_id = l.legal_entity_id) AND (r.list_id = l.id) AND (r.origin = l.origin) AND (r.digest = l.digest) AND (r.actor_id = u.id) AND (r.operation = 'decide'::text) AND (r.outcome = 'approved'::text) AND (r.occurred_at = l.decided_at) AND (r.xmin = (pg_current_xact_id())::xid))))))))",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"wp18_revision_read\"]",
+      "value": "permissive for select to [\"public\"] using (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND (EXISTS ( SELECT\n   FROM ((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n  WHERE ((l.tenant_id = membership_prior_paid_list_revisions.tenant_id) AND (l.legal_entity_id = membership_prior_paid_list_revisions.legal_entity_id) AND (l.id = membership_prior_paid_list_revisions.list_id) AND (l.origin = membership_prior_paid_list_revisions.origin) AND (l.digest = membership_prior_paid_list_revisions.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.decision = 'approved'::text) AND (l.decided_digest = l.digest) AND (u.role = ANY (ARRAY['staff'::text, 'tenant_admin'::text])))))) check -",
+      "migration": "0127_wp18_import_decisions"
     },
     {
       "key": "policy [\"public\",\"notifications\",\"tenant_isolation_notifications\"]",
@@ -3060,6 +3085,16 @@
       "key": "trigger [\"public\",\"membership_import_lists\",\"membership_import_lists_update_scope\"]",
       "value": "CREATE TRIGGER membership_import_lists_update_scope BEFORE UPDATE ON public.membership_import_lists FOR EACH ROW EXECUTE FUNCTION wp09_update_scope_guard('decision', 'decided_by', 'decided_at', 'decided_digest')",
       "migration": "0118_wp09_import_assignment_capacity"
+    },
+    {
+      "key": "trigger [\"public\",\"membership_import_lists\",\"wp18_decision_complete\"]",
+      "value": "CREATE CONSTRAINT TRIGGER wp18_decision_complete AFTER UPDATE OF decision ON public.membership_import_lists DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION wp18_import_commit_guard()",
+      "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "trigger [\"public\",\"membership_import_lists\",\"wp18_submit_complete\"]",
+      "value": "CREATE CONSTRAINT TRIGGER wp18_submit_complete AFTER INSERT ON public.membership_import_lists DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION wp18_import_commit_guard()",
+      "migration": "0127_wp18_import_decisions"
     },
     {
       "key": "trigger [\"public\",\"membership_ledger_entries\",\"membership_ledger_entries_append_only\"]",
