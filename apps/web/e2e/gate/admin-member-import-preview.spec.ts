@@ -1,4 +1,5 @@
 import { db, e2eEmail, sql } from '@interdomestik/database';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { path as routePath } from '../fixtures/routes';
 import { gotoApp } from '../utils/navigation';
@@ -23,6 +24,30 @@ async function importRowCounts(): Promise<{ lists: number; rows: number }> {
   return { lists: counts.lists, rows: counts.rows };
 }
 
+async function openImportPage(page: Page, info: TestInfo): Promise<Locator> {
+  await gotoApp(page, routePath(info, '/admin/import'), info, { marker: 'member-import-page' });
+  // A visible marker can precede removal of the hidden streamed page. Count both copies.
+  await expect(page.getByTestId('member-import-page')).toHaveCount(1);
+  const region = page.getByRole('main').getByTestId('member-import-page');
+  await expect(region.getByTestId('member-import-preview')).toBeVisible();
+  return region;
+}
+
+async function uploadCsv(region: Locator, name: string, sheet: string): Promise<void> {
+  const page = region.page();
+  await expect(page.locator('input[type="file"]')).toHaveCount(1);
+  await region.locator('input[type="file"]').setInputFiles({
+    name,
+    mimeType: 'text/csv',
+    buffer: Buffer.from(sheet),
+  });
+}
+
+async function submitPreview(region: Locator): Promise<void> {
+  await expect(region.page().getByTestId('member-import-submit')).toHaveCount(1);
+  await region.getByTestId('member-import-submit').click();
+}
+
 test.describe('WP-18: member list import preview', () => {
   test('admin sees grouped format issues for a synthetic CSV and nothing is written', async ({
     page,
@@ -30,10 +55,8 @@ test.describe('WP-18: member list import preview', () => {
   }, info) => {
     await loginAs('admin');
     const before = await importRowCounts();
-    await gotoApp(page, routePath(info, '/admin/import'), info, { marker: 'member-import-page' });
-    await expect(page.getByTestId('member-import-preview')).toBeVisible();
+    const pageRegion = await openImportPage(page, info);
     // Next's route announcer is also an alert; look only inside the page's own region.
-    const pageRegion = page.getByTestId('member-import-page');
     await expect(pageRegion.getByRole('alert')).toHaveCount(0);
 
     const sheet = [
@@ -42,12 +65,8 @@ test.describe('WP-18: member list import preview', () => {
       row('not-an-email', 'REF-2'),
       row(e2eEmail('import-preview-first'), 'REF-3'),
     ].join('\r\n');
-    await page.locator('input[type="file"]').setInputFiles({
-      name: 'synthetic.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from(sheet),
-    });
-    await page.getByTestId('member-import-submit').click();
+    await uploadCsv(pageRegion, 'synthetic.csv', sheet);
+    await submitPreview(pageRegion);
 
     const heading = pageRegion.getByRole('heading', { level: 2 });
     await expect(heading).toBeFocused();
@@ -69,14 +88,10 @@ test.describe('WP-18: member list import preview', () => {
 
   test('admin sees a plain success for a valid sheet', async ({ page, loginAs }, info) => {
     await loginAs('admin');
-    await gotoApp(page, routePath(info, '/admin/import'), info, { marker: 'member-import-page' });
-    await page.locator('input[type="file"]').setInputFiles({
-      name: 'valid.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from([HEADER, row(e2eEmail('import-preview-only'), 'REF-9')].join('\r\n')),
-    });
-    await page.getByTestId('member-import-submit').click();
-    const pageRegion = page.getByTestId('member-import-page');
+    const pageRegion = await openImportPage(page, info);
+    const sheet = [HEADER, row(e2eEmail('import-preview-only'), 'REF-9')].join('\r\n');
+    await uploadCsv(pageRegion, 'valid.csv', sheet);
+    await submitPreview(pageRegion);
     await expect(pageRegion.getByRole('status')).toContainText('1');
     await expect(pageRegion.getByRole('table')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(e2eEmail('import-preview-only'));
@@ -85,9 +100,9 @@ test.describe('WP-18: member list import preview', () => {
 
   test('submitting without a file asks for one', async ({ page, loginAs }, info) => {
     await loginAs('admin');
-    await gotoApp(page, routePath(info, '/admin/import'), info, { marker: 'member-import-page' });
-    await page.getByTestId('member-import-submit').click();
-    await expect(page.getByTestId('member-import-error')).toBeFocused();
+    const pageRegion = await openImportPage(page, info);
+    await submitPreview(pageRegion);
+    await expect(pageRegion.getByTestId('member-import-error')).toBeFocused();
   });
 
   for (const role of ['agent', 'staff', 'member', 'branch_manager'] as const) {
