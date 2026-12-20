@@ -1,24 +1,13 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import './better-auth-local-mocks.test-support';
+
 // Better Auth 1.7 resolves a dynamic baseURL from the request Host and ignores X-Forwarded-Host and
 // X-Forwarded-Proto unless `advanced.trustedProxyHeaders` is set, which the app does not set. This
 // runs the app's hosted auth config (`authConfig.baseURL` / `trustedOrigins`) on the library and
 // reads the origin it chose from the GitHub redirect_uri: the request's own host when it is on the
 // environment's list, else the configured fallback; https always.
-
-vi.mock('next/server', () => ({ after: () => undefined }));
-vi.mock('./member-number-session-hook', () => ({ runMemberNumberSessionHook: vi.fn() }));
-vi.mock('./member-number-user-create-hook', () => ({ runMemberNumberUserCreateHook: vi.fn() }));
-vi.mock('./different-email-recovery-store', () => ({
-  releaseResetMailIfCurrent: () => Promise.resolve(true),
-  verifyResetMailbox: () => Promise.resolve(),
-}));
-vi.mock('../email', () => ({
-  normalizeSignInOtpLocale: () => 'en',
-  sendPasswordResetEmail: vi.fn(),
-  sendSignInOtpEmail: vi.fn(),
-}));
 
 import { localAuth } from './better-auth-sqlite.test-support';
 
