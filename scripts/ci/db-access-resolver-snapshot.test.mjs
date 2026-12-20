@@ -196,6 +196,11 @@ for (const [transition, ref, expectedLockSha256] of [
     '57287fc3b114c2c4a679592b4dc65beba84caf2e',
     '316e12d4f363d82c159798343278a64c121702df88de5cbd2dca121bf0f17175',
   ],
+  [
+    'better-auth 1.7.31',
+    'd3cce15e61f291ef8cf27b095666c9e88cd3dbe6',
+    'de4513e700c562b631c756a619c5fce5e3aad8acfec39e75d967088da4e8457e',
+  ],
 ]) {
   test(`${transition} transition rejects the former lock and retains the identical workspace`, t => {
     const [workspace, lock] = pair;
