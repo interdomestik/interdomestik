@@ -134,7 +134,7 @@ Both entries use one private body. A missing book returns `not_found`. The staff
 
 The `./payment-port` export exposes the staff command and its strict schema, the scheduled command, `getExchangeRateInForce`, `Money` and `toMkdMinor` in PR-1a. The staff action passes the home tenant and actor from the WP-02 wrapper's authenticated session.
 
-The PR-1a migration registers its new SQL-only functions and triggers in `scripts/ci/sql-managed-objects.json` (R-12 registry), new objects only.
+The PR-1a migration registers its new SQL-only functions and triggers in `scripts/ci/sql-managed-objects.json` (the first R-12 registry shard), new objects only. Add new entries to the last shard listed in `scripts/ci/sql-managed-objects.mjs`, currently `scripts/ci/sql-managed-objects.d/0127.json`.
 
 PR-1a tests require refusal of an otherwise valid direct insert with a wrong `week_starts_on` and refusal of injected `stored_by` or `caller_kind` in either rate entry's strict schema. Direct UPDATE, DELETE and TRUNCATE are refused under the restricted role (R-06).
 
