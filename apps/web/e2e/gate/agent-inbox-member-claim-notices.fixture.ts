@@ -85,8 +85,8 @@ export async function withFormerMemberAgent<T>(
     });
     await dbAdmin.insert(account).values({
       id: `${prefix}-credential`,
-      // R-27: the credential account id equals the e-mail.
-      accountId: email,
+      // R-27: the credential account id equals the user id (Better Auth 1.7 signs in only that row).
+      accountId: userId,
       providerId: 'credential',
       userId,
       password: credential.password,

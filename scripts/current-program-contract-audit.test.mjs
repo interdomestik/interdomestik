@@ -98,6 +98,16 @@ test('rejects a weakened boundary even when the other authority file remains cor
   assert.match(result.stderr, /AGENTS\.md: missing read-only proxy authority/u);
 });
 
+test('rejects the retired Paddle-only billing boundary in the program', () => {
+  const root = fixture();
+  const file = join(root, 'docs/plans/current-program.md');
+  const port = 'Payments only through the provider-neutral payment port';
+  writeFileSync(file, readFileSync(file, 'utf8').replace(port, 'Paddle is the only provider'));
+  const result = run(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /current-program\.md: missing provider-neutral payment boundary/u);
+});
+
 test('rejects removal of owner-only governance document changes', () => {
   const root = fixture();
   const programPath = join(root, 'docs/plans/current-program.md');
