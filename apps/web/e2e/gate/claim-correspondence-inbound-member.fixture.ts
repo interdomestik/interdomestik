@@ -40,7 +40,7 @@ export async function createSecondMkMember(): Promise<MemberFixture> {
     });
     const copied = await tx.execute(sql`
       insert into "account" (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
-      select ${id}, ${member.email}, 'credential', ${id}, password, now(), now()
+      select ${id}, ${id}, 'credential', ${id}, password, now(), now()
       from "account" where "userId" = ${seed.id} and "providerId" = 'credential' and password is not null
       returning id
     `);

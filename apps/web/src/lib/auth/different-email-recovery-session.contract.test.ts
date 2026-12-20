@@ -109,8 +109,9 @@ describeResetContract('ACQ-2c password reset and sessions (real PostgreSQL)', ()
     const before = await signedIn(auth, owner.email);
     const token = await mailedToken(auth, owner.email);
     const moved = `moved-${owner.email}`;
-    gates.beforeHash = async () => {
-      gates.beforeHash = undefined;
+    // Better Auth 1.7 consumes the token after hashing, just before it writes the hash.
+    gates.afterConsume = async () => {
+      gates.afterConsume = undefined;
       expect(await changeEmail(owner.id, owner.email, moved)).toBe(true);
     };
 
@@ -122,6 +123,25 @@ describeResetContract('ACQ-2c password reset and sessions (real PostgreSQL)', ()
     expect(await sessionUser(auth, await signedIn(auth, moved, NEW_PASSWORD))).toBe(owner.id);
     // The new mailbox gets fresh links; nothing issued for the old one remains usable.
     expect(await signIn(auth, owner.email, NEW_PASSWORD)).toBeNull();
+  });
+
+  it('withdrawal wins: an email change committed before consumption refuses the token', async () => {
+    const auth = resetAuth();
+    const owner = await credentialOwner('withdrawal-wins');
+    const before = await signedIn(auth, owner.email);
+    const token = await mailedToken(auth, owner.email);
+    const moved = `withdrawn-${owner.email}`;
+    gates.beforeHash = async () => {
+      gates.beforeHash = undefined;
+      expect(await changeEmail(owner.id, owner.email, moved)).toBe(true);
+    };
+
+    expect((await resetWith(auth, token)).status).toBe(400);
+
+    expect(await ownerSnapshot(owner.id)).toMatchObject({ email: moved, id: owner.id });
+    expect(await sessionUser(auth, before)).toBe(owner.id);
+    expect(await signIn(auth, moved, NEW_PASSWORD)).toBeNull();
+    expect(await sessionUser(auth, await signedIn(auth, moved, PASSWORD))).toBe(owner.id);
   });
 
   it('verifies only the exact address the completed link was mailed to', async () => {
@@ -172,8 +192,8 @@ describeResetContract('ACQ-2c password reset and sessions (real PostgreSQL)', ()
     const response = await withWriteFailure('session', owner.id, () => resetWith(auth, token));
 
     expect(response.status).toBeGreaterThanOrEqual(500);
-    // Better Auth writes the hash before revoking (no transaction): the caller sees a failure,
-    // the token is spent and the member retries with "forgot password" or the new password.
+    // Better Auth 1.7 spends the token, then revokes, then writes the hash (no transaction): a failed
+    // revoke fails the request before the hash is written, and the member asks for a new link.
     expect(await sessionUser(auth, before)).toBe(owner.id);
     expect((await resetWith(auth, token, `${NEW_PASSWORD}-retry`)).status).toBe(400);
   });

@@ -100,7 +100,7 @@ export async function insertDoorAccount(
   const passwordHash = await buildAuthProviders({}).emailAndPassword.password.hash(password);
   await sqlClient`
     insert into "account" ("id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt")
-    values (${randomUUID()}, ${email}, 'credential', ${id}, ${passwordHash}, now(), now())
+    values (${randomUUID()}, ${id}, 'credential', ${id}, ${passwordHash}, now(), now())
   `;
   await sqlClient`
     insert into "session" ("id", "token", "userId", "expiresAt", "createdAt", "updatedAt")

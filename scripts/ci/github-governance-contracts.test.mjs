@@ -181,10 +181,11 @@ test('review-ready reuses current-head hosted evidence and strict governance rep
   assert.match(script, /pr-review-ready failed: invalid delivery contract/u);
 });
 
-test('Codex review prompt names current billing provider', () => {
+test('Codex review prompt names the provider-neutral payment boundary', () => {
   const prompt = read('.github/codex/prompts/review.md');
 
-  assert.match(prompt, /Paddle is the only V3 pilot billing provider/);
+  assert.match(prompt, /Payments only through the provider-neutral payment port/);
+  assert.doesNotMatch(prompt, /Paddle is the only V3 pilot billing provider/);
   assert.doesNotMatch(prompt, /Stripe is not part of V3 pilot flows/);
 });
 
