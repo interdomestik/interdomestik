@@ -189,6 +189,7 @@ async function preflight(command, mode, env) {
     return;
   }
   const revision = await requireEmptyProtectedProject(env);
+  if (command === 'preflight-build') return;
   if (command === 'preflight-deploy' && env.PREVIEW_BACKEND_REVISION !== revision)
     throw new Error('staging-preview-backend-revision-changed');
   if (command === 'preflight-pull') console.log(`backend_revision=${revision}`);

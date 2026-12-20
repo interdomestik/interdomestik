@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { PREVIEW_PROJECT_ID } from './run-with-vercel-env-file.mjs';
+import { LEGACY_PROJECT, PREVIEW_PROJECT_ID } from './run-with-vercel-env-file.mjs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -114,6 +114,29 @@ function scratch(t) {
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
   return cwd;
 }
+
+function stagingBuild(cwd, env) {
+  const launcher = path.join(scriptDir, 'run-with-vercel-env-file.mjs');
+  return spawnSync(process.execPath, [launcher, 'preview'], {
+    cwd,
+    env: { INTERDOMESTIK_DEPLOY_ENV: 'staging', ...env },
+    encoding: 'utf8',
+  });
+}
+
+test('ordinary staging refuses K0HT before loading build bindings', t => {
+  const result = stagingBuild(scratch(t), { VERCEL_PROJECT_ID: LEGACY_PROJECT });
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.trim(), 'staging-preview-legacy-write-refused');
+});
+
+test('an unreadable staging environment exits cleanly without an unhandled rejection', t => {
+  const cwd = scratch(t);
+  fs.mkdirSync(path.join(cwd, '.vercel/.env.preview.local'), { recursive: true });
+  const result = stagingBuild(cwd);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.trim(), 'Failed to prepare the Vercel build environment.');
+});
 
 test('the actual canonical gate shell preserves failed P0 and failed runtime attestation', t => {
   const cwd = scratch(t);

@@ -47,7 +47,15 @@ test('dispatch defaults to staging; production needs a v* tag or an explicit tar
     n => workflow.jobs[n].environment?.name === 'production'
   );
   assert.equal(names.length, 4);
-  const guards = names.map(name => workflow.jobs[name].if);
+  // Require the exact predecessor check on each job and the same release selector on all four.
+  const guards = names.map(name => {
+    const job = workflow.jobs[name];
+    const [previous] = job.needs.filter(id => id !== 'scope');
+    assert.deepEqual(job.needs, ['scope', previous]);
+    const prefix = `\${{ !cancelled() && needs.${previous}.result == 'success' && `;
+    assert.ok(job.if.startsWith(prefix) && job.if.endsWith(' }}'), name);
+    return job.if.slice(prefix.length, -3);
+  });
   assert.equal(new Set(guards).size, 1);
   const admits = (event_name, ref, input, deploy = 'true') =>
     vm.runInNewContext(guards[0].replace(/startsWith\(([^,]+), /gu, '($1).startsWith('), {

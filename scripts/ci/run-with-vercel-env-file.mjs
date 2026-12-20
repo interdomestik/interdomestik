@@ -289,7 +289,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   main(...process.argv.slice(2)).catch(error => {
     if (process.env.RELEASE_PREPARATION_BUILD === 'vercel') console.error('CONFIGURATION_REFUSED');
     else if (/^staging-preview-[a-z-]+$/u.test(error?.message)) console.error(error.message);
-    else throw error;
+    else console.error('Failed to prepare the Vercel build environment.');
     process.exitCode = 1;
   });
 }

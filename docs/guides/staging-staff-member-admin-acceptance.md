@@ -64,10 +64,13 @@ local evidence only. The procedure grants no provider access or release approval
    the exact source mapping, destination immutable ID, hostname, SHA, TLS and backend
    revision. Keep credentials out of evidence. Verify the source is still the recorded
    K0HT deployment. Stop on drift or any affected name beyond `staging.interdomestik.com`.
-3. Qualify K6JB protection for custom domains with scope `all` and no exceptions. Prove
-   anonymous access is challenged and protected access returns the expected staging SHA.
-   Verify both the protected Preview and canonical job credentials are provisioned for
-   K6JB. Keep the staging database isolated, including the restricted runtime role.
+3. Qualify K6JB protection for custom domains with scope `all` and no exceptions. Under
+   the freeze, the owner must manually re-provision `VERCEL_AUTOMATION_BYPASS_SECRET`
+   once in the GitHub `staging` environment with K6JB's automation bypass for promotion,
+   health checks, P0 and rollback. Verify `STAGING_PREVIEW_BOOTSTRAP_BYPASS_SECRET` also
+   belongs to K6JB for the Preview phase. Leave production unchanged. Never record
+   either value. Prove anonymous access is challenged and protected access returns
+   the expected staging SHA. Keep the staging database and restricted runtime role isolated.
 4. For a populated K6JB with the original mapping, dispatch CD on main with target
    `staging`, `staging_preview_mode=candidate-only` and the exact `staging_preview_sha`.
    Check the immutable deployment ID, both attested digests, health, protected browser
@@ -88,13 +91,19 @@ requires separate approval.
 
 ### Subsequent staging CD
 
-Dispatch `staging` on current main with `staging_preview_mode=canonical` and its full
-approved `staging_preview_sha`. Use a new run, never a rerun. Unqualified CD remains
-refused for K6JB. The protected Preview must pass before movement. Inspect the alias
+Freeze competing writers for each assignment and any rollback. The provider ownership
+check and alias write are separate requests. Dispatch `staging` on current main with
+`staging_preview_mode=canonical` and its full approved `staging_preview_sha`. Use a new
+run, never a rerun. Unqualified CD remains refused for K6JB. Ordinary staging Preview
+builds targeting K0HT stop with `staging-preview-legacy-write-refused`.
+
+The protected Preview must pass before movement. Inspect the alias
 preimage, runtime attestation in enforce mode, canonical P0 without fallback and any
 rollback receipt. A non-cancellation failure after movement triggers recovery only if
 the provider still confirms the recorded candidate and the exact previous K6JB deployment
-remains healthy. On cancellation, missing receipts, `assigning`, drift or an unconfirmed
-restore, freeze writes. Compare live ownership and both immutable IDs with the run evidence.
+remains healthy. A refusal before assignment can leave no receipt and turn the rollback
+job red. A missing receipt cannot establish whether the alias moved. On cancellation,
+missing receipts, `assigning`, drift or an unconfirmed restore, keep writes frozen.
+Compare live ownership and both immutable IDs with the run evidence.
 Never retry a write blindly. Keep the freeze until the owner reconciles the mapping and
 verifies the recovered service.
