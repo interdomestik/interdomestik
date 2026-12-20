@@ -1,32 +1,16 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { localMocks } from './better-auth-local-mocks.test-support';
+import { and, eq, inArray, like, type AnyColumn } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+
 // ACQ-2c withdraws a pending reset token and sign-in OTP by raw SQL on Better Auth's private
 // `verification` keys (different-email-recovery-store.ts). This pins those keys against the real
 // 1.7.31 library, runs the store's predicates (same Drizzle expressions, here on SQLite) on its
 // rows, and pins the store's source to those exact expressions: each withdrawal removes exactly the
 // live challenge, which then fails, so a withdrawal cannot match zero rows through format drift.
 
-const mocks = vi.hoisted(() => ({ mail: vi.fn(), otp: vi.fn() }));
-vi.mock('next/server', () => ({
-  after: (callback: () => Promise<void>) => {
-    void callback();
-  },
-}));
-vi.mock('./member-number-session-hook', () => ({ runMemberNumberSessionHook: vi.fn() }));
-vi.mock('./member-number-user-create-hook', () => ({ runMemberNumberUserCreateHook: vi.fn() }));
-vi.mock('./different-email-recovery-store', () => ({
-  releaseResetMailIfCurrent: () => Promise.resolve(true),
-  verifyResetMailbox: () => Promise.resolve(),
-}));
-vi.mock('../email', () => ({
-  normalizeSignInOtpLocale: () => 'en',
-  sendPasswordResetEmail: mocks.mail,
-  sendSignInOtpEmail: mocks.otp,
-}));
-
-import { and, eq, inArray, like, type AnyColumn } from 'drizzle-orm';
-import { readFileSync } from 'node:fs';
 import {
   localAuth,
   NEW_PASSWORD,
@@ -59,19 +43,19 @@ async function harness() {
 }
 
 async function mailedResetToken(auth: ReturnType<typeof localAuth>['auth'], email: string) {
-  mocks.mail.mockClear();
+  localMocks.mail.mockClear();
   expect((await post(auth, '/request-password-reset', { email, redirectTo: '/r' })).status).toBe(
     200
   );
-  return new URL(String(mocks.mail.mock.calls[0]?.[1])).pathname.split('/').at(-1)!;
+  return new URL(String(localMocks.mail.mock.calls[0]?.[1])).pathname.split('/').at(-1)!;
 }
 
 async function sentSignInOtp(auth: ReturnType<typeof localAuth>['auth'], email: string) {
-  mocks.otp.mockClear();
+  localMocks.otp.mockClear();
   const sent = await post(auth, '/email-otp/send-verification-otp', { email, type: 'sign-in' });
   expect(sent.status).toBe(200);
-  await vi.waitFor(() => expect(mocks.otp).toHaveBeenCalledTimes(1));
-  return String(mocks.otp.mock.calls[0]?.[1]);
+  await vi.waitFor(() => expect(localMocks.otp).toHaveBeenCalledTimes(1));
+  return String(localMocks.otp.mock.calls[0]?.[1]);
 }
 
 describe('Better Auth 1.7 verification keys used by the ACQ-2c store', () => {

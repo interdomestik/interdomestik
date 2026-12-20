@@ -1,26 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { localMocks } from './better-auth-local-mocks.test-support';
+
 // ACQ-2c: a reset ends every session of its user. Better Auth 1.7.31 revokes the sessions before it
 // writes the new hash, without a transaction on these adapters, so an old-password sign-in that
 // lands between the two kept a session past the reset (Astra, better-auth-17 review, BLOCKER 1).
 // The reset-completion plugin revokes again after the write. The race is forced deterministically:
 // the sign-in runs from the account-update hook, i.e. after the library's revoke and before its
 // password write.
-
-const mocks = vi.hoisted(() => ({ mail: vi.fn() }));
-vi.mock('next/server', () => ({ after: () => undefined }));
-vi.mock('./member-number-session-hook', () => ({ runMemberNumberSessionHook: vi.fn() }));
-vi.mock('./member-number-user-create-hook', () => ({ runMemberNumberUserCreateHook: vi.fn() }));
-vi.mock('./different-email-recovery-store', () => ({
-  releaseResetMailIfCurrent: () => Promise.resolve(true),
-  verifyResetMailbox: () => Promise.resolve(),
-}));
-vi.mock('../email', () => ({
-  normalizeSignInOtpLocale: () => 'en',
-  sendPasswordResetEmail: mocks.mail,
-  sendSignInOtpEmail: vi.fn(),
-}));
 
 import {
   localAuth,
@@ -55,11 +43,11 @@ async function racedReset(store: StoreKind, withoutPluginInit = false) {
   const userId = await seedMember(auth, email);
   const before = await signIn(auth, email, PASSWORD);
   expect(before).toBeTruthy();
-  mocks.mail.mockClear();
+  localMocks.mail.mockClear();
   expect((await post(auth, '/request-password-reset', { email, redirectTo: '/r' })).status).toBe(
     200
   );
-  const token = new URL(String(mocks.mail.mock.calls[0]?.[1])).pathname.split('/').at(-1)!;
+  const token = new URL(String(localMocks.mail.mock.calls[0]?.[1])).pathname.split('/').at(-1)!;
 
   race.run = async () => {
     race.cookie = await signIn(auth, email, PASSWORD);

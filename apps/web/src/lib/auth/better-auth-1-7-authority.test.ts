@@ -1,33 +1,11 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { localMocks } from './better-auth-local-mocks.test-support';
+
 // The positive authority handoff on Better Auth 1.7: the request hook issues the onboarding intent,
 // and the user-create database hook (not a seed) assigns role and tenant on /sign-up/email and on a
 // first /sign-in/email-otp. Injected authority fields never reach the row; /update-user refuses them.
-
-const mocks = vi.hoisted(() => ({ otp: vi.fn() }));
-vi.mock('next/server', () => ({
-  after: (callback: () => Promise<void>) => {
-    void callback();
-  },
-}));
-vi.mock('./member-number-session-hook', () => ({ runMemberNumberSessionHook: vi.fn() }));
-vi.mock('./member-number-user-create-hook', () => ({ runMemberNumberUserCreateHook: vi.fn() }));
-vi.mock('./different-email-recovery-store', () => ({
-  releaseResetMailIfCurrent: () => Promise.resolve(true),
-  verifyResetMailbox: () => Promise.resolve(),
-}));
-vi.mock('../email', () => ({
-  normalizeSignInOtpLocale: () => 'en',
-  sendPasswordResetEmail: vi.fn(),
-  sendSignInOtpEmail: mocks.otp,
-}));
-vi.mock('@/lib/tenant/public-admission-tenant', () => ({
-  resolvePublicAdmissionTenant: () => 'tenant_ks',
-}));
-vi.mock('@/lib/tenant/public-intake-admission', () => ({
-  isPublicIntakeOpenForTenant: () => Promise.resolve(true),
-}));
 
 import { cookieOf, localAuth, post, type StoreKind } from './better-auth-sqlite.test-support';
 
@@ -81,8 +59,8 @@ describe.each<StoreKind>(['memory', 'drizzle-sqlite'])('authority handoff (%s)',
     expect(
       (await post(auth, '/email-otp/send-verification-otp', { email, type: 'sign-in' })).status
     ).toBe(200);
-    await vi.waitFor(() => expect(mocks.otp).toHaveBeenCalledTimes(1));
-    const otp = String(mocks.otp.mock.calls[0]?.[1]);
+    await vi.waitFor(() => expect(localMocks.otp).toHaveBeenCalledTimes(1));
+    const otp = String(localMocks.otp.mock.calls[0]?.[1]);
     const response = await post(auth, '/sign-in/email-otp', {
       email,
       otp,
