@@ -3,9 +3,6 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
-import { sql } from 'drizzle-orm';
-import { lockOperation, principal } from './access.server';
-import { decide } from './decide.server';
 import { importMac } from './mac.server';
 import {
   liveSession,
@@ -16,23 +13,6 @@ import {
   type Scope,
   type SyntheticEvidence,
 } from './protocol.server';
-import { submit } from './submit.server';
-
-async function attempt(s: Scope, q: Request, mode: 'write' | 'lookup' | 'race') {
-  const { withPrincipalTenantContext } = await import('@interdomestik/database/free-start-drafts');
-  return withPrincipalTenantContext(s.authority, async tx => {
-    await principal(tx, s);
-    await lockOperation(tx, s, q.operation, q.key);
-    await principal(tx, s);
-    const lists =
-      q.operation === 'submit'
-        ? await submit(tx, s, q, mode)
-        : await decide(tx, s, q, mode === 'write');
-    await principal(tx, s);
-    await tx.execute(sql`set constraints all immediate`);
-    return { ok: true, lists } as const;
-  });
-}
 
 function databaseCode(error: unknown): string | undefined {
   if (error instanceof Error && 'code' in error && typeof error.code === 'string')
@@ -47,6 +27,8 @@ function databaseCode(error: unknown): string | undefined {
 }
 
 async function run(s: Scope, q: Request, lookup: boolean) {
+  // Load the principal transaction only after configuration, input and session checks.
+  const { attempt } = await import('./attempt.server');
   try {
     return await attempt(s, q, lookup ? 'lookup' : 'write');
   } catch (error) {

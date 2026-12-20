@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { TenantTransaction } from '@interdomestik/database';
-import { sql } from 'drizzle-orm';
+import {
+  membershipImportLists as lists,
+  sponsorContractYearSeats as yearSeats,
+} from '@interdomestik/database/schema';
+import { withTenant } from '@interdomestik/database/tenant-security';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { assignment, liveYear, lockOperation, principal } from './access.server';
 import { comparePopulation, prepareGroups, submissionMac, type Group } from './evidence.server';
 import { canonicalVersion } from './mac.server';
@@ -11,14 +16,15 @@ async function availableSlots(tx: TenantTransaction, s: Scope, g: Group, at: Dat
   const { target: t, agreement } = g;
   if (!t.year) return null;
   const capacity = await liveYear(tx, s, t, agreement, at);
-  const used = await tx.execute<{
-    slot: number;
-  }>(sql`select slot from public.sponsor_contract_year_seats
-    where tenant_id=${s.tenant} and legal_entity_id=${s.entity} and contract_year_id=${t.year}`);
+  const inYear = and(eq(yearSeats.legalEntityId, s.entity), eq(yearSeats.contractYearId, t.year));
+  const used = await tx
+    .select({ slot: yearSeats.slot })
+    .from(yearSeats)
+    .where(withTenant(s.tenant, yearSeats.tenantId, inYear));
   const occupied = new Set(used.map(r => r.slot));
   const slots = Array.from({ length: capacity }, (_, i) => i + 1).filter(i => !occupied.has(i));
   requireFact(slots.length >= g.rows.length);
-  return { capacity, slots };
+  return { capacity, slots, year: t.year };
 }
 
 async function insertGroup(
@@ -54,13 +60,18 @@ async function insertGroup(
     (id,tenant_id,legal_entity_id,list_id,contract_year_id,origin,source_row,email_alias_key,evidence_class,evidence_ref,source_paid_through)
     values ${sql.join(values, sql`,`)}`);
   if (seats) {
-    const reservations = ids.map(
-      (rowId, i) => sql`(${randomUUID()},${s.tenant},${s.entity},${t.year},${rowId},
-      ${seats.slots[i]},${seats.capacity},${instant})`
+    await tx.insert(yearSeats).values(
+      ids.map((rowId, i) => ({
+        id: randomUUID(),
+        legalEntityId: s.entity,
+        contractYearId: seats.year,
+        importRowId: rowId,
+        slot: seats.slots[i],
+        yearCurrentLimit: seats.capacity,
+        reservedAt: instant,
+        tenantId: s.tenant,
+      }))
     );
-    await tx.execute(sql`insert into public.sponsor_contract_year_seats
-      (id,tenant_id,legal_entity_id,contract_year_id,import_row_id,slot,year_current_limit,reserved_at)
-      values ${sql.join(reservations, sql`,`)}`);
   }
   await appendEffect(tx, s, q, { id, origin: t.origin, digest, count: rows.length, ...claim });
 }
@@ -74,10 +85,13 @@ async function findUpload(
   previous: (string | null)[],
   exactOnly: boolean
 ) {
-  const [claim] = await tx.execute<{ key: string }>(sql`
-    select upload_key as key from public.membership_import_lists where tenant_id=${s.tenant}
-      and (upload_key=${q.key} or digest=${groups[0].digest})
-    order by (upload_key=${q.key}) desc limit 1`);
+  const exact = eq(lists.uploadKey, q.key);
+  const [claim] = await tx
+    .select({ key: lists.uploadKey })
+    .from(lists)
+    .where(withTenant(s.tenant, lists.tenantId, or(exact, eq(lists.digest, groups[0].digest))))
+    .orderBy(desc(exact))
+    .limit(1);
   if (!claim) return null;
   requireFact(!exactOnly || claim.key === q.key);
   const found = await receipts(tx, s, 'submit', claim.key);

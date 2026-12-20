@@ -149,6 +149,16 @@ export async function submitDirect(tx: Tx, s: Scope, patch: Row = {}) {
   return result;
 }
 
+export async function insertTimedEvidence(
+  db: DisposableClient | Tx,
+  table: 'membership_import_receipts' | 'membership_prior_paid_list_revisions',
+  { occurred_at, ...fields }: Row & { occurred_at: string }
+) {
+  // Let PostgreSQL parse microseconds and infinity without a JavaScript Date round trip.
+  await db`insert into ${db(table)} (${db(Object.keys(fields))}, occurred_at)
+    select ${db(fields)}, ${occurred_at}::text::timestamptz`;
+}
+
 export async function decideDirect(
   tx: Tx,
   s: Scope,
@@ -182,9 +192,9 @@ export async function decideDirect(
     request_mac: digest(key),
     reason_code: choice === 'rejected' ? 'duplicate' : null,
   };
-  await insert(tx, 'membership_import_receipts', receipt);
+  await insertTimedEvidence(tx, 'membership_import_receipts', receipt);
   if (choice === 'approved')
-    await insert(tx, 'membership_prior_paid_list_revisions', {
+    await insertTimedEvidence(tx, 'membership_prior_paid_list_revisions', {
       ...common,
       revision: 1,
       event_kind: 'approved',

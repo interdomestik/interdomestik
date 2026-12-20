@@ -10,7 +10,7 @@ import {
   START_IN_PAST,
   withWp18,
 } from './wp18-import-rls.harness';
-import { audit, directList, submitDirect } from './wp18-import.fixture';
+import { audit, directList, insertTimedEvidence, submitDirect } from './wp18-import.fixture';
 
 test('WP-18 receipt and revision evidence', async t => {
   await withWp18(t, async ({ db, url, a, b, staff, admin, submit, list, receipt }) => {
@@ -72,7 +72,6 @@ test('WP-18 receipt and revision evidence', async t => {
           { operation_key: 'x'.repeat(256) },
           { operation: 'forged' },
           { outcome: 'approved' },
-          { occurred_at: 'infinity' },
           { previous_list_id: list.id },
           { origin: 'new_company' },
           { digest: 'x' }
@@ -82,6 +81,10 @@ test('WP-18 receipt and revision evidence', async t => {
             incomplete
           );
         }
+        await assert.rejects(
+          insertTimedEvidence(db, receiptTable, { ...receipt, id: uid(), occurred_at: 'infinity' }),
+          { ...incomplete, constraint_name: 'wp18_time_ck' }
+        );
         await assert.rejects(
           asPrincipal(db, staff, tx => directList(tx, a)),
           incomplete
@@ -137,7 +140,7 @@ test('WP-18 receipt and revision evidence', async t => {
             outcome: 'approved',
             request_mac: digest('request'),
           };
-          await insert(tx, receiptTable, event);
+          await insertTimedEvidence(tx, receiptTable, event);
           await audit(tx, event);
           return { ...record, actor_user_id: a.decider, revision: 1, event_kind: 'approved' };
         };
@@ -153,7 +156,7 @@ test('WP-18 receipt and revision evidence', async t => {
               await tx`select occurred_at between transaction_timestamp() and clock_timestamp() as timely
           from membership_import_receipts where operation='decide' and list_id=${pending.id}`;
             assert.equal(witness.timely, true);
-            await insert(tx, 'membership_prior_paid_list_revisions', revision);
+            await insertTimedEvidence(tx, 'membership_prior_paid_list_revisions', revision);
           }),
           denied
         );
@@ -176,7 +179,7 @@ test('WP-18 receipt and revision evidence', async t => {
               await tx`select decided_at between transaction_timestamp() and clock_timestamp() as timely
             from membership_import_lists where id=${list.id}`;
             timely = witness.timely;
-            await insert(tx, receiptTable, {
+            await insertTimedEvidence(tx, receiptTable, {
               ...receipt,
               id: uid(),
               actor_id: a.decider,

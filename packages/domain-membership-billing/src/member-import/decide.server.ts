@@ -1,30 +1,48 @@
 import type { TenantTransaction } from '@interdomestik/database';
-import { sql } from 'drizzle-orm';
+import {
+  membershipImportLists as lists,
+  membershipImportRows as imports,
+  sponsorContractYearSeats as seats,
+} from '@interdomestik/database/schema';
+import { withTenant } from '@interdomestik/database/tenant-security';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { assignment, liveYear, principal } from './access.server';
 import { comparePopulation, prepareGroups, sameTarget } from './evidence.server';
 import { canonicalVersion } from './mac.server';
-import { decisionMac, requireFact, type Decide, type Scope, type Target } from './protocol.server';
+import { decisionMac, requireFact, type Decide, type Scope } from './protocol.server';
 import { appendEffect, outcome, receipts } from './receipts.server';
 
-type Parent = Target & {
-  position: number;
-  total: number;
-  count: number;
-  version: string;
-  template: string;
-  submitter: string;
-  verifier: string;
-  file: string;
-};
+function pendingList(s: Scope, q: Decide) {
+  const pending = and(
+    eq(lists.legalEntityId, s.entity),
+    eq(lists.id, q.listId),
+    eq(lists.digest, q.digest),
+    isNull(lists.decision)
+  );
+  return withTenant(s.tenant, lists.tenantId, pending);
+}
+
 async function parent(tx: TenantTransaction, s: Scope, q: Decide, lock: boolean) {
-  const [list] = await tx.execute<Parent>(sql`
-    select origin,source_key as source,sponsor_id as sponsor,term_id as term,contract_year_id as year,
-      commercial_revision as revision,upload_position as position,upload_list_count as total,row_count as count,
-      template_version as template,canonicalization_version as version,submitted_by as submitter,verified_by as verifier,
-      upload_fingerprint as file
-    from public.membership_import_lists
-    where tenant_id=${s.tenant} and legal_entity_id=${s.entity} and id=${q.listId}
-      and digest=${q.digest} and decision is null ${lock ? sql`for update` : sql``}`);
+  const query = tx
+    .select({
+      origin: lists.origin,
+      source: lists.sourceKey,
+      sponsor: lists.sponsorId,
+      term: lists.termId,
+      year: lists.contractYearId,
+      revision: lists.commercialRevision,
+      position: lists.uploadPosition,
+      total: lists.uploadListCount,
+      template: lists.templateVersion,
+      version: lists.canonicalizationVersion,
+      count: lists.rowCount,
+      submitter: lists.submittedBy,
+      verifier: lists.verifiedBy,
+      file: lists.uploadFingerprint,
+    })
+    .from(lists)
+    .where(pendingList(s, q));
+  const [list] = await (lock ? query.for('update') : query);
   requireFact(list);
   requireFact(list.version === canonicalVersion && list.template === '1', 'import_unavailable');
   requireFact(list.submitter !== s.actor && list.verifier !== s.actor, 'forbidden');
@@ -32,28 +50,43 @@ async function parent(tx: TenantTransaction, s: Scope, q: Decide, lock: boolean)
     list.origin === 'prior_paid_individual' || list.origin === 'prior_paid_company',
     'forbidden'
   );
-  return list;
+  return { ...list, origin: list.origin } as const;
 }
 
+type Parent = Awaited<ReturnType<typeof parent>>;
+
 async function checkRows(tx: TenantTransaction, s: Scope, q: Decide, list: Parent, at: Date) {
-  const rows = await tx.execute<{
-    position: number;
-    alias: string;
-    ref: string;
-    kind: string;
-    through: string;
-    slot: number | null;
-    capacity: number | null;
-  }>(sql`
-    select r.source_row as position,r.email_alias_key as alias,r.evidence_ref as ref,r.evidence_class as kind,
-      r.source_paid_through::text as through,seat.slot,seat.year_current_limit as capacity
-    from public.membership_import_rows r left join public.sponsor_contract_year_seats seat
-      on seat.tenant_id=r.tenant_id and seat.legal_entity_id=r.legal_entity_id
-      and seat.import_row_id=r.id and seat.contract_year_id=r.contract_year_id
-    where r.tenant_id=${s.tenant} and r.legal_entity_id=${s.entity} and r.list_id=${q.listId}
-      and r.origin=${list.origin} and r.contract_year_id is not distinct from ${list.year}::text
-      and r.fulfillment_state='pending' and r.identity_released_at is null and r.member_user_id is null
-    order by r.source_row`);
+  const pending = and(
+    eq(imports.legalEntityId, s.entity),
+    eq(imports.listId, q.listId),
+    eq(imports.origin, list.origin),
+    sql`${imports.contractYearId} is not distinct from ${list.year}::text`,
+    eq(imports.fulfillmentState, 'pending'),
+    isNull(imports.identityReleasedAt),
+    isNull(imports.memberUserId)
+  );
+  const rows = await tx
+    .select({
+      position: imports.sourceRow,
+      alias: imports.emailAliasKey,
+      ref: imports.evidenceRef,
+      kind: imports.evidenceClass,
+      through: sql<string | null>`${imports.sourcePaidThrough}::text`,
+      slot: seats.slot,
+      capacity: seats.yearCurrentLimit,
+    })
+    .from(imports)
+    .leftJoin(
+      seats,
+      and(
+        eq(seats.tenantId, imports.tenantId),
+        eq(seats.legalEntityId, imports.legalEntityId),
+        eq(seats.importRowId, imports.id),
+        eq(seats.contractYearId, imports.contractYearId)
+      )
+    )
+    .where(withTenant(s.tenant, imports.tenantId, pending))
+    .orderBy(imports.sourceRow);
   requireFact(
     rows.length === list.count &&
       rows.every((r, i) => r.position === i + 1 && (r.slot === null) === (list.year === null))
@@ -92,10 +125,16 @@ export async function decide(tx: TenantTransaction, s: Scope, q: Decide, write: 
   requireFact(grant === (await assignment(tx, s, list)), 'forbidden');
   await checkRows(tx, s, q, list, at);
   const { instant } = await principal(tx, s);
-  const changed = await tx.execute<{ id: string }>(sql`update public.membership_import_lists
-    set decision=${q.choice},decided_by=${s.actor},decided_at=${instant},decided_digest=digest
-    where tenant_id=${s.tenant} and legal_entity_id=${s.entity} and id=${q.listId}
-      and digest=${q.digest} and decision is null returning id`);
+  const changed = await tx
+    .update(lists)
+    .set({
+      decision: q.choice,
+      decidedBy: s.actor,
+      decidedAt: instant,
+      decidedDigest: lists.digest,
+    })
+    .where(pendingList(s, q))
+    .returning({ id: lists.id });
   requireFact(changed.length === 1);
   await appendEffect(tx, s, q, {
     id: q.listId,
