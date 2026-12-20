@@ -201,6 +201,8 @@ test('tenant-host lane guard matches whole hosts and ignores embedded-word looka
   for (const allowed of [
     'xks.localhost',
     'pilotks.interdomestik.com',
+    'florida.localhost',
+    'xwww.interdomestik.com',
     'interdomestik.localhost:3000',
   ]) {
     probe(allowed);

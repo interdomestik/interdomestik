@@ -32,18 +32,25 @@ function listConfig(extraEnv = {}) {
   );
 }
 
-// Env values that are comma-separated hosts or origins on localhost or nip.io, compared by parsed host.
-function isLocalDoorHostList(value) {
-  return String(value)
-    .split(',')
-    .some(entry => {
-      const host = entry
-        .trim()
-        .replace(/^[a-z][a-z0-9+.-]*:\/\//iu, '')
-        .split(/[/:?#]/u)[0]
-        .toLowerCase();
-      return ['localhost', 'nip.io'].some(root => host === root || host.endsWith(`.${root}`));
-    });
+// Every host-like token of every env value: split on any non-host character (so JSON, spaces,
+// semicolons, --flag=, query strings and schemes all separate), lowercase, drop a trailing dot.
+function hostTokens(values) {
+  return values
+    .flatMap(value => String(value).split(/[^a-z0-9.-]+/iu))
+    .map(token => {
+      let host = token.toLowerCase();
+      while (host.endsWith('.')) host = host.slice(0, -1);
+      return host;
+    })
+    .filter(Boolean);
+}
+
+// Retired or per-country door hosts: first label ida/ks/mk/al/pilot on a local or product host.
+const FORBIDDEN_DOOR_TOKEN =
+  /^(?:ida|ks|mk|al|pilot)\.(?:[a-z0-9-]+\.)*(?:localhost|nip\.io|interdomestik\.com)(?:\.[a-z0-9.-]+)?$/u;
+
+function forbiddenDoorHosts(values) {
+  return hostTokens(values).filter(token => FORBIDDEN_DOOR_TOKEN.test(token));
 }
 
 function parseReport(stdout) {
@@ -61,11 +68,9 @@ test('the loaded Playwright config serves only the one local door', () => {
   assert.equal(serverEnv.BETTER_AUTH_URL, DOOR_ORIGIN);
   assert.equal(serverEnv.NEXT_PUBLIC_APP_URL, DOOR_ORIGIN);
   assert.equal(Object.hasOwn(serverEnv, 'IDA_HOST'), false);
-  const hostValues = Object.values(serverEnv).filter(isLocalDoorHostList);
-  assert.deepEqual(
-    hostValues.filter(value => /(?:^|\/\/|,)(?:ida|ks|mk|al|pilot)\./u.test(value)),
-    []
-  );
+  const tokens = hostTokens(Object.values(serverEnv));
+  assert.ok(tokens.includes(DOOR.split(':')[0]), 'the door host must be among the env host tokens');
+  assert.deepEqual(forbiddenDoorHosts(Object.values(serverEnv)), []);
 });
 
 test('the door projects carry their new names and the ida projects are gone', () => {
@@ -119,5 +124,35 @@ test('every resolved project targets the door and sends no X-Forwarded-Host', ()
     assert.equal(new URL(project.baseURL).origin, DOOR_ORIGIN, project.name);
     const headers = Object.keys(project.extraHTTPHeaders).map(name => name.toLowerCase());
     assert.equal(headers.includes('x-forwarded-host'), false, project.name);
+  }
+});
+
+test('the forbidden door host check catches every value format and ignores lookalikes', () => {
+  for (const value of [
+    'http://ks.localhost:3000',
+    'http://KS.localhost:3000',
+    'interdomestik.localhost:3000, ks.localhost:3000',
+    '["http://ks.localhost:3000"]',
+    '{"ks":"http://ks.localhost:3000"}',
+    'https://interdomestik.com http://ks.localhost:3000',
+    'https://interdomestik.com;http://mk.localhost:3000',
+    '--url=http://ks.localhost:3000',
+    'https://example.com?redirect=http://ks.localhost:3000',
+    'http://ks.localhost.:3000',
+    'http://ks.127.0.0.1.nip.io.:3000',
+    'http://ks.localhost.attacker.example',
+    'http://ida.interdomestik.com',
+  ]) {
+    assert.equal(forbiddenDoorHosts([value]).length > 0, true, `expected catch for ${value}`);
+  }
+  for (const value of [
+    DOOR_ORIGIN,
+    `${DOOR_ORIGIN},http://127.0.0.1:${PORT}`,
+    'http://xks.localhost:3000',
+    'http://ks.mylocalhost:3000',
+    'http://florida.localhost:3000',
+    'al.example.org',
+  ]) {
+    assert.deepEqual(forbiddenDoorHosts([value]), [], `expected pass for ${value}`);
   }
 });
