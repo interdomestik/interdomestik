@@ -29,6 +29,35 @@ test('interleaved shards reproduce the single-file registry in code-unit order',
   assert.deepEqual(loadSqlManagedObjects(root), original);
 });
 
+test('replacing a shard path just before reading cannot change the checked contents', t => {
+  const root = tempDir(t, 'sql-replace-');
+  writeTree(root, { ...emptyShards, [first]: json([entry('original')]), replacement: json([]) });
+  const { readFileSync } = fs;
+  t.mock.method(
+    fs,
+    'readFileSync',
+    (...args) => {
+      fs.renameSync(path.join(root, 'replacement'), path.join(root, first));
+      return readFileSync(...args);
+    },
+    { times: 1 }
+  );
+  assert.deepEqual(loadSqlManagedObjects(root).objects, [entry('original')]);
+});
+
+test('a listed shard cannot be a symlink or a directory', t => {
+  const root = tempDir(t, 'sql-nonregular-');
+  writeTree(root, emptyShards);
+  const location = path.join(root, next);
+  const error = { message: `missing or non-regular SQL registry shard: ${next}` };
+  fs.unlinkSync(location);
+  fs.symlinkSync(path.join(root, first), location);
+  assert.throws(() => loadSqlManagedObjects(root), error);
+  fs.unlinkSync(location);
+  fs.mkdirSync(location);
+  assert.throws(() => loadSqlManagedObjects(root), error);
+});
+
 test('a later shard cannot repeat or override a key in the first shard', t => {
   const root = initRepo(tempDir(t, 'sql-duplicate-'));
   const baseRef = commit(root, { ...emptyShards, [first]: json([entry('a')]) });

@@ -9,6 +9,33 @@ export const SQL_REGISTRY_FILES = Object.freeze([
   `${SQL_SHARD_DIR}/0127.json`,
 ]);
 
+function readShard(root, file) {
+  const location = path.join(root, file);
+  const message = `missing or non-regular SQL registry shard: ${file}`;
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  let fd;
+  try {
+    // Avoid waiting for a writer if a FIFO is substituted for a shard.
+    fd = fs.openSync(location, O_RDONLY | (O_NOFOLLOW ?? 0) | (O_NONBLOCK ?? 0));
+  } catch (error) {
+    if (['ENOENT', 'ELOOP', 'EISDIR', 'ENXIO'].includes(error.code)) throw new Error(message);
+    throw error;
+  }
+  try {
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile()) throw new Error(message);
+    if (!O_NOFOLLOW) {
+      const entry = fs.lstatSync(location, { throwIfNoEntry: false });
+      if (!entry?.isFile() || entry.dev !== opened.dev || entry.ino !== opened.ino) {
+        throw new Error(message);
+      }
+    }
+    return fs.readFileSync(fd, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function loadSqlManagedObjects(root = path.resolve(import.meta.dirname, '../..')) {
   const directory = path.join(root, SQL_SHARD_DIR);
   if (!fs.lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) {
@@ -22,11 +49,7 @@ export function loadSqlManagedObjects(root = path.resolve(import.meta.dirname, '
 
   const keys = new Set();
   const shards = SQL_REGISTRY_FILES.map(file => {
-    const location = path.join(root, file);
-    if (!fs.lstatSync(location, { throwIfNoEntry: false })?.isFile()) {
-      throw new Error(`missing or non-regular SQL registry shard: ${file}`);
-    }
-    const shard = JSON.parse(fs.readFileSync(location, 'utf8'));
+    const shard = JSON.parse(readShard(root, file));
     if (!Array.isArray(shard?.objects)) throw new Error(`invalid SQL registry shard: ${file}`);
     let previous;
     for (const { key } of shard.objects) {
