@@ -92,7 +92,18 @@ function assertPreparationGraph(jobs, imageSteps) {
   assertPreparationCommands(imageSteps, imageExecution);
 }
 
-function eligible({ target, deploy, prepare, produced, bootstrap = 'false' }) {
+function eligible({
+  target,
+  deploy,
+  prepare,
+  produced,
+  bootstrap = 'false',
+  repeat = '',
+  preview = repeat ? 'success' : 'skipped',
+  deployResult = 'success',
+  gate = 'success',
+  cancelled = false,
+}) {
   return Object.entries(workflow.jobs)
     .filter(([name, job]) => {
       if (name === 'scope') return true;
@@ -104,13 +115,15 @@ function eligible({ target, deploy, prepare, produced, bootstrap = 'false' }) {
       // Evaluating the real cd.yml `if` expressions is the test's purpose (owner 2026-12-15).
       const context = {
         always: () => true,
-        cancelled: () => false,
+        cancelled: () => cancelled,
         startsWith: (value, prefix) => value.startsWith(prefix),
         needs: {
-          scope: { result: 'success', outputs: { deploy, prepare, bootstrap } },
+          scope: { result: 'success', outputs: { deploy, prepare, bootstrap, repeat } },
+          'build-staging': { result: 'success' },
+          'bootstrap-staging-preview': { result: preview },
           'prepare-release': { result: produced ? 'success' : 'failure' },
-          'deploy-staging': { result: 'success' },
-          'e2e-staging': { result: 'success' },
+          'deploy-staging': { result: deployResult },
+          'e2e-staging': { result: gate },
         },
         inputs: { target },
         github: { event_name: 'workflow_dispatch', ref: 'refs/heads/main' },
@@ -226,4 +239,25 @@ test('production verification preserves setup, Sentry window, gate and evidence 
   assert.equal(steps[4]['continue-on-error'], true);
   assert.equal(steps[5].if, 'always()');
   assert.equal(steps[5].with['if-no-files-found'], 'error');
+});
+
+test('a failed canonical staging gate triggers rollback, candidate-only never promotes', () => {
+  const preview = ['scope', 'build-staging', 'bootstrap-staging-preview'];
+  const repeat = { target: 'staging', deploy: 'true', prepare: 'false', repeat: 'canonical' };
+  const deployed = ['scope', 'build-staging', 'deploy-staging', 'bootstrap-staging-preview'];
+  const verified = [...deployed, 'e2e-staging'];
+  assert.deepEqual(eligible({ ...repeat, repeat: 'candidate-only', gate: 'failure' }), preview);
+  assert.deepEqual(eligible({ ...repeat, preview: 'failure', deployResult: 'skipped' }), preview);
+  assert.deepEqual(eligible(repeat), verified);
+  assert.deepEqual(eligible({ ...repeat, gate: 'failure' }), [
+    ...verified,
+    'rollback-staging-alias',
+  ]);
+  assert.deepEqual(eligible({ ...repeat, deployResult: 'failure', gate: 'skipped' }), [
+    ...deployed,
+    'rollback-staging-alias',
+  ]);
+  assert.ok(
+    !eligible({ ...repeat, gate: 'failure', cancelled: true }).includes('rollback-staging-alias')
+  );
 });

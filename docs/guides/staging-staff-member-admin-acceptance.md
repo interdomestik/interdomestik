@@ -50,3 +50,51 @@ Owner clarification (2026-10-01): the images are directional inspiration only. T
 Keep acceptance based on outcomes, stable accessibility semantics and contractual page-ready markers. Avoid tests coupled to present card positions, CSS classes or exact decoration. Update UI locators with each design change while preserving privacy, role separation, tenant isolation, draft-versus-submitted truth, and consistent case state across views.
 
 Visual references do not prove shipped capabilities or authorize promises: offline, biometric login, notifications, automatic estimates, flight availability and free/paid service claims must match approved scope and implemented behavior. This direction does not start a redesign or change M0–M5 architecture by itself.
+
+## One-time transfer of staging.interdomestik.com
+
+The owner controls the transfer. Keep the door closed until all five checks below pass. The
+previous K0HT target returned 503. It cannot serve as a recovery target. Agents may check
+local evidence only. The procedure grants no provider access or release approval.
+
+1. Freeze competing writers, including Git integrations, pending CD runs, alias automation
+   and operator changes. Name one operator. Record the approved current main SHA, change
+   window and abort conditions. Use a fresh dispatch after merging CD control changes.
+2. Inventory every page of domains, aliases and deployments, both project and team IDs,
+   the exact source mapping, destination immutable ID, hostname, SHA, TLS and backend
+   revision. Keep credentials out of evidence. Verify the source is still the recorded
+   K0HT deployment. Stop on drift or any affected name beyond `staging.interdomestik.com`.
+3. Qualify K6JB protection for custom domains with scope `all` and no exceptions. Prove
+   anonymous access is challenged and protected access returns the expected staging SHA.
+   Verify both the protected Preview and canonical job credentials are provisioned for
+   K6JB. Keep the staging database isolated, including the restricted runtime role.
+4. For a populated K6JB with the original mapping, dispatch CD on main with target
+   `staging`, `staging_preview_mode=candidate-only` and the exact `staging_preview_sha`.
+   Check the immutable deployment ID, both attested digests, health, protected browser
+   evidence and unchanged source. Obtain owner approval for that exact candidate.
+   The smoke check leaves ordinary P0 unproven. Bootstrap is only for zero Previews.
+5. Rehearse recovery under the freeze. Obtain explicit owner approval for a separate
+   healthy, protected K6JB recovery deployment with verified identity, compatible backend
+   and exact SHA. Rehearse restoring that ID and checking provider mapping, TLS, protection,
+   attestation, health and P0. Never use a K0HT write as recovery.
+
+Only then may the owner use [Move Domain](https://vercel.com/docs/domains/working-with-domains/transfer-your-domain)
+manually, after checking the complete affected-domain list again. Stop if the operation
+includes an apex, tenant host, DNS zone or any other domain. Verify the single verified
+domain and alias now point to the approved K6JB Preview. Recheck TLS, anonymous denial,
+protected health, runtime attestation and canonical P0 before reopening. If verification
+fails, use the rehearsed K6JB recovery under the freeze. Reversing domain ownership
+requires separate approval.
+
+### Subsequent staging CD
+
+Dispatch `staging` on current main with `staging_preview_mode=canonical` and its full
+approved `staging_preview_sha`. Use a new run, never a rerun. Unqualified CD remains
+refused for K6JB. The protected Preview must pass before movement. Inspect the alias
+preimage, runtime attestation in enforce mode, canonical P0 without fallback and any
+rollback receipt. A non-cancellation failure after movement triggers recovery only if
+the provider still confirms the recorded candidate and the exact previous K6JB deployment
+remains healthy. On cancellation, missing receipts, `assigning`, drift or an unconfirmed
+restore, freeze writes. Compare live ownership and both immutable IDs with the run evidence.
+Never retry a write blindly. Keep the freeze until the owner reconciles the mapping and
+verifies the recovered service.

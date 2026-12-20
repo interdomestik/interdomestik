@@ -11,6 +11,7 @@ import { assertPulledPreviewBackend } from './run-with-vercel-env-file.mjs';
 import {
   assertPreviewAttestation,
   isPreviewBootstrap,
+  previewMode,
 } from './vercel-staging-preview-bootstrap.mjs';
 import { PREVIEW_PROJECT_ID } from './vercel-staging-preview-provider.mjs';
 
@@ -276,4 +277,21 @@ test('executing the preview owner script reaches only the preview target and ver
   });
   assert.equal(refused.status, 1);
   assert.equal(refused.stderr.trim(), 'staging-preview-artifact-dispatch-refused');
+});
+
+test('repeat only accepts a fresh approved main dispatch', () => {
+  const env = {
+    ...DISPATCH,
+    CD_TARGET: 'staging',
+    GITHUB_RUN_ID: '123',
+    GITHUB_SERVER_URL: 'https://github.com',
+    GITHUB_WORKFLOW_SHA: SHA,
+    GITHUB_WORKFLOW_REF: 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main',
+  };
+  for (const mode of ['candidate-only', 'canonical']) {
+    const repeat = { ...env, CD_STAGING_PREVIEW_MODE: mode };
+    assert.equal(previewMode(repeat), mode);
+    for (const key of Object.keys(repeat))
+      assert.throws(() => previewMode({ ...repeat, [key]: 'wrong' }), /staging-preview-/u, key);
+  }
 });

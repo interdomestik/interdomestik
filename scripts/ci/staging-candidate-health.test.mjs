@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { prepareStagingAlias, confirmStagingAliasTarget } from './vercel-staging-alias-state.mjs';
+import { checkCurrentMain } from './vercel-staging-preview-bootstrap.mjs';
 const HOST = 'interdomestik-candidate-ecohub.vercel.app';
 const COMMIT = 'a'.repeat(40);
 const ENV = {};
@@ -155,4 +156,58 @@ test('deployment calls candidate health preparation before recording or moving t
   const snapshot = source.indexOf('aliasMoved: false');
   const assignment = source.indexOf('await aliasStagingDeployment', snapshot);
   assert.ok(preflight > 0 && preflight < snapshot && snapshot < assignment);
+});
+
+test('same SHA and hostname with a different deployment ID cannot confirm movement', async () => {
+  let probes = 0;
+  await assert.rejects(
+    confirmStagingAliasTarget({
+      deploymentHostname: HOST,
+      expectedDeploymentId: 'dpl_Approved',
+      expectedCommitSha: COMMIT,
+      env: { STAGING_ALIAS_CONFIRM_ATTEMPTS: '1' },
+      snapshotImpl: async () => ({
+        deploymentId: 'dpl_Other',
+        deploymentHostname: HOST,
+        commitSha: COMMIT,
+      }),
+      healthImpl: async () => {
+        probes++;
+      },
+    }),
+    /mapping mismatch/u
+  );
+  assert.equal(probes, 0);
+});
+
+test('repeat promotion records intent before the write and confirms before reporting success', () => {
+  const source = readFileSync(new URL('./configure-vercel-gate-url.mjs', import.meta.url), 'utf8');
+  const order = [
+    'await identifyPreview(env.PREVIEW_HOST',
+    'assertPreviewAttestation(JSON.parse(metadata)',
+    'await state.prepareStagingAlias',
+    "old.previousHealth.status !== 'healthy'",
+    'await protectedHealth(old.deploymentHostname',
+    'checkCurrentMain(env)',
+    'await state.writeAliasReceipt(file, receipt)',
+    'await state.movePreview(receipt, false',
+    'await confirmPreview(receipt, receipt.candidate',
+    "movement: 'moved'",
+    'alias_moved=true',
+  ];
+  let previous = -1;
+  for (const step of order) {
+    const index = source.indexOf(step);
+    assert.ok(index > previous, step);
+    previous = index;
+  }
+});
+
+test('a stale dispatch or stale checkout after environment approval refuses', () => {
+  const env = { GITHUB_SHA: COMMIT };
+  const read = (head, remote) => command =>
+    command === 'rev-parse' ? head : remote + '\trefs/heads/main';
+  checkCurrentMain(env, read(COMMIT, COMMIT));
+  assert.throws(() => checkCurrentMain(env, read(COMMIT, '2'.repeat(40))), /stale-main/u);
+  assert.throws(() => checkCurrentMain(env, read('2'.repeat(40), COMMIT)), /stale-main/u);
 });

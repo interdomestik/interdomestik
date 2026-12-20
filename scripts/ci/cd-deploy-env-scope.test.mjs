@@ -15,10 +15,7 @@ const readWorkflow = read;
 const readRepoText = file => fs.readFileSync(path.join(root, file), 'utf8');
 const cd = read('.github/workflows/cd.yml');
 const action = read('.github/actions/trigger-digest-verified-deploy/action.yml');
-const configure = fs.readFileSync(
-  path.join(root, 'scripts/ci/configure-vercel-gate-url.mjs'),
-  'utf8'
-);
+const configure = readRepoText('scripts/ci/configure-vercel-gate-url.mjs');
 const rollback = cd.jobs['rollback-staging-alias'];
 const rollbackIf = rollback.if;
 const findStep = (steps, name) => steps.find(step => step?.name === name);
@@ -72,11 +69,13 @@ test('deploy action exports rollback controls without expanding historical job o
   ])
     assert.match(action.outputs[output].value, new RegExp(`steps\\.deploy\\.outputs\\.${output}`));
   assert.deepEqual(cd.jobs['deploy-staging'].outputs, {
-    alias_moved: '${{ steps.vercel.outputs.alias_moved }}',
-    base_url: '${{ steps.vercel.outputs.base_url }}',
-    hostname: '${{ steps.vercel.outputs.hostname }}',
-    gate_base_url: '${{ steps.vercel.outputs.gate_base_url }}',
-    gate_hostname: '${{ steps.vercel.outputs.gate_hostname }}',
+    alias_moved: '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}',
+    base_url: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}',
+    hostname: '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}',
+    gate_base_url:
+      '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}',
+    gate_hostname:
+      '${{ steps.vercel.outputs.gate_hostname || steps.promote.outputs.gate_hostname }}',
   });
 });
 test('preimage is uploaded before checks and atomically confirms alias movement', () => {

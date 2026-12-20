@@ -1,5 +1,18 @@
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import {
+  PREVIEW_PROJECT_ID,
+  canonicalDeploymentId,
+  assertPreviewIdentity,
+  identifyPreview,
+} from './vercel-staging-preview-provider.mjs';
+import {
+  checkCurrentMain,
+  previewMode,
+  protectedHealth,
+  requireProtection,
+  verifyRepeatInventory,
+} from './vercel-staging-preview-bootstrap.mjs';
 import { fetchVercelHealth } from './fetch-vercel-health.mjs';
 import { readStagingDeploymentIdentity } from './staging-deployment-identity.mjs';
 import { waitForVercelHealth } from './wait-for-vercel-health.mjs';
@@ -70,6 +83,8 @@ export async function aliasStagingDeployment(
   fetchImpl = fetch,
   waitImpl = delay
 ) {
+  if (env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID)
+    throw new Error('staging-preview-ordinary-cd-refused');
   const token = requireValue('VERCEL_TOKEN', env.VERCEL_TOKEN);
   const attempts = positiveInt(env.STAGING_ALIAS_ATTEMPTS, ALIAS_DEFAULTS.attempts);
   const retryMs = positiveInt(env.STAGING_ALIAS_RETRY_MS, ALIAS_DEFAULTS.retryMs);
@@ -105,28 +120,31 @@ export async function snapshotStagingAlias({
   const token = requireValue('VERCEL_TOKEN', env.VERCEL_TOKEN);
   const teamId = requireValue('VERCEL_ORG_ID', env.VERCEL_ORG_ID);
   const projectId = requireValue('VERCEL_PROJECT_ID', env.VERCEL_PROJECT_ID);
-  const init = { headers: { authorization: `Bearer ${token}` } };
-  const aliasState = await providerJson(
-    await fetchImpl(scopedUrl(`/v4/aliases/${encodeURIComponent(alias)}`, teamId), init),
-    'Vercel alias lookup'
-  );
+  const headers = { authorization: `Bearer ${token}` };
+  const init = { headers, redirect: 'error', signal: AbortSignal.timeout(10_000) };
+  const lookup = async (route, label) =>
+    providerJson(await fetchImpl(scopedUrl(route, teamId), init), label);
+  const aliasState = await lookup(`/v4/aliases/${alias}`, 'Vercel alias lookup');
   if (aliasState.alias !== alias) throw new Error('canonical staging alias missing');
-  if (aliasState.redirect) throw new Error('canonical staging alias must not redirect');
+  if (aliasState.redirect != null || aliasState.deletedAt != null)
+    throw new Error('canonical staging alias must not redirect');
   const deploymentId = requireValue('Vercel alias deploymentId', aliasState.deploymentId);
   if (aliasState.projectId !== projectId)
     throw new Error('Vercel alias project ownership mismatch');
-  const deployment = await providerJson(
-    await fetchImpl(
-      scopedUrl(`/v13/deployments/${encodeURIComponent(deploymentId)}`, teamId),
-      init
-    ),
-    'Vercel deployment lookup'
-  );
+  const route = `/v13/deployments/${encodeURIComponent(deploymentId)}`;
+  const deployment = await lookup(route, 'Vercel deployment lookup');
   const deploymentHostname = deploymentHost(deployment.url);
-  const resolvedTeam = deployment.teamId || deployment.team?.id;
-  const ownershipMatches =
-    deployment.id === deploymentId && deployment.projectId === projectId && resolvedTeam === teamId;
-  if (!ownershipMatches) throw new Error('Vercel deployment project/team ownership mismatch');
+  if (projectId === PREVIEW_PROJECT_ID)
+    assertPreviewIdentity(deployment, deploymentHostname, {
+      ...env,
+      PREVIEW_DEPLOYMENT_ID: deploymentId,
+    });
+  else if (
+    deployment.id !== deploymentId ||
+    deployment.projectId !== projectId ||
+    (deployment.teamId || deployment.team?.id) !== teamId
+  )
+    throw new Error('Vercel deployment project/team ownership mismatch');
   const commitSha = await readStagingDeploymentIdentity(deploymentHostname, attestationImpl);
   let healthCommit;
   let previousHealth;
@@ -145,11 +163,13 @@ export async function snapshotStagingAlias({
   if (healthCommit !== undefined && healthCommit !== commitSha) {
     throw new Error('Preimage health and immutable release metadata commit mismatch');
   }
-  return { deploymentHostname, commitSha, previousHealth };
+  const snapshot = { deploymentHostname, commitSha, previousHealth };
+  return projectId === PREVIEW_PROJECT_ID ? { ...snapshot, deploymentId } : snapshot;
 }
 export async function confirmStagingAliasTarget({
   deploymentHostname,
   expectedCommitSha,
+  expectedDeploymentId,
   env = process.env,
   snapshotImpl = snapshotStagingAlias,
   healthImpl = fetchVercelHealth,
@@ -168,6 +188,7 @@ export async function confirmStagingAliasTarget({
       observed = await snapshotImpl({ env });
       providerError = undefined;
       if (
+        (!expectedDeploymentId || observed.deploymentId === expectedDeploymentId) &&
         observed.deploymentHostname === expectedHostname &&
         observed.commitSha === expectedCommitSha
       ) {
@@ -245,4 +266,35 @@ export async function prepareStagingAlias({
     log: console.error,
   });
   return preimage;
+}
+
+// Never retry an ambiguous write. Reconciliation requires a fresh, exact provider mapping.
+export async function movePreview(receipt, restoring, env, request = fetch, readGit) {
+  const { source, candidate, teamId } = receipt;
+  const [from, to] = restoring ? [candidate, source] : [source, candidate];
+  if (
+    previewMode(env) !== 'canonical' ||
+    env.VERCEL_ORG_ID !== teamId ||
+    env.VERCEL_PROJECT_ID !== PREVIEW_PROJECT_ID ||
+    canonicalAlias(env.STAGING_ALIAS_DOMAIN) !== receipt.alias
+  )
+    throw new Error('staging-preview-move-refused');
+  const bound = { ...env, PREVIEW_SOURCE_ID: from.id, PREVIEW_DEPLOYMENT_ID: to.id };
+  await verifyRepeatInventory(bound, request);
+  await identifyPreview(from.host, { ...env, PREVIEW_DEPLOYMENT_ID: from.id }, request);
+  await identifyPreview(to.host, bound, request);
+  await protectedHealth(to.host, to.sha, env, request);
+  if (restoring) await requireProtection(receipt.alias, request);
+  else await protectedHealth(receipt.alias, from.sha, env, request);
+  if (!restoring) checkCurrentMain(env, readGit);
+  if ((await canonicalDeploymentId(env, request)) !== from.id)
+    throw new Error('staging-preview-source-changed');
+  const response = await request(scopedUrl(`/v2/deployments/${to.id}/aliases`, teamId), {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+    headers: { authorization: `Bearer ${env.VERCEL_TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ alias: receipt.alias, redirect: null }),
+  });
+  if (!response.ok) throw new Error('staging-preview-assignment-unconfirmed');
 }

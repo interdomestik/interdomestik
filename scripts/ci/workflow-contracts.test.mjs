@@ -190,14 +190,14 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
   assertBuildJob(buildStagingJob, 'staging', 'https://staging.interdomestik.com');
   assertBuildJob(buildProductionJob, 'production', 'https://www.interdomestik.com');
   assert.deepEqual(normalizeNeeds(buildProductionJob.needs), ['scope', 'production-evidence']);
-  assert.deepEqual(normalizeNeeds(deployStagingJob.needs), ['scope', 'build-staging']);
+  assert.deepEqual(normalizeNeeds(deployStagingJob.needs), ['scope', 'build-staging', 'bootstrap-staging-preview']);
   assert.equal(deployStagingJob['timeout-minutes'], 25);
   assert.deepEqual(deployStagingJob.outputs, {
-    alias_moved: '${{ steps.vercel.outputs.alias_moved }}',
-    base_url: '${{ steps.vercel.outputs.base_url }}',
-    hostname: '${{ steps.vercel.outputs.hostname }}',
-    gate_base_url: '${{ steps.vercel.outputs.gate_base_url }}',
-    gate_hostname: '${{ steps.vercel.outputs.gate_hostname }}',
+    alias_moved: '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}',
+    base_url: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}',
+    hostname: '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}',
+    gate_base_url: '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}',
+    gate_hostname: '${{ steps.vercel.outputs.gate_hostname || steps.promote.outputs.gate_hostname }}',
   });
   assert.equal(deployStagingJob.env.EXPECTED_COMMIT_SHA, '${{ github.sha }}');
   const vercelStagingDeployStep = findStep(deployStagingJob.steps, 'Deploy Staging to Vercel');
@@ -208,8 +208,8 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
   const stagingHealthIndex = findStepIndex(deployStagingJob.steps, 'Verify Staging Health and Provenance');
   assert.ok(stagingHealthIndex > findStepIndex(deployStagingJob.steps, 'Deploy Staging to Vercel'));
   const stagingHealthStep = deployStagingJob.steps[stagingHealthIndex];
-  assert.equal(stagingHealthStep.env.BASE_URL, '${{ steps.vercel.outputs.base_url }}');
-  assert.equal(stagingHealthStep.env.GATE_BASE_URL, '${{ steps.vercel.outputs.gate_base_url }}');
+  assert.equal(stagingHealthStep.env.BASE_URL, '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}');
+  assert.equal(stagingHealthStep.env.GATE_BASE_URL, '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}');
   assert.match(stagingHealthStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, /secrets\.VERCEL/u);
   assert.equal(stagingHealthStep.run, 'bash scripts/ci/verify-cd-staging-health.sh');
   const healthSource = fs.readFileSync(path.join(rootDir, 'scripts/ci/verify-cd-staging-health.sh'), 'utf8');

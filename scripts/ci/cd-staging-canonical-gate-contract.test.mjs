@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { PREVIEW_PROJECT_ID } from './run-with-vercel-env-file.mjs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -35,4 +38,180 @@ test('CD staging gate runs only against canonical staging without deployment fal
   assert.ok(gateStep);
   assert.match(gateStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, /secrets\.VERCEL/u);
   assert.match(gateStep.run, /release:gate:raw/);
+});
+
+test('only the qualified canonical repeat can promote the protected smoke-tested deployment', () => {
+  const cd = readCdWorkflow();
+  const preview = yaml.load(
+    fs.readFileSync(path.join(rootDir, '.github/workflows/cd-staging-preview.yml'), 'utf8')
+  );
+  assert.deepEqual(cd.on.workflow_dispatch.inputs.staging_preview_mode, {
+    description: 'Protected repeat deployment for staging only',
+    type: 'choice',
+    options: ['none', 'candidate-only', 'canonical'],
+    default: 'none',
+  });
+  const job = preview.jobs['protected-preview'];
+  const deploy = cd.jobs['deploy-staging'];
+  const legacy = deploy.steps.find(step => step.id === 'vercel');
+  const promote = deploy.steps.find(step => step.id === 'promote');
+  assert.equal(legacy.if, "${{ needs.scope.outputs.repeat == '' }}");
+  assert.equal(promote.if, "${{ needs.scope.outputs.repeat == 'canonical' }}");
+  assert.equal(promote.run, 'bash scripts/ci/run-vercel-staging-preview.sh promote');
+  const runner = fs.readFileSync(
+    path.join(rootDir, 'scripts/ci/run-vercel-staging-preview.sh'),
+    'utf8'
+  );
+  assert.match(
+    runner,
+    /promote\)\s+verify_dispatch\s+.*== canonical.*\s+node scripts\/ci\/configure-vercel-gate-url\.mjs promote/u
+  );
+  assert.doesNotMatch(JSON.stringify(promote), /DATABASE_URL|--prod/u);
+  assert.equal(
+    promote.env.PREVIEW_DEPLOYMENT_ID,
+    '${{ needs.bootstrap-staging-preview.outputs.deployment_id }}'
+  );
+  assert.equal(promote.env.PREVIEW_HOST, '${{ needs.bootstrap-staging-preview.outputs.hostname }}');
+  assert.equal(promote.env.PREVIEW_SOURCE_ID, '${{ needs.build-staging.outputs.source_id }}');
+  assert.equal(
+    promote.env.PREVIEW_BACKEND_REVISION,
+    '${{ needs.build-staging.outputs.backend_revision }}'
+  );
+  assert.equal(
+    promote.env.VERCEL_OUTPUT_DIGEST,
+    '${{ needs.bootstrap-staging-preview.outputs.output_digest }}'
+  );
+  assert.equal(job.outputs.deployment_id, '${{ steps.preview.outputs.deployment_id }}');
+  assert.equal(job.env.PREVIEW_BACKEND_REVISION, '${{ inputs.backend_revision }}');
+  assert.deepEqual(
+    job.steps.filter(step => step.run).map(step => step.run),
+    ['prepare', 'deploy', 'evidence', 'cleanup'].map(
+      phase => 'bash scripts/ci/run-vercel-staging-preview.sh ' + phase
+    )
+  );
+  assert.ok(job.steps.every(step => !step['continue-on-error']));
+  const rollback = cd.jobs['rollback-staging-alias'];
+  for (const key of [
+    'PREVIEW_SOURCE_ID',
+    'PREVIEW_DEPLOYMENT_ID',
+    'PREVIEW_HOST',
+    'PREVIEW_BACKEND_REVISION',
+  ])
+    assert.equal(rollback.env[key], promote.env[key]);
+  for (const [name, production] of Object.entries(cd.jobs).filter(
+    ([, item]) => item.environment?.name === 'production'
+  )) {
+    assert.doesNotMatch(
+      JSON.stringify(production),
+      /staging_preview_mode|outputs\.repeat|steps\.promote/u,
+      name
+    );
+  }
+});
+
+function scratch(t) {
+  const cwd = fs.mkdtempSync(path.join(tmpdir(), 'canonical-gate-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  return cwd;
+}
+
+test('the actual canonical gate shell preserves failed P0 and failed runtime attestation', t => {
+  const cwd = scratch(t);
+  const job = readCdWorkflow().jobs['e2e-staging'];
+  const gate = findStep(job.steps, 'Run Staging Release Gate');
+  fs.writeFileSync(path.join(cwd, 'node'), '#!/bin/sh\nexit "$COLLECT"\n', { mode: 0o700 });
+  fs.writeFileSync(
+    path.join(cwd, 'pnpm'),
+    `#!/bin/sh
+test "$RELEASE_GATE_ALLOW_DEPLOYMENT_FALLBACK" = false || exit 85
+test -z "$RUNTIME_ATTESTATION_OBSERVER_EMAIL$RUNTIME_ATTESTATION_OBSERVER_PASSWORD" || exit 86
+printf '%s\\n' "$*"
+exit "$P0"
+`,
+    { mode: 0o700 }
+  );
+  for (const [collect, p0, expected] of [
+    [0, 7, 7],
+    [6, 0, 6],
+    [0, 0, 0],
+  ]) {
+    const result = spawnSync('/bin/bash', ['-c', gate.run], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        PATH: cwd + ':/usr/bin:/bin',
+        BASE_URL: job.env.AUTH_BASE_URL,
+        AUTH_BASE_URL: job.env.AUTH_BASE_URL,
+        EVIDENCE_DIR: cwd,
+        RELEASE_GATE_ALLOW_DEPLOYMENT_FALLBACK: job.env.RELEASE_GATE_ALLOW_DEPLOYMENT_FALLBACK,
+        COLLECT: String(collect),
+        P0: String(p0),
+        RUNTIME_ATTESTATION_OBSERVER_EMAIL: 'synthetic',
+        RUNTIME_ATTESTATION_OBSERVER_PASSWORD: 'synthetic',
+      },
+    });
+    assert.equal(result.status, expected, result.stderr);
+    assert.match(
+      result.stdout,
+      /--suite p0 --baseUrl https:\/\/staging\.interdomestik\.com --authBaseUrl https:\/\/staging\.interdomestik\.com /u
+    );
+  }
+});
+
+test('local rollback guard admits bound pending and moved receipts and freezes on missing or replayed evidence', t => {
+  const cwd = scratch(t);
+  const sha = 'a'.repeat(40);
+  const revision = '1'.repeat(64);
+  const source = { id: 'dpl_Old', host: 'old.vercel.app', sha: 'b'.repeat(40) };
+  const candidate = { id: 'dpl_New', host: 'new.vercel.app', sha };
+  const env = {
+    GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_RUN_ID: '101',
+    GITHUB_REPOSITORY: 'interdomestik/interdomestik',
+    GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_SHA: sha,
+    GITHUB_SERVER_URL: 'https://github.com',
+    GITHUB_WORKFLOW_SHA: sha,
+    GITHUB_WORKFLOW_REF: 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main',
+    CD_TARGET: 'staging',
+    CD_STAGING_PREVIEW_MODE: 'canonical',
+    CD_STAGING_PREVIEW_SHA: sha,
+    PREVIEW_HOST: candidate.host,
+    PREVIEW_DEPLOYMENT_ID: candidate.id,
+    PREVIEW_SOURCE_ID: source.id,
+    PREVIEW_BACKEND_REVISION: revision,
+    STAGING_PREIMAGE_RECEIPT_PATH: path.join(cwd, 'preimage.json'),
+    STAGING_ROLLBACK_RECEIPT_PATH: path.join(cwd, 'rollback.json'),
+  };
+  const base = {
+    version: 2,
+    source,
+    candidate,
+    runId: '101',
+    teamId: 'team_test',
+    projectId: PREVIEW_PROJECT_ID,
+    alias: 'staging.interdomestik.com',
+    backendRevision: revision,
+    movement: 'assigning',
+  };
+  const guard = receipt => {
+    if (receipt) fs.writeFileSync(env.STAGING_PREIMAGE_RECEIPT_PATH, JSON.stringify(receipt));
+    return spawnSync(
+      process.execPath,
+      [path.join(scriptDir, 'configure-vercel-gate-url.mjs'), 'guard'],
+      { env, cwd, encoding: 'utf8' }
+    );
+  };
+  for (const bad of [null, { ...base, runId: '99' }, { ...base, version: 1, aliasMoved: true }]) {
+    const result = guard(bad);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(JSON.parse(fs.readFileSync(env.STAGING_ROLLBACK_RECEIPT_PATH)).outcome, 'failed');
+  }
+  for (const movement of ['assigning', 'moved']) {
+    const result = guard({ ...base, movement });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'should_restore=true\n');
+  }
 });
