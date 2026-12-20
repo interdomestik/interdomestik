@@ -24,14 +24,17 @@ import { userSchemaConfig } from './schema';
 /**
  * ACQ-2c reset contract harness: the app's real reset configuration (`authProviders`, user schema,
  * request authority and database hooks, no session cookie cache, like `lib/auth/index.ts`) on a
- * real PostgreSQL adapter, with two pause points for interleavings: after Better Auth looked up the
- * user but before it stores the token, and after it consumed a token but before it writes the hash.
+ * real PostgreSQL adapter, with three pause points for interleavings: after Better Auth looked up
+ * the user but before it stores the token; while it hashes the new password, which 1.7 does before
+ * it consumes the token; and after it consumed the token and revoked the sessions but before it
+ * writes the new hash (the credential update).
  */
 export const PASSWORD = 'Original-Passw0rd!';
 export const NEW_PASSWORD = 'Replaced-Passw0rd!';
 export const gates: {
   beforeToken?: (identifier: string) => Promise<void>;
   beforeHash?: () => Promise<void>;
+  afterConsume?: () => Promise<void>;
 } = {};
 
 const db = drizzle(recoverySql, { schema });
@@ -56,6 +59,13 @@ export function resetAuth() {
     plugins: authProviders.plugins,
     databaseHooks: {
       ...databaseHooks,
+      account: {
+        update: {
+          before: async () => {
+            await gates.afterConsume?.();
+          },
+        },
+      },
       verification: {
         create: {
           before: async row => {
@@ -222,6 +232,7 @@ export async function emailVerified(userId: string) {
 export async function cleanupResetRows() {
   gates.beforeToken = undefined;
   gates.beforeHash = undefined;
+  gates.afterConsume = undefined;
   if (resetUsers.size === 0) return;
   // One statement: it removes every tracked user's rows or none, and the users stay tracked for a
   // retry until it succeeds.
