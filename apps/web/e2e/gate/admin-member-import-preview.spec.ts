@@ -58,7 +58,9 @@ test.describe('WP-18: member list import preview', () => {
     await expect(table.getByRole('listitem')).toHaveCount(2);
 
     // The result names lines and issue kinds only; it never echoes what was in the cells.
-    await expect(page.locator('body')).not.toContainText('plan070.example.invalid');
+    const echoed = e2eEmail('import-preview-first');
+    await expect(page.locator('body')).not.toContainText(echoed);
+    await expect(page.locator('body')).not.toContainText(echoed.split('@')[1]);
     await expect(page.locator('body')).not.toContainText('not-an-email');
 
     // The file was held in memory only.
@@ -77,6 +79,7 @@ test.describe('WP-18: member list import preview', () => {
     const pageRegion = page.getByTestId('member-import-page');
     await expect(pageRegion.getByRole('status')).toContainText('1');
     await expect(pageRegion.getByRole('table')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(e2eEmail('import-preview-only'));
     await expect(pageRegion.getByRole('heading', { level: 2 })).toBeFocused();
   });
 
