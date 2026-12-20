@@ -3,10 +3,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as sql from '../ci/sql-managed-objects.mjs';
 import { delegatedGitEnvironment } from '../ci/verification-evidence/worker-profile.mjs';
-
 import { isWorkflowPermissionTightening } from './workflow-permission-tightening.mjs';
-
 import {
   FILE_CLASSES,
   MODULARITY_POLICY,
@@ -198,11 +197,10 @@ function evaluateFocused(_root, entry, className, current, base) {
 }
 function evaluateStructured(root, entry, className, current, base) {
   let reason = structuredArtifactOwner(entry.file) ? null : 'structured-owner-required';
-  // Owner decision 2026-12-13 sets the canonical CHK-12 SQL registry ceiling to 192 KiB.
-  const byteBudget =
-    toPolicyPath(entry.file) === 'scripts/ci/sql-managed-objects.json'
-      ? 192 * 1024
-      : MODULARITY_POLICY.structuredArtifact.maxBytes;
+  // Owner decision 2026-12-13 sets the ceiling for each canonical CHK-12 shard to 192 KiB.
+  const byteBudget = sql.SQL_REGISTRY_FILES.includes(toPolicyPath(entry.file))
+    ? 192 * 1024
+    : MODULARITY_POLICY.structuredArtifact.maxBytes;
   if (current.bytes > byteBudget) {
     reason = 'structured-byte-budget';
   } else if (entry.file.endsWith('.json') && !canonicalJson(root, entry.file, current.text)) {
@@ -270,6 +268,20 @@ export function evaluateModularityGuard(options = {}) {
   }
   const entries = changedFiles(root, base.commit);
   const evaluated = entries.map(entry => evaluateEntry(root, base.commit, entry)).filter(Boolean);
+  const violations = evaluated.map(item => item.violation).filter(Boolean);
+  // A deletion of the last continuation is invisible to the ACMR diff and removes its directory.
+  const file = sql.SQL_SHARD_DIR;
+  if (
+    fs.existsSync(path.join(root, file)) ||
+    git(root, ['ls-tree', base.commit, '--', ...sql.SQL_REGISTRY_FILES])
+  ) {
+    try {
+      sql.loadSqlManagedObjects(root);
+    } catch (error) {
+      const kind = FILE_CLASSES.structuredArtifact;
+      violations.push(finding({ file }, kind, snapshot(''), null, error.message));
+    }
+  }
   return {
     base,
     checkedFiles: evaluated.length,
@@ -280,7 +292,7 @@ export function evaluateModularityGuard(options = {}) {
       ])
     ),
     status: 'checked',
-    violations: evaluated.map(item => item.violation).filter(Boolean),
+    violations,
     advisories: evaluated.map(item => item.advisory).filter(Boolean),
   };
 }

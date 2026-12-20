@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { loadSqlManagedObjects } from '../../../../scripts/ci/sql-managed-objects.mjs';
 import { factKey } from '../journal-schema-parity.catalog';
 import {
   type DrizzleSnapshot,
@@ -31,9 +32,7 @@ import { migrateJournal, scratchServerMissing, withScratchDatabase } from './scr
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const drizzleDir = path.resolve(here, '../../drizzle');
-const registry = JSON.parse(
-  readFileSync(path.resolve(here, '../../../../scripts/ci/sql-managed-objects.json'), 'utf8')
-) as Registry;
+const registry: Registry = loadSqlManagedObjects();
 const journal = JSON.parse(readFileSync(path.join(drizzleDir, 'meta/_journal.json'), 'utf8'));
 const newest = `${String(journal.entries.length - 1).padStart(4, '0')}_snapshot.json`;
 const snapshot = JSON.parse(
