@@ -45,6 +45,12 @@ function formWith(content: BlobPart, name = 'list.csv', extra: Record<string, st
 }
 
 describe('memberImport.previewFormat action', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.parse.mockImplementation(mocks.real);
+    mocks.audit.mockResolvedValue({ ok: true });
+  });
+
   it("exports only async functions, as a 'use server' module requires", () => {
     const values = Object.values(previewModule);
     expect(values.length).toBeGreaterThan(0);
@@ -52,12 +58,6 @@ describe('memberImport.previewFormat action', () => {
       expect(typeof value).toBe('function');
       expect((value as { constructor: { name: string } }).constructor.name).toBe('AsyncFunction');
     }
-  });
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mocks.parse.mockImplementation(mocks.real);
-    mocks.audit.mockResolvedValue({ ok: true });
   });
 
   it.each([
