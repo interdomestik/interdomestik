@@ -96,6 +96,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/gate/admin-member-import-preview.spec.ts",
+    "reason": "The gate/admin-member-import-preview browser spec requires a running web application and Playwright project fixtures.",
+    "owner": "Web E2E",
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
+  },
+  {
     "file": "apps/web/e2e/gate/admin-mobile-workspace.spec.ts",
     "reason": "The gate/admin-mobile-workspace browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
