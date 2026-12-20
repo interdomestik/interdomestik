@@ -186,20 +186,15 @@ export async function confirmStagingAliasTarget({
     let providerError;
     try {
       observed = await snapshotImpl({ env });
-      providerError = undefined;
       if (
         (!expectedDeploymentId || observed.deploymentId === expectedDeploymentId) &&
         observed.deploymentHostname === expectedHostname &&
         observed.commitSha === expectedCommitSha
       ) {
-        await healthImpl({
-          healthUrl: `https://${expectedHostname}/api/health`,
-          expectedCommitSha,
-        });
-        await healthImpl({
-          healthUrl: `https://${CANONICAL_STAGING_ALIAS}/api/health`,
-          expectedCommitSha,
-        });
+        const direct = `https://${expectedHostname}/api/health`;
+        const canonical = `https://${CANONICAL_STAGING_ALIAS}/api/health`;
+        await healthImpl({ healthUrl: direct, expectedCommitSha });
+        await healthImpl({ healthUrl: canonical, expectedCommitSha });
         return observed;
       }
     } catch (error) {
@@ -268,28 +263,33 @@ export async function prepareStagingAlias({
   return preimage;
 }
 
+const validMoveId = id => typeof id === 'string' && /^dpl_[A-Za-z0-9]+$/u.test(id);
 // Never retry an ambiguous write. Reconciliation requires a fresh, exact provider mapping.
 export async function movePreview(receipt, restoring, env, request = fetch, readGit) {
   const { source, candidate, teamId } = receipt;
   const [from, to] = restoring ? [candidate, source] : [source, candidate];
+  const [fromId, toId] = [from?.id, to?.id];
   if (
+    !validMoveId(fromId) ||
+    !validMoveId(toId) ||
     previewMode(env) !== 'canonical' ||
     env.VERCEL_ORG_ID !== teamId ||
     env.VERCEL_PROJECT_ID !== PREVIEW_PROJECT_ID ||
     canonicalAlias(env.STAGING_ALIAS_DOMAIN) !== receipt.alias
   )
     throw new Error('staging-preview-move-refused');
-  const bound = { ...env, PREVIEW_SOURCE_ID: from.id, PREVIEW_DEPLOYMENT_ID: to.id };
+  const bound = { ...env, PREVIEW_SOURCE_ID: fromId, PREVIEW_DEPLOYMENT_ID: toId };
   await verifyRepeatInventory(bound, request);
-  await identifyPreview(from.host, { ...env, PREVIEW_DEPLOYMENT_ID: from.id }, request);
+  await identifyPreview(from.host, { ...env, PREVIEW_DEPLOYMENT_ID: fromId }, request);
   await identifyPreview(to.host, bound, request);
   await protectedHealth(to.host, to.sha, env, request);
   if (restoring) await requireProtection(receipt.alias, request);
   else await protectedHealth(receipt.alias, from.sha, env, request);
   if (!restoring) checkCurrentMain(env, readGit);
-  if ((await canonicalDeploymentId(env, request)) !== from.id)
+  if ((await canonicalDeploymentId(env, request)) !== fromId)
     throw new Error('staging-preview-source-changed');
-  const response = await request(scopedUrl(`/v2/deployments/${to.id}/aliases`, teamId), {
+  const route = `/v2/deployments/${encodeURIComponent(toId)}/aliases`;
+  const response = await request(scopedUrl(route, teamId), {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
