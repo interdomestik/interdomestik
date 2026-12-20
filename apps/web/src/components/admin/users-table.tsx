@@ -3,6 +3,7 @@
 import { updateUserAgent } from '@/actions/admin-users';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Link, useRouter } from '@/i18n/routing';
+import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { isMember } from '@/lib/roles';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
@@ -37,7 +38,6 @@ interface User {
   createdAt: Date;
   unreadCount?: number;
   unreadClaimId?: string | null;
-  alertLink?: string | null;
   memberNumber?: string | null;
   tenantClassificationPending?: boolean;
 }
@@ -68,6 +68,44 @@ export function UsersTable({
   const router = useRouter();
   const searchParams = useSearchParams();
   const tenantIdFromQuery = searchParams.get('tenantId');
+
+  // A dot-segment id ('.', '..') has no reachable profile URL, so it gets no link (1a w50).
+  const renderProfileLink = (id: string) => {
+    const segment = toLinkPathSegment(id, STATIC_CHILD_SEGMENTS.adminUsers);
+    if (!segment) return null;
+    return (
+      <Button
+        asChild
+        size="sm"
+        variant="ghost"
+        className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
+      >
+        <Link href={withUsersListContext(`/admin/users/${segment}`)}>{t('view_profile')}</Link>
+      </Button>
+    );
+  };
+
+  // The unread-message alert opens the claim as one encoded path segment; an id with no
+  // addressable detail URL ('..', '') gets no alert link.
+  const renderAlertLink = (user: Pick<User, 'unreadCount' | 'unreadClaimId'>) => {
+    const segment = user.unreadClaimId ? toLinkPathSegment(user.unreadClaimId) : null;
+    if (!user.unreadCount || !segment) return null;
+    return (
+      <Button
+        asChild
+        size="sm"
+        className="h-7 gap-2 px-3 text-xs font-semibold shadow-sm animate-pulse bg-amber-500 text-white hover:bg-amber-600 border-none"
+      >
+        <Link href={withUsersListContext(`/admin/claims/${segment}`)}>
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+          </span>
+          {t('message_alert', { count: user.unreadCount })}
+        </Link>
+      </Button>
+    );
+  };
 
   const withUsersListContext = (href: string) => {
     const listQueryString = searchParams.toString();
@@ -180,31 +218,8 @@ export function UsersTable({
                         {t('tenant_classification_pending')}
                       </Badge>
                     )}
-                    <Button
-                      asChild
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
-                    >
-                      <Link href={withUsersListContext(`/admin/users/${user.id}`)}>
-                        {t('view_profile')}
-                      </Link>
-                    </Button>
-                    {!!user.unreadCount && user.alertLink && (
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-7 gap-2 px-3 text-xs font-semibold shadow-sm animate-pulse bg-amber-500 text-white hover:bg-amber-600 border-none"
-                      >
-                        <Link href={withUsersListContext(user.alertLink)}>
-                          <span className="relative flex h-2 w-2">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 opacity-75" />
-                            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
-                          </span>
-                          {t('message_alert', { count: user.unreadCount })}
-                        </Link>
-                      </Button>
-                    )}
+                    {renderProfileLink(user.id)}
+                    {renderAlertLink(user)}
                   </div>
                 </div>
               </div>

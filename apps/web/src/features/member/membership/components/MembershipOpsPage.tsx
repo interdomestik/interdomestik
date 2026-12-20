@@ -25,6 +25,8 @@ type MembershipOpsPageProps = Readonly<{
   leaveEntryId?: string | null;
   /** The shared coverage matrix, rendered by the page with the other scope facts. */
   coverage?: ReactNode;
+  /** True only when the card page will render for this member (decided by the page, never here). */
+  showCardLink?: boolean;
 }>;
 
 export function MembershipOpsPage({
@@ -32,6 +34,7 @@ export function MembershipOpsPage({
   documents,
   leaveEntryId = null,
   coverage = null,
+  showCardLink = false,
 }: MembershipOpsPageProps): React.JSX.Element {
   const locale = useLocale();
   const tStatus = useTranslations('common.membershipStatus');
@@ -60,6 +63,15 @@ export function MembershipOpsPage({
         <p className="max-w-2xl text-sm leading-6 text-foreground/70 sm:text-base">
           {t('page.description')}
         </p>
+        {showCardLink && !isStaleSelection ? (
+          <Link
+            href="/member/membership/card"
+            data-testid="membership-card-link"
+            className={OUTLINED_LINK}
+          >
+            {t('ops.open_card')}
+          </Link>
+        ) : null}
       </header>
 
       {isStaleSelection ? (

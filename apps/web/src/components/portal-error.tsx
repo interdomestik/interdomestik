@@ -10,9 +10,11 @@ export type PortalErrorProps = Readonly<{
   reset: () => void;
   retry?: () => void;
   testId?: string;
+  /** Locale-relative recovery destination; defaults to the locale home. */
+  homePath?: '/member';
 }>;
 
-export function PortalError({ error, reset, retry = reset, testId }: PortalErrorProps) {
+export function PortalError({ error, reset, retry = reset, testId, homePath }: PortalErrorProps) {
   const locale = useLocale();
   const copy = getPortalErrorCopy(locale);
   useEffect(() => {
@@ -28,7 +30,7 @@ export function PortalError({ error, reset, retry = reset, testId }: PortalError
           {copy.retry}
         </Button>
         <Button asChild variant="outline">
-          <a href={`/${locale}`}>{copy.home}</a>
+          <a href={`/${locale}${homePath ?? ''}`}>{copy.home}</a>
         </Button>
       </div>
     </div>

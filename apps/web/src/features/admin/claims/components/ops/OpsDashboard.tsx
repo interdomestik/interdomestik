@@ -31,7 +31,7 @@ export function OpsDashboard({
   meSummary,
 }: OpsDashboardProps) {
   return (
-    <div className="flex h-[calc(100vh-14rem)] min-h-[600px]">
+    <div className="flex h-[calc(100vh-14rem)] min-h-[600px] flex-col md:flex-row">
       {/* 1. Left Sidebar: Queues */}
       <QueueSidebar
         kpis={kpis}

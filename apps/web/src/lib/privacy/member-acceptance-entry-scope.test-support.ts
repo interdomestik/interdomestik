@@ -12,6 +12,7 @@ export const protectedLoaderIds = [
   `${member}help/_public-response-banner.tsx#PublicResponseBanner`,
   `${member}membership/_core.ts#getMemberDocumentsCore`,
   `${member}membership/_core.ts#getMemberLeavableSponsorEntryCore`,
+  `${member}membership/_core.ts#getMemberMembershipOverviewCore`,
   `${member}membership/_core.ts#getMemberSubscriptionsCore`,
   `${member}policies/_core.ts#getPoliciesWithDocumentLinksCore`,
   'components/dashboard/member-dashboard-view/index.tsx#getDashboardSupplementalData',

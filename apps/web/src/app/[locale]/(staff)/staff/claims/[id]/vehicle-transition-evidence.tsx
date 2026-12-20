@@ -35,10 +35,15 @@ export function VehicleTransitionEvidence({
   claimId,
   documents,
   evidence,
+  retryHref,
+  retryLabel,
 }: Readonly<{
   claimId: string;
   documents: readonly VehicleEvidenceDocument[] | null;
   evidence: readonly VehicleEvidenceItem[] | null;
+  // Same-case full-page URL (both register pages kept); shown only after a failed read.
+  retryHref?: string;
+  retryLabel?: string;
 }>) {
   const t = useTranslations('agent-claims.claims.vehicleEvidence');
   const router = useRouter();
@@ -85,7 +90,18 @@ export function VehicleTransitionEvidence({
       </h3>
       <p className="text-sm text-muted-foreground">{t('requirements')}</p>
       {documents === null || evidence === null ? (
-        <p role="alert">{t('read_failed')}</p>
+        <div className="space-y-2">
+          <p role="alert">{t('read_failed')}</p>
+          {retryHref && retryLabel ? (
+            // A full-page load re-runs the assigned reads; 44px target with a visible focus ring.
+            <a
+              className="inline-flex min-h-11 min-w-11 items-center rounded-md underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+              href={retryHref}
+            >
+              {retryLabel}
+            </a>
+          ) : null}
+        </div>
       ) : (
         kinds.map(kind => {
           const candidates = documents.flatMap(document =>

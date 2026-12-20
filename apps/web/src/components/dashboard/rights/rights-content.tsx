@@ -14,6 +14,7 @@ import { useTranslations } from 'next-intl';
 
 export function RightsContent(): React.JSX.Element {
   const t = useTranslations('consumerRights');
+  const sharedT = useTranslations('dashboard.member_cta_pages.shared');
 
   const rights = [
     {
@@ -81,9 +82,17 @@ export function RightsContent(): React.JSX.Element {
           </div>
           <CardDescription>{t('assistance.helpBody')}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col flex-wrap gap-3 sm:flex-row">
           <Button asChild size="lg" className="h-auto min-h-11 max-w-full whitespace-normal py-2">
             <Link href="/member/claims/new">{t('cta')}</Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="h-auto min-h-11 max-w-full whitespace-normal py-2"
+          >
+            <Link href="/member/help">{sharedT('secondary')}</Link>
           </Button>
         </CardContent>
       </Card>

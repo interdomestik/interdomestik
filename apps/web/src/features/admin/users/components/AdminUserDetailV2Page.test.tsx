@@ -1,47 +1,8 @@
+import { h } from './AdminUserDetailV2Page.mocks.setup';
 import { getTranslations } from 'next-intl/server';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const h = vi.hoisted(() => ({ load: vi.fn(), card: vi.fn() }));
-vi.mock('@/components/crm/office-member-history', () => ({
-  OfficeMemberHistory: ({ member }: { member: { id: string } }) =>
-    `office-member-history:${member.id}`,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_core', () => ({ getAdminUserProfileCore: h.load }));
-vi.mock('next-intl/server', () => ({
-  getTranslations: vi.fn(async () => (key: string) => key),
-  setRequestLocale: vi.fn(),
-}));
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('notFound');
-  },
-}));
-vi.mock('@/i18n/routing', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_components/membership-info-card', () => ({
-  MembershipInfoCard: h.card,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_components/admin-user-roles-panel', () => ({
-  AdminUserRolesPanel: () => null,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_components/agent-info-card', () => ({
-  AgentInfoCard: () => null,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_components/preferences-card', () => ({
-  PreferencesCard: () => null,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_components/claims-stats-card', () => ({
-  ClaimsStatsCard: () => null,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_components/recent-claims-card', () => ({
-  RecentClaimsCard: () => null,
-}));
-vi.mock('@/app/[locale]/admin/users/[id]/_components/user-profile-header', () => ({
-  UserProfileHeader: () => null,
-}));
 
 import { AdminUserDetailV2Page } from './AdminUserDetailV2Page';
 

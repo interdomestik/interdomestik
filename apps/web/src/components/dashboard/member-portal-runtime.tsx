@@ -14,7 +14,8 @@ import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
-import { OUTLINED_LINK, PRIMARY_LINK } from './member-portal-link-styles';
+import { caseEntryLink } from './member-case-entry-link';
+import { PRIMARY_LINK } from './member-portal-link-styles';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
 import type { MemberPortalRegionCopy } from './member-portal-region-boundary';
 
@@ -79,20 +80,12 @@ export async function PortalCasesRegion({ copy, promise }: CaseProps) {
               ? formatPilotDate(summary.occurredAt, locale, copy.membershipStatus.unavailable)
               : formatNumber(index + 1, locale)
           }`;
-        const linkStyle = summary.nextStep === 'member_action' ? PRIMARY_LINK : OUTLINED_LINK;
-        const entry = (
-          <Link
-            className={`${linkStyle} w-full scroll-my-32 max-sm:min-h-14 sm:w-fit`}
-            href={`/member/claims/${encodeURIComponent(summary.id)}`}
-          >
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {copy.caseEntryLabel} {referenceValue}
-            </span>
-            <span aria-hidden="true" className="shrink-0 text-lg leading-none">
-              →
-            </span>
-          </Link>
-        );
+        const entry = caseEntryLink({
+          id: summary.id,
+          isMemberAction: summary.nextStep === 'member_action',
+          label: copy.caseEntryLabel,
+          referenceValue,
+        });
         return renderCaseSummary(summary, labels, entry, referenceValue);
       })}
     </div>

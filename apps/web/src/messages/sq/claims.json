@@ -19,7 +19,8 @@
       "searchPlaceholder": "Kërko...",
       "resultStatus": "Faqja {page} nga {pages}: {count, plural, one {# rast} other {# raste}}",
       "updating": "Rastet e mëparshme shfaqen derisa të përditësohen rezultatet…",
-      "pageEmpty": "Nuk ka raste në këtë faqe."
+      "pageEmpty": "Nuk ka raste në këtë faqe.",
+      "pageEmptyReturn": "{filtered, select, yes {“Prapa” hap faqen {page} me të njëjtat filtra.} other {“Prapa” hap faqen {page}.}}"
     },
     "table": {
       "unavailable": "Nuk disponohet",
@@ -223,6 +224,7 @@
         }
       },
       "continuity": {
+        "backToCases": "Kthehu te rastet tuaja",
         "backToWorkspace": "Kthehu te hapësira e anëtarit",
         "caseLabel": "Rasti",
         "sectionNavigation": "Seksionet e rastit",
@@ -261,7 +263,8 @@
       "actor_system": "Sistem",
       "actor_staff": "Staf",
       "actor_member": "Anëtar",
-      "actor_admin": "Admini"
+      "actor_admin": "Admini",
+      "read_failed": "Kronologjia nuk u ngarkua. Provoni përsëri."
     },
     "informationRequests": {
       "memberTimeZone": "Ora e Shkupit",

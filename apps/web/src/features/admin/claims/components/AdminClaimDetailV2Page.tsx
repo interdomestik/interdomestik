@@ -128,7 +128,8 @@ export async function AdminClaimDetailV2Page({
           {officeRegister && <div className={registerStyles.register}>{officeRegister}</div>}
 
           {/* 3. Timeline (Audit Trail) */}
-          <div id="timeline-section">
+          {/* Programmatic focus target for the "Review blockers" next action (keyboard/AT). */}
+          <div id="timeline-section" tabIndex={-1}>
             <Card>
               <CardContent className="pt-6">
                 <Suspense fallback={<div className="h-20 animate-pulse bg-muted/50 rounded" />}>

@@ -95,7 +95,6 @@ describe('admin user list RLS context', () => {
         role: 'staff',
         unreadCount: 3,
         unreadClaimId: 'claim-1',
-        alertLink: '/admin/claims/claim-1',
       },
     ]);
   });
@@ -120,7 +119,6 @@ describe('admin user list RLS context', () => {
       id: 'staff-1',
       unreadCount: 0,
       unreadClaimId: null,
-      alertLink: null,
     });
   });
   it('bounds unread aggregation to listed IDs and returns one count/latest claim per user', async () => {
@@ -145,9 +143,8 @@ describe('admin user list RLS context', () => {
         id: 'member-1',
         unreadCount: 5,
         unreadClaimId: 'latest-claim',
-        alertLink: '/admin/claims/latest-claim',
       },
-      { id: 'member-2', unreadCount: 0, unreadClaimId: null, alertLink: null },
+      { id: 'member-2', unreadCount: 0, unreadClaimId: null },
     ]);
   });
   function listQueryArgs() {
@@ -185,7 +182,6 @@ describe('admin user list RLS context', () => {
         branchId: 'branch-1',
         unreadCount: 0,
         unreadClaimId: null,
-        alertLink: null,
       },
     ]);
   });
