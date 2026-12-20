@@ -16,7 +16,7 @@
 
 What changed since the first draft (R1, A13 and A14):
 - **The pilot is defined.** Interdomestik DOOEL Skopje opens by invitation for service to the existing members of one approved import sheet, about 1,400 people. Registration and new sales stay closed. Cash and company invoices open first at the later sales milestone, which starts the 90-day sales clock. The pilot covers five roles in three phases.
-- **The payment provider is open.** No work goes into the Paddle integration. R1's first package, the repair of the Paddle event handling, is replaced by a provider-neutral payment port.
+- **Paddle is removed (owner decision of 2026-12-19).** It is built for software sales and does not fit. Payments will use local banks in North Macedonia, Kosovo and Albania as adapters of the provider-neutral payment port; the WP-08 office cash and bank tables are the seam. R1's first package, the repair of the Paddle event handling, is replaced by that port.
 - **Production starts fresh.** The production findings are requirements of the first setup of a new project.
 - **The interface is rebuilt.** Rules and packages are written for the new screens.
 - **Two findings stand at S0.** Both are closed by small changes (WP-01).
@@ -96,7 +96,7 @@ You asked that the pilot platform carries forward only what the evidence shows i
 | Entry points around that command | **Fix** | The admin entry point is silent to the member (CASE-03, S1), skips the decline reason (CASE-04), and five entry points are rendered nowhere (CASE-11) | WP-11 |
 | Notifications | **Fix** | No operator is ever notified (CASE-02); a member message notifies nobody (CASE-06); sends are fire-and-forget (CASE-07); e-mail and push are English while the default locale is `sq` (SCTX-03) | WP-11 |
 | Server actions and API routes | **Fix** | 232 exports with opt-in authorization (SEC-06); one unvalidated write (SEC-02, S0); at least 13 result types and 24 context helpers (DUP-02, DUP-03) | WP-01, WP-02 |
-| Paddle integration (123 files) | **Not on the pilot path.** Park it; repair nothing | Provider open (owner). No provider-neutral interface exists; billing-entity resolution is a table in code (`packages/domain-membership-billing/src/paddle-server.ts:59-68`) | WP-07 makes it one adapter |
+| Paddle integration (123 files) | **Remove** (owner decision of 2026-12-19); repair nothing | Payments move to local banks in MK, KS and AL behind the port. No provider-neutral interface exists; billing-entity resolution is a table in code (`packages/domain-membership-billing/src/paddle-server.ts:59-68`) | Deleted in bounded removal PRs; no adapter |
 | Membership period and lapse | **Replace** inside the payment port | Access is decided from the status only; nothing ends a membership by date unless a provider event arrives (BIL-06, S1; `packages/domain-membership-billing/src/subscription/lifecycle-reporting.ts:52-83`) | WP-07 |
 | Cash sale with staff verification | **Keep** the verification, **fix** the rest | Verification before activation exists, with branch scope and a refusal to verify one's own lead (`apps/web/src/features/admin/verification/server/mutations/verify-attempt.ts:28-38`; the rule sits in the web app, not in a domain package). Missing: custody states, numbered receipts, collector accounts, daily close, bank transfer (`packages/database/src/schema/leads.ts:113-167`: methods `card` and `cash` only) | WP-08 |
 | Company roster import | **Keep** the skeleton, **fix** the gaps | Present: term and revision; a seat count per approved revision of at most 500 by a database check, counted over all uploads of the contract year once a revision is approved (`packages/domain-membership-billing/src/sponsors/roster-upload.ts:110-128,137-163`; `packages/database/src/schema/sponsors.ts:166`); a termination command; audit rows; a per-tenant switch that is closed by default; no stored file. Missing: preview, per-row errors, duplicates across sources before anything is written, the broker as a source, an imported end date, a payment reference, and a verified payment as a condition of activation: an approval may carry no invoice reference, and provisioning writes `active` without one (`sponsors/decisions.ts:32-35,85-94`; `sponsors/provisioning-effects.ts:71-91`) | WP-07, WP-09 |
@@ -422,7 +422,7 @@ The same three tests are the detection of suspension trigger (c) (part 6.4): a m
 | The next entity: host and tenant from the registry (part 4, item 7); activation by the operator (recipe 3) | At least six months of production in Skopje |
 | Diaspora: two tariffs per entity, declared origin and residence | After the pilot. SRS §21 was not read in R1 |
 | Automatic card renewal: stored card, charges started by the merchant, retries, dunning | A later capability of the port |
-| The Paddle adapter and every Paddle-specific finding (part 7) | Only if Paddle is chosen |
+| The Paddle adapter and every Paddle-specific finding (part 7) | Never: Paddle is removed (owner decision of 2026-12-19) |
 | Settlement between entities (part 9) | The second entity |
 | Professional recovery with a success fee; advances outside the membership | After the pilot. A flow of its own, apart from the membership port (business rule 5) |
 | Member-relationship features: segments, campaigns, NPS, win-back, referrals, company reporting | After run B has reviewed the packages |
@@ -683,7 +683,7 @@ Work that would cost more than it gives, or that would damage what is sound.
 - **The identity authority.** No second way to sign in, no bypass for tests in production.
 - **Every mandatory check**, until its replacement is approved under the A5 conditions (`RULES-MAPPING.md`, part 3).
 - **The dependency holds** (R-27).
-- **The Paddle integration**: no repair, no extension, no removal, until a provider is decided.
+- **The Paddle integration**: no repair, no extension. It is removed by the owner decision of 2026-12-19, in bounded PRs that change no behaviour of the remaining paths. Payments will use local banks in MK, KS and AL through the provider-neutral payment port; the WP-08 office cash and bank tables are the seam.
 - **Today's screens**: no repair work beyond what blocks the pilot; they are replaced.
 - **Entity migration, sponsored-seat variants, success-fee charging, the unwired migration runner, the event relay**: parked. Nothing new is built on them.
 - **Today's production**: not touched from any session, not carried forward.

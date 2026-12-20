@@ -9,7 +9,8 @@ Phase C constraints are mandatory:
 - Canonical routes `/member`, `/agent`, `/staff`, and `/admin` must not be renamed, bypassed, or shadowed.
 - Clarity markers such as `*-page-ready` are contractual and enforced by E2E gates.
 - No architectural refactors in routing, auth, domains, or tenancy unless explicitly requested.
-- Paddle is the only V3 pilot billing provider; do not introduce Stripe or another payment provider.
+- Payments only through the provider-neutral payment port. Paddle is removed (owner decision of
+  2026-12-19); flag any new Paddle, Stripe or other provider code outside a port adapter.
 - Do not ask for README, AGENTS.md, or architecture-doc changes unless the PR explicitly targets docs.
 
 Review expectations:

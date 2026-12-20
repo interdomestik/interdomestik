@@ -27,7 +27,7 @@ const AUTHORITY_BOUNDARIES = [
   ],
   [/Authentication[^]*?never be bypassed[^]*?development/iu, 'no auth bypass'],
   [/tenant\/RLS[^]*?mandatory/iu, 'mandatory tenant/RLS boundary'],
-  [/Paddle[^]*?only V3 pilot billing provider/u, 'Paddle-only billing boundary'],
+  [/Payments only through the provider-neutral payment port/u, 'provider-neutral payment boundary'],
   [/pnpm pr:verify[^]*?pnpm security:guard/u, 'required local verification'],
   [
     /README\.md[^]*?AGENTS\.md[^]*?architecture documents[^]*?(?:explicit[^]*?owner request|owner[^]*?explicit[^]*?requests?)/iu,
@@ -37,7 +37,7 @@ const AUTHORITY_BOUNDARIES = [
 ];
 // AGENTS.md states the same boundaries in the words of its own rules (R-34, R-30, R-35, R-17, R-06, R-18, R-04, R-03).
 // Every pattern of the list above has its counterpart here, in the words of the rule that carries the boundary;
-// the billing pattern alone is replaced, by the owner's decision of 2026-11-15 that the provider is open.
+// the billing boundary is the provider-neutral port in both files (owner decision of 2026-12-19: Paddle is removed).
 const AGENTS_BOUNDARIES = [
   [
     /apps\/web\/src\/proxy\.ts[^]*?change it only with owner approval/u,
@@ -91,17 +91,24 @@ function parseArgs(argv) {
 }
 
 function read(root, repoPath, errors) {
-  const absolute = path.resolve(root, repoPath);
-  if (!fs.existsSync(absolute)) {
+  // One descriptor for the size check and the read, so the file cannot change between them.
+  let descriptor;
+  try {
+    descriptor = fs.openSync(path.resolve(root, repoPath), 'r');
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
     errors.push(`${repoPath}: missing`);
     return '';
   }
-  const size = fs.statSync(absolute).size;
-  if (size > MAX_BYTES) {
-    errors.push(`${repoPath}: exceeds ${MAX_BYTES}-byte active-authority bound`);
-    return '';
+  try {
+    if (fs.fstatSync(descriptor).size > MAX_BYTES) {
+      errors.push(`${repoPath}: exceeds ${MAX_BYTES}-byte active-authority bound`);
+      return '';
+    }
+    return fs.readFileSync(descriptor, 'utf8');
+  } finally {
+    fs.closeSync(descriptor);
   }
-  return fs.readFileSync(absolute, 'utf8');
 }
 
 function requireMatch(text, pattern, file, label, errors) {
