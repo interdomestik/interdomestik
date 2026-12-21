@@ -1,0 +1,10 @@
+# PG17.12 ACLs for 0126 -> 0127, measured on Z620 by Ben (#271).
+# Supply this file to pins-measure.sh with --acl-pins.
+acl.stock.release.baseline=7ddd2473aecfc321f564bd607e563848fc71e358ef2365d58ff0c11c9efb8da7
+acl.stock.release.final=db42a2734175e3c6b35f78fd2b61f8889b0d550c256258729b0a6182fa3b9e35
+acl.stock.application.baseline=d786140d0588ab417c16a91b6f8e2deb56cc59c5889e496efd9edf87e1427a06
+acl.stock.application.final=710d09e95a46fcaea2e0cd126de07238abf76d706dd2029fd99dee4c0e6b5154
+acl.supabaseShaped.release.baseline=1b8e57d4610f7c4d8c24b9428d5d8728070741405a61fc458a73c4a18ccc18e2
+acl.supabaseShaped.release.final=88200e8af03c8222f833fbafe16d1f73b6595422dfb3393bfc734ea473de103a
+acl.supabaseShaped.application.baseline=d19fda6b6d32e3f4c27bb1e59d101b54cbdb337e35b00f02dae97cff08d6ff15
+acl.supabaseShaped.application.final=4af58a6d2f42103cec1e87b453af5f0d6ca20a6d428192340f265f2866fec33f

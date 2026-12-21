@@ -75,7 +75,7 @@ export async function provePolicyLiteral(fixture: Fixture) {
     }
     assert.equal(await read(), original);
   });
-  assert.equal((await fixture.expand()).finalCount, k1Anchor.idx + 1);
+  assert.equal((await fixture.expand()).finalCount, fixture.journal.entries.length);
 }
 
 export async function proveWrongPolicyAudience(fixture: Fixture) {
@@ -94,7 +94,7 @@ export async function proveWrongPolicyAudience(fixture: Fixture) {
       });
     }
   });
-  assert.equal((await fixture.expand()).finalCount, k1Anchor.idx + 1);
+  assert.equal((await fixture.expand()).finalCount, fixture.journal.entries.length);
 }
 
 export async function proveProtectedChildren(fixture: Fixture) {

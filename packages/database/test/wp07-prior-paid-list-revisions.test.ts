@@ -15,7 +15,11 @@ import {
 } from './wp07-prior-paid-list-revisions.fixture';
 import { expectPeriodRejection } from './wp07-membership-periods.rows';
 import { scratchServerMissing } from './pg/scratch-database';
-import { withPeriodsFixture } from './wp07-membership-periods.fixture';
+import { withPeriodsFixture as withJournal } from './wp07-membership-periods.fixture';
+
+// Preserve the last dormant checkpoint. WP-18 exercises the newly admitted runtime.
+const withPeriodsFixture = (work: Parameters<typeof withJournal>[0]) =>
+  withJournal(work, undefined, true);
 
 test('WP-07 B1 journal installs a forced-RLS prior-paid revision relation with no policies', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');

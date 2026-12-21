@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import { withDisposableClient } from '../../src/disposable-client';
 import type { MigrationExecutionSql } from '../../src/migration-execution-contracts';
@@ -35,6 +35,7 @@ import { proveArmedInspection, proveCompatibleRevert } from './release-k1-reentr
 import { assertLedger, assertRefusal } from './release-migration-fixture';
 import { RollbackAclProbe } from './release-migration-runtime-grants-boundaries.proof';
 import type { ScratchClient } from './scratch-database';
+import { proveImportExpand, proveImportReentry } from './wp18-migration.proof';
 
 const mismatch = 'K1_BINDING_MISMATCH';
 const divergent = 'K1_EXPAND_SCHEMA_DIVERGENT';
@@ -50,7 +51,7 @@ async function runtimePin(sql: MigrationExecutionSql) {
 
 // The fixture owner is randomized. Measure its exact ACL pair in a rolled-back transaction.
 // The only committed 0126 application is the CLI's, with both release attestations required.
-async function measureAcl(t: TestContext, fixture: Fixture) {
+async function measureAcl(t: TestContext, fixture: Fixture, idx = k1Anchor.idx) {
   let pins: { baseline: string; final: string } | undefined;
   await fixture.withOwner(owner =>
     withReleaseInspection(owner, sql =>
@@ -58,12 +59,12 @@ async function measureAcl(t: TestContext, fixture: Fixture) {
         inReleaseTransaction(sql, async tx => {
           const baseline = await runtimePin(tx);
           await tx`SET LOCAL search_path = public, pg_temp`;
-          await runSequentially(fixture.journal.migrations[k1Anchor.idx].sql, async statement => {
+          await runSequentially(fixture.journal.migrations[idx].sql, async statement => {
             await tx.unsafe(statement);
           });
           pins = { baseline, final: await runtimePin(tx) };
           const [catalog] = await queryK1PolicyAndPrivilegeShape(tx);
-          t.diagnostic(`K1 PG17.12 catalog ${JSON.stringify(catalog)}`);
+          t.diagnostic(`K1 PG17.12 ${idx} catalog ${JSON.stringify(catalog)}`);
           throw new RollbackAclProbe();
         }),
         RollbackAclProbe
@@ -156,7 +157,7 @@ async function proveDrift(fixture: Fixture) {
     await fixture.withOwner(owner => owner.unsafe(change));
     assertRefusal(await fixture.run('expand'), refusal);
     await fixture.withOwner(owner => owner.unsafe(restore));
-    assert.equal((await fixture.expand()).finalCount, throughK1);
+    assert.equal((await fixture.expand()).finalCount, fixture.journal.entries.length);
   });
 }
 
@@ -194,29 +195,37 @@ export async function proveK1Release(
   );
   await client.end({ timeout: 5 });
 
-  journal.writeJournal();
+  journal.writeJournal(journal.entries.slice(0, throughK1));
   const runtimeUrl = await fixture.withOwner(async owner => {
     const url = await createRuntimeLogin(owner);
     await owner`SELECT public.interdomestik_apply_runtime_grants(${runtime}::name)`;
     return url;
   });
   const runtimeGrantsAclSha256 = { [k1Anchor.tag]: await measureAcl(t, fixture) };
-  const configure = (k1BindingSha256?: string) =>
+  const configure = (k1BindingSha256?: string) => {
+    repin(fixture, journal.dir);
     writeFileSync(
       fixture.files('config.json'),
       JSON.stringify({
-        ...fixture.config,
+        ...JSON.parse(readFileSync(fixture.files('config.json'), 'utf8')),
         runtimeGrantsAclSha256,
         k1BindingSha256,
       })
     );
-
+  };
   configure(armed);
   assertRefusal(await fixture.run('expand'), mismatch);
   await fixture.withOwner(owner => assertLedger(owner, fixture.journal, k1Anchor.idx));
   configure();
   assert.equal((await fixture.expand()).finalCount, throughK1);
   assert.equal((await fixture.expand()).finalCount, throughK1);
+  await proveImportExpand(t, fixture, journal, {
+    supabaseShaped: environment === 'supabaseShaped',
+    measureAcl: idx => measureAcl(t, fixture, idx),
+    runtimeGrantsAclSha256,
+    configure,
+  });
+  assert.equal((await fixture.expand()).finalCount, fixture.journal.entries.length);
   configure(armed);
   assertRefusal(await fixture.run('expand'), mismatch);
   await seedBranch(fixture);
@@ -238,9 +247,12 @@ export async function proveK1Release(
   });
 
   configure(armed);
-  await t.test(`${environment} accepts the unmodified armed 0126 catalog`, async () => {
-    assert.equal((await fixture.expand()).finalCount, throughK1);
-  });
+  await t.test(
+    `${environment} accepts the unmodified armed catalog at count ${fixture.journal.entries.length}`,
+    async () => {
+      assert.equal((await fixture.expand()).finalCount, fixture.journal.entries.length);
+    }
+  );
   await t.test(
     `${environment} refuses 'staff' to 'public.staff' in membership_import_lists_select`,
     () => provePolicyLiteral(fixture)
@@ -248,6 +260,7 @@ export async function proveK1Release(
   await t.test('armed re-entry refuses a restrictive non-K1 tenant policy', () =>
     proveTenantPolicy(fixture)
   );
+  await proveImportReentry(t, fixture, armed, environment === 'supabaseShaped');
   if (environment === 'supabaseShaped') {
     await t.test('Supabase-shaped 0036 policies cannot switch to the stock PUBLIC audience', () =>
       proveWrongPolicyAudience(fixture)

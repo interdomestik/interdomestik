@@ -1,6 +1,6 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { matchesK1Catalog, queryK1PolicyAndPrivilegeShape } from './release-k1-catalog';
-import { k1Anchor, k1Routines, k1Triggers } from './release-k1-pins';
+import { k1Anchor, k1Routines, k1Triggers, wp18Anchor } from './release-k1-pins';
 import { sha256, type JournalEntry } from './release-migration-journal';
 
 const owner = 'interdomestik_k1_role_owner';
@@ -9,15 +9,17 @@ const bindingMismatch = 'K1_BINDING_MISMATCH';
 const divergent = 'K1_EXPAND_SCHEMA_DIVERGENT';
 
 export function checkK1OwnerAnchor(entries: readonly JournalEntry[]) {
-  if (entries.length <= k1Anchor.idx) return;
-  const entry = entries[k1Anchor.idx];
-  if (
-    entry.idx !== k1Anchor.idx ||
-    entry.tag !== k1Anchor.tag ||
-    entry.when !== k1Anchor.when ||
-    entry.hash !== k1Anchor.hash
-  )
-    throw new Error(inconsistent);
+  for (const anchor of [k1Anchor, wp18Anchor]) {
+    if (entries.length <= anchor.idx) return;
+    const entry = entries[anchor.idx];
+    if (
+      entry?.idx !== anchor.idx ||
+      entry.tag !== anchor.tag ||
+      entry.when !== anchor.when ||
+      entry.hash !== anchor.hash
+    )
+      throw new Error(inconsistent);
+  }
 }
 
 export function checkK1OwnerPrefix(count: number, ledgerCount: number) {
@@ -44,7 +46,7 @@ export async function verifyK1Ledger(
   // Serialize expand/contract with the owner's INSERT. Recovery uses a read-only snapshot.
   if (!readOnly) await sql`LOCK TABLE ONLY public.pilot_role_binding IN SHARE MODE`;
   if (predecessor) return verifyEmptyPredecessor(sql);
-  await verifyK1ExpandShape(sql, bindingSha256);
+  await verifyK1ExpandShape(sql, count, bindingSha256);
 }
 
 async function verifyEmptyPredecessor(sql: MigrationExecutionSql) {
@@ -158,7 +160,11 @@ async function verifyBinding(sql: MigrationExecutionSql, expected?: string) {
   if (topology?.valid !== true) throw new Error(bindingMismatch);
 }
 
-export async function verifyK1ExpandShape(sql: MigrationExecutionSql, bindingSha256?: string) {
+export async function verifyK1ExpandShape(
+  sql: MigrationExecutionSql,
+  count: number,
+  bindingSha256?: string
+) {
   const [shape] = await sql<{ valid: boolean }[]>`
     WITH expected AS (
       SELECT * FROM pg_catalog.jsonb_to_recordset(${JSON.stringify(k1Triggers)}::text::jsonb)
@@ -206,6 +212,6 @@ export async function verifyK1ExpandShape(sql: MigrationExecutionSql, bindingSha
   `;
   if (shape?.valid !== true) throw new Error(divergent);
   const [catalog] = await queryK1PolicyAndPrivilegeShape(sql);
-  if (!matchesK1Catalog(catalog)) throw new Error(divergent);
+  if (!matchesK1Catalog(catalog, count)) throw new Error(divergent);
   await verifyBinding(sql, bindingSha256);
 }

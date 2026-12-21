@@ -35,11 +35,11 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
     await migrateJournal(admin, migrations);
     const catalog = await admin.reserve();
     try {
-      await verifyK1ExpandShape(catalog);
+      await verifyK1ExpandShape(catalog, 128);
       await assert.rejects(
         inReleaseTransaction(catalog, async tx => {
           await tx`ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close`;
-          await verifyK1ExpandShape(tx);
+          await verifyK1ExpandShape(tx, 128);
         }),
         /K1_EXPAND_SCHEMA_DIVERGENT/u
       );

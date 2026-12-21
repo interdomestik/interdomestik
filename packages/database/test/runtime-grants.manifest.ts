@@ -12,15 +12,8 @@ const [renewalNotices] = renewalNoticesAndLater.split(/^## .*$/mu);
 const [, paymentFactsAndLater] = inventory.split(/^## 0125 office payment facts$/mu);
 const [paymentFacts] = paymentFactsAndLater.split(/^## .*$/mu);
 
-export const dormantMembershipRelations = [
-  ...dormantWp09Tables,
-  'membership_periods',
-  'membership_prior_paid_list_revisions',
-  'membership_cash_deposits',
-  'membership_cash_deposit_verifications',
-  'membership_cash_close_variances',
-];
-
+const [, importsAndLater] = inventory.split(/^## 0127 prior-paid import decisions$/mu);
+const [imports] = importsAndLater.split(/^## .*$/mu);
 export const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 export type RuntimePrivilege = (typeof privileges)[number];
 type Grant = '*' | string[];
@@ -63,6 +56,16 @@ function relationGrants(section: string) {
   );
 }
 
+const admittedImports = new Map(relationGrants(imports));
+
+export const dormantMembershipRelations = [
+  ...dormantWp09Tables.filter(table => !admittedImports.has(table)),
+  'membership_periods',
+  'membership_cash_deposits',
+  'membership_cash_deposit_verifications',
+  'membership_cash_close_variances',
+];
+
 export const runtimeGrantRelations = new Map(relationGrants(relations));
 
 // The 0116/0117 immutable migrations predate the explicitly approved vehicle writer.
@@ -74,6 +77,7 @@ export const currentRuntimeGrantRelations = new Map([
   ...relationGrants(contactRequests),
   ...relationGrants(renewalNotices),
   ...relationGrants(paymentFacts),
+  ...admittedImports,
   ['pilot_role_binding', {}],
   ['pilot_role_delegations', {}],
   ['pilot_role_receipts', {}],

@@ -8,8 +8,20 @@ export const k1Anchor = {
   hash: 'a5d5d72ee3f4e16179935c8c79fdc386c091b6c6149c08fb7db85b7594bae6cf',
 } satisfies JournalEntry;
 
+export const wp18Anchor = {
+  idx: 127,
+  tag: '0127_wp18_import_decisions',
+  when: 1797800937394,
+  hash: '9ec480d4197a76d49ed8e272f345bd5d6749acde91be420860c5988574eb97c7',
+} satisfies JournalEntry;
+
 export const k1PolicyAndPrivilegeShape = {
+  // Empty until the two reviewed PG17.12 measurements. Never fall back to 0126.
   policies: {
+    stock: '9be00f68e2524378991aebb087dad6b5',
+    supabaseShaped: '3a1c5f5770d4abd2f7ea148b0106c6c4',
+  },
+  policiesAt0126: {
     stock: '5a68de238999fabd0ad3776d39605e56',
     supabaseShaped: 'cf3a9cbaa0e782752e8970c88ea46e25',
   },

@@ -1,5 +1,5 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
-import { k1PolicyAndPrivilegeShape } from './release-k1-pins';
+import { k1Anchor, k1PolicyAndPrivilegeShape, wp18Anchor } from './release-k1-pins';
 
 // pg_get_expr emits standard SQL quoting. Copy quoted spans (including adjacent
 // spans for doubled quotes) and whole identifier tokens via group 1. Only the
@@ -12,10 +12,18 @@ type Catalog = {
   privileges: string;
 };
 
-export function matchesK1Catalog(catalog: Catalog | undefined) {
+function policiesForCount(count: number) {
+  if (count === k1Anchor.idx + 1) return k1PolicyAndPrivilegeShape.policiesAt0126;
+  if (count === wp18Anchor.idx + 1) return k1PolicyAndPrivilegeShape.policies;
+  return undefined;
+}
+
+export function matchesK1Catalog(catalog: Catalog | undefined, count: number) {
   if (!catalog?.environment) return false;
+  const pins = policiesForCount(count);
   return (
-    catalog.policies === k1PolicyAndPrivilegeShape.policies[catalog.environment] &&
+    /^[0-9a-f]{32}$/u.test(catalog.policies) &&
+    catalog.policies === pins?.[catalog.environment] &&
     catalog.privileges === k1PolicyAndPrivilegeShape.privileges
   );
 }

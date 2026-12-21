@@ -16,6 +16,12 @@ Holds memberships and subscriptions, the Paddle integration (**parked**), compan
 
 `src/member-import/preview-diagnostics.ts` projects the v1 validator's result for a future preview. A valid sheet yields its format version and row count. A rejected sheet yields error codes and affected field names grouped by physical line. The projection carries no cell values. Its implementation stays internal to Billing.
 
+## WP-18 S2a private prior-paid commands
+
+`src/member-import/commands.server.ts` accepts registered session authority, strict submit, decide or outcome inputs and synthetic evidence providers only. There is no public export or application caller. One Read Committed principal transaction checks home and access tenant, active entity, live role, exact assignment and session again after waits. Staff verify and submit their own ordered v1 groups. A different delegated tenant admin decides each locked list once. Approval requires current complete evidence and appends revision 1. Rejection retains reservations.
+
+Billing owns `membership_import_receipts` and the matching list audits. Replay requires current authority and binds the original actor and request. Results separate recorded effects from current status. No cells, bytes, filenames or MACs enter audit or error output. Only `mac.server.ts` reads `MEMBER_IMPORT_HMAC_KEY_V1` at command entry. Freeze the 32-byte server key for `wp18-v1-key1` until a reviewed rotation. Missing or malformed configuration fails closed. No activation, mail, member binding, new-company submission or real evidence provider runs here. Run focused unit tests and Billing's restricted `test:rls` lane with synthetic fixtures.
+
 ## Public API
 
 `./member-import/preview` exposes `previewMemberImportFile(bytes, asOfEpochMs)` and the `PreviewDiagnostics` type. The function derives the Skopje civil day, runs the v1 validator in memory and returns the cell-value-free projection. It stores nothing. The validator and row data stay private to Billing. The only caller is the admin import preview action; it is a format check and authorizes no import, activation or payment.
