@@ -1,5 +1,15 @@
 # MODULE — `packages/database`
 
+## Member sign-in fence
+
+Auth owns the forced-RLS `member_sign_in_fences` relation. Presence closes one Better Auth ID.
+The deferred foreign key permits reservation before profile creation in a single transaction.
+Office provisioning must require that reservation at commit when introduced in PR 3.
+This migration grants no reservation or activation capability to runtime or provider roles.
+Database guards protect the mailbox and reject account and session writes for closed users,
+including reassignment. Revert before provisioning with an empty relation only. Once populated,
+retain both the guards and a fence-aware application on any rollback.
+
 Module contract, adopted from the review of 2026-11-13 (run A). Paths that begin with `A/` or `inputs/` cite the review record, which is kept outside this repository. Written by a helper on Opus 5.5 from the R1 reports and the code at `ef1bd0ef5`; reviewed by the main session on Fable 5.2, which re-read: the tenant transaction and its settings, the two pools, the rule against a second transaction inside the first, the build invariant and the list of row-policy tests. The counts of call sites and the other invariants are those of the R1 reports and were not re-read. Rules of `AGENTS.md` that bind this area: R-06, R-12, R-13, R-16, R-17, R-35. Line numbers into `docs/engineering/DIRECTION.md` are those of 2026-11-17, 01:00Z; the work-package numbers are the stable reference. **Corrected in R3 (2026-11-17)** after the independent review of R2b (comment R2b-C03): every statement of this file was checked against the pinned commit and the active finding records by a helper on Opus 5.5 (`A/raw/R3/modules/modcheck.md`), and the main session re-read the lines behind each correction it took. "Owned" means the package whose exported commands should write a table; `packages/database` declares every table and owns commands for the pilot category of `tenant_settings` (R-16).
 
 ## Responsibility

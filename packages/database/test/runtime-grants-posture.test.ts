@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
-import { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
 import { withDomainPools } from './claim-correspondence-domain.fixture';
 import { scratchServerMissing } from './pg/scratch-database';
 import {
@@ -15,7 +14,12 @@ import {
   withMigrationOwner,
 } from './runtime-grants-fixture';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
-import { assertCurrentRuntimeAcl, dormantMembershipRelations } from './runtime-grants.manifest';
+import {
+  type RuntimeAcl,
+  assertCurrentRuntimeAcl,
+  assertFenceOwner,
+  dormantMembershipRelations,
+} from './runtime-grants.manifest';
 import {
   provePushTenantOperations,
   proveRuntimeLockGuards,
@@ -28,10 +32,7 @@ import { proveAuthenticatedRuntimeEntries } from './runtime-grants-auth.proof';
 import { proveRuntimeIndividualSale } from './runtime-grants-sale.proof';
 import { proveServiceLevelReport } from './runtime-grants-service-level-report.proof';
 
-const effectiveOnly = ({
-  relations,
-  routines,
-}: Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>) => ({
+const effectiveOnly = ({ relations, routines }: RuntimeAcl) => ({
   relations: relations.map(({ relation, effectiveTable, columns }) => ({
     relation,
     effectiveTable,
@@ -154,6 +155,7 @@ test('the integrated role-present and role-after journal converge with stock pub
   if (missing) return t.skip(missing);
 
   const present = await withMigrationOwner('present', async sql => {
+    await t.test('0128 restricts fence reads to its owner', () => assertFenceOwner(sql));
     const acl = await readRuntimeAcl(sql);
     assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
     return effectiveOnly(acl);

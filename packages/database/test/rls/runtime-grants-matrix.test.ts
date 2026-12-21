@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import type postgres from 'postgres';
 import { withDisposableClient } from '../../src/disposable-client';
+import { runSequentially } from '../in-order';
 import { scratchServerMissing } from '../pg/scratch-database';
 import {
   credential,
@@ -18,9 +19,62 @@ import {
 } from '../runtime-grants-matrix.catalog';
 import { type Scope, createRowFactory } from '../runtime-grants-matrix-fixture';
 import { exerciseRelation } from '../runtime-grants-matrix.proof';
-import { currentRuntimeGrantRelations, runtimeGrantRelations } from '../runtime-grants.manifest';
+import {
+  currentRuntimeGrantRelations,
+  fenceRelation,
+  fenceRoutines,
+  runtimeGrantRelations,
+} from '../runtime-grants.manifest';
+import { asTenant } from '../runtime-grants-restricted.proof';
 
-async function proveMatrix(t: TestContext, owner: postgres.Sql, login: postgres.Sql) {
+async function proveFence(
+  migrationOwner: postgres.Sql,
+  admin: postgres.Sql,
+  login: postgres.Sql,
+  { actor, tenant }: Scope
+) {
+  const id = actor.id;
+  const writeSession = () => admin`
+    insert into public."session" (id, "userId", token, "expiresAt", "createdAt", "updatedAt")
+    values (${randomUUID()}, ${id}, ${randomUUID()}, now() + interval '1 hour', now(), now())`;
+  const closed = async () => {
+    const [row] = await migrationOwner`select public.member_sign_in_closed(${id}) as closed`;
+    return row.closed;
+  };
+  assert.equal(await closed(), false);
+  assert.equal((await writeSession()).count, 1);
+  await insertRow(admin, fenceRelation, { user_id: id });
+  assert.equal(await closed(), true);
+  await assert.rejects(writeSession(), { code: '42501', message: 'Identity unavailable' });
+
+  await runSequentially(fenceRoutines, async routine => {
+    const [row] = await login`select has_function_privilege(${routine}, 'EXECUTE') as allowed`;
+    assert.equal(row.allowed, false, routine);
+  });
+  const scoped = (work: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+    asTenant(login, tenant, work, tenant, actor);
+  const denied = { code: '42501' };
+  await assert.rejects(
+    scoped(tx => tx`select user_id from public.${tx(fenceRelation)}`),
+    denied
+  );
+  await assert.rejects(
+    scoped(tx => tx`delete from public.${tx(fenceRelation)} where user_id = ${id}`),
+    denied
+  );
+  await assert.rejects(
+    scoped(tx => tx`select public.member_sign_in_closed(${id})`),
+    denied
+  );
+  assert.equal(await closed(), true);
+}
+
+async function proveMatrix(
+  t: TestContext,
+  owner: postgres.Sql,
+  login: postgres.Sql,
+  migrationOwner: postgres.Sql
+) {
   const [session] = await login`select session_user as session, current_user as role,
     current_setting('session_replication_role') as replication,
     concat(current_setting('app.current_tenant_id', true), current_setting('app.current_access_tenant_id', true),
@@ -90,6 +144,9 @@ async function proveMatrix(t: TestContext, owner: postgres.Sql, login: postgres.
       `UNPROVEN (${unproven.length}/${candidates.length}): ${unproven.join(', ') || 'none'}`
     );
   }
+  await t.test('0128 blocks a new session and denies runtime access to its own fence', () =>
+    proveFence(migrationOwner, owner, login, scopes[0])
+  );
 }
 
 test('restricted runtime login grant and tenant matrix', async t => {
@@ -101,7 +158,7 @@ test('restricted runtime login grant and tenant matrix', async t => {
     await withDisposableClient(
       credential(url, runtime, password),
       { applicationName: 'runtime_grants_matrix' },
-      login => proveMatrix(t, scratchOwner, login)
+      login => proveMatrix(t, scratchOwner, login, migrationOwner)
     );
   });
 });

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { readReleaseJournal } from '../src/release-journal-ledger';
 import { homeActor } from './claim-correspondence.fixture';
 import { scratchServerMissing } from './pg/scratch-database';
 import { credential, runtime, withMigrationOwner } from './runtime-grants-fixture';
@@ -37,7 +39,8 @@ test(
           );
           const [{ count }] =
             await admin`select count(*)::int as count from drizzle.__drizzle_migrations`;
-          assert.equal(count, 128);
+          const journal = readReleaseJournal(fileURLToPath(new URL('../drizzle', import.meta.url)));
+          assert.equal(count, journal.length);
         });
         const receipt = await runVehicleCommandChild<{
           receipt: Record<string, { revoked: string[]; fresh: string[] }>;

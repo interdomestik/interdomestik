@@ -1,5 +1,5 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
-import { k1Anchor, k1PolicyAndPrivilegeShape, wp18Anchor } from './release-k1-pins';
+import { fenceAnchor, k1Anchor, k1PolicyAndPrivilegeShape, wp18Anchor } from './release-k1-pins';
 
 // pg_get_expr emits standard SQL quoting. Copy quoted spans (including adjacent
 // spans for doubled quotes) and whole identifier tokens via group 1. Only the
@@ -12,19 +12,27 @@ type Catalog = {
   privileges: string;
 };
 
-function policiesForCount(count: number) {
-  if (count === k1Anchor.idx + 1) return k1PolicyAndPrivilegeShape.policiesAt0126;
-  if (count === wp18Anchor.idx + 1) return k1PolicyAndPrivilegeShape.policies;
+// The 0128 sign-in fence preserves the 0127 K1 catalog. Both journal anchors are checked separately.
+function k1CatalogPins(count: number) {
+  if (count === k1Anchor.idx + 1) {
+    return {
+      policies: k1PolicyAndPrivilegeShape.policiesAt0126,
+      privileges: k1PolicyAndPrivilegeShape.privileges,
+    };
+  }
+  if (count === wp18Anchor.idx + 1 || count === fenceAnchor.idx + 1)
+    return k1PolicyAndPrivilegeShape;
   return undefined;
 }
 
 export function matchesK1Catalog(catalog: Catalog | undefined, count: number) {
   if (!catalog?.environment) return false;
-  const pins = policiesForCount(count);
+  const pins = k1CatalogPins(count);
   return (
+    pins !== undefined &&
     /^[0-9a-f]{32}$/u.test(catalog.policies) &&
-    catalog.policies === pins?.[catalog.environment] &&
-    catalog.privileges === k1PolicyAndPrivilegeShape.privileges
+    catalog.policies === pins.policies[catalog.environment] &&
+    catalog.privileges === pins.privileges
   );
 }
 

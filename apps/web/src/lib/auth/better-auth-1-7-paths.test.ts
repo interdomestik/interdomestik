@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/server', () => ({ after: () => undefined }));
 vi.mock('./member-number-session-hook', () => ({ runMemberNumberSessionHook: vi.fn() }));
 vi.mock('./member-number-user-create-hook', () => ({ runMemberNumberUserCreateHook: vi.fn() }));
+vi.mock('./member-sign-in-fence-reader', () => ({
+  memberSignInClosed: () => Promise.resolve(false),
+  mailboxSignInClosed: () => Promise.resolve(false),
+}));
 vi.mock('./different-email-recovery-store', () => ({
   releaseResetMailIfCurrent: () => Promise.resolve(true),
   verifyResetMailbox: mocks.verifyResetMailbox,

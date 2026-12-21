@@ -4,6 +4,7 @@
 
 import { A1_RESET_ADMISSION, A1_RESET_SUCCESSOR_ADMISSION } from './a1-reset-admission.mjs';
 import { C1_ADMISSIONS } from './c1-admissions.mjs';
+import { memberFenceContracts } from './member-fence-admission.mjs';
 import { LIFETIME_RUNNERS } from './lifetime-runners.mjs';
 import { CONNECTION_CONTROL, CONTRACTS, LEGACY_PINS, STATE_CONTRACTS } from './manifest.mjs';
 import { memberImportContracts } from './member-import-admission.mjs';
@@ -64,7 +65,11 @@ export function evaluate({
   };
   const ctx = {
     accepted,
-    contracts: [...contracts, ...memberImportContracts(sources, schemaAdmission, violations)],
+    contracts: [
+      ...contracts,
+      ...memberImportContracts(sources, schemaAdmission, violations),
+      ...memberFenceContracts(sources, schemaAdmission),
+    ],
     graph,
     seedTls,
     legacyPins,

@@ -205,6 +205,7 @@ test('advisory staff and pilot proofs receive scoped restricted fixtures and rep
     'apps/web/src/features/sponsors/pilot-sponsor-sales.contract.test.ts',
     'apps/web/src/features/sponsors/pilot-sponsor-sales-overlap.contract.test.ts',
     'apps/web/src/lib/actions/agent-import-sales.contract.test.ts',
+    'apps/web/src/lib/auth/member-sign-in-fence.contract.test.ts',
     'apps/web/src/lib/auth/pilot-identity.contract.test.ts',
     'apps/web/src/lib/auth/pilot-identity.races.contract.test.ts',
   ];

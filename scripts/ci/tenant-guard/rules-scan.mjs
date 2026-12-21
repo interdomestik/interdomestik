@@ -10,6 +10,7 @@ import {
   LEGACY,
   PRIVILEGED,
 } from './manifest.mjs';
+import { admitsFenceRead } from './member-fence-admission.mjs';
 import { originKey } from './modules.mjs';
 import { byCodeUnit } from './rules-digest.mjs';
 import { checkSeedTlsModuleUse } from './rules-seed-tls.mjs';
@@ -97,6 +98,7 @@ function scanOrigin(scan, use) {
 function checkPrivilegedUse(scan, { reference, origin, form }, key, privileged) {
   if (key === RECEIPT_ADMIN && form === 'member' && reference.node === scan.storageReceipt?.admin)
     return;
+  if (admitsFenceRead(scan, key, form, reference.node)) return;
   const reexported = form === 'export' && privileged.reexports.includes(scan.file);
   if (key === RECEIPT_KEY) {
     const call = form === privileged.form && reference.node === scan.storageReceipt?.caller;

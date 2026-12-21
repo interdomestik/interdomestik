@@ -40,7 +40,9 @@ describe('authProviders email OTP plugin', () => {
   };
 
   it('registers the email OTP plugin', () => {
-    expect(authProviders.plugins).toHaveLength(2);
+    expect(authProviders.plugins).toHaveLength(3);
+    // The member sign-in fence replaces the adapter first, before any other plugin reads it.
+    expect(authProviders.plugins[0]?.id).toBe('member-sign-in-fence');
     expect(mocks.emailOTP).toHaveBeenCalledTimes(1);
     expect(otpPlugin).toBeDefined();
   });
