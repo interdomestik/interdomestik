@@ -1,7 +1,8 @@
-import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
+import { E2E_CASE_FIXTURES, E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import { expect, test, type Page } from '@playwright/test';
 
 import { gotoApp } from '../utils/navigation';
+import { expectListRow } from './nine-role-claim-lists.surfaces';
 
 type ProjectInfo = (baseURL: string | undefined) => { origin: string; locale: string };
 
@@ -146,12 +147,19 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
         expect(rejected.request().postDataJSON().additionalData).toEqual({ tenantId: 'tenant_mk' });
         expect(rejected.request().headers()['x-tenant-id']).toBeUndefined();
         expect(await rejected.json()).toEqual({
-          code: 'WRONG_TENANT_CONTEXT',
-          message: 'Wrong tenant context',
+          code: 'INVALID_EMAIL_OR_PASSWORD',
+          message: 'Invalid email or password',
         });
+        expect(
+          (await rejected.headerValues('set-cookie')).some(value =>
+            value.includes('session_token=')
+          )
+        ).toBe(false);
+        expect((await context.cookies()).some(c => c.name.endsWith('session_token'))).toBe(false);
         const unauthenticated = await context.request.get(
           new URL('/api/auth/get-session', origin).toString()
         );
+        expect(unauthenticated.status()).toBe(200);
         expect(await unauthenticated.json()).toBeNull();
         await expect(page.getByTestId('login-submit')).toBeEnabled();
         await page.getByTestId('login-email').fill(E2E_USERS.MK_MEMBER.email);
@@ -172,6 +180,12 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
         const session = (await verified.json()) as { user?: { tenantId?: string; role?: string } };
         expect(session.user?.tenantId).toBe('tenant_mk');
         expect(session.user?.role).toBe(E2E_USERS.MK_MEMBER.dbRole);
+        await expectListRow(page, testInfo, [
+          'member',
+          E2E_CASE_FIXTURES.MK_FOREIGN_TENANT.id,
+          true,
+        ]);
+        await expectListRow(page, testInfo, ['member', E2E_CASE_FIXTURES.KS_ANCHOR.id, false]);
       } finally {
         await context.close();
       }
