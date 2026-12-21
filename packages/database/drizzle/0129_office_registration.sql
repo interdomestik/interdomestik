@@ -154,10 +154,18 @@ DECLARE
   exit_anchor constant text := $end$    RAISE EXCEPTION 'Protected runtime routine or WP-12 role is reachable';
   END IF;$end$;
   anchor text;
-  -- Never relax a shorter caller timeout. Serialize before the first ACL write, including
-  -- callers other than the E2E launcher. Re-entering its transaction lock is safe.
+  -- Refuse other callers before either lock. Keep the complete inherited validation
+  -- (including the target and schema ACL reads) after any wait, without stale snapshots.
   acquire constant text := $lock$
-  IF (SELECT setting::int = 0 OR setting::int > 5000 FROM pg_settings WHERE name = 'lock_timeout') THEN
+  IF NOT EXISTS (
+    SELECT FROM pg_proc p JOIN pg_class c ON c.relowner = p.proowner
+    WHERE p.oid = 'public.interdomestik_apply_runtime_grants(name)'::regprocedure
+      AND c.oid = 'public.membership_prior_paid_list_revisions'::regclass
+      AND p.proowner = current_user::regrole
+  ) THEN
+    RAISE EXCEPTION 'Runtime grants must be applied by the migration owner';
+  END IF;
+  IF current_setting('lock_timeout')::interval NOT BETWEEN interval '1 ms' AND interval '5 s' THEN
     PERFORM set_config('lock_timeout', '5s', true);
   END IF;
   PERFORM pg_advisory_xact_lock(930802);

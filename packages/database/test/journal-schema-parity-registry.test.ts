@@ -132,6 +132,34 @@ test('the B1 exact primary-key registration cannot admit unrelated primary keys'
   );
 });
 
+test('0129 checks ownership before locking and reads the target and ACLs under the lock', () => {
+  const tag = '0129_office_registration';
+  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
+  const acquire = migration.split('$lock$')[1];
+  assert.match(
+    acquire,
+    /p\.proowner = current_user::regrole[^]*RAISE EXCEPTION 'Runtime grants must be applied by the migration owner';[^]*current_setting\('lock_timeout'\)::interval NOT BETWEEN interval '1 ms' AND interval '5 s'/u
+  );
+  assert.doesNotMatch(acquire, /\b(?:pg_policy|pg_settings|pg_roles)\b/iu);
+  assert.match(
+    acquire,
+    /pg_advisory_xact_lock\(930802\);\s+LOCK TABLE public\.membership_prior_paid_list_revisions IN ACCESS SHARE MODE;/u
+  );
+  assert.ok(
+    migration.includes(
+      "entry_anchor constant text := '  IF current_setting(''server_version_num'')"
+    )
+  );
+  assert.ok(migration.includes('body := replace(body, entry_anchor, acquire || entry_anchor)'));
+  assert.ok(migration.includes('body := replace(body, exit_anchor, exit_anchor || update_roles'));
+  assert.match(migration, /IF previous_roles IS DISTINCT FROM expected THEN[^]*?ALTER POLICY/u);
+  const entry = registry.objects.find(
+    item =>
+      item.key === key('function', 'public', 'interdomestik_apply_runtime_grants(target name)')
+  );
+  assert.equal(entry?.migration, tag);
+});
+
 test('0129 preserves all ten office tenant references outside the declaration snapshot', () => {
   const tag = '0129_office_registration';
   const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
