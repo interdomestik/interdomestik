@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
-import { insert, uid, type Row } from './sponsor-seed.test-support';
+import { uid, type Row } from './sponsor-seed.test-support';
 import { asPrincipal, digest } from './wp09-import.fixture';
 import {
   denied,
@@ -20,7 +20,7 @@ test('WP-18 receipt and revision evidence', async t => {
         await assert.rejects(
           asPrincipal(db, staff, async tx => {
             const created = await tx.savepoint(sp => directList(sp, a));
-            await insert(tx, receiptTable, created.receipt);
+            await insertTimedEvidence(tx, receiptTable, created.receipt);
           }),
           denied
         );
@@ -32,7 +32,7 @@ test('WP-18 receipt and revision evidence', async t => {
               await tx`select submitted_at between transaction_timestamp() and clock_timestamp() as timely
           from membership_import_lists where id=${created.list.id}`;
             assert.equal(witness.timely, true);
-            await insert(tx, receiptTable, created.receipt);
+            await insertTimedEvidence(tx, receiptTable, created.receipt);
           }),
           denied
         );
@@ -60,7 +60,7 @@ test('WP-18 receipt and revision evidence', async t => {
           await assert.rejects(
             asPrincipal(db, staff, async tx => {
               const item = await directList(tx, a);
-              await insert(tx, receiptTable, { ...item.receipt, ...patch });
+              await insertTimedEvidence(tx, receiptTable, { ...item.receipt, ...patch });
             }),
             denied
           );
@@ -77,7 +77,7 @@ test('WP-18 receipt and revision evidence', async t => {
           { digest: 'x' }
         )) {
           await assert.rejects(
-            insert(db, receiptTable, { ...receipt, id: uid(), ...patch }),
+            insertTimedEvidence(db, receiptTable, { ...receipt, id: uid(), ...patch }),
             incomplete
           );
         }
@@ -92,7 +92,7 @@ test('WP-18 receipt and revision evidence', async t => {
         await assert.rejects(
           asPrincipal(db, staff, async tx => {
             const item = await directList(tx, a);
-            await insert(tx, receiptTable, item.receipt);
+            await insertTimedEvidence(tx, receiptTable, item.receipt);
           }),
           incomplete
         );
@@ -107,7 +107,10 @@ test('WP-18 receipt and revision evidence', async t => {
               upload_key: first.list.upload_key,
               upload_fingerprint: first.list.upload_fingerprint,
             });
-            await insert(tx, receiptTable, { ...second.receipt, request_mac: digest('changed') });
+            await insertTimedEvidence(tx, receiptTable, {
+              ...second.receipt,
+              request_mac: digest('changed'),
+            });
             await audit(tx, second.receipt);
           }),
           incomplete

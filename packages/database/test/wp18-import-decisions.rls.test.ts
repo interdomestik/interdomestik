@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { waitForLockWaiters } from './exchange-rates-lock.fixture';
-import { insert, uid, type Row } from './sponsor-seed.test-support';
+import { uid, type Row } from './sponsor-seed.test-support';
 import { asPrincipal, digest } from './wp09-import.fixture';
 import { denied, incomplete, receiptTable, withWp18 } from './wp18-import-rls.harness';
-import { audit, decideDirect, directList, grant } from './wp18-import.fixture';
+import { audit, decideDirect, directList, grant, insertTimedEvidence } from './wp18-import.fixture';
 
 test('WP-18 decision constraints and competing delegates', async t => {
   await withWp18(t, async ({ owner, db, url, a, b, staff, admin, submit, list, read }) => {
@@ -25,16 +25,19 @@ test('WP-18 decision constraints and competing delegates', async t => {
       const successor = () =>
         asPrincipal(db, staff, async tx => {
           const pending = await directList(tx, a);
-          await insert(tx, receiptTable, { ...pending.receipt, previous_list_id: first.list.id });
+          await insertTimedEvidence(tx, receiptTable, {
+            ...pending.receipt,
+            previous_list_id: first.list.id,
+          });
           await audit(tx, pending.receipt);
           return pending;
         });
       const replacement = await successor();
       await assert.rejects(successor(), { code: '23505', constraint_name: 'wp18_predecessor_uq' });
-      await assert.rejects(insert(db, receiptTable, { ...replacement.receipt, id: uid() }), {
-        code: '23505',
-        constraint_name: 'wp18_list_operation_uq',
-      });
+      await assert.rejects(
+        insertTimedEvidence(db, receiptTable, { ...replacement.receipt, id: uid() }),
+        { code: '23505', constraint_name: 'wp18_list_operation_uq' }
+      );
       const base = await db.begin(tx => directList(tx, a));
       for (const patch of Array.of<Row>(
         { actor_id: b.staff },
@@ -42,7 +45,7 @@ test('WP-18 decision constraints and competing delegates', async t => {
         { digest: digest('different') },
         { previous_list_id: b.staff }
       )) {
-        await assert.rejects(insert(db, receiptTable, { ...base.receipt, ...patch }), {
+        await assert.rejects(insertTimedEvidence(db, receiptTable, { ...base.receipt, ...patch }), {
           code: '23503',
         });
       }
@@ -50,7 +53,10 @@ test('WP-18 decision constraints and competing delegates', async t => {
         { outcome: 'rejected', operation: 'decide', reason_code: null },
         { outcome: 'rejected', operation: 'decide', reason_code: 'unknown' }
       )) {
-        await assert.rejects(insert(db, receiptTable, { ...base.receipt, ...patch }), incomplete);
+        await assert.rejects(
+          insertTimedEvidence(db, receiptTable, { ...base.receipt, ...patch }),
+          incomplete
+        );
       }
     });
     await t.test(

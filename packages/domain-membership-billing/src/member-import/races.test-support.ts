@@ -14,6 +14,7 @@ import {
   audit,
   directList,
   grant,
+  insertTimedEvidence,
   seedImport,
 } from '../../../database/test/wp18-import.fixture';
 import { prepareGroups, submissionMac } from './evidence.server';
@@ -110,7 +111,7 @@ async function uploadRace(
         year_current_limit: 1,
         reserved_at: list.submitted_at,
       });
-    await insert(tx, 'membership_import_receipts', {
+    await insertTimedEvidence(tx, 'membership_import_receipts', {
       ...receipt,
       request_mac: mac,
       assignment_id: seat ? s.submitCompany : winner.submit,

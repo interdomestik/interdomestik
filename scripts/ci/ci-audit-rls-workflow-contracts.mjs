@@ -128,6 +128,7 @@ test('CI RLS integration requires both integration and coverage guards', () => {
       'src/prior-paid-import/privacy.rls.test.ts',
       'src/prior-paid-import/source-recorder.rls.test.ts',
       'src/prior-paid-import/submission.rls.test.ts',
+      'src/member-import/commands.rls.test.ts',
       '&& REQUIRE_RLS_INTEGRATION=1 node ../../scripts/ci/pool-proof/run.mjs tsx --test --test-concurrency=1 test/exchange-rates-port.test.ts test/exchange-rates-overlap.test.ts',
     ].join(' ')
   );

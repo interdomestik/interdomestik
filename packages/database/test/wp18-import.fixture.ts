@@ -102,7 +102,9 @@ export async function directList(tx: Tx, s: Scope, patch: Row = {}, rowPatch: Ro
     verified_at: instant,
     ...patch,
   };
-  await insert(tx, 'membership_import_lists', list);
+  const { submitted_at, verified_at, ...fields } = list;
+  await tx`insert into ${tx('membership_import_lists')} (${tx(Object.keys(fields))}, submitted_at, verified_at)
+    select ${tx(fields)}, ${submitted_at}::text::timestamptz, ${verified_at}::text::timestamptz`;
   const row = {
     id: uid(),
     tenant_id: s.tenant,
@@ -148,7 +150,7 @@ export async function audit(tx: Tx, r: Row) {
 
 export async function submitDirect(tx: Tx, s: Scope, patch: Row = {}) {
   const result = await directList(tx, s, patch);
-  await insert(tx, 'membership_import_receipts', result.receipt);
+  await insertTimedEvidence(tx, 'membership_import_receipts', result.receipt);
   await audit(tx, result.receipt);
   return result;
 }
