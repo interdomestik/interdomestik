@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { withDisposableCleanup, withDisposableClient } from '../../src/disposable-client';
 import { RELEASE_PROOF_POSTGRES_VERSION } from '../../src/release-postgres-version';
 import { runSequentially } from '../in-order';
+import { assertNoRoleDependencies } from '../pg17/staging-reset-authority.fixture';
 import { quoteIdentifier } from '../rls-test-connection';
 import { dedicated, presentRoles, runtime } from './release-foreign-owner.fixture';
 import { releasePhaseDatabaseUrl, withReleaseDatabase } from './release-migration-fixture';
@@ -103,8 +104,12 @@ export async function withCapabilityDatabase(
             'Refusing to drop fixture roles whose identities changed during database teardown'
           );
           if (roles.length > 0) {
+            // Dropping the scratch database must have removed both WP18 policies and all ACLs.
+            const login = roles.find(role => role.name === runtime);
+            if (login) await assertNoRoleDependencies(admin, login.oid);
             const names = roles.map(({ name }) => quoteIdentifier(name)).join(', ');
             await admin.unsafe(`DROP ROLE ${names}`);
+            if (login) await assertNoRoleDependencies(admin, login.oid);
           }
           assert.deepEqual(await readRoles(), [], 'Fixture roles must be gone after cleanup');
         },

@@ -82,6 +82,24 @@ export const wp18RevisionPolicy = `p.polrelid = pg_catalog.to_regclass('public.m
   AND p.polname IN ('wp18_revision_read','wp18_revision_approve')
   AND pg_catalog.to_regprocedure('${k1OfficeSignature}') IS NOT NULL`;
 
+// A1 must still see every dependency, including foreign-database and unrecognised edges.
+// Annotate only the complete local pair for a runtime with the provisioner's grant profile.
+export const wp18RuntimeDependencies = `${wp18RevisionAudience}, revision_edges AS (
+    SELECT s.dbid, s.refobjid, s.objid, p.polname, count(*) OVER (PARTITION BY s.refobjid) AS edges
+    FROM pg_catalog.pg_shdepend s
+    JOIN pg_catalog.pg_database db ON db.oid = s.dbid AND db.datname = current_database()
+    JOIN pg_catalog.pg_policy p ON s.classid = 'pg_catalog.pg_policy'::regclass AND p.oid = s.objid
+    JOIN wp18_provisioned v ON v.grantee = s.refobjid AND v.grantee = ANY(p.polroles)
+    WHERE s.refclassid = 'pg_catalog.pg_authid'::regclass AND s.deptype = 'r' AND s.objsubid = 0
+      AND ${wp18RevisionPolicy} AND (SELECT valid FROM wp18_audience)
+  ), runtime_dependencies AS (
+    SELECT d.*, e.polname FROM pg_catalog.pg_shdepend d
+    LEFT JOIN revision_edges e ON e.edges = 2 AND e.dbid = d.dbid
+      AND e.refobjid = d.refobjid AND e.objid = d.objid
+      AND d.classid = 'pg_catalog.pg_policy'::regclass AND d.deptype = 'r' AND d.objsubid = 0
+    WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass
+  )`;
+
 type Catalog = {
   environment: keyof typeof k1PolicyAndPrivilegeShape.policies | null;
   policies: string | null;

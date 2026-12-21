@@ -8,7 +8,10 @@ import { sha256 } from '../../../../scripts/ci/runtime-attestation/enrol-core.mj
 import { a1RuntimeAuthority } from '../../../../scripts/ci/runtime-attestation/enrol-privileges.mjs';
 import { readExpectedLedger } from '../../../../scripts/ci/runtime-attestation/journal.mjs';
 import { run as replay } from './staging-fresh-release.fixture';
-import { removeProvisionedRuntime } from './staging-reset-authority.fixture';
+import {
+  proveRuntimeDependencies,
+  removeProvisionedRuntime,
+} from './staging-reset-authority.fixture';
 import { checkPassword, readPhaseLog, startPhaseLog } from './staging-runtime-recovery-log.fixture';
 
 type Mode = 'provision' | 'resume-enrolment' | 'reconcile-provisioning' | 'reconcile-enrolment';
@@ -256,6 +259,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
       'COMMIT_UNACKNOWLEDGED'
     );
     await redaction(provisioningLog, true);
+    await connect(fixture.url, proveRuntimeDependencies);
     assert.equal((await run()).code, 'A1_RUNTIME_ALREADY_EXISTS');
     const approved = await observed();
     const unrelated = new URL(runtime);
@@ -291,5 +295,6 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   });
   await t.test('real restricted login proves positive scope and required denials', async () => {
     await connect(owner, sql => connect(runtime, login => denials(sql, login)));
+    await connect(fixture.url, removeProvisionedRuntime);
   });
 });
