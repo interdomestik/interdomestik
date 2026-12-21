@@ -19,6 +19,7 @@ import {
 } from './office-registration.fixture';
 import { withDisposableClient } from '../src/disposable-client';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
+import { compareCodeUnits } from './runtime-grants.manifest';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 const none = {
@@ -125,7 +126,7 @@ test('approve-and-fulfill commits every effect together, retries once and loses 
               await issuer`SELECT public.office_scope_revoke(${scope}::uuid, 'duplicate', ${office.decider})`;
               const records = await admin`SELECT action FROM audit_log
               WHERE entity_type = 'office_registration' AND entity_id = ${registration}`;
-              assert.deepEqual(records.map(row => row.action).sort(), [
+              assert.deepEqual(records.map(row => row.action).sort(compareCodeUnits), [
                 'office_registration.reject',
                 'office_registration.scope_issued',
                 'office_registration.scope_revoked',
