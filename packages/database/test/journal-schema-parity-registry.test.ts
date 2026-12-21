@@ -4,6 +4,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadSqlManagedObjects } from '../../../scripts/ci/sql-managed-objects.mjs';
+import { wp18RevisionAudience, wp18RuntimeDependencies } from '../src/release-k1-catalog';
+import { sha256 } from '../src/release-migration-journal';
 import { factKey } from './journal-schema-parity.catalog';
 import {
   type DrizzleSnapshot,
@@ -129,6 +131,17 @@ test('the B1 exact primary-key registration cannot admit unrelated primary keys'
       { key: unrelated, problem: 'registry-forbidden', actual: value },
       { key: unrelated, problem: 'unexplained', actual: value },
     ]
+  );
+});
+
+test('A1 reset and recovery use the reviewed WP18 audience and dependency SQL', () => {
+  assert.equal(
+    sha256(wp18RevisionAudience),
+    '12f96577c438a1f2310b6b547eed13cd7237cea1ebee56d738d1f9200f673ffc'
+  );
+  assert.equal(
+    sha256(wp18RuntimeDependencies),
+    'e7d5ed31632e990b4fa084fa39be4aa6ceba1a6a8f9f652366bb8d1139f69afb'
   );
 });
 
