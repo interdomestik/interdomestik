@@ -3,7 +3,11 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { expect } from 'vitest';
 import type { DisposableClient } from '../../../database/src/disposable-client';
 import { waitForLockWaiters } from '../../../database/test/exchange-rates-lock.fixture';
-import { insert, type Scope as Seed } from '../../../database/test/sponsor-seed.test-support';
+import {
+  insert,
+  serial,
+  type Scope as Seed,
+} from '../../../database/test/sponsor-seed.test-support';
 import { asPrincipal, staffOf } from '../../../database/test/wp09-import.fixture';
 import {
   addActor,
@@ -63,16 +67,14 @@ async function uploadRace(
 ) {
   const { s, scope, q, seat } = await prepareRace(db, kind);
   const winner: Seed = { ...s };
+  let winnerBytes = q.bytes;
   if (kind === 'hidden') {
     winner.staff = await addActor(db, s, 'staff');
     winner.submit = await grant(db, s, winner.staff, 'import', 'broker');
+    winnerBytes = sheet(direct.replace('direct', 'broker'));
+  } else if (seat) {
+    winnerBytes = sheet(company.replace('two@', 'occupied@'));
   }
-  const winnerBytes =
-    kind === 'hidden'
-      ? sheet(direct.replace('direct', 'broker'))
-      : seat
-        ? sheet(company.replace('two@', 'occupied@'))
-        : q.bytes;
   const [group] = await prepareGroups(scope, winnerBytes, new Date());
   const file = scope.mac('file', winnerBytes);
   const key = kind === 'duplicate' ? q.key : randomUUID();
@@ -125,15 +127,19 @@ async function uploadRace(
       lists: [{ listId: committed, current: 'pending' }],
     });
   else expect(result).toEqual({ ok: false, code: 'conflict' });
-  for (const table of [
-    'membership_import_lists',
-    'membership_import_rows',
-    'membership_import_receipts',
-    'audit_log',
-  ])
-    expect(
-      await observer`select id from ${observer(table)} where tenant_id=${s.tenant}`
-    ).toHaveLength(1);
+  await serial(
+    [
+      'membership_import_lists',
+      'membership_import_rows',
+      'membership_import_receipts',
+      'audit_log',
+    ],
+    async table => {
+      expect(
+        await observer`select id from ${observer(table)} where tenant_id=${s.tenant}`
+      ).toHaveLength(1);
+    }
+  );
   expect(
     await observer`select slot from sponsor_contract_year_seats where tenant_id=${s.tenant}`
   ).toHaveLength(seat ? 1 : 0);
@@ -144,7 +150,7 @@ export async function uploadRaces(
   observer: DisposableClient,
   execute: Execute
 ) {
-  for (const kind of ['duplicate', 'hidden', 'last-seat'] as const) {
-    await uploadRace(db, observer, execute, kind);
-  }
+  await serial(['duplicate', 'hidden', 'last-seat'] as const, kind =>
+    uploadRace(db, observer, execute, kind)
+  );
 }

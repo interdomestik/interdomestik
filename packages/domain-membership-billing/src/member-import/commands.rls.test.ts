@@ -134,7 +134,11 @@ async function mixed(
     await db`select metadata from audit_log where tenant_id=${s.tenant} and action like 'member_import.%'`;
   expect(audits).toHaveLength(4);
   for (const audit of audits)
-    expect(Object.keys(audit.metadata).sort()).toEqual(['count', 'legalEntityId', 'reason']);
+    expect(Object.keys(audit.metadata).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      'count',
+      'legalEntityId',
+      'reason',
+    ]);
   expect(JSON.stringify([recovered, audits])).not.toMatch(
     /example\.test|proof-a|fixture-agreement|request_mac|fingerprint/iu
   );
@@ -240,8 +244,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
+it(
   'executes restricted Billing commands, reauthorizes waiters and rolls back every failed effect',
+  { skip: process.env.BILLING_RLS_INTEGRATION !== '1', timeout: 120000 },
   async () => {
     await withMigrationOwner('late', async (_owner, db, url, password) =>
       withDisposableClient(
@@ -273,6 +278,5 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         }
       )
     );
-  },
-  120000
+  }
 );

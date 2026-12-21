@@ -12,14 +12,15 @@ type Catalog = {
   privileges: string;
 };
 
+function policiesForCount(count: number) {
+  if (count === k1Anchor.idx + 1) return k1PolicyAndPrivilegeShape.policiesAt0126;
+  if (count === wp18Anchor.idx + 1) return k1PolicyAndPrivilegeShape.policies;
+  return undefined;
+}
+
 export function matchesK1Catalog(catalog: Catalog | undefined, count: number) {
   if (!catalog?.environment) return false;
-  const pins =
-    count === k1Anchor.idx + 1
-      ? k1PolicyAndPrivilegeShape.policiesAt0126
-      : count === wp18Anchor.idx + 1
-        ? k1PolicyAndPrivilegeShape.policies
-        : undefined;
+  const pins = policiesForCount(count);
   return (
     /^[0-9a-f]{32}$/u.test(catalog.policies) &&
     catalog.policies === pins?.[catalog.environment] &&

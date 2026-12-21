@@ -85,12 +85,16 @@ export function synthetic(companyScope = { sponsor: 'sponsor', term: 'term', yea
   const reviews = new Map<string, Uint8Array>();
   const provider: SyntheticEvidence = {
     kind: 'synthetic',
-    live: async authority => ({
-      tenantId: readTenantAuthority(authority).tenantId,
-      tenantActive: true,
-      sessionActive: true,
-    }),
-    review: async (_tenant, _entity, list) => reviews.get(list) ?? null,
+    async live(authority) {
+      return {
+        tenantId: readTenantAuthority(authority).tenantId,
+        tenantActive: true,
+        sessionActive: true,
+      };
+    },
+    async review(_tenant, _entity, list) {
+      return reviews.get(list) ?? null;
+    },
     async source(tenant, entity, row) {
       const target: Target =
         row.source === 'company'

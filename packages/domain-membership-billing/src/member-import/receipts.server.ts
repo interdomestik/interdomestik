@@ -77,7 +77,7 @@ export async function receipts(
       )
     )
     .orderBy(lists.uploadPosition);
-  for (const [index, row] of rows.entries()) {
+  await mapInOrder(rows, async (row, index) => {
     requireFact(row.version === canonicalVersion && row.template === '1', 'import_unavailable');
     requireFact(
       operation === 'decide'
@@ -85,7 +85,7 @@ export async function receipts(
         : row.position === index + 1 && row.total === rows.length
     );
     requireFact((await assignment(tx, s, row)) === row.assignmentId, 'forbidden');
-  }
+  });
   return rows;
 }
 
@@ -147,4 +147,16 @@ export async function appendEffect(tx: TenantTransaction, s: Scope, q: Request, 
     actorRole: s.role,
     tenantId: s.tenant,
   });
+}
+
+// A transaction must finish each check or write before starting the next one.
+export function mapInOrder<T, R>(
+  items: readonly T[],
+  step: (item: T, index: number) => Promise<R>
+) {
+  return items.reduce<Promise<R[]>>(async (previous, item, index) => {
+    const results = await previous;
+    results.push(await step(item, index));
+    return results;
+  }, Promise.resolve([]));
 }

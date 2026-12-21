@@ -5,7 +5,7 @@ import { decide } from './decide.server';
 import type { Request, Scope } from './protocol.server';
 import { submit } from './submit.server';
 
-export async function attempt(s: Scope, q: Request, mode: 'write' | 'lookup' | 'race') {
+export function attempt(s: Scope, q: Request, mode: 'write' | 'lookup' | 'race') {
   return withPrincipalTenantContext(s.authority, async tx => {
     await principal(tx, s);
     await lockOperation(tx, s, q.operation, q.key);

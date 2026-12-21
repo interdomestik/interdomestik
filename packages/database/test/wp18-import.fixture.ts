@@ -3,6 +3,7 @@ import type { DisposableClient } from '../src/disposable-client';
 import {
   insert,
   seedSponsorScope,
+  serial,
   uid,
   START,
   type Row,
@@ -59,14 +60,17 @@ export async function seedImport(db: DisposableClient) {
   await db`update public."user" set role='tenant_admin' where id=${s.user}`;
   s.decider = await addActor(db, s, 'tenant_admin');
   s.other = await addActor(db, s, 'tenant_admin');
-  for (const [name, actor, capacity] of [
-    ['submit', s.staff, 'import'],
-    ['decide', s.decider, 'decision'],
-    ['otherGrant', s.other, 'decision'],
-  ]) {
-    s[name] = await grant(db, s, actor, capacity, 'direct');
-    s[name + 'Company'] = await grant(db, s, actor, capacity, null);
-  }
+  await serial(
+    [
+      ['submit', s.staff, 'import'],
+      ['decide', s.decider, 'decision'],
+      ['otherGrant', s.other, 'decision'],
+    ],
+    async ([name, actor, capacity]) => {
+      s[name] = await grant(db, s, actor, capacity, 'direct');
+      s[name + 'Company'] = await grant(db, s, actor, capacity, null);
+    }
+  );
   const year = records(s).sponsor_contract_years;
   s.year = year.id;
   await db.begin(tx =>

@@ -13,8 +13,7 @@ export function checkK1OwnerAnchor(entries: readonly JournalEntry[]) {
     if (entries.length <= anchor.idx) return;
     const entry = entries[anchor.idx];
     if (
-      !entry ||
-      entry.idx !== anchor.idx ||
+      entry?.idx !== anchor.idx ||
       entry.tag !== anchor.tag ||
       entry.when !== anchor.when ||
       entry.hash !== anchor.hash

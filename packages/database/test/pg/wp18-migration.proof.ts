@@ -74,8 +74,8 @@ async function proveImportUpgrade(fixture: Fixture, supabaseShaped: boolean) {
   ];
   await fixture.withOwner(async owner => {
     // These edits also change the definition MD5, so rejection does not isolate anchor counts.
-    for (const anchor of anchors) {
-      for (const change of ['missing', 'repeated']) {
+    await runSequentially(anchors, async anchor => {
+      await runSequentially(['missing', 'repeated'], async change => {
         await assert.rejects(
           owner.begin(async tx => {
             const [{ definition }] =
@@ -86,12 +86,12 @@ async function proveImportUpgrade(fixture: Fixture, supabaseShaped: boolean) {
               change === 'missing' ? anchor.replace(',', ' ,') : anchor + '\n    ' + anchor
             );
             await tx.unsafe(modified);
-            await tx.unsafe(statements[statements.length - 1]);
+            await tx.unsafe(patch!);
           }),
           /Runtime provisioner WP-18 preimage rejected/u
         );
-      }
-    }
+      });
+    });
     const rollback = new Error('rollback default ACL observation');
     await assert.rejects(
       owner.begin(async tx => {
