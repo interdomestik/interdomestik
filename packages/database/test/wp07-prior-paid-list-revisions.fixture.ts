@@ -18,6 +18,61 @@ import { seedSubjects } from './wp07-membership-periods.rows';
 export const revisionTable = 'membership_prior_paid_list_revisions';
 export type Connection = postgres.Sql | postgres.TransactionSql;
 
+export async function assertRevisionAccess(db: postgres.Sql, runtimeRole: string) {
+  const billing = 'interdomestik_office_billing_owner';
+  const runtimes = [sponsorRuntimeRole, runtimeRole];
+  const [{ owner }] = await db`select current_user as owner`;
+  const grants = await db`
+    with revisions as (select oid, relowner, relacl from pg_class
+      where oid = 'public.membership_prior_paid_list_revisions'::regclass),
+    grants as (
+      select '*' as col, a.* from revisions c
+      cross join lateral aclexplode(c.relacl) a where a.grantee <> c.relowner
+      union all
+      select attname::text, a.* from revisions c join pg_attribute r on r.attrelid = c.oid
+      cross join lateral aclexplode(r.attacl) a
+    )
+    select grantee::regrole::text as role, col, privilege_type as privilege,
+      grantor = current_user::regrole and not is_grantable as direct
+    from grants`;
+  const columns = [
+    'tenant_id',
+    'legal_entity_id',
+    'list_id',
+    'origin',
+    'digest',
+    'revision',
+    'event_kind',
+    'actor_user_id',
+    'occurred_at',
+  ];
+  const expected = [billing, ...runtimes].flatMap(role =>
+    (role === billing ? ['*'] : columns).flatMap(col =>
+      ['SELECT', 'INSERT'].map(privilege => [role, col, privilege].join(':'))
+    )
+  );
+  assert.ok(grants.every(row => row.direct === true));
+  assert.deepEqual(
+    grants.map(row => [row.role, row.col, row.privilege].join(':')).sort(),
+    expected.sort()
+  );
+  const policies = await db`select polname,
+    array(select pg_get_userbyid(id)::text collate "C" from unnest(polroles) id order by 1) as roles
+    from pg_policy where polrelid = 'public.membership_prior_paid_list_revisions'::regclass
+    order by polname`;
+  const audience = [owner, ...runtimes].sort();
+  assert.deepEqual(
+    [...policies],
+    [
+      { polname: 'office_journal_append', roles: [billing] },
+      { polname: 'office_journal_k1_reader', roles: [owner] },
+      { polname: 'office_journal_read', roles: [billing] },
+      { polname: 'wp18_revision_approve', roles: audience },
+      { polname: 'wp18_revision_read', roles: audience },
+    ]
+  );
+}
+
 export async function seedRevisionLists(db: postgres.Sql) {
   const { first, second, other } = await seedSubjects(db);
   const entity = randomUUID();

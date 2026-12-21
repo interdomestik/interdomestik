@@ -135,9 +135,11 @@ export function matchesK1Catalog(catalog: Catalog | undefined, count: number) {
   );
 }
 
-export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
-  return sql<Catalog[]>`
-    WITH ${sql.unsafe(wp18RevisionAudience)}, roles AS (
+// The release reader and the isolated SQL proof execute the same catalog statement.
+// No application connection or release session is passed out of either caller.
+export const k1CatalogParameters = Object.freeze([expressionToken, k1OfficeSignature]);
+export const k1CatalogSql = `
+    WITH ${wp18RevisionAudience}, roles AS (
       SELECT oid, rolname::text AS name FROM pg_catalog.pg_roles
       -- From 0129 the Billing command owner also holds grants on K1 relations (round-2 blocker 5);
       -- before 0129 the role is absent and the 0126 shape is unchanged.
@@ -157,16 +159,16 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
       SELECT jsonb_build_array(name, relrowsecurity, relforcerowsecurity)::text AS fact FROM relations
       UNION ALL
       SELECT jsonb_build_array(r.relname, p.polname, p.polcmd, p.polpermissive,
-        CASE WHEN ${sql.unsafe(wp18RevisionPolicy)} AND (SELECT valid FROM wp18_audience)
+        CASE WHEN ${wp18RevisionPolicy} AND (SELECT valid FROM wp18_audience)
           THEN ARRAY['wp18-validated'] ELSE ARRAY(
           SELECT label FROM unnest(p.polroles) AS ids(role_id)
           CROSS JOIN LATERAL (SELECT CASE WHEN role_id = current_user::regrole THEN 'migration'
             WHEN role_id = 0 THEN 'PUBLIC' ELSE role_id::regrole::text END AS label) AS names
           ORDER BY label COLLATE "C"
         ) END, pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid),
-          ${expressionToken}, '\\1', 'g'),
+          $1, '\\1', 'g'),
         pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid),
-          ${expressionToken}, '\\1', 'g'))::text AS fact
+          $1, '\\1', 'g'))::text AS fact
       FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class r ON r.oid = p.polrelid
       WHERE r.relnamespace = 'public'::regnamespace
         AND (r.oid IN (SELECT oid FROM relations) OR left(p.polname, 3) = 'k1_')
@@ -195,9 +197,12 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
     -- 0036 chooses its audience from the cluster roles. A partial pair has no approved pin.
     SELECT (SELECT CASE count(*) WHEN 0 THEN 'stock' WHEN 2 THEN 'supabaseShaped' END
       FROM pg_catalog.pg_roles WHERE rolname IN ('anon', 'authenticated')) AS environment,
-      pg_catalog.to_regprocedure(${k1OfficeSignature}) IS NOT NULL AS office,
+      pg_catalog.to_regprocedure($2) IS NOT NULL AS office,
       (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM policy_definitions
-        WHERE pg_catalog.to_regprocedure(${k1OfficeSignature}) IS NULL OR (SELECT valid FROM wp18_audience)) AS policies,
+        WHERE pg_catalog.to_regprocedure($2) IS NULL OR (SELECT valid FROM wp18_audience)) AS policies,
       (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM effective_privileges) AS privileges
   `;
+
+export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
+  return sql.unsafe<Catalog[]>(k1CatalogSql, [...k1CatalogParameters]);
 }

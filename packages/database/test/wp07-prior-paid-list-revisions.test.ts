@@ -6,6 +6,7 @@ import type { Row } from './sponsor-seed.test-support';
 import { asTenant } from './runtime-grants-restricted.proof';
 import {
   approval,
+  assertRevisionAccess,
   insertRevision,
   revocation,
   seedRevisionLists,
@@ -42,7 +43,7 @@ test('WP-07 B1 journal installs a forced-RLS prior-paid revision relation with n
 test('WP-07 B1 journal keeps the revision relation forced-RLS with the 0127 import and 0129 office policies', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
-  await withJournal(async ({ db }) => {
+  await withJournal(async ({ db, runtimeRole }) => {
     const [relation] = await db`
       select to_regclass('public.membership_prior_paid_list_revisions')::text as name
     `;
@@ -66,27 +67,8 @@ test('WP-07 B1 journal keeps the revision relation forced-RLS with the 0127 impo
         'wp18_revision_read',
       ],
     });
-    // No runtime login is provisioned in this fresh database. Only the Billing owner has table grants.
-    const [acl] = await db`
-        select coalesce((
-          select array_agg(r.rolname::text || ':' || acl.privilege_type
-            order by r.rolname, acl.privilege_type)
-          from pg_class c, lateral aclexplode(c.relacl) acl
-          join pg_roles r on r.oid = acl.grantee
-          where c.oid = 'public.membership_prior_paid_list_revisions'::regclass
-            and acl.grantee <> c.relowner
-        ), '{}') as extra_acl,
-        exists (select from pg_attribute
-          where attrelid = 'public.membership_prior_paid_list_revisions'::regclass
-            and attacl is not null) as column_acl
-      `;
-    assert.deepEqual(acl, {
-      extra_acl: [
-        'interdomestik_office_billing_owner:INSERT',
-        'interdomestik_office_billing_owner:SELECT',
-      ],
-      column_acl: false,
-    });
+    // The full journal fixture has provisioned both canonical and suffixed runtimes.
+    await assertRevisionAccess(db, runtimeRole);
   });
 });
 

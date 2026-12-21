@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DrizzleQueryError } from 'drizzle-orm';
 import type postgres from 'postgres';
-import { queryK1PolicyAndPrivilegeShape } from '../src/release-k1-catalog';
+import { k1CatalogParameters, k1CatalogSql } from '../src/release-k1-catalog';
 import { waitForLockWaiters } from './exchange-rates-lock.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { readBuiltFacts } from './journal-schema-parity.reader';
@@ -11,8 +11,8 @@ import { withScratchDatabase, type ScratchClient } from './pg/scratch-database';
 import { provision, runtime } from './runtime-grants-fixture';
 
 const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
-const e2e = 'interdomestik_e2e_runtime';
-const suffixed = () => e2e + '_' + randomBytes(6).toString('hex');
+const shared = 'interdomestik_e2e_runtime';
+const suffixed = () => shared + '_' + randomBytes(6).toString('hex');
 const revisions = 'public.membership_prior_paid_list_revisions';
 
 async function policies(sql: ScratchClient) {
@@ -22,19 +22,16 @@ async function policies(sql: ScratchClient) {
     AND polname IN ('wp18_revision_read','wp18_revision_approve') ORDER BY polname`;
 }
 
-async function fingerprint(sql: ScratchClient) {
-  const session = await sql.reserve();
-  try {
-    const [catalog] = await queryK1PolicyAndPrivilegeShape(session);
-    assert.equal(catalog?.office, true);
-    return catalog.policies;
-  } finally {
-    session.release();
-  }
+async function fingerprint(tx: postgres.TransactionSql) {
+  const [catalog] = await tx.unsafe<{ office: boolean; policies: string | null }[]>(k1CatalogSql, [
+    ...k1CatalogParameters,
+  ]);
+  assert.equal(catalog?.office, true);
+  return catalog.policies;
 }
 
 async function proveDrift(sql: ScratchClient, lookalike: string, role: string) {
-  const good = await fingerprint(sql);
+  const good = await sql.begin(fingerprint);
   assert.ok(good);
   assert.match(good, /^[0-9a-f]{32}$/u);
   const pair = ['wp18_revision_read', 'wp18_revision_approve'];
@@ -52,17 +49,16 @@ async function proveDrift(sql: ScratchClient, lookalike: string, role: string) {
     `REVOKE INSERT (revision) ON ${revisions} FROM ${role}`,
     `ALTER ROLE ${role} CREATEDB`,
   ]) {
-    const session = await sql.reserve();
-    try {
-      await session`BEGIN`;
-      await session.unsafe(statement);
-      const [catalog] = await queryK1PolicyAndPrivilegeShape(session);
-      assert.notEqual(catalog.policies, good, statement);
-      if (!statement.includes('USING (false)')) assert.equal(catalog.policies, null, statement);
-    } finally {
-      await session`ROLLBACK`;
-      session.release();
-    }
+    await assert.rejects(
+      sql.begin(async tx => {
+        await tx.unsafe(statement);
+        const actual = await fingerprint(tx);
+        assert.notEqual(actual, good, statement);
+        if (!statement.includes('USING (false)')) assert.equal(actual, null, statement);
+        throw rollback;
+      }),
+      rollback
+    );
   }
   const facts = await sql.begin(tx => readBuiltFacts(tx));
   const wp18 = [...facts].filter(([key]) => key.includes('"wp18_revision_'));
@@ -79,11 +75,24 @@ async function proveDrift(sql: ScratchClient, lookalike: string, role: string) {
   );
 }
 
+async function dropOwned(tx: postgres.TransactionSql, name: string) {
+  await tx`SELECT pg_advisory_xact_lock(930802)`;
+  await tx`DROP OWNED BY ${tx(name)}`;
+}
+
+async function assertAdvisoryWait(sql: ScratchClient, pid: number, phase: string) {
+  const waiting = await sql`SELECT FROM pg_locks WHERE locktype = 'advisory'
+    AND classid = 0 AND objid = 930802 AND objsubid = 1 AND NOT granted
+    AND ${pid}::int = ANY(pg_blocking_pids(pid))`;
+  assert.equal(waiting.length, 1, phase);
+}
+
 // Do not release the holder until PostgreSQL has actually observed a blocked peer.
 async function contend(
   sql: ScratchClient,
   hold: (tx: postgres.TransactionSql) => Promise<void>,
-  next: string
+  next: string,
+  phase: 'reader' | 'provision' | 'cleanup'
 ) {
   let pending: Promise<unknown> | undefined;
   try {
@@ -95,14 +104,18 @@ async function contend(
         waitForLockWaiters(sql, pid, 1),
         pending.then(() => assert.fail('provision finished before the blocking transaction')),
       ]);
+      if (phase !== 'reader') await assertAdvisoryWait(sql, pid, phase);
     });
     await pending;
+  } catch (cause) {
+    throw new Error(`${phase} before provision`, { cause });
   } finally {
     await Promise.allSettled([pending]);
   }
 }
 
 export async function proveOfficeRevisionAudience() {
+  let e2e = shared;
   await withScratchDatabase(
     'office_audience',
     async sql => {
@@ -114,7 +127,7 @@ export async function proveOfficeRevisionAudience() {
         await sql`GRANT USAGE ON SCHEMA public TO ${sql(name)}`;
       };
       const drop = async (name: string) => {
-        await sql`DROP OWNED BY ${sql(name)}`;
+        await sql.begin(tx => dropOwned(tx, name));
         await sql`DROP ROLE ${sql(name)}`;
         created.delete(name);
       };
@@ -148,7 +161,7 @@ export async function proveOfficeRevisionAudience() {
         await sql`ALTER ROLE ${sql(e2e)} NOCREATEDB`;
         await upgrade();
         await expectRoles(e2e);
-        const stable = await fingerprint(sql);
+        const stable = await sql.begin(fingerprint);
         await proveDrift(sql, lookalike, e2e);
         await assert.rejects(provision(sql, e2e + '_BAD'), /Invalid runtime grant target/u);
         await sql`GRANT ${sql(lookalike)} TO ${sql(old)}`;
@@ -179,7 +192,8 @@ export async function proveOfficeRevisionAudience() {
             await tx`SET LOCAL ROLE ${tx(e2e)}`;
             await tx`SELECT revision FROM public.membership_prior_paid_list_revisions LIMIT 0`;
           },
-          late
+          late,
+          'reader'
         );
         await expectRoles(e2e, late);
         await contend(
@@ -190,21 +204,16 @@ export async function proveOfficeRevisionAudience() {
           AND locktype='advisory' AND classid=0 AND objid=930802 AND granted) AS held`;
             assert.equal(lock.held, true);
           },
-          other
+          other,
+          'provision'
         );
         await expectRoles(e2e, old, late, other);
-        assert.equal(await fingerprint(sql), stable);
+        assert.equal(await sql.begin(fingerprint), stable);
         await sql`ALTER ROLE ${sql(old)} SET statement_timeout='3s'`;
         await provision(sql, other);
         await expectRoles(e2e, late, other);
         await sql`ALTER ROLE ${sql(old)} RESET statement_timeout`;
-        await contend(
-          sql,
-          async tx => {
-            await tx`DROP OWNED BY ${tx(late)}`;
-          },
-          old
-        );
+        await contend(sql, tx => dropOwned(tx, late), old, 'cleanup');
         await sql`DROP ROLE ${sql(late)}`;
         created.delete(late);
         await expectRoles(e2e, other, old);
@@ -212,7 +221,7 @@ export async function proveOfficeRevisionAudience() {
         await drop(old);
         await drop(e2e);
         await expectRoles();
-        assert.equal(await fingerprint(sql), stable);
+        assert.equal(await sql.begin(fingerprint), stable);
         await create(late);
         await provision(sql, late);
         await expectRoles(late);
@@ -231,15 +240,18 @@ export async function proveOfficeRevisionAudience() {
             const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid`;
             cleanup = sql.begin(async contender => {
               await contender`SET LOCAL statement_timeout = '8s'`;
-              await contender`DROP OWNED BY ${contender(late)}`;
+              await dropOwned(contender, late);
             });
             await Promise.race([
               waitForLockWaiters(sql, pid, 1),
               cleanup.then(() => assert.fail('cleanup finished before the provisioner')),
             ]);
+            await assertAdvisoryWait(sql, pid, 'provision before cleanup');
             await provision(tx, other);
           });
           await cleanup;
+        } catch (cause) {
+          throw new Error('provision before cleanup', { cause });
         } finally {
           await Promise.allSettled([cleanup]);
         }
@@ -247,7 +259,7 @@ export async function proveOfficeRevisionAudience() {
         await sql`DROP ROLE ${sql(late)}`;
         created.delete(late);
         await expectRoles(other);
-        assert.equal(await fingerprint(sql), stable);
+        assert.equal(await sql.begin(fingerprint), stable);
         await drop(other);
         await expectRoles();
       } finally {
@@ -257,10 +269,12 @@ export async function proveOfficeRevisionAudience() {
     {
       maxConnections: 4,
       beforeCreate: async admin => {
+        // The restricted lane can already own the unsuffixed login. Never mutate it.
+        if ((await admin`SELECT FROM pg_roles WHERE rolname = ${shared}`).length) e2e = suffixed();
         assert.equal(
           (await admin`SELECT FROM pg_roles WHERE rolname IN (${runtime},${e2e})`).length,
           0,
-          'Runtime fixture requires an isolated cluster without the canonical or unsuffixed role'
+          'Runtime fixture requires an absent canonical role and a fresh E2E role'
         );
       },
     }
