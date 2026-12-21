@@ -5,17 +5,19 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import type postgres from 'postgres';
 import { k1CatalogParameters, k1CatalogSql } from '../src/release-k1-catalog';
 import { waitForLockWaiters } from './exchange-rates-lock.fixture';
+import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { readBuiltFacts } from './journal-schema-parity.reader';
 import { withScratchDatabase, type ScratchClient } from './pg/scratch-database';
 import { provision, runtime } from './runtime-grants-fixture';
+import { compareCodeUnits } from './runtime-grants.manifest';
 
 const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 const shared = 'interdomestik_e2e_runtime';
 const suffixed = () => shared + '_' + randomBytes(6).toString('hex');
 const revisions = 'public.membership_prior_paid_list_revisions';
 
-async function policies(sql: ScratchClient) {
+function policies(sql: ScratchClient) {
   return sql`SELECT polname, polcmd, polpermissive, polqual::text, polwithcheck::text,
     array_to_json(array(select pg_get_userbyid(id) from unnest(polroles) id order by pg_get_userbyid(id) collate "C")) as roles
     FROM pg_policy WHERE polrelid = ${revisions}::regclass
@@ -38,7 +40,7 @@ async function proveDrift(sql: ScratchClient, lookalike: string, role: string) {
   const alterations = (roles: string) =>
     pair.map(name => `ALTER POLICY ${name} ON ${revisions} TO ${roles}`).join('; ');
   const rollback = new Error('undo drift');
-  for (const statement of [
+  const statements = [
     alterations('PUBLIC'),
     alterations('CURRENT_USER'),
     alterations(`CURRENT_USER, ${role}, ${lookalike}`),
@@ -48,8 +50,9 @@ async function proveDrift(sql: ScratchClient, lookalike: string, role: string) {
     `DROP POLICY wp18_revision_approve ON ${revisions}`,
     `REVOKE INSERT (revision) ON ${revisions} FROM ${role}`,
     `ALTER ROLE ${role} CREATEDB`,
-  ]) {
-    await assert.rejects(
+  ];
+  await runSequentially(statements, statement =>
+    assert.rejects(
       sql.begin(async tx => {
         await tx.unsafe(statement);
         const actual = await fingerprint(tx);
@@ -58,8 +61,8 @@ async function proveDrift(sql: ScratchClient, lookalike: string, role: string) {
         throw rollback;
       }),
       rollback
-    );
-  }
+    )
+  );
   const facts = await sql.begin(tx => readBuiltFacts(tx));
   const wp18 = [...facts].filter(([key]) => key.includes('"wp18_revision_'));
   assert.equal(wp18.length, 2);
@@ -107,8 +110,8 @@ async function contend(
       if (phase !== 'reader') await assertAdvisoryWait(sql, pid, phase);
     });
     await pending;
-  } catch (cause) {
-    throw new Error(`${phase} before provision`, { cause });
+  } catch (error) {
+    throw new Error(`${phase} before provision`, { cause: error });
   } finally {
     await Promise.allSettled([pending]);
   }
@@ -143,7 +146,7 @@ export async function proveOfficeRevisionAudience() {
         assert.equal(before.length, 2);
         const [{ owner }] = await sql`SELECT current_user AS owner`;
         const expectRoles = async (...roles: string[]) => {
-          const expected = [owner, ...roles].sort();
+          const expected = [owner, ...roles].sort(compareCodeUnits);
           assert.deepEqual(
             [...(await policies(sql))],
             before.map(row => ({ ...row, roles: expected }))
@@ -250,8 +253,8 @@ export async function proveOfficeRevisionAudience() {
             await provision(tx, other);
           });
           await cleanup;
-        } catch (cause) {
-          throw new Error('provision before cleanup', { cause });
+        } catch (error) {
+          throw new Error('provision before cleanup', { cause: error });
         } finally {
           await Promise.allSettled([cleanup]);
         }
@@ -263,7 +266,7 @@ export async function proveOfficeRevisionAudience() {
         await drop(other);
         await expectRoles();
       } finally {
-        for (const name of created) await drop(name);
+        await runSequentially([...created], drop);
       }
     },
     {

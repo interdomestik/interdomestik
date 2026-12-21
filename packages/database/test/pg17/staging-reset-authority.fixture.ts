@@ -13,6 +13,7 @@ import { dropResetRuntime, readRuntimeAuthority } from '../../src/staging-pg17-r
 import { readResetClosure } from '../../src/staging-pg17-reset/closure';
 import { runtimeRole } from '../../src/staging-pg17-reset/contract';
 import { readResetRoots } from '../../src/staging-pg17-reset/inventory';
+import { runSequentially } from '../in-order';
 
 type Session = postgres.ReservedSql<Record<never, never>>;
 
@@ -32,7 +33,7 @@ async function proveRecoveryBaseline(admin: DisposableClient) {
     assert.deepEqual(await classifyA1RecoveryBaseline(tx), { baseline: true });
     const table = 'public.membership_prior_paid_list_revisions';
     const pair = ['wp18_revision_read', 'wp18_revision_approve'];
-    for (const statements of [
+    const drifts = [
       pair.map(
         name => `ALTER POLICY ${name} ON ${table} TO CURRENT_USER, interdomestik_runtime_rls, anon`
       ),
@@ -43,13 +44,16 @@ async function proveRecoveryBaseline(admin: DisposableClient) {
       [`ALTER POLICY wp18_revision_read ON ${table} TO CURRENT_USER`],
       pair.map(name => `ALTER POLICY ${name} ON ${table} TO CURRENT_USER`),
       [`ALTER POLICY wp18_revision_read ON ${table} USING (false)`],
-    ]) {
+    ];
+    await runSequentially(drifts, async statements => {
       await tx.execute(sql`SAVEPOINT baseline_drift`);
-      for (const statement of statements) await tx.execute(sql.raw(statement));
+      await runSequentially(statements, async statement => {
+        await tx.execute(sql.raw(statement));
+      });
       assert.deepEqual(await classifyA1RecoveryBaseline(tx), refused, statements.join(', '));
       await tx.execute(sql`ROLLBACK TO SAVEPOINT baseline_drift`);
       await tx.execute(sql`RELEASE SAVEPOINT baseline_drift`);
-    }
+    });
     assert.deepEqual(await classifyA1RecoveryBaseline(tx), { baseline: true });
   });
 }
@@ -75,7 +79,7 @@ export async function proveRuntimeDependencies(admin: DisposableClient) {
       ['wp18_revision_approve', 'wp18_revision_read']
     );
     await sql`RESET ROLE`;
-    for (const [kind, minimum, statement] of [
+    const drifts = [
       [
         'r',
         3,
@@ -93,7 +97,8 @@ export async function proveRuntimeDependencies(admin: DisposableClient) {
       ],
       ['o', 1, 'CREATE SCHEMA a1_owned AUTHORIZATION interdomestik_runtime_rls'],
       ['i', 1, 'ALTER EXTENSION btree_gist ADD TABLE public.claim_counters'],
-    ] as const) {
+    ] as const;
+    await runSequentially(drifts, async ([kind, minimum, statement]) => {
       await sql`SAVEPOINT drift`;
       await sql.unsafe(statement);
       await sql`SET LOCAL ROLE postgres`;
@@ -110,7 +115,7 @@ export async function proveRuntimeDependencies(admin: DisposableClient) {
         statement
       );
       await sql`ROLLBACK TO SAVEPOINT drift`;
-    }
+    });
     await sql`DROP OWNED BY ${sql(runtimeRole)}`;
     await sql`SET LOCAL ROLE postgres`;
     await dropResetRuntime(sql, state.oid);

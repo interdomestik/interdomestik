@@ -13,6 +13,7 @@ import {
   migrateJournalThrough,
 } from './journal-prefix.support';
 import { runSequentially } from './in-order';
+import { compareCodeUnits } from './runtime-grants.manifest';
 import { seedSubjects } from './wp07-membership-periods.rows';
 
 export const revisionTable = 'membership_prior_paid_list_revisions';
@@ -53,14 +54,14 @@ export async function assertRevisionAccess(db: postgres.Sql, runtimeRole: string
   );
   assert.ok(grants.every(row => row.direct === true));
   assert.deepEqual(
-    grants.map(row => [row.role, row.col, row.privilege].join(':')).sort(),
-    expected.sort()
+    grants.map(row => [row.role, row.col, row.privilege].join(':')).sort(compareCodeUnits),
+    [...expected].sort(compareCodeUnits)
   );
   const policies = await db`select polname,
     array(select pg_get_userbyid(id)::text collate "C" from unnest(polroles) id order by 1) as roles
     from pg_policy where polrelid = 'public.membership_prior_paid_list_revisions'::regclass
     order by polname`;
-  const audience = [owner, ...runtimes].sort();
+  const audience = [owner, ...runtimes].sort(compareCodeUnits);
   assert.deepEqual(
     [...policies],
     [

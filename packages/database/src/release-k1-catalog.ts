@@ -17,7 +17,7 @@ const expressionToken = `public[.]|('[^']*'|"[^"]*"|[[:alnum:]_$]+)`;
 // K1 and journal parity use the same independent witness, in the catalog statement's snapshot.
 // A matching name is insufficient. Require the complete, direct 0127 receipt and revision grants,
 // the provisioner's role posture, and both exact OID arrays (including the table owner).
-export const wp18RevisionAudience = String.raw`
+export const wp18RevisionAudience = `
   wp18_tables AS (
     SELECT c.oid, c.relname, c.relowner, c.relacl FROM pg_catalog.pg_class c
     WHERE c.relnamespace = 'public'::regnamespace
@@ -138,7 +138,7 @@ export function matchesK1Catalog(catalog: Catalog | undefined, count: number) {
 // The release reader and the isolated SQL proof execute the same catalog statement.
 // No application connection or release session is passed out of either caller.
 export const k1CatalogParameters = Object.freeze([expressionToken, k1OfficeSignature]);
-export const k1CatalogSql = `
+export const k1CatalogSql = String.raw`
     WITH ${wp18RevisionAudience}, roles AS (
       SELECT oid, rolname::text AS name FROM pg_catalog.pg_roles
       -- From 0129 the Billing command owner also holds grants on K1 relations (round-2 blocker 5);
@@ -166,9 +166,9 @@ export const k1CatalogSql = `
             WHEN role_id = 0 THEN 'PUBLIC' ELSE role_id::regrole::text END AS label) AS names
           ORDER BY label COLLATE "C"
         ) END, pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid),
-          $1, '\\1', 'g'),
+          $1, '\1', 'g'),
         pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid),
-          $1, '\\1', 'g'))::text AS fact
+          $1, '\1', 'g'))::text AS fact
       FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class r ON r.oid = p.polrelid
       WHERE r.relnamespace = 'public'::regnamespace
         AND (r.oid IN (SELECT oid FROM relations) OR left(p.polname, 3) = 'k1_')
@@ -198,9 +198,9 @@ export const k1CatalogSql = `
     SELECT (SELECT CASE count(*) WHEN 0 THEN 'stock' WHEN 2 THEN 'supabaseShaped' END
       FROM pg_catalog.pg_roles WHERE rolname IN ('anon', 'authenticated')) AS environment,
       pg_catalog.to_regprocedure($2) IS NOT NULL AS office,
-      (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM policy_definitions
+      (SELECT md5(string_agg(fact, E'\n' ORDER BY fact COLLATE "C")) FROM policy_definitions
         WHERE pg_catalog.to_regprocedure($2) IS NULL OR (SELECT valid FROM wp18_audience)) AS policies,
-      (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM effective_privileges) AS privileges
+      (SELECT md5(string_agg(fact, E'\n' ORDER BY fact COLLATE "C")) FROM effective_privileges) AS privileges
   `;
 
 export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
