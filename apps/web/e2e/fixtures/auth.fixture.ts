@@ -261,7 +261,11 @@ async function performLogin(
 
   // Use testInfo-derived base URL (should be 127.0.0.1)
   const targetUrl = new URL(targetPath, info.baseURL).toString();
-  await gotoApp(page, targetUrl, testInfo, { marker: 'domcontentloaded' });
+  // The admin layout can render before the overview redirects a branch manager.
+  await gotoApp(page, targetUrl, testInfo, {
+    marker: roleForRoute === 'branch_manager' ? 'branch-dashboard-title' : 'domcontentloaded',
+    markerTimeoutMs: 30000,
+  });
   const markers = readyMarkersForRole(roleForRoute);
 
   try {
