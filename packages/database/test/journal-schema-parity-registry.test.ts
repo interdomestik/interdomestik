@@ -132,6 +132,56 @@ test('the B1 exact primary-key registration cannot admit unrelated primary keys'
   );
 });
 
+test('0129 confines the four PUBLIC policy overlaps to the Billing owner in SQL and parity', () => {
+  const tag = '0129_office_registration';
+  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8').replace(
+    /\s+/gu,
+    ' '
+  );
+  const owner = 'interdomestik_office_billing_owner';
+  for (const [table, policy, command] of [
+    ['membership_import_lists', 'office_list_only', 'all'],
+    ['membership_import_rows', 'office_row_only', 'all'],
+    ['membership_import_assignments', 'office_assignment_only', 'all'],
+    ['audit_log', 'office_audit_only', 'insert'],
+  ]) {
+    const header = `CREATE POLICY ${policy} ON public.${table} AS RESTRICTIVE FOR ${command.toUpperCase()} TO ${owner}`;
+    const clause = migration.split(header)[1]?.split(';')[0];
+    assert.ok(clause, header);
+    const entry = registry.objects.find(
+      item => item.key === key('policy', 'public', table, policy)
+    );
+    assert.ok(entry, policy);
+    assert.equal(entry.migration, tag, policy);
+    const prefix = `restrictive for ${command} to ["${owner}"] using `;
+    assert.ok(entry.value.startsWith(prefix), policy);
+    const [using, check] = entry.value.slice(prefix.length).split(' check ');
+    if (command === 'all') {
+      const [read, write] = clause.split(' WITH CHECK ');
+      assert.equal(read, ' USING ' + write);
+      assert.equal(using, check);
+      assert.ok(using.includes("source_key ~~ 'office:%'::text"));
+    } else {
+      const actions = [
+        'submit',
+        'verify_proof',
+        'reject',
+        'approve_and_fulfill',
+        'suspend',
+        'scope_issued',
+        'scope_revoked',
+        'operator_baseline',
+      ].map(action => `'office_registration.${action}'`);
+      assert.equal(
+        clause,
+        ` WITH CHECK (entity_type = 'office_registration' AND action IN ( ${actions.join(', ')} ))`
+      );
+      assert.equal(using, '-');
+      assert.deepEqual(check.match(/'office_registration[.][a-z_]+'/gu), actions);
+    }
+  }
+});
+
 test('0129 checks ownership before locking and reads the target and ACLs under the lock', () => {
   const tag = '0129_office_registration';
   const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');

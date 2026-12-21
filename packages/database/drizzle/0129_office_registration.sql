@@ -469,6 +469,29 @@ CREATE POLICY office_session_read ON public."session" FOR SELECT
   TO interdomestik_office_billing_owner USING (true);
 CREATE POLICY office_session_lock ON public."session" FOR UPDATE
   TO interdomestik_office_billing_owner USING (true) WITH CHECK (false);
+-- Delegated tenant settings can also satisfy the PUBLIC policies from 0083 and 0118.
+-- Bound every permissive path for this command owner, including future grants of access by policy.
+CREATE POLICY office_list_only ON public.membership_import_lists AS RESTRICTIVE FOR ALL
+  TO interdomestik_office_billing_owner USING (source_key LIKE 'office:%')
+  WITH CHECK (source_key LIKE 'office:%');
+CREATE POLICY office_row_only ON public.membership_import_rows AS RESTRICTIVE FOR ALL
+  TO interdomestik_office_billing_owner USING (origin = 'prior_paid_individual' AND EXISTS (
+    SELECT FROM public.membership_import_lists l WHERE (l.tenant_id, l.legal_entity_id, l.id)
+      = (membership_import_rows.tenant_id, membership_import_rows.legal_entity_id, membership_import_rows.list_id)
+      AND l.source_key LIKE 'office:%'))
+  WITH CHECK (origin = 'prior_paid_individual' AND EXISTS (
+    SELECT FROM public.membership_import_lists l WHERE (l.tenant_id, l.legal_entity_id, l.id)
+      = (membership_import_rows.tenant_id, membership_import_rows.legal_entity_id, membership_import_rows.list_id)
+      AND l.source_key LIKE 'office:%'));
+CREATE POLICY office_assignment_only ON public.membership_import_assignments AS RESTRICTIVE FOR ALL
+  TO interdomestik_office_billing_owner USING (source_key LIKE 'office:%')
+  WITH CHECK (source_key LIKE 'office:%');
+CREATE POLICY office_audit_only ON public.audit_log AS RESTRICTIVE FOR INSERT
+  TO interdomestik_office_billing_owner WITH CHECK (entity_type = 'office_registration' AND action IN (
+    'office_registration.submit', 'office_registration.verify_proof', 'office_registration.reject',
+    'office_registration.approve_and_fulfill', 'office_registration.suspend',
+    'office_registration.scope_issued', 'office_registration.scope_revoked', 'office_registration.operator_baseline'
+  ));
 CREATE POLICY office_audit_append ON public.audit_log FOR INSERT TO interdomestik_office_billing_owner
   WITH CHECK (entity_type = 'office_registration' AND action ~ '^office_registration[.][a-z_]+$');
 CREATE POLICY office_assignment_read ON public.membership_import_assignments FOR SELECT

@@ -110,6 +110,30 @@ test('approve-and-fulfill commits every effect together, retries once and loses 
             assert.deepEqual(await fulfillmentEffects(admin, registration, email), one, point);
           }
 
+          await t.test(
+            'office rejection and scope revocation keep their audit records',
+            async () => {
+              const email = 'rejected.subject@example.invalid';
+              const { registration, scope } = await issueScope(admin, issuer, { email });
+              await advanceTo(admin, call, cast, registration, 'pending', email);
+              const [result] = await officeCommand(call, cast.decider, 'reject', {
+                registrationId: registration,
+                expectedRevision: 1,
+                reasonCode: 'duplicate',
+              });
+              assert.equal(result.result.state, 'rejected');
+              await issuer`SELECT public.office_scope_revoke(${scope}::uuid, 'duplicate', ${office.decider})`;
+              const records = await admin`SELECT action FROM audit_log
+              WHERE entity_type = 'office_registration' AND entity_id = ${registration}`;
+              assert.deepEqual(records.map(row => row.action).sort(), [
+                'office_registration.reject',
+                'office_registration.scope_issued',
+                'office_registration.scope_revoked',
+                'office_registration.submit',
+              ]);
+            }
+          );
+
           // A global mailbox collision at provisioning rolls everything back with one neutral code.
           const collide = 'collide.subject@example.invalid';
           const colliding = await issueScope(admin, issuer, { email: collide });
