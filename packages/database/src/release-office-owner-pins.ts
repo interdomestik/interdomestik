@@ -9,7 +9,7 @@ export const officeOwnerAnchor = {
   idx: 129,
   tag: '0129_office_registration',
   when: 1797816569463,
-  hash: 'f571d87c2e1ea81167e97adde8b50a00d4a58284980033966effe7ca0f60cd17',
+  hash: '91916fdd0fb87cfaaf1bbb41d07474cd3c66c6cc83aae973a1817672654cfb71',
 } satisfies JournalEntry;
 
 export const officeOwnerRole = 'interdomestik_office_billing_owner';

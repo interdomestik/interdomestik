@@ -120,8 +120,8 @@ export const k1OfficeRoutines = [
 ] as const;
 export const k1PolicyAndPrivilegeShapeAfterOffice = {
   policies: {
-    stock: '02153e8c00b00a125ae93f9898d2317a',
-    supabaseShaped: 'b094decb23aa9927e5c64fb6cd4f3a9f',
+    stock: '78f26f190965710f86148c87bc4aeb14',
+    supabaseShaped: 'ece42026e66ec85e9bfc428fd044ee8b',
   },
   // Includes the Billing command owner's grants on K1 relations.
   privileges: 'a1bccdef0508c93d9db8b3ac4059cdf3',
