@@ -14,6 +14,7 @@ export const sheet = (...rows: string[]) =>
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const start = '2020-01-01T00:00:00Z';
 const end = '2041-01-01T00:00:00Z';
+const DEFAULT_COMPANY_SCOPE = Object.freeze({ sponsor: 'sponsor', term: 'term', year: 'year' });
 
 function proof(tenantId: string, legalEntityId: string, row: SheetRow, target: Target): Source {
   const actorUserId = 'finance-verifier';
@@ -81,7 +82,9 @@ function proof(tenantId: string, legalEntityId: string, row: SheetRow, target: T
   };
 }
 
-export function synthetic(companyScope = { sponsor: 'sponsor', term: 'term', year: 'year' }) {
+export function synthetic(
+  companyScope: { sponsor: string; term: string; year: string } = DEFAULT_COMPANY_SCOPE
+) {
   const reviews = new Map<string, Uint8Array>();
   const provider: SyntheticEvidence = {
     kind: 'synthetic',
