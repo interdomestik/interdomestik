@@ -2,9 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { waitForLockWaiters } from './exchange-rates-lock.fixture';
-import { insert, uid, type Row } from './sponsor-seed.test-support';
+import { uid, type Row } from './sponsor-seed.test-support';
 import { asPrincipal, deciderOf, digest, staffOf } from './wp09-import.fixture';
-import { denied, incomplete, receiptTable, withWp18 } from './wp18-import-rls.harness';
+import {
+  denied,
+  incomplete,
+  receiptTable,
+  submitPairAfterRefusal,
+  withWp18,
+} from './wp18-import-rls.harness';
 import {
   audit,
   decideDirect,
@@ -202,10 +208,8 @@ test('WP-18 decision constraints and competing delegates', async t => {
         for (const scope of [a, b]) {
           const recorder = staffOf(scope);
           const decider = deciderOf(scope);
-          // Leave a valid, unoccupied second position for the row INSERT probe.
-          const pending = await asPrincipal(db, recorder, tx =>
-            submitDirect(tx, scope, { row_count: 2 })
-          );
+          // The row INSERT probe runs here, while the list may still take its second row.
+          const pending = await submitPairAfterRefusal(db, scope, dbRole);
           let decisionGrant: string | undefined;
           for (const principal of [recorder, decider]) {
             const visible = await asPrincipal(
@@ -252,20 +256,6 @@ test('WP-18 decision constraints and competing delegates', async t => {
               message: /row-level security policy .*for table "membership_import_lists"/u,
             }
           );
-          const second = {
-            ...pending.row,
-            id: uid(),
-            source_row: 2,
-            email_alias_key: digest(uid()),
-          };
-          await assert.rejects(
-            asPrincipal(db, writer, tx => insert(tx, 'membership_import_rows', second)),
-            {
-              ...denied,
-              message: /row-level security policy .*for table "membership_import_rows"/u,
-            }
-          );
-          await asPrincipal(db, recorder, tx => insert(tx, 'membership_import_rows', second));
           await asPrincipal(db, { ...decider, dbRole }, async tx => {
             // RETURNING decided_at would fail on its column ACL before RLS runs.
             const changed = await tx`UPDATE membership_import_lists SET decision = 'approved',
