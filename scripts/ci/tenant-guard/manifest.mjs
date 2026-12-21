@@ -152,6 +152,26 @@ export { PRIVILEGED } from './privileged.mjs';
  */
 export const STATE_CONTRACTS = [
   {
+    key: 'apps/web/src/lib/auth/member-sign-in-fence.ts#unavailableSignIn',
+    paths: ['run', 'getStore'],
+    sha256: '17b58ac00aa340ba66a5a90444feb5e1a6148677b18e9f5e6babc288a586dda7',
+  },
+  {
+    key: 'apps/web/src/lib/auth/member-sign-in-fence.ts#issue',
+    paths: ['has'],
+    sha256: 'bbdb71e8a1e0ddfee30fad05ddd6e90b173bebb061275231aef0c18690f87887',
+  },
+  {
+    key: 'apps/web/src/lib/auth/member-sign-in-fence.ts#validatesEmail',
+    paths: ['has'],
+    sha256: '9e4682a7d179babd5c5d0c6faff8f075e8b89eea17e953976cf2a6e4e0f6f53a',
+  },
+  {
+    key: 'apps/web/src/lib/auth/member-sign-in-fence.ts#redeem',
+    paths: ['has'],
+    sha256: '0dca32fddd1b19ea93cbbe12812b08855c3a0c6cafe1f7d2d8520c2afb582d1f',
+  },
+  {
     // better-auth's session read resolves a request's own session; it writes no module state.
     key: 'apps/web/src/lib/auth/index.ts#auth',
     paths: ['api.getSession'],

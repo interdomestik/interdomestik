@@ -94,7 +94,7 @@ export type SignInTenantGuardResult =
       decision: 'deny';
       code: 'WRONG_TENANT_CONTEXT';
       message: 'Wrong tenant context';
-      reason: 'missing_tenant_context' | 'tenant_mismatch';
+      reason: 'missing_tenant_context' | 'tenant_mismatch' | 'account_unavailable';
       resolvedTenantId: TenantId | null;
     };
 
@@ -245,14 +245,13 @@ export async function evaluateEmailSignInTenantGuard(args: {
   if (!email) return { decision: 'allow' };
 
   const userTenantId = await lookupUserTenantByEmail(email);
-  if (!userTenantId) return { decision: 'allow' };
 
   if (userTenantId !== resolvedTenantId) {
     return {
       decision: 'deny',
       code: 'WRONG_TENANT_CONTEXT',
       message: 'Wrong tenant context',
-      reason: 'tenant_mismatch',
+      reason: userTenantId ? 'tenant_mismatch' : 'account_unavailable',
       resolvedTenantId,
     };
   }

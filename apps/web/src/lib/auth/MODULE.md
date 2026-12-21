@@ -12,10 +12,21 @@ Authenticates a request (Better Auth, password and e-mailed code), derives the t
 
 ## Owned tables
 
+Auth owns `member_sign_in_fences`. A row closes the identity across roles and tenants.
+The Better Auth adapter and request hooks must refuse password, OTP, recovery and session
+use for that identity, including a session issued before closure. Recovery behaves like an
+unknown mailbox and creates no token or mail. The session cookie cache stays disabled.
+There is no public activation path. A future separately authorized 7b redemption must lock
+and revalidate the live member role, registration, mailbox, origin, eligibility and single-use
+token together before enrolling credentials and opening access. A role change invalidates the invite.
+
 `user`, `session`, `account`, `verification` (`apps/web/src/lib/auth/schema.ts:9-12`, bound to `packages/database/src/schema/auth.ts`). Written from outside the owner: the member-number hooks and the authority assignment write `user` rows (`lib/auth/member-number-user-create-hook.ts`, `lib/auth/user-authority-assignment.ts:39-60`); the unit of R3 counted 57 write sites on `user` in 7 packages (the web app 25, `packages/database` 21, `domain-users` 5, `domain-referrals` 2, `domain-communications` 2, `domain-membership-billing` 1, scripts 1; not recounted by the main session). It is the most widely written table of the six contracts.
 
 ## Invariants
 
+- For password sign-in with a valid tenant hint, Better Auth checks the original request for
+  every mailbox. An absent or foreign account is unavailable to the adapter for that request
+  only. The provider owns the origin, callback, CSRF, media type and credential errors.
 - The identity library runs on the **privileged** pool, not the tenant pool — `apps/web/src/lib/auth/schema.ts:6` (`dbAdmin`). So row policies are not a barrier for identity rows; the application code is.
 - A caller cannot set its own tenant through the session — enforced in `lib/auth/auth-request-authority.ts:41-69` and `user-authority-assignment.ts:39-60`; R1 ruled this bypass out on tenant hosts (`A/modules/tenancy.md:148`). **On the neutral door it does not hold:** a password sign-up accepts any of four known tenants named in the body, marked pending (`lib/auth/onboarding-authority.ts:106-112`; MAIN-21, read by its adversarial pass).
 - Only trusted hosts may be the base URL of a sign-in or reset link — enforced by **one list for every environment** (`apps/web/src/lib/auth/utils.ts:36-66`): nine names including `staging.interdomestik.com` and the pattern `interdomestik-*-ecohub.vercel.app`, applied whenever `VERCEL`/`VERCEL_URL` is set. This is finding **SEC-11** (S1, S0 if an outsider can obtain a matching host name — owner question 28, `docs/engineering/DIRECTION.md:664`): production therefore accepts the staging host as the place a genuine password-reset link may be delivered.

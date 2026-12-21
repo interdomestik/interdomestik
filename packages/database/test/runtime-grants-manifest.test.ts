@@ -8,6 +8,7 @@ import { assertKnownRuntimeGrantsPins } from '../src/release-runtime-grants-migr
 import { registerRuntimeGrantInventoryProofs } from './runtime-grants-inventory.fixture';
 import {
   compareCodeUnits,
+  fenceRoutines,
   lockGuardRoutines,
   runtimeGrantRelations,
   runtimeGrantRelationsAt0116,
@@ -141,6 +142,7 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
     [
       ...runtimeGrantRoutines,
       ...protectedRoutines,
+      ...fenceRoutines,
       ...lockGuardRoutines,
       ...vehicleGuardRoutines,
       'public.interdomestik_apply_runtime_grants(name)',

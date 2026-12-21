@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { checkSources, requiredSelectors } from './pool-proof/contracts.mjs';
@@ -128,7 +128,8 @@ test('WP11 database cases and both split suites run under the required pool supe
 });
 
 test('the supervisor rejects an invalid pair before launching another tsx selector', t => {
-  const base = mkdtempSync(join(root, '.pool-test-'));
+  mkdirSync(join(root, 'tmp'), { recursive: true });
+  const base = mkdtempSync(join(root, 'tmp', '.pool-test-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const first = join(base, 'first.test.ts');
   const next = join(base, 'next.test.ts');

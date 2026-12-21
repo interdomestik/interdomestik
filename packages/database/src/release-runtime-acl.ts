@@ -1,6 +1,8 @@
 import { sponsorRuntimeRole, type ReleaseSql } from './release-sponsor-checkpoint';
 
 const guardRoutines = [
+  'public.member_sign_in_closed(text)',
+  'public.member_sign_in_guard()',
   'public.sponsor_reject_update_fn()',
   'public.exchange_rate_reject_mutation_fn()',
   'public.vehicle_transition_evidence_runtime_guard_fn()',

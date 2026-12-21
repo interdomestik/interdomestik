@@ -15,8 +15,14 @@ export const wp18Anchor = {
   hash: '9ec480d4197a76d49ed8e272f345bd5d6749acde91be420860c5988574eb97c7',
 } satisfies JournalEntry;
 
+export const fenceAnchor = {
+  idx: 128,
+  tag: '0128_member_sign_in_fence',
+  when: 1797808818155,
+  hash: 'a372e90ee6b88c1abae6b71079c00db9dddf62a9776c4a710eff70bfdde735ad',
+} satisfies JournalEntry;
+
 export const k1PolicyAndPrivilegeShape = {
-  // Empty until the two reviewed PG17.12 measurements. Never fall back to 0126.
   policies: {
     stock: '9be00f68e2524378991aebb087dad6b5',
     supabaseShaped: '3a1c5f5770d4abd2f7ea148b0106c6c4',

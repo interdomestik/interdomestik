@@ -27,8 +27,8 @@ describe('member acceptance inventory', () => {
 
   it(
     'has an explicit disposition with current evidence for every discovered entry',
-    () => {
-      const authOperations = discoverAuthOperations();
+    async () => {
+      const authOperations = await discoverAuthOperations();
       verifyInformationRequestCallSites(inventory);
       validateEntryCoverage([...inventory.units.map(unit => unit.id), ...authOperations], registry);
       for (const unit of inventory.units) validateEntry(inventory, unit, registry[unit.id]);

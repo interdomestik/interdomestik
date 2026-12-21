@@ -1,6 +1,11 @@
 {
   "objects": [
     {
+      "key": "fk [\"public\",\"member_sign_in_fences\",[\"user_id\"],\"public\",\"user\",[\"id\"]]",
+      "value": "delete=no action update=no action match=s deferrable initially deferred",
+      "migration": "0128_member_sign_in_fence"
+    },
+    {
       "key": "fk [\"public\",\"membership_import_receipts\",[\"tenant_id\",\"actor_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
       "value": "delete=no action update=no action match=s",
       "migration": "0127_wp18_import_decisions"
@@ -19,6 +24,16 @@
       "key": "fk [\"public\",\"membership_import_receipts\",[\"tenant_id\",\"legal_entity_id\",\"previous_list_id\",\"origin\"],\"public\",\"membership_import_lists\",[\"tenant_id\",\"legal_entity_id\",\"id\",\"origin\"]]",
       "value": "delete=no action update=no action match=s",
       "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "function [\"public\",\"member_sign_in_closed(subject_id text)\"]",
+      "value": "7322ce7567007e40e5abbeb7db080f61",
+      "migration": "0128_member_sign_in_fence"
+    },
+    {
+      "key": "function [\"public\",\"member_sign_in_guard()\"]",
+      "value": "7d671e37dbe7ab8c781d7681a1abc0cb",
+      "migration": "0128_member_sign_in_fence"
     },
     {
       "key": "function [\"public\",\"wp18_import_commit_guard()\"]",
@@ -41,6 +56,11 @@
       "migration": "0127_wp18_import_decisions"
     },
     {
+      "key": "policy [\"public\",\"member_sign_in_fences\",\"member_sign_in_owner_read\"]",
+      "value": "permissive for select to [\"postgres\"] using true check -",
+      "migration": "0128_member_sign_in_fence"
+    },
+    {
       "key": "policy [\"public\",\"membership_import_receipts\",\"wp18_receipt_append\"]",
       "value": "permissive for insert to [\"public\"] using - check (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND ((occurred_at >= transaction_timestamp()) AND (occurred_at <= clock_timestamp())) AND (actor_id = current_setting('app.current_actor_id'::text, true)) AND (EXISTS ( SELECT\n   FROM (((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n     JOIN membership_import_assignments a ON (((a.tenant_id = l.tenant_id) AND (a.legal_entity_id = l.legal_entity_id) AND (a.staff_user_id = u.id) AND (a.id = membership_import_receipts.assignment_id) AND ((a.source_key = l.source_key) OR (a.sponsor_id = l.sponsor_id)) AND (a.revoked_at IS NULL) AND (a.valid_from <= statement_timestamp()) AND (a.valid_until > statement_timestamp()))))\n  WHERE ((l.tenant_id = membership_import_receipts.tenant_id) AND (l.legal_entity_id = membership_import_receipts.legal_entity_id) AND (l.id = membership_import_receipts.list_id) AND (l.origin = membership_import_receipts.origin) AND (l.digest = membership_import_receipts.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.xmin = (pg_current_xact_id())::xid) AND (((membership_import_receipts.operation = 'submit'::text) AND (u.role = 'staff'::text) AND (a.capacity = 'import'::text) AND (u.id = l.submitted_by) AND (l.decision IS NULL) AND (l.verified_by = u.id) AND (membership_import_receipts.operation_key = l.upload_key) AND (membership_import_receipts.occurred_at = l.submitted_at) AND (membership_import_receipts.occurred_at = l.verified_at) AND ((membership_import_receipts.previous_list_id IS NULL) OR (EXISTS ( SELECT\n           FROM membership_import_lists prior\n          WHERE ((prior.tenant_id = l.tenant_id) AND (prior.legal_entity_id = l.legal_entity_id) AND (prior.id = membership_import_receipts.previous_list_id) AND (prior.origin = l.origin) AND (prior.decision = 'rejected'::text) AND (NOT (prior.source_key IS DISTINCT FROM l.source_key)) AND (NOT (prior.sponsor_id IS DISTINCT FROM l.sponsor_id)) AND (NOT (prior.term_id IS DISTINCT FROM l.term_id)) AND (NOT (prior.contract_year_id IS DISTINCT FROM l.contract_year_id))))))) OR ((membership_import_receipts.operation = 'decide'::text) AND (u.role = 'tenant_admin'::text) AND (a.capacity = 'decision'::text) AND (u.id = l.decided_by) AND (membership_import_receipts.outcome = l.decision) AND (l.decided_digest = l.digest) AND (membership_import_receipts.occurred_at = l.decided_at)))))))",
       "migration": "0127_wp18_import_decisions"
@@ -61,9 +81,19 @@
       "migration": "0127_wp18_import_decisions"
     },
     {
+      "key": "rls-force [\"public\",\"member_sign_in_fences\"]",
+      "value": "forced",
+      "migration": "0128_member_sign_in_fence"
+    },
+    {
       "key": "rls-force [\"public\",\"membership_import_receipts\"]",
       "value": "forced",
       "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "trigger [\"public\",\"account\",\"member_sign_in_account\"]",
+      "value": "CREATE TRIGGER member_sign_in_account AFTER INSERT OR UPDATE ON public.account FOR EACH ROW EXECUTE FUNCTION member_sign_in_guard() enabled=A",
+      "migration": "0128_member_sign_in_fence"
     },
     {
       "key": "trigger [\"public\",\"membership_import_lists\",\"wp18_decision_complete\"]",
@@ -74,6 +104,16 @@
       "key": "trigger [\"public\",\"membership_import_lists\",\"wp18_submit_complete\"]",
       "value": "CREATE CONSTRAINT TRIGGER wp18_submit_complete AFTER INSERT ON public.membership_import_lists DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION wp18_import_commit_guard()",
       "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "trigger [\"public\",\"session\",\"member_sign_in_session\"]",
+      "value": "CREATE TRIGGER member_sign_in_session AFTER INSERT OR UPDATE ON public.session FOR EACH ROW EXECUTE FUNCTION member_sign_in_guard() enabled=A",
+      "migration": "0128_member_sign_in_fence"
+    },
+    {
+      "key": "trigger [\"public\",\"user\",\"member_sign_in_mailbox\"]",
+      "value": "CREATE TRIGGER member_sign_in_mailbox AFTER UPDATE ON public.\"user\" FOR EACH ROW EXECUTE FUNCTION member_sign_in_guard() enabled=A",
+      "migration": "0128_member_sign_in_fence"
     }
   ]
 }

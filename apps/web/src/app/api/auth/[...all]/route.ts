@@ -1,12 +1,15 @@
 import { extractRequestMetadata } from '@/lib/audit.core';
 import { auth } from '@/lib/auth';
+import { withUnavailableSignIn } from '@/lib/auth/member-sign-in-fence';
 import { lookupUserTenantByEmail } from '@/lib/auth/tenant-lookup';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
 import { isPublicIntakeOpenForTenant } from '@/lib/tenant/public-intake-admission';
 import { appendAnonymousTenantAuditEvent } from '@interdomestik/database';
+import { signInEmail } from 'better-auth/api';
 import { toNextJsHandler } from 'better-auth/next-js';
 import { after } from 'next/server';
+import { z } from 'zod';
 import {
   enforcePostAuthRateLimit,
   parseAuthJsonBody,
@@ -61,7 +64,40 @@ function recordResetForAccountTenant(email: string | null, event: ResetAuditEven
   });
 }
 
+async function readLoginBody(request: Request) {
+  const type = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+  if (type === 'application/json') return parseAuthJsonBody(request);
+  if (type !== 'application/x-www-form-urlencoded') return null;
+  // Match Better Call's URL-encoded form parsing, including repeated keys.
+  const form = await request.clone().formData();
+  return Object.fromEntries(form);
+}
+
+function recordWrongTenant(
+  tenantId: Parameters<typeof appendAnonymousTenantAuditEvent>[0]['tenantId'],
+  headers: Headers
+) {
+  const metadata = {
+    route: '/api/auth/sign-in/email',
+    reason: 'tenant_mismatch',
+    ...anonymousRequestMetadata(headers),
+  };
+  after(async () => {
+    try {
+      await appendAnonymousTenantAuditEvent({
+        action: 'auth.signin_denied_wrong_tenant',
+        entityType: 'auth',
+        tenantId,
+        metadata,
+      });
+    } catch {
+      console.error('[auth] wrong-tenant audit failed');
+    }
+  });
+}
+
 const handler = toNextJsHandler(auth);
+const passwordBody = signInEmail().options.body;
 export async function GET(req: Request) {
   if (!shouldBypassAuthRateLimit(req.headers)) {
     const limited = await enforceRateLimit({
@@ -74,6 +110,7 @@ export async function GET(req: Request) {
   return handler.GET(req as unknown as Parameters<typeof handler.GET>[0]);
 }
 export async function POST(req: Request) {
+  const dispatch = () => handler.POST(req as unknown as Parameters<typeof handler.POST>[0]);
   const neutral = await prepareNeutralOtpRequest(req);
   if (neutral && 'response' in neutral) return neutral.response;
   if (neutral) {
@@ -96,7 +133,9 @@ export async function POST(req: Request) {
   if (emailSignUp && !admissionTenant) {
     return refuseEmailSignUp();
   }
-  const authBody = emailSignIn || emailSignUp ? await parseAuthJsonBody(req) : null;
+  let authBody: unknown = null;
+  if (emailSignIn) authBody = await readLoginBody(req);
+  if (emailSignUp) authBody = await parseAuthJsonBody(req);
   const postRateLimitConfig = getAuthRateLimitConfig('POST', req.url);
 
   if (!shouldBypassAuthRateLimit(req.headers)) {
@@ -129,6 +168,13 @@ export async function POST(req: Request) {
   }
 
   if (emailSignIn) {
+    // Use the installed provider's schema before looking up a tenant. Keep
+    // validation errors on its own handler so the wire format cannot drift.
+    const credentials = passwordBody.safeParse(authBody);
+    if (!credentials.success || !z.email().safeParse(credentials.data.email).success) {
+      // Even if the provider accepts a body we couldn't parse, it cannot sign in.
+      return withUnavailableSignIn(dispatch);
+    }
     const tenantGuard = await evaluateEmailSignInTenantGuard({
       url: req.url,
       headers: req.headers,
@@ -137,30 +183,16 @@ export async function POST(req: Request) {
     });
 
     if (tenantGuard?.decision === 'deny') {
-      if (tenantGuard.reason === 'tenant_mismatch') {
-        try {
-          if (tenantGuard.resolvedTenantId) {
-            await appendAnonymousTenantAuditEvent({
-              action: 'auth.signin_denied_wrong_tenant',
-              entityType: 'auth',
-              tenantId: tenantGuard.resolvedTenantId,
-              metadata: {
-                // A fixed label: the request path is attacker-controlled (any prefix ending in the
-                // sign-in suffix reaches this branch) and could push the event past the cap.
-                route: '/api/auth/sign-in/email',
-                reason: tenantGuard.reason,
-                ...anonymousRequestMetadata(req.headers),
-              },
-            });
-          }
-        } catch {
-          // Ignore audit failures
-        }
+      if (tenantGuard.reason === 'missing_tenant_context') {
+        return Response.json(
+          { code: tenantGuard.code, message: tenantGuard.message },
+          { status: 401 }
+        );
       }
-      return Response.json(
-        { code: tenantGuard.code, message: tenantGuard.message },
-        { status: 401 }
-      );
+      if (tenantGuard.reason === 'tenant_mismatch' && tenantGuard.resolvedTenantId) {
+        recordWrongTenant(tenantGuard.resolvedTenantId, req.headers);
+      }
+      return withUnavailableSignIn(dispatch);
     }
   }
 
@@ -209,5 +241,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return handler.POST(req as unknown as Parameters<typeof handler.POST>[0]);
+  return dispatch();
 }

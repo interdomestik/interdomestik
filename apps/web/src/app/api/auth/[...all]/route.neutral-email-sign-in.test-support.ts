@@ -8,6 +8,10 @@ const hoisted = vi.hoisted(() => ({
   lookupUserTenantByEmail: vi.fn(),
 }));
 
+vi.mock('next/server', async load => ({
+  ...(await load<typeof import('next/server')>()),
+  after: (callback: () => Promise<void>) => callback(),
+}));
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: hoisted.enforceRateLimit }));
 vi.mock('@interdomestik/database', () => ({
   appendAnonymousTenantAuditEvent: hoisted.appendAnonymousTenantAuditEvent,

@@ -81,3 +81,4 @@ export * from './membership-payment-close';
 export * from './membership-payment-settlements';
 export * from './membership-payments';
 export * from './membership-import-receipts';
+export * from './member-sign-in-fences';

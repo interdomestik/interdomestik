@@ -1,6 +1,6 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { matchesK1Catalog, queryK1PolicyAndPrivilegeShape } from './release-k1-catalog';
-import { k1Anchor, k1Routines, k1Triggers, wp18Anchor } from './release-k1-pins';
+import { k1Anchor, k1Routines, k1Triggers, wp18Anchor, fenceAnchor } from './release-k1-pins';
 import { sha256, type JournalEntry } from './release-migration-journal';
 
 const owner = 'interdomestik_k1_role_owner';
@@ -9,7 +9,7 @@ const bindingMismatch = 'K1_BINDING_MISMATCH';
 const divergent = 'K1_EXPAND_SCHEMA_DIVERGENT';
 
 export function checkK1OwnerAnchor(entries: readonly JournalEntry[]) {
-  for (const anchor of [k1Anchor, wp18Anchor]) {
+  for (const anchor of [k1Anchor, wp18Anchor, fenceAnchor]) {
     if (entries.length <= anchor.idx) return;
     const entry = entries[anchor.idx];
     if (

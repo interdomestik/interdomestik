@@ -1,6 +1,7 @@
 import { compare, hash } from 'bcryptjs';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { after } from 'next/server';
+import { memberFencePlugin } from './member-sign-in-fence';
 import { resetCompletionPlugin } from './reset-completion';
 import { getGitHubSocialProvider } from './social-providers';
 
@@ -72,6 +73,7 @@ export function buildAuthProviders(env: AuthProviderEnv = process.env as AuthPro
       },
     },
     plugins: [
+      memberFencePlugin(),
       emailOTP({
         sendVerificationOTP: async ({ email, otp, type }, context) => {
           if (type !== 'sign-in') {

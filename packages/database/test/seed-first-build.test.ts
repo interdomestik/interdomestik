@@ -148,7 +148,8 @@ const pins = {
 
 test('accepts an exact baseline using the real full-journal verifier', async () => {
   const queries: string[] = [];
-  assert.equal(journal.length, 128);
+  assert.equal(journal.length, 129);
+  assert.equal(journal.at(-1)?.tag, '0128_member_sign_in_fence');
   assert.deepEqual(await classifyJournalBaseline(fakeCatalog({}, queries), pins), {
     baseline: true,
   });

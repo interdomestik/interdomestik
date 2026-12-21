@@ -897,6 +897,13 @@
       "when": 1797800937394,
       "tag": "0127_wp18_import_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1797808818155,
+      "tag": "0128_member_sign_in_fence",
+      "breakpoints": true
     }
   ]
 }
