@@ -9,7 +9,7 @@ const driverPin = '5dca56cb24d7ce630c8a8c0c04587c0b8bf1631ee50ee5fa2ee96ef8bb63f
 const evidence = new Map([
   [
     test + 'office-registration-boundaries.rls.test.ts',
-    '846f8598c667615a349c572c2592df3b294330d90fb0284c5f7e4c53324be3f8',
+    '98cc21a766459ef46c3aa170f9565476b20cde74f76e12a73c8dabc0116d90dc',
   ],
   [
     test + 'office-pool.fixture.ts',

@@ -278,7 +278,13 @@ test('A1 only permits each complete office image from itself or its immediate pr
     assert.deepEqual(image.seedImport, seedImport);
     for (const [i, entry] of image.files.entries()) {
       const reference = files[i];
-      if (/(?:catalog|closure)\.ts$/u.test(entry.file)) {
+      if (entry.file.endsWith('/authority.ts')) {
+        assert.deepEqual(entry, {
+          ...reference,
+          sha256: 'd4b259a3bb9153687863df5b0b96aaa4f29f9c9e67fcaf9de00713c3791a5782',
+        });
+        assert.notEqual(entry.sha256, reference.sha256);
+      } else if (/(?:catalog|closure)\.ts$/u.test(entry.file)) {
         assert.deepEqual({ ...entry, sha256: reference.sha256 }, reference);
       } else assert.deepEqual(entry, reference);
     }
