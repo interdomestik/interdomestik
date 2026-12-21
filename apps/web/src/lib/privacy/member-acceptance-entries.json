@@ -757,6 +757,36 @@
     "evidence": "apps/web/src/actions/office-agent-contact.core.ts:34",
     "proof": "a5d2187ee1a5"
   },
+  "actions/office-registration.ts#approveOfficeRegistrationAction": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-registration.ts:115",
+    "proof": "63d6c341fc18"
+  },
+  "actions/office-registration.ts#previewOfficeRegistrationAction": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-registration.ts:79",
+    "proof": "d1437e1c57c5"
+  },
+  "actions/office-registration.ts#rejectOfficeRegistrationAction": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-registration.ts:107",
+    "proof": "ca96f4f21f4b"
+  },
+  "actions/office-registration.ts#submitOfficeRegistrationAction": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-registration.ts:91",
+    "proof": "6ee32828e5f8"
+  },
+  "actions/office-registration.ts#suspendOfficeRegistrationAction": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-registration.ts:123",
+    "proof": "5350453447a5"
+  },
+  "actions/office-registration.ts#verifyOfficeRegistrationProofAction": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/office-registration.ts:99",
+    "proof": "4bfa5588ef67"
+  },
   "actions/preferred-locale.ts#updatePreferredLocale": {
     "disposition": "exempt",
     "reason": "Saves the caller's own display-language preference; reads only the caller's own profile row and returns only the locale",
