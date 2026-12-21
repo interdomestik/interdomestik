@@ -56,9 +56,10 @@ async function insertGroup(
     (row, i) => sql`(${ids[i]},${s.tenant},${s.entity},${id},${t.year},${t.origin},
     ${i + 1},${row.alias},${row.evidenceClass},${row.ref},${row.through})`
   );
+  const rowValues = sql.join(values, sql`,`);
   await tx.execute(sql`insert into public.membership_import_rows
     (id,tenant_id,legal_entity_id,list_id,contract_year_id,origin,source_row,email_alias_key,evidence_class,evidence_ref,source_paid_through)
-    values ${sql.join(values, sql`,`)}`);
+    values ${rowValues}`);
   if (seats) {
     await tx.insert(yearSeats).values(
       ids.map((rowId, i) => ({

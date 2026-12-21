@@ -6,6 +6,7 @@ import { A1_RESET_ADMISSION, A1_RESET_SUCCESSOR_ADMISSION } from './a1-reset-adm
 import { C1_ADMISSIONS } from './c1-admissions.mjs';
 import { LIFETIME_RUNNERS } from './lifetime-runners.mjs';
 import { CONNECTION_CONTROL, CONTRACTS, LEGACY_PINS, STATE_CONTRACTS } from './manifest.mjs';
+import { memberImportContracts } from './member-import-admission.mjs';
 import { installA1ResetAdmission, installAdmission } from './rules-admission.mjs';
 import { installCustody } from './rules-custody.mjs';
 import { installDependencies } from './rules-dependencies.mjs';
@@ -63,7 +64,7 @@ export function evaluate({
   };
   const ctx = {
     accepted,
-    contracts,
+    contracts: [...contracts, ...memberImportContracts(sources, schemaAdmission, violations)],
     graph,
     seedTls,
     legacyPins,
