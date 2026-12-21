@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { a1RuntimeAuthority } from '../../../../scripts/ci/runtime-attestation/enrol-privileges.mjs';
 import type { DisposableClient } from '../../src/disposable-client';
+import * as schema from '../../src/schema';
+import {
+  classifyA1RecoveryBaseline,
+  classifyJournalBaseline,
+} from '../../src/seed-first-build/classify';
 import { dropResetRuntime, readRuntimeAuthority } from '../../src/staging-pg17-reset/authority';
 import { readResetClosure } from '../../src/staging-pg17-reset/closure';
 import { runtimeRole } from '../../src/staging-pg17-reset/contract';
@@ -15,8 +22,41 @@ export async function assertNoRoleDependencies(sql: DisposableClient, oid: strin
   assert.equal(rows.length, 0);
 }
 
+// The recovery reader alone may compare a validated pair with the fresh owner-only pin.
+async function proveRecoveryBaseline(admin: DisposableClient) {
+  await drizzle(admin, { schema }).transaction(async tx => {
+    await tx.execute(sql`SET LOCAL ROLE postgres`);
+    await tx.execute(sql`SET LOCAL IntervalStyle = 'postgres'`);
+    const refused = { baseline: false, reason: 'schema-differs' };
+    assert.deepEqual(await classifyJournalBaseline(tx), refused);
+    assert.deepEqual(await classifyA1RecoveryBaseline(tx), { baseline: true });
+    const table = 'public.membership_prior_paid_list_revisions';
+    const pair = ['wp18_revision_read', 'wp18_revision_approve'];
+    for (const statements of [
+      pair.map(
+        name => `ALTER POLICY ${name} ON ${table} TO CURRENT_USER, interdomestik_runtime_rls, anon`
+      ),
+      [
+        `ALTER POLICY office_journal_k1_reader ON ${table} TO CURRENT_USER, interdomestik_runtime_rls`,
+      ],
+      [`REVOKE SELECT (tenant_id) ON ${table} FROM interdomestik_runtime_rls`],
+      [`ALTER POLICY wp18_revision_read ON ${table} TO CURRENT_USER`],
+      pair.map(name => `ALTER POLICY ${name} ON ${table} TO CURRENT_USER`),
+      [`ALTER POLICY wp18_revision_read ON ${table} USING (false)`],
+    ]) {
+      await tx.execute(sql`SAVEPOINT baseline_drift`);
+      for (const statement of statements) await tx.execute(sql.raw(statement));
+      assert.deepEqual(await classifyA1RecoveryBaseline(tx), refused, statements.join(', '));
+      await tx.execute(sql`ROLLBACK TO SAVEPOINT baseline_drift`);
+      await tx.execute(sql`RELEASE SAVEPOINT baseline_drift`);
+    }
+    assert.deepEqual(await classifyA1RecoveryBaseline(tx), { baseline: true });
+  });
+}
+
 // Exercise both readers before enrollment adds the marker (outside the reset closure).
 export async function proveRuntimeDependencies(admin: DisposableClient) {
+  await proveRecoveryBaseline(admin);
   const sql = await admin.reserve();
   try {
     await sql`BEGIN`;
