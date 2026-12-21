@@ -144,7 +144,7 @@ test('office commands bind one subject, named operators, role provenance and the
 
           // A same-branch colleague and a second, internally valid registration have no target.
           const paid = await skopjeDay(admin, 30);
-          const submission = (registration: string, email = office.email) => ({
+          const submission = (registration: string, email: string = office.email) => ({
             registrationId: registration,
             expectedRevision: 0,
             memberName: office.name,
