@@ -538,8 +538,8 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "cfe0bdd896a06db078f256977b4f13a2",
-      "migration": "0127_wp18_import_decisions"
+      "value": "a058f415784eb25baed3368d741f41b5",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_activate_role_binding()\"]",
@@ -573,8 +573,8 @@
     },
     {
       "key": "function [\"public\",\"k1_provision_roster_member(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text)\"]",
-      "value": "30c86a1d53fdc28c8153db2b69c51c53",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "2674cb28ed5e7583e56157ed43358544",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_role_allowed(role_code text)\"]",

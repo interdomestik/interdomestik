@@ -131,3 +131,53 @@ test('the B1 exact primary-key registration cannot admit unrelated primary keys'
     ]
   );
 });
+
+test('0129 preserves all ten office tenant references outside the declaration snapshot', () => {
+  const tag = '0129_office_registration';
+  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
+  const [generated, custom] = migration.split('-- Staff-intake PR 3 (custom SQL)');
+  const declared = structuralFacts(
+    JSON.parse(readFileSync(path.resolve(here, '../drizzle/meta/0129_snapshot.json'), 'utf8'))
+  );
+  const references = [
+    ['office_operator_role_versions', 'user_id', 'user'],
+    ['office_registration_scopes', 'branch_id', 'branches'],
+    ['office_registration_scopes', 'legal_entity_id', 'legal_entities'],
+    ...['recorder', 'proof_reviewer', 'decider', 'case_verifier', 'converter'].map(actor => [
+      'office_registration_scopes',
+      actor + '_id',
+      'user',
+    ]),
+    ['office_registrations', 'member_user_id', 'user'],
+    ['office_registrations', 'period_id', 'membership_periods'],
+  ];
+  const entries = registry.objects.filter(e => e.migration === tag && e.key.startsWith('fk '));
+  assert.equal(entries.length, references.length);
+  for (const [table, column, target] of references) {
+    const fk = key('fk', 'public', table, ['tenant_id', column], 'public', target, [
+      'tenant_id',
+      'id',
+    ]);
+    const definition = `FOREIGN KEY ("tenant_id","${column}") REFERENCES "public"."${target}"("tenant_id","id") ON DELETE no action ON UPDATE no action;`;
+    assert.equal(declared.has(fk), false);
+    assert.ok(!generated.includes(definition));
+    assert.ok(
+      custom
+        .split('\n')
+        .some(line => line.startsWith(`ALTER TABLE "${table}" `) && line.includes(definition)),
+      fk
+    );
+    const entry = entries.find(e => e.key === fk);
+    assert.equal(entry?.value, 'delete=no action update=no action match=s');
+    assert.ok(entry);
+    assert.equal(
+      compareWithExpectedModel(new Map(), { objects: [entry] }, new Map(), { drift: [] })[0]
+        ?.problem,
+      'registry-missing'
+    );
+  }
+  assert.equal(
+    [...declared.keys()].filter(k => k.startsWith('fk ["public","office_registr')).length,
+    2
+  );
+});

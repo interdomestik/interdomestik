@@ -1,4 +1,7 @@
+import assert from 'node:assert/strict';
 import type postgres from 'postgres';
+import type { DisposableClient } from '../../src/disposable-client';
+import { runtimeRole } from '../../src/staging-pg17-reset/contract';
 
 type Session = postgres.ReservedSql<Record<never, never>>;
 
@@ -29,6 +32,9 @@ export async function resetFixtureAuthority(sql: Session) {
 export async function createResetFixtureRuntime(sql: Session) {
   await sql`CREATE ROLE interdomestik_reset_fixture_runtime NOLOGIN NOINHERIT`;
   await sql`GRANT SELECT (id) ON public.reset_accounts TO interdomestik_reset_fixture_runtime`;
+  // As in 0129, the reset must release the policy dependency with the table before DROP ROLE.
+  await sql`CREATE POLICY reset_runtime_anchor ON public.reset_accounts FOR SELECT
+    TO CURRENT_USER, interdomestik_reset_fixture_runtime USING (false)`;
   await sql`ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT SELECT ON TABLES TO interdomestik_reset_fixture_runtime`;
 }
@@ -37,4 +43,17 @@ export async function removeResetFixtureRuntime(sql: Session) {
   await sql`ALTER DEFAULT PRIVILEGES IN SCHEMA public
     REVOKE SELECT ON TABLES FROM interdomestik_reset_fixture_runtime`;
   await sql`DROP ROLE interdomestik_reset_fixture_runtime`;
+}
+
+export async function removeProvisionedRuntime(sql: DisposableClient) {
+  const pair = () => sql`SELECT cardinality(polroles) AS n,
+      ${runtimeRole}::regrole = ANY(polroles) AS includes_runtime,
+      current_user::regrole = ANY(polroles) AS includes_owner FROM pg_policy WHERE
+      polrelid='public.membership_prior_paid_list_revisions'::regclass
+      AND polname IN ('wp18_revision_read','wp18_revision_approve')`;
+  const expected = (n: number) => ({ n, includes_runtime: n === 2, includes_owner: true });
+  assert.deepEqual([...(await pair())], [expected(2), expected(2)]);
+  await sql`DROP OWNED BY ${sql(runtimeRole)}`;
+  assert.deepEqual([...(await pair())], [expected(1), expected(1)]);
+  await sql`DROP ROLE ${sql(runtimeRole)}`;
 }

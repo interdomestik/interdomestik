@@ -1,19 +1,99 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
-import { fenceAnchor, k1Anchor, k1PolicyAndPrivilegeShape, wp18Anchor } from './release-k1-pins';
+import {
+  k1Anchor,
+  wp18Anchor,
+  fenceAnchor,
+  k1OfficeIdx,
+  k1OfficeSignature,
+  k1PolicyAndPrivilegeShape,
+  k1PolicyAndPrivilegeShapeAfterOffice,
+} from './release-k1-pins';
 
 // pg_get_expr emits standard SQL quoting. Copy quoted spans (including adjacent
 // spans for doubled quotes) and whole identifier tokens via group 1. Only the
 // unquoted public. qualifier matches without a capture and is removed.
 const expressionToken = `public[.]|('[^']*'|"[^"]*"|[[:alnum:]_$]+)`;
 
+// K1 and journal parity use the same independent witness, in the catalog statement's snapshot.
+// A matching name is insufficient. Require the complete, direct 0127 receipt and revision grants,
+// the provisioner's role posture, and both exact OID arrays (including the table owner).
+export const wp18RevisionAudience = String.raw`
+  wp18_tables AS (
+    SELECT c.oid, c.relname, c.relowner, c.relacl FROM pg_catalog.pg_class c
+    WHERE c.relnamespace = 'public'::regnamespace
+      AND c.relname IN ('membership_import_receipts','membership_prior_paid_list_revisions')
+  ), wp18_grants AS (
+    SELECT t.relname, t.relowner, a.*, NULL::name AS column_name
+    FROM wp18_tables t CROSS JOIN LATERAL pg_catalog.aclexplode(t.relacl) a
+    UNION ALL
+    SELECT t.relname, t.relowner, a.*, col.attname
+    FROM wp18_tables t JOIN pg_catalog.pg_attribute col ON col.attrelid = t.oid
+    CROSS JOIN LATERAL pg_catalog.aclexplode(col.attacl) a
+    WHERE NOT col.attisdropped
+  ), wp18_provisioned AS (
+    SELECT g.grantee FROM wp18_grants g
+    JOIN pg_catalog.pg_roles r ON r.oid = g.grantee
+    WHERE r.rolname::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'
+    GROUP BY g.grantee
+    HAVING count(*) = 20 AND bool_and(g.grantor = g.relowner AND NOT g.is_grantable
+      AND g.privilege_type IN ('SELECT','INSERT'))
+      AND count(*) FILTER (WHERE g.relname = 'membership_import_receipts' AND g.column_name IS NULL) = 2
+      AND count(*) FILTER (WHERE g.relname = 'membership_prior_paid_list_revisions'
+        AND g.column_name IN ('tenant_id','legal_entity_id','list_id','origin','digest','revision',
+          'event_kind','actor_user_id','occurred_at')) = 18
+  ), wp18_expected AS (
+    SELECT ARRAY(SELECT id FROM (
+      SELECT current_user::regrole::oid AS id UNION ALL SELECT grantee FROM wp18_provisioned
+    ) roles ORDER BY id) AS ids
+  ), wp18_audience AS (
+    SELECT count(*) = 2 AND bool_and(t.relowner = current_user::regrole)
+      AND (SELECT count(*) = 2 AND bool_and(p.polpermissive AND
+        ARRAY(SELECT id FROM unnest(p.polroles) id ORDER BY id) = expected.ids)
+        FROM pg_catalog.pg_policy p CROSS JOIN wp18_expected expected
+        WHERE p.polrelid = pg_catalog.to_regclass('public.membership_prior_paid_list_revisions')
+          AND (p.polname, p.polcmd) IN (('wp18_revision_read','r'),('wp18_revision_approve','a')))
+      AND NOT EXISTS (
+        SELECT FROM wp18_provisioned v JOIN pg_catalog.pg_roles r ON r.oid = v.grantee
+        CROSS JOIN pg_catalog.pg_database d WHERE d.datname = current_database()
+        AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication
+          OR d.datdba = r.oid OR pg_catalog.has_database_privilege(r.oid,d.oid,'CREATE')
+          OR pg_catalog.has_schema_privilege(r.oid,'public','CREATE')
+          OR pg_catalog.has_parameter_privilege(r.oid,'session_replication_role','SET')
+          OR EXISTS (SELECT FROM pg_catalog.pg_shdepend s WHERE s.refclassid = 'pg_authid'::regclass
+            AND s.refobjid = r.oid AND s.deptype = 'o' AND s.dbid IN (0,d.oid))
+          OR EXISTS (SELECT FROM pg_catalog.pg_auth_members m WHERE m.member = r.oid
+            OR (m.roleid = r.oid AND NOT (m.member = current_user::regrole AND m.grantor = 10
+              AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)))
+          OR EXISTS (SELECT FROM pg_catalog.pg_default_acl def
+            CROSS JOIN LATERAL pg_catalog.aclexplode(def.defaclacl) a
+            WHERE def.defaclrole = current_user::regrole AND def.defaclnamespace IN (0,'public'::regnamespace)
+              AND a.grantee IN (0,r.oid))
+          OR EXISTS (SELECT FROM pg_catalog.pg_db_role_setting s CROSS JOIN LATERAL unnest(s.setconfig) entry
+            WHERE (s.setrole = r.oid AND NOT (s.setdatabase IN (0,d.oid) AND entry IN
+              ('statement_timeout=15s','lock_timeout=5s','idle_in_transaction_session_timeout=15s')))
+              OR (s.setrole = 0 AND s.setdatabase IN (0,d.oid)
+                AND split_part(entry,'=',1) ~ '^(session_replication_role$|role$|app[.])'
+                AND NOT (s.setdatabase = d.oid AND split_part(entry,'=',1) COLLATE "C" = 'app.settings.jwt_exp'))))
+      ) AS valid FROM wp18_tables t
+  )`;
+
+// Only the successor pair may use the stable label. All other facts keep their literal role names.
+export const wp18RevisionPolicy = `p.polrelid = pg_catalog.to_regclass('public.membership_prior_paid_list_revisions')
+  AND p.polname IN ('wp18_revision_read','wp18_revision_approve')
+  AND pg_catalog.to_regprocedure('${k1OfficeSignature}') IS NOT NULL`;
+
 type Catalog = {
   environment: keyof typeof k1PolicyAndPrivilegeShape.policies | null;
-  policies: string;
+  policies: string | null;
   privileges: string;
+  office?: boolean;
 };
 
 // The 0128 sign-in fence preserves the 0127 K1 catalog. Both journal anchors are checked separately.
-function k1CatalogPins(count: number) {
+function k1CatalogPins(catalog: Catalog, count: number) {
+  if (catalog.office === true)
+    return count === k1OfficeIdx + 1 ? k1PolicyAndPrivilegeShapeAfterOffice : undefined;
+
   if (count === k1Anchor.idx + 1) {
     return {
       policies: k1PolicyAndPrivilegeShape.policiesAt0126,
@@ -27,9 +107,10 @@ function k1CatalogPins(count: number) {
 
 export function matchesK1Catalog(catalog: Catalog | undefined, count: number) {
   if (!catalog?.environment) return false;
-  const pins = k1CatalogPins(count);
+  const pins = k1CatalogPins(catalog, count);
   return (
     pins !== undefined &&
+    typeof catalog.policies === 'string' &&
     /^[0-9a-f]{32}$/u.test(catalog.policies) &&
     catalog.policies === pins.policies[catalog.environment] &&
     catalog.privileges === pins.privileges
@@ -38,10 +119,13 @@ export function matchesK1Catalog(catalog: Catalog | undefined, count: number) {
 
 export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
   return sql<Catalog[]>`
-    WITH roles AS (
+    WITH ${sql.unsafe(wp18RevisionAudience)}, roles AS (
       SELECT oid, rolname::text AS name FROM pg_catalog.pg_roles
+      -- From 0129 the Billing command owner also holds grants on K1 relations (round-2 blocker 5);
+      -- before 0129 the role is absent and the 0126 shape is unchanged.
       WHERE rolname IN ('interdomestik_k1_role_owner', 'interdomestik_k1_role_call',
-                        'interdomestik_k1_roster_call', 'interdomestik_k1_approval')
+                        'interdomestik_k1_roster_call', 'interdomestik_k1_approval',
+                        'interdomestik_office_billing_owner')
     ), relations AS (
       SELECT oid, relname::text AS name, relrowsecurity, relforcerowsecurity FROM pg_catalog.pg_class
       WHERE relnamespace = 'public'::regnamespace AND relname IN (
@@ -54,12 +138,14 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
       -- Include the RLS posture even for a relation with no policies.
       SELECT jsonb_build_array(name, relrowsecurity, relforcerowsecurity)::text AS fact FROM relations
       UNION ALL
-      SELECT jsonb_build_array(r.relname, p.polname, p.polcmd, p.polpermissive, ARRAY(
+      SELECT jsonb_build_array(r.relname, p.polname, p.polcmd, p.polpermissive,
+        CASE WHEN ${sql.unsafe(wp18RevisionPolicy)} AND (SELECT valid FROM wp18_audience)
+          THEN ARRAY['wp18-validated'] ELSE ARRAY(
           SELECT label FROM unnest(p.polroles) AS ids(role_id)
           CROSS JOIN LATERAL (SELECT CASE WHEN role_id = current_user::regrole THEN 'migration'
             WHEN role_id = 0 THEN 'PUBLIC' ELSE role_id::regrole::text END AS label) AS names
           ORDER BY label COLLATE "C"
-        ), pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid),
+        ) END, pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid),
           ${expressionToken}, '\\1', 'g'),
         pg_catalog.regexp_replace(pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid),
           ${expressionToken}, '\\1', 'g'))::text AS fact
@@ -91,7 +177,9 @@ export function queryK1PolicyAndPrivilegeShape(sql: MigrationExecutionSql) {
     -- 0036 chooses its audience from the cluster roles. A partial pair has no approved pin.
     SELECT (SELECT CASE count(*) WHEN 0 THEN 'stock' WHEN 2 THEN 'supabaseShaped' END
       FROM pg_catalog.pg_roles WHERE rolname IN ('anon', 'authenticated')) AS environment,
-      (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM policy_definitions) AS policies,
+      pg_catalog.to_regprocedure(${k1OfficeSignature}) IS NOT NULL AS office,
+      (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM policy_definitions
+        WHERE pg_catalog.to_regprocedure(${k1OfficeSignature}) IS NULL OR (SELECT valid FROM wp18_audience)) AS policies,
       (SELECT md5(string_agg(fact, E'\\n' ORDER BY fact COLLATE "C")) FROM effective_privileges) AS privileges
   `;
 }

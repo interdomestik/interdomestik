@@ -72,6 +72,8 @@ export const k1Routines = [
     signature: 'public.k1_provision_roster_member(text, text, uuid, text, text, text)',
     owner: 'interdomestik_k1_role_owner',
     definition: '30c86a1d53fdc28c8153db2b69c51c53',
+    // Replaced by 0129 (thin wrapper over k1_provision_member_core); PG17.12, Z620 BEN #188.
+    office_definition: '2674cb28ed5e7583e56157ed43358544',
     executors: ['interdomestik_k1_roster_call'],
   },
   migrationRoutine(
@@ -96,6 +98,34 @@ export const k1Routines = [
     executors: [],
   },
 ] as const;
+
+// Staff-intake PR 3 (0129). PG17.12 readbacks measured on Z620 by Ben (#188); stock and
+// Supabase-shaped routine definitions are identical. Every earlier admitted state is unchanged.
+export const k1OfficeIdx = 129;
+export const k1OfficeSignature =
+  'public.k1_provision_office_member(text, text, uuid, text, text, text)';
+export const k1OfficeRoutines = [
+  {
+    signature: 'public.k1_provision_member_core(text, text, uuid, text, text, text, boolean)',
+    owner: 'interdomestik_k1_role_owner',
+    definition: '02465c4ca21ab9cb573b4a35d430b86a',
+    executors: [],
+  },
+  {
+    signature: k1OfficeSignature,
+    owner: 'interdomestik_k1_role_owner',
+    definition: 'cf914945764efb91c97f3e15bbd148ab',
+    executors: ['interdomestik_office_billing_owner'],
+  },
+] as const;
+export const k1PolicyAndPrivilegeShapeAfterOffice = {
+  policies: {
+    stock: '02153e8c00b00a125ae93f9898d2317a',
+    supabaseShaped: 'b094decb23aa9927e5c64fb6cd4f3a9f',
+  },
+  // Includes the Billing command owner's grants on K1 relations.
+  privileges: 'a1bccdef0508c93d9db8b3ac4059cdf3',
+} as const;
 
 function triggerPinFor<Relation extends string>(relation: Relation) {
   return <Trigger extends string, Definition extends string>(

@@ -39,6 +39,57 @@ test('WP-07 B1 journal installs a forced-RLS prior-paid revision relation with n
   });
 });
 
+test('WP-07 B1 journal keeps the revision relation forced-RLS with the 0127 import and 0129 office policies', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  await withJournal(async ({ db }) => {
+    const [relation] = await db`
+      select to_regclass('public.membership_prior_paid_list_revisions')::text as name
+    `;
+    assert.equal(relation.name, 'membership_prior_paid_list_revisions');
+    const [posture] = await db`
+      select relrowsecurity as enabled, relforcerowsecurity as forced,
+        (select array_agg(polname::text order by polname) from pg_policy
+          where polrelid = relation.oid) as policies
+      from pg_class relation
+      where relation.oid = 'public.membership_prior_paid_list_revisions'::regclass
+    `;
+    // 0127 adds the two runtime policies. 0129 adds the Billing reader/appender and the narrowed K1 reader.
+    assert.deepEqual(posture, {
+      enabled: true,
+      forced: true,
+      policies: [
+        'office_journal_append',
+        'office_journal_k1_reader',
+        'office_journal_read',
+        'wp18_revision_approve',
+        'wp18_revision_read',
+      ],
+    });
+    // No runtime login is provisioned in this fresh database. Only the Billing owner has table grants.
+    const [acl] = await db`
+        select coalesce((
+          select array_agg(r.rolname::text || ':' || acl.privilege_type
+            order by r.rolname, acl.privilege_type)
+          from pg_class c, lateral aclexplode(c.relacl) acl
+          join pg_roles r on r.oid = acl.grantee
+          where c.oid = 'public.membership_prior_paid_list_revisions'::regclass
+            and acl.grantee <> c.relowner
+        ), '{}') as extra_acl,
+        exists (select from pg_attribute
+          where attrelid = 'public.membership_prior_paid_list_revisions'::regclass
+            and attacl is not null) as column_acl
+      `;
+    assert.deepEqual(acl, {
+      extra_acl: [
+        'interdomestik_office_billing_owner:INSERT',
+        'interdomestik_office_billing_owner:SELECT',
+      ],
+      column_acl: false,
+    });
+  });
+});
+
 test('WP-07 B1 binds prior-paid evidence and rejects malformed approval or terminal revision', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);

@@ -3,9 +3,16 @@ import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { waitForLockWaiters } from './exchange-rates-lock.fixture';
 import { uid, type Row } from './sponsor-seed.test-support';
-import { asPrincipal, digest } from './wp09-import.fixture';
+import { asPrincipal, deciderOf, digest, staffOf } from './wp09-import.fixture';
 import { denied, incomplete, receiptTable, withWp18 } from './wp18-import-rls.harness';
-import { audit, decideDirect, directList, grant, insertTimedEvidence } from './wp18-import.fixture';
+import {
+  audit,
+  decideDirect,
+  directList,
+  grant,
+  insertTimedEvidence,
+  submitDirect,
+} from './wp18-import.fixture';
 
 test('WP-18 decision constraints and competing delegates', async t => {
   await withWp18(t, async ({ owner, db, url, a, b, staff, admin, submit, list, read }) => {
@@ -109,6 +116,62 @@ test('WP-18 decision constraints and competing delegates', async t => {
           decideDirect(tx, a, list.id, a.decider, a.decide, 'approved')
         ),
         true
+      );
+      // Approved non-office lists and revisions remain invisible in both deciders' contexts.
+      const ordinary = await db`SELECT revision FROM public.membership_prior_paid_list_revisions
+        WHERE list_id = ${list.id}`;
+      assert.equal(ordinary.length, 1);
+      const { list: away } = await asPrincipal(db, staffOf(b), tx => submitDirect(tx, b));
+      const awayAdmin = deciderOf(b);
+      assert.equal(
+        await asPrincipal(db, awayAdmin, tx =>
+          decideDirect(tx, b, away.id, b.decider, b.decide, 'approved')
+        ),
+        true
+      );
+      for (const principal of [admin, awayAdmin]) {
+        await asPrincipal(
+          db,
+          { ...principal, dbRole: 'interdomestik_office_billing_owner' },
+          async tx => {
+            assert.equal(
+              (
+                await tx`SELECT id FROM public.membership_import_lists
+                WHERE id IN (${list.id}, ${away.id})`
+              ).length,
+              0
+            );
+            assert.equal(
+              (
+                await tx`SELECT revision FROM public.membership_prior_paid_list_revisions
+                WHERE list_id IN (${list.id}, ${away.id})`
+              ).length,
+              0
+            );
+          }
+        );
+      }
+      // Probe each denied projection in its own transaction.
+      for (const column of [
+        'template_version',
+        'canonicalization_version',
+        'decided_by',
+        'decided_at',
+      ]) {
+        await assert.rejects(
+          db.begin(async tx => {
+            await tx`SET LOCAL ROLE interdomestik_office_billing_owner`;
+            await tx`SELECT ${tx(column)} FROM public.membership_import_lists`;
+          }),
+          { ...denied, message: /^permission denied for table membership_import_lists$/u }
+        );
+      }
+      await assert.rejects(
+        db.begin(async tx => {
+          await tx`SET LOCAL ROLE interdomestik_office_billing_owner`;
+          await tx`SELECT id FROM public.membership_import_receipts`;
+        }),
+        { ...denied, message: /^permission denied for table membership_import_receipts$/u }
       );
       assert.equal((await read(admin)).length, 1);
       assert.equal((await read(staff)).length, 1);

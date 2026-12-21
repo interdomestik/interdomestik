@@ -15,7 +15,8 @@ const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const databasePackageJson = JSON.parse(
   readFileSync(join(root, 'packages/database/package.json'), 'utf8')
 );
-const journalSchema = './src/{schema.ts,schema/pilot-role-management.ts}';
+const journalSchema =
+  './src/{schema.ts,schema/pilot-role-management.ts,schema/office-registration.ts}';
 
 test('database commands delegate to the intended package tools without applying anything', t => {
   const generate = fixture(t);

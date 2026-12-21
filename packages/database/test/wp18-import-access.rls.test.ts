@@ -1,18 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readBuiltFacts } from './journal-schema-parity.reader';
+import { proveOfficeRevisionAudience } from './office-revision-audience.proof';
+import { scratchServerMissing } from './pg/scratch-database';
 import { runtime } from './runtime-grants-fixture';
 import { insert, uid, type Row } from './sponsor-seed.test-support';
 import { adminOf, asPrincipal, deciderOf, staffOf } from './wp09-import.fixture';
 import { denied, withWp18 } from './wp18-import-rls.harness';
 import { addActor, decideDirect, directList, grant, submitDirect } from './wp18-import.fixture';
 
+test('0129 reconciles the WP18 audience through upgrade, contention and removal', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  await proveOfficeRevisionAudience();
+});
+
 test('WP-18 real provisioner, invoker evidence and direct restricted SQL', async t => {
-  await withWp18(t, async ({ db, a, b, staff, admin, submit, list, row, read }) => {
+  await withWp18(t, async ({ owner, db, a, b, staff, admin, submit, list, row, read }) => {
     await t.test(
       'registered flags, four policies, invoker-only guard and no collateral grants',
       async () => {
-        const facts = await db.begin(tx => readBuiltFacts(tx));
+        const facts = await owner.begin(tx => readBuiltFacts(tx));
+        const revisionPair = [...facts].filter(([key]) => key.includes('"wp18_revision_'));
+        assert.equal(revisionPair.length, 2);
+        assert.ok(revisionPair.every(([, value]) => value.includes(' to ["wp18-validated"] ')));
         const managed = [...facts]
           .filter(
             ([key]) =>
@@ -24,7 +35,15 @@ test('WP-18 real provisioner, invoker evidence and direct restricted SQL', async
         assert.equal(managed.length, 16);
         t.diagnostic(
           JSON.stringify(
-            managed.map(([key, value]) => ({ key, value, migration: '0127_wp18_import_decisions' }))
+            managed.map(([key, value]) => ({
+              key,
+              value,
+              migration:
+                key.includes('"wp18_revision_') ||
+                key.includes('interdomestik_apply_runtime_grants(')
+                  ? '0129_office_registration'
+                  : '0127_wp18_import_decisions',
+            }))
           )
         );
         const [r] =

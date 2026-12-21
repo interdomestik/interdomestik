@@ -128,6 +128,10 @@ async function installFixture(client: DisposableClient) {
   await client`GRANT USAGE ON SCHEMA public TO ${client(runtimeRole)}`;
   await client`GRANT SELECT ON TABLE public.claim_counters TO ${client(runtimeRole)}`;
   await client`GRANT SELECT (id) ON public.tenants TO ${client(runtimeRole)}`;
+  // The historical reset source predates revisions. Reproduce 0129's shared role dependency
+  // on a table in the source closure, without exposing a row.
+  await client`CREATE POLICY reset_runtime_anchor ON public.claim_counters FOR SELECT
+    TO CURRENT_USER, ${client(runtimeRole)} USING (false)`;
   await client`INSERT INTO public.claim_counters (tenant_id,year,last_number)
     VALUES ('tenant_mk',2099,177)`;
 }

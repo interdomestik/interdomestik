@@ -9,7 +9,13 @@ import {
   successor,
   successorRecord,
 } from './tenant-guard.a1-reset-admission.test-support.mjs';
-import { A1_RESET_ADMISSION, A1_RESET_PREFIX } from './tenant-guard/a1-reset-admission.mjs';
+import { resetTransition } from './tenant-guard/rules-admission.mjs';
+import {
+  A1_RESET_ADMISSION,
+  A1_RESET_PREFIX,
+  A1_RESET_SUCCESSOR_ADMISSION,
+  OFFICE_RESET_IMAGES,
+} from './tenant-guard/a1-reset-admission.mjs';
 import { sha256 } from './tenant-guard/rules.mjs';
 import { seedPackageViolations } from './tenant-guard/seed-tls-package-policy.mjs';
 
@@ -260,4 +266,27 @@ test('A1 only admits the exact unambiguous import and remains unreachable from r
       /exports mapping exposes seed-only closure/u.test(v.detail)
     )
   );
+});
+
+test('A1 only permits each complete office image from itself or its immediate predecessor', () => {
+  const images = [A1_RESET_ADMISSION, A1_RESET_SUCCESSOR_ADMISSION, ...OFFICE_RESET_IMAGES];
+  let previous = A1_RESET_ADMISSION;
+  for (const image of OFFICE_RESET_IMAGES) {
+    assert.equal(image.files.length, files.length);
+    assert.deepEqual(image.contracts, contracts);
+    assert.deepEqual(image.sinkEdges, sinkEdges);
+    assert.deepEqual(image.seedImport, seedImport);
+    for (const [i, entry] of image.files.entries()) {
+      const reference = files[i];
+      if (/(?:catalog|closure)\.ts$/u.test(entry.file)) {
+        assert.deepEqual({ ...entry, sha256: reference.sha256 }, reference);
+      } else assert.deepEqual(entry, reference);
+    }
+    for (const base of [undefined, ...images]) {
+      assert.equal(resetTransition(images, base, image), base === previous || base === image);
+    }
+    assert.equal(resetTransition(images, image, A1_RESET_SUCCESSOR_ADMISSION), false);
+    assert.equal(resetTransition(images, image, A1_RESET_ADMISSION), false);
+    previous = image;
+  }
 });

@@ -26,6 +26,66 @@
       "migration": "0127_wp18_import_decisions"
     },
     {
+      "key": "fk [\"public\",\"office_operator_role_versions\",[\"tenant_id\",\"user_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registration_scopes\",[\"tenant_id\",\"branch_id\"],\"public\",\"branches\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registration_scopes\",[\"tenant_id\",\"case_verifier_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registration_scopes\",[\"tenant_id\",\"converter_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registration_scopes\",[\"tenant_id\",\"decider_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registration_scopes\",[\"tenant_id\",\"legal_entity_id\"],\"public\",\"legal_entities\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registration_scopes\",[\"tenant_id\",\"proof_reviewer_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registration_scopes\",[\"tenant_id\",\"recorder_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registrations\",[\"tenant_id\",\"member_user_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "fk [\"public\",\"office_registrations\",[\"tenant_id\",\"period_id\"],\"public\",\"membership_periods\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"k1_provision_member_core(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text, office_source boolean)\"]",
+      "value": "02465c4ca21ab9cb573b4a35d430b86a",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"k1_provision_office_member(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text)\"]",
+      "value": "cf914945764efb91c97f3e15bbd148ab",
+      "migration": "0129_office_registration"
+    },
+    {
       "key": "function [\"public\",\"member_sign_in_closed(subject_id text)\"]",
       "value": "7322ce7567007e40e5abbeb7db080f61",
       "migration": "0128_member_sign_in_fence"
@@ -34,6 +94,86 @@
       "key": "function [\"public\",\"member_sign_in_guard()\"]",
       "value": "7d671e37dbe7ab8c781d7681a1abc0cb",
       "migration": "0128_member_sign_in_fence"
+    },
+    {
+      "key": "function [\"public\",\"office_check_provenance(p_scope office_registration_scopes, p_include_reviewer boolean)\"]",
+      "value": "b785a6d2ba48ac4cd5cf9b7b8ade9042",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_decision_day()\"]",
+      "value": "525b1ca06e2ebe94f8fd1bd4616ef968",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_journal_list_is_office(p_tenant text, p_entity text, p_list text)\"]",
+      "value": "d614df8b2b4485393f0b9365e0ef0f98",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_lock_operator(p_scope office_registration_scopes, p_actor text, p_session text, p_capacity text)\"]",
+      "value": "c29a05c2ad6922495d9b5ad9e4b1d6cb",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_lock_scope(p_registration uuid, p_tenant text)\"]",
+      "value": "1709d91f26a1363c01e3123a6ddfcaca",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_mailbox_commitment(p_tenant text, p_email text)\"]",
+      "value": "a71db5d9a5ca1fcfa6d290531a1d63aa",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_normalized_submission(p_scope office_registration_scopes, p_request jsonb)\"]",
+      "value": "0c00691d31f69b91afb54bbdbc5ae6ff",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_operator_baseline(p_tenant text, p_user text, p_attestation_ref text)\"]",
+      "value": "5382b16a68a64673f027940321565a81",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_operator_live(p_registration uuid, p_tenant text, p_actor text, p_session text, p_capacities text[])\"]",
+      "value": "1a6eabff86894a328f6d151840cd633b",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_registration_binding(p_tenant text, p_actor text, p_session text, p_registration uuid)\"]",
+      "value": "1438c52be57bdd623ac60f0e1213de38",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_registration_execute(p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb)\"]",
+      "value": "d867f03184bb996fd4f335b770896cfc",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_registration_preview(p_tenant text, p_actor text, p_session text, p_request jsonb)\"]",
+      "value": "6a2120adb30d4411789a78e43ce1952b",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_registration_receipt(p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb)\"]",
+      "value": "7d1a8d1a63f7d604c70a2cecf69f9613",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_role_version_capture()\"]",
+      "value": "4eaf2927a2b0fd41cbcfd54773668ef7",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_scope_issue(p_scope uuid, p_registration uuid, p_case uuid, p_tenant text, p_entity text, p_mailbox_commitment text, p_release_ref text, p_owner_ref text, p_recorder text, p_proof_reviewer text, p_decider text, p_case_verifier text, p_converter text, p_valid_until timestamp with time zone)\"]",
+      "value": "cd634e60ae433db10264839634af02e3",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"office_scope_revoke(p_scope uuid, p_reason text, p_revoked_by text)\"]",
+      "value": "7c2809656627fdaeb6a4d794bd65746a",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"wp18_import_commit_guard()\"]",
@@ -56,9 +196,69 @@
       "migration": "0127_wp18_import_decisions"
     },
     {
+      "key": "policy [\"public\",\"audit_log\",\"office_audit_append\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check ((entity_type = 'office_registration'::text) AND (action ~ '^office_registration[.][a-z_]+$'::text))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"branches\",\"office_branch_lock\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"branches\",\"office_branch_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"legal_entities\",\"office_entity_lock\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"legal_entities\",\"office_entity_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check -",
+      "migration": "0129_office_registration"
+    },
+    {
       "key": "policy [\"public\",\"member_sign_in_fences\",\"member_sign_in_owner_read\"]",
       "value": "permissive for select to [\"postgres\"] using true check -",
       "migration": "0128_member_sign_in_fence"
+    },
+    {
+      "key": "policy [\"public\",\"member_sign_in_fences\",\"office_fence_reserve\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check true",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_assignments\",\"office_assignment_issue\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check ((source_key ~~ 'office:%'::text) AND (revoked_at IS NULL))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_assignments\",\"office_assignment_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using (source_key ~~ 'office:%'::text) check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_assignments\",\"office_assignment_revoke\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using ((source_key ~~ 'office:%'::text) AND (revoked_at IS NULL)) check ((source_key ~~ 'office:%'::text) AND (revoked_at IS NOT NULL))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_lists\",\"office_list_decide\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using (source_key ~~ 'office:%'::text) check (source_key ~~ 'office:%'::text)",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_lists\",\"office_list_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using (source_key ~~ 'office:%'::text) check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_lists\",\"office_list_submit\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check ((source_key ~~ 'office:%'::text) AND (origin = 'prior_paid_individual'::text) AND (decision IS NULL) AND (row_count = 1))",
+      "migration": "0129_office_registration"
     },
     {
       "key": "policy [\"public\",\"membership_import_receipts\",\"wp18_receipt_append\"]",
@@ -71,14 +271,164 @@
       "migration": "0127_wp18_import_decisions"
     },
     {
+      "key": "policy [\"public\",\"membership_import_rows\",\"office_row_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using ((origin = 'prior_paid_individual'::text) AND (EXISTS ( SELECT\n   FROM membership_import_lists l\n  WHERE (((l.tenant_id = membership_import_rows.tenant_id) AND (l.legal_entity_id = membership_import_rows.legal_entity_id) AND (l.id = membership_import_rows.list_id)) AND (l.source_key ~~ 'office:%'::text))))) check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_rows\",\"office_row_settle\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using ((origin = 'prior_paid_individual'::text) AND (EXISTS ( SELECT\n   FROM membership_import_lists l\n  WHERE (((l.tenant_id = membership_import_rows.tenant_id) AND (l.legal_entity_id = membership_import_rows.legal_entity_id) AND (l.id = membership_import_rows.list_id)) AND (l.source_key ~~ 'office:%'::text))))) check ((stable_identity_key IS NULL) AND (stable_identity_namespace IS NULL))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_rows\",\"office_row_submit\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check ((origin = 'prior_paid_individual'::text) AND (fulfillment_state = 'pending'::text) AND (member_user_id IS NULL) AND (stable_identity_key IS NULL) AND (EXISTS ( SELECT\n   FROM membership_import_lists l\n  WHERE (((l.tenant_id = membership_import_rows.tenant_id) AND (l.legal_entity_id = membership_import_rows.legal_entity_id) AND (l.id = membership_import_rows.list_id)) AND (l.source_key ~~ 'office:%'::text) AND (l.decision IS NULL)))))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_periods\",\"office_period_open\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_periods\",\"office_period_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"office_journal_append\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check ((origin = 'prior_paid_individual'::text) AND (EXISTS ( SELECT\n   FROM membership_import_lists l\n  WHERE (((l.tenant_id = membership_prior_paid_list_revisions.tenant_id) AND (l.legal_entity_id = membership_prior_paid_list_revisions.legal_entity_id) AND (l.id = membership_prior_paid_list_revisions.list_id)) AND (l.source_key ~~ 'office:%'::text)))))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"office_journal_k1_reader\"]",
+      "value": "permissive for select to [\"postgres\"] using ((origin = 'prior_paid_individual'::text) AND office_journal_list_is_office(tenant_id, legal_entity_id, list_id)) check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"office_journal_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using ((origin = 'prior_paid_individual'::text) AND office_journal_list_is_office(tenant_id, legal_entity_id, list_id)) check -",
+      "migration": "0129_office_registration"
+    },
+    {
       "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"wp18_revision_approve\"]",
-      "value": "permissive for insert to [\"public\"] using - check (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND ((occurred_at >= transaction_timestamp()) AND (occurred_at <= clock_timestamp())) AND (EXISTS ( SELECT\n   FROM ((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n  WHERE ((l.tenant_id = membership_prior_paid_list_revisions.tenant_id) AND (l.legal_entity_id = membership_prior_paid_list_revisions.legal_entity_id) AND (l.id = membership_prior_paid_list_revisions.list_id) AND (l.origin = membership_prior_paid_list_revisions.origin) AND (l.digest = membership_prior_paid_list_revisions.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.decision = 'approved'::text) AND (l.decided_digest = l.digest) AND (u.role = 'tenant_admin'::text) AND (u.id = l.decided_by) AND (membership_prior_paid_list_revisions.actor_user_id = u.id) AND (membership_prior_paid_list_revisions.revision = 1) AND (membership_prior_paid_list_revisions.event_kind = 'approved'::text) AND (membership_prior_paid_list_revisions.occurred_at = l.decided_at) AND (EXISTS ( SELECT\n           FROM membership_import_receipts r\n          WHERE ((r.tenant_id = l.tenant_id) AND (r.legal_entity_id = l.legal_entity_id) AND (r.list_id = l.id) AND (r.origin = l.origin) AND (r.digest = l.digest) AND (r.actor_id = u.id) AND (r.operation = 'decide'::text) AND (r.outcome = 'approved'::text) AND (r.occurred_at = l.decided_at) AND (r.xmin = (pg_current_xact_id())::xid))))))))",
-      "migration": "0127_wp18_import_decisions"
+      "value": "permissive for insert to [\"wp18-validated\"] using - check (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND ((occurred_at >= transaction_timestamp()) AND (occurred_at <= clock_timestamp())) AND (EXISTS ( SELECT\n   FROM ((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n  WHERE ((l.tenant_id = membership_prior_paid_list_revisions.tenant_id) AND (l.legal_entity_id = membership_prior_paid_list_revisions.legal_entity_id) AND (l.id = membership_prior_paid_list_revisions.list_id) AND (l.origin = membership_prior_paid_list_revisions.origin) AND (l.digest = membership_prior_paid_list_revisions.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.decision = 'approved'::text) AND (l.decided_digest = l.digest) AND (u.role = 'tenant_admin'::text) AND (u.id = l.decided_by) AND (membership_prior_paid_list_revisions.actor_user_id = u.id) AND (membership_prior_paid_list_revisions.revision = 1) AND (membership_prior_paid_list_revisions.event_kind = 'approved'::text) AND (membership_prior_paid_list_revisions.occurred_at = l.decided_at) AND (EXISTS ( SELECT\n           FROM membership_import_receipts r\n          WHERE ((r.tenant_id = l.tenant_id) AND (r.legal_entity_id = l.legal_entity_id) AND (r.list_id = l.id) AND (r.origin = l.origin) AND (r.digest = l.digest) AND (r.actor_id = u.id) AND (r.operation = 'decide'::text) AND (r.outcome = 'approved'::text) AND (r.occurred_at = l.decided_at) AND (r.xmin = (pg_current_xact_id())::xid))))))))",
+      "migration": "0129_office_registration"
     },
     {
       "key": "policy [\"public\",\"membership_prior_paid_list_revisions\",\"wp18_revision_read\"]",
-      "value": "permissive for select to [\"public\"] using (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND (EXISTS ( SELECT\n   FROM ((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n  WHERE ((l.tenant_id = membership_prior_paid_list_revisions.tenant_id) AND (l.legal_entity_id = membership_prior_paid_list_revisions.legal_entity_id) AND (l.id = membership_prior_paid_list_revisions.list_id) AND (l.origin = membership_prior_paid_list_revisions.origin) AND (l.digest = membership_prior_paid_list_revisions.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.decision = 'approved'::text) AND (l.decided_digest = l.digest) AND (u.role = ANY (ARRAY['staff'::text, 'tenant_admin'::text])))))) check -",
-      "migration": "0127_wp18_import_decisions"
+      "value": "permissive for select to [\"wp18-validated\"] using (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text) AND (current_setting('app.current_actor_id'::text, true) ~ '[^[:space:]]'::text) AND (tenant_id ~ '[^[:space:]]'::text) AND (tenant_id = current_setting('app.current_tenant_id'::text, true)) AND (tenant_id = current_setting('app.current_access_tenant_id'::text, true)) AND (EXISTS ( SELECT\n   FROM ((membership_import_lists l\n     JOIN \"user\" u ON (((u.tenant_id = l.tenant_id) AND (u.id = current_setting('app.current_actor_id'::text, true)) AND (u.role = current_setting('app.current_actor_role'::text, true)))))\n     JOIN legal_entities e ON (((e.tenant_id = l.tenant_id) AND (e.id = l.legal_entity_id) AND e.is_active)))\n  WHERE ((l.tenant_id = membership_prior_paid_list_revisions.tenant_id) AND (l.legal_entity_id = membership_prior_paid_list_revisions.legal_entity_id) AND (l.id = membership_prior_paid_list_revisions.list_id) AND (l.origin = membership_prior_paid_list_revisions.origin) AND (l.digest = membership_prior_paid_list_revisions.digest) AND (l.canonicalization_version = 'wp18-v1-key1'::text) AND (l.template_version = '1'::text) AND (l.decision = 'approved'::text) AND (l.decided_digest = l.digest) AND (u.role = ANY (ARRAY['staff'::text, 'tenant_admin'::text])))))) check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_identity_approvals\",\"office_identity_owner_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_identity_approvals\",\"office_identity_release_insert\"]",
+      "value": "permissive for insert to [\"postgres\"] using - check true",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_identity_approvals\",\"office_identity_release_read\"]",
+      "value": "permissive for select to [\"postgres\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_operator_role_versions\",\"office_role_versions_baseline\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check (((version = 0) AND (grantor_id IS NULL) AND (staff_provenance = 'owner_baseline'::text)) OR ((version >= 1) AND (grantor_id IS NOT NULL)))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_operator_role_versions\",\"office_role_versions_capture\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using true check true",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_operator_role_versions\",\"office_role_versions_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registration_receipts\",\"office_receipts_append\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check true",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registration_receipts\",\"office_receipts_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registration_scopes\",\"office_scopes_issue\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check (revoked_at IS NULL)",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registration_scopes\",\"office_scopes_lock_or_revoke\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using (revoked_at IS NULL) check (revoked_at IS NOT NULL)",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registration_scopes\",\"office_scopes_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registrations\",\"office_registrations_advance\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using true check (state <> 'authorized'::text)",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registrations\",\"office_registrations_open\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check ((state = 'authorized'::text) AND (revision = 0))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"office_registrations\",\"office_registrations_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"pilot_role_binding\",\"office_binding_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"pilot_role_roster_approvals\",\"office_roster_issue\"]",
+      "value": "permissive for insert to [\"interdomestik_office_billing_owner\"] using - check ((consumed_at IS NULL) AND (approval_ref ~~ 'office_scope:%'::text))",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"session\",\"office_session_lock\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using true check false",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"session\",\"office_session_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"tenants\",\"office_tenant_lock\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using true check false",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"tenants\",\"office_tenant_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using true check -",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"user\",\"office_user_lock\"]",
+      "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"user\",\"office_user_read\"]",
+      "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check -",
+      "migration": "0129_office_registration"
     },
     {
       "key": "rls-force [\"public\",\"member_sign_in_fences\"]",
@@ -91,9 +441,39 @@
       "migration": "0127_wp18_import_decisions"
     },
     {
+      "key": "rls-force [\"public\",\"office_identity_approvals\"]",
+      "value": "forced",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "rls-force [\"public\",\"office_operator_role_versions\"]",
+      "value": "forced",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "rls-force [\"public\",\"office_registration_receipts\"]",
+      "value": "forced",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "rls-force [\"public\",\"office_registration_scopes\"]",
+      "value": "forced",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "rls-force [\"public\",\"office_registrations\"]",
+      "value": "forced",
+      "migration": "0129_office_registration"
+    },
+    {
       "key": "trigger [\"public\",\"account\",\"member_sign_in_account\"]",
       "value": "CREATE TRIGGER member_sign_in_account AFTER INSERT OR UPDATE ON public.account FOR EACH ROW EXECUTE FUNCTION member_sign_in_guard() enabled=A",
       "migration": "0128_member_sign_in_fence"
+    },
+    {
+      "key": "trigger [\"public\",\"audit_log\",\"office_role_version_capture\"]",
+      "value": "CREATE TRIGGER office_role_version_capture AFTER INSERT ON public.audit_log FOR EACH ROW WHEN (((new.entity_type = 'user'::text) AND (new.action = ANY (ARRAY['user.role_granted'::text, 'user.role_revoked'::text])))) EXECUTE FUNCTION office_role_version_capture() enabled=A",
+      "migration": "0129_office_registration"
     },
     {
       "key": "trigger [\"public\",\"membership_import_lists\",\"wp18_decision_complete\"]",
@@ -104,6 +484,11 @@
       "key": "trigger [\"public\",\"membership_import_lists\",\"wp18_submit_complete\"]",
       "value": "CREATE CONSTRAINT TRIGGER wp18_submit_complete AFTER INSERT ON public.membership_import_lists DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER)::text ~ '^interdomestik_(runtime_rls|e2e_runtime(_[a-z0-9]{1,24})?)$'::text)) EXECUTE FUNCTION wp18_import_commit_guard()",
       "migration": "0127_wp18_import_decisions"
+    },
+    {
+      "key": "trigger [\"public\",\"office_registration_scopes\",\"office_registration_scopes_update_scope\"]",
+      "value": "CREATE TRIGGER office_registration_scopes_update_scope BEFORE UPDATE ON public.office_registration_scopes FOR EACH ROW EXECUTE FUNCTION wp09_update_scope_guard('revoked_at')",
+      "migration": "0129_office_registration"
     },
     {
       "key": "trigger [\"public\",\"session\",\"member_sign_in_session\"]",

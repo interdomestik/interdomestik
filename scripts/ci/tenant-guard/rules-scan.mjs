@@ -58,6 +58,7 @@ export function scanFiles(ctx) {
       fact,
       sourceFile,
       kernel: KERNEL.test(file),
+      driverSite: node => DRIVER_MODULES.has(file) || ctx.office.allows(file, node),
       report: (node, rule, detail) => violate(file, node, sourceFile, rule, detail),
     };
 
@@ -209,7 +210,7 @@ function checkStaticImport(scan, node) {
 }
 
 function checkDriverImport(scan, node, specifier) {
-  if (DRIVER_SPECIFIERS.test(specifier) && !DRIVER_MODULES.has(scan.file))
+  if (DRIVER_SPECIFIERS.test(specifier) && !scan.driverSite(node))
     scan.report(node, 'R-d', `driver import ${specifier}`);
 }
 
@@ -246,7 +247,7 @@ function checkCall(scan, node) {
       scan.report(node, 'C3', `${kind} needs a source-bound contract`);
   }
   // drizzle() construction.
-  if (ts.isIdentifier(callee) && callee.text === 'drizzle' && !DRIVER_MODULES.has(scan.file)) {
+  if (ts.isIdentifier(callee) && callee.text === 'drizzle' && !scan.driverSite(node)) {
     scan.report(node, 'R-d', 'drizzle() client construction');
   }
 }
