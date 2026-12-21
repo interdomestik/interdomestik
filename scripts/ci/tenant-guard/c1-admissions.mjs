@@ -20,7 +20,7 @@ import { DB_TRANSACTION_POOLER } from './c1-admissions-pooler.mjs';
 import { RATE_VERIFICATION_RELEASE_ADMISSION } from './rate-verification-release-admissions.mjs';
 import { SEC11_TRUSTED_HOSTS } from './c1-admissions-hosts.mjs';
 import { SESSION_READ_FAILURE } from './c1-admissions-session-read.mjs';
-
+import { MEMBER_FENCE_ADMISSIONS } from './member-fence-admission.mjs';
 const deepFreeze = value => {
   if (value && typeof value === 'object') {
     for (const child of Object.values(value)) deepFreeze(child);
@@ -250,6 +250,7 @@ const TX_LIFETIME_PILOT_AGENT_DENIAL = successor(TX_LIFETIME_BRANCH_MANAGER, {
 const W3D = documentW3dSuccessors(DOCUMENTS_PILOT_AGENT_DENIAL, TX_LIFETIME_PILOT_AGENT_DENIAL);
 
 export const C1_ADMISSIONS = deepFreeze([
+  ...MEMBER_FENCE_ADMISSIONS,
   DOCUMENTS_READ_RESTRICTION,
   TX_LIFETIME_TRANSITION,
   DOCUMENTS_STAFF_DRAFT,
