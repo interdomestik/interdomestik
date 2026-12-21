@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { inspectOfficeDriver, officeDriver } from '../tenant-guard/office-driver.mjs';
 import { moduleEdges } from '../tenant-guard/seed-tls-import-graph.mjs';
@@ -37,6 +37,18 @@ function checkCatalogEdges({ allSources, inventory }, errors) {
   if (pending.size) errors.push(writer + ':6 missing K1 catalog binding');
 }
 
+// Check and read one descriptor. A symlink fails to open, so no later path lookup can differ.
+export function readRegularFile(path) {
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+  const descriptor = openSync(path, flags);
+  try {
+    if (!fstatSync(descriptor).isFile()) throw new Error('pool-proof: non-regular office input');
+    return readFileSync(descriptor, 'utf8');
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
 function trackedSources(base, sources) {
   const paths = execFileSync(
     '/usr/bin/git',
@@ -50,9 +62,8 @@ function trackedSources(base, sources) {
   const tracked = new Map();
   for (const file of paths) {
     if (!SOURCE.test(file) && !/(?:^|\/)(?:package|tsconfig[^/]*)\.json$/u.test(file)) continue;
-    const path = join(base, file);
-    if (!lstatSync(path).isFile()) throw new Error('pool-proof: non-regular office input');
-    tracked.set(file, sources.get(file) ?? readFileSync(path, 'utf8'));
+    const text = readRegularFile(join(base, file));
+    tracked.set(file, sources.get(file) ?? text);
   }
   return schemaTreeFromBlobs(tracked);
 }
