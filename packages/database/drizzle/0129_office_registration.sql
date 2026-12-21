@@ -469,6 +469,13 @@ CREATE POLICY office_session_read ON public."session" FOR SELECT
   TO interdomestik_office_billing_owner USING (true);
 CREATE POLICY office_session_lock ON public."session" FOR UPDATE
   TO interdomestik_office_billing_owner USING (true) WITH CHECK (false);
+-- FOR SHARE uses the pilot filter. A delegated PUBLIC policy must never allow an actual UPDATE.
+CREATE POLICY office_branch_only ON public.branches AS RESTRICTIVE FOR ALL TO interdomestik_office_billing_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
+CREATE POLICY office_entity_only ON public.legal_entities AS RESTRICTIVE FOR ALL TO interdomestik_office_billing_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
+CREATE POLICY office_user_only ON public."user" AS RESTRICTIVE FOR ALL TO interdomestik_office_billing_owner
+  USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);
 -- Delegated tenant settings can also satisfy the PUBLIC policies from 0083 and 0118.
 -- Bound every permissive path for this command owner, including future grants of access by policy.
 CREATE POLICY office_list_only ON public.membership_import_lists AS RESTRICTIVE FOR ALL

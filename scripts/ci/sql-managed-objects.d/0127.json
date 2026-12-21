@@ -211,6 +211,11 @@
       "migration": "0129_office_registration"
     },
     {
+      "key": "policy [\"public\",\"branches\",\"office_branch_only\"]",
+      "value": "restrictive for all to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
+      "migration": "0129_office_registration"
+    },
+    {
       "key": "policy [\"public\",\"branches\",\"office_branch_read\"]",
       "value": "permissive for select to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check -",
       "migration": "0129_office_registration"
@@ -218,6 +223,11 @@
     {
       "key": "policy [\"public\",\"legal_entities\",\"office_entity_lock\"]",
       "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"legal_entities\",\"office_entity_only\"]",
+      "value": "restrictive for all to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
       "migration": "0129_office_registration"
     },
     {
@@ -443,6 +453,11 @@
     {
       "key": "policy [\"public\",\"user\",\"office_user_lock\"]",
       "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
+      "migration": "0129_office_registration"
+    },
+    {
+      "key": "policy [\"public\",\"user\",\"office_user_only\"]",
+      "value": "restrictive for all to [\"interdomestik_office_billing_owner\"] using (tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding)) check false",
       "migration": "0129_office_registration"
     },
     {

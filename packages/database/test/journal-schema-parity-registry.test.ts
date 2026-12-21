@@ -195,6 +195,31 @@ test('0129 confines the four PUBLIC policy overlaps to the Billing owner in SQL 
   }
 });
 
+test('0129 restricts Billing to pilot reads and locks on all three identity tables', () => {
+  const migration = '0129_office_registration';
+  const file = path.resolve(here, '../drizzle', migration + '.sql');
+  const sql = readFileSync(file, 'utf8').replace(/\s+/gu, ' ');
+  const owner = 'interdomestik_office_billing_owner';
+  const clause =
+    'USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);';
+  const using = '(tenant_id IN ( SELECT pilot_role_binding.tenant_id\n   FROM pilot_role_binding))';
+  for (const [table, policy] of [
+    ['branches', 'office_branch_only'],
+    ['legal_entities', 'office_entity_only'],
+    ['user', 'office_user_only'],
+  ]) {
+    const relation = table === 'user' ? '"user"' : table;
+    const header = `CREATE POLICY ${policy} ON public.${relation} AS RESTRICTIVE FOR ALL TO ${owner}`;
+    assert.ok(sql.includes(`${header} ${clause}`), header);
+    const policyKey = key('policy', 'public', table, policy);
+    const value = `restrictive for all to ["${owner}"] using ${using} check false`;
+    assert.deepEqual(
+      registry.objects.filter(entry => entry.key === policyKey),
+      [{ key: policyKey, value, migration }]
+    );
+  }
+});
+
 test('0129 checks ownership before locking and reads the target and ACLs under the lock', () => {
   const tag = '0129_office_registration';
   const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
