@@ -105,5 +105,6 @@ describe('the generated walk of the review screen', () => {
 
   it('shows only what an answer of the present epoch brought, from every state by every event', () => {
     expect(faultsOf(reviewLane, traces)).toEqual([]);
-  });
+    // Many thousand steps: about two seconds alone, and more beside other test files.
+  }, 30_000);
 });

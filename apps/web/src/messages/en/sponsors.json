@@ -196,7 +196,6 @@
         "openDropped": "Your assignment has ended. The last submission may have been recorded.",
         "renewalEnded": "The renewed check has expired or could not be confirmed again. Renew it before you confirm.",
         "renewalInvalid": "The list no longer passes the format check, so it cannot be renewed. You can still check the outcome.",
-        "resultCleared": "The earlier result could not be confirmed for your current assignment. Check the history below.",
         "sessionChanged": "The session changed. The form was cleared. Check the history below."
       },
       "history": {
@@ -322,7 +321,6 @@
         "answerRefused": "The last attempt was not accepted. The earlier decision is still not confirmed.",
         "openDropped": "The list is no longer available to you. Your last decision may have been recorded.",
         "renewalEnded": "The renewed request has expired or could not be confirmed again. Renew it before you confirm.",
-        "resultCleared": "The earlier result could not be confirmed for your current assignment. Check the history below.",
         "sessionChanged": "The session changed. The open list was closed. Check the history below."
       },
       "history": {
