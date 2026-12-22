@@ -29,7 +29,7 @@ export async function readImports(page: number): Promise<ListAnswer> {
     const answer = await listStaffImports({ page });
     if (!answer.success) return failed(answer.code);
     const viewer = answer.data ? viewerOf(answer.data) : null;
-    return answer.data && viewer ? { status: 'listed', imports: answer.data, viewer } : LOST;
+    return answer.data && viewer ? { status: 'listed', lists: answer.data, viewer } : LOST;
   } catch {
     return LOST;
   }
@@ -101,7 +101,7 @@ export async function perform(request: ImportRequest): Promise<Performed> {
   const original = openSealed(request.sent);
   try {
     switch (request.kind) {
-      case 'submit':
+      case 'write':
         return { answer: await submit(original, request.proof) };
       case 'outcome':
         return { answer: await outcome(original) };

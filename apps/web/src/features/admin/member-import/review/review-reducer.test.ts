@@ -41,7 +41,8 @@ describe('the ordinary journey', () => {
       decision: DUPLICATE,
       view: 'view-1',
     });
-    expect(deciding().request).toMatchObject({ kind: 'decide', proof: 'proof-1', first: true });
+    const target = { entity: 'entity-1', listId: 'list-1' };
+    expect(deciding().request).toMatchObject({ kind: 'write', proof: 'proof-1', first: target });
     const state = answered(deciding(), recorded());
     expect(viewOf(state)).toBe('done');
     expect(state.statuses.get('list-1')).toBe('rejected');
@@ -123,7 +124,7 @@ describe('a stale view', () => {
   it('does not interrupt a confirmation that was already given', () => {
     const state = reduce(preparing(), { type: 'expired', token: 'view-1' });
     expect(dialogOf(state)).toMatchObject({ sending: true });
-    expect(answered(state, ready()).request).toMatchObject({ kind: 'decide' });
+    expect(answered(state, ready()).request).toMatchObject({ kind: 'write' });
   });
 
   it('ignores the timer of an earlier view', () => {
@@ -144,7 +145,7 @@ describe('a lost answer', () => {
   it('renews the original request and confirms exactly that again', () => {
     expect(viewOf(renewed())).toBe('reconfirm');
     const state = reduce(renewed(), { type: 'reconfirm' });
-    expect(state.request).toMatchObject({ kind: 'decide', proof: 'proof-2', first: false });
+    expect(state.request).toMatchObject({ kind: 'write', proof: 'proof-2', first: null });
     expect(originalOf(state)).toEqual({
       target: { entity: 'entity-1', listId: 'list-1' },
       decision: DUPLICATE,

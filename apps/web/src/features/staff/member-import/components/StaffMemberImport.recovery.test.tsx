@@ -184,12 +184,14 @@ describe('recovery', () => {
     expect(await screen.findByLabelText(copy.file)).toBeInTheDocument();
   });
 
-  it('says that the submission may be recorded when the assignment ends meanwhile', async () => {
+  // B3 of R-02: the card without an assignment replaced the open submission and ended its duty.
+  it('stays open when the assignment ends meanwhile, and says that it may be recorded', async () => {
     const user = await ready();
     await lose(user);
     await resume(imports({ entities: [] }));
-    expect(screen.getByTestId('staff-import-no-assignment')).toHaveTextContent(
-      copy.note.openDropped
-    );
+    expect(screen.queryByTestId('staff-import-no-assignment')).not.toBeInTheDocument();
+    const card = screen.getByTestId('staff-import-result-unknown');
+    expect(card).toHaveTextContent(copy.note.openDropped);
+    expect(within(card).getByTestId('staff-import-check-outcome')).toBeEnabled();
   });
 });

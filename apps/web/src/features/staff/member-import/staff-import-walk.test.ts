@@ -40,7 +40,7 @@ const renew: Step = { type: 'renew' };
 const submit: Step = { type: 'submit', verified: true };
 
 const check = [
-  { type: 'chooseFile', file: sheet, viewer: 'A' },
+  { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null },
   { type: 'check' },
   answer('eligible'),
 ] as const;
@@ -109,7 +109,7 @@ describe('the generated walk of the staff screen', () => {
     ]) {
       expect(reached).toContain(part);
     }
-    for (const kind of ['check', 'submit', 'outcome', 'renew']) {
+    for (const kind of ['check', 'write', 'outcome', 'renew']) {
       expect(reached).toContain(` ${kind} `);
     }
   });

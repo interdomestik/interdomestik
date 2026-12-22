@@ -139,8 +139,8 @@ describe('an open decision after a return', () => {
     ['on another page', elsewhere],
   ])('is shown without content %s, with its outcome before a renewal', (_name, fresh) => {
     const state = resumed(renewed(), fresh());
-    expect(state.flow).toMatchObject({ at: 'attempt', proof: null });
-    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false, proof: null });
     expect(text(state)).not.toContain('duplicate');
     expect(state.request).toBeNull();
     for (const type of ['renew', 'reconfirm'] as const) expect(reduce(state, { type })).toBe(state);
@@ -183,7 +183,8 @@ describe('an open decision after a return', () => {
   it('stays after a refused check, and is left only by the person', () => {
     const refused = answered(reduce(lost(), { type: 'outcome' }), failed('refused'));
     const state = listed(refused, lists());
-    expect(state.flow).toMatchObject({ at: 'attempt', note: 'answerRefused' });
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ note: 'answerRefused' });
     expect(viewOf(reduce(state, { type: 'leave', confirmed: true }))).toBe('queue');
   });
 });
@@ -192,10 +193,10 @@ describe('a lost scope', () => {
   it.each(DETAILS)('leaves no list, reason or receipt of %s', (_name, before) => {
     const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
     expect(viewOf(refused)).toBe('refused');
-    // Only an open decision outlives it, sealed: see the case below.
-    if (before().flow.at !== 'attempt') expect(refused.kept).toBeNull();
+    // Only an open decision outlives it, sealed: see the cases below.
+    expect(refused.kept).toBeNull();
     const ended = resumed(before(), lists([], [], { assigned: false }));
-    expect(viewOf(ended)).toBe('noDelegation');
+    expect(viewOf(ended)).toBe(before().owed ? 'open' : 'noDelegation');
     for (const state of [refused, ended]) {
       expect(text(state)).not.toContain('duplicate');
       expect(state.flow.at).toBe('queue');
@@ -214,7 +215,11 @@ describe('a lost scope', () => {
     expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
     expect(originalOf(state)).toEqual(originalOf(lost()));
     const changed = listed(reduce(refused, { type: 'retry' }), lists([item()]), 'B');
-    expect(changed).toMatchObject({ kept: null, flow: { at: 'queue', note: 'sessionChanged' } });
+    expect(changed).toMatchObject({
+      kept: null,
+      owed: null,
+      flow: { at: 'queue', note: 'sessionChanged' },
+    });
   });
 
   it('tells no other session what the refused one was told', () => {
@@ -229,9 +234,28 @@ describe('a lost scope', () => {
     });
   });
 
-  it('says that a decision may be recorded when the delegation ended', () => {
+  // B3 of R-02: the end of the delegation ended the duty too, and a second decision could follow.
+  it('keeps an open decision when the delegation ended, and says that it may be recorded', () => {
     const state = resumed(lost(), lists([], [], { assigned: false }));
-    expect(state.flow).toEqual({ at: 'queue', note: 'openDropped' });
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ note: 'openDropped', shown: null, checked: false });
+    // The delegation comes back for the same person: still the same decision, and no new one.
+    const back = resumed(state, lists([item()]));
+    expect(viewOf(back)).toBe('open');
+    expect(attemptOf(back).note).toBeNull();
+    expect(originalOf(back)).toEqual(originalOf(lost()));
+    expect(reduce(back, { type: 'open', listId: 'list-1' })).toBe(back);
+    expect(reduce(back, { type: 'outcome' }).request).toMatchObject({ kind: 'outcome' });
+  });
+
+  // Found by the generated walk: an open view of the evidence survived lists that no longer show it.
+  it('reads an open list again by its id when the fresh lists do not show it as waiting', () => {
+    const state = listed(reduce(detail(), { type: 'retry' }), lists([item('list-2')]));
+    expect(state.flow).toEqual({ at: 'queue', note: null });
+    expect(state.request).toMatchObject({ kind: 'load', target: { listId: 'list-1' } });
+    expect(text(state)).not.toContain('receipt');
+    const shown = listed(reduce(detail(), { type: 'retry' }), lists([item()]));
+    expect(viewOf(shown)).toBe('detail');
   });
 
   it('shows one list twice in one answer only as decided', () => {

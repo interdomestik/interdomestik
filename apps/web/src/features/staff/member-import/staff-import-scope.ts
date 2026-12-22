@@ -1,83 +1,54 @@
-import { isDefinite } from '@/components/membership/member-import-answers';
-import { mergeStatuses } from '@/components/membership/member-import-status';
-import type { ListAnswer, StaffImports } from './staff-import-contract';
-import {
-  collapse,
-  draftOf,
-  emptyFlow,
-  focusOn,
-  forgetSession,
-  type Kept,
-  type Note,
-  type State,
-} from './staff-import-state';
+import type { ListAnswer } from './staff-import-contract';
+import { draftOf, emptyFlow, rules, type Kept, type Note, type State } from './staff-import-state';
 
-// What a history answer does to the screen: whose session it is, which statuses moved, and what the
-// person returns to.
+// What a history answer does to the screen. Rule (a) for the cards of the staff import: after a
+// fresh history a card stays only as that history shows it. Everything else goes.
 
-/** What the person returns to: the own selection, or the open submission without its content. */
-function reopen(state: State, kept: Kept, note: Note | null): State {
-  if ('sent' in kept) {
-    const attempt = { ...kept, shown: null, checked: false };
-    return { ...state, flow: { at: 'attempt', attempt, proof: null, note, preview: null } };
+function allow(state: State, kept: Kept | null): State {
+  const { flow, scope, request } = state;
+  const blank = (note: Note | null): State => ({ ...state, flow: emptyFlow(note), request: null });
+  if (!scope.lists?.entities.length) return blank(null);
+  const { entities, submissions } = scope.lists;
+  const listed = (listId: string) => submissions.find(shown => shown.listId === listId);
+  if (flow.at === 'done') {
+    // The history is the actor's own under live assignments: a result it does not show is not shown.
+    return flow.listIds.every(listed) ? state : blank('resultCleared');
   }
-  const { file, entity } = kept;
-  return { ...state, flow: { at: 'choose', draft: { file, entity, predecessor: null }, note } };
-}
-
-/** `corrected` is the returned list that the selection replaces. Only this history confirms it. */
-function resolve(state: State, corrected: string | null, imports: StaffImports): State {
-  const { entities, submissions } = imports;
-  const drop = (note: Note | null): State => ({ ...state, flow: emptyFlow(note), request: null });
-  if (entities.length === 0) return drop(state.flow.at === 'attempt' ? 'openDropped' : null);
-  const draft = draftOf(state);
-  if (draft?.entity && !entities.some(({ id }) => id === draft.entity)) return drop('entityGone');
-  if (!draft || !corrected) return state;
-  const listed = submissions.find(shown => shown.listId === corrected);
-  const predecessor = listed?.correctable ? listed : null;
-  // A check stands on the list it was made with; a selection takes the fresh one.
-  if (predecessor && state.flow.at !== 'choose') return state;
-  // The returned list was replaced, or this page does not say so. A check of it ends too.
-  const ended = listed ? 'correctionUsed' : 'correctionUnconfirmed';
-  const kept = state.flow.at === 'choose' ? state.flow.note : null;
-  const note = predecessor ? kept : ended;
-  const request = predecessor ? state.request : null;
-  return { ...state, flow: { at: 'choose', draft: { ...draft, predecessor }, note }, request };
-}
-
-export function onListed(state: State, id: number, answer: ListAnswer): State {
-  const { reading, kept, flow } = state;
-  if (reading?.id !== id) return state;
-  const { page, retried } = reading;
-
-  if (answer.status === 'failed') {
-    const refused = answer.code === 'refused';
-    // A definite refusal also ends what is shown. Without any access only an open submission is kept,
-    // sealed: the same session still has to ask for its outcome before anything is sent again.
-    const left = isDefinite(answer.code) ? collapse(state) : state;
-    const open = left.kept && 'sent' in left.kept ? left.kept : null;
-    const failed: State = {
-      ...left,
-      kept: refused ? open : left.kept,
-      reading: null,
-      scope: { ...left.scope, read: refused ? 'refused' : 'failed' },
-    };
-    return retried ? focusOn(failed, 'retry') : failed;
+  // The person's own selection: the one a collapse kept, or the one on the card.
+  const note = flow.at === 'choose' ? flow.note : null;
+  const draft = kept ? { file: kept.file, entity: kept.entity, predecessor: null } : draftOf(state);
+  if (!draft) return state;
+  const back: State = kept ? { ...state, flow: { at: 'choose', draft, note } } : state;
+  // A check in flight names the entity that the only one on the list stood for.
+  const entity = request?.kind === 'check' ? request.source.entity : draft.entity;
+  if (entity && !entities.some(({ id }) => id === entity)) return blank('entityGone');
+  const corrected = kept ? kept.predecessor : (draft.predecessor?.listId ?? null);
+  const returned = corrected ? listed(corrected) : null;
+  if (!corrected || returned?.correctable) {
+    const predecessor = returned ?? null;
+    // No history allows a request to confirm: a checked file is checked again. The file stays.
+    if (back.flow.at === 'checked') {
+      const { file } = back.flow.source;
+      const again = { file, entity: draft.entity, predecessor };
+      return { ...state, flow: { at: 'choose', draft: again, note: 'checkCleared' } };
+    }
+    // A selection takes the fresh list; format errors stand on the list they were found with.
+    return back.flow.at === 'choose'
+      ? { ...back, flow: { ...back.flow, draft: { ...back.flow.draft, predecessor } } }
+      : back;
   }
-
-  const { imports, viewer } = answer;
-  // The earlier session chose this page; the new one reads its own first page.
-  if (state.viewer !== null && state.viewer !== viewer) return forgetSession(state);
-  const listed: State = {
-    ...state,
-    viewer,
-    kept: null,
-    reading: null,
-    statuses: mergeStatuses(state.statuses, imports.submissions, 'history'),
-    scope: { read: 'ready', page, list: imports },
-  };
-  const back = kept ? reopen(listed, kept, flow.at === 'choose' ? flow.note : null) : listed;
-  const own = kept && 'file' in kept ? kept.predecessor : draftOf(listed)?.predecessor?.listId;
-  const next = resolve(back, own ?? null, imports);
-  return retried ? focusOn(next, 'card') : next;
+  // The returned list was replaced, or this page does not say so. The correction goes, and with it
+  // the file that was chosen for it and a check of it: neither becomes a new list by itself.
+  const ended = returned ? 'correctionUsed' : 'correctionUnconfirmed';
+  const cleared = { file: null, entity: draft.entity, predecessor: null };
+  return { ...state, flow: { at: 'choose', draft: cleared, note: ended }, request: null };
 }
+
+export const onListed = (state: State, id: number, answer: ListAnswer): State =>
+  rules.listed(state, id, answer, {
+    facts: lists => lists.submissions,
+    assigned: lists => lists.entities.length > 0,
+    allow,
+    // No history says what became of a submission: its lists are not known before its receipt.
+    settled: () => null,
+  });

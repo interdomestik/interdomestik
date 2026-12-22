@@ -10,25 +10,26 @@ import { ConfirmCard } from './StaffImportConfirm';
 import { BlockedCard } from './StaffImportDiagnostics';
 import { OpenCard } from './StaffImportRecovery';
 import { ResultCard } from './StaffImportResult';
-import { useStaffImportText } from './use-staff-import-text';
 
 export const WORK = {
   check: 'checking',
   renew: 'checking',
-  submit: 'submitting',
+  write: 'submitting',
   outcome: 'checkingOutcome',
 } as const satisfies Partial<Record<ImportRequest['kind'], string>>;
 
 export function RetryCard({
   testId,
   title,
+  text,
   dispatch,
-}: Readonly<{ testId: string; title: string; dispatch: Dispatch<Event> }>) {
+}: Readonly<{ testId: string; title: string; text?: string; dispatch: Dispatch<Event> }>) {
   const t = useTranslations('sponsors.memberImportStaff');
   return (
     <ImportStatusCard
       testId={testId}
       title={title}
+      text={text}
       actions={
         <Button
           type="button"
@@ -49,8 +50,7 @@ export function StaffImportCard({
   dispatch,
 }: Readonly<{ state: State; dispatch: Dispatch<Event> }>) {
   const t = useTranslations('sponsors.memberImportStaff');
-  const text = useStaffImportText();
-  const { flow, request } = state;
+  const { flow, request, owed } = state;
   const view = viewOf(state);
   if (view === 'loading') {
     return <ImportStatusCard testId="staff-import-loading" title={t('loading')} busy />;
@@ -60,27 +60,23 @@ export function StaffImportCard({
       <RetryCard
         testId={`staff-import-${view}`}
         title={view === 'refused' ? t('result.refused.title') : t('loadError')}
+        // Without the history nothing can end an open submission, so the card says that it still waits.
+        text={owed ? t('result.unknown.text') : undefined}
         dispatch={dispatch}
       />
     );
   }
   if (view === 'noAssignment') {
-    const dropped = flow.at === 'choose' && flow.note === 'openDropped';
     return (
       <ImportStatusCard
         testId="staff-import-no-assignment"
         title={t('noAssignment')}
-        text={
-          <>
-            {dropped && <p>{text.note('openDropped').text}</p>}
-            <p>{t('noAssignmentHelp')}</p>
-          </>
-        }
+        text={<p>{t('noAssignmentHelp')}</p>}
       />
     );
   }
   if (request) {
-    const open = flow.at === 'attempt' ? flow.attempt.shown?.fileName : undefined;
+    const open = owed?.shown?.fileName;
     return (
       <ImportStatusCard
         testId="staff-import-pending"
@@ -88,6 +84,20 @@ export function StaffImportCard({
         text={request.kind === 'check' ? request.source.file.name : open}
         busy
       />
+    );
+  }
+  // A submission without a known outcome comes before every other card, also without an assignment.
+  if (owed) {
+    return owed.proof && owed.shown ? (
+      <ConfirmCard
+        state={state}
+        checked={owed.shown}
+        expiresAt={owed.proof.expiresAt}
+        unresolved
+        dispatch={dispatch}
+      />
+    ) : (
+      <OpenCard owed={owed} dispatch={dispatch} />
     );
   }
   switch (flow.at) {
@@ -115,17 +125,5 @@ export function StaffImportCard({
         />
       );
     }
-    case 'attempt':
-      return flow.proof && flow.attempt.shown ? (
-        <ConfirmCard
-          state={state}
-          checked={flow.attempt.shown}
-          expiresAt={flow.proof.expiresAt}
-          unresolved
-          dispatch={dispatch}
-        />
-      ) : (
-        <OpenCard flow={flow} dispatch={dispatch} />
-      );
   }
 }

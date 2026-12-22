@@ -3,22 +3,21 @@
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
-import type { Event, Flow } from '../staff-import-state';
+import type { Event, Owed } from '../staff-import-state';
 import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { FormatIssues } from './StaffImportDiagnostics';
 import { useStaffImportText } from './use-staff-import-text';
 
-type AttemptFlow = Extract<Flow, { at: 'attempt' }>;
-type Props = Readonly<{ flow: AttemptFlow; dispatch: Dispatch<Event> }>;
+type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event> }>;
 
 /** A submission nobody has confirmed. The outcome comes first; renewal only after one check. */
-export function OpenCard({ flow, dispatch }: Props) {
+export function OpenCard({ owed, dispatch }: Props) {
   const t = useTranslations('sponsors.memberImportStaff');
   const text = useStaffImportText();
   const [leaving, setLeaving] = useState(false);
   const warningId = useId();
-  const { attempt, note, preview } = flow;
-  const code = attempt.checked ? 'stillUnknown' : 'unknown';
+  const { shown, checked, note, why: preview } = owed;
+  const code = checked ? 'stillUnknown' : 'unknown';
   return (
     <ImportStatusCard
       testId={`staff-import-result-${code}`}
@@ -40,7 +39,7 @@ export function OpenCard({ flow, dispatch }: Props) {
           >
             {t('checkOutcome')}
           </Button>
-          {attempt.checked && (
+          {checked && (
             <Button
               type="button"
               variant="outline"
@@ -76,7 +75,7 @@ export function OpenCard({ flow, dispatch }: Props) {
         </>
       }
     >
-      {attempt.shown && <Facts items={[{ label: t('fileName'), value: attempt.shown.fileName }]} />}
+      {shown && <Facts items={[{ label: t('fileName'), value: shown.fileName }]} />}
       {preview && <FormatIssues preview={preview} />}
     </ImportStatusCard>
   );

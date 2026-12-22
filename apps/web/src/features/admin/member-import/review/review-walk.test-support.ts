@@ -89,7 +89,7 @@ export const failed = (
 const ANSWERS: Record<ReviewRequest['kind'], readonly (keyof typeof bodies)[]> = {
   load: ['pending', 'decided'],
   prepare: ['ready', 'decided'],
-  decide: ['recorded', 'unknown'],
+  write: ['recorded', 'unknown'],
   outcome: ['recorded', 'unknown'],
   renew: ['ready', 'recorded', 'decided'],
 };
@@ -104,23 +104,23 @@ const requestAnswers = (id: number, kind: ReviewRequest['kind']) => [
   ...CODES.map(code => failed('answered', id, code)),
 ];
 
-function permitOf({ flow }: State): string {
-  if (flow.at === 'detail') return flow.view?.token ?? 'none';
-  return flow.at === 'attempt' ? (flow.proof?.token ?? 'none') : 'none';
+function permitOf({ flow, owed }: State): string {
+  if (owed) return owed.proof?.token ?? 'none';
+  return flow.at === 'detail' ? (flow.view?.token ?? 'none') : 'none';
 }
 
 function sentOf({ request }: State): Sent | null {
   if (!request) return null;
   const { id, kind: ask } = request;
-  if (ask === 'decide') return { id, kind: 'write', again: !request.first, ask };
+  if (ask === 'write') return { id, kind: ask, again: request.first === null, ask };
   return { id, kind: ask === 'outcome' || ask === 'renew' ? ask : 'other', ask };
 }
 
 /** What the card needs an answer for: the list as it waits, its decision, the original request. */
-function claimsOf({ flow }: State): readonly string[] {
+function claimsOf({ flow, owed }: State): readonly string[] {
+  if (owed) return owed.shown || owed.proof ? ['original'] : [];
   if (flow.at === 'detail') return [`pending:${flow.item.listId}`];
-  if (flow.at === 'done') return [`decided:${flow.listId}`];
-  return flow.at === 'attempt' && (flow.attempt.shown || flow.proof) ? ['original'] : [];
+  return flow.at === 'done' ? [`decided:${flow.listId}`] : [];
 }
 
 function grantsOf(_before: State, event: Event): readonly string[] {
@@ -154,8 +154,8 @@ export const reviewLane: Lane<State, Event> = {
   reading: state => state.reading?.id ?? null,
   request: sentOf,
   shown: state => ({ ...state, kept: null }),
-  keeps: state => state.kept !== null || state.flow.at !== 'queue',
-  owes: state => state.flow.at === 'attempt' || (state.kept?.open ?? null) !== null,
+  keeps: state => state.kept !== null || state.owed !== null || state.flow.at !== 'queue',
+  owes: state => state.owed !== null,
   claims: claimsOf,
   grants: grantsOf,
   results: new Set(['recorded', 'decided']),
@@ -168,18 +168,15 @@ export const reviewLane: Lane<State, Event> = {
     [
       viewOf(state),
       state.scope.read,
-      state.kept && [state.kept.open !== null],
+      state.kept !== null,
       state.scope.lists ? state.scope.lists.pending.length + state.scope.lists.history.length : '-',
       state.request?.kind,
-      state.request?.kind === 'decide' && state.request.first,
+      state.request?.kind === 'write' && state.request.first !== null,
       state.reading !== null,
       state.flow.at,
       state.flow.at === 'detail' &&
         state.flow.draft && [state.flow.draft.choice, state.flow.draft.reason !== null],
-      state.flow.at === 'attempt' && [
-        state.flow.attempt.checked,
-        state.flow.attempt.shown !== null,
-      ],
+      state.owed && [state.owed.checked, state.owed.shown !== null, state.owed.note],
     ].join(' '),
   events: (state, epoch) => [
     ...(

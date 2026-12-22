@@ -5,6 +5,7 @@ import { reduce } from './staff-import-reducer';
 import {
   answered,
   asked,
+  attemptOf,
   confirmable,
   correcting,
   done,
@@ -36,7 +37,7 @@ describe('the ordinary journey', () => {
     const result = answered(sending(state), recorded());
     expect(viewOf(result)).toBe('done');
     expect(result.statuses.get('list-1')).toBe('pending');
-    expect(result.reading).toMatchObject({ page: 1 });
+    expect(result.reading).toMatchObject({ pages: 1 });
   });
 
   it('asks for a file and moves the focus to its field', () => {
@@ -103,7 +104,7 @@ describe('B2: another session', () => {
     const second = listed(reduce(open(imports([], { hasMore: true })), { type: 'page', page: 2 }));
     const state = listed(reduce(second, { type: 'resume' }), imports([item('b-list')]), 'B');
     expect(viewOf(state)).toBe('loading');
-    expect(state.reading).toMatchObject({ page: 1 });
+    expect(state.reading).toMatchObject({ pages: 1 });
   });
 
   it('forgets everything when the history is refused', () => {
@@ -111,7 +112,7 @@ describe('B2: another session', () => {
     expect(viewOf(state)).toBe('refused');
     expect(state).toMatchObject({
       kept: null,
-      scope: { list: null },
+      scope: { lists: null },
       flow: { at: 'choose' },
     });
     expect(state.statuses.size).toBe(0);
@@ -120,13 +121,17 @@ describe('B2: another session', () => {
   it.each<[string, () => State, Event | null]>([
     ['the note of a checked file', confirmable, null],
     ['the note of a refused check', () => answered(sending(), failed('conflict')), null],
-    ['a file chosen meanwhile', open, { type: 'chooseFile', file: sheet, viewer: 'A' }],
+    [
+      'a file chosen meanwhile',
+      open,
+      { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null },
+    ],
   ])('takes %s to no other session after a refused history', (_name, before, meanwhile) => {
     const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
     const state = reduce(meanwhile ? reduce(refused, meanwhile) : refused, { type: 'resume' });
     const changed = listed(state, imports(), 'B');
     // The shell still shows the earlier session, so it is read again too.
-    expect(changed).toMatchObject({ sessions: 1, scope: { list: null } });
+    expect(changed).toMatchObject({ sessions: 1, scope: { lists: null } });
     expect(listed(changed, imports(), 'B').flow).toMatchObject({
       at: 'choose',
       draft: { file: null },
@@ -158,7 +163,7 @@ describe('B3: an unresolved submission', () => {
   ])('keeps its original request after a renewal with %s', (_name, answer) => {
     const after = answered(reduce(asked(), { type: 'renew' }), answer);
     // A definite refusal reads the history first, and the attempt comes back without its content.
-    const state = after.scope.list ? after : listed(after);
+    const state = after.scope.lists ? after : listed(after);
     expect(viewOf(state)).toBe('open');
     expect(originalOf(state)).toMatchObject({ key: 'key-1', intent: 'intent-1', file: sheet });
     expect(reduce(state, { type: 'outcome' }).request).toMatchObject({ kind: 'outcome' });
@@ -168,7 +173,7 @@ describe('B3: an unresolved submission', () => {
     'stays open when its repeated submission is answered with %s',
     code => {
       const after = answered(sending(renewed()), failed(code));
-      const state = after.scope.list ? after : listed(after);
+      const state = after.scope.lists ? after : listed(after);
       expect(viewOf(state)).toBe('open');
       expect(originalOf(state)).toMatchObject({ key: 'key-1' });
       // Finding 5 of R-03: every dispatch needs its own outcome check before the next renewal.
@@ -195,7 +200,7 @@ describe('B3: an unresolved submission', () => {
     const state = lost(confirmable(imports([item('returned', 'rejected')])));
     const after = run(
       state,
-      { type: 'chooseFile', file: other, viewer: 'A' },
+      { type: 'chooseFile', file: other, viewer: 'A', corrects: null },
       { type: 'chooseEntity', entity: 'entity-2' },
       { type: 'correct', listId: 'returned' },
       { type: 'check' },
@@ -204,10 +209,19 @@ describe('B3: an unresolved submission', () => {
     expect(after).toBe(state);
   });
 
+  // Found by the generated walk: an entity could be chosen that the history does not list.
+  it('takes no entity that the fresh history does not list, and none before it is read', () => {
+    const two = imports([], { entities: ['entity-1', 'entity-2'].map(id => ({ id, name: id })) });
+    expect(reduce(initialState, { type: 'chooseEntity', entity: 'entity-1' })).toBe(initialState);
+    expect(reduce(open(two), { type: 'chooseEntity', entity: 'entity-3' })).toEqual(open(two));
+    const chosen = reduce(open(two), { type: 'chooseEntity', entity: 'entity-2' });
+    expect(chosen.flow).toMatchObject({ at: 'choose', draft: { entity: 'entity-2' } });
+  });
+
   it('is left only after a confirmation, and the history is read then', () => {
     const state = reduce(lost(), { type: 'leave', confirmed: true });
     expect(viewOf(state)).toBe('choose');
-    expect(state.reading).toMatchObject({ page: 1 });
+    expect(state.reading).toMatchObject({ pages: 1 });
   });
 
   it('ends with the recorded result its outcome check finds', () => {
@@ -216,10 +230,24 @@ describe('B3: an unresolved submission', () => {
     expect(state.statuses.get('list-1')).toBe('approved');
   });
 
-  it('says that it may be recorded when its assignment ends', () => {
+  // B3 of R-02: the end of the assignment ended the duty too, and a second submission could follow.
+  it('stays open when its assignment ends, and says that it may be recorded', () => {
     const state = listed(reduce(lost(), { type: 'resume' }), imports([], { entities: [] }));
-    expect(viewOf(state)).toBe('noAssignment');
-    expect(state.flow).toMatchObject({ note: 'openDropped' });
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ note: 'openDropped', shown: null, checked: false });
+    expect(originalOf(state)).toEqual(originalOf(lost()));
+    // The assignment comes back for the same person: still the same submission, and no new one.
+    const back = listed(reduce(state, { type: 'resume' }));
+    expect(viewOf(back)).toBe('open');
+    expect(originalOf(back)).toEqual(originalOf(lost()));
+    const tried = run(
+      back,
+      { type: 'chooseFile', file: other, viewer: 'A', corrects: null },
+      { type: 'check' },
+      { type: 'submit', verified: true }
+    );
+    expect(tried).toBe(back);
+    expect(reduce(back, { type: 'outcome' }).request).toMatchObject({ kind: 'outcome' });
   });
 });
 
@@ -232,7 +260,7 @@ describe('a first submission that was certainly refused', () => {
     ['invalid', null],
   ])('goes back to the selection after %s, and says why', (code, file) => {
     const after = answered(sending(), failed(code));
-    const state = after.scope.list ? after : listed(after);
+    const state = after.scope.lists ? after : listed(after);
     expect(state.flow).toMatchObject({ at: 'choose', draft: { file }, note: code });
     expect(state).toMatchObject({ request: null, kept: null });
   });

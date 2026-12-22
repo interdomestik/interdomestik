@@ -128,7 +128,7 @@ function dispatch(request: ReviewRequest): Promise<ReviewAnswer> {
       const { target, decision, view } = request;
       return review({ mode: 'prepare', ...target, ...decision, view }, decision);
     }
-    case 'decide':
+    case 'write':
       return decide(openSealed(request.sent), request.proof);
     case 'outcome':
       return outcome(openSealed(request.sent));

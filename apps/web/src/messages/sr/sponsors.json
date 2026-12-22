@@ -196,6 +196,7 @@
         "openDropped": "Vaše zaduženje je završeno. Poslednje podnošenje je možda zabeleženo.",
         "renewalEnded": "Obnovljena provera je istekla ili nije mogla ponovo da se potvrdi. Obnovite je pre potvrde.",
         "renewalInvalid": "Lista više ne prolazi proveru formata, pa ne može da se obnovi. Ishod i dalje možete proveriti.",
+        "resultCleared": "Raniji ishod nije potvrđen za vaše trenutno zaduženje. Proverite istoriju ispod.",
         "sessionChanged": "Sesija je promenjena. Obrazac je ispražnjen. Proverite istoriju ispod."
       },
       "history": {
@@ -321,6 +322,7 @@
         "answerRefused": "Poslednji pokušaj nije prihvaćen. Prethodna odluka još nije potvrđena.",
         "openDropped": "Lista vam više nije dostupna. Vaša poslednja odluka je možda zabeležena.",
         "renewalEnded": "Obnovljeni zahtev je istekao ili nije mogao ponovo da se potvrdi. Obnovite ga pre potvrde.",
+        "resultCleared": "Raniji ishod nije potvrđen za vaše trenutno zaduženje. Proverite istoriju ispod.",
         "sessionChanged": "Sesija je promenjena. Otvorena lista je zatvorena. Proverite istoriju ispod."
       },
       "history": {

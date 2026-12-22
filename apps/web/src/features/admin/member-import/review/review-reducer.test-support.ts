@@ -110,9 +110,10 @@ export const renewed = () => answered(reduce(asked(), { type: 'renew' }), ready(
 /** The recorded return, with the fresh history that holds the actor's own receipt. */
 export const done = () =>
   listed(answered(deciding(), recorded()), lists([], [past('rejected', own)]));
+/** The decision that was sent and that nobody has confirmed. A test that expects one fails without. */
 export const attemptOf = (state: State) => {
-  if (state.flow.at !== 'attempt') throw new Error(`no attempt in ${state.flow.at}`);
-  return state.flow.attempt;
+  if (!state.owed) throw new Error(`no open decision in ${state.flow.at}`);
+  return state.owed;
 };
 /** The original request behind the open decision, as only the request layer reads it. */
 export const originalOf = (state: State) => openSealed(attemptOf(state).sent);

@@ -132,7 +132,11 @@ describe('after focus or resume', () => {
   });
 
   it('keeps a file that is chosen while the dialog closes', () => {
-    const state = run(open(), { type: 'resume' }, { type: 'chooseFile', file: sheet, viewer: 'A' });
+    const state = run(
+      open(),
+      { type: 'resume' },
+      { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null }
+    );
     expect(listed(state).flow).toMatchObject({ at: 'choose', draft: { file: sheet } });
   });
 
@@ -145,13 +149,13 @@ describe('after focus or resume', () => {
   it('clears a result, which the history still shows', () => {
     const state = listed(reduce(done(), { type: 'resume' }), imports([item('list-1')]));
     expect(state.flow).toMatchObject({ at: 'choose', draft: { file: null }, note: null });
-    expect(state.scope.list?.submissions).toHaveLength(1);
+    expect(state.scope.lists?.submissions).toHaveLength(1);
   });
 
   it('shows an open submission without content, with its outcome before a renewal', () => {
     const state = listed(reduce(renewed(), { type: 'resume' }));
-    expect(state.flow).toMatchObject({ at: 'attempt', proof: null, preview: null });
-    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false, proof: null, why: null });
     // Nothing is uploaded again by a return.
     expect(state.request).toBeNull();
     expect(reduce(state, { type: 'renew' })).toBe(state);
@@ -175,8 +179,8 @@ describe('after focus or resume', () => {
     const refused = answered(reduce(lost(), { type: 'outcome' }), failed('refused'));
     expect(viewOf(refused)).toBe('loading');
     const state = listed(refused);
-    expect(state.flow).toMatchObject({ at: 'attempt', note: 'answerRefused' });
-    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false, note: 'answerRefused' });
   });
 
   it.each<[string, () => State]>([
@@ -192,7 +196,11 @@ describe('after focus or resume', () => {
     expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
     expect(originalOf(state)).toEqual(originalOf(lost()));
     const changed = listed(reduce(refused, { type: 'retry' }), imports(), 'B');
-    expect(changed).toMatchObject({ kept: null, flow: { at: 'choose', note: 'sessionChanged' } });
+    expect(changed).toMatchObject({
+      kept: null,
+      owed: null,
+      flow: { at: 'choose', note: 'sessionChanged' },
+    });
   });
 
   it('ignores every answer but the one to the newest read', () => {
@@ -201,7 +209,7 @@ describe('after focus or resume', () => {
     const late: Event = {
       type: 'listed',
       id: first.reading!.id,
-      answer: { status: 'listed', imports: imports([item('late')]), viewer: 'B' },
+      answer: { status: 'listed', lists: imports([item('late')]), viewer: 'B' },
     };
     expect(reduce(second, late)).toBe(second);
   });

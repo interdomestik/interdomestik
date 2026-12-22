@@ -196,6 +196,7 @@
         "openDropped": "Caktimi juaj ka përfunduar. Dorëzimi i fundit mund të jetë regjistruar.",
         "renewalEnded": "Kontrolli i rinovuar ka skaduar ose nuk mund të konfirmohej përsëri. Rinovojeni para se të konfirmoni.",
         "renewalInvalid": "Lista nuk e kalon më kontrollin e formatit, prandaj nuk mund të rinovohet. Rezultatin mund ta kontrolloni ende.",
+        "resultCleared": "Rezultati i mëparshëm nuk u konfirmua për caktimin tuaj aktual. Kontrolloni historikun më poshtë.",
         "sessionChanged": "Seanca ndryshoi. Formulari u pastrua. Kontrolloni historikun më poshtë."
       },
       "history": {
@@ -321,6 +322,7 @@
         "answerRefused": "Përpjekja e fundit nuk u pranua. Vendimi i mëparshëm ende nuk është konfirmuar.",
         "openDropped": "Lista nuk është më e disponueshme për ju. Vendimi juaj i fundit mund të jetë regjistruar.",
         "renewalEnded": "Kërkesa e rinovuar ka skaduar ose nuk mund të konfirmohej përsëri. Rinovojeni para se të konfirmoni.",
+        "resultCleared": "Rezultati i mëparshëm nuk u konfirmua për caktimin tuaj aktual. Kontrolloni historikun më poshtë.",
         "sessionChanged": "Seanca ndryshoi. Lista e hapur u mbyll. Kontrolloni historikun më poshtë."
       },
       "history": {

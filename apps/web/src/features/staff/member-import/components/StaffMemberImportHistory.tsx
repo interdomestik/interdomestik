@@ -117,7 +117,7 @@ export function StaffMemberImportHistory({ state, dispatch }: Props) {
   const t = useTranslations('sponsors.memberImportStaff.history');
   const id = useId();
   const wide = useMediaQuery('(min-width: 768px)');
-  const { list, page, read } = state.scope;
+  const { lists: list, pages: page, read } = state.scope;
   if (!list) return null;
   const busy = read === 'refreshing';
   const Items = wide ? HistoryTable : HistoryCards;

@@ -4,15 +4,14 @@ import { Facts, ImportStatusCard } from '@/components/membership/member-import-c
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
-import { canSend, type Attempt, type Event, type Flow, type State } from '../review/review-state';
+import { canSend, type Event, type Owed, type State } from '../review/review-state';
 import { ReviewNote } from './ReviewNote';
 import { useReviewText } from './use-review-text';
 
-type AttemptFlow = Extract<Flow, { at: 'attempt' }>;
-type Props = Readonly<{ flow: AttemptFlow; dispatch: Dispatch<Event> }>;
+type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event> }>;
 
 /** The original request as an answer of this epoch returned it. Without one there is nothing. */
-function OriginalFacts({ shown }: Pick<Attempt, 'shown'>) {
+function OriginalFacts({ shown }: Pick<Owed, 'shown'>) {
   const t = useTranslations('sponsors.memberImportReview');
   const shared = useTranslations('sponsors.memberImportStaff');
   const text = useReviewText();
@@ -50,10 +49,10 @@ function CheckOutcome({
 }
 
 /** A renewed request. It repeats exactly the decision that was sent and never says it was not. */
-export function ReconfirmCard({ state, flow, dispatch }: Props & Readonly<{ state: State }>) {
+export function ReconfirmCard({ state, owed, dispatch }: Props & Readonly<{ state: State }>) {
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
-  const { attempt, proof, note } = flow;
+  const { shown, proof, note } = owed;
   return (
     <ImportStatusCard
       testId="import-review-reconfirm"
@@ -63,7 +62,7 @@ export function ReconfirmCard({ state, flow, dispatch }: Props & Readonly<{ stat
         <>
           <p>{t('reconfirm.text')}</p>
           {note && <ReviewNote note={note} />}
-          {attempt.shown?.decision.choice === 'approved' && <p>{t('dialog.approveText')}</p>}
+          {shown?.decision.choice === 'approved' && <p>{t('dialog.approveText')}</p>}
         </>
       }
       actions={
@@ -80,19 +79,19 @@ export function ReconfirmCard({ state, flow, dispatch }: Props & Readonly<{ stat
         </>
       }
     >
-      <OriginalFacts shown={attempt.shown} />
+      <OriginalFacts shown={shown} />
       {proof && <p>{t('expires', { time: text.time(proof.expiresAt) })}</p>}
     </ImportStatusCard>
   );
 }
 
 /** A decision nobody has confirmed. The outcome comes first; renewal only after one check. */
-export function OpenCard({ flow, dispatch }: Props) {
+export function OpenCard({ owed, dispatch }: Props) {
   const t = useTranslations('sponsors.memberImportReview');
   const [leaving, setLeaving] = useState(false);
   const warningId = useId();
-  const { attempt, note } = flow;
-  const code = attempt.checked ? 'stillUnknown' : 'unknown';
+  const { shown, checked, note } = owed;
+  const code = checked ? 'stillUnknown' : 'unknown';
   return (
     <ImportStatusCard
       testId={`import-review-${code}`}
@@ -107,7 +106,7 @@ export function OpenCard({ flow, dispatch }: Props) {
       actions={
         <>
           <CheckOutcome dispatch={dispatch} />
-          {attempt.checked && (
+          {checked && (
             <Button
               type="button"
               variant="outline"
@@ -143,7 +142,7 @@ export function OpenCard({ flow, dispatch }: Props) {
         </>
       }
     >
-      <OriginalFacts shown={attempt.shown} />
+      <OriginalFacts shown={shown} />
     </ImportStatusCard>
   );
 }

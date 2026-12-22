@@ -21,7 +21,7 @@ const FOCUS: Record<FocusTarget, string> = {
 function useAnnouncement(state: State): string {
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
-  const { flow, request, scope } = state;
+  const { flow, request, scope, owed } = state;
   if (!scope.lists) {
     if (scope.read === 'refused') return t('refused');
     // The first loading of the page needs no message; a return to it does.
@@ -29,15 +29,18 @@ function useAnnouncement(state: State): string {
     return t(scope.read === 'failed' ? 'loadError' : 'refreshing');
   }
   if (request) return t(WORK[request.kind]);
+  if (owed) {
+    const note = owed.note ? t(`note.${owed.note}`) : '';
+    if (owed.proof) return note;
+    // The state of an open decision comes first; the note says what just ended.
+    const title = t(`open.${owed.checked ? 'stillUnknown' : 'unknown'}.title`);
+    return note ? `${title}. ${note}` : title;
+  }
   if (viewOf(state) === 'expired') return `${t('expired.title')}. ${t('expired.text')}`;
   if (flow.at === 'done') {
     return `${t(`result.${flow.kind}`)}. ${text.status(statusOf(state, { listId: flow.listId, current: '' }))}`;
   }
-  const note = flow.note ? t(`note.${flow.note}`) : '';
-  if (flow.at !== 'attempt' || flow.proof) return note;
-  // The state of an open decision comes first; the note says what just ended.
-  const title = t(`open.${flow.attempt.checked ? 'stillUnknown' : 'unknown'}.title`);
-  return note ? `${title}. ${note}` : title;
+  return flow.note ? t(`note.${flow.note}`) : '';
 }
 
 /** Queue, evidence, one confirmed decision, its recovery and the history for one delegate. */

@@ -1,18 +1,21 @@
+import { permits } from '@/components/membership/member-import-rules';
 import { seal } from '@/components/membership/member-import-sealed';
 import { onAnswered } from './staff-import-answers';
 import { onListed } from './staff-import-scope';
 import {
   canCorrect,
+  canSend,
   chosenEntity,
   collapse,
   draftOf,
   emptyFlow,
   focusOn,
   isIdle,
-  pageOf,
+  pagesOf,
+  rules,
   send,
-  sendSubmission,
   startRead,
+  write,
   type Draft,
   type Event,
   type Flow,
@@ -22,85 +25,79 @@ import {
 // The user's own actions. An action the current state does not allow changes nothing, so a stale
 // control or a second click cannot start anything.
 
-const act: typeof send = (state, request) => focusOn(send(state, request), 'card');
-
 const editDraft = (state: State, edit: (draft: Draft) => Draft): State =>
   state.flow.at === 'choose' && state.request === null
     ? { ...state, flow: { ...state.flow, draft: edit(state.flow.draft), note: null } }
     : state;
 
 function check(state: State): State {
-  const { flow, scope } = state;
+  const { flow } = state;
   const entity = chosenEntity(state);
-  if (flow.at !== 'choose' || !isIdle(state) || scope.read !== 'ready' || !entity) return state;
+  if (flow.at !== 'choose' || !canSend(state) || !entity) return state;
   const { file, predecessor } = flow.draft;
   if (!file) return focusOn({ ...state, flow: { ...flow, note: 'noFile' } }, 'file');
-  return act(
-    { ...state, flow: { ...flow, note: null } },
-    { kind: 'check', source: { file, entity, predecessor } }
-  );
+  const checking: State = { ...state, flow: { ...flow, note: null } };
+  return focusOn(send(checking, { kind: 'check', source: { file, entity, predecessor } }), 'card');
 }
 
 function submit(state: State, verified: boolean): State {
-  const { flow, scope } = state;
-  if (!verified || !isIdle(state) || scope.read !== 'ready') return state;
-  const sending = focusOn(state, 'card');
-  if (flow.at === 'attempt' && flow.proof) {
-    return sendSubmission(sending, flow.attempt, flow.proof.token, null);
-  }
-  if (flow.at !== 'checked') return state;
+  const { flow, owed } = state;
+  if (!verified) return state;
+  if (owed) return rules.again(state);
+  if (flow.at !== 'checked' || !canSend(state)) return state;
   const { source, ready } = flow;
   const { file, entity } = source;
   const predecessor = source.predecessor?.listId ?? null;
   const { key, intent, groups, proof } = ready;
   const sent = seal({ file, entity, predecessor, key, intent });
   const shown = { fileName: file.name, entity, predecessor, groups };
-  return sendSubmission(sending, { sent, shown }, proof, source);
+  return write(focusOn(state, 'card'), { sent, about: null, shown }, proof, source);
 }
 
 function correct(state: State, listId: string): State {
-  const item = state.scope.list?.submissions.find(shown => shown.listId === listId);
+  const item = state.scope.lists?.submissions.find(shown => shown.listId === listId);
   if (!item || !canCorrect(state, item)) return state;
   const draft: Draft = { file: null, entity: item.entity, predecessor: item };
   return focusOn({ ...state, flow: { at: 'choose', draft, note: null } }, 'card');
 }
 
 function leave(state: State, confirmed: boolean): State {
-  const { flow } = state;
+  const { flow, owed } = state;
+  if (owed) return rules.abandon(state, confirmed);
   if (flow.at === 'choose' || !isIdle(state)) return state;
-  const unresolved = flow.at === 'attempt';
-  if (unresolved && !confirmed) return state;
   const draft = draftOf(state);
   // A correction stays one while its file is replaced.
   const note = flow.at === 'blocked' ? flow.note : null;
   const next: Flow = draft ? { at: 'choose', draft: { ...draft, file: null }, note } : emptyFlow();
-  const left = focusOn({ ...state, flow: next }, 'card');
-  // If the abandoned submission was recorded after all, the first page shows it.
-  return unresolved ? startRead(left, 1) : left;
+  return focusOn({ ...state, flow: next }, 'card');
 }
 
 function expire(state: State, token: string): State {
   const { flow } = state;
-  if (flow.at === 'checked' && flow.ready.proof === token) {
-    // Nothing was sent. The selection stays, and the person checks it again.
-    return { ...state, flow: { at: 'choose', draft: flow.source, note: 'stale' } };
-  }
-  if (flow.at !== 'attempt' || flow.proof?.token !== token) return state;
-  return { ...state, flow: { ...flow, proof: null, note: 'renewalEnded' } };
+  if (flow.at !== 'checked' || flow.ready.proof !== token) return rules.expired(state, token);
+  // Nothing was sent. The selection stays, and the person checks it again.
+  return { ...state, flow: { at: 'choose', draft: flow.source, note: 'stale' } };
 }
 
-/** Also while the history is read again: closing the file dialog is itself a return. */
-function chooseFile(state: State, file: File | null): State {
-  const { scope, kept } = state;
-  if (scope.list) {
-    return editDraft(state, draft => ({ ...draft, file, entity: chosenEntity(state) }));
+/**
+ * Also while the history is read again: closing the file dialog is itself a return. The file counts
+ * only for the session and the selection its field was opened for: a correction that the fresh
+ * history ended takes no file, so none becomes a new list by itself.
+ */
+function chooseFile(state: State, event: Extract<Event, { type: 'chooseFile' }>): State {
+  const { scope, kept, flow } = state;
+  const { file, viewer, corrects } = event;
+  const draft = flow.at === 'choose' ? flow.draft : null;
+  const corrected = scope.lists ? draft?.predecessor?.listId : kept?.predecessor;
+  if (viewer !== state.viewer || corrects !== (corrected ?? null)) return state;
+  if (scope.lists) {
+    return editDraft(state, chosen => ({ ...chosen, file, entity: chosenEntity(state) }));
   }
-  if (kept && 'sent' in kept) return state;
   return { ...state, kept: { entity: '', predecessor: null, ...kept, file } };
 }
 
 export function reduce(state: State, event: Event): State {
-  const { flow } = state;
+  if (!permits(state, event)) return state;
   switch (event.type) {
     case 'listed':
       return onListed(state, event.id, event.answer);
@@ -109,15 +106,24 @@ export function reduce(state: State, event: Event): State {
     case 'resume':
       return collapse(state);
     case 'retry':
-      return startRead(state, pageOf(state), true);
+      return startRead(state, pagesOf(state), true);
     case 'page':
-      return collapse(state, { page: event.page });
+      return collapse(state, { pages: event.page });
     case 'chooseFile':
-      return event.viewer === state.viewer ? chooseFile(state, event.file) : state;
+      return chooseFile(state, event);
     case 'chooseEntity':
-      return editDraft(state, draft => ({ ...draft, entity: event.entity, predecessor: null }));
+      // Only an entity of the fresh history can be chosen.
+      return state.scope.lists?.entities.some(({ id }) => id === event.entity)
+        ? editDraft(state, ({ file, predecessor }) => ({
+            // A file that was chosen as a correction goes with it.
+            file: predecessor ? null : file,
+            entity: event.entity,
+            predecessor: null,
+          }))
+        : state;
     case 'cancelCorrection':
-      return editDraft(state, draft => ({ ...draft, predecessor: null }));
+      // The file was chosen as the corrected version of that list, so a new list is chosen anew.
+      return editDraft(state, draft => ({ ...draft, file: null, predecessor: null }));
     case 'correct':
       return correct(state, event.listId);
     case 'check':
@@ -125,13 +131,8 @@ export function reduce(state: State, event: Event): State {
     case 'submit':
       return submit(state, event.verified);
     case 'outcome':
-      return flow.at === 'attempt' && isIdle(state)
-        ? act(state, { kind: 'outcome', sent: flow.attempt.sent })
-        : state;
     case 'renew':
-      return flow.at === 'attempt' && !flow.proof && flow.attempt.checked && isIdle(state)
-        ? act(state, { kind: 'renew', sent: flow.attempt.sent })
-        : state;
+      return rules.ask(state, event.type);
     case 'leave':
       return leave(state, event.confirmed);
     case 'expired':

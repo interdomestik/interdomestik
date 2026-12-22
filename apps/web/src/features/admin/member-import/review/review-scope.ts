@@ -1,79 +1,61 @@
-import { isDefinite } from '@/components/membership/member-import-answers';
-import { mergeStatuses } from '@/components/membership/member-import-status';
-import type { ListAnswer } from './review-contract';
+import type { ListAnswer, ReviewItem, ReviewLists, Target } from './review-contract';
 import {
-  collapse,
-  focusOn,
-  forgetSession,
   queueFlow,
+  rules,
   send,
-  type Kept,
+  statusOf,
+  type Flow,
   type Note,
+  type Owed,
   type State,
 } from './review-state';
 
-// What a list answer does to the screen: whose session it is, which statuses moved, and what the
-// person returns to.
+// What a list answer does to the screen. Rule (a) for the cards of the review: after fresh lists a
+// card stays only as those lists show it. Everything else is asked for again, or goes.
 
-/** After a collapse the list is loaded by its id, or the open decision is shown without content. */
-function reopen(state: State, { target, open }: Kept, note: Note | null): State {
-  if (!open) return send(state, { kind: 'load', target, note });
-  const attempt = { ...open, shown: null, checked: false };
-  return { ...state, flow: { at: 'attempt', attempt, proof: null, note } };
-}
+const decidedIn = (lists: ReviewLists, listId: string) =>
+  lists.history.find(shown => shown.listId === listId);
+const decided = (item: ReviewItem): Flow => ({
+  at: 'done',
+  kind: 'decided',
+  listId: item.listId,
+  item,
+});
 
-function resolve(state: State, kept: Kept | null): State {
+function allow(state: State, kept: Target | null): State {
   const { flow, scope } = state;
-  const open = kept ? kept.open !== null : flow.at === 'attempt';
-  if (!scope.lists?.assigned) {
-    return { ...state, flow: queueFlow(open ? 'openDropped' : null), request: null };
+  const blank = (note: Note | null): State => ({ ...state, flow: queueFlow(note), request: null });
+  if (!scope.lists?.assigned) return blank(null);
+  if (flow.at === 'done') {
+    // A result stays as the fresh history shows it; only that holds the actor's own receipt.
+    const item = decidedIn(scope.lists, flow.listId);
+    return item ? { ...state, flow: { ...flow, item } } : blank('resultCleared');
   }
-  let listId = kept?.target.listId;
-  if (flow.at === 'detail') listId = flow.item.listId;
-  else if (flow.at === 'attempt') listId = flow.attempt.target.listId;
+  // The list on the card, or the one a collapse kept. A list that is being opened answers itself.
+  const at = flow.at === 'detail' ? flow.item : kept;
+  if (!at) return state;
+  const { entity, listId } = at;
   // The terminal state ends it, whoever decided. The history itself says whether the receipt is own.
-  const item = scope.lists.history.find(shown => shown.listId === listId);
-  if (item)
-    return {
-      ...state,
-      flow: { at: 'done', kind: 'decided', listId: item.listId, item },
-      request: null,
-    };
-  return kept ? reopen(state, kept, flow.at === 'queue' ? flow.note : null) : state;
+  const item = decidedIn(scope.lists, listId);
+  if (item) return { ...state, flow: decided(item), request: null };
+  const waits = scope.lists.pending.some(shown => shown.listId === listId);
+  if (flow.at === 'detail' && waits && statusOf(state, flow.item) === 'pending') return state;
+  // These pages do not show it as waiting. It is loaded by its id: the server says what it is now.
+  const note = flow.at === 'queue' ? flow.note : null;
+  return send(blank(null), { kind: 'load', target: { entity, listId }, note });
 }
 
-export function onListed(state: State, id: number, answer: ListAnswer): State {
-  const { reading, kept } = state;
-  if (reading?.id !== id) return state;
-  const { pages, retried } = reading;
+/** The terminal state of the list ends an open decision too. */
+function settled({ scope }: State, { about }: Owed): Flow | null {
+  const item = scope.lists && decidedIn(scope.lists, about.listId);
+  return item ? decided(item) : null;
+}
 
-  if (answer.status === 'failed') {
-    const refused = answer.code === 'refused';
-    // A definite refusal also ends what is shown. Without any access only an open decision is kept,
-    // sealed: the same session still has to ask for its outcome before anything is sent again.
-    const left = isDefinite(answer.code) ? collapse(state) : state;
-    const open = left.kept?.open ? left.kept : null;
-    const failed: State = {
-      ...left,
-      kept: refused ? open : left.kept,
-      reading: null,
-      scope: { ...left.scope, read: refused ? 'refused' : 'failed' },
-    };
-    return retried ? focusOn(failed, 'retry') : failed;
-  }
-
-  const { lists, viewer } = answer;
-  // The earlier session chose these pages; the new one reads its own first ones.
-  if (state.viewer !== null && state.viewer !== viewer) return forgetSession(state);
-  const listed: State = {
-    ...state,
-    viewer,
-    kept: null,
-    reading: null,
+export const onListed = (state: State, id: number, answer: ListAnswer): State =>
+  rules.listed(state, id, answer, {
     // Last and later wins: a list on both pages has its decision.
-    statuses: mergeStatuses(state.statuses, [...lists.pending, ...lists.history], 'history'),
-    scope: { read: 'ready', pages, lists },
-  };
-  const next = resolve(listed, kept);
-  return retried ? focusOn(next, 'card') : next;
-}
+    facts: lists => [...lists.pending, ...lists.history],
+    assigned: lists => lists.assigned,
+    allow,
+    settled,
+  });

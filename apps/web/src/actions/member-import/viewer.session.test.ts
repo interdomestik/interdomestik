@@ -127,6 +127,7 @@ describe('viewer tag and the session of the library', () => {
       type: 'chooseFile',
       file: sheet(),
       viewer: first,
+      corrects: null,
     });
     expect(chosen.flow).toMatchObject({ at: 'choose', draft: { file: { name: 'list.csv' } } });
 
@@ -147,6 +148,7 @@ describe('viewer tag and the session of the library', () => {
       type: 'chooseFile',
       file: sheet(),
       viewer: first,
+      corrects: null,
     });
     await signInAgain();
     expect(await staffTag()).not.toBe(first);
@@ -183,7 +185,7 @@ describe('the requests of the staff screen over the real answers', () => {
     expect(outcome.answer).toEqual({ status: 'unknown', viewer });
     // The receipt is already there, so the submission answers without a write.
     reads.readRecorded.mockResolvedValue([list]);
-    const submitted = await perform({ id: 3, kind: 'submit', sent, proof, first: source });
+    const submitted = await perform({ id: 3, kind: 'write', sent, proof, first: source });
     expect(submitted.answer).toMatchObject({ status: 'found', kind: 'recorded', viewer });
     reads.evaluateUpload.mockResolvedValue({ status: 'format', preview: { ok: false, lines: [] } });
     const format = await perform({ id: 4, kind: 'check', source });

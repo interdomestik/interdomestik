@@ -111,6 +111,8 @@ describe('the decision dialog', () => {
     fireEvent.click(screen.getByTestId('import-review-confirm'));
     await user.keyboard('{Escape}');
     expect(dialog()).toBeInTheDocument();
+    // The result stays only while the fresh history shows it (B1 of R-02).
+    mocks.list.mockResolvedValue(lists([], [past('rejected', own)]));
     await settle(answer, recorded());
     expect(await screen.findByTestId('import-review-result-recorded')).toBeInTheDocument();
     expect(mocks.review).toHaveBeenCalledTimes(2);

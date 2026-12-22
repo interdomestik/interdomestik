@@ -64,7 +64,7 @@ const listAnswer = (id: number, name: keyof typeof listing, viewer: string) =>
   ({
     status: 'listed',
     viewer,
-    imports: { hasMore: false, ...listing[name](id) },
+    lists: { hasMore: false, ...listing[name](id) },
   }) as ListAnswer;
 const bodies = {
   unknown: () => ({ status: 'unknown' }),
@@ -112,7 +112,7 @@ export const failed = (
 
 const ANSWERS: Record<ImportRequest['kind'], readonly (keyof typeof bodies)[]> = {
   check: ['eligible', 'format', 'existing'],
-  submit: ['found', 'existing', 'unknown'],
+  write: ['found', 'existing', 'unknown'],
   outcome: ['found', 'existing', 'unknown'],
   renew: ['eligible', 'format', 'found', 'existing'],
 };
@@ -127,15 +127,15 @@ const requestAnswers = (id: number, kind: ImportRequest['kind']) => [
   ...CODES.map(code => failed('answered', id, code)),
 ];
 
-function tokenOf({ flow }: State): string {
-  if (flow.at === 'checked') return flow.ready.proof;
-  return flow.at === 'attempt' ? (flow.proof?.token ?? '') : '';
+function tokenOf({ flow, owed }: State): string {
+  if (owed) return owed.proof?.token ?? '';
+  return flow.at === 'checked' ? flow.ready.proof : '';
 }
 
 function sentOf({ request }: State): Sent | null {
   if (!request) return null;
   const { id, kind: ask } = request;
-  if (ask === 'submit') return { id, kind: 'write', again: request.first === null, ask };
+  if (ask === 'write') return { id, kind: ask, again: request.first === null, ask };
   return { id, kind: ask === 'check' ? 'other' : ask, ask };
 }
 
@@ -145,9 +145,9 @@ const chooseFile = (file: File | null, viewer: string | null, corrects: string |
 
 /** What the card needs an answer for: the assignment, the returned list, the lists of a result. */
 function claimsOf(state: State): readonly string[] {
-  const { flow } = state;
+  const { flow, owed } = state;
+  if (owed) return owed.shown || owed.proof ? ['original'] : [];
   if (flow.at === 'done') return flow.listIds.map(id => `listed:${id}`);
-  if (flow.at === 'attempt') return flow.attempt.shown || flow.proof ? ['original'] : [];
   const { file, entity, predecessor } = draftOf(state) ?? { file: null, entity: '' };
   return [
     ...(entity ? [`entity:${entity}`] : []),
@@ -158,7 +158,7 @@ function claimsOf(state: State): readonly string[] {
 
 function grantsOf({ request }: State, event: Event): readonly string[] {
   if (event.type === 'listed' && event.answer.status === 'listed') {
-    const { entities, submissions } = event.answer.imports;
+    const { entities, submissions } = event.answer.lists;
     return [
       ...entities.map(({ id }) => `entity:${id}`),
       ...submissions.map(({ listId }) => `listed:${listId}`),
@@ -185,12 +185,13 @@ export const staffLane: Lane<State, Event> = {
   reading: state => state.reading?.id ?? null,
   request: sentOf,
   shown: state => ({ ...state, kept: null }),
-  keeps: ({ flow, kept }) =>
+  keeps: ({ flow, kept, owed }) =>
     kept !== null ||
+    owed !== null ||
     flow.at !== 'choose' ||
     flow.draft.file !== null ||
     flow.draft.predecessor !== null,
-  owes: ({ flow, kept }) => flow.at === 'attempt' || (kept !== null && 'sent' in kept),
+  owes: state => state.owed !== null,
   claims: claimsOf,
   grants: grantsOf,
   results: new Set(['found']),
@@ -199,25 +200,23 @@ export const staffLane: Lane<State, Event> = {
     [
       viewOf(state),
       state.scope.read,
-      state.kept &&
-        ('sent' in state.kept
-          ? 'open'
-          : [state.kept.file?.name, state.kept.entity, state.kept.predecessor]),
-      state.scope.list?.submissions[0]?.listId,
-      state.scope.list?.submissions[0]?.correctable,
-      state.scope.list?.entities[0]?.id,
+      state.kept && [state.kept.file?.name, state.kept.entity, state.kept.predecessor],
+      state.scope.lists?.submissions[0]?.listId,
+      state.scope.lists?.submissions[0]?.correctable,
+      state.scope.lists?.entities[0]?.id,
       state.request?.kind,
-      state.request?.kind === 'submit' && state.request.first === null,
+      state.request?.kind === 'write' && state.request.first === null,
       state.reading !== null,
       state.flow.at === 'choose' && [
         state.flow.draft.file?.name,
         state.flow.draft.entity,
         state.flow.draft.predecessor !== null,
       ],
-      state.flow.at === 'attempt' && [
-        state.flow.attempt.checked,
-        state.flow.attempt.shown !== null,
-        state.flow.preview !== null,
+      state.owed && [
+        state.owed.checked,
+        state.owed.shown !== null,
+        state.owed.why !== null,
+        state.owed.note,
       ],
     ].join(' '),
   events: state => [

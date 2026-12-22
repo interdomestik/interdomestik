@@ -1,17 +1,17 @@
+import { permits } from '@/components/membership/member-import-rules';
 import { onAnswered } from './review-answers';
 import type { Choice, Decision } from './review-contract';
 import { onListed } from './review-scope';
 import {
   canSend,
   collapse,
-  FIRST,
   focusOn,
   isIdle,
   pagesOf,
   queueFlow,
   queueOf,
+  rules,
   send,
-  sendDecision,
   startRead,
   type Draft,
   type Event,
@@ -54,37 +54,24 @@ function confirm(state: State): State {
   return send(state, { kind: 'prepare', target, decision, view: flow.view.token });
 }
 
-/** The same request once more, with a renewed proof and a new confirmation. */
-function reconfirm(state: State): State {
-  const { flow } = state;
-  if (flow.at !== 'attempt' || !flow.proof || !canSend(state)) return state;
-  const { attempt, proof } = flow;
-  return sendDecision(focusOn(state, 'card'), attempt, proof.token, false);
-}
-
 function leave(state: State, confirmed: boolean): State {
-  const { flow } = state;
+  const { flow, owed } = state;
+  if (owed) return rules.abandon(state, confirmed);
   if (flow.at === 'queue' || !isIdle(state)) return state;
-  const unresolved = flow.at === 'attempt';
-  if (unresolved && !confirmed) return state;
-  const left = focusOn({ ...state, flow: queueFlow() }, 'card');
-  // If the abandoned decision was recorded after all, the first page shows it.
-  return unresolved ? startRead(left, FIRST) : left;
+  return focusOn({ ...state, flow: queueFlow() }, 'card');
 }
 
 function expire(state: State, token: string): State {
   const { flow, request } = state;
-  if (flow.at === 'detail' && flow.view?.token === token) {
-    // An open confirmation ends with the evidence it was made for, unless it was already given.
-    const draft = request?.kind === 'prepare' ? flow.draft : null;
-    return { ...state, flow: { ...flow, view: null, draft } };
-  }
-  if (flow.at !== 'attempt' || flow.proof?.token !== token) return state;
-  return { ...state, flow: { ...flow, proof: null, note: 'renewalEnded' } };
+  if (flow.at !== 'detail' || flow.view?.token !== token) return rules.expired(state, token);
+  // An open confirmation ends with the evidence it was made for, unless it was already given.
+  const draft = request?.kind === 'prepare' ? flow.draft : null;
+  return { ...state, flow: { ...flow, view: null, draft } };
 }
 
 export function reduce(state: State, event: Event): State {
   const { flow, request } = state;
+  if (!permits(state, event)) return state;
   switch (event.type) {
     case 'listed':
       return onListed(state, event.id, event.answer);
@@ -118,15 +105,10 @@ export function reduce(state: State, event: Event): State {
       return send(next, { kind: 'load', target: { entity, listId }, note: null });
     }
     case 'outcome':
-      return flow.at === 'attempt' && isIdle(state)
-        ? send(focusOn(state, 'card'), { kind: 'outcome', sent: flow.attempt.sent })
-        : state;
     case 'renew':
-      return flow.at === 'attempt' && !flow.proof && flow.attempt.checked && isIdle(state)
-        ? send(focusOn(state, 'card'), { kind: 'renew', sent: flow.attempt.sent })
-        : state;
+      return rules.ask(state, event.type);
     case 'reconfirm':
-      return reconfirm(state);
+      return rules.again(state);
     case 'leave':
       return leave(state, event.confirmed);
     case 'expired':

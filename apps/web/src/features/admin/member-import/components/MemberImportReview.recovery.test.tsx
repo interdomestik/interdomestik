@@ -58,6 +58,8 @@ describe('a refused decision', () => {
     const user = await open();
     await chooseReturn(user);
     mocks.review.mockResolvedValueOnce(decided());
+    // The result stays only while the fresh history shows it (B1 of R-02).
+    mocks.list.mockResolvedValue(lists([], [past()]));
     await confirm(user);
     const card = await screen.findByTestId('import-review-result-decided');
     expect(card).toHaveTextContent(copy.result.decided);
@@ -86,6 +88,8 @@ describe('an unconfirmed decision', () => {
     expect(card).toHaveTextContent(copy.reconfirm.text);
     expect(card).toHaveTextContent(reason);
     expect(mocks.decide).toHaveBeenCalledOnce();
+    // The result stays only while the fresh history shows it (B1 of R-02).
+    mocks.list.mockResolvedValue(lists([], [past('rejected', own)]));
     await user.dblClick(screen.getByTestId('import-review-confirm-again'));
     expect(mocks.decide).toHaveBeenCalledTimes(2);
     expect(mocks.decide).toHaveBeenLastCalledWith({

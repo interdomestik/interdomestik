@@ -4,6 +4,7 @@ import type {
   submitMemberImport,
 } from '@/actions/member-import/staff';
 import type { Failed, Viewed } from '@/components/membership/member-import-answers';
+import type { Listed } from '@/components/membership/member-import-rules';
 
 // The shapes the staff import screen exchanges with its four server actions. Types only.
 
@@ -36,7 +37,7 @@ export type Original = Readonly<{
 /** What a renewed request may say about itself, added by the request layer to its own answer. */
 export type Named = Readonly<{ fileName: string; entity: string; predecessor: string | null }>;
 
-export type ListAnswer = Failed | (Viewed & Readonly<{ status: 'listed'; imports: StaffImports }>);
+export type ListAnswer = Listed<StaffImports>;
 export type ImportAnswer =
   | Failed
   /** `viewer` is null only for a file that was refused here and never sent. */

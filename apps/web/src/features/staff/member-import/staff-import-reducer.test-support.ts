@@ -47,7 +47,7 @@ export const listed = (state: State, list = imports(), viewer = 'A') =>
   reduce(state, {
     type: 'listed',
     id: state.reading?.id ?? -1,
-    answer: { status: 'listed', imports: list, viewer },
+    answer: { status: 'listed', lists: list, viewer },
   });
 export const listFailed = (state: State, code: FailureCode) =>
   reduce(state, {
@@ -82,7 +82,7 @@ export const recorded = (current = 'pending', viewer = 'A'): ImportAnswer => ({
 
 export const open = (list = imports()) => listed(initialState, list);
 export const chosen = (list = imports()) =>
-  reduce(open(list), { type: 'chooseFile', file: sheet, viewer: 'A' });
+  reduce(open(list), { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null });
 export const confirmable = (list = imports()) =>
   answered(reduce(chosen(list), { type: 'check' }), eligible());
 export const sending = (state = confirmable()) => reduce(state, { type: 'submit', verified: true });
@@ -94,12 +94,13 @@ export const correcting = () =>
   run(
     open(imports([item('returned', 'rejected')])),
     { type: 'correct', listId: 'returned' },
-    { type: 'chooseFile', file: sheet, viewer: 'A' },
+    { type: 'chooseFile', file: sheet, viewer: 'A', corrects: 'returned' },
     { type: 'check' }
   );
+/** The submission that was sent and that nobody has confirmed. A test that expects one fails without. */
 export const attemptOf = (state: State) => {
-  if (state.flow.at !== 'attempt') throw new Error(`no attempt in ${state.flow.at}`);
-  return state.flow.attempt;
+  if (!state.owed) throw new Error(`no open submission in ${state.flow.at}`);
+  return state.owed;
 };
 /** The original request behind the open submission, as only the request layer reads it. */
 export const originalOf = (state: State) => openSealed(attemptOf(state).sent);

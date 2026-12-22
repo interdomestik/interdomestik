@@ -196,6 +196,7 @@
         "openDropped": "Ihre Zuweisung ist beendet. Die letzte Einreichung kann erfasst worden sein.",
         "renewalEnded": "Die erneuerte Prüfung ist abgelaufen oder konnte nicht erneut bestätigt werden. Erneuern Sie sie, bevor Sie bestätigen.",
         "renewalInvalid": "Die Liste besteht die Formatprüfung nicht mehr und kann nicht erneuert werden. Das Ergebnis können Sie weiterhin prüfen.",
+        "resultCleared": "Das frühere Ergebnis konnte für Ihre aktuelle Zuweisung nicht bestätigt werden. Prüfen Sie den Verlauf unten.",
         "sessionChanged": "Die Sitzung hat sich geändert. Das Formular wurde geleert. Prüfen Sie den Verlauf unten."
       },
       "history": {
@@ -321,6 +322,7 @@
         "answerRefused": "Der letzte Versuch wurde nicht angenommen. Die frühere Entscheidung ist weiterhin nicht bestätigt.",
         "openDropped": "Die Liste steht Ihnen nicht mehr zur Verfügung. Ihre letzte Entscheidung kann erfasst worden sein.",
         "renewalEnded": "Die erneuerte Anfrage ist abgelaufen oder konnte nicht erneut bestätigt werden. Erneuern Sie sie, bevor Sie bestätigen.",
+        "resultCleared": "Das frühere Ergebnis konnte für Ihre aktuelle Zuweisung nicht bestätigt werden. Prüfen Sie den Verlauf unten.",
         "sessionChanged": "Die Sitzung hat sich geändert. Die geöffnete Liste wurde geschlossen. Prüfen Sie den Verlauf unten."
       },
       "history": {

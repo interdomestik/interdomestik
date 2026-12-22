@@ -35,7 +35,7 @@ export function ResultCard({
   const lists = flow.listIds.map(id => ({
     id,
     status: statusOf(state, id),
-    shown: state.scope.list?.submissions.find(item => item.listId === id),
+    shown: state.scope.lists?.submissions.find(item => item.listId === id),
   }));
   return (
     <ImportStatusCard

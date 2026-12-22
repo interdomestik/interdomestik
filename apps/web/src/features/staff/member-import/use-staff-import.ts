@@ -6,8 +6,8 @@ import { perform, readImports } from './staff-import-requests';
 import { reduce } from './staff-import-reducer';
 import { initialState, type Event, type Proof, type State } from './staff-import-state';
 
-function proofOf({ flow }: State): Proof | null {
-  if (flow.at === 'attempt') return flow.proof;
+function proofOf({ flow, owed }: State): Proof | null {
+  if (owed) return owed.proof;
   return flow.at === 'checked'
     ? { token: flow.ready.proof, expiresAt: flow.ready.expiresAt }
     : null;
@@ -26,8 +26,8 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
   useEffect(() => {
     if (!reading || sent.current.reading === reading.id) return;
     sent.current.reading = reading.id;
-    const { id, page } = reading;
-    void readImports(page).then(answer => dispatch({ type: 'listed', id, answer }));
+    const { id, pages } = reading;
+    void readImports(pages).then(answer => dispatch({ type: 'listed', id, answer }));
   }, [reading]);
 
   useEffect(() => {

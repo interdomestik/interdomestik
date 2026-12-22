@@ -35,9 +35,9 @@ export function ConfirmCard({
     rows: text.number(rows),
     groups: text.number(groups.length),
   });
-  const { list } = state.scope;
-  const entity = list?.entities.find(({ id }) => id === checked.entity)?.name ?? '';
-  const returned = list?.submissions.find(({ listId }) => listId === predecessor);
+  const { lists } = state.scope;
+  const entity = lists?.entities.find(({ id }) => id === checked.entity)?.name ?? '';
+  const returned = lists?.submissions.find(({ listId }) => listId === predecessor);
   return (
     <ImportStatusCard
       testId="staff-import-eligible"

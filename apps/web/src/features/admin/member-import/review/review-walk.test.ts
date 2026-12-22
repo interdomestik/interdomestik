@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { Reason } from './review-contract';
 import { reduce } from './review-reducer';
-import { queueFlow, type Event, type State } from './review-state';
+import type { Event, State } from './review-state';
 import { answered, failed, go, listed, listing, reviewLane } from './review-walk.test-support';
 
 type Step = Event | ((trace: Trace<State>) => Event);
@@ -99,7 +99,7 @@ describe('the generated walk of the review screen', () => {
     ]) {
       expect(reached).toContain(part);
     }
-    for (const kind of ['load', 'prepare', 'decide', 'outcome', 'renew']) {
+    for (const kind of ['load', 'prepare', 'write', 'outcome', 'renew']) {
       expect(reached).toContain(` ${kind} `);
     }
   });
@@ -118,9 +118,7 @@ describe('the walker', () => {
     return faultsOf(lane, explore(lane)).join('\n');
   };
   const forgetful: typeof reduce = (state, event) =>
-    event.type === 'open' && state.flow.at === 'attempt'
-      ? reduce({ ...state, flow: queueFlow() }, event)
-      : reduce(state, event);
+    event.type === 'open' ? reduce({ ...state, owed: null }, event) : reduce(state, event);
 
   it('finds a return that the reducer ignores', () => {
     const faults = planted((state, event) =>

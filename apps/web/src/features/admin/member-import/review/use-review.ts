@@ -6,9 +6,9 @@ import { reduce } from './review-reducer';
 import { perform, readLists } from './review-requests';
 import { initialState, type Event, type Permit, type State } from './review-state';
 
-function permitOf({ flow }: State): Permit | null {
-  if (flow.at === 'detail') return flow.view;
-  return flow.at === 'attempt' ? flow.proof : null;
+function permitOf({ flow, owed }: State): Permit | null {
+  if (owed) return owed.proof;
+  return flow.at === 'detail' ? flow.view : null;
 }
 
 /**
