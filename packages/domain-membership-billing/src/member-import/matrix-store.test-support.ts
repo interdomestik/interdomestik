@@ -59,6 +59,8 @@ const FRESH = {
   /** The SQLSTATE of each refused effect. */
   refused: [] as string[],
   faults: [] as string[],
+  /** Every statement that names assignments, as the driver sent it. */
+  reads: [] as (readonly [text: string, params: readonly unknown[]])[],
   apply: (_step: MatrixStep) => {},
   /** What a write by the actor or a peer would lock if it started now. */
   claim: (_step: MatrixStep): Claim => ({ lock: '', digests: [] }),
@@ -73,6 +75,7 @@ export const resetStore = (actor: string) =>
     lists: [],
     refused: [],
     faults: [],
+    reads: [],
   });
 /** Revokes the live assignment of a scope and, for a replacement, grants another one. */
 export function endGrant(scope: number, replace: boolean) {
@@ -344,6 +347,7 @@ const database = drizzle(async (text, params) => {
   const reads = /^\(?select/u.test(text);
   if (reads && bound(params).length > 0)
     store.faults.push('binds an assignment | ' + text.slice(-90));
+  if (text.includes('membership_import_assignments')) store.reads.push([text, params]);
   // The rows of an unlimited read may stay unused, so the missing predicate is a fault by itself.
   for (const clause of unlimitedReads(text, params, store.actor, capacity()))
     store.faults.push('reads assignments without the exact live predicate | ' + clause);

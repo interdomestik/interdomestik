@@ -2,7 +2,7 @@ import { tenant } from './portal-unit.test-support';
 
 // The assignment policy also shows assignments that ended, so every read of them must state the
 // live predicate. Nothing here judges parts of a condition: a read passes only with the exact
-// condition one of the live helpers writes, on a path that is AND up to its own ON or WHERE.
+// condition one of the live helpers writes, and only as an AND part of its whole ON or WHERE.
 const TABLE = 'membership_import_assignments';
 const LISTS = '"membership_import_lists"';
 const DATES =
@@ -26,6 +26,7 @@ function normal(text: string, params: readonly unknown[], actor: string, capacit
     [capacity, ':capacity'],
   ]);
   return text
+    .replace(/\s+/gu, ' ')
     .replace(/\$(\d+)/gu, (_, index) => known.get(params[Number(index) - 1]) ?? '$')
     .replaceAll(`"${TABLE}".`, '');
 }
@@ -59,16 +60,39 @@ function outer(text: string) {
     .join('');
 }
 
-/** The condition from `start` to `end` is a plain AND part of every group up to ON or WHERE. */
+const RECEIPTS = '"membership_import_receipts"';
+/** What starts a clause that holds a condition, and what ends one. */
+const CONDITION = /\b(?:on|where)\b ?/giu;
+const NEXT =
+  /\b(?:left|right|full|inner|cross|join|where|group|having|window|order|limit|offset|fetch|for|union|intersect|except)\b/iu;
+/** Words that can make one part of a condition optional or turn it round. */
+const OPTIONAL = /\b(?:or|not|case|between)\b/iu;
+
+/**
+ * The condition from `start` to `end` is a plain AND part of its whole ON or WHERE, on both sides
+ * up to the real end of that clause, and the statement of that clause reads the receipts itself.
+ */
 function required(text: string, start: number, end: number): boolean {
   const open = opening(text, start - 1);
-  if (open < 0) return false;
-  const close = closing(text, open + 1);
-  if (/ or |\bnot\b|\bcase\b/u.test(outer(text.slice(open + 1, close)))) return false;
-  const before = text.slice(open + 1, start);
-  const after = text.slice(end, close);
-  if (!/^$| and $/u.test(before) || !/^$|^ and /u.test(after)) return false;
-  return / (?:on|where) $/u.test(text.slice(0, open)) || required(text, open, close + 1);
+  const close = closing(text, start);
+  const group = outer(text.slice(open + 1, close));
+  // Names and literals are no words of the statement.
+  const words = group.replace(/"[^"]*"|'[^']*'/gu, name => '_'.repeat(name.length));
+  const [from, to] = [start - open - 1, end - open - 1];
+  const clause = [...words.slice(0, from).matchAll(CONDITION)].at(-1);
+  const begin = clause ? clause.index + clause[0].length : 0;
+  const next = words.slice(to).search(NEXT);
+  const stop = next < 0 ? words.length : to + next;
+  if (OPTIONAL.test(words.slice(begin, stop))) return false;
+  if (!/^$| and $/iu.test(words.slice(begin, from))) return false;
+  if (!/^ ?$|^ and /iu.test(words.slice(to, stop))) return false;
+  if (!clause) return open >= 0 && next < 0 && required(text, open, close + 1);
+  const source = group.slice(0, clause.index);
+  if (/\b(?:right|full)\b/iu.test(words)) return false;
+  // The ON of a left join limits only the table it joins; every other row stays.
+  if (/^on/iu.test(clause[0]) && !/ inner join "\w+"(?: "\w+")? $/u.test(source))
+    return source.endsWith(` left join ${RECEIPTS} `);
+  return source.includes(` from ${RECEIPTS} `) || source.includes(` join ${RECEIPTS} `);
 }
 
 /** The table name at `index` is a read in one of the known forms. */

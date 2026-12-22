@@ -6,6 +6,7 @@ import {
 } from '@interdomestik/database/schema';
 import { and, eq, gt, inArray, isNull, lte, not, or, sql, type SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
+import { unlimitedReads } from './live-reads.test-support';
 import { reviewCell, staffCell } from './matrix-cells.test-support';
 import { resetStore, store, transaction } from './matrix-store.test-support';
 import { DIRECT, installPortalEnvironment, tenant } from './portal-unit.test-support';
@@ -138,6 +139,93 @@ describe('the store', () => {
   ])('refuses the same read inside another statement with %s', async (_name, where, wrap) => {
     await nested(where, wrap);
     expect(store.faults.filter(fault => fault.startsWith('reads'))).toEqual(refused);
+  });
+
+  // The condition of the receipt in the ON clause of `selectItems`, with more behind or before it.
+  const mine = (tx: TenantTransaction) =>
+    and(
+      eq(events.operation, 'decide'),
+      inArray(
+        events.assignmentId,
+        tx.select({ id: assignments.id }).from(assignments).where(and(target, receipt))
+      )
+    )!;
+  const same = eq(events.listId, lists.id);
+  it.each<[string, boolean, (on: SQL) => SQL]>([
+    ['nothing else', true, on => on],
+    ['an AND behind it', true, on => sql`${on} and ${same}`],
+    ['an AND before it', true, on => sql`${same} and ${on}`],
+    ['an OR behind it', false, on => sql`${on} or ${same}`],
+    ['an OR before it', false, on => sql`${same} or ${on}`],
+    ['an OR behind an AND', false, on => sql`${on} and ${same} or ${same}`],
+    ['an OR on another line', false, on => sql`${on}\nOR ${same}`],
+    ['an OR without spaces', false, on => sql`${on}or(${same})`],
+    ['a comparison behind it', false, on => sql`${on} is not null`],
+    ['a negation before it', false, on => sql`not ${on}`],
+    ['an OR in a nested bracket', false, on => sql`(${same} and (${on} or ${same}))`],
+  ])('judges a whole ON clause with %s', async (_name, passes, on) => {
+    await run(tx =>
+      tx
+        .select({ id: lists.id })
+        .from(lists)
+        .leftJoin(events, on(mine(tx)))
+    );
+    expect(store.faults.filter(fault => fault.startsWith('reads'))).toEqual(passes ? [] : refused);
+  });
+  it('refuses the condition on a join that keeps every receipt', async () => {
+    await run(tx => tx.select({ id: events.id }).from(events).leftJoin(lists, mine(tx)));
+    expect(store.faults.filter(fault => fault.startsWith('reads'))).toEqual(refused);
+  });
+
+  /** An OR on either side at every level between a read and the end of its last own clause. */
+  function widened(text: string, index: number) {
+    const found: string[] = [];
+    // A read inside another statement answers for the clause that holds the receipt as well.
+    let clauses = text.slice(0, index).endsWith(' in (select "id" from "') ? 2 : 1;
+    let left = text.indexOf(' where (', index) + ' where ('.length;
+    let right = left;
+    const add = (at: number, words: string) =>
+      found.push(text.slice(0, at) + words + text.slice(at));
+    while (clauses > 0) {
+      // One bracket further out on both sides.
+      for (let depth = 1; depth > 0; left -= 1)
+        depth += Number(text[left - 1] === ')') - Number(text[left - 1] === '(');
+      for (let depth = 1; depth > 0; right += 1)
+        depth += Number(text[right] === '(') - Number(text[right] === ')');
+      if (left < 0 || right > text.length) throw new Error('No clause around the read');
+      if (!text.startsWith('(select', left)) add(left + 1, 'true or ');
+      add(right - 1, ' or true');
+      if (/ (?:on|where) $/u.test(text.slice(0, left))) {
+        add(left, 'true or ');
+        add(right, ' or true');
+        clauses -= 1;
+      }
+    }
+    return found;
+  }
+  it('refuses an OR at every level of every assignment read of the server', async () => {
+    const sent = new Map<string, readonly [readonly unknown[], string, string]>();
+    for (const [open, kind, names] of [
+      [staffCell([DIRECT], [DIRECT]), 'import', ['list', 'preview', 'renew', 'submit', 'outcome']],
+      [reviewCell, 'decision', ['list', 'load', 'prepare', 'renew', 'decide', 'outcome']],
+    ] as const)
+      for (const name of names) {
+        const cell = await open(name);
+        expect(await cell.ask()).toMatchObject({ ok: true });
+        for (const [text, params] of store.reads) sent.set(text, [params, store.actor, kind]);
+      }
+    const accepted: string[] = [];
+    let tried = 0;
+    for (const [text, [params, actor, kind]] of sent) {
+      expect(unlimitedReads(text, params, actor, kind)).toEqual([]);
+      for (const { index } of text.matchAll(/(?<=from ")membership_import_assignments/gu))
+        for (const wider of widened(text, index)) {
+          tried += 1;
+          if (unlimitedReads(wider, params, actor, kind).length === 0) accepted.push(wider);
+        }
+    }
+    process.stdout.write(`reads ${sent.size}, widened ${tried}, accepted ${accepted.length}\n`);
+    expect(accepted).toEqual([]);
   });
 
   // The new upload carries its own key after the replacement, so nothing makes it wait.
