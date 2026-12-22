@@ -6,7 +6,7 @@ import { isCardConcealed, statusOf, type Note, type State } from '../staff-impor
 import { useStaffImport } from '../use-staff-import';
 import { RetryCard, StaffImportCard, WORK } from './StaffImportCard';
 import { StaffMemberImportHistory } from './StaffMemberImportHistory';
-import { useCardFocus } from './use-card-focus';
+import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useStaffImportText } from './use-staff-import-text';
 
 const BACKGROUND: ReadonlySet<Note> = new Set([
@@ -17,6 +17,12 @@ const BACKGROUND: ReadonlySet<Note> = new Set([
   'resultCleared',
   'sessionChanged',
 ]);
+
+const FOCUS: Record<State['focus']['to'], string> = {
+  card: '[data-card-heading]',
+  file: '[data-import-file]',
+  retry: '[data-import-retry]',
+};
 
 /** The one message of the live region. Results of the user's action are also read by the focus. */
 function useAnnouncement(state: State): string {
@@ -45,10 +51,10 @@ export function StaffMemberImport(): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportStaff');
   const [state, dispatch] = useStaffImport();
   const region = useRef<HTMLDivElement>(null);
-  const focus = useCardFocus(region, state);
   const announcement = useAnnouncement(state);
   const { scope } = state;
   const concealed = isCardConcealed(state);
+  const focus = useMemberImportFocus(region, state.focus, FOCUS, concealed);
   const uncertain = scope.list !== null && scope.read === 'failed';
   return (
     <div ref={region} {...focus} className="min-w-0">

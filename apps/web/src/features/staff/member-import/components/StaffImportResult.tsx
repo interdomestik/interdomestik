@@ -4,8 +4,13 @@ import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import type { Dispatch } from 'react';
 import { statusOf, type Event, type Flow, type State } from '../staff-import-state';
-import { ImportStatusCard, StatusTag, type CardTone } from './ImportStatusCard';
-import { statusTone, useStaffImportText } from './use-staff-import-text';
+import {
+  ImportStatusCard,
+  StatusTag,
+  type CardTone,
+  statusTone,
+} from '@/components/membership/member-import-card';
+import { useStaffImportText } from './use-staff-import-text';
 
 /** One tone for several lists: whatever needs attention first. */
 function toneOf(statuses: readonly string[]): CardTone {

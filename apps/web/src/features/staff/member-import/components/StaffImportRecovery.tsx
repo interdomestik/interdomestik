@@ -4,7 +4,7 @@ import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
 import type { Event, Flow } from '../staff-import-state';
-import { Facts, ImportStatusCard } from './ImportStatusCard';
+import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { FormatIssues } from './StaffImportDiagnostics';
 import { useStaffImportText } from './use-staff-import-text';
 

@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { Dispatch } from 'react';
 import type { FormatPreview } from '../staff-import-contract';
 import type { Event, Flow } from '../staff-import-state';
-import { ImportStatusCard } from './ImportStatusCard';
+import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { useStaffImportText } from './use-staff-import-text';
 
 const FILE_CODES: ReadonlySet<string> = new Set(['header', 'empty', 'limit', 'encoding']);

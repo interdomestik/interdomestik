@@ -1,6 +1,6 @@
+import type { FailureCode } from '@/components/membership/member-import-answers';
 import type {
   Eligible,
-  FailureCode,
   ImportAnswer,
   StaffImports,
   StaffSubmission,

@@ -1,21 +1,20 @@
 import { useLayoutEffect, useRef, type FocusEvent, type RefObject } from 'react';
-import { isCardConcealed, type State } from '../staff-import-state';
 
-const TARGETS: Record<State['focus']['to'], string> = {
-  card: '[data-card-heading]',
-  file: '[data-import-file]',
-  retry: '[data-import-retry]',
-};
+export type FocusRequest<Target extends string> = Readonly<{ id: number; to: Target }>;
 
 /**
  * Moves the focus once for each action of the user, to the card, field or control that answers it.
  * A background change never moves it. It only returns to where it was after the content was hidden,
  * or goes to the new card heading when the focused control itself is gone.
  */
-export function useCardFocus(region: RefObject<HTMLElement | null>, state: State) {
-  const served = useRef(state.focus.id);
+export function useMemberImportFocus<Target extends string>(
+  region: RefObject<HTMLElement | null>,
+  focus: FocusRequest<Target | 'card'>,
+  targets: Readonly<Record<Target | 'card', string>>,
+  concealed: boolean
+) {
+  const served = useRef(focus.id);
   const held = useRef<HTMLElement | null>(null);
-  const concealed = isCardConcealed(state);
 
   useLayoutEffect(() => {
     const root = region.current;
@@ -26,17 +25,17 @@ export function useCardFocus(region: RefObject<HTMLElement | null>, state: State
       if (active instanceof HTMLElement && root.contains(active)) held.current = active;
       return;
     }
-    if (served.current !== state.focus.id) {
-      const target = root.querySelector<HTMLElement>(TARGETS[state.focus.to]);
+    if (served.current !== focus.id) {
+      const target = root.querySelector<HTMLElement>(targets[focus.to]);
       if (!target) return;
-      served.current = state.focus.id;
+      served.current = focus.id;
       target.focus();
       return;
     }
     if (!held.current || (active && active !== document.body)) return;
     const back = held.current.isConnected
       ? held.current
-      : root.querySelector<HTMLElement>(TARGETS.card);
+      : root.querySelector<HTMLElement>(targets.card);
     back?.focus({ preventScroll: true });
   });
 

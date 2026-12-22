@@ -5,7 +5,7 @@ import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from '
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
 import type { Attempt, Event, Proof, State } from '../staff-import-state';
-import { Facts, ImportStatusCard } from './ImportStatusCard';
+import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { useStaffImportText } from './use-staff-import-text';
 
 /**

@@ -1,10 +1,9 @@
+import { IMPORT_STATUSES } from '@/components/membership/member-import-status';
 import { formatPilotDateTime, formatPilotTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 import { useLocale, useTranslations } from 'next-intl';
 import type { StaffSubmission } from '../staff-import-contract';
 import type { Note } from '../staff-import-state';
-import { IMPORT_STATUSES } from '../staff-import-status';
-import type { CardTone } from './ImportStatusCard';
 
 /** Localized names and formats for the closed vocabularies of the staff import screen. */
 export function useStaffImportText() {
@@ -41,10 +40,4 @@ export function useStaffImportText() {
       }
     },
   };
-}
-
-export function statusTone(status: string): CardTone {
-  if (status === 'approved') return 'success';
-  if (status === 'rejected' || status === 'revoked') return 'warning';
-  return 'info';
 }

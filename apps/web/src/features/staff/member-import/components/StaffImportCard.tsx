@@ -4,7 +4,7 @@ import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import type { Dispatch } from 'react';
 import { viewOf, type Event, type ImportRequest, type State } from '../staff-import-state';
-import { ImportStatusCard } from './ImportStatusCard';
+import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { ChooseCard } from './StaffImportChoose';
 import { ConfirmCard } from './StaffImportConfirm';
 import { BlockedCard } from './StaffImportDiagnostics';

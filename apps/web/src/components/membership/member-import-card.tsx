@@ -11,6 +11,12 @@ const TONES: Record<CardTone, string> = {
   success: 'border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))]',
 };
 
+export function statusTone(status: string): CardTone {
+  if (status === 'approved') return 'success';
+  if (status === 'rejected' || status === 'revoked') return 'warning';
+  return 'info';
+}
+
 export function StatusTag({ tone, children }: Readonly<{ tone: CardTone; children: ReactNode }>) {
   return (
     <Badge variant={tone === 'plain' ? 'outline' : tone} className="text-sm">

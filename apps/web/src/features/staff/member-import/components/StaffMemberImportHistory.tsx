@@ -8,8 +8,8 @@ import { useTranslations } from 'next-intl';
 import { useId, type Dispatch } from 'react';
 import type { StaffImports, StaffSubmission } from '../staff-import-contract';
 import { canCorrect, statusOf, type Event, type State } from '../staff-import-state';
-import { Facts, StatusTag } from './ImportStatusCard';
-import { statusTone, useStaffImportText } from './use-staff-import-text';
+import { Facts, StatusTag, statusTone } from '@/components/membership/member-import-card';
+import { useStaffImportText } from './use-staff-import-text';
 
 type Props = Readonly<{ state: State; dispatch: Dispatch<Event> }>;
 

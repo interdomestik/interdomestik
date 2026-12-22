@@ -1,3 +1,4 @@
+import { mergeStatuses } from '@/components/membership/member-import-status';
 import type { ImportAnswer, Source } from './staff-import-contract';
 import {
   emptyFlow,
@@ -10,7 +11,6 @@ import {
   type Note,
   type State,
 } from './staff-import-state';
-import { mergeStatuses } from './staff-import-status';
 
 // What the answer to the current request does. An unresolved attempt leaves this file unresolved
 // unless a receipt, or the same content under another key, was found.

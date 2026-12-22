@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FailureCode, ImportAnswer } from './staff-import-contract';
+import type { FailureCode } from '@/components/membership/member-import-answers';
+import type { ImportAnswer } from './staff-import-contract';
 import { reduce } from './staff-import-reducer';
 import {
   answered,

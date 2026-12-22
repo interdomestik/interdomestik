@@ -1,6 +1,6 @@
+import { mergeStatuses } from '@/components/membership/member-import-status';
 import type { ListAnswer, StaffSubmission } from './staff-import-contract';
 import { emptyFlow, focusOn, forgetSession, startRead, type State } from './staff-import-state';
-import { mergeStatuses } from './staff-import-status';
 
 // What a history answer does to the screen: whose session it is, which statuses moved, and which
 // part of the current card it still confirms.

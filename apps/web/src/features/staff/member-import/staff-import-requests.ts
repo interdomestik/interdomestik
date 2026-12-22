@@ -5,35 +5,12 @@ import {
   previewAssignedImport,
   submitMemberImport,
 } from '@/actions/member-import/staff';
-import {
-  viewerOf,
-  type Failed,
-  type FailureCode,
-  type ImportAnswer,
-  type ListAnswer,
-  type Original,
-  type Source,
-} from './staff-import-contract';
+import { failed, LOST, viewerOf } from '@/components/membership/member-import-answers';
+import type { ImportAnswer, ListAnswer, Original, Source } from './staff-import-contract';
 import type { ImportRequest } from './staff-import-state';
 
 // The four server requests of the staff import screen. Every answer, also a thrown one, becomes one
 // closed value. What it means for the attempt is the reducer's decision.
-
-const CODES: ReadonlyMap<string, FailureCode> = new Map([
-  ['IMPORT_PROOF_STALE', 'stale'],
-  ['IMPORT_CONFLICT', 'conflict'],
-  ['SERVICE_UNAVAILABLE', 'unavailable'],
-  ['VALIDATION_ERROR', 'invalid'],
-  ['NOT_FOUND', 'refused'],
-  ['FORBIDDEN', 'refused'],
-  ['UNAUTHORIZED', 'refused'],
-  ['MISSING_TENANT', 'refused'],
-]);
-const LOST: Failed = { status: 'failed', code: 'lost' };
-const failed = (code: string | undefined): Failed => ({
-  status: 'failed',
-  code: CODES.get(code ?? '') ?? 'lost',
-});
 
 function formOf({ file, entity, predecessor }: Source, fields: Record<string, string> = {}) {
   const form = new FormData();

@@ -1,6 +1,7 @@
+import type { FailureCode } from '@/components/membership/member-import-answers';
+import type { Statuses } from '@/components/membership/member-import-status';
 import type {
   Eligible,
-  FailureCode,
   FormatPreview,
   ImportAnswer,
   ListAnswer,
@@ -9,7 +10,6 @@ import type {
   StaffImports,
   StaffSubmission,
 } from './staff-import-contract';
-import type { Statuses } from './staff-import-status';
 
 // State, events and derived views of the staff import screen. No React and no request here.
 
