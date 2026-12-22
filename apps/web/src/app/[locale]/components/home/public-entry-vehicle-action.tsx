@@ -34,7 +34,7 @@ export function PublicEntryVehicleAction({ label }: PublicEntryVehicleActionProp
           className="hidden h-14 w-14 rounded-2xl bg-white/10 p-3 text-[#95ebd6] sm:block"
           strokeWidth={1.6}
         />
-        <span className="flex min-h-[3.25rem] w-full items-center justify-between gap-[12px] rounded-xl bg-[#a1f3d6] px-[16px] py-3 text-[1.06rem] font-[650] leading-snug text-[#0a3246] sm:w-fit sm:px-5 sm:text-lg">
+        <span className="flex min-h-[3.25rem] w-full items-center justify-between gap-[8px] rounded-xl bg-[#a1f3d6] px-[14px] py-3 font-[650] leading-snug text-[#0a3246] sm:w-fit sm:gap-[12px] sm:px-5 sm:text-lg">
           <span className="min-w-0">{label}</span>
           <ArrowRight
             aria-hidden="true"
