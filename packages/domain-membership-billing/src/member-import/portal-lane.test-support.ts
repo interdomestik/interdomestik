@@ -1,10 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { DisposableClient } from '../../../database/src/disposable-client';
 import { runSequentially } from '../../../database/test/in-order';
-import type { Scope } from '../../../database/test/sponsor-seed.test-support';
+import { insert, type Scope } from '../../../database/test/sponsor-seed.test-support';
 import { asPrincipal } from '../../../database/test/wp09-import.fixture';
-import { addActor, grant, seedImport } from '../../../database/test/wp18-import.fixture';
+import {
+  addActor,
+  directList,
+  grant,
+  seedImport,
+} from '../../../database/test/wp18-import.fixture';
 import { skopjeDate } from '../port/calendar';
 import { fixtureSheet, importFixture, type ImportFixture } from './fixture.server';
 import type { StaffImportPreview, StaffImportResult } from './staff-contract.server';
@@ -79,6 +85,25 @@ export async function portalFixture(db: DisposableClient, { staffImportPortal }:
     return { retained: { ...input, key, intent }, proof };
   };
   return { s, fixture, live, broker, peer, rival, as, upload, prepare };
+}
+
+/** A company list commits only with one seat per row, so its single row takes the next seat. */
+export async function companyList(...[tx, s, patch, rowPatch]: Parameters<typeof directList>) {
+  const created = await directList(tx, s, patch, rowPatch);
+  const [{ slot, limit }] = await tx`select y.current_limit as limit,
+    (select count(*)::int + 1 from sponsor_contract_year_seats where contract_year_id=y.id) as slot
+    from sponsor_contract_years y where y.id=${s.year}`;
+  await insert(tx, 'sponsor_contract_year_seats', {
+    id: randomUUID(),
+    tenant_id: s.tenant,
+    legal_entity_id: s.entity,
+    contract_year_id: s.year,
+    import_row_id: created.row.id,
+    slot,
+    year_current_limit: limit,
+    reserved_at: created.list.submitted_at,
+  });
+  return created;
 }
 
 /** The list is visible to this principal under list RLS alone, so a denial proves another filter. */

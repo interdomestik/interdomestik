@@ -8,6 +8,7 @@ import { addActor, directList, grant } from '../../../database/test/wp18-import.
 import {
   BROKER,
   COMPANY,
+  companyList,
   counts,
   DIRECT,
   FINAL_DAY,
@@ -241,8 +242,8 @@ async function replaced(
 
 /** Restricted RLS shows every list below, so only the Billing filters exclude them. */
 async function separated({ s, reviewer, lists }: ReviewWorld, db: DisposableClient) {
-  const insertList = async (patch: object, row: object = {}) => {
-    const { list } = await db.begin(tx => directList(tx, s, { ...patch }, { ...row }));
+  const insertList = async (patch: object, row: object = {}, create = directList) => {
+    const { list } = await db.begin(tx => create(tx, s, { ...patch }, { ...row }));
     return list.id;
   };
   const roster = digest('new-company');
@@ -263,7 +264,8 @@ async function separated({ s, reviewer, lists }: ReviewWorld, db: DisposableClie
         employer_approval_ref: ref('roster_approval'),
         employer_approved_digest: roster,
       },
-      { origin: 'new_company', contract_year_id: s.year }
+      { origin: 'new_company', contract_year_id: s.year },
+      companyList
     ),
   ];
   const visible = await asPrincipal(

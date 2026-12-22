@@ -2,20 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { DisposableClient } from '../../../database/src/disposable-client';
 import { waitForLockWaiters } from '../../../database/test/exchange-rates-lock.fixture';
-import { insert } from '../../../database/test/sponsor-seed.test-support';
 import { asPrincipal, staffOf } from '../../../database/test/wp09-import.fixture';
-import {
-  audit,
-  directList,
-  grant,
-  insertTimedEvidence,
-} from '../../../database/test/wp18-import.fixture';
+import { audit, grant, insertTimedEvidence } from '../../../database/test/wp18-import.fixture';
 import { prepareGroups, submissionMac } from './evidence.server';
 import { fixtureEvidence, fixtureSheet } from './fixture.server';
 import { importMac } from './mac.server';
 import {
   BROKER,
   COMPANY,
+  companyList,
   counts,
   DIRECT,
   LAST_SEAT,
@@ -71,7 +66,7 @@ export async function portalCoverage(
       const [{ pid }] = await tx`select pg_backend_pid() as pid`;
       const lock = JSON.stringify(['wp18', s.tenant, 'year', s.year]);
       await tx`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
-      const { list, row, receipt } = await directList(
+      const { receipt } = await companyList(
         tx,
         winner,
         {
@@ -91,19 +86,6 @@ export async function portalCoverage(
           evidence_ref: group.rows[0].ref,
         }
       );
-      const [{ slot, limit }] = await tx`select y.current_limit as limit,
-        (select count(*)::int + 1 from sponsor_contract_year_seats where contract_year_id=y.id) as slot
-        from sponsor_contract_years y where y.id=${s.year}`;
-      await insert(tx, 'sponsor_contract_year_seats', {
-        id: randomUUID(),
-        tenant_id: s.tenant,
-        legal_entity_id: s.entity,
-        contract_year_id: s.year,
-        import_row_id: row.id,
-        slot,
-        year_current_limit: limit,
-        reserved_at: list.submitted_at,
-      });
       await insertTimedEvidence(tx, 'membership_import_receipts', {
         ...receipt,
         request_mac: submissionMac(scope, key, file, [group], [null]),
