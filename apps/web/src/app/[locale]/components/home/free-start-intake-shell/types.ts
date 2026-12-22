@@ -129,6 +129,21 @@ export type DraftResetBarrier = {
   restored: string | null;
 };
 
+export function resolveDraftOwner(
+  previous: DraftQueueContext | null,
+  user: { id?: string; tenantId?: string | null } | undefined,
+  isPending: boolean,
+  error: unknown,
+  isRefetching = false
+): DraftQueueContext | null {
+  // Better Auth can retain the cached user on a refusal or a failed refetch.
+  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+  if (status === 401 || status === 403) return null;
+  if (!user?.id || !user.tenantId) return isPending ? previous : null;
+  if (isPending || isRefetching || error != null) return previous;
+  return { ownerUserId: user.id, tenantId: user.tenantId };
+}
+
 export const accountKey = (account: DraftAccount | null | undefined) =>
   account
     ? JSON.stringify([account.expectedContext.ownerUserId, account.expectedContext.tenantId])
