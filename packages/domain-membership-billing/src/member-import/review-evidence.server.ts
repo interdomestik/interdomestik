@@ -41,7 +41,7 @@ export function reviewProvider(
     },
     async comparison(_tenant, _entity, replay, excludingList) {
       const { current } = facts;
-      requireFact(current && current.listId === excludingList, 'import_unavailable');
+      requireFact(current?.listId === excludingList, 'import_unavailable');
       const { sources, capacity } = completePopulation(fixture, current.mac, current.population);
       const observation = 'review-transaction';
       return {

@@ -176,11 +176,12 @@ it('rejects identity injection, non-session authorities, home mismatch and dead 
 it('leaves a portal write unknown when the lookup after a lost acknowledgement is refused', async () => {
   const modes: string[] = [];
   vi.doMock('./attempt.server', () => ({
-    attempt: async (_scope: Scope, _request: unknown, mode: string) => {
+    attempt: (_scope: Scope, _request: unknown, mode: string) => {
       modes.push(mode);
-      if (mode === 'write') throw new Error('connection lost');
       // The assignment ended after the commit, so the same lookup is refused.
-      throw new Refusal('forbidden');
+      return Promise.reject(
+        mode === 'write' ? new Error('connection lost') : new Refusal('forbidden')
+      );
     },
   }));
   try {

@@ -58,6 +58,31 @@ const requireEvidence = (choice: RetainedDecision['choice'], shown: ShownDecisio
     shown.approval === 'unavailable' ? 'import_unavailable' : 'conflict'
   );
 
+function ready(s: Scope, key: string, intent: string, { item, shown, at }: Pending): ImportReview {
+  const evidence = evidenceOf(shown);
+  return {
+    status: 'ready',
+    item,
+    evidence,
+    key,
+    intent,
+    ...issueDecisionProof(s, intent, shown, at),
+  };
+}
+
+/** The same checks before the attempt and, through `confirm`, at the locked list. */
+function admits(
+  s: Scope,
+  q: z.output<typeof decideSchema>,
+  intent: DecisionIntent,
+  shown: ShownDecision,
+  at: Date
+) {
+  requireFact(intent.binds(shown));
+  requireDecisionProof(s, intent.token, shown, q.proof, at);
+  requireEvidence(q.choice, shown);
+}
+
 /** Four delegated operations over one closed fixture. Internal: applications use `portal.ts`. */
 export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
   const { authority, session } = context;
@@ -115,23 +140,6 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
     return readReview(s, fixture, facts, listId);
   }
 
-  function ready(
-    s: Scope,
-    key: string,
-    intent: string,
-    { item, shown, at }: Pending
-  ): ImportReview {
-    const evidence = evidenceOf(shown);
-    return {
-      status: 'ready',
-      item,
-      evidence,
-      key,
-      intent,
-      ...issueDecisionProof(s, intent, shown, at),
-    };
-  }
-
   async function load(q: Extract<ReviewInput, { mode: 'load' }>): Promise<ImportReview> {
     const { s, facts } = await open(q.entity);
     const found = await read(s, facts, q.listId);
@@ -169,19 +177,6 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
     } catch (error) {
       return orRecorded(error);
     }
-  }
-
-  /** The same checks before the attempt and, through `confirm`, at the locked list. */
-  function admits(
-    s: Scope,
-    q: z.output<typeof decideSchema>,
-    intent: DecisionIntent,
-    shown: ShownDecision,
-    at: Date
-  ) {
-    requireFact(intent.binds(shown));
-    requireDecisionProof(s, intent.token, shown, q.proof, at);
-    requireEvidence(q.choice, shown);
   }
 
   async function decide(q: z.output<typeof decideSchema>): Promise<RecordedDecision> {
