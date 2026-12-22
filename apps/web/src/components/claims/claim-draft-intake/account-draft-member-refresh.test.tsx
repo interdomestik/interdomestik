@@ -102,6 +102,33 @@ it('hides the guest save story while keeping the account save button and draft m
   expect(screen.queryByTestId('claim-draft-account-context')).not.toBeInTheDocument();
   expect(screen.getByTestId('free-start-manage-open')).toBeEnabled();
 });
+it.each([403, 401, 503])(
+  'respects session refresh status %i even with a cached owner',
+  async status => {
+    const tree = render(view());
+    await screen.findByTestId('account-draft-status');
+    const facts = 'Member A vehicle damage.';
+    const field = await screen.findByLabelText(enFree.freeStart.details.summary);
+    fireEvent.change(field, { target: { value: facts } });
+    await waitFor(() =>
+      expect(screen.getByTestId('account-draft-status')).toHaveAttribute('data-state', 'saved')
+    );
+    expect(screen.getByDisplayValue(facts)).toBeVisible();
+
+    const refreshed = { ...a.session, error: { status } };
+    a.session = refreshed;
+    tree.rerender(view());
+
+    if (status === 503) {
+      expect(screen.getByDisplayValue(facts)).toBeVisible();
+      expect(screen.getByTestId('account-draft-status')).toHaveAttribute('data-state', 'saved');
+    } else {
+      expect(screen.queryByDisplayValue(facts)).not.toBeInTheDocument();
+      expect(screen.queryByTestId('account-draft-status')).not.toBeInTheDocument();
+    }
+  }
+);
+
 it.each([false, true])(
   'keeps B facts and context on a pending refresh (current B present=%s), then clears confirmed logout',
   async present => {
