@@ -33,7 +33,7 @@ describe('the decision dialog', () => {
     expect(box).toHaveTextContent(shared.target.broker);
     // The dialog stands outside the page root, so it carries the theme itself.
     expect(box).toHaveAttribute('data-wp18-theme', 'review');
-    expect(within(box).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(box).queryByRole('radio')).not.toBeInTheDocument();
     mocks.decide.mockResolvedValue(recorded('approved'));
     mocks.list.mockResolvedValue(lists([], [past('approved', { ...own, recorded: 'approved' })]));
     await confirm(user);
@@ -61,9 +61,10 @@ describe('the decision dialog', () => {
     const user = await open();
     await user.click(screen.getByTestId('import-review-return'));
     expect(screen.getByTestId('import-review-confirm')).toBeDisabled();
-    const select = screen.getByLabelText(copy.dialog.reason);
-    expect(within(select).getAllByRole('option')).toHaveLength(4);
-    await user.selectOptions(select, reason);
+    const reasons = screen.getByRole('group', { name: copy.dialog.reason });
+    expect(within(reasons).getAllByRole('radio')).toHaveLength(3);
+    for (const radio of within(reasons).getAllByRole('radio')) expect(radio).not.toBeChecked();
+    await user.click(screen.getByRole('radio', { name: reason }));
     mocks.list.mockResolvedValue(lists([], [past('rejected', own)]));
     await confirm(user);
     const card = await screen.findByTestId('import-review-result-recorded');
@@ -118,14 +119,14 @@ describe('the decision dialog', () => {
   it('hides its content after focus until the fresh lists confirm it, and keeps the choice', async () => {
     const user = await open();
     await chooseReturn(user);
+    const chosen = screen.getByRole('radio', { name: reason });
     const answer = deferred();
     mocks.list.mockReturnValueOnce(answer.promise);
     fireEvent.focus(globalThis.window);
-    const select = screen.getByLabelText(copy.dialog.reason);
-    expect(select).not.toBeVisible();
+    expect(chosen).not.toBeVisible();
     await settle(answer, lists());
-    expect(select).toBeVisible();
-    expect(select).toHaveValue('duplicate');
+    expect(chosen).toBeVisible();
+    expect(chosen).toBeChecked();
   });
 
   it('steps back for the retry when the lists cannot be read', async () => {
@@ -139,7 +140,7 @@ describe('the decision dialog', () => {
     await user.click(retry);
     await waitFor(() => expect(screen.getByRole('button', { name: shared.retry })).toHaveFocus());
     await user.click(screen.getByRole('button', { name: shared.retry }));
-    expect(await screen.findByLabelText(copy.dialog.reason)).toHaveValue('duplicate');
+    expect(await screen.findByRole('radio', { name: reason })).toBeChecked();
   });
 
   it('closes when a peer decides, and moves the lost focus to the result', async () => {

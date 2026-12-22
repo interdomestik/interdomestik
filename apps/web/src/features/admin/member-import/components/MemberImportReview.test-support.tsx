@@ -109,7 +109,7 @@ export async function open(answer: unknown = pending()) {
 /** The dialog of a return with its reason chosen. */
 export async function chooseReturn(user: User) {
   await user.click(screen.getByTestId('import-review-return'));
-  await user.selectOptions(await screen.findByLabelText(copy.dialog.reason), 'duplicate');
+  await user.click(await screen.findByRole('radio', { name: reason }));
 }
 export async function confirm(user: User) {
   await user.click(screen.getByTestId('import-review-confirm'));

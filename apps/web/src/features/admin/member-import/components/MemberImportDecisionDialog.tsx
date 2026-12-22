@@ -1,14 +1,7 @@
 'use client';
 
 import { Facts } from '@/components/membership/member-import-card';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  Label,
-} from '@interdomestik/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, type Dispatch } from 'react';
 import { REASONS } from '../review/review-contract';
@@ -33,7 +26,7 @@ export function MemberImportDecisionDialog({ view, concealed, dispatch }: Props)
   const shared = useTranslations('sponsors.memberImportStaff');
   const text = useReviewText();
   const cancel = useRef<HTMLButtonElement>(null);
-  const reasonId = useId();
+  const hintId = useId();
   const { item, draft, sending } = view;
   const returning = draft.choice === 'rejected';
   const confirm = returning ? t('dialog.confirmReturn') : t('dialog.confirmApprove');
@@ -67,29 +60,26 @@ export function MemberImportDecisionDialog({ view, concealed, dispatch }: Props)
             ]}
           />
           {returning && (
-            <div className="space-y-2">
-              <Label htmlFor={reasonId}>{t('dialog.reason')}</Label>
-              <select
-                id={reasonId}
-                className="w-full border border-input bg-card px-3 py-2"
-                value={draft.reason ?? ''}
-                required
-                disabled={sending}
-                onChange={event =>
-                  dispatch({
-                    type: 'reason',
-                    reason: REASONS.find(reason => reason === event.target.value) ?? null,
-                  })
-                }
-              >
-                <option value="">{t('dialog.chooseReason')}</option>
-                {REASONS.map(reason => (
-                  <option key={reason} value={reason}>
-                    {text.reason(reason)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            // Full sentences that wrap. A native select cuts them off on a narrow screen.
+            <fieldset aria-describedby={hintId} disabled={sending}>
+              <legend className="font-semibold">{t('dialog.reason')}</legend>
+              <p id={hintId} className="text-muted-foreground">
+                {t('dialog.chooseReason')}
+              </p>
+              {REASONS.map(reason => (
+                <label key={reason} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
+                  <input
+                    type="radio"
+                    name={hintId}
+                    value={reason}
+                    checked={draft.reason === reason}
+                    onChange={() => dispatch({ type: 'reason', reason })}
+                    className="mt-0.5 size-5 shrink-0 accent-[hsl(var(--primary))]"
+                  />
+                  <span>{text.reason(reason)}</span>
+                </label>
+              ))}
+            </fieldset>
           )}
           <div className="grid gap-3">
             {/* While sending it keeps the focus, so it is not disabled for the browser. */}

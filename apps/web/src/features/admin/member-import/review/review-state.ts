@@ -102,7 +102,7 @@ export type Event =
   | Readonly<{ type: 'page'; pages: Partial<Pages> }>
   | Readonly<{ type: 'open'; listId: string }>
   | Readonly<{ type: 'choose'; choice: Choice }>
-  | Readonly<{ type: 'reason'; reason: Reason | null }>
+  | Readonly<{ type: 'reason'; reason: Reason }>
   | Readonly<{ type: 'dismiss' | 'confirm' | 'reload' | 'outcome' | 'renew' | 'reconfirm' }>
   | Readonly<{ type: 'leave'; confirmed: boolean }>
   | Readonly<{ type: 'expired'; token: string }>;
