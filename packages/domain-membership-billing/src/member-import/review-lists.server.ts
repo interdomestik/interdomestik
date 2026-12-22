@@ -86,9 +86,12 @@ function reviewable(s: Scope, delegated: readonly Delegation[]) {
 
 const instant = (ms: string) => new Date(Number(ms)).toISOString();
 
-// Total orders, so a page boundary neither repeats nor skips a list.
-const OLDEST_FIRST = sql`${lists.submittedAt} asc, ${lists.id} asc`;
-const NEWEST_FIRST = sql`${lists.decidedAt} desc, ${lists.id} asc`;
+type PageOrder = 'oldest' | 'newest';
+/** A total order, so a page boundary neither repeats nor skips a list. Built inside each query. */
+const pageOrder = (order: PageOrder) =>
+  order === 'oldest'
+    ? sql`${lists.submittedAt} asc, ${lists.id} asc`
+    : sql`${lists.decidedAt} desc, ${lists.id} asc`;
 
 /** Reviewable lists with the actor's own receipt, if any. RLS hides every other receipt too. */
 export function selectItems(
@@ -96,7 +99,7 @@ export function selectItems(
   s: Scope,
   delegated: readonly Delegation[],
   extra: ReturnType<typeof and>,
-  order: SQL = OLDEST_FIRST
+  order: PageOrder = 'oldest'
 ) {
   return tx
     .select({
@@ -117,7 +120,7 @@ export function selectItems(
       // Recorded by this actor, also when an ended assignment hides the receipt. Never returned.
       byActor: sql<boolean>`${lists.decidedBy} is not distinct from ${s.actor}::text`,
       // A set operation has no row order of its own, so each row carries its place.
-      place: sql<number>`(row_number() over (order by ${order}))::int`,
+      place: sql<number>`(row_number() over (order by ${pageOrder(order)}))::int`,
     })
     .from(lists)
     .leftJoin(
@@ -175,12 +178,12 @@ export function readReviewLists(
       return { assigned: false, pending: [], morePending: false, history: [], moreHistory: false };
     }
     const rows = await unionAll(
-      selectItems(tx, s, delegated, isNull(lists.decision), OLDEST_FIRST)
-        .orderBy(OLDEST_FIRST)
+      selectItems(tx, s, delegated, isNull(lists.decision), 'oldest')
+        .orderBy(pageOrder('oldest'))
         .limit(PAGE_SIZE + 1)
         .offset((pages.pendingPage - 1) * PAGE_SIZE),
-      selectItems(tx, s, delegated, isNotNull(lists.decision), NEWEST_FIRST)
-        .orderBy(NEWEST_FIRST)
+      selectItems(tx, s, delegated, isNotNull(lists.decision), 'newest')
+        .orderBy(pageOrder('newest'))
         .limit(PAGE_SIZE + 1)
         .offset((pages.historyPage - 1) * PAGE_SIZE)
     );
