@@ -100,8 +100,8 @@ export async function getAgentClientProfileCore(args: {
 
   const effective = memberships.get(member.id) ?? { source: 'none' as const };
   const subscription = effective.source === 'subscription' ? effective.subscription : null;
-  const rawStatus =
-    effective.source === 'sponsor' ? effective.lifecycle.status : subscription?.status;
+  const window = effective.source === 'sponsor' || effective.source === 'period' ? effective : null;
+  const rawStatus = window ? window.lifecycle.status : subscription?.status;
   const membershipStatus = rawStatus && membershipStatusStyles[rawStatus] ? rawStatus : 'none';
 
   return {
@@ -110,18 +110,11 @@ export async function getAgentClientProfileCore(args: {
     membership: {
       source: effective.source,
       planId: effective.source === 'sponsor' ? effective.planId : (subscription?.planId ?? null),
-      currentPeriodStart:
-        effective.source === 'sponsor'
-          ? effective.windowStart
-          : (subscription?.currentPeriodStart ?? null),
-      currentPeriodEnd:
-        effective.source === 'sponsor'
-          ? effective.windowEnd
-          : (subscription?.currentPeriodEnd ?? null),
-      cancelAtPeriodEnd:
-        effective.source === 'sponsor'
-          ? effective.lifecycle.cancelAtPeriodEnd
-          : (subscription?.cancelAtPeriodEnd ?? false),
+      currentPeriodStart: window ? window.windowStart : (subscription?.currentPeriodStart ?? null),
+      currentPeriodEnd: window ? window.windowEnd : (subscription?.currentPeriodEnd ?? null),
+      cancelAtPeriodEnd: window
+        ? window.lifecycle.cancelAtPeriodEnd
+        : (subscription?.cancelAtPeriodEnd ?? false),
       status: membershipStatus,
       badgeClass: membershipStatusStyles[membershipStatus],
       subscription: (subscription ?? null) as SubscriptionRecord | null,
