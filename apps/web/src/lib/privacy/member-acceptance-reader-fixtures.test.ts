@@ -11,6 +11,8 @@ import {
   web,
 } from './member-acceptance-inventory.test-support';
 import { verifyInformationRequestCallSites } from './member-acceptance-page-readers.test-support';
+import { createSourceProgram } from './member-acceptance-program.test-support';
+import { indexNames } from './member-acceptance-reader-context.test-support';
 
 import { named, refusedReaderCases } from './member-acceptance-reader-cases.test-support';
 
@@ -238,6 +240,13 @@ describe('fail-closed acceptance reader fixtures', () => {
       'other',
       '',
     ],
+    [
+      'a quoted re-export name',
+      barrel,
+      "import { 'other' as renamed } from './renamed';",
+      'renamed',
+      "load as 'other'",
+    ],
   ])(
     'refuses an indirect use of a reader caller through %s',
     (_label, code, imports, use, names) => {
@@ -252,6 +261,31 @@ describe('fail-closed acceptance reader fixtures', () => {
       );
     }
   );
+
+  it('refuses an indirect use of a reader caller declared with a Unicode escape', () => {
+    const inventory = fixture(
+      '',
+      named,
+      String.raw`const l\u006fad = () => getInformationRequests(session, authority); return [load];`
+    );
+    expect(() => verifyInformationRequestCallSites(inventory)).toThrow(
+      'indirect use of a function containing a reader call'
+    );
+  });
+
+  it('asks the checker about every name of a file the index cannot read', () => {
+    const files = ['barrel.ts', 'computed.ts', 'script.js', 'plain.ts'].map(f => web + member + f);
+    write(files[0], 'export default function load() {}');
+    write(files[1], 'const { [key]: other } = holder; other;');
+    write(files[2], "export { default } from './barrel'; exports.value = fromScript;");
+    write(files[3], 'const value = plain; value;');
+    const index = indexNames(createSourceProgram(dir, files), files);
+    const unread = index.unread.map(node => node.getText());
+    expect(unread).toEqual(expect.arrayContaining(['other', 'holder', 'fromScript']));
+    expect(unread).not.toContain('plain');
+    // The exported names of an unread file are followed into the files that import them.
+    expect(index.renames.get('load')).toContain('default');
+  });
 
   it('refuses a renamed barrel backed by a destructured namespace', () => {
     const inventory = fixture(

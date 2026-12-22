@@ -35,7 +35,10 @@ function usesType(
     .some(node => {
       const symbol = inventory.resolvedSymbol(node.typeName);
       // Treat an unresolved authority type conservatively as a protected signature.
-      if (!symbol) return node.typeName.getText() === name;
+      if (!symbol) {
+        const typeName = node.typeName;
+        return (ts.isIdentifier(typeName) ? typeName.text : typeName.getText()) === name;
+      }
       if (symbol.name === name) return true;
       if (seen.has(symbol)) return false;
       seen.add(symbol);
@@ -70,9 +73,9 @@ export function takesAuthority(inventory: Inventory, decl: ts.Node) {
 
 function readerName(target: Declaration) {
   const { decl } = target;
-  return ts.isFunctionDeclaration(decl) || ts.isVariableDeclaration(decl)
-    ? decl.name?.getText()
-    : undefined;
+  if (!ts.isFunctionDeclaration(decl) && !ts.isVariableDeclaration(decl)) return undefined;
+  const { name } = decl;
+  return name && ts.isIdentifier(name) ? name.text : name?.getText();
 }
 
 function takesTransaction(
