@@ -80,11 +80,9 @@ describe('the times of a recovery decision', () => {
 
 describe('the time limit of a lookup', () => {
   it.each(invalid)('asks nothing and stays ambiguous when it is %s', async (_name, make) => {
-    const findByNoticeId = vi.fn(async () => ({
-      status: 'accepted',
-      noticeId: 'notice-1',
-      messageId: 'msg-1',
-    }));
+    const findByNoticeId = vi.fn(() =>
+      Promise.resolve({ status: 'accepted', noticeId: 'notice-1', messageId: 'msg-1' })
+    );
     await expect(
       readProviderEvidence({ findByNoticeId }, 'notice-1', make(1_000) as number)
     ).resolves.toEqual({ kind: 'ambiguous' });

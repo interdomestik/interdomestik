@@ -14,7 +14,7 @@ const ambiguous = { kind: 'ambiguous' } as const;
 describe('readProviderEvidence', () => {
   const read = (answer: unknown) =>
     readProviderEvidence(
-      { findByNoticeId: async () => answer } satisfies ProviderStatusLookup,
+      { findByNoticeId: () => Promise.resolve(answer) } satisfies ProviderStatusLookup,
       'notice-1',
       1_000
     );
@@ -127,10 +127,10 @@ describe('readProviderEvidence', () => {
     it.each(answers)('discards %s when the timer itself ran late', async (_name, answer) => {
       // A blocked process passes the limit before the timer can fire.
       const decision = await decideOn({
-        findByNoticeId: async () => {
+        findByNoticeId: () => {
           const passed = performance.now() + 1_000;
           vi.spyOn(performance, 'now').mockReturnValue(passed);
-          return answer;
+          return Promise.resolve(answer);
         },
       });
       expect(decision).toEqual({ to: 'held', code: 'ambiguous' });

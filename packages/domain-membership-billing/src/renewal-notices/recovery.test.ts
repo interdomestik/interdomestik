@@ -273,7 +273,7 @@ describe('a worker lost after the provider accepted', () => {
   ] as const)('plans no second notice when the lookup %s', async (_name, answer, expected) => {
     const notice = lostNotice();
     const evidence = await readProviderEvidence(
-      { findByNoticeId: async () => answer },
+      { findByNoticeId: () => Promise.resolve(answer) },
       notice.id,
       1_000
     );

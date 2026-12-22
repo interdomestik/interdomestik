@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', transport.fetch);
   transport.sendMail.mockResolvedValue({ messageId: 'smtp-id', accepted: ['x'] });
   transport.resendSend.mockResolvedValue({ data: { id: 'sent-id' } });
-  transport.fetch.mockImplementation(async () => Response.json({ id: 'outcome-id' }));
+  transport.fetch.mockImplementation(() => Promise.resolve(Response.json({ id: 'outcome-id' })));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

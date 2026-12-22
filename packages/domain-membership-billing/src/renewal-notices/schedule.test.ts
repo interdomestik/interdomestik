@@ -26,15 +26,19 @@ function world(sources: NoticeSource[], now = '2027-02-28T08:00:00.000Z') {
   const rows = new Map<string, NoticeObligation[]>();
   const calls: string[] = [];
   const ports: RenewalNoticeSchedulePorts = {
-    databaseNow: vi.fn(async () => new Date(now)),
-    listTenants: async () => ['tenant-a', 'tenant-b'],
-    recoverHeld: async tenantId => void calls.push(`recover ${tenantId}`),
-    isEnabled: async () => true,
-    readFacts: async tenantId => ({
-      sources: sources.filter(item => item.tenantId === tenantId),
-      existing: [...(rows.get(tenantId) ?? [])],
-    }),
-    enqueue: async (tenantId, planned) => {
+    databaseNow: vi.fn(() => Promise.resolve(new Date(now))),
+    listTenants: () => Promise.resolve(['tenant-a', 'tenant-b']),
+    recoverHeld: tenantId => {
+      calls.push(`recover ${tenantId}`);
+      return Promise.resolve();
+    },
+    isEnabled: () => Promise.resolve(true),
+    readFacts: tenantId =>
+      Promise.resolve({
+        sources: sources.filter(item => item.tenantId === tenantId),
+        existing: [...(rows.get(tenantId) ?? [])],
+      }),
+    enqueue: (tenantId, planned) => {
       calls.push(`enqueue ${tenantId}`);
       const stored = rows.get(tenantId) ?? [];
       const fresh = planned.filter(
@@ -53,9 +57,12 @@ function world(sources: NoticeSource[], now = '2027-02-28T08:00:00.000Z') {
           state: 'queued' as const,
         })),
       ]);
-      return fresh.length;
+      return Promise.resolve(fresh.length);
     },
-    deliver: async tenantId => void calls.push(`deliver ${tenantId}`),
+    deliver: tenantId => {
+      calls.push(`deliver ${tenantId}`);
+      return Promise.resolve();
+    },
   };
   return { ports, rows, calls };
 }
@@ -113,7 +120,7 @@ describe('runRenewalNoticeSchedule', () => {
 
   it('keeps its own tenant and day when the facts carry other ones', async () => {
     const { ports, rows } = world([source('tenant-a')], '2027-02-27T08:00:00.000Z');
-    ports.listTenants = async () => ['tenant-a'];
+    ports.listTenants = () => Promise.resolve(['tenant-a']);
     const read = ports.readFacts;
     ports.readFacts = async (tenantId, today) => {
       const facts = await read(tenantId, today);
@@ -126,18 +133,20 @@ describe('runRenewalNoticeSchedule', () => {
 
   it('reports what the store inserted when two runs planned from the same facts', async () => {
     const { ports, rows } = world([source('tenant-a')]);
-    ports.listTenants = async () => ['tenant-a'];
+    ports.listTenants = () => Promise.resolve(['tenant-a']);
     const results = await Promise.all([
       runRenewalNoticeSchedule(ports),
       runRenewalNoticeSchedule(ports),
     ]);
-    expect(results.map(run => run.tenants[0]?.queued).sort()).toEqual([0, 1]);
+    expect(
+      results.map(run => run.tenants[0]?.queued).sort((a, b) => Number(a) - Number(b))
+    ).toEqual([0, 1]);
     expect(rows.get('tenant-a')).toHaveLength(1);
   });
 
   it('with the switch closed still recovers, but queues and delivers nothing', async () => {
     const { ports, calls } = world(both());
-    ports.isEnabled = async tenantId => tenantId === 'tenant-b';
+    ports.isEnabled = tenantId => Promise.resolve(tenantId === 'tenant-b');
     const result = await runRenewalNoticeSchedule(ports);
     expect(result.ok).toBe(true);
     expect(result.tenants).toEqual([
@@ -159,10 +168,8 @@ describe('runRenewalNoticeSchedule', () => {
       const cause = new Error('database gone');
       const original = ports[port] as (...args: unknown[]) => Promise<unknown>;
       Object.assign(ports, {
-        [port]: async (tenantId: string, ...rest: unknown[]) => {
-          if (tenantId === 'tenant-a') throw cause;
-          return original(tenantId, ...rest);
-        },
+        [port]: (tenantId: string, ...rest: unknown[]) =>
+          tenantId === 'tenant-a' ? Promise.reject(cause) : original(tenantId, ...rest),
       });
       const step = {
         recoverHeld: 'recover',
@@ -181,11 +188,9 @@ describe('runRenewalNoticeSchedule', () => {
 
   it('sends nothing for a tenant whose switch cannot be read', async () => {
     const { ports, calls } = world([source('tenant-a')]);
-    ports.listTenants = async () => ['tenant-a'];
+    ports.listTenants = () => Promise.resolve(['tenant-a']);
     const cause = new Error('no setting');
-    ports.isEnabled = async () => {
-      throw cause;
-    };
+    ports.isEnabled = () => Promise.reject(cause);
     await expect(runRenewalNoticeSchedule(ports)).resolves.toMatchObject({
       ok: false,
       tenants: [{ queued: 0, failures: [{ step: 'switch', cause }] }],
@@ -213,7 +218,7 @@ describe('runRenewalNoticeSchedule', () => {
       source('tenant-a'),
       source('tenant-a', { id: 'other', memberUserId: 'other-member' }),
     ]);
-    ports.listTenants = async () => ['tenant-a'];
+    ports.listTenants = () => Promise.resolve(['tenant-a']);
     rows.set('tenant-a', [
       { memberUserId: 'tenant-a-member', lastCoveredDay: '2027-03-31T00:00:00Z', state: 'sent' },
     ]);
@@ -233,7 +238,7 @@ describe('runRenewalNoticeSchedule', () => {
 
   it('fails as a whole when the tenants or the database day cannot be read', async () => {
     const tenants = world(both());
-    tenants.ports.listTenants = async () => Promise.reject(new Error('no tenants'));
+    tenants.ports.listTenants = () => Promise.reject(new Error('no tenants'));
     await expect(runRenewalNoticeSchedule(tenants.ports)).rejects.toThrow('no tenants');
     const clock = world(both(), 'no time');
     await expect(runRenewalNoticeSchedule(clock.ports)).rejects.toThrow(RangeError);
