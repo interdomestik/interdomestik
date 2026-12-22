@@ -53,6 +53,11 @@
   --ring: 167.9 83.9% 22%;
 }
 
+/* The foundation sets a separate display font on headings; the prototype has one family. */
+[data-wp18-theme] :is(h1, h2, h3, h4) {
+  font-family: inherit;
+}
+
 [data-wp18-theme] h1 {
   font-size: 1.52rem;
   font-weight: 690;
@@ -128,4 +133,14 @@
   letter-spacing: -0.045em;
   line-height: 1.08;
   text-wrap: balance;
+}
+
+/* A long word breaks rather than leaving a narrow screen or enlarged text. */
+[data-wp18-theme='public'] {
+  overflow-wrap: break-word;
+}
+
+/* Keyboard focus moving upwards stops below the sticky public header. */
+[data-wp18-theme='public']:not(header) :is(a, button) {
+  scroll-margin-block: 6rem 1rem;
 }

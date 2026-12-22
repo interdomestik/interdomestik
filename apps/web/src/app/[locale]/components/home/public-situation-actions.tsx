@@ -8,7 +8,10 @@ export function PublicSituationActions() {
   const t = useTranslations('hero.publicEntry');
 
   return (
-    <ul data-testid="public-entry-situations" className="grid gap-2.5 sm:grid-cols-3 sm:gap-3.5">
+    <ul
+      data-testid="public-entry-situations"
+      className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3.5"
+    >
       <li className="sm:col-span-3">
         <PublicEntryVehicleAction label={t('vehicle')} />
       </li>

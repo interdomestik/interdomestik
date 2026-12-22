@@ -14,7 +14,7 @@ export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
   const t = useTranslations('hero.publicEntry');
 
   return (
-    <div className="mt-6 grid gap-2.5 sm:mt-8 sm:gap-3.5 md:grid-cols-2">
+    <div className="mt-6 grid grid-cols-1 gap-2.5 sm:mt-8 sm:gap-3.5 md:grid-cols-2">
       {whatsappHref ? (
         <>
           <a href={whatsappHref} className={contactCardClassName}>
@@ -42,14 +42,14 @@ export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
           aria-hidden="true"
           className="mt-0.5 h-5 w-5 shrink-0 text-warning-soft-foreground"
         />
-        {t('emergency')}
+        <span className="min-w-0">{t('emergency')}</span>
       </p>
       <div className="flex items-start gap-3 rounded-[1.0625rem] border border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))] p-4">
         <ShieldCheck
           aria-hidden="true"
           className="mt-0.5 h-5 w-5 shrink-0 text-success-soft-foreground"
         />
-        <p>
+        <p className="min-w-0">
           <strong className="block font-[650] text-foreground">{t('privacyTitle')}</strong>
           <span className="mt-1 block text-[0.95rem] leading-6 text-muted-foreground">
             {t('privacyBody')}
