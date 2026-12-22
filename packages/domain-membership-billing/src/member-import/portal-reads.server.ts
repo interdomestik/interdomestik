@@ -19,7 +19,13 @@ import {
   type OriginalRequest,
   type readIntent,
 } from './proof.server';
-import { Refusal, requireFact, type PortalCheck, type Scope } from './protocol.server';
+import {
+  Refusal,
+  requireFact,
+  type PortalCheck,
+  type Request,
+  type Scope,
+} from './protocol.server';
 import { mapInOrder, outcome, receipts, type Outcome } from './receipts.server';
 
 export const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
@@ -28,9 +34,14 @@ export const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
  * The receipts of one key, or none when the set cannot be shown. `receipts` reads the assignment
  * again after its rows, so its refusal says only that the visibility changed in between.
  */
-export async function visibleReceipts(...request: Parameters<typeof receipts>) {
+export async function visibleReceipts(
+  tx: TenantTransaction,
+  s: Scope,
+  operation: Request['operation'],
+  key: string
+) {
   try {
-    return await receipts(...request);
+    return await receipts(tx, s, operation, key);
   } catch (error) {
     if (error instanceof Refusal) return [];
     throw error;

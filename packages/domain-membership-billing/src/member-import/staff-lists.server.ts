@@ -8,7 +8,7 @@ import {
   membershipPriorPaidListRevisions as revisions,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, desc, eq, exists, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { liveAssignments, liveImportGrant, principal } from './access.server';
 import { scopeOf, type ImportFixture } from './fixture.server';
@@ -68,6 +68,16 @@ export function readStaffImports(s: Scope, fixture: ImportFixture, page: number)
     );
     const entities = fixture.entities.filter(({ id }) => known.some(grant => grant.entity === id));
     if (exact.length === 0) return { entities, submissions: [], hasMore: false };
+    const targets: (SQL | undefined)[] = [];
+    for (const grant of exact) {
+      targets.push(
+        and(
+          eq(lists.legalEntityId, grant.entity),
+          sql`${lists.sourceKey} is not distinct from ${grant.source}::text`,
+          sql`${lists.sponsorId} is not distinct from ${grant.sponsor}::text`
+        )
+      );
+    }
     const successor = alias(events, 'successor');
     const rows = await tx
       .select({
@@ -109,15 +119,7 @@ export function readStaffImports(s: Scope, fixture: ImportFixture, page: number)
             eq(lists.submittedBy, s.actor),
             inArray(lists.origin, SUPPORTED),
             eq(lists.canonicalizationVersion, canonicalVersion),
-            or(
-              ...exact.map(grant =>
-                and(
-                  eq(lists.legalEntityId, grant.entity),
-                  sql`${lists.sourceKey} is not distinct from ${grant.source}::text`,
-                  sql`${lists.sponsorId} is not distinct from ${grant.sponsor}::text`
-                )
-              )
-            ),
+            or(...targets),
             // Checked here, never by an ID that an earlier statement read.
             inArray(
               events.assignmentId,
