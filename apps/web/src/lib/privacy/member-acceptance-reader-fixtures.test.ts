@@ -1,34 +1,22 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { loadInventory, member, web } from './member-acceptance-inventory.test-support';
 import { validateEntry } from './member-acceptance-entry-rules.test-support';
-import {
-  guardModule,
-  loadInventory,
-  member,
-  web,
-} from './member-acceptance-inventory.test-support';
 import { verifyInformationRequestCallSites } from './member-acceptance-page-readers.test-support';
+import {
+  checkPage,
+  fixture,
+  fixtureDirectory,
+  fixturePage,
+  useFixtureDirectory,
+  write,
+} from './member-acceptance-reader-fixture.test-support';
 
 import { named, refusedReaderCases } from './member-acceptance-reader-cases.test-support';
 
-let dir: string;
-function write(file: string, code: string) {
-  const target = path.join(dir, file);
-  mkdirSync(path.dirname(target), { recursive: true });
-  writeFileSync(target, code);
-}
+useFixtureDirectory();
 
-beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), 'acceptance-readers-'));
-  write(guardModule, 'export const requireAdmittedMember = () => input;');
-});
-afterEach(() => rmSync(dir, { force: true, recursive: true }));
-
-const fixturePage = web + member + 'page.tsx';
-const fixtureReader = 'packages/domain-claims/src/claims/information-requests.ts';
 describe('fail-closed acceptance reader fixtures', () => {
   it.each([
     ['arrow', 'export const read = (authority: TenantAuthority) => authority;', 'read'],
@@ -56,7 +44,7 @@ describe('fail-closed acceptance reader fixtures', () => {
       }
     `
     );
-    const inventory = loadInventory(dir, []);
+    const inventory = loadInventory(fixtureDirectory(), []);
     expect(() =>
       validateEntry(inventory, inventory.units[0], {
         disposition: 'checked',
@@ -91,7 +79,7 @@ describe('fail-closed acceptance reader fixtures', () => {
       }
     `
     );
-    const inventory = loadInventory(dir, []);
+    const inventory = loadInventory(fixtureDirectory(), []);
     expect(() =>
       validateEntry(inventory, inventory.units[0], {
         disposition: 'checked',
@@ -235,34 +223,4 @@ function transactionFixture(context: string) {
     `import * as ns from '${context}'; import { read } from '${from}';`,
     'return ns.withTenantAuthority(authority, tx => read(tx));'
   );
-}
-
-function fixture(barrel: string, imports: string, body: string, renamed?: string) {
-  const from = path.posix.relative(path.posix.dirname(fixturePage), fixtureReader).slice(0, -3);
-  write(
-    fixtureReader,
-    'export function getInformationRequests(session: unknown, authority: TenantAuthority) {}'
-  );
-  write(web + member + 'barrel.ts', barrel.replaceAll('READER', from));
-  if (renamed) write(web + member + 'renamed.ts', renamed);
-  write(
-    fixturePage,
-    `
-    ${imports.replaceAll('READER', from)}
-    import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
-    export default async function Page() {
-      const admission = await requireAdmittedMember();
-      if (!admission.ok) return null;
-      const { session, authority } = admission.authorized;
-      ${body.replaceAll('READER', from)}
-    }
-  `
-  );
-  return loadInventory(dir, []);
-}
-function checkPage(inventory: ReturnType<typeof loadInventory>) {
-  validateEntry(inventory, inventory.units[0], {
-    disposition: 'checked',
-    via: 'requireMemberAcceptancePage',
-  });
 }

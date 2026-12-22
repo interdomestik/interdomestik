@@ -15,10 +15,18 @@ import {
 } from './safe-action.types';
 import { methodNotAllowed, routeResponse } from './safe-route.http';
 import { readBody, readParams, readQuery, readQuerySubject } from './safe-route.input';
+import {
+  matchesMultipartSession,
+  multipartBasis,
+  runMultipart,
+  type CapturedMultipart,
+} from './safe-route.multipart';
 import { sessionRouteOrigins } from './safe-route.origins';
 import type { RouteBasis, RouteContext, WritingMethod } from './safe-route';
 
-type CapturedRoute<Input> = Readonly<{
+type CapturedRoute<Input> = CapturedMultipart | JsonRoute<Input>;
+type JsonRoute<Input> = Readonly<{
+  mode: 'json';
   name: string;
   method: WritingMethod;
   basis: RouteBasis;
@@ -93,7 +101,7 @@ async function authorizeRoute<Input>(
   route: CapturedRoute<Input>,
   headers: Headers
 ): Promise<
-  | { ctx: ProtectedActionContext; actor: RefusalActor }
+  | { ctx: ProtectedActionContext; actor: RefusalActor; basis: RouteBasis }
   | { failure: ActionFailure; actor: RefusalActor | null }
 > {
   let actor: RefusalActor | null = null;
@@ -105,13 +113,21 @@ async function authorizeRoute<Input>(
     const authorized = await authorizeSessionTenant(headers);
     assertPristineObjectPrototype();
     if (!authorized) return { failure: actionFailure('UNAUTHORIZED'), actor };
+    if (route.mode === 'multipart' && !matchesMultipartSession(authorized)) {
+      return { failure: actionFailure('FORBIDDEN'), actor };
+    }
     actor = actorOf(authorized);
     const ctx = sessionContext(authorized, headers);
-    const failure = checkBasis(route.basis, ctx.session);
+    const basis = route.mode === 'multipart' ? multipartBasis(ctx.userRole) : route.basis;
+    const failure = checkBasis(basis, ctx.session);
     assertPristineObjectPrototype();
-    return failure ? { failure, actor } : { ctx, actor };
+    return failure ? { failure, actor } : { ctx, actor, basis };
   } catch (error) {
-    return { failure: failureOfThrown(error, route.name), actor };
+    const failure = failureOfThrown(error, route.name);
+    if (route.mode === 'multipart' && failure.code === 'INTERNAL_SERVER_ERROR') {
+      return { failure: actionFailure('SERVICE_UNAVAILABLE'), actor };
+    }
+    return { failure, actor };
   }
 }
 
@@ -133,7 +149,7 @@ async function refusalInput(
 }
 
 async function runAuthorized<Input>(
-  route: CapturedRoute<Input>,
+  route: JsonRoute<Input>,
   request: Request,
   context: RouteContext,
   ctx: ProtectedActionContext
@@ -142,12 +158,15 @@ async function runAuthorized<Input>(
   try {
     const { params } = await readParams(context);
     assertPristineObjectPrototype();
-    const query = readQuery(request, route.guard.fieldKind);
-    if ('failure' in query) return { outcome: query.failure, snapshot, inputFailure: true };
+    const queryResult = readQuery(request, route.guard.fieldKind);
+    if ('failure' in queryResult) {
+      return { outcome: queryResult.failure, snapshot, inputFailure: true };
+    }
+    const { query } = queryResult;
     const body = await readBody(request, route.hasBody, route.maxBodyBytes);
     assertPristineObjectPrototype();
     if ('failure' in body) return { outcome: body.failure, snapshot, inputFailure: true };
-    const guarded = await route.guard.run({ params, query: query.query, body: body.body }, false);
+    const guarded = await route.guard.run({ params, query, body: body.body }, false);
     assertPristineObjectPrototype();
     snapshot = guarded.snapshot;
     switch (guarded.kind) {
@@ -178,17 +197,37 @@ export async function runRoute<Input>(
   const authorization = await authorizeRoute(route, request.headers);
   assertPristineObjectPrototype();
   const { actor } = authorization;
-  const operation = { name: route.name, basis: route.basis, subject: route.subject, form: false };
+  const operation = {
+    name: route.name,
+    basis: 'basis' in authorization ? authorization.basis : route.basis,
+    subject: route.subject,
+    form: false,
+    mandatoryRefusal: route.mode === 'multipart',
+  };
   if ('failure' in authorization) {
     const { failure } = authorization;
     const raw =
-      actor && isRefusalCode(failure.code)
+      actor && route.mode === 'json' && isRefusalCode(failure.code)
         ? await refusalInput(route.subjectFrom, request, context)
         : undefined;
     assertPristineObjectPrototype();
     const result = await finalize(operation, raw?.part, failure, actor);
     assertPristineObjectPrototype();
     return routeResponse(route.name, result);
+  }
+
+  if (route.mode === 'multipart') {
+    const { outcome, subject, locale } = await runMultipart(
+      route,
+      request,
+      context,
+      authorization.ctx,
+      authorization.basis
+    );
+    assertPristineObjectPrototype();
+    const result = await finalize(operation, subject, outcome, actor, true);
+    assertPristineObjectPrototype();
+    return routeResponse(route.name, result, false, locale);
   }
 
   const { outcome, snapshot, inputFailure } = await runAuthorized(

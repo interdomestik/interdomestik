@@ -35,7 +35,10 @@ function usesType(
     .some(node => {
       const symbol = inventory.resolvedSymbol(node.typeName);
       // Treat an unresolved authority type conservatively as a protected signature.
-      if (!symbol) return node.typeName.getText() === name;
+      if (!symbol) {
+        const typeName = node.typeName;
+        return (ts.isIdentifier(typeName) ? typeName.text : typeName.getText()) === name;
+      }
       if (symbol.name === name) return true;
       if (seen.has(symbol)) return false;
       seen.add(symbol);
@@ -62,6 +65,10 @@ export function takesAuthority(inventory: Inventory, decl: ts.Node) {
       fn.parameters.some(
         param =>
           /\b(?:authority|authorized|session)\b/iu.test(param.getText()) ||
+          // A Unicode escape hides a name from the source text.
+          descendants(param).some(
+            node => ts.isIdentifier(node) && /^(?:authority|authorized|session)$/iu.test(node.text)
+          ) ||
           usesType(inventory, param.type, 'TenantAuthority') ||
           usesType(inventory, param.type, 'AuthorizedSession')
       )
@@ -70,9 +77,9 @@ export function takesAuthority(inventory: Inventory, decl: ts.Node) {
 
 function readerName(target: Declaration) {
   const { decl } = target;
-  return ts.isFunctionDeclaration(decl) || ts.isVariableDeclaration(decl)
-    ? decl.name?.getText()
-    : undefined;
+  if (!ts.isFunctionDeclaration(decl) && !ts.isVariableDeclaration(decl)) return undefined;
+  const { name } = decl;
+  return name && ts.isIdentifier(name) ? name.text : name?.getText();
 }
 
 function takesTransaction(
@@ -102,7 +109,8 @@ function isPageReader(inventory: Inventory, target: Declaration) {
 
 function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string) => never) {
   const { file, call, target } = use;
-  const name = readerName(target) ?? call.expression.getText();
+  const callee = call.expression;
+  const name = readerName(target) ?? (ts.isIdentifier(callee) ? callee.text : callee.getText());
   if (name === 'readTenantLocaleMetadata' && target.file.startsWith('packages/database/')) {
     if (!usesAdmittedTenant(inventory, call)) {
       fail(`protected reader ${name} lacks a tenant from admission in ${file}`);

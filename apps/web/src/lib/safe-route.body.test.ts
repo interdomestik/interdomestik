@@ -13,6 +13,7 @@ import { POST as bodyPost } from './__fixtures__/safe-route/body.fixture';
 import { POST as queryPost } from './__fixtures__/safe-route/query.fixture';
 import { POST } from './__fixtures__/safe-route/role.fixture';
 import { POST as selfPost } from './__fixtures__/safe-route/self.fixture';
+import { readBytes } from './safe-route.input';
 
 it.each([{}, { params: undefined }, { params: Promise.resolve({}) }])(
   'accepts a strict body-only POST with context %j',
@@ -43,6 +44,53 @@ it('preserves validation issue paths from the composed guard', async () => {
   expect(mocks.role).toHaveBeenCalledTimes(0);
 });
 
+it('copies one-byte chunks into a single growing buffer up to the exact cap', async () => {
+  const cap = 10_000;
+  // Reuse the source byte so retaining chunks until EOF would lose earlier values.
+  const byte = new Uint8Array(1);
+  let offset = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        byte[0] = offset++;
+        controller.enqueue(byte);
+        if (offset === cap) controller.close();
+      },
+    },
+    { highWaterMark: 0 }
+  );
+  const alloc = vi.spyOn(Buffer, 'alloc');
+  const concat = vi.spyOn(Buffer, 'concat');
+
+  const bytes = await readBytes(body, cap);
+
+  expect(bytes).toHaveLength(cap);
+  expect(bytes?.every((value, index) => value === index % 256)).toBe(true);
+  expect(alloc.mock.calls.map(([size]) => size)).toEqual([4096, 8192, cap]);
+  expect(bytes?.buffer).toBe(alloc.mock.results.at(-1)?.value.buffer);
+  expect(concat).not.toHaveBeenCalled();
+});
+
+it('decodes split JSON without allocating the default 64 KiB cap', async () => {
+  const bytes = new TextEncoder().encode('{"note":"ë"}');
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes.subarray(0, 10));
+      controller.enqueue(bytes.subarray(10));
+      controller.close();
+    },
+  });
+  const input = request({ body });
+  const alloc = vi.spyOn(Buffer, 'alloc');
+  const concat = vi.spyOn(Buffer, 'concat');
+
+  await expectResponse(await selfPost(input, {}), 200);
+  expect(mocks.self.mock.calls[0][0]).toMatchObject({ body: { note: 'ë' } });
+  expect(alloc).toHaveBeenCalled();
+  expect(Math.max(...alloc.mock.calls.map(([size]) => size))).toBeLessThan(65_536);
+  expect(concat).not.toHaveBeenCalled();
+});
+
 it('reads a valid JSON body at exactly the byte cap and ignores media-type parameters', async () => {
   const body = '{"note":"x"}';
   expect(Buffer.byteLength(body)).toBe(BODY_CAP);
@@ -58,7 +106,7 @@ it('reads a valid JSON body at exactly the byte cap and ignores media-type param
 });
 
 it.each([{}, { 'Content-Length': '1' }])(
-  'stops at the first chunk over the byte cap with headers %j',
+  'cancels at cap + 1 and releases the reader with headers %j',
   async headers => {
     const encode = new TextEncoder();
     const beyondCap = vi.fn(() => {
@@ -88,6 +136,7 @@ it.each([{}, { 'Content-Length': '1' }])(
     expect(read).toBe(2);
     expect(beyondCap).toHaveBeenCalledTimes(0);
     expect(cancel).toHaveBeenCalledTimes(1);
+    expect(body.locked).toBe(false);
     expect(mocks.body).toHaveBeenCalledTimes(0);
   }
 );

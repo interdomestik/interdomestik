@@ -1,11 +1,12 @@
-import { writeAuditEvent } from '@/lib/audit.core';
+import { writeAuditEvent, type AuditWriteOutcome } from '@/lib/audit.core';
 import { safeExceptionType } from '@/lib/observability/sentry-error-labels';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import * as Sentry from '@sentry/nextjs';
 
 import { hasReadableFormDataPrototype, isOwnReadable, ownValue } from './safe-action.check-def';
 import { assertPristineObjectPrototype, checkControlFlow } from './safe-action.recheck';
-import type { ActionSubject, RecordedSubject, RefusalCode } from './safe-action.types';
+import type { FailureCode } from './safe-action.failure';
+import type { ActionSubject, RecordedSubject } from './safe-action.types';
 
 // An opaque id: no separators, no control characters, nothing a log line could be split on.
 const OPAQUE_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -20,7 +21,7 @@ export type RefusalActor = {
 export type Refusal = {
   operation: string;
   basis: string;
-  code: RefusalCode;
+  code: FailureCode;
   subject: RecordedSubject;
   reason?: 'cross_tenant';
 };
@@ -81,10 +82,14 @@ function recordWriteFailure(refusal: Refusal, error: unknown): void {
 /**
  * Records one refusal (trigger (a) of DIRECTION 6.4). With an authority: one audit row under the
  * caller's own tenant, without request headers. Without one: no database write, one log line that
- * never carries the subject id. A failed write is captured and logged by name only; the refusal
- * result stands either way.
+ * never carries the subject id. Mandatory refusals report an unavailable audit dependency
+ * without forwarding a potentially sensitive exception to telemetry.
  */
-export async function recordRefusal(refusal: Refusal, actor: RefusalActor | null): Promise<void> {
+export async function recordRefusal(
+  refusal: Refusal,
+  actor: RefusalActor | null,
+  mandatory = false
+): Promise<AuditWriteOutcome> {
   assertPristineObjectPrototype();
   if (!actor) {
     console.warn('[SafeAction] refused', {
@@ -94,7 +99,7 @@ export async function recordRefusal(refusal: Refusal, actor: RefusalActor | null
       subjectType: refusal.subject.type,
     });
     assertPristineObjectPrototype();
-    return;
+    return { ok: true };
   }
   const reason = ownValue(refusal, 'reason');
   const metadata = {
@@ -120,9 +125,19 @@ export async function recordRefusal(refusal: Refusal, actor: RefusalActor | null
     outcome = await writeAuditEvent(argument);
     assertPristineObjectPrototype();
   } catch (error) {
-    recordWriteFailure(refusal, error);
-    return;
+    checkControlFlow(error);
+    outcome = { ok: false, error };
   }
-  if (!outcome.ok) recordWriteFailure(refusal, outcome.error);
+  if (outcome?.ok !== true) {
+    if (!mandatory) recordWriteFailure(refusal, outcome?.error);
+    else {
+      console.error('[SafeRoute] mandatory refusal audit unavailable', {
+        operation: refusal.operation,
+        correlationId: crypto.randomUUID(),
+      });
+    }
+    return { ok: false, error: outcome?.error };
+  }
   assertPristineObjectPrototype();
+  return outcome;
 }

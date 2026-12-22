@@ -78,7 +78,8 @@ test('mobile agent workspace offers no claim destination and reflows', async ({ 
     await expect(page).toHaveURL(url => url.pathname.endsWith('/agent/members'));
     await page.goBack();
     await expect(page).toHaveURL(url => url.pathname === workspace && url.search === '');
-    await expect(page.getByTestId('agent-pro-shell')).toBeVisible();
+    // The router can keep the page it left in the document, hidden, so only the visible one counts.
+    await expect(page.getByTestId('agent-pro-shell').filter({ visible: true })).toHaveCount(1);
     await assertNoClaimContent();
   });
 });

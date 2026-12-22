@@ -1,9 +1,9 @@
+import { evidenceUploadErrorMessage } from '@/features/claims/upload/evidence-upload-error';
 import en from '@/messages/en/evidence.json';
 import sq from '@/messages/sq/evidence.json';
 import sr from '@/messages/sr/evidence.json';
 import mk from '@/messages/mk/evidence.json';
 import de from '@/messages/de/evidence.json';
-import { evidenceUploadErrorMessage } from '@/features/claims/upload/evidence-upload-error';
 
 const catalogs = { en, sq, sr, mk, de };
 

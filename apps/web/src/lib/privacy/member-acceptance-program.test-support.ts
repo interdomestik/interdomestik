@@ -69,10 +69,20 @@ export function createSourceProgram(directory: string, files: string[]) {
   const host = ts.createCompilerHost(options, true);
   const cache = ts.createModuleResolutionCache(directory, host.getCanonicalFileName, options);
 
+  // A local specifier resolves the same way for every file of one directory.
+  const localFiles = new Map<string, string | null>();
+  function resolveLocal(from: string, specifier: string) {
+    const key = `${path.dirname(from)}\0${specifier}`;
+    let file = localFiles.get(key);
+    if (file === undefined) {
+      file = resolveModule(directory, path.relative(directory, from), specifier);
+      localFiles.set(key, file);
+    }
+    return file;
+  }
+
   function resolveModuleAt(from: string, specifier: string) {
-    const file =
-      localSpecifier(specifier) &&
-      resolveModule(directory, path.relative(directory, from), specifier);
+    const file = localSpecifier(specifier) && resolveLocal(from, specifier);
     if (typeof file === 'string') {
       return {
         resolvedModule: {
@@ -83,8 +93,13 @@ export function createSourceProgram(directory: string, files: string[]) {
     }
     return ts.resolveModuleName(specifier, from, options, host, cache);
   }
-  host.resolveModuleNameLiterals = (literals, from) =>
-    literals.map(literal => resolveModuleAt(from, literal.text));
+  host.resolveModuleNameLiterals = (literals, from, _redirect, _options, source) => {
+    // Let TypeScript resolve dependencies' declarations without probing repository source paths.
+    if (source.isDeclarationFile && from.split(path.sep).includes('node_modules')) {
+      return literals.map(({ text }) => ts.resolveModuleName(text, from, options, host, cache));
+    }
+    return literals.map(literal => resolveModuleAt(from, literal.text));
+  };
 
   const program = ts.createProgram(
     files.map(file => path.join(directory, file)),

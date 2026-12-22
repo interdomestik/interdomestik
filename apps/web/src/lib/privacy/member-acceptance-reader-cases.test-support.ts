@@ -33,6 +33,12 @@ export const refusedReaderCases = [
     'return readers.getInformationRequests(session, authority);',
   ],
   [
+    'class method',
+    'import { getInformationRequests } from "READER"; export class Loader { load(session, authority) { return getInformationRequests(session, authority); } }',
+    'import { Loader } from "./barrel";',
+    'return new Loader().load(session, authority);',
+  ],
+  [
     'CommonJS require',
     '',
     '',
