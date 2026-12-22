@@ -10,7 +10,8 @@ import { getMemberPortalMembership } from './get-member-portal-membership';
 const h = vi.hoisted(() => ({ resolve: vi.fn() }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  withTenantContext: async (_authority: unknown, action: (tx: unknown) => unknown) => action({}),
+  withTenantContext: (_authority: unknown, action: (tx: unknown) => unknown) =>
+    Promise.resolve(action({})),
 }));
 vi.mock('@interdomestik/domain-membership-billing/sponsor-coverage', () => ({
   resolveEffectiveMembership: h.resolve,

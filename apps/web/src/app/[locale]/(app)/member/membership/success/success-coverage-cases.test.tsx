@@ -12,8 +12,8 @@ vi.mock('@interdomestik/domain-membership-billing/sponsor-coverage/resolve', () 
   resolveEffectiveMembership: h.resolve,
 }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: async (_authority: unknown, action: (tx: unknown) => unknown) =>
-    action({ query: { subscriptions: { findFirst: h.findFirst } } }),
+  withTenantAuthority: (_authority: unknown, action: (tx: unknown) => unknown) =>
+    Promise.resolve(action({ query: { subscriptions: { findFirst: h.findFirst } } })),
 }));
 
 const page = successMocks();

@@ -12,8 +12,8 @@ import { getAgentUsersCore } from './get-users';
 const h = vi.hoisted(() => ({ resolve: vi.fn(), findMany: vi.fn() }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  withTenantContext: async (_authority: unknown, action: (tx: unknown) => unknown) =>
-    action({ query: { user: { findMany: h.findMany } } }),
+  withTenantContext: (_authority: unknown, action: (tx: unknown) => unknown) =>
+    Promise.resolve(action({ query: { user: { findMany: h.findMany } } })),
 }));
 vi.mock('@interdomestik/domain-membership-billing/sponsor-coverage', () => ({
   resolveEffectiveMembership: h.resolve,

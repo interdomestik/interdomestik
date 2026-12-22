@@ -11,15 +11,19 @@ import { getAgentClientProfileCore } from './_core';
 const h = vi.hoisted(() => ({ resolve: vi.fn() }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  withTenantContext: async (_authority: unknown, action: (tx: unknown) => unknown) =>
-    action({
-      query: {
-        user: { findFirst: async () => ({ id: 'member-1' }) },
-        userNotificationPreferences: { findFirst: async () => undefined },
-        memberActivities: { findMany: async () => [] },
-      },
-      select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 'link' }] }) }) }),
-    }),
+  withTenantContext: (_authority: unknown, action: (tx: unknown) => unknown) =>
+    Promise.resolve(
+      action({
+        query: {
+          user: { findFirst: () => Promise.resolve({ id: 'member-1' }) },
+          userNotificationPreferences: { findFirst: () => Promise.resolve(undefined) },
+          memberActivities: { findMany: () => Promise.resolve([]) },
+        },
+        select: () => ({
+          from: () => ({ where: () => ({ limit: () => Promise.resolve([{ id: 'link' }]) }) }),
+        }),
+      })
+    ),
 }));
 vi.mock('@interdomestik/domain-membership-billing/sponsor-coverage', () => ({
   resolveEffectiveMembership: h.resolve,

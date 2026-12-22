@@ -18,7 +18,7 @@ vi.mock('@interdomestik/database', async importOriginal => ({
     callback({
       query: { subscriptions: { findFirst: h.findFirst } },
       select: () => ({
-        from: () => ({ leftJoin: () => ({ where: async () => [{ count: 0 }] }) }),
+        from: () => ({ leftJoin: () => ({ where: () => Promise.resolve([{ count: 0 }]) }) }),
       }),
     }),
 }));

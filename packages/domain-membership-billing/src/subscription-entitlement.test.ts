@@ -27,9 +27,9 @@ vi.mock('./sponsors/handover-worker', () => ({ lockPerson: h.lockPerson }));
 
 const lockQuery = (table: unknown) => ({
   where: vi.fn().mockReturnThis(),
-  for: vi.fn(async (strength: string) => {
+  for: vi.fn((strength: string) => {
     h.calls.push(`${table === user ? 'user' : 'subscription'} ${strength}`);
-    return table === user ? [{ id: 'member-1' }] : h.lockedRows();
+    return Promise.resolve(table === user ? [{ id: 'member-1' }] : h.lockedRows());
   }),
 });
 const tx = {
@@ -42,10 +42,13 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   h.calls.length = 0;
-  h.context.mockImplementation(async (_authority: unknown, action: (value: unknown) => unknown) =>
-    action(tx)
+  h.context.mockImplementation((_authority: unknown, action: (value: unknown) => unknown) =>
+    Promise.resolve(action(tx))
   );
-  h.lockPerson.mockImplementation(async () => void h.calls.push('person'));
+  h.lockPerson.mockImplementation(() => {
+    h.calls.push('person');
+    return Promise.resolve();
+  });
   h.lockedRows.mockReturnValue([{ id: 'sub-1' }]);
 });
 afterEach(() => vi.useRealTimers());
@@ -54,9 +57,11 @@ function given(testCase: (typeof coverageCases)[number]) {
   vi.setSystemTime(testCase.now);
   authority = mintTestTenantAuthority('tenant-1');
   h.storedRow.mockResolvedValue(testCase.inputs.subscription ?? undefined);
-  h.resolve.mockImplementation(async () => {
+  h.resolve.mockImplementation(() => {
     h.calls.push('coverage');
-    return new Map([['member-1', evaluateCoverage(testCase.inputs, testCase.now)]]);
+    return Promise.resolve(
+      new Map([['member-1', evaluateCoverage(testCase.inputs, testCase.now)]])
+    );
   });
 }
 
@@ -156,7 +161,10 @@ describe('lockEntitlementInTx', () => {
   it('judges the moment after the locks, not the moment of the call', async () => {
     given(coverageCases[1]);
     const after = new Date('2027-06-02T00:00:00Z');
-    h.lockPerson.mockImplementation(async () => void vi.setSystemTime(after));
+    h.lockPerson.mockImplementation(() => {
+      vi.setSystemTime(after);
+      return Promise.resolve();
+    });
     await lockEntitlementInTx(tx, 'tenant-1', 'member-1');
     expect(h.resolve).toHaveBeenCalledWith(tx, 'tenant-1', ['member-1'], after);
   });

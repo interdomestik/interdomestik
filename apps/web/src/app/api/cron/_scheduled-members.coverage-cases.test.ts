@@ -13,14 +13,14 @@ vi.mock('@interdomestik/database', async importOriginal => ({
   listScheduledTenantWork: h.scheduled,
 }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: async (_authority: unknown, action: (tx: unknown) => unknown) => {
+  withTenantAuthority: (_authority: unknown, action: (tx: unknown) => unknown) => {
     const query = {
       from: () => query,
       innerJoin: () => query,
       where: () => query,
       limit: h.rows,
     };
-    return action({ select: () => query });
+    return Promise.resolve(action({ select: () => query }));
   },
 }));
 vi.mock('@interdomestik/domain-membership-billing/sponsor-coverage', () => ({

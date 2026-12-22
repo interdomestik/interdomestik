@@ -10,8 +10,10 @@ import { caseMembership, coverageCases } from './coverage-cases.test-support';
 const h = vi.hoisted(() => ({ resolve: vi.fn(), members: vi.fn(), outlook: vi.fn() }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  withTenantContext: async (_authority: unknown, action: (tx: unknown) => unknown) =>
-    action({ select: () => ({ from: () => ({ where: async () => [] }) }) }),
+  withTenantContext: (_authority: unknown, action: (tx: unknown) => unknown) =>
+    Promise.resolve(
+      action({ select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }) })
+    ),
 }));
 vi.mock('../sponsor-coverage', () => ({
   resolveEffectiveMembership: h.resolve,
