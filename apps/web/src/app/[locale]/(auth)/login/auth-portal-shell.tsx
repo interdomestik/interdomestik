@@ -9,6 +9,11 @@ export type PortalCopy = {
   chips: string[];
 };
 
+// Headings use the theme's one font family. The shadow carries the page colour below the shell, where
+// the open cookie box adds space to the body. The theme name keeps the large public headline out.
+const PAGE =
+  'min-h-dvh overflow-x-hidden bg-[hsl(var(--background))] shadow-[0_50vh_0_hsl(var(--background))] [&_:is(h1,h2,h3,h4)]:[font-family:inherit]';
+
 const CHIP_ICONS = [LockKeyhole, ShieldCheck, FileText];
 
 export function AuthPortalHero({ copy }: { readonly copy: PortalCopy }) {
@@ -78,11 +83,7 @@ export function AuthPortalShell({
   children,
 }: Readonly<{ locale: string; formRegionLabel: string; children: ReactNode }>) {
   return (
-    <div
-      data-testid="auth-ready"
-      data-wp18-theme="public"
-      className="min-h-dvh overflow-x-hidden bg-[hsl(var(--background))]"
-    >
+    <div data-testid="auth-ready" data-wp18-theme="sign-in" className={PAGE}>
       <PortalHeader locale={locale} />
       <main className="px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[18px] sm:px-6 sm:pt-10">
         <section
