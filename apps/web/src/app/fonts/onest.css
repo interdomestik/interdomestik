@@ -1,0 +1,25 @@
+/* Onest for the scoped WP-18 theme only. A browser loads a subset when text inside the theme
+   needs it, so other screens never request these files. Licence: OFL-ONEST.md. */
+@font-face {
+  font-family: Onest;
+  src: url('./onest-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-2199;
+}
+
+@font-face {
+  font-family: Onest;
+  src: url('./onest-latin-ext.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-024F, U+1E00-1EFF;
+}
+
+@font-face {
+  font-family: Onest;
+  src: url('./onest-cyrillic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
