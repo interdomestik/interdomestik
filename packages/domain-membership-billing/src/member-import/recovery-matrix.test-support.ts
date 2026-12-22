@@ -1,0 +1,115 @@
+// One matrix for both portals, in memory and on PostgreSQL: a change commits before every statement
+// of every operation. Statements are counted while an operation runs, so a new one adds its cells.
+export type MatrixStep = 'replace' | 'revoke' | 'own' | 'peer' | 'expire';
+type Answer = Readonly<{ ok: boolean; code?: string; value?: unknown }>;
+export interface MatrixCell {
+  ask(): Promise<Answer>;
+  /** Commits a change on another connection. */
+  change(step: MatrixStep): Promise<void>;
+  /** Counts statements of `ask` from one and commits each change before the statement it names. */
+  schedule(marks: readonly (readonly [number, MatrixStep])[]): void;
+  fired(): number;
+  /** Receipts of the target, by the actor and by anybody, and whether one content has two. */
+  receipts(): Promise<{ own: number; all: number; twice: boolean }>;
+  /** What the store itself refuses, such as a statement it does not know. */
+  faults(): readonly string[];
+}
+export type Scenario = Readonly<{
+  /** Committed before the request. */
+  from: readonly MatrixStep[];
+  /** Committed during the request, one or two changes. */
+  during: readonly [MatrixStep, MatrixStep?];
+  /** Two changes at every pair of statements, instead of together. */
+  pairs?: boolean;
+}>;
+export type Operation = Readonly<{
+  /** An attempt under a key: its refusal would deny a record. */
+  keyed: boolean;
+  /** Only these operations may write. */
+  writes: boolean;
+}>;
+
+const UNKNOWN = '{"ok":false,"code":"unknown"}';
+const HIDDEN = new Set(['key', 'intent', 'proof', 'view', 'expiresAt', 'listId']);
+/** The answer without tokens and identifiers, which differ between two runs. */
+const plain = (answer: Answer) =>
+  JSON.stringify(answer, (name, value: unknown) => (HIDDEN.has(name) ? undefined : value));
+const refusal = (answer: string) => answer.startsWith('{"ok":false') && answer !== UNKNOWN;
+/** Only a receipt the actor can see may tell an own record from a peer's. */
+export const showsOwn = (answer: string) =>
+  /"status":"(recorded|existing_upload)"|"own":\{|"recorded":"submitted"/u.test(answer);
+
+export async function runMatrix(
+  open: () => Promise<MatrixCell>,
+  operation: Operation,
+  { from, during: [first, second], pairs }: Scenario
+) {
+  const faults: string[] = [];
+  const answers = new Set<string>();
+  let cells = 0;
+  const steps = second ? [first, second] : [first];
+  const revoked = [...from, ...steps].includes('revoke');
+  const prepared = async (changes: readonly MatrixStep[]) => {
+    const cell = await open();
+    for (const step of changes) await cell.change(step);
+    return cell;
+  };
+  // The answers of the same request alone on each state that existed. A read that shows several
+  // facts may also see the second change without the first; an attempt must not refuse for that.
+  const alone = new Set<string>();
+  const states = [[], [first], steps, ...(operation.keyed ? [] : [steps.slice(1)])];
+  for (const state of states) alone.add(plain(await (await prepared([...from, ...state])).ask()));
+
+  /** Runs one cell. False when the operation ended before the first change. */
+  async function run(i: number, j: number) {
+    const cell = await prepared(from);
+    const before = await cell.receipts();
+    cell.schedule(
+      second
+        ? [
+            [i, first],
+            [j, second],
+          ]
+        : [[i, first]]
+    );
+    const answer = plain(await cell.ask());
+    const fired = cell.fired();
+    if (fired === 0) return 0;
+    cells += 1;
+    answers.add(answer);
+    const after = await cell.receipts();
+    cell.schedule([]);
+    const again = plain(await cell.ask());
+    const fault = (text: string) => faults.push(`${text} | at ${i}/${j}: ${answer} then ${again}`);
+    // Between two statements an attempt may leave its outcome open. Nothing else may be new.
+    const known = alone.has(answer) || (operation.keyed && answer === UNKNOWN);
+    if (!known && !revoked) fault('matches no committed state');
+    if (operation.keyed && !revoked) {
+      if (after.all > 0 && refusal(again)) fault('a recorded target is refused on retry');
+      if (!refusal(answer) && refusal(again) && after.all > before.all) fault('a retry refuses');
+    }
+    if (/"status":"recorded"/u.test(answer) && after.own === 0) fault('no receipt behind it');
+    const settled = await cell.receipts();
+    if (settled.twice) fault('a second effect');
+    const others = steps.includes('own') || steps.includes('peer');
+    if (!operation.writes && !others && settled.all > before.all) fault('a read wrote');
+    cell.faults().forEach(fault);
+    return fired;
+  }
+  for (let i = 1; ; i += 1) {
+    let fired = await run(i, i);
+    if (fired === 0) break;
+    for (let j = i + 1; pairs && fired === steps.length; j += 1) fired = await run(i, j);
+  }
+  return { faults, answers, cells };
+}
+
+/** One example and the number of cells for each kind of fault. */
+export function summary(faults: readonly string[]) {
+  const kinds = new Map<string, { cells: number; example: string }>();
+  for (const example of faults) {
+    const [kind] = example.split(' | ');
+    kinds.set(kind, { example, cells: (kinds.get(kind)?.cells ?? 0) + 1 });
+  }
+  return Object.fromEntries(kinds);
+}
