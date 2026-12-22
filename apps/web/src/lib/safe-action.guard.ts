@@ -13,6 +13,7 @@ import { isThenableRefinementError } from './safe-action.checks';
 import { actionFailure, type ActionFailure } from './safe-action.failure';
 import {
   exactParsedInput,
+  fileWithin,
   formatSnapshotIssue,
   issuesOf,
   privateFile,
@@ -52,6 +53,9 @@ export type InputGuard = {
   fieldKind(path: readonly string[]): FieldKind | undefined;
   run(raw: unknown, form: boolean): Promise<GuardOutcome>;
 };
+
+/** One required file field whose size is refused from metadata, before the private copy. */
+export type UploadBound = Readonly<{ field: string; maxBytes: number }>;
 
 const MAX_NODES = 10000;
 const BAD_SNAPSHOT = Symbol('invalid snapshot');
@@ -196,14 +200,42 @@ async function snapshotOf(
   }
 }
 
+type Preflight = { kind: 'form'; fields: Record<string, unknown> } | Invalid;
+
+/** Collects an opted-in form once: one bounded file in its field, and strings everywhere else. */
+function boundedForm(raw: unknown, kind: InputGuard['fieldKind'], upload: UploadBound): Preflight {
+  try {
+    const form = collectForm(raw, kind);
+    if (form.kind === 'invalid') return form;
+    for (const key of ownKeys(form.fields)) {
+      if (key !== upload.field && typeof ownValue(form.fields, key) !== 'string')
+        return invalid(String(key));
+    }
+    const file = ownValue(form.fields, upload.field);
+    if (!fileWithin(file, upload.maxBytes)) return invalid(upload.field, 'too_big');
+    return form;
+  } catch (error) {
+    if (isIntegrityError(error)) throw error;
+    assertPristineObjectPrototype();
+    return invalid();
+  }
+}
+
 async function runGuard(
   raw: unknown,
   form: boolean,
   snapshotOptions: SnapshotOptions,
   shape: Shape,
-  parser: z.ZodType
+  parser: z.ZodType,
+  upload: UploadBound | null
 ): Promise<GuardOutcome> {
   assertPristineObjectPrototype();
+  if (upload !== null) {
+    const bounded = boundedForm(raw, snapshotOptions.fieldKind, upload);
+    if (bounded.kind === 'invalid') return bounded;
+    raw = bounded.fields;
+    form = false;
+  }
   const owned = await snapshotOf(raw, form, snapshotOptions);
   assertPristineObjectPrototype();
   if ('refusal' in owned) return owned.refusal;
@@ -267,7 +299,11 @@ function parsedOutcome(
   return copy.kind === 'defect' ? { kind: 'defect', snapshot } : { ...copy, snapshot };
 }
 
-export function buildInputGuard(input: unknown, options: SchemaCheckOptions): InputGuard {
+export function buildInputGuard(
+  input: unknown,
+  options: SchemaCheckOptions,
+  upload: UploadBound | null = null
+): InputGuard {
   assertPristineObjectPrototype();
   const shape = captureSchema(input, options);
   assertPristineObjectPrototype();
@@ -286,9 +322,16 @@ export function buildInputGuard(input: unknown, options: SchemaCheckOptions): In
     const kind = node && formKind(node);
     return kind === 'mixed' ? 'scalar' : kind;
   };
+  if (upload !== null && (!options.form || fieldAt(shape, [upload.field])?.type !== 'file')) {
+    throw new ActionDefinitionError(
+      options.operation,
+      'upload must name a required form file field'
+    );
+  }
   const snapshotOptions = { fieldKind, allowFiles: hasFile(shape) };
   return Object.freeze({
     fieldKind,
-    run: (raw: unknown, form: boolean) => runGuard(raw, form, snapshotOptions, shape, parser),
+    run: (raw: unknown, form: boolean) =>
+      runGuard(raw, form, snapshotOptions, shape, parser, upload),
   });
 }

@@ -98,6 +98,26 @@ export async function privateFile(value: unknown): Promise<File | null> {
   }
 }
 
+/**
+ * Bounds a submitted File from its verified metadata, before any byte is read or copied. The size
+ * is read as a property only after its getter is proved to be the captured intrinsic.
+ */
+export function fileWithin(value: unknown, maxBytes: number): boolean {
+  if (!isOwnReadable(value) || !matchesLayout(value, fileLayout)) return false;
+  const filePrototype: object | null = Object.getPrototypeOf(value);
+  if (
+    filePrototype === null ||
+    Object.hasOwn(value, 'size') ||
+    Object.hasOwn(filePrototype, 'size')
+  )
+    return false;
+  const blobPrototype: object | null = Object.getPrototypeOf(filePrototype);
+  if (blobPrototype === null || types.isProxy(blobPrototype)) return false;
+  if (Object.getOwnPropertyDescriptor(blobPrototype, 'size')?.get !== blobSize) return false;
+  const { size } = value as File;
+  return Number.isSafeInteger(size) && size >= 0 && size <= maxBytes;
+}
+
 type Copy =
   { kind: 'value'; value: unknown } | { kind: 'invalid'; path: string } | { kind: 'defect' };
 

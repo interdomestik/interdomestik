@@ -9,7 +9,7 @@ import {
   type Operation,
 } from './safe-action.core';
 import { denseArray, isOwnReadable, ownValue } from './safe-action.check-def';
-import { buildInputGuard } from './safe-action.guard';
+import { buildInputGuard, type UploadBound } from './safe-action.guard';
 import { assertPristineObjectPrototype } from './safe-action.recheck';
 import { isActionFailure, type ActionFailure } from './safe-action.failure';
 import { recordRefusal, type RefusalActor } from './safe-action.refusal';
@@ -53,6 +53,8 @@ export type ActionDefinition<B extends ActionBasis, S extends z.ZodType, T> = {
   basis: B;
   input: S;
   subject: ActionSubject;
+  /** Form actions only: refuse a larger file from its metadata, before any byte is copied. */
+  upload?: UploadBound;
   handler: (input: z.output<S>, ctx: CtxFor<B>) => Promise<T | ActionFailure>;
 };
 
@@ -103,6 +105,21 @@ function readSubject(name: string, value: unknown): ActionSubject {
   throw new ActionDefinitionError(name, SUBJECT_SHAPE);
 }
 
+// The upload bound as a fresh frozen record; undefined when the definition does not opt in.
+function readUpload(name: string, value: unknown): UploadBound | null {
+  if (value === undefined) return null;
+  const field = isOwnReadable(value) ? ownValue(value, 'field') : null;
+  const maxBytes = isOwnReadable(value) ? ownValue(value, 'maxBytes') : null;
+  if (
+    typeof field !== 'string' ||
+    !field ||
+    !Number.isSafeInteger(maxBytes) ||
+    Number(maxBytes) < 1
+  )
+    throw new ActionDefinitionError(name, 'upload must be { field, maxBytes }');
+  return Object.freeze({ field, maxBytes: Number(maxBytes) });
+}
+
 // Reads each field of a definition once, validates what it read and returns a frozen definition
 // built from those values only; the action never reads the caller's objects again (B23).
 function readDefinition(definition: AnyDefinition, form: boolean) {
@@ -116,12 +133,16 @@ function readDefinition(definition: AnyDefinition, form: boolean) {
   if (typeof handler !== 'function' || !isOwnReadable(handler)) {
     throw new ActionDefinitionError(name, 'handler missing');
   }
-  const guard = buildInputGuard(ownValue(definition, 'input'), {
-    operation: name,
-    basisKind: basis.kind,
-    form,
-    subjectFrom: 'from' in subject ? [subject.from] : null,
-  });
+  const guard = buildInputGuard(
+    ownValue(definition, 'input'),
+    {
+      operation: name,
+      basisKind: basis.kind,
+      form,
+      subjectFrom: 'from' in subject ? [subject.from] : null,
+    },
+    readUpload(name, ownValue(definition, 'upload'))
+  );
   return Object.freeze({ name, basis, guard, subject, handler });
 }
 
