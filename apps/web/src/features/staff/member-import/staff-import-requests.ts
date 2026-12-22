@@ -155,8 +155,9 @@ export async function checkOutcome(attempt: Attempt): Promise<Phase> {
 export const expired = (attempt: Attempt): Phase =>
   result(attempt.dispatched ? 'stillUnknown' : 'stale', attempt);
 
-/** A dispatched request whose effect nobody has confirmed yet. */
+/** A dispatched request whose effect nobody has confirmed yet, also while its renewal is shown. */
 export const isUnconfirmed = (phase: Phase): boolean =>
-  phase.kind === 'result' &&
-  phase.attempt?.dispatched === true &&
-  (phase.code === 'unknown' || phase.code === 'stillUnknown');
+  (phase.kind === 'eligible' && phase.attempt.dispatched) ||
+  (phase.kind === 'result' &&
+    phase.attempt?.dispatched === true &&
+    (phase.code === 'unknown' || phase.code === 'stillUnknown'));

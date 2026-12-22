@@ -178,6 +178,18 @@ describe('an unconfirmed dispatch', () => {
     expect(screen.getByTestId('staff-import-check')).toBeEnabled();
   });
 
+  it('cannot be replaced by a new check while its renewed preview waits', async () => {
+    const user = await lose();
+    await reopen(user);
+    await screen.findByTestId('staff-import-eligible');
+    mocks.preview.mockClear().mockRejectedValue(new Error('offline'));
+    const button = screen.getByTestId('staff-import-check');
+    expect(button).toBeDisabled();
+    fireEvent.submit(button.closest('form')!);
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(screen.getByTestId('staff-import-eligible')).toBeInTheDocument();
+  });
+
   it('stays open when its renewed preview expires', async () => {
     const user = await lose();
     await reopen(user, Date.now() + 150);
