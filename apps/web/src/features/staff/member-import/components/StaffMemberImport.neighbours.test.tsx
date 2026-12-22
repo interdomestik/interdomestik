@@ -1,6 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import type english from '@/messages/en/sponsors.json';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it } from 'vitest';
+import { StaffMemberImport } from './StaffMemberImport';
 import {
   arrive,
   check,
@@ -8,9 +11,11 @@ import {
   copy,
   deferred,
   eligible,
+  failure,
   file,
   imports,
   installScreenMocks,
+  lose,
   mocks,
   ready,
   recorded,
@@ -24,6 +29,15 @@ import {
 // The neighbouring orders of B2 and B4 that R-02 found on 1cb07e5a8 and on 416cf1c39, through the
 // real screen. Each was red on the head it was found on.
 installScreenMocks();
+
+const two = [
+  { id: 'entity-1', name: 'Entity A' },
+  { id: 'entity-2', name: 'Entity B' },
+];
+async function catalogue(locale: string) {
+  const messages = (await import(`@/messages/${locale}/sponsors.json`)).default as typeof english;
+  return { messages, staff: messages.sponsors.memberImportStaff };
+}
 
 describe('R-02 rounds 5 and 6 on the staff screen', () => {
   // Round 5, the neighbours of B2 and B4 that R-02 found on 1cb07e5a8.
@@ -80,11 +94,6 @@ describe('R-02 rounds 5 and 6 on the staff screen', () => {
     expect(screen.getByTestId('staff-import-no-file')).toBeVisible();
     expect(mocks.preview).toHaveBeenCalledOnce();
   });
-
-  const two = [
-    { id: 'entity-1', name: 'Entity A' },
-    { id: 'entity-2', name: 'Entity B' },
-  ];
 
   it('B4: takes no file of an entity that the fresh history no longer lists', async () => {
     mocks.list.mockResolvedValue(imports({ entities: two }));
@@ -174,5 +183,46 @@ describe('R-02 rounds 5 and 6 on the staff screen', () => {
     const [, form] = mocks.preview.mock.calls[0] as [unknown, FormData];
     expect(form.get('entity')).toBe('entity-2');
     expect((form.get('file') as File).name).toBe('for-b.csv');
+  });
+
+  // R-02 on c1bebbcd2, point 5.
+  it('keeps the entity and the file field when the refresh after an open submission fails', async () => {
+    const user = await ready();
+    await lose(user);
+    mocks.list.mockResolvedValue(failure('SERVICE_UNAVAILABLE'));
+    await user.click(screen.getByTestId('staff-import-choose-other'));
+    await user.click(screen.getByTestId('staff-import-leave'));
+    await screen.findByTestId('staff-import-uncertain');
+    const card = screen.getByTestId('staff-import-choose');
+    expect(within(card).getByText(copy.entity).nextElementSibling).toHaveTextContent(/^Entity$/);
+    expect(screen.getByLabelText(copy.file)).toBeEnabled();
+    expect(screen.getByTestId('staff-import-check')).toBeDisabled();
+  });
+});
+
+describe('the order of entity and file', () => {
+  it.each(['en', 'sq', 'mk', 'sr', 'de'] as const)(
+    'is said in %s with two entities',
+    async locale => {
+      mocks.list.mockResolvedValue(imports({ entities: two }));
+      const { messages, staff } = await catalogue(locale);
+      render(
+        <NextIntlClientProvider locale={locale} timeZone="Europe/Skopje" messages={messages}>
+          <StaffMemberImport />
+        </NextIntlClientProvider>
+      );
+      const field = await screen.findByLabelText(staff.file);
+      expect(staff.entityFirst).toMatch(/^[^.]+\.$/);
+      // Said where the choice is made, and with the field that waits for it.
+      expect(screen.getByText(staff.entityFirst)).toBeVisible();
+      expect(screen.getByLabelText(staff.entity)).toHaveAccessibleDescription(staff.entityFirst);
+      expect(field).toBeDisabled();
+      expect(field).toHaveAccessibleDescription(`${staff.entityFirst} ${staff.fileHelp}`);
+    }
+  );
+
+  it('is not said when there is nothing to choose', async () => {
+    await ready();
+    expect(screen.getByLabelText(copy.file)).toHaveAccessibleDescription(copy.fileHelp);
   });
 });

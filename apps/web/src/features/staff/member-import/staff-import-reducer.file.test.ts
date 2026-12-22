@@ -9,7 +9,10 @@ import {
   imports,
   item,
   listed,
+  listFailed,
+  lost,
   open,
+  recorded,
   run,
   sheet,
 } from './staff-import-reducer.test-support';
@@ -82,6 +85,41 @@ describe('the entity of a selection', () => {
     expect(checking(other).request).toBeNull();
     // The same entity again changes nothing of the selection, so the file stays.
     expect(fileOf(reduce(held, { type: 'chooseEntity', entity: 'entity-1' }))).toBe(sheet);
+  });
+});
+
+// R-02 on c1bebbcd2, point 5: the card after an open submission forgot its only entity, and a
+// refresh that failed as unavailable left it so until a retry.
+describe('the only entity after an open submission', () => {
+  it.each([
+    ['was left', () => reduce(lost(), { type: 'leave', confirmed: true })],
+    [
+      'ended with an answer that a newer history has overtaken',
+      () =>
+        answered(
+          listed(run(lost(), { type: 'outcome' }, { type: 'retry' }), imports()),
+          recorded()
+        ),
+    ],
+  ])('stays when it %s, also when the refresh fails', (_name, ended) => {
+    const reading = ended();
+    expect(reading.owed).toBeNull();
+    expect(reading.scope.read).toBe('refreshing');
+    expect(entityOf(reading)).toBe('entity-1');
+    const failedRead = listFailed(reading, 'unavailable');
+    expect(failedRead.scope.read).toBe('failed');
+    expect(draftOf(failedRead)).toEqual({ file: null, entity: 'entity-1', predecessor: null });
+    // The field takes a file, and it is sent only after a fresh history.
+    const held = reduce(failedRead, file('entity-1'));
+    expect(fileOf(held)).toBe(sheet);
+    expect(checking(held).request).toBeNull();
+    const fresh = listed(reduce(held, { type: 'retry' }));
+    expect(fileOf(fresh)).toBe(sheet);
+    expect(checking(fresh).request).toMatchObject({ source: { entity: 'entity-1' } });
+    // Without that entity in the fresh history neither it nor its file stays.
+    const moved = listed(reduce(held, { type: 'retry' }), only('entity-2'));
+    expect(draftOf(moved)).toEqual({ file: null, entity: 'entity-2', predecessor: null });
+    expect(noteOf(moved)).toBe('entityGone');
   });
 });
 

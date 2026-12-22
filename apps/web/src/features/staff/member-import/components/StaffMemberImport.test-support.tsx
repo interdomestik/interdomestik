@@ -94,8 +94,8 @@ export function deferred() {
 }
 
 export type User = ReturnType<typeof userEvent.setup>;
-export const screenOf = (key?: string) => (
-  <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
+export const screenOf = (key?: string, locale = 'en', catalogue = messages) => (
+  <NextIntlClientProvider locale={locale} timeZone="Europe/Skopje" messages={catalogue}>
     <StaffMemberImport key={key} />
   </NextIntlClientProvider>
 );
