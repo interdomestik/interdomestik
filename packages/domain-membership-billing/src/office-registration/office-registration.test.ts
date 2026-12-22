@@ -20,6 +20,7 @@ vi.mock('@interdomestik/database', () => ({
 
 import {
   officeBindingFromRow,
+  previewOfficeRegistration,
   readOfficeRegistrationEligibility,
   writeOfficeRegistration,
 } from '.';
@@ -177,6 +178,20 @@ describe('office registration eligibility binding', () => {
     await expect(
       readOfficeRegistrationEligibility(authority(), actor, registrationId, '2026-12-20')
     ).resolves.toMatchObject({ ok: true, eligible: null });
+  });
+
+  it.each([
+    ['PO101', 'closed'],
+    ['PO103', 'denied'],
+  ])('maps %s to %s in the binding and the preview', async (code, outcome) => {
+    db.binding.mockRejectedValue({ code });
+    db.preview.mockRejectedValue({ code });
+    await expect(
+      readOfficeRegistrationEligibility(authority(), actor, registrationId, '2026-12-20')
+    ).resolves.toEqual({ ok: false, code: outcome });
+    await expect(previewOfficeRegistration(authority(), actor, request)).resolves.toEqual({
+      outcome,
+    });
   });
 
   it('refuses an unknown field and maps an unregistered registration to no binding', () => {
