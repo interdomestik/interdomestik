@@ -63,8 +63,8 @@ export function Header() {
           </span>
         </Link>
 
-        <div className="relative ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:flex-nowrap sm:gap-4">
-          <div>
+        <div className="relative ml-auto flex max-w-full items-center gap-1 sm:gap-4">
+          <div className="shrink-0">
             <button
               ref={localeTrigger}
               type="button"
@@ -136,7 +136,7 @@ export function Header() {
           <a
             href={authHref}
             data-testid="public-auth-action"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary px-2.5 text-center font-[650] leading-tight text-primary-foreground transition-colors hover:bg-[hsl(var(--primary-hover))] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline sm:px-6"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary px-2 text-center text-[0.9rem] font-[650] !leading-tight text-primary-foreground transition-colors hover:bg-[hsl(var(--primary-hover))] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline min-[380px]:px-3 min-[380px]:text-base sm:px-6"
           >
             <span className="min-w-0">{authLabel}</span>
           </a>
