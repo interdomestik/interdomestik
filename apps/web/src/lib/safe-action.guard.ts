@@ -10,15 +10,10 @@ import {
   ownValue,
 } from './safe-action.check-def';
 import { isThenableRefinementError } from './safe-action.checks';
-import { actionFailure, type ActionFailure } from './safe-action.failure';
-import {
-  exactParsedInput,
-  fileWithin,
-  formatSnapshotIssue,
-  issuesOf,
-  privateFile,
-  snapshotIssue,
-} from './safe-action.output';
+import { actionFailure } from './safe-action.failure';
+import { invalid, type GuardOutcome, type Invalid } from './safe-action.guard-outcome';
+import { formatSnapshotIssue, issuesOf } from './safe-action.issues';
+import { exactParsedInput, privateFile, snapshotIssue } from './safe-action.output';
 import { assertPristineObjectPrototype, isIntegrityError } from './safe-action.recheck';
 import {
   ActionDefinitionError,
@@ -34,6 +29,7 @@ import {
   type FieldKind,
   type Shape,
 } from './safe-action.shape';
+import { boundedForm, type UploadBound } from './safe-action.upload';
 
 export {
   assertPristineObjectPrototype,
@@ -41,21 +37,12 @@ export {
   ObjectPrototypeIntegrityError,
 } from './safe-action.recheck';
 
-export type GuardOutcome =
-  | { kind: 'value'; value: unknown; snapshot: unknown }
-  | { kind: 'invalid'; failure: ActionFailure; snapshot: unknown }
-  | { kind: 'thrown'; error: unknown; snapshot: unknown }
-  | { kind: 'defect'; snapshot: unknown; reason?: 'thenable_refinement' | 'async_parse' };
-
-type Invalid = Extract<GuardOutcome, { kind: 'invalid' }>;
+export type { GuardOutcome } from './safe-action.guard-outcome';
 
 export type InputGuard = {
   fieldKind(path: readonly string[]): FieldKind | undefined;
   run(raw: unknown, form: boolean): Promise<GuardOutcome>;
 };
-
-/** One required file field whose size is refused from metadata, before the private copy. */
-export type UploadBound = Readonly<{ field: string; maxBytes: number }>;
 
 const MAX_NODES = 10000;
 const BAD_SNAPSHOT = Symbol('invalid snapshot');
@@ -66,13 +53,6 @@ const formEntries = FormData.prototype.entries;
 const formNext: ReturnType<FormData['entries']>['next'] = Object.getPrototypeOf(
   Reflect.apply(formEntries, new FormData(), [])
 ).next;
-function invalid(path = '_root', issue = 'invalid_type', snapshot: unknown = null): Invalid {
-  return {
-    kind: 'invalid',
-    snapshot,
-    failure: actionFailure('VALIDATION_ERROR', undefined, { issues: { [path]: issue } }),
-  };
-}
 
 function collectForm(
   raw: unknown,
@@ -200,27 +180,6 @@ async function snapshotOf(
   }
 }
 
-type Preflight = { kind: 'form'; fields: Record<string, unknown> } | Invalid;
-
-/** Collects an opted-in form once: one bounded file in its field, and strings everywhere else. */
-function boundedForm(raw: unknown, kind: InputGuard['fieldKind'], upload: UploadBound): Preflight {
-  try {
-    const form = collectForm(raw, kind);
-    if (form.kind === 'invalid') return form;
-    for (const key of ownKeys(form.fields)) {
-      if (key !== upload.field && typeof ownValue(form.fields, key) !== 'string')
-        return invalid(String(key));
-    }
-    const file = ownValue(form.fields, upload.field);
-    if (!fileWithin(file, upload.maxBytes)) return invalid(upload.field, 'too_big');
-    return form;
-  } catch (error) {
-    if (isIntegrityError(error)) throw error;
-    assertPristineObjectPrototype();
-    return invalid();
-  }
-}
-
 async function runGuard(
   raw: unknown,
   form: boolean,
@@ -231,7 +190,7 @@ async function runGuard(
 ): Promise<GuardOutcome> {
   assertPristineObjectPrototype();
   if (upload !== null) {
-    const bounded = boundedForm(raw, snapshotOptions.fieldKind, upload);
+    const bounded = boundedForm(() => collectForm(raw, snapshotOptions.fieldKind), upload);
     if (bounded.kind === 'invalid') return bounded;
     raw = bounded.fields;
     form = false;

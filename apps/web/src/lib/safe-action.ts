@@ -9,7 +9,7 @@ import {
   type Operation,
 } from './safe-action.core';
 import { denseArray, isOwnReadable, ownValue } from './safe-action.check-def';
-import { buildInputGuard, type UploadBound } from './safe-action.guard';
+import { buildInputGuard } from './safe-action.guard';
 import { assertPristineObjectPrototype } from './safe-action.recheck';
 import { isActionFailure, type ActionFailure } from './safe-action.failure';
 import { recordRefusal, type RefusalActor } from './safe-action.refusal';
@@ -27,6 +27,7 @@ import {
   type ProtectedActionContext,
   type SubjectType,
 } from './safe-action.types';
+import { readUpload, type UploadBound } from './safe-action.upload';
 
 export { actionNormalizers } from './safe-action.normalizers';
 export { actionFailure, isActionFailure } from './safe-action.failure';
@@ -103,21 +104,6 @@ function readSubject(name: string, value: unknown): ActionSubject {
     return Object.freeze({ type: type as SubjectType, from });
   }
   throw new ActionDefinitionError(name, SUBJECT_SHAPE);
-}
-
-// The upload bound as a fresh frozen record; undefined when the definition does not opt in.
-function readUpload(name: string, value: unknown): UploadBound | null {
-  if (value === undefined) return null;
-  const field = isOwnReadable(value) ? ownValue(value, 'field') : null;
-  const maxBytes = isOwnReadable(value) ? ownValue(value, 'maxBytes') : null;
-  if (
-    typeof field !== 'string' ||
-    !field ||
-    !Number.isSafeInteger(maxBytes) ||
-    Number(maxBytes) < 1
-  )
-    throw new ActionDefinitionError(name, 'upload must be { field, maxBytes }');
-  return Object.freeze({ field, maxBytes: Number(maxBytes) });
 }
 
 // Reads each field of a definition once, validates what it read and returns a frozen definition
