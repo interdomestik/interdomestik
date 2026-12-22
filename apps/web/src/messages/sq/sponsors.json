@@ -105,8 +105,8 @@
       "correctionOption": "{target}, dorëzuar më {submitted}",
       "correctionElsewhere": "Një listë e kthyer që nuk është në këtë faqe",
       "cancelCorrection": "Dorëzojeni si listë të re",
-      "correct": "Dorëzo listë të korrigjuar",
-      "check": "Kontrollo listën",
+      "correct": "Dorëzoni listë të korrigjuar",
+      "check": "Kontrolloni listën",
       "checking": "Po kontrollohet lista…",
       "target": {
         "direct": "Anëtarë të drejtpërdrejtë",
@@ -128,12 +128,12 @@
         "nothing": "Ende nuk është dorëzuar asgjë."
       },
       "verify": "E kam krahasuar këtë listë me të dhënat burimore dhe mbaj përgjegjësi për të.",
-      "submit": "Dorëzo për miratim",
+      "submit": "Dorëzoni për miratim",
       "submitting": "Po dorëzohet…",
       "reconfirm": {
         "title": "Konfirmoni përsëri të njëjtën kërkesë",
         "text": "Dorëzimi i mëparshëm nuk është konfirmuar. Mund të jetë regjistruar. Konfirmoni përsëri të njëjtën kërkesë; ajo regjistrohet vetëm një herë.",
-        "submit": "Dorëzo përsëri"
+        "submit": "Dorëzoni përsëri"
       },
       "result": {
         "recorded": {
@@ -177,14 +177,14 @@
           "text": "Provoni përsëri. Nuk u dorëzua asgjë."
         }
       },
-      "checkOutcome": "Kontrollo rezultatin",
+      "checkOutcome": "Kontrolloni rezultatin",
       "checkingOutcome": "Po kontrollohet rezultati…",
-      "renew": "Rinovo kontrollin",
+      "renew": "Rinovoni kontrollin",
       "abandon": {
         "text": "Dorëzimi mund të jetë regjistruar. Nëse po, do të shfaqet në historik.",
         "leave": "Vazhdoni me skedar tjetër"
       },
-      "checkAnother": "Kontrollo listë tjetër",
+      "checkAnother": "Kontrolloni listë tjetër",
       "noActivation": "Anëtarësia nuk aktivizohet.",
       "rejectedHelp": "Lista e kthyer mbetet e mbyllur. Dorëzohet një listë e re.",
       "note": {
@@ -219,11 +219,11 @@
       }
     },
     "memberImportReview": {
-      "title": "Shqyrto listën",
+      "title": "Shqyrtoni listën",
       "backToPortal": "Kthehu te paneli",
       "intro": "Kontrolloni një listë të dorëzuar anëtarësh dhe miratojeni ose kthejeni për korrigjim. Vendimi është përfundimtar.",
       "synthetic": "Vetëm të dhëna sintetike testimi. Vendimi nuk aktivizon anëtarësi, nuk dërgon ftesë dhe nuk kryen pagesë.",
-      "formatCheck": "Kontrollo CSV · vetëm lexim",
+      "formatCheck": "Kontrolloni CSV · vetëm lexim",
       "loading": "Po ngarkohen listat që mund të shqyrtoni…",
       "refreshing": "Po konfirmohen caktimet tuaja aktuale…",
       "loadError": "Listat nuk u ngarkuan.",
@@ -233,7 +233,7 @@
       "queue": {
         "title": "Lista në pritje të vendimit",
         "empty": "Nuk ka lista për shqyrtim.",
-        "open": "Shqyrto",
+        "open": "Shqyrtoni",
         "opening": "Po hapet lista…"
       },
       "version": "Versioni i shabllonit",
@@ -253,25 +253,25 @@
         "unavailable": "Të dhënat e nevojshme për miratim nuk janë të disponueshme për ju tani. Mund ta ktheni listën për korrigjim ose ta hapni përsëri më vonë."
       },
       "expires": "Vendosni para {time}.",
-      "approve": "Mirato listën",
-      "return": "Kthe për korrigjim",
+      "approve": "Miratoni listën",
+      "return": "Kthejeni për korrigjim",
       "back": "Kthehu te listat",
       "backOpen": "Lëreni këtë vendim",
       "expired": {
         "title": "Pamja ka skaduar",
         "text": "Nuk u regjistrua asgjë. Hapeni përsëri listën para se të vendosni.",
-        "reload": "Hape përsëri listën"
+        "reload": "Hapeni përsëri listën"
       },
       "dialog": {
-        "approve": "Mirato listën",
+        "approve": "Miratoni listën",
         "approveText": "Miratimi nuk aktivizon anëtarësi dhe nuk dërgon ftesë.",
-        "confirmApprove": "Konfirmo miratimin",
-        "return": "Kthe për korrigjim",
+        "confirmApprove": "Konfirmoni miratimin",
+        "return": "Kthejeni për korrigjim",
         "reason": "Arsyeja e kthimit",
         "chooseReason": "Zgjidhni arsyen",
-        "confirmReturn": "Konfirmo kthimin",
-        "cancel": "Anulo",
-        "close": "Mbyll",
+        "confirmReturn": "Konfirmoni kthimin",
+        "cancel": "Anuloni",
+        "close": "Mbyllni",
         "sending": "Po regjistrohet vendimi…"
       },
       "reasons": {
@@ -291,9 +291,9 @@
           "title": "Rezultati ende nuk është konfirmuar",
           "text": "Nuk u gjet dëshmi regjistrimi, por kjo nuk vërteton se nuk u regjistrua asgjë. Mund të kontrolloni përsëri ose ta rinovoni kërkesën fillestare dhe ta konfirmoni sërish."
         },
-        "checkOutcome": "Kontrollo rezultatin",
+        "checkOutcome": "Kontrolloni rezultatin",
         "checking": "Po kontrollohet rezultati…",
-        "renew": "Rinovo kërkesën",
+        "renew": "Rinovoni kërkesën",
         "renewing": "Po rinovohet kërkesa…",
         "leaveText": "Vendimi mund të jetë regjistruar. Nëse po, lista do të shfaqet në historik.",
         "leave": "Vazhdoni pa e kontrolluar"
@@ -301,7 +301,7 @@
       "reconfirm": {
         "title": "Konfirmoni përsëri të njëjtin vendim",
         "text": "Vendimi i mëparshëm nuk është konfirmuar. Mund të jetë regjistruar. Konfirmoni përsëri të njëjtin vendim; ai regjistrohet vetëm një herë.",
-        "submit": "Konfirmo përsëri",
+        "submit": "Konfirmoni përsëri",
         "sending": "Po regjistrohet vendimi…"
       },
       "result": {

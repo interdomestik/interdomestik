@@ -183,4 +183,44 @@ describe('i18n shell namespace coverage', () => {
       }
     }
   );
+
+  // The button forms decided for the prototype R5.3, which is the reference of both screens.
+  it.each([
+    [
+      'sq',
+      [
+        'Dorëzoni për miratim',
+        'Kontrolloni rezultatin',
+        'Kthejeni për korrigjim',
+        'Miratoni listën',
+      ],
+    ],
+    [
+      'mk',
+      [
+        'Поднесете за одобрување',
+        'Проверете го исходот',
+        'Вратете ја за исправка',
+        'Одобрете ја листата',
+      ],
+    ],
+  ])('names the import actions in %s as the prototype does', async (locale, forms) => {
+    const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+    const { memberImportStaff: staff, memberImportReview: review } = sponsors;
+    expect([staff.submit, staff.checkOutcome, review.return, review.approve]).toEqual(forms);
+    expect([review.open.checkOutcome, review.dialog.return, review.dialog.approve]).toEqual(
+      forms.slice(1)
+    );
+  });
+
+  it.each([
+    ['sq', 'Kontrollo|Dorëzo|Mirato|Kthe|Konfirmo|Rinovo|Shqyrto|Hape|Anulo|Mbyll'],
+    ['mk', 'Провери|Поднеси|Одобри|Врати|Потврди|Обнови|Прегледај|Отвори|Откажи|Затвори|Продолжи'],
+    ['sr', 'Proveri|Podnesi|Odobri|Vrati|Potvrdi|Obnovi|Pregledaj|Otvori|Otkaži|Zatvori|Nastavi'],
+  ])('addresses the person formally on both import screens in %s', async (locale, informal) => {
+    const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+    const copy = JSON.stringify([sponsors.memberImportStaff, sponsors.memberImportReview]);
+    const found = copy.match(new RegExp(`"(?:${informal})(?!\\p{L})[^"]*"`, 'gu'));
+    expect(found ?? []).toEqual([]);
+  });
 });

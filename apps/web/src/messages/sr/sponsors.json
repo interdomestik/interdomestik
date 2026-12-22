@@ -105,8 +105,8 @@
       "correctionOption": "{target}, podneto {submitted}",
       "correctionElsewhere": "Vraćena lista koja nije na ovoj stranici",
       "cancelCorrection": "Podnesite je kao novu listu",
-      "correct": "Podnesi ispravljenu listu",
-      "check": "Proveri listu",
+      "correct": "Podnesite ispravljenu listu",
+      "check": "Proverite listu",
       "checking": "Lista se proverava…",
       "target": {
         "direct": "Direktni članovi",
@@ -128,12 +128,12 @@
         "nothing": "Još ništa nije podneto."
       },
       "verify": "Uporedio/la sam ovu listu sa izvornim podacima i odgovaram za nju.",
-      "submit": "Podnesi na odobrenje",
+      "submit": "Podnesite na odobrenje",
       "submitting": "Podnosi se…",
       "reconfirm": {
         "title": "Ponovo potvrdite isti zahtev",
         "text": "Prethodno podnošenje nije potvrđeno. Možda je zabeleženo. Ponovo potvrdite isti zahtev; beleži se samo jednom.",
-        "submit": "Podnesi ponovo"
+        "submit": "Podnesite ponovo"
       },
       "result": {
         "recorded": {
@@ -177,14 +177,14 @@
           "text": "Pokušajte ponovo. Ništa nije podneto."
         }
       },
-      "checkOutcome": "Proveri ishod",
+      "checkOutcome": "Proverite ishod",
       "checkingOutcome": "Ishod se proverava…",
-      "renew": "Obnovi proveru",
+      "renew": "Obnovite proveru",
       "abandon": {
         "text": "Podnošenje je možda zabeleženo. Ako jeste, pojaviće se u istoriji.",
         "leave": "Nastavite sa drugom datotekom"
       },
-      "checkAnother": "Proveri drugu listu",
+      "checkAnother": "Proverite drugu listu",
       "noActivation": "Članstvo se ne aktivira.",
       "rejectedHelp": "Vraćena lista ostaje zatvorena. Podnosi se nova lista.",
       "note": {
@@ -223,7 +223,7 @@
       "backToPortal": "Nazad na kontrolnu tablu",
       "intro": "Proverite podnetu listu članova i odobrite je ili je vratite na ispravku. Odluka je konačna.",
       "synthetic": "Samo sintetički podaci za testiranje. Odluka ne aktivira članstvo, ne šalje pozivnicu i ne naplaćuje.",
-      "formatCheck": "Proveri CSV · samo za čitanje",
+      "formatCheck": "Proverite CSV · samo za čitanje",
       "loading": "Učitavaju se liste koje možete da pregledate…",
       "refreshing": "Potvrđuju se vaša trenutna zaduženja…",
       "loadError": "Liste nije moguće učitati.",
@@ -233,7 +233,7 @@
       "queue": {
         "title": "Liste koje čekaju odluku",
         "empty": "Nema lista za pregled.",
-        "open": "Pregledaj",
+        "open": "Pregledajte",
         "opening": "Lista se otvara…"
       },
       "version": "Verzija šablona",
@@ -253,25 +253,25 @@
         "unavailable": "Podaci potrebni za odobrenje trenutno vam nisu dostupni. Listu možete vratiti na ispravku ili je kasnije ponovo otvoriti."
       },
       "expires": "Odlučite pre {time}.",
-      "approve": "Odobri listu",
-      "return": "Vrati na ispravku",
+      "approve": "Odobrite listu",
+      "return": "Vratite je na ispravku",
       "back": "Nazad na liste",
       "backOpen": "Ostavite ovu odluku",
       "expired": {
         "title": "Pregled je istekao",
         "text": "Ništa nije zabeleženo. Ponovo otvorite listu pre odluke.",
-        "reload": "Ponovo otvori listu"
+        "reload": "Ponovo otvorite listu"
       },
       "dialog": {
-        "approve": "Odobri listu",
+        "approve": "Odobrite listu",
         "approveText": "Odobrenje ne aktivira članstvo i ne šalje pozivnicu.",
-        "confirmApprove": "Potvrdi odobrenje",
-        "return": "Vrati na ispravku",
+        "confirmApprove": "Potvrdite odobrenje",
+        "return": "Vratite je na ispravku",
         "reason": "Razlog vraćanja",
         "chooseReason": "Izaberite razlog",
-        "confirmReturn": "Potvrdi vraćanje",
-        "cancel": "Otkaži",
-        "close": "Zatvori",
+        "confirmReturn": "Potvrdite vraćanje",
+        "cancel": "Otkažite",
+        "close": "Zatvorite",
         "sending": "Odluka se beleži…"
       },
       "reasons": {
@@ -291,9 +291,9 @@
           "title": "Ishod još nije potvrđen",
           "text": "Potvrda zapisa nije pronađena, ali to ne dokazuje da ništa nije zabeleženo. Možete ponovo proveriti ili obnoviti prvobitni zahtev i ponovo ga potvrditi."
         },
-        "checkOutcome": "Proveri ishod",
+        "checkOutcome": "Proverite ishod",
         "checking": "Ishod se proverava…",
-        "renew": "Obnovi zahtev",
+        "renew": "Obnovite zahtev",
         "renewing": "Zahtev se obnavlja…",
         "leaveText": "Odluka je možda zabeležena. Ako jeste, lista će se pojaviti u istoriji.",
         "leave": "Nastavite bez provere"
@@ -301,7 +301,7 @@
       "reconfirm": {
         "title": "Ponovo potvrdite istu odluku",
         "text": "Prethodna odluka nije potvrđena. Možda je zabeležena. Ponovo potvrdite istu odluku; beleži se samo jednom.",
-        "submit": "Potvrdi ponovo",
+        "submit": "Potvrdite ponovo",
         "sending": "Odluka se beleži…"
       },
       "result": {
