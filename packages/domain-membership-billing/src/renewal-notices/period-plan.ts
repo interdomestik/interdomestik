@@ -41,16 +41,40 @@ export type RejectedNoticeSource = Readonly<{
   code: 'wrong_tenant' | 'invalid_days';
 }>;
 
+/**
+ * A member with an existing notice whose day cannot be read. Which day it holds is unknown, so
+ * nothing is planned for this member until the row is corrected.
+ */
+export type BlockedNoticeMember = Readonly<{
+  memberUserId: string;
+  code: 'invalid_notice_day';
+}>;
+
 export type PeriodNoticePlan = Readonly<{
   planned: readonly PlannedPeriodNotice[];
   rejected: readonly RejectedNoticeSource[];
+  blocked: readonly BlockedNoticeMember[];
 }>;
 
 type Obligation = Pick<NoticeObligation, 'memberUserId' | 'lastCoveredDay'>;
 
-/** A day in another format would never match and let a second notice through, so it is refused. */
 const obligationKey = ({ memberUserId, lastCoveredDay }: Obligation) =>
-  JSON.stringify([memberUserId, requireCivilDay(lastCoveredDay)]);
+  JSON.stringify([memberUserId, lastCoveredDay]);
+
+/**
+ * The days that existing notices hold. A day in another format would never match and let a second
+ * notice through, so it blocks its member, and only that member.
+ */
+function readHeldDays(existing: readonly NoticeObligation[]) {
+  const held = new Set<string>();
+  const blocked = new Set<string>();
+  for (const notice of existing) {
+    if (notice.state === 'skipped') continue;
+    if (isCivilDate(notice.lastCoveredDay)) held.add(obligationKey(notice));
+    else blocked.add(notice.memberUserId);
+  }
+  return { held, blocked };
+}
 
 const sourceRef = ({ kind, id }: NoticeSourceRef): NoticeSourceRef => ({ kind, id });
 
@@ -80,9 +104,7 @@ export function planPeriodNotices(
   }>
 ): PeriodNoticePlan {
   const today = requireCivilDay(input.today);
-  const held = new Set(
-    input.existing.filter(notice => notice.state !== 'skipped').map(obligationKey)
-  );
+  const { held, blocked } = readHeldDays(input.existing);
   const planned = new Map<string, PlannedPeriodNotice>();
   const rejected: RejectedNoticeSource[] = [];
 
@@ -94,11 +116,16 @@ export function planPeriodNotices(
     }
     const { memberUserId, firstCoveredDay, lastCoveredDay } = source;
     if (source.ended || !source.entityActive || firstCoveredDay > today) continue;
+    if (blocked.has(memberUserId)) continue;
     const key = obligationKey(source);
     if (held.has(key) || !isNoticeDue(lastCoveredDay, today)) continue;
     const current = planned.get(key);
     if (current && !precedes(source, current.source)) continue;
     planned.set(key, { source: sourceRef(source), memberUserId, lastCoveredDay });
   }
-  return { planned: [...planned.values()], rejected };
+  return {
+    planned: [...planned.values()],
+    rejected,
+    blocked: [...blocked].map(memberUserId => ({ memberUserId, code: 'invalid_notice_day' })),
+  };
 }

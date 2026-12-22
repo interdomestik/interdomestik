@@ -42,6 +42,8 @@ export type ScheduleFailure = Readonly<{
   step: 'recover' | 'switch' | 'queue' | 'deliver';
   /** Set when one source was rejected; the other sources were still queued. */
   source?: NoticeSourceRef;
+  /** Set when an unreadable existing notice blocked one member; the others were still queued. */
+  memberUserId?: string;
   /** The thrown error or the rejection code. The caller stores it without personal data. */
   cause: unknown;
 }>;
@@ -81,8 +83,11 @@ async function runTenant(
 
   const queued = await attempt('queue', async () => {
     const facts = await ports.readFacts(tenantId, today);
-    const { planned, rejected } = planPeriodNotices({ ...facts, tenantId, today });
+    const { planned, rejected, blocked } = planPeriodNotices({ ...facts, tenantId, today });
     for (const { source, code } of rejected) failures.push({ step: 'queue', source, cause: code });
+    for (const { memberUserId, code } of blocked) {
+      failures.push({ step: 'queue', memberUserId, cause: code });
+    }
     return planned.length === 0 ? 0 : ports.enqueue(tenantId, planned);
   });
   await attempt('deliver', () => ports.deliver(tenantId));

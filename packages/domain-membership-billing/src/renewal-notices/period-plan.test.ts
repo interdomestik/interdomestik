@@ -34,13 +34,13 @@ const planned = {
 
 describe('planPeriodNotices', () => {
   it('plans one notice for a due membership', () => {
-    expect(plan([source()])).toEqual({ planned: [planned], rejected: [] });
+    expect(plan([source()])).toEqual({ planned: [planned], rejected: [], blocked: [] });
   });
 
   it('plans a membership whose account was never activated exactly like an activated one', () => {
     const never = { ...source(), activatedAt: null };
     const activated = { ...source(), activatedAt: '2026-04-02T09:00:00Z' };
-    expect(plan([never])).toEqual({ planned: [planned], rejected: [] });
+    expect(plan([never])).toEqual({ planned: [planned], rejected: [], blocked: [] });
     expect(plan([activated])).toEqual(plan([never]));
   });
 
@@ -85,7 +85,7 @@ describe('planPeriodNotices', () => {
     ['an inactive legal entity', { entityActive: false }],
     ['a period that has not started', { firstCoveredDay: '2027-03-11' }],
   ])('plans nothing for %s', (_name, overrides) => {
-    expect(plan([source(overrides)])).toEqual({ planned: [], rejected: [] });
+    expect(plan([source(overrides)])).toEqual({ planned: [], rejected: [], blocked: [] });
   });
 
   it.each(['queued', 'claimed', 'sent', 'failed'] as const)(
@@ -136,16 +136,44 @@ describe('planPeriodNotices', () => {
         { source: { kind: 'period', id: 'no-such-start' }, code: 'invalid_days' },
         { source: { kind: 'period', id: 'reversed' }, code: 'invalid_days' },
       ],
+      blocked: [],
     });
   });
 
-  it('refuses an existing notice whose day cannot be matched instead of planning a second one', () => {
-    const sent = {
-      memberUserId: 'member-1',
-      lastCoveredDay: '2027-03-31T00:00:00.000Z',
-      state: 'sent',
+  it('stops only the member whose existing notice has a day that cannot be matched', () => {
+    const malformed = { memberUserId: 'member-1', state: 'sent' } as const;
+    const other = source({ id: 'period-2', memberUserId: 'member-2' });
+    for (const lastCoveredDay of ['2027-03-31T00:00:00.000Z', '2027-02-30', '']) {
+      const existing = { ...malformed, lastCoveredDay };
+      const result = plan(
+        [source(), source({ id: 'later', lastCoveredDay: '2027-04-05' }), other],
+        [existing, existing]
+      );
+      expect(result).toEqual({
+        planned: [
+          {
+            source: { kind: 'period', id: 'period-2' },
+            memberUserId: 'member-2',
+            lastCoveredDay: '2027-03-31',
+          },
+        ],
+        rejected: [],
+        blocked: [{ memberUserId: 'member-1', code: 'invalid_notice_day' }],
+      });
+    }
+  });
+
+  it('reports a malformed existing day also when its member has nothing due', () => {
+    const malformed = {
+      memberUserId: 'member-9',
+      lastCoveredDay: 'soon',
+      state: 'failed',
     } as const;
-    expect(() => plan([source()], [sent])).toThrow(RangeError);
+    expect(plan([source()], [malformed])).toEqual({
+      planned: [planned],
+      rejected: [],
+      blocked: [{ memberUserId: 'member-9', code: 'invalid_notice_day' }],
+    });
   });
 
   it('refuses a run day that is not a civil date, even without sources', () => {

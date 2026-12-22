@@ -208,6 +208,29 @@ describe('runRenewalNoticeSchedule', () => {
     });
   });
 
+  it('is not ok when an existing notice day is malformed, and still queues the other members', async () => {
+    const { ports, rows } = world([
+      source('tenant-a'),
+      source('tenant-a', { id: 'other', memberUserId: 'other-member' }),
+    ]);
+    ports.listTenants = async () => ['tenant-a'];
+    rows.set('tenant-a', [
+      { memberUserId: 'tenant-a-member', lastCoveredDay: '2027-03-31T00:00:00Z', state: 'sent' },
+    ]);
+    const result = await runRenewalNoticeSchedule(ports);
+    expect(result.ok).toBe(false);
+    expect(result.tenants).toEqual([
+      {
+        ...clean('tenant-a', 1),
+        failures: [{ step: 'queue', memberUserId: 'tenant-a-member', cause: 'invalid_notice_day' }],
+      },
+    ]);
+    expect(rows.get('tenant-a')?.map(row => row.memberUserId)).toEqual([
+      'tenant-a-member',
+      'other-member',
+    ]);
+  });
+
   it('fails as a whole when the tenants or the database day cannot be read', async () => {
     const tenants = world(both());
     tenants.ports.listTenants = async () => Promise.reject(new Error('no tenants'));
