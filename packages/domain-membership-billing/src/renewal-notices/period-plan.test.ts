@@ -139,6 +139,15 @@ describe('planPeriodNotices', () => {
     });
   });
 
+  it('refuses an existing notice whose day cannot be matched instead of planning a second one', () => {
+    const sent = {
+      memberUserId: 'member-1',
+      lastCoveredDay: '2027-03-31T00:00:00.000Z',
+      state: 'sent',
+    } as const;
+    expect(() => plan([source()], [sent])).toThrow(RangeError);
+  });
+
   it('refuses a run day that is not a civil date, even without sources', () => {
     expect(() => plan([], [], 'today')).toThrow(RangeError);
   });

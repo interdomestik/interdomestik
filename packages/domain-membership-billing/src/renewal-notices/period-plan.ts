@@ -48,8 +48,9 @@ export type PeriodNoticePlan = Readonly<{
 
 type Obligation = Pick<NoticeObligation, 'memberUserId' | 'lastCoveredDay'>;
 
+/** A day in another format would never match and let a second notice through, so it is refused. */
 const obligationKey = ({ memberUserId, lastCoveredDay }: Obligation) =>
-  JSON.stringify([memberUserId, lastCoveredDay]);
+  JSON.stringify([memberUserId, requireCivilDay(lastCoveredDay)]);
 
 const sourceRef = ({ kind, id }: NoticeSourceRef): NoticeSourceRef => ({ kind, id });
 
