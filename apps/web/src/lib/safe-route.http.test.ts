@@ -23,6 +23,9 @@ const expectedStatuses = {
   FORBIDDEN_SCOPE_MISMATCH: 403,
   MISSING_TENANT: 403,
   NOT_FOUND: 404,
+  CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
   RATE_LIMITED: 429,
   SERVICE_UNAVAILABLE: 503,
   INTERNAL_SERVER_ERROR: 500,
@@ -50,19 +53,22 @@ it.each([...new Set([...FAILURE_CODES, ...REFUSAL_CODES])])(
   }
 );
 
-it.each(['CONFLICT', 'constructor'])('maps an out-of-set code %s to a generic 500', async code => {
-  mocks.body.mockResolvedValueOnce(actionFailure(code, 'Version changed'));
-  const response = await POST(jsonRequest(), {});
+it.each(['VERSION_CONFLICT', 'constructor'])(
+  'maps an out-of-set code %s to a generic 500',
+  async code => {
+    mocks.body.mockResolvedValueOnce(actionFailure(code, 'Version changed'));
+    const response = await POST(jsonRequest(), {});
 
-  await expectResponse(response, 500);
-  expect(await response.json()).toEqual({
-    success: false,
-    code: 'INTERNAL_SERVER_ERROR',
-    error: 'Internal Server Error',
-  });
-  expect(mocks.body).toHaveBeenCalledTimes(1);
-  expect(mocks.values).toHaveBeenCalledTimes(0);
-});
+    await expectResponse(response, 500);
+    expect(await response.json()).toEqual({
+      success: false,
+      code: 'INTERNAL_SERVER_ERROR',
+      error: 'Internal Server Error',
+    });
+    expect(mocks.body).toHaveBeenCalledTimes(1);
+    expect(mocks.values).toHaveBeenCalledTimes(0);
+  }
+);
 
 it('treats an inherited failure brand as a handler defect', async () => {
   mocks.body.mockResolvedValueOnce(Object.create(actionFailure('FORBIDDEN')));

@@ -25,11 +25,19 @@ describe('member acceptance inventory', () => {
     inventory = loadInventory();
   }, scanTimeout);
 
+  // Separate from the entry rules so the two type-checked scans each have their own timeout.
+  it(
+    'reads information requests only with same-request admitted authority',
+    () => {
+      expect(() => verifyInformationRequestCallSites(inventory)).not.toThrow();
+    },
+    scanTimeout
+  );
+
   it(
     'has an explicit disposition with current evidence for every discovered entry',
     async () => {
       const authOperations = await discoverAuthOperations();
-      verifyInformationRequestCallSites(inventory);
       validateEntryCoverage([...inventory.units.map(unit => unit.id), ...authOperations], registry);
       for (const unit of inventory.units) validateEntry(inventory, unit, registry[unit.id]);
       for (const id of authOperations) {

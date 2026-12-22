@@ -1,7 +1,7 @@
 import { LOCALES } from '@/i18n/locales';
 import { z } from 'zod';
 import { validateEvidenceFile } from '@/features/claims/upload/evidence-file-policy';
-import { uploadErrorResponse } from './upload-error-response';
+import { uploadErrorResponse } from '@/lib/evidence-upload-error-response';
 import { MAX_DIRECT_FILE_BYTES, readUploadForm } from './read-upload-form';
 
 export type UploadCategory = 'evidence' | 'legal';
