@@ -35,29 +35,43 @@ const detail = [list('pending'), { type: 'open', listId: 'list-1' }, answer('pen
 const chosen = [...detail, { type: 'choose', choice: 'rejected' }, reason] as const;
 const lost = [...chosen, { type: 'confirm' }, answer('ready'), fail('lost')] as const;
 
-/** Walks the steps and returns everything the oracles found on the way. */
-function walk(...steps: readonly Step[]): readonly string[] {
+/** Walks the steps and returns the last state and everything the oracles found on the way. */
+function reach(...steps: readonly Step[]) {
   const faults: string[] = [];
   let trace = startOf(reviewLane);
   for (const next of steps) {
     trace = go(trace, typeof next === 'function' ? next(trace) : next);
     faults.push(...trace.faults);
   }
-  return faults;
+  return { state: trace.state, faults };
 }
+const walk = (...steps: readonly Step[]) => reach(...steps).faults;
 
 // The failures that R-03 reproduced on f323c9c00, as walks through the same oracles.
 describe('R-03 on the review screen', () => {
+  // Each named walk first shows that it reached the state it is about.
   it('1: shows nothing of the earlier session after a conflict', () => {
+    expect(reach(...lost).state.owed).toMatchObject({
+      shown: { decision: { choice: 'rejected' } },
+    });
+    expect(reach(...lost, resume, list('elsewhere'), outcome).state.request?.kind).toBe('outcome');
     expect(walk(...lost, resume, list('elsewhere'), outcome, fail('conflict'))).toEqual([]);
     expect(walk(...lost, outcome, fail('conflict'))).toEqual([]);
   });
 
   it('2: shows no private reason after an unknown outcome of a list on no page', () => {
+    const { state } = reach(...lost, resume, list('elsewhere'), outcome, answer('unknown'));
+    expect(state.owed).toMatchObject({ checked: true, shown: null });
     expect(walk(...lost, resume, list('elsewhere'), outcome, answer('unknown'))).toEqual([]);
   });
 
   it('3: uses no evidence, reason or permission from before a return', () => {
+    expect(reach(...chosen).state.flow).toMatchObject({
+      at: 'detail',
+      draft: { choice: 'rejected' },
+    });
+    const { state } = reach(...chosen, resume, list('pending'), { type: 'confirm' });
+    expect(state.request).toMatchObject({ kind: 'load' });
     expect(walk(...chosen, resume, list('pending'), { type: 'confirm' })).toEqual([]);
   });
 
@@ -79,7 +93,11 @@ describe('R-03 on the review screen', () => {
       answer('ready'),
       { type: 'reconfirm' },
     ] as const;
-    expect(walk(...lost, ...again, fail('lost'), renew)).toEqual([]);
+    expect(reach(...lost, ...again).state.request).toMatchObject({ kind: 'write', first: null });
+    const { state, faults } = reach(...lost, ...again, fail('lost'), renew);
+    expect(faults).toEqual([]);
+    expect(state.owed).toMatchObject({ checked: false });
+    expect(state.request).toBeNull();
   });
 });
 

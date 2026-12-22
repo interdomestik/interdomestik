@@ -10,6 +10,7 @@ import {
   done,
   eligible,
   failed,
+  fileOf,
   format,
   imports,
   item,
@@ -56,9 +57,10 @@ describe('H1: a correction used elsewhere', () => {
     const state = answered(correcting(), eligible());
     expect(state.flow).toMatchObject({ source: { predecessor: { listId: 'returned' } } });
     const after = listed(reduce(state, { type: 'resume' }), spent);
-    expect(after.flow).toMatchObject({
+    // The exact card: a subset match took `file: sheet` for a file that was gone.
+    expect(after.flow).toEqual({
       at: 'choose',
-      draft: { file: sheet, predecessor: null },
+      draft: { file: null, entity: 'entity-1', predecessor: null },
       note: 'correctionUsed',
     });
   });
@@ -82,9 +84,9 @@ describe('H1: a correction used elsewhere', () => {
   it('is not confirmed by another history page, which ends its check', () => {
     const state = answered(correcting(), eligible());
     const paged = listed(reduce(state, { type: 'page', page: 2 }), imports([item('older')]));
-    expect(paged.flow).toMatchObject({
+    expect(paged.flow).toEqual({
       at: 'choose',
-      draft: { file: sheet, predecessor: null },
+      draft: { file: null, entity: 'entity-1', predecessor: null },
       note: 'correctionUnconfirmed',
     });
     expect(reduce(paged, { type: 'submit', verified: true })).toBe(paged);
@@ -125,6 +127,7 @@ describe('after focus or resume', () => {
       draft: { file: sheet, entity: 'entity-1' },
       note: 'checkCleared',
     });
+    expect(fileOf(state)).toBe(sheet);
     expect(state.request).toBeNull();
     expect(reduce(state, { type: 'submit', verified: true })).toBe(state);
   });
@@ -132,6 +135,7 @@ describe('after focus or resume', () => {
   it('says nothing about a check when there was none', () => {
     const state = listed(reduce(chosen(), { type: 'resume' }));
     expect(state.flow).toMatchObject({ at: 'choose', draft: { file: sheet }, note: null });
+    expect(fileOf(state)).toBe(sheet);
     // A return that ended nothing moves nothing.
     expect(state.focus).toEqual(chosen().focus);
   });
@@ -143,6 +147,7 @@ describe('after focus or resume', () => {
       { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null }
     );
     expect(listed(state).flow).toMatchObject({ at: 'choose', draft: { file: sheet } });
+    expect(fileOf(listed(state))).toBe(sheet);
   });
 
   it('forgets the file with its entity', () => {

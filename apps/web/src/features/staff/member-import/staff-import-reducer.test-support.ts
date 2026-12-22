@@ -8,7 +8,7 @@ import type {
   StaffSubmission,
 } from './staff-import-contract';
 import { reduce } from './staff-import-reducer';
-import { initialState, type Event, type State } from './staff-import-state';
+import { draftOf, initialState, type Event, type State } from './staff-import-state';
 
 // Builders and the shared journey of the pure tests of the staff import reducer.
 export const item = (listId: string, current = 'pending', patch = {}): StaffSubmission => ({
@@ -97,6 +97,8 @@ export const correcting = () =>
     { type: 'chooseFile', file: sheet, viewer: 'A', corrects: 'returned' },
     { type: 'check' }
   );
+/** The chosen file itself. A subset match on a `File` also takes null for it. */
+export const fileOf = (state: State) => draftOf(state)?.file ?? null;
 /** The submission that was sent and that nobody has confirmed. A test that expects one fails without. */
 export const attemptOf = (state: State) => {
   if (!state.owed) throw new Error(`no open submission in ${state.flow.at}`);

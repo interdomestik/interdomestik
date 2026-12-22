@@ -10,6 +10,7 @@ import {
   correcting,
   done,
   failed,
+  fileOf,
   format,
   imports,
   item,
@@ -68,6 +69,7 @@ describe('the ordinary journey', () => {
     const state = confirmable();
     const stale = reduce(state, { type: 'expired', token: 'proof-1' });
     expect(stale.flow).toMatchObject({ at: 'choose', draft: { file: sheet }, note: 'stale' });
+    expect(fileOf(stale)).toBe(sheet);
     expect(stale.focus).toEqual(state.focus);
     expect(reduce(renewed(), { type: 'expired', token: 'proof-1' })).toEqual(renewed());
   });
@@ -166,6 +168,7 @@ describe('B3: an unresolved submission', () => {
     const state = after.scope.lists ? after : listed(after);
     expect(viewOf(state)).toBe('open');
     expect(originalOf(state)).toMatchObject({ key: 'key-1', intent: 'intent-1', file: sheet });
+    expect(originalOf(state).file).toBe(sheet);
     expect(reduce(state, { type: 'outcome' }).request).toMatchObject({ kind: 'outcome' });
   });
 
@@ -262,6 +265,7 @@ describe('a first submission that was certainly refused', () => {
     const after = answered(sending(), failed(code));
     const state = after.scope.lists ? after : listed(after);
     expect(state.flow).toMatchObject({ at: 'choose', draft: { file }, note: code });
+    expect(fileOf(state)).toBe(file);
     expect(state).toMatchObject({ request: null, kept: null });
   });
 });

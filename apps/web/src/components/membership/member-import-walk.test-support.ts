@@ -67,8 +67,11 @@ export type Trace<State> = Readonly<{
   checked: boolean;
   /** The last write, while nobody has said what became of it. */
   owed: number | null;
-  /** What the last list answer allows, and the answers after it. */
+  /** What the last list answer allows, and the answers to what was asked after it. */
   granted: ReadonlySet<string>;
+  /** The number of list answers so far, and for every request the number when it was sent. */
+  lists: number;
+  askedAt: ReadonlyMap<number, number>;
   path: readonly string[];
   faults: readonly string[];
 }>;
@@ -86,6 +89,8 @@ export const startOf = <State, Event extends Readonly<{ type: string }>>(
     checked: false,
     owed: null,
     granted: new Set(),
+    lists: 0,
+    askedAt: new Map(),
     path: [],
     faults: [],
   };
@@ -145,9 +150,12 @@ export function step<State, Event extends Readonly<{ type: string }>>(
   }
   const request = lane.request(state);
   const fresh = request !== null && !sentIn.has(request.id);
+  const lists = trace.lists + (read && success ? 1 : 0);
+  const askedAt = new Map(trace.askedAt);
   if (fresh) {
     sentIn.set(request.id, epoch);
     waiting.set(request.id, request.ask);
+    askedAt.set(request.id, lists);
   }
 
   const faults = strangers(text(lane.shown(state)), { epoch, sentIn }).map(
@@ -158,9 +166,11 @@ export function step<State, Event extends Readonly<{ type: string }>>(
   }
   if (stranger && lane.keeps(state)) faults.push('keeps a record of another session');
 
-  // (a) What stays after a fresh answer is what that answer allows again.
+  // (a) What stays after a fresh answer is what that answer allows again. An answer to what was
+  // asked before the last list answer is older than that list: it allows nothing new.
   let granted = ended ? new Set<string>() : trace.granted;
-  if (success) {
+  const overtaken = !read && trace.askedAt.get(id ?? -1) !== trace.lists;
+  if (success && !overtaken) {
     const allowed = lane.grants(before, event);
     granted = new Set(read ? allowed : [...granted, ...allowed]);
   }
@@ -205,6 +215,8 @@ export function step<State, Event extends Readonly<{ type: string }>>(
     checked: fresh && request.kind === 'write' ? false : checked,
     owed,
     granted,
+    lists,
+    askedAt,
     path: [...trace.path, describe(event)],
     faults,
   };
@@ -240,6 +252,8 @@ export function explore<State, Event extends Readonly<{ type: string }>>(
       trace.checked,
       trace.owed !== null,
       trace.owed !== null && trace.waiting.has(trace.owed),
+      // A request that a list answer has overtaken is another situation than a fresh one.
+      trace.askedAt.get(lane.request(trace.state)?.id ?? -1) === trace.lists,
     ].join(' ');
   const open = [startOf(lane)];
   found.set(signature(open[0]), open[0]);

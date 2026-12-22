@@ -11,6 +11,7 @@ import {
   failed,
   go,
   listed,
+  correction,
   listing,
   sheet,
   staffLane,
@@ -45,6 +46,14 @@ const check = [
   answer('eligible'),
 ] as const;
 const lost = [list('returned'), ...check, submit, fail('lost')] as const;
+/** The same check for the returned list: the file comes from the field of that correction. */
+const correct = [
+  list('returned'),
+  { type: 'correct', listId: 'returned' },
+  { type: 'chooseFile', file: correction, viewer: 'A', corrects: 'returned' },
+  { type: 'check' },
+  answer('eligible'),
+] as const;
 
 /** Walks the steps and returns the last state and everything the oracles found on the way. */
 function walk(...steps: readonly Step[]) {
@@ -62,6 +71,8 @@ describe('R-03 on the staff screen', () => {
   it('1: shows nothing of the earlier session after a conflict', () => {
     const conflict = [outcome, fail('conflict'), unread('unavailable')] as const;
     // At f323c9c00 the return checks the outcome by itself, so its answer comes first here.
+    // Each named walk first shows that it reached the state it is about.
+    expect(walk(...lost).state.owed).not.toBeNull();
     const { state, faults } = walk(
       ...lost,
       resume,
@@ -75,11 +86,19 @@ describe('R-03 on the staff screen', () => {
 
   it('5: renews a second lost submission only after its own outcome check', () => {
     const again = [outcome, answer('unknown'), renew, answer('eligible'), submit] as const;
-    expect(walk(...lost, ...again, fail('lost'), renew).faults).toEqual([]);
+    const second = walk(...lost, ...again).state;
+    expect(second.request).toMatchObject({ kind: 'write', first: null });
+    const { state, faults } = walk(...lost, ...again, fail('lost'), renew);
+    expect(faults).toEqual([]);
+    expect(state.owed).toMatchObject({ checked: false });
+    expect(state.request).toBeNull();
   });
 
   it('H1: sends no correction that another page no longer shows', () => {
-    const correct = [list('returned'), { type: 'correct', listId: 'returned' }, ...check] as const;
+    // The walk has to stand on a checked correction, or it proves nothing about one.
+    const checked = walk(...correct).state.flow;
+    expect(checked).toMatchObject({ at: 'checked', source: { file: correction } });
+    expect(checked.at === 'checked' && checked.source.predecessor?.listId).toBe('returned');
     const { state, faults } = walk(
       ...correct,
       { type: 'page', page: 2 },
@@ -88,6 +107,8 @@ describe('R-03 on the staff screen', () => {
     );
     expect(faults).toEqual([]);
     expect(state.request).toBeNull();
+    expect(state.owed).toBeNull();
+    expect(state.flow).toMatchObject({ at: 'choose', note: 'correctionUnconfirmed' });
   });
 });
 
