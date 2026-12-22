@@ -31,10 +31,11 @@ export type StoredList = Readonly<{
   decided: Receipt | null;
 }>;
 type Written = Readonly<{ id: string; operation: 'submit' | 'decide' }>;
-type Claim = Readonly<{ key: string; digests: readonly string[] }>;
+/** The operation lock a write takes and the digests of its lists. */
+type Claim = Readonly<{ lock: string; digests: readonly string[] }>;
 type Held = {
-  /** The key of the operation lock. */
-  lock: string | null;
+  /** Advisory locks, which last until the transaction ends. */
+  locks: string[];
   /** Digests of the lists locked for update. */
   rows: string[];
   lists: StoredList[];
@@ -55,10 +56,12 @@ const FRESH = {
   fired: 0,
   /** Scheduled writes that had to wait for this request. */
   waited: 0,
+  /** The SQLSTATE of each refused effect. */
+  refused: [] as string[],
   faults: [] as string[],
   apply: (_step: MatrixStep) => {},
-  /** The operation key and the lists of a write by the actor or a peer, as it would start now. */
-  claim: (_step: MatrixStep): Claim => ({ key: '', digests: [] }),
+  /** What a write by the actor or a peer would lock if it started now. */
+  claim: (_step: MatrixStep): Claim => ({ lock: '', digests: [] }),
 };
 export const store: typeof FRESH & { held: Held | null } = { ...FRESH, held: null };
 export const resetStore = (actor: string) =>
@@ -68,6 +71,7 @@ export const resetStore = (actor: string) =>
     grants: [...FRESH.grants],
     ended: [],
     lists: [],
+    refused: [],
     faults: [],
   });
 /** Revokes the live assignment of a scope and, for a replacement, grants another one. */
@@ -91,10 +95,9 @@ const shown = (list: StoredList, receipt: Receipt | null) =>
  * A second connection waits only for what PostgreSQL would make it wait for: the operation lock of
  * the same key, a list this transaction inserted with the same digest, or one it holds for update.
  */
-function waits(held: Held, { key, digests }: Claim) {
+function waits(held: Held, { lock, digests }: Claim) {
   const taken = [...held.rows, ...held.lists.map(list => list.digest)];
-  const lock = held.lock === null ? null : JSON.parse(held.lock).at(-1);
-  return lock === key || digests.some(digest => taken.includes(digest));
+  return held.locks.includes(lock) || digests.some(digest => taken.includes(digest));
 }
 export function change(step: MatrixStep) {
   const { held } = store;
@@ -104,8 +107,13 @@ export function change(step: MatrixStep) {
     held.waiting.push({ step, grants: String(store.grants) });
   } else store.apply(step);
 }
+/** PostgreSQL refuses an effect with this SQLSTATE. */
+function refuse(code: string, message: string): never {
+  store.refused.push(code);
+  throw Object.assign(new Error(message), { code });
+}
 export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
-  const held: Held = { lock: null, rows: [], lists: [], deferred: [], waiting: [] };
+  const held: Held = { locks: [], rows: [], lists: [], deferred: [], waiting: [] };
   store.held = held;
   try {
     const result = await work(database);
@@ -134,8 +142,7 @@ function checkDeferred(held: Held) {
       item => item.key === list.key && item.by === list.by && receiptOf(item)?.mac === receipt?.mac
     );
     const complete = operation === 'decide' || list.position > 1 || upload.length === list.total;
-    if (!receipt || !complete)
-      throw Object.assign(new Error('WP-18 missing import evidence'), { code: '23514' });
+    if (!receipt || !complete) refuse('23514', 'WP-18 missing import evidence');
   }
 }
 
@@ -262,8 +269,7 @@ function write(text: string, params: unknown[]): unknown[][] | null {
   const param = (index: number) => String(params[index]);
   if (/^insert into public.membership_import_lists/u.test(text)) {
     const digest = param(14);
-    if (all().some(list => list.digest === digest))
-      throw Object.assign(new Error('duplicate digest'), { code: '23505' });
+    if (all().some(list => list.digest === digest)) refuse('23505', 'duplicate digest');
     const [id, key, file, by] = [0, 9, 12, 16].map(param);
     const scope = fixture.scopes.findIndex(({ target }) => target.source === params[4]);
     const [position, total] = [Number(params[10]), Number(params[11])];
@@ -290,6 +296,8 @@ function write(text: string, params: unknown[]): unknown[][] | null {
     const facts = ['actor_id', 'operation_key', 'assignment_id', 'request_mac', 'outcome'];
     const [by, key, assignment, mac, outcome] = facts.map(name => String(fact(name)));
     const receipt = { by, key, assignment, mac, outcome, reason: null };
+    // wp18_receipt_append of migration 0127: only a live assignment can carry a receipt.
+    if (!store.grants.includes(assignment)) refuse('42501', 'row-level security policy');
     amend(
       fact('list_id'),
       fact('operation') === 'decide' ? { decided: receipt } : { submitted: receipt }
@@ -311,7 +319,7 @@ function write(text: string, params: unknown[]): unknown[][] | null {
 
 function read(text: string, params: unknown[]): unknown[][] | null {
   if (/as operation_lock/u.test(text)) {
-    store.held!.lock = String(params[0]);
+    store.held!.locks.push(String(params[0]));
     return [[null]];
   }
   // Skips the revocation subquery of the current state and the `from` of `extract`.

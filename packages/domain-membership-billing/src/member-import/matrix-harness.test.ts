@@ -163,6 +163,26 @@ describe('the store', () => {
     expect(await cell.receipts()).toMatchObject({ own: 1, all: 1, twice: false });
   });
 
+  it.each([
+    ['submit', 29, '42501', 'conflict'],
+    ['submit', 39, '23514', 'conflict'],
+    ['decide', 36, '42501', 'unknown'],
+    ['decide', 46, '23514', 'unknown'],
+  ] as const)(
+    'refuses a %s whose assignment is replaced before statement %i with %s',
+    async (name, statement, refused, code) => {
+      const open = name === 'submit' ? staffCell([DIRECT], [DIRECT]) : reviewCell;
+      const cell = await open(name);
+      cell.schedule([[statement, 'replace']]);
+      expect(await cell.ask()).toEqual({ ok: false, code });
+      expect(cell.fired()).toBe(1);
+      expect(store.refused).toEqual([refused]);
+      expect(await cell.receipts()).toMatchObject({ all: 0, state: 'pending' });
+      cell.schedule([]);
+      expect(await cell.ask()).toEqual({ ok: false, code: 'conflict' });
+    }
+  );
+
   it('rolls a decision back when its receipt is hidden before the deferred check', async () => {
     const first = await reviewCell('decide');
     // Counts the statements of the decision without those that prepared it.

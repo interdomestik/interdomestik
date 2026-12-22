@@ -11,6 +11,7 @@ import {
   peer,
   scope,
   staff,
+  tenant,
 } from './portal-unit.test-support';
 import { decisionMac } from './protocol.server';
 import type { MatrixCell } from './recovery-matrix.test-support';
@@ -51,6 +52,9 @@ function cellOf(ask: Ask, commit: (by: string) => void, actor: string, other: st
     faults: () => store.faults,
   };
 }
+/** The lock key of `lockOperation`: another operation or another key is another lock. */
+const lockOf = (operation: 'submit' | 'decide', key: string) =>
+  JSON.stringify(['wp18', tenant, operation, key]);
 function must<T>(result: { ok: boolean; value?: T }): T {
   if (!result.ok || !result.value) throw new Error(JSON.stringify(result));
   return result.value;
@@ -84,7 +88,7 @@ export const staffCell =
     store.claim = step => {
       const by = step === 'peer' ? peer : staff;
       const { groups } = sheets[Number(by === peer)];
-      return { key: keyOf(by), digests: groups.map(({ digest }) => digest) };
+      return { lock: lockOf('submit', keyOf(by)), digests: groups.map(({ digest }) => digest) };
     };
     const commit = (by: string) => {
       const { file, groups } = sheets[Number(by === peer)];
@@ -141,7 +145,10 @@ export const reviewCell: Open = async operation => {
     if (by !== actor) return 'peer-key';
     return store.grants[0] === 'grant-0' ? key : 'second-key';
   };
-  store.claim = step => ({ key: keyOf(step === 'own' ? actor : 'peer'), digests: [digest] });
+  store.claim = step => ({
+    lock: lockOf('decide', keyOf(step === 'own' ? actor : 'peer')),
+    digests: [digest],
+  });
   const commit = (by: string) => {
     const [list] = store.lists;
     if (list.decided) return;
