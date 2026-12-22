@@ -32,6 +32,7 @@ import {
   proveResubmitAuditWait,
   proveSubmitAliasWait,
 } from './office-submit-late-lock.fixture';
+import { proveWaitAssertions } from './office-wait-assertions.fixture';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
@@ -242,6 +243,8 @@ test('submit rechecks its session and scope after the last write, and a receipt 
     await proveResubmitAuditWait(logins);
     await proveLostSubmitResponse(logins);
   }));
+
+test('the wait assertions refuse duplicate effects and an indirect queue', proveWaitAssertions);
 
 test('every later registration write checks its authority after the final audit wait', t =>
   withLateLockLogins(t, 'office_final_wait', logins => proveFinalWaits(t, logins)));

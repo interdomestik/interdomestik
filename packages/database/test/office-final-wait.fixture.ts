@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
 
-import { waitForLockWaiters } from './exchange-rates-lock.fixture';
 import { runSequentially } from './in-order';
 import { inLockOrder, roleCommand } from './k1-role-writer.fixture';
 import { delegatedAdminRole } from './office-issuer-late-lock.fixture';
@@ -27,6 +26,12 @@ import {
   office,
   officeCommand,
 } from './office-registration.fixture';
+import {
+  assertOneEffect,
+  loginOf,
+  waitForDirectQueue,
+  type OfficeEffects,
+} from './office-wait-assertions.fixture';
 
 type Proof = Awaited<ReturnType<typeof advanceTo>>;
 const reason = () => ({ reasonCode: 'evidence_unreadable' });
@@ -39,6 +44,8 @@ const commands = [
     actor: 'reviewer',
     revision: 1,
     state: 'proof_verified',
+    decision: null,
+    added: {},
     facts: ({ ref, paid }: Proof) => ({ evidenceRef: ref, sourcePaidThrough: paid }),
   },
   {
@@ -47,6 +54,8 @@ const commands = [
     actor: 'decider',
     revision: 1,
     state: 'rejected',
+    decision: 'rejected',
+    added: {},
     facts: reason,
   },
   {
@@ -55,6 +64,8 @@ const commands = [
     actor: 'decider',
     revision: 2,
     state: 'registered',
+    decision: 'approved',
+    added: { journal: 1, fences: 1, approvals: 1, periods: 1 },
     facts: () => ({}),
   },
   {
@@ -63,6 +74,8 @@ const commands = [
     actor: 'decider',
     revision: 3,
     state: 'suspended',
+    decision: 'approved',
+    added: { journal: 1 },
     facts: reason,
   },
 ] as const;
@@ -70,16 +83,16 @@ type Command = (typeof commands)[number];
 
 /** The exact rows attributable to one registration, with every fulfillment effect. */
 async function effectsOf(admin: postgres.Sql, registration: string, email: string) {
-  const [row] = await admin`SELECT to_jsonb(g) AS registration,
-      (SELECT jsonb_agg(to_jsonb(k) ORDER BY k.recorded_at, k.operation_key)
+  const [row] = await admin<OfficeEffects[]>`SELECT to_jsonb(g) AS registration,
+      (SELECT coalesce(jsonb_agg(to_jsonb(k) ORDER BY k.recorded_at, k.operation_key), '[]')
         FROM office_registration_receipts k WHERE k.registration_id = g.id) AS receipts,
-      (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM audit_log a
+      (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id), '[]') FROM audit_log a
         WHERE a.entity_id = g.id::text) AS audits,
-      (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.id) FROM membership_import_lists l
+      (SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY l.id), '[]') FROM membership_import_lists l
         WHERE l.source_key = s.source_key) AS lists,
-      (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM membership_import_rows r
+      (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id), '[]') FROM membership_import_rows r
         JOIN membership_import_lists l ON l.id = r.list_id WHERE l.source_key = s.source_key) AS rows,
-      (SELECT jsonb_agg(to_jsonb(j) ORDER BY j.revision)
+      (SELECT coalesce(jsonb_agg(to_jsonb(j) ORDER BY j.revision), '[]')
         FROM membership_prior_paid_list_revisions j WHERE j.list_id = g.list_id) AS journal,
       (SELECT count(*)::int FROM member_sign_in_fences) AS fences,
       (SELECT count(*)::int FROM pilot_role_roster_approvals) AS approvals,
@@ -139,20 +152,38 @@ async function proveExpiry(logins: LateLockLogins, command: Command, expiry: 'sc
   }
 }
 
+/** Approval's member, sign-in fence, period, journal and roster use, each written once. */
+const once = {
+  journal: 1,
+  approvals: 1,
+  consumed: 1,
+  profiles: 1,
+  fences: 1,
+  periods: 1,
+  bound: 1,
+  audits: 1,
+  receipts: 1,
+};
+
 /** The same wait inside the window applies once, and the exact key replays without effects. */
 async function proveTimely(logins: LateLockLogins, command: Command) {
   const { run, effects, applied, replayed } = await arm(logins, command, 'timely');
+  const before = await effects();
   const outcome = await whileBlocked(logins.observer, auditHolder(logins.observer), run);
   assert.deepEqual(outcome, { value: applied });
   const committed = await effects();
+  assertOneEffect(before, committed, command);
+  if (command.operation === 'approve_and_fulfill') assert.deepEqual(committed.fulfillment, once);
   assert.deepEqual(await run(), replayed);
   assert.deepEqual(await effects(), committed);
 }
 
 /** A real K1 mutation of the operator queues behind the command, which still clears its tail. */
 async function proveQueuedRoleChange(logins: LateLockLogins, command: Command) {
-  const { admin, observer, k1, approver } = logins;
-  const { actor, run, applied } = await arm(logins, command, 'queued');
+  const { admin, observer, call, k1, approver } = logins;
+  const { actor, run, applied, effects } = await arm(logins, command, 'queued');
+  const before = await effects();
+  const order = { first: await loginOf(call), second: await loginOf(k1) };
   const agent = { target: office.reviewer, role: 'agent' };
   const adminRole = await delegatedAdminRole(approver, office.decider);
   const [change, undo] =
@@ -165,11 +196,12 @@ async function proveQueuedRoleChange(logins: LateLockLogins, command: Command) {
       queued = roleCommand(k1, change);
       const premature = () => assert.fail('the role change must queue behind the office command');
       await Promise.race([
-        waitForLockWaiters(observer, blocker, 2),
+        waitForDirectQueue(observer, { holder: blocker, ...order }),
         queued.then(premature, premature),
       ]);
     });
     assert.deepEqual(result, applied);
+    assertOneEffect(before, await effects(), command);
     assert.equal(await queued, true);
     assert.equal(await roleCommand(k1, undo), true);
   } finally {

@@ -68,7 +68,10 @@ async function proveEntityRace({ admin, observer, issuer }: LateLockLogins) {
   }
 }
 
-/** The entity is already locked while issuance still waits on a named user. */
+/**
+ * The entity is already share-locked while issuance still waits on a named user. A foreign key's key
+ * share would admit this probe, and with it a deactivation.
+ */
 async function proveEntityHeld({ admin, observer, issuer }: LateLockLogins) {
   const before = await issuances(admin);
   await inLockOrder(
@@ -78,7 +81,7 @@ async function proveEntityHeld({ admin, observer, issuer }: LateLockLogins) {
     () => issueScope(admin, issuer, { email: 'issue.held.entity@example.invalid' }),
     () =>
       assert.rejects(
-        admin`SELECT id FROM legal_entities WHERE id = ${office.entity} FOR UPDATE NOWAIT`,
+        admin`SELECT id FROM legal_entities WHERE id = ${office.entity} FOR NO KEY UPDATE NOWAIT`,
         { code: '55P03' }
       )
   );
