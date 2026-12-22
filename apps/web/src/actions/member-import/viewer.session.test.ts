@@ -41,10 +41,14 @@ vi.mock(
   () => ({ evaluateUpload: reads.evaluateUpload, readRecorded: reads.readRecorded })
 );
 
-import type { ListAnswer, Original } from '@/features/staff/member-import/staff-import-contract';
+import type { ListAnswer } from '@/features/staff/member-import/staff-import-contract';
 import { reduce } from '@/features/staff/member-import/staff-import-reducer';
 import { perform, readImports } from '@/features/staff/member-import/staff-import-requests';
-import { initialState, type State } from '@/features/staff/member-import/staff-import-state';
+import {
+  initialState,
+  type Attempt,
+  type State,
+} from '@/features/staff/member-import/staff-import-state';
 import * as authModule from '@/lib/auth';
 import {
   PASSWORD,
@@ -174,7 +178,8 @@ describe('the requests of the staff screen over the real answers', () => {
     if (checked.status !== 'eligible') throw new Error(checked.status);
     expect(checked.viewer).toBe(viewer);
     const { key, intent, proof } = checked.ready;
-    const original: Original = { ...source, key, intent };
+    const { groups } = checked.ready;
+    const original: Attempt = { ...source, key, intent, groups, unresolved: true, asked: false };
 
     const outcome = await perform({ id: 2, kind: 'outcome', original });
     expect(outcome.answer).toEqual({ status: 'unknown', viewer });

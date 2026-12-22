@@ -47,7 +47,7 @@ describe('the requests of the review screen', () => {
     const shown = {
       ...item(),
       ...secret,
-      label: { kind: 'company', name: 'Company', ...secret },
+      label: { kind: 'company' as const, name: 'Company', ...secret },
       own: { ...own, ...secret },
     };
     const facts = { ...evidence(), ...secret, rows: [{ ...evidence().rows[0], ...secret }] };
