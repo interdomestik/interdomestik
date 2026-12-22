@@ -180,15 +180,14 @@ describe('a lost scope', () => {
     expect(document.body).not.toHaveTextContent(copy.result.recordedAs);
   });
 
-  it('shows a result on another page only after its own fresh answer', async () => {
+  it('clears a result at a return, also when it is on another page', async () => {
     await record();
-    const answer = deferred();
-    mocks.outcome.mockReturnValueOnce(answer.promise);
     await resume(lists([item('list-2')], [], { moreHistory: true }));
-    await waitFor(() => expect(mocks.outcome).toHaveBeenCalledWith(original));
-    const card = screen.getByTestId('import-review-result-recorded');
-    expect(card).not.toBeVisible();
-    await settle(answer, failure('NOT_FOUND'));
     expect(screen.queryByTestId('import-review-result-recorded')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(reason);
+    expect(screen.getByTestId('import-review-queue')).toBeVisible();
+    // A return sends no decision and no outcome check by itself.
+    expect(mocks.outcome).not.toHaveBeenCalled();
+    expect(mocks.decide).toHaveBeenCalledOnce();
   });
 });

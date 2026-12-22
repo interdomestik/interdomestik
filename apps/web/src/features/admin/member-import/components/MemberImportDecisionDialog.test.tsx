@@ -11,6 +11,7 @@ import {
   open,
   own,
   past,
+  pending,
   ready,
   reason,
   recorded,
@@ -116,20 +117,29 @@ describe('the decision dialog', () => {
     expect(mocks.decide).toHaveBeenCalledOnce();
   });
 
-  it('hides its content after focus until the fresh lists confirm it, and keeps the choice', async () => {
+  it('goes with its choice at a return, and the evidence is read again', async () => {
     const user = await open();
     await chooseReturn(user);
-    const chosen = screen.getByRole('radio', { name: reason });
     const answer = deferred();
     mocks.list.mockReturnValueOnce(answer.promise);
     fireEvent.focus(globalThis.window);
-    expect(chosen).not.toBeVisible();
+    expect(dialog()).not.toBeInTheDocument();
+    expect(screen.queryByTestId('import-review-detail')).not.toBeInTheDocument();
+    mocks.review.mockResolvedValueOnce(pending('ready', { view: 'view-2' }));
     await settle(answer, lists());
-    expect(chosen).toBeVisible();
-    expect(chosen).toBeChecked();
+    const card = await screen.findByTestId('import-review-detail');
+    expect(dialog()).not.toBeInTheDocument();
+    expect(within(card).getByRole('heading', { level: 2 })).toHaveFocus();
+    await user.click(screen.getByTestId('import-review-return'));
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    await user.click(screen.getByRole('radio', { name: reason }));
+    await confirm(user);
+    expect(mocks.review).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mode: 'prepare', view: 'view-2' })
+    );
   });
 
-  it('steps back for the retry when the lists cannot be read', async () => {
+  it('gives way to the retry when the lists cannot be read', async () => {
     const user = await open();
     await chooseReturn(user);
     mocks.list.mockRejectedValueOnce(new Error('offline'));
@@ -139,8 +149,10 @@ describe('the decision dialog', () => {
     mocks.list.mockRejectedValueOnce(new Error('offline'));
     await user.click(retry);
     await waitFor(() => expect(screen.getByRole('button', { name: shared.retry })).toHaveFocus());
+    mocks.review.mockResolvedValueOnce(pending());
     await user.click(screen.getByRole('button', { name: shared.retry }));
-    expect(await screen.findByRole('radio', { name: reason })).toBeChecked();
+    expect(await screen.findByTestId('import-review-detail')).toBeVisible();
+    expect(dialog()).not.toBeInTheDocument();
   });
 
   it('closes when a peer decides, and moves the lost focus to the result', async () => {

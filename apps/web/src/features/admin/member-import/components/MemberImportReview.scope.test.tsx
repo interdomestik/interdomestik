@@ -5,6 +5,7 @@ import {
   confirm,
   copy,
   deferred,
+  failure,
   installScreenMocks,
   item,
   lists,
@@ -14,6 +15,7 @@ import {
   past,
   pending,
   ready,
+  reason,
   renew,
   resume,
   settle,
@@ -27,16 +29,18 @@ installScreenMocks();
 const announced = () => screen.getByRole('status');
 
 describe('B2: a list that is still loading at a resume', () => {
-  it('is not opened by its late answer once the delegation is gone', async () => {
+  it('is asked for once more, and its late answer opens nothing', async () => {
     const user = await start();
     const late = deferred();
     mocks.review.mockReturnValueOnce(late.promise);
     await user.click(screen.getByTestId('import-review-open'));
+    mocks.review.mockResolvedValueOnce(failure('NOT_FOUND'));
     await resume(lists([]));
     await settle(late, pending());
+    await waitFor(() => expect(announced()).toHaveTextContent(copy.note.listGone));
     expect(screen.queryByTestId('import-review-detail')).not.toBeInTheDocument();
     expect(screen.queryByTestId('import-review-approve')).not.toBeInTheDocument();
-    expect(announced()).toHaveTextContent(copy.note.listGone);
+    expect(mocks.review).toHaveBeenCalledTimes(2);
   });
 
   it('is read again when the fresh queue still holds it', async () => {
@@ -50,7 +54,7 @@ describe('B2: a list that is still loading at a resume', () => {
 });
 
 describe('B5: an unresolved decision whose list moved to another page', () => {
-  it('has its outcome checked first, and is neither renewed nor sent by itself', async () => {
+  it('is shown without content, and is neither checked, renewed nor sent by itself', async () => {
     mocks.list.mockResolvedValue(lists([item('list-0')], [], { morePending: true }));
     const user = await start();
     mocks.list.mockResolvedValue(lists([item()]));
@@ -71,26 +75,32 @@ describe('B5: an unresolved decision whose list moved to another page', () => {
     const reviews = mocks.review.mock.calls.length;
     // A peer decided an earlier list, so this one is on page one now.
     await resume(lists([item('list-9')]));
-    await waitFor(() => expect(mocks.outcome).toHaveBeenCalledOnce());
+    expect(await screen.findByTestId('import-review-unknown')).toBeVisible();
+    expect(document.body).not.toHaveTextContent(reason);
+    expect(screen.queryByTestId('import-review-renew')).not.toBeInTheDocument();
+    expect(mocks.outcome).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('import-review-check-outcome'));
     expect(await screen.findByTestId('import-review-stillUnknown')).toBeVisible();
+    // Finding 2 of R-03: an unknown outcome confirms neither the list nor its private reason.
+    expect(document.body).not.toHaveTextContent(reason);
     expect(mocks.review).toHaveBeenCalledTimes(reviews);
-    expect(screen.queryByTestId('import-review-confirm-again')).not.toBeInTheDocument();
     expect(mocks.decide).toHaveBeenCalledOnce();
   });
 
-  it('has its outcome checked also while its own page still lists it', async () => {
+  it('needs its outcome check again also while its own page still lists it', async () => {
     const user = await lose();
     await renew(user);
     await screen.findByTestId('import-review-reconfirm');
     await resume(lists());
-    await waitFor(() => expect(mocks.outcome).toHaveBeenCalledTimes(2));
-    expect(await screen.findByTestId('import-review-stillUnknown')).toBeVisible();
+    expect(await screen.findByTestId('import-review-unknown')).toBeVisible();
     expect(screen.queryByTestId('import-review-confirm-again')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('import-review-renew')).not.toBeInTheDocument();
+    expect(mocks.outcome).toHaveBeenCalledOnce();
   });
 });
 
 describe('expiry', () => {
-  it('closes a dialog whose view expired while its preparation was interrupted', async () => {
+  it('ends a preparation that it interrupted, and reads the expired evidence again', async () => {
     const user = await open(pending('ready', { expiresAt: Date.now() + 1500 }));
     await chooseReturn(user);
     mocks.review.mockReturnValueOnce(deferred().promise);
@@ -98,10 +108,12 @@ describe('expiry', () => {
     await waitFor(() => expect(screen.getByTestId('import-review-expired')).toBeInTheDocument(), {
       timeout: 3000,
     });
+    mocks.review.mockResolvedValueOnce(pending());
     await resume(lists());
+    expect(await screen.findByTestId('import-review-detail')).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByTestId('import-review-expired')).toBeVisible();
-    expect(announced()).toHaveTextContent(copy.expired.title);
+    expect(screen.queryByTestId('import-review-expired')).not.toBeInTheDocument();
+    expect(mocks.decide).not.toHaveBeenCalled();
   });
 
   it('announces that a renewed proof expired', async () => {

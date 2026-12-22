@@ -14,7 +14,7 @@ it('shows nothing of a sealed request, also not in a copy of the state', () => {
 
 it('is opened by the two request modules only', () => {
   const opened = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
-    .filter(file => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .filter(file => /\.tsx?$/.test(file) && !/\.test(-support)?\.tsx?$/.test(file))
     .filter(file => readFileSync(path.join(SOURCE, file), 'utf8').includes('openSealed'));
   expect(opened.sort()).toEqual([
     'components/membership/member-import-sealed.ts',

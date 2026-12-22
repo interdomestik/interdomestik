@@ -11,11 +11,13 @@ import {
   deciding,
   detail,
   DUPLICATE,
+  elsewhere,
   failed,
   item,
   listed,
   lists,
   lost,
+  originalOf,
   own,
   past,
   pending,
@@ -27,7 +29,7 @@ import {
   run,
   unknown,
 } from './review-reducer.test-support';
-import { dialogOf, initialState, queueOf, viewOf } from './review-state';
+import { dialogOf, initialState, queueOf, resultOf, viewOf } from './review-state';
 
 describe('the ordinary journey', () => {
   it('goes from the queue to one recorded decision and reads the lists again', () => {
@@ -92,8 +94,10 @@ describe('a decision that certainly recorded nothing', () => {
     ['unavailable', 'refusedUnavailable'],
   ])('closes the old confirmation after %s and reads the list again', (code, note) => {
     for (const before of [preparing(), deciding()]) {
-      const state = answered(before, failed(code));
-      expect(dialogOf(state)).toBeNull();
+      const refused = answered(before, failed(code));
+      expect(dialogOf(refused)).toBeNull();
+      // A definite refusal forgets the lists too, so they are read before the list is loaded.
+      const state = code === 'unavailable' ? refused : listed(refused);
       expect(state.request).toMatchObject({ kind: 'load', target: { listId: 'list-1' }, note });
       const fresh = answered(state, pending('view-2'));
       expect(fresh.flow).toMatchObject({ at: 'detail', draft: null, note });
@@ -140,12 +144,13 @@ describe('a lost answer', () => {
 
   it('renews the original request and confirms exactly that again', () => {
     expect(viewOf(renewed())).toBe('reconfirm');
-    const { request } = reduce(renewed(), { type: 'reconfirm' });
-    expect(request).toMatchObject({
-      kind: 'decide',
-      proof: 'proof-2',
-      first: false,
-      original: { key: 'key-1', intent: 'intent-1', decision: DUPLICATE },
+    const state = reduce(renewed(), { type: 'reconfirm' });
+    expect(state.request).toMatchObject({ kind: 'decide', proof: 'proof-2', first: false });
+    expect(originalOf(state)).toEqual({
+      target: { entity: 'entity-1', listId: 'list-1' },
+      decision: DUPLICATE,
+      key: 'key-1',
+      intent: 'intent-1',
     });
   });
 
@@ -163,11 +168,22 @@ describe('a lost answer', () => {
       reduce(renewed(), { type: 'reconfirm' }),
     ];
     for (const before of later) {
-      const state = answered(before, answer);
+      const after = answered(before, answer);
+      // A definite refusal reads the lists first, and the decision comes back without its content.
+      const state = after.scope.lists ? after : listed(after, elsewhere());
       expect(viewOf(state)).toBe('open');
-      expect(attemptOf(state)).toMatchObject({ key: 'key-1', asked: true });
+      expect(originalOf(state)).toMatchObject({ key: 'key-1', decision: DUPLICATE });
     }
   });
+
+  it.each<FailureCode>(['lost', 'unavailable', 'invalid'])(
+    'is not renewed after an outcome check that answered %s',
+    code => {
+      const state = answered(reduce(lost(), { type: 'outcome' }), failed(code));
+      expect(viewOf(state)).toBe('open');
+      expect(reduce(state, { type: 'renew' })).toBe(state);
+    }
+  );
 
   it('stays open when its renewed proof expires', () => {
     const state = reduce(renewed(), { type: 'expired', token: 'proof-2' });
@@ -221,7 +237,8 @@ describe('a list that is decided meanwhile', () => {
     expect(state.reading).not.toBeNull();
     expect(JSON.stringify(state.flow)).not.toContain('duplicate');
     const shown = listed(state, lists([], [past('rejected', own)]));
-    expect(shown.flow).toMatchObject({ kind: 'decided', item: { own } });
+    expect(shown.flow).toMatchObject({ kind: 'decided' });
+    expect(shown.flow.at === 'done' && resultOf(shown, shown.flow)?.own).toEqual(own);
   });
 });
 
@@ -240,10 +257,11 @@ describe('a late answer', () => {
     expect(queueOf(late)).toEqual([]);
   });
 
-  it('opens no list that is known to be decided', () => {
+  it('opens no list that the fresh history shows as decided', () => {
     const opening = reduce(queue(), { type: 'open', listId: 'list-1' });
     const newer = listed(reduce(opening, { type: 'page', pages: {} }), lists([], [past()]));
-    expect(viewOf(answered(newer, pending()))).toBe('queue');
+    expect(viewOf(newer)).toBe('done');
+    expect(newer.request).toBeNull();
   });
 
   it('reports an unknown outcome as open, never as nothing recorded', () => {

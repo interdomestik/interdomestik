@@ -1,6 +1,7 @@
 import type { FailureCode } from '@/components/membership/member-import-answers';
 import type { Decision, Evidence, ReviewAnswer, ReviewItem, ReviewLists } from './review-contract';
 import { reduce } from './review-reducer';
+import { openSealed } from '@/components/membership/member-import-sealed';
 import { initialState, type Event, type State } from './review-state';
 
 // Builders and the shared journey of the pure tests of the review reducer.
@@ -57,6 +58,7 @@ export const evidence = (approval: Evidence['approval'] = 'ready'): Evidence => 
   capacity: null,
   rows: [{ position: 1, kind: 'receipt', through: '2027-11-30' }],
 });
+export const DUPLICATE: Decision = { choice: 'rejected', reason: 'duplicate' };
 export const failed = (code: FailureCode): ReviewAnswer => ({ status: 'failed', code });
 export const unknown: ReviewAnswer = { status: 'unknown', viewer: 'A' };
 export const pending = (view = 'view-1', approval?: Evidence['approval']): ReviewAnswer => ({
@@ -70,6 +72,7 @@ export const pending = (view = 'view-1', approval?: Evidence['approval']): Revie
 export const ready = (proof = 'proof-1'): ReviewAnswer => ({
   status: 'ready',
   item: item(),
+  decision: DUPLICATE,
   evidence: evidence(),
   key: 'key-1',
   intent: 'intent-1',
@@ -92,7 +95,6 @@ export const decided = (shown = past()): ReviewAnswer => ({
   viewer: 'A',
 });
 
-export const DUPLICATE: Decision = { choice: 'rejected', reason: 'duplicate' };
 export const own = { recorded: 'rejected', reason: 'duplicate' };
 export const queue = (answer?: ReviewLists) => listed(initialState, answer);
 export const detail = (answer = pending()) =>
@@ -112,3 +114,5 @@ export const attemptOf = (state: State) => {
   if (state.flow.at !== 'attempt') throw new Error(`no attempt in ${state.flow.at}`);
   return state.flow.attempt;
 };
+/** The original request behind the open decision, as only the request layer reads it. */
+export const originalOf = (state: State) => openSealed(attemptOf(state).sent);

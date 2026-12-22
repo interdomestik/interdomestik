@@ -23,6 +23,7 @@ import {
   lists,
   lost,
   own,
+  preparing,
 } from './review-reducer.test-support';
 import { perform, readLists } from './review-requests';
 
@@ -58,6 +59,7 @@ describe('the requests of the review screen', () => {
     mocks.list.mockResolvedValue(success(lists([shown], [shown])));
     const answers: unknown[] = [await readLists({ pendingPage: 1, historyPage: 1 })];
     const load = { id: 1, kind: 'load', target: { entity: 'e', listId: 'l' }, note: null } as const;
+    const prepare = preparing().request!;
     const receipt = { status: 'recorded', listId: 'l', recorded: 'rejected', current: 'rejected' };
     for (const data of [
       { status: 'pending', item: shown, evidence: facts, view: 'v', expiresAt: 1 },
@@ -66,13 +68,13 @@ describe('the requests of the review screen', () => {
       receipt,
     ]) {
       mocks.review.mockResolvedValueOnce(success(data));
-      answers.push(await perform(load));
+      answers.push(await perform(data.status === 'ready' ? prepare : load));
     }
     mocks.decide.mockResolvedValue(success(receipt));
     answers.push(await perform(deciding().request!));
     for (const data of [receipt, { status: 'unknown' }]) {
       mocks.outcome.mockResolvedValueOnce(success(data));
-      answers.push(await perform({ id: 2, kind: 'outcome', original: attemptOf(lost()) }));
+      answers.push(await perform({ id: 2, kind: 'outcome', sent: attemptOf(lost()).sent }));
     }
     const kept = JSON.stringify(answers);
     expect(answers).toHaveLength(8);
