@@ -8,9 +8,11 @@ import {
   BROKER,
   counts,
   DIRECT,
+  FINAL_DAY,
   LATER_DIRECT,
   portalFixture,
   session,
+  SPARE_BROKER,
   SPARE_DIRECT,
   value,
   visibleLists,
@@ -24,31 +26,39 @@ export async function portalOwnership(
   module: Portal,
   { executeImport }: Pick<typeof import('./commands.server'), 'executeImport'>
 ) {
-  const { s, peer, as, upload, prepare, fixture, live } = await portalFixture(db, module);
+  const { s, broker, peer, as, upload, prepare, fixture, live } = await portalFixture(db, module);
   const [mine, theirs] = [as(s.staff), as(peer)];
   const send = async (portal: typeof mine, input: ReturnType<typeof upload>) => {
     const { retained, proof } = await prepare(portal, input);
     const { lists } = value(await portal.submit({ ...retained, proof, verified: true }));
     return { retained, listId: lists[0].listId };
   };
+  const reject = async (listId: string) => {
+    const [{ digest }] =
+      await observer`select digest from membership_import_lists where id=${listId}`;
+    const decided = await executeImport(
+      session(s, s.decider, 'tenant_admin'),
+      fixtureEvidence(fixture, live),
+      {
+        entity: s.entity,
+        operation: 'decide',
+        key: randomUUID(),
+        listId,
+        digest,
+        choice: 'rejected',
+        reason: 'proof_invalid',
+      }
+    );
+    expect(decided).toMatchObject({ ok: true, lists: [{ current: 'rejected' }] });
+  };
+  const replaceAssignment = async (id: string, source: string) => {
+    await observer`update membership_import_assignments set revoked_at=now(),revoked_by=${s.user}
+      where id=${id}`;
+    await grant(observer, s, s.staff, 'import', source);
+  };
   const pending = await send(mine, upload(BROKER));
   const refused = await send(mine, upload(DIRECT));
-  const [{ digest }] =
-    await observer`select digest from membership_import_lists where id=${refused.listId}`;
-  const decided = await executeImport(
-    session(s, s.decider, 'tenant_admin'),
-    fixtureEvidence(fixture, live),
-    {
-      entity: s.entity,
-      operation: 'decide',
-      key: randomUUID(),
-      listId: refused.listId,
-      digest,
-      choice: 'rejected',
-      reason: 'proof_invalid',
-    }
-  );
-  expect(decided).toMatchObject({ ok: true, lists: [{ current: 'rejected' }] });
+  await reject(refused.listId);
 
   const own = value(await mine.list({ page: 1 }));
   expect(own.entities).toEqual(fixture.entities);
@@ -74,6 +84,9 @@ export async function portalOwnership(
     [theirs, correction],
     [mine, { ...correction, predecessor: randomUUID() }],
     [mine, { ...correction, predecessor: pending.listId }],
+    // Content that was already uploaded does not excuse an invalid predecessor.
+    [mine, { ...upload(BROKER), predecessor: pending.listId }],
+    [mine, { ...upload(BROKER), predecessor: randomUUID() }],
   ] as const;
   await runSequentially(refusals, async ([portal, input]) => {
     const answer = await portal.preview({ mode: 'new', ...input });
@@ -93,9 +106,19 @@ export async function portalOwnership(
     await mine.preview({ mode: 'new', ...upload(LATER_DIRECT), predecessor: refused.listId })
   ).toMatchObject({ code: 'forbidden' });
 
-  await db`update membership_import_assignments set revoked_at=now(),revoked_by=${s.user}
-    where id=${s.submit}`;
-  await grant(db, s, s.staff, 'import', 'direct');
+  // A second key for the recorded correction still learns of it, although it used the predecessor.
+  expect(value(await mine.preview({ mode: 'new', ...correction }))).toMatchObject({
+    status: 'existing_upload',
+    lists: [{ listId: corrected.listId }],
+  });
+
+  // A rejected list that nobody replaced is a valid predecessor until its assignment is replaced.
+  const unused = await send(mine, upload(FINAL_DAY));
+  await reject(unused.listId);
+  const successor = { mode: 'new', ...upload(LATER_DIRECT), predecessor: unused.listId };
+  expect(value(await mine.preview(successor))).toMatchObject({ status: 'eligible' });
+  await replaceAssignment(s.submit, 'direct');
+  expect(await mine.preview(successor)).toEqual({ ok: false, code: 'forbidden' });
   expect(await visibleLists(db, s, s.staff)).toContain(corrected.listId);
   expect(value(await mine.list({ page: 1 })).submissions.map(item => item.listId)).toEqual([
     pending.listId,
@@ -103,4 +126,33 @@ export async function portalOwnership(
   expect(value(await mine.outcome(corrected.retained))).toEqual({ status: 'unknown' });
   expect(await mine.preview({ mode: 'renew', ...corrected.retained })).toMatchObject({ ok: false });
   await send(mine, upload(LATER_DIRECT));
+
+  // The assignment is replaced after the commit and before the receipt is read. The list is this
+  // key's own, so the answer is unknown and never an earlier upload.
+  const late = await prepare(mine, upload(SPARE_BROKER));
+  let replaced = false;
+  const interrupted = module.staffImportPortal(
+    {
+      authority: session(s),
+      session: `session-${s.staff}`,
+      async live(authority) {
+        const committed = await observer`select 1 from membership_import_lists
+          where upload_key=${late.retained.key}`;
+        if (committed.length > 0 && !replaced) {
+          replaced = true;
+          await replaceAssignment(broker, 'broker');
+        }
+        return live(authority);
+      },
+    },
+    fixture
+  );
+  const attempt = { ...late.retained, proof: late.proof, verified: true };
+  const unknown = { ok: false, code: 'unknown' };
+  expect(await interrupted.submit(attempt)).toEqual(unknown);
+  expect(replaced).toBe(true);
+  const settled = await counts(observer);
+  expect(await mine.submit(attempt)).toEqual(unknown);
+  expect(await mine.preview({ mode: 'renew', ...late.retained })).toEqual(unknown);
+  expect(await counts(observer)).toEqual(settled);
 }

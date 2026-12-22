@@ -186,30 +186,47 @@ export async function seedPopulation(
 }
 
 /**
- * The registered scopes are the only ones that can hold a reservation. Migration 0088's default
- * entity (its ID is the tenant ID) exists too and must stay unused: no assignment, year or list.
+ * The registered scopes are the only ones that can hold a reservation, and the registered writers
+ * the only ones who cover them all. Every grant is compared with its holder: before the first list
+ * there is no submitter to check. Migration 0088's default entity (its ID is the tenant ID) exists
+ * too and must stay unused: no assignment, year or list.
  */
-export async function verifyInventory(db: DisposableClient, { fixture }: SeededPopulation) {
-  const targets = fixture.scopes.map(({ entity, target }) =>
-    [entity, target.source ?? '', target.sponsor ?? ''].join('|')
-  );
-  const [facts] = await db<Record<'entities' | 'years' | 'targets', string[]>[]>`select
+export async function verifyInventory(
+  db: DisposableClient,
+  { fixture, actorId }: Pick<SeededPopulation, 'fixture' | 'actorId'>
+) {
+  const held = (capacity: string, holder: string, scopes = fixture.scopes) =>
+    scopes.map(({ entity, target }) =>
+      [capacity, holder, entity, target.source ?? '', target.sponsor ?? ''].join('|')
+    );
+  const direct = fixture.scopes.filter(({ target }) => target.source === 'direct');
+  const [facts] = await db<
+    (Record<'entities' | 'years' | 'grants', string[]> & Record<'ended' | 'lists', number>)[]
+  >`select
     array(select id from legal_entities where tenant_id=${fixture.tenant}) as entities,
     array(select id from sponsor_contract_years where tenant_id=${fixture.tenant}) as years,
-    array(select distinct concat_ws('|', legal_entity_id, coalesce(source_key, ''), coalesce(sponsor_id, ''))
-      from membership_import_assignments where tenant_id=${fixture.tenant}) as targets`;
-  const [{ lists }] =
-    await db`select count(*)::int as lists from membership_import_lists where tenant_id=${fixture.tenant}`;
+    array(select concat_ws('|', capacity, staff_user_id, legal_entity_id, coalesce(source_key, ''), coalesce(sponsor_id, ''))
+      from membership_import_assignments where tenant_id=${fixture.tenant}) as grants,
+    (select count(*)::int from membership_import_assignments where tenant_id=${fixture.tenant}
+      and (revoked_at is not null or valid_from > now() or valid_until <= now())) as ended,
+    (select count(*)::int from membership_import_lists where tenant_id=${fixture.tenant}) as lists`;
   const same = (left: readonly string[], right: readonly string[]) =>
-    left.length === right.length && right.every(item => left.includes(item));
+    left.length === right.length &&
+    new Set(right).size === right.length &&
+    right.every(item => left.includes(item));
   const closed =
-    lists === 0 &&
+    facts.lists === 0 &&
+    facts.ended === 0 &&
     same(facts.entities, [fixture.tenant, ...fixture.entities.map(item => item.id)]) &&
     same(
       facts.years,
       fixture.scopes.flatMap(({ target }) => (target.year === null ? [] : [target.year]))
     ) &&
-    same(facts.targets, targets);
+    same(facts.grants, [
+      ...fixture.writers.flatMap(writer => held('import', writer)),
+      ...held('import', actorId('direct'), direct),
+      ...held('decision', actorId('decider')),
+    ]);
   if (!closed) throw new Error('WP-18 fixture inventory is not closed');
 }
 
@@ -229,7 +246,10 @@ export async function signIn(auth: AuthHandler, email: string, password: string,
   return cookies.join('; ');
 }
 
-/** Committed facts counted around replay and refusal. Refusal audits are not effects. */
+/**
+ * Committed facts counted around replay and refusal. Refusal audits are not effects.
+ * `sessionVersions` changes with every write of a session row, also when the count stays the same.
+ */
 export async function effects(db: DisposableClient) {
   const [counts] = await db`select
     (select count(*)::int from membership_import_lists) as lists,
@@ -239,6 +259,8 @@ export async function effects(db: DisposableClient) {
     (select count(*)::int from membership_prior_paid_list_revisions) as revisions,
     (select count(*)::int from audit_log where action like 'member_import.%') as audits,
     (select count(*)::int from session) as sessions,
+    (select hashtext(coalesce(string_agg(id || ':' || xmin::text || ':' || ctid::text, ',' order by id), ''))
+      from session) as "sessionVersions",
     (select count(*)::int from "user") as users,
     (select count(*)::int from membership_periods) as periods,
     (select count(*)::int from sponsor_mail_outbox) as mail,

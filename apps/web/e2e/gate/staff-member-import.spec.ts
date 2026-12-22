@@ -96,8 +96,11 @@ if (managedRun) {
     for (const actor of ['agent', 'decider'] as const) {
       test(`${actor} cannot open the screen`, async ({ openAs }) => {
         const page = await openAs(actor, SCREEN);
-        // The refusal must be the screen's own 404, not a bounce to sign-in without a session.
-        await expect(page.getByTestId('not-found-page').first()).toBeVisible();
+        // The refusal must be the screen's own 404, not a bounce to sign-in without a session. The
+        // error boundary carries the same marker, but only the 404 names its scope.
+        const boundary = page.getByTestId('not-found-page').filter({ visible: true });
+        await expect(boundary).toHaveCount(1);
+        await expect(boundary).toHaveAttribute('data-not-found-scope', 'locale-not-found');
         expect(new URL(page.url()).pathname).toMatch(/\/staff\/import$/u);
         await expect(page.getByTestId('staff-member-import-page')).toHaveCount(0);
         await expect(page.locator('input[type="file"]')).toHaveCount(0);

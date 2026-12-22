@@ -62,6 +62,20 @@ describe('authorizeSessionTenant', () => {
     expect(readTenantAuthority(authorized!.authority).tenantId).toBe('tenant-access');
   });
 
+  it('leaves the session unrenewed only when a caller asks for it', async () => {
+    const requestHeaders = new Headers({ cookie: 'session=abc' });
+    hoisted.getSession.mockResolvedValue(session);
+    await authorizeSessionTenant(requestHeaders, true);
+    expect(hoisted.getSession).toHaveBeenLastCalledWith({
+      headers: requestHeaders,
+      query: { disableRefresh: true },
+    });
+    await authorizeSessionTenant(requestHeaders, false);
+    expect(hoisted.getSession).toHaveBeenLastCalledWith({ headers: requestHeaders });
+    await expect(authorizeSessionTenant(undefined, true)).rejects.toThrow('needs its headers');
+    expect(hoisted.getCachedSession).not.toHaveBeenCalled();
+  });
+
   it('gives each request its own authority', async () => {
     hoisted.getCachedSession.mockResolvedValue(session);
     const first = await authorizeSessionTenant();

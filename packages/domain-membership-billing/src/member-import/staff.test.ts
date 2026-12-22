@@ -126,6 +126,30 @@ describe('staff portal operations', () => {
     expect(await portal().outcome(retained)).toEqual({ ok: false, code: 'forbidden' });
   });
 
+  it('returns exactly the browser projection of an eligible preview', async () => {
+    // Server-side facts of the evaluation sit next to every projected field.
+    mocks.evaluateUpload.mockResolvedValueOnce(
+      evaluated({
+        tenant,
+        actor: staff,
+        shown: [{ ...shown[0], capacity: 7 }],
+        groups: [{ ...group, digest: 'secret-digest', assignmentId: 'assignment-0' }],
+      })
+    );
+    const answer = await portal().preview({ mode: 'new', entity, bytes, predecessor: null });
+    expect(answer).toStrictEqual({
+      ok: true,
+      value: {
+        status: 'eligible',
+        key: expect.stringMatching(/^[0-9a-f-]{36}$/u),
+        intent: expect.stringMatching(/^[0-9a-f]{64}\.[0-9a-f]{64}$/u),
+        proof: expect.stringMatching(/^\d+\.[0-9a-f]{64}$/u),
+        expiresAt: at.getTime() + 10 * 60_000,
+        groups: [group],
+      },
+    });
+  });
+
   it('requires a fresh proof for a new effect and renews it under the original key', async () => {
     const { retained } = await issued();
     const expired = `1.${'a'.repeat(64)}`;
@@ -186,9 +210,47 @@ describe('staff portal operations', () => {
     expect(await portal().submit(attempt)).toEqual({ ok: false, code: 'unknown' });
   });
 
+  const earlier = (own: boolean) => ({
+    status: 'existing_upload',
+    own,
+    lists: own ? [] : [list],
+  });
+
+  it('reports a committed attempt with a hidden receipt as unknown, never as an earlier upload', async () => {
+    const { retained, proof } = await issued();
+    const attempt = { ...retained, proof, verified: true };
+    const unknown = { ok: false, code: 'unknown' };
+    mocks.execute.mockResolvedValue({ ok: true, lists: [list] });
+    // S2a committed, then the assignment ended before the receipt was read. Afterwards the list is
+    // this key's own, the content reads as new, or the check itself is refused.
+    for (const afterwards of [
+      () => Promise.resolve(earlier(true)),
+      () => Promise.resolve(evaluated()),
+      () => Promise.reject(new Refusal('forbidden')),
+    ]) {
+      mocks.evaluateUpload.mockResolvedValueOnce(evaluated()).mockImplementationOnce(afterwards);
+      expect(await portal().submit(attempt)).toEqual(unknown);
+    }
+    mocks.evaluateUpload.mockResolvedValueOnce(evaluated());
+    mocks.readRecorded.mockResolvedValueOnce(null).mockRejectedValueOnce(new Refusal('forbidden'));
+    expect(await portal().submit(attempt)).toEqual(unknown);
+    // The same refused read after an ambiguous write.
+    mocks.execute.mockResolvedValueOnce({ ok: false, code: 'import_unavailable' });
+    mocks.evaluateUpload.mockResolvedValueOnce(evaluated());
+    mocks.readRecorded.mockResolvedValueOnce(null).mockRejectedValueOnce(new Refusal('forbidden'));
+    expect(await portal().submit(attempt)).toEqual(unknown);
+    expect(mocks.execute).toHaveBeenCalledTimes(5);
+
+    // The next submit and the renewal meet the committed list before any new write.
+    mocks.evaluateUpload.mockResolvedValue(earlier(true));
+    expect(await portal().submit(attempt)).toEqual(unknown);
+    expect(await portal().preview({ mode: 'renew', ...retained })).toEqual(unknown);
+    expect(mocks.execute).toHaveBeenCalledTimes(5);
+  });
+
   it('separates an earlier upload under another key from the attempted key', async () => {
     const { retained, proof } = await issued();
-    mocks.evaluateUpload.mockResolvedValue(evaluated());
+    mocks.evaluateUpload.mockResolvedValueOnce(evaluated()).mockResolvedValueOnce(earlier(false));
     mocks.execute.mockResolvedValue({ ok: true, lists: [list] });
     expect(await portal().submit({ ...retained, proof, verified: true })).toEqual({
       ok: true,

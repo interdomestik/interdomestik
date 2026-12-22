@@ -1,6 +1,7 @@
 // Behaviour of the managed WP-18 harness that needs no server: which clusters it accepts, that its
 // logins are removed on success and failure, and that its secret checks can fail.
 import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +12,11 @@ const GATE = '../../apps/web/e2e/gate/';
 const { withExclusiveCluster } = load(`${GATE}wp18-harness-cluster.ts`, import.meta.url);
 const { assertAbsent, assertResultsClean, credentialForms } = load(
   `${GATE}wp18-harness-attestation.ts`,
+  import.meta.url
+);
+
+const { assertCompleteRun, MANAGED_CASES, observeRunner, requestedProjects } = load(
+  `${GATE}wp18-harness-run.ts`,
   import.meta.url
 );
 
@@ -140,4 +146,119 @@ test('the setup credential is found in every spelling, and its value is never re
   rmSync(path.join(directory, 'trace.zip'));
   writeFileSync(path.join(directory, 'report.json'), JSON.stringify({ env: url }));
   assert.throws(() => assertResultsClean(directory, secrets), /reached report\.json/u);
+});
+
+test('an app that ended before its inspection fails the awaited run, and cleanup follows', async t => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wp18-pid-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const pidFile = path.join(directory, 'pid');
+  // The launcher wrote the identifier of a child that is already gone.
+  writeFileSync(pidFile, String(spawnSync(process.execPath, ['-e', '']).pid));
+  const escaped = [];
+  const record = error => escaped.push(error);
+  process.on('uncaughtException', record);
+  t.after(() => process.off('uncaughtException', record));
+  const runner = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+  t.after(() => runner.kill('SIGKILL'));
+  let cleaned = false;
+  const run = async () => {
+    try {
+      return await observeRunner(runner, pidFile, 10);
+    } finally {
+      cleaned = true;
+    }
+  };
+  await assert.rejects(run(), /ended before it was observed/u);
+  assert.equal(cleaned, true);
+  assert.equal(runner.signalCode, 'SIGTERM', 'cleanup must not start beside a live runner');
+  assert.deepEqual(escaped, []);
+});
+
+test('a live app is read once its identifier is written, and a missing runner is a failure', async t => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wp18-pid-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const pidFile = path.join(directory, 'pid');
+  writeFileSync(pidFile, '');
+  const app = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'wp18-live-app']);
+  t.after(() => app.kill('SIGKILL'));
+  const runner = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(3), 1500)']);
+  setTimeout(() => writeFileSync(pidFile, String(app.pid)), 100);
+  const seen = await observeRunner(runner, pidFile, 10);
+  assert.equal(seen.code, 3);
+  assert.match(seen.app, /wp18-live-app/u);
+  await assert.rejects(observeRunner(spawn(path.join(directory, 'absent')), pidFile, 10), {
+    code: 'ENOENT',
+  });
+});
+
+/** A Playwright JSON report in which every required case passed once in each project. */
+function report(projects, titles = MANAGED_CASES) {
+  const run = projectName => ({
+    projectName,
+    expectedStatus: 'passed',
+    status: 'expected',
+    results: [{ status: 'passed' }],
+  });
+  const specs = titles.map(title => ({ title, tests: projects.map(run) }));
+  return { errors: [], suites: [{ specs: [], suites: [{ specs }] }] };
+}
+
+test('only a run with every case in every requested project is complete', () => {
+  const both = requestedProjects(['e2e/gate/staff-member-import.spec.ts']);
+  const [ks] = requestedProjects(['--project=gate-ks-sq']);
+  assert.deepEqual(requestedProjects(['--project', 'gate-mk-mk']), ['gate-mk-mk']);
+  assert.throws(() => requestedProjects(['--project=other']), /unknown project/u);
+  assert.equal(assertCompleteRun(report(both), both).cases, MANAGED_CASES.length * 2);
+  for (const removed of MANAGED_CASES)
+    assert.throws(
+      () =>
+        assertCompleteRun(
+          report(
+            [ks],
+            MANAGED_CASES.filter(title => title !== removed)
+          ),
+          [ks]
+        ),
+      /missing or repeated case/u
+    );
+  assert.throws(() => assertCompleteRun(report([ks]), both), /missing or repeated case gate-mk/u);
+  assert.throws(() => assertCompleteRun(report([ks], [...MANAGED_CASES, 'new']), [ks]), /outside/u);
+  for (const change of [
+    { status: 'skipped', results: [{ status: 'skipped' }] },
+    { status: 'flaky', results: [{ status: 'failed' }, { status: 'passed' }] },
+    { expectedStatus: 'failed', results: [{ status: 'failed' }] },
+    { results: [] },
+  ]) {
+    const changed = report([ks]);
+    Object.assign(changed.suites[0].suites[0].specs[2].tests[0], change);
+    assert.throws(() => assertCompleteRun(changed, [ks]), /did not pass/u);
+  }
+  assert.throws(
+    () => assertCompleteRun({ ...report([ks]), errors: [{}] }, [ks]),
+    /errors outside/u
+  );
+});
+
+test('a decoded credential outside ASCII is found in the files and in the process text', t => {
+  const url = 'postgresql://owner:p%C3%A4ss%22%C5%BE-%D0%BF-1@127.0.0.1:5432/postgres';
+  const decoded = 'owner:päss"ž-п-1@127.0.0.1';
+  const secrets = credentialForms(url);
+  const directory = mkdtempSync(path.join(tmpdir(), 'wp18-results-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'report.json');
+  for (const leak of [url, decoded, JSON.stringify({ env: decoded })]) {
+    assert.throws(() => assertAbsent('the app process', leak, secrets), /reached the app/u);
+    writeFileSync(file, leak);
+    assert.throws(() => assertResultsClean(directory, secrets), /reached report\.json/u);
+  }
+  // Bytes that are no text around the secret do not hide it.
+  const bytes = Buffer.concat([
+    Buffer.from([0xff, 0xc3]),
+    Buffer.from(decoded),
+    Buffer.from([0xff]),
+  ]);
+  writeFileSync(file, bytes);
+  assert.throws(() => assertResultsClean(directory, secrets), /reached report\.json/u);
+  writeFileSync(file, 'owner:päss');
+  assert.equal(assertResultsClean(directory, secrets), 1);
 });

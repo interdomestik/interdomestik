@@ -5,10 +5,25 @@ import { MEMBER_IMPORT_CLIENT_MAX_BYTES } from './limits';
 import * as staffModule from './staff';
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), open: vi.fn(), audit: vi.fn() }));
+// The wrapper captures the intrinsic byte read when it loads, so the log is in place before that.
+const byteReads = vi.hoisted(() => {
+  const original = Object.getOwnPropertyDescriptor(Blob.prototype, 'arrayBuffer')!;
+  const read = Blob.prototype.arrayBuffer;
+  const sizes: number[] = [];
+  Object.defineProperty(Blob.prototype, 'arrayBuffer', {
+    ...original,
+    value(this: Blob) {
+      sizes.push(this.size);
+      return Reflect.apply(read, this, []);
+    },
+  });
+  return { sizes, restore: () => Object.defineProperty(Blob.prototype, 'arrayBuffer', original) };
+});
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('./synthetic-context.server', () => ({ openStaffImports: mocks.open }));
 
+byteReads.restore();
 const { listStaffImports, previewAssignedImport, submitMemberImport, getStaffImportOutcome } =
   staffModule;
 const portal = { list: vi.fn(), preview: vi.fn(), submit: vi.fn(), outcome: vi.fn() };
@@ -82,7 +97,13 @@ describe('staff member import actions', () => {
     }
   );
 
-  it('refuses a file one byte above the bound with zero Billing calls', async () => {
+  it('refuses a file one byte above the bound with zero byte reads and Billing calls', async () => {
+    // An admitted upload is copied once by the wrapper: the log does see the actual actions.
+    byteReads.sizes.length = 0;
+    await previewAssignedImport(undefined, form({ mode: 'new', entity: 'entity' }));
+    expect(byteReads.sizes).toEqual(['synthetic'.length]);
+    byteReads.sizes.length = 0;
+    mocks.open.mockClear();
     const content = 'x'.repeat(MEMBER_IMPORT_CLIENT_MAX_BYTES + 1);
     for (const [run, fields] of [
       [previewAssignedImport, { mode: 'new', entity: 'entity' }],
@@ -93,6 +114,7 @@ describe('staff member import actions', () => {
         code: 'VALIDATION_ERROR',
         issues: { file: 'too_big' },
       });
+    expect(byteReads.sizes).toEqual([]);
     expect(mocks.open).not.toHaveBeenCalled();
   });
 

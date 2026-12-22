@@ -9,15 +9,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -37,7 +29,6 @@ import {
   assertAbsent,
   assertResultsClean,
   attestRuntime,
-  childProcessText,
   credentialForms,
   forcedPolicies,
   refusedLaunches,
@@ -45,6 +36,7 @@ import {
 import { withExclusiveCluster } from './wp18-harness-cluster';
 import { loadAuth, serve, writeStates } from './wp18-harness-identity';
 import { attestIdentity, withIdentityLogin, type IdentityLogin } from './wp18-harness-login';
+import { assertCompleteRun, observeRunner, requestedProjects } from './wp18-harness-run';
 import { RUNTIME_LOGIN } from './wp18-runtime-target';
 
 const WEB = path.resolve(__dirname, '../..');
@@ -98,16 +90,7 @@ async function playwright(args: readonly string[], env: NodeJS.ProcessEnv, pidFi
     { cwd: WEB, env, stdio: 'inherit' }
   );
   runner = child;
-  let app = '';
-  const watch = setInterval(() => {
-    if (app || !pidFile || !existsSync(pidFile)) return;
-    app = childProcessText(readFileSync(pidFile, 'utf8').trim());
-  }, 200);
-  const code = await new Promise<number>(resolve =>
-    child.once('exit', status => resolve(status ?? 1))
-  );
-  clearInterval(watch);
-  return { code, app };
+  return observeRunner(child, pidFile);
 }
 
 async function runManaged(
@@ -176,11 +159,12 @@ async function runManaged(
     const passwords = [logins.identity.url, logins.runtimeUrl].map(url => new URL(url).password);
     const filesChecked = assertResultsClean(RESULTS, [...setup, ...passwords, secret, key]);
 
-    const { stats } = JSON.parse(readFileSync(path.join(RESULTS, 'report.json'), 'utf8'));
     assert.equal(code, 0, 'the managed Playwright run failed');
-    assert.equal(stats.skipped, 0, 'the managed run skipped cases');
-    assert.ok(stats.expected > 0, 'the managed run had no cases');
-    return { refusals, before, after: await effects(admin), stats, filesChecked, identityProof };
+    const report = JSON.parse(readFileSync(path.join(RESULTS, 'report.json'), 'utf8'));
+    const complete = assertCompleteRun(report, requestedProjects(args));
+    const { stats } = report;
+    const after = await effects(admin);
+    return { refusals, before, after, stats, ...complete, filesChecked, identityProof };
   } finally {
     await new Promise(resolve => observer.close(resolve));
   }
@@ -234,6 +218,7 @@ async function list(args: readonly string[]) {
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes('--list')) return list(args);
+  requestedProjects(args);
   const adminUrl = process.env.E2E_DATABASE_URL ?? '';
   const { hostname, port } = new URL(adminUrl);
   assert.ok(hostname === '127.0.0.1' && port, 'E2E_DATABASE_URL must name 127.0.0.1 and a port');

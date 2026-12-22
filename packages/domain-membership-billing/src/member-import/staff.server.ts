@@ -107,7 +107,10 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     };
     /** Looks once more before a negative answer: an overlapping write may have committed. */
     const orRecorded = async (error: unknown) => {
-      const found = await exact();
+      const found = await exact().catch((refused: unknown) => {
+        // A read that is refused after an ambiguous write does not settle it.
+        throw error instanceof Refusal && error.code === 'unknown' ? error : refused;
+      });
       if (found) return recorded(found);
       throw error;
     };
@@ -158,6 +161,16 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     return eligible(s, request.key, issueIntent(s, session, request, result.shown), result);
   }
 
+  /**
+   * After a committed attempt without a visible receipt. Only a record under another key proves an
+   * earlier upload; a receipt that is hidden or missing leaves the outcome unknown.
+   */
+  async function earlierUpload(s: Scope, q: Retained, request: { key: string; file: string }) {
+    const again = await evaluate(s, q, request).catch(() => null);
+    requireFact(again?.status === 'existing_upload' && !again.own, 'unknown');
+    return recorded(again.lists, 'existing_upload');
+  }
+
   async function renew(q: Retained): Promise<StaffImportPreview> {
     const { s, request, intent, exact, orRecorded } = await retainedRequest(q);
     const found = await exact();
@@ -169,6 +182,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
         const own = await exact();
         return own ? recorded(own) : result;
       }
+      requireFact(!(result.status === 'existing_upload' && result.own), 'unknown');
       requireFact(result.status === 'eligible' && intent.binds(result.shown));
       return eligible(s, q.key, intent.token, result);
     } catch (error) {
@@ -186,9 +200,9 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       const result = await evaluate(s, q, request);
       requireFact(result.status !== 'format', 'invalid');
       if (result.status === 'existing_upload') {
-        // The exact key wins: this may be its own commit, which landed after the first read.
-        const own = await exact();
-        return own ? recorded(own) : recorded(result.lists, 'existing_upload');
+        // Its own commit, which landed after the first read or whose receipt is hidden now.
+        requireFact(!result.own, 'unknown');
+        return recorded(result.lists, 'existing_upload');
       }
       requireFact(intent.binds(result.shown));
       requireFreshness(s, intent.token, result.shown, q.proof, result.at);
@@ -211,9 +225,10 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       portal
     );
     if (result.ok) {
-      // S2a may answer from an earlier upload of the same content. Only the exact key is `recorded`.
-      const own = await exact();
-      return own ? recorded(own) : recorded(result.lists, 'existing_upload');
+      // S2a may answer from an earlier upload of the same content. Only the exact key is `recorded`,
+      // and after a commit no refused read may hide that something was recorded.
+      const own = await exact().catch(() => null);
+      return own ? recorded(own) : earlierUpload(s, q, request);
     }
     // Without a refusal of its own, an unavailable answer after dispatch leaves the write unknown.
     const code = result.code === 'import_unavailable' && !refusal() ? 'unknown' : result.code;
