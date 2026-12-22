@@ -153,6 +153,8 @@ async function predecessors(world: World, { recorded, direct }: Recovered) {
   await rejectList(world, direct);
   const next = { rows: [ROWS.direct[2]] };
   const correction = { ...next, predecessor: direct };
+  // denials() ended the peer's session. Its new sign-in writes a session row, so it comes first.
+  await world.as('peer', () => Promise.resolve());
   const before = await effects(world.db);
   // The peer holds the same targets and may upload this very sheet, but not as a correction.
   expect(ok(await preview(world, 'peer', next))).toMatchObject({ status: 'eligible' });
