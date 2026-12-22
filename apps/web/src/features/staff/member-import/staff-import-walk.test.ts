@@ -114,8 +114,9 @@ describe('the generated walk of the staff screen', () => {
     }
   });
 
-  it('shows only what an answer of the present epoch brought, from every state by every event', () => {
+  // Every answer that is still on its way is delivered from every state, not a sample of them.
+  it('shows only what an answer allows and keeps every duty, from every state by every event', () => {
     expect(faultsOf(staffLane, traces)).toEqual([]);
-    // Many thousand steps: about two seconds alone, and more beside other test files.
+    // Many thousand steps: a few seconds alone, and more beside other test files.
   }, 30_000);
 });

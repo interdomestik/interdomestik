@@ -261,6 +261,10 @@ describe('a late answer', () => {
     const newer = listed(reduce(opening, { type: 'page', pages: {} }), lists([], [past()]));
     expect(viewOf(newer)).toBe('done');
     expect(newer.request).toBeNull();
+    // The answer of the interrupted opening comes after all, and still says that the list waits.
+    const late = reduce(newer, { type: 'answered', id: opening.request!.id, answer: pending() });
+    expect(late).toBe(newer);
+    expect(queueOf(late)).toEqual([]);
   });
 
   it('reports an unknown outcome as open, never as nothing recorded', () => {

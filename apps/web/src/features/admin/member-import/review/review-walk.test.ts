@@ -7,7 +7,8 @@ import {
 } from '@/components/membership/member-import-walk.test-support';
 import { describe, expect, it } from 'vitest';
 import type { Reason } from './review-contract';
-import type { Event, State } from './review-state';
+import { reduce } from './review-reducer';
+import { queueFlow, type Event, type State } from './review-state';
 import { answered, failed, go, listed, listing, reviewLane } from './review-walk.test-support';
 
 type Step = Event | ((trace: Trace<State>) => Event);
@@ -103,8 +104,39 @@ describe('the generated walk of the review screen', () => {
     }
   });
 
-  it('shows only what an answer of the present epoch brought, from every state by every event', () => {
+  // Every answer that is still on its way is delivered from every state, not a sample of them.
+  it('shows only what an answer allows and keeps every duty, from every state by every event', () => {
     expect(faultsOf(reviewLane, traces)).toEqual([]);
-    // Many thousand steps: about two seconds alone, and more beside other test files.
+    // Many thousand steps: a few seconds alone, and more beside other test files.
+  }, 30_000);
+});
+
+// The walker has to find what it says it finds: the real reducer with one planted fault each.
+describe('the walker', () => {
+  const planted = (fault: typeof reduce, owes = reviewLane.owes) => {
+    const lane = { ...reviewLane, reduce: fault, owes };
+    return faultsOf(lane, explore(lane)).join('\n');
+  };
+  const forgetful: typeof reduce = (state, event) =>
+    event.type === 'open' && state.flow.at === 'attempt'
+      ? reduce({ ...state, flow: queueFlow() }, event)
+      : reduce(state, event);
+
+  it('finds a return that the reducer ignores', () => {
+    const faults = planted((state, event) =>
+      event.type === 'resume' && state.flow.at === 'detail' ? state : reduce(state, event)
+    );
+    expect(faults).toContain('counts epoch');
+  }, 30_000);
+
+  it('finds a duty that ends without an outcome', () => {
+    expect(planted(forgetful)).toContain('ends the duty to check without an outcome');
+  }, 30_000);
+
+  it('finds a first write that replaces one without an outcome', () => {
+    // This lane also claims that the duty is kept, so only what is sent can show the fault.
+    const faults = planted(forgetful, () => true);
+    expect(faults).toContain('starts something else while an outcome is unknown');
+    expect(faults).toContain('sends a first write while an outcome is unknown');
   }, 30_000);
 });

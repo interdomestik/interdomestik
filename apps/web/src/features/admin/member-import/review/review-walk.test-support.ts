@@ -34,15 +34,14 @@ export const listing = {
   empty: () => ({ pending: [], history: [] }),
   ended: () => ({ pending: [], history: [], assigned: false }),
 } as const;
-export const listed = (id: number, name: keyof typeof listing, viewer = 'A'): Event => ({
-  type: 'listed',
-  id,
-  answer: {
+export const listed = (id: number, name: keyof typeof listing, viewer = 'A') =>
+  ({ type: 'listed', id, says: name, answer: listAnswer(id, name, viewer) }) as Event;
+const listAnswer = (id: number, name: keyof typeof listing, viewer: string) =>
+  ({
     status: 'listed',
     viewer,
     lists: { assigned: true, morePending: false, moreHistory: false, ...listing[name](id) },
-  } as ListAnswer,
-});
+  }) as ListAnswer;
 const evidence = (id: number) => ({
   approval: 'ready' as const,
   capacity: null,
@@ -74,11 +73,13 @@ const bodies = {
     expiresAt: 1,
   }),
 };
-export const answered = (id: number, name: keyof typeof bodies, viewer = 'A'): Event => ({
-  type: 'answered',
-  id,
-  answer: { ...bodies[name](id), viewer } as unknown as ReviewAnswer,
-});
+export const answered = (id: number, name: keyof typeof bodies, viewer = 'A') =>
+  ({
+    type: 'answered',
+    id,
+    says: name,
+    answer: { ...bodies[name](id), viewer } as unknown as ReviewAnswer,
+  }) as Event;
 export const failed = (
   type: 'listed' | 'answered',
   id: number,
@@ -110,9 +111,41 @@ function permitOf({ flow }: State): string {
 
 function sentOf({ request }: State): Sent | null {
   if (!request) return null;
-  const { id, kind } = request;
-  if (kind === 'decide') return { id, kind: 'write', again: !request.first };
-  return { id, kind: kind === 'outcome' || kind === 'renew' ? kind : 'other' };
+  const { id, kind: ask } = request;
+  if (ask === 'decide') return { id, kind: 'write', again: !request.first, ask };
+  return { id, kind: ask === 'outcome' || ask === 'renew' ? ask : 'other', ask };
+}
+
+/** What the card needs an answer for: the list as it waits, its decision, the original request. */
+function claimsOf({ flow }: State): readonly string[] {
+  if (flow.at === 'detail') return [`pending:${flow.item.listId}`];
+  if (flow.at === 'done') return [`decided:${flow.listId}`];
+  return flow.at === 'attempt' && (flow.attempt.shown || flow.proof) ? ['original'] : [];
+}
+
+function grantsOf(_before: State, event: Event): readonly string[] {
+  if (event.type === 'listed' && event.answer.status === 'listed') {
+    const { pending, history } = event.answer.lists;
+    return [
+      ...pending.map(({ listId }) => `pending:${listId}`),
+      ...history.map(({ listId }) => `decided:${listId}`),
+    ];
+  }
+  if (event.type !== 'answered') return [];
+  const { answer } = event;
+  switch (answer.status) {
+    case 'pending':
+      return [`pending:${answer.item.listId}`];
+    case 'ready':
+      // No list answer says this: the original request comes back only with its own renewal.
+      return [`pending:${answer.item.listId}`, 'original'];
+    case 'decided':
+      return [`decided:${answer.item.listId}`];
+    case 'recorded':
+      return [`decided:${answer.effect.listId}`];
+    default:
+      return [];
+  }
 }
 
 export const reviewLane: Lane<State, Event> = {
@@ -122,6 +155,14 @@ export const reviewLane: Lane<State, Event> = {
   request: sentOf,
   shown: state => ({ ...state, kept: null }),
   keeps: state => state.kept !== null || state.flow.at !== 'queue',
+  owes: state => state.flow.at === 'attempt' || (state.kept?.open ?? null) !== null,
+  claims: claimsOf,
+  grants: grantsOf,
+  results: new Set(['recorded', 'decided']),
+  settled: event =>
+    event.type === 'listed' &&
+    event.answer.status === 'listed' &&
+    event.answer.lists.history.some(({ listId }) => listId === 'list-1'),
   epochOf: state => state.epochNo,
   signature: state =>
     [
@@ -140,7 +181,7 @@ export const reviewLane: Lane<State, Event> = {
         state.flow.attempt.shown !== null,
       ],
     ].join(' '),
-  events: (state, epoch, late) => [
+  events: (state, epoch) => [
     ...(
       ['resume', 'retry', 'dismiss', 'confirm', 'reload', 'outcome', 'renew', 'reconfirm'] as const
     ).map(type => ({ type })),
@@ -152,13 +193,9 @@ export const reviewLane: Lane<State, Event> = {
     { type: 'leave', confirmed: false },
     { type: 'leave', confirmed: true },
     { type: 'expired', token: permitOf(state) },
-    ...(state.reading ? readAnswers(state.reading.id) : []),
-    ...(state.request ? requestAnswers(state.request.id, state.request.kind) : []),
-    listed(late, 'decided'),
-    answered(late, 'recorded'),
-    answered(late, 'pending'),
-    failed('answered', late, 'refused'),
   ],
+  answers: (id, ask) =>
+    ask === 'read' ? readAnswers(id) : requestAnswers(id, ask as ReviewRequest['kind']),
 };
 
 export const go = (trace: Trace<State>, event: Event) => step(reviewLane, trace, event);

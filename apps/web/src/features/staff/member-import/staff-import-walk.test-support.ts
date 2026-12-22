@@ -8,6 +8,7 @@ import {
 import type { ImportAnswer, ListAnswer, StaffSubmission } from './staff-import-contract';
 import { reduce } from './staff-import-reducer';
 import {
+  draftOf,
   initialState,
   viewOf,
   type Event,
@@ -21,6 +22,8 @@ import {
 
 const CODES = ['refused', 'conflict', 'stale', 'unavailable', 'invalid', 'lost'] as const;
 export const sheet = new File(['a,b'], 'own-list.csv');
+/** Chosen in the field of a correction: it is the corrected version of the returned list. */
+export const correction = new File(['a,b'], 'for-returned.csv');
 const item = (id: number, listId: string, current: string): StaffSubmission => ({
   listId,
   entity: 'entity-1',
@@ -55,15 +58,14 @@ export const listing = {
   replaced: (id: number) => ({ entities: [entity(id, 'entity-2')], submissions: [] }),
   ended: () => ({ entities: [], submissions: [] }),
 } as const;
-export const listed = (id: number, name: keyof typeof listing, viewer = 'A'): Event => ({
-  type: 'listed',
-  id,
-  answer: {
+export const listed = (id: number, name: keyof typeof listing, viewer = 'A') =>
+  ({ type: 'listed', id, says: name, answer: listAnswer(id, name, viewer) }) as Event;
+const listAnswer = (id: number, name: keyof typeof listing, viewer: string) =>
+  ({
     status: 'listed',
     viewer,
     imports: { hasMore: false, ...listing[name](id) },
-  } as ListAnswer,
-});
+  }) as ListAnswer;
 const bodies = {
   unknown: () => ({ status: 'unknown' }),
   found: (id: number) => ({
@@ -95,11 +97,13 @@ const bodies = {
     original: { fileName: `renewed ${mark(id)}`, entity: 'entity-1', predecessor: 'returned' },
   }),
 };
-export const answered = (id: number, name: keyof typeof bodies, viewer = 'A'): Event => ({
-  type: 'answered',
-  id,
-  answer: { ...bodies[name](id), viewer } as unknown as ImportAnswer,
-});
+export const answered = (id: number, name: keyof typeof bodies, viewer = 'A') =>
+  ({
+    type: 'answered',
+    id,
+    says: name,
+    answer: { ...bodies[name](id), viewer } as unknown as ImportAnswer,
+  }) as Event;
 export const failed = (
   type: 'listed' | 'answered',
   id: number,
@@ -130,9 +134,49 @@ function tokenOf({ flow }: State): string {
 
 function sentOf({ request }: State): Sent | null {
   if (!request) return null;
-  const { id, kind } = request;
-  if (kind === 'submit') return { id, kind: 'write', again: request.first === null };
-  return { id, kind: kind === 'check' ? 'other' : kind };
+  const { id, kind: ask } = request;
+  if (ask === 'submit') return { id, kind: 'write', again: request.first === null, ask };
+  return { id, kind: ask === 'check' ? 'other' : ask, ask };
+}
+
+/** `corrects`: the returned list whose field the file dialog was opened from. */
+const chooseFile = (file: File | null, viewer: string | null, corrects: string | null = null) =>
+  ({ type: 'chooseFile', file, viewer, corrects }) as Event;
+
+/** What the card needs an answer for: the assignment, the returned list, the lists of a result. */
+function claimsOf(state: State): readonly string[] {
+  const { flow } = state;
+  if (flow.at === 'done') return flow.listIds.map(id => `listed:${id}`);
+  if (flow.at === 'attempt') return flow.attempt.shown || flow.proof ? ['original'] : [];
+  const { file, entity, predecessor } = draftOf(state) ?? { file: null, entity: '' };
+  return [
+    ...(entity ? [`entity:${entity}`] : []),
+    ...(predecessor ? [`correctable:${predecessor.listId}`] : []),
+    ...(file === correction ? ['correctable:returned'] : []),
+  ];
+}
+
+function grantsOf({ request }: State, event: Event): readonly string[] {
+  if (event.type === 'listed' && event.answer.status === 'listed') {
+    const { entities, submissions } = event.answer.imports;
+    return [
+      ...entities.map(({ id }) => `entity:${id}`),
+      ...submissions.map(({ listId }) => `listed:${listId}`),
+      ...submissions.filter(item => item.correctable).map(({ listId }) => `correctable:${listId}`),
+    ];
+  }
+  if (event.type !== 'answered') return [];
+  const { answer } = event;
+  if (answer.status === 'found') return answer.lists.map(({ listId }) => `listed:${listId}`);
+  if (answer.status !== 'eligible') return [];
+  // No history says this: a request to confirm comes only with its own check or renewal.
+  if (request?.kind !== 'check') return ['original'];
+  const { entity, predecessor } = request.source;
+  return [
+    'original',
+    `entity:${entity}`,
+    ...(predecessor ? [`correctable:${predecessor.listId}`] : []),
+  ];
 }
 
 export const staffLane: Lane<State, Event> = {
@@ -146,6 +190,10 @@ export const staffLane: Lane<State, Event> = {
     flow.at !== 'choose' ||
     flow.draft.file !== null ||
     flow.draft.predecessor !== null,
+  owes: ({ flow, kept }) => flow.at === 'attempt' || (kept !== null && 'sent' in kept),
+  claims: claimsOf,
+  grants: grantsOf,
+  results: new Set(['found']),
   epochOf: state => state.epochNo,
   signature: state =>
     [
@@ -154,14 +202,15 @@ export const staffLane: Lane<State, Event> = {
       state.kept &&
         ('sent' in state.kept
           ? 'open'
-          : [state.kept.file !== null, state.kept.entity, state.kept.predecessor]),
+          : [state.kept.file?.name, state.kept.entity, state.kept.predecessor]),
       state.scope.list?.submissions[0]?.listId,
+      state.scope.list?.submissions[0]?.correctable,
       state.scope.list?.entities[0]?.id,
       state.request?.kind,
       state.request?.kind === 'submit' && state.request.first === null,
       state.reading !== null,
       state.flow.at === 'choose' && [
-        state.flow.draft.file !== null,
+        state.flow.draft.file?.name,
         state.flow.draft.entity,
         state.flow.draft.predecessor !== null,
       ],
@@ -171,14 +220,13 @@ export const staffLane: Lane<State, Event> = {
         state.flow.preview !== null,
       ],
     ].join(' '),
-  events: (state, _epoch, late) => [
+  events: state => [
     ...(['resume', 'retry', 'cancelCorrection', 'check', 'outcome', 'renew'] as const).map(
       type => ({ type })
     ),
     { type: 'page', page: 2 },
-    ...[...VIEWERS, null].flatMap(viewer =>
-      [sheet, null].map(file => ({ type: 'chooseFile' as const, file, viewer }))
-    ),
+    ...[...VIEWERS, null].flatMap(viewer => [sheet, null].map(file => chooseFile(file, viewer))),
+    chooseFile(correction, 'A', 'returned'),
     { type: 'chooseEntity', entity: 'entity-1' },
     { type: 'correct', listId: 'returned' },
     { type: 'submit', verified: true },
@@ -186,13 +234,9 @@ export const staffLane: Lane<State, Event> = {
     { type: 'leave', confirmed: false },
     { type: 'leave', confirmed: true },
     { type: 'expired', token: tokenOf(state) },
-    ...(state.reading ? readAnswers(state.reading.id) : []),
-    ...(state.request ? requestAnswers(state.request.id, state.request.kind) : []),
-    listed(late, 'recorded'),
-    answered(late, 'found'),
-    answered(late, 'eligible'),
-    failed('answered', late, 'refused'),
   ],
+  answers: (id, ask) =>
+    ask === 'read' ? readAnswers(id) : requestAnswers(id, ask as ImportRequest['kind']),
 };
 
 export const go = (trace: Trace<State>, event: Event) => step(staffLane, trace, event);
