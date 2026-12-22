@@ -47,7 +47,7 @@ export function childProcessText(pid: string) {
     return ['environ', 'cmdline']
       .map(name => readFileSync(`/proc/${pid}/${name}`, 'utf8'))
       .join('\0');
-  return execFileSync('ps', ['eww', '-o', 'command=', '-p', pid], { encoding: 'utf8' });
+  return execFileSync('/bin/ps', ['eww', '-o', 'command=', '-p', pid], { encoding: 'utf8' });
 }
 
 /** Every spelling of a database credential that must stay in the harness. */

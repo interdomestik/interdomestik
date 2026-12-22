@@ -1,6 +1,7 @@
 import { hash } from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { DisposableClient } from '../../../../../packages/database/src/disposable-client';
+import { runSequentially } from '../../../../../packages/database/test/in-order';
 import {
   createSponsorScope,
   insert,
@@ -59,7 +60,7 @@ async function seedCompany(db: DisposableClient, s: Scope) {
   const tenant = { tenant_id: s.tenant };
   const dated = { ...tenant, updated_at: START };
   await insert(db, 'branches', { ...tenant, id: s.branch, name: 'Synthetic', slug: s.branch });
-  for (const id of [s.user, s.staff]) await insert(db, 'user', userRow(s.tenant, id));
+  await runSequentially([s.user, s.staff], id => insert(db, 'user', userRow(s.tenant, id)));
   await insert(db, 'member_leads', {
     ...dated,
     id: s.lead,
@@ -89,8 +90,9 @@ async function seedCompany(db: DisposableClient, s: Scope) {
     tier: 'standard',
     price: '100.00',
   });
-  for (const table of ['sponsors', 'sponsor_terms', 'sponsor_term_revisions'] as const)
-    await insert(db, table, row(s, table));
+  await runSequentially(['sponsors', 'sponsor_terms', 'sponsor_term_revisions'] as const, table =>
+    insert(db, table, row(s, table))
+  );
 }
 
 const userRow = (tenant: string, id: string) => ({
@@ -133,7 +135,7 @@ export async function seedPopulation(
     if (actor === 'approver' || actor === 'decider') return 'tenant_admin';
     return actor === 'agent' ? 'agent' : 'staff';
   };
-  for (const actor of ACTORS) {
+  await runSequentially(ACTORS, async actor => {
     const id = actorId(actor);
     if (id !== scope.staff && id !== scope.user) await insert(db, 'user', userRow(tenant, id));
     await db`update "user" set role=${roleOf(actor)}, "emailVerified"=true where id=${id}`;
@@ -146,7 +148,7 @@ export async function seedPopulation(
       createdAt: START,
       updatedAt: START,
     });
-  }
+  });
 
   // Assignments outlive the shifted clock of the expired-sheet cases.
   const term = { valid_until: '2060-01-01T00:00:00Z' };
@@ -165,8 +167,9 @@ export async function seedPopulation(
     ['decider', 'decision', 'broker'],
     ['decider', 'decision', null],
   ];
-  for (const [actor, capacity, source] of grants)
+  await runSequentially(grants, async ([actor, capacity, source]) => {
     await grant(db, scope, actorId(actor), capacity, source, term);
+  });
   const year = {
     ...records(scope).sponsor_contract_years,
     id: required(company.target.year, 'its contract year'),

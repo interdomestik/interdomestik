@@ -3,6 +3,7 @@ import { registerHooks } from 'node:module';
 import { createServer, type Server } from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runSequentially } from '../../../../packages/database/test/in-order';
 import {
   signIn,
   type FixtureActor,
@@ -70,7 +71,7 @@ export async function writeStates(
   population: SeededPopulation,
   tenant: string
 ) {
-  for (const actor of SIGNED_IN) {
+  await runSequentially(SIGNED_IN, async actor => {
     const header = await signIn(auth, population.email(actor), population.password, origin);
     const cookies = header.split('; ').map(pair => {
       const split = pair.indexOf('=');
@@ -87,5 +88,5 @@ export async function writeStates(
     });
     const file = path.join(directory, `${tenant}-${actor}.json`);
     writeFileSync(file, JSON.stringify({ cookies, origins: [] }), { mode: 0o600 });
-  }
+  });
 }

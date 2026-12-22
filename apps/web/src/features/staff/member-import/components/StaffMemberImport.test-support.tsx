@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, vi } from 'vitest';
 
@@ -89,6 +89,13 @@ export async function confirm(user: User) {
   await user.click(await screen.findByRole('checkbox', { name: `${NS}.verify` }));
   await user.click(screen.getByTestId('staff-import-submit'));
 }
+
+/** Answers a pending request and lets React finish the update. */
+export const settle = (request: ReturnType<typeof deferred>, value: unknown) =>
+  act(() => {
+    request.resolve(value);
+    return Promise.resolve();
+  });
 
 export function installScreenMocks() {
   beforeEach(() => {

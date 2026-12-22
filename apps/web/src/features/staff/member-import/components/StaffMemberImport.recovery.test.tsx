@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,6 +14,7 @@ import {
   NS,
   ready,
   recorded,
+  settle,
 } from './StaffMemberImport.test-support';
 import { StaffMemberImport } from './StaffMemberImport';
 
@@ -31,7 +32,7 @@ describe('submission and recovery', () => {
     fireEvent.click(button);
     fireEvent.click(button);
     expect(screen.getByLabelText(`${NS}.file`)).toBeDisabled();
-    await act(async () => answer.resolve(recorded()));
+    await settle(answer, recorded());
     expect(mocks.submit).toHaveBeenCalledOnce();
     expect(fields(mocks.submit.mock.calls[0][0])).toEqual({
       entity: 'entity-1',
@@ -136,7 +137,7 @@ describe('submission and recovery', () => {
     view.rerender(<StaffMemberImport key="user-2:staff" />);
     await screen.findByTestId('staff-member-import');
     const reads = mocks.list.mock.calls.length;
-    await act(async () => late.resolve(recorded()));
+    await settle(late, recorded());
     expect(screen.queryByTestId('staff-import-result-recorded')).not.toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledTimes(reads);
   });

@@ -26,8 +26,8 @@ import { effects, ROWS } from './wp18-action.fixture';
 const required = process.env.WP18_ACTION_RLS_REQUIRED === '1';
 const request = vi.hoisted(() => ({ current: null as null | (() => Headers) }));
 vi.mock('next/headers', () => ({
-  headers: async () => request.current?.() ?? new Headers(),
-  cookies: async () => ({ get: () => undefined }),
+  headers: () => Promise.resolve(request.current?.() ?? new Headers()),
+  cookies: () => Promise.resolve({ get: () => undefined }),
 }));
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
 const bindHeaders = (read: (() => Headers) | null) => {
@@ -39,8 +39,8 @@ async function denials(world: World) {
   const selection = { rows: [ROWS.direct[0]] };
   // Sign everyone in first: a session row is not an import effect.
   for (const actor of ['staff', 'direct', 'idle', 'agent', 'decider'] as const)
-    await world.as(actor, async () => undefined);
-  await world.as('staff', async () => undefined, mk);
+    await world.as(actor, () => Promise.resolve());
+  await world.as('staff', () => Promise.resolve(), mk);
   const before = await effects(db);
   expect(await preview(world, null, selection)).toMatchObject({ code: 'UNAUTHORIZED' });
   for (const actor of ['agent', 'decider'] as const)
@@ -203,10 +203,8 @@ async function lastSeat(world: World) {
   ] as const;
   const before = await effects(world.db);
   const answers = await Promise.all(contenders.map(([actor, item]) => submit(world, actor, item)));
-  expect(answers.map(answer => (answer.success ? 'recorded' : answer.code)).sort()).toEqual([
-    'IMPORT_CONFLICT',
-    'recorded',
-  ]);
+  const outcomes = answers.map(answer => (answer.success ? 'recorded' : answer.code));
+  expect(new Set(outcomes)).toEqual(new Set(['recorded', 'IMPORT_CONFLICT']));
   const after = await effects(world.db);
   expect([after.lists - before.lists, after.seats - before.seats]).toEqual([1, 1]);
 }

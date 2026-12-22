@@ -125,7 +125,7 @@ describe('i18n shell namespace coverage', () => {
 
   it.each(['sq', 'mk', 'sr', 'de'])(
     'gives the staff import screen its own complete %s copy',
-    async locale => {
+    locale => {
       const leaves = (value: unknown, path = ''): [string, string][] =>
         typeof value === 'string'
           ? [[path, value]]

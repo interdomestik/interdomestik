@@ -3,6 +3,7 @@ import {
   withDisposableCleanup,
   type DisposableClient,
 } from '../../../../packages/database/src/disposable-client';
+import { runSequentially } from '../../../../packages/database/test/in-order';
 import { quoteIdentifier } from '../../../../packages/database/test/rls-test-connection';
 
 // PostgreSQL logins belong to the whole cluster, not to one database. The managed WP-18 run creates
@@ -51,7 +52,9 @@ export async function withExclusiveCluster<T>(
   const open = await publiclyOpen(admin);
   return withDisposableCleanup(
     async () => {
-      for (const name of open) await admin`revoke connect on database ${admin(name)} from public`;
+      await runSequentially(open, async name => {
+        await admin`revoke connect on database ${admin(name)} from public`;
+      });
       return work();
     },
     async () => {
@@ -61,7 +64,9 @@ export async function withExclusiveCluster<T>(
       if (created.length > 0)
         await admin.unsafe(`drop role ${created.map(quoteIdentifier).join(', ')}`);
       assert.deepEqual(await interdomestikRoles(admin), [], 'a login outlived the managed run');
-      for (const name of open) await admin`grant connect on database ${admin(name)} to public`;
+      await runSequentially(open, async name => {
+        await admin`grant connect on database ${admin(name)} to public`;
+      });
     },
     'The managed WP-18 run and its cluster cleanup both failed'
   );

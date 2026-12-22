@@ -15,6 +15,7 @@ import {
   NS,
   ready,
   rejected,
+  settle,
 } from './StaffMemberImport.test-support';
 import { StaffMemberImport } from './StaffMemberImport';
 
@@ -26,7 +27,7 @@ describe('assignment scope and history', () => {
     mocks.list.mockReturnValue(answer.promise);
     render(<StaffMemberImport />);
     expect(screen.getByTestId('staff-import-loading')).toBeInTheDocument();
-    await act(async () => answer.resolve(imports()));
+    await settle(answer, imports());
     expect(screen.getByLabelText(`${NS}.entity`)).toHaveValue('entity-1');
     expect(screen.getByTestId('staff-import-history-empty')).toBeInTheDocument();
   });
@@ -57,12 +58,8 @@ describe('assignment scope and history', () => {
     mocks.list.mockReturnValueOnce(late.promise).mockReturnValueOnce(latest.promise);
     await user.click(screen.getByRole('button', { name: `${NS}.history.next` }));
     act(() => void globalThis.dispatchEvent(new Event('focus')));
-    await act(async () =>
-      latest.resolve(imports({ submissions: [{ ...rejected, current: 'revoked' }] }))
-    );
-    await act(async () =>
-      late.resolve(imports({ submissions: [{ ...rejected, current: 'approved' }] }))
-    );
+    await settle(latest, imports({ submissions: [{ ...rejected, current: 'revoked' }] }));
+    await settle(late, imports({ submissions: [{ ...rejected, current: 'approved' }] }));
     expect(screen.getByTestId('staff-import-history-row')).toHaveTextContent(
       `${NS}.status.revoked`
     );
@@ -119,7 +116,7 @@ describe('preview', () => {
     mocks.preview.mockReturnValueOnce(late.promise);
     await check(user);
     await user.upload(screen.getByLabelText(`${NS}.file`), file('other.csv'));
-    await act(async () => late.resolve(eligible()));
+    await settle(late, eligible());
     expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('staff-import-check'));
     expect(await screen.findByTestId('staff-import-eligible')).toBeInTheDocument();
@@ -147,7 +144,7 @@ describe('preview', () => {
     mocks.list.mockReturnValueOnce(refresh.promise);
     act(() => void globalThis.dispatchEvent(new Event('focus')));
     expect(screen.getByTestId('staff-import-submit')).toBeDisabled();
-    await act(async () => refresh.resolve(imports()));
+    await settle(refresh, imports());
     expect(screen.getByTestId('staff-import-submit')).toBeEnabled();
     mocks.list.mockResolvedValueOnce(failure('SERVICE_UNAVAILABLE'));
     act(() => void globalThis.dispatchEvent(new Event('focus')));
@@ -183,7 +180,7 @@ describe('a scope that hides the form', () => {
     await user.click(within(first).getByRole('button'));
     expect(screen.getByTestId('staff-import-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('staff-import-error')).not.toBeInTheDocument();
-    await act(async () => retry.resolve(failure('SERVICE_UNAVAILABLE')));
+    await settle(retry, failure('SERVICE_UNAVAILABLE'));
     const second = screen.getByTestId('staff-import-error');
     expect(second).not.toBe(first);
     expect(within(second).getByRole('button')).toHaveFocus();

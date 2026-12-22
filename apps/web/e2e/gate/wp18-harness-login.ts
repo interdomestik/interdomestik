@@ -5,6 +5,7 @@ import {
   withDisposableClient,
   type DisposableClient,
 } from '../../../../packages/database/src/disposable-client';
+import { runSequentially } from '../../../../packages/database/test/in-order';
 import { quoteIdentifier } from '../../../../packages/database/test/rls-test-connection';
 import { RUNTIME_LOGIN } from './wp18-runtime-target';
 
@@ -58,9 +59,10 @@ export function withIdentityLogin<T>(
       await admin`grant select (id, is_active) on public.tenants to ${name}`;
       await admin`grant select (user_id, tenant_id, role) on public.user_roles to ${name}`;
       await admin`grant execute on function public.member_sign_in_closed(text) to ${name}`;
-      for (const table of READABLE)
+      await runSequentially(READABLE, async table => {
         await admin`create policy wp18_identity_read on public.${admin(table)}
           for select to ${name} using (true)`;
+      });
       return work({
         role,
         url: url.toString(),
@@ -142,8 +144,9 @@ export async function attestIdentity(
         public.member_sign_in_closed('wp18-no-such-user') as closed`;
       assert.ok(seen.users > 0 && seen.tenants > 0 && seen.closed === false);
       await client`select user_id, tenant_id, role from public.user_roles limit 1`;
-      for (const table of IMPORT_TABLES)
+      await runSequentially(IMPORT_TABLES, async table => {
         await assert.rejects(client`select 1 from public.${client(table)} limit 1`, denied, table);
+      });
       await assert.rejects(client`select tax_id from public.tenants limit 1`, denied);
       await assert.rejects(client`update public.session set "updatedAt" = now()`, denied);
       await assert.rejects(client`delete from public.session`, denied);
@@ -151,7 +154,7 @@ export async function attestIdentity(
     }
   );
   // No database but the generated one admits the login, the template included.
-  for (const database of [maintenanceDatabase, 'template1']) {
+  await runSequentially([maintenanceDatabase, 'template1'], async database => {
     const other = new URL(login.url);
     other.pathname = `/${database}`;
     await assert.rejects(
@@ -163,6 +166,6 @@ export async function attestIdentity(
       denied,
       database
     );
-  }
+  });
   return { login: login.role, importTables: '42501', otherDatabases: '42501' };
 }

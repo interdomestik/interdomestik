@@ -6,7 +6,9 @@ import { authorizedSession, STAFF_A } from '@/test/safe-action-harness';
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), arrayBuffer: vi.fn() }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
-vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: vi.fn(async () => ({ ok: true })) }));
+vi.mock('@/lib/audit.core', () => ({
+  writeAuditEvent: vi.fn(() => Promise.resolve({ ok: true })),
+}));
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
 
 const readBytes = Blob.prototype.arrayBuffer;
@@ -29,7 +31,7 @@ function upload(bytes = 'abc', type = 'image/png') {
 
 describe('pre-copy upload bound', () => {
   const LIMIT = 2 * 1024 * 1024 - 16 * 1024;
-  const handled = vi.fn(async (input: { file: File; note?: string }) => input.file.size);
+  const handled = vi.fn((input: { file: File; note?: string }) => Promise.resolve(input.file.size));
   const bounded = defineFormAction({
     name: 'guard.bounded-upload',
     basis: { kind: 'role', roles: ['staff'] },
@@ -111,7 +113,7 @@ describe('pre-copy upload bound', () => {
       basis: { kind: 'role', roles: ['staff'] },
       subject: { type: 'none' },
       input: z.strictObject({ file: z.file(), note: z.string() }),
-      handler: async () => null,
+      handler: () => Promise.resolve(null),
     } as const;
     for (const bound of [
       { field: 'note', maxBytes: 1 },

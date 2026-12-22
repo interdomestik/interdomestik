@@ -1,6 +1,7 @@
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { DisposableClient } from '../../../database/src/disposable-client';
+import { runSequentially } from '../../../database/test/in-order';
 import type { Scope } from '../../../database/test/sponsor-seed.test-support';
 import { asPrincipal } from '../../../database/test/wp09-import.fixture';
 import { addActor, grant, seedImport } from '../../../database/test/wp18-import.fixture';
@@ -46,7 +47,9 @@ export async function portalFixture(db: DisposableClient, { staffImportPortal }:
   const broker = await grant(db, s, s.staff, 'import', 'broker');
   const peer = await addActor(db, s, 'staff');
   const rival = await addActor(db, s, 'staff');
-  for (const source of ['direct', 'broker', null]) await grant(db, s, peer, 'import', source);
+  await runSequentially(['direct', 'broker', null], async source => {
+    await grant(db, s, peer, 'import', source);
+  });
   const base = importFixture({
     tenant: s.tenant,
     entity: s.entity,

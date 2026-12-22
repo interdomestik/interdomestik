@@ -38,10 +38,10 @@ function cluster(state = {}) {
     Array.isArray(first)
       ? Promise.resolve(answer(String.raw({ raw: first }, ...values)))
       : `<${first}>`;
-  admin.unsafe = async text => {
+  admin.unsafe = text => {
     changes.push(text);
     if (facts.dropsRoles) facts.roles = [];
-    return [];
+    return Promise.resolve([]);
   };
   return { admin, facts, changes };
 }
@@ -52,7 +52,7 @@ const RESTORED = ['postgres', 'template1'].map(
   name => `grant connect on database <${name}> to public`
 );
 const CREATED = ['interdomestik_e2e_runtime', 'interdomestik_wp18_identity_0123456789ab'];
-const DROPPED = `drop role ${CREATED.map(name => `"${name}"`).join(', ')}`;
+const DROPPED = 'drop role ' + CREATED.map(name => JSON.stringify(name)).join(', ');
 
 test('a shared, busy or unprivileged cluster is refused before anything changes', async () => {
   for (const [state, reason] of [
@@ -63,7 +63,10 @@ test('a shared, busy or unprivileged cluster is refused before anything changes'
   ]) {
     const { admin, changes } = cluster(state);
     let started = false;
-    const work = async () => void (started = true);
+    const work = () => {
+      started = true;
+      return Promise.resolve();
+    };
     await assert.rejects(withExclusiveCluster(admin, work), reason);
     assert.equal(started, false);
     assert.deepEqual(changes, []);
@@ -73,11 +76,10 @@ test('a shared, busy or unprivileged cluster is refused before anything changes'
 test('every login the run created is removed after success and after failure', async () => {
   for (const failure of [null, new Error('managed run failed')]) {
     const { admin, facts, changes } = cluster();
-    const run = withExclusiveCluster(admin, async () => {
+    const run = withExclusiveCluster(admin, () => {
       assert.deepEqual(changes, REVOKED, 'no database may admit PUBLIC while the logins exist');
       facts.roles = [...CREATED];
-      if (failure) throw failure;
-      return 'proof';
+      return failure ? Promise.reject(failure) : Promise.resolve('proof');
     });
     if (failure) await assert.rejects(run, failure);
     else assert.equal(await run, 'proof');
@@ -93,7 +95,7 @@ test('a leftover login or database fails a run that otherwise succeeded', async 
   ]) {
     const { admin, facts } = cluster(state);
     await assert.rejects(
-      withExclusiveCluster(admin, async () => void leave(facts)),
+      withExclusiveCluster(admin, () => Promise.resolve(leave(facts))),
       reason
     );
   }
@@ -101,9 +103,9 @@ test('a leftover login or database fails a run that otherwise succeeded', async 
 
 test('a failed run with a failed cleanup reports both', async () => {
   const { admin, facts } = cluster({ dropsRoles: false });
-  const run = withExclusiveCluster(admin, async () => {
+  const run = withExclusiveCluster(admin, () => {
     facts.roles = CREATED;
-    throw new Error('managed run failed');
+    return Promise.reject(new Error('managed run failed'));
   });
   await assert.rejects(run, error => {
     assert.ok(error instanceof AggregateError);

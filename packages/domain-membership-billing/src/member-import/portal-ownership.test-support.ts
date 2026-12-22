@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { DisposableClient } from '../../../database/src/disposable-client';
+import { runSequentially } from '../../../database/test/in-order';
 import { grant } from '../../../database/test/wp18-import.fixture';
 import { fixtureEvidence } from './fixture.server';
 import {
@@ -69,15 +70,15 @@ export async function portalOwnership(
   });
   const correction = { ...upload(SPARE_DIRECT), predecessor: refused.listId };
   const steady = await counts(observer);
-  for (const [portal, input] of [
+  const refusals = [
     [theirs, correction],
     [mine, { ...correction, predecessor: randomUUID() }],
     [mine, { ...correction, predecessor: pending.listId }],
-  ] as const)
-    expect(await portal.preview({ mode: 'new', ...input })).toEqual({
-      ok: false,
-      code: 'forbidden',
-    });
+  ] as const;
+  await runSequentially(refusals, async ([portal, input]) => {
+    const answer = await portal.preview({ mode: 'new', ...input });
+    expect(answer).toEqual({ ok: false, code: 'forbidden' });
+  });
   expect(await counts(observer)).toEqual(steady);
 
   const corrected = await send(mine, correction);

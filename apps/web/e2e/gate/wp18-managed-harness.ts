@@ -133,7 +133,8 @@ async function runManaged(
   });
   const ks = await seedPopulation(admin, 'tenant_ks', 3);
   const mk = await seedPopulation(admin, 'tenant_mk', 3);
-  for (const population of [ks, mk]) await verifyInventory(admin, population);
+  await verifyInventory(admin, ks);
+  await verifyInventory(admin, mk);
   const maintenance = new URL(adminUrl).pathname.slice(1);
   const identityProof = await attestIdentity(admin, logins.identity, maintenance);
   const auth = await loadAuth();
@@ -202,7 +203,10 @@ async function manage(setup: Setup, args: readonly string[]) {
       runManaged(setup, { identity, runtimeUrl }, directory, args)
     );
     const [server] = await admin`select current_setting('server_version') as version`;
-    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    const head = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    }).trim();
     return { head, postgres: server.version, runtimeProof, forced, ...proof };
   } finally {
     rmSync(directory, { recursive: true, force: true });

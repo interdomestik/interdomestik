@@ -36,7 +36,7 @@ export function FormatDiagnostics({
       key: `${line}-${index}`,
       text:
         issue.code === 'field'
-          ? `${t(`fields.${issue.field}`)}: ${t('errors.field')}`
+          ? [t(`fields.${issue.field}`), t('errors.field')].join(': ')
           : t(`errors.${issue.code}`),
     }))
   );

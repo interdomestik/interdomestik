@@ -124,7 +124,10 @@ export function standaloneServer(web = WEB, head = currentHead()) {
 }
 
 function currentHead() {
-  return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  return execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }).trim();
 }
 
 function launch() {

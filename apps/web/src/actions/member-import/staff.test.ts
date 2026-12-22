@@ -39,12 +39,14 @@ beforeEach(() => {
 
 describe('staff member import actions', () => {
   it("exports only async functions, as a 'use server' module requires", () => {
-    expect(Object.keys(staffModule).sort()).toEqual([
-      'getStaffImportOutcome',
-      'listStaffImports',
-      'previewAssignedImport',
-      'submitMemberImport',
-    ]);
+    expect(new Set(Object.keys(staffModule))).toEqual(
+      new Set([
+        'getStaffImportOutcome',
+        'listStaffImports',
+        'previewAssignedImport',
+        'submitMemberImport',
+      ])
+    );
     for (const value of Object.values(staffModule))
       expect(value.constructor.name).toBe('AsyncFunction');
   });

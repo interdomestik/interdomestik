@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { DisposableClient } from '../../../database/src/disposable-client';
+import { runSequentially } from '../../../database/test/in-order';
 import {
   COMPANY,
   counts,
@@ -69,13 +70,15 @@ export async function portalRecovery(
   await recover();
   await db`update sponsor_contract_years set current_limit=10 where id=${s.year}`;
 
-  for (const changed of [
+  const requests = [
     { ...retained, ...upload(FINAL_DAY, RIVAL) },
     { ...retained, ...upload(COMPANY, FINAL_DAY) },
     { ...retained, predecessor: committed.lists[0].listId },
     { ...retained, key: randomUUID() },
-  ])
+  ];
+  await runSequentially(requests, async changed => {
     expect(await portal.outcome(changed)).toEqual({ ok: false, code: 'conflict' });
+  });
   expect(await as(s.staff, 'another-session').outcome(retained)).toMatchObject({
     code: 'conflict',
   });

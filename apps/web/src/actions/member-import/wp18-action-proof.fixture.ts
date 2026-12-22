@@ -35,13 +35,10 @@ export async function attestRestrictedLogin(world: World) {
       'membership_prior_paid_list_revisions',
     ]})`;
   expect(forced).toHaveLength(7);
-  for (const table of ['session', 'tenants'])
-    expect(
-      (
-        await world.db`select has_table_privilege(${runtime}, ${'public.' + table}, 'SELECT') as allowed`
-      )[0].allowed,
-      table
-    ).toBe(false);
+  const [identity] = await world.db`select
+    has_table_privilege(${runtime}, 'public.session', 'SELECT') as session,
+    has_table_privilege(${runtime}, 'public.tenants', 'SELECT') as tenants`;
+  expect({ ...identity }).toEqual({ session: false, tenants: false });
 }
 
 /** The delegated decider rejects one list through Billing; S2b has no decision action. */
@@ -55,7 +52,8 @@ export async function rejectList(world: World, listId: string) {
   const { fixture } = world.ks;
   const [{ digest }] =
     await world.db`select digest from membership_import_lists where id=${listId}`;
-  const live = async () => ({ tenantId: fixture.tenant, tenantActive: true, sessionActive: true });
+  const live = () =>
+    Promise.resolve({ tenantId: fixture.tenant, tenantActive: true, sessionActive: true });
   const decision = await executeImport(
     mintTestTenantAuthority(fixture.tenant, {
       purpose: 'session',
