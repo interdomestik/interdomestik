@@ -55,22 +55,82 @@ function isTracingCallback(sources: SourceProgram, fn: ts.SignatureDeclaration) 
   );
 }
 
-function indexCallableUses(sources: SourceProgram, files: Iterable<string>) {
-  const uses = new Map<ts.Node, ts.Expression[]>();
+// Index identifiers and property names by their text. Asking the checker about every one of them
+// type-checks the whole repository, so only the names that can refer to a queried binding are asked.
+// namedUse still decides which of those are value uses.
+function indexNames(sources: SourceProgram, files: Iterable<string>) {
+  const nodes = new Map<string, ts.Expression[]>();
+  const renames = new Map<string, Set<string>>();
   for (const file of files) {
     for (const node of descendants(sources.parse(file))) {
-      const decl = sources.refOf(namedUse(sources, node))?.decl;
-      if (!decl || !callableDeclaration(decl)) continue;
-      const references = uses.get(decl) ?? [];
-      references.push(node as ts.Expression);
-      uses.set(decl, references);
+      const name = usedName(node);
+      if (name !== undefined) {
+        const found = nodes.get(name) ?? [];
+        found.push(node as ts.Expression);
+        nodes.set(name, found);
+      }
+      const [from, to] = renamed(node) ?? [];
+      if (from !== undefined && to !== undefined) {
+        renames.set(from, (renames.get(from) ?? new Set()).add(to));
+      }
     }
   }
-  return uses;
+  return { nodes, renames };
+}
+
+function usedName(node: ts.Node) {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+}
+
+// Every syntax that lets a declaration be used under another name, as [old name, new name].
+function renamed(node: ts.Node): [string, string] | undefined {
+  if (ts.isImportSpecifier(node) || ts.isExportSpecifier(node) || ts.isBindingElement(node)) {
+    const { propertyName, name } = node;
+    if (propertyName && !ts.isComputedPropertyName(propertyName) && ts.isIdentifier(name)) {
+      return [propertyName.text, name.text];
+    }
+  }
+  if (ts.isImportClause(node) && node.name) return ['default', node.name.text];
+  if (ts.isImportEqualsDeclaration(node)) {
+    const target = node.moduleReference;
+    if (ts.isExternalModuleReference(target)) return ['default', node.name.text];
+    return [ts.isQualifiedName(target) ? target.right.text : target.text, node.name.text];
+  }
+  if (ts.isExportAssignment(node)) {
+    const value = node.expression;
+    if (ts.isIdentifier(value)) return [value.text, 'default'];
+    if (ts.isPropertyAccessExpression(value)) return [value.name.text, 'default'];
+  }
+}
+
+function possibleNames(index: ReturnType<typeof indexNames>, binding: ts.Node) {
+  const names = new Set<string>();
+  if (ts.isFunctionDeclaration(binding) || ts.isVariableDeclaration(binding)) {
+    if (binding.name) names.add(binding.name.getText());
+    if (ts.getCombinedModifierFlags(binding) & ts.ModifierFlags.Default) names.add('default');
+  }
+  for (const name of names) {
+    for (const next of index.renames.get(name) ?? []) names.add(next);
+  }
+  return names;
+}
+
+function callableUses(
+  sources: SourceProgram,
+  index: ReturnType<typeof indexNames>,
+  binding: ts.Node
+) {
+  if (!callableDeclaration(binding)) return [];
+  return [...possibleNames(index, binding)].flatMap(name =>
+    (index.nodes.get(name) ?? []).filter(
+      node => sources.refOf(namedUse(sources, node))?.decl === binding
+    )
+  );
 }
 
 export function createReaderContext(sources: SourceProgram, files: () => Iterable<string>) {
-  let uses: ReturnType<typeof indexCallableUses> | undefined;
+  let index: ReturnType<typeof indexNames> | undefined;
 
   function directCallers(binding: ts.Node) {
     const source = binding.getSourceFile();
@@ -79,8 +139,8 @@ export function createReaderContext(sources: SourceProgram, files: () => Iterabl
       sources
         .exportsOf(sources.fileOf(binding))
         .some(symbol => sources.refOf(symbol)?.decl === binding);
-    uses ??= indexCallableUses(sources, files());
-    return (uses.get(binding) ?? []).flatMap(reference => {
+    index ??= indexNames(sources, files());
+    return callableUses(sources, index, binding).flatMap(reference => {
       if (isComponentTag(reference)) return [];
       const call = directCall(reference);
       if (!call) {

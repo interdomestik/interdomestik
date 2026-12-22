@@ -203,8 +203,15 @@ export function loadInventory(
     validateStaticPaths(sources, file);
   }
 
+  // Many entries walk the same declarations; each one's references are collected once.
+  const referencesByDecl = new Map<ts.Node, Declaration[]>();
   function references({ decl }: Declaration) {
-    return descendants(decl).flatMap(node => runtimeReference(sources, node) ?? []);
+    let found = referencesByDecl.get(decl);
+    if (!found) {
+      found = descendants(decl).flatMap(node => runtimeReference(sources, node) ?? []);
+      referencesByDecl.set(decl, found);
+    }
+    return found;
   }
 
   function callsExport(

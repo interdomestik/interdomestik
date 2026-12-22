@@ -202,6 +202,57 @@ describe('fail-closed acceptance reader fixtures', () => {
     expect(() => checkPage(inventory)).toThrow('Unproven protected reader:');
   });
 
+  // Callers are looked up by name, so every syntax that renames a function must stay followed.
+  const read =
+    'function load(session, authority) { return getInformationRequests(session, authority); }';
+  const barrel = `import { getInformationRequests } from "READER"; export ${read}`;
+  const local = `import { getInformationRequests } from "READER"; ${read}`;
+  it.each([
+    ['a renamed import', barrel, 'import { load as other } from "./barrel";', 'other', ''],
+    ['a renamed re-export', barrel, 'import { other } from "./renamed";', 'other', 'load as other'],
+    [
+      'a renamed namespace member',
+      barrel,
+      'import * as ns from "./renamed";',
+      'ns.other',
+      'load as other',
+    ],
+    [
+      'a default function export',
+      `import { getInformationRequests } from "READER"; export default ${read}`,
+      'import other from "./barrel";',
+      'other',
+      '',
+    ],
+    [
+      'a default export assignment',
+      `${local} export default load;`,
+      'import other from "./barrel";',
+      'other',
+      '',
+    ],
+    [
+      'a default export specifier',
+      `${local} export { load as default };`,
+      'import other from "./barrel";',
+      'other',
+      '',
+    ],
+  ])(
+    'refuses an indirect use of a reader caller through %s',
+    (_label, code, imports, use, names) => {
+      const inventory = fixture(
+        code,
+        imports,
+        `return [${use}];`,
+        names && `export { ${names} } from "./barrel";`
+      );
+      expect(() => verifyInformationRequestCallSites(inventory)).toThrow(
+        'indirect use of a function containing a reader call'
+      );
+    }
+  );
+
   it('refuses a renamed barrel backed by a destructured namespace', () => {
     const inventory = fixture(
       `import * as readers from "READER";
