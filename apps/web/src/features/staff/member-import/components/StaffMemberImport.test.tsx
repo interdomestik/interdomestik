@@ -127,6 +127,17 @@ describe('selection', () => {
     });
   });
 
+  // jsdom has no layout: this holds the two conditions, a browser measurement showed their effect.
+  it('never breaks a column heading of the group table inside a word', async () => {
+    const user = await ready();
+    await check(user);
+    const card = await screen.findByTestId('staff-import-eligible');
+    expect(within(card).getByRole('table')).not.toHaveClass('table-fixed');
+    const headings = within(card).getAllByRole('columnheader');
+    expect(headings).toHaveLength(3);
+    for (const heading of headings) expect(heading).toHaveClass('[overflow-wrap:normal]');
+  });
+
   it('can turn a correction back into a new list', async () => {
     mocks.list.mockResolvedValue(returned);
     const user = await ready();

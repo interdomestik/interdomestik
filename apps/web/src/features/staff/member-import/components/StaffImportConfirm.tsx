@@ -87,15 +87,22 @@ export function ConfirmCard({
           ...(predecessor ? [{ label: t('correction'), value: text.returned(predecessor) }] : []),
         ]}
       />
-      <Table className="table-fixed text-base">
+      {/* The two number columns are never narrower than their heading's longest word. */}
+      <Table className="text-base">
         <TableCaption className="caption-top pb-2 text-start text-base">
           {t('eligible.caption')}
         </TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead className="h-auto w-1/4 py-2">{t('eligible.position')}</TableHead>
-            <TableHead className="h-auto py-2">{t('eligible.group')}</TableHead>
-            <TableHead className="h-auto w-1/4 py-2">{t('eligible.rows')}</TableHead>
+            <TableHead className="h-auto w-1/4 py-2 [overflow-wrap:normal]">
+              {t('eligible.position')}
+            </TableHead>
+            <TableHead className="h-auto py-2 [overflow-wrap:normal]">
+              {t('eligible.group')}
+            </TableHead>
+            <TableHead className="h-auto w-1/4 py-2 [overflow-wrap:normal]">
+              {t('eligible.rows')}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
