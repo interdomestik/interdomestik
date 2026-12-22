@@ -1,106 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  Eligible,
-  FailureCode,
-  ImportAnswer,
-  StaffImports,
-  StaffSubmission,
-} from './staff-import-contract';
+import type { FailureCode, ImportAnswer } from './staff-import-contract';
 import { reduce } from './staff-import-reducer';
 import {
-  initialState,
-  isCardConcealed,
-  viewOf,
-  type Event,
-  type State,
-} from './staff-import-state';
-
-const item = (listId: string, current = 'pending', patch = {}): StaffSubmission => ({
-  listId,
-  entity: 'entity-1',
-  label: { kind: 'broker' },
-  position: 1,
-  total: 1,
-  rowCount: 1,
-  submittedAt: '2026-12-20T09:00:00.000Z',
-  verifiedAt: '2026-12-20T09:00:00.000Z',
-  recorded: 'submitted',
-  current,
-  correctable: current === 'rejected',
-  ...patch,
-});
-const imports = (submissions: StaffSubmission[] = [], patch = {}): StaffImports => ({
-  entities: [{ id: 'entity-1', name: 'Entity' }],
-  submissions,
-  hasMore: false,
-  ...patch,
-});
-const sheet = new File(['a,b'], 'list.csv');
-const other = new File(['c,d'], 'other.csv');
-const ready = (proof = 'proof-1'): Eligible => ({
-  status: 'eligible',
-  key: 'key-1',
-  intent: 'intent-1',
-  proof,
-  expiresAt: 1,
-  groups: [{ position: 1, rowCount: 1, label: { kind: 'direct' } }],
-});
-
-const run = (state: State, ...events: Event[]) => events.reduce(reduce, state);
-const listed = (state: State, list = imports(), viewer = 'A') =>
-  reduce(state, {
-    type: 'listed',
-    id: state.reading?.id ?? -1,
-    answer: { status: 'listed', imports: list, viewer },
-  });
-const listFailed = (state: State, code: FailureCode) =>
-  reduce(state, {
-    type: 'listed',
-    id: state.reading?.id ?? -1,
-    answer: { status: 'failed', code },
-  });
-const answered = (state: State, answer: ImportAnswer) =>
-  reduce(state, { type: 'answered', id: state.request?.id ?? -1, answer });
-const eligible = (proof?: string): ImportAnswer => ({
-  status: 'eligible',
-  ready: ready(proof),
-  viewer: 'A',
-});
-const failed = (code: FailureCode): ImportAnswer => ({ status: 'failed', code });
-const unknown: ImportAnswer = { status: 'unknown', viewer: 'A' };
-const format: ImportAnswer = {
-  status: 'format',
-  preview: { ok: false, lines: [{ line: 2, issues: [{ code: 'expired' }] }] },
-  viewer: 'A',
-};
-const recorded = (current = 'pending', viewer = 'A'): ImportAnswer => ({
-  status: 'found',
-  kind: 'recorded',
-  lists: [{ listId: 'list-1', recorded: 'submitted', current }],
-  viewer,
-});
-
-const open = (list = imports()) => listed(initialState, list);
-const chosen = (list = imports()) => reduce(open(list), { type: 'chooseFile', file: sheet });
-const confirmable = (list = imports()) =>
-  answered(reduce(chosen(list), { type: 'check' }), eligible());
-const sending = (state = confirmable()) => reduce(state, { type: 'submit', verified: true });
-const lost = (state = confirmable()) => answered(sending(state), failed('lost'));
-const asked = (state = lost()) => answered(reduce(state, { type: 'outcome' }), unknown);
-const renewed = (state = asked()) =>
-  answered(reduce(state, { type: 'renew' }), eligible('proof-2'));
-const done = () => listed(answered(sending(), recorded()), imports([item('list-1')]));
-const correcting = () =>
-  run(
-    open(imports([item('returned', 'rejected')])),
-    { type: 'correct', listId: 'returned' },
-    { type: 'chooseFile', file: sheet },
-    { type: 'check' }
-  );
-const attemptOf = (state: State) => {
-  if (state.flow.at !== 'attempt') throw new Error(`no attempt in ${state.flow.at}`);
-  return state.flow.attempt;
-};
+  answered,
+  asked,
+  attemptOf,
+  confirmable,
+  correcting,
+  done,
+  failed,
+  format,
+  imports,
+  item,
+  listed,
+  listFailed,
+  lost,
+  open,
+  other,
+  recorded,
+  renewed,
+  run,
+  sending,
+  sheet,
+} from './staff-import-reducer.test-support';
+import { initialState, viewOf } from './staff-import-state';
 
 describe('the ordinary journey', () => {
   it('goes from the selection to a recorded result and reads the history again', () => {
@@ -271,118 +194,5 @@ describe('a first submission that was certainly refused', () => {
     const state = answered(sending(), failed(code));
     expect(viewOf(state)).toBe(view);
     expect(state.flow).toMatchObject({ note: code });
-  });
-});
-
-describe('B4: one current status', () => {
-  it('keeps no status in the result, and moves the shared one with the history', () => {
-    const state = listed(reduce(done(), { type: 'resume' }), imports([item('list-1', 'rejected')]));
-    expect(state.flow).toEqual(expect.objectContaining({ at: 'done', listIds: ['list-1'] }));
-    expect(JSON.stringify(state.flow)).not.toContain('pending');
-    expect(state.statuses.get('list-1')).toBe('rejected');
-  });
-
-  it('does not go back when an older answer arrives after a newer decision', () => {
-    const inFlight = sending();
-    const newer = listed(
-      reduce(inFlight, { type: 'resume' }),
-      imports([item('list-1', 'revoked')])
-    );
-    expect(answered(newer, recorded('approved')).statuses.get('list-1')).toBe('revoked');
-  });
-});
-
-describe('H1: a correction used elsewhere', () => {
-  const spent = imports([item('returned', 'rejected', { correctable: false })]);
-
-  it('takes an unsent attempt with it', () => {
-    const state = answered(correcting(), eligible());
-    expect(attemptOf(state).predecessor?.listId).toBe('returned');
-    const after = listed(reduce(state, { type: 'resume' }), spent);
-    expect(after.flow).toMatchObject({
-      at: 'choose',
-      draft: { file: sheet, predecessor: null },
-      note: 'correctionUsed',
-    });
-  });
-
-  it('drops the check in flight that still carries it', () => {
-    const state = correcting();
-    const id = state.request!.id;
-    const after = listed(reduce(state, { type: 'resume' }), spent);
-    expect(after.request).toBeNull();
-    expect(reduce(after, { type: 'answered', id, answer: eligible() })).toBe(after);
-  });
-
-  it('keeps an unresolved attempt with its original predecessor, for recovery only', () => {
-    const state = renewed(asked(lost(answered(correcting(), eligible()))));
-    const after = listed(reduce(state, { type: 'resume' }), spent);
-    expect(viewOf(after)).toBe('open');
-    expect(attemptOf(after).predecessor?.listId).toBe('returned');
-    expect(reduce(after, { type: 'submit', verified: true })).toBe(after);
-  });
-
-  it('is not taken for used while another history page is shown', () => {
-    const state = answered(correcting(), eligible());
-    const paged = listed(reduce(state, { type: 'page', page: 2 }), imports([item('older')]));
-    expect(viewOf(paged)).toBe('confirm');
-    expect(attemptOf(paged).predecessor?.listId).toBe('returned');
-  });
-});
-
-describe('after focus or resume', () => {
-  it('conceals and suspends everything until the fresh history answers', () => {
-    const state = reduce(confirmable(), { type: 'resume' });
-    expect(isCardConcealed(state)).toBe(true);
-    expect(reduce(state, { type: 'submit', verified: true })).toBe(state);
-    const failedRead = listFailed(state, 'lost');
-    expect(isCardConcealed(failedRead)).toBe(true);
-    const fresh = listed(reduce(failedRead, { type: 'retry' }));
-    expect(isCardConcealed(fresh)).toBe(false);
-    expect(viewOf(fresh)).toBe('confirm');
-  });
-
-  it('keeps a file that is chosen while the dialog closes', () => {
-    const state = run(open(), { type: 'resume' }, { type: 'chooseFile', file: sheet });
-    expect(listed(state).flow).toMatchObject({ at: 'choose', draft: { file: sheet } });
-  });
-
-  it('removes a result missing from the complete history (replaced assignment)', () => {
-    const state = listed(reduce(done(), { type: 'resume' }), imports());
-    expect(state.epoch).toBe('A');
-    expect(state.flow).toMatchObject({ at: 'choose', note: 'resultCleared' });
-  });
-
-  it.each<[string, ImportAnswer]>([
-    ['an unknown outcome', unknown],
-    ['a refusal', failed('refused')],
-    ['no answer', failed('lost')],
-  ])('re-reads a result outside the page and removes it after %s', (_name, answer) => {
-    const page = imports([item('list-2')], { hasMore: true });
-    const state = listed(reduce(done(), { type: 'resume' }), page);
-    expect(state.request).toMatchObject({ kind: 'verify' });
-    expect(isCardConcealed(state)).toBe(true);
-    expect(answered(state, answer).flow).toMatchObject({ at: 'choose', note: 'resultCleared' });
-  });
-
-  it('restores a result outside the page from its fresh answer, without a focus move', () => {
-    const page = imports([item('list-2')], { hasMore: true });
-    const before = done();
-    const state = answered(listed(reduce(before, { type: 'resume' }), page), recorded('approved'));
-    expect(viewOf(state)).toBe('done');
-    expect(isCardConcealed(state)).toBe(false);
-    expect(state.statuses.get('list-1')).toBe('approved');
-    expect(state.focus).toEqual(before.focus);
-  });
-
-  it('ignores every answer but the one to the newest read', () => {
-    const first = reduce(open(), { type: 'resume' });
-    const second = reduce(first, { type: 'resume' });
-    const late: Event = {
-      type: 'listed',
-      id: first.reading!.id,
-      answer: { status: 'listed', imports: imports([item('late')]), viewer: 'B' },
-    };
-    expect(reduce(second, late)).toBe(second);
   });
 });

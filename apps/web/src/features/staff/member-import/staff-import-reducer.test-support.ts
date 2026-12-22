@@ -1,0 +1,97 @@
+import type {
+  Eligible,
+  FailureCode,
+  ImportAnswer,
+  StaffImports,
+  StaffSubmission,
+} from './staff-import-contract';
+import { reduce } from './staff-import-reducer';
+import { initialState, type Event, type State } from './staff-import-state';
+
+// Builders and the shared journey of the pure tests of the staff import reducer.
+export const item = (listId: string, current = 'pending', patch = {}): StaffSubmission => ({
+  listId,
+  entity: 'entity-1',
+  label: { kind: 'broker' },
+  position: 1,
+  total: 1,
+  rowCount: 1,
+  submittedAt: '2026-12-20T09:00:00.000Z',
+  verifiedAt: '2026-12-20T09:00:00.000Z',
+  recorded: 'submitted',
+  current,
+  correctable: current === 'rejected',
+  ...patch,
+});
+export const imports = (submissions: StaffSubmission[] = [], patch = {}): StaffImports => ({
+  entities: [{ id: 'entity-1', name: 'Entity' }],
+  submissions,
+  hasMore: false,
+  ...patch,
+});
+export const sheet = new File(['a,b'], 'list.csv');
+export const other = new File(['c,d'], 'other.csv');
+const ready = (proof = 'proof-1'): Eligible => ({
+  status: 'eligible',
+  key: 'key-1',
+  intent: 'intent-1',
+  proof,
+  expiresAt: 1,
+  groups: [{ position: 1, rowCount: 1, label: { kind: 'direct' } }],
+});
+
+export const run = (state: State, ...events: Event[]) => events.reduce(reduce, state);
+export const listed = (state: State, list = imports(), viewer = 'A') =>
+  reduce(state, {
+    type: 'listed',
+    id: state.reading?.id ?? -1,
+    answer: { status: 'listed', imports: list, viewer },
+  });
+export const listFailed = (state: State, code: FailureCode) =>
+  reduce(state, {
+    type: 'listed',
+    id: state.reading?.id ?? -1,
+    answer: { status: 'failed', code },
+  });
+export const answered = (state: State, answer: ImportAnswer) =>
+  reduce(state, { type: 'answered', id: state.request?.id ?? -1, answer });
+export const eligible = (proof?: string): ImportAnswer => ({
+  status: 'eligible',
+  ready: ready(proof),
+  viewer: 'A',
+});
+export const failed = (code: FailureCode): ImportAnswer => ({ status: 'failed', code });
+export const unknown: ImportAnswer = { status: 'unknown', viewer: 'A' };
+export const format: ImportAnswer = {
+  status: 'format',
+  preview: { ok: false, lines: [{ line: 2, issues: [{ code: 'expired' }] }] },
+  viewer: 'A',
+};
+export const recorded = (current = 'pending', viewer = 'A'): ImportAnswer => ({
+  status: 'found',
+  kind: 'recorded',
+  lists: [{ listId: 'list-1', recorded: 'submitted', current }],
+  viewer,
+});
+
+export const open = (list = imports()) => listed(initialState, list);
+export const chosen = (list = imports()) => reduce(open(list), { type: 'chooseFile', file: sheet });
+export const confirmable = (list = imports()) =>
+  answered(reduce(chosen(list), { type: 'check' }), eligible());
+export const sending = (state = confirmable()) => reduce(state, { type: 'submit', verified: true });
+export const lost = (state = confirmable()) => answered(sending(state), failed('lost'));
+export const asked = (state = lost()) => answered(reduce(state, { type: 'outcome' }), unknown);
+export const renewed = (state = asked()) =>
+  answered(reduce(state, { type: 'renew' }), eligible('proof-2'));
+export const done = () => listed(answered(sending(), recorded()), imports([item('list-1')]));
+export const correcting = () =>
+  run(
+    open(imports([item('returned', 'rejected')])),
+    { type: 'correct', listId: 'returned' },
+    { type: 'chooseFile', file: sheet },
+    { type: 'check' }
+  );
+export const attemptOf = (state: State) => {
+  if (state.flow.at !== 'attempt') throw new Error(`no attempt in ${state.flow.at}`);
+  return state.flow.attempt;
+};
