@@ -193,6 +193,7 @@
         "correctionUsed": "Diese zurückgegebene Liste wurde bereits ersetzt.",
         "correctionUnconfirmed": "Die zurückgegebene Liste konnte für diese Korrektur nicht bestätigt werden. Wählen Sie sie unten im Verlauf erneut aus.",
         "entityGone": "Ihre Zuweisung für den gewählten Rechtsträger ist beendet. Das Formular wurde geleert.",
+        "fileNotTaken": "Diese Datei wurde für eine andere Auswahl gewählt und nicht übernommen. Wählen Sie die Datei erneut.",
         "openDropped": "Ihre Zuweisung ist beendet. Die letzte Einreichung kann erfasst worden sein.",
         "renewalEnded": "Die erneuerte Prüfung ist abgelaufen oder konnte nicht erneut bestätigt werden. Erneuern Sie sie, bevor Sie bestätigen.",
         "renewalInvalid": "Die Liste besteht die Formatprüfung nicht mehr und kann nicht erneuert werden. Das Ergebnis können Sie weiterhin prüfen.",

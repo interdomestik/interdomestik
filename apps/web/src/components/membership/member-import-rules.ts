@@ -35,7 +35,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
   type State = Core<P>;
   type Request = NonNullable<State['request']>;
   const { first, blank, notes } = screen;
-  const isRecovery = (request: Request): request is Readonly<{ id: number }> & Recovery<P> =>
+  const isRecovery = (request: Request): request is Request & Recovery<P> =>
     request.kind === 'write' || request.kind === 'outcome' || request.kind === 'renew';
 
   const initial: State = {
@@ -43,6 +43,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     viewer: null,
     kept: null,
     owed: null,
+    listNo: 0,
     scope: { read: 'loading', pages: first, lists: null },
     statuses: new Map(),
     flow: blank(null),
@@ -72,7 +73,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
   function send(state: State, request: P['request']): State {
     if (state.owed) return state;
     const id = state.sequence + 1;
-    return { ...state, sequence: id, request: { ...request, id } };
+    return { ...state, sequence: id, request: { ...request, id, after: state.listNo } };
   }
 
   function dispatch(
@@ -86,7 +87,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     return {
       ...state,
       sequence: id,
-      request: { id, kind: 'write', sent, proof, first: from },
+      request: { id, after: state.listNo, kind: 'write', sent, proof, first: from },
       owed: { ...owed, note: null },
       flow: blank(null),
     };
@@ -106,10 +107,10 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
 
   /** Asks what became of the owed write, or after one such check for a new proof of it. */
   function ask(state: State, kind: 'outcome' | 'renew'): State {
-    const { owed, scope, sequence } = state;
+    const { owed, scope, sequence, listNo } = state;
     if (!owed || !scope.lists || !isIdle(state)) return state;
     if (kind === 'renew' && (owed.proof || !owed.checked)) return state;
-    const request = { id: sequence + 1, kind, sent: owed.sent };
+    const request = { id: sequence + 1, after: listNo, kind, sent: owed.sent };
     return focusOn({ ...state, sequence: request.id, request }, 'card');
   }
 
@@ -195,6 +196,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
       viewer,
       kept: null,
       reading: null,
+      listNo: state.listNo + 1,
       statuses: mergeStatuses(state.statuses, reads.facts(lists), 'history'),
       scope: { read: 'ready', pages, lists },
     };
@@ -224,17 +226,28 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     owed: Owed<P>,
     request: Recovery<P>,
     answer: P['answer'],
-    answers: Answers<P>
+    answers: Answers<P>,
+    current: boolean
   ): State {
     // (b) ends: an outcome. That is a result, or the certain refusal of a first write.
-    const result = answers.result({ ...state, owed: null }, answer, owed);
+    const ended: State = { ...state, owed: null };
+    const result = answers.result(ended, answer, owed);
+    // (a) An overtaken answer still says that it ended, but shows nothing: the lists are read.
+    if (result && !current) {
+      return startRead(focusOn({ ...ended, flow: blank(notes.resultCleared) }, 'card'), first);
+    }
     if (result) return result;
     const code = answer.status === 'failed' ? (answer.code ?? 'lost') : null;
     if (request.kind === 'write' && request.first !== null && code && code !== 'lost') {
-      return answers.unsent({ ...state, owed: null }, request.first, code);
+      return answers.unsent(ended, request.first, code);
     }
     // No refusal, expiry or new proof settles it. A definite refusal also ends what is shown.
     if (code && isDefinite(code)) return collapse(state, { note: notes.answerRefused });
+    // (a) Overtaken: no check counts and no renewal is given. It is asked for again.
+    if (!current) {
+      const note = request.kind === 'renew' ? notes.renewalEnded : owed.note;
+      return { ...state, owed: { ...owed, proof: null, why: null, note } };
+    }
     const renewed = request.kind === 'renew' ? answers.renewed(answer) : null;
     if (renewed) return { ...state, owed: { ...owed, ...renewed, why: null, note: null } };
     const asked = request.kind === 'outcome';
@@ -262,10 +275,20 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     // Answered for another session than the one on the screen: its content is not used.
     const viewer = answer.status === 'failed' ? null : (answer.viewer ?? null);
     if (viewer !== null && viewer !== state.viewer) return forget(state);
-    const statuses = mergeStatuses(state.statuses, answers.facts(answer), 'answer');
-    const idle: State = { ...state, request: null, statuses };
-    if (!isRecovery(request)) return answers.own(idle, request);
-    return focusOn(owed ? recovered(idle, owed, request, answer, answers) : idle, 'card');
+    // (a) One rule for every kind of request: a list answer that came after it was sent is newer,
+    // so what the request brings is not used. A failure brings nothing and is told as it is.
+    const current = request.after === state.listNo || answer.status === 'failed';
+    const facts = current ? answers.facts(answer) : [];
+    const idle: State = {
+      ...state,
+      request: null,
+      statuses: mergeStatuses(state.statuses, facts, 'answer'),
+    };
+    if (!isRecovery(request)) {
+      return current ? answers.own(idle, request) : answers.overtaken(idle, request);
+    }
+    if (!owed) return focusOn(idle, 'card');
+    return focusOn(recovered(idle, owed, request, answer, answers, current), 'card');
   }
 
   /** What the card shows before the screen's own cards: the state of the read, and an owed write. */

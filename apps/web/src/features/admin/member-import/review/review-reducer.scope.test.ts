@@ -258,6 +258,30 @@ describe('a lost scope', () => {
     expect(viewOf(shown)).toBe('detail');
   });
 
+  // Round 5: an answer on its way when newer lists come brings no content and no permission.
+  it('opens a list again when newer lists came while it was opening', () => {
+    const opening = reduce(queue(), { type: 'open', listId: 'list-1' });
+    const newer = listed(reduce(opening, { type: 'retry' }), lists([item()]));
+    expect(newer.request).toBe(opening.request);
+    const overtaken = answered(newer, pending());
+    expect(overtaken.flow).toEqual({ at: 'queue', note: null });
+    expect(overtaken.request).toMatchObject({ kind: 'load', after: newer.listNo });
+    expect(overtaken.request!.id).toBeGreaterThan(opening.request!.id);
+    expect(text(overtaken)).not.toContain('receipt');
+    expect(viewOf(answered(overtaken, pending()))).toBe('detail');
+  });
+
+  it('sends no decision that was prepared before newer lists', () => {
+    const newer = listed(reduce(preparing(), { type: 'retry' }), lists([item()]));
+    expect(newer.request).toMatchObject({ kind: 'prepare' });
+    const overtaken = answered(newer, ready());
+    expect(overtaken.request).toBeNull();
+    expect(overtaken.owed).toBeNull();
+    expect(overtaken.flow).toMatchObject({ at: 'detail', draft: null, note: 'notSent' });
+    // A refusal brings nothing that newer lists could contradict, and is told as it is.
+    expect(viewOf(answered(newer, failed('stale')))).toBe('loading');
+  });
+
   it('shows one list twice in one answer only as decided', () => {
     const state = resumed(detail(), lists([item()], [past()]));
     expect(queueOf(state)).toEqual([]);

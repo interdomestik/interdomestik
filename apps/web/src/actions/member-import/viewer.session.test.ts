@@ -127,6 +127,7 @@ describe('viewer tag and the session of the library', () => {
       type: 'chooseFile',
       file: sheet(),
       viewer: first,
+      entity,
       corrects: null,
     });
     expect(chosen.flow).toMatchObject({ at: 'choose', draft: { file: { name: 'list.csv' } } });
@@ -148,6 +149,7 @@ describe('viewer tag and the session of the library', () => {
       type: 'chooseFile',
       file: sheet(),
       viewer: first,
+      entity,
       corrects: null,
     });
     await signInAgain();
@@ -175,20 +177,20 @@ describe('the requests of the staff screen over the real answers', () => {
   it('reads the tag from check, submission, outcome and format, always the same', async () => {
     const viewer = await staffTag();
     const source = { file: sheet(), entity, predecessor: null };
-    const { answer: checked } = await perform({ id: 1, kind: 'check', source });
+    const { answer: checked } = await perform({ id: 1, after: 0, kind: 'check', source });
     if (checked.status !== 'eligible') throw new Error(checked.status);
     expect(checked.viewer).toBe(viewer);
     const { key, intent, proof } = checked.ready;
     const sent = seal({ ...source, key, intent });
 
-    const outcome = await perform({ id: 2, kind: 'outcome', sent });
+    const outcome = await perform({ id: 2, after: 0, kind: 'outcome', sent });
     expect(outcome.answer).toEqual({ status: 'unknown', viewer });
     // The receipt is already there, so the submission answers without a write.
     reads.readRecorded.mockResolvedValue([list]);
-    const submitted = await perform({ id: 3, kind: 'write', sent, proof, first: source });
+    const submitted = await perform({ id: 3, after: 0, kind: 'write', sent, proof, first: source });
     expect(submitted.answer).toMatchObject({ status: 'found', kind: 'recorded', viewer });
     reads.evaluateUpload.mockResolvedValue({ status: 'format', preview: { ok: false, lines: [] } });
-    const format = await perform({ id: 4, kind: 'check', source });
+    const format = await perform({ id: 4, after: 0, kind: 'check', source });
     expect(format.answer).toMatchObject({ status: 'format', viewer });
   });
 

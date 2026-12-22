@@ -79,31 +79,31 @@ function expire(state: State, token: string): State {
   return { ...state, flow: { at: 'choose', draft: flow.source, note: 'stale' } };
 }
 
+const EXPLAINED = new Set<unknown>(['correctionUsed', 'correctionUnconfirmed', 'entityGone']);
+
 /**
  * Also while the history is read again: closing the file dialog is itself a return. The file counts
- * only for the session and the selection its field was opened for: a correction that the fresh
- * history ended takes no file, so none becomes a new list by itself.
+ * only for the session and the selection its dialog was opened for, the entity and the returned
+ * list. If that is not the present selection the file is dropped, and the card says so unless it
+ * already says what ended the selection. So no file becomes a new list, or one of another entity.
  */
 function chooseFile(state: State, event: Extract<Event, { type: 'chooseFile' }>): State {
   const { scope, kept, flow } = state;
-  const { file, viewer, corrects } = event;
-  const draft = flow.at === 'choose' ? flow.draft : null;
-  const corrected = scope.lists ? draft?.predecessor?.listId : kept?.predecessor;
-  if (viewer !== state.viewer || corrects !== (corrected ?? null)) return state;
+  const { file, viewer, entity, corrects } = event;
+  if (viewer !== state.viewer || flow.at !== 'choose' || state.request !== null) return state;
+  const dropped: State = {
+    ...state,
+    flow: { ...flow, note: EXPLAINED.has(flow.note) ? flow.note : 'fileNotTaken' },
+  };
   if (scope.lists) {
-    return editDraft(state, chosen => ({ ...chosen, file, entity: chosenEntity(state) }));
+    const present = (flow.draft.predecessor?.listId ?? null) === corrects;
+    if (!present || chosenEntity(state) !== entity) return dropped;
+    return editDraft(state, chosen => ({ ...chosen, file, entity }));
   }
-  return { ...state, kept: { entity: '', predecessor: null, ...kept, file } };
-}
-
-/**
- * A return that ends a check puts its note above the form. The card is then shown from its start,
- * as after an action of the person, so that a phone still shows the check button under the note.
- */
-function resume(state: State): State {
-  const next = collapse(state);
-  const cleared = next.flow.at === 'choose' && next.flow.note === 'checkCleared';
-  return cleared ? focusOn(next, 'card') : next;
+  // The history is being read: the selection is the kept one, and the fresh history decides on it.
+  const own = kept ?? { file: null, entity: '', predecessor: null };
+  if (own.predecessor !== corrects || (own.entity && own.entity !== entity)) return dropped;
+  return { ...state, kept: { ...own, entity, file } };
 }
 
 export function reduce(state: State, event: Event): State {
@@ -114,7 +114,7 @@ export function reduce(state: State, event: Event): State {
     case 'answered':
       return onAnswered(state, event.id, event.answer, event.copy);
     case 'resume':
-      return resume(state);
+      return collapse(state);
     case 'retry':
       return startRead(state, pagesOf(state), true);
     case 'page':

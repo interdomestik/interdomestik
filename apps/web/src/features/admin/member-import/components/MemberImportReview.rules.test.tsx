@@ -12,6 +12,7 @@ import {
   lose,
   mocks,
   open,
+  ready,
   reason,
   recorded,
   renew,
@@ -89,6 +90,33 @@ describe('R-02 round 4 on the review screen', () => {
     mocks.list.mockResolvedValue(lists([item()]));
     await user.click(within(refused).getByRole('button', { name: shared.retry }));
     expect(await screen.findByTestId('import-review-unknown')).toBeVisible();
+    expect(mocks.decide).toHaveBeenCalledOnce();
+  });
+
+  // Round 5, the neighbour of B2 that R-02 found on 1cb07e5a8.
+  it('B2: takes no renewal that answers after newer lists', async () => {
+    const user = await open();
+    await chooseReturn(user);
+    const first = deferred();
+    const renewal = deferred();
+    mocks.decide.mockReturnValueOnce(first.promise);
+    mocks.outcome.mockResolvedValue(unknown);
+    await confirm(user);
+    await resume();
+    await user.click(await screen.findByTestId('import-review-check-outcome'));
+    await screen.findByTestId('import-review-stillUnknown');
+    mocks.review.mockReturnValueOnce(renewal.promise);
+    await user.click(screen.getByTestId('import-review-renew'));
+    // The first decision answers late, and the lists it starts show no delegation at all.
+    mocks.list.mockResolvedValue(lists([], [], { assigned: false }));
+    await settle(first, recorded());
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(3));
+    await settle(renewal, ready({ proof: 'proof-2' }));
+    const card = await screen.findByTestId('import-review-stillUnknown');
+    expect(card).toHaveTextContent(copy.note.renewalEnded);
+    expect(card).not.toHaveTextContent(reason);
+    expect(screen.queryByTestId('import-review-reconfirm')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('import-review-confirm-again')).not.toBeInTheDocument();
     expect(mocks.decide).toHaveBeenCalledOnce();
   });
 });

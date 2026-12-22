@@ -29,6 +29,8 @@ export type Note =
   | 'correctionUsed'
   | 'correctionUnconfirmed'
   | 'entityGone'
+  /** A file came for another selection than the present one, and was not taken. */
+  | 'fileNotTaken'
   /** The fresh history does not show the result that was on the screen. */
   | 'resultCleared'
   /** The assignment ended while a submission waits for its outcome. */
@@ -89,13 +91,15 @@ export type Event =
   | Readonly<{ type: 'resume' | 'retry' }>
   | Readonly<{ type: 'page'; page: number }>
   /**
-   * The file dialog reports to the field that opened it, also after that field was replaced. So the
-   * field says for whom it was opened, and for which returned list if it was one of a correction.
+   * The file dialog reports to the field that opened it, also after that field was replaced. What it
+   * was opened for is fixed at the opening and comes with the file: the session, the entity and the
+   * returned list of a correction. Nothing of it is read when the file arrives.
    */
   | Readonly<{
       type: 'chooseFile';
       file: File | null;
       viewer: string | null;
+      entity: string;
       corrects: string | null;
     }>
   | Readonly<{ type: 'chooseEntity'; entity: string }>
@@ -139,6 +143,7 @@ export const rules = rulesOf<Parts>({
     answerRefused: 'answerRefused',
     openDropped: 'openDropped',
     renewalEnded: 'renewalEnded',
+    resultCleared: 'resultCleared',
   },
   keep,
 });

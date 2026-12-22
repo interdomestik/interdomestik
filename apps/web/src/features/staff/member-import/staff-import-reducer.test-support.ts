@@ -82,7 +82,13 @@ export const recorded = (current = 'pending', viewer = 'A'): ImportAnswer => ({
 
 export const open = (list = imports()) => listed(initialState, list);
 export const chosen = (list = imports()) =>
-  reduce(open(list), { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null });
+  reduce(open(list), {
+    type: 'chooseFile',
+    file: sheet,
+    viewer: 'A',
+    entity: 'entity-1',
+    corrects: null,
+  });
 export const confirmable = (list = imports()) =>
   answered(reduce(chosen(list), { type: 'check' }), eligible());
 export const sending = (state = confirmable()) => reduce(state, { type: 'submit', verified: true });
@@ -94,7 +100,7 @@ export const correcting = () =>
   run(
     open(imports([item('returned', 'rejected')])),
     { type: 'correct', listId: 'returned' },
-    { type: 'chooseFile', file: sheet, viewer: 'A', corrects: 'returned' },
+    { type: 'chooseFile', file: sheet, viewer: 'A', entity: 'entity-1', corrects: 'returned' },
     { type: 'check' }
   );
 /** The chosen file itself. A subset match on a `File` also takes null for it. */

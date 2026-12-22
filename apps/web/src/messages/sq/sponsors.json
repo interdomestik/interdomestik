@@ -193,6 +193,7 @@
         "correctionUsed": "Kjo listë e kthyer është zëvendësuar tashmë.",
         "correctionUnconfirmed": "Lista e kthyer nuk mund të konfirmohej për këtë korrigjim. Zgjidheni përsëri në historikun më poshtë.",
         "entityGone": "Caktimi juaj për subjektin e zgjedhur ka përfunduar. Formulari u pastrua.",
+        "fileNotTaken": "Ky skedar u zgjodh për një përzgjedhje tjetër dhe nuk u mor. Zgjidhni skedarin përsëri.",
         "openDropped": "Caktimi juaj ka përfunduar. Dorëzimi i fundit mund të jetë regjistruar.",
         "renewalEnded": "Kontrolli i rinovuar ka skaduar ose nuk mund të konfirmohej përsëri. Rinovojeni para se të konfirmoni.",
         "renewalInvalid": "Lista nuk e kalon më kontrollin e formatit, prandaj nuk mund të rinovohet. Rezultatin mund ta kontrolloni ende.",

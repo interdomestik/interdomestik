@@ -139,9 +139,12 @@ function sentOf({ request }: State): Sent | null {
   return { id, kind: ask === 'check' ? 'other' : ask, ask };
 }
 
-/** `corrects`: the returned list whose field the file dialog was opened from. */
+/**
+ * What the file dialog was opened for comes with the file: `corrects` is the returned list of a
+ * correction. Every file of this walk is one for entity-1.
+ */
 const chooseFile = (file: File | null, viewer: string | null, corrects: string | null = null) =>
-  ({ type: 'chooseFile', file, viewer, corrects }) as Event;
+  ({ type: 'chooseFile', file, viewer, entity: 'entity-1', corrects }) as Event;
 
 /** What the card needs an answer for: the assignment, the returned list, the lists of a result. */
 function claimsOf(state: State): readonly string[] {
@@ -151,6 +154,8 @@ function claimsOf(state: State): readonly string[] {
   const { file, entity, predecessor } = draftOf(state) ?? { file: null, entity: '' };
   return [
     ...(entity ? [`entity:${entity}`] : []),
+    // A file was chosen for entity-1, wherever it stands now.
+    ...(file ? ['entity:entity-1'] : []),
     ...(predecessor ? [`correctable:${predecessor.listId}`] : []),
     ...(file === correction ? ['correctable:returned'] : []),
   ];

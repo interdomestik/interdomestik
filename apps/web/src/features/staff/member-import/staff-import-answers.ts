@@ -33,9 +33,12 @@ function chooseAgain(
   // After a refusal of the content the corrected file must be chosen again.
   const kept = code === 'conflict' || code === 'invalid' ? null : file;
   // The history may have been read meanwhile: only an entity that it still lists is chosen again.
+  // and a correction only for a list that it still shows as correctable.
   const lists = state.scope.lists;
   const gone = lists !== null && !lists.entities.some(({ id }) => id === entity);
-  const draft = { file: kept, entity, predecessor };
+  const returned = lists?.submissions.find(shown => shown.listId === predecessor?.listId);
+  const ended = lists !== null && predecessor !== null && !returned?.correctable;
+  const draft = { file: ended ? null : kept, entity, predecessor: ended ? null : predecessor };
   const chosen: State = { ...state, flow: gone ? emptyFlow(note) : { at: 'choose', draft, note } };
   return isDefinite(code) ? collapse(chosen, { note }) : chosen;
 }
@@ -67,6 +70,12 @@ export const onAnswered = (state: State, id: number, answer: ImportAnswer, copy?
           }
         : null,
     why: told => (told.status === 'format' ? told.preview : null),
+    // The file stays and is checked again by the person.
+    overtaken: idle => {
+      const { flow } = idle;
+      const cleared = flow.at === 'choose' ? { ...flow, note: 'checkCleared' as const } : flow;
+      return focusOn({ ...idle, flow: cleared }, 'card');
+    },
     own: (idle, { source }) =>
       focusOn(afterCheck(idle, { ...source, file: copy ?? source.file }, answer), 'card'),
   });

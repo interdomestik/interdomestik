@@ -193,6 +193,7 @@
         "correctionUsed": "Ova vraćena lista je već zamenjena.",
         "correctionUnconfirmed": "Vraćena lista nije mogla da se potvrdi za ovu ispravku. Izaberite je ponovo u istoriji ispod.",
         "entityGone": "Vaše zaduženje za izabrano pravno lice je završeno. Obrazac je ispražnjen.",
+        "fileNotTaken": "Ova datoteka je izabrana za drugi izbor i nije preuzeta. Izaberite datoteku ponovo.",
         "openDropped": "Vaše zaduženje je završeno. Poslednje podnošenje je možda zabeleženo.",
         "renewalEnded": "Obnovljena provera je istekla ili nije mogla ponovo da se potvrdi. Obnovite je pre potvrde.",
         "renewalInvalid": "Lista više ne prolazi proveru formata, pa ne može da se obnovi. Ishod i dalje možete proveriti.",

@@ -58,7 +58,13 @@ describe('the requests of the review screen', () => {
     });
     mocks.list.mockResolvedValue(success(lists([shown], [shown])));
     const answers: unknown[] = [await readLists({ pendingPage: 1, historyPage: 1 })];
-    const load = { id: 1, kind: 'load', target: { entity: 'e', listId: 'l' }, note: null } as const;
+    const load = {
+      id: 1,
+      after: 0,
+      kind: 'load',
+      target: { entity: 'e', listId: 'l' },
+      note: null,
+    } as const;
     const prepare = preparing().request!;
     const receipt = { status: 'recorded', listId: 'l', recorded: 'rejected', current: 'rejected' };
     for (const data of [
@@ -74,7 +80,9 @@ describe('the requests of the review screen', () => {
     answers.push(await perform(deciding().request!));
     for (const data of [receipt, { status: 'unknown' }]) {
       mocks.outcome.mockResolvedValueOnce(success(data));
-      answers.push(await perform({ id: 2, kind: 'outcome', sent: attemptOf(lost()).sent }));
+      answers.push(
+        await perform({ id: 2, after: 0, kind: 'outcome', sent: attemptOf(lost()).sent })
+      );
     }
     const kept = JSON.stringify(answers);
     expect(answers).toHaveLength(8);

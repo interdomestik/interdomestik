@@ -126,6 +126,7 @@ export const rules = rulesOf<Parts>({
     answerRefused: 'answerRefused',
     openDropped: 'openDropped',
     renewalEnded: 'renewalEnded',
+    resultCleared: 'resultCleared',
   },
   keep,
 });

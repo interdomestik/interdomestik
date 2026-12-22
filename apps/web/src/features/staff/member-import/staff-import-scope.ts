@@ -1,10 +1,28 @@
 import type { ListAnswer } from './staff-import-contract';
-import { draftOf, emptyFlow, rules, type Kept, type Note, type State } from './staff-import-state';
+import {
+  draftOf,
+  emptyFlow,
+  focusOn,
+  rules,
+  type Kept,
+  type Note,
+  type State,
+} from './staff-import-state';
 
 // What a history answer does to the screen. Rule (a) for the cards of the staff import: after a
 // fresh history a card stays only as that history shows it. Everything else goes.
 
+/**
+ * A return that ended a check puts its note above the form. When that card is there it is shown
+ * from its start, as after an action of the person, so that a phone still shows the check button.
+ */
 function allow(state: State, kept: Kept | null): State {
+  const card = allowed(state, kept);
+  const cleared = card.flow.at === 'choose' && card.flow.note === 'checkCleared';
+  return kept && cleared ? focusOn(card, 'card') : card;
+}
+
+function allowed(state: State, kept: Kept | null): State {
   const { flow, scope, request } = state;
   const blank = (note: Note | null): State => ({ ...state, flow: emptyFlow(note), request: null });
   if (!scope.lists?.entities.length) return blank(null);

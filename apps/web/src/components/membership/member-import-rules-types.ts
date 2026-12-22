@@ -51,6 +51,8 @@ export type Owed<P extends Parts> = Readonly<{
   note: P['note'] | null;
 }>;
 
+/** `after`: how many list answers had come when it was sent. See `listNo`. */
+type Sent = Readonly<{ id: number; after: number }>;
 export type Recovery<P extends Parts> =
   | Readonly<{
       kind: 'write';
@@ -72,6 +74,11 @@ export type Core<P extends Parts> = Readonly<{
   /** Set by a collapse, until the lists of the new epoch answer. */
   kept: P['own'] | null;
   owed: Owed<P> | null;
+  /**
+   * Rule (a) for answers on their way: rises with every list answer. A request that a list answer
+   * has overtaken brings no permission and no content any more, whatever it asked for.
+   */
+  listNo: number;
   scope: Readonly<{
     read: 'loading' | 'ready' | 'refreshing' | 'failed' | 'refused';
     pages: P['pages'];
@@ -81,7 +88,7 @@ export type Core<P extends Parts> = Readonly<{
   flow: P['flow'];
   /** The one read and the one request whose answers count. The hook sends them. */
   reading: Readonly<{ id: number; pages: P['pages']; retried: boolean }> | null;
-  request: (Readonly<{ id: number }> & (P['request'] | Recovery<P>)) | null;
+  request: (Sent & (P['request'] | Recovery<P>)) | null;
   sequence: number;
   /** Rises when the user's own action needs a new focus target. */
   focus: FocusRequest<P['focus'] | 'card' | 'retry'>;
@@ -94,7 +101,10 @@ export type Screen<P extends Parts> = Readonly<{
   /** The screen without a card. */
   blank: (note: P['note'] | null) => P['flow'];
   notes: Readonly<
-    Record<'sessionChanged' | 'answerRefused' | 'openDropped' | 'renewalEnded', P['note']>
+    Record<
+      'sessionChanged' | 'answerRefused' | 'openDropped' | 'renewalEnded' | 'resultCleared',
+      P['note']
+    >
   >;
   /** What a collapse keeps of the card, and the note for what it ended. */
   keep: (state: Core<P>) => Readonly<{ own: P['own'] | null; note: P['note'] | null }>;
@@ -119,5 +129,7 @@ export type Answers<P extends Parts> = Readonly<{
   /** A first write that was refused for certain: nothing was recorded. */
   unsent: (state: Core<P>, first: P['first'], code: FailureCode) => Core<P>;
   /** The answer to one of the screen's own requests. */
-  own: (state: Core<P>, request: Readonly<{ id: number }> & P['request']) => Core<P>;
+  own: (state: Core<P>, request: Sent & P['request']) => Core<P>;
+  /** One of the screen's own requests that a list answer has overtaken: its answer is not used. */
+  overtaken: (state: Core<P>, request: Sent & P['request']) => Core<P>;
 }>;

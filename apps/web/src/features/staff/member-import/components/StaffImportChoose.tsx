@@ -37,20 +37,31 @@ export function ChooseCard({
   const fileId = useId();
   const { draft, note } = flow;
   const picker = useRef<HTMLInputElement>(null);
-  // One card never outlives its session. What the field is open for: this viewer, and the returned
-  // list if the selection is a correction. The reducer takes no file for anything else.
-  const corrects = draft.predecessor?.listId ?? null;
-  const openFor = useRef({ viewer: state.viewer, corrects });
+  // What the card selects now: the session, the entity and the returned list of a correction.
+  const selection = useRef({ viewer: state.viewer, entity: '', corrects: null as string | null });
   useLayoutEffect(() => {
-    openFor.current = { viewer: state.viewer, corrects };
-  }, [state.viewer, corrects]);
+    const corrects = draft.predecessor?.listId ?? null;
+    selection.current = { viewer: state.viewer, entity: chosenEntity(state), corrects };
+  });
   // Closing the file dialog is a return, which replaces this card before the browser reports the file.
-  // React no longer hears the replaced field, so the field reports by itself.
+  // React no longer hears the replaced field, so the field reports by itself. What the dialog was
+  // opened for is fixed when it opens and comes with the file; nothing is read when the file arrives.
   useLayoutEffect(() => {
     const input = picker.current;
-    input?.addEventListener('change', () =>
-      dispatch({ type: 'chooseFile', file: input.files?.[0] ?? null, ...openFor.current })
-    );
+    if (!input) return;
+    let openedFor: typeof selection.current | null = null;
+    input.addEventListener('click', () => {
+      openedFor = selection.current;
+    });
+    input.addEventListener('cancel', () => {
+      openedFor = null;
+    });
+    input.addEventListener('change', () => {
+      // A file that is dropped on the field has no dialog: it is for the selection of that moment.
+      const chosenFor = openedFor ?? selection.current;
+      openedFor = null;
+      dispatch({ type: 'chooseFile', file: input.files?.[0] ?? null, ...chosenFor });
+    });
   }, [dispatch]);
   // The browser keeps its own file. It follows the reducer, so one reset forgets both.
   useLayoutEffect(() => {

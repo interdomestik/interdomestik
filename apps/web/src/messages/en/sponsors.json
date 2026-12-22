@@ -193,6 +193,7 @@
         "correctionUsed": "This returned list has already been replaced.",
         "correctionUnconfirmed": "The returned list could not be confirmed for this correction. Choose it again in the history below.",
         "entityGone": "Your assignment for the selected entity has ended. The form was cleared.",
+        "fileNotTaken": "This file was chosen for another selection and was not taken. Choose the file again.",
         "openDropped": "Your assignment has ended. The last submission may have been recorded.",
         "renewalEnded": "The renewed check has expired or could not be confirmed again. Renew it before you confirm.",
         "renewalInvalid": "The list no longer passes the format check, so it cannot be renewed. You can still check the outcome.",

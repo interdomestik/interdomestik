@@ -114,10 +114,8 @@ describe('after focus or resume', () => {
     // The browser reports one return as two resumes.
     const gone = run(before(), { type: 'resume' }, { type: 'resume' });
     expect(viewOf(gone)).toBe('loading');
-    // F14 section 3: the note of the ended check stands above the form, so the card is shown from
-    // its start. Before, a return never moved the view, and a phone lost the check button.
-    expect(gone.focus.to).toBe('card');
-    expect(gone.focus.id).toBeGreaterThan(before().focus.id);
+    // The loading card is not what a phone has to show: nothing moves before the form is back.
+    expect(gone.focus).toEqual(before().focus);
     expect(reduce(gone, { type: 'answered', id, answer: eligible() })).toBe(gone);
     const failedRead = listFailed(gone, 'lost');
     expect(viewOf(failedRead)).toBe('error');
@@ -128,6 +126,10 @@ describe('after focus or resume', () => {
       note: 'checkCleared',
     });
     expect(fileOf(state)).toBe(sheet);
+    // F14 section 3: the note stands above the form, so that card is shown from its start.
+    const back = listed(gone);
+    expect(back.flow).toMatchObject({ at: 'choose', note: 'checkCleared' });
+    expect(back.focus).toEqual({ id: before().focus.id + 1, to: 'card' });
     expect(state.request).toBeNull();
     expect(reduce(state, { type: 'submit', verified: true })).toBe(state);
   });
@@ -144,7 +146,7 @@ describe('after focus or resume', () => {
     const state = run(
       open(),
       { type: 'resume' },
-      { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null }
+      { type: 'chooseFile', file: sheet, viewer: 'A', entity: 'entity-1', corrects: null }
     );
     expect(listed(state).flow).toMatchObject({ at: 'choose', draft: { file: sheet } });
     expect(fileOf(listed(state))).toBe(sheet);

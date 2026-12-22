@@ -41,7 +41,7 @@ const renew: Step = { type: 'renew' };
 const submit: Step = { type: 'submit', verified: true };
 
 const check = [
-  { type: 'chooseFile', file: sheet, viewer: 'A', corrects: null },
+  { type: 'chooseFile', file: sheet, viewer: 'A', entity: 'entity-1', corrects: null },
   { type: 'check' },
   answer('eligible'),
 ] as const;
@@ -50,7 +50,7 @@ const lost = [list('returned'), ...check, submit, fail('lost')] as const;
 const correct = [
   list('returned'),
   { type: 'correct', listId: 'returned' },
-  { type: 'chooseFile', file: correction, viewer: 'A', corrects: 'returned' },
+  { type: 'chooseFile', file: correction, viewer: 'A', entity: 'entity-1', corrects: 'returned' },
   { type: 'check' },
   answer('eligible'),
 ] as const;

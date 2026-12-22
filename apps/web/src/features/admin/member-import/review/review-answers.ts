@@ -109,6 +109,17 @@ export const onAnswered = (state: State, id: number, answer: ReviewAnswer): Stat
             proof: { token: told.proof, expiresAt: told.expiresAt },
           }
         : null,
+    // The list is opened again by its id; a confirmation is given again by the person.
+    overtaken: (idle, request) => {
+      const { flow } = idle;
+      if (request.kind === 'load') {
+        const { target, note } = request;
+        return send({ ...idle, flow: queueFlow() }, { kind: 'load', target, note });
+      }
+      const closed =
+        flow.at === 'detail' ? { ...flow, draft: null, note: 'notSent' as const } : flow;
+      return focusOn({ ...idle, flow: closed }, 'card');
+    },
     own: (idle, request) =>
       request.kind === 'load'
         ? afterLoad(idle, request, answer)
