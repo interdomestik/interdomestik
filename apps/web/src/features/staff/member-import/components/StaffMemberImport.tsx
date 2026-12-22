@@ -148,7 +148,9 @@ async function submit(before: Attempt, proof: string): Promise<Phase> {
     }
     const code = answer.success ? 'failed' : failureCode(answer.code);
     // An unclassified server failure after dispatch leaves the write unconfirmed.
-    return result(code === 'failed' ? 'unknown' : code, attempt);
+    if (code === 'failed') return result('unknown', attempt);
+    // An unavailable retry says nothing about the attempt that is still unconfirmed.
+    return result(before.dispatched && code === 'unavailable' ? 'stillUnknown' : code, attempt);
   } catch {
     return result('unknown', attempt);
   }

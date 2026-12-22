@@ -238,7 +238,11 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     if (found) return recorded(found);
     try {
       const result = await evaluate(s, q, request);
-      if (result.status === 'format') return result;
+      if (result.status === 'format') {
+        // The sheet may have expired while an earlier attempt was still committing.
+        const own = await exact();
+        return own ? recorded(own) : result;
+      }
       requireFact(result.status === 'eligible' && intent.binds(result.shown));
       return eligible(s, q.key, intent.token, result);
     } catch (error) {

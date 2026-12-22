@@ -422,6 +422,15 @@ describe('staff portal operations', () => {
     });
   });
 
+  it('prefers a receipt that lands while renewal finds the sheet expired', async () => {
+    const { retained } = await issued();
+    mocks.evaluateUpload.mockResolvedValue({ status: 'format', preview: { ok: false, lines: [] } });
+    mocks.readRecorded.mockResolvedValueOnce(null).mockResolvedValueOnce([list]);
+    expect(await portal().preview({ mode: 'renew', ...retained })).toMatchObject({
+      value: { status: 'recorded' },
+    });
+  });
+
   it('refuses renewal when current evidence no longer matches the immutable intent', async () => {
     const { retained } = await issued();
     mocks.evaluateUpload.mockResolvedValue(

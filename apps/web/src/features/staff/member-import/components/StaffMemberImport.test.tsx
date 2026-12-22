@@ -315,6 +315,21 @@ describe('submission and recovery', () => {
     expect(await screen.findByTestId('staff-import-result-stillUnknown')).toBeInTheDocument();
   });
 
+  it('keeps the first attempt unconfirmed when a renewed submission is unavailable', async () => {
+    mocks.submit
+      .mockRejectedValueOnce(new Error('connection lost'))
+      .mockResolvedValueOnce(failure('SERVICE_UNAVAILABLE'));
+    mocks.outcome.mockResolvedValue({ success: true, data: { status: 'unknown' } });
+    const user = await ready();
+    await check(user);
+    await confirm(user);
+    await user.click(await screen.findByTestId('staff-import-check-outcome'));
+    await screen.findByTestId('staff-import-result-stillUnknown');
+    await user.click(screen.getByTestId('staff-import-renew'));
+    await confirm(user);
+    expect(await screen.findByTestId('staff-import-result-stillUnknown')).toBeInTheDocument();
+  });
+
   it.each([
     ['IMPORT_PROOF_STALE', 'stale'],
     ['IMPORT_CONFLICT', 'conflict'],
