@@ -33,16 +33,16 @@ const responseInput = (index: number) =>
 const version = (form: HTMLElement) => form.querySelector('input[name="expectedVersion"]');
 
 async function openDetail(index = 0) {
-  await act(async () =>
-    fireEvent.click(inRow(index).getByTestId('staff-support-handoff-detail-toggle'))
-  );
+  await act(() => {
+    fireEvent.click(inRow(index).getByTestId('staff-support-handoff-detail-toggle'));
+  });
 }
 
 async function respond(text: string, index = 0) {
   fireEvent.change(responseInput(index), { target: { value: text } });
-  await act(async () =>
-    fireEvent.submit(inRow(index).getByTestId('staff-support-handoff-public-response-form'))
-  );
+  await act(() => {
+    fireEvent.submit(inRow(index).getByTestId('staff-support-handoff-public-response-form'));
+  });
 }
 
 describe('support handoff response outcome', () => {
@@ -111,7 +111,9 @@ describe('support handoff response outcome', () => {
     await openDetail(0);
     await openDetail(1);
     fireEvent.change(responseInput(1), { target: { value: 'Text for the second' } });
-    await act(async () => late.resolve(outcome));
+    await act(() => {
+      late.resolve(outcome);
+    });
 
     expect(rows()).toHaveLength(remaining);
     const other = inRow(remaining - 1);
@@ -131,7 +133,9 @@ async function submitLifecycle(action: 'accept' | 'reassign' | 'close', index = 
   const form = inRow(index).getByTestId(`staff-support-handoff-${action}-form`);
   const reason = within(form).queryByRole('textbox');
   if (reason) fireEvent.change(reason, { target: { value: 'My typed reason' } });
-  await act(async () => fireEvent.submit(form));
+  await act(() => {
+    fireEvent.submit(form);
+  });
 }
 
 describe('support handoff lifecycle outcome', () => {
@@ -166,7 +170,9 @@ describe('support handoff lifecycle outcome', () => {
       expect(inRow(0).getByRole('alert')).toBeVisible();
 
       actions[action].mockResolvedValue({ success: true, data: {} });
-      await act(async () => fireEvent.submit(form));
+      await act(() => {
+        fireEvent.submit(form);
+      });
       expect(actions[action].mock.lastCall?.at(-1).get('expectedVersion')).toBe('5');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(within(form).getByRole('textbox')).toHaveValue('');
@@ -209,7 +215,9 @@ describe('support handoff lifecycle outcome', () => {
     await renderPage();
     await submitLifecycle('close', 0);
     await submitLifecycle('close', 1);
-    await act(async () => late.resolve(STALE));
+    await act(() => {
+      late.resolve(STALE);
+    });
 
     expect(inRow(0).getByRole('alert')).toHaveTextContent(refusal('close'));
     expect(inRow(1).queryByRole('alert')).not.toBeInTheDocument();

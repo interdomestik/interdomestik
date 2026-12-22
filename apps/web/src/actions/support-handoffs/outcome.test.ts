@@ -51,13 +51,18 @@ const row = {
 };
 
 const ACTIONS = [
-  ['accept', () => acceptSupportHandoff(null, formData()), 'accepted', [row]],
-  ['reassign', () => reassignSupportHandoff(null, formData()), 'reassigned', [row]],
-  ['close', () => closeSupportHandoff(null, formData()), 'closed', [row]],
-  ['response', () => updateSupportHandoffPublicResponse(formData()), 'updated', row],
+  ['accept', () => acceptSupportHandoff(null, formData()), 'it could be accepted', [row]],
+  ['reassign', () => reassignSupportHandoff(null, formData()), 'it could be reassigned', [row]],
+  ['close', () => closeSupportHandoff(null, formData()), 'it could be closed', [row]],
+  [
+    'response',
+    () => updateSupportHandoffPublicResponse(formData()),
+    'response could be updated',
+    row,
+  ],
 ] as const;
 
-describe.each(ACTIONS)('support handoff %s outcome', (name, run, verb, written) => {
+describe.each(ACTIONS)('support handoff %s outcome', (name, run, change, written) => {
   beforeEach(() => vi.clearAllMocks());
 
   it('returns the confirmed success', async () => {
@@ -81,7 +86,7 @@ describe.each(ACTIONS)('support handoff %s outcome', (name, run, verb, written) 
     mocks.withTenantAuthority.mockResolvedValueOnce(name === 'response' ? undefined : []);
     await expect(run()).resolves.toEqual({
       success: false,
-      error: expect.stringMatching(new RegExp(`^Handoff changed before .*${verb}$`)),
+      error: `Handoff changed before ${change}`,
     });
     for (const [scope] of mocks.withTenantAuthority.mock.calls) expect(scope).toBe(authority);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
