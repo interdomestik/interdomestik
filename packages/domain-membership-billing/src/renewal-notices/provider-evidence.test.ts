@@ -39,6 +39,18 @@ describe('readProviderEvidence', () => {
       'a refusal that also carries a message id',
       { status: 'not_accepted', noticeId: 'notice-1', reference: 'log-7', messageId: 'msg-1' },
     ],
+    [
+      'an acceptance that also denies it',
+      { status: 'accepted', noticeId: 'notice-1', messageId: 'msg-1', accepted: false },
+    ],
+    [
+      'an acceptance that also carries a refusal reference',
+      { status: 'accepted', noticeId: 'notice-1', messageId: 'msg-1', reference: 'log-7' },
+    ],
+    [
+      'an unknown status that also carries a message id',
+      { status: 'unknown', noticeId: 'notice-1', messageId: 'msg-1' },
+    ],
   ])('treats %s as ambiguous', async (_name, answer) => {
     await expect(read(answer)).resolves.toEqual(ambiguous);
   });
