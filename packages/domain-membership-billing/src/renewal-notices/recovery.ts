@@ -131,7 +131,8 @@ export interface ProviderStatusLookup {
 const reference = z.string().trim().min(1);
 const providerStatus = z.discriminatedUnion('status', [
   z.object({ status: z.literal('accepted'), noticeId: reference, messageId: reference }),
-  z.object({ status: z.literal('not_accepted'), noticeId: reference, reference }),
+  // Strict: a refusal that also names a message id contradicts itself and may not free a day.
+  z.strictObject({ status: z.literal('not_accepted'), noticeId: reference, reference }),
   z.object({ status: z.literal('unknown') }),
 ]);
 

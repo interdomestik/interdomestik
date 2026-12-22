@@ -227,6 +227,10 @@ describe('readProviderEvidence', () => {
     ['another notice', { status: 'accepted', noticeId: 'notice-2', messageId: 'msg-1' }],
     ['no message id', { status: 'accepted', noticeId: 'notice-1', messageId: '' }],
     ['no reference', { status: 'not_accepted', noticeId: 'notice-1' }],
+    [
+      'a refusal that also carries a message id',
+      { status: 'not_accepted', noticeId: 'notice-1', reference: 'log-7', messageId: 'msg-1' },
+    ],
   ])('treats %s as ambiguous', async (_name, answer) => {
     await expect(read(answer)).resolves.toEqual(ambiguous);
   });
