@@ -117,6 +117,8 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
     };
   }
 
+  /** The SQLSTATE of each scheduled write that this request refused. */
+  const waited: string[] = [];
   async function commit(by: string) {
     const [{ id: assignment }] = await observer`select id from membership_import_assignments
       where staff_user_id=${by} and source_key='direct' and revoked_at is null`;
@@ -154,6 +156,7 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
       // The request holds the lock or the row, or its effect came first: this write is refused.
       const code = error.code ?? error.cause?.code;
       if (code !== '55P03' && code !== '23505') throw error;
+      waited.push(code);
     });
   }
   async function change(step: MatrixStep) {
@@ -238,18 +241,36 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
     events = next;
     fired = 0;
   };
-  return { ...cell, on, reserveOutside, tenant: s.tenant, actor, role };
+  return { ...cell, on, waited: () => waited, reserveOutside, tenant: s.tenant, actor, role };
 }
 type OpenCell = Awaited<ReturnType<typeof openCell>>;
 
 const LOCK = / as operation_lock/u;
 const RECEIPT = /^insert into "membership_import_receipts"/u;
 const DEFERRED = /^set constraints all immediate/u;
-/** The statements between which a replacement or a commit changes what a command may still do. */
+/** The lookup of a recorded upload, the last statement at which a submit may still find one. */
+const UPLOAD = /^select "upload_key"/u;
+/**
+ * The statements of the attempt between which a replacement or a commit changes what it may still
+ * do. Reads with their own lock run before and after the attempt, which ends with the deferred
+ * check, so the last match up to that check counts.
+ */
 const COMMAND: Record<string, RegExp[]> = {
-  submit: [LOCK, /^insert into public.membership_import_lists/u, RECEIPT, DEFERRED],
+  submit: [LOCK, UPLOAD, /^insert into public.membership_import_lists/u, RECEIPT, DEFERRED],
   decide: [LOCK, / for update$/u, /^update "membership_import_lists"/u, RECEIPT, DEFERRED],
 };
+
+/** The place of each named boundary in the attempt, from a command that succeeds. */
+async function boundaries(world: World, portal: 'staff' | 'review', name: string) {
+  expect(await (await openCell(world, portal, name)).ask()).toMatchObject({ ok: true });
+  const attempt = gate.texts.slice(0, gate.texts.findIndex(text => DEFERRED.test(text)) + 1);
+  const at = COMMAND[name].map(
+    text => attempt.map(found => text.test(found)).lastIndexOf(true) + 1
+  );
+  expect(at, `${name} boundaries`).not.toContain(0);
+  expect(at, `${name} boundaries`).toEqual([...at].sort((left, right) => left - right));
+  return at;
+}
 
 /** Replacement and commit at separate named boundaries of the two commands. */
 async function separateBoundaries(world: World, faults: string[]) {
@@ -258,10 +279,7 @@ async function separateBoundaries(world: World, faults: string[]) {
     ['staff', 'submit'],
     ['review', 'decide'],
   ] as const) {
-    const plain = await openCell(world, portal, name);
-    expect(await plain.ask()).toMatchObject({ ok: true });
-    const at = COMMAND[name].map(text => gate.texts.findIndex(found => text.test(found)) + 1);
-    expect(at, `${name} boundaries`).not.toContain(0);
+    const at = await boundaries(world, portal, name);
     const pairs = at.flatMap((i, index) => at.slice(index + 1).map(j => [i, j] as const));
     for (const during of [
       ['replace', 'own'],
@@ -270,7 +288,7 @@ async function separateBoundaries(world: World, faults: string[]) {
     ] as const) {
       const open = () => openCell(world, portal, name);
       const found = await runMatrix(open, command, { from: [], during, pairs });
-      expect(found.cells).toBeGreaterThan(0);
+      expect(found.cells, `${portal} ${name} apart`).toBe(pairs.length);
       cells += found.cells;
       faults.push(...found.faults.map(fault => `${portal} ${name} apart ${during} ${fault}`));
     }
@@ -278,11 +296,29 @@ async function separateBoundaries(world: World, faults: string[]) {
   return cells;
 }
 
+/** The advisory lock of an attempt stops a write with the same key and no other one. */
+async function operationKeys(world: World) {
+  const [lock, upload] = await boundaries(world, 'staff', 'submit');
+  for (const [label, marks, status, refused] of [
+    // After the replacement the new upload carries its own key, so it commits at its boundary.
+    ['another key', [[lock, 'replace'] as Mark, [upload, 'own'] as Mark], 'existing_upload', []],
+    ['the same key', [[upload, 'own'] as Mark], 'recorded', ['55P03']],
+  ] as const) {
+    const cell = await openCell(world, 'staff', 'submit');
+    cell.schedule(marks);
+    expect(await cell.ask(), label).toMatchObject({ ok: true, value: { status } });
+    expect(cell.fired(), label).toBe(marks.length);
+    expect(cell.waited(), label).toEqual(refused);
+    expect(await cell.receipts(), label).toMatchObject({ own: 1, all: 1, twice: false });
+  }
+}
+
 /** The receipt policy and the deferred check each refuse a command on their own. */
 async function refusals(world: World) {
-  for (const [portal, name] of [
-    ['staff', 'submit'],
-    ['review', 'decide'],
+  // Only a decision that passed its last check reports every later refusal as open.
+  for (const [portal, name, answer] of [
+    ['staff', 'submit', 'conflict'],
+    ['review', 'decide', 'unknown'],
   ] as const)
     for (const [before, code] of [
       [RECEIPT, '42501'],
@@ -291,13 +327,13 @@ async function refusals(world: World) {
       const cell = await openCell(world, portal, name);
       cell.on({ before, run: () => cell.change('replace') });
       const label = `${portal} ${name} ${code}`;
-      expect(await cell.ask(), label).toEqual({ ok: false, code: 'unknown' });
+      expect(await cell.ask(), label).toEqual({ ok: false, code: answer });
       expect(cell.fired(), label).toBe(1);
       expect(gate.refused[0], label).toBe(code);
       const nothing = { own: 0, all: 0, twice: false, state: 'pending' };
       expect(await cell.receipts(), label).toEqual(nothing);
       cell.on();
-      expect(await cell.ask(), `${label} retry`).toMatchObject({ ok: false });
+      expect(await cell.ask(), `${label} retry`).toEqual({ ok: false, code: 'conflict' });
       expect(await cell.receipts(), `${label} retry`).toEqual(nothing);
     }
 }
@@ -390,6 +426,7 @@ export async function portalMatrix(world: World) {
       await run([], ['replace', 'own']);
     }
     cells += await separateBoundaries(world, faults);
+    await operationKeys(world);
     await refusals(world);
     await outsideReservation(world);
     await livePredicate(world);
