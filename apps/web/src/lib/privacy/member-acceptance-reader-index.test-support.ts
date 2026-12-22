@@ -172,9 +172,10 @@ function possibleNames(index: ReturnType<typeof indexNames>, binding: ts.Node) {
   const names = new Set<string>();
   const declared = declaredName(binding);
   if (declared !== undefined) names.add(declared);
+  // Only a function declaration can carry `default`; a variable statement cannot.
   if (
-    (ts.isFunctionDeclaration(binding) || ts.isVariableDeclaration(binding)) &&
-    (ts.getCombinedModifierFlags(binding) & ts.ModifierFlags.Default) !== 0
+    ts.isFunctionDeclaration(binding) &&
+    binding.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.DefaultKeyword)
   ) {
     names.add('default');
   }
