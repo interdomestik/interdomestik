@@ -31,6 +31,7 @@ if (managedRun) {
       tenant,
     }) => {
       const page = await openAs('staff', SCREEN);
+      await expect(page.getByTestId('staff-page-ready').filter({ visible: true })).toHaveCount(1);
       await expect(page.getByTestId('staff-member-import-page')).toHaveCount(1);
       await expect(region(page).getByTestId('staff-import-history-empty')).toBeVisible();
       const before = await committedEffects();
@@ -38,6 +39,8 @@ if (managedRun) {
       const summary = region(page).getByTestId('staff-import-eligible');
       await expect(summary.getByRole('heading', { level: 2 })).toBeFocused();
       await expect(summary.getByRole('row')).toHaveCount(3);
+      // One card at a time: no file field stands beside a checked list.
+      await expect(region(page).locator('input[type="file"]')).toHaveCount(0);
       await expect(region(page).getByTestId('staff-import-submit')).toBeDisabled();
       expect(await committedEffects()).toEqual(before);
 
@@ -75,11 +78,59 @@ if (managedRun) {
       await confirm(page);
       const unknown = region(page).getByTestId('staff-import-result-unknown');
       await expect(unknown).toBeVisible();
+      await expect(region(page).locator('input[type="file"]')).toHaveCount(0);
       const committed = await committedEffects();
       await unknown.getByTestId('staff-import-check-outcome').click();
       await expect(region(page).getByTestId('staff-import-result-recorded')).toBeVisible();
       expect(await committedEffects()).toEqual(committed);
     });
+
+    test('forgets one person when another signs in under the open screen', async ({
+      openAs,
+      tenant,
+    }) => {
+      const page = await openAs('staff', SCREEN);
+      await expect(region(page).getByTestId('staff-import-history-row').first()).toBeVisible();
+      await check(page, syntheticSheet(tenant, 2));
+      await region(page).getByTestId('staff-import-eligible').waitFor();
+      const peer = await openAs('peer', SCREEN);
+      const cookies = await peer.context().cookies();
+      await page.context().clearCookies();
+      await page.context().addCookies(cookies);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(region(page).getByTestId('staff-import-history-empty')).toBeVisible();
+      await expect(region(page).getByTestId('staff-import-eligible')).toHaveCount(0);
+      await expect(region(page).getByTestId('staff-import-chosen-file')).toHaveCount(0);
+    });
+
+    for (const width of [320, 390, 1440]) {
+      test(`fits ${width} px with full-size targets and one focus path`, async ({
+        openAs,
+        tenant,
+      }) => {
+        const page = await openAs('staff', SCREEN);
+        await page.setViewportSize({ width, height: 900 });
+        const fits = async () => {
+          const overflow = await page.evaluate(() => {
+            const { scrollWidth, clientWidth } = document.documentElement;
+            return scrollWidth - clientWidth;
+          });
+          expect(overflow).toBeLessThanOrEqual(0);
+          for (const control of await region(page).getByRole('button').all()) {
+            const box = await control.boundingBox();
+            expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+          }
+        };
+        await expect(region(page).getByTestId('staff-import-check')).toBeEnabled();
+        await fits();
+        await region(page).getByTestId('staff-import-check').press('Enter');
+        await expect(region(page).locator('input[type="file"]')).toBeFocused();
+        await check(page, syntheticSheet(tenant, 2));
+        const summary = region(page).getByTestId('staff-import-eligible');
+        await expect(summary.getByRole('heading', { level: 2 })).toBeFocused();
+        await fits();
+      });
+    }
 
     test('keeps history and coverage to the exact assignment', async ({ openAs, tenant }) => {
       const peer = await openAs('peer', SCREEN);
