@@ -20,7 +20,7 @@ export const RESOLVER_SNAPSHOT = Object.freeze({
     'pnpm-lock.yaml': Object.freeze({
       projection: LOCK_PROJECTION_ID,
       previousSha256: '5afa99cf2e8b0a56f6d2bcc725cc8fae711407053e1b8af830d98248f5c3fc1c',
-      sha256: '53ba4c4518ae3b026f40ae48b17118ff51bd091e92dabbcdf5b465927a175dd1',
+      sha256: '404fe98528d88a0448d28d9105d5682df2fdff10124fed78a7a642af0b774e10',
       maxBytes: 8 * 1024 * 1024,
     }),
   }),
