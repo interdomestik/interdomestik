@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as reviewModule from './review';
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), open: vi.fn(), audit: vi.fn() }));
-vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+vi.mock('@/lib/tenant-authority.server', () => ({
+  authorizeReadOnlySessionTenant: mocks.authorize,
+}));
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('./synthetic-context.server', () => ({ openImportReviews: mocks.open }));
 

@@ -25,21 +25,18 @@ vi.mock('@interdomestik/database/free-start-drafts', () => ({
   withPrincipalTenantContext: (_authority: unknown, work: (tx: unknown) => Promise<unknown>) => {
     const steps = ['from', 'innerJoin', 'where', 'orderBy', 'limit'];
     const query = () => {
-      const chain: Record<string, unknown> = {
-        then: (done: (rows: unknown) => unknown) => done(mocks.rows.shift() ?? []),
-      };
-      for (const step of steps) chain[step] = () => chain;
-      return chain;
+      const chain: Promise<unknown[]> = Promise.resolve(mocks.rows.shift() ?? []);
+      return Object.assign(chain, Object.fromEntries(steps.map(step => [step, () => chain])));
     };
     return work({ select: query });
   },
 }));
 vi.mock('./access.server', () => ({
-  principal: async (_tx: unknown, s: { portal: PortalCheck }) => {
+  principal: (_tx: unknown, s: { portal: PortalCheck }) => {
     s.portal.population = mocks.population as Population;
-    return { at, instant: at.toISOString() };
+    return Promise.resolve({ at, instant: at.toISOString() });
   },
-  assignment: async () => 'assignment-0',
+  assignment: () => Promise.resolve('assignment-0'),
 }));
 vi.mock('./receipts.server', async importOriginal => ({
   ...(await importOriginal<typeof import('./receipts.server')>()),

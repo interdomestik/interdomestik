@@ -5,7 +5,12 @@ import { runSequentially } from '../../../database/test/in-order';
 import { asPrincipal } from '../../../database/test/wp09-import.fixture';
 import { decideDirect, grant } from '../../../database/test/wp18-import.fixture';
 import { BROKER, COMPANY, counts, DIRECT, type Portal } from './portal-lane.test-support';
-import { APPROVE, REJECT, reviewFixture, type ReviewModule } from './portal-review.test-support';
+import {
+  APPROVE,
+  REJECT,
+  reviewFixture,
+  type ReviewModule,
+} from './portal-review-fixture.test-support';
 
 /** Authority or evidence lost while a confirmed decision waits for its list, and one winner. */
 export async function portalReviewRaces(

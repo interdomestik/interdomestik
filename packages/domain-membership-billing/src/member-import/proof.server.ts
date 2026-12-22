@@ -104,6 +104,8 @@ function predecessors(
   const prior = portal.population?.predecessor;
   // A missing, foreign, replaced or undecided selector reads like one that never existed.
   requireFact(prior, 'forbidden');
+  // Two layers refuse a replaced assignment. Row security hides its receipt, so `prior` is missing;
+  // the comparison of assignment IDs below does not depend on that.
   const vector = groups.map(({ target }, i) =>
     target.origin === prior.origin &&
     target.source === prior.source &&

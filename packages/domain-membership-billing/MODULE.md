@@ -30,7 +30,7 @@ Billing owns `membership_import_receipts` and the matching list audits. Replay r
 - The intent token authenticates the original key, live session, actor, file and predecessor selector, and binds them to the ordered digests, predecessor vector and assignments. The freshness proof covers the displayed evidence for ten minutes. Both use distinct purposes of `mac.server.ts` and disclose none of the bound values.
 - `portal-reads.server.ts` reads the exact receipt first for outcome, renewal and submit replay, under the submit operation lock and without the CSV parser or current business evidence. A committed receipt therefore survives sheet, proof and evidence expiry. An absent, incomplete or failed read answers `unknown` and never claims a rollback.
 - For a new effect, `principal` reads the population as data on the private scope after every wait, and `comparePopulation` rechecks proof, assignments, predecessor and population before any insert. PostgreSQL still arbitrates later alias and seat conflicts.
-- History and rejected predecessors are limited to the original submitter under the recorded, still current, assignment.
+- History (`staff-lists.server.ts`) and rejected predecessors are limited to the original submitter under the recorded, still current, assignment.
 
 `openImportReviewPortal({ authority, session, live })` is the delegated review portal of the same registry (WP-18 S2c). It offers `list`, `review` (`load`, `prepare`, `renew`), `decide` and `outcome` to a live primary `tenant_admin` with exactly one live `decision` assignment for the target. The actor must differ from the submitter and, separately, from the verifier. Any other list reads like one that does not exist.
 

@@ -1,20 +1,16 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { withPrincipalTenantContext } from '@interdomestik/database/free-start-drafts';
 import {
-  legalEntities,
   membershipImportLists as lists,
   membershipImportReceipts as events,
-  membershipPriorPaidListRevisions as revisions,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, desc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { and, eq } from 'drizzle-orm';
 import { skopjeDate } from '../port/calendar';
-import { assignment, liveAssignments, liveYear, lockOperation, principal } from './access.server';
+import { assignment, liveYear, lockOperation, principal } from './access.server';
 import { comparePopulation, prepareGroups, submissionMac, type Group } from './evidence.server';
 import { completePopulation } from './fixture-population.server';
 import { scopeOf, type ImportFixture } from './fixture.server';
-import { canonicalVersion } from './mac.server';
 import { previewMemberImportDiagnostics } from './preview-diagnostics';
 import {
   selects,
@@ -26,26 +22,7 @@ import {
 import { requireFact, type PortalCheck, type Scope } from './protocol.server';
 import { mapInOrder, outcome, receipts, type Outcome } from './receipts.server';
 
-export const PAGE_SIZE = 20;
 export const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
-
-/** Current effect of a list. A revocation comes only from its matching revision row. */
-export function currentEffect(tx: TenantTransaction) {
-  const revoked = tx
-    .select({ one: sql`1` })
-    .from(revisions)
-    .where(
-      and(
-        eq(revisions.tenantId, lists.tenantId),
-        eq(revisions.legalEntityId, lists.legalEntityId),
-        eq(revisions.listId, lists.id),
-        eq(revisions.digest, lists.digest),
-        eq(revisions.revision, 2),
-        eq(revisions.eventKind, 'revoked')
-      )
-    );
-  return sql<string>`case when ${exists(revoked)} then 'revoked' else coalesce(${lists.decision},'pending') end`;
-}
 
 /**
  * The actor's complete receipt set for one submit key, with its recorded predecessor vector and
@@ -208,108 +185,5 @@ export function evaluateUpload(
         )?.label,
       })),
     } as const;
-  });
-}
-
-/** One page of the actor's own submissions under each recorded, still exact, assignment. */
-export function readStaffImports(s: Scope, fixture: ImportFixture, page: number) {
-  return withPrincipalTenantContext(s.authority, async tx => {
-    await principal(tx, s);
-    const grants = await liveAssignments(tx, s);
-    const active = await tx
-      .select({ id: legalEntities.id })
-      .from(legalEntities)
-      .where(withTenant(s.tenant, legalEntities.tenantId, eq(legalEntities.isActive, true)))
-      .orderBy(legalEntities.id);
-    const known = grants.filter(
-      grant =>
-        active.some(entity => entity.id === grant.entity) &&
-        fixture.scopes.some(
-          scope =>
-            scope.entity === grant.entity &&
-            scope.target.source === grant.source &&
-            scope.target.sponsor === grant.sponsor
-        )
-    );
-    // Two live assignments for one target are ambiguous: neither exposes its history.
-    const exact = known.filter(
-      grant =>
-        known.filter(
-          other =>
-            other.entity === grant.entity &&
-            other.source === grant.source &&
-            other.sponsor === grant.sponsor
-        ).length === 1
-    );
-    const entities = fixture.entities.filter(({ id }) => known.some(grant => grant.entity === id));
-    if (exact.length === 0) return { entities, submissions: [], hasMore: false };
-    const successor = alias(events, 'successor');
-    const rows = await tx
-      .select({
-        listId: lists.id,
-        entity: lists.legalEntityId,
-        origin: lists.origin,
-        source: lists.sourceKey,
-        sponsor: lists.sponsorId,
-        year: lists.contractYearId,
-        position: lists.uploadPosition,
-        total: lists.uploadListCount,
-        rowCount: lists.rowCount,
-        submittedAt: sql<string>`extract(epoch from ${lists.submittedAt})*1000`,
-        verifiedAt: sql<string>`extract(epoch from ${lists.verifiedAt})*1000`,
-        recorded: events.outcome,
-        current: currentEffect(tx),
-        replaced: isNotNull(successor.id),
-      })
-      .from(events)
-      .innerJoin(
-        lists,
-        and(
-          eq(lists.tenantId, events.tenantId),
-          eq(lists.legalEntityId, events.legalEntityId),
-          eq(lists.id, events.listId)
-        )
-      )
-      .leftJoin(
-        successor,
-        and(eq(successor.tenantId, events.tenantId), eq(successor.previousListId, events.listId))
-      )
-      .where(
-        withTenant(
-          s.tenant,
-          events.tenantId,
-          and(
-            eq(events.actorId, s.actor),
-            eq(events.operation, 'submit'),
-            eq(lists.submittedBy, s.actor),
-            inArray(lists.origin, SUPPORTED),
-            eq(lists.canonicalizationVersion, canonicalVersion),
-            inArray(
-              events.assignmentId,
-              exact.map(grant => grant.id)
-            )
-          )
-        )
-      )
-      .orderBy(desc(lists.submittedAt), lists.uploadKey, lists.uploadPosition)
-      .limit(PAGE_SIZE + 1)
-      .offset((page - 1) * PAGE_SIZE);
-    const submissions = rows.slice(0, PAGE_SIZE).flatMap(row => {
-      const label = scopeOf(fixture, row)?.label;
-      const { origin: _o, source: _s, sponsor: _p, year: _y, replaced, ...item } = row;
-      return label
-        ? [
-            {
-              ...item,
-              label,
-              submittedAt: new Date(Number(item.submittedAt)).toISOString(),
-              verifiedAt: new Date(Number(item.verifiedAt)).toISOString(),
-              correctable: item.current === 'rejected' && !replaced,
-            },
-          ]
-        : [];
-    });
-    await principal(tx, s);
-    return { entities, submissions, hasMore: rows.length > PAGE_SIZE };
   });
 }

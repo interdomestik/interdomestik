@@ -131,9 +131,9 @@ export const confirmLocked = (provider: SyntheticEvidence) =>
 export function installReviewMocks() {
   installPortalEnvironment();
   beforeEach(() => {
-    mocks.readReview.mockImplementation(async (s: Scope) => {
+    mocks.readReview.mockImplementation((s: Scope) => {
       scopeOfCall = s;
-      return pending();
+      return Promise.resolve(pending());
     });
     mocks.readRecordedDecision.mockResolvedValue(null);
   });
