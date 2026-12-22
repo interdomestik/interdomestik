@@ -154,7 +154,8 @@ test('the launcher serves only a build of the commit the harness fixed', t => {
 
 test('the shared gate config registers no managed case', () => {
   const cli = path.join(WEB_DIR, 'node_modules/@playwright/test/cli.js');
-  const specs = ['staff-member-import', 'admin-member-import-preview'];
+  const managed = ['staff-member-import', 'admin-member-import-review'];
+  const specs = [...managed, 'admin-member-import-preview'];
   const run = spawnSync(
     process.execPath,
     [
@@ -172,5 +173,5 @@ test('the shared gate config registers no managed case', () => {
   );
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /admin-member-import-preview/u);
-  assert.doesNotMatch(run.stdout, /staff-member-import/u);
+  for (const name of managed) assert.ok(!run.stdout.includes(name), name);
 });
