@@ -1,0 +1,178 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  chooseReturn,
+  confirm,
+  copy,
+  decided,
+  deferred,
+  failure,
+  installScreenMocks,
+  item,
+  lists,
+  lose,
+  mocks,
+  open,
+  own,
+  past,
+  pending,
+  ready,
+  reason,
+  recorded,
+  renew,
+  resume,
+  settle,
+} from './MemberImportReview.test-support';
+
+installScreenMocks();
+
+const original = {
+  entity: 'entity-1',
+  listId: 'list-1',
+  choice: 'rejected',
+  reason: 'duplicate',
+  key: 'key-1',
+  intent: 'intent-1',
+};
+
+describe('a refused decision', () => {
+  it.each([
+    ['IMPORT_PROOF_STALE', 'refusedStale'],
+    ['IMPORT_CONFLICT', 'refusedConflict'],
+    ['SERVICE_UNAVAILABLE', 'refusedUnavailable'],
+  ])('reads the list again after %s and says that nothing was recorded', async (code, note) => {
+    const user = await open();
+    await chooseReturn(user);
+    mocks.decide.mockResolvedValueOnce(failure(code));
+    mocks.review.mockResolvedValueOnce(ready()).mockResolvedValueOnce(pending('changed'));
+    await confirm(user);
+    const card = await screen.findByTestId('import-review-detail');
+    expect(card).toHaveTextContent('Nothing was recorded');
+    expect(within(card).getByTestId(`import-review-note-${note}`)).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('import-review-approve')).not.toBeInTheDocument();
+  });
+
+  it('shows the decision of a peer that came first', async () => {
+    const user = await open();
+    await chooseReturn(user);
+    mocks.review.mockResolvedValueOnce(decided());
+    await confirm(user);
+    const card = await screen.findByTestId('import-review-result-decided');
+    expect(card).toHaveTextContent(copy.result.decided);
+    expect(card).not.toHaveTextContent(copy.result.recordedAs);
+    expect(mocks.decide).not.toHaveBeenCalled();
+  });
+});
+
+describe('an unconfirmed decision', () => {
+  it('is never called "nothing recorded", and starts with its outcome', async () => {
+    await lose();
+    const card = screen.getByTestId('import-review-unknown');
+    expect(card).toHaveTextContent(copy.open.unknown.text);
+    expect(card).not.toHaveTextContent('Nothing was recorded');
+    expect(within(card).getByRole('heading')).toHaveFocus();
+    expect(screen.queryByTestId('import-review-renew')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('import-review-open')).not.toBeInTheDocument();
+  });
+
+  it('renews the original request and confirms exactly that again', async () => {
+    const user = await lose();
+    await renew(user);
+    expect(mocks.outcome).toHaveBeenCalledWith(original);
+    expect(mocks.review).toHaveBeenLastCalledWith({ mode: 'renew', ...original });
+    const card = await screen.findByTestId('import-review-reconfirm');
+    expect(card).toHaveTextContent(copy.reconfirm.text);
+    expect(card).toHaveTextContent(reason);
+    expect(mocks.decide).toHaveBeenCalledOnce();
+    await user.dblClick(screen.getByTestId('import-review-confirm-again'));
+    expect(mocks.decide).toHaveBeenCalledTimes(2);
+    expect(mocks.decide).toHaveBeenLastCalledWith({
+      ...original,
+      proof: 'proof-2',
+      confirmed: true,
+    });
+    expect(await screen.findByTestId('import-review-result-recorded')).toBeInTheDocument();
+  });
+
+  it('stays open, without its reason, when the list was decided meanwhile', async () => {
+    const user = await lose();
+    await renew(user, decided(past('rejected')));
+    await waitFor(() =>
+      expect(screen.getByTestId('import-review-stillUnknown')).toHaveTextContent(copy.open.decided)
+    );
+    expect(document.body).not.toHaveTextContent(reason);
+    expect(screen.queryByTestId('import-review-renew')).not.toBeInTheDocument();
+    expect(screen.getByTestId('import-review-check-outcome')).toBeEnabled();
+  });
+
+  it('is settled by the receipt that the outcome check finds', async () => {
+    const user = await lose();
+    mocks.outcome.mockResolvedValueOnce(recorded('rejected'));
+    mocks.list.mockResolvedValue(lists([], [past('rejected', own)]));
+    await user.click(screen.getByTestId('import-review-check-outcome'));
+    expect(await screen.findByTestId('import-review-result-recorded')).toBeInTheDocument();
+  });
+
+  it('is left only after a second, explained step', async () => {
+    const user = await lose();
+    await user.click(screen.getByTestId('import-review-leave-open'));
+    expect(screen.getByText(copy.open.leaveText)).toBeVisible();
+    await user.click(screen.getByTestId('import-review-leave'));
+    expect(await screen.findByTestId('import-review-queue')).toBeInTheDocument();
+  });
+});
+
+describe('a changed session', () => {
+  it('drops the open decision and its late answer, and refreshes the shell', async () => {
+    const user = await open();
+    await chooseReturn(user);
+    const late = deferred();
+    mocks.decide.mockReturnValueOnce(late.promise);
+    await confirm(user);
+    await waitFor(() => expect(mocks.decide).toHaveBeenCalledOnce());
+    mocks.list.mockResolvedValue(lists([], [], { viewer: 'viewer-2' }));
+    await resume();
+    await settle(late, recorded());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('import-review-note-sessionChanged')).toBeVisible();
+    expect(screen.getByRole('heading', { name: copy.queue.title })).toHaveFocus();
+    expect(document.body).not.toHaveTextContent(reason);
+    expect(mocks.refreshShell).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a lost scope', () => {
+  async function record() {
+    const user = await open();
+    await chooseReturn(user);
+    mocks.list.mockResolvedValue(lists([], [past('rejected', own)]));
+    await confirm(user);
+    const card = await screen.findByTestId('import-review-result-recorded');
+    await waitFor(() => expect(card).toHaveTextContent(reason));
+  }
+
+  it.each([
+    ['a replaced assignment', () => lists([], [past('rejected')])],
+    ['an ended delegation', () => lists([], [], { assigned: false })],
+    ['a refusal', () => failure('NOT_FOUND')],
+  ])('leaves no reason and no receipt after %s', async (_name, answer) => {
+    await record();
+    await resume(answer());
+    expect(screen.queryByTestId('import-review-result-recorded')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(reason);
+    expect(document.body).not.toHaveTextContent(copy.result.recordedAs);
+  });
+
+  it('shows a result on another page only after its own fresh answer', async () => {
+    await record();
+    const answer = deferred();
+    mocks.outcome.mockReturnValueOnce(answer.promise);
+    await resume(lists([item('list-2')], [], { moreHistory: true }));
+    await waitFor(() => expect(mocks.outcome).toHaveBeenCalledWith(original));
+    const card = screen.getByTestId('import-review-result-recorded');
+    expect(card).not.toBeVisible();
+    await settle(answer, failure('NOT_FOUND'));
+    expect(screen.queryByTestId('import-review-result-recorded')).not.toBeInTheDocument();
+  });
+});

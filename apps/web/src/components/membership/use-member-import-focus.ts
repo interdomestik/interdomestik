@@ -9,8 +9,8 @@ export type FocusRequest<Target extends string> = Readonly<{ id: number; to: Tar
  */
 export function useMemberImportFocus<Target extends string>(
   region: RefObject<HTMLElement | null>,
-  focus: FocusRequest<Target | 'card'>,
-  targets: Readonly<Record<Target | 'card', string>>,
+  focus: FocusRequest<Target | 'card' | 'retry'>,
+  targets: Readonly<Record<Target | 'card' | 'retry', string>>,
   concealed: boolean
 ) {
   const served = useRef(focus.id);
@@ -20,7 +20,8 @@ export function useMemberImportFocus<Target extends string>(
     const root = region.current;
     if (!root) return;
     const active = document.activeElement;
-    if (concealed) {
+    // The retry of a failed read stands beside the hidden content, not in it.
+    if (concealed && (focus.to !== 'retry' || served.current === focus.id)) {
       // Hiding the content drops the browser's focus after this commit.
       if (active instanceof HTMLElement && root.contains(active)) held.current = active;
       return;

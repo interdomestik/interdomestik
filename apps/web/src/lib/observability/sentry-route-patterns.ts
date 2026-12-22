@@ -21,6 +21,7 @@ const ROUTE_SHAPES = new Set([
   '/:id/admin/crm',
   '/:id/admin/failed-deliveries',
   '/:id/admin/import',
+  '/:id/admin/import/review',
   '/:id/admin/leads',
   '/:id/admin/members/number/:id',
   '/:id/admin/overview',

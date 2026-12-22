@@ -1,0 +1,41 @@
+import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
+import { MemberImportReview } from '@/features/admin/member-import/components/MemberImportReview';
+import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
+import { ROLES } from '@interdomestik/shared-auth';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+
+/**
+ * `/admin/import/review`: delegated decisions on submitted member lists for primary `tenant_admin`
+ * only, in the synthetic local E2E runtime only. Every other role and runtime gets a 404. The page
+ * decides no delegation: each action checks it, and lists outside it are never mentioned.
+ */
+export default async function AdminMemberImportReviewRoute({
+  params,
+}: Readonly<{ params: Promise<{ locale: string }> }>): Promise<React.JSX.Element> {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  // The session is read first, so the route is rendered per request and never prerendered as a 404.
+  let authorized: Awaited<ReturnType<typeof authorizeSessionTenant>>;
+  try {
+    authorized = await authorizeSessionTenant();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'MissingTenantError') notFound();
+    throw error;
+  }
+  const user = authorized?.session.user;
+  if (user?.role !== ROLES.tenant_admin || !isSyntheticImportRuntime()) notFound();
+  const t = await getTranslations({ locale, namespace: 'sponsors.memberImportReview' });
+
+  return (
+    <div className="space-y-6" data-testid="member-import-review-page" data-wp18-theme="review">
+      <header className="mx-auto w-full max-w-[40rem] space-y-2">
+        <h1>{t('title')}</h1>
+        <p className="text-muted-foreground">{t('intro')}</p>
+        <p>{t('synthetic')}</p>
+      </header>
+      {/* A changed user or role starts with empty component memory. */}
+      <MemberImportReview key={`${user.id}:${user.role}`} />
+    </div>
+  );
+}

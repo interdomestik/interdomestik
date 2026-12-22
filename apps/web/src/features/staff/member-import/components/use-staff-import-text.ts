@@ -1,30 +1,19 @@
-import { IMPORT_STATUSES } from '@/components/membership/member-import-status';
-import { formatPilotDateTime, formatPilotTime } from '@/lib/utils/date';
-import { formatNumber } from '@/lib/utils/number';
-import { useLocale, useTranslations } from 'next-intl';
+import { useMemberImportText } from '@/components/membership/use-member-import-text';
+import { useTranslations } from 'next-intl';
 import type { StaffSubmission } from '../staff-import-contract';
 import type { Note } from '../staff-import-state';
 
 /** Localized names and formats for the closed vocabularies of the staff import screen. */
 export function useStaffImportText() {
   const t = useTranslations('sponsors.memberImportStaff');
-  const locale = useLocale();
-  const target = (label: StaffSubmission['label']) =>
-    label.kind === 'company'
-      ? t('target.company', { name: label.name })
-      : t(`target.${label.kind}`);
-  const instant = (value: string) => formatPilotDateTime(value, locale, '—');
+  const text = useMemberImportText();
   return {
-    target,
-    instant,
-    time: (value: number) => formatPilotTime(new Date(value), '—'),
-    number: (value: number) => formatNumber(value, locale) ?? String(value),
+    ...text,
     returned: (item: StaffSubmission) =>
-      t('correctionOption', { target: target(item.label), submitted: instant(item.submittedAt) }),
-    status: (value: string) => {
-      const known = IMPORT_STATUSES.find(status => status === value);
-      return known ? t(`status.${known}`) : value;
-    },
+      t('correctionOption', {
+        target: text.target(item.label),
+        submitted: text.instant(item.submittedAt),
+      }),
     /** A note as title and explanation. Result texts say "nothing submitted" only where true. */
     note: (note: Exclude<Note, 'noFile'>) => {
       switch (note) {

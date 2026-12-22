@@ -214,6 +214,117 @@
         "revoked": "Genehmigung widerrufen"
       }
     },
+    "memberImportReview": {
+      "title": "Liste prüfen",
+      "intro": "Prüfen Sie eine eingereichte Mitgliederliste und genehmigen Sie sie oder geben Sie sie zur Korrektur zurück. Die Entscheidung ist endgültig.",
+      "synthetic": "Nur synthetische Testdaten. Eine Entscheidung aktiviert keine Mitgliedschaft, versendet keine Einladung und löst keine Zahlung aus.",
+      "loading": "Die Listen, die Sie prüfen dürfen, werden geladen …",
+      "refreshing": "Ihre aktuellen Zuweisungen werden bestätigt …",
+      "loadError": "Die Listen konnten nicht geladen werden.",
+      "refused": "Mit Ihrem aktuellen Zugang können Sie keine Mitgliederlisten prüfen.",
+      "noDelegation": "Sie haben derzeit keine Zuweisung für Entscheidungen über Mitgliederlisten.",
+      "noDelegationHelp": "Wenden Sie sich wegen Ihrer Zuweisung an die verantwortliche Person Ihrer Organisation.",
+      "queue": {
+        "title": "Listen, die auf eine Entscheidung warten",
+        "empty": "Es gibt keine Listen zu prüfen.",
+        "open": "Prüfen",
+        "opening": "Die Liste wird geöffnet …"
+      },
+      "version": "Vorlagenversion",
+      "capacity": "Plätze gemäß Firmenvereinbarung",
+      "evidence": {
+        "title": "Angaben zu den Zeilen",
+        "caption": "Nachweis je Zeile",
+        "row": "Zeile",
+        "kind": "Nachweis",
+        "receipt": "Zahlungsbeleg",
+        "invoice": "Rechnung",
+        "other": "Nicht angegeben",
+        "paidThrough": "Bezahlt bis"
+      },
+      "approval": {
+        "changed": "Die Daten haben sich seit der Einreichung geändert. Diese Liste kann jetzt nicht genehmigt werden. Sie können sie zur Korrektur zurückgeben.",
+        "unavailable": "Die für eine Genehmigung nötigen Daten stehen Ihnen derzeit nicht zur Verfügung. Sie können die Liste zur Korrektur zurückgeben oder später erneut öffnen."
+      },
+      "expires": "Entscheiden Sie vor {time}.",
+      "approve": "Liste genehmigen",
+      "return": "Zur Korrektur zurückgeben",
+      "back": "Zurück zu den Listen",
+      "backOpen": "Diese Entscheidung verlassen",
+      "expired": {
+        "title": "Die Ansicht ist abgelaufen",
+        "text": "Es wurde nichts erfasst. Öffnen Sie die Liste erneut, bevor Sie entscheiden.",
+        "reload": "Liste erneut öffnen"
+      },
+      "dialog": {
+        "approve": "Liste genehmigen",
+        "approveText": "Die Genehmigung aktiviert keine Mitgliedschaft und versendet keine Einladung.",
+        "confirmApprove": "Genehmigung bestätigen",
+        "return": "Zur Korrektur zurückgeben",
+        "reason": "Grund der Rückgabe",
+        "chooseReason": "Wählen Sie einen Grund",
+        "confirmReturn": "Rückgabe bestätigen",
+        "cancel": "Abbrechen",
+        "close": "Schließen",
+        "sending": "Die Entscheidung wird erfasst …"
+      },
+      "reasons": {
+        "proof_invalid": "Prüfen Sie den Zahlungsnachweis.",
+        "agreement_ended": "Die Vereinbarung mit der Firma ist beendet.",
+        "duplicate": "Prüfen Sie die bestehende Mitgliedschaft."
+      },
+      "choice": "Ihre Entscheidung",
+      "reason": "Grund",
+      "ownReason": "Ihr Grund (nur für Sie sichtbar)",
+      "open": {
+        "unknown": {
+          "title": "Das Ergebnis ist nicht bestätigt",
+          "text": "Die Verbindung endete vor der Antwort. Die Entscheidung kann erfasst worden sein. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen."
+        },
+        "stillUnknown": {
+          "title": "Das Ergebnis ist weiterhin nicht bestätigt",
+          "text": "Es wurde kein Beleg gefunden. Das beweist nicht, dass nichts erfasst wurde. Sie können erneut prüfen oder die ursprüngliche Anfrage erneuern und nochmals bestätigen."
+        },
+        "decided": "Für diese Liste gibt es jetzt eine Entscheidung. Es ist nicht bestätigt, ob es Ihre gesendete ist.",
+        "checkOutcome": "Ergebnis prüfen",
+        "checking": "Das Ergebnis wird geprüft …",
+        "renew": "Anfrage erneuern",
+        "renewing": "Die Anfrage wird erneuert …",
+        "leaveText": "Die Entscheidung kann erfasst worden sein. Falls ja, erscheint die Liste im Verlauf.",
+        "leave": "Ohne Prüfung fortfahren"
+      },
+      "reconfirm": {
+        "title": "Dieselbe Entscheidung erneut bestätigen",
+        "text": "Die frühere Entscheidung ist nicht bestätigt. Sie kann erfasst worden sein. Bestätigen Sie dieselbe Entscheidung erneut; sie wird nur einmal erfasst.",
+        "submit": "Erneut bestätigen",
+        "sending": "Die Entscheidung wird erfasst …"
+      },
+      "result": {
+        "recorded": "Entscheidung erfasst",
+        "decided": "Über diese Liste wurde bereits entschieden",
+        "recordedAs": "Ihre erfasste Entscheidung",
+        "noActivation": "Die Mitgliedschaft wird nicht aktiviert und es wird keine Einladung versendet.",
+        "next": "Zur nächsten Liste"
+      },
+      "note": {
+        "refusedStale": "Die Ansicht war abgelaufen oder die Daten hatten sich geändert. Es wurde nichts erfasst. Prüfen Sie die Liste unten und entscheiden Sie erneut.",
+        "refusedConflict": "Die Daten haben sich während Ihrer Entscheidung geändert. Es wurde nichts erfasst. Prüfen Sie die Liste unten und entscheiden Sie erneut.",
+        "refusedUnavailable": "Die für die Entscheidung nötigen Daten waren nicht verfügbar. Es wurde nichts erfasst.",
+        "notSent": "Die Entscheidung wurde nicht angenommen. Es wurde nichts erfasst. Versuchen Sie es erneut.",
+        "loadFailed": "Die Liste konnte nicht geöffnet werden. Es wurde nichts erfasst. Versuchen Sie es erneut.",
+        "listGone": "Die Liste ist nicht verfügbar.",
+        "answerRefused": "Der letzte Versuch wurde nicht angenommen. Die frühere Entscheidung ist weiterhin nicht bestätigt.",
+        "openDropped": "Die Liste steht Ihnen nicht mehr zur Verfügung. Ihre letzte Entscheidung kann erfasst worden sein.",
+        "resultCleared": "Das frühere Ergebnis konnte für Ihre aktuelle Zuweisung nicht bestätigt werden. Prüfen Sie den Verlauf unten.",
+        "sessionChanged": "Die Sitzung hat sich geändert. Die geöffnete Liste wurde geschlossen. Prüfen Sie den Verlauf unten."
+      },
+      "history": {
+        "title": "Listenverlauf",
+        "empty": "Unter Ihren aktuellen Zuweisungen gibt es keine entschiedenen Listen.",
+        "caption": "Entschiedene Listen",
+        "decided": "Entschieden am"
+      }
+    },
     "csvHelp": "CSV-Spalten: firstName, lastName, email. Höchstens {max} Zeilen; keine weiteren personenbezogenen Angaben.",
     "uploadSummary": "Eingefügt: {inserted}. Ungültig: {invalid}. Duplikate: {duplicates}. Bereits eingetragen: {alreadyListed}.",
     "erased": "Entfernt",

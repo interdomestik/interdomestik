@@ -26,7 +26,9 @@ WP-18 S2c adds the four delegated review actions in `actions/member-import/revie
 `getReviewOutcome`. All four admit primary `tenant_admin` only and use the same synthetic runtime,
 session and tenant checks through `openImportReviews`. Billing owns the delegation, the separation
 from submitter and verifier, the proofs and the receipt. Answers hold facts and codes and assume no
-layout. No screen uses them yet.
+layout. Their screen is `/[locale]/admin/import/review` (`features/admin/member-import`), which exists
+only in the same runtime; elsewhere it answers 404. One reducer in `review/` holds its state. A
+decision that was sent stays unresolved until a receipt of the actor is found.
 
 The managed built-app proof uses the ordinary authentication and tenant-authority paths. Its harness
 gives the app a per-run read-only identity login as `DATABASE_URL` and the unchanged restricted
