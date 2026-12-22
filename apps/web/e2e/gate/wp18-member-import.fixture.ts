@@ -10,7 +10,7 @@ import {
 // Shared by the managed WP-18 specs. The shared gate config also discovers gate/**/*.spec.ts, so
 // managed cases register only in the WP-18 run.
 export const managedRun = process.env.WP18_MANAGED_RUNTIME_ONLY === '1';
-export type ManagedActor = 'staff' | 'peer' | 'direct' | 'idle' | 'agent' | 'decider';
+export type ManagedActor = 'staff' | 'peer' | 'broker' | 'direct' | 'idle' | 'agent' | 'decider';
 type Tenant = 'ks' | 'mk';
 
 const countsSchema = z.record(z.string(), z.number());

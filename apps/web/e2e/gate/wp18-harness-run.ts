@@ -55,8 +55,21 @@ export async function withTestedHead<T extends object>(
 
 /** Every case of a complete run. A case that is removed, renamed or filtered out fails the run. */
 export const MANAGED_CASES = [
+  // admin-member-import-review.spec.ts
+  'approves one submitted list, once and without an activation',
+  'returns a list with a reason that only the reviewer sees',
+  'recovers a lost decision by checking the outcome, with no second decision',
+  'review fits phones, landscape and desktop with full-size targets',
+  'agent cannot open the review screen',
+  'staff cannot open the review screen',
+  // staff-member-import.spec.ts
   'previews without a write, then records one self-verified submission',
   'recovers a lost acknowledgement by checking the outcome, with no second write',
+  'clears the chosen file itself when another person signs in',
+  'forgets one person when another signs in under the open screen',
+  'fits 320 px with full-size targets and one focus path',
+  'fits 390 px with full-size targets and one focus path',
+  'fits 1440 px with full-size targets and one focus path',
   'keeps history and coverage to the exact assignment',
   'agent cannot open the screen',
   'decider cannot open the screen',

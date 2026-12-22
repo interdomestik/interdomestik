@@ -13,7 +13,15 @@ import {
 // Sign-in and observation side of the managed WP-18 harness. The app reads its own sessions; this
 // process only signs the fixture actors in and answers the test runner.
 
-const SIGNED_IN: readonly FixtureActor[] = ['staff', 'peer', 'direct', 'idle', 'agent', 'decider'];
+const SIGNED_IN: readonly FixtureActor[] = [
+  'staff',
+  'peer',
+  'broker',
+  'direct',
+  'idle',
+  'agent',
+  'decider',
+];
 
 /**
  * `server-only` is no installed package: Next resolves the name inside its bundler. Outside it, this
