@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ClaimDraftIntake } from './index';
@@ -168,9 +168,8 @@ it.each([false, true])(
   }
 );
 
-it('shows successful same-owner manual reads without granting unverified writes', async () => {
-  const unverified = { ...initial, emailVerified: false };
-  const row = {
+function savedRow() {
+  return {
     category: 'vehicle',
     counterparty: '',
     desiredOutcome: '',
@@ -184,6 +183,51 @@ it('shows successful same-owner manual reads without granting unverified writes'
     createdAt: '2026-10-06T15:00:00Z',
     updatedAt: '2026-10-06T15:00:00Z',
   };
+}
+
+it.each([initial, other])(
+  'keeps a refused draft hidden until a fresh success for $expectedContext.ownerUserId',
+  async next => {
+    const first = savedRow();
+    const second = { ...first, id: '33333333-3333-4333-8333-333333333333', summary: 'B facts.' };
+    function provide(account: typeof initial, draft: typeof first) {
+      const { expectedContext } = account;
+      a.account.mockResolvedValue({ ok: true, ...account });
+      a.list.mockResolvedValue({ ok: true, items: [draft], nextCursor: null, expectedContext });
+      a.resume.mockResolvedValue({ ok: true, draft, expectedContext });
+    }
+
+    provide(initial, first);
+    const tree = render(view());
+    expect(await screen.findByDisplayValue(first.summary)).toBeVisible();
+    const cached = a.session;
+    const refused = { ...cached, error: { status: 403 } };
+    a.session = refused;
+    tree.rerender(view());
+    expect(screen.queryByDisplayValue(first.summary)).toBeNull();
+
+    const refetch = { ...cached, error: null, isRefetching: true };
+    a.session = refetch;
+    await act(() => {
+      tree.rerender(view());
+      return Promise.resolve();
+    });
+    expect(screen.queryByDisplayValue(first.summary)).toBeNull();
+    expect(a.resume).toHaveBeenCalledOnce();
+
+    const draft = next === initial ? first : second;
+    provide(next, draft);
+    const { ownerUserId: id, tenantId } = next.expectedContext;
+    a.session = { data: { user: { id, tenantId } }, isPending: false };
+    tree.rerender(view());
+    expect(await screen.findByDisplayValue(draft.summary)).toBeVisible();
+    if (next === other) expect(screen.queryByDisplayValue(first.summary)).toBeNull();
+  }
+);
+
+it('shows successful same-owner manual reads without granting unverified writes', async () => {
+  const unverified = { ...initial, emailVerified: false };
+  const row = savedRow();
   a.account.mockResolvedValue({ ok: true, ...unverified });
   a.list.mockResolvedValue({
     ok: true,
