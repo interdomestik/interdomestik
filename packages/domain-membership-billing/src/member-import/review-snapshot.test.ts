@@ -47,7 +47,7 @@ const itemRow = () => {
   return [...identity, '1', 1, ms, ms, ...state, null, null, 1];
 };
 function answer(text: string): unknown[][] {
-  if (/from "membership_import_assignments"/u.test(text))
+  if (/^[^(]*from "membership_import_assignments"/u.test(text))
     return [['grant-1', entity, target.source, target.sponsor]];
   if (/from "membership_import_receipts"/u.test(text)) return [];
   // The queue and history arms name their state; a direct selector takes the list in any state.
@@ -73,7 +73,7 @@ const reviewer = (): Scope => ({ ...scope(), actor: 'delegate', role: 'tenant_ad
 describe('a peer decision between two statements', () => {
   it.each([
     ['the queue', /"decision" is null/u],
-    ['the delegations', /from "membership_import_assignments"/u],
+    ['the delegations', /^[^(]*from "membership_import_assignments"/u],
   ])('never shows one list as pending and as decided: after %s', async (_name, commitsAfter) => {
     store.commitsAfter = commitsAfter;
     const answered = await readReviewLists(reviewer(), fixture, { pendingPage: 1, historyPage: 1 });

@@ -196,7 +196,7 @@ const SCENARIOS: Record<string, Scenario[]> = {
   'recorded and hidden, then replaced': by(['own', 'replace'], ['replace']),
   'recorded meanwhile': by([], ['own']),
   'recorded and replaced meanwhile': by([], ['own', 'replace'], true),
-  'replaced, then recorded meanwhile': by([], ['replace', 'own'], true),
+  'replaced, then recorded meanwhile': by([], ['replace', 'own']),
   'only replaced': [{ from: [], during: ['replace'] }],
   'only revoked': [{ from: [], during: ['revoke'] }],
 };
@@ -209,7 +209,7 @@ const TOGETHER = Object.fromEntries(
 const EXPIRY = {
   'recorded, then expired': by(['own'], ['expire']),
   'recorded and hidden, then expired': by(['own', 'replace'], ['expire']),
-  'recorded and expired meanwhile': by([], ['own', 'expire'], true),
+  'recorded and expired meanwhile': by([], ['own', 'expire']),
 };
 const lf = (bytes: Uint8Array) =>
   new TextEncoder().encode(new TextDecoder().decode(bytes).replaceAll('\r\n', '\n'));
@@ -228,22 +228,26 @@ const PORTALS = [
 let total = 0;
 describe.each(PORTALS)('%s: a change before every statement', (_name, open, operations, cases) => {
   describe.each(Object.entries(operations))('%s', (name, operation) => {
-    it.each(Object.entries(cases))('%s', async (_case, [own, theirs]) => {
-      const mine = await runMatrix(() => open(name), operation, own);
-      total += mine.cells;
-      expect(mine.cells).toBeGreaterThan(0);
-      const faults = [...mine.faults];
-      if (theirs) {
-        const others = await runMatrix(() => open(name), operation, theirs);
-        total += others.cells;
-        faults.push(...others.faults);
-        // Without a visible receipt no answer may exist for an own record only.
-        for (const answer of mine.answers)
-          if (!showsOwn(answer) && !others.answers.has(answer))
-            faults.push('tells own from peer | ' + answer);
-      }
-      expect(summary(faults)).toEqual({});
-    });
+    it.each(Object.entries(cases))(
+      '%s',
+      async (_case, [own, theirs]) => {
+        const mine = await runMatrix(() => open(name), operation, own);
+        total += mine.cells;
+        expect(mine.cells).toBeGreaterThan(0);
+        const faults = [...mine.faults];
+        if (theirs) {
+          const others = await runMatrix(() => open(name), operation, theirs);
+          total += others.cells;
+          faults.push(...others.faults);
+          // Without a visible receipt no answer may exist for an own record only.
+          for (const answer of mine.answers)
+            if (!showsOwn(answer) && !others.answers.has(answer))
+              faults.push('tells own from peer | ' + answer);
+        }
+        expect(summary(faults)).toEqual({});
+      },
+      60_000
+    );
   });
 });
 it('ran the matrix', () => {

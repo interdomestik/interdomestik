@@ -28,7 +28,12 @@ export type StoredList = Readonly<{
   submitted: Receipt | null;
   decided: Receipt | null;
 }>;
-type Held = { lock: string | null; row: boolean; lists: StoredList[]; waiting: MatrixStep[] };
+type Held = {
+  lock: string | null;
+  row: boolean;
+  lists: StoredList[];
+  waiting: { step: MatrixStep; grants: string }[];
+};
 const FRESH = {
   actor: '',
   clock: at,
@@ -60,7 +65,7 @@ export function change(step: MatrixStep) {
   const { held } = store;
   const writes = step === 'own' || step === 'peer';
   if (held && writes && (held.lists.length > 0 || held.row || (step === 'own' && held.lock)))
-    held.waiting.push(step);
+    held.waiting.push({ step, grants: String(store.grants) });
   else store.apply(step);
 }
 export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
@@ -72,7 +77,9 @@ export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
     return result;
   } finally {
     store.held = null;
-    held.waiting.forEach(step => store.apply(step));
+    // A write that waited and then finds another assignment is refused itself.
+    for (const { step, grants } of held.waiting)
+      if (step !== 'own' || grants === String(store.grants)) store.apply(step);
   }
 }
 

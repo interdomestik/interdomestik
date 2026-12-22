@@ -63,7 +63,7 @@ export async function principal(tx: TenantTransaction, s: Scope) {
   return { instant: row.instant, at };
 }
 
-const liveImportGrant = (s: Scope) =>
+export const liveImportGrant = (s: Scope) =>
   and(
     eq(assignments.staffUserId, s.actor),
     eq(assignments.capacity, 'import'),

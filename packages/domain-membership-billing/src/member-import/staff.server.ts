@@ -2,6 +2,7 @@ import { isTenantAuthority, readTenantAuthority } from '@interdomestik/database/
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { executeImport, openScope } from './commands.server';
+import { contentDigests } from './evidence.server';
 import { completePopulation } from './fixture-population.server';
 import { fixtureEvidence, registeredFixture, type ImportFixture } from './fixture.server';
 import {
@@ -96,17 +97,16 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     const s = await open(q);
     const request = { key: q.key, file: s.mac('file', q.bytes), predecessor: q.predecessor };
     const intent = readIntent(s, session, request, q.intent);
-    // The digests are known once a check has read the sheet; the file alone needs no reading.
-    const digests: string[] = [];
     const answers = recovery(
       async () => {
         const { readRecorded } = await reads();
         const found = await readRecorded(s, fixture, request, intent);
         return found && recorded(found);
       },
-      async () => (await reads()).uploadRecorded(s, request.file, digests)
+      // Computed from the sheet alone, so no failed or dated check can empty them.
+      async () => (await reads()).uploadRecorded(s, await contentDigests(s, q.bytes))
     );
-    return { s, request, intent, digests, ...answers };
+    return { s, request, intent, ...answers };
   }
 
   async function evaluate(
@@ -166,7 +166,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
   }
 
   async function renew(q: Retained): Promise<StaffImportPreview> {
-    const { s, request, intent, digests, exact, settled: own, refused } = await retainedRequest(q);
+    const { s, request, intent, exact, settled: own, refused } = await retainedRequest(q);
     const found = await exact();
     if (found) return found;
     try {
@@ -176,7 +176,6 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       requireFact(result.status !== 'recorded', 'unknown');
       // The sheet may have expired after an attempt committed it. Only an unrecorded one is refused.
       if (result.status === 'format') return (await own()) ?? result;
-      digests.push(...result.shown.map(group => group.digest));
       requireFact(intent.binds(result.shown));
       return eligible(s, q.key, intent.token, result);
     } catch (error) {
@@ -185,7 +184,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
   }
 
   async function submit(q: z.output<typeof submitSchema>): Promise<RecordedImport> {
-    const { s, request, intent, digests, exact, refused } = await retainedRequest(q);
+    const { s, request, intent, exact, refused } = await retainedRequest(q);
     const found = await exact();
     if (found) return found;
 
@@ -196,7 +195,6 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       if (result.status === 'existing_upload') return recorded(result.lists, 'existing_upload');
       // Recorded without a receipt this actor may see: this attempt, an earlier one or a peer's.
       requireFact(result.status !== 'recorded', 'unknown');
-      digests.push(...result.shown.map(group => group.digest));
       requireFact(intent.binds(result.shown));
       requireFreshness(s, intent.token, result.shown, q.proof, result.at);
       predecessors = result.shown.map(group => group.previous);

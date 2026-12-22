@@ -13,6 +13,7 @@ import { MAX_PEER_FACTS } from '../prior-paid-import/cross-source-evidence';
 import { assignment, lockOperation, principal } from './access.server';
 import { checkRows, parent } from './decide.server';
 import { scopeOf, type ImportFixture } from './fixture.server';
+import { visibleReceipts } from './portal-reads.server';
 import type { DecisionIntent, ShownDecision } from './proof.server';
 import {
   decisionMac,
@@ -22,7 +23,7 @@ import {
   type Population,
   type Scope,
 } from './protocol.server';
-import { outcome, receipts } from './receipts.server';
+import { outcome } from './receipts.server';
 import { sheetOf, type ReviewFacts } from './review-evidence.server';
 import { delegations, itemOf, liveDecisionGrant, selectItems } from './review-lists.server';
 
@@ -230,7 +231,8 @@ export function readReview(s: Scope, fixture: ImportFixture, facts: ReviewFacts,
 
 /**
  * Receipt-first recovery of the original decision, under the decide operation lock and from
- * recorded facts only. Null when no receipt is visible, which proves neither commit nor rollback.
+ * recorded facts only. Null when no receipt is visible, also when the current assignment hides it:
+ * that proves neither commit nor rollback.
  */
 export function readRecordedDecision(
   s: Scope,
@@ -247,7 +249,8 @@ export function readRecordedDecision(
     await principal(tx, s);
     await lockOperation(tx, s, 'decide', q.key);
     await principal(tx, s);
-    const rows = await receipts(tx, s, 'decide', q.key);
+    const rows = await visibleReceipts(tx, s, 'decide', q.key);
+    await principal(tx, s);
     if (rows.length === 0) return null;
     const [row] = rows;
     requireFact(

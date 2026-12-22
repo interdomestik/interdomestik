@@ -32,7 +32,7 @@ import { requireFact, type Scope } from './protocol.server';
 import type { ReviewItem, ReviewLists } from './review-contract.server';
 import { currentEffect, PAGE_SIZE } from './staff-lists.server';
 
-export type Delegation = Readonly<{ scope: FixtureScope; assignmentId: string }>;
+export type Delegation = Readonly<{ scope: FixtureScope }>;
 
 export const liveDecisionGrant = (s: Scope) =>
   and(
@@ -66,7 +66,7 @@ export async function delegations(tx: TenantTransaction, s: Scope, fixture: Impo
   requireFact(grants.length <= MAX_PEER_FACTS, 'import_unavailable');
   return fixture.scopes.flatMap((scope): Delegation[] => {
     const live = grants.filter(grant => covers(grant, scope));
-    return live.length === 1 ? [{ scope, assignmentId: live[0].id }] : [];
+    return live.length === 1 ? [{ scope }] : [];
   });
 }
 
@@ -100,7 +100,10 @@ function reviewable(s: Scope, delegated: readonly Delegation[]) {
 
 const instant = (ms: string) => new Date(Number(ms)).toISOString();
 
-/** Reviewable lists with the actor's own receipt, if any. RLS hides every other receipt too. */
+/**
+ * Reviewable lists with the actor's own receipt, if any. RLS hides every other receipt too. The
+ * live assignment of the receipt is checked here, never by an ID that an earlier statement read.
+ */
 export function selectItems(
   tx: TenantTransaction,
   s: Scope,
@@ -138,7 +141,23 @@ export function selectItems(
         eq(events.actorId, s.actor),
         inArray(
           events.assignmentId,
-          delegated.map(item => item.assignmentId)
+          tx
+            .select({ id: assignments.id })
+            .from(assignments)
+            .where(
+              withTenant(
+                s.tenant,
+                assignments.tenantId,
+                and(
+                  liveDecisionGrant(s),
+                  eq(assignments.legalEntityId, lists.legalEntityId),
+                  or(
+                    eq(assignments.sourceKey, lists.sourceKey),
+                    eq(assignments.sponsorId, lists.sponsorId)
+                  )
+                )
+              )
+            )
         )
       )
     )

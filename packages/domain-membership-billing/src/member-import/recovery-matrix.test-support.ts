@@ -30,6 +30,7 @@ export type Operation = Readonly<{
 }>;
 
 const UNKNOWN = '{"ok":false,"code":"unknown"}';
+const WRITES = new Set<MatrixStep>(['own', 'peer']);
 const HIDDEN = new Set(['key', 'intent', 'proof', 'view', 'expiresAt', 'listId']);
 /** The answer without tokens and identifiers, which differ between two runs. */
 const plain = (answer: Answer) =>
@@ -56,9 +57,14 @@ export async function runMatrix(
   };
   // The answers of the same request alone on each state that existed. A read that shows several
   // facts may also see the second change without the first; an attempt must not refuse for that.
-  const alone = new Set<string>();
-  const states = [[], [first], steps, ...(operation.keyed ? [] : [steps.slice(1)])];
-  for (const state of states) alone.add(plain(await (await prepared([...from, ...state])).ask()));
+  const answersOn = async (states: readonly (readonly MatrixStep[])[]) => {
+    const found = new Set<string>();
+    for (const state of states) found.add(plain(await (await prepared([...from, ...state])).ask()));
+    return found;
+  };
+  const alone = await answersOn([[], [first], steps, ...(operation.keyed ? [] : [steps.slice(1)])]);
+  // A scheduled write can itself be refused, because it waited for this request.
+  const unwritten = await answersOn([[], steps.filter(step => !WRITES.has(step))]);
 
   /** Runs one cell. False when the operation ended before the first change. */
   async function run(i: number, j: number) {
@@ -76,22 +82,24 @@ export async function runMatrix(
     const fired = cell.fired();
     if (fired === 0) return 0;
     cells += 1;
-    answers.add(answer);
     const after = await cell.receipts();
+    const recorded = after.all > 0;
+    if (recorded) answers.add(answer);
     cell.schedule([]);
     const again = plain(await cell.ask());
     const fault = (text: string) => faults.push(`${text} | at ${i}/${j}: ${answer} then ${again}`);
     // Between two statements an attempt may leave its outcome open. Nothing else may be new.
-    const known = alone.has(answer) || (operation.keyed && answer === UNKNOWN);
+    const known =
+      (recorded ? alone : unwritten).has(answer) || (operation.keyed && answer === UNKNOWN);
     if (!known && !revoked) fault('matches no committed state');
     if (operation.keyed && !revoked) {
-      if (after.all > 0 && refusal(again)) fault('a recorded target is refused on retry');
+      if (recorded && refusal(again)) fault('a recorded target is refused on retry');
       if (!refusal(answer) && refusal(again) && after.all > before.all) fault('a retry refuses');
     }
     if (/"status":"recorded"/u.test(answer) && after.own === 0) fault('no receipt behind it');
     const settled = await cell.receipts();
     if (settled.twice) fault('a second effect');
-    const others = steps.includes('own') || steps.includes('peer');
+    const others = steps.some(step => WRITES.has(step));
     if (!operation.writes && !others && settled.all > before.all) fault('a read wrote');
     cell.faults().forEach(fault);
     return fired;
