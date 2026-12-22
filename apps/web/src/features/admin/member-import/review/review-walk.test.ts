@@ -1,0 +1,109 @@
+import {
+  explore,
+  faultsOf,
+  own,
+  startOf,
+  type Trace,
+} from '@/components/membership/member-import-walk.test-support';
+import { describe, expect, it } from 'vitest';
+import type { Reason } from './review-contract';
+import type { Event, State } from './review-state';
+import { answered, failed, go, listed, listing, reviewLane } from './review-walk.test-support';
+
+type Step = Event | ((trace: Trace<State>) => Event);
+type Name = Parameters<typeof answered>[1];
+/** Answers the current read, or the current request. An event nobody waits for changes nothing. */
+const list =
+  (name: keyof typeof listing, viewer?: string): Step =>
+  ({ state }) =>
+    listed(state.reading?.id ?? -1, name, viewer);
+const answer =
+  (name: Name, viewer?: string): Step =>
+  ({ state }) =>
+    answered(state.request?.id ?? -1, name, viewer);
+const fail =
+  (code: Parameters<typeof failed>[2]): Step =>
+  ({ state }) =>
+    failed('answered', state.request?.id ?? -1, code);
+const reason: Step = ({ epoch }) => ({ type: 'reason', reason: own(epoch) as Reason });
+const resume: Step = { type: 'resume' };
+const outcome: Step = { type: 'outcome' };
+const renew: Step = { type: 'renew' };
+
+const detail = [list('pending'), { type: 'open', listId: 'list-1' }, answer('pending')] as const;
+const chosen = [...detail, { type: 'choose', choice: 'rejected' }, reason] as const;
+const lost = [...chosen, { type: 'confirm' }, answer('ready'), fail('lost')] as const;
+
+/** Walks the steps and returns everything the oracles found on the way. */
+function walk(...steps: readonly Step[]): readonly string[] {
+  const faults: string[] = [];
+  let trace = startOf(reviewLane);
+  for (const next of steps) {
+    trace = go(trace, typeof next === 'function' ? next(trace) : next);
+    faults.push(...trace.faults);
+  }
+  return faults;
+}
+
+// The failures that R-03 reproduced on f323c9c00, as walks through the same oracles.
+describe('R-03 on the review screen', () => {
+  it('1: shows nothing of the earlier session after a conflict', () => {
+    expect(walk(...lost, resume, list('elsewhere'), outcome, fail('conflict'))).toEqual([]);
+    expect(walk(...lost, outcome, fail('conflict'))).toEqual([]);
+  });
+
+  it('2: shows no private reason after an unknown outcome of a list on no page', () => {
+    expect(walk(...lost, resume, list('elsewhere'), outcome, answer('unknown'))).toEqual([]);
+  });
+
+  it('3: uses no evidence, reason or permission from before a return', () => {
+    expect(walk(...chosen, resume, list('pending'), { type: 'confirm' })).toEqual([]);
+  });
+
+  it('4: opens nothing for another session that the earlier one was opening', () => {
+    const opening = [list('pending'), { type: 'open', listId: 'list-1' }] as const;
+    let trace = startOf(reviewLane);
+    for (const next of [...opening, resume, list('pending', 'B'), list('pending', 'B')]) {
+      trace = go(trace, typeof next === 'function' ? next(trace) : next);
+    }
+    expect(trace.state.request).toBeNull();
+    expect(trace.state.flow).toEqual({ at: 'queue', note: 'sessionChanged' });
+  });
+
+  it('5: renews a second lost decision only after its own outcome check', () => {
+    const again = [
+      outcome,
+      answer('unknown'),
+      renew,
+      answer('ready'),
+      { type: 'reconfirm' },
+    ] as const;
+    expect(walk(...lost, ...again, fail('lost'), renew)).toEqual([]);
+  });
+});
+
+describe('the generated walk of the review screen', () => {
+  const traces = explore(reviewLane);
+
+  it('reaches every view, and each kind of request', () => {
+    const reached = traces.map(({ state }) => reviewLane.signature(state)).join('\n');
+    for (const part of [
+      'reconfirm',
+      'open',
+      'done',
+      'expired',
+      'noDelegation',
+      'error',
+      'refused',
+    ]) {
+      expect(reached).toContain(part);
+    }
+    for (const kind of ['load', 'prepare', 'decide', 'outcome', 'renew']) {
+      expect(reached).toContain(` ${kind} `);
+    }
+  });
+
+  it('shows only what an answer of the present epoch brought, from every state by every event', () => {
+    expect(faultsOf(reviewLane, traces)).toEqual([]);
+  });
+});
