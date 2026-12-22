@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { ClientShellUser } from './client-shell-user';
 import { MemberFrameBrand, MemberFrameLanguages } from './member-frame-header';
+import styles from './member-frame.module.css';
 import { RoleShell } from './role-shell';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
 
@@ -29,7 +30,7 @@ export function MemberRoleShell({
   const tBottom = useTranslations('dashboard.member_assistance.bottomNav');
   const tCommon = useTranslations('common');
   const pathname = usePathname();
-  const slots = useDashboardShellSlots(user);
+  const slots = useDashboardShellSlots(user, false, styles.menu);
   const model = buildDashboardNavigationModel({ t, role: user.role, adminAccess: false });
   const memberItems = model.memberItems.map(item => {
     const dock = DOCK[item.href];
@@ -58,7 +59,11 @@ export function MemberRoleShell({
         toggleSidebar: t('toggleSidebar'),
       }}
       sidebarAccount={
-        <SidebarUserMenu user={user} retainedLocaleQueryKeys={retainedLocaleQueryKeys} />
+        <SidebarUserMenu
+          user={user}
+          retainedLocaleQueryKeys={retainedLocaleQueryKeys}
+          menuClassName={styles.menu}
+        />
       }
     >
       {/* Matches the previous member layout clip; per-page reflow follows separately. */}

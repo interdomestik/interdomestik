@@ -26,15 +26,18 @@ import { Check, ChevronUp, Globe, Home, LogOut, User } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ClientShellUser } from '@/components/shell/client-shell-user';
 import { getRoleLabel } from '@/lib/roles-i18n';
+import { cn } from '@/lib/utils';
 
 function SidebarUserMenuInner({
   user,
   retainedLocaleQueryKeys,
   profileHref,
+  menuClassName,
 }: Readonly<{
   user: ClientShellUser | null;
   retainedLocaleQueryKeys: readonly string[];
   profileHref?: string;
+  menuClassName?: string;
 }>) {
   const locale = useLocale();
   const t = useTranslations('nav');
@@ -77,7 +80,10 @@ function SidebarUserMenuInner({
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur [&_[role=menuitem]]:min-h-11"
+            className={cn(
+              'w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur [&_[role=menuitem]]:min-h-11',
+              menuClassName
+            )}
             side="bottom"
             align="end"
             sideOffset={4}
@@ -109,7 +115,9 @@ function SidebarUserMenuInner({
                 <span>{t('language')}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuSubContent className="[&_[role=menuitem]]:min-h-11">
+                <DropdownMenuSubContent
+                  className={cn('[&_[role=menuitem]]:min-h-11', menuClassName)}
+                >
                   <DropdownMenuItem onClick={() => switchLocale('en')} className="cursor-pointer">
                     <span className="mr-2">🇬🇧</span> English
                     {locale === 'en' && <Check className="ml-auto h-4 w-4" />}
@@ -176,10 +184,13 @@ export function SidebarUserMenu({
   user,
   retainedLocaleQueryKeys = [],
   profileHref,
+  menuClassName,
 }: Readonly<{
   user?: ClientShellUser | null;
   retainedLocaleQueryKeys?: readonly string[];
   profileHref?: string;
+  /** Sizes both menus for the frame that shows them; without it they stay as they were. */
+  menuClassName?: string;
 }>) {
   if (user !== undefined) {
     return (
@@ -187,6 +198,7 @@ export function SidebarUserMenu({
         user={user}
         retainedLocaleQueryKeys={retainedLocaleQueryKeys}
         profileHref={profileHref}
+        menuClassName={menuClassName}
       />
     );
   }
