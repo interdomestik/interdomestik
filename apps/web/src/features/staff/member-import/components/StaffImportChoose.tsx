@@ -34,6 +34,7 @@ export function ChooseCard({
   const fields = useTranslations('sponsors.memberImportTemplate.fields');
   const text = useStaffImportText();
   const entityId = useId();
+  const orderId = useId();
   const fileId = useId();
   const { draft, note } = flow;
   const picker = useRef<HTMLInputElement>(null);
@@ -75,6 +76,11 @@ export function ChooseCard({
   const shown = note && note !== 'noFile' ? text.note(note) : null;
   // One entity, or the entity of the returned list, is a fact and not a choice.
   const fixed = entities.length === 1 || draft.predecessor !== null;
+  const described = [
+    ...(fixed ? [] : [orderId]),
+    ...(missing ? [`${fileId}-missing`] : []),
+    `${fileId}-help`,
+  ].join(' ');
   const facts = [
     ...(fixed ? [{ label: t('entity'), value: chosenName }] : []),
     ...(draft.predecessor
@@ -127,6 +133,7 @@ export function ChooseCard({
               className="w-full border border-input bg-card px-3 py-2"
               value={chosen}
               required
+              aria-describedby={orderId}
               onChange={event => dispatch({ type: 'chooseEntity', entity: event.target.value })}
             >
               <option value="" />
@@ -136,6 +143,9 @@ export function ChooseCard({
                 </option>
               ))}
             </select>
+            <p id={orderId} className="text-muted-foreground">
+              {t('entityFirst')}
+            </p>
           </div>
         )}
         <div className="space-y-2">
@@ -149,7 +159,7 @@ export function ChooseCard({
             // A file is chosen for an entity, so there is none to choose before one is set.
             disabled={!chosen}
             aria-invalid={missing || undefined}
-            aria-describedby={missing ? `${fileId}-missing ${fileId}-help` : `${fileId}-help`}
+            aria-describedby={described}
           />
           {missing && (
             <p

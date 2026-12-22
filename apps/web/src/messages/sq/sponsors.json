@@ -94,6 +94,7 @@
         "title": "Lista e anëtarëve"
       },
       "entity": "Subjekti juridik",
+      "entityFirst": "Zgjidhni së pari subjektin juridik, pastaj skedarin.",
       "file": "Zgjidhni skedarin CSV",
       "fileHelp": "CSV, pak nën 2 MB. Skedari mbahet në memorie dhe nuk ruhet.",
       "fileName": "Skedari",

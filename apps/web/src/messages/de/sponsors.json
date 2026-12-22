@@ -94,6 +94,7 @@
         "title": "Mitgliederliste"
       },
       "entity": "Rechtsträger",
+      "entityFirst": "Wählen Sie zuerst den Rechtsträger, dann die Datei.",
       "file": "CSV-Datei wählen",
       "fileHelp": "CSV, knapp unter 2 MB. Die Datei bleibt im Speicher und wird nicht gesichert.",
       "fileName": "Datei",

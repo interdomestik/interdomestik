@@ -98,8 +98,8 @@ export type Core<P extends Parts> = Readonly<{
 
 export type Screen<P extends Parts> = Readonly<{
   first: P['pages'];
-  /** The screen without a card. */
-  blank: (note: P['note'] | null) => P['flow'];
+  /** The screen without a card, beside the lists that stay on it while they are read again. */
+  blank: (note: P['note'] | null, lists: P['lists'] | null) => P['flow'];
   notes: Readonly<
     Record<
       'sessionChanged' | 'answerRefused' | 'openDropped' | 'renewalEnded' | 'resultCleared',

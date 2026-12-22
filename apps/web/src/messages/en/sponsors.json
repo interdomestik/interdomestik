@@ -94,6 +94,7 @@
         "title": "Member list"
       },
       "entity": "Legal entity",
+      "entityFirst": "Choose the legal entity first, then the file.",
       "file": "Choose the CSV file",
       "fileHelp": "CSV, just under 2 MB. The file stays in memory and is not saved.",
       "fileName": "File",

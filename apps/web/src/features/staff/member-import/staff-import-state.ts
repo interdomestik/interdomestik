@@ -157,7 +157,8 @@ function keep(state: State) {
 
 export const rules = rulesOf<Parts>({
   first: 1,
-  blank: emptyFlow,
+  // A read that fails keeps the history, so the form keeps its only assignment too.
+  blank: (note, lists) => emptyFlow(note, soleEntity(lists)),
   notes: {
     sessionChanged: 'sessionChanged',
     answerRefused: 'answerRefused',

@@ -39,7 +39,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     listNo: 0,
     scope: { read: 'loading', pages: first, lists: null },
     statuses: new Map(),
-    flow: blank(null),
+    flow: blank(null, null),
     reading: { id: 1, pages: first, retried: false },
     request: null,
     sequence: 1,
@@ -82,7 +82,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
       sequence: id,
       request: { id, after: state.listNo, kind: 'write', sent, proof, first: from },
       owed: { ...owed, note: null },
-      flow: blank(null),
+      flow: blank(null, state.scope.lists),
     };
   }
   /** (b) begins: a first write is sent. From here on only evidence says that it had no effect. */
@@ -135,7 +135,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
       owed,
       scope: { read: 'loading', pages, lists: null },
       statuses: new Map(),
-      flow: blank(owed ? null : note),
+      flow: blank(owed ? null : note, null),
       reading: null,
       request: null,
     };
@@ -155,7 +155,10 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
   /** (b) ends: the person leaves it, after the warning. If it was recorded, the first page shows it. */
   const abandon = (state: State, confirmed: boolean): State =>
     state.owed && confirmed && state.scope.lists && isIdle(state)
-      ? startRead(focusOn({ ...state, owed: null, flow: blank(null) }, 'card'), first)
+      ? startRead(
+          focusOn({ ...state, owed: null, flow: blank(null, state.scope.lists) }, 'card'),
+          first
+        )
       : state;
 
   /** The renewed proof of an owed write expired. */
@@ -208,7 +211,7 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     else if (owed.proof) note = notes.renewalEnded;
     return {
       ...fresh,
-      flow: blank(null),
+      flow: blank(null, fresh.scope.lists),
       owed: { ...owed, shown: null, proof: null, why: null, note },
     };
   }
@@ -227,7 +230,8 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     const result = answers.result(ended, answer, owed);
     // (a) An overtaken answer still says that it ended, but shows nothing: the lists are read.
     if (result && !current) {
-      return startRead(focusOn({ ...ended, flow: blank(notes.resultCleared) }, 'card'), first);
+      const flow = blank(notes.resultCleared, state.scope.lists);
+      return startRead(focusOn({ ...ended, flow }, 'card'), first);
     }
     if (result) return result;
     const code = answer.status === 'failed' ? (answer.code ?? 'lost') : null;

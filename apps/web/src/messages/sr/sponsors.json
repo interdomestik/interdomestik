@@ -94,6 +94,7 @@
         "title": "Lista članova"
       },
       "entity": "Pravno lice",
+      "entityFirst": "Prvo izaberite pravno lice, pa datoteku.",
       "file": "Izaberite CSV datoteku",
       "fileHelp": "CSV, nešto manje od 2 MB. Datoteka ostaje u memoriji i ne čuva se.",
       "fileName": "Datoteka",
