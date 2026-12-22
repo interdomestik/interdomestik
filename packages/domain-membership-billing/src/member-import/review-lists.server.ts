@@ -7,7 +7,21 @@ import {
   membershipImportReceipts as events,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import { MAX_PEER_FACTS } from '../prior-paid-import/cross-source-evidence';
 import { principal } from './access.server';
@@ -86,20 +100,12 @@ function reviewable(s: Scope, delegated: readonly Delegation[]) {
 
 const instant = (ms: string) => new Date(Number(ms)).toISOString();
 
-type PageOrder = 'oldest' | 'newest';
-/** A total order, so a page boundary neither repeats nor skips a list. Built inside each query. */
-const pageOrder = (order: PageOrder) =>
-  order === 'oldest'
-    ? sql`${lists.submittedAt} asc, ${lists.id} asc`
-    : sql`${lists.decidedAt} desc, ${lists.id} asc`;
-
 /** Reviewable lists with the actor's own receipt, if any. RLS hides every other receipt too. */
 export function selectItems(
   tx: TenantTransaction,
   s: Scope,
   delegated: readonly Delegation[],
-  extra: ReturnType<typeof and>,
-  order: PageOrder = 'oldest'
+  extra: ReturnType<typeof and>
 ) {
   return tx
     .select({
@@ -117,8 +123,9 @@ export function selectItems(
       current: currentEffect(tx),
       recorded: events.outcome,
       reason: events.reasonCode,
-      // A set operation has no row order of its own, so each row carries its place.
-      place: sql<number>`(row_number() over (order by ${pageOrder(order)}))::int`,
+      // A set operation has no row order of its own, so each row carries its place. Pending rows
+      // have no decidedAt, so submittedAt orders them; id makes this and both arm orders total.
+      place: sql<number>`(row_number() over (order by ${lists.decidedAt} desc, case when ${lists.decidedAt} is null then ${lists.submittedAt} end asc, ${lists.id} asc))::int`,
     })
     .from(lists)
     .leftJoin(
@@ -176,12 +183,12 @@ export function readReviewLists(
       return { assigned: false, pending: [], morePending: false, history: [], moreHistory: false };
     }
     const rows = await unionAll(
-      selectItems(tx, s, delegated, isNull(lists.decision), 'oldest')
-        .orderBy(pageOrder('oldest'))
+      selectItems(tx, s, delegated, isNull(lists.decision))
+        .orderBy(asc(lists.submittedAt), asc(lists.id))
         .limit(PAGE_SIZE + 1)
         .offset((pages.pendingPage - 1) * PAGE_SIZE),
-      selectItems(tx, s, delegated, isNotNull(lists.decision), 'newest')
-        .orderBy(pageOrder('newest'))
+      selectItems(tx, s, delegated, isNotNull(lists.decision))
+        .orderBy(desc(lists.decidedAt), asc(lists.id))
         .limit(PAGE_SIZE + 1)
         .offset((pages.historyPage - 1) * PAGE_SIZE)
     );
