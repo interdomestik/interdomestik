@@ -85,6 +85,27 @@ if (managedRun) {
       expect(await committedEffects()).toEqual(committed);
     });
 
+    test('clears the chosen file itself when another person signs in', async ({
+      openAs,
+      tenant,
+    }) => {
+      const page = await openAs('staff', SCREEN);
+      const picker = region(page).locator('input[type="file"]');
+      await expect(region(page).getByTestId('staff-import-check')).toBeEnabled();
+      await picker.setInputFiles(syntheticSheet(tenant, 2));
+      // Not checked, so the browser's own input is still on the page and holds the file.
+      await expect(region(page).getByTestId('staff-import-chosen-file')).toBeVisible();
+      const peer = await openAs('peer', SCREEN);
+      const cookies = await peer.context().cookies();
+      await page.context().clearCookies();
+      await page.context().addCookies(cookies);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(region(page).getByTestId('staff-import-note-sessionChanged')).toBeVisible();
+      const files = await picker.evaluate(input => (input as HTMLInputElement).files?.length);
+      expect(files).toBe(0);
+      await expect(region(page).getByTestId('staff-import-chosen-file')).toHaveCount(0);
+    });
+
     test('forgets one person when another signs in under the open screen', async ({
       openAs,
       tenant,

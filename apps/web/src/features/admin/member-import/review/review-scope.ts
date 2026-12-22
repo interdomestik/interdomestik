@@ -7,6 +7,8 @@ import {
   queueFlow,
   send,
   startRead,
+  type Flow,
+  type ListRead,
   type Note,
   type Shown,
   type State,
@@ -37,12 +39,40 @@ function missing(state: State, shown: Shown, fresh: Fresh, wasConcealed: boolean
   }
   // The answer to a request in flight will confirm it, or not.
   if (!wasConcealed || state.request) return state;
-  return send(state, { kind: 'verify', shown });
+  return shown.at === 'attempt' ? unresolved(state, shown) : send(state, { kind: 'verify', shown });
 }
 
-function reconcile(state: State, fresh: Fresh, wasConcealed: boolean): State {
+/** The queue, with a list that was being opened when the scope was read again. */
+function reopened(state: State, fresh: Fresh, reopen: ListRead['reopen']): State {
+  const load = reopen ?? (state.request?.kind === 'load' ? state.request : null);
+  if (!load) return state;
+  const decided = fresh.history.has(load.target.listId);
+  const waiting = fresh.pending.has(load.target.listId) && !decided;
+  if (reopen && waiting) return send(state, reopen);
+  if (!reopen && !fresh.complete) return state;
+  return waiting
+    ? state
+    : drop(state, load.note ?? (fresh.complete || decided ? 'listGone' : 'loadFailed'));
+}
+
+/**
+ * A decision nobody has confirmed. Wherever its list is shown now, after a concealment its outcome is
+ * checked first; an earlier renewal is not used any more.
+ */
+function unresolved(state: State, flow: Extract<Flow, { at: 'attempt' }>): State {
+  const note = flow.proof ? 'renewalEnded' : flow.note;
+  const open = { ...flow, proof: null, note };
+  return send({ ...state, flow: open }, { kind: 'verify', shown: open });
+}
+
+function reconcile(
+  state: State,
+  fresh: Fresh,
+  wasConcealed: boolean,
+  reopen: ListRead['reopen']
+): State {
   const { flow } = state;
-  if (flow.at === 'queue') return state;
+  if (flow.at === 'queue') return reopened(state, fresh, reopen);
   const shown = flow.at === 'attempt' ? flow.attempt.item : flow.item;
   const past = fresh.history.get(shown.listId);
   const item = past ?? fresh.pending.get(shown.listId);
@@ -57,9 +87,10 @@ function reconcile(state: State, fresh: Fresh, wasConcealed: boolean): State {
     }
     case 'attempt':
       // The terminal state ends the attempt. The history itself says whether the receipt is own.
-      return past
-        ? { ...state, flow: { at: 'done', kind: 'decided', item: past }, request: null }
-        : state;
+      if (past) {
+        return { ...state, flow: { at: 'done', kind: 'decided', item: past }, request: null };
+      }
+      return wasConcealed && !state.request ? unresolved(state, flow) : state;
     case 'done':
       // The receipt is the actor's under the recorded, still current delegation, or not shown.
       if (flow.kind === 'recorded' && past && !past.own) return drop(state, 'resultCleared');
@@ -102,7 +133,7 @@ export function onListed(state: State, id: number, answer: ListAnswer): State {
     statuses: mergeStatuses(own.statuses, [...lists.pending, ...lists.history], 'history'),
     scope: { read: 'ready', pages, lists, concealed: false },
   };
-  const unresolved = listed.flow.at === 'attempt';
+  const open = listed.flow.at === 'attempt';
   const next = lists.assigned
     ? reconcile(
         listed,
@@ -115,8 +146,9 @@ export function onListed(state: State, id: number, answer: ListAnswer): State {
             !lists.morePending &&
             !lists.moreHistory,
         },
-        state.scope.concealed
+        state.scope.concealed,
+        reading.reopen
       )
-    : { ...listed, flow: queueFlow(unresolved ? 'openDropped' : null), request: null };
+    : { ...listed, flow: queueFlow(open ? 'openDropped' : null), request: null };
   return reading.retried ? focusOn(next, 'card') : next;
 }

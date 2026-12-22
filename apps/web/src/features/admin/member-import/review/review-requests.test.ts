@@ -1,16 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
 import { rejectionReason } from '../../../../../../../packages/domain-membership-billing/src/member-import/protocol.server';
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), review: vi.fn(), decide: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  review: vi.fn(),
+  decide: vi.fn(),
+  outcome: vi.fn(),
+}));
 vi.mock('@/actions/member-import/review', () => ({
   listReviewableImports: mocks.list,
   reviewMemberImport: mocks.review,
   decideMemberImport: mocks.decide,
-  getReviewOutcome: vi.fn(),
+  getReviewOutcome: mocks.outcome,
 }));
 
 import { REASONS } from './review-contract';
-import { deciding } from './review-reducer.test-support';
+import {
+  attemptOf,
+  deciding,
+  evidence,
+  item,
+  lists,
+  lost,
+  own,
+} from './review-reducer.test-support';
 import { perform, readLists } from './review-requests';
 
 describe('the requests of the review screen', () => {
@@ -27,6 +40,45 @@ describe('the requests of the review screen', () => {
   ])('reads a decision answered with %s as %s', async (code, read) => {
     mocks.decide.mockResolvedValue({ success: false, error: 'x', code });
     expect(await perform(deciding().request!)).toEqual({ status: 'failed', code: read });
+  });
+
+  it('keeps no field of a list, its evidence or a receipt that it does not name', async () => {
+    const secret = { submitter: 'Vesa Morina', reference: 'REF-9', file: 'list.csv' };
+    const shown = {
+      ...item(),
+      ...secret,
+      label: { kind: 'company', name: 'Company', ...secret },
+      own: { ...own, ...secret },
+    };
+    const facts = { ...evidence(), ...secret, rows: [{ ...evidence().rows[0], ...secret }] };
+    const success = (data: object) => ({
+      success: true,
+      data: { viewer: 'A', ...secret, ...data },
+    });
+    mocks.list.mockResolvedValue(success(lists([shown], [shown])));
+    const answers: unknown[] = [await readLists({ pendingPage: 1, historyPage: 1 })];
+    const load = { id: 1, kind: 'load', target: { entity: 'e', listId: 'l' }, note: null } as const;
+    const receipt = { status: 'recorded', listId: 'l', recorded: 'rejected', current: 'rejected' };
+    for (const data of [
+      { status: 'pending', item: shown, evidence: facts, view: 'v', expiresAt: 1 },
+      { status: 'ready', item: shown, evidence: facts, key: 'k', intent: 'i', proof: 'p' },
+      { status: 'decided', item: shown },
+      receipt,
+    ]) {
+      mocks.review.mockResolvedValueOnce(success(data));
+      answers.push(await perform(load));
+    }
+    mocks.decide.mockResolvedValue(success(receipt));
+    answers.push(await perform(deciding().request!));
+    for (const data of [receipt, { status: 'unknown' }]) {
+      mocks.outcome.mockResolvedValueOnce(success(data));
+      answers.push(await perform({ id: 2, kind: 'outcome', original: attemptOf(lost()) }));
+    }
+    const kept = JSON.stringify(answers);
+    expect(answers).toHaveLength(8);
+    expect(kept).not.toContain('"failed"');
+    expect(kept).toContain('Company');
+    for (const value of Object.values(secret)) expect(kept).not.toContain(value);
   });
 
   it('counts a success without a viewer tag, or a thrown error, as no answer', async () => {

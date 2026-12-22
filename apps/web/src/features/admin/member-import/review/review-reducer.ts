@@ -80,7 +80,26 @@ function expire(state: State, token: string): State {
     return { ...state, flow: { ...flow, view: null, draft } };
   }
   if (flow.at !== 'attempt' || flow.proof?.token !== token) return state;
-  return { ...state, flow: { ...flow, proof: null, note: null } };
+  return { ...state, flow: { ...flow, proof: null, note: 'renewalEnded' } };
+}
+
+/**
+ * Only a dispatched decision is still waited for, because it may have written. Every other request
+ * started under a scope that is read again now, so its answer no longer counts.
+ */
+function resume(state: State): State {
+  const { flow, request, reading } = state;
+  const reopen =
+    request?.kind === 'load'
+      ? ({ kind: 'load', target: request.target, note: request.note } as const)
+      : (reading?.reopen ?? null);
+  const kept = request?.kind === 'decide' ? { ...request, carried: true as const } : null;
+  // The dialog outlived its view only for the preparation that ends here.
+  const next = flow.at === 'detail' && !flow.view ? { ...flow, draft: null } : flow;
+  return startRead({ ...state, flow: next, request: kept }, pagesOf(state), {
+    conceal: true,
+    reopen,
+  });
 }
 
 export function reduce(state: State, event: Event): State {
@@ -90,13 +109,8 @@ export function reduce(state: State, event: Event): State {
       return onListed(state, event.id, event.answer);
     case 'answered':
       return onAnswered(state, event.id, event.answer);
-    case 'resume': {
-      // Neither has written anything. A re-read needs the newer scope first, and a choice that was
-      // not sent yet is confirmed again under it.
-      const unsent = request?.kind === 'verify' || request?.kind === 'prepare';
-      const next: State = { ...state, request: unsent ? null : request };
-      return startRead(next, pagesOf(state), { conceal: true });
-    }
+    case 'resume':
+      return resume(state);
     case 'retry':
       return startRead(state, state.scope.pages, { retried: true });
     case 'page':

@@ -30,13 +30,17 @@ function useAnnouncement(state: State): string {
   const text = useReviewText();
   const { flow, request, scope } = state;
   if (isCardConcealed(state)) return t(scope.read === 'failed' ? 'loadError' : 'refreshing');
-  if (!scope.lists) return '';
+  if (!scope.lists) return scope.read === 'refused' ? t('refused') : '';
   if (request && request.kind !== 'verify') return t(WORK[request.kind]);
   if (viewOf(state) === 'expired') return `${t('expired.title')}. ${t('expired.text')}`;
   if (flow.at === 'done') {
     return `${t(`result.${flow.kind}`)}. ${text.status(statusOf(state, flow.item))}`;
   }
-  return flow.note ? t(`note.${flow.note}`) : '';
+  const note = flow.note ? t(`note.${flow.note}`) : '';
+  if (flow.at !== 'attempt' || flow.proof) return note;
+  // The state of an open decision comes first; the note says what just ended.
+  const title = t(`open.${flow.attempt.asked ? 'stillUnknown' : 'unknown'}.title`);
+  return note ? `${title}. ${note}` : title;
 }
 
 // `visibility` keeps the layout and hides the content from sight, keyboard and screen readers.

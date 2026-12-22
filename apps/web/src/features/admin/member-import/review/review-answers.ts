@@ -91,9 +91,14 @@ function open(state: State, flow: AttemptFlow, patch: Partial<AttemptFlow>): Sta
 }
 
 /** An unresolved decision after a refusal, or after no answer at all. */
-function stillOpen(state: State, flow: AttemptFlow, answer: ReviewAnswer): State {
+function stillOpen(
+  state: State,
+  flow: AttemptFlow,
+  answer: ReviewAnswer,
+  kept: Note | null = null
+): State {
   const code = answer.status === 'failed' ? answer.code : 'lost';
-  const next = open(state, flow, { note: code === 'lost' ? null : 'answerRefused' });
+  const next = open(state, flow, { note: code === 'lost' ? kept : 'answerRefused' });
   if (code === 'refused') return confirmScope(next);
   return code === 'conflict' ? startRead(next, pagesOf(next)) : next;
 }
@@ -134,7 +139,7 @@ function afterAttempt(
     : next;
 }
 
-/** The re-read of a list that is on neither page. It moves no focus and hides what it cannot confirm. */
+/** The server's word on a card the fresh lists could not confirm. It moves no focus. */
 function afterVerify(state: State, { shown }: RequestOf<'verify'>, answer: ReviewAnswer): State {
   const failed = answer.status === 'failed' ? answer.code : null;
   if (shown.at === 'done') {
@@ -151,8 +156,11 @@ function afterVerify(state: State, { shown }: RequestOf<'verify'>, answer: Revie
     return { ...state, flow: { at: 'done', kind: 'decided', item: answer.item } };
   }
   if (failed === 'refused') return { ...state, flow: queueFlow('openDropped') };
-  const request = { id: 0, kind: 'renew', original: shown.attempt } as const;
-  return { ...afterAttempt({ ...state, flow: shown }, request, answer), focus: state.focus };
+  if (answer.status !== 'recorded' && answer.status !== 'decided') {
+    return stillOpen(state, shown, answer, shown.note);
+  }
+  const request = { id: 0, kind: 'outcome', original: shown.attempt } as const;
+  return { ...afterAttempt(state, request, answer), focus: state.focus };
 }
 
 /** The list facts an answer brings, for the one status map. */
@@ -173,6 +181,15 @@ export function onAnswered(state: State, id: number, answer: ReviewAnswer): Stat
     ...idle,
     statuses: mergeStatuses(state.statuses, factsOf(answer), 'answer'),
   };
+  const next = afterRequest(answered, request, answer);
+  // An answer to a decision sent before a resume is shown once the present scope confirms it, and
+  // a refused confirmation means that the scope has changed again.
+  const outdated =
+    request.kind === 'verify' ? isRefused(answer) : request.kind === 'decide' && request.carried;
+  return outdated ? confirmScope(next) : next;
+}
+
+function afterRequest(answered: State, request: ReviewRequest, answer: ReviewAnswer): State {
   switch (request.kind) {
     case 'load':
       return afterLoad(answered, request, answer);

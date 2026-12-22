@@ -29,14 +29,13 @@ export function MemberImportTable({
     return () => observer.disconnect();
   }, []);
 
-  // WCAG 2.1.1 needs this stop. The lint rule against focus on a section does not know scrolling
-  // regions, so the stop is given as a property set, as OpsTable does with its element.
-  const stop = scrolls ? { tabIndex: 0 } : undefined;
+  // WCAG 2.1.1 needs this stop: a scrolling part must be reachable by keyboard. The rule against
+  // focus on a section does not know that, so it is a named entry in screen-contract-baseline.json.
   return (
     <section
       ref={scroller}
       aria-labelledby={id}
-      {...stop}
+      tabIndex={scrolls ? 0 : undefined}
       className="max-w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-ring [&>div]:overflow-visible"
     >
       <Table className={className}>

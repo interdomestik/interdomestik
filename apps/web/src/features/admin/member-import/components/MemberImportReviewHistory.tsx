@@ -19,10 +19,12 @@ type Items = Readonly<{ state: State; items: readonly ReviewItem[] }>;
 function Status({ state, item }: Readonly<{ state: State; item: ReviewItem }>) {
   const text = useReviewText();
   const ownFacts = useOwnFacts();
+  const shared = useTranslations('sponsors.memberImportStaff');
   const status = statusOf(state, item);
   return (
     <div className="space-y-2">
       <StatusTag tone={statusTone(status)}>{text.status(status)}</StatusTag>
+      {status === 'rejected' && <p>{shared('rejectedHelp')}</p>}
       {item.own && <Facts items={ownFacts(item.own)} />}
     </div>
   );

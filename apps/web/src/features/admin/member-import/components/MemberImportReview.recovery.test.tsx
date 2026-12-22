@@ -128,8 +128,14 @@ describe('an unconfirmed decision', () => {
     const user = await lose();
     await user.click(screen.getByTestId('import-review-leave-open'));
     expect(screen.getByText(copy.open.leaveText)).toBeVisible();
+    expect(screen.queryByTestId('import-review-queue')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('import-review-leave'));
     expect(await screen.findByTestId('import-review-queue')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+    // Leaving sends nothing: neither the decision again nor another request about it.
+    expect(mocks.decide).toHaveBeenCalledOnce();
+    expect(mocks.outcome).not.toHaveBeenCalled();
+    expect(mocks.review).toHaveBeenCalledTimes(2);
   });
 });
 

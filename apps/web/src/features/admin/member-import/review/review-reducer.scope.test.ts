@@ -1,6 +1,6 @@
 import type { FailureCode } from '@/components/membership/member-import-answers';
 import { describe, expect, it } from 'vitest';
-import type { ReviewAnswer } from './review-contract';
+import type { ReviewAnswer, ReviewLists } from './review-contract';
 import { reduce } from './review-reducer';
 import {
   answered,
@@ -123,9 +123,50 @@ describe('after focus or resume', () => {
       expect(attemptOf(state).key).toBe('key-1');
       const again = listed(reduce(state, { type: 'retry' }), elsewhere());
       expect(again.request).toMatchObject({ kind: 'verify' });
-      expect(viewOf(answered(again, ready('proof-2')))).toBe('reconfirm');
+      const open = answered(again, unknown);
+      expect(viewOf(open)).toBe('open');
+      expect(reduce(open, { type: 'renew' }).request).toMatchObject({ kind: 'renew' });
     }
   );
+
+  it.each<[string, () => ReviewLists]>([
+    ['on this page', () => lists([item()])],
+    ['on another page', elsewhere],
+  ])('checks the outcome of an open decision %s before a renewal is usable', (_name, fresh) => {
+    const state = resumed(renewed(), fresh());
+    expect(state.request).toMatchObject({ kind: 'verify', shown: { at: 'attempt' } });
+    expect(isCardConcealed(state)).toBe(true);
+    expect(reduce(state, { type: 'reconfirm' })).toBe(state);
+    const open = answered(state, unknown);
+    expect(open.flow).toMatchObject({ at: 'attempt', proof: null, note: 'renewalEnded' });
+    expect(reduce(open, { type: 'reconfirm' })).toBe(open);
+  });
+
+  it('hides the answer to an earlier decision until the lists confirm it', () => {
+    const state = resumed(deciding());
+    // The dialog names the list and the reason; it does not come back by itself.
+    expect(dialogOf(state)).toBeNull();
+    const after = answered(state, recorded());
+    expect(isCardConcealed(after)).toBe(true);
+    expect(listed(after, lists()).flow).toEqual({ at: 'queue', note: 'resultCleared' });
+    const confirmed = listed(after, lists([], [past('rejected', own)]));
+    expect(confirmed.flow).toMatchObject({ at: 'done', kind: 'recorded' });
+  });
+
+  it('opens a list again only when the fresh queue holds it', () => {
+    const opening = reduce(queue(), { type: 'open', listId: 'list-1' });
+    const twice = reduce(reduce(opening, { type: 'resume' }), { type: 'resume' });
+    expect(twice.request).toBeNull();
+    expect(listed(twice).request).toMatchObject({ kind: 'load', target: { listId: 'list-1' } });
+    expect(listed(twice, elsewhere())).toMatchObject({ request: null, flow: { at: 'queue' } });
+  });
+
+  it('ends a dialog whose view expired during the interrupted preparation', () => {
+    const expired = reduce(preparing(), { type: 'expired', token: 'view-1' });
+    const state = resumed(expired);
+    expect(dialogOf(state)).toBeNull();
+    expect(viewOf(state)).toBe('expired');
+  });
 
   it('does not move the focus when it settles an open decision', () => {
     const state = resumed(asked(), elsewhere());

@@ -37,7 +37,8 @@ function EvidenceRows({ rows }: Pick<Evidence, 'rows'>) {
                 {text.number(row.position)}
               </TableHead>
               <TableCell>{text.kind(row.kind)}</TableCell>
-              <TableCell>{text.day(row.through)}</TableCell>
+              {/* The card may break anywhere; a split date reads as another one. */}
+              <TableCell className="whitespace-nowrap">{text.day(row.through)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

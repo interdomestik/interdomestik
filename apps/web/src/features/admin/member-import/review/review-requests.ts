@@ -5,7 +5,15 @@ import {
   reviewMemberImport,
 } from '@/actions/member-import/review';
 import { failed, LOST, viewerOf } from '@/components/membership/member-import-answers';
-import type { ListAnswer, Original, Pages, ReviewAnswer, Target } from './review-contract';
+import type {
+  Evidence,
+  ListAnswer,
+  Original,
+  Pages,
+  ReviewAnswer,
+  ReviewItem,
+  Target,
+} from './review-contract';
 import type { ReviewRequest, Shown } from './review-state';
 
 // The four server requests of the review screen. Every answer, also a thrown one, becomes one
@@ -19,11 +27,46 @@ function dataOf<T extends object>(answer: Result<T>) {
   return answer.data && viewer ? { ...answer.data, viewer } : LOST;
 }
 
+// The review shows no person, payment reference or file name. Whatever else an answer carries stops
+// here and never reaches the state: only the named fields are copied.
+const labelOf = (label: ReviewItem['label']): ReviewItem['label'] =>
+  label.kind === 'company' ? { kind: label.kind, name: label.name } : { kind: label.kind };
+const itemOf = (item: ReviewItem): ReviewItem => ({
+  listId: item.listId,
+  entity: item.entity,
+  entityName: item.entityName,
+  label: labelOf(item.label),
+  version: item.version,
+  rowCount: item.rowCount,
+  submittedAt: item.submittedAt,
+  verifiedAt: item.verifiedAt,
+  decidedAt: item.decidedAt,
+  current: item.current,
+  own: item.own && { recorded: item.own.recorded, reason: item.own.reason },
+});
+const evidenceOf = ({ approval, capacity, rows }: Evidence): Evidence => ({
+  approval,
+  capacity,
+  rows: rows.map(({ position, kind, through }) => ({ position, kind, through })),
+});
+type Effect = Extract<ReviewAnswer, { status: 'recorded' }>['effect'];
+const recordedAs = (data: Effect & Readonly<{ viewer: string }>): ReviewAnswer => {
+  const { status, listId, recorded, current, viewer } = data;
+  return { status, effect: { status, listId, recorded, current }, viewer };
+};
+
 export async function readLists(pages: Pages): Promise<ListAnswer> {
   try {
     const data = dataOf(await listReviewableImports(pages));
     if ('status' in data) return data;
-    const { viewer, ...lists } = data;
+    const { assigned, pending, morePending, history, moreHistory, viewer } = data;
+    const lists = {
+      assigned,
+      pending: pending.map(itemOf),
+      morePending,
+      history: history.map(itemOf),
+      moreHistory,
+    };
     return { status: 'listed', lists, viewer };
   } catch {
     return LOST;
@@ -32,9 +75,24 @@ export async function readLists(pages: Pages): Promise<ListAnswer> {
 
 async function review(input: Parameters<typeof reviewMemberImport>[0]): Promise<ReviewAnswer> {
   const data = dataOf(await reviewMemberImport(input));
-  if (data.status !== 'recorded') return data;
-  const { viewer, ...effect } = data;
-  return { status: 'recorded', effect, viewer };
+  switch (data.status) {
+    case 'failed':
+      return data;
+    case 'recorded':
+      return recordedAs(data);
+    case 'decided':
+      return { status: data.status, item: itemOf(data.item), viewer: data.viewer };
+    case 'pending': {
+      const { status, view, expiresAt, viewer } = data;
+      const [item, evidence] = [itemOf(data.item), evidenceOf(data.evidence)];
+      return { status, item, evidence, view, expiresAt, viewer };
+    }
+    case 'ready': {
+      const { status, key, intent, proof, expiresAt, viewer } = data;
+      const [item, evidence] = [itemOf(data.item), evidenceOf(data.evidence)];
+      return { status, item, evidence, key, intent, proof, expiresAt, viewer };
+    }
+  }
 }
 const load = (target: Target) => review({ mode: 'load', ...target });
 
@@ -47,21 +105,19 @@ const retained = ({ target, decision, key, intent }: Original) => ({
 async function decide(original: Original, proof: string): Promise<ReviewAnswer> {
   const input = { ...retained(original), proof, confirmed: true } as const;
   const data = dataOf(await decideMemberImport(input));
-  if (data.status === 'failed') return data;
-  const { viewer, ...effect } = data;
-  return { status: 'recorded', effect, viewer };
+  return data.status === 'failed' ? data : recordedAs(data);
 }
 async function outcome(original: Original): Promise<ReviewAnswer> {
   const data = dataOf(await getReviewOutcome(retained(original)));
-  if (data.status !== 'recorded') return data;
-  const { viewer, ...effect } = data;
-  return { status: 'recorded', effect, viewer };
+  if (data.status === 'recorded') return recordedAs(data);
+  return data.status === 'failed' ? data : { status: data.status, viewer: data.viewer };
 }
 const renew = (original: Original) => review({ mode: 'renew', ...retained(original) });
 
 /** The read-only request that confirms a shown list for the present authority. */
 function verify(shown: Shown): Promise<ReviewAnswer> {
-  if (shown.at === 'attempt') return renew(shown.attempt);
+  // Recovery always starts with the outcome. A renewal is the person's own next step.
+  if (shown.at === 'attempt') return outcome(shown.attempt);
   if (shown.at === 'done' && shown.kind === 'recorded') return outcome(shown.origin);
   const { entity, listId } = shown.item;
   return load({ entity, listId });

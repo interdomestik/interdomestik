@@ -138,7 +138,8 @@ describe('viewer tag and the session of the library', () => {
     expect(resumed.sessions).toBe(chosen.sessions);
   });
 
-  it('changes with a new sign-in of the same user, and the screen forgets the file', async () => {
+  // The native file input is proved in StaffMemberImport.scope.test.tsx and in the browser spec.
+  it('changes with a new sign-in of the same user, and the reducer forgets the file', async () => {
     const first = await staffTag();
     const chosen = reduce(listed(initialState, await readImports(1)), {
       type: 'chooseFile',

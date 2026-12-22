@@ -28,6 +28,8 @@ export type Note =
   | 'listGone'
   | 'answerRefused'
   | 'openDropped'
+  /** The renewed proof of an open decision expired or was not confirmed after a resume. */
+  | 'renewalEnded'
   | 'resultCleared'
   | 'sessionChanged';
 
@@ -62,16 +64,30 @@ export type Flow =
   | Readonly<{ at: 'done'; kind: 'decided'; item: ReviewItem }>;
 export type Shown = Exclude<Flow, { at: 'queue' }>;
 
+type LoadRequest = Readonly<{ kind: 'load'; target: Target; note: Note | null }>;
 export type ReviewRequest = Readonly<{ id: number }> &
   (
-    | Readonly<{ kind: 'load'; target: Target; note: Note | null }>
+    | LoadRequest
     | Readonly<{ kind: 'prepare'; target: Target; decision: Decision; view: string }>
-    | Readonly<{ kind: 'decide'; original: Attempt; proof: string; first: boolean }>
+    | Readonly<{
+        kind: 'decide';
+        original: Attempt;
+        proof: string;
+        first: boolean;
+        /** A resume came before its answer, so that answer needs a newer scope to be shown. */
+        carried?: true;
+      }>
     | Readonly<{ kind: 'outcome' | 'renew'; original: Attempt }>
-    /** Re-reads a shown list that is on neither fresh page. */
+    /** Asks the server for a card that the fresh lists cannot confirm. */
     | Readonly<{ kind: 'verify'; shown: Shown }>
   );
-export type ListRead = Readonly<{ id: number; pages: Pages; retried: boolean }>;
+export type ListRead = Readonly<{
+  id: number;
+  pages: Pages;
+  retried: boolean;
+  /** A resume stopped the opening of a list. It starts again if the fresh queue holds that list. */
+  reopen: LoadRequest | null;
+}>;
 export type FocusTarget = 'card' | 'retry' | 'approve' | 'return';
 
 export type State = Readonly<{
@@ -116,7 +132,7 @@ export const initialState: State = {
   scope: { read: 'loading', pages: FIRST, lists: null, concealed: false },
   statuses: new Map(),
   flow: queueFlow(),
-  reading: { id: 1, pages: FIRST, retried: false },
+  reading: { id: 1, pages: FIRST, retried: false, reopen: null },
   request: null,
   sequence: 1,
   focus: { id: 0, to: 'card' },
@@ -139,14 +155,18 @@ export function send(state: State, request: Unsent<ReviewRequest>): State {
 export function startRead(
   state: State,
   pages: Pages,
-  { conceal = false, retried = false } = {}
+  {
+    conceal = false,
+    retried = false,
+    reopen = null,
+  }: Partial<Pick<ListRead, 'retried' | 'reopen'> & Readonly<{ conceal: boolean }>> = {}
 ): State {
   const id = state.sequence + 1;
   const { lists, concealed } = state.scope;
   return {
     ...state,
     sequence: id,
-    reading: { id, pages, retried },
+    reading: { id, pages, retried, reopen },
     scope: {
       ...state.scope,
       read: lists ? 'refreshing' : 'loading',
@@ -170,7 +190,7 @@ export const forgetSession = (state: State): State => ({
 export const isIdle = (state: State): boolean => state.request === null && !state.scope.concealed;
 export const canSend = (state: State): boolean => isIdle(state) && state.scope.read === 'ready';
 
-/** The card stays hidden until the fresh list, or its own re-read, confirms it. */
+/** The card stays hidden until the fresh list, or its own check at the server, confirms it. */
 export const isCardConcealed = (state: State): boolean =>
   state.scope.concealed || state.request?.kind === 'verify';
 
@@ -196,7 +216,8 @@ export function dialogOf({ flow, request, scope }: State): DialogView | null {
   if (flow.at === 'detail' && flow.draft) {
     return { item: flow.item, draft: flow.draft, sending: request?.kind === 'prepare' };
   }
-  if (request?.kind !== 'decide' || !request.first) return null;
+  // Sent before a resume: its content is not confirmed again, and the card reports the progress.
+  if (request?.kind !== 'decide' || !request.first || request.carried) return null;
   const { item, decision } = request.original;
   const reason = decision.choice === 'rejected' ? decision.reason : null;
   return { item, draft: { choice: decision.choice, reason }, sending: true };

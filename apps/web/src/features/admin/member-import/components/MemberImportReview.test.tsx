@@ -110,9 +110,23 @@ describe('the detail', () => {
 
   it('shows only fields it knows, whatever else an answer carries', async () => {
     const secret = { submitter: 'Vesa Morina', reference: 'REF-9', file: 'list.csv' };
-    mocks.list.mockResolvedValue(lists([item('list-1', secret)]));
-    await open(pending('ready', { item: item('list-1', secret), ...secret }));
-    for (const value of Object.values(secret)) expect(document.body).not.toHaveTextContent(value);
+    mocks.list.mockResolvedValue(
+      lists([item('list-1', secret)], [{ ...past('approved', null, 'list-2'), ...secret }])
+    );
+    const nothing = () => {
+      for (const value of Object.values(secret)) expect(document.body).not.toHaveTextContent(value);
+    };
+    const user = await start();
+    // The queue itself, which the detail replaces, and the history below both.
+    expect(screen.getByTestId('import-review-queue-item')).toBeVisible();
+    expect(screen.getByTestId('import-review-history-row')).toBeVisible();
+    nothing();
+    mocks.review.mockResolvedValueOnce(
+      pending('ready', { item: item('list-1', secret), ...secret })
+    );
+    await user.click(screen.getByTestId('import-review-open'));
+    await screen.findByTestId('import-review-detail');
+    nothing();
   });
 
   it.each([
