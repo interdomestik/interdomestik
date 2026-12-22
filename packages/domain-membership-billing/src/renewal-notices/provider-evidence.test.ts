@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readProviderEvidence, type ProviderStatusLookup } from './recovery';
+import { decideNoticeRecovery, readProviderEvidence, type ProviderStatusLookup } from './recovery';
 
 const accepted = { kind: 'accepted', noticeId: 'notice-1', providerMessageId: 'msg-1' } as const;
 const refused = {
@@ -70,6 +70,58 @@ describe('readProviderEvidence', () => {
       expect(signal?.aborted).toBe(true);
       await expect(evidence).resolves.toEqual(ambiguous);
       expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('with an answer after the time limit', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    const answers = [
+      ['an acceptance', { status: 'accepted', noticeId: 'notice-1', messageId: 'msg-1' }],
+      ['a refusal', { status: 'not_accepted', noticeId: 'notice-1', reference: 'log-7' }],
+    ] as const;
+
+    /** An administrator reports after the lease, so the evidence alone decides. */
+    async function decideOn(lookup: ProviderStatusLookup) {
+      const evidence = readProviderEvidence(lookup, 'notice-1', 1_000);
+      await vi.advanceTimersByTimeAsync(1_000);
+      return decideNoticeRecovery({
+        notice: {
+          id: 'notice-1',
+          state: 'claimed',
+          authorizedAt: 100,
+          transportDeadline: 200,
+          leaseUntil: 300,
+          lastErrorCode: null,
+        },
+        evidence: await evidence,
+        reporter: { kind: 'tenant_admin', userId: 'admin-1', evidenceRef: 'c-1', reason: 'Log' },
+        databaseNow: 301,
+      });
+    }
+
+    it.each(answers)('discards %s that the abort itself releases', async (_name, answer) => {
+      const decision = await decideOn({
+        findByNoticeId: (_id, signal) =>
+          new Promise(resolve => signal.addEventListener('abort', () => resolve(answer))),
+      });
+      expect(decision).toEqual({ to: 'held', code: 'ambiguous' });
+    });
+
+    it.each(answers)('discards %s when the timer itself ran late', async (_name, answer) => {
+      // A blocked process passes the limit before the timer can fire.
+      const decision = await decideOn({
+        findByNoticeId: async () => {
+          const passed = performance.now() + 1_000;
+          vi.spyOn(performance, 'now').mockReturnValue(passed);
+          return answer;
+        },
+      });
+      expect(decision).toEqual({ to: 'held', code: 'ambiguous' });
     });
   });
 });

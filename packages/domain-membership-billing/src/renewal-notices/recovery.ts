@@ -156,18 +156,23 @@ function toEvidence(answer: unknown, noticeId: string): DeliveryEvidence {
       };
 }
 
-/** One lookup within the time limit. A failure or a timeout is ambiguous, never a refusal. */
+/**
+ * One lookup within the time limit. A failure or a timeout is ambiguous, never a refusal. An answer
+ * after the limit is discarded, whatever it says.
+ */
 export async function readProviderEvidence(
   lookup: ProviderStatusLookup,
   noticeId: string,
   timeoutMs: number
 ): Promise<DeliveryEvidence> {
   const controller = new AbortController();
+  const startedAt = performance.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<undefined>(resolve => {
     timer = setTimeout(() => {
-      controller.abort();
+      // Settled first: an abort listener may answer at once and must not win the race.
       resolve(undefined);
+      controller.abort();
     }, timeoutMs);
   });
   try {
@@ -175,6 +180,8 @@ export async function readProviderEvidence(
       lookup.findByNoticeId(noticeId, controller.signal),
       timeout,
     ]);
+    // A blocked process can deliver a late answer before the timer fires.
+    if (performance.now() - startedAt >= timeoutMs) return AMBIGUOUS;
     return toEvidence(answer, noticeId);
   } catch {
     return AMBIGUOUS;
