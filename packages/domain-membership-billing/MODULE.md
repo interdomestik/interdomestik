@@ -32,6 +32,13 @@ Billing owns `membership_import_receipts` and the matching list audits. Replay r
 - For a new effect, `principal` reads the population as data on the private scope after every wait, and `comparePopulation` rechecks proof, assignments, predecessor and population before any insert. PostgreSQL still arbitrates later alias and seat conflicts.
 - History and rejected predecessors are limited to the original submitter under the recorded, still current, assignment.
 
+`openImportReviewPortal({ authority, session, live })` is the delegated review portal of the same registry (WP-18 S2c). It offers `list`, `review` (`load`, `prepare`, `renew`), `decide` and `outcome` to a live primary `tenant_admin` with exactly one live `decision` assignment for the target. The actor must differ from the submitter and, separately, from the verifier. Any other list reads like one that does not exist.
+
+- `review-lists.server.ts` returns one page of pending lists and one of decided lists. A peer delegate sees the terminal state. The recorded decision and its reason appear only to the original decider under the recorded assignment.
+- `load` returns evidence facts and a view proof. `prepare` rechecks both and issues the key, the choice-bound intent and a freshness proof. An approval needs complete, current evidence; a rejection does not. The four review tokens use their own purposes of `mac.server.ts`.
+- `decide` looks for the exact receipt first, then checks proof, delegation, separation and displayed evidence before the attempt and again at the locked list through `SyntheticEvidence.decision`. After that point an answer without a receipt is `unknown`.
+- `outcome` and `renew` read the exact receipt under the decide operation lock. The review sheet is rebuilt from recorded identity keys of the fixture, so nothing is held between requests.
+
 `./member-import/preview` exposes `previewMemberImportFile(bytes, asOfEpochMs)` and the `PreviewDiagnostics` type. The function derives the Skopje civil day, runs the v1 validator in memory and returns the cell-value-free projection. It stores nothing. The validator and row data stay private to Billing. The only caller is the admin import preview action; it is a format check and authorizes no import, activation or payment.
 
 `./member-import/preview-types` exposes only the existing `PreviewDiagnostics` type for consumers that present the v1 format check. Import it with `import type`. The package export has only a `types` condition. Validation, projection and row data stay private to Billing.

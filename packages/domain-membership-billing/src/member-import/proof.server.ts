@@ -142,3 +142,108 @@ export function shownGroups(
     capacity: population.years.find(year => year.id === target.year)?.limit ?? null,
   }));
 }
+
+/** One pending list as the reviewer sees it, with the server-side facts that identify it. */
+export type ShownDecision = Readonly<{
+  listId: string;
+  digest: string;
+  assignmentId: string;
+  submitter: string;
+  verifier: string;
+  /** `changed`: current evidence contradicts the list. `unavailable`: it cannot be compared. */
+  approval: 'ready' | 'changed' | 'unavailable';
+  capacity: number | null;
+  rows: readonly Readonly<{
+    position: number;
+    alias: string | null;
+    ref: string | null;
+    kind: string | null;
+    through: string | null;
+  }>[];
+}>;
+/** The browser-held decision. Its immutable digest is resolved from the scoped list. */
+export type DecisionRequest = Readonly<{
+  listId: string;
+  choice: string;
+  reason: string | null;
+  key: string;
+}>;
+
+const shownParts = (shown: ShownDecision) => [
+  shown.listId,
+  shown.digest,
+  shown.assignmentId,
+  shown.submitter,
+  shown.verifier,
+  shown.approval,
+  shown.capacity,
+  shown.rows.length,
+  ...shown.rows.flatMap(row => [row.position, row.alias, row.ref, row.kind, row.through]),
+];
+
+const viewTag = (s: Scope, session: string, expiresAt: number, shown: ShownDecision) =>
+  s.mac('review-view', session, s.actor, s.role, s.entity, expiresAt, ...shownParts(shown));
+const decisionTag = (s: Scope, intent: string, expiresAt: number, shown: ShownDecision) =>
+  s.mac('review-freshness', intent, expiresAt, ...shownParts(shown));
+
+function issueUntil(at: Date, tag: (expiresAt: number) => string) {
+  const expiresAt = at.getTime() + PROOF_LIFETIME_MS;
+  return { proof: `${expiresAt}.${tag(expiresAt)}`, expiresAt };
+}
+function requireUntil(proof: string, at: Date, tag: (expiresAt: number) => string) {
+  const [expiry = '', given = ''] = proof.split('.');
+  const expiresAt = Number(expiry);
+  requireFact(sameTag(given, tag(expiresAt)) && at.getTime() < expiresAt, 'stale');
+}
+
+/** Binds the displayed evidence to this session. It authorizes no decision by itself. */
+export const issueView = (s: Scope, session: string, shown: ShownDecision, at: Date) =>
+  issueUntil(at, expiresAt => viewTag(s, session, expiresAt, shown));
+export const requireView = (
+  s: Scope,
+  session: string,
+  shown: ShownDecision,
+  view: string,
+  at: Date
+) => requireUntil(view, at, expiresAt => viewTag(s, session, expiresAt, shown));
+
+const choiceTag = (s: Scope, session: string, q: DecisionRequest) =>
+  s.mac('review-intent', session, s.actor, s.role, s.entity, q.key, q.listId, q.choice, q.reason);
+const choiceBinding = (
+  s: Scope,
+  request: string,
+  { digest, assignmentId }: Pick<ShownDecision, 'digest' | 'assignmentId'>
+) => s.mac('review-intent-binding', request, digest, assignmentId);
+
+export function issueDecisionIntent(
+  s: Scope,
+  session: string,
+  q: DecisionRequest,
+  shown: ShownDecision
+) {
+  const request = choiceTag(s, session, q);
+  return `${request}.${choiceBinding(s, request, shown)}`;
+}
+
+/** Refuses a changed list, choice, reason, key, actor or session before any receipt is read. */
+export function readDecisionIntent(s: Scope, session: string, q: DecisionRequest, token: string) {
+  const [request = '', binding = ''] = token.split('.');
+  requireFact(sameTag(request, choiceTag(s, session, q)));
+  return {
+    token,
+    binds: (list: Pick<ShownDecision, 'digest' | 'assignmentId'>) =>
+      sameTag(binding, choiceBinding(s, request, list)),
+  };
+}
+export type DecisionIntent = ReturnType<typeof readDecisionIntent>;
+
+export const issueDecisionProof = (s: Scope, intent: string, shown: ShownDecision, at: Date) =>
+  issueUntil(at, expiresAt => decisionTag(s, intent, expiresAt, shown));
+/** Allows one new effect. `at` is the database instant of the current principal transaction. */
+export const requireDecisionProof = (
+  s: Scope,
+  intent: string,
+  shown: ShownDecision,
+  proof: string,
+  at: Date
+) => requireUntil(proof, at, expiresAt => decisionTag(s, intent, expiresAt, shown));

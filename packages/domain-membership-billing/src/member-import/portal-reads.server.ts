@@ -27,7 +27,25 @@ import { requireFact, type PortalCheck, type Scope } from './protocol.server';
 import { mapInOrder, outcome, receipts, type Outcome } from './receipts.server';
 
 export const PAGE_SIZE = 20;
-const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
+export const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
+
+/** Current effect of a list. A revocation comes only from its matching revision row. */
+export function currentEffect(tx: TenantTransaction) {
+  const revoked = tx
+    .select({ one: sql`1` })
+    .from(revisions)
+    .where(
+      and(
+        eq(revisions.tenantId, lists.tenantId),
+        eq(revisions.legalEntityId, lists.legalEntityId),
+        eq(revisions.listId, lists.id),
+        eq(revisions.digest, lists.digest),
+        eq(revisions.revision, 2),
+        eq(revisions.eventKind, 'revoked')
+      )
+    );
+  return sql<string>`case when ${exists(revoked)} then 'revoked' else coalesce(${lists.decision},'pending') end`;
+}
 
 /**
  * The actor's complete receipt set for one submit key, with its recorded predecessor vector and
@@ -214,19 +232,6 @@ export function readStaffImports(s: Scope, fixture: ImportFixture, page: number)
     const entities = fixture.entities.filter(({ id }) => known.some(grant => grant.entity === id));
     if (exact.length === 0) return { entities, submissions: [], hasMore: false };
     const successor = alias(events, 'successor');
-    const revoked = tx
-      .select({ one: sql`1` })
-      .from(revisions)
-      .where(
-        and(
-          eq(revisions.tenantId, lists.tenantId),
-          eq(revisions.legalEntityId, lists.legalEntityId),
-          eq(revisions.listId, lists.id),
-          eq(revisions.digest, lists.digest),
-          eq(revisions.revision, 2),
-          eq(revisions.eventKind, 'revoked')
-        )
-      );
     const rows = await tx
       .select({
         listId: lists.id,
@@ -241,7 +246,7 @@ export function readStaffImports(s: Scope, fixture: ImportFixture, page: number)
         submittedAt: sql<string>`extract(epoch from ${lists.submittedAt})*1000`,
         verifiedAt: sql<string>`extract(epoch from ${lists.verifiedAt})*1000`,
         recorded: events.outcome,
-        current: sql<string>`case when ${exists(revoked)} then 'revoked' else coalesce(${lists.decision},'pending') end`,
+        current: currentEffect(tx),
         replaced: isNotNull(successor.id),
       })
       .from(events)

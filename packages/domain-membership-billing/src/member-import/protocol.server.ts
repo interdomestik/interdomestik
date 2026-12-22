@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { TenantTransaction } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import type {
   PriorPaidDesignation,
@@ -18,6 +19,7 @@ export const id = z
   .string()
   .max(255)
   .regex(/^[A-Za-z0-9][A-Za-z0-9:._-]*$/u);
+export const rejectionReason = z.enum(['proof_invalid', 'agreement_ended', 'duplicate']);
 const base = { key: id, entity: id };
 const decision = {
   ...base,
@@ -39,7 +41,7 @@ export const requestSchema = z.union([
   z.strictObject({
     ...decision,
     choice: z.literal('rejected'),
-    reason: z.enum(['proof_invalid', 'agreement_ended', 'duplicate']),
+    reason: rejectionReason,
   }),
 ]);
 export type Request = z.output<typeof requestSchema>;
@@ -87,7 +89,16 @@ export type SyntheticEvidence = {
     expected: Pick<PreparedComparison, 'observation' | 'sourcePopulation'>;
     observed: ComparisonEvidence;
   }>;
+  /** Set only by the synthetic review portal for one confirmed decision. */
+  readonly decision?: DecisionCheck;
 };
+/** Runs inside the decide transaction. It can only refuse; it grants nothing. */
+export type DecisionCheck = Readonly<{
+  /** At the locked list and before any write. */
+  confirm(tx: TenantTransaction, s: Scope, at: Date): Promise<void>;
+  /** After an approval is written, for its final evidence check. */
+  refresh(tx: TenantTransaction, s: Scope, at: Date): Promise<void>;
+}>;
 
 /** Facts of one principal transaction, read after its waits. Plain data; it carries no authority. */
 export type Population = Readonly<{
