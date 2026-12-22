@@ -7,8 +7,21 @@ import {
   membershipImportReceipts as events,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { MAX_PEER_FACTS } from '../prior-paid-import/cross-source-evidence';
 import { principal } from './access.server';
 import { covers, scopeOf, type FixtureScope, type ImportFixture } from './fixture.server';
@@ -55,31 +68,31 @@ export async function delegations(tx: TenantTransaction, s: Scope, fixture: Impo
   });
 }
 
-const same = (column: AnyPgColumn, value: string | null) =>
-  value === null ? isNull(column) : eq(column, value);
-
 /**
  * Lists this delegate may review: supported origin, exact delegated target, and an actor who is
  * neither the submitter nor the verifier. Each comparison stands alone.
  */
 function reviewable(s: Scope, delegated: readonly Delegation[]) {
+  const targets: (SQL | undefined)[] = [];
+  for (const { scope } of delegated) {
+    const { entity, target } = scope;
+    targets.push(
+      and(
+        eq(lists.legalEntityId, entity),
+        eq(lists.origin, target.origin),
+        sql`${lists.sourceKey} is not distinct from ${target.source}::text`,
+        sql`${lists.sponsorId} is not distinct from ${target.sponsor}::text`,
+        sql`${lists.contractYearId} is not distinct from ${target.year}::text`
+      )
+    );
+  }
   return and(
     ne(lists.submittedBy, s.actor),
     ne(lists.verifiedBy, s.actor),
     inArray(lists.origin, SUPPORTED),
     eq(lists.canonicalizationVersion, canonicalVersion),
     eq(lists.templateVersion, '1'),
-    or(
-      ...delegated.map(({ scope: { entity, target } }) =>
-        and(
-          eq(lists.legalEntityId, entity),
-          eq(lists.origin, target.origin),
-          same(lists.sourceKey, target.source),
-          same(lists.sponsorId, target.sponsor),
-          same(lists.contractYearId, target.year)
-        )
-      )
-    )
+    or(...targets)
   );
 }
 
