@@ -185,13 +185,29 @@ describe('a lost scope', () => {
   it.each(DETAILS)('leaves no list, reason or receipt of %s', (_name, before) => {
     const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
     expect(viewOf(refused)).toBe('refused');
-    expect(refused).toMatchObject({ kept: null });
+    // Only an open decision outlives it, sealed: see the case below.
+    if (before().flow.at !== 'attempt') expect(refused.kept).toBeNull();
     const ended = resumed(before(), lists([], [], { assigned: false }));
     expect(viewOf(ended)).toBe('noDelegation');
     for (const state of [refused, ended]) {
       expect(text(state)).not.toContain('duplicate');
       expect(state.flow.at).toBe('queue');
     }
+  });
+
+  it.each<[string, () => State]>([
+    ['in flight', deciding],
+    ['without an answer', lost],
+    ['renewed', renewed],
+  ])('keeps an open decision %s through a refused read, for its outcome', (_name, before) => {
+    const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
+    expect(viewOf(refused)).toBe('refused');
+    const state = listed(reduce(refused, { type: 'retry' }));
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
+    expect(originalOf(state)).toEqual(originalOf(lost()));
+    const changed = listed(reduce(refused, { type: 'retry' }), lists([item()]), 'B');
+    expect(changed).toMatchObject({ kept: null, flow: { at: 'queue', note: 'sessionChanged' } });
   });
 
   it('tells no other session what the refused one was told', () => {

@@ -179,6 +179,22 @@ describe('after focus or resume', () => {
     expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
   });
 
+  it.each<[string, () => State]>([
+    ['in flight', sending],
+    ['without an answer', lost],
+    ['renewed', renewed],
+  ])('keeps an open submission %s through a refused history, for its outcome', (_name, before) => {
+    const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
+    expect(viewOf(refused)).toBe('refused');
+    const state = listed(reduce(refused, { type: 'retry' }));
+    // A fresh form would send the list a second time, and nobody would have asked about the first.
+    expect(viewOf(state)).toBe('open');
+    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
+    expect(originalOf(state)).toEqual(originalOf(lost()));
+    const changed = listed(reduce(refused, { type: 'retry' }), imports(), 'B');
+    expect(changed).toMatchObject({ kept: null, flow: { at: 'choose', note: 'sessionChanged' } });
+  });
+
   it('ignores every answer but the one to the newest read', () => {
     const first = reduce(open(), { type: 'resume' });
     const second = reduce(first, { type: 'resume' });

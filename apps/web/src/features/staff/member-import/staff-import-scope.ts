@@ -52,10 +52,13 @@ export function onListed(state: State, id: number, answer: ListAnswer): State {
 
   if (answer.status === 'failed') {
     const refused = answer.code === 'refused';
-    // A definite refusal also ends what is shown; without any access nothing is kept either.
-    const left = isDefinite(answer.code) ? collapse(state, refused ? { kept: null } : {}) : state;
+    // A definite refusal also ends what is shown. Without any access only an open submission is kept,
+    // sealed: the same session still has to ask for its outcome before anything is sent again.
+    const left = isDefinite(answer.code) ? collapse(state) : state;
+    const open = left.kept && 'sent' in left.kept ? left.kept : null;
     const failed: State = {
       ...left,
+      kept: refused ? open : left.kept,
       reading: null,
       scope: { ...left.scope, read: refused ? 'refused' : 'failed' },
     };
