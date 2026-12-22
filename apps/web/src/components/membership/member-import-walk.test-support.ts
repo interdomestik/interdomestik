@@ -25,6 +25,8 @@ export type Lane<State, Event extends Readonly<{ type: string }>> = Readonly<{
   /** All content outside the sealed record. */
   shown: (state: State) => unknown;
   keeps: (state: State) => boolean;
+  /** The reducer's own count, which must be the count of the events. */
+  epochOf?: (state: State) => number;
   /** One canonical state per signature is explored. */
   signature: (state: State) => string;
   events: (state: State, epoch: number, late: number) => readonly Event[];
@@ -108,6 +110,9 @@ export function step<State, Event extends Readonly<{ type: string }>>(
   );
   if (fresh && !checked && (request.kind === 'renew' || request.again)) {
     faults.push(`sends ${request.kind} without an outcome check`);
+  }
+  if (lane.epochOf && lane.epochOf(state) !== epoch) {
+    faults.push(`counts epoch ${lane.epochOf(state)} and not ${epoch}`);
   }
   if (stranger && lane.keeps(state)) faults.push('keeps a record of another session');
 

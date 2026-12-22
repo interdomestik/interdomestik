@@ -5,7 +5,9 @@ import {
   reviewMemberImport,
 } from '@/actions/member-import/review';
 import { failed, LOST, viewerOf } from '@/components/membership/member-import-answers';
+import { openSealed } from '@/components/membership/member-import-sealed';
 import type {
+  Decision,
   Evidence,
   ListAnswer,
   Original,
@@ -14,7 +16,7 @@ import type {
   ReviewItem,
   Target,
 } from './review-contract';
-import type { ReviewRequest, Shown } from './review-state';
+import type { ReviewRequest } from './review-state';
 
 // The four server requests of the review screen. Every answer, also a thrown one, becomes one
 // closed value. What it means for the decision is the reducer's.
@@ -73,7 +75,9 @@ export async function readLists(pages: Pages): Promise<ListAnswer> {
   }
 }
 
-async function review(input: Parameters<typeof reviewMemberImport>[0]): Promise<ReviewAnswer> {
+type ReviewInput = Parameters<typeof reviewMemberImport>[0];
+/** `decision` is what the request itself says; a `ready` answer is shown together with it. */
+async function review(input: ReviewInput, decision?: Decision): Promise<ReviewAnswer> {
   const data = dataOf(await reviewMemberImport(input));
   switch (data.status) {
     case 'failed':
@@ -88,9 +92,10 @@ async function review(input: Parameters<typeof reviewMemberImport>[0]): Promise<
       return { status, item, evidence, view, expiresAt, viewer };
     }
     case 'ready': {
+      if (!decision) return LOST;
       const { status, key, intent, proof, expiresAt, viewer } = data;
       const [item, evidence] = [itemOf(data.item), evidenceOf(data.evidence)];
-      return { status, item, evidence, key, intent, proof, expiresAt, viewer };
+      return { status, item, evidence, decision, key, intent, proof, expiresAt, viewer };
     }
   }
 }
@@ -112,16 +117,8 @@ async function outcome(original: Original): Promise<ReviewAnswer> {
   if (data.status === 'recorded') return recordedAs(data);
   return data.status === 'failed' ? data : { status: data.status, viewer: data.viewer };
 }
-const renew = (original: Original) => review({ mode: 'renew', ...retained(original) });
-
-/** The read-only request that confirms a shown list for the present authority. */
-function verify(shown: Shown): Promise<ReviewAnswer> {
-  // Recovery always starts with the outcome. A renewal is the person's own next step.
-  if (shown.at === 'attempt') return outcome(shown.attempt);
-  if (shown.at === 'done' && shown.kind === 'recorded') return outcome(shown.origin);
-  const { entity, listId } = shown.item;
-  return load({ entity, listId });
-}
+const renew = (original: Original) =>
+  review({ mode: 'renew', ...retained(original) }, original.decision);
 
 function dispatch(request: ReviewRequest): Promise<ReviewAnswer> {
   switch (request.kind) {
@@ -129,16 +126,14 @@ function dispatch(request: ReviewRequest): Promise<ReviewAnswer> {
       return load(request.target);
     case 'prepare': {
       const { target, decision, view } = request;
-      return review({ mode: 'prepare', ...target, ...decision, view });
+      return review({ mode: 'prepare', ...target, ...decision, view }, decision);
     }
     case 'decide':
-      return decide(request.original, request.proof);
+      return decide(openSealed(request.sent), request.proof);
     case 'outcome':
-      return outcome(request.original);
+      return outcome(openSealed(request.sent));
     case 'renew':
-      return renew(request.original);
-    case 'verify':
-      return verify(request.shown);
+      return renew(openSealed(request.sent));
   }
 }
 

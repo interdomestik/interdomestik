@@ -24,6 +24,9 @@ const CODES: ReadonlyMap<string, FailureCode> = new Map([
   ['UNAUTHORIZED', 'refused'],
   ['MISSING_TENANT', 'refused'],
 ]);
+/** The server refused for certain, so what the screen shows may be out of date in every part. */
+const DEFINITE: ReadonlySet<FailureCode> = new Set(['refused', 'conflict', 'stale']);
+export const isDefinite = (code: FailureCode): boolean => DEFINITE.has(code);
 export const LOST: Failed = { status: 'failed', code: 'lost' };
 export const failed = (code: string | undefined): Failed => ({
   status: 'failed',

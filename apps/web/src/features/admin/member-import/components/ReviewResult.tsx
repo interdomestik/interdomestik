@@ -5,7 +5,7 @@ import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import type { Dispatch } from 'react';
 import type { ReviewItem } from '../review/review-contract';
-import { ownOf, statusOf, type Event, type Flow, type State } from '../review/review-state';
+import { resultOf, statusOf, type Event, type Flow, type State } from '../review/review-state';
 import { useReviewText } from './use-review-text';
 
 /** The actor's own receipt of a list, when the last authorized answer still shows it. */
@@ -35,7 +35,8 @@ export function ReviewResult({
   const shared = useTranslations('sponsors.memberImportStaff');
   const text = useReviewText();
   const ownFacts = useOwnFacts();
-  const status = statusOf(state, flow.item);
+  const item = resultOf(state, flow);
+  const status = statusOf(state, { listId: flow.listId, current: item?.current ?? '' });
   return (
     <ImportStatusCard
       testId={`import-review-result-${flow.kind}`}
@@ -52,13 +53,15 @@ export function ReviewResult({
         </Button>
       }
     >
-      <Facts
-        items={[
-          { label: shared('history.target'), value: text.target(flow.item.label) },
-          { label: shared('history.rows'), value: text.number(flow.item.rowCount) },
-          ...ownFacts(ownOf(state, flow.item)),
-        ]}
-      />
+      {item && (
+        <Facts
+          items={[
+            { label: shared('history.target'), value: text.target(item.label) },
+            { label: shared('history.rows'), value: text.number(item.rowCount) },
+            ...ownFacts(item.own),
+          ]}
+        />
+      )}
       {status === 'approved' && <p>{t('result.noActivation')}</p>}
       {status === 'rejected' && <p>{shared('rejectedHelp')}</p>}
     </ImportStatusCard>

@@ -1,3 +1,4 @@
+import type { Sealed } from '@/components/membership/member-import-sealed';
 import type { Statuses } from '@/components/membership/member-import-status';
 import type { FocusRequest } from '@/components/membership/use-member-import-focus';
 import type {
@@ -28,20 +29,29 @@ export type Note =
   | 'listGone'
   | 'answerRefused'
   | 'openDropped'
-  /** The renewed proof of an open decision expired or was not confirmed after a resume. */
+  /** The renewed proof of an open decision expired. */
   | 'renewalEnded'
-  | 'resultCleared'
   | 'sessionChanged';
 
 export type Permit = Readonly<{ token: string; expiresAt: number }>;
 /** What the open dialog holds. Nothing was sent. */
 export type Draft = Readonly<{ choice: Choice; reason: Reason | null }>;
-export type Attempt = Original &
+/** A decision that was sent and that nobody has confirmed. Its content is sealed. */
+export type Open = Readonly<{
+  target: Target;
+  sent: Sealed<Original>;
+  /** The last request that sent it. Its answer may come after a collapse. */
+  write: number;
+}>;
+export type Attempt = Open &
   Readonly<{
-    item: ReviewItem;
-    /** The outcome was checked at least once without a result, so renewal is offered. */
-    asked: boolean;
+    /** What the last `ready` answer of this epoch says about it. */
+    shown: Readonly<{ item: ReviewItem; decision: Decision }> | null;
+    /** Its outcome was checked in this epoch, after the last dispatch. Only then it is renewed. */
+    checked: boolean;
   }>;
+/** All that a collapse keeps: the list the person was at, and the open decision on it. */
+export type Kept = Readonly<{ target: Target; open: Open | null }>;
 
 export type Flow =
   | Readonly<{ at: 'queue'; note: Note | null }>
@@ -55,50 +65,45 @@ export type Flow =
       note: Note | null;
     }>
   /**
-   * A decision that was sent and that nobody has confirmed. It ends with its own receipt, or with the
-   * terminal state of the list: then nothing more can be sent, whoever decided.
+   * An open decision. It ends with its own receipt, or with the terminal state of the list: then
+   * nothing more can be sent, whoever decided.
    */
   | Readonly<{ at: 'attempt'; attempt: Attempt; proof: Permit | null; note: Note | null }>
-  /** Holds no status and no reason: both are read from the last authorized list. */
-  | Readonly<{ at: 'done'; kind: 'recorded'; item: ReviewItem; origin: Original }>
-  | Readonly<{ at: 'done'; kind: 'decided'; item: ReviewItem }>;
-export type Shown = Exclude<Flow, { at: 'queue' }>;
+  /**
+   * Holds no status and no reason: both are read from the last authorized list. `item` is null after a
+   * receipt for a decision whose content is not known in this epoch; then the lists bring it.
+   */
+  | Readonly<{
+      at: 'done';
+      kind: 'recorded' | 'decided';
+      listId: string;
+      item: ReviewItem | null;
+    }>;
 
-type LoadRequest = Readonly<{ kind: 'load'; target: Target; note: Note | null }>;
 export type ReviewRequest = Readonly<{ id: number }> &
   (
-    | LoadRequest
+    | Readonly<{ kind: 'load'; target: Target; note: Note | null }>
     | Readonly<{ kind: 'prepare'; target: Target; decision: Decision; view: string }>
-    | Readonly<{
-        kind: 'decide';
-        original: Attempt;
-        proof: string;
-        first: boolean;
-        /** A resume came before its answer, so that answer needs a newer scope to be shown. */
-        carried?: true;
-      }>
-    | Readonly<{ kind: 'outcome' | 'renew'; original: Attempt }>
-    /** Asks the server for a card that the fresh lists cannot confirm. */
-    | Readonly<{ kind: 'verify'; shown: Shown }>
+    | Readonly<{ kind: 'decide'; sent: Sealed<Original>; proof: string; first: boolean }>
+    | Readonly<{ kind: 'outcome' | 'renew'; sent: Sealed<Original> }>
   );
-export type ListRead = Readonly<{
-  id: number;
-  pages: Pages;
-  retried: boolean;
-  /** A resume stopped the opening of a list. It starts again if the fresh queue holds that list. */
-  reopen: LoadRequest | null;
-}>;
+export type ListRead = Readonly<{ id: number; pages: Pages; retried: boolean }>;
 export type FocusTarget = 'card' | 'retry' | 'approve' | 'return';
 
 export type State = Readonly<{
-  /** The viewer tag. Only a list answer sets it. */
-  epoch: string | null;
+  /**
+   * Rises with every collapse: after focus or resume, a page change, a definite refusal and another
+   * viewer. Only answers to requests of this epoch are shown.
+   */
+  epochNo: number;
+  /** The viewer tag. Only a list answer sets it, and `kept` belongs to it. */
+  viewer: string | null;
+  /** Set by a collapse, until the lists of the new epoch answer. */
+  kept: Kept | null;
   scope: Readonly<{
     read: 'loading' | 'ready' | 'refreshing' | 'failed' | 'refused';
     pages: Pages;
     lists: ReviewLists | null;
-    /** After focus or resume: nothing earlier is shown until a fresh answer confirms it. */
-    concealed: boolean;
   }>;
   statuses: Statuses;
   flow: Flow;
@@ -128,11 +133,13 @@ export const FIRST: Pages = { pendingPage: 1, historyPage: 1 };
 export const queueFlow = (note: Note | null = null): Flow => ({ at: 'queue', note });
 
 export const initialState: State = {
-  epoch: null,
-  scope: { read: 'loading', pages: FIRST, lists: null, concealed: false },
+  epochNo: 0,
+  viewer: null,
+  kept: null,
+  scope: { read: 'loading', pages: FIRST, lists: null },
   statuses: new Map(),
   flow: queueFlow(),
-  reading: { id: 1, pages: FIRST, retried: false, reopen: null },
+  reading: { id: 1, pages: FIRST, retried: false },
   request: null,
   sequence: 1,
   focus: { id: 0, to: 'card' },
@@ -151,74 +158,94 @@ export function send(state: State, request: Unsent<ReviewRequest>): State {
   return { ...state, sequence: id, request: { ...request, id } };
 }
 
-/** Starts the newest list read. Every earlier one stops counting. */
-export function startRead(
+/** Sends an open decision, for the first time or again. Its outcome is unknown from here on. */
+export function sendDecision(
   state: State,
-  pages: Pages,
-  {
-    conceal = false,
-    retried = false,
-    reopen = null,
-  }: Partial<Pick<ListRead, 'retried' | 'reopen'> & Readonly<{ conceal: boolean }>> = {}
+  { target, sent, shown }: Omit<Attempt, 'write' | 'checked'>,
+  proof: string,
+  first: boolean
 ): State {
+  const next = send(state, { kind: 'decide', sent, proof, first });
+  const attempt = { target, sent, shown, write: next.sequence, checked: false };
+  return { ...next, flow: { at: 'attempt', attempt, proof: null, note: null } };
+}
+
+/** Starts the newest list read. Every earlier one stops counting. */
+export function startRead(state: State, pages: Pages, retried = false): State {
   const id = state.sequence + 1;
-  const { lists, concealed } = state.scope;
-  return {
-    ...state,
-    sequence: id,
-    reading: { id, pages, retried, reopen },
-    scope: {
-      ...state.scope,
-      read: lists ? 'refreshing' : 'loading',
-      concealed: lists !== null && (concealed || conceal),
-    },
-  };
+  const read = state.scope.lists ? 'refreshing' : 'loading';
+  const scope = { ...state.scope, read } as const;
+  return { ...state, sequence: id, reading: { id, pages, retried }, scope };
 }
 export const pagesOf = (state: State): Pages => state.reading?.pages ?? state.scope.pages;
 
-/** Forgets everything of the earlier session: list, reason, attempt, result, pending answers. */
+function keptOf({ kept, flow, request }: State): Kept | null {
+  if (request?.kind === 'load') return { target: request.target, open: null };
+  if (flow.at === 'detail') {
+    const { entity, listId } = flow.item;
+    return { target: { entity, listId }, open: null };
+  }
+  if (flow.at !== 'attempt') return kept;
+  const { target, sent, write } = flow.attempt;
+  return { target, open: { target, sent, write } };
+}
+
+/** The reason for the read that a second collapse interrupts, else nothing. */
+function noteOf({ scope, flow, request }: State): Note | null {
+  if (request?.kind === 'load') return request.note;
+  return !scope.lists && flow.at === 'queue' ? flow.note : null;
+}
+
+/** Forgets all content, also what is in flight, and reads the lists again. */
+export function collapse(
+  state: State,
+  {
+    pages = pagesOf(state),
+    note = noteOf(state),
+    kept = keptOf(state),
+  }: Partial<Readonly<{ pages: Pages; note: Note | null; kept: Kept | null }>> = {}
+): State {
+  const { epochNo, viewer, sequence, focus, sessions } = state;
+  const scope = { ...initialState.scope, pages };
+  const empty = { ...initialState, viewer, sequence, focus, sessions, scope };
+  return startRead({ ...empty, epochNo: epochNo + 1, kept, flow: queueFlow(note) }, pages);
+}
+
+/** Another session: nothing is kept for it, and the shell is read again too. */
 export const forgetSession = (state: State): State => ({
-  ...focusOn(state, 'card'),
-  epoch: null,
-  statuses: new Map(),
-  flow: queueFlow('sessionChanged'),
-  request: null,
-  scope: { read: 'loading', pages: FIRST, lists: null, concealed: false },
+  ...focusOn(collapse(state, { pages: FIRST, note: 'sessionChanged', kept: null }), 'card'),
+  viewer: null,
   sessions: state.sessions + 1,
 });
 
-export const isIdle = (state: State): boolean => state.request === null && !state.scope.concealed;
+export const isIdle = (state: State): boolean => state.request === null;
 export const canSend = (state: State): boolean => isIdle(state) && state.scope.read === 'ready';
 
-/** The card stays hidden until the fresh list, or its own check at the server, confirms it. */
-export const isCardConcealed = (state: State): boolean =>
-  state.scope.concealed || state.request?.kind === 'verify';
-
 /** The current status of a shown list, whichever answer brought it. */
-export const statusOf = (state: State, { listId, current }: ReviewItem): string =>
-  state.statuses.get(listId) ?? current;
+export const statusOf = (
+  state: State,
+  { listId, current }: Pick<ReviewItem, 'listId' | 'current'>
+): string => state.statuses.get(listId) ?? current;
 
 /** Lists still waiting. One that is known to be decided does not come back with a late page. */
 export const queueOf = (state: State): readonly ReviewItem[] =>
   (state.scope.lists?.pending ?? []).filter(item => statusOf(state, item) === 'pending');
 
-/** The actor's own receipt of a shown list. Only the lists bring it; its absence says nothing. */
-export function ownOf(state: State, item: ReviewItem): ReviewItem['own'] {
-  const listed = state.scope.lists?.history.find(({ listId }) => listId === item.listId);
-  return (listed ?? item).own;
-}
+/** The facts of a decided list. The fresh history comes first: only it holds the own receipt. */
+export const resultOf = (
+  state: State,
+  { listId, item }: Extract<Flow, { at: 'done' }>
+): ReviewItem | null => state.scope.lists?.history.find(listed => listed.listId === listId) ?? item;
 
 /** The dialog exists for an unsent choice and until its first dispatch is answered. */
 export type DialogView = Readonly<{ item: ReviewItem; draft: Draft; sending: boolean }>;
-export function dialogOf({ flow, request, scope }: State): DialogView | null {
-  // The retry of a failed read is on the page, so the dialog steps back until it succeeds.
-  if (scope.concealed && scope.read === 'failed') return null;
+export function dialogOf({ flow, request }: State): DialogView | null {
   if (flow.at === 'detail' && flow.draft) {
     return { item: flow.item, draft: flow.draft, sending: request?.kind === 'prepare' };
   }
-  // Sent before a resume: its content is not confirmed again, and the card reports the progress.
-  if (request?.kind !== 'decide' || !request.first || request.carried) return null;
-  const { item, decision } = request.original;
+  if (request?.kind !== 'decide' || !request.first) return null;
+  if (flow.at !== 'attempt' || !flow.attempt.shown) return null;
+  const { item, decision } = flow.attempt.shown;
   const reason = decision.choice === 'rejected' ? decision.reason : null;
   return { item, draft: { choice: decision.choice, reason }, sending: true };
 }
@@ -245,7 +272,7 @@ export function viewOf(state: State): View {
   }
   if (!scope.lists.assigned) return 'noDelegation';
   // While a choice is prepared the dialog reports the progress and the list stays behind it.
-  if (request && request.kind !== 'verify' && request.kind !== 'prepare') return 'busy';
+  if (request && request.kind !== 'prepare') return 'busy';
   switch (flow.at) {
     case 'detail':
       return flow.view ? 'detail' : 'expired';

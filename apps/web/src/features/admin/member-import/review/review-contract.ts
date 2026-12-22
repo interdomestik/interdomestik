@@ -58,6 +58,8 @@ export type ReviewAnswer =
       Readonly<{
         status: 'ready';
         item: ReviewItem;
+        /** The decision this answer is about, added by the request layer from the request itself. */
+        decision: Decision;
         evidence: Evidence;
         key: string;
         intent: string;

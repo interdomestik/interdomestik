@@ -11,12 +11,13 @@ import { useReviewText } from './use-review-text';
 type AttemptFlow = Extract<Flow, { at: 'attempt' }>;
 type Props = Readonly<{ flow: AttemptFlow; dispatch: Dispatch<Event> }>;
 
-/** The original request, read-only. */
-function OriginalFacts({ attempt }: Readonly<{ attempt: Attempt }>) {
+/** The original request as an answer of this epoch returned it. Without one there is nothing. */
+function OriginalFacts({ shown }: Pick<Attempt, 'shown'>) {
   const t = useTranslations('sponsors.memberImportReview');
   const shared = useTranslations('sponsors.memberImportStaff');
   const text = useReviewText();
-  const { decision, item } = attempt;
+  if (!shown) return null;
+  const { decision, item } = shown;
   return (
     <Facts
       items={[
@@ -62,7 +63,7 @@ export function ReconfirmCard({ state, flow, dispatch }: Props & Readonly<{ stat
         <>
           <p>{t('reconfirm.text')}</p>
           {note && <ReviewNote note={note} />}
-          {attempt.decision.choice === 'approved' && <p>{t('dialog.approveText')}</p>}
+          {attempt.shown?.decision.choice === 'approved' && <p>{t('dialog.approveText')}</p>}
         </>
       }
       actions={
@@ -79,7 +80,7 @@ export function ReconfirmCard({ state, flow, dispatch }: Props & Readonly<{ stat
         </>
       }
     >
-      <OriginalFacts attempt={attempt} />
+      <OriginalFacts shown={attempt.shown} />
       {proof && <p>{t('expires', { time: text.time(proof.expiresAt) })}</p>}
     </ImportStatusCard>
   );
@@ -91,7 +92,7 @@ export function OpenCard({ flow, dispatch }: Props) {
   const [leaving, setLeaving] = useState(false);
   const warningId = useId();
   const { attempt, note } = flow;
-  const code = attempt.asked ? 'stillUnknown' : 'unknown';
+  const code = attempt.checked ? 'stillUnknown' : 'unknown';
   return (
     <ImportStatusCard
       testId={`import-review-${code}`}
@@ -106,7 +107,7 @@ export function OpenCard({ flow, dispatch }: Props) {
       actions={
         <>
           <CheckOutcome dispatch={dispatch} />
-          {attempt.asked && (
+          {attempt.checked && (
             <Button
               type="button"
               variant="outline"
@@ -142,7 +143,7 @@ export function OpenCard({ flow, dispatch }: Props) {
         </>
       }
     >
-      <OriginalFacts attempt={attempt} />
+      <OriginalFacts shown={attempt.shown} />
     </ImportStatusCard>
   );
 }

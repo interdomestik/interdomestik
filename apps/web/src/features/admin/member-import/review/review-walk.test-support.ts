@@ -8,14 +8,7 @@ import {
 } from '@/components/membership/member-import-walk.test-support';
 import type { ListAnswer, Reason, ReviewAnswer, ReviewItem } from './review-contract';
 import { reduce } from './review-reducer';
-import {
-  initialState,
-  isCardConcealed,
-  viewOf,
-  type Event,
-  type ReviewRequest,
-  type State,
-} from './review-state';
+import { initialState, viewOf, type Event, type ReviewRequest, type State } from './review-state';
 
 // The review screen for the shared walker. Its fake server marks every displayable field and every
 // permission of an answer with the number of the request that it answers.
@@ -98,7 +91,6 @@ const ANSWERS: Record<ReviewRequest['kind'], readonly (keyof typeof bodies)[]> =
   decide: ['recorded', 'unknown'],
   outcome: ['recorded', 'unknown'],
   renew: ['ready', 'recorded', 'decided'],
-  verify: ['pending', 'recorded', 'decided', 'unknown'],
 };
 const VIEWERS = ['A', 'B'];
 const lists = Object.keys(listing) as (keyof typeof listing)[];
@@ -120,7 +112,6 @@ function sentOf({ request }: State): Sent | null {
   if (!request) return null;
   const { id, kind } = request;
   if (kind === 'decide') return { id, kind: 'write', again: !request.first };
-  if (kind === 'verify') return { id, kind: request.shown.at === 'attempt' ? 'outcome' : 'other' };
   return { id, kind: kind === 'outcome' || kind === 'renew' ? kind : 'other' };
 }
 
@@ -129,26 +120,25 @@ export const reviewLane: Lane<State, Event> = {
   reduce,
   reading: state => state.reading?.id ?? null,
   request: sentOf,
-  // At f323c9c00 the record is the concealed state itself, so only what is not concealed counts.
-  shown: state => ({
-    lists: state.scope.concealed ? null : state.scope.lists,
-    flow: isCardConcealed(state) ? null : state.flow,
-  }),
-  keeps: state => state.flow.at !== 'queue',
+  shown: state => ({ ...state, kept: null }),
+  keeps: state => state.kept !== null || state.flow.at !== 'queue',
+  epochOf: state => state.epochNo,
   signature: state =>
     [
       viewOf(state),
       state.scope.read,
-      state.scope.concealed,
+      state.kept && [state.kept.open !== null],
       state.scope.lists ? state.scope.lists.pending.length + state.scope.lists.history.length : '-',
       state.request?.kind,
-      state.request?.kind === 'decide' && [state.request.first, state.request.carried],
+      state.request?.kind === 'decide' && state.request.first,
       state.reading !== null,
-      state.reading?.reopen != null,
       state.flow.at,
       state.flow.at === 'detail' &&
         state.flow.draft && [state.flow.draft.choice, state.flow.draft.reason !== null],
-      state.flow.at === 'attempt' && state.flow.attempt.asked,
+      state.flow.at === 'attempt' && [
+        state.flow.attempt.checked,
+        state.flow.attempt.shown !== null,
+      ],
     ].join(' '),
   events: (state, epoch, late) => [
     ...(

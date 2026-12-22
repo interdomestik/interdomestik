@@ -78,7 +78,7 @@ export function ReviewCard({
       />
     );
   }
-  if (view === 'busy' && request && request.kind !== 'verify') {
+  if (view === 'busy' && request) {
     return <ImportStatusCard testId="import-review-pending" title={t(WORK[request.kind])} busy />;
   }
   switch (flow.at) {

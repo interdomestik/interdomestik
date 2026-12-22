@@ -10,18 +10,14 @@ import { useReviewText } from './use-review-text';
 
 type Props = Readonly<{
   view: DialogView;
-  /** After focus or resume the content waits for the fresh lists, like the page behind it. */
-  concealed: boolean;
   dispatch: Dispatch<Event>;
 }>;
-
-const HIDDEN = { visibility: 'hidden' } as const;
 
 /**
  * Confirms one approval or one return with its reason. Cancel has the first focus. From the
  * dispatch until its answer nothing closes the dialog; the reducer refuses it.
  */
-export function MemberImportDecisionDialog({ view, concealed, dispatch }: Props) {
+export function MemberImportDecisionDialog({ view, dispatch }: Props) {
   const t = useTranslations('sponsors.memberImportReview');
   const shared = useTranslations('sponsors.memberImportStaff');
   const text = useReviewText();
@@ -38,15 +34,14 @@ export function MemberImportDecisionDialog({ view, concealed, dispatch }: Props)
         data-wp18-theme="review"
         data-testid="import-review-dialog"
         closeLabel={t('dialog.close')}
-        aria-busy={sending || concealed}
+        aria-busy={sending}
         onOpenAutoFocus={event => {
           event.preventDefault();
           cancel.current?.focus();
         }}
         className="block max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-card p-4 md:p-6 [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:grid [&>button:last-child]:w-11 [&>button:last-child]:place-items-center"
       >
-        {concealed && <p className="absolute inset-x-12 top-6">{t('refreshing')}</p>}
-        <div style={concealed ? HIDDEN : undefined} className="space-y-4 [overflow-wrap:anywhere]">
+        <div className="space-y-4 [overflow-wrap:anywhere]">
           <DialogTitle className="pr-12">
             {t(returning ? 'dialog.return' : 'dialog.approve')}
           </DialogTitle>

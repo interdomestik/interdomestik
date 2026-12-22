@@ -3,6 +3,7 @@ import type { Choice, Decision } from './review-contract';
 import { onListed } from './review-scope';
 import {
   canSend,
+  collapse,
   FIRST,
   focusOn,
   isIdle,
@@ -10,6 +11,7 @@ import {
   queueFlow,
   queueOf,
   send,
+  sendDecision,
   startRead,
   type Draft,
   type Event,
@@ -57,9 +59,7 @@ function reconfirm(state: State): State {
   const { flow } = state;
   if (flow.at !== 'attempt' || !flow.proof || !canSend(state)) return state;
   const { attempt, proof } = flow;
-  const sent: State = { ...state, flow: { ...flow, proof: null, note: null } };
-  const request = { kind: 'decide', original: attempt, proof: proof.token, first: false } as const;
-  return send(focusOn(sent, 'card'), request);
+  return sendDecision(focusOn(state, 'card'), attempt, proof.token, false);
 }
 
 function leave(state: State, confirmed: boolean): State {
@@ -83,25 +83,6 @@ function expire(state: State, token: string): State {
   return { ...state, flow: { ...flow, proof: null, note: 'renewalEnded' } };
 }
 
-/**
- * Only a dispatched decision is still waited for, because it may have written. Every other request
- * started under a scope that is read again now, so its answer no longer counts.
- */
-function resume(state: State): State {
-  const { flow, request, reading } = state;
-  const reopen =
-    request?.kind === 'load'
-      ? ({ kind: 'load', target: request.target, note: request.note } as const)
-      : (reading?.reopen ?? null);
-  const kept = request?.kind === 'decide' ? { ...request, carried: true as const } : null;
-  // The dialog outlived its view only for the preparation that ends here.
-  const next = flow.at === 'detail' && !flow.view ? { ...flow, draft: null } : flow;
-  return startRead({ ...state, flow: next, request: kept }, pagesOf(state), {
-    conceal: true,
-    reopen,
-  });
-}
-
 export function reduce(state: State, event: Event): State {
   const { flow, request } = state;
   switch (event.type) {
@@ -110,13 +91,11 @@ export function reduce(state: State, event: Event): State {
     case 'answered':
       return onAnswered(state, event.id, event.answer);
     case 'resume':
-      return resume(state);
+      return collapse(state);
     case 'retry':
-      return startRead(state, state.scope.pages, { retried: true });
+      return startRead(state, pagesOf(state), true);
     case 'page':
-      return state.scope.concealed
-        ? state
-        : startRead(state, { ...pagesOf(state), ...event.pages });
+      return collapse(state, { pages: { ...pagesOf(state), ...event.pages } });
     case 'open':
       return open(state, event.listId);
     case 'choose':
@@ -140,11 +119,11 @@ export function reduce(state: State, event: Event): State {
     }
     case 'outcome':
       return flow.at === 'attempt' && isIdle(state)
-        ? send(focusOn(state, 'card'), { kind: 'outcome', original: flow.attempt })
+        ? send(focusOn(state, 'card'), { kind: 'outcome', sent: flow.attempt.sent })
         : state;
     case 'renew':
-      return flow.at === 'attempt' && !flow.proof && flow.attempt.asked && isIdle(state)
-        ? send(focusOn(state, 'card'), { kind: 'renew', original: flow.attempt })
+      return flow.at === 'attempt' && !flow.proof && flow.attempt.checked && isIdle(state)
+        ? send(focusOn(state, 'card'), { kind: 'renew', sent: flow.attempt.sent })
         : state;
     case 'reconfirm':
       return reconfirm(state);
