@@ -863,8 +863,10 @@ CREATE FUNCTION public.office_operator_live(
 AS $$
 DECLARE v_scope public.office_registration_scopes;
 BEGIN
-  -- An unknown registration, another tenant's and a caller the scope does not name get one answer.
-  IF NOT EXISTS (SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
+  -- An unknown registration, another tenant's and a caller the scope does not name, or one without
+  -- an actor or session, get one answer.
+  IF p_session IS NULL OR NOT EXISTS (
+    SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
       ON (s.tenant_id, s.id) = (r.tenant_id, r.scope_id)
     WHERE (r.tenant_id, r.id) = (p_tenant, p_registration) AND (
       p_actor = s.recorder_id AND 'recorder' = ANY (p_capacities)
@@ -1002,8 +1004,7 @@ DECLARE
   v_reason text;
   v_state text;
 BEGIN
-  IF p_op_key IS NULL OR p_actor IS NULL OR p_session IS NULL
-    OR jsonb_typeof(p_request) IS DISTINCT FROM 'object'
+  IF p_op_key IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object'
     OR p_operation IS NULL OR p_operation NOT IN ('submit', 'verify_proof', 'reject', 'approve_and_fulfill', 'suspend')
     OR coalesce(p_request->>'registrationId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     OR jsonb_typeof(p_request->'expectedRevision') IS DISTINCT FROM 'number'
@@ -1015,9 +1016,11 @@ BEGIN
   v_capacity := CASE p_operation WHEN 'submit' THEN 'recorder'
     WHEN 'verify_proof' THEN 'proof_reviewer' ELSE 'decider' END;
 
-  -- A caller the scope does not name gets the unknown registration's answer. These columns never
-  -- change; office_lock_operator still decides, last, on live authority.
-  IF NOT EXISTS (SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
+  -- A caller the scope does not name, or one without an actor or session, gets the unknown
+  -- registration's answer. These columns never change; office_lock_operator still decides, last,
+  -- on live authority.
+  IF p_session IS NULL OR NOT EXISTS (
+    SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
       ON (s.tenant_id, s.id) = (r.tenant_id, r.scope_id)
     WHERE (r.tenant_id, r.id) = (p_tenant, v_registration) AND p_actor = CASE v_capacity
       WHEN 'recorder' THEN s.recorder_id WHEN 'proof_reviewer' THEN s.proof_reviewer_id ELSE s.decider_id END) THEN
@@ -1287,9 +1290,11 @@ BEGIN
     OR coalesce(p_request->>'registrationId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     RAISE EXCEPTION 'Office request invalid' USING ERRCODE = 'PO105';
   END IF;
-  -- A caller the scope does not name gets the unknown registration's answer. These columns never
-  -- change; office_lock_operator still decides, last, on live authority.
-  IF NOT EXISTS (SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
+  -- A caller the scope does not name, or one without an actor or session, gets the unknown
+  -- registration's answer. These columns never change; office_lock_operator still decides, last,
+  -- on live authority.
+  IF p_session IS NULL OR NOT EXISTS (
+    SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
       ON (s.tenant_id, s.id) = (r.tenant_id, r.scope_id)
     WHERE (r.tenant_id, r.id) = (p_tenant, (p_request->>'registrationId')::uuid) AND p_actor = CASE p_operation
       WHEN 'submit' THEN s.recorder_id WHEN 'verify_proof' THEN s.proof_reviewer_id ELSE s.decider_id END) THEN
