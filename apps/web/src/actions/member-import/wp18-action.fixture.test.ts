@@ -38,7 +38,7 @@ const verify = (patch: Partial<typeof seeded> = {}) =>
 describe('closed WP-18 inventory', () => {
   it('admits exactly the seeded entities, years and grants', async () => {
     await expect(verify()).resolves.toBeUndefined();
-    await expect(verify({ grants: seeded.grants.toReversed() })).resolves.toBeUndefined();
+    await expect(verify({ grants: [...seeded.grants].reverse() })).resolves.toBeUndefined();
   });
 
   it.each<[string, Partial<typeof seeded>]>([
