@@ -177,13 +177,15 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
         count(*) filter (where actor_id=${actor})::int as own,
         (select count(*)::int from membership_import_lists
           where tenant_id=${s.tenant} and digest=${digest}) as lists,
+        coalesce((select max(decision) from membership_import_lists
+          where tenant_id=${s.tenant} and digest=${digest}),'pending') as state,
         (select count(*)::int from audit_log where tenant_id=${s.tenant}
           and action like 'member_import.%') as audits,
         (select count(*)::int from membership_import_receipts where tenant_id=${s.tenant}) as every
         from membership_import_receipts
         where tenant_id=${s.tenant} and digest=${digest} and operation=${column}`;
       const twice = found.all > 1 || found.lists > 1 || found.audits !== found.every;
-      return { own: found.own, all: found.all, twice };
+      return { own: found.own, all: found.all, twice, state: found.state };
     },
     faults: () => [],
   };

@@ -1,6 +1,6 @@
 import { prepareGroups, submissionMac } from './evidence.server';
 import { fixtureSheet } from './fixture.server';
-import { change, resetStore, store, type StoredList } from './matrix-store.test-support';
+import { change, endGrant, resetStore, store, type StoredList } from './matrix-store.test-support';
 import {
   at,
   authorityOf,
@@ -28,7 +28,7 @@ function cellOf(ask: Ask, commit: (by: string) => void, actor: string, other: st
     if (step === 'own' || step === 'peer') commit(step === 'own' ? actor : other);
     else if (step === 'expire') store.clock = expired;
     // The target of the last list is the one that shows a partly hidden receipt set.
-    else store.grants[store.lists.at(-1)?.scope ?? 0] = step === 'revoke' ? null : 'grant-9';
+    else endGrant(store.lists.at(-1)?.scope ?? 0, step === 'replace');
   };
   const receipts = async () => {
     const found = store.lists.flatMap(list =>
@@ -39,6 +39,7 @@ function cellOf(ask: Ask, commit: (by: string) => void, actor: string, other: st
       own: found.filter(({ by }) => by === actor).length,
       all: found.length,
       twice: digests.size < store.lists.length,
+      state: store.lists.find(list => list.decided)?.decided?.outcome ?? 'pending',
     };
   };
   return {

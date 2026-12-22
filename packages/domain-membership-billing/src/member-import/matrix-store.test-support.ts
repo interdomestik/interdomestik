@@ -2,11 +2,12 @@ import { drizzle } from 'drizzle-orm/pg-proxy';
 import { hash } from './fixture-facts.server';
 import { canonicalVersion } from './mac.server';
 import type { MatrixStep } from './recovery-matrix.test-support';
-import { at, entity, fixture } from './portal-unit.test-support';
+import { at, entity, fixture, peer, staff } from './portal-unit.test-support';
 
 // The store behind the in-memory matrix. It answers each real statement from one snapshot, applies
 // the row policies of lists and receipts inside that statement, and runs a scheduled change before
-// any chosen statement. PostgreSQL runs the same matrix over the real policies.
+// any chosen statement. The assignment policy also shows assignments that ended, so only the live
+// predicate of a statement can leave them out. PostgreSQL runs the same matrix over the real policies.
 type Receipt = Readonly<{
   by: string;
   key: string;
@@ -28,10 +29,13 @@ export type StoredList = Readonly<{
   submitted: Receipt | null;
   decided: Receipt | null;
 }>;
+type Written = Readonly<{ id: string; operation: 'submit' | 'decide' }>;
 type Held = {
   lock: string | null;
   row: boolean;
   lists: StoredList[];
+  /** Writes whose deferred constraint trigger has not run yet. */
+  deferred: Written[];
   waiting: { step: MatrixStep; grants: string }[];
 };
 const FRESH = {
@@ -39,6 +43,8 @@ const FRESH = {
   clock: at,
   /** The live assignment of the actor for each fixture scope; null once it is revoked. */
   grants: ['grant-0', 'grant-1', 'grant-2'] as (string | null)[],
+  /** Revoked assignments of the actor during the test, by scope. */
+  ended: [] as (readonly [scope: number, id: string])[],
   lists: [] as StoredList[],
   statements: 0,
   marks: [] as (readonly [number, MatrixStep])[],
@@ -48,7 +54,20 @@ const FRESH = {
 };
 export const store: typeof FRESH & { held: Held | null } = { ...FRESH, held: null };
 export const resetStore = (actor: string) =>
-  Object.assign(store, FRESH, { actor, held: null, grants: [...FRESH.grants], faults: [] });
+  Object.assign(store, FRESH, {
+    actor,
+    held: null,
+    grants: [...FRESH.grants],
+    ended: [],
+    lists: [],
+    faults: [],
+  });
+/** Revokes the live assignment of a scope and, for a replacement, grants another one. */
+export function endGrant(scope: number, replace: boolean) {
+  const id = store.grants[scope];
+  if (id !== null) store.ended = [...store.ended, [scope, id]];
+  store.grants[scope] = replace ? `grant-new-${store.ended.length}` : null;
+}
 
 const all = () => {
   const staged = store.held?.lists ?? [];
@@ -69,10 +88,11 @@ export function change(step: MatrixStep) {
   else store.apply(step);
 }
 export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
-  const held: Held = { lock: null, row: false, lists: [], waiting: [] };
+  const held: Held = { lock: null, row: false, lists: [], deferred: [], waiting: [] };
   store.held = held;
   try {
     const result = await work(database);
+    checkDeferred(held);
     store.lists = all();
     return result;
   } finally {
@@ -83,23 +103,115 @@ export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
   }
 }
 
+/**
+ * wp18_import_commit_guard of migration 0127, as far as an assignment can change its answer: the
+ * writer must still see the receipt of its own write, and of every list of the same upload.
+ */
+function checkDeferred(held: Held) {
+  for (const { id, operation } of held.deferred.splice(0)) {
+    const list = all().find(item => item.id === id)!;
+    const receiptOf = (item: StoredList) =>
+      shown(item, operation === 'submit' ? item.submitted : item.decided);
+    const receipt = receiptOf(list);
+    const upload = all().filter(
+      item => item.key === list.key && item.by === list.by && receiptOf(item)?.mac === receipt?.mac
+    );
+    const complete = operation === 'decide' || list.position > 1 || upload.length === list.total;
+    if (!receipt || !complete)
+      throw Object.assign(new Error('WP-18 missing import evidence'), { code: '23514' });
+  }
+}
+
 const place = ({ scope }: StoredList) => fixture.scopes[scope].target;
 const ms = String(at.getTime());
 const state = (list: StoredList) => list.decided?.outcome ?? 'pending';
-const grantRows = () =>
-  fixture.scopes.flatMap(({ target }, scope) => {
-    const id = store.grants[scope];
-    return id === null ? [] : [{ scope, row: [id, entity, target.source, target.sponsor] }];
-  });
+
+/** The live predicate. Each part leaves out one kind of assignment that the policy shows. */
+const LIVE = {
+  actor: /"staff_user_id" = \$(\d+)/u,
+  capacity: /"capacity" = \$(\d+)/u,
+  revoked: /"revoked_at" is null/u,
+  early: /"valid_from" <= statement_timestamp\(\)/u,
+  late: /"valid_until" > statement_timestamp\(\)/u,
+};
+/** The rest of the text up to the end of its own select, without the selects nested in it. */
+function ownSelect(text: string) {
+  let depth = 0;
+  let hidden = Infinity;
+  let own = '';
+  for (let i = 0; i < text.length && depth >= 0; i += 1) {
+    if (text[i] === '(') {
+      depth += 1;
+      if (hidden === Infinity && /^\(\s*select\b/u.test(text.slice(i, i + 20))) hidden = depth;
+    }
+    if (depth < hidden) own += text[i];
+    if (text[i] === ')') {
+      if (depth === hidden) hidden = Infinity;
+      depth -= 1;
+    }
+  }
+  return own;
+}
+/** The part of a statement that belongs to each of its reads of assignments. */
+const assignmentReads = (text: string) =>
+  [...text.matchAll(/ (?:from|join) "membership_import_assignments"/gu)].map(({ index }) =>
+    ownSelect(text.slice(index))
+  );
+
+/** Assignments the policy shows: every one to a tenant admin, to staff only their own for import. */
+function visibleGrants() {
+  const own = store.actor === staff ? 'import' : 'decision';
+  const base = { by: store.actor, capacity: own, revoked: false, early: false, late: false };
+  const live = store.grants.flatMap((id, scope) => (id === null ? [] : [{ ...base, scope, id }]));
+  const ended = store.ended.map(([scope, id]) => ({ ...base, scope, id, revoked: true }));
+  const others = [
+    { revoked: true },
+    { early: true },
+    { late: true },
+    ...(own === 'import' ? [] : [{ by: peer }, { capacity: 'import' }]),
+  ].flatMap((patch, kind) =>
+    fixture.scopes.map((_, scope) => ({
+      ...base,
+      scope,
+      id: `grant-old-${kind}-${scope}`,
+      ...patch,
+    }))
+  );
+  return [...live, ...ended, ...others];
+}
+
+/** What a read of assignments returns. A part of the predicate it does not state filters nothing. */
+function grantRows(text: string, params: unknown[]) {
+  const [clause = ''] = assignmentReads(text);
+  const given = (part: RegExp) => {
+    const [, index] = part.exec(clause) ?? [];
+    return index === undefined ? null : params[Number(index) - 1];
+  };
+  const [actor, capacity] = [given(LIVE.actor), given(LIVE.capacity)];
+  return visibleGrants()
+    .filter(
+      grant =>
+        (actor === null || grant.by === actor) &&
+        (capacity === null || grant.capacity === capacity) &&
+        !(grant.revoked && LIVE.revoked.test(clause)) &&
+        !(grant.early && LIVE.early.test(clause)) &&
+        !(grant.late && LIVE.late.test(clause))
+    )
+    .map(({ scope, id }) => {
+      const { source, sponsor } = fixture.scopes[scope].target;
+      return { scope, row: [id, entity, source, sponsor] };
+    });
+}
 
 function assignmentRows(text: string, params: unknown[]) {
+  const grants = grantRows(text, params);
   if (/^select "id" from/u.test(text))
-    return grantRows()
+    return grants
       .filter(({ row }) => row[2] === params[4] && row[3] === params[5])
       .map(({ row }) => [row[0]]);
-  if (!/left join "membership_import_lists"/u.test(text)) return grantRows().map(({ row }) => row);
+  if (!/left join "membership_import_lists"/u.test(text)) return grants.map(({ row }) => row);
   const review = /^select [^)]*?"membership_import_lists"."id"/u.test(text.split(' from ')[0]);
-  return grantRows().flatMap(({ scope, row }) => {
+  return grants.flatMap(({ scope, row }) => {
     const claims = readable().filter(list => list.scope === scope);
     if (claims.length === 0) return [[...row, ...Array(review ? 9 : 8).fill(null)]];
     return claims.map(list => {
@@ -113,7 +225,7 @@ function assignmentRows(text: string, params: unknown[]) {
 
 /** An assignment ID that an earlier statement returned decides nothing in a later one. */
 const bound = (params: unknown[]) =>
-  params.filter(param => typeof param === 'string' && /^grant-\d/u.test(param));
+  params.filter(param => typeof param === 'string' && /^grant-/u.test(param));
 const covered = (receipt: Receipt | null, params: unknown[]) =>
   receipt && (bound(params).length === 0 || params.includes(receipt.assignment)) ? receipt : null;
 
@@ -197,6 +309,7 @@ function write(text: string, params: unknown[]): unknown[][] | null {
     const [position, total] = [Number(params[10]), Number(params[11])];
     const empty = { alias: '', submitted: null, decided: null };
     held.lists.push({ id, key, file, by, scope, digest, position, total, ...empty });
+    held.deferred.push({ id, operation: 'submit' });
     return [];
   }
   const amend = (id: unknown, patch: Partial<StoredList>) => {
@@ -223,15 +336,17 @@ function write(text: string, params: unknown[]): unknown[][] | null {
     );
     return [];
   }
-  if (/^update "membership_import_lists" set "decision"/u.test(text))
-    return readable()
-      .filter(list => params.includes(list.id) && !list.decided)
-      .map(({ id }) => [id]);
-  return /^(insert into ("audit_log"|public.membership_prior_paid_list_revisions)|set constraints)/u.test(
-    text
-  )
-    ? []
-    : null;
+  if (/^update "membership_import_lists" set "decision"/u.test(text)) {
+    const found = readable().filter(list => params.includes(list.id) && !list.decided);
+    held.deferred.push(...found.map(({ id }): Written => ({ id, operation: 'decide' })));
+    return found.map(({ id }) => [id]);
+  }
+  if (/^set constraints all immediate/u.test(text)) {
+    checkDeferred(held);
+    return [];
+  }
+  const kept = /^insert into ("audit_log"|public.membership_prior_paid_list_revisions)/u;
+  return kept.test(text) ? [] : null;
 }
 
 function read(text: string, params: unknown[]): unknown[][] | null {
@@ -261,6 +376,11 @@ const database = drizzle(async (text, params) => {
   const reads = /^\(?select/u.test(text);
   if (reads && bound(params).length > 0)
     store.faults.push('binds an assignment | ' + text.slice(-90));
+  // The rows of an unlimited read may stay unused, so the missing predicate is a fault by itself.
+  for (const clause of assignmentReads(text))
+    for (const [name, part] of Object.entries(LIVE))
+      if (!part.test(clause))
+        store.faults.push(`reads assignments without ${name} | ` + clause.slice(0, 160));
   const rows = reads ? read(text, params) : write(text, params);
   // A statement the store does not know has no proof here, so the matrix fails.
   if (!rows) store.faults.push('unknown statement | ' + text.slice(0, 160));

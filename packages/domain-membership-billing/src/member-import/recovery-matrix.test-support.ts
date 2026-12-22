@@ -2,6 +2,11 @@
 // of every operation. Statements are counted while an operation runs, so a new one adds its cells.
 export type MatrixStep = 'replace' | 'revoke' | 'own' | 'peer' | 'expire';
 type Answer = Readonly<{ ok: boolean; code?: string; value?: unknown }>;
+/**
+ * What is committed: receipts of the target, by the actor and by anybody, whether one content has
+ * two, and the state of its list, which is `pending` until a decision.
+ */
+type Committed = Readonly<{ own: number; all: number; twice: boolean; state: string }>;
 export interface MatrixCell {
   ask(): Promise<Answer>;
   /** Commits a change on another connection. */
@@ -9,8 +14,7 @@ export interface MatrixCell {
   /** Counts statements of `ask` from one and commits each change before the statement it names. */
   schedule(marks: readonly (readonly [number, MatrixStep])[]): void;
   fired(): number;
-  /** Receipts of the target, by the actor and by anybody, and whether one content has two. */
-  receipts(): Promise<{ own: number; all: number; twice: boolean }>;
+  receipts(): Promise<Committed>;
   /** What the store itself refuses, such as a statement it does not know. */
   faults(): readonly string[];
 }
@@ -42,6 +46,25 @@ const refusal = (answer: string) => answer.startsWith('{"ok":false') && answer !
 /** Only a receipt the actor can see may tell an own record from a peer's. */
 export const showsOwn = (answer: string) =>
   /"status":"(recorded|existing_upload)"|"own":\{|"recorded":"submitted"/u.test(answer);
+
+/**
+ * What an answer says about the target must have been true at some time during the request. This
+ * holds after a revocation too, when the answer itself may match no committed state.
+ */
+function untrue(answer: string, before: Committed, after: Committed) {
+  const found: string[] = [];
+  const states = [...answer.matchAll(/"current":"(\w+)"/gu)].map(([, state]) => state);
+  if (states.some(state => state !== before.state && state !== after.state))
+    found.push('a state the target never had');
+  if (/"history":\[\{|"status":"decided"/u.test(answer) && after.state === 'pending')
+    found.push('a pending target reads as decided');
+  if (/"pending":\[\{|"status":"(pending|ready)"/u.test(answer) && before.state !== 'pending')
+    found.push('a decided target reads as pending');
+  if (/"status":"eligible"/u.test(answer) && before.all > 0)
+    found.push('recorded content reads as eligible');
+  if (showsOwn(answer) && after.own === 0) found.push('no receipt behind it');
+  return found;
+}
 
 export async function runMatrix(
   open: () => Promise<MatrixCell>,
@@ -99,8 +122,9 @@ export async function runMatrix(
       if (recorded && refusal(again)) fault('a recorded target is refused on retry');
       if (!refusal(answer) && refusal(again) && after.all > before.all) fault('a retry refuses');
     }
-    if (/"status":"recorded"/u.test(answer) && after.own === 0) fault('no receipt behind it');
     const settled = await cell.receipts();
+    untrue(answer, before, after).forEach(fault);
+    untrue(again, after, settled).forEach(kind => fault(kind + ' on retry'));
     if (settled.twice) fault('a second effect');
     const others = steps.some(step => WRITES.has(step));
     if (!operation.writes && !others && settled.all > before.all) fault('a read wrote');
